@@ -1,6 +1,5 @@
--- PENDING: needs explicit approval (the connector treats DELETE/REVOKE as destructive).
+-- Applied 17 Oct 2026 via the SQL editor (DELETE/REVOKE need explicit confirmation).
 -- Adds role assignment for the Owner and restricts which functions the API may call.
--- Apply in Supabase → SQL editor, or approve it when Claude applies it.
 
 create or replace function public.set_user_roles(_user uuid, _roles public.app_role[])
 returns void language plpgsql security definer set search_path = public as $$

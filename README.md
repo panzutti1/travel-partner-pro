@@ -44,18 +44,16 @@ and accounting policy under **Company settings**; the app shows them with "Power
 
 ## Database
 
-Migrations are in `supabase/migrations` and have been applied to the Supabase project, **except**
-`20261017123000_roles_and_function_permissions.sql`, which needs to be run once in the Supabase SQL editor
-(it was held back because it contains `DELETE`/`REVOKE` statements that need explicit approval).
-Until it runs, the Owner can't change roles from the app, and internal helper functions are callable through the API.
+All migrations in `supabase/migrations` are applied to the Supabase project. For a new customer installation, run them
+in order; `20261017123000_roles_and_function_permissions.sql` contains `DELETE`/`REVOKE`, so the Supabase SQL editor asks
+for confirmation (it only locks internal helper functions away from the API and re-grants what the app uses).
 
 `supabase/tests` holds the rolled-back acceptance tests: 46 workflow checks and 25 accounting checks, all passing on 17 Oct 2026.
 
 ## First run
 
 1. Sign up: the first account becomes the **Owner**.
-2. Apply the pending migration above.
-3. Have each team member sign up, then assign their roles in **Users & roles**.
-4. Add bank accounts (finance manager), hotels and rates (pricing), clients (sales or finance).
+2. Have each team member sign up, then assign their roles in **Users & roles**.
+3. Add bank accounts (finance manager), hotels and rates (pricing), clients (sales or finance).
 
 Supabase sends a confirmation email on sign-up by default; it can be turned off in Supabase → Authentication → Providers → Email.

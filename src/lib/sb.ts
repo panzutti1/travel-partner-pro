@@ -223,6 +223,18 @@ export const storage = {
     if (!res.ok) throw await readError(res);
     return path;
   },
+  /** Public files (company logo). Returns the public URL. */
+  async uploadPublic(file: File): Promise<string> {
+    const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const path = `logo/${Date.now()}-${safe}`;
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/branding/${path}`, {
+      method: "POST",
+      headers: await headers({ "Content-Type": file.type || "application/octet-stream", "x-upsert": "false" }),
+      body: file,
+    });
+    if (!res.ok) throw await readError(res);
+    return `${SUPABASE_URL}/storage/v1/object/public/branding/${path}`;
+  },
   async signedUrl(path: string): Promise<string> {
     const res = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/documents/${path}`, {
       method: "POST",

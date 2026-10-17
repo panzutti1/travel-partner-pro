@@ -1,0 +1,21 @@
+# Database acceptance tests
+
+Each file is one `DO` block. It creates test users and data, runs the scenario,
+and finishes by raising an exception that carries the results — so **everything
+is rolled back** and nothing is left in the database. Run them in the Supabase
+SQL editor; the "error" message is the report.
+
+- `acceptance.sql` — Phase 1 workflow: pricing, minimum price, special price requests,
+  finance gate, hotel confirmation, prepaid wallet, credit limits, partial payments,
+  reminders, transfers, supplier payments, cancellations, row-level security (46 checks).
+- `accounting.sql` — Phase 2 ledger: automatic postings, revenue recognition, cancellations
+  with penalties, expenses, refunds, manual journals and reversals, and reconciliation of
+  bank, client and hotel statements to the general ledger (25 checks).
+
+Sequences (booking numbers etc.) still advance during a test run; reset them afterwards:
+
+```sql
+select setval('public.booking_ref_seq',1001,false), setval('public.price_request_ref_seq',101,false),
+ setval('public.payment_ref_seq',5001,false), setval('public.bank_txn_ref_seq',9001,false),
+ setval('public.journal_ref_seq',10001,false), setval('public.expense_ref_seq',3001,false);
+```

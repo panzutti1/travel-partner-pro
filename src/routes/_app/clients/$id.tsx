@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Pencil, Wallet } from "lucide-react";
+import { ArrowLeft, Pencil, Undo2, Wallet } from "lucide-react";
 import { useAuth, TEAM } from "@/lib/auth";
 import { useAction, useRows, useRpcQuery } from "@/lib/data";
 import type { BankAccount, Booking, Client } from "@/lib/types";
@@ -34,6 +34,7 @@ function ClientPage() {
   const { can } = useAuth();
   const [editing, setEditing] = useState(false);
   const [depositing, setDepositing] = useState(false);
+  const [refunding, setRefunding] = useState(false);
   const client = useRows<Client>("clients", "clients", `select=*&id=eq.${id}`);
   const summary = useRpcQuery<Summary[]>("client-balances", "client_account_summary", { _client: id });
   const seeLedger = can("finance_manager", "finance_employee", "sales_manager", "auditor");
@@ -70,6 +71,11 @@ function ClientPage() {
         description={`${c.code} · ${c.client_type === "corporate" ? "Corporate" : "Individual"}${Number(c.credit_limit) > 0 ? ` · ${c.payment_terms_days}-day terms` : ""}`}
         actions={
           <>
+            {can("finance_manager") && Number(s?.prepaid_available ?? 0) > 0 && (
+              <Button variant="outline" onClick={() => setRefunding(true)}>
+                <Undo2 className="size-4" /> Refund
+              </Button>
+            )}
             {can(...TEAM.finance) && (
               <Button variant="outline" onClick={() => setDepositing(true)}>
                 <Wallet className="size-4" /> Record prepaid deposit
@@ -156,6 +162,7 @@ function ClientPage() {
       </div>
       {editing && <ClientDialog open={editing} onOpenChange={setEditing} client={c} />}
       {depositing && <DepositDialog clientId={c.id} clientName={c.name} onClose={() => setDepositing(false)} />}
+      {refunding && <RefundDialog clientId={c.id} clientName={c.name} max={Number(s?.prepaid_available ?? 0)} onClose={() => setRefunding(false)} />}
     </>
   );
 }
@@ -192,6 +199,44 @@ function DepositDialog({ clientId, clientName, onClose }: { clientId: string; cl
         <TextField label="Date received" type="date" value={f.txn_date} onChange={(e) => setF({ ...f, txn_date: e.target.value })} required />
       </div>
       <TextField label="Bank reference" value={f.external_ref} onChange={(e) => setF({ ...f, external_ref: e.target.value })} />
+    </FormDialog>
+  );
+}
+
+function RefundDialog({ clientId, clientName, max, onClose }: { clientId: string; clientName: string; max: number; onClose: () => void }) {
+  const accounts = useRows<BankAccount>("bank", "bank_account_balances", "select=*&is_active=eq.true&order=bank_name");
+  const [key] = useState(newKey);
+  const [f, setF] = useState({ bank_account_id: "", amount: String(max), txn_date: todayISO(), external_ref: "", reason: "" });
+  const save = useAction<{ p: Record<string, unknown> }>("refund_client", {
+    success: "Refund recorded",
+    refresh: ["client-balances", "client-ledger", "bank"],
+    onDone: onClose,
+  });
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`Refund ${clientName}`}
+      description={`Pays back money we hold for the client. Up to ${money(max)} is available.`}
+      submitLabel="Record refund"
+      destructive
+      busy={save.isPending}
+      onSubmit={() => save.mutate({ p: { ...f, client_id: clientId, idempotency_key: key } })}
+    >
+      <SelectField label="Paid from" value={f.bank_account_id} onChange={(e) => setF({ ...f, bank_account_id: e.target.value })} required>
+        <option value="">Choose an account</option>
+        {(accounts.data ?? []).map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.bank_name} — {a.account_name} ({money(a.book_balance, a.currency)})
+          </option>
+        ))}
+      </SelectField>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField label="Amount" type="number" min={0.01} max={max} step="0.01" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} required />
+        <TextField label="Date" type="date" value={f.txn_date} onChange={(e) => setF({ ...f, txn_date: e.target.value })} required />
+      </div>
+      <TextField label="Bank reference" value={f.external_ref} onChange={(e) => setF({ ...f, external_ref: e.target.value })} />
+      <TextField label="Reason" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} required placeholder="e.g. unused prepaid balance at contract end" />
     </FormDialog>
   );
 }

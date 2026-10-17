@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useAuth, TEAM } from "@/lib/auth";
-import { useRows } from "@/lib/data";
+import { useRows, useRpcQuery } from "@/lib/data";
 import type { Booking, ClientBalance, PriceRequest, Rate } from "@/lib/types";
 import { addDays, date, money, todayISO } from "@/lib/format";
 import { NativeSelect, PageHeader, Panel, Stat, StatusPill } from "@/components/app/ui";
@@ -54,6 +54,10 @@ function Dashboard() {
   const payables = useRows<{ payable: number }>("hotel-ledger", "hotel_balances", "select=payable", can("finance_manager", "finance_employee", "auditor"));
   const accounts = useRows<Acct>("bank", "bank_account_balances", "select=book_balance,is_active", seeTreasury);
   const txns = useRows<Txn>("bank", "bank_transactions", `select=direction,amount,txn_type,txn_date&txn_date=gte.${from}`, seeTreasury);
+  const seeLedger = can(...TEAM.accounting);
+  const pl = useRpcQuery<{ account_type: string; amount: number }[]>("journal", "profit_and_loss", { _from: from, _to: today }, seeLedger);
+  const plRevenue = (pl.data ?? []).filter((r) => r.account_type === "revenue").reduce((s, r) => s + Number(r.amount), 0);
+  const plNet = plRevenue - (pl.data ?? []).filter((r) => r.account_type === "expense").reduce((s, r) => s + Number(r.amount), 0);
 
   const all = bookings.data ?? [];
   const me = session?.user.id;
@@ -163,13 +167,15 @@ function Dashboard() {
         <section>
           <h2 className="mb-1 text-base font-semibold">Business · {PERIODS[period].label.toLowerCase()}</h2>
           <p className="mb-3 text-xs text-muted-foreground">
-            Booking figures count bookings approved by finance in the period. Net profit arrives with the accounting module in Phase 2.
+            Booking figures count bookings approved by finance in the period. Revenue and net profit come from the posted ledger.
           </p>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
             <Stat label="Bookings approved" value={approvedInPeriod.length} to="/bookings" />
             <Stat label="Selling value" value={money(sum(approvedInPeriod, "total_sell"))} />
             <Stat label="Hotel cost" value={money(sum(approvedInPeriod, "total_cost"))} />
             <Stat label="Gross profit" value={money(sum(approvedInPeriod, "gross_profit"))} />
+            {seeLedger && <Stat label="Recognised revenue" value={money(plRevenue)} to="/reports" />}
+            {seeLedger && <Stat label="Net profit" value={money(plNet)} to="/reports" tone={plNet < 0 ? "bad" : undefined} />}
             <Stat label="Clients owe us" value={money(recv)} to="/finance" />
             <Stat label="Prepaid money we hold" value={money(prepaidHeld)} to="/clients" />
             {can("finance_manager", "finance_employee", "auditor") && <Stat label="We owe hotels" value={money(payable)} to="/finance" />}

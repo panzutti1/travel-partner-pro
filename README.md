@@ -23,6 +23,25 @@ Each booking keeps three separate statuses: sales/finance approval, customer pay
 - Cancellations reverse the client charge and hotel liability, keeping penalties. Nothing is deleted.
 - Payment reminders go to the salesperson 2 days and 1 day before check-in while a balance is open (hourly `pg_cron` job).
 
+## Accounting (Phase 2)
+
+- Double-entry ledger with a configurable chart of accounts. Every business event posts its own balanced entry
+  automatically: booking approval (receivable / unearned revenue), hotel confirmation (deferred cost / payable),
+  revenue recognition (on confirmation or after check-out — set in Company settings), collections, prepaid deposits
+  (held as a liability, not revenue), hotel payments, transfers (via cash in transit), bank fees, cancellations with
+  penalties, refunds and expenses.
+- Posted entries can't be edited; manual entries are corrected by reversal. Unbalanced entries are refused by the database.
+- Expenses: submit → finance manager approves (enters the P&L) → finance pays from a bank account.
+- Reports: profit & loss, trial balance, general ledger, cash flow, receivables and payables aging — all exportable to CSV.
+- Bank reconciliation: tick movements matched to the bank statement; enter statement balances to see differences.
+
+Have a qualified accountant review the chart of accounts, revenue recognition and tax treatment before going live.
+
+## Selling it to a company
+
+Each customer gets their own installation (own Supabase project). The Owner sets the company name, logo, base currency
+and accounting policy under **Company settings**; the app shows them with "Powered by Valley X".
+
 ## Database
 
 Migrations are in `supabase/migrations` and have been applied to the Supabase project, **except**
@@ -30,7 +49,7 @@ Migrations are in `supabase/migrations` and have been applied to the Supabase pr
 (it was held back because it contains `DELETE`/`REVOKE` statements that need explicit approval).
 Until it runs, the Owner can't change roles from the app, and internal helper functions are callable through the API.
 
-`supabase/tests/acceptance.sql` runs the business scenarios in a single rolled-back block (46 checks, all passing on 17 Oct 2026).
+`supabase/tests` holds the rolled-back acceptance tests: 46 workflow checks and 25 accounting checks, all passing on 17 Oct 2026.
 
 ## First run
 

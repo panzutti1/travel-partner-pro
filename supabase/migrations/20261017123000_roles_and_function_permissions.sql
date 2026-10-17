@@ -29,3 +29,9 @@ grant execute on function
   public.confirm_reservation, public.cancel_booking, public.save_bank_account, public.client_deposit,
   public.bank_transfer, public.pay_supplier, public.client_account_summary
 to authenticated;
+
+-- Phase 2 functions (safe to re-run)
+grant execute on function public.save_settings, public.save_gl_account, public.submit_expense, public.decide_expense,
+  public.pay_expense, public.refund_client, public.save_manual_journal, public.post_journal, public.reverse_journal,
+  public.set_reconciled, public.trial_balance, public.profit_and_loss, public.general_ledger, public.receivables_aging,
+  public.payables_aging, public.cash_flow to authenticated;

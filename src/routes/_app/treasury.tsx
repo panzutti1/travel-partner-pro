@@ -17,6 +17,7 @@ export const Route = createFileRoute("/_app/treasury")({
 
 type Txn = {
   id: string;
+  is_reconciled: boolean;
   ref: string;
   bank_account_id: string;
   direction: "in" | "out";
@@ -40,8 +41,13 @@ function TreasuryPage() {
     "select=*,booking:bookings(id,ref),client:clients(name),hotel:hotels(name)&order=txn_date.desc,created_at.desc&limit=300",
   );
   const [acct, setAcct] = useState("all");
+  const [onlyOpen, setOnlyOpen] = useState(false);
+  const reconcile = useAction<{ _ids: string[]; _value: boolean }>("set_reconciled", { refresh: ["bank"] });
   const [dialog, setDialog] = useState<null | "account" | "transfer" | "supplier" | { statement: BankAccount }>(null);
-  const shown = useMemo(() => (txns.data ?? []).filter((t) => acct === "all" || t.bank_account_id === acct), [txns.data, acct]);
+  const shown = useMemo(
+    () => (txns.data ?? []).filter((t) => (acct === "all" || t.bank_account_id === acct) && (!onlyOpen || !t.is_reconciled)),
+    [txns.data, acct, onlyOpen],
+  );
   const acctName = useMemo(() => new Map((accounts.data ?? []).map((a) => [a.id, a.bank_name])), [accounts.data]);
   const total = (accounts.data ?? []).filter((a) => a.is_active).reduce((s, a) => s + Number(a.book_balance), 0);
   const month = todayISO().slice(0, 7);
@@ -104,6 +110,11 @@ function TreasuryPage() {
                   "No bank statement balance entered"
                 )}
               </div>
+              {(a as BankAccount & { unreconciled_count?: number }).unreconciled_count ? (
+                <div className="mt-1 text-xs text-[oklch(0.45_0.11_65)]">
+                  {(a as BankAccount & { unreconciled_count?: number }).unreconciled_count} movements not yet matched to the statement
+                </div>
+              ) : null}
               {can("finance_manager") && (
                 <button type="button" className="mt-2 text-xs text-primary hover:underline" onClick={() => setDialog({ statement: a })}>
                   Enter statement balance
@@ -123,14 +134,20 @@ function TreasuryPage() {
         rows={shown}
         search={(t) => `${t.ref} ${t.description} ${t.external_ref} ${t.client?.name ?? ""} ${t.hotel?.name ?? ""} ${t.booking?.ref ?? ""}`}
         toolbar={
-          <NativeSelect value={acct} onChange={(e) => setAcct(e.target.value)} className="w-auto" aria-label="Account">
-            <option value="all">All accounts</option>
-            {(accounts.data ?? []).map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.bank_name} — {a.account_name}
-              </option>
-            ))}
-          </NativeSelect>
+          <>
+            <NativeSelect value={acct} onChange={(e) => setAcct(e.target.value)} className="w-auto" aria-label="Account">
+              <option value="all">All accounts</option>
+              {(accounts.data ?? []).map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.bank_name} — {a.account_name}
+                </option>
+              ))}
+            </NativeSelect>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} className="size-4 accent-[var(--color-primary)]" />
+              Only movements not matched to the bank statement
+            </label>
+          </>
         }
         columns={[
           { key: "date", header: "Date", cell: (t) => date(t.txn_date), sortValue: (t) => t.txn_date },
@@ -159,6 +176,27 @@ function TreasuryPage() {
             cell: (t) => (t.direction === "in" ? <span className="text-good">{money(t.amount)}</span> : ""),
           },
           { key: "out", header: "Out", align: "right", cell: (t) => (t.direction === "out" ? money(t.amount) : "") },
+          {
+            key: "rec",
+            header: "On statement",
+            cell: (t) =>
+              canAct ? (
+                <label className="flex items-center gap-1.5 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={t.is_reconciled}
+                    onChange={(e) => reconcile.mutate({ _ids: [t.id], _value: e.target.checked })}
+                    className="size-4 accent-[var(--color-primary)]"
+                    aria-label={`Matched to bank statement: ${t.ref}`}
+                  />
+                  {t.is_reconciled ? "Matched" : ""}
+                </label>
+              ) : t.is_reconciled ? (
+                "Matched"
+              ) : (
+                ""
+              ),
+          },
         ]}
         empty={<p className="rounded-md border border-dashed py-10 text-center text-sm text-muted-foreground">No movements yet.</p>}
       />

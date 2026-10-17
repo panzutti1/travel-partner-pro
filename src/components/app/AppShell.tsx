@@ -10,8 +10,12 @@ import {
   Landmark,
   LayoutDashboard,
   LogOut,
+  BookOpenCheck,
+  ChartColumn,
   Menu,
   MessageSquareQuote,
+  ReceiptText,
+  Settings,
   Tags,
   Users,
   UserCog,
@@ -20,7 +24,8 @@ import { cn } from "@/lib/utils";
 import { useAuth, TEAM, ROLE_LABELS, type Role } from "@/lib/auth";
 import { select, update } from "@/lib/sb";
 import { dateTime } from "@/lib/format";
-import { Logo } from "@/components/brand/Logo";
+import { Logo, LogoMark } from "@/components/brand/Logo";
+import { useSettings } from "@/lib/settings";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -48,8 +53,19 @@ const NAV: { group: string; items: NavItem[] }[] = [
     ],
   },
   {
+    group: "Finance",
+    items: [
+      { to: "/expenses", label: "Expenses", icon: ReceiptText },
+      { to: "/accounting", label: "Accounting", icon: BookOpenCheck, roles: TEAM.accounting },
+      { to: "/reports", label: "Reports", icon: ChartColumn, roles: TEAM.accounting },
+    ],
+  },
+  {
     group: "Admin",
-    items: [{ to: "/users", label: "Users & roles", icon: UserCog, roles: ["owner"] }],
+    items: [
+      { to: "/users", label: "Users & roles", icon: UserCog, roles: ["owner"] },
+      { to: "/settings", label: "Company settings", icon: Settings, roles: ["owner"] },
+    ],
   },
 ];
 
@@ -187,11 +203,32 @@ function UserBlock() {
   );
 }
 
+/** The buying company's name and logo, with the product mark underneath. */
+function CompanyBrand() {
+  const { data: s } = useSettings();
+  if (!s || (s.company_name === "Valley X" && !s.logo_url)) return <Logo tone="light" />;
+  return (
+    <div>
+      <div className="flex items-center gap-3">
+        {s.logo_url ? (
+          <img src={s.logo_url} alt="" className="size-9 shrink-0 rounded-md bg-white object-contain p-0.5" />
+        ) : (
+          <LogoMark size={36} />
+        )}
+        <div className="min-w-0 truncate text-[1.05rem] font-semibold text-white">{s.company_name}</div>
+      </div>
+      <div className="mt-2 flex items-center gap-1.5 text-[0.7rem] text-white/50">
+        <LogoMark size={14} /> Powered by Valley X
+      </div>
+    </div>
+  );
+}
+
 function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col bg-sidebar">
       <div className="px-5 py-5">
-        <Logo tone="light" />
+        <CompanyBrand />
       </div>
       <div className="flex-1 overflow-y-auto pb-6">
         <NavLinks onNavigate={onNavigate} />

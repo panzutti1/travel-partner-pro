@@ -18,7 +18,7 @@ const GROUPS: { label: string; roles: Role[] }[] = [
   { label: "Management", roles: ["owner", "auditor"] },
   { label: "Pricing", roles: ["pricing_manager", "pricing_employee"] },
   { label: "Sales", roles: ["sales_manager", "sales_employee"] },
-  { label: "Finance", roles: ["finance_manager", "finance_employee"] },
+  { label: "Finance", roles: ["finance_manager", "finance_employee", "accountant"] },
   { label: "Reservations", roles: ["reservation_manager", "reservation_employee"] },
 ];
 

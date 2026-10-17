@@ -9,6 +9,7 @@ export type Role =
   | "sales_employee"
   | "finance_manager"
   | "finance_employee"
+  | "accountant"
   | "reservation_manager"
   | "reservation_employee"
   | "auditor";
@@ -21,6 +22,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   sales_employee: "Sales",
   finance_manager: "Finance manager",
   finance_employee: "Finance",
+  accountant: "Accountant",
   reservation_manager: "Reservations manager",
   reservation_employee: "Reservations",
   auditor: "Auditor (read only)",
@@ -124,7 +126,10 @@ export const TEAM = {
     "reservation_manager",
     "reservation_employee",
     "pricing_manager",
+    "accountant",
     "auditor",
   ] as Role[],
-  treasury: ["finance_manager", "finance_employee", "auditor"] as Role[],
+  treasury: ["finance_manager", "finance_employee", "accountant", "auditor"] as Role[],
+  accounting: ["finance_manager", "finance_employee", "accountant", "auditor"] as Role[],
+  bookkeeping: ["finance_manager", "accountant"] as Role[],
 };

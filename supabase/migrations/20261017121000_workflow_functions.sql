@@ -98,19 +98,6 @@ begin
 end $$;
 
 -- ───────────────────────── Users & roles (owner)
-create or replace function public.set_user_roles(_user uuid, _roles public.app_role[])
-returns void language plpgsql security definer set search_path = public as $$
-begin
-  perform public._require(array['owner']::public.app_role[]);
-  if _user = auth.uid() and not ('owner' = any(_roles)) then
-    raise exception 'You cannot remove your own Owner role';
-  end if;
-  delete from public.user_roles where user_id = _user and role <> all(_roles);
-  insert into public.user_roles (user_id, role) select _user, r from unnest(_roles) r
-    on conflict (user_id, role) do nothing;
-  perform public._audit('roles_changed', 'profile', _user, jsonb_build_object('roles', _roles));
-end $$;
-
 create or replace function public.set_user_active(_user uuid, _active boolean)
 returns void language plpgsql security definer set search_path = public as $$
 begin
@@ -945,15 +932,3 @@ begin
   return jsonb_build_object('reminders_sent', sent, 'rates_expired', expired);
 end $$;
 
--- ───────────────────────── Permissions on functions
-revoke execute on all functions in schema public from public, anon;
-grant execute on function
-  public.has_role, public.has_any_role, public.is_staff, public.list_receiving_accounts, public.booking_money,
-  public.set_user_roles, public.set_user_active, public.save_hotel, public.save_rate, public.submit_rate, public.approve_rate,
-  public.archive_rate, public.return_rate_to_draft, public.find_rates, public.create_price_request,
-  public.update_price_request_status, public.respond_price_request, public.save_client, public.save_booking,
-  public.submit_booking, public.decide_price_exception, public.approve_credit_override, public.booking_credit_check,
-  public.finance_review, public.record_payment, public.verify_payment, public.reservation_action,
-  public.confirm_reservation, public.cancel_booking, public.save_bank_account, public.client_deposit,
-  public.bank_transfer, public.pay_supplier
-to authenticated;

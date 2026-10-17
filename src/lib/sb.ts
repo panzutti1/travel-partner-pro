@@ -167,11 +167,12 @@ export const auth = {
   },
 };
 
-async function headers(extra?: Record<string, string>) {
+async function headers(extra?: Record<string, string>): Promise<Record<string, string>> {
   const t = await auth.token();
+  // New publishable keys (sb_publishable_…) are not JWTs, so they never go in Authorization.
   return {
     apikey: SUPABASE_KEY,
-    Authorization: `Bearer ${t ?? SUPABASE_KEY}`,
+    ...(t ? { Authorization: `Bearer ${t}` } : {}),
     ...extra,
   };
 }

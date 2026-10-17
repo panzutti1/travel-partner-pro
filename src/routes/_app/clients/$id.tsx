@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Pencil, Undo2, Wallet } from "lucide-react";
+import { ArrowLeft, Pencil, Printer, Undo2, Wallet } from "lucide-react";
 import { useAuth, TEAM } from "@/lib/auth";
 import { useAction, useRows, useRpcQuery } from "@/lib/data";
 import type { BankAccount, Booking, Client } from "@/lib/types";
@@ -49,6 +49,12 @@ function ClientPage() {
     "bookings",
     `select=id,ref,check_in,check_out,total_sell,sales_status,payment_status,reservation_status,hotel:hotels(name)&client_id=eq.${id}&order=check_in.desc`,
   );
+  const docs = useRows<{ id: string; kind: string; number: string; issue_date: string; amount: number; booking: { ref: string } | null }>(
+    "documents",
+    "customer_documents",
+    `select=id,kind,number,issue_date,amount,booking:bookings(ref)&client_id=eq.${id}&order=created_at.desc&limit=50`,
+    seeLedger,
+  );
   const c = client.data?.[0];
   const s = summary.data?.[0];
   if (client.isLoading) return <Loading />;
@@ -71,6 +77,13 @@ function ClientPage() {
         description={`${c.code} · ${c.client_type === "corporate" ? "Corporate" : "Individual"}${Number(c.credit_limit) > 0 ? ` · ${c.payment_terms_days}-day terms` : ""}`}
         actions={
           <>
+            {seeLedger && (
+              <Button variant="outline" asChild>
+                <Link to="/print/statement/$id" params={{ id: c.id }}>
+                  <Printer className="size-4" /> Statement
+                </Link>
+              </Button>
+            )}
             {can("finance_manager") && Number(s?.prepaid_available ?? 0) > 0 && (
               <Button variant="outline" onClick={() => setRefunding(true)}>
                 <Undo2 className="size-4" /> Refund
@@ -126,6 +139,21 @@ function ClientPage() {
                   { key: "bal", header: "Balance", align: "right", cell: (r) => money(r.running) },
                 ]}
                 empty={<p className="py-6 text-center text-sm text-muted-foreground">No account activity yet.</p>}
+              />
+            </Panel>
+          )}
+          {seeLedger && (docs.data ?? []).length > 0 && (
+            <Panel title="Invoices and credit notes" bodyClassName="p-4">
+              <DataTable
+                rows={docs.data ?? []}
+                href={(d) => `/print/document/${d.id}`}
+                columns={[
+                  { key: "no", header: "Number", cell: (d) => d.number },
+                  { key: "kind", header: "Type", cell: (d) => (d.kind === "invoice" ? "Invoice" : "Credit note") },
+                  { key: "date", header: "Date", cell: (d) => date(d.issue_date) },
+                  { key: "bk", header: "Booking", cell: (d) => d.booking?.ref ?? "—" },
+                  { key: "amt", header: "Amount", align: "right", cell: (d) => (d.kind === "invoice" ? money(d.amount) : `− ${money(d.amount)}`) },
+                ]}
               />
             </Panel>
           )}

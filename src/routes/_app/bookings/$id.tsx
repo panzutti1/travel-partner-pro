@@ -1,13 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, FileText, Pencil, Send, Upload } from "lucide-react";
+import { ArrowLeft, CalendarClock, FileText, Pencil, Printer, Send, Ticket, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth, TEAM } from "@/lib/auth";
 import { useAction, useRows, useRpcQuery } from "@/lib/data";
 import { newKey, rpc, storage } from "@/lib/sb";
-import type { Booking } from "@/lib/types";
-import { date, dateTime, humanize, money, PRICING_UNIT, todayISO } from "@/lib/format";
+import type { Booking, Rate } from "@/lib/types";
+import { date, dateTime, humanize, money, nightsBetween, PRICING_UNIT, todayISO, unitsFor } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Dl, Empty, ErrorBox, Field, Loading, PageHeader, Panel, SelectField, StatusPill, TextField } from "@/components/app/ui";
@@ -45,6 +45,23 @@ type Payment = {
   bank?: { bank_name: string; account_name: string } | null;
   recorder?: { full_name: string } | null;
 };
+type Doc = { id: string; kind: "invoice" | "credit_note"; number: string; issue_date: string; amount: number; description: string };
+type ChangeRequest = {
+  id: string;
+  reason: string;
+  status: "pending" | "approved" | "rejected";
+  old_check_in: string;
+  old_check_out: string;
+  old_total_sell: number;
+  old_total_cost: number;
+  new_check_in: string;
+  new_check_out: string;
+  new_total_sell: number;
+  new_total_cost: number;
+  decision_note: string | null;
+  created_at: string;
+  requester?: { full_name: string } | null;
+};
 type Event = { id: number; action: string; comment: string; created_at: string; actor?: { full_name: string } | null };
 type Credit = { client_balance: number; prepaid_available: number; credit_limit: number; credit_in_use: number; credit_after: number; prepaid_ok: boolean; credit_ok: boolean };
 
@@ -66,6 +83,9 @@ const EVENT_LABEL: Record<string, string> = {
   reservation_unavailable: "Hotel unavailable",
   reservation_alternative_required: "Alternative required",
   hotel_confirmed: "Hotel confirmed",
+  date_change_requested: "Date change requested",
+  date_change_approved: "Date change approved by finance",
+  date_change_rejected: "Date change rejected by finance",
   cancelled: "Booking cancelled",
 };
 
@@ -93,6 +113,12 @@ function BookingPage() {
     `select=*,bank:bank_accounts(bank_name,account_name),recorder:profiles!payments_recorded_by_fkey(full_name)&booking_id=eq.${id}&order=created_at`,
   );
   const events = useRows<Event>("bookings", "booking_events", `select=*,actor:profiles(full_name)&booking_id=eq.${id}&order=created_at.desc`);
+  const docs = useRows<Doc>("bookings", "customer_documents", `select=id,kind,number,issue_date,amount,description&booking_id=eq.${id}&order=created_at`);
+  const changes = useRows<ChangeRequest>(
+    "bookings",
+    "booking_change_requests",
+    `select=*,requester:profiles!booking_change_requests_requested_by_fkey(full_name)&booking_id=eq.${id}&order=created_at.desc`,
+  );
   const b = q.data?.[0];
   const creditCheck = useQuery({
     queryKey: ["bookings", "credit", id, b?.updated_at],
@@ -100,7 +126,7 @@ function BookingPage() {
     enabled: !!b && can(...TEAM.finance, ...TEAM.sales),
   });
 
-  const [dialog, setDialog] = useState<null | "return" | "reject" | "cancel" | "pay" | "confirm" | "unavailable" | "alternative" | "exception-decline" | "override">(null);
+  const [dialog, setDialog] = useState<null | "return" | "reject" | "cancel" | "pay" | "confirm" | "unavailable" | "alternative" | "exception-decline" | "override" | "change" | "change-reject">(null);
   const [rejecting, setRejecting] = useState<Payment | null>(null);
 
   const refresh = ["bookings", "rates", "client-balances", "bank"];
@@ -131,6 +157,12 @@ function BookingPage() {
     onDone: () => setDialog(null),
   });
 
+  const decideChange = useAction<{ _request: string; _approve: boolean; _note: string | null }>("decide_date_change", {
+    success: "Date change decided",
+    refresh: [...refresh, "documents"],
+    onDone: () => setDialog(null),
+  });
+
   if (q.isLoading) return <Loading />;
   if (q.error) return <ErrorBox error={q.error} />;
   if (!b) return <ErrorBox error={new Error("Booking not found, or it belongs to another salesperson.")} />;
@@ -145,6 +177,8 @@ function BookingPage() {
   const canCancel = !closed && (can("sales_manager", "finance_manager") || (mine && editableBySales));
   const canPay = !closed && (mine || can("sales_manager", ...TEAM.finance)) && (money_?.outstanding ?? 0) - (money_?.pending_paid ?? 0) > 0;
   const cc = creditCheck.data;
+  const pendingChange = changes.data?.find((c) => c.status === "pending");
+  const canRequestChange = b.sales_status === "approved" && !pendingChange && (mine || can(...TEAM.salesManager));
 
   return (
     <>
@@ -167,6 +201,18 @@ function BookingPage() {
                   <Send className="size-4" /> Send to finance
                 </Button>
               </>
+            )}
+            {b.reservation_status === "confirmed" && (
+              <Button variant="outline" asChild>
+                <Link to="/print/voucher/$id" params={{ id: b.id }}>
+                  <Ticket className="size-4" /> Hotel voucher
+                </Link>
+              </Button>
+            )}
+            {canRequestChange && (
+              <Button variant="outline" onClick={() => setDialog("change")}>
+                <CalendarClock className="size-4" /> Change dates
+              </Button>
             )}
             {canPay && (
               <Button variant="outline" onClick={() => setDialog("pay")}>
@@ -286,6 +332,36 @@ function BookingPage() {
             )}
           </Banner>
         )}
+        {pendingChange && (
+          <Banner tone="warn" title={`Date change waiting for finance · requested by ${pendingChange.requester?.full_name || "sales"}`}>
+            <p className="tabular">
+              {date(pendingChange.old_check_in)} – {date(pendingChange.old_check_out)} → <strong>{date(pendingChange.new_check_in)} – {date(pendingChange.new_check_out)}</strong>
+            </p>
+            <p className="tabular">
+              Total {money(pendingChange.old_total_sell, b.currency)} → <strong>{money(pendingChange.new_total_sell, b.currency)}</strong> (
+              {Number(pendingChange.new_total_sell) >= Number(pendingChange.old_total_sell) ? "+" : "−"}
+              {money(Math.abs(Number(pendingChange.new_total_sell) - Number(pendingChange.old_total_sell)), b.currency)}) · hotel cost{" "}
+              {money(pendingChange.old_total_cost, b.currency)} → {money(pendingChange.new_total_cost, b.currency)}
+            </p>
+            <p>Reason: {pendingChange.reason}</p>
+            {can(...TEAM.finance) && (
+              <>
+                <p className="mt-1 text-xs">
+                  Approving updates the booking, issues an invoice or credit note for the difference
+                  {b.reservation_status === "confirmed" ? " and sends it back to reservations to reconfirm with the hotel" : ""}.
+                </p>
+                <div className="mt-2 flex gap-2">
+                  <Button size="sm" onClick={() => decideChange.mutate({ _request: pendingChange.id, _approve: true, _note: null })} disabled={decideChange.isPending}>
+                    Approve change
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setDialog("change-reject")}>
+                    Reject
+                  </Button>
+                </div>
+              </>
+            )}
+          </Banner>
+        )}
         {b.sales_status === "cancelled" && (
           <Banner tone="bad" title="Cancelled">
             {b.cancel_reason} · {dateTime(b.cancelled_at)}
@@ -347,6 +423,13 @@ function BookingPage() {
                         </td>
                         <td className="px-3 py-2">
                           <div className="flex justify-end gap-1.5">
+                            {p.status === "verified" && (
+                              <Button size="sm" variant="ghost" asChild aria-label="Print receipt">
+                                <Link to="/print/receipt/$id" params={{ id: p.id }}>
+                                  <Printer className="size-4" />
+                                </Link>
+                              </Button>
+                            )}
                             {p.receipt_path && (
                               <Button size="sm" variant="ghost" onClick={() => openDoc(p.receipt_path!)} aria-label="Open receipt">
                                 <FileText className="size-4" />
@@ -405,6 +488,26 @@ function BookingPage() {
             </dl>
             <p className="mt-3 text-xs text-muted-foreground">These prices were frozen when the booking was saved. Later rate changes don't affect them.</p>
           </Panel>
+          {(docs.data ?? []).length > 0 && (
+            <Panel title="Invoices and credit notes">
+              <ul className="space-y-2 text-sm">
+                {(docs.data ?? []).map((d) => (
+                  <li key={d.id} className="flex items-center justify-between gap-3">
+                    <Link to="/print/document/$id" params={{ id: d.id }} className="text-primary hover:underline">
+                      {d.number}
+                      <span className="block text-xs text-muted-foreground">
+                        {d.kind === "invoice" ? "Invoice" : "Credit note"} · {date(d.issue_date)}
+                      </span>
+                    </Link>
+                    <span className="tabular">
+                      {d.kind === "credit_note" && "− "}
+                      {money(d.amount, b.currency)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
           <Panel title="Stay">
             <Dl
               items={[
@@ -469,6 +572,16 @@ function BookingPage() {
           onSubmit={(c) => verify.mutate({ _payment: rejecting.id, _verify: false, _reason: c })}
         />
       )}
+      {dialog === "change-reject" && pendingChange && (
+        <ReasonDialog
+          title="Reject the date change"
+          submitLabel="Reject change"
+          busy={decideChange.isPending}
+          onClose={() => setDialog(null)}
+          onSubmit={(c) => decideChange.mutate({ _request: pendingChange.id, _approve: false, _note: c })}
+        />
+      )}
+      {dialog === "change" && <DateChangeDialog booking={b} onClose={() => setDialog(null)} />}
       {dialog === "confirm" && <ConfirmDialog booking={b} onClose={() => setDialog(null)} />}
       {dialog === "cancel" && <CancelDialog booking={b} onClose={() => setDialog(null)} />}
       {dialog === "pay" && <PaymentDialog booking={b} maxAmount={(money_?.outstanding ?? 0) - (money_?.pending_paid ?? 0)} onClose={() => setDialog(null)} />}
@@ -689,6 +802,83 @@ function PaymentDialog({ booking, maxAmount, onClose }: { booking: Booking; maxA
           <span className="truncate">{file ? file.name : "Choose a file"}</span>
           <input type="file" accept="image/*,application/pdf" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </label>
+      </Field>
+    </FormDialog>
+  );
+}
+
+function DateChangeDialog({ booking, onClose }: { booking: Booking; onClose: () => void }) {
+  const [f, setF] = useState({ check_in: booking.check_in, check_out: booking.check_out, rate_id: booking.rate_id, unit_sell_price: String(booking.unit_sell_price), reason: "" });
+  const valid = f.check_in && f.check_out && f.check_out > f.check_in;
+  const rates = useQuery({
+    queryKey: ["rates", "find", booking.hotel_id, f.check_in, f.check_out],
+    queryFn: () => rpc<Rate[]>("find_rates", { _hotel: booking.hotel_id, _check_in: f.check_in, _check_out: f.check_out }),
+    enabled: !!valid,
+  });
+  const list = rates.data ?? [];
+  const rate = list.find((r) => r.id === f.rate_id) ?? null;
+  const nights = nightsBetween(f.check_in, f.check_out);
+  const units = rate ? unitsFor(rate.pricing_unit, booking.rooms, booking.adults, booking.children, nights) : 0;
+  const total = Number(f.unit_sell_price || 0) * units - Number(booking.discount);
+  const diff = total - Number(booking.total_sell);
+  const belowMin = rate ? Number(f.unit_sell_price || 0) * units < Number(rate.min_sell_price) * units : false;
+  const save = useAction<{ _booking: string; p: Record<string, unknown> }>("request_date_change", {
+    success: "Date change sent to finance for approval",
+    refresh: ["bookings"],
+    onDone: onClose,
+  });
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`Change the dates of ${booking.ref}`}
+      description="Finance approved this booking, so a date change needs their approval too. Nothing changes until they approve."
+      submitLabel="Send to finance"
+      busy={save.isPending}
+      onSubmit={() => save.mutate({ _booking: booking.id, p: { ...f, rate_id: rate?.id ?? "" } })}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField label="New check-in" type="date" min={todayISO()} value={f.check_in} onChange={(e) => setF({ ...f, check_in: e.target.value })} required />
+        <TextField label="New check-out" type="date" min={f.check_in} value={f.check_out} onChange={(e) => setF({ ...f, check_out: e.target.value })} required />
+      </div>
+      <SelectField label="Rate for the new dates" value={rate?.id ?? ""} onChange={(e) => setF({ ...f, rate_id: e.target.value })} required>
+        <option value="">{rates.isLoading ? "Looking for rates…" : list.length ? "Choose a rate" : "No active rate covers these dates"}</option>
+        {list.map((r) => (
+          <option key={r.id} value={r.id}>
+            {r.room_type} · {r.meal_plan} · min {money(r.min_sell_price, r.currency)} {PRICING_UNIT[r.pricing_unit]}
+          </option>
+        ))}
+      </SelectField>
+      {valid && !rates.isLoading && list.length === 0 && (
+        <p className="text-xs text-bad">No active rate covers these dates. Send pricing a special price request for them first.</p>
+      )}
+      <TextField
+        label={`Selling price ${rate ? PRICING_UNIT[rate.pricing_unit] : ""}`}
+        type="number"
+        min={0}
+        step="0.01"
+        value={f.unit_sell_price}
+        onChange={(e) => setF({ ...f, unit_sell_price: e.target.value })}
+        required
+      />
+      {rate && (
+        <div className="tabular rounded-md bg-muted/60 p-3 text-sm">
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">{nights} nights · {units} units</span>
+            <span>New total {money(total, booking.currency)}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Was {money(booking.total_sell, booking.currency)}</span>
+            <span className={diff < 0 ? "text-good" : ""}>
+              {diff >= 0 ? "Client pays " : "Client credited "}
+              {money(Math.abs(diff), booking.currency)}
+            </span>
+          </div>
+          {belowMin && <p className="mt-1 text-bad">Below the minimum of {money(rate.min_sell_price, rate.currency)} per unit.</p>}
+        </div>
+      )}
+      <Field label="Reason">
+        <Textarea rows={2} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} required placeholder="e.g. guest extends by one night" />
       </Field>
     </FormDialog>
   );

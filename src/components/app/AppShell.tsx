@@ -7,6 +7,8 @@ import {
   BedDouble,
   Building2,
   ClipboardList,
+  FileSpreadsheet,
+  Hotel,
   Landmark,
   LayoutDashboard,
   LogOut,
@@ -55,6 +57,8 @@ const NAV: { group: string; items: NavItem[] }[] = [
   {
     group: "Finance",
     items: [
+      { to: "/invoices", label: "Invoices", icon: FileSpreadsheet, roles: [...TEAM.accounting, "sales_manager"] },
+      { to: "/supplier-invoices", label: "Hotel invoices", icon: Hotel, roles: [...TEAM.accounting, "reservation_manager"] },
       { to: "/expenses", label: "Expenses", icon: ReceiptText },
       { to: "/accounting", label: "Accounting", icon: BookOpenCheck, roles: TEAM.accounting },
       { to: "/reports", label: "Reports", icon: ChartColumn, roles: TEAM.accounting },

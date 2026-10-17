@@ -159,3 +159,19 @@
     outline-offset: 2px;
   }
 }
+
+/* Printable documents: A4 with the margins handled by the page box */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 16mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

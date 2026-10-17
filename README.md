@@ -35,6 +35,19 @@ Each booking keeps three separate statuses: sales/finance approval, customer pay
 - Reports: profit & loss, trial balance, general ledger, cash flow, receivables and payables aging — all exportable to CSV.
 - Bank reconciliation: tick movements matched to the bank statement; enter statement balances to see differences.
 
+## Documents, changes and hotel invoices
+
+- **Invoices and credit notes** are issued automatically and numbered in sequence (`INV-2026-00001`, `CN-2026-00001`):
+  an invoice when finance approves a booking, a supplementary invoice or credit note when a date change moves the price,
+  a credit note when a booking is cancelled (keeping any penalty). Each document freezes the stay details it was issued with.
+- **Printable documents** (Print → Save as PDF) with the company's logo and details: invoice / credit note, payment receipt
+  (only verified payments count), hotel voucher for the guest (once the hotel confirms), and the client's statement of account.
+- **Date changes after approval**: sales requests new dates; the price is recalculated from a rate covering them (the minimum
+  still applies). Finance approves it, the receivable, hotel cost, revenue and documents adjust automatically, and a confirmed
+  booking goes back to reservations to reconfirm with the hotel.
+- **Hotel invoices**: record each hotel invoice against the confirmed bookings it covers. Matching invoices close; a
+  difference waits for a finance manager to accept it (posted to cost and payables) or dispute it.
+
 Have a qualified accountant review the chart of accounts, revenue recognition and tax treatment before going live.
 
 ## Selling it to a company
@@ -44,11 +57,14 @@ and accounting policy under **Company settings**; the app shows them with "Power
 
 ## Database
 
-All migrations in `supabase/migrations` are applied to the Supabase project. For a new customer installation, run them
-in order; `20261017123000_roles_and_function_permissions.sql` contains `DELETE`/`REVOKE`, so the Supabase SQL editor asks
-for confirmation (it only locks internal helper functions away from the API and re-grants what the app uses).
+All migrations in `supabase/migrations` are applied to the Supabase project except
+`20261017142000_lock_new_functions.sql`, which must be run in the Supabase SQL editor. For a new customer installation, run them
+all in order. `20261017123000_roles_and_function_permissions.sql` and `20261017142000_lock_new_functions.sql` contain
+`DELETE`/`REVOKE`, so the SQL editor asks for confirmation (they only lock functions away from anonymous visitors and
+re-grant what the app uses).
 
-`supabase/tests` holds the rolled-back acceptance tests: 46 workflow checks and 25 accounting checks, all passing on 17 Oct 2026.
+`supabase/tests` holds the rolled-back acceptance tests: 46 workflow checks, 25 accounting checks and 27 checks for
+documents, date changes and hotel invoices, all passing on 17 Oct 2026.
 
 ## First run
 

@@ -11,11 +11,14 @@ SQL editor; the "error" message is the report.
 - `accounting.sql` — Phase 2 ledger: automatic postings, revenue recognition, cancellations
   with penalties, expenses, refunds, manual journals and reversals, and reconciliation of
   bank, client and hotel statements to the general ledger (25 checks).
+- `documents_changes.sql` — invoices and credit notes, date changes after approval (repricing,
+  reconfirmation, ledger adjustments), hotel invoices with variance approval (27 checks).
 
 Sequences (booking numbers etc.) still advance during a test run; reset them afterwards:
 
 ```sql
 select setval('public.booking_ref_seq',1001,false), setval('public.price_request_ref_seq',101,false),
  setval('public.payment_ref_seq',5001,false), setval('public.bank_txn_ref_seq',9001,false),
- setval('public.journal_ref_seq',10001,false), setval('public.expense_ref_seq',3001,false);
+ setval('public.journal_ref_seq',10001,false), setval('public.expense_ref_seq',3001,false),
+ setval('public.invoice_seq',1,false), setval('public.credit_note_seq',1,false);
 ```

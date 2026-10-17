@@ -155,6 +155,12 @@ const STATUS_TONE: Record<string, keyof typeof TONE> = {
   more_info_required: "warn",
   price_provided: "info",
   converted: "good",
+  // hotel invoices and date changes
+  matched: "good",
+  variance: "warn",
+  variance_accepted: "good",
+  disputed: "bad",
+  pending: "warn",
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -168,6 +174,8 @@ const STATUS_LABEL: Record<string, string> = {
   not_started: "Not started",
   more_info_required: "More info needed",
   converted: "Converted to booking",
+  variance: "Differs from bookings",
+  variance_accepted: "Difference accepted",
 };
 
 export function StatusPill({ status, className }: { status: string; className?: string }) {

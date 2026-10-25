@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_app/dashboard")({
 type Txn = { direction: "in" | "out"; amount: number; txn_type: string; txn_date: string };
 type Acct = { book_balance: number; is_active: boolean };
 
-const PERIODS: Record<string, { label: string; from: () => string }> = {
+const PERIODS = {
   month: { label: "This month", from: () => `${todayISO().slice(0, 7)}-01` },
   d30: { label: "Last 30 days", from: () => addDays(todayISO(), -30) },
   quarter: {
@@ -26,11 +26,11 @@ const PERIODS: Record<string, { label: string; from: () => string }> = {
     },
   },
   year: { label: "This year", from: () => `${todayISO().slice(0, 4)}-01-01` },
-};
+} satisfies Record<string, { label: string; from: () => string }>;
 
 function Dashboard() {
   const { can, profile, session } = useAuth();
-  const [period, setPeriod] = useState("month");
+  const [period, setPeriod] = useState<keyof typeof PERIODS>("month");
   const from = PERIODS[period].from();
   const today = todayISO();
   const isMgmt = can("finance_manager", "sales_manager", "auditor");
@@ -121,7 +121,10 @@ function Dashboard() {
         description="What needs your attention, then how the business is doing."
         actions={
           isMgmt && (
-            <NativeSelect value={period} onChange={(e) => setPeriod(e.target.value)} className="w-auto" aria-label="Period">
+            <NativeSelect value={period} onChange={(e) => {
+              const next = e.target.value;
+              if (next === "month" || next === "d30" || next === "quarter" || next === "year") setPeriod(next);
+            }} className="w-auto" aria-label="Period">
               {Object.entries(PERIODS).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v.label}

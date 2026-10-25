@@ -8,8 +8,8 @@ type Search = { from?: string; to?: string };
 export const Route = createFileRoute("/print/statement/$id")({
   head: () => ({ meta: [{ title: "Statement of account — Valley X" }] }),
   validateSearch: (s: Record<string, unknown>): Search => ({
-    from: typeof s.from === "string" ? s.from : undefined,
-    to: typeof s.to === "string" ? s.to : undefined,
+    ...(typeof s['from'] === "string" ? { from: s['from'] } : {}),
+    ...(typeof s['to'] === "string" ? { to: s['to'] } : {}),
   }),
   component: StatementPrint,
 });

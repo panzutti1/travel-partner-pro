@@ -15,3 +15,4 @@
 - Store roles/grants separately from profiles; keep privileged database helpers in `access_private` behind public invoker wrappers to prevent public API exposure.
 - Preserve legacy modules and records but deny legacy data/function access until their approved phase restores safe projections and permissions; old roles never authorize the new workspace.
 - Load the admin client only within an authenticated, permission-checked server handler; secrets must not enter browser code or audit records.
+- Explicitly appointed CEO access uses audited role assignments and concrete grants; the database approval exception is scoped to the verified account UUID plus both leadership roles, never to a browser value or email-only match, to prevent unintended elevation.

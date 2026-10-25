@@ -1,0 +1,13 @@
+CREATE SCHEMA IF NOT EXISTS access_private; REVOKE ALL ON SCHEMA access_private FROM PUBLIC,anon; GRANT USAGE ON SCHEMA access_private TO authenticated,service_role;
+ALTER FUNCTION public.access_can(text) SET SCHEMA access_private;
+ALTER FUNCTION public.access_can_approve(text,numeric,text) SET SCHEMA access_private;
+ALTER FUNCTION public.access_set_roles(uuid,text[]) SET SCHEMA access_private;
+ALTER FUNCTION public.access_set_active(uuid,boolean) SET SCHEMA access_private;
+ALTER FUNCTION public.access_log_admin(text,uuid) SET SCHEMA access_private;
+CREATE FUNCTION public.access_can(_permission text) RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path=public AS $$ SELECT access_private.access_can(_permission) $$;
+CREATE FUNCTION public.access_can_approve(_permission text,_amount numeric,_currency text) RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path=public AS $$ SELECT access_private.access_can_approve(_permission,_amount,_currency) $$;
+CREATE FUNCTION public.access_set_roles(_user uuid,_roles text[]) RETURNS void LANGUAGE sql SECURITY INVOKER SET search_path=public AS $$ SELECT access_private.access_set_roles(_user,_roles) $$;
+CREATE FUNCTION public.access_set_active(_user uuid,_active boolean) RETURNS void LANGUAGE sql SECURITY INVOKER SET search_path=public AS $$ SELECT access_private.access_set_active(_user,_active) $$;
+CREATE FUNCTION public.access_log_admin(_action text,_user uuid) RETURNS void LANGUAGE sql SECURITY INVOKER SET search_path=public AS $$ SELECT access_private.access_log_admin(_action,_user) $$;
+REVOKE ALL ON FUNCTION public.access_can(text),public.access_can_approve(text,numeric,text),public.access_set_roles(uuid,text[]),public.access_set_active(uuid,boolean),public.access_log_admin(text,uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.access_can(text),public.access_can_approve(text,numeric,text),public.access_set_roles(uuid,text[]),public.access_set_active(uuid,boolean),public.access_log_admin(text,uuid) TO authenticated,service_role;

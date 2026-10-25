@@ -11,6 +11,8 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthRouteImport } from './routes/auth'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PrintRouteImport } from './routes/print'
 import { Route as AppAccountingRouteImport } from './routes/_app/accounting'
@@ -26,6 +28,8 @@ import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppSupplierInvoicesRouteImport } from './routes/_app/supplier-invoices'
 import { Route as AppTreasuryRouteImport } from './routes/_app/treasury'
 import { Route as AppUsersRouteImport } from './routes/_app/users'
+import { Route as AuthenticatedAuditRouteImport } from './routes/_authenticated/audit'
+import { Route as AuthenticatedWorkspaceRouteImport } from './routes/_authenticated/workspace'
 import { Route as AppBookingsIndexRouteImport } from './routes/_app/bookings/index'
 import { Route as AppBookingsIdRouteImport } from './routes/_app/bookings/$id'
 import { Route as AppBookingsNewRouteImport } from './routes/_app/bookings/new'
@@ -45,6 +49,15 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AppRoute = AppRouteImport.update({
   id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -122,6 +135,16 @@ const AppUsersRoute = AppUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => AppRoute,
 } as any)
+const AuthenticatedAuditRoute = AuthenticatedAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedWorkspaceRoute = AuthenticatedWorkspaceRouteImport.update({
+  id: '/workspace',
+  path: '/workspace',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AppBookingsIndexRoute = AppBookingsIndexRouteImport.update({
   id: '/bookings/',
   path: '/bookings/',
@@ -180,6 +203,7 @@ const PrintVoucherIdRoute = PrintVoucherIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
   '/login': typeof LoginRoute
   '/print': typeof PrintRouteWithChildren
   '/accounting': typeof AppAccountingRoute
@@ -195,6 +219,8 @@ export interface FileRoutesByFullPath {
   '/supplier-invoices': typeof AppSupplierInvoicesRoute
   '/treasury': typeof AppTreasuryRoute
   '/users': typeof AppUsersRoute
+  '/audit': typeof AuthenticatedAuditRoute
+  '/workspace': typeof AuthenticatedWorkspaceRoute
   '/bookings/$id': typeof AppBookingsIdRoute
   '/bookings/new': typeof AppBookingsNewRoute
   '/clients/$id': typeof AppClientsIdRoute
@@ -209,6 +235,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
   '/login': typeof LoginRoute
   '/print': typeof PrintRouteWithChildren
   '/accounting': typeof AppAccountingRoute
@@ -224,6 +251,8 @@ export interface FileRoutesByTo {
   '/supplier-invoices': typeof AppSupplierInvoicesRoute
   '/treasury': typeof AppTreasuryRoute
   '/users': typeof AppUsersRoute
+  '/audit': typeof AuthenticatedAuditRoute
+  '/workspace': typeof AuthenticatedWorkspaceRoute
   '/bookings/$id': typeof AppBookingsIdRoute
   '/bookings/new': typeof AppBookingsNewRoute
   '/clients/$id': typeof AppClientsIdRoute
@@ -239,7 +268,9 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/_app': typeof AppRouteWithChildren
+  '/auth': typeof AuthRoute
   '/login': typeof LoginRoute
   '/print': typeof PrintRouteWithChildren
   '/_app/accounting': typeof AppAccountingRoute
@@ -255,6 +286,8 @@ export interface FileRoutesById {
   '/_app/supplier-invoices': typeof AppSupplierInvoicesRoute
   '/_app/treasury': typeof AppTreasuryRoute
   '/_app/users': typeof AppUsersRoute
+  '/_authenticated/audit': typeof AuthenticatedAuditRoute
+  '/_authenticated/workspace': typeof AuthenticatedWorkspaceRoute
   '/_app/bookings/$id': typeof AppBookingsIdRoute
   '/_app/bookings/new': typeof AppBookingsNewRoute
   '/_app/clients/$id': typeof AppClientsIdRoute
@@ -271,6 +304,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/auth'
     | '/login'
     | '/print'
     | '/accounting'
@@ -286,6 +320,8 @@ export interface FileRouteTypes {
     | '/supplier-invoices'
     | '/treasury'
     | '/users'
+    | '/audit'
+    | '/workspace'
     | '/bookings/$id'
     | '/bookings/new'
     | '/clients/$id'
@@ -300,6 +336,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/auth'
     | '/login'
     | '/print'
     | '/accounting'
@@ -315,6 +352,8 @@ export interface FileRouteTypes {
     | '/supplier-invoices'
     | '/treasury'
     | '/users'
+    | '/audit'
+    | '/workspace'
     | '/bookings/$id'
     | '/bookings/new'
     | '/clients/$id'
@@ -329,7 +368,9 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/_authenticated'
     | '/_app'
+    | '/auth'
     | '/login'
     | '/print'
     | '/_app/accounting'
@@ -345,6 +386,8 @@ export interface FileRouteTypes {
     | '/_app/supplier-invoices'
     | '/_app/treasury'
     | '/_app/users'
+    | '/_authenticated/audit'
+    | '/_authenticated/workspace'
     | '/_app/bookings/$id'
     | '/_app/bookings/new'
     | '/_app/clients/$id'
@@ -360,7 +403,9 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AppRoute: typeof AppRouteWithChildren
+  AuthRoute: typeof AuthRoute
   LoginRoute: typeof LoginRoute
   PrintRoute: typeof PrintRouteWithChildren
 }
@@ -379,6 +424,20 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -486,6 +545,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppUsersRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_authenticated/audit': {
+      id: '/_authenticated/audit'
+      path: '/audit'
+      fullPath: '/audit'
+      preLoaderRoute: typeof AuthenticatedAuditRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/workspace': {
+      id: '/_authenticated/workspace'
+      path: '/workspace'
+      fullPath: '/workspace'
+      preLoaderRoute: typeof AuthenticatedWorkspaceRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_app/bookings/': {
       id: '/_app/bookings/'
       path: '/bookings'
@@ -566,6 +639,19 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAuditRoute: typeof AuthenticatedAuditRoute
+  AuthenticatedWorkspaceRoute: typeof AuthenticatedWorkspaceRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAuditRoute: AuthenticatedAuditRoute,
+  AuthenticatedWorkspaceRoute: AuthenticatedWorkspaceRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 interface AppRouteChildren {
   AppAccountingRoute: typeof AppAccountingRoute
   AppDashboardRoute: typeof AppDashboardRoute
@@ -632,7 +718,9 @@ const PrintRouteWithChildren = PrintRoute._addFileChildren(PrintRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AppRoute: AppRouteWithChildren,
+  AuthRoute: AuthRoute,
   LoginRoute: LoginRoute,
   PrintRoute: PrintRouteWithChildren,
 }

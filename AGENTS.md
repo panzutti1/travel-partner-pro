@@ -8,3 +8,10 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+## Phase 1 architecture
+- Use the generated typed Supabase SDK for authentication and the new access foundation; legacy fetch data helpers remain only for quarantined modules to avoid duplicate session ownership.
+- Keep the protected workspace under the client-only `_authenticated` layout; every server function independently authorizes the caller, because route protection is not an API security boundary.
+- Store roles/grants separately from profiles; keep privileged database helpers in `access_private` behind public invoker wrappers to prevent public API exposure.
+- Preserve legacy modules and records but deny legacy data/function access until their approved phase restores safe projections and permissions; old roles never authorize the new workspace.
+- Load the admin client only within an authenticated, permission-checked server handler; secrets must not enter browser code or audit records.

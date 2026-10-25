@@ -1,12 +1,11 @@
-// Minimal Supabase client (auth + database + storage) using fetch only.
+// Legacy data adapter retained for quarantined modules; authentication uses the typed SDK.
 // The publishable key is safe in the browser: every table is protected by
 // Row Level Security and all writes go through server-side functions.
 
 export const SUPABASE_URL =
-  (import.meta.env['VITE_SUPABASE_URL'] as string | undefined) ?? "https://xdirzjppdtluoovzhnul.supabase.co";
+  (import.meta.env['VITE_SUPABASE_URL'] as string | undefined) ?? "";
 export const SUPABASE_KEY =
-  (import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'] as string | undefined) ??
-  "sb_publishable_CEn_VeVD2AuZyYQRfv7mkw_ir2DKhnQ";
+  (import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'] as string | undefined) ?? "";
 
 import { auth } from '@/features/auth/session';
 export { auth } from '@/features/auth/session';

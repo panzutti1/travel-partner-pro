@@ -12,7 +12,14 @@ import { FormDialog } from "@/components/app/FormDialog";
 import { RateFieldsEditor, emptyRate, type RateFields } from "@/components/forms/rate";
 
 export const Route = createFileRoute("/_app/pricing")({
-  head: () => ({ meta: [{ title: "Hotel pricing — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Hotel pricing — Valley X" },
+    { name: "description", content: "Valley X hotel pricing workspace for travel operations." },
+    { property: "og:title", content: "Hotel pricing — Valley X" },
+    { property: "og:description", content: "Valley X hotel pricing workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: PricingPage,
 });
 
@@ -193,7 +200,6 @@ function PricingPage() {
           busy={save.isPending || submit.isPending}
           onClose={() => setEditing(null)}
           onSave={saveAndMaybeSubmit}
-          userId={session?.user.id}
         />
       )}
       {returning && (
@@ -225,7 +231,6 @@ function RateDialog({
   busy: boolean;
   onClose: () => void;
   onSave: (f: RateFields, andSubmit: boolean) => Promise<void>;
-  userId?: string;
 }) {
   const [f, setF] = useState(value);
   const [andSubmit, setAndSubmit] = useState(true);

@@ -6,11 +6,18 @@ import { addDays, date, money, todayISO } from "@/lib/format";
 import { DataTable, ErrorBox, Loading, NativeSelect, PageHeader, Stat, StatusPill } from "@/components/app/ui";
 
 export const Route = createFileRoute("/_app/reservations")({
-  head: () => ({ meta: [{ title: "Reservations — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Reservations — Valley X" },
+    { name: "description", content: "Valley X reservations workspace for travel operations." },
+    { property: "og:title", content: "Reservations — Valley X" },
+    { property: "og:description", content: "Valley X reservations workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: ReservationsPage,
 });
 
-const VIEWS: Record<string, { label: string; test: (b: Booking) => boolean }> = {
+const VIEWS = {
   todo: { label: "Needs action", test: (b) => ["awaiting_reservation", "contacting_hotel", "awaiting_hotel_response"].includes(b.reservation_status) },
   waiting: { label: "Waiting for the hotel", test: (b) => b.reservation_status === "awaiting_hotel_response" },
   problems: { label: "Unavailable or needs an alternative", test: (b) => ["unavailable", "alternative_required"].includes(b.reservation_status) },
@@ -19,7 +26,7 @@ const VIEWS: Record<string, { label: string; test: (b: Booking) => boolean }> = 
     label: "Check-in within 7 days",
     test: (b) => b.check_in <= addDays(todayISO(), 7) && b.reservation_status !== "cancelled",
   },
-};
+} satisfies Record<string, { label: string; test: (b: Booking) => boolean }>;
 
 function ReservationsPage() {
   const [view, setView] = useState("todo");
@@ -29,7 +36,7 @@ function ReservationsPage() {
     "select=*,client:clients(name,code,client_type),hotel:hotels(name,destination,phone,email,contact_name),sales:profiles!bookings_sales_employee_id_fkey(full_name,email)&sales_status=eq.approved&order=check_in.asc",
   );
   const all = q.data ?? [];
-  const rows = useMemo(() => all.filter(VIEWS[view].test), [all, view]);
+  const rows = useMemo(() => all.filter((b) => Object.entries(VIEWS).find(([key]) => key === view)?.[1].test(b) ?? false), [all, view]);
   if (q.isLoading) return <Loading />;
   if (q.error) return <ErrorBox error={q.error} />;
   return (

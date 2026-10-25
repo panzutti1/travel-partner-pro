@@ -2,7 +2,7 @@ import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { StatusPill } from "./ui";
 
-type Track = { label: string; steps: string[]; current: string; failed?: string[]; detail?: string };
+type Track = { label: string; steps: string[]; current: string; failed?: string[]; detail?: string | undefined };
 
 const SALES_STEPS = ["draft", "finance_review", "approved"];
 const PAY_STEPS = ["unpaid", "partially_paid", "paid"];
@@ -78,7 +78,7 @@ export function BookingTracks({
   sales: string;
   payment: string;
   reservation: string;
-  paymentDetail?: string;
+  paymentDetail?: string | undefined;
 }) {
   return (
     <div className="grid gap-3 md:grid-cols-3">

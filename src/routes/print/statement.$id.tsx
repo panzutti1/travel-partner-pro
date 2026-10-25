@@ -6,10 +6,17 @@ import { Party, PrintDoc, PrintState, PrintTable, Totals } from "@/components/pr
 type Search = { from?: string; to?: string };
 
 export const Route = createFileRoute("/print/statement/$id")({
-  head: () => ({ meta: [{ title: "Statement of account — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Statement of account — Valley X" },
+    { name: "description", content: "Valley X statement of account workspace for travel operations." },
+    { property: "og:title", content: "Statement of account — Valley X" },
+    { property: "og:description", content: "Valley X statement of account workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   validateSearch: (s: Record<string, unknown>): Search => ({
-    from: typeof s.from === "string" ? s.from : undefined,
-    to: typeof s.to === "string" ? s.to : undefined,
+    ...(typeof s['from'] === "string" ? { from: s['from'] } : {}),
+    ...(typeof s['to'] === "string" ? { to: s['to'] } : {}),
   }),
   component: StatementPrint,
 });

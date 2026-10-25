@@ -15,7 +15,7 @@ export function PrintDoc({
   number?: string;
   meta?: [string, ReactNode][];
   children: ReactNode;
-  watermark?: string;
+  watermark?: string | undefined;
 }) {
   const s = useSettings();
   const co = s.data;

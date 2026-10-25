@@ -10,7 +10,14 @@ import { DataTable, ErrorBox, Loading, PageHeader, StatusPill } from "@/componen
 import { ClientDialog } from "@/components/forms/client";
 
 export const Route = createFileRoute("/_app/clients/")({
-  head: () => ({ meta: [{ title: "Clients — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Clients — Valley X" },
+    { name: "description", content: "Valley X clients workspace for travel operations." },
+    { property: "og:title", content: "Clients — Valley X" },
+    { property: "og:description", content: "Valley X clients workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: ClientsPage,
 });
 

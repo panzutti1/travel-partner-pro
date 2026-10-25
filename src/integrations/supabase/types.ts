@@ -60,6 +60,7 @@ export type Database = {
           code: string
           created_at: string
           currency: string
+          gl_account_id: string | null
           id: string
           is_active: boolean
           opening_balance: number
@@ -74,6 +75,7 @@ export type Database = {
           code: string
           created_at?: string
           currency?: string
+          gl_account_id?: string | null
           id?: string
           is_active?: boolean
           opening_balance?: number
@@ -88,6 +90,7 @@ export type Database = {
           code?: string
           created_at?: string
           currency?: string
+          gl_account_id?: string | null
           id?: string
           is_active?: boolean
           opening_balance?: number
@@ -95,7 +98,15 @@ export type Database = {
           statement_balance?: number | null
           statement_date?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "bank_accounts_gl_account_id_fkey"
+            columns: ["gl_account_id"]
+            isOneToOne: false
+            referencedRelation: "gl_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       bank_transactions: {
         Row: {
@@ -224,6 +235,114 @@ export type Database = {
           },
         ]
       }
+      booking_change_requests: {
+        Row: {
+          booking_id: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          id: string
+          new_check_in: string
+          new_check_out: string
+          new_rate_id: string
+          new_total_cost: number
+          new_total_sell: number
+          new_unit_sell_price: number
+          new_units: number
+          old_check_in: string
+          old_check_out: string
+          old_rate_id: string
+          old_total_cost: number
+          old_total_sell: number
+          reason: string
+          requested_by: string
+          status: Database["public"]["Enums"]["change_status"]
+        }
+        Insert: {
+          booking_id: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          id?: string
+          new_check_in: string
+          new_check_out: string
+          new_rate_id: string
+          new_total_cost: number
+          new_total_sell: number
+          new_unit_sell_price: number
+          new_units: number
+          old_check_in: string
+          old_check_out: string
+          old_rate_id: string
+          old_total_cost: number
+          old_total_sell: number
+          reason: string
+          requested_by: string
+          status?: Database["public"]["Enums"]["change_status"]
+        }
+        Update: {
+          booking_id?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          id?: string
+          new_check_in?: string
+          new_check_out?: string
+          new_rate_id?: string
+          new_total_cost?: number
+          new_total_sell?: number
+          new_unit_sell_price?: number
+          new_units?: number
+          old_check_in?: string
+          old_check_out?: string
+          old_rate_id?: string
+          old_total_cost?: number
+          old_total_sell?: number
+          reason?: string
+          requested_by?: string
+          status?: Database["public"]["Enums"]["change_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_change_requests_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_change_requests_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_change_requests_new_rate_id_fkey"
+            columns: ["new_rate_id"]
+            isOneToOne: false
+            referencedRelation: "hotel_rates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_change_requests_old_rate_id_fkey"
+            columns: ["old_rate_id"]
+            isOneToOne: false
+            referencedRelation: "hotel_rates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_change_requests_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       booking_events: {
         Row: {
           action: string
@@ -314,6 +433,7 @@ export type Database = {
           ref: string
           reservation_assignee: string | null
           reservation_status: Database["public"]["Enums"]["reservation_status"]
+          revenue_recognized_at: string | null
           room_type: string
           rooms: number
           sales_employee_id: string
@@ -373,6 +493,7 @@ export type Database = {
           ref: string
           reservation_assignee?: string | null
           reservation_status?: Database["public"]["Enums"]["reservation_status"]
+          revenue_recognized_at?: string | null
           room_type: string
           rooms: number
           sales_employee_id: string
@@ -432,6 +553,7 @@ export type Database = {
           ref?: string
           reservation_assignee?: string | null
           reservation_status?: Database["public"]["Enums"]["reservation_status"]
+          revenue_recognized_at?: string | null
           room_type?: string
           rooms?: number
           sales_employee_id?: string
@@ -699,6 +821,300 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      company_settings: {
+        Row: {
+          address: string
+          base_currency: string
+          commercial_registration: string
+          company_name: string
+          email: string
+          id: number
+          immediate_followup: boolean
+          invoice_footer: string
+          legal_name: string
+          logo_url: string | null
+          phone: string
+          revenue_recognition: string
+          tax_id: string
+          updated_at: string
+          updated_by: string | null
+          website: string
+        }
+        Insert: {
+          address?: string
+          base_currency?: string
+          commercial_registration?: string
+          company_name?: string
+          email?: string
+          id?: number
+          immediate_followup?: boolean
+          invoice_footer?: string
+          legal_name?: string
+          logo_url?: string | null
+          phone?: string
+          revenue_recognition?: string
+          tax_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          website?: string
+        }
+        Update: {
+          address?: string
+          base_currency?: string
+          commercial_registration?: string
+          company_name?: string
+          email?: string
+          id?: number
+          immediate_followup?: boolean
+          invoice_footer?: string
+          legal_name?: string
+          logo_url?: string | null
+          phone?: string
+          revenue_recognition?: string
+          tax_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          website?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_documents: {
+        Row: {
+          amount: number
+          booking_id: string | null
+          client_id: string
+          created_at: string
+          currency: string
+          description: string
+          details: Json
+          due_date: string | null
+          id: string
+          issue_date: string
+          kind: Database["public"]["Enums"]["document_kind"]
+          ledger_entry_id: number | null
+          number: string
+        }
+        Insert: {
+          amount: number
+          booking_id?: string | null
+          client_id: string
+          created_at?: string
+          currency?: string
+          description?: string
+          details?: Json
+          due_date?: string | null
+          id?: string
+          issue_date: string
+          kind: Database["public"]["Enums"]["document_kind"]
+          ledger_entry_id?: number | null
+          number: string
+        }
+        Update: {
+          amount?: number
+          booking_id?: string | null
+          client_id?: string
+          created_at?: string
+          currency?: string
+          description?: string
+          details?: Json
+          due_date?: string | null
+          id?: string
+          issue_date?: string
+          kind?: Database["public"]["Enums"]["document_kind"]
+          ledger_entry_id?: number | null
+          number?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_documents_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_documents_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "customer_documents_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_documents_ledger_entry_id_fkey"
+            columns: ["ledger_entry_id"]
+            isOneToOne: true
+            referencedRelation: "client_ledger"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      expenses: {
+        Row: {
+          account_id: string
+          amount: number
+          approved_at: string | null
+          approved_by: string | null
+          bank_txn_id: string | null
+          created_at: string
+          currency: string
+          description: string
+          expense_date: string
+          id: string
+          idempotency_key: string
+          paid_by: string | null
+          paid_from: string | null
+          paid_on: string | null
+          receipt_path: string | null
+          ref: string
+          rejection_reason: string | null
+          status: Database["public"]["Enums"]["expense_status"]
+          submitted_by: string | null
+          supplier_name: string
+        }
+        Insert: {
+          account_id: string
+          amount: number
+          approved_at?: string | null
+          approved_by?: string | null
+          bank_txn_id?: string | null
+          created_at?: string
+          currency?: string
+          description: string
+          expense_date: string
+          id?: string
+          idempotency_key: string
+          paid_by?: string | null
+          paid_from?: string | null
+          paid_on?: string | null
+          receipt_path?: string | null
+          ref: string
+          rejection_reason?: string | null
+          status?: Database["public"]["Enums"]["expense_status"]
+          submitted_by?: string | null
+          supplier_name?: string
+        }
+        Update: {
+          account_id?: string
+          amount?: number
+          approved_at?: string | null
+          approved_by?: string | null
+          bank_txn_id?: string | null
+          created_at?: string
+          currency?: string
+          description?: string
+          expense_date?: string
+          id?: string
+          idempotency_key?: string
+          paid_by?: string | null
+          paid_from?: string | null
+          paid_on?: string | null
+          receipt_path?: string | null
+          ref?: string
+          rejection_reason?: string | null
+          status?: Database["public"]["Enums"]["expense_status"]
+          submitted_by?: string | null
+          supplier_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expenses_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "gl_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_bank_txn_id_fkey"
+            columns: ["bank_txn_id"]
+            isOneToOne: false
+            referencedRelation: "bank_transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_paid_by_fkey"
+            columns: ["paid_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_paid_from_fkey"
+            columns: ["paid_from"]
+            isOneToOne: false
+            referencedRelation: "bank_account_balances"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_paid_from_fkey"
+            columns: ["paid_from"]
+            isOneToOne: false
+            referencedRelation: "bank_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_submitted_by_fkey"
+            columns: ["submitted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gl_accounts: {
+        Row: {
+          account_type: Database["public"]["Enums"]["account_type"]
+          code: string
+          created_at: string
+          id: string
+          is_active: boolean
+          is_expense_category: boolean
+          name: string
+          system_key: string | null
+        }
+        Insert: {
+          account_type: Database["public"]["Enums"]["account_type"]
+          code: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          is_expense_category?: boolean
+          name: string
+          system_key?: string | null
+        }
+        Update: {
+          account_type?: Database["public"]["Enums"]["account_type"]
+          code?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          is_expense_category?: boolean
+          name?: string
+          system_key?: string | null
+        }
+        Relationships: []
       }
       hotel_ledger: {
         Row: {
@@ -991,6 +1407,172 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      journal_entries: {
+        Row: {
+          booking_id: string | null
+          created_at: string
+          created_by: string | null
+          description: string
+          entry_date: string
+          id: string
+          idempotency_key: string
+          posted_at: string | null
+          posted_by: string | null
+          ref: string
+          reversal_of: string | null
+          reversed_by: string | null
+          source: string
+          source_id: string | null
+          status: Database["public"]["Enums"]["journal_status"]
+        }
+        Insert: {
+          booking_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          entry_date: string
+          id?: string
+          idempotency_key: string
+          posted_at?: string | null
+          posted_by?: string | null
+          ref: string
+          reversal_of?: string | null
+          reversed_by?: string | null
+          source?: string
+          source_id?: string | null
+          status?: Database["public"]["Enums"]["journal_status"]
+        }
+        Update: {
+          booking_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          entry_date?: string
+          id?: string
+          idempotency_key?: string
+          posted_at?: string | null
+          posted_by?: string | null
+          ref?: string
+          reversal_of?: string | null
+          reversed_by?: string | null
+          source?: string
+          source_id?: string | null
+          status?: Database["public"]["Enums"]["journal_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "journal_entries_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journal_entries_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journal_entries_posted_by_fkey"
+            columns: ["posted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journal_entries_reversal_of_fkey"
+            columns: ["reversal_of"]
+            isOneToOne: false
+            referencedRelation: "journal_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journal_entries_reversed_by_fkey"
+            columns: ["reversed_by"]
+            isOneToOne: false
+            referencedRelation: "journal_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      journal_lines: {
+        Row: {
+          account_id: string
+          client_id: string | null
+          credit: number
+          debit: number
+          entry_id: string
+          hotel_id: string | null
+          id: number
+          memo: string
+        }
+        Insert: {
+          account_id: string
+          client_id?: string | null
+          credit?: number
+          debit?: number
+          entry_id: string
+          hotel_id?: string | null
+          id?: never
+          memo?: string
+        }
+        Update: {
+          account_id?: string
+          client_id?: string | null
+          credit?: number
+          debit?: number
+          entry_id?: string
+          hotel_id?: string | null
+          id?: never
+          memo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "journal_lines_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "gl_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journal_lines_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "journal_lines_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journal_lines_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "journal_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journal_lines_hotel_id_fkey"
+            columns: ["hotel_id"]
+            isOneToOne: false
+            referencedRelation: "hotel_balances"
+            referencedColumns: ["hotel_id"]
+          },
+          {
+            foreignKeyName: "journal_lines_hotel_id_fkey"
+            columns: ["hotel_id"]
+            isOneToOne: false
+            referencedRelation: "hotels"
             referencedColumns: ["id"]
           },
         ]
@@ -1362,6 +1944,128 @@ export type Database = {
         }
         Relationships: []
       }
+      supplier_invoice_bookings: {
+        Row: {
+          booking_id: string
+          invoice_id: string
+          owed: number
+        }
+        Insert: {
+          booking_id: string
+          invoice_id: string
+          owed: number
+        }
+        Update: {
+          booking_id?: string
+          invoice_id?: string
+          owed?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplier_invoice_bookings_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_invoice_bookings_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "supplier_invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      supplier_invoices: {
+        Row: {
+          amount: number
+          attachment_path: string | null
+          created_at: string
+          currency: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          due_date: string | null
+          expected_amount: number
+          hotel_id: string
+          id: string
+          invoice_date: string
+          invoice_no: string
+          notes: string
+          recorded_by: string | null
+          status: Database["public"]["Enums"]["supplier_invoice_status"]
+          variance: number | null
+        }
+        Insert: {
+          amount: number
+          attachment_path?: string | null
+          created_at?: string
+          currency?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          due_date?: string | null
+          expected_amount: number
+          hotel_id: string
+          id?: string
+          invoice_date: string
+          invoice_no: string
+          notes?: string
+          recorded_by?: string | null
+          status: Database["public"]["Enums"]["supplier_invoice_status"]
+          variance?: number | null
+        }
+        Update: {
+          amount?: number
+          attachment_path?: string | null
+          created_at?: string
+          currency?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          due_date?: string | null
+          expected_amount?: number
+          hotel_id?: string
+          id?: string
+          invoice_date?: string
+          invoice_no?: string
+          notes?: string
+          recorded_by?: string | null
+          status?: Database["public"]["Enums"]["supplier_invoice_status"]
+          variance?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplier_invoices_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_invoices_hotel_id_fkey"
+            columns: ["hotel_id"]
+            isOneToOne: false
+            referencedRelation: "hotel_balances"
+            referencedColumns: ["hotel_id"]
+          },
+          {
+            foreignKeyName: "supplier_invoices_hotel_id_fkey"
+            columns: ["hotel_id"]
+            isOneToOne: false
+            referencedRelation: "hotels"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_invoices_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -1402,14 +2106,24 @@ export type Database = {
           code: string | null
           created_at: string | null
           currency: string | null
+          gl_account_id: string | null
           id: string | null
           is_active: boolean | null
           opening_balance: number | null
           opening_date: string | null
           statement_balance: number | null
           statement_date: string | null
+          unreconciled_count: number | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "bank_accounts_gl_account_id_fkey"
+            columns: ["gl_account_id"]
+            isOneToOne: false
+            referencedRelation: "gl_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       client_balances: {
         Row: {
@@ -1468,6 +2182,7 @@ export type Database = {
         Args: { _booking: string }
         Returns: undefined
       }
+      _reminders_for: { Args: { _booking: string }; Returns: number }
       _require: {
         Args: { _roles: Database["public"]["Enums"]["app_role"][] }
         Returns: undefined
@@ -1483,8 +2198,25 @@ export type Database = {
         }
         Returns: number
       }
+      approve_credit_override: {
+        Args: { _id: string; _note: string }
+        Returns: undefined
+      }
       approve_rate: { Args: { _id: string }; Returns: undefined }
       archive_rate: { Args: { _id: string }; Returns: undefined }
+      bank_transfer: { Args: { p: Json }; Returns: string }
+      booking_credit_check: {
+        Args: { _id: string }
+        Returns: {
+          client_balance: number
+          credit_after: number
+          credit_in_use: number
+          credit_limit: number
+          credit_ok: boolean
+          prepaid_available: number
+          prepaid_ok: boolean
+        }[]
+      }
       booking_money: {
         Args: { _booking: string }
         Returns: {
@@ -1497,6 +2229,64 @@ export type Database = {
           total_sell: number
           verified_paid: number
         }[]
+      }
+      cancel_booking: {
+        Args: {
+          _client_penalty?: number
+          _id: string
+          _reason: string
+          _supplier_penalty?: number
+        }
+        Returns: undefined
+      }
+      cash_flow: {
+        Args: { _from: string; _to: string }
+        Returns: {
+          cash_in: number
+          cash_out: number
+          txn_type: Database["public"]["Enums"]["bank_txn_type"]
+        }[]
+      }
+      client_account_summary: {
+        Args: { _client: string }
+        Returns: {
+          credit_available: number
+          credit_limit: number
+          payment_terms_days: number
+          prepaid_available: number
+          receivable: number
+        }[]
+      }
+      client_deposit: { Args: { p: Json }; Returns: string }
+      confirm_reservation: {
+        Args: {
+          _confirmation_ref: string
+          _doc_path: string
+          _id: string
+          _note: string
+        }
+        Returns: undefined
+      }
+      create_price_request: { Args: { p: Json }; Returns: string }
+      decide_date_change: {
+        Args: { _approve: boolean; _note: string; _request: string }
+        Returns: undefined
+      }
+      decide_expense: {
+        Args: { _approve: boolean; _id: string; _reason: string }
+        Returns: undefined
+      }
+      decide_price_exception: {
+        Args: { _approve: boolean; _id: string; _note: string }
+        Returns: undefined
+      }
+      decide_supplier_variance: {
+        Args: { _accept: boolean; _id: string; _note: string }
+        Returns: undefined
+      }
+      finance_review: {
+        Args: { _action: string; _comment: string; _id: string }
+        Returns: undefined
       }
       find_rates: {
         Args: { _check_in: string; _check_out: string; _hotel: string }
@@ -1534,6 +2324,22 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      general_ledger: {
+        Args: { _account: string; _from: string; _to: string }
+        Returns: {
+          booking_id: string
+          credit: number
+          debit: number
+          description: string
+          entry_date: string
+          entry_id: string
+          memo: string
+          ref: string
+          running: number
+          source: string
+          status: Database["public"]["Enums"]["journal_status"]
+        }[]
+      }
       has_any_role: {
         Args: { _roles: Database["public"]["Enums"]["app_role"][] }
         Returns: boolean
@@ -1553,19 +2359,119 @@ export type Database = {
           id: string
         }[]
       }
+      pay_expense: { Args: { _id: string; p: Json }; Returns: undefined }
+      pay_supplier: { Args: { p: Json }; Returns: string }
+      payables_aging: {
+        Args: never
+        Returns: {
+          d1_30: number
+          d31_60: number
+          d61_90: number
+          d90_plus: number
+          hotel_id: string
+          hotel_name: string
+          not_due: number
+          total: number
+        }[]
+      }
+      post_journal: { Args: { _id: string }; Returns: undefined }
+      profit_and_loss: {
+        Args: { _from: string; _to: string }
+        Returns: {
+          account_id: string
+          account_type: Database["public"]["Enums"]["account_type"]
+          amount: number
+          code: string
+          name: string
+        }[]
+      }
+      receivables_aging: {
+        Args: never
+        Returns: {
+          client_id: string
+          client_name: string
+          current_due: number
+          d1_30: number
+          d31_60: number
+          d61_90: number
+          d90_plus: number
+          total: number
+        }[]
+      }
+      record_payment: { Args: { _booking: string; p: Json }; Returns: string }
+      record_supplier_invoice: { Args: { p: Json }; Returns: string }
+      refund_client: { Args: { p: Json }; Returns: string }
+      request_date_change: {
+        Args: { _booking: string; p: Json }
+        Returns: string
+      }
+      reservation_action: {
+        Args: { _action: string; _id: string; _note: string }
+        Returns: undefined
+      }
+      respond_price_request: { Args: { _id: string; p: Json }; Returns: string }
       return_rate_to_draft: {
         Args: { _id: string; _note: string }
         Returns: undefined
       }
+      reverse_journal: {
+        Args: { _date: string; _id: string; _reason: string }
+        Returns: string
+      }
+      run_daily_jobs: { Args: never; Returns: Json }
+      save_bank_account: { Args: { p: Json }; Returns: string }
+      save_booking: { Args: { p: Json }; Returns: string }
+      save_client: { Args: { p: Json }; Returns: string }
+      save_gl_account: { Args: { p: Json }; Returns: string }
       save_hotel: { Args: { p: Json }; Returns: string }
+      save_manual_journal: { Args: { p: Json }; Returns: string }
       save_rate: { Args: { p: Json }; Returns: string }
+      save_settings: { Args: { p: Json }; Returns: undefined }
+      set_reconciled: {
+        Args: { _ids: string[]; _value: boolean }
+        Returns: number
+      }
       set_user_active: {
         Args: { _active: boolean; _user: string }
         Returns: undefined
       }
+      set_user_roles: {
+        Args: {
+          _roles: Database["public"]["Enums"]["app_role"][]
+          _user: string
+        }
+        Returns: undefined
+      }
+      submit_booking: { Args: { _id: string }; Returns: undefined }
+      submit_expense: { Args: { p: Json }; Returns: string }
       submit_rate: { Args: { _id: string }; Returns: undefined }
+      trial_balance: {
+        Args: { _to: string }
+        Returns: {
+          account_id: string
+          account_type: Database["public"]["Enums"]["account_type"]
+          balance: number
+          code: string
+          credit: number
+          debit: number
+          name: string
+        }[]
+      }
+      update_price_request_status: {
+        Args: {
+          _id: string
+          _note: string
+          _status: Database["public"]["Enums"]["price_request_status"]
+        }
+        Returns: undefined
+      }
+      verify_payment: {
+        Args: { _payment: string; _reason: string; _verify: boolean }
+        Returns: undefined
+      }
     }
     Enums: {
+      account_type: "asset" | "liability" | "equity" | "revenue" | "expense"
       app_role:
         | "owner"
         | "pricing_manager"
@@ -1574,6 +2480,7 @@ export type Database = {
         | "sales_employee"
         | "finance_manager"
         | "finance_employee"
+        | "accountant"
         | "reservation_manager"
         | "reservation_employee"
         | "auditor"
@@ -1590,6 +2497,7 @@ export type Database = {
         | "deposit"
         | "withdrawal"
         | "adjustment"
+      change_status: "pending" | "approved" | "rejected"
       client_entry_type:
         | "opening"
         | "deposit"
@@ -1599,12 +2507,15 @@ export type Database = {
         | "adjustment"
         | "reversal"
       client_type: "corporate" | "individual"
+      document_kind: "invoice" | "credit_note"
+      expense_status: "submitted" | "approved" | "rejected" | "paid"
       hotel_entry_type:
         | "opening"
         | "booking_liability"
         | "payment"
         | "adjustment"
         | "reversal"
+      journal_status: "draft" | "posted" | "reversed"
       payment_method: "bank_transfer" | "cash"
       payment_record_status: "pending_verification" | "verified" | "rejected"
       payment_status:
@@ -1650,6 +2561,11 @@ export type Database = {
         | "approved"
         | "rejected"
         | "cancelled"
+      supplier_invoice_status:
+        | "matched"
+        | "variance"
+        | "variance_accepted"
+        | "disputed"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1777,6 +2693,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      account_type: ["asset", "liability", "equity", "revenue", "expense"],
       app_role: [
         "owner",
         "pricing_manager",
@@ -1785,6 +2702,7 @@ export const Constants = {
         "sales_employee",
         "finance_manager",
         "finance_employee",
+        "accountant",
         "reservation_manager",
         "reservation_employee",
         "auditor",
@@ -1803,6 +2721,7 @@ export const Constants = {
         "withdrawal",
         "adjustment",
       ],
+      change_status: ["pending", "approved", "rejected"],
       client_entry_type: [
         "opening",
         "deposit",
@@ -1813,6 +2732,8 @@ export const Constants = {
         "reversal",
       ],
       client_type: ["corporate", "individual"],
+      document_kind: ["invoice", "credit_note"],
+      expense_status: ["submitted", "approved", "rejected", "paid"],
       hotel_entry_type: [
         "opening",
         "booking_liability",
@@ -1820,6 +2741,7 @@ export const Constants = {
         "adjustment",
         "reversal",
       ],
+      journal_status: ["draft", "posted", "reversed"],
       payment_method: ["bank_transfer", "cash"],
       payment_record_status: ["pending_verification", "verified", "rejected"],
       payment_status: [
@@ -1869,6 +2791,12 @@ export const Constants = {
         "approved",
         "rejected",
         "cancelled",
+      ],
+      supplier_invoice_status: [
+        "matched",
+        "variance",
+        "variance_accepted",
+        "disputed",
       ],
     },
   },

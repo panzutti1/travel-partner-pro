@@ -10,33 +10,359 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AppRouteImport } from './routes/_app'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as PrintRouteImport } from './routes/print'
+import { Route as AppAccountingRouteImport } from './routes/_app/accounting'
+import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
+import { Route as AppExpensesRouteImport } from './routes/_app/expenses'
+import { Route as AppFinanceRouteImport } from './routes/_app/finance'
+import { Route as AppInvoicesRouteImport } from './routes/_app/invoices'
+import { Route as AppPriceRequestsRouteImport } from './routes/_app/price-requests'
+import { Route as AppPricingRouteImport } from './routes/_app/pricing'
+import { Route as AppReportsRouteImport } from './routes/_app/reports'
+import { Route as AppReservationsRouteImport } from './routes/_app/reservations'
+import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppSupplierInvoicesRouteImport } from './routes/_app/supplier-invoices'
+import { Route as AppTreasuryRouteImport } from './routes/_app/treasury'
+import { Route as AppUsersRouteImport } from './routes/_app/users'
+import { Route as AppBookingsIndexRouteImport } from './routes/_app/bookings/index'
+import { Route as AppBookingsIdRouteImport } from './routes/_app/bookings/$id'
+import { Route as AppBookingsNewRouteImport } from './routes/_app/bookings/new'
+import { Route as AppClientsIndexRouteImport } from './routes/_app/clients/index'
+import { Route as AppClientsIdRouteImport } from './routes/_app/clients/$id'
+import { Route as AppHotelsIndexRouteImport } from './routes/_app/hotels/index'
+import { Route as AppHotelsIdRouteImport } from './routes/_app/hotels/$id'
+import { Route as PrintDocumentIdRouteImport } from './routes/print/document.$id'
+import { Route as PrintReceiptIdRouteImport } from './routes/print/receipt.$id'
+import { Route as PrintStatementIdRouteImport } from './routes/print/statement.$id'
+import { Route as PrintVoucherIdRouteImport } from './routes/print/voucher.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrintRoute = PrintRouteImport.update({
+  id: '/print',
+  path: '/print',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppAccountingRoute = AppAccountingRouteImport.update({
+  id: '/accounting',
+  path: '/accounting',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDashboardRoute = AppDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppExpensesRoute = AppExpensesRouteImport.update({
+  id: '/expenses',
+  path: '/expenses',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFinanceRoute = AppFinanceRouteImport.update({
+  id: '/finance',
+  path: '/finance',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppInvoicesRoute = AppInvoicesRouteImport.update({
+  id: '/invoices',
+  path: '/invoices',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPriceRequestsRoute = AppPriceRequestsRouteImport.update({
+  id: '/price-requests',
+  path: '/price-requests',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPricingRoute = AppPricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReportsRoute = AppReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReservationsRoute = AppReservationsRouteImport.update({
+  id: '/reservations',
+  path: '/reservations',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSupplierInvoicesRoute = AppSupplierInvoicesRouteImport.update({
+  id: '/supplier-invoices',
+  path: '/supplier-invoices',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTreasuryRoute = AppTreasuryRouteImport.update({
+  id: '/treasury',
+  path: '/treasury',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppUsersRoute = AppUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBookingsIndexRoute = AppBookingsIndexRouteImport.update({
+  id: '/bookings/',
+  path: '/bookings/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBookingsIdRoute = AppBookingsIdRouteImport.update({
+  id: '/bookings/$id',
+  path: '/bookings/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBookingsNewRoute = AppBookingsNewRouteImport.update({
+  id: '/bookings/new',
+  path: '/bookings/new',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppClientsIndexRoute = AppClientsIndexRouteImport.update({
+  id: '/clients/',
+  path: '/clients/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppClientsIdRoute = AppClientsIdRouteImport.update({
+  id: '/clients/$id',
+  path: '/clients/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppHotelsIndexRoute = AppHotelsIndexRouteImport.update({
+  id: '/hotels/',
+  path: '/hotels/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppHotelsIdRoute = AppHotelsIdRouteImport.update({
+  id: '/hotels/$id',
+  path: '/hotels/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const PrintDocumentIdRoute = PrintDocumentIdRouteImport.update({
+  id: '/document/$id',
+  path: '/document/$id',
+  getParentRoute: () => PrintRoute,
+} as any)
+const PrintReceiptIdRoute = PrintReceiptIdRouteImport.update({
+  id: '/receipt/$id',
+  path: '/receipt/$id',
+  getParentRoute: () => PrintRoute,
+} as any)
+const PrintStatementIdRoute = PrintStatementIdRouteImport.update({
+  id: '/statement/$id',
+  path: '/statement/$id',
+  getParentRoute: () => PrintRoute,
+} as any)
+const PrintVoucherIdRoute = PrintVoucherIdRouteImport.update({
+  id: '/voucher/$id',
+  path: '/voucher/$id',
+  getParentRoute: () => PrintRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
+  '/print': typeof PrintRouteWithChildren
+  '/accounting': typeof AppAccountingRoute
+  '/dashboard': typeof AppDashboardRoute
+  '/expenses': typeof AppExpensesRoute
+  '/finance': typeof AppFinanceRoute
+  '/invoices': typeof AppInvoicesRoute
+  '/price-requests': typeof AppPriceRequestsRoute
+  '/pricing': typeof AppPricingRoute
+  '/reports': typeof AppReportsRoute
+  '/reservations': typeof AppReservationsRoute
+  '/settings': typeof AppSettingsRoute
+  '/supplier-invoices': typeof AppSupplierInvoicesRoute
+  '/treasury': typeof AppTreasuryRoute
+  '/users': typeof AppUsersRoute
+  '/bookings/$id': typeof AppBookingsIdRoute
+  '/bookings/new': typeof AppBookingsNewRoute
+  '/clients/$id': typeof AppClientsIdRoute
+  '/hotels/$id': typeof AppHotelsIdRoute
+  '/print/document/$id': typeof PrintDocumentIdRoute
+  '/print/receipt/$id': typeof PrintReceiptIdRoute
+  '/print/statement/$id': typeof PrintStatementIdRoute
+  '/print/voucher/$id': typeof PrintVoucherIdRoute
+  '/bookings/': typeof AppBookingsIndexRoute
+  '/clients/': typeof AppClientsIndexRoute
+  '/hotels/': typeof AppHotelsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
+  '/print': typeof PrintRouteWithChildren
+  '/accounting': typeof AppAccountingRoute
+  '/dashboard': typeof AppDashboardRoute
+  '/expenses': typeof AppExpensesRoute
+  '/finance': typeof AppFinanceRoute
+  '/invoices': typeof AppInvoicesRoute
+  '/price-requests': typeof AppPriceRequestsRoute
+  '/pricing': typeof AppPricingRoute
+  '/reports': typeof AppReportsRoute
+  '/reservations': typeof AppReservationsRoute
+  '/settings': typeof AppSettingsRoute
+  '/supplier-invoices': typeof AppSupplierInvoicesRoute
+  '/treasury': typeof AppTreasuryRoute
+  '/users': typeof AppUsersRoute
+  '/bookings/$id': typeof AppBookingsIdRoute
+  '/bookings/new': typeof AppBookingsNewRoute
+  '/clients/$id': typeof AppClientsIdRoute
+  '/hotels/$id': typeof AppHotelsIdRoute
+  '/print/document/$id': typeof PrintDocumentIdRoute
+  '/print/receipt/$id': typeof PrintReceiptIdRoute
+  '/print/statement/$id': typeof PrintStatementIdRoute
+  '/print/voucher/$id': typeof PrintVoucherIdRoute
+  '/bookings': typeof AppBookingsIndexRoute
+  '/clients': typeof AppClientsIndexRoute
+  '/hotels': typeof AppHotelsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_app': typeof AppRouteWithChildren
+  '/login': typeof LoginRoute
+  '/print': typeof PrintRouteWithChildren
+  '/_app/accounting': typeof AppAccountingRoute
+  '/_app/dashboard': typeof AppDashboardRoute
+  '/_app/expenses': typeof AppExpensesRoute
+  '/_app/finance': typeof AppFinanceRoute
+  '/_app/invoices': typeof AppInvoicesRoute
+  '/_app/price-requests': typeof AppPriceRequestsRoute
+  '/_app/pricing': typeof AppPricingRoute
+  '/_app/reports': typeof AppReportsRoute
+  '/_app/reservations': typeof AppReservationsRoute
+  '/_app/settings': typeof AppSettingsRoute
+  '/_app/supplier-invoices': typeof AppSupplierInvoicesRoute
+  '/_app/treasury': typeof AppTreasuryRoute
+  '/_app/users': typeof AppUsersRoute
+  '/_app/bookings/$id': typeof AppBookingsIdRoute
+  '/_app/bookings/new': typeof AppBookingsNewRoute
+  '/_app/clients/$id': typeof AppClientsIdRoute
+  '/_app/hotels/$id': typeof AppHotelsIdRoute
+  '/print/document/$id': typeof PrintDocumentIdRoute
+  '/print/receipt/$id': typeof PrintReceiptIdRoute
+  '/print/statement/$id': typeof PrintStatementIdRoute
+  '/print/voucher/$id': typeof PrintVoucherIdRoute
+  '/_app/bookings/': typeof AppBookingsIndexRoute
+  '/_app/clients/': typeof AppClientsIndexRoute
+  '/_app/hotels/': typeof AppHotelsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/print'
+    | '/accounting'
+    | '/dashboard'
+    | '/expenses'
+    | '/finance'
+    | '/invoices'
+    | '/price-requests'
+    | '/pricing'
+    | '/reports'
+    | '/reservations'
+    | '/settings'
+    | '/supplier-invoices'
+    | '/treasury'
+    | '/users'
+    | '/bookings/$id'
+    | '/bookings/new'
+    | '/clients/$id'
+    | '/hotels/$id'
+    | '/print/document/$id'
+    | '/print/receipt/$id'
+    | '/print/statement/$id'
+    | '/print/voucher/$id'
+    | '/bookings/'
+    | '/clients/'
+    | '/hotels/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/login'
+    | '/print'
+    | '/accounting'
+    | '/dashboard'
+    | '/expenses'
+    | '/finance'
+    | '/invoices'
+    | '/price-requests'
+    | '/pricing'
+    | '/reports'
+    | '/reservations'
+    | '/settings'
+    | '/supplier-invoices'
+    | '/treasury'
+    | '/users'
+    | '/bookings/$id'
+    | '/bookings/new'
+    | '/clients/$id'
+    | '/hotels/$id'
+    | '/print/document/$id'
+    | '/print/receipt/$id'
+    | '/print/statement/$id'
+    | '/print/voucher/$id'
+    | '/bookings'
+    | '/clients'
+    | '/hotels'
+  id:
+    | '__root__'
+    | '/'
+    | '/_app'
+    | '/login'
+    | '/print'
+    | '/_app/accounting'
+    | '/_app/dashboard'
+    | '/_app/expenses'
+    | '/_app/finance'
+    | '/_app/invoices'
+    | '/_app/price-requests'
+    | '/_app/pricing'
+    | '/_app/reports'
+    | '/_app/reservations'
+    | '/_app/settings'
+    | '/_app/supplier-invoices'
+    | '/_app/treasury'
+    | '/_app/users'
+    | '/_app/bookings/$id'
+    | '/_app/bookings/new'
+    | '/_app/clients/$id'
+    | '/_app/hotels/$id'
+    | '/print/document/$id'
+    | '/print/receipt/$id'
+    | '/print/statement/$id'
+    | '/print/voucher/$id'
+    | '/_app/bookings/'
+    | '/_app/clients/'
+    | '/_app/hotels/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AppRoute: typeof AppRouteWithChildren
+  LoginRoute: typeof LoginRoute
+  PrintRoute: typeof PrintRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +374,267 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/print': {
+      id: '/print'
+      path: '/print'
+      fullPath: '/print'
+      preLoaderRoute: typeof PrintRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/accounting': {
+      id: '/_app/accounting'
+      path: '/accounting'
+      fullPath: '/accounting'
+      preLoaderRoute: typeof AppAccountingRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/dashboard': {
+      id: '/_app/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AppDashboardRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/expenses': {
+      id: '/_app/expenses'
+      path: '/expenses'
+      fullPath: '/expenses'
+      preLoaderRoute: typeof AppExpensesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/finance': {
+      id: '/_app/finance'
+      path: '/finance'
+      fullPath: '/finance'
+      preLoaderRoute: typeof AppFinanceRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/invoices': {
+      id: '/_app/invoices'
+      path: '/invoices'
+      fullPath: '/invoices'
+      preLoaderRoute: typeof AppInvoicesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/price-requests': {
+      id: '/_app/price-requests'
+      path: '/price-requests'
+      fullPath: '/price-requests'
+      preLoaderRoute: typeof AppPriceRequestsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/pricing': {
+      id: '/_app/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof AppPricingRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/reports': {
+      id: '/_app/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof AppReportsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/reservations': {
+      id: '/_app/reservations'
+      path: '/reservations'
+      fullPath: '/reservations'
+      preLoaderRoute: typeof AppReservationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/supplier-invoices': {
+      id: '/_app/supplier-invoices'
+      path: '/supplier-invoices'
+      fullPath: '/supplier-invoices'
+      preLoaderRoute: typeof AppSupplierInvoicesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/treasury': {
+      id: '/_app/treasury'
+      path: '/treasury'
+      fullPath: '/treasury'
+      preLoaderRoute: typeof AppTreasuryRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/users': {
+      id: '/_app/users'
+      path: '/users'
+      fullPath: '/users'
+      preLoaderRoute: typeof AppUsersRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/bookings/': {
+      id: '/_app/bookings/'
+      path: '/bookings'
+      fullPath: '/bookings/'
+      preLoaderRoute: typeof AppBookingsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/bookings/$id': {
+      id: '/_app/bookings/$id'
+      path: '/bookings/$id'
+      fullPath: '/bookings/$id'
+      preLoaderRoute: typeof AppBookingsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/bookings/new': {
+      id: '/_app/bookings/new'
+      path: '/bookings/new'
+      fullPath: '/bookings/new'
+      preLoaderRoute: typeof AppBookingsNewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/clients/': {
+      id: '/_app/clients/'
+      path: '/clients'
+      fullPath: '/clients/'
+      preLoaderRoute: typeof AppClientsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/clients/$id': {
+      id: '/_app/clients/$id'
+      path: '/clients/$id'
+      fullPath: '/clients/$id'
+      preLoaderRoute: typeof AppClientsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/hotels/': {
+      id: '/_app/hotels/'
+      path: '/hotels'
+      fullPath: '/hotels/'
+      preLoaderRoute: typeof AppHotelsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/hotels/$id': {
+      id: '/_app/hotels/$id'
+      path: '/hotels/$id'
+      fullPath: '/hotels/$id'
+      preLoaderRoute: typeof AppHotelsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/print/document/$id': {
+      id: '/print/document/$id'
+      path: '/document/$id'
+      fullPath: '/print/document/$id'
+      preLoaderRoute: typeof PrintDocumentIdRouteImport
+      parentRoute: typeof PrintRoute
+    }
+    '/print/receipt/$id': {
+      id: '/print/receipt/$id'
+      path: '/receipt/$id'
+      fullPath: '/print/receipt/$id'
+      preLoaderRoute: typeof PrintReceiptIdRouteImport
+      parentRoute: typeof PrintRoute
+    }
+    '/print/statement/$id': {
+      id: '/print/statement/$id'
+      path: '/statement/$id'
+      fullPath: '/print/statement/$id'
+      preLoaderRoute: typeof PrintStatementIdRouteImport
+      parentRoute: typeof PrintRoute
+    }
+    '/print/voucher/$id': {
+      id: '/print/voucher/$id'
+      path: '/voucher/$id'
+      fullPath: '/print/voucher/$id'
+      preLoaderRoute: typeof PrintVoucherIdRouteImport
+      parentRoute: typeof PrintRoute
+    }
   }
 }
 
+interface AppRouteChildren {
+  AppAccountingRoute: typeof AppAccountingRoute
+  AppDashboardRoute: typeof AppDashboardRoute
+  AppExpensesRoute: typeof AppExpensesRoute
+  AppFinanceRoute: typeof AppFinanceRoute
+  AppInvoicesRoute: typeof AppInvoicesRoute
+  AppPriceRequestsRoute: typeof AppPriceRequestsRoute
+  AppPricingRoute: typeof AppPricingRoute
+  AppReportsRoute: typeof AppReportsRoute
+  AppReservationsRoute: typeof AppReservationsRoute
+  AppSettingsRoute: typeof AppSettingsRoute
+  AppSupplierInvoicesRoute: typeof AppSupplierInvoicesRoute
+  AppTreasuryRoute: typeof AppTreasuryRoute
+  AppUsersRoute: typeof AppUsersRoute
+  AppBookingsIdRoute: typeof AppBookingsIdRoute
+  AppBookingsNewRoute: typeof AppBookingsNewRoute
+  AppClientsIdRoute: typeof AppClientsIdRoute
+  AppHotelsIdRoute: typeof AppHotelsIdRoute
+  AppBookingsIndexRoute: typeof AppBookingsIndexRoute
+  AppClientsIndexRoute: typeof AppClientsIndexRoute
+  AppHotelsIndexRoute: typeof AppHotelsIndexRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppAccountingRoute: AppAccountingRoute,
+  AppDashboardRoute: AppDashboardRoute,
+  AppExpensesRoute: AppExpensesRoute,
+  AppFinanceRoute: AppFinanceRoute,
+  AppInvoicesRoute: AppInvoicesRoute,
+  AppPriceRequestsRoute: AppPriceRequestsRoute,
+  AppPricingRoute: AppPricingRoute,
+  AppReportsRoute: AppReportsRoute,
+  AppReservationsRoute: AppReservationsRoute,
+  AppSettingsRoute: AppSettingsRoute,
+  AppSupplierInvoicesRoute: AppSupplierInvoicesRoute,
+  AppTreasuryRoute: AppTreasuryRoute,
+  AppUsersRoute: AppUsersRoute,
+  AppBookingsIdRoute: AppBookingsIdRoute,
+  AppBookingsNewRoute: AppBookingsNewRoute,
+  AppClientsIdRoute: AppClientsIdRoute,
+  AppHotelsIdRoute: AppHotelsIdRoute,
+  AppBookingsIndexRoute: AppBookingsIndexRoute,
+  AppClientsIndexRoute: AppClientsIndexRoute,
+  AppHotelsIndexRoute: AppHotelsIndexRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
+interface PrintRouteChildren {
+  PrintDocumentIdRoute: typeof PrintDocumentIdRoute
+  PrintReceiptIdRoute: typeof PrintReceiptIdRoute
+  PrintStatementIdRoute: typeof PrintStatementIdRoute
+  PrintVoucherIdRoute: typeof PrintVoucherIdRoute
+}
+
+const PrintRouteChildren: PrintRouteChildren = {
+  PrintDocumentIdRoute: PrintDocumentIdRoute,
+  PrintReceiptIdRoute: PrintReceiptIdRoute,
+  PrintStatementIdRoute: PrintStatementIdRoute,
+  PrintVoucherIdRoute: PrintVoucherIdRoute,
+}
+
+const PrintRouteWithChildren = PrintRoute._addFileChildren(PrintRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AppRoute: AppRouteWithChildren,
+  LoginRoute: LoginRoute,
+  PrintRoute: PrintRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

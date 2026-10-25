@@ -13,7 +13,14 @@ import { DataTable, ErrorBox, Field, Loading, NativeSelect, PageHeader, SelectFi
 import { FormDialog } from "@/components/app/FormDialog";
 
 export const Route = createFileRoute("/_app/supplier-invoices")({
-  head: () => ({ meta: [{ title: "Hotel invoices — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Hotel invoices — Valley X" },
+    { name: "description", content: "Valley X hotel invoices workspace for travel operations." },
+    { property: "og:title", content: "Hotel invoices — Valley X" },
+    { property: "og:description", content: "Valley X hotel invoices workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: SupplierInvoicesPage,
 });
 

@@ -7,7 +7,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, ErrorBox, Loading, PageHeader, Stat, StatusPill } from "@/components/app/ui";
 
 export const Route = createFileRoute("/_app/finance")({
-  head: () => ({ meta: [{ title: "Finance review — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Finance review — Valley X" },
+    { name: "description", content: "Valley X finance review workspace for travel operations." },
+    { property: "og:title", content: "Finance review — Valley X" },
+    { property: "og:description", content: "Valley X finance review workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: FinancePage,
 });
 

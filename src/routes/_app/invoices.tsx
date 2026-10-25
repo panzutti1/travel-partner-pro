@@ -8,7 +8,14 @@ import { Button } from "@/components/ui/button";
 import { DataTable, ErrorBox, Loading, NativeSelect, PageHeader, Stat, TextField } from "@/components/app/ui";
 
 export const Route = createFileRoute("/_app/invoices")({
-  head: () => ({ meta: [{ title: "Invoices — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Invoices — Valley X" },
+    { name: "description", content: "Valley X invoices workspace for travel operations." },
+    { property: "og:title", content: "Invoices — Valley X" },
+    { property: "og:description", content: "Valley X invoices workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: InvoicesPage,
 });
 

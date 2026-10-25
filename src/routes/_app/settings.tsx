@@ -13,7 +13,14 @@ import { ErrorBox, Field, Loading, PageHeader, Panel, SelectField, TextField } f
 import { LogoMark } from "@/components/brand/Logo";
 
 export const Route = createFileRoute("/_app/settings")({
-  head: () => ({ meta: [{ title: "Company settings — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Company settings — Valley X" },
+    { name: "description", content: "Valley X company settings workspace for travel operations." },
+    { property: "og:title", content: "Company settings — Valley X" },
+    { property: "og:description", content: "Valley X company settings workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: SettingsPage,
 });
 

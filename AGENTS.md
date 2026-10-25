@@ -22,3 +22,9 @@
 - Screens talk to Supabase directly with the typed browser client; RLS and `md_private` triggers are the security boundary (codes, actors, audit, duplicate keys). Keep business rules in the database, mirror them in zod only for UX.
 - Party/hotel codes are trigger-generated: always insert with `code: ''` and never offer code edits.
 - No hard deletes: deactivate/archive. Add new tables to the `md_stamp`/`md_audit` trigger pattern.
+
+## Phase 3 architecture (pricing & reservations)
+- Rates: `stay_rates` / `transfer_rates` (kind cost|sell). Use `quote_stay` / `quote_transfer`; the client mirrors `stay_room_price` only for previews.
+- Reservations are written only through `public.reservation_*` RPCs (invoker wrappers over `ops_private` SECURITY DEFINER functions); never grant table writes. Cost data lives in `*_costs` tables (RLS: `supplier_costs.view`).
+- Never recalculate booked prices from current rates; amendments use `reservation_amend_sell` / `reservation_set_cost` with a reason.
+- Generated RPC types mark nullable SQL args as required strings; pass `null` via the `nullable()` helper in `features/operations/api.ts`.

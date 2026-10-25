@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
-import { LayoutDashboard, Users, ShieldCheck, Menu, LogOut, ChevronLeft, Building2, Hotel, Landmark, ListChecks } from 'lucide-react';
+import { LayoutDashboard, Users, ShieldCheck, Menu, LogOut, ChevronLeft, Building2, Hotel, Landmark, ListChecks, CalendarCheck, Tags, MessageSquareQuote } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { ACCESS_ROLES } from '@/features/access/model';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,9 @@ import { Logo } from '@/components/brand/Logo';
 // An item is shown when the user holds any of its permissions; the database enforces the same rules.
 const navigation = [
   { to: '/workspace', label: 'الرئيسية', icon: LayoutDashboard, permissions: ['workspace.view'] },
+  { to: '/reservations', label: 'الحجوزات', icon: CalendarCheck, permissions: ['reservations.view'] },
+  { to: '/pricing-requests', label: 'طلبات التسعير', icon: MessageSquareQuote, permissions: ['pricing_requests.view'] },
+  { to: '/rates', label: 'الأسعار', icon: Tags, permissions: ['rates.view', 'supplier_costs.view'] },
   { to: '/parties', label: 'العملاء والموردون', icon: Building2, permissions: ['customers.view', 'suppliers.view'] },
   { to: '/accommodations', label: 'الفنادق', icon: Hotel, permissions: ['workspace.view'] },
   { to: '/cash-accounts', label: 'الخزن والحسابات', icon: Landmark, permissions: ['cash_accounts.view'] },
@@ -52,7 +55,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
     <div className="min-w-0">
       <header className="flex min-h-16 flex-wrap items-center gap-3 border-b bg-card px-4 lg:px-8">
         <Button variant="ghost" size="icon" className="lg:hidden" aria-label="فتح القائمة" onClick={() => setOpen(true)}><Menu className="size-5" /></Button>
-        <nav aria-label="مسار الصفحة" className="flex items-center gap-2 text-sm text-muted-foreground"><Link to="/workspace">الرئيسية</Link>{path !== '/workspace' && <><ChevronLeft className="size-4" /><span>{current?.label}</span></>}</nav>
+        <nav aria-label="مسار الصفحة" className="flex items-center gap-2 text-sm text-muted-foreground"><Link to="/workspace">الرئيسية</Link>{path !== '/workspace' && <><ChevronLeft className="size-4" /><span>{current?.label ?? (path === '/reservation' ? 'ملف الحجز' : '')}</span></>}</nav>
         <Button variant="ghost" className="ms-auto" onClick={logout}><LogOut className="size-4" /><span>تسجيل الخروج</span></Button>
       </header>
       <Sheet open={open} onOpenChange={setOpen}><SheetContent side="right" className="w-72 p-0"><SheetTitle className="sr-only">القائمة الرئيسية</SheetTitle>{sidebar}</SheetContent></Sheet>

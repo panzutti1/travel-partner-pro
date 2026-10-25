@@ -29,6 +29,10 @@ import { Route as AppSupplierInvoicesRouteImport } from './routes/_app/supplier-
 import { Route as AppTreasuryRouteImport } from './routes/_app/treasury'
 import { Route as AppUsersRouteImport } from './routes/_app/users'
 import { Route as AuthenticatedAccountsRouteImport } from './routes/_authenticated/accounts'
+import { Route as AuthenticatedRatesRouteImport } from './routes/_authenticated/rates'
+import { Route as AuthenticatedPricingRequestsRouteImport } from './routes/_authenticated/pricing-requests'
+import { Route as AuthenticatedReservationsRouteImport } from './routes/_authenticated/reservations'
+import { Route as AuthenticatedReservationRouteImport } from './routes/_authenticated/reservation'
 import { Route as AuthenticatedPartiesRouteImport } from './routes/_authenticated/parties'
 import { Route as AuthenticatedAccommodationsRouteImport } from './routes/_authenticated/accommodations'
 import { Route as AuthenticatedCashAccountsRouteImport } from './routes/_authenticated/cash-accounts'
@@ -145,6 +149,26 @@ const AuthenticatedAccountsRoute = AuthenticatedAccountsRouteImport.update({
   path: '/accounts',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedRatesRoute = AuthenticatedRatesRouteImport.update({
+  id: '/rates',
+  path: '/rates',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPricingRequestsRoute = AuthenticatedPricingRequestsRouteImport.update({
+  id: '/pricing-requests',
+  path: '/pricing-requests',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedReservationsRoute = AuthenticatedReservationsRouteImport.update({
+  id: '/reservations',
+  path: '/reservations',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedReservationRoute = AuthenticatedReservationRouteImport.update({
+  id: '/reservation',
+  path: '/reservation',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedPartiesRoute = AuthenticatedPartiesRouteImport.update({
   id: '/parties',
   path: '/parties',
@@ -250,6 +274,10 @@ export interface FileRoutesByFullPath {
   '/treasury': typeof AppTreasuryRoute
   '/users': typeof AppUsersRoute
   '/accounts': typeof AuthenticatedAccountsRoute
+  '/rates': typeof AuthenticatedRatesRoute
+  '/pricing-requests': typeof AuthenticatedPricingRequestsRoute
+  '/reservations': typeof AuthenticatedReservationsRoute
+  '/reservation': typeof AuthenticatedReservationRoute
   '/parties': typeof AuthenticatedPartiesRoute
   '/accommodations': typeof AuthenticatedAccommodationsRoute
   '/cash-accounts': typeof AuthenticatedCashAccountsRoute
@@ -287,6 +315,10 @@ export interface FileRoutesByTo {
   '/treasury': typeof AppTreasuryRoute
   '/users': typeof AppUsersRoute
   '/accounts': typeof AuthenticatedAccountsRoute
+  '/rates': typeof AuthenticatedRatesRoute
+  '/pricing-requests': typeof AuthenticatedPricingRequestsRoute
+  '/reservations': typeof AuthenticatedReservationsRoute
+  '/reservation': typeof AuthenticatedReservationRoute
   '/parties': typeof AuthenticatedPartiesRoute
   '/accommodations': typeof AuthenticatedAccommodationsRoute
   '/cash-accounts': typeof AuthenticatedCashAccountsRoute
@@ -327,6 +359,10 @@ export interface FileRoutesById {
   '/_app/treasury': typeof AppTreasuryRoute
   '/_app/users': typeof AppUsersRoute
   '/_authenticated/accounts': typeof AuthenticatedAccountsRoute
+  '/_authenticated/rates': typeof AuthenticatedRatesRoute
+  '/_authenticated/pricing-requests': typeof AuthenticatedPricingRequestsRoute
+  '/_authenticated/reservations': typeof AuthenticatedReservationsRoute
+  '/_authenticated/reservation': typeof AuthenticatedReservationRoute
   '/_authenticated/parties': typeof AuthenticatedPartiesRoute
   '/_authenticated/accommodations': typeof AuthenticatedAccommodationsRoute
   '/_authenticated/cash-accounts': typeof AuthenticatedCashAccountsRoute
@@ -366,6 +402,10 @@ export interface FileRouteTypes {
     | '/treasury'
     | '/users'
     | '/accounts'
+    | '/rates'
+    | '/pricing-requests'
+    | '/reservations'
+    | '/reservation'
     | '/parties'
     | '/accommodations'
     | '/cash-accounts'
@@ -403,6 +443,10 @@ export interface FileRouteTypes {
     | '/treasury'
     | '/users'
     | '/accounts'
+    | '/rates'
+    | '/pricing-requests'
+    | '/reservations'
+    | '/reservation'
     | '/parties'
     | '/accommodations'
     | '/cash-accounts'
@@ -442,6 +486,10 @@ export interface FileRouteTypes {
     | '/_app/treasury'
     | '/_app/users'
     | '/_authenticated/accounts'
+    | '/_authenticated/rates'
+    | '/_authenticated/pricing-requests'
+    | '/_authenticated/reservations'
+    | '/_authenticated/reservation'
     | '/_authenticated/parties'
     | '/_authenticated/accommodations'
     | '/_authenticated/cash-accounts'
@@ -612,6 +660,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAccountsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/rates': {
+      id: '/_authenticated/rates'
+      path: '/rates'
+      fullPath: '/rates'
+      preLoaderRoute: typeof AuthenticatedRatesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/pricing-requests': {
+      id: '/_authenticated/pricing-requests'
+      path: '/pricing-requests'
+      fullPath: '/pricing-requests'
+      preLoaderRoute: typeof AuthenticatedPricingRequestsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/reservations': {
+      id: '/_authenticated/reservations'
+      path: '/reservations'
+      fullPath: '/reservations'
+      preLoaderRoute: typeof AuthenticatedReservationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/reservation': {
+      id: '/_authenticated/reservation'
+      path: '/reservation'
+      fullPath: '/reservation'
+      preLoaderRoute: typeof AuthenticatedReservationRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/parties': {
       id: '/_authenticated/parties'
       path: '/parties'
@@ -736,6 +812,10 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccountsRoute: typeof AuthenticatedAccountsRoute
+  AuthenticatedRatesRoute: typeof AuthenticatedRatesRoute
+  AuthenticatedPricingRequestsRoute: typeof AuthenticatedPricingRequestsRoute
+  AuthenticatedReservationsRoute: typeof AuthenticatedReservationsRoute
+  AuthenticatedReservationRoute: typeof AuthenticatedReservationRoute
   AuthenticatedPartiesRoute: typeof AuthenticatedPartiesRoute
   AuthenticatedAccommodationsRoute: typeof AuthenticatedAccommodationsRoute
   AuthenticatedCashAccountsRoute: typeof AuthenticatedCashAccountsRoute
@@ -746,6 +826,10 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccountsRoute: AuthenticatedAccountsRoute,
+  AuthenticatedRatesRoute: AuthenticatedRatesRoute,
+  AuthenticatedPricingRequestsRoute: AuthenticatedPricingRequestsRoute,
+  AuthenticatedReservationsRoute: AuthenticatedReservationsRoute,
+  AuthenticatedReservationRoute: AuthenticatedReservationRoute,
   AuthenticatedPartiesRoute: AuthenticatedPartiesRoute,
   AuthenticatedAccommodationsRoute: AuthenticatedAccommodationsRoute,
   AuthenticatedCashAccountsRoute: AuthenticatedCashAccountsRoute,

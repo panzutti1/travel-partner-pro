@@ -25,3 +25,14 @@
 - [x] Screens: `/parties`, `/accommodations`, `/cash-accounts`, `/reference-data`; sidebar entries by permission. Unit tests `src/test/master-data.test.ts`, routing test extended.
 - [ ] Type check, lint, unit tests and production build. Blocker: npm registry unreachable from the agent environment; verify through the Lovable build/preview or after `registry.npmjs.org` is allowed.
 - [ ] Owner walkthrough on the live app: create a category, a customer, a supplier hotel, a hotel linked to it, a cash account; confirm duplicate warning and Arabic messages.
+
+# Phase 3 — Pricing, pricing requests & reservations
+
+- [x] Owner defaults recorded (2026-10-25, changeable): selling below the approved rate or below cost needs `discounts.approve` + written reason; contracting may send several options; priced options are saved as rates (customer-specific when the request has a customer) and reused until their period ends; on-request hotels can become contracted; no fixed response SLA (requester sets "needed by", overdue is flagged); costs visible only with `supplier_costs.view` (purchasing, finance, GM, admin).
+- [x] `20261025124659_phase3a_rates_pricing_requests.sql`: `stay_rates` (cost/sell, DBL base + TBL/SGL/child rules from the Excel, explicit overrides, no overlapping active periods), `transfer_rates`, `pricing_requests` + options, `quote_stay` / `quote_transfer`.
+- [x] `20261025125949/130054/130258_phase3b_reservations_*.sql`: reservations with stays (room lines), transfers, extras, guests, event history; costs in separate RLS tables; all writes through `ops_private` functions behind invoker wrappers; status lifecycle draft → pending_confirmation → confirmed → completed / cancelled; line statuses requested/confirmed/completed/cancelled/no_show; cancellation fees (customer) and penalties (supplier) explicit; sell amendments and cost recording with reasons.
+- [x] Follow-ups: `20261025130502_phase3_role_grants.sql` (GM cancels, contracting reads reservations), `20261025130628_phase3_fix_quote_issues.sql` (bug found by the acceptance test), `20261025130738_phase3_gm_edit_reservations.sql`.
+- [x] `supabase/tests/phase3_reservations.sql`: 31/31 passed live (rolled back), using the Excel figures (sell 37,721.25 / cost 34,627.50 for TBL+child × 3 nights).
+- [x] Screens: `/rates`, `/pricing-requests`, `/reservations`, `/reservation?id=`; unit tests `src/test/operations.test.ts`.
+- [ ] Type check / lint / vitest / build in a real toolchain (npm registry blocked here; new code checked with the TypeScript parser and a stubbed-library type pass, pricing helpers executed against the Excel figures).
+- [ ] Not in this phase: payment status, receipts, supplier payments (Phase 4); printable confirmations/vouchers and rooming lists (Phase 6); cross-period stays are split into two lines by design.

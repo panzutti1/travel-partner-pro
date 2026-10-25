@@ -2683,6 +2683,215 @@ export type Database = {
           },
         ]
       }
+      pricing_request_options: {
+        Row: {
+          cost_rate_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          is_selected: boolean
+          notes: string
+          offer_valid_until: string
+          request_id: string
+          sell_rate_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          cost_rate_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_selected?: boolean
+          notes?: string
+          offer_valid_until: string
+          request_id: string
+          sell_rate_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          cost_rate_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_selected?: boolean
+          notes?: string
+          offer_valid_until?: string
+          request_id?: string
+          sell_rate_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pricing_request_options_cost_rate_id_fkey"
+            columns: ["cost_rate_id"]
+            isOneToOne: false
+            referencedRelation: "stay_rates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pricing_request_options_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pricing_request_options_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "pricing_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pricing_request_options_sell_rate_id_fkey"
+            columns: ["sell_rate_id"]
+            isOneToOne: false
+            referencedRelation: "stay_rates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pricing_request_options_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pricing_requests: {
+        Row: {
+          accommodation_id: string | null
+          adults: number
+          assigned_to: string | null
+          check_in: string
+          check_out: string
+          children: number
+          created_at: string
+          created_by: string | null
+          currency: string
+          customer_party_id: string | null
+          decided_at: string | null
+          decision_note: string
+          destination_id: string | null
+          hotel_name: string
+          id: string
+          meal_plan: string
+          needed_by: string | null
+          notes: string
+          ref: string
+          responded_at: string | null
+          rooms: Json
+          status: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          accommodation_id?: string | null
+          adults?: number
+          assigned_to?: string | null
+          check_in: string
+          check_out: string
+          children?: number
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          customer_party_id?: string | null
+          decided_at?: string | null
+          decision_note?: string
+          destination_id?: string | null
+          hotel_name?: string
+          id?: string
+          meal_plan?: string
+          needed_by?: string | null
+          notes?: string
+          ref: string
+          responded_at?: string | null
+          rooms?: Json
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          accommodation_id?: string | null
+          adults?: number
+          assigned_to?: string | null
+          check_in?: string
+          check_out?: string
+          children?: number
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          customer_party_id?: string | null
+          decided_at?: string | null
+          decision_note?: string
+          destination_id?: string | null
+          hotel_name?: string
+          id?: string
+          meal_plan?: string
+          needed_by?: string | null
+          notes?: string
+          ref?: string
+          responded_at?: string | null
+          rooms?: Json
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pricing_requests_accommodation_id_fkey"
+            columns: ["accommodation_id"]
+            isOneToOne: false
+            referencedRelation: "accommodations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pricing_requests_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pricing_requests_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pricing_requests_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "pricing_requests_customer_party_id_fkey"
+            columns: ["customer_party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pricing_requests_destination_id_fkey"
+            columns: ["destination_id"]
+            isOneToOne: false
+            referencedRelation: "destinations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pricing_requests_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -2706,6 +2915,886 @@ export type Database = {
           is_active?: boolean
         }
         Relationships: []
+      }
+      reservation_events: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          details: Json
+          event: string
+          id: string
+          line_id: string | null
+          line_kind: string | null
+          reason: string
+          reservation_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          details?: Json
+          event: string
+          id?: string
+          line_id?: string | null
+          line_kind?: string | null
+          reason?: string
+          reservation_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          details?: Json
+          event?: string
+          id?: string
+          line_id?: string | null
+          line_kind?: string | null
+          reason?: string
+          reservation_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservation_events_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_events_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reservation_extra_costs: {
+        Row: {
+          cancel_fee_cost: number
+          cost_note: string
+          cost_unit: number
+          created_at: string
+          created_by: string | null
+          extra_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          cancel_fee_cost?: number
+          cost_note?: string
+          cost_unit: number
+          created_at?: string
+          created_by?: string | null
+          extra_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          cancel_fee_cost?: number
+          cost_note?: string
+          cost_unit?: number
+          created_at?: string
+          created_by?: string | null
+          extra_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservation_extra_costs_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_extra_costs_extra_id_fkey"
+            columns: ["extra_id"]
+            isOneToOne: true
+            referencedRelation: "reservation_extras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_extra_costs_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reservation_extras: {
+        Row: {
+          cancel_fee: number
+          cancel_reason: string
+          cancelled_at: string | null
+          confirmation_no: string
+          confirmed_at: string | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          description: string
+          id: string
+          notes: string
+          qty: number
+          reservation_id: string
+          sell_unit: number
+          service_date: string | null
+          status: string
+          supplier_party_id: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          cancel_fee?: number
+          cancel_reason?: string
+          cancelled_at?: string | null
+          confirmation_no?: string
+          confirmed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency: string
+          description: string
+          id?: string
+          notes?: string
+          qty: number
+          reservation_id: string
+          sell_unit: number
+          service_date?: string | null
+          status?: string
+          supplier_party_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          cancel_fee?: number
+          cancel_reason?: string
+          cancelled_at?: string | null
+          confirmation_no?: string
+          confirmed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          description?: string
+          id?: string
+          notes?: string
+          qty?: number
+          reservation_id?: string
+          sell_unit?: number
+          service_date?: string | null
+          status?: string
+          supplier_party_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservation_extras_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_extras_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "reservation_extras_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_extras_supplier_party_id_fkey"
+            columns: ["supplier_party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_extras_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reservation_guests: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          full_name: string
+          guest_type: string
+          id: string
+          notes: string
+          phone: string
+          reservation_id: string
+          stay_id: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          full_name: string
+          guest_type?: string
+          id?: string
+          notes?: string
+          phone?: string
+          reservation_id: string
+          stay_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          full_name?: string
+          guest_type?: string
+          id?: string
+          notes?: string
+          phone?: string
+          reservation_id?: string
+          stay_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservation_guests_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_guests_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_guests_stay_id_fkey"
+            columns: ["stay_id"]
+            isOneToOne: false
+            referencedRelation: "reservation_stays"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_guests_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reservation_stay_costs: {
+        Row: {
+          cancel_fee_cost: number
+          child_cost_unit: number
+          cost_adjustment: number
+          cost_note: string
+          cost_rate_id: string | null
+          cost_source: string
+          created_at: string
+          created_by: string | null
+          free_cost_unit: number
+          room_costs: Json
+          stay_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          cancel_fee_cost?: number
+          child_cost_unit?: number
+          cost_adjustment?: number
+          cost_note?: string
+          cost_rate_id?: string | null
+          cost_source?: string
+          created_at?: string
+          created_by?: string | null
+          free_cost_unit?: number
+          room_costs?: Json
+          stay_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          cancel_fee_cost?: number
+          child_cost_unit?: number
+          cost_adjustment?: number
+          cost_note?: string
+          cost_rate_id?: string | null
+          cost_source?: string
+          created_at?: string
+          created_by?: string | null
+          free_cost_unit?: number
+          room_costs?: Json
+          stay_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservation_stay_costs_cost_rate_id_fkey"
+            columns: ["cost_rate_id"]
+            isOneToOne: false
+            referencedRelation: "stay_rates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_stay_costs_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_stay_costs_stay_id_fkey"
+            columns: ["stay_id"]
+            isOneToOne: true
+            referencedRelation: "reservation_stays"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_stay_costs_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reservation_stay_rooms: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          qty: number
+          room_type_code: string
+          room_type_id: string
+          sell_unit: number
+          stay_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          qty: number
+          room_type_code: string
+          room_type_id: string
+          sell_unit: number
+          stay_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          qty?: number
+          room_type_code?: string
+          room_type_id?: string
+          sell_unit?: number
+          stay_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservation_stay_rooms_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_stay_rooms_room_type_id_fkey"
+            columns: ["room_type_id"]
+            isOneToOne: false
+            referencedRelation: "room_types"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_stay_rooms_stay_id_fkey"
+            columns: ["stay_id"]
+            isOneToOne: false
+            referencedRelation: "reservation_stays"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_stay_rooms_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reservation_stays: {
+        Row: {
+          accommodation_id: string
+          adjustment_reason: string
+          cancel_fee: number
+          cancel_reason: string
+          cancelled_at: string | null
+          check_in: string
+          check_out: string
+          child_sell_unit: number
+          children: number
+          confirmed_at: string | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          free_rooms: number
+          free_sell_unit: number
+          hotel_confirmation_no: string
+          id: string
+          meal_plan: string
+          nights: number | null
+          notes: string
+          price_note: string
+          price_source: string
+          reservation_id: string
+          sell_adjustment: number
+          sell_rate_id: string | null
+          status: string
+          supplier_party_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          accommodation_id: string
+          adjustment_reason?: string
+          cancel_fee?: number
+          cancel_reason?: string
+          cancelled_at?: string | null
+          check_in: string
+          check_out: string
+          child_sell_unit?: number
+          children?: number
+          confirmed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency: string
+          free_rooms?: number
+          free_sell_unit?: number
+          hotel_confirmation_no?: string
+          id?: string
+          meal_plan?: string
+          nights?: number | null
+          notes?: string
+          price_note?: string
+          price_source?: string
+          reservation_id: string
+          sell_adjustment?: number
+          sell_rate_id?: string | null
+          status?: string
+          supplier_party_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          accommodation_id?: string
+          adjustment_reason?: string
+          cancel_fee?: number
+          cancel_reason?: string
+          cancelled_at?: string | null
+          check_in?: string
+          check_out?: string
+          child_sell_unit?: number
+          children?: number
+          confirmed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          free_rooms?: number
+          free_sell_unit?: number
+          hotel_confirmation_no?: string
+          id?: string
+          meal_plan?: string
+          nights?: number | null
+          notes?: string
+          price_note?: string
+          price_source?: string
+          reservation_id?: string
+          sell_adjustment?: number
+          sell_rate_id?: string | null
+          status?: string
+          supplier_party_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservation_stays_accommodation_id_fkey"
+            columns: ["accommodation_id"]
+            isOneToOne: false
+            referencedRelation: "accommodations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_stays_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_stays_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "reservation_stays_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_stays_sell_rate_id_fkey"
+            columns: ["sell_rate_id"]
+            isOneToOne: false
+            referencedRelation: "stay_rates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_stays_supplier_party_id_fkey"
+            columns: ["supplier_party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_stays_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reservation_transfer_costs: {
+        Row: {
+          cancel_fee_cost: number
+          cost_adjustment: number
+          cost_note: string
+          cost_per_seat: number
+          cost_rate_id: string | null
+          cost_source: string
+          created_at: string
+          created_by: string | null
+          transfer_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          cancel_fee_cost?: number
+          cost_adjustment?: number
+          cost_note?: string
+          cost_per_seat: number
+          cost_rate_id?: string | null
+          cost_source?: string
+          created_at?: string
+          created_by?: string | null
+          transfer_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          cancel_fee_cost?: number
+          cost_adjustment?: number
+          cost_note?: string
+          cost_per_seat?: number
+          cost_rate_id?: string | null
+          cost_source?: string
+          created_at?: string
+          created_by?: string | null
+          transfer_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservation_transfer_costs_cost_rate_id_fkey"
+            columns: ["cost_rate_id"]
+            isOneToOne: false
+            referencedRelation: "transfer_rates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_transfer_costs_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_transfer_costs_transfer_id_fkey"
+            columns: ["transfer_id"]
+            isOneToOne: true
+            referencedRelation: "reservation_transfers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_transfer_costs_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reservation_transfers: {
+        Row: {
+          adjustment_reason: string
+          cancel_fee: number
+          cancel_reason: string
+          cancelled_at: string | null
+          confirmation_no: string
+          confirmed_at: string | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          id: string
+          notes: string
+          price_note: string
+          price_source: string
+          reservation_id: string
+          route_from: string
+          route_to: string
+          seats: number
+          sell_adjustment: number
+          sell_per_seat: number
+          sell_rate_id: string | null
+          service_date: string
+          service_time: string | null
+          status: string
+          supplier_party_id: string
+          updated_at: string
+          updated_by: string | null
+          vehicle_type_id: string | null
+        }
+        Insert: {
+          adjustment_reason?: string
+          cancel_fee?: number
+          cancel_reason?: string
+          cancelled_at?: string | null
+          confirmation_no?: string
+          confirmed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency: string
+          id?: string
+          notes?: string
+          price_note?: string
+          price_source?: string
+          reservation_id: string
+          route_from: string
+          route_to: string
+          seats: number
+          sell_adjustment?: number
+          sell_per_seat: number
+          sell_rate_id?: string | null
+          service_date: string
+          service_time?: string | null
+          status?: string
+          supplier_party_id: string
+          updated_at?: string
+          updated_by?: string | null
+          vehicle_type_id?: string | null
+        }
+        Update: {
+          adjustment_reason?: string
+          cancel_fee?: number
+          cancel_reason?: string
+          cancelled_at?: string | null
+          confirmation_no?: string
+          confirmed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          id?: string
+          notes?: string
+          price_note?: string
+          price_source?: string
+          reservation_id?: string
+          route_from?: string
+          route_to?: string
+          seats?: number
+          sell_adjustment?: number
+          sell_per_seat?: number
+          sell_rate_id?: string | null
+          service_date?: string
+          service_time?: string | null
+          status?: string
+          supplier_party_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          vehicle_type_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservation_transfers_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_transfers_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "reservation_transfers_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_transfers_sell_rate_id_fkey"
+            columns: ["sell_rate_id"]
+            isOneToOne: false
+            referencedRelation: "transfer_rates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_transfers_supplier_party_id_fkey"
+            columns: ["supplier_party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_transfers_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_transfers_vehicle_type_id_fkey"
+            columns: ["vehicle_type_id"]
+            isOneToOne: false
+            referencedRelation: "vehicle_types"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reservations: {
+        Row: {
+          adults: number
+          cancel_reason: string
+          cancelled_at: string | null
+          cancelled_by: string | null
+          children: number
+          created_at: string
+          created_by: string | null
+          customer_party_id: string
+          id: string
+          lead_guest: string
+          notes: string
+          ops_notes: string
+          pricing_request_id: string | null
+          ref: string
+          source: string
+          status: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          adults?: number
+          cancel_reason?: string
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          children?: number
+          created_at?: string
+          created_by?: string | null
+          customer_party_id: string
+          id?: string
+          lead_guest?: string
+          notes?: string
+          ops_notes?: string
+          pricing_request_id?: string | null
+          ref: string
+          source?: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          adults?: number
+          cancel_reason?: string
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          children?: number
+          created_at?: string
+          created_by?: string | null
+          customer_party_id?: string
+          id?: string
+          lead_guest?: string
+          notes?: string
+          ops_notes?: string
+          pricing_request_id?: string | null
+          ref?: string
+          source?: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservations_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_customer_party_id_fkey"
+            columns: ["customer_party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_pricing_request_id_fkey"
+            columns: ["pricing_request_id"]
+            isOneToOne: false
+            referencedRelation: "pricing_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       room_types: {
         Row: {
@@ -2754,6 +3843,141 @@ export type Database = {
           },
           {
             foreignKeyName: "room_types_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stay_rates: {
+        Row: {
+          accommodation_id: string
+          category_id: string | null
+          child_factor: number
+          created_at: string
+          created_by: string | null
+          currency: string
+          customer_party_id: string | null
+          dbl_rate: number
+          id: string
+          kind: string
+          meal_plan: string
+          notes: string
+          overrides: Json
+          sgl_factor: number
+          source: string
+          source_request_id: string | null
+          status: string
+          supplier_party_id: string | null
+          tbl_person_discount: number
+          updated_at: string
+          updated_by: string | null
+          valid_from: string
+          valid_to: string
+        }
+        Insert: {
+          accommodation_id: string
+          category_id?: string | null
+          child_factor?: number
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          customer_party_id?: string | null
+          dbl_rate: number
+          id?: string
+          kind: string
+          meal_plan?: string
+          notes?: string
+          overrides?: Json
+          sgl_factor?: number
+          source?: string
+          source_request_id?: string | null
+          status?: string
+          supplier_party_id?: string | null
+          tbl_person_discount?: number
+          updated_at?: string
+          updated_by?: string | null
+          valid_from: string
+          valid_to: string
+        }
+        Update: {
+          accommodation_id?: string
+          category_id?: string | null
+          child_factor?: number
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          customer_party_id?: string | null
+          dbl_rate?: number
+          id?: string
+          kind?: string
+          meal_plan?: string
+          notes?: string
+          overrides?: Json
+          sgl_factor?: number
+          source?: string
+          source_request_id?: string | null
+          status?: string
+          supplier_party_id?: string | null
+          tbl_person_discount?: number
+          updated_at?: string
+          updated_by?: string | null
+          valid_from?: string
+          valid_to?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stay_rates_accommodation_id_fkey"
+            columns: ["accommodation_id"]
+            isOneToOne: false
+            referencedRelation: "accommodations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_rates_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "party_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_rates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_rates_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "stay_rates_customer_party_id_fkey"
+            columns: ["customer_party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_rates_source_request_fk"
+            columns: ["source_request_id"]
+            isOneToOne: false
+            referencedRelation: "pricing_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_rates_supplier_party_id_fkey"
+            columns: ["supplier_party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_rates_updated_by_fkey"
             columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -2879,6 +4103,112 @@ export type Database = {
             columns: ["recorded_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      transfer_rates: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          currency: string
+          customer_party_id: string | null
+          id: string
+          kind: string
+          notes: string
+          price_per_seat: number
+          route_from: string
+          route_key: string | null
+          route_to: string
+          status: string
+          supplier_party_id: string | null
+          updated_at: string
+          updated_by: string | null
+          valid_from: string
+          valid_to: string
+          vehicle_type_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          customer_party_id?: string | null
+          id?: string
+          kind: string
+          notes?: string
+          price_per_seat: number
+          route_from: string
+          route_key?: string | null
+          route_to: string
+          status?: string
+          supplier_party_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          valid_from: string
+          valid_to: string
+          vehicle_type_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          customer_party_id?: string | null
+          id?: string
+          kind?: string
+          notes?: string
+          price_per_seat?: number
+          route_from?: string
+          route_key?: string | null
+          route_to?: string
+          status?: string
+          supplier_party_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          valid_from?: string
+          valid_to?: string
+          vehicle_type_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transfer_rates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transfer_rates_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "transfer_rates_customer_party_id_fkey"
+            columns: ["customer_party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transfer_rates_supplier_party_id_fkey"
+            columns: ["supplier_party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transfer_rates_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transfer_rates_vehicle_type_id_fkey"
+            columns: ["vehicle_type_id"]
+            isOneToOne: false
+            referencedRelation: "vehicle_types"
             referencedColumns: ["id"]
           },
         ]
@@ -3009,6 +4339,18 @@ export type Database = {
         Row: {
           hotel_id: string | null
           payable: number | null
+        }
+        Relationships: []
+      }
+      reservation_line_totals: {
+        Row: {
+          cost_total: number | null
+          currency: string | null
+          line_id: string | null
+          line_kind: string | null
+          reservation_id: string | null
+          sell_total: number | null
+          status: string | null
         }
         Relationships: []
       }
@@ -3265,6 +4607,39 @@ export type Database = {
         }[]
       }
       post_journal: { Args: { _id: string }; Returns: undefined }
+      pricing_request_add_option: {
+        Args: {
+          _accommodation: string
+          _cost_child_factor: number
+          _cost_dbl: number
+          _cost_overrides: Json
+          _cost_sgl_factor: number
+          _cost_tbl_discount: number
+          _currency: string
+          _meal_plan: string
+          _notes?: string
+          _offer_valid_until: string
+          _request: string
+          _sell_child_factor: number
+          _sell_dbl: number
+          _sell_overrides: Json
+          _sell_sgl_factor: number
+          _sell_tbl_discount: number
+          _supplier: string
+          _valid_from: string
+          _valid_to: string
+        }
+        Returns: string
+      }
+      pricing_request_transition: {
+        Args: {
+          _action: string
+          _note?: string
+          _option?: string
+          _request: string
+        }
+        Returns: undefined
+      }
       profit_and_loss: {
         Args: { _from: string; _to: string }
         Returns: {
@@ -3274,6 +4649,30 @@ export type Database = {
           code: string
           name: string
         }[]
+      }
+      quote_stay: {
+        Args: {
+          _accommodation: string
+          _check_in: string
+          _check_out: string
+          _currency?: string
+          _customer: string
+          _meal_plan?: string
+          _supplier: string
+        }
+        Returns: Json
+      }
+      quote_transfer: {
+        Args: {
+          _currency?: string
+          _customer: string
+          _date: string
+          _from: string
+          _supplier: string
+          _to: string
+          _vehicle: string
+        }
+        Returns: Json
       }
       receivables_aging: {
         Args: never
@@ -3297,6 +4696,127 @@ export type Database = {
       }
       reservation_action: {
         Args: { _action: string; _id: string; _note: string }
+        Returns: undefined
+      }
+      reservation_add_extra: {
+        Args: {
+          _cost_unit?: number
+          _currency: string
+          _description: string
+          _notes?: string
+          _qty: number
+          _reservation: string
+          _sell_unit: number
+          _service_date: string
+          _supplier: string
+        }
+        Returns: string
+      }
+      reservation_add_stay: {
+        Args: {
+          _accommodation: string
+          _adjustment_reason?: string
+          _check_in: string
+          _check_out: string
+          _child_sell_unit?: number
+          _children?: number
+          _currency: string
+          _free_rooms?: number
+          _manual_costs?: Json
+          _meal_plan: string
+          _notes?: string
+          _price_note?: string
+          _reservation: string
+          _rooms: Json
+          _sell_adjustment?: number
+          _supplier: string
+        }
+        Returns: string
+      }
+      reservation_add_transfer: {
+        Args: {
+          _adjustment_reason?: string
+          _currency: string
+          _manual_cost_per_seat?: number
+          _notes?: string
+          _price_note?: string
+          _reservation: string
+          _route_from: string
+          _route_to: string
+          _seats: number
+          _sell_adjustment?: number
+          _sell_per_seat?: number
+          _service_date: string
+          _service_time: string
+          _supplier: string
+          _vehicle: string
+        }
+        Returns: string
+      }
+      reservation_amend_sell: {
+        Args: { _kind: string; _line: string; _reason: string; _values: Json }
+        Returns: undefined
+      }
+      reservation_create: {
+        Args: {
+          _adults?: number
+          _children?: number
+          _customer: string
+          _lead_guest?: string
+          _notes?: string
+          _ops_notes?: string
+          _pricing_request?: string
+          _source?: string
+        }
+        Returns: Json
+      }
+      reservation_line_status: {
+        Args: {
+          _cancel_fee?: number
+          _cancel_fee_cost?: number
+          _confirmation_no?: string
+          _kind: string
+          _line: string
+          _reason?: string
+          _status: string
+        }
+        Returns: undefined
+      }
+      reservation_remove_draft_line: {
+        Args: { _kind: string; _line: string }
+        Returns: undefined
+      }
+      reservation_remove_guest: { Args: { _id: string }; Returns: undefined }
+      reservation_save_guest: {
+        Args: {
+          _full_name: string
+          _guest_type?: string
+          _id: string
+          _notes?: string
+          _phone?: string
+          _reservation: string
+          _stay: string
+        }
+        Returns: string
+      }
+      reservation_set_cost: {
+        Args: { _kind: string; _line: string; _reason: string; _values: Json }
+        Returns: undefined
+      }
+      reservation_set_status: {
+        Args: { _action: string; _id: string; _reason?: string }
+        Returns: undefined
+      }
+      reservation_update_header: {
+        Args: {
+          _adults?: number
+          _children?: number
+          _id: string
+          _lead_guest?: string
+          _notes?: string
+          _ops_notes?: string
+          _source?: string
+        }
         Returns: undefined
       }
       respond_price_request: { Args: { _id: string; p: Json }; Returns: string }
@@ -3340,6 +4860,35 @@ export type Database = {
           total_count: number
         }[]
       }
+      search_reservations: {
+        Args: {
+          _accommodation?: string
+          _customer?: string
+          _date_from?: string
+          _date_to?: string
+          _limit?: number
+          _offset?: number
+          _q?: string
+          _status?: string
+        }
+        Returns: {
+          created_at: string
+          customer_code: string
+          customer_name: string
+          customer_party_id: string
+          first_date: string
+          hotels: string
+          id: string
+          last_date: string
+          lead_guest: string
+          open_lines: number
+          ref: string
+          requested_lines: number
+          status: string
+          total_count: number
+          totals: Json
+        }[]
+      }
       set_reconciled: {
         Args: { _ids: string[]; _value: boolean }
         Returns: number
@@ -3354,6 +4903,16 @@ export type Database = {
           _user: string
         }
         Returns: undefined
+      }
+      stay_room_price: {
+        Args: {
+          _code: string
+          _dbl: number
+          _overrides: Json
+          _sgl_factor: number
+          _tbl_discount: number
+        }
+        Returns: number
       }
       submit_booking: { Args: { _id: string }; Returns: undefined }
       submit_expense: { Args: { p: Json }; Returns: string }

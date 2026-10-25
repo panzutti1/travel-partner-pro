@@ -62,7 +62,7 @@ export function isKey<T extends Record<string, string>>(map: T, value: string): 
 
 export function label<T extends Record<string, string>>(map: T, value: string | null | undefined): string {
   if (!value) return '—';
-  return isKey(map, value) ? map[value] : value;
+  return isKey(map, value) ? (map[value] ?? value) : value;
 }
 
 export function partyRoleLabel(p: { is_customer: boolean; is_supplier: boolean }): string {
@@ -108,6 +108,8 @@ export function dbErrorMessage(error: DbError, fallback = 'تعذر حفظ ال�
       return error.message && /[؀-ۿ]/.test(error.message)
         ? error.message
         : 'البيانات المدخلة غير صالحة. راجع الحقول المطلوبة.';
+    case '23P01':
+      return 'يوجد سعر نشط آخر لنفس الفندق والمورد/العميل والوجبات والعملة في نفس الفترة. عدّل الفترة أو أرشف السعر القديم.';
     case '23502':
       return 'يوجد حقل مطلوب فارغ.';
     default:

@@ -41,7 +41,7 @@ export function FormDialog({
           <div className="max-h-[65vh] space-y-4 overflow-y-auto py-4 pr-1">{children}</div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
+              إلغاء
             </Button>
             <Button type="submit" disabled={busy} variant={destructive ? "destructive" : "default"}>
               {busy && <LoaderCircle className="size-4 animate-spin" />}

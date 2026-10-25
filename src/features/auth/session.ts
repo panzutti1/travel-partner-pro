@@ -13,8 +13,9 @@ export const auth = {
   },
   session: () => current,
   onChange(listener: (session: Session | null) => void) {
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
       current = session;
+      if (event !== 'SIGNED_IN' && event !== 'SIGNED_OUT' && event !== 'USER_UPDATED') return;
       // Do not await further Auth calls inside the SDK callback.
       queueMicrotask(() => listener(session));
     });

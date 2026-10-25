@@ -276,8 +276,8 @@ export function DataTable<T>({
               <Input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search"
-                aria-label="Search"
+                placeholder="بحث"
+                aria-label="بحث"
                 className="pl-8"
               />
             </div>
@@ -291,7 +291,7 @@ export function DataTable<T>({
         <div className="overflow-x-auto rounded-lg border bg-card">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b bg-muted/50 text-left text-[0.78rem] text-muted-foreground">
+              <tr className="border-b bg-muted/50 text-start text-[0.78rem] text-muted-foreground">
                 {columns.map((c) => (
                   <th
                     key={c.key}

@@ -23,7 +23,6 @@ import { Route as AppInvoicesRouteImport } from './routes/_app/invoices'
 import { Route as AppPriceRequestsRouteImport } from './routes/_app/price-requests'
 import { Route as AppPricingRouteImport } from './routes/_app/pricing'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
-import { Route as AppReservationsRouteImport } from './routes/_app/reservations'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppSupplierInvoicesRouteImport } from './routes/_app/supplier-invoices'
 import { Route as AppTreasuryRouteImport } from './routes/_app/treasury'
@@ -117,11 +116,6 @@ const AppPricingRoute = AppPricingRouteImport.update({
 const AppReportsRoute = AppReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppReservationsRoute = AppReservationsRouteImport.update({
-  id: '/reservations',
-  path: '/reservations',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
@@ -268,7 +262,6 @@ export interface FileRoutesByFullPath {
   '/price-requests': typeof AppPriceRequestsRoute
   '/pricing': typeof AppPricingRoute
   '/reports': typeof AppReportsRoute
-  '/reservations': typeof AppReservationsRoute
   '/settings': typeof AppSettingsRoute
   '/supplier-invoices': typeof AppSupplierInvoicesRoute
   '/treasury': typeof AppTreasuryRoute
@@ -309,7 +302,6 @@ export interface FileRoutesByTo {
   '/price-requests': typeof AppPriceRequestsRoute
   '/pricing': typeof AppPricingRoute
   '/reports': typeof AppReportsRoute
-  '/reservations': typeof AppReservationsRoute
   '/settings': typeof AppSettingsRoute
   '/supplier-invoices': typeof AppSupplierInvoicesRoute
   '/treasury': typeof AppTreasuryRoute
@@ -353,7 +345,6 @@ export interface FileRoutesById {
   '/_app/price-requests': typeof AppPriceRequestsRoute
   '/_app/pricing': typeof AppPricingRoute
   '/_app/reports': typeof AppReportsRoute
-  '/_app/reservations': typeof AppReservationsRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/supplier-invoices': typeof AppSupplierInvoicesRoute
   '/_app/treasury': typeof AppTreasuryRoute
@@ -404,7 +395,6 @@ export interface FileRouteTypes {
     | '/accounts'
     | '/rates'
     | '/pricing-requests'
-    | '/reservations'
     | '/reservation'
     | '/parties'
     | '/accommodations'
@@ -445,7 +435,6 @@ export interface FileRouteTypes {
     | '/accounts'
     | '/rates'
     | '/pricing-requests'
-    | '/reservations'
     | '/reservation'
     | '/parties'
     | '/accommodations'
@@ -480,7 +469,6 @@ export interface FileRouteTypes {
     | '/_app/price-requests'
     | '/_app/pricing'
     | '/_app/reports'
-    | '/_app/reservations'
     | '/_app/settings'
     | '/_app/supplier-invoices'
     | '/_app/treasury'
@@ -616,13 +604,6 @@ declare module '@tanstack/react-router' {
       path: '/reports'
       fullPath: '/reports'
       preLoaderRoute: typeof AppReportsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/reservations': {
-      id: '/_app/reservations'
-      path: '/reservations'
-      fullPath: '/reservations'
-      preLoaderRoute: typeof AppReservationsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings': {
@@ -850,7 +831,6 @@ interface AppRouteChildren {
   AppPriceRequestsRoute: typeof AppPriceRequestsRoute
   AppPricingRoute: typeof AppPricingRoute
   AppReportsRoute: typeof AppReportsRoute
-  AppReservationsRoute: typeof AppReservationsRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppSupplierInvoicesRoute: typeof AppSupplierInvoicesRoute
   AppTreasuryRoute: typeof AppTreasuryRoute
@@ -873,7 +853,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppPriceRequestsRoute: AppPriceRequestsRoute,
   AppPricingRoute: AppPricingRoute,
   AppReportsRoute: AppReportsRoute,
-  AppReservationsRoute: AppReservationsRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppSupplierInvoicesRoute: AppSupplierInvoicesRoute,
   AppTreasuryRoute: AppTreasuryRoute,

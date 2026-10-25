@@ -35,4 +35,5 @@
 - [x] `supabase/tests/phase3_reservations.sql`: 31/31 passed live (rolled back), using the Excel figures (sell 37,721.25 / cost 34,627.50 for TBL+child × 3 nights).
 - [x] Screens: `/rates`, `/pricing-requests`, `/reservations`, `/reservation?id=`; unit tests `src/test/operations.test.ts`.
 - [ ] Type check / lint / vitest / build in a real toolchain (npm registry blocked here; new code checked with the TypeScript parser and a stubbed-library type pass, pricing helpers executed against the Excel figures).
+- [x] Removed quarantined legacy `src/routes/_app/reservations.tsx` (it only redirected to /workspace and collided with the new `/reservations`).
 - [ ] Not in this phase: payment status, receipts, supplier payments (Phase 4); printable confirmations/vouchers and rooming lists (Phase 6); cross-period stays are split into two lines by design.

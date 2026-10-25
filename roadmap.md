@@ -12,5 +12,6 @@
 - [ ] Verify hosted signup disabled and email/password settings. Blocker: external hosted settings not available through current tools.
 - [x] Execute rollback-only SQL role/RLS assertions (`supabase/tests/phase1.sql`, rewritten with temporary accounts: owner, finance, unassigned, inactive admin, anon). Run 2026-10-25: 26/29 passed on the live schema; 29/29 passed with `20261025102345_phase1_close_legacy_role_paths.sql` applied inside the same rolled-back transaction.
 - [x] Apply `20261025102345_phase1_close_legacy_role_paths.sql` (closes legacy-role access to profiles/audit log and advisor 0029 on has_role/has_any_role/is_staff). Applied 2026-10-25 with owner approval; live re-run 29/29 passed; security advisor now reports only leaked-password protection.
-- [ ] Enable leaked-password protection in Supabase Auth settings (owner action in dashboard).
+- [ ] Enable leaked-password protection in Supabase Auth settings. Deferred: requires a paid Supabase plan (owner will enable after upgrading). Password length 12–128 remains enforced by the app.
+- [ ] Owner manual check: sign-up toggle set off in Supabase dashboard (2026-10-25, not independently verified); confirm with a live employee create/login/logout test.
 - [x] Stop before Phase 2; acceptance and explicit approval are required.

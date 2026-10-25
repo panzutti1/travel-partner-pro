@@ -12,6 +12,8 @@ export const Route = createFileRoute("/_app")({
 });
 
 function AppLayout() {
+  return <Navigate to="/workspace" replace />;
+  /* Legacy modules are retained, not exposed during Phase 1.
   const { ready, session, profile, roles, signOut } = useAuth();
   if (!ready) return <Loading label="Opening Valley X" />;
   if (!session) return <Navigate to="/login" replace />;
@@ -28,7 +30,7 @@ function AppLayout() {
     <AppShell>
       <Outlet />
     </AppShell>
-  );
+  ); */
 }
 
 function NoAccess({ title, body, onSignOut }: { title: string; body?: string; onSignOut: () => Promise<void> }) {

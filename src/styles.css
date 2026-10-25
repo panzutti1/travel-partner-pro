@@ -62,7 +62,7 @@
   --color-good: var(--good);
   --color-warn: var(--warn);
   --color-bad: var(--bad);
-  --font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Noto Sans Arabic", ui-sans-serif, system-ui, sans-serif;
 }
 
 :root {
@@ -175,3 +175,5 @@
     print-color-adjust: exact;
   }
 }
+
+body { letter-spacing: 0; }

@@ -1,5 +1,7 @@
 # Valley X — travel operations
 
+> The legacy workflow below is historical, not the approved phased scope. See [Phase 1 setup and safeguards](docs/phase1-setup.md). Legacy operational access is quarantined pending future approvals; do not use the old signup or first-owner instructions.
+
 Hotel pricing, bookings, finance approval, reservations and treasury for Valley X.
 Built with TanStack Start, React, Tailwind and Supabase (project **travel pro Project**).
 

@@ -1,97 +1,318 @@
-import { useState } from 'react';
-import { createFileRoute } from '@tanstack/react-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus } from 'lucide-react';
-import { toast } from 'sonner';
-import { useAuth } from '@/lib/auth';
-import { Button } from '@/components/ui/button';
-import { DataTable, ErrorBox, Loading, PageHeader, SelectField, TextField } from '@/components/app/ui';
-import { FormDialog } from '@/components/app/FormDialog';
-import { cashAccountsQuery, currenciesQuery, saveCashAccount, type CashAccount } from '@/features/master-data/api';
-import { CASH_ACCOUNT_KINDS, isKey, label, type CashAccountKind } from '@/features/master-data/model';
-import { cashAccountSchema, firstIssue } from '@/features/master-data/validation';
-import { ActiveBadge, CheckField, FormError, NoAccess, TextAreaField } from '@/features/master-data/components';
+import { useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Pencil, Plus } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/lib/auth";
+import { Button } from "@/components/ui/button";
+import {
+  DataTable,
+  ErrorBox,
+  Loading,
+  PageHeader,
+  SelectField,
+  TextField,
+} from "@/components/app/ui";
+import { FormDialog } from "@/components/app/FormDialog";
+import {
+  cashAccountsQuery,
+  currenciesQuery,
+  saveCashAccount,
+  type CashAccount,
+} from "@/features/master-data/api";
+import {
+  CASH_ACCOUNT_KINDS,
+  isKey,
+  label,
+  type CashAccountKind,
+} from "@/features/master-data/model";
+import { cashAccountSchema, firstIssue } from "@/features/master-data/validation";
+import {
+  ActiveBadge,
+  CheckField,
+  FormError,
+  NoAccess,
+  TextAreaField,
+} from "@/features/master-data/components";
 
-export const Route = createFileRoute('/_authenticated/cash-accounts')({
-  head: () => ({ meta: [
-    { title: 'الخزن والحسابات — Valley X' }, { name: 'description', content: 'الخزن النقدية والحسابات البنكية والمحافظ وماكينات الفيزا.' },
-    { property: 'og:title', content: 'الخزن والحسابات — Valley X' }, { property: 'og:description', content: 'الخزن النقدية والحسابات البنكية والمحافظ وماكينات الفيزا.' },
-    { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' },
-  ] }),
+export const Route = createFileRoute("/_authenticated/cash-accounts")({
+  head: () => ({
+    meta: [
+      { title: "الخزن والحسابات — Valley X" },
+      { name: "description", content: "الخزن النقدية والحسابات البنكية والمحافظ وماكينات الفيزا." },
+      { property: "og:title", content: "الخزن والحسابات — Valley X" },
+      {
+        property: "og:description",
+        content: "الخزن النقدية والحسابات البنكية والمحافظ وماكينات الفيزا.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: CashAccounts,
 });
 
 function CashAccounts() {
   const { allows } = useAuth();
-  const canView = allows('cash_accounts.view');
-  const canManage = allows('cash_accounts.manage');
+  const canView = allows("cash_accounts.view");
+  const canManage = allows("cash_accounts.manage");
   const list = useQuery({ ...cashAccountsQuery, enabled: canView });
   const [editing, setEditing] = useState<{ row?: CashAccount } | null>(null);
   if (!canView) return <NoAccess what="الخزن والحسابات" />;
-  return <>
-    <PageHeader title="الخزن والحسابات" description="كل خزينة أو حساب بنكي أو محفظة له كود وعملة. الأرصدة الافتتاحية والحركات تُسجل في المرحلة المالية، ولا يُعدل الرصيد يدويًا."
-      actions={canManage && <Button onClick={() => setEditing({})}><Plus className="size-4" />إضافة حساب</Button>} />
-    {list.error ? <ErrorBox error={list.error} /> : !list.data ? <Loading label="جارٍ التحميل" /> :
-      <DataTable rows={list.data} search={a => `${a.code} ${a.name} ${a.bank_name}`}
-        empty={<p className="rounded-lg border border-dashed py-10 text-center text-muted-foreground">لم تتم إضافة خزن أو حسابات بعد. أضف مثلًا: الخزينة الرئيسية، Cash-B، CIB-924، MISR-1841، فودافون كاش، إنستاباي، ماكينة الفيزا.</p>}
-        columns={[
-          { key: 'code', header: 'الكود', cell: a => <span dir="ltr">{a.code}</span>, sortValue: a => a.code },
-          { key: 'name', header: 'الاسم', cell: a => a.name, sortValue: a => a.name },
-          { key: 'kind', header: 'النوع', cell: a => label(CASH_ACCOUNT_KINDS, a.kind), sortValue: a => a.kind },
-          { key: 'currency', header: 'العملة', cell: a => a.currency },
-          { key: 'bank', header: 'البنك / الرقم', cell: a => a.bank_name || a.account_number ? <span>{a.bank_name}{a.account_number && <span dir="ltr" className="ms-1 text-muted-foreground">{maskAccount(a.account_number)}</span>}</span> : '—' },
-          { key: 'active', header: 'الحالة', cell: a => <ActiveBadge active={a.is_active} /> },
-          { key: 'actions', header: '', cell: a => canManage && <Button variant="ghost" size="icon" aria-label={`تعديل: ${a.name}`} onClick={() => setEditing({ row: a })}><Pencil className="size-4" /></Button> },
-        ]} />}
-    {editing && <CashAccountDialog row={editing.row} onClose={() => setEditing(null)} />}
-  </>;
+  return (
+    <>
+      <PageHeader
+        title="الخزن والحسابات"
+        description="كل خزينة أو حساب بنكي أو محفظة له كود وعملة. الأرصدة الافتتاحية والحركات تُسجل في المرحلة المالية، ولا يُعدل الرصيد يدويًا."
+        actions={
+          canManage && (
+            <Button onClick={() => setEditing({})}>
+              <Plus className="size-4" />
+              إضافة حساب
+            </Button>
+          )
+        }
+      />
+      {list.error ? (
+        <ErrorBox error={list.error} />
+      ) : !list.data ? (
+        <Loading label="جارٍ التحميل" />
+      ) : (
+        <DataTable
+          rows={list.data}
+          search={(a) => `${a.code} ${a.name} ${a.bank_name}`}
+          empty={
+            <p className="rounded-lg border border-dashed py-10 text-center text-muted-foreground">
+              لم تتم إضافة خزن أو حسابات بعد. أضف مثلًا: الخزينة الرئيسية، Cash-B، CIB-924،
+              MISR-1841، فودافون كاش، إنستاباي، ماكينة الفيزا.
+            </p>
+          }
+          columns={[
+            {
+              key: "code",
+              header: "الكود",
+              cell: (a) => <span dir="ltr">{a.code}</span>,
+              sortValue: (a) => a.code,
+            },
+            { key: "name", header: "الاسم", cell: (a) => a.name, sortValue: (a) => a.name },
+            {
+              key: "kind",
+              header: "النوع",
+              cell: (a) => label(CASH_ACCOUNT_KINDS, a.kind),
+              sortValue: (a) => a.kind,
+            },
+            { key: "currency", header: "العملة", cell: (a) => a.currency },
+            {
+              key: "bank",
+              header: "البنك / الرقم",
+              cell: (a) =>
+                a.bank_name || a.account_number ? (
+                  <span>
+                    {a.bank_name}
+                    {a.account_number && (
+                      <span dir="ltr" className="ms-1 text-muted-foreground">
+                        {maskAccount(a.account_number)}
+                      </span>
+                    )}
+                  </span>
+                ) : (
+                  "—"
+                ),
+            },
+            { key: "active", header: "الحالة", cell: (a) => <ActiveBadge active={a.is_active} /> },
+            {
+              key: "actions",
+              header: "",
+              cell: (a) =>
+                canManage && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`تعديل: ${a.name}`}
+                    onClick={() => setEditing({ row: a })}
+                  >
+                    <Pencil className="size-4" />
+                  </Button>
+                ),
+            },
+          ]}
+        />
+      )}
+      {editing && <CashAccountDialog row={editing.row} onClose={() => setEditing(null)} />}
+    </>
+  );
 }
 
 function maskAccount(n: string) {
   return n.length <= 4 ? n : `•••• ${n.slice(-4)}`;
 }
 
-type Form = { code: string; name: string; kind: CashAccountKind; currency: string; bank_name: string; account_number: string; iban: string; holder_name: string; notes: string; is_active: boolean };
+type Form = {
+  code: string;
+  name: string;
+  kind: CashAccountKind;
+  currency: string;
+  bank_name: string;
+  account_number: string;
+  iban: string;
+  holder_name: string;
+  notes: string;
+  is_active: boolean;
+};
 
-function CashAccountDialog({ row, onClose }: { row: CashAccount | undefined; onClose: () => void }) {
+function CashAccountDialog({
+  row,
+  onClose,
+}: {
+  row: CashAccount | undefined;
+  onClose: () => void;
+}) {
   const qc = useQueryClient();
   const currencies = useQuery(currenciesQuery);
   const [f, setF] = useState<Form>({
-    code: row?.code ?? '', name: row?.name ?? '', kind: row && isKey(CASH_ACCOUNT_KINDS, row.kind) ? row.kind : 'cashbox', currency: row?.currency ?? 'EGP',
-    bank_name: row?.bank_name ?? '', account_number: row?.account_number ?? '', iban: row?.iban ?? '', holder_name: row?.holder_name ?? '', notes: row?.notes ?? '', is_active: row?.is_active ?? true,
+    code: row?.code ?? "",
+    name: row?.name ?? "",
+    kind: row && isKey(CASH_ACCOUNT_KINDS, row.kind) ? row.kind : "cashbox",
+    currency: row?.currency ?? "EGP",
+    bank_name: row?.bank_name ?? "",
+    account_number: row?.account_number ?? "",
+    iban: row?.iban ?? "",
+    holder_name: row?.holder_name ?? "",
+    notes: row?.notes ?? "",
+    is_active: row?.is_active ?? true,
   });
-  const [error, setError] = useState('');
-  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF(s => ({ ...s, [k]: v }));
+  const [error, setError] = useState("");
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((s) => ({ ...s, [k]: v }));
   const save = useMutation({
     mutationFn: async () => {
       const parsed = cashAccountSchema.safeParse(f);
       if (!parsed.success) throw new Error(firstIssue(parsed.error));
       await saveCashAccount(parsed.data, row?.id);
     },
-    onSuccess: () => { toast.success('تم الحفظ'); void qc.invalidateQueries({ queryKey: cashAccountsQuery.queryKey }); onClose(); },
-    onError: e => setError(e instanceof Error ? e.message : 'تعذر الحفظ'),
+    onSuccess: () => {
+      toast.success("تم الحفظ");
+      void qc.invalidateQueries({ queryKey: cashAccountsQuery.queryKey });
+      onClose();
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : "تعذر الحفظ"),
   });
-  const banking = f.kind === 'bank' || f.kind === 'card_terminal';
-  return <FormDialog open wide onOpenChange={o => { if (!o && !save.isPending) onClose(); }} title={row ? `تعديل ${row.code}` : 'إضافة خزينة أو حساب'} submitLabel="حفظ" busy={save.isPending} onSubmit={() => { setError(''); save.mutate(); }}>
-    <div className="grid gap-4 sm:grid-cols-2">
-      <TextField label="الكود" dir="ltr" value={f.code} onChange={e => set('code', e.target.value)} required maxLength={20} hint="مثل CIB-924 أو Cash-B" />
-      <TextField label="الاسم" value={f.name} onChange={e => set('name', e.target.value)} required maxLength={120} />
-      <SelectField label="النوع" value={f.kind} onChange={e => { if (isKey(CASH_ACCOUNT_KINDS, e.target.value)) set('kind', e.target.value); }}>
-        {Object.entries(CASH_ACCOUNT_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-      </SelectField>
-      <SelectField label="العملة" value={f.currency} onChange={e => set('currency', e.target.value)} disabled={Boolean(row)} hint={row ? 'عملة الحساب لا تتغير بعد الإنشاء.' : undefined}>
-        {(currencies.data ?? []).filter(c => c.is_active || c.code === f.currency).map(c => <option key={c.code} value={c.code}>{c.code} — {c.name_ar}</option>)}
-      </SelectField>
-      {banking && <>
-        <TextField label="البنك" value={f.bank_name} onChange={e => set('bank_name', e.target.value)} maxLength={120} />
-        <TextField label="رقم الحساب" dir="ltr" value={f.account_number} onChange={e => set('account_number', e.target.value)} maxLength={40} />
-        <TextField label="IBAN" dir="ltr" value={f.iban} onChange={e => set('iban', e.target.value)} maxLength={40} />
-      </>}
-      {f.kind === 'wallet' && <TextField label="رقم المحفظة" dir="ltr" value={f.account_number} onChange={e => set('account_number', e.target.value)} maxLength={40} />}
-      <TextField label="اسم صاحب الحساب / المسؤول" value={f.holder_name} onChange={e => set('holder_name', e.target.value)} maxLength={120} />
-    </div>
-    <TextAreaField label="ملاحظات" value={f.notes} onChange={e => set('notes', e.target.value)} maxLength={1000} rows={2} />
-    {row && <CheckField label="نشط" hint="الحساب الموقوف لا يظهر في التحصيل والصرف الجديد، ويبقى في التقارير." checked={f.is_active} onChange={v => set('is_active', v)} />}
-    <FormError message={error} />
-  </FormDialog>;
+  const banking = f.kind === "bank" || f.kind === "card_terminal";
+  return (
+    <FormDialog
+      open
+      wide
+      onOpenChange={(o) => {
+        if (!o && !save.isPending) onClose();
+      }}
+      title={row ? `تعديل ${row.code}` : "إضافة خزينة أو حساب"}
+      submitLabel="حفظ"
+      busy={save.isPending}
+      onSubmit={() => {
+        setError("");
+        save.mutate();
+      }}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField
+          label="الكود"
+          dir="ltr"
+          value={f.code}
+          onChange={(e) => set("code", e.target.value)}
+          required
+          maxLength={20}
+          hint="مثل CIB-924 أو Cash-B"
+        />
+        <TextField
+          label="الاسم"
+          value={f.name}
+          onChange={(e) => set("name", e.target.value)}
+          required
+          maxLength={120}
+        />
+        <SelectField
+          label="النوع"
+          value={f.kind}
+          onChange={(e) => {
+            if (isKey(CASH_ACCOUNT_KINDS, e.target.value)) set("kind", e.target.value);
+          }}
+        >
+          {Object.entries(CASH_ACCOUNT_KINDS).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label="العملة"
+          value={f.currency}
+          onChange={(e) => set("currency", e.target.value)}
+          disabled={Boolean(row)}
+          hint={row ? "عملة الحساب لا تتغير بعد الإنشاء." : undefined}
+        >
+          {(currencies.data ?? [])
+            .filter((c) => c.is_active || c.code === f.currency)
+            .map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.code} — {c.name_ar}
+              </option>
+            ))}
+        </SelectField>
+        {banking && (
+          <>
+            <TextField
+              label="البنك"
+              value={f.bank_name}
+              onChange={(e) => set("bank_name", e.target.value)}
+              maxLength={120}
+            />
+            <TextField
+              label="رقم الحساب"
+              dir="ltr"
+              value={f.account_number}
+              onChange={(e) => set("account_number", e.target.value)}
+              maxLength={40}
+            />
+            <TextField
+              label="IBAN"
+              dir="ltr"
+              value={f.iban}
+              onChange={(e) => set("iban", e.target.value)}
+              maxLength={40}
+            />
+          </>
+        )}
+        {f.kind === "wallet" && (
+          <TextField
+            label="رقم المحفظة"
+            dir="ltr"
+            value={f.account_number}
+            onChange={(e) => set("account_number", e.target.value)}
+            maxLength={40}
+          />
+        )}
+        <TextField
+          label="اسم صاحب الحساب / المسؤول"
+          value={f.holder_name}
+          onChange={(e) => set("holder_name", e.target.value)}
+          maxLength={120}
+        />
+      </div>
+      <TextAreaField
+        label="ملاحظات"
+        value={f.notes}
+        onChange={(e) => set("notes", e.target.value)}
+        maxLength={1000}
+        rows={2}
+      />
+      {row && (
+        <CheckField
+          label="نشط"
+          hint="الحساب الموقوف لا يظهر في التحصيل والصرف الجديد، ويبقى في التقارير."
+          checked={f.is_active}
+          onChange={(v) => set("is_active", v)}
+        />
+      )}
+      <FormError message={error} />
+    </FormDialog>
+  );
 }

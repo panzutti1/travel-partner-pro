@@ -17,7 +17,16 @@ describe("App routing", () => {
 
   it("serves the Phase 2 master-data pages inside the protected workspace", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
-    for (const path of ["/parties", "/accommodations", "/cash-accounts", "/reference-data", "/rates", "/pricing-requests", "/reservations", "/reservation"]) {
+    for (const path of [
+      "/parties",
+      "/accommodations",
+      "/cash-accounts",
+      "/reference-data",
+      "/rates",
+      "/pricing-requests",
+      "/reservations",
+      "/reservation",
+    ]) {
       const ids = router.matchRoutes(path).map((m) => m.routeId);
       expect(ids).toContain("/_authenticated");
       expect(ids.at(-1)).toBe(`/_authenticated${path}`);

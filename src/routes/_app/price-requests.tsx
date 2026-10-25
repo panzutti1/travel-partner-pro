@@ -93,7 +93,7 @@ function PriceRequestsPage() {
           )}
           {r.requested_by === session?.user.id && r.status === "approved" && (
             <Button size="sm" asChild>
-              <Link to="/bookings/new" search={{ hotel: r.hotel_id ?? undefined, in: r.check_in, out: r.check_out, client: r.client_id ?? undefined }}>
+              <Link to="/bookings/new" search={{ ...(r.hotel_id ? { hotel: r.hotel_id } : {}), in: r.check_in, out: r.check_out, ...(r.client_id ? { client: r.client_id } : {}) }}>
                 Create booking
               </Link>
             </Button>

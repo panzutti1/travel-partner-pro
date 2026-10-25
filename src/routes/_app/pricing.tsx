@@ -193,7 +193,6 @@ function PricingPage() {
           busy={save.isPending || submit.isPending}
           onClose={() => setEditing(null)}
           onSave={saveAndMaybeSubmit}
-          userId={session?.user.id}
         />
       )}
       {returning && (
@@ -225,7 +224,6 @@ function RateDialog({
   busy: boolean;
   onClose: () => void;
   onSave: (f: RateFields, andSubmit: boolean) => Promise<void>;
-  userId?: string;
 }) {
   const [f, setF] = useState(value);
   const [andSubmit, setAndSubmit] = useState(true);

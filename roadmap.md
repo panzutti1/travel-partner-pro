@@ -1,5 +1,7 @@
 # Phase 0 and Phase 1
 
+- [ ] Verify moazwael1997@gmail.com and grant owner/CEO access to all defined system permissions without reopening quarantined modules.
+
 - [x] Collect Phase 0 role responsibilities, profile requirements and administrator password-reset workflow.
 - [x] Present and approve Phase 0 architecture and access model; unset approval limits deny amount-based approvals.
 - [x] Refine the existing foundation and typed Supabase authentication without deleting existing records.

@@ -9,7 +9,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ErrorBox, Loading, PageHeader, Stat, TextField } from "@/components/app/ui";
 
 export const Route = createFileRoute("/_app/reports")({
-  head: () => ({ meta: [{ title: "Reports — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Reports — Valley X" },
+    { name: "description", content: "Valley X reports workspace for travel operations." },
+    { property: "og:title", content: "Reports — Valley X" },
+    { property: "og:description", content: "Valley X reports workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: ReportsPage,
 });
 

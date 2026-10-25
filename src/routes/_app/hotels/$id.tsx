@@ -10,7 +10,14 @@ import { DataTable, Dl, ErrorBox, Loading, PageHeader, Panel, Stat, StatusPill }
 import { HotelDialog, type Hotel } from "@/components/forms/hotel";
 
 export const Route = createFileRoute("/_app/hotels/$id")({
-  head: () => ({ meta: [{ title: "Hotel — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Hotel — Valley X" },
+    { name: "description", content: "Valley X hotel workspace for travel operations." },
+    { property: "og:title", content: "Hotel — Valley X" },
+    { property: "og:description", content: "Valley X hotel workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: HotelPage,
 });
 

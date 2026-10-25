@@ -5,7 +5,14 @@ import { date, money, PRICING_UNIT } from "@/lib/format";
 import { Party, PrintDoc, PrintState, PrintTable, Totals } from "@/components/print/PrintDoc";
 
 export const Route = createFileRoute("/print/document/$id")({
-  head: () => ({ meta: [{ title: "Invoice — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Invoice — Valley X" },
+    { name: "description", content: "Valley X invoice workspace for travel operations." },
+    { property: "og:title", content: "Invoice — Valley X" },
+    { property: "og:description", content: "Valley X invoice workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: DocumentPrint,
 });
 

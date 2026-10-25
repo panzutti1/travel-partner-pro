@@ -14,7 +14,14 @@ import { NewPriceRequestDialog } from "@/components/forms/price-request";
 import { RateFieldsEditor, emptyRate, type RateFields } from "@/components/forms/rate";
 
 export const Route = createFileRoute("/_app/price-requests")({
-  head: () => ({ meta: [{ title: "Price requests — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Price requests — Valley X" },
+    { name: "description", content: "Valley X price requests workspace for travel operations." },
+    { property: "og:title", content: "Price requests — Valley X" },
+    { property: "og:description", content: "Valley X price requests workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: PriceRequestsPage,
 });
 

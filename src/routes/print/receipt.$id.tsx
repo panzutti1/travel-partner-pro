@@ -4,7 +4,14 @@ import { date, humanize, money } from "@/lib/format";
 import { Party, PrintDoc, PrintState, PrintTable, Totals } from "@/components/print/PrintDoc";
 
 export const Route = createFileRoute("/print/receipt/$id")({
-  head: () => ({ meta: [{ title: "Receipt — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Receipt — Valley X" },
+    { name: "description", content: "Valley X receipt workspace for travel operations." },
+    { property: "og:title", content: "Receipt — Valley X" },
+    { property: "og:description", content: "Valley X receipt workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: ReceiptPrint,
 });
 

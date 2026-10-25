@@ -16,7 +16,14 @@ import { NewPriceRequestDialog } from "@/components/forms/price-request";
 type Search = { hotel?: string; in?: string; out?: string; client?: string; edit?: string };
 
 export const Route = createFileRoute("/_app/bookings/new")({
-  head: () => ({ meta: [{ title: "New booking — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "New booking — Valley X" },
+    { name: "description", content: "Valley X new booking workspace for travel operations." },
+    { property: "og:title", content: "New booking — Valley X" },
+    { property: "og:description", content: "Valley X new booking workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   validateSearch: (s: Record<string, unknown>): Search => ({
     ...(typeof s['hotel'] === "string" ? { hotel: s['hotel'] } : {}),
     ...(typeof s['in'] === "string" ? { in: s['in'] } : {}),

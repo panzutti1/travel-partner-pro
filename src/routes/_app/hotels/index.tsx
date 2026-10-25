@@ -8,7 +8,14 @@ import { DataTable, ErrorBox, Loading, PageHeader, StatusPill } from "@/componen
 import { HotelDialog, type Hotel } from "@/components/forms/hotel";
 
 export const Route = createFileRoute("/_app/hotels/")({
-  head: () => ({ meta: [{ title: "Hotels — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Hotels — Valley X" },
+    { name: "description", content: "Valley X hotels workspace for travel operations." },
+    { property: "og:title", content: "Hotels — Valley X" },
+    { property: "og:description", content: "Valley X hotels workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: HotelsPage,
 });
 

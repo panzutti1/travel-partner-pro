@@ -8,7 +8,14 @@ import { DataTable, ErrorBox, Loading, PageHeader } from "@/components/app/ui";
 import { FormDialog } from "@/components/app/FormDialog";
 
 export const Route = createFileRoute("/_app/users")({
-  head: () => ({ meta: [{ title: "Users & roles — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Users & roles — Valley X" },
+    { name: "description", content: "Valley X users & roles workspace for travel operations." },
+    { property: "og:title", content: "Users & roles — Valley X" },
+    { property: "og:description", content: "Valley X users & roles workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: UsersPage,
 });
 

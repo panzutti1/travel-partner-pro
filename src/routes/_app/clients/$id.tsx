@@ -12,7 +12,14 @@ import { FormDialog } from "@/components/app/FormDialog";
 import { ClientDialog } from "@/components/forms/client";
 
 export const Route = createFileRoute("/_app/clients/$id")({
-  head: () => ({ meta: [{ title: "Client — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Client — Valley X" },
+    { name: "description", content: "Valley X client workspace for travel operations." },
+    { property: "og:title", content: "Client — Valley X" },
+    { property: "og:description", content: "Valley X client workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: ClientPage,
 });
 

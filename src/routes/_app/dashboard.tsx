@@ -7,7 +7,14 @@ import { addDays, date, money, todayISO } from "@/lib/format";
 import { NativeSelect, PageHeader, Panel, Stat, StatusPill } from "@/components/app/ui";
 
 export const Route = createFileRoute("/_app/dashboard")({
-  head: () => ({ meta: [{ title: "Dashboard — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Dashboard — Valley X" },
+    { name: "description", content: "Valley X dashboard workspace for travel operations." },
+    { property: "og:title", content: "Dashboard — Valley X" },
+    { property: "og:description", content: "Valley X dashboard workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: Dashboard,
 });
 

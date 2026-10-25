@@ -9,7 +9,14 @@ import { Button } from "@/components/ui/button";
 import { DataTable, ErrorBox, Loading, NativeSelect, PageHeader, StatusPill } from "@/components/app/ui";
 
 export const Route = createFileRoute("/_app/bookings/")({
-  head: () => ({ meta: [{ title: "Bookings — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Bookings — Valley X" },
+    { name: "description", content: "Valley X bookings workspace for travel operations." },
+    { property: "og:title", content: "Bookings — Valley X" },
+    { property: "og:description", content: "Valley X bookings workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   validateSearch: (s: Record<string, unknown>): { view?: string } =>
     typeof s['view'] === "string" ? { view: s['view'] } : {},
   component: BookingsPage,

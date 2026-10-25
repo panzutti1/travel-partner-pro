@@ -15,7 +15,14 @@ import { FormDialog } from "@/components/app/FormDialog";
 import { BookingTracks } from "@/components/app/BookingStatus";
 
 export const Route = createFileRoute("/_app/bookings/$id")({
-  head: () => ({ meta: [{ title: "Booking — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Booking — Valley X" },
+    { name: "description", content: "Valley X booking workspace for travel operations." },
+    { property: "og:title", content: "Booking — Valley X" },
+    { property: "og:description", content: "Valley X booking workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: BookingPage,
 });
 

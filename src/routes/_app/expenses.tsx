@@ -14,7 +14,14 @@ import { DataTable, ErrorBox, Field, Loading, NativeSelect, PageHeader, SelectFi
 import { FormDialog } from "@/components/app/FormDialog";
 
 export const Route = createFileRoute("/_app/expenses")({
-  head: () => ({ meta: [{ title: "Expenses — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Expenses — Valley X" },
+    { name: "description", content: "Valley X expenses workspace for travel operations." },
+    { property: "og:title", content: "Expenses — Valley X" },
+    { property: "og:description", content: "Valley X expenses workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: ExpensesPage,
 });
 

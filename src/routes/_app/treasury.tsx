@@ -11,7 +11,14 @@ import { DataTable, ErrorBox, Loading, NativeSelect, PageHeader, SelectField, St
 import { FormDialog } from "@/components/app/FormDialog";
 
 export const Route = createFileRoute("/_app/treasury")({
-  head: () => ({ meta: [{ title: "Bank & treasury — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Bank & treasury — Valley X" },
+    { name: "description", content: "Valley X bank & treasury workspace for travel operations." },
+    { property: "og:title", content: "Bank & treasury — Valley X" },
+    { property: "og:description", content: "Valley X bank & treasury workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: TreasuryPage,
 });
 

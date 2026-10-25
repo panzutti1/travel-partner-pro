@@ -6,7 +6,14 @@ import { addDays, date, money, todayISO } from "@/lib/format";
 import { DataTable, ErrorBox, Loading, NativeSelect, PageHeader, Stat, StatusPill } from "@/components/app/ui";
 
 export const Route = createFileRoute("/_app/reservations")({
-  head: () => ({ meta: [{ title: "Reservations — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Reservations — Valley X" },
+    { name: "description", content: "Valley X reservations workspace for travel operations." },
+    { property: "og:title", content: "Reservations — Valley X" },
+    { property: "og:description", content: "Valley X reservations workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: ReservationsPage,
 });
 

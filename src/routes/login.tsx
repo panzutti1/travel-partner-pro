@@ -9,7 +9,14 @@ import { TextField } from "@/components/app/ui";
 
 export const Route = createFileRoute("/login")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Sign in — Valley X" }] }),
+  head: () => ({ meta: [
+    { title: "Sign in — Valley X" },
+    { name: "description", content: "Valley X sign in workspace for travel operations." },
+    { property: "og:title", content: "Sign in — Valley X" },
+    { property: "og:description", content: "Valley X sign in workspace for travel operations." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: LoginPage,
 });
 

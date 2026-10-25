@@ -12,6 +12,8 @@ export const Route = createFileRoute("/print")({
 });
 
 function PrintLayout() {
+  return <Navigate to="/workspace" replace />;
+  /* Retained legacy documents are unavailable pending their phase.
   const { ready, session } = useAuth();
   const router = useRouter();
   if (!ready) return <Loading label="Preparing the document" />;
@@ -31,5 +33,5 @@ function PrintLayout() {
       </div>
       <Outlet />
     </div>
-  );
+  ); */
 }

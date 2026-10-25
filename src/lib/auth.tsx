@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { auth, select, type Session } from "./sb";
 import { useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { hasPermission, isAccessRole, type AccessRole } from "@/features/access/model";
 
 export type Role =
   | "owner"
@@ -36,6 +38,10 @@ type AuthState = {
   session: Session | null;
   profile: Profile | null;
   roles: Role[];
+  accessRoles: AccessRole[];
+  permissions: string[];
+  error: string | null;
+  allows: (permission: string) => boolean;
   can: (...roles: Role[]) => boolean;
   reload: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -49,23 +55,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [roles, setRoles] = useState<Role[]>([]);
+  const [accessRoles, setAccessRoles] = useState<AccessRole[]>([]);
+  const [permissions, setPermissions] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
   const loadUser = useCallback(async (s: Session | null) => {
-    if (!s) {
-      setProfile(null);
-      setRoles([]);
-      return;
-    }
+    setError(null);
+    setRoles([]); // Legacy roles never authorize the rebuilt workspace.
+    setProfile(null);
+    setAccessRoles([]);
+    setPermissions([]);
+    if (!s) return;
     try {
-      const [p, r] = await Promise.all([
-        select<Profile>("profiles", `select=*&id=eq.${s.user.id}`),
-        select<{ role: Role }>("user_roles", `select=role&user_id=eq.${s.user.id}`),
+      const verified = await supabase.auth.getUser();
+      if (verified.error || !verified.data.user || verified.data.user.id !== s.user.id) return;
+      const [p, a, g] = await Promise.all([
+        supabase.from('profiles').select('id,full_name,email,is_active').eq('id', s.user.id).maybeSingle(),
+        supabase.from('access_assignments').select('role_code').eq('user_id', s.user.id),
+        supabase.from('access_permissions').select('role_code,permission'),
       ]);
-      setProfile(p[0] ?? null);
-      setRoles(r.map((x) => x.role));
+      if (p.error || a.error || g.error) throw new Error('تعذر تحميل صلاحيات الحساب.');
+      const assigned = (a.data ?? []).map(x => x.role_code).filter(isAccessRole);
+      setProfile(p.data);
+      setAccessRoles(assigned);
+      setPermissions((g.data ?? []).filter(x => assigned.some(r => r === x.role_code)).map(x => x.permission));
     } catch {
-      setProfile(null);
-      setRoles([]);
+      setError('تعذر التحقق من صلاحيات الحساب. أعد المحاولة.');
     }
   }, []);
 
@@ -90,7 +105,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       profile,
       roles,
-      can: (...want: Role[]) => roles.includes("owner") || want.some((r) => roles.includes(r)),
+      accessRoles,
+      permissions,
+      error,
+      allows: (permission) => hasPermission(profile?.is_active === true, permissions, permission),
+      can: (...want: Role[]) => want.some((r) => roles.includes(r)),
       reload: () => loadUser(auth.session()),
       signOut: async () => {
         await qc.cancelQueries();
@@ -98,7 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await auth.signOut();
       },
     }),
-    [ready, session, profile, roles, loadUser, qc],
+    [ready, session, profile, roles, accessRoles, permissions, error, loadUser, qc],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

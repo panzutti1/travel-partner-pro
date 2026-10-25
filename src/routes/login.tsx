@@ -28,7 +28,7 @@ function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  if (ready && session) return <Navigate to="/dashboard" replace />;
+  if (ready && session) return <Navigate to="/workspace" replace />;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -37,7 +37,7 @@ function LoginPage() {
     try {
       await auth.signIn(email.trim(), password);
       await reload();
-      navigate({ to: "/dashboard", replace: true });
+      navigate({ to: "/workspace", replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign-in failed.");
     } finally {

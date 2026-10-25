@@ -28,6 +28,7 @@ import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppSupplierInvoicesRouteImport } from './routes/_app/supplier-invoices'
 import { Route as AppTreasuryRouteImport } from './routes/_app/treasury'
 import { Route as AppUsersRouteImport } from './routes/_app/users'
+import { Route as AuthenticatedAccountsRouteImport } from './routes/_authenticated/accounts'
 import { Route as AuthenticatedAuditRouteImport } from './routes/_authenticated/audit'
 import { Route as AuthenticatedWorkspaceRouteImport } from './routes/_authenticated/workspace'
 import { Route as AppBookingsIndexRouteImport } from './routes/_app/bookings/index'
@@ -135,6 +136,11 @@ const AppUsersRoute = AppUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => AppRoute,
 } as any)
+const AuthenticatedAccountsRoute = AuthenticatedAccountsRouteImport.update({
+  id: '/accounts',
+  path: '/accounts',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAuditRoute = AuthenticatedAuditRouteImport.update({
   id: '/audit',
   path: '/audit',
@@ -219,6 +225,7 @@ export interface FileRoutesByFullPath {
   '/supplier-invoices': typeof AppSupplierInvoicesRoute
   '/treasury': typeof AppTreasuryRoute
   '/users': typeof AppUsersRoute
+  '/accounts': typeof AuthenticatedAccountsRoute
   '/audit': typeof AuthenticatedAuditRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/bookings/$id': typeof AppBookingsIdRoute
@@ -251,6 +258,7 @@ export interface FileRoutesByTo {
   '/supplier-invoices': typeof AppSupplierInvoicesRoute
   '/treasury': typeof AppTreasuryRoute
   '/users': typeof AppUsersRoute
+  '/accounts': typeof AuthenticatedAccountsRoute
   '/audit': typeof AuthenticatedAuditRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/bookings/$id': typeof AppBookingsIdRoute
@@ -286,6 +294,7 @@ export interface FileRoutesById {
   '/_app/supplier-invoices': typeof AppSupplierInvoicesRoute
   '/_app/treasury': typeof AppTreasuryRoute
   '/_app/users': typeof AppUsersRoute
+  '/_authenticated/accounts': typeof AuthenticatedAccountsRoute
   '/_authenticated/audit': typeof AuthenticatedAuditRoute
   '/_authenticated/workspace': typeof AuthenticatedWorkspaceRoute
   '/_app/bookings/$id': typeof AppBookingsIdRoute
@@ -320,6 +329,7 @@ export interface FileRouteTypes {
     | '/supplier-invoices'
     | '/treasury'
     | '/users'
+    | '/accounts'
     | '/audit'
     | '/workspace'
     | '/bookings/$id'
@@ -352,6 +362,7 @@ export interface FileRouteTypes {
     | '/supplier-invoices'
     | '/treasury'
     | '/users'
+    | '/accounts'
     | '/audit'
     | '/workspace'
     | '/bookings/$id'
@@ -386,6 +397,7 @@ export interface FileRouteTypes {
     | '/_app/supplier-invoices'
     | '/_app/treasury'
     | '/_app/users'
+    | '/_authenticated/accounts'
     | '/_authenticated/audit'
     | '/_authenticated/workspace'
     | '/_app/bookings/$id'
@@ -545,6 +557,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppUsersRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_authenticated/accounts': {
+      id: '/_authenticated/accounts'
+      path: '/accounts'
+      fullPath: '/accounts'
+      preLoaderRoute: typeof AuthenticatedAccountsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/audit': {
       id: '/_authenticated/audit'
       path: '/audit'
@@ -640,11 +659,13 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAccountsRoute: typeof AuthenticatedAccountsRoute
   AuthenticatedAuditRoute: typeof AuthenticatedAuditRoute
   AuthenticatedWorkspaceRoute: typeof AuthenticatedWorkspaceRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAccountsRoute: AuthenticatedAccountsRoute,
   AuthenticatedAuditRoute: AuthenticatedAuditRoute,
   AuthenticatedWorkspaceRoute: AuthenticatedWorkspaceRoute,
 }

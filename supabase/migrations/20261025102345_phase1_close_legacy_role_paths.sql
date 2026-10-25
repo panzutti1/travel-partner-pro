@@ -24,6 +24,9 @@ DROP POLICY IF EXISTS "accountant audit" ON public.audit_log;
 DROP POLICY IF EXISTS "staff read documents" ON storage.objects;
 DROP POLICY IF EXISTS "staff upload documents" ON storage.objects;
 DROP POLICY IF EXISTS "owner uploads branding" ON storage.objects;
+DROP POLICY IF EXISTS phase1_documents_read ON storage.objects;
+DROP POLICY IF EXISTS phase1_documents_upload ON storage.objects;
+DROP POLICY IF EXISTS phase1_branding_upload ON storage.objects;
 CREATE POLICY phase1_documents_read ON storage.objects FOR SELECT TO authenticated
   USING (bucket_id = 'documents' AND public.access_can('documents.view'));
 CREATE POLICY phase1_documents_upload ON storage.objects FOR INSERT TO authenticated

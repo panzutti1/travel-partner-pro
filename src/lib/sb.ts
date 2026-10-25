@@ -8,46 +8,11 @@ export const SUPABASE_KEY =
   (import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'] as string | undefined) ??
   "sb_publishable_CEn_VeVD2AuZyYQRfv7mkw_ir2DKhnQ";
 
-const STORAGE_KEY = "valleyx.session";
+import { auth } from '@/features/auth/session';
+export { auth } from '@/features/auth/session';
+export type { Session } from '@/features/auth/session';
 
-export type Session = {
-  access_token: string;
-  refresh_token: string;
-  expires_at: number; // epoch seconds
-  user: { id: string; email?: string };
-};
-
-type Listener = (s: Session | null) => void;
-const listeners = new Set<Listener>();
-let current: Session | null = null;
-let refreshing: Promise<Session | null> | null = null;
-
-function isBrowser() {
-  return typeof window !== "undefined";
-}
-
-function load(): Session | null {
-  if (!isBrowser()) return null;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Session) : null;
-  } catch {
-    return null;
-  }
-}
-
-function save(s: Session | null) {
-  current = s;
-  if (isBrowser()) {
-    try {
-      if (s) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
-      else window.localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      /* storage unavailable: session lives in memory only */
-    }
-  }
-  listeners.forEach((l) => l(s));
-}
+function isBrowser() { return typeof window !== 'undefined'; }
 
 export class ApiError extends Error {
   status: number;
@@ -72,100 +37,6 @@ async function readError(res: Response): Promise<ApiError> {
   if (res.status === 401 && /JWT/i.test(msg)) msg = "Your session has expired. Please sign in again.";
   return new ApiError(msg, res.status, code);
 }
-
-function toSession(body: {
-  access_token: string;
-  refresh_token: string;
-  expires_in: number;
-  expires_at?: number;
-  user: { id: string; email?: string };
-}): Session {
-  return {
-    access_token: body.access_token,
-    refresh_token: body.refresh_token,
-    expires_at: body.expires_at ?? Math.floor(Date.now() / 1000) + body.expires_in,
-    user: { id: body.user.id, ...(body.user.email === undefined ? {} : { email: body.user.email }) },
-  };
-}
-
-async function authPost(path: string, payload: unknown, token?: string) {
-  return fetch(`${SUPABASE_URL}/auth/v1/${path}`, {
-    method: "POST",
-    headers: {
-      apikey: SUPABASE_KEY,
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify(payload),
-  });
-}
-
-export const auth = {
-  init(): Session | null {
-    current = load();
-    return current;
-  },
-  session() {
-    return current;
-  },
-  onChange(l: Listener) {
-    listeners.add(l);
-    return () => listeners.delete(l);
-  },
-  async signIn(email: string, password: string) {
-    const res = await authPost("token?grant_type=password", { email, password });
-    if (!res.ok) {
-      const e = await readError(res);
-      if (/invalid login/i.test(e.message)) e.message = "Email or password is incorrect.";
-      if (/not confirmed/i.test(e.message)) e.message = "Confirm your email first, using the link we sent you.";
-      throw e;
-    }
-    const s = toSession(await res.json());
-    save(s);
-    return s;
-  },
-  async signUp(email: string, password: string, fullName: string) {
-    const res = await authPost("signup", { email, password, data: { full_name: fullName } });
-    if (!res.ok) throw await readError(res);
-    const body = await res.json();
-    if (body.access_token) {
-      save(toSession(body));
-      return { needsConfirmation: false };
-    }
-    return { needsConfirmation: true };
-  },
-  async signOut() {
-    const s = current;
-    save(null);
-    if (s) await authPost("logout", {}, s.access_token).catch(() => undefined);
-  },
-  async refresh(): Promise<Session | null> {
-    if (!current) return null;
-    if (refreshing) return refreshing;
-    const token = current.refresh_token;
-    refreshing = (async () => {
-      const res = await authPost("token?grant_type=refresh_token", { refresh_token: token });
-      if (!res.ok) {
-        save(null);
-        return null;
-      }
-      const s = toSession(await res.json());
-      save(s);
-      return s;
-    })().finally(() => {
-      refreshing = null;
-    });
-    return refreshing;
-  },
-  async token(): Promise<string | null> {
-    if (!current) return null;
-    if (current.expires_at - 60 < Date.now() / 1000) {
-      const s = await auth.refresh();
-      return s?.access_token ?? null;
-    }
-    return current.access_token;
-  },
-};
 
 async function headers(extra?: Record<string, string>): Promise<Record<string, string>> {
   const t = await auth.token();

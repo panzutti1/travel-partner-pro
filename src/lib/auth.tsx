@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { auth, select, type Session } from "./sb";
+import { useQueryClient } from "@tanstack/react-query";
 
 export type Role =
   | "owner"
@@ -43,6 +44,7 @@ type AuthState = {
 const Ctx = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const qc = useQueryClient();
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -68,24 +70,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const s = auth.init();
-    setSession(s);
-    (async () => {
-      const fresh = s ? await auth.token().then(() => auth.session()) : null;
-      setSession(fresh);
-      await loadUser(fresh);
-      setReady(true);
-    })();
-    const off = auth.onChange((next) => {
+    let live = true;
+    let revision = 0;
+    const synchronize = async (next: Session | null) => {
+      const request = ++revision;
+      setReady(false);
       setSession(next);
-      if (!next) {
-        setProfile(null);
-        setRoles([]);
-      }
-    });
-    return () => {
-      off();
+      await loadUser(next);
+      if (live && request === revision) setReady(true);
     };
+    const off = auth.onChange((next) => { void synchronize(next); });
+    void auth.init().then(synchronize).catch(() => synchronize(null));
+    return () => { live = false; revision++; off(); };
   }, [loadUser]);
 
   const value = useMemo<AuthState>(
@@ -96,9 +92,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       roles,
       can: (...want: Role[]) => roles.includes("owner") || want.some((r) => roles.includes(r)),
       reload: () => loadUser(auth.session()),
-      signOut: () => auth.signOut(),
+      signOut: async () => {
+        await qc.cancelQueries();
+        qc.clear();
+        await auth.signOut();
+      },
     }),
-    [ready, session, profile, roles, loadUser],
+    [ready, session, profile, roles, loadUser, qc],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

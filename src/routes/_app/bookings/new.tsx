@@ -18,11 +18,11 @@ type Search = { hotel?: string; in?: string; out?: string; client?: string; edit
 export const Route = createFileRoute("/_app/bookings/new")({
   head: () => ({ meta: [{ title: "New booking — Valley X" }] }),
   validateSearch: (s: Record<string, unknown>): Search => ({
-    hotel: typeof s.hotel === "string" ? s.hotel : undefined,
-    in: typeof s.in === "string" ? s.in : undefined,
-    out: typeof s.out === "string" ? s.out : undefined,
-    client: typeof s.client === "string" ? s.client : undefined,
-    edit: typeof s.edit === "string" ? s.edit : undefined,
+    ...(typeof s['hotel'] === "string" ? { hotel: s['hotel'] } : {}),
+    ...(typeof s['in'] === "string" ? { in: s['in'] } : {}),
+    ...(typeof s['out'] === "string" ? { out: s['out'] } : {}),
+    ...(typeof s['client'] === "string" ? { client: s['client'] } : {}),
+    ...(typeof s['edit'] === "string" ? { edit: s['edit'] } : {}),
   }),
   component: NewBookingPage,
 });
@@ -33,7 +33,6 @@ type Account = { id: string; code: string; bank_name: string; account_name: stri
 function Step({ n, title, children, done }: { n: number; title: string; children: ReactNode; done?: boolean }) {
   return (
     <Panel
-      title={undefined}
       className={cn(done === false && "opacity-60")}
       bodyClassName="p-5"
     >
@@ -381,7 +380,7 @@ function NewBookingPage() {
                   <TextField label="Discount on the total" type="number" min={0} step="0.01" value={discount} onChange={(e) => setDiscount(e.target.value)} />
                   <Field label="Units">
                     <div className="tabular flex h-9 items-center text-sm">
-                      {calc?.units} × {PRICING_UNIT[rate.pricing_unit].replace("per ", "")}
+                      {calc?.units} × {PRICING_UNIT[rate.pricing_unit]?.replace("per ", "") ?? rate.pricing_unit}
                     </div>
                   </Field>
                 </div>

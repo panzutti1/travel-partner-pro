@@ -73,7 +73,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
   },
 ];
 
-function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+function NavLinks({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
   const { can } = useAuth();
   const path = useRouterState({ select: (s) => s.location.pathname });
   return (

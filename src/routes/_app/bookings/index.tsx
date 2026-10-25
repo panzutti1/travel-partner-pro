@@ -10,7 +10,8 @@ import { DataTable, ErrorBox, Loading, NativeSelect, PageHeader, StatusPill } fr
 
 export const Route = createFileRoute("/_app/bookings/")({
   head: () => ({ meta: [{ title: "Bookings — Valley X" }] }),
-  validateSearch: (s: Record<string, unknown>) => ({ view: typeof s.view === "string" ? s.view : undefined }),
+  validateSearch: (s: Record<string, unknown>): { view?: string } =>
+    typeof s['view'] === "string" ? { view: s['view'] } : {},
   component: BookingsPage,
 });
 
@@ -39,7 +40,7 @@ function BookingsPage() {
     "bookings",
     "select=*,client:clients(name,code,client_type),hotel:hotels(name,destination,phone,email,contact_name),sales:profiles!bookings_sales_employee_id_fkey(full_name,email)&order=created_at.desc",
   );
-  const rows = useMemo(() => (q.data ?? []).filter(VIEWS[view].test), [q.data, view]);
+  const rows = useMemo(() => (q.data ?? []).filter((b) => VIEWS[view]?.test(b) ?? true), [q.data, view]);
   const showProfit = can(...TEAM.sales, ...TEAM.finance, "auditor");
 
   return (

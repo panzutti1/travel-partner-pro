@@ -3,9 +3,9 @@
 // Row Level Security and all writes go through server-side functions.
 
 export const SUPABASE_URL =
-  (import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? "https://xdirzjppdtluoovzhnul.supabase.co";
+  (import.meta.env['VITE_SUPABASE_URL'] as string | undefined) ?? "https://xdirzjppdtluoovzhnul.supabase.co";
 export const SUPABASE_KEY =
-  (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined) ??
+  (import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'] as string | undefined) ??
   "sb_publishable_CEn_VeVD2AuZyYQRfv7mkw_ir2DKhnQ";
 
 const STORAGE_KEY = "valleyx.session";
@@ -51,7 +51,7 @@ function save(s: Session | null) {
 
 export class ApiError extends Error {
   status: number;
-  code?: string;
+  code: string | undefined;
   constructor(message: string, status: number, code?: string) {
     super(message);
     this.status = status;
@@ -84,7 +84,7 @@ function toSession(body: {
     access_token: body.access_token,
     refresh_token: body.refresh_token,
     expires_at: body.expires_at ?? Math.floor(Date.now() / 1000) + body.expires_in,
-    user: { id: body.user.id, email: body.user.email },
+    user: { id: body.user.id, ...(body.user.email === undefined ? {} : { email: body.user.email }) },
   };
 }
 

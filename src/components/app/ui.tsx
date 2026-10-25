@@ -25,7 +25,7 @@ export function Panel({
   className,
   bodyClassName,
 }: {
-  title?: string;
+  title?: string | undefined;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -52,9 +52,9 @@ export function Field({
   children,
 }: {
   label: string;
-  hint?: string;
+  hint?: string | undefined;
   error?: string;
-  className?: string;
+  className?: string | undefined;
   children: ReactNode;
 }) {
   return (
@@ -75,7 +75,7 @@ export function TextField({
   hint,
   className,
   ...props
-}: { label: string; hint?: string; className?: string } & InputHTMLAttributes<HTMLInputElement>) {
+}: { label: string; hint?: string | undefined; className?: string | undefined } & InputHTMLAttributes<HTMLInputElement>) {
   return (
     <Field label={label} hint={hint} className={className}>
       <Input {...props} />
@@ -103,7 +103,7 @@ export function SelectField({
   className,
   children,
   ...props
-}: { label: string; hint?: string; className?: string } & SelectHTMLAttributes<HTMLSelectElement>) {
+}: { label: string; hint?: string | undefined; className?: string | undefined } & SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <Field label={label} hint={hint} className={className}>
       <NativeSelect {...props}>{children}</NativeSelect>
@@ -353,8 +353,8 @@ export function Stat({
   label: string;
   value: ReactNode;
   to?: string;
-  search?: Record<string, string>;
-  tone?: "bad" | "warn";
+  search?: Record<string, string> | undefined;
+  tone?: "bad" | "warn" | undefined;
 }) {
   const body = (
     <>
@@ -371,7 +371,7 @@ export function Stat({
     </>
   );
   return to ? (
-    <Link to={to} search={search} className="block rounded-lg border bg-card p-4 transition-colors hover:border-primary/40">
+    <Link to={to} {...(search ? { search } : {})} className="block rounded-lg border bg-card p-4 transition-colors hover:border-primary/40">
       {body}
     </Link>
   ) : (

@@ -24,7 +24,7 @@ export function FormDialog({
   onSubmit: () => void;
   children: ReactNode;
   wide?: boolean;
-  destructive?: boolean;
+  destructive?: boolean | undefined;
 }) {
   function submit(e: FormEvent) {
     e.preventDefault();

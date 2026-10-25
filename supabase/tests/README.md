@@ -11,7 +11,9 @@ SQL editor; the "error" message is the report.
 - `accounting.sql` — Phase 2 ledger: automatic postings, revenue recognition, cancellations
   with penalties, expenses, refunds, manual journals and reversals, and reconciliation of
   bank, client and hotel statements to the general ledger (25 checks).
-- `documents_changes.sql` — invoices and credit notes, date changes after approval (repricing,
+- `phase1.sql` — Phase 1 access rules with temporary accounts (29 checks).
+- `phase2_master_data.sql` — Phase 2 master data: visibility, rights per side, codes, duplicates, audit, search (36 checks).
+- `documents_changes.sql` — (legacy) invoices and credit notes, date changes after approval (repricing,
   reconfirmation, ledger adjustments), hotel invoices with variance approval (27 checks).
 
 Sequences (booking numbers etc.) still advance during a test run; reset them afterwards:

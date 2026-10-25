@@ -1,17 +1,22 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
-import { LayoutDashboard, Users, ShieldCheck, Menu, LogOut, ChevronLeft } from 'lucide-react';
+import { LayoutDashboard, Users, ShieldCheck, Menu, LogOut, ChevronLeft, Building2, Hotel, Landmark, ListChecks } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { ACCESS_ROLES } from '@/features/access/model';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Logo } from '@/components/brand/Logo';
 
+// An item is shown when the user holds any of its permissions; the database enforces the same rules.
 const navigation = [
-  { to: '/workspace', label: 'الرئيسية', icon: LayoutDashboard, permission: 'workspace.view' },
-  { to: '/accounts', label: 'المستخدمون والأدوار', icon: Users, permission: 'users.view' },
-  { to: '/audit', label: 'سجل التدقيق', icon: ShieldCheck, permission: 'audit.view' },
-];
+  { to: '/workspace', label: 'الرئيسية', icon: LayoutDashboard, permissions: ['workspace.view'] },
+  { to: '/parties', label: 'العملاء والموردون', icon: Building2, permissions: ['customers.view', 'suppliers.view'] },
+  { to: '/accommodations', label: 'الفنادق', icon: Hotel, permissions: ['workspace.view'] },
+  { to: '/cash-accounts', label: 'الخزن والحسابات', icon: Landmark, permissions: ['cash_accounts.view'] },
+  { to: '/reference-data', label: 'البيانات المرجعية', icon: ListChecks, permissions: ['workspace.view'] },
+  { to: '/accounts', label: 'المستخدمون والأدوار', icon: Users, permissions: ['users.view'] },
+  { to: '/audit', label: 'سجل التدقيق', icon: ShieldCheck, permissions: ['audit.view'] },
+] as const;
 
 export function FoundationShell({ children }: { children: ReactNode }) {
   const { ready, profile, accessRoles, allows, error, reload, signOut } = useAuth();
@@ -36,7 +41,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
   const sidebar = <div className="flex h-full flex-col bg-card">
     <div className="border-b px-5 py-6"><Logo subtitle={false} /><p className="mt-3 text-xs text-muted-foreground">إدارة الشركة السياحية</p></div>
     <nav aria-label="القائمة الرئيسية" className="flex-1 space-y-1 p-3">
-      {navigation.filter(x => allows(x.permission)).map(x => <Button key={x.to} variant={path === x.to ? 'secondary' : 'ghost'} className="w-full justify-start" asChild>
+      {navigation.filter(x => x.permissions.some(p => allows(p))).map(x => <Button key={x.to} variant={path === x.to ? 'secondary' : 'ghost'} className="w-full justify-start" asChild>
         <Link to={x.to} onClick={() => setOpen(false)} aria-current={path === x.to ? 'page' : undefined}><x.icon className="size-4" />{x.label}</Link>
       </Button>)}
     </nav>

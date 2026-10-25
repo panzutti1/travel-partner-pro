@@ -135,6 +135,179 @@ export type Database = {
         }
         Relationships: []
       }
+      accommodation_room_types: {
+        Row: {
+          accommodation_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          max_adults: number | null
+          max_children: number | null
+          notes: string
+          room_type_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          accommodation_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          max_adults?: number | null
+          max_children?: number | null
+          notes?: string
+          room_type_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          accommodation_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          max_adults?: number | null
+          max_children?: number | null
+          notes?: string
+          room_type_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "accommodation_room_types_accommodation_id_fkey"
+            columns: ["accommodation_id"]
+            isOneToOne: false
+            referencedRelation: "accommodations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accommodation_room_types_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accommodation_room_types_room_type_id_fkey"
+            columns: ["room_type_id"]
+            isOneToOne: false
+            referencedRelation: "room_types"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accommodation_room_types_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      accommodations: {
+        Row: {
+          address: string
+          code: string
+          contract_mode: string
+          created_at: string
+          created_by: string | null
+          default_currency: string
+          destination_id: string | null
+          email: string
+          id: string
+          name: string
+          name_key: string | null
+          notes: string
+          phone: string
+          rules: string
+          stars: number | null
+          status: string
+          supplier_party_id: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          address?: string
+          code: string
+          contract_mode?: string
+          created_at?: string
+          created_by?: string | null
+          default_currency?: string
+          destination_id?: string | null
+          email?: string
+          id?: string
+          name: string
+          name_key?: string | null
+          notes?: string
+          phone?: string
+          rules?: string
+          stars?: number | null
+          status?: string
+          supplier_party_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          address?: string
+          code?: string
+          contract_mode?: string
+          created_at?: string
+          created_by?: string | null
+          default_currency?: string
+          destination_id?: string | null
+          email?: string
+          id?: string
+          name?: string
+          name_key?: string | null
+          notes?: string
+          phone?: string
+          rules?: string
+          stars?: number | null
+          status?: string
+          supplier_party_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "accommodations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accommodations_default_currency_fkey"
+            columns: ["default_currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "accommodations_destination_id_fkey"
+            columns: ["destination_id"]
+            isOneToOne: false
+            referencedRelation: "destinations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accommodations_supplier_party_id_fkey"
+            columns: ["supplier_party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accommodations_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_log: {
         Row: {
           action: string
@@ -777,6 +950,85 @@ export type Database = {
           },
         ]
       }
+      cash_accounts: {
+        Row: {
+          account_number: string
+          bank_name: string
+          code: string
+          created_at: string
+          created_by: string | null
+          currency: string
+          holder_name: string
+          iban: string
+          id: string
+          is_active: boolean
+          kind: string
+          name: string
+          name_key: string | null
+          notes: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          account_number?: string
+          bank_name?: string
+          code: string
+          created_at?: string
+          created_by?: string | null
+          currency: string
+          holder_name?: string
+          iban?: string
+          id?: string
+          is_active?: boolean
+          kind: string
+          name: string
+          name_key?: string | null
+          notes?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          account_number?: string
+          bank_name?: string
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          holder_name?: string
+          iban?: string
+          id?: string
+          is_active?: boolean
+          kind?: string
+          name?: string
+          name_key?: string | null
+          notes?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cash_accounts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_accounts_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "cash_accounts_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_ledger: {
         Row: {
           amount: number
@@ -1008,6 +1260,60 @@ export type Database = {
           },
         ]
       }
+      currencies: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string | null
+          decimals: number
+          is_active: boolean
+          name_ar: string
+          sort_order: number
+          symbol: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          created_by?: string | null
+          decimals?: number
+          is_active?: boolean
+          name_ar: string
+          sort_order?: number
+          symbol?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          decimals?: number
+          is_active?: boolean
+          name_ar?: string
+          sort_order?: number
+          symbol?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "currencies_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "currencies_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customer_documents: {
         Row: {
           amount: number
@@ -1081,6 +1387,57 @@ export type Database = {
             columns: ["ledger_entry_id"]
             isOneToOne: true
             referencedRelation: "client_ledger"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      destinations: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          name: string
+          name_key: string | null
+          sort_order: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          name_key?: string | null
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          name_key?: string | null
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "destinations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "destinations_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -1742,6 +2099,291 @@ export type Database = {
           },
         ]
       }
+      parties: {
+        Row: {
+          address: string
+          category_id: string
+          code: string
+          commercial_registration: string
+          created_at: string
+          created_by: string | null
+          credit_limit: number | null
+          default_currency: string
+          id: string
+          is_customer: boolean
+          is_supplier: boolean
+          legal_name: string
+          name: string
+          name_key: string | null
+          notes: string
+          payment_terms_days: number
+          status: string
+          supplier_types: string[]
+          tax_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          address?: string
+          category_id: string
+          code: string
+          commercial_registration?: string
+          created_at?: string
+          created_by?: string | null
+          credit_limit?: number | null
+          default_currency?: string
+          id?: string
+          is_customer?: boolean
+          is_supplier?: boolean
+          legal_name?: string
+          name: string
+          name_key?: string | null
+          notes?: string
+          payment_terms_days?: number
+          status?: string
+          supplier_types?: string[]
+          tax_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          address?: string
+          category_id?: string
+          code?: string
+          commercial_registration?: string
+          created_at?: string
+          created_by?: string | null
+          credit_limit?: number | null
+          default_currency?: string
+          id?: string
+          is_customer?: boolean
+          is_supplier?: boolean
+          legal_name?: string
+          name?: string
+          name_key?: string | null
+          notes?: string
+          payment_terms_days?: number
+          status?: string
+          supplier_types?: string[]
+          tax_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parties_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "party_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parties_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parties_default_currency_fkey"
+            columns: ["default_currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "parties_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      party_categories: {
+        Row: {
+          code_prefix: string
+          created_at: string
+          created_by: string | null
+          description: string
+          id: string
+          is_active: boolean
+          name: string
+          name_key: string | null
+          next_number: number
+          sort_order: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          code_prefix: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          name_key?: string | null
+          next_number?: number
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          code_prefix?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          name_key?: string | null
+          next_number?: number
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "party_categories_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "party_categories_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      party_contacts: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          department: string
+          email: string
+          id: string
+          is_active: boolean
+          is_primary: boolean
+          name: string
+          notes: string
+          party_id: string
+          phone: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          department?: string
+          email?: string
+          id?: string
+          is_active?: boolean
+          is_primary?: boolean
+          name?: string
+          notes?: string
+          party_id: string
+          phone?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          department?: string
+          email?: string
+          id?: string
+          is_active?: boolean
+          is_primary?: boolean
+          name?: string
+          notes?: string
+          party_id?: string
+          phone?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "party_contacts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "party_contacts_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "party_contacts_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_methods: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          kind: string
+          name_ar: string
+          sort_order: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          kind: string
+          name_ar: string
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          kind?: string
+          name_ar?: string
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_methods_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_methods_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payment_reminders: {
         Row: {
           booking_id: string
@@ -2065,6 +2707,60 @@ export type Database = {
         }
         Relationships: []
       }
+      room_types: {
+        Row: {
+          base_occupancy: number
+          code: string
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          name_ar: string
+          sort_order: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          base_occupancy: number
+          code: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          name_ar: string
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          base_occupancy?: number
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          name_ar?: string
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "room_types_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_types_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       supplier_invoice_bookings: {
         Row: {
           booking_id: string
@@ -2210,6 +2906,60 @@ export type Database = {
           {
             foreignKeyName: "user_roles_user_id_fkey"
             columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vehicle_types: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          name_ar: string
+          name_key: string | null
+          seats: number
+          sort_order: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          name_ar: string
+          name_key?: string | null
+          seats: number
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          name_ar?: string
+          name_key?: string | null
+          seats?: number
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vehicle_types_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicle_types_updated_by_fkey"
+            columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -2497,6 +3247,8 @@ export type Database = {
           id: string
         }[]
       }
+      md_like_escape: { Args: { _value: string }; Returns: string }
+      md_name_key: { Args: { _value: string }; Returns: string }
       pay_expense: { Args: { _id: string; p: Json }; Returns: undefined }
       pay_supplier: { Args: { p: Json }; Returns: string }
       payables_aging: {
@@ -2565,6 +3317,29 @@ export type Database = {
       save_manual_journal: { Args: { p: Json }; Returns: string }
       save_rate: { Args: { p: Json }; Returns: string }
       save_settings: { Args: { p: Json }; Returns: undefined }
+      search_parties: {
+        Args: {
+          _category?: string
+          _kind?: string
+          _limit?: number
+          _offset?: number
+          _q?: string
+          _status?: string
+        }
+        Returns: {
+          category_id: string
+          category_name: string
+          code: string
+          id: string
+          is_customer: boolean
+          is_supplier: boolean
+          name: string
+          phone: string
+          status: string
+          supplier_types: string[]
+          total_count: number
+        }[]
+      }
       set_reconciled: {
         Args: { _ids: string[]; _value: boolean }
         Returns: number

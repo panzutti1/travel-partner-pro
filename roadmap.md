@@ -15,3 +15,13 @@
 - [ ] Enable leaked-password protection in Supabase Auth settings. Deferred: requires a paid Supabase plan (owner will enable after upgrading). Password length 12–128 remains enforced by the app.
 - [ ] Owner manual check: sign-up toggle set off in Supabase dashboard (2026-10-25, not independently verified); confirm with a live employee create/login/logout test.
 - [x] Stop before Phase 2; acceptance and explicit approval are required.
+# Phase 2 — Master data
+
+- [x] Inspect legacy schema: `clients`/`hotels`/`bank_accounts` are coupled to quarantined legacy functions and have no transport or dual-role model; kept untouched. New tables built alongside.
+- [x] Migration `20261025103730_phase2_master_data.sql`: `parties` (one file per entity: customer and/or supplier — hotel / transport / agency / other), `party_contacts` (per department), `party_categories` with per-category code prefix + counter, `accommodations` + `accommodation_room_types` (contracted / on-request, optional link to the hotel's own supplier account), `cash_accounts` (cashbox / bank / wallet / card terminal), reference tables (`currencies`, `destinations`, `room_types`, `vehicle_types`, `payment_methods`). RLS on all, no DELETE for API roles, trigger-owned codes/actors, audit with before/after.
+- [x] Migration `20261025104857_phase2_cash_account_currency_lock.sql`: cash-account currency immutable after creation.
+- [x] New permissions: `hotels.manage`, `cash_accounts.view`, `cash_accounts.manage`; view grants for general manager, operations, finance, viewer (see docs/phase2-results.md).
+- [x] Rollback-only DB acceptance `supabase/tests/phase2_master_data.sql`: 35/35 passed live on 2026-10-25 (+ currency lock check passed separately).
+- [x] Screens: `/parties`, `/accommodations`, `/cash-accounts`, `/reference-data`; sidebar entries by permission. Unit tests `src/test/master-data.test.ts`, routing test extended.
+- [ ] Type check, lint, unit tests and production build. Blocker: npm registry unreachable from the agent environment; verify through the Lovable build/preview or after `registry.npmjs.org` is allowed.
+- [ ] Owner walkthrough on the live app: create a category, a customer, a supplier hotel, a hotel linked to it, a cash account; confirm duplicate warning and Arabic messages.

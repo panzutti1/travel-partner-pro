@@ -16,7 +16,7 @@
 
 ## Verified
 - Preview reports `build OK`.
-- Routing and seven access-rule unit checks passed.
+- All 12 tests passed: routing, seven access rules and four SDK session-boundary checks.
 - Browser redirects signed-out visitors from workspace, accounts, audit and legacy dashboard to login.
 - Invalid sign-in displays an Arabic error; no public signup control.
 - Arabic RTL renders at desktop and 390px mobile width without horizontal overflow; no runtime page errors observed.

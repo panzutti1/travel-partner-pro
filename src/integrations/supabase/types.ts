@@ -14,6 +14,127 @@ export type Database = {
   }
   public: {
     Tables: {
+      access_approval_limits: {
+        Row: {
+          created_at: string
+          currency: string
+          maximum_amount: number
+          permission: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          currency: string
+          maximum_amount: number
+          permission: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          maximum_amount?: number
+          permission?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "access_approval_limits_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      access_assignments: {
+        Row: {
+          created_at: string
+          role_code: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          role_code: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          role_code?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "access_assignments_role_code_fkey"
+            columns: ["role_code"]
+            isOneToOne: false
+            referencedRelation: "access_roles"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "access_assignments_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      access_permissions: {
+        Row: {
+          created_at: string
+          permission: string
+          role_code: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          permission: string
+          role_code: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          permission?: string
+          role_code?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "access_permissions_role_code_fkey"
+            columns: ["role_code"]
+            isOneToOne: false
+            referencedRelation: "access_roles"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      access_roles: {
+        Row: {
+          code: string
+          created_at: string
+          label_ar: string
+          updated_at: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          label_ar: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          label_ar?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       audit_log: {
         Row: {
           action: string
@@ -2197,6 +2318,23 @@ export type Database = {
           _unit: Database["public"]["Enums"]["pricing_unit"]
         }
         Returns: number
+      }
+      access_can: { Args: { _permission: string }; Returns: boolean }
+      access_can_approve: {
+        Args: { _amount: number; _currency: string; _permission: string }
+        Returns: boolean
+      }
+      access_log_admin: {
+        Args: { _action: string; _user: string }
+        Returns: undefined
+      }
+      access_set_active: {
+        Args: { _active: boolean; _user: string }
+        Returns: undefined
+      }
+      access_set_roles: {
+        Args: { _roles: string[]; _user: string }
+        Returns: undefined
       }
       approve_credit_override: {
         Args: { _id: string; _note: string }

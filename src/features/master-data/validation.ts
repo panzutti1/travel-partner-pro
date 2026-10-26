@@ -83,6 +83,7 @@ export const accommodationSchema = z.object({
   rules: text(2000),
   notes: text(2000),
   status: z.enum(keys(RECORD_STATUS)),
+  weekend_days: z.array(z.number().int().min(1).max(7)).max(7),
 });
 export type AccommodationValues = z.output<typeof accommodationSchema>;
 
@@ -124,8 +125,14 @@ export const currencySchema = z.object({
   is_active: z.boolean(),
   sort_order: num().int(),
 });
+export const governorateSchema = z.object({
+  name: required(80),
+  is_active: z.boolean(),
+  sort_order: num().int(),
+});
 export const destinationSchema = z.object({
   name: required(80),
+  governorate_id: z.string().uuid("اختر المحافظة").nullable(),
   is_active: z.boolean(),
   sort_order: num().int(),
 });

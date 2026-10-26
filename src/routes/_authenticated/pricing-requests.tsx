@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Play, Plus, X } from "lucide-react";
@@ -25,7 +25,7 @@ import {
 } from "@/features/master-data/api";
 import { FormError, NoAccess, TextAreaField } from "@/features/master-data/components";
 import {
-  addPricingOption,
+  addPricingOffer,
   createPricingRequest,
   opsKeys,
   pricingOptionsQuery,
@@ -38,14 +38,21 @@ import {
 import {
   MEAL_PLANS,
   PRICING_REQUEST_STATUS,
-  childPrice,
+  addDays,
   dateAr,
   dateTimeAr,
   formatMoney,
   nights,
-  parseOverrides,
-  roomPrice,
+  parseNumberMap,
+  weekendText,
+  childToPrices,
+  gridToRooms,
 } from "@/features/operations/model";
+import {
+  RoomPriceGrid,
+  type ChildValue,
+  type GridValue,
+} from "@/features/operations/hotel-components";
 import {
   ActionDialog,
   Badge,
@@ -71,7 +78,7 @@ export const Route = createFileRoute("/_authenticated/pricing-requests")({
 
 const label = (s: string) => PRICING_REQUEST_STATUS[s as keyof typeof PRICING_REQUEST_STATUS] ?? s;
 const roomsText = (rooms: unknown) =>
-  Object.entries(parseOverrides(rooms))
+  Object.entries(parseNumberMap(rooms))
     .filter(([, n]) => n > 0)
     .map(([k, n]) => `${n} ${k}`)
     .join(" + ") || "—";
@@ -333,15 +340,6 @@ function RequestDetail({ request: r }: { request: PricingRequestRow }) {
             {options.data.map((o) => {
               const sell = o.sell;
               const cost = o.cost;
-              const sRule = sell
-                ? {
-                    dbl: Number(sell.dbl_rate),
-                    tblDiscount: Number(sell.tbl_person_discount),
-                    sglFactor: Number(sell.sgl_factor),
-                    childFactor: Number(sell.child_factor),
-                    overrides: parseOverrides(sell.overrides),
-                  }
-                : null;
               const expired = o.offer_valid_until < new Date().toISOString().slice(0, 10);
               return (
                 <li
@@ -358,17 +356,14 @@ function RequestDetail({ request: r }: { request: PricingRequestRow }) {
                       {expired ? " (منتهي)" : ""}
                     </span>
                   </div>
-                  {sRule && sell && (
+                  {sell && (
                     <p className="mt-1">
-                      سعر البيع لليلة: دبل {formatMoney(sRule.dbl, sell.currency)} · تربل{" "}
-                      {formatMoney(roomPrice(sRule, "TBL"), sell.currency)} · سنجل{" "}
-                      {formatMoney(roomPrice(sRule, "SGL"), sell.currency)} · طفل{" "}
-                      {formatMoney(childPrice(sRule), sell.currency)}
+                      سعر البيع لليلة: <OfferPrices rate={sell} />
                     </p>
                   )}
                   {cost && (
                     <p className="text-muted-foreground">
-                      التكلفة لليلة: دبل {formatMoney(cost.dbl_rate, cost.currency)}
+                      التكلفة لليلة: <OfferPrices rate={cost} />
                     </p>
                   )}
                   {o.notes && <p className="text-muted-foreground">{o.notes}</p>}
@@ -421,6 +416,25 @@ function RequestDetail({ request: r }: { request: PricingRequestRow }) {
       )}
     </div>
   );
+}
+
+/** "DBL 1,000 (ويك إند 1,200) · TBL … · طفل …" for an offer's season. */
+function OfferPrices({
+  rate,
+}: {
+  rate: Pick<NonNullable<OptionRow["sell"]>, "rooms" | "currency" | "child_price">;
+}) {
+  const parts = [...rate.rooms]
+    .sort((a, b) => (a.room_type?.code ?? "").localeCompare(b.room_type?.code ?? ""))
+    .map((x) => {
+      const we =
+        x.weekend_price !== null && x.weekend_price !== x.weekday_price
+          ? ` (ويك إند ${formatMoney(x.weekend_price, rate.currency)})`
+          : "";
+      return `${x.room_type?.code ?? "?"} ${formatMoney(x.weekday_price, rate.currency)}${we}`;
+    });
+  if (rate.child_price !== null) parts.push(`طفل ${formatMoney(rate.child_price, rate.currency)}`);
+  return <>{parts.join(" · ") || "—"}</>;
 }
 
 function CreateRequestDialog({
@@ -635,39 +649,55 @@ function AddOptionDialog({
   onClose: () => void;
 }) {
   const hotels = useQuery(accommodationsQuery);
+  const roomTypes = useQuery(roomTypesQuery);
   const suppliers = useQuery(suppliersQuery(["hotel", "agency"]));
-  const lastNight = (() => {
-    const d = new Date(`${r.check_out}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() - 1);
-    return d.toISOString().slice(0, 10);
-  })();
+  const lastNight = addDays(r.check_out, -1);
   const [f, setF] = useState({
     hotel: r.accommodation_id ?? "",
     supplier: "",
     from: r.check_in,
     to: lastNight,
     until: "",
-    cDbl: "",
-    cTbl: "0",
-    cSgl: "1.5",
-    cChild: "0.25",
-    sDbl: "",
-    sTbl: "0",
-    sSgl: "1.5",
-    sChild: "0.25",
     notes: "",
   });
+  const [cost, setCost] = useState<GridValue>({});
+  const [costChild, setCostChild] = useState<ChildValue>({ weekday: "", weekend: "" });
+  const [sell, setSell] = useState<GridValue>({});
+  const [sellChild, setSellChild] = useState<ChildValue>({ weekday: "", weekend: "" });
   const [error, setError] = useState("");
   const hotel = (hotels.data ?? []).find((h) => h.id === f.hotel);
+  // Room types: what the request asked for plus what the hotel offers.
+  const rooms = useMemo(() => {
+    const wanted = new Set(Object.keys(parseNumberMap(r.rooms)));
+    const ids = new Set(
+      (hotel?.room_types ?? []).filter((t) => t.is_active).map((t) => t.room_type_id),
+    );
+    return (roomTypes.data ?? [])
+      .filter((t) => t.is_active && (ids.has(t.id) || wanted.has(t.code)))
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((t) => ({ id: t.id, code: t.code, name: t.name_ar }));
+  }, [r.rooms, hotel, roomTypes.data]);
+  const toOffer = (grid: GridValue) =>
+    Object.fromEntries(
+      gridToRooms(rooms, grid).map((x) => [x.code, { weekday: x.weekday, weekend: x.weekend }]),
+    );
   const save = useMutation({
     mutationFn: async () => {
       if (!f.hotel) throw new Error("اختر الفندق (أضفه لدليل الفنادق إن لم يكن موجودًا)");
       const supplier = f.supplier || hotel?.supplier_party_id || "";
       if (!supplier) throw new Error("اختر المورد");
       if (!f.until) throw new Error("حدد تاريخ صلاحية العرض");
-      if (!(Number(f.cDbl) > 0) || !(Number(f.sDbl) > 0))
-        throw new Error("أدخل التكلفة وسعر البيع للدبل");
-      await addPricingOption({
+      const costRooms = toOffer(cost);
+      const sellRooms = toOffer(sell);
+      if (!Object.keys(sellRooms).length)
+        throw new Error("أدخل سعر البيع لنوع غرفة واحد على الأقل");
+      for (const code of Object.keys(sellRooms))
+        if (!costRooms[code]) throw new Error(`أدخل تكلفة الغرفة ${code}`);
+      const cc = childToPrices(costChild);
+      const sc = childToPrices(sellChild);
+      if ((cc.weekend ?? cc.weekday) !== cc.weekday || (sc.weekend ?? sc.weekday) !== sc.weekday)
+        throw new Error("سعر الطفل في العرض واحد لكل الليالي؛ اترك خانة الويك إند للطفل فارغة");
+      await addPricingOffer({
         request: r.id,
         accommodation: f.hotel,
         supplier,
@@ -676,30 +706,19 @@ function AddOptionDialog({
         validFrom: f.from,
         validTo: f.to,
         offerValidUntil: f.until,
-        cost: {
-          dbl: Number(f.cDbl),
-          tblDiscount: Number(f.cTbl) || 0,
-          sglFactor: Number(f.cSgl) || 1.5,
-          childFactor: Number(f.cChild) || 0,
-          overrides: {},
-        },
-        sell: {
-          dbl: Number(f.sDbl),
-          tblDiscount: Number(f.sTbl) || 0,
-          sglFactor: Number(f.sSgl) || 1.5,
-          childFactor: Number(f.sChild) || 0,
-          overrides: {},
-        },
+        costRooms,
+        costChild: cc.weekday ?? 0,
+        sellRooms,
+        sellChild: sc.weekday ?? 0,
         notes: f.notes.trim(),
       });
     },
     onSuccess: () => {
-      toast.success("تمت إضافة العرض وحفظ السعر");
+      toast.success("تمت إضافة العرض وحفظ الأسعار");
       onClose();
     },
     onError: (e) => setError(e instanceof Error ? e.message : "تعذر الحفظ"),
   });
-  const margin = Number(f.sDbl) - Number(f.cDbl);
   return (
     <FormDialog
       open
@@ -708,7 +727,7 @@ function AddOptionDialog({
         if (!o && !save.isPending) onClose();
       }}
       title={`عرض سعر — ${r.ref}`}
-      description="يُحفظ كسعر تكلفة وسعر بيع مقترح للفترة، ويُستخدم تلقائيًا في الحجوزات."
+      description="يُحفظ كسعر تكلفة وسعر بيع خاص بهذا العميل للفترة، ويُستخدم تلقائيًا عند الحجز."
       submitLabel="حفظ العرض"
       busy={save.isPending}
       onSubmit={() => {
@@ -768,54 +787,31 @@ function AddOptionDialog({
           required
         />
       </div>
+      {hotel && (
+        <p className="text-xs text-muted-foreground">
+          الويك إند في هذا الفندق: {weekendText(hotel.weekend_days)}.
+        </p>
+      )}
       <SectionCard title={`التكلفة لليلة (${r.currency})`}>
-        <div className="grid gap-3 sm:grid-cols-4">
-          <NumberField label="دبل" value={f.cDbl} onChange={(v) => setF({ ...f, cDbl: v })} />
-          <NumberField
-            label="خصم فرد التربل"
-            value={f.cTbl}
-            onChange={(v) => setF({ ...f, cTbl: v })}
-          />
-          <NumberField
-            label="معامل السنجل"
-            value={f.cSgl}
-            step="0.001"
-            onChange={(v) => setF({ ...f, cSgl: v })}
-          />
-          <NumberField
-            label="معامل الطفل"
-            value={f.cChild}
-            step="0.001"
-            onChange={(v) => setF({ ...f, cChild: v })}
-          />
-        </div>
+        <RoomPriceGrid
+          rooms={rooms}
+          value={cost}
+          onChange={setCost}
+          child={costChild}
+          onChildChange={setCostChild}
+          currency={r.currency}
+        />
       </SectionCard>
-      <SectionCard title={`سعر البيع المقترح لليلة (${r.currency})`}>
-        <div className="grid gap-3 sm:grid-cols-4">
-          <NumberField label="دبل" value={f.sDbl} onChange={(v) => setF({ ...f, sDbl: v })} />
-          <NumberField
-            label="خصم فرد التربل"
-            value={f.sTbl}
-            onChange={(v) => setF({ ...f, sTbl: v })}
-          />
-          <NumberField
-            label="معامل السنجل"
-            value={f.sSgl}
-            step="0.001"
-            onChange={(v) => setF({ ...f, sSgl: v })}
-          />
-          <NumberField
-            label="معامل الطفل"
-            value={f.sChild}
-            step="0.001"
-            onChange={(v) => setF({ ...f, sChild: v })}
-          />
-        </div>
-        {Number(f.sDbl) > 0 && Number(f.cDbl) > 0 && (
-          <p className={`mt-2 text-sm ${margin < 0 ? "text-bad" : "text-muted-foreground"}`}>
-            هامش الدبل لليلة: {formatMoney(margin, r.currency)}
-          </p>
-        )}
+      <SectionCard title={`سعر البيع للعميل لليلة (${r.currency})`}>
+        <RoomPriceGrid
+          rooms={rooms}
+          value={sell}
+          onChange={setSell}
+          child={sellChild}
+          onChildChange={setSellChild}
+          currency={r.currency}
+          compare={{ rooms: cost, child: costChild }}
+        />
       </SectionCard>
       <TextAreaField
         label="ملاحظات العرض"

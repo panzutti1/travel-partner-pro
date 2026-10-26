@@ -93,43 +93,99 @@ export const STATUS_TONE: Record<string, string> = {
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-export type RateRule = {
-  dbl: number;
-  tblDiscount: number;
-  sglFactor: number;
-  childFactor: number;
-  overrides: Record<string, number>;
-};
+/** The company's Excel rules, used only as a "fill from the double price" helper in rate forms. */
+export type FillRule = { tblDiscount: number; sglFactor: number; childFactor: number };
+export const DEFAULT_FILL: FillRule = { tblDiscount: 0, sglFactor: 1.5, childFactor: 0.25 };
 
-/** Same formula as public.stay_room_price (database). */
-export function roomPrice(rule: RateRule, code: string): number | null {
-  const o = rule.overrides[code];
-  if (typeof o === "number") return round2(o);
-  if (code === "DBL") return round2(rule.dbl);
-  if (code === "TBL") return round2(3 * (rule.dbl / 2 - rule.tblDiscount));
-  if (code === "SGL") return round2((rule.dbl / 2) * rule.sglFactor);
-  return null;
+export function fillFromDouble(
+  dbl: number,
+  rule: FillRule,
+): { TBL: number; SGL: number; child: number } {
+  return {
+    TBL: round2(3 * (dbl / 2 - rule.tblDiscount)),
+    SGL: round2((dbl / 2) * rule.sglFactor),
+    child: round2(dbl * rule.childFactor),
+  };
 }
 
-export function childPrice(rule: RateRule): number {
-  return round2(rule.dbl * rule.childFactor);
+export const WEEKDAYS: { iso: number; label: string; short: string }[] = [
+  { iso: 6, label: "السبت", short: "سبت" },
+  { iso: 7, label: "الأحد", short: "أحد" },
+  { iso: 1, label: "الاثنين", short: "اثنين" },
+  { iso: 2, label: "الثلاثاء", short: "ثلاثاء" },
+  { iso: 3, label: "الأربعاء", short: "أربعاء" },
+  { iso: 4, label: "الخميس", short: "خميس" },
+  { iso: 5, label: "الجمعة", short: "جمعة" },
+];
+
+export function weekendText(days: number[]): string {
+  const names = WEEKDAYS.filter((d) => days.includes(d.iso)).map((d) => d.label);
+  return names.length ? names.join(" و") : "لا يوجد";
 }
 
-/** Stay line total exactly as public.reservation_line_totals computes it. */
+/** ISO weekday (Monday = 1 … Sunday = 7) of a yyyy-mm-dd date, like Postgres isodow. */
+export function isoWeekday(date: string): number {
+  const d = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return d === 0 ? 7 : d;
+}
+
+/** Same order as ops_private.price_nights: a specific-date price, then weekend, then weekday. */
+export function nightPrice(input: {
+  date: string;
+  weekendDays: number[];
+  weekday: number;
+  weekend: number | null;
+  datePrice?: number | null;
+}): number {
+  if (input.datePrice != null) return input.datePrice;
+  if (input.weekend != null && input.weekendDays.includes(isoWeekday(input.date)))
+    return input.weekend;
+  return input.weekday;
+}
+
+export function addDays(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+export function todayIso(): string {
+  const d = new Date();
+  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())).toISOString().slice(0, 10);
+}
+
+/**
+ * Stay line total exactly as reservation_add_stay + reservation_line_totals compute it.
+ * rateTotal = the season price of one room (or one child) for all nights; a manual unit is a
+ * per-night price applied to every night. null = a price is still missing.
+ */
 export function stayTotal(input: {
   nights: number;
-  rooms: { qty: number; unit: number }[];
+  rooms: { qty: number; rateTotal: number | null; manualUnit: number | null }[];
   children: number;
-  childUnit: number;
+  childRateTotal: number | null;
+  childManualUnit: number | null;
   freeRooms: number;
-  freeUnit: number;
+  dblRateTotal: number | null;
   adjustment: number;
-}): number {
-  const perNight =
-    input.rooms.reduce((s, r) => s + r.qty * r.unit, 0) +
-    input.children * input.childUnit -
-    input.freeRooms * input.freeUnit;
-  return round2(perNight * input.nights + input.adjustment);
+}): number | null {
+  let total = 0;
+  for (const r of input.rooms) {
+    if (r.manualUnit !== null) total += round2(r.manualUnit * input.nights) * r.qty;
+    else if (r.rateTotal !== null) total += r.rateTotal * r.qty;
+    else return null;
+  }
+  if (input.children > 0) {
+    if (input.childManualUnit !== null)
+      total += round2(input.childManualUnit * input.nights) * input.children;
+    else if (input.childRateTotal !== null) total += input.childRateTotal * input.children;
+    else return null;
+  }
+  if (input.freeRooms > 0) {
+    if (input.dblRateTotal === null) return null;
+    total -= round2(input.freeRooms * input.dblRateTotal);
+  }
+  return round2(total + input.adjustment);
 }
 
 export function nights(checkIn: string, checkOut: string): number {
@@ -155,7 +211,8 @@ export function totalsText(totals: unknown): string {
   return entries.map(([c, v]) => formatMoney(v as number, c)).join(" + ");
 }
 
-export function parseOverrides(value: unknown): Record<string, number> {
+/** {"DBL": 2} style JSON -> numbers only. */
+export function parseNumberMap(value: unknown): Record<string, number> {
   const out: Record<string, number> = {};
   if (value && typeof value === "object" && !Array.isArray(value)) {
     for (const [k, v] of Object.entries(value as Record<string, unknown>))
@@ -178,4 +235,41 @@ export function dateTimeAr(v: string | null | undefined): string {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+// Room price grid (season editor / offers): text inputs → validated numbers.
+export type GridRoom = { id: string; code: string; name: string };
+export type GridValue = Record<string, { weekday: string; weekend: string }>;
+export type ChildValue = { weekday: string; weekend: string };
+
+/** Grid values → database rows; validates that weekday is set when weekend is. */
+export function gridToRooms(
+  rooms: GridRoom[],
+  value: GridValue,
+): { room_type_id: string; code: string; weekday: number; weekend: number | null }[] {
+  const out: { room_type_id: string; code: string; weekday: number; weekend: number | null }[] = [];
+  for (const r of rooms) {
+    const v = value[r.code];
+    if (!v) continue;
+    const wd = v.weekday.trim() === "" ? null : Number(v.weekday);
+    const we = v.weekend.trim() === "" ? null : Number(v.weekend);
+    if (wd === null && we === null) continue;
+    if (wd === null) throw new Error(`أدخل سعر وسط الأسبوع للغرفة ${r.code}`);
+    if (!(wd > 0) || (we !== null && !(we > 0)))
+      throw new Error(`أسعار الغرفة ${r.code} يجب أن تكون أكبر من صفر`);
+    out.push({ room_type_id: r.id, code: r.code, weekday: wd, weekend: we });
+  }
+  return out;
+}
+
+export function childToPrices(child: ChildValue): {
+  weekday: number | null;
+  weekend: number | null;
+} {
+  const wd = child.weekday.trim() === "" ? null : Number(child.weekday);
+  const we = child.weekend.trim() === "" ? null : Number(child.weekend);
+  if (wd === null && we !== null) throw new Error("أدخل سعر الطفل لوسط الأسبوع");
+  if ((wd !== null && !(wd >= 0)) || (we !== null && !(we >= 0)))
+    throw new Error("سعر الطفل غير صالح");
+  return { weekday: wd, weekend: we };
 }

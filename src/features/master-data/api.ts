@@ -18,6 +18,7 @@ export type PartyContact = Tables["party_contacts"]["Row"];
 export type PartyCategory = Tables["party_categories"]["Row"];
 export type Currency = Tables["currencies"]["Row"];
 export type Destination = Tables["destinations"]["Row"];
+export type Governorate = Tables["governorates"]["Row"];
 export type RoomType = Tables["room_types"]["Row"];
 export type VehicleType = Tables["vehicle_types"]["Row"];
 export type PaymentMethod = Tables["payment_methods"]["Row"];
@@ -34,6 +35,7 @@ function fail(error: { code?: string; message?: string } | null, fallback?: stri
 export const REFERENCE_TABLES = [
   "party_categories",
   "currencies",
+  "governorates",
   "destinations",
   "room_types",
   "vehicle_types",
@@ -67,6 +69,14 @@ export const destinationsQuery = queryOptions({
   queryFn: async (): Promise<Destination[]> => {
     const r = await supabase.from("destinations").select("*").order("sort_order").order("name");
     if (r.error) fail(r.error, "تعذر تحميل الوجهات.");
+    return r.data;
+  },
+});
+export const governoratesQuery = queryOptions({
+  queryKey: referenceKeys.table("governorates"),
+  queryFn: async (): Promise<Governorate[]> => {
+    const r = await supabase.from("governorates").select("*").order("sort_order").order("name");
+    if (r.error) fail(r.error, "تعذر تحميل المحافظات.");
     return r.data;
   },
 });
@@ -240,9 +250,14 @@ export async function saveContact(
 
 // ------------------------------------------------------------------ hotels
 export type AccommodationListRow = Accommodation & {
-  destination: { name: string } | null;
+  destination: { name: string; governorate_id: string | null } | null;
   supplier: { code: string; name: string } | null;
-  room_types: { id: string; is_active: boolean; room_type: { code: string } | null }[];
+  room_types: {
+    id: string;
+    is_active: boolean;
+    room_type_id: string;
+    room_type: { code: string; name_ar: string; sort_order: number } | null;
+  }[];
 };
 
 export const accommodationKeys = {
@@ -256,7 +271,7 @@ export const accommodationsQuery = queryOptions({
     const r = await supabase
       .from("accommodations")
       .select(
-        "*, destination:destinations(name), supplier:parties(code,name), room_types:accommodation_room_types(id,is_active,room_type:room_types(code))",
+        "*, destination:destinations(name,governorate_id), supplier:parties(code,name), room_types:accommodation_room_types(id,is_active,room_type_id,room_type:room_types(code,name_ar,sort_order))",
       )
       .order("name")
       .limit(2000);

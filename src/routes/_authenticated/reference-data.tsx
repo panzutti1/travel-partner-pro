@@ -21,6 +21,7 @@ import {
   categoriesQuery,
   currenciesQuery,
   destinationsQuery,
+  governoratesQuery,
   paymentMethodsQuery,
   referenceKeys,
   roomTypesQuery,
@@ -34,6 +35,7 @@ import {
   currencySchema,
   destinationSchema,
   firstIssue,
+  governorateSchema,
   paymentMethodSchema,
   roomTypeSchema,
   vehicleTypeSchema,
@@ -46,12 +48,12 @@ export const Route = createFileRoute("/_authenticated/reference-data")({
       { title: "البيانات المرجعية — Valley X" },
       {
         name: "description",
-        content: "فئات الجهات والعملات والوجهات وأنواع الغرف والمركبات وطرق الدفع.",
+        content: "فئات الجهات والعملات والمحافظات والمدن وأنواع الغرف والمركبات وطرق الدفع.",
       },
       { property: "og:title", content: "البيانات المرجعية — Valley X" },
       {
         property: "og:description",
-        content: "فئات الجهات والعملات والوجهات وأنواع الغرف والمركبات وطرق الدفع.",
+        content: "فئات الجهات والعملات والمحافظات والمدن وأنواع الغرف والمركبات وطرق الدفع.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -63,7 +65,7 @@ export const Route = createFileRoute("/_authenticated/reference-data")({
 type FieldDef = {
   key: string;
   label: string;
-  type: "text" | "number" | "bool" | "select";
+  type: "text" | "number" | "bool" | "select" | "governorate";
   options?: Record<string, string>;
   ltr?: boolean;
   hint?: string;
@@ -86,6 +88,12 @@ type Config = {
 
 const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 const active = (r: Row) => <ActiveBadge active={r["is_active"] === true} />;
+
+function GovernorateName({ id }: { id: unknown }) {
+  const list = useQuery(governoratesQuery);
+  if (!id) return <span className="text-muted-foreground">—</span>;
+  return <>{list.data?.find((g) => g.id === id)?.name ?? "…"}</>;
+}
 
 const CONFIGS: Config[] = [
   {
@@ -174,22 +182,48 @@ const CONFIGS: Config[] = [
     blank: { code: "", name_ar: "", symbol: "", decimals: 2, sort_order: 100, is_active: true },
   },
   {
-    table: "destinations",
-    title: "الوجهات",
+    table: "governorates",
+    title: "المحافظات",
     keyColumn: "id",
-    description: "المدن والمناطق التي تقع فيها الفنادق، مثل الساحل الشمالي والعين السخنة والغردقة.",
-    options: ref(destinationsQuery),
-    schema: destinationSchema,
+    description:
+      "محافظات مصر. كل مدينة / وجهة سياحية تتبع محافظة، ويبحث بها فريق الحجوزات عن الفنادق.",
+    options: ref(governoratesQuery),
+    schema: governorateSchema,
     fields: [
-      { key: "name", label: "اسم الوجهة", type: "text" },
+      { key: "name", label: "اسم المحافظة", type: "text" },
       { key: "sort_order", label: "الترتيب", type: "number", ltr: true },
       { key: "is_active", label: "نشطة", type: "bool" },
     ],
     columns: [
-      { key: "name", header: "الوجهة", cell: (r) => str(r["name"]) },
+      { key: "name", header: "المحافظة", cell: (r) => str(r["name"]) },
       { key: "active", header: "الحالة", cell: active },
     ],
     blank: { name: "", sort_order: 100, is_active: true },
+  },
+  {
+    table: "destinations",
+    title: "المدن والوجهات",
+    keyColumn: "id",
+    description:
+      "المدن والمناطق التي تقع فيها الفنادق (الغردقة، شرم الشيخ، الساحل الشمالي…)، وكل واحدة مربوطة بمحافظتها.",
+    options: ref(destinationsQuery),
+    schema: destinationSchema,
+    fields: [
+      { key: "name", label: "اسم المدينة / الوجهة", type: "text" },
+      { key: "governorate_id", label: "المحافظة", type: "governorate" },
+      { key: "sort_order", label: "الترتيب", type: "number", ltr: true },
+      { key: "is_active", label: "نشطة", type: "bool" },
+    ],
+    columns: [
+      { key: "name", header: "المدينة / الوجهة", cell: (r) => str(r["name"]) },
+      {
+        key: "gov",
+        header: "المحافظة",
+        cell: (r) => <GovernorateName id={r["governorate_id"]} />,
+      },
+      { key: "active", header: "الحالة", cell: active },
+    ],
+    blank: { name: "", governorate_id: null, sort_order: 100, is_active: true },
   },
   {
     table: "room_types",
@@ -355,6 +389,10 @@ function ReferenceDialog({
   onClose: () => void;
 }) {
   const qc = useQueryClient();
+  const governorates = useQuery({
+    ...governoratesQuery,
+    enabled: config.fields.some((f) => f.type === "governorate"),
+  });
   const [values, setValues] = useState<Row>(() => {
     const start: Row = { ...config.blank };
     if (row) for (const f of config.fields) start[f.key] = row[f.key];
@@ -387,6 +425,24 @@ function ReferenceDialog({
           checked={values[f.key] === true}
           onChange={(v) => set(f.key, v)}
         />
+      );
+    if (f.type === "governorate")
+      return (
+        <SelectField
+          key={f.key}
+          label={f.label}
+          value={str(values[f.key])}
+          onChange={(e) => set(f.key, e.target.value || null)}
+        >
+          <option value="">بدون محافظة</option>
+          {(governorates.data ?? [])
+            .filter((g) => g.is_active || g.id === values[f.key])
+            .map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+        </SelectField>
       );
     if (f.type === "select")
       return (

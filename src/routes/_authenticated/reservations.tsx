@@ -38,12 +38,32 @@ import {
   type PickedCustomer,
 } from "@/features/operations/components";
 
-type Search = { new?: string; request?: string };
+type Search = {
+  new?: string;
+  request?: string;
+  // From the hotel search: carried to the new reservation to open "add stay" pre-filled.
+  hotel?: string;
+  ci?: string;
+  co?: string;
+  meal?: string;
+  cur?: string;
+  room?: string;
+  qty?: number;
+};
+const pick = (s: Record<string, unknown>, k: string) =>
+  typeof s[k] === "string" ? { [k]: s[k] as string } : {};
 
 export const Route = createFileRoute("/_authenticated/reservations")({
   validateSearch: (s: Record<string, unknown>): Search => ({
-    ...(typeof s["new"] === "string" ? { new: s["new"] } : {}),
-    ...(typeof s["request"] === "string" ? { request: s["request"] } : {}),
+    ...pick(s, "new"),
+    ...pick(s, "request"),
+    ...pick(s, "hotel"),
+    ...pick(s, "ci"),
+    ...pick(s, "co"),
+    ...pick(s, "meal"),
+    ...pick(s, "cur"),
+    ...pick(s, "room"),
+    ...(Number(s["qty"]) > 0 ? { qty: Math.floor(Number(s["qty"])) } : {}),
   }),
   head: () => ({
     meta: [
@@ -69,7 +89,7 @@ function Reservations() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
-  const [creating, setCreating] = useState(Boolean(search.new));
+  const [creating, setCreating] = useState(search.new !== undefined);
   const debounced = useDebounced(q);
   const list = useQuery({
     ...reservationsQuery({ q: debounced, status, dateFrom, dateTo, page }),
@@ -220,13 +240,29 @@ function Reservations() {
       )}
       {creating && (
         <CreateReservationDialog
-          customerId={search.new ?? null}
+          customerId={search.new || null}
           requestId={search.request ?? null}
           onClose={() => {
             setCreating(false);
             void navigate({ to: "/reservations", search: {}, replace: true });
           }}
-          onCreated={(id) => void navigate({ to: "/reservation", search: { id } })}
+          onCreated={(id) =>
+            void navigate({
+              to: "/reservation",
+              search: search.hotel
+                ? {
+                    id,
+                    hotel: search.hotel,
+                    ...(search.ci ? { ci: search.ci } : {}),
+                    ...(search.co ? { co: search.co } : {}),
+                    ...(search.meal !== undefined ? { meal: search.meal } : {}),
+                    ...(search.cur ? { cur: search.cur } : {}),
+                    ...(search.room ? { room: search.room } : {}),
+                    ...(search.qty ? { qty: search.qty } : {}),
+                  }
+                : { id },
+            })
+          }
         />
       )}
     </>

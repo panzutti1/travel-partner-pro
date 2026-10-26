@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus } from "lucide-react";
+import { CalendarDays, Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -22,29 +22,41 @@ import {
   currenciesQuery,
   roomTypesQuery,
   vehicleTypesQuery,
+  type AccommodationListRow,
 } from "@/features/master-data/api";
 import { FormError, NoAccess, TextAreaField } from "@/features/master-data/components";
 import {
   opsKeys,
+  rateDatesQuery,
+  removeRateDate,
+  saveRateDates,
   saveStayRate,
   saveTransferRate,
   stayRatesQuery,
   suppliersQuery,
   transferRatesQuery,
-  type StayRate,
+  type SeasonRow,
+  type StayRateRoom,
   type TransferRate,
 } from "@/features/operations/api";
 import {
   MEAL_PLANS,
   RATE_KIND,
   RATE_STATUS,
-  childPrice,
+  WEEKDAYS,
   dateAr,
   formatMoney,
-  parseOverrides,
-  roomPrice,
-  type RateRule,
+  isoWeekday,
+  weekendText,
+  childToPrices,
+  gridToRooms,
 } from "@/features/operations/model";
+import {
+  RoomPriceGrid,
+  WeekdayPicker,
+  type ChildValue,
+  type GridValue,
+} from "@/features/operations/hotel-components";
 import {
   Badge,
   CustomerPicker,
@@ -73,7 +85,7 @@ function Rates() {
     <>
       <PageHeader
         title="الأسعار"
-        description="سعر الدبل لليلة هو الأساس، والتربل والسنجل والطفل تُحسب بالقواعد أو بسعر صريح. أي تعديل لا يغيّر الحجوزات السابقة؛ الأسعار مثبتة في كل حجز."
+        description="لكل فندق فترات أسعار: سعر كل نوع غرفة لليلة في وسط الأسبوع والويك إند، وأيام خاصة بسعرها. أي تعديل لا يغيّر الحجوزات السابقة؛ سعر كل ليلة مثبت في الحجز."
       />
       <Tabs defaultValue="hotels" dir="rtl">
         <TabsList className="mb-4">
@@ -91,36 +103,43 @@ function Rates() {
   );
 }
 
-type RateRow = StayRate & {
-  supplier: { code: string; name: string } | null;
-  customer: { code: string; name: string } | null;
-  category: { name: string } | null;
-};
+type RateRow = SeasonRow;
 
-function ruleOf(r: {
-  dbl_rate: number;
-  tbl_person_discount: number;
-  sgl_factor: number;
-  child_factor: number;
-  overrides: unknown;
-}): RateRule {
-  return {
-    dbl: Number(r.dbl_rate),
-    tblDiscount: Number(r.tbl_person_discount),
-    sglFactor: Number(r.sgl_factor),
-    childFactor: Number(r.child_factor),
-    overrides: parseOverrides(r.overrides),
-  };
+/** Active room types of a hotel, in display order (plus any extra codes a season already has). */
+function useHotelRooms(hotel: AccommodationListRow | undefined, extra: StayRateRoom[] = []) {
+  const all = useQuery(roomTypesQuery);
+  return useMemo(() => {
+    const ids = new Set<string>();
+    for (const r of hotel?.room_types ?? []) if (r.is_active) ids.add(r.room_type_id);
+    for (const r of extra) ids.add(r.room_type_id);
+    return (all.data ?? [])
+      .filter((t) => ids.has(t.id))
+      .map((t) => ({ id: t.id, code: t.code, name: t.name_ar, sort: t.sort_order }))
+      .sort((a, b) => a.sort - b.sort);
+  }, [hotel, extra, all.data]);
+}
+
+function scopeText(r: RateRow) {
+  return r.kind === "cost"
+    ? (r.supplier?.name ?? "—")
+    : r.customer
+      ? `خاص: ${r.customer.name}`
+      : r.category
+        ? `فئة: ${r.category.name}`
+        : "عام";
 }
 
 function HotelRates() {
   const { allows } = useAuth();
   const hotels = useQuery(accommodationsQuery);
+  const roomTypes = useQuery(roomTypesQuery);
   const [hotel, setHotel] = useState("");
   const rates = useQuery({ ...stayRatesQuery(hotel), enabled: Boolean(hotel) });
-  const [editing, setEditing] = useState<{ row?: RateRow } | null>(null);
+  const [editing, setEditing] = useState<{ row?: RateRow; copy?: boolean } | null>(null);
+  const [dates, setDates] = useState<RateRow | null>(null);
   const activeHotels = (hotels.data ?? []).filter((h) => h.status === "active");
   const current = activeHotels.find((h) => h.id === hotel);
+  const codeOf = (id: string) => roomTypes.data?.find((t) => t.id === id)?.code ?? "?";
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-end gap-2">
@@ -140,10 +159,24 @@ function HotelRates() {
         {hotel && allows("rates.manage") && (
           <Button onClick={() => setEditing({})}>
             <Plus className="size-4" />
-            إضافة سعر
+            إضافة فترة أسعار
+          </Button>
+        )}
+        {hotel && (
+          <Button variant="outline" asChild>
+            <Link to="/hotel-calendar" search={{ hotel }}>
+              <CalendarDays className="size-4" />
+              التقويم والغرف المتاحة
+            </Link>
           </Button>
         )}
       </div>
+      {current && (
+        <p className="mb-3 text-sm text-muted-foreground">
+          الويك إند في هذا الفندق: {weekendText(current.weekend_days)}. سعر يوم محدد يغلب سعر الويك
+          إند، والويك إند يغلب سعر وسط الأسبوع.
+        </p>
+      )}
       {!hotel ? (
         <p className="rounded-lg border border-dashed py-10 text-center text-muted-foreground">
           اختر فندقًا لعرض أسعاره.
@@ -171,18 +204,7 @@ function HotelRates() {
                 />
               ),
             },
-            {
-              key: "scope",
-              header: "المورد / النطاق",
-              cell: (r) =>
-                r.kind === "cost"
-                  ? (r.supplier?.name ?? "—")
-                  : r.customer
-                    ? `خاص: ${r.customer.name}`
-                    : r.category
-                      ? `فئة: ${r.category.name}`
-                      : "عام",
-            },
+            { key: "scope", header: "المورد / النطاق", cell: scopeText },
             {
               key: "period",
               header: "الفترة",
@@ -201,28 +223,52 @@ function HotelRates() {
                 ],
             },
             {
-              key: "dbl",
-              header: "دبل",
-              cell: (r) => formatMoney(r.dbl_rate, r.currency),
-              align: "right",
+              key: "rooms",
+              header: "سعر الليلة (وسط / ويك إند)",
+              cell: (r) => (
+                <ul className="space-y-0.5 text-xs tabular-nums">
+                  {[...r.rooms]
+                    .sort((a, b) => codeOf(a.room_type_id).localeCompare(codeOf(b.room_type_id)))
+                    .map((x) => (
+                      <li key={x.id} className="whitespace-nowrap">
+                        <span dir="ltr" className="font-medium">
+                          {codeOf(x.room_type_id)}
+                        </span>{" "}
+                        {formatMoney(x.weekday_price, r.currency)}
+                        {x.weekend_price !== null && x.weekend_price !== x.weekday_price && (
+                          <> / {formatMoney(x.weekend_price, r.currency)}</>
+                        )}
+                      </li>
+                    ))}
+                  {r.child_price !== null && (
+                    <li className="whitespace-nowrap text-muted-foreground">
+                      طفل {formatMoney(r.child_price, r.currency)}
+                      {r.child_weekend_price !== null &&
+                        r.child_weekend_price !== r.child_price && (
+                          <> / {formatMoney(r.child_weekend_price, r.currency)}</>
+                        )}
+                    </li>
+                  )}
+                  {r.rooms.length === 0 && <li className="text-bad">بدون أسعار غرف</li>}
+                </ul>
+              ),
             },
             {
-              key: "tbl",
-              header: "تربل",
-              cell: (r) => formatMoney(roomPrice(ruleOf(r), "TBL"), r.currency),
-              align: "right",
-            },
-            {
-              key: "sgl",
-              header: "سنجل",
-              cell: (r) => formatMoney(roomPrice(ruleOf(r), "SGL"), r.currency),
-              align: "right",
-            },
-            {
-              key: "child",
-              header: "طفل",
-              cell: (r) => formatMoney(childPrice(ruleOf(r)), r.currency),
-              align: "right",
+              key: "dates",
+              header: "أيام خاصة",
+              cell: (r) => {
+                const n = r.dates[0]?.count ?? 0;
+                return (
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="h-auto p-0"
+                    onClick={() => setDates(r)}
+                  >
+                    {n ? `${n} يوم` : "إضافة"}
+                  </Button>
+                );
+              },
             },
             {
               key: "status",
@@ -252,14 +298,26 @@ function HotelRates() {
               header: "",
               cell: (r) =>
                 allows("rates.manage") && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="تعديل"
-                    onClick={() => setEditing({ row: r })}
-                  >
-                    <Pencil className="size-4" />
-                  </Button>
+                  <div className="flex gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="تعديل"
+                      title="تعديل"
+                      onClick={() => setEditing({ row: r })}
+                    >
+                      <Pencil className="size-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="نسخ لفترة جديدة"
+                      title="نسخ لفترة جديدة"
+                      onClick={() => setEditing({ row: r, copy: true })}
+                    >
+                      <Copy className="size-4" />
+                    </Button>
+                  </div>
                 ),
             },
           ]}
@@ -267,11 +325,14 @@ function HotelRates() {
       )}
       {editing && current && (
         <StayRateDialog
-          hotelId={current.id}
-          defaultSupplier={current.supplier_party_id}
+          hotel={current}
           row={editing.row}
+          copy={editing.copy === true}
           onClose={() => setEditing(null)}
         />
+      )}
+      {dates && current && (
+        <DatePricesDialog hotel={current} season={dates} onClose={() => setDates(null)} />
       )}
     </div>
   );
@@ -287,24 +348,23 @@ type StayForm = {
   from: string;
   to: string;
   meal: string;
-  dbl: string;
-  tbl: string;
-  sgl: string;
-  child: string;
-  overrides: Record<string, string>;
+  rooms: GridValue;
+  child: ChildValue;
   status: string;
   notes: string;
 };
 
+const str = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n));
+
 function StayRateDialog({
-  hotelId,
-  defaultSupplier,
+  hotel,
   row,
+  copy,
   onClose,
 }: {
-  hotelId: string;
-  defaultSupplier: string | null;
+  hotel: AccommodationListRow;
   row: RateRow | undefined;
+  copy: boolean;
   onClose: () => void;
 }) {
   const { allows } = useAuth();
@@ -313,60 +373,57 @@ function StayRateDialog({
   const suppliers = useQuery({ ...suppliersQuery(["hotel", "agency"]), enabled: canCost });
   const categories = useQuery(categoriesQuery);
   const currencies = useQuery(currenciesQuery);
-  const roomTypes = useQuery(roomTypesQuery);
+  const rooms = useHotelRooms(hotel, row?.rooms);
+  const editing = Boolean(row) && !copy;
   const [f, setF] = useState<StayForm>(() => ({
     kind: row ? (row.kind === "cost" ? "cost" : "sell") : "sell",
-    supplier: row?.supplier_party_id ?? defaultSupplier ?? "",
+    supplier: row?.supplier_party_id ?? hotel.supplier_party_id ?? "",
     scope: row?.customer_party_id ? "customer" : row?.category_id ? "category" : "general",
     category: row?.category_id ?? "",
     customer:
       row?.customer && row.customer_party_id
         ? { id: row.customer_party_id, code: row.customer.code, name: row.customer.name }
         : null,
-    currency: row?.currency ?? "EGP",
-    from: row?.valid_from ?? "",
-    to: row?.valid_to ?? "",
+    currency: row?.currency ?? hotel.default_currency ?? "EGP",
+    from: copy ? "" : (row?.valid_from ?? ""),
+    to: copy ? "" : (row?.valid_to ?? ""),
     meal: row?.meal_plan ?? "",
-    dbl: row ? String(row.dbl_rate) : "",
-    tbl: row ? String(row.tbl_person_discount) : "0",
-    sgl: row ? String(row.sgl_factor) : "1.5",
-    child: row ? String(row.child_factor) : "0.25",
-    overrides: Object.fromEntries(
-      Object.entries(parseOverrides(row?.overrides)).map(([k, v]) => [k, String(v)]),
-    ),
-    status: row?.status ?? "active",
+    rooms: {},
+    child: { weekday: str(row?.child_price), weekend: str(row?.child_weekend_price) },
+    status: copy ? "active" : (row?.status ?? "active"),
     notes: row?.notes ?? "",
   }));
+  // room codes are known only after room types load
+  const [seeded, setSeeded] = useState(false);
+  if (!seeded && rooms.length && row) {
+    const grid: GridValue = {};
+    for (const x of row.rooms) {
+      const code = rooms.find((t) => t.id === x.room_type_id)?.code;
+      if (code)
+        grid[code] = {
+          weekday: str(x.weekday_price),
+          weekend: x.weekend_price === x.weekday_price ? "" : str(x.weekend_price),
+        };
+    }
+    setF((s) => ({ ...s, rooms: grid }));
+    setSeeded(true);
+  }
   const [error, setError] = useState("");
   const set = <K extends keyof StayForm>(k: K, v: StayForm[K]) => setF((s) => ({ ...s, [k]: v }));
-  const rule: RateRule = useMemo(
-    () => ({
-      dbl: Number(f.dbl) || 0,
-      tblDiscount: Number(f.tbl) || 0,
-      sglFactor: Number(f.sgl) || 0,
-      childFactor: Number(f.child) || 0,
-      overrides: Object.fromEntries(
-        Object.entries(f.overrides)
-          .filter(([, v]) => v.trim() !== "")
-          .map(([k, v]) => [k, Number(v)]),
-      ),
-    }),
-    [f],
-  );
   const save = useMutation({
     mutationFn: async () => {
       if (!f.from || !f.to || f.to < f.from)
         throw new Error("حدد فترة صحيحة (آخر ليلة بعد أول ليلة)");
-      if (!(rule.dbl > 0)) throw new Error("أدخل سعر الدبل لليلة");
       if (f.kind === "cost" && !f.supplier) throw new Error("اختر المورد الذي نشتري منه");
       if (f.scope === "category" && !f.category) throw new Error("اختر الفئة");
       if (f.scope === "customer" && !f.customer) throw new Error("اختر العميل");
-      if (Object.values(rule.overrides).some((v) => !(v > 0)))
-        throw new Error("الأسعار الخاصة يجب أن تكون أكبر من صفر");
+      const roomRows = gridToRooms(rooms, f.rooms);
+      if (!roomRows.length) throw new Error("أدخل سعر نوع غرفة واحد على الأقل");
+      const child = childToPrices(f.child);
       await saveStayRate(
         {
           kind: f.kind,
-          accommodation_id: hotelId,
+          accommodation_id: hotel.id,
           supplier_party_id: f.kind === "cost" ? f.supplier : null,
           customer_party_id:
             f.kind === "sell" && f.scope === "customer" ? (f.customer?.id ?? null) : null,
@@ -375,25 +432,26 @@ function StayRateDialog({
           valid_from: f.from,
           valid_to: f.to,
           meal_plan: f.meal,
-          dbl_rate: rule.dbl,
-          tbl_person_discount: rule.tblDiscount,
-          sgl_factor: rule.sglFactor,
-          child_factor: rule.childFactor,
-          overrides: rule.overrides,
+          child_price: child.weekday,
+          child_weekend_price: child.weekend,
           status: f.status,
           notes: f.notes.trim(),
         },
-        row?.id,
+        roomRows,
+        editing ? row?.id : undefined,
       );
     },
     onSuccess: () => {
-      toast.success("تم حفظ السعر");
-      void qc.invalidateQueries({ queryKey: opsKeys.rates(hotelId) });
+      toast.success("تم حفظ الأسعار");
+      void qc.invalidateQueries({ queryKey: opsKeys.rates(hotel.id) });
+      void qc.invalidateQueries({ queryKey: opsKeys.calendar(hotel.id) });
       onClose();
     },
-    onError: (e) => setError(e instanceof Error ? e.message : "تعذر الحفظ"),
+    onError: (e) => {
+      setError(e instanceof Error ? e.message : "تعذر الحفظ");
+      void qc.invalidateQueries({ queryKey: opsKeys.rates(hotel.id) });
+    },
   });
-  const types = (roomTypes.data ?? []).filter((t) => t.is_active);
   return (
     <FormDialog
       open
@@ -401,7 +459,8 @@ function StayRateDialog({
       onOpenChange={(o) => {
         if (!o && !save.isPending) onClose();
       }}
-      title={row ? "تعديل سعر" : "إضافة سعر"}
+      title={editing ? "تعديل فترة أسعار" : copy ? "نسخ الأسعار لفترة جديدة" : "إضافة فترة أسعار"}
+      description={hotel.name}
       submitLabel="حفظ"
       busy={save.isPending}
       onSubmit={() => {
@@ -413,7 +472,7 @@ function StayRateDialog({
         <SelectField
           label="نوع السعر"
           value={f.kind}
-          disabled={Boolean(row)}
+          disabled={editing}
           onChange={(e) => set("kind", e.target.value === "cost" ? "cost" : "sell")}
         >
           <option value="sell">سعر بيع للعميل</option>
@@ -423,7 +482,7 @@ function StayRateDialog({
           <SelectField
             label="المورد"
             value={f.supplier}
-            disabled={Boolean(row)}
+            disabled={editing}
             onChange={(e) => set("supplier", e.target.value)}
             hint="الفندق نفسه أو وكالة نشتري منها (DR)"
           >
@@ -438,7 +497,7 @@ function StayRateDialog({
           <SelectField
             label="ينطبق على"
             value={f.scope}
-            disabled={Boolean(row)}
+            disabled={editing}
             onChange={(e) =>
               set(
                 "scope",
@@ -460,7 +519,7 @@ function StayRateDialog({
           <SelectField
             label="الفئة"
             value={f.category}
-            disabled={Boolean(row)}
+            disabled={editing}
             onChange={(e) => set("category", e.target.value)}
           >
             <option value="">اختر</option>
@@ -475,7 +534,7 @@ function StayRateDialog({
           <CustomerPicker
             value={f.customer}
             onChange={(c) => set("customer", c)}
-            disabled={Boolean(row)}
+            disabled={editing}
           />
         )}
         <TextField
@@ -505,7 +564,7 @@ function StayRateDialog({
         <SelectField
           label="العملة"
           value={f.currency}
-          disabled={Boolean(row)}
+          disabled={editing}
           onChange={(e) => set("currency", e.target.value)}
         >
           {(currencies.data ?? [])
@@ -516,55 +575,26 @@ function StayRateDialog({
               </option>
             ))}
         </SelectField>
-        <NumberField label="سعر الدبل لليلة" value={f.dbl} onChange={(v) => set("dbl", v)} />
-        <NumberField
-          label="خصم الفرد في التربل"
-          value={f.tbl}
-          onChange={(v) => set("tbl", v)}
-          hint="تربل = 3 × (دبل ÷ 2 − الخصم)"
-        />
-        <NumberField
-          label="معامل السنجل"
-          value={f.sgl}
-          onChange={(v) => set("sgl", v)}
-          step="0.001"
-          hint="سنجل = دبل ÷ 2 × المعامل (1.5 أو 1.6)"
-        />
-        <NumberField
-          label="معامل الطفل"
-          value={f.child}
-          onChange={(v) => set("child", v)}
-          step="0.001"
-          hint="الطفل لليلة = دبل × المعامل (0.25 = الربع)"
-        />
       </div>
-      <div className="rounded-md border p-3">
-        <p className="mb-2 text-sm font-medium">
-          أسعار الغرف لليلة (اترك الخانة فارغة لاستخدام القاعدة)
+      {rooms.length === 0 ? (
+        <p className="rounded-md border border-dashed p-3 text-sm text-bad">
+          لم تُربط أنواع غرف بهذا الفندق. أضفها أولًا من شاشة الفنادق (زر أنواع الغرف).
         </p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {types.map((t) => {
-            const derived = roomPrice({ ...rule, overrides: {} }, t.code);
-            return (
-              <NumberField
-                key={t.id}
-                label={`${t.code} — ${t.name_ar}`}
-                value={f.overrides[t.code] ?? ""}
-                onChange={(v) => set("overrides", { ...f.overrides, [t.code]: v })}
-                hint={
-                  derived === null
-                    ? "يحتاج سعرًا صريحًا"
-                    : `بالقاعدة: ${formatMoney(derived, f.currency)}`
-                }
-              />
-            );
-          })}
-        </div>
-        <p className="mt-2 text-xs text-muted-foreground">
-          الطفل لليلة: {formatMoney(childPrice(rule), f.currency)}
-        </p>
-      </div>
-      {row && (
+      ) : (
+        <RoomPriceGrid
+          rooms={rooms}
+          value={f.rooms}
+          onChange={(v) => set("rooms", v)}
+          child={f.child}
+          onChildChange={(v) => set("child", v)}
+          currency={f.currency}
+        />
+      )}
+      <p className="text-xs text-muted-foreground">
+        الويك إند في هذا الفندق: {weekendText(hotel.weekend_days)}. لأسعار أيام بعينها (عيد، رأس
+        سنة) استخدم «أيام خاصة» بعد الحفظ.
+      </p>
+      {editing && (
         <SelectField
           label="الحالة"
           value={f.status}
@@ -586,6 +616,211 @@ function StayRateDialog({
         rows={2}
       />
       <FormError message={error} />
+    </FormDialog>
+  );
+}
+
+function DatePricesDialog({
+  hotel,
+  season,
+  onClose,
+}: {
+  hotel: AccommodationListRow;
+  season: RateRow;
+  onClose: () => void;
+}) {
+  const { allows } = useAuth();
+  const canEdit = allows("rates.manage");
+  const qc = useQueryClient();
+  const rooms = useHotelRooms(hotel, season.rooms).filter((r) =>
+    season.rooms.some((x) => x.room_type_id === r.id),
+  );
+  const list = useQuery(rateDatesQuery(season.id));
+  const [f, setF] = useState({
+    roomType: "",
+    from: season.valid_from,
+    to: season.valid_from,
+    weekdays: [] as number[],
+    price: "",
+    note: "",
+  });
+  const [error, setError] = useState("");
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: opsKeys.rateDates(season.id) });
+    void qc.invalidateQueries({ queryKey: opsKeys.rates(hotel.id) });
+    void qc.invalidateQueries({ queryKey: opsKeys.calendar(hotel.id) });
+  };
+  const add = useMutation({
+    mutationFn: async () => {
+      const targets = f.roomType ? rooms.filter((r) => r.id === f.roomType) : rooms;
+      if (!targets.length) throw new Error("لا توجد أنواع غرف في هذه الفترة");
+      if (!f.from || !f.to || f.to < f.from) throw new Error("حدد الأيام");
+      if (f.from < season.valid_from || f.to > season.valid_to)
+        throw new Error("الأيام يجب أن تكون داخل فترة السعر");
+      if (!(Number(f.price) > 0)) throw new Error("أدخل السعر");
+      let n = 0;
+      for (const t of targets)
+        n = await saveRateDates({
+          rate: season.id,
+          roomType: t.id,
+          from: f.from,
+          to: f.to,
+          weekdays: f.weekdays.length ? f.weekdays : null,
+          price: Number(f.price),
+          note: f.note.trim(),
+        });
+      return n;
+    },
+    onSuccess: (n) => {
+      toast.success(`تم حفظ سعر ${n} يوم`);
+      setF((s) => ({ ...s, price: "", note: "" }));
+      refresh();
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : "تعذر الحفظ"),
+  });
+  const remove = useMutation({
+    mutationFn: removeRateDate,
+    onSuccess: refresh,
+    onError: (e) => toast.error(e instanceof Error ? e.message : "تعذر الحذف"),
+  });
+  const codeOf = (id: string) => rooms.find((r) => r.id === id)?.code ?? "?";
+  return (
+    <FormDialog
+      open
+      wide
+      onOpenChange={(o) => {
+        if (!o && !add.isPending) onClose();
+      }}
+      title="أسعار أيام خاصة"
+      description={`${hotel.name} — ${scopeText(season)} — ${dateAr(season.valid_from)} ← ${dateAr(season.valid_to)}`}
+      submitLabel={canEdit ? "إضافة السعر" : "إغلاق"}
+      busy={add.isPending}
+      onSubmit={() => {
+        if (!canEdit) return onClose();
+        setError("");
+        add.mutate();
+      }}
+    >
+      <p className="text-sm text-muted-foreground">
+        سعر اليوم الخاص يغلب سعر وسط الأسبوع والويك إند في هذا اليوم فقط (مثل ليلة رأس السنة أو
+        العيد).
+      </p>
+      {canEdit && (
+        <div className="grid gap-3 rounded-md border p-3 sm:grid-cols-3">
+          <SelectField
+            label="نوع الغرفة"
+            value={f.roomType}
+            onChange={(e) => setF({ ...f, roomType: e.target.value })}
+          >
+            <option value="">كل الأنواع بنفس السعر</option>
+            {rooms.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.code} — {r.name}
+              </option>
+            ))}
+          </SelectField>
+          <TextField
+            label="من ليلة"
+            type="date"
+            dir="ltr"
+            min={season.valid_from}
+            max={season.valid_to}
+            value={f.from}
+            onChange={(e) =>
+              setF({
+                ...f,
+                from: e.target.value,
+                to: f.to < e.target.value ? e.target.value : f.to,
+              })
+            }
+          />
+          <TextField
+            label="حتى ليلة"
+            type="date"
+            dir="ltr"
+            min={season.valid_from}
+            max={season.valid_to}
+            value={f.to}
+            onChange={(e) => setF({ ...f, to: e.target.value })}
+          />
+          <div className="sm:col-span-3">
+            <WeekdayPicker
+              label="أيام معينة فقط (اختياري)"
+              value={f.weekdays}
+              onChange={(v) => setF({ ...f, weekdays: v })}
+              hint="مثلًا كل جمعة في الفترة. بدون اختيار = كل الأيام."
+            />
+          </div>
+          <NumberField
+            label={`السعر لليلة (${season.currency})`}
+            value={f.price}
+            onChange={(v) => setF({ ...f, price: v })}
+          />
+          <TextField
+            className="sm:col-span-2"
+            label="ملاحظة"
+            value={f.note}
+            maxLength={200}
+            onChange={(e) => setF({ ...f, note: e.target.value })}
+            placeholder="مثال: ليلة رأس السنة"
+          />
+        </div>
+      )}
+      <FormError message={error} />
+      {list.error ? (
+        <ErrorBox error={list.error} />
+      ) : !list.data ? (
+        <Loading label="جارٍ التحميل" />
+      ) : list.data.length === 0 ? (
+        <p className="text-sm text-muted-foreground">لا توجد أيام خاصة في هذه الفترة.</p>
+      ) : (
+        <div className="max-h-72 overflow-y-auto rounded-md border">
+          <table className="w-full text-sm">
+            <thead className="sticky top-0 bg-muted text-xs text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2 text-start font-medium">اليوم</th>
+                <th className="px-3 py-2 text-start font-medium">الغرفة</th>
+                <th className="px-3 py-2 text-start font-medium">السعر</th>
+                <th className="px-3 py-2 text-start font-medium">ملاحظة</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {list.data.map((d) => (
+                <tr key={d.id} className="border-t">
+                  <td className="whitespace-nowrap px-3 py-1.5">
+                    {dateAr(d.rate_date)}{" "}
+                    <span className="text-xs text-muted-foreground">
+                      {WEEKDAYS.find((w) => w.iso === isoWeekday(d.rate_date))?.label}
+                    </span>
+                  </td>
+                  <td className="px-3 py-1.5" dir="ltr">
+                    {codeOf(d.room_type_id)}
+                  </td>
+                  <td className="px-3 py-1.5 tabular-nums">
+                    {formatMoney(d.price, season.currency)}
+                  </td>
+                  <td className="px-3 py-1.5 text-muted-foreground">{d.note || "—"}</td>
+                  <td className="px-1">
+                    {canEdit && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="حذف"
+                        disabled={remove.isPending}
+                        onClick={() => remove.mutate(d.id)}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </FormDialog>
   );
 }

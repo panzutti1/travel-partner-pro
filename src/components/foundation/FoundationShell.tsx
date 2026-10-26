@@ -17,6 +17,8 @@ import {
   ReceiptText,
   Wallet,
   Scale,
+  SearchCheck,
+  CalendarRange,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { ACCESS_ROLES } from "@/features/access/model";
@@ -32,6 +34,18 @@ const navigation = [
     label: "الحجوزات",
     icon: CalendarCheck,
     permissions: ["reservations.view"],
+  },
+  {
+    to: "/hotel-search",
+    label: "البحث عن فندق",
+    icon: SearchCheck,
+    permissions: ["rates.view", "reservations.create"],
+  },
+  {
+    to: "/hotel-calendar",
+    label: "تقويم الفنادق",
+    icon: CalendarRange,
+    permissions: ["rates.view", "reservations.view"],
   },
   {
     to: "/pricing-requests",

@@ -4,12 +4,15 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { dbErrorMessage, PAGE_SIZE } from "@/features/master-data/model";
+import { addDays, isoWeekday } from "./model";
 
 type Tables = Database["public"]["Tables"];
 export type StayRate = Tables["stay_rates"]["Row"];
 export type TransferRate = Tables["transfer_rates"]["Row"];
 export type PricingRequest = Tables["pricing_requests"]["Row"];
 export type PricingOption = Tables["pricing_request_options"]["Row"];
+export type StayRateRoom = Tables["stay_rate_rooms"]["Row"];
+export type StayRateDate = Tables["stay_rate_dates"]["Row"];
 export type Reservation = Tables["reservations"]["Row"];
 export type Stay = Tables["reservation_stays"]["Row"];
 export type StayRoom = Tables["reservation_stay_rooms"]["Row"];
@@ -34,6 +37,9 @@ const nullable = <T>(v: T | null): T => v as T;
 
 export const opsKeys = {
   rates: (hotel: string) => ["ops", "rates", hotel] as const,
+  rateDates: (rate: string) => ["ops", "rate-dates", rate] as const,
+  calendar: (hotel: string) => ["ops", "calendar", hotel] as const,
+  hotelSearch: ["ops", "hotel-search"] as const,
   transferRates: ["ops", "transfer-rates"] as const,
   requests: (status: string) => ["ops", "requests", status] as const,
   request: (id: string) => ["ops", "request", id] as const,
@@ -73,7 +79,15 @@ export async function searchCustomers(q: string) {
   return r.data ?? [];
 }
 
-// ------------------------------------------------------------------ rates
+// ------------------------------------------------------------------ rates (seasons)
+export type SeasonRow = StayRate & {
+  supplier: { code: string; name: string } | null;
+  customer: { code: string; name: string } | null;
+  category: { name: string } | null;
+  rooms: StayRateRoom[];
+  dates: { count: number }[];
+};
+
 export function stayRatesQuery(accommodationId: string) {
   return queryOptions({
     queryKey: opsKeys.rates(accommodationId),
@@ -81,17 +95,13 @@ export function stayRatesQuery(accommodationId: string) {
       const r = await supabase
         .from("stay_rates")
         .select(
-          "*, supplier:parties!stay_rates_supplier_party_id_fkey(code,name), customer:parties!stay_rates_customer_party_id_fkey(code,name), category:party_categories(name)",
+          "*, supplier:parties!stay_rates_supplier_party_id_fkey(code,name), customer:parties!stay_rates_customer_party_id_fkey(code,name), category:party_categories(name), rooms:stay_rate_rooms(*), dates:stay_rate_dates(count)",
         )
         .eq("accommodation_id", accommodationId)
         .order("valid_from", { ascending: false })
         .limit(500);
       if (r.error) fail(r.error, "تعذر تحميل الأسعار.");
-      return r.data as unknown as (StayRate & {
-        supplier: { code: string; name: string } | null;
-        customer: { code: string; name: string } | null;
-        category: { name: string } | null;
-      })[];
+      return r.data as unknown as SeasonRow[];
     },
   });
 }
@@ -106,22 +116,193 @@ export type StayRateInput = {
   valid_from: string;
   valid_to: string;
   meal_plan: string;
-  dbl_rate: number;
-  tbl_person_discount: number;
-  sgl_factor: number;
-  child_factor: number;
-  overrides: Record<string, number>;
+  child_price: number | null;
+  child_weekend_price: number | null;
   status: string;
   notes: string;
 };
 
-export async function saveStayRate(values: StayRateInput, id?: string) {
-  const payload = { ...values, overrides: values.overrides as Json };
+export type RoomPriceInput = { room_type_id: string; weekday: number; weekend: number | null };
+
+/**
+ * Saves a season and its room prices. Room types left out of `rooms` are removed from the season.
+ * Not one transaction: the season is saved first, so a failed room row leaves the season with the
+ * rooms it already had; the error is shown and saving again completes it.
+ */
+export async function saveStayRate(values: StayRateInput, rooms: RoomPriceInput[], id?: string) {
   const r = id
-    ? await supabase.from("stay_rates").update(payload).eq("id", id).select("id").maybeSingle()
-    : await supabase.from("stay_rates").insert(payload).select("id").maybeSingle();
+    ? await supabase.from("stay_rates").update(values).eq("id", id).select("id").maybeSingle()
+    : await supabase.from("stay_rates").insert(values).select("id").maybeSingle();
   if (r.error) fail(r.error);
   if (!r.data) throw new Error("ليس لديك صلاحية إدارة هذه الأسعار.");
+  const rateId = r.data.id;
+  if (rooms.length) {
+    const up = await supabase.from("stay_rate_rooms").upsert(
+      rooms.map((x) => ({
+        rate_id: rateId,
+        room_type_id: x.room_type_id,
+        weekday_price: x.weekday,
+        weekend_price: x.weekend,
+      })),
+      { onConflict: "rate_id,room_type_id" },
+    );
+    if (up.error) fail(up.error, "تم حفظ الموسم لكن تعذر حفظ أسعار الغرف.");
+  }
+  if (id) {
+    const keep = rooms.map((x) => x.room_type_id);
+    let del = supabase.from("stay_rate_rooms").delete().eq("rate_id", rateId);
+    if (keep.length) del = del.not("room_type_id", "in", `(${keep.join(",")})`);
+    const d = await del;
+    if (d.error) fail(d.error, "تعذر حذف أسعار الغرف المحذوفة.");
+  }
+  return rateId;
+}
+
+export function rateDatesQuery(rateId: string) {
+  return queryOptions({
+    queryKey: opsKeys.rateDates(rateId),
+    queryFn: async () => {
+      const r = await supabase
+        .from("stay_rate_dates")
+        .select("*")
+        .eq("rate_id", rateId)
+        .order("rate_date")
+        .limit(2000);
+      if (r.error) fail(r.error, "تعذر تحميل أسعار الأيام.");
+      return r.data;
+    },
+  });
+}
+
+/** One price for each selected night (inclusive range, optional weekday filter). */
+export async function saveRateDates(v: {
+  rate: string;
+  roomType: string;
+  from: string;
+  to: string;
+  weekdays: number[] | null;
+  price: number;
+  note: string;
+}) {
+  const days: string[] = [];
+  for (let d = v.from; d <= v.to; d = addDays(d, 1)) {
+    if (!v.weekdays || v.weekdays.includes(isoWeekday(d))) days.push(d);
+    if (days.length > 400) throw new Error("الفترة طويلة جدًا (الحد 400 يوم)");
+  }
+  if (!days.length) throw new Error("لا توجد أيام مطابقة في الفترة");
+  const r = await supabase.from("stay_rate_dates").upsert(
+    days.map((rate_date) => ({
+      rate_id: v.rate,
+      room_type_id: v.roomType,
+      rate_date,
+      price: v.price,
+      note: v.note,
+    })),
+    { onConflict: "rate_id,room_type_id,rate_date" },
+  );
+  if (r.error) fail(r.error);
+  return days.length;
+}
+
+export async function removeRateDate(id: string) {
+  const r = await supabase.from("stay_rate_dates").delete().eq("id", id);
+  if (r.error) fail(r.error);
+}
+
+// ------------------------------------------------------------------ calendar / allotment / search
+export type CalendarCell = Database["public"]["Functions"]["hotel_calendar"]["Returns"][number];
+
+export function hotelCalendarQuery(a: {
+  hotel: string;
+  from: string;
+  to: string;
+  meal: string;
+  currency: string;
+  customer: string | null;
+  supplier: string | null;
+}) {
+  return queryOptions({
+    queryKey: [...opsKeys.calendar(a.hotel), a] as const,
+    queryFn: async () => {
+      const r = await supabase.rpc("hotel_calendar", {
+        _hotel: a.hotel,
+        _from: a.from,
+        _to: a.to,
+        _meal: a.meal,
+        _currency: a.currency,
+        ...(a.customer ? { _customer: a.customer } : {}),
+        ...(a.supplier ? { _supplier: a.supplier } : {}),
+      });
+      if (r.error) fail(r.error, "تعذر تحميل التقويم.");
+      return r.data ?? [];
+    },
+    placeholderData: (prev) => prev,
+  });
+}
+
+export async function setAllotment(v: {
+  hotel: string;
+  roomType: string;
+  from: string;
+  to: string;
+  rooms: number | null;
+  stopSale: boolean | null;
+  weekdays: number[] | null;
+  note: string;
+}) {
+  const r = await supabase.rpc("set_allotment", {
+    _hotel: v.hotel,
+    _room_type: v.roomType,
+    _from: v.from,
+    _to: v.to,
+    _note: v.note,
+    ...(v.rooms !== null ? { _rooms: v.rooms } : {}),
+    ...(v.stopSale !== null ? { _stop_sale: v.stopSale } : {}),
+    ...(v.weekdays ? { _weekdays: v.weekdays } : {}),
+  });
+  if (r.error) fail(r.error);
+  return r.data as unknown as { days: number; overbooked_days: number };
+}
+
+export type HotelOffer = Database["public"]["Functions"]["search_hotel_offers"]["Returns"][number];
+export type HotelSearch = {
+  checkIn: string;
+  checkOut: string;
+  governorate: string;
+  destination: string;
+  q: string;
+  stars: number | null;
+  meal: string;
+  currency: string;
+  customer: string | null;
+  rooms: number;
+  maxAvg: number | null;
+  onlyAvailable: boolean;
+};
+
+export function hotelSearchQuery(s: HotelSearch) {
+  return queryOptions({
+    queryKey: [...opsKeys.hotelSearch, s] as const,
+    queryFn: async () => {
+      const r = await supabase.rpc("search_hotel_offers", {
+        _check_in: s.checkIn,
+        _check_out: s.checkOut,
+        _q: s.q,
+        _currency: s.currency,
+        _rooms: s.rooms,
+        _only_available: s.onlyAvailable,
+        ...(s.governorate ? { _governorate: s.governorate } : {}),
+        ...(s.destination ? { _destination: s.destination } : {}),
+        ...(s.stars ? { _stars: s.stars } : {}),
+        ...(s.meal ? { _meal_plan: s.meal } : {}),
+        ...(s.customer ? { _customer: s.customer } : {}),
+        ...(s.maxAvg ? { _max_avg: s.maxAvg } : {}),
+      });
+      if (r.error) fail(r.error, "تعذر البحث.");
+      return r.data ?? [];
+    },
+    placeholderData: (prev) => prev,
+  });
 }
 
 export const transferRatesQuery = queryOptions({
@@ -166,23 +347,33 @@ export async function saveTransferRate(values: TransferRateInput, id?: string) {
   if (!r.data) throw new Error("ليس لديك صلاحية إدارة أسعار النقل.");
 }
 
+export type NightPrice = { date: string; price: number; weekend: boolean; special: boolean };
+export type RoomSummary = {
+  total: number | null;
+  avg: number | null;
+  complete: boolean;
+  nights: NightPrice[];
+};
+/** ops_private.price_summary: room codes plus _child/_seasons/_scopes/_uncovered. */
+export type PriceSummary = Record<string, unknown> & {
+  _child: { total: number | null; complete: boolean };
+  _seasons: string[];
+  _scopes: string[];
+  _uncovered: number;
+};
+export const roomSummary = (s: PriceSummary | null | undefined, code: string) =>
+  (s && !code.startsWith("_") ? (s[code] as RoomSummary | undefined) : undefined) ?? null;
+
 export type StayQuote = {
   nights: number;
-  sell: {
-    rate_id: string;
-    source: "customer" | "category" | "general";
-    origin: string;
-    rooms: Record<string, number | null>;
-    child: number;
-    free: number;
-  } | null;
+  sell: PriceSummary;
+  cost: PriceSummary | null;
   cost_found: boolean;
-  cost: {
-    rate_id: string;
-    rooms: Record<string, number | null>;
-    child: number;
-    free: number;
-  } | null;
+  cost_complete: Record<string, boolean>;
+  availability: Record<
+    string,
+    { tracked: boolean; tracked_nights: number; available: number | null; stop_sale: boolean }
+  >;
   issues: string[];
 };
 
@@ -262,9 +453,11 @@ export function pricingRequestsQuery(status: string) {
   });
 }
 
+type OfferRoomRow = StayRateRoom & { room_type: { code: string } | null };
 export type OptionRow = PricingOption & {
-  sell: (StayRate & { accommodation: { name: string } | null }) | null;
-  cost: (StayRate & { supplier: { code: string; name: string } | null }) | null;
+  sell: (StayRate & { accommodation: { name: string } | null; rooms: OfferRoomRow[] }) | null;
+  cost:
+    (StayRate & { supplier: { code: string; name: string } | null; rooms: OfferRoomRow[] }) | null;
 };
 
 export function pricingOptionsQuery(requestId: string) {
@@ -274,7 +467,7 @@ export function pricingOptionsQuery(requestId: string) {
       const r = await supabase
         .from("pricing_request_options")
         .select(
-          "*, sell:stay_rates!pricing_request_options_sell_rate_id_fkey(*, accommodation:accommodations(name)), cost:stay_rates!pricing_request_options_cost_rate_id_fkey(*, supplier:parties!stay_rates_supplier_party_id_fkey(code,name))",
+          "*, sell:stay_rates!pricing_request_options_sell_rate_id_fkey(*, accommodation:accommodations(name), rooms:stay_rate_rooms(*, room_type:room_types(code))), cost:stay_rates!pricing_request_options_cost_rate_id_fkey(*, supplier:parties!stay_rates_supplier_party_id_fkey(code,name), rooms:stay_rate_rooms(*, room_type:room_types(code)))",
         )
         .eq("request_id", requestId)
         .order("created_at");
@@ -325,7 +518,9 @@ export async function transitionPricingRequest(
   if (r.error) fail(r.error);
 }
 
-export type OptionInput = {
+export type OfferRooms = Record<string, { weekday: number; weekend: number | null }>;
+
+export type OfferInput = {
   request: string;
   accommodation: string;
   supplier: string;
@@ -334,25 +529,16 @@ export type OptionInput = {
   validFrom: string;
   validTo: string;
   offerValidUntil: string;
-  cost: {
-    dbl: number;
-    tblDiscount: number;
-    sglFactor: number;
-    childFactor: number;
-    overrides: Record<string, number>;
-  };
-  sell: {
-    dbl: number;
-    tblDiscount: number;
-    sglFactor: number;
-    childFactor: number;
-    overrides: Record<string, number>;
-  };
+  costRooms: OfferRooms;
+  costChild: number;
+  sellRooms: OfferRooms;
+  sellChild: number;
   notes: string;
 };
 
-export async function addPricingOption(v: OptionInput) {
-  const r = await supabase.rpc("pricing_request_add_option", {
+/** Saves a cost season and a customer-only sell season for the request in one database call. */
+export async function addPricingOffer(v: OfferInput) {
+  const r = await supabase.rpc("pricing_request_add_offer", {
     _request: v.request,
     _accommodation: v.accommodation,
     _supplier: v.supplier,
@@ -361,16 +547,10 @@ export async function addPricingOption(v: OptionInput) {
     _valid_from: v.validFrom,
     _valid_to: v.validTo,
     _offer_valid_until: v.offerValidUntil,
-    _cost_dbl: v.cost.dbl,
-    _cost_tbl_discount: v.cost.tblDiscount,
-    _cost_sgl_factor: v.cost.sglFactor,
-    _cost_child_factor: v.cost.childFactor,
-    _cost_overrides: v.cost.overrides as Json,
-    _sell_dbl: v.sell.dbl,
-    _sell_tbl_discount: v.sell.tblDiscount,
-    _sell_sgl_factor: v.sell.sglFactor,
-    _sell_child_factor: v.sell.childFactor,
-    _sell_overrides: v.sell.overrides as Json,
+    _cost_rooms: v.costRooms as unknown as Json,
+    _cost_child: v.costChild,
+    _sell_rooms: v.sellRooms as unknown as Json,
+    _sell_child: v.sellChild,
     _notes: v.notes,
   });
   if (r.error) fail(r.error);

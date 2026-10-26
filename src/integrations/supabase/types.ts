@@ -227,6 +227,7 @@ export type Database = {
           supplier_party_id: string | null
           updated_at: string
           updated_by: string | null
+          weekend_days: number[]
         }
         Insert: {
           address?: string
@@ -248,6 +249,7 @@ export type Database = {
           supplier_party_id?: string | null
           updated_at?: string
           updated_by?: string | null
+          weekend_days?: number[]
         }
         Update: {
           address?: string
@@ -269,6 +271,7 @@ export type Database = {
           supplier_party_id?: string | null
           updated_at?: string
           updated_by?: string | null
+          weekend_days?: number[]
         }
         Relationships: [
           {
@@ -1395,6 +1398,7 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          governorate_id: string | null
           id: string
           is_active: boolean
           name: string
@@ -1406,6 +1410,7 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
+          governorate_id?: string | null
           id?: string
           is_active?: boolean
           name: string
@@ -1417,6 +1422,7 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
+          governorate_id?: string | null
           id?: string
           is_active?: boolean
           name?: string
@@ -1431,6 +1437,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "destinations_governorate_id_fkey"
+            columns: ["governorate_id"]
+            isOneToOne: false
+            referencedRelation: "governorates"
             referencedColumns: ["id"]
           },
           {
@@ -1933,6 +1946,57 @@ export type Database = {
           system_key?: string | null
         }
         Relationships: []
+      }
+      governorates: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          name: string
+          name_key: string | null
+          sort_order: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          name_key?: string | null
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          name_key?: string | null
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "governorates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "governorates_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       hotel_ledger: {
         Row: {
@@ -3538,6 +3602,7 @@ export type Database = {
       reservation_stay_costs: {
         Row: {
           cancel_fee_cost: number
+          child_cost_total: number
           child_cost_unit: number
           cost_adjustment: number
           cost_note: string
@@ -3545,7 +3610,10 @@ export type Database = {
           cost_source: string
           created_at: string
           created_by: string | null
+          free_cost_total: number
           free_cost_unit: number
+          nightly_cost: Json
+          room_cost_totals: Json
           room_costs: Json
           stay_id: string
           updated_at: string
@@ -3553,6 +3621,7 @@ export type Database = {
         }
         Insert: {
           cancel_fee_cost?: number
+          child_cost_total?: number
           child_cost_unit?: number
           cost_adjustment?: number
           cost_note?: string
@@ -3560,7 +3629,10 @@ export type Database = {
           cost_source?: string
           created_at?: string
           created_by?: string | null
+          free_cost_total?: number
           free_cost_unit?: number
+          nightly_cost?: Json
+          room_cost_totals?: Json
           room_costs?: Json
           stay_id: string
           updated_at?: string
@@ -3568,6 +3640,7 @@ export type Database = {
         }
         Update: {
           cancel_fee_cost?: number
+          child_cost_total?: number
           child_cost_unit?: number
           cost_adjustment?: number
           cost_note?: string
@@ -3575,7 +3648,10 @@ export type Database = {
           cost_source?: string
           created_at?: string
           created_by?: string | null
+          free_cost_total?: number
           free_cost_unit?: number
+          nightly_cost?: Json
+          room_cost_totals?: Json
           room_costs?: Json
           stay_id?: string
           updated_at?: string
@@ -3617,9 +3693,11 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          nightly_sell: Json
           qty: number
           room_type_code: string
           room_type_id: string
+          sell_total: number
           sell_unit: number
           stay_id: string
           updated_at: string
@@ -3629,9 +3707,11 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          nightly_sell?: Json
           qty: number
           room_type_code: string
           room_type_id: string
+          sell_total?: number
           sell_unit: number
           stay_id: string
           updated_at?: string
@@ -3641,9 +3721,11 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          nightly_sell?: Json
           qty?: number
           room_type_code?: string
           room_type_id?: string
+          sell_total?: number
           sell_unit?: number
           stay_id?: string
           updated_at?: string
@@ -3689,6 +3771,7 @@ export type Database = {
           cancelled_at: string | null
           check_in: string
           check_out: string
+          child_sell_total: number
           child_sell_unit: number
           children: number
           confirmed_at: string | null
@@ -3696,6 +3779,7 @@ export type Database = {
           created_by: string | null
           currency: string
           free_rooms: number
+          free_sell_total: number
           free_sell_unit: number
           hotel_confirmation_no: string
           id: string
@@ -3720,6 +3804,7 @@ export type Database = {
           cancelled_at?: string | null
           check_in: string
           check_out: string
+          child_sell_total?: number
           child_sell_unit?: number
           children?: number
           confirmed_at?: string | null
@@ -3727,6 +3812,7 @@ export type Database = {
           created_by?: string | null
           currency: string
           free_rooms?: number
+          free_sell_total?: number
           free_sell_unit?: number
           hotel_confirmation_no?: string
           id?: string
@@ -3751,6 +3837,7 @@ export type Database = {
           cancelled_at?: string | null
           check_in?: string
           check_out?: string
+          child_sell_total?: number
           child_sell_unit?: number
           children?: number
           confirmed_at?: string | null
@@ -3758,6 +3845,7 @@ export type Database = {
           created_by?: string | null
           currency?: string
           free_rooms?: number
+          free_sell_total?: number
           free_sell_unit?: number
           hotel_confirmation_no?: string
           id?: string
@@ -4136,6 +4224,74 @@ export type Database = {
           },
         ]
       }
+      room_allotments: {
+        Row: {
+          accommodation_id: string
+          allot_date: string
+          created_at: string
+          created_by: string | null
+          note: string
+          room_type_id: string
+          rooms: number
+          stop_sale: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          accommodation_id: string
+          allot_date: string
+          created_at?: string
+          created_by?: string | null
+          note?: string
+          room_type_id: string
+          rooms?: number
+          stop_sale?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          accommodation_id?: string
+          allot_date?: string
+          created_at?: string
+          created_by?: string | null
+          note?: string
+          room_type_id?: string
+          rooms?: number
+          stop_sale?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "room_allotments_accommodation_id_fkey"
+            columns: ["accommodation_id"]
+            isOneToOne: false
+            referencedRelation: "accommodations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_allotments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_allotments_room_type_id_fkey"
+            columns: ["room_type_id"]
+            isOneToOne: false
+            referencedRelation: "room_types"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_allotments_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       room_types: {
         Row: {
           base_occupancy: number
@@ -4190,27 +4346,157 @@ export type Database = {
           },
         ]
       }
+      stay_rate_dates: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          note: string
+          price: number
+          rate_date: string
+          rate_id: string
+          room_type_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note?: string
+          price: number
+          rate_date: string
+          rate_id: string
+          room_type_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note?: string
+          price?: number
+          rate_date?: string
+          rate_id?: string
+          room_type_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stay_rate_dates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_rate_dates_rate_id_fkey"
+            columns: ["rate_id"]
+            isOneToOne: false
+            referencedRelation: "stay_rates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_rate_dates_room_type_id_fkey"
+            columns: ["room_type_id"]
+            isOneToOne: false
+            referencedRelation: "room_types"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_rate_dates_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stay_rate_rooms: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          rate_id: string
+          room_type_id: string
+          updated_at: string
+          updated_by: string | null
+          weekday_price: number
+          weekend_price: number | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          rate_id: string
+          room_type_id: string
+          updated_at?: string
+          updated_by?: string | null
+          weekday_price: number
+          weekend_price?: number | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          rate_id?: string
+          room_type_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          weekday_price?: number
+          weekend_price?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stay_rate_rooms_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_rate_rooms_rate_id_fkey"
+            columns: ["rate_id"]
+            isOneToOne: false
+            referencedRelation: "stay_rates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_rate_rooms_room_type_id_fkey"
+            columns: ["room_type_id"]
+            isOneToOne: false
+            referencedRelation: "room_types"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_rate_rooms_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stay_rates: {
         Row: {
           accommodation_id: string
           category_id: string | null
-          child_factor: number
+          child_price: number | null
+          child_weekend_price: number | null
           created_at: string
           created_by: string | null
           currency: string
           customer_party_id: string | null
-          dbl_rate: number
           id: string
           kind: string
           meal_plan: string
           notes: string
-          overrides: Json
-          sgl_factor: number
           source: string
           source_request_id: string | null
           status: string
           supplier_party_id: string | null
-          tbl_person_discount: number
           updated_at: string
           updated_by: string | null
           valid_from: string
@@ -4219,23 +4505,20 @@ export type Database = {
         Insert: {
           accommodation_id: string
           category_id?: string | null
-          child_factor?: number
+          child_price?: number | null
+          child_weekend_price?: number | null
           created_at?: string
           created_by?: string | null
           currency?: string
           customer_party_id?: string | null
-          dbl_rate: number
           id?: string
           kind: string
           meal_plan?: string
           notes?: string
-          overrides?: Json
-          sgl_factor?: number
           source?: string
           source_request_id?: string | null
           status?: string
           supplier_party_id?: string | null
-          tbl_person_discount?: number
           updated_at?: string
           updated_by?: string | null
           valid_from: string
@@ -4244,23 +4527,20 @@ export type Database = {
         Update: {
           accommodation_id?: string
           category_id?: string | null
-          child_factor?: number
+          child_price?: number | null
+          child_weekend_price?: number | null
           created_at?: string
           created_by?: string | null
           currency?: string
           customer_party_id?: string | null
-          dbl_rate?: number
           id?: string
           kind?: string
           meal_plan?: string
           notes?: string
-          overrides?: Json
-          sgl_factor?: number
           source?: string
           source_request_id?: string | null
           status?: string
           supplier_party_id?: string | null
-          tbl_person_discount?: number
           updated_at?: string
           updated_by?: string | null
           valid_from?: string
@@ -5188,6 +5468,31 @@ export type Database = {
         Args: { _role: Database["public"]["Enums"]["app_role"] }
         Returns: boolean
       }
+      hotel_calendar: {
+        Args: {
+          _currency?: string
+          _customer?: string
+          _from: string
+          _hotel: string
+          _meal?: string
+          _supplier?: string
+          _to: string
+        }
+        Returns: {
+          allotment: number
+          available: number
+          booked: number
+          cost_price: number
+          night: string
+          room_code: string
+          room_type_id: string
+          sell_price: number
+          sell_scope: string
+          sell_special: boolean
+          stop_sale: boolean
+          weekend: boolean
+        }[]
+      }
       is_staff: { Args: never; Returns: boolean }
       list_receiving_accounts: {
         Args: never
@@ -5217,6 +5522,24 @@ export type Database = {
         }[]
       }
       post_journal: { Args: { _id: string }; Returns: undefined }
+      pricing_request_add_offer: {
+        Args: {
+          _accommodation: string
+          _cost_child: number
+          _cost_rooms: Json
+          _currency: string
+          _meal_plan: string
+          _notes?: string
+          _offer_valid_until: string
+          _request: string
+          _sell_child: number
+          _sell_rooms: Json
+          _supplier: string
+          _valid_from: string
+          _valid_to: string
+        }
+        Returns: string
+      }
       pricing_request_add_option: {
         Args: {
           _accommodation: string
@@ -5447,6 +5770,43 @@ export type Database = {
       save_manual_journal: { Args: { p: Json }; Returns: string }
       save_rate: { Args: { p: Json }; Returns: string }
       save_settings: { Args: { p: Json }; Returns: undefined }
+      search_hotel_offers: {
+        Args: {
+          _check_in: string
+          _check_out: string
+          _currency?: string
+          _customer?: string
+          _destination?: string
+          _governorate?: string
+          _max_avg?: number
+          _meal_plan?: string
+          _only_available?: boolean
+          _q?: string
+          _rooms?: number
+          _stars?: number
+        }
+        Returns: {
+          accommodation_id: string
+          available: number
+          avg_per_night: number
+          complete: boolean
+          contract_mode: string
+          destination: string
+          governorate: string
+          hotel_name: string
+          meal_plan: string
+          nights: number
+          priced: boolean
+          room_code: string
+          room_name: string
+          room_type_id: string
+          stars: number
+          stop_sale: boolean
+          supplier_party_id: string
+          total: number
+          tracked: boolean
+        }[]
+      }
       search_parties: {
         Args: {
           _category?: string
@@ -5498,6 +5858,19 @@ export type Database = {
           total_count: number
           totals: Json
         }[]
+      }
+      set_allotment: {
+        Args: {
+          _from: string
+          _hotel: string
+          _note?: string
+          _room_type: string
+          _rooms?: number
+          _stop_sale?: boolean
+          _to: string
+          _weekdays?: number[]
+        }
+        Returns: Json
       }
       set_reconciled: {
         Args: { _ids: string[]; _value: boolean }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BedDouble, Pencil, Plus } from "lucide-react";
+import { BedDouble, CalendarDays, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,7 @@ import {
   accommodationRoomTypesQuery,
   accommodationsQuery,
   currenciesQuery,
-  destinationsQuery,
+  governoratesQuery,
   hotelSuppliersQuery,
   roomTypesQuery,
   saveAccommodation,
@@ -49,6 +49,8 @@ import {
   RecordStatusBadge,
   TextAreaField,
 } from "@/features/master-data/components";
+import { DestinationOptions, WeekdayPicker } from "@/features/operations/hotel-components";
+import { weekendText } from "@/features/operations/model";
 
 export const Route = createFileRoute("/_authenticated/accommodations")({
   head: () => ({
@@ -68,8 +70,9 @@ function Accommodations() {
   const { allows } = useAuth();
   const canManage = allows("hotels.manage");
   const list = useQuery(accommodationsQuery);
-  const destinations = useQuery(destinationsQuery);
+  const governorates = useQuery(governoratesQuery);
   const [mode, setMode] = useState("");
+  const [governorate, setGovernorate] = useState("");
   const [destination, setDestination] = useState("");
   const [status, setStatus] = useState("active");
   const [editing, setEditing] = useState<{ row?: AccommodationListRow } | null>(null);
@@ -79,10 +82,11 @@ function Accommodations() {
       (list.data ?? []).filter(
         (h) =>
           (!mode || h.contract_mode === mode) &&
+          (!governorate || h.destination?.governorate_id === governorate) &&
           (!destination || h.destination_id === destination) &&
           (status === "all" || h.status === status),
       ),
-    [list.data, mode, destination, status],
+    [list.data, mode, governorate, destination, status],
   );
   return (
     <>
@@ -122,17 +126,29 @@ function Accommodations() {
                 ))}
               </NativeSelect>
               <NativeSelect
-                aria-label="الوجهة"
+                aria-label="المحافظة"
+                className="w-auto"
+                value={governorate}
+                onChange={(e) => {
+                  setGovernorate(e.target.value);
+                  setDestination("");
+                }}
+              >
+                <option value="">كل المحافظات</option>
+                {governorates.data?.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </NativeSelect>
+              <NativeSelect
+                aria-label="المدينة"
                 className="w-auto"
                 value={destination}
                 onChange={(e) => setDestination(e.target.value)}
               >
-                <option value="">كل الوجهات</option>
-                {destinations.data?.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
+                <option value="">كل المدن</option>
+                <DestinationOptions selected={destination} />
               </NativeSelect>
               <NativeSelect
                 aria-label="الحالة"
@@ -178,7 +194,7 @@ function Accommodations() {
             },
             {
               key: "destination",
-              header: "الوجهة",
+              header: "المدينة",
               cell: (h) => h.destination?.name ?? "—",
               sortValue: (h) => h.destination?.name ?? "",
             },
@@ -208,6 +224,11 @@ function Accommodations() {
                   .join(" · ") || "—",
             },
             {
+              key: "weekend",
+              header: "الويك إند",
+              cell: (h) => <span className="text-xs">{weekendText(h.weekend_days)}</span>,
+            },
+            {
               key: "status",
               header: "الحالة",
               cell: (h) => <RecordStatusBadge status={h.status} />,
@@ -217,6 +238,15 @@ function Accommodations() {
               header: "",
               cell: (h) => (
                 <div className="flex gap-1">
+                  <Button variant="ghost" size="icon" asChild title="تقويم الأسعار والغرف">
+                    <Link
+                      to="/hotel-calendar"
+                      search={{ hotel: h.id }}
+                      aria-label={`تقويم الأسعار: ${h.name}`}
+                    >
+                      <CalendarDays className="size-4" />
+                    </Link>
+                  </Button>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -264,6 +294,7 @@ type HotelForm = {
   rules: string;
   notes: string;
   status: RecordStatus;
+  weekend_days: number[];
 };
 
 function AccommodationDialog({
@@ -275,7 +306,6 @@ function AccommodationDialog({
 }) {
   const { allows } = useAuth();
   const qc = useQueryClient();
-  const destinations = useQuery(destinationsQuery);
   const currencies = useQuery(currenciesQuery);
   const suppliers = useQuery({ ...hotelSuppliersQuery, enabled: allows("suppliers.view") });
   const [f, setF] = useState<HotelForm>({
@@ -292,6 +322,7 @@ function AccommodationDialog({
     rules: row?.rules ?? "",
     notes: row?.notes ?? "",
     status: row && isKey(RECORD_STATUS, row.status) ? row.status : "active",
+    weekend_days: row?.weekend_days ?? [4, 5],
   });
   const [error, setError] = useState("");
   const set = <K extends keyof HotelForm>(k: K, v: HotelForm[K]) => setF((s) => ({ ...s, [k]: v }));
@@ -341,18 +372,12 @@ function AccommodationDialog({
       />
       <div className="grid gap-4 sm:grid-cols-2">
         <SelectField
-          label="الوجهة"
+          label="المدينة / الوجهة"
           value={f.destination_id}
           onChange={(e) => set("destination_id", e.target.value)}
         >
           <option value="">غير محددة</option>
-          {(destinations.data ?? [])
-            .filter((d) => d.is_active || d.id === f.destination_id)
-            .map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
+          <DestinationOptions selected={f.destination_id} />
         </SelectField>
         <SelectField
           label="التصنيف (نجوم)"
@@ -450,6 +475,12 @@ function AccommodationDialog({
           </SelectField>
         )}
       </div>
+      <WeekdayPicker
+        label="أيام الويك إند في هذا الفندق"
+        value={f.weekend_days}
+        onChange={(v) => set("weekend_days", v)}
+        hint="ليالي هذه الأيام تأخذ سعر الويك إند. الافتراضي الخميس والجمعة."
+      />
       <TextAreaField
         label="العنوان"
         value={f.address}

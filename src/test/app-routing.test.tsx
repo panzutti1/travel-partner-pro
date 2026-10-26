@@ -15,7 +15,7 @@ describe("App routing", () => {
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
 
-  it("serves the workspace pages (phases 2–4) inside the protected workspace", () => {
+  it("serves the workspace pages (phases 2–4 + hotel calendar) inside the protected workspace", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     for (const path of [
       "/parties",
@@ -23,6 +23,8 @@ describe("App routing", () => {
       "/cash-accounts",
       "/reference-data",
       "/rates",
+      "/hotel-calendar",
+      "/hotel-search",
       "/pricing-requests",
       "/reservations",
       "/reservation",

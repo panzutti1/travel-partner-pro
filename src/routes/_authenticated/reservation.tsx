@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BedDouble,
@@ -9,6 +9,7 @@ import {
   Coins,
   Pencil,
   Plus,
+  Search as SearchIcon,
   Send,
   Trash2,
   UserPlus,
@@ -22,7 +23,6 @@ import { FormDialog } from "@/components/app/FormDialog";
 import {
   accommodationsQuery,
   currenciesQuery,
-  roomTypesQuery,
   vehicleTypesQuery,
 } from "@/features/master-data/api";
 import { CheckField, FormError, TextAreaField } from "@/features/master-data/components";
@@ -35,6 +35,7 @@ import {
   quoteStay,
   quoteTransfer,
   removeDraftLine,
+  roomSummary,
   removeGuest,
   reservationQuery,
   saveGuest,
@@ -58,15 +59,48 @@ import {
   dateAr,
   dateTimeAr,
   formatMoney,
+  WEEKDAYS,
+  addDays,
+  isoWeekday,
   nights,
   stayTotal,
 } from "@/features/operations/model";
 import { ActionDialog, Badge, NumberField, SectionCard } from "@/features/operations/components";
 import { ReservationPayments } from "@/features/finance/ReservationPayments";
 
+type StayPrefill = {
+  hotel: string;
+  checkIn: string;
+  checkOut: string;
+  meal: string;
+  currency: string;
+  roomType: string;
+  qty: number;
+};
+type ReservationSearch = {
+  id: string;
+  hotel?: string;
+  ci?: string;
+  co?: string;
+  meal?: string;
+  cur?: string;
+  room?: string;
+  qty?: number;
+};
+const optStr = (s: Record<string, unknown>, k: string) =>
+  typeof s[k] === "string" && s[k] !== "" ? { [k]: s[k] as string } : {};
+
 export const Route = createFileRoute("/_authenticated/reservation")({
-  validateSearch: (s: Record<string, unknown>): { id: string } => ({
+  // hotel/ci/co/meal/cur/room/qty come from the hotel search and open "add stay" pre-filled.
+  validateSearch: (s: Record<string, unknown>): ReservationSearch => ({
     id: typeof s["id"] === "string" ? s["id"] : "",
+    ...optStr(s, "hotel"),
+    ...optStr(s, "ci"),
+    ...optStr(s, "co"),
+    ...(typeof s["meal"] === "string" ? { meal: s["meal"] } : {}),
+    ...optStr(s, "cur"),
+    ...optStr(s, "room"),
+    ...(Number(s["qty"]) > 0 ? { qty: Math.floor(Number(s["qty"])) } : {}),
   }),
   head: () => ({
     meta: [
@@ -100,7 +134,20 @@ type Ctx = {
 };
 
 function ReservationPage() {
-  const { id } = Route.useSearch();
+  const search = Route.useSearch();
+  const { id } = search;
+  const navigate = useNavigate({ from: "/reservation" });
+  const prefill: StayPrefill | null = search.hotel
+    ? {
+        hotel: search.hotel,
+        checkIn: search.ci ?? "",
+        checkOut: search.co ?? "",
+        meal: search.meal ?? "",
+        currency: search.cur ?? "EGP",
+        roomType: search.room ?? "",
+        qty: search.qty ?? 1,
+      }
+    : null;
   const { allows, session } = useAuth();
   const qc = useQueryClient();
   const q = useQuery({
@@ -240,10 +287,18 @@ function ReservationPage() {
         title="الإقامات"
         actions={
           ctx.can.modify && (
-            <Button size="sm" variant="outline" onClick={() => setDialog("stay")}>
-              <BedDouble className="size-4" />
-              إضافة إقامة
-            </Button>
+            <>
+              <Button size="sm" variant="ghost" asChild>
+                <Link to="/hotel-search" search={{ reservation: id }}>
+                  <SearchIcon className="size-4" />
+                  بحث عن فندق
+                </Link>
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setDialog("stay")}>
+                <BedDouble className="size-4" />
+                إضافة إقامة
+              </Button>
+            </>
           )
         }
       >
@@ -383,7 +438,16 @@ function ReservationPage() {
         </ol>
       </SectionCard>
 
-      {dialog === "stay" && <AddStayDialog ctx={ctx} onClose={close} />}
+      {(dialog === "stay" || (prefill && ctx.can.modify && dialog === null)) && (
+        <AddStayDialog
+          ctx={ctx}
+          prefill={prefill}
+          onClose={() => {
+            close();
+            if (prefill) void navigate({ search: { id }, replace: true });
+          }}
+        />
+      )}
       {dialog === "transfer" && <AddTransferDialog ctx={ctx} onClose={close} />}
       {dialog === "extra" && <AddExtraDialog ctx={ctx} onClose={close} />}
       {dialog === "header" && <HeaderDialog ctx={ctx} onClose={close} />}
@@ -691,6 +755,9 @@ function LineActions({
 function StayCard({ stay: s, ctx }: { stay: ReservationDetail["stays"][number]; ctx: Ctx }) {
   const cost = ctx.data.stayCosts.find((c) => c.stay_id === s.id);
   const roomCosts = (cost?.room_costs ?? {}) as Record<string, number>;
+  const roomCostTotals = (cost?.room_cost_totals ?? {}) as Record<string, number>;
+  const [nightsOpen, setNightsOpen] = useState(false);
+  const nightly = s.rooms.filter((r) => Array.isArray(r.nightly_sell) && r.nightly_sell.length > 0);
   return (
     <div className={`rounded-md border p-3 ${s.status === "cancelled" ? "opacity-70" : ""}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -718,8 +785,10 @@ function StayCard({ stay: s, ctx }: { stay: ReservationDetail["stays"][number]; 
             <tr className="text-[0.78rem] text-muted-foreground">
               <th className="text-start font-medium">الغرفة</th>
               <th className="text-start font-medium">العدد</th>
-              <th className="text-start font-medium">بيع/ليلة</th>
-              {ctx.can.costs && <th className="text-start font-medium">تكلفة/ليلة</th>}
+              <th className="text-start font-medium">متوسط بيع/ليلة</th>
+              <th className="text-start font-medium">إجمالي البيع</th>
+              {ctx.can.costs && <th className="text-start font-medium">متوسط تكلفة/ليلة</th>}
+              {ctx.can.costs && <th className="text-start font-medium">إجمالي التكلفة</th>}
             </tr>
           </thead>
           <tbody>
@@ -730,8 +799,12 @@ function StayCard({ stay: s, ctx }: { stay: ReservationDetail["stays"][number]; 
                 </td>
                 <td>{r.qty}</td>
                 <td>{formatMoney(r.sell_unit, s.currency)}</td>
+                <td className="font-medium">{formatMoney(r.sell_total, s.currency)}</td>
                 {ctx.can.costs && (
                   <td>{formatMoney(roomCosts[r.room_type_code] ?? null, s.currency)}</td>
+                )}
+                {ctx.can.costs && (
+                  <td>{formatMoney(roomCostTotals[r.room_type_code] ?? null, s.currency)}</td>
                 )}
               </tr>
             ))}
@@ -740,7 +813,11 @@ function StayCard({ stay: s, ctx }: { stay: ReservationDetail["stays"][number]; 
                 <td>طفل</td>
                 <td>{s.children}</td>
                 <td>{formatMoney(s.child_sell_unit, s.currency)}</td>
+                <td className="font-medium">{formatMoney(s.child_sell_total, s.currency)}</td>
                 {ctx.can.costs && <td>{formatMoney(cost?.child_cost_unit ?? null, s.currency)}</td>}
+                {ctx.can.costs && (
+                  <td>{formatMoney(cost?.child_cost_total ?? null, s.currency)}</td>
+                )}
               </tr>
             )}
             {Number(s.free_rooms) > 0 && (
@@ -748,12 +825,60 @@ function StayCard({ stay: s, ctx }: { stay: ReservationDetail["stays"][number]; 
                 <td>مجاني (FOC)</td>
                 <td>−{s.free_rooms}</td>
                 <td>{formatMoney(s.free_sell_unit, s.currency)}</td>
+                <td className="font-medium">−{formatMoney(s.free_sell_total, s.currency)}</td>
                 {ctx.can.costs && <td>{formatMoney(cost?.free_cost_unit ?? null, s.currency)}</td>}
+                {ctx.can.costs && (
+                  <td>−{formatMoney(cost?.free_cost_total ?? null, s.currency)}</td>
+                )}
               </tr>
             )}
           </tbody>
         </table>
       </div>
+      {nightly.length > 0 && (
+        <div className="mt-1">
+          <button
+            type="button"
+            className="text-xs text-primary hover:underline"
+            onClick={() => setNightsOpen(!nightsOpen)}
+          >
+            {nightsOpen ? "إخفاء" : "عرض"} سعر البيع لكل ليلة
+          </button>
+          {nightsOpen && (
+            <div className="mt-1 overflow-x-auto">
+              <table className="text-xs">
+                <thead>
+                  <tr className="text-muted-foreground">
+                    <th className="px-2 text-start font-medium">الليلة</th>
+                    {nightly.map((r) => (
+                      <th key={r.id} dir="ltr" className="px-2 text-start font-medium">
+                        {r.room_type_code}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {(nightly[0]?.nightly_sell as { date: string }[]).map((n0) => (
+                    <tr key={n0.date}>
+                      <td className="whitespace-nowrap px-2">{dateAr(n0.date)}</td>
+                      {nightly.map((r) => {
+                        const p = (r.nightly_sell as { date: string; price: number }[]).find(
+                          (x) => x.date === n0.date,
+                        );
+                        return (
+                          <td key={r.id} className="px-2 tabular-nums">
+                            {formatMoney(p?.price ?? null, s.currency)}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
       {Number(s.sell_adjustment) !== 0 && (
         <p className="text-sm text-muted-foreground">
           تسوية: {formatMoney(s.sell_adjustment, s.currency)} — {s.adjustment_reason}
@@ -856,20 +981,45 @@ function ExtraCard({ e, ctx }: { e: ReservationDetail["extras"][number]; ctx: Ct
 // ---------------------------------------------------------------- add stay
 type RoomRow = { roomTypeId: string; qty: string; sell: string };
 
-function AddStayDialog({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
+function availabilityText(a: StayQuote["availability"][string] | undefined, nightsCount: number) {
+  if (!a) return { text: "بالطلب", tone: "text-muted-foreground" };
+  if (a.stop_sale) return { text: "موقوف البيع", tone: "text-bad" };
+  if (!a.tracked)
+    return {
+      text: a.tracked_nights
+        ? `بالطلب (${nightsCount - a.tracked_nights} ليلة بدون مخصص)`
+        : "بالطلب",
+      tone: "text-muted-foreground",
+    };
+  const n = Math.max(a.available ?? 0, 0);
+  return {
+    text: n ? `متاح ${n}` : "ممتلئ",
+    tone: n === 0 ? "text-bad" : n <= 2 ? "text-[oklch(0.45_0.11_65)]" : "text-good",
+  };
+}
+
+function AddStayDialog({
+  ctx,
+  prefill,
+  onClose,
+}: {
+  ctx: Ctx;
+  prefill: StayPrefill | null;
+  onClose: () => void;
+}) {
+  const { allows } = useAuth();
   const hotels = useQuery(accommodationsQuery);
-  const roomTypes = useQuery(roomTypesQuery);
   const currencies = useQuery(currenciesQuery);
   // Empty for users without suppliers.view; they buy from the hotel's own account by default.
   const suppliers = useQuery(suppliersQuery(["hotel", "agency"]));
   const r = ctx.data.reservation;
   const [f, setF] = useState({
-    hotel: "",
+    hotel: prefill?.hotel ?? "",
     supplier: "",
-    checkIn: "",
-    checkOut: "",
-    meal: "",
-    currency: "EGP",
+    checkIn: prefill?.checkIn ?? "",
+    checkOut: prefill?.checkOut ?? "",
+    meal: prefill?.meal ?? "",
+    currency: prefill?.currency ?? "EGP",
     children: "0",
     childSell: "",
     free: "0",
@@ -878,60 +1028,86 @@ function AddStayDialog({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
     note: "",
     notes: "",
   });
-  const [rooms, setRooms] = useState<RoomRow[]>([{ roomTypeId: "", qty: "1", sell: "" }]);
-  const [quote, setQuote] = useState<StayQuote | null>(null);
+  const [rooms, setRooms] = useState<RoomRow[]>([
+    { roomTypeId: prefill?.roomType ?? "", qty: String(prefill?.qty ?? 1), sell: "" },
+  ]);
+  const [showNights, setShowNights] = useState(false);
   const [error, setError] = useState("");
   const hotel = (hotels.data ?? []).find((h) => h.id === f.hotel);
   const supplier = f.supplier || hotel?.supplier_party_id || "";
-  const types = (roomTypes.data ?? []).filter((t) => t.is_active);
+  const types = (hotel?.room_types ?? [])
+    .filter((t) => t.is_active && t.room_type)
+    .map((t) => ({
+      id: t.room_type_id,
+      code: t.room_type?.code ?? "",
+      name: t.room_type?.name_ar ?? "",
+      sort: t.room_type?.sort_order ?? 0,
+    }))
+    .sort((a, b) => a.sort - b.sort);
   const codeOf = (id: string) => types.find((t) => t.id === id)?.code ?? "";
   const n = nights(f.checkIn, f.checkOut);
-  const getQuote = useMutation({
-    mutationFn: () => {
-      if (!f.hotel || !f.checkIn || !f.checkOut || n <= 0)
-        throw new Error("اختر الفندق وتواريخ صحيحة أولًا");
-      if (!r.customer) throw new Error("العميل غير متاح");
-      return quoteStay({
+  const ready = Boolean(f.hotel && r.customer && n > 0 && n <= 60);
+  const quoteQ = useQuery({
+    queryKey: [
+      "ops",
+      "quote-stay",
+      f.hotel,
+      supplier,
+      r.customer?.id,
+      f.checkIn,
+      f.checkOut,
+      f.meal,
+      f.currency,
+    ],
+    queryFn: () =>
+      quoteStay({
         accommodation: f.hotel,
         supplier: supplier || null,
-        customer: r.customer.id,
+        customer: r.customer?.id ?? "",
         checkIn: f.checkIn,
         checkOut: f.checkOut,
         mealPlan: f.meal,
         currency: f.currency,
-      });
-    },
-    onSuccess: (q) => {
-      setQuote(q);
-      setError("");
-    },
-    onError: (e) => setError(e instanceof Error ? e.message : "تعذر حساب السعر"),
+      }),
+    enabled: ready,
+    retry: false,
   });
-  const unitFor = (row: RoomRow): number | null => {
-    if (row.sell.trim() !== "") return Number(row.sell);
-    const code = codeOf(row.roomTypeId);
-    return quote?.sell?.rooms[code] ?? null;
-  };
-  const preview = quote?.sell
+  const quote = ready ? (quoteQ.data ?? null) : null;
+  const sellOf = (code: string) => roomSummary(quote?.sell, code);
+  const costOf = (code: string) => roomSummary(quote?.cost, code);
+  const chosen = rooms.filter((x) => x.roomTypeId);
+  const preview = quote
     ? stayTotal({
         nights: n,
-        rooms: rooms
-          .filter((x) => x.roomTypeId)
-          .map((x) => ({ qty: Number(x.qty) || 0, unit: unitFor(x) ?? 0 })),
+        rooms: chosen.map((x) => ({
+          qty: Number(x.qty) || 0,
+          rateTotal: sellOf(codeOf(x.roomTypeId))?.total ?? null,
+          manualUnit: x.sell.trim() === "" ? null : Number(x.sell),
+        })),
         children: Number(f.children) || 0,
-        childUnit: f.childSell.trim() !== "" ? Number(f.childSell) : quote.sell.child,
+        childRateTotal: quote.sell._child.total,
+        childManualUnit: f.childSell.trim() === "" ? null : Number(f.childSell),
         freeRooms: Number(f.free) || 0,
-        freeUnit: quote.sell.free,
+        dblRateTotal: sellOf("DBL")?.total ?? null,
         adjustment: Number(f.adj) || 0,
       })
     : null;
+  const overbooked = chosen.filter((x) => {
+    const a = quote?.availability[codeOf(x.roomTypeId)];
+    return a && (a.stop_sale || (a.tracked && (Number(x.qty) || 0) > (a.available ?? 0)));
+  });
+  const addRoom = (id: string) => {
+    if (rooms.some((x) => x.roomTypeId === id)) return;
+    const empty = rooms.findIndex((x) => !x.roomTypeId);
+    if (empty >= 0) setRooms(rooms.map((x, j) => (j === empty ? { ...x, roomTypeId: id } : x)));
+    else setRooms([...rooms, { roomTypeId: id, qty: "1", sell: "" }]);
+  };
   const save = useMutation({
     mutationFn: async () => {
       if (!f.hotel) throw new Error("اختر الفندق");
       if (!supplier) throw new Error("اختر المورد (الفندق ليس له حساب مورد مربوط)");
       if (n <= 0) throw new Error("تاريخ المغادرة يجب أن يكون بعد الوصول");
-      const list = rooms.filter((x) => x.roomTypeId);
-      if (list.length === 0) throw new Error("أضف نوع غرفة");
+      if (chosen.length === 0) throw new Error("أضف نوع غرفة");
       await addStay({
         reservation: r.id,
         accommodation: f.hotel,
@@ -940,7 +1116,7 @@ function AddStayDialog({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
         checkOut: f.checkOut,
         mealPlan: f.meal,
         currency: f.currency,
-        rooms: list.map((x) => ({
+        rooms: chosen.map((x) => ({
           room_type_id: x.roomTypeId,
           qty: Math.floor(Number(x.qty) || 0),
           sell_unit: x.sell.trim() === "" ? null : Number(x.sell),
@@ -956,12 +1132,13 @@ function AddStayDialog({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
       });
     },
     onSuccess: () => {
-      toast.success("تمت إضافة الإقامة بالأسعار المثبتة");
+      toast.success("تمت إضافة الإقامة بأسعار كل ليلة مثبتة");
       ctx.refresh();
       onClose();
     },
     onError: (e) => setError(e instanceof Error ? e.message : "تعذر الإضافة"),
   });
+  const upd = (patch: Partial<typeof f>) => setF((s) => ({ ...s, ...patch }));
   return (
     <FormDialog
       open
@@ -970,7 +1147,7 @@ function AddStayDialog({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
         if (!o && !save.isPending) onClose();
       }}
       title="إضافة إقامة"
-      description="السعر يُؤخذ من الأسعار المعتمدة ويُثبت في الحجز. أي سعر أقل يحتاج اعتماد الخصومات وسببًا مكتوبًا."
+      description="سعر كل ليلة يُؤخذ من تقويم أسعار الفندق (وسط الأسبوع، الويك إند، الأيام الخاصة) ويُثبت في الحجز."
       submitLabel="إضافة"
       busy={save.isPending}
       onSubmit={() => {
@@ -983,8 +1160,8 @@ function AddStayDialog({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
           label="الفندق"
           value={f.hotel}
           onChange={(e) => {
-            setF({ ...f, hotel: e.target.value, supplier: "" });
-            setQuote(null);
+            upd({ hotel: e.target.value, supplier: "" });
+            setRooms([{ roomTypeId: "", qty: "1", sell: "" }]);
           }}
         >
           <option value="">اختر</option>
@@ -999,10 +1176,7 @@ function AddStayDialog({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
         <SelectField
           label="نشتري من"
           value={f.supplier}
-          onChange={(e) => {
-            setF({ ...f, supplier: e.target.value });
-            setQuote(null);
-          }}
+          onChange={(e) => upd({ supplier: e.target.value })}
           hint="الافتراضي حساب الفندق؛ أو اختر وكالة (DR)"
         >
           <option value="">{hotel?.supplier_party_id ? "حساب الفندق" : "اختر المورد"}</option>
@@ -1017,10 +1191,7 @@ function AddStayDialog({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
           type="date"
           dir="ltr"
           value={f.checkIn}
-          onChange={(e) => {
-            setF({ ...f, checkIn: e.target.value });
-            setQuote(null);
-          }}
+          onChange={(e) => upd({ checkIn: e.target.value })}
           required
         />
         <TextField
@@ -1028,21 +1199,12 @@ function AddStayDialog({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
           type="date"
           dir="ltr"
           value={f.checkOut}
-          onChange={(e) => {
-            setF({ ...f, checkOut: e.target.value });
-            setQuote(null);
-          }}
+          min={f.checkIn || undefined}
+          onChange={(e) => upd({ checkOut: e.target.value })}
           required
           hint={n > 0 ? `${n} ليالٍ` : undefined}
         />
-        <SelectField
-          label="الوجبات"
-          value={f.meal}
-          onChange={(e) => {
-            setF({ ...f, meal: e.target.value });
-            setQuote(null);
-          }}
-        >
+        <SelectField label="الوجبات" value={f.meal} onChange={(e) => upd({ meal: e.target.value })}>
           {Object.entries(MEAL_PLANS).map(([k, v]) => (
             <option key={k} value={k}>
               {v}
@@ -1052,13 +1214,10 @@ function AddStayDialog({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
         <SelectField
           label="العملة"
           value={f.currency}
-          onChange={(e) => {
-            setF({ ...f, currency: e.target.value });
-            setQuote(null);
-          }}
+          onChange={(e) => upd({ currency: e.target.value })}
         >
           {(currencies.data ?? [])
-            .filter((c) => c.is_active)
+            .filter((c) => c.is_active || c.code === f.currency)
             .map((c) => (
               <option key={c.code} value={c.code}>
                 {c.code}
@@ -1066,143 +1225,283 @@ function AddStayDialog({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
             ))}
         </SelectField>
       </div>
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() => getQuote.mutate()}
-        disabled={getQuote.isPending}
-      >
-        احسب السعر المعتمد
-      </Button>
-      {quote && (
-        <div className="rounded-md border p-3 text-sm">
-          {quote.issues.map((i) => (
-            <p key={i} className="text-bad">
-              {i}
+
+      <p className="-mt-2 text-xs">
+        <Link
+          to="/hotel-search"
+          search={{
+            reservation: r.id,
+            ...(f.checkIn ? { ci: f.checkIn } : {}),
+            ...(f.checkOut ? { co: f.checkOut } : {}),
+          }}
+          className="text-primary hover:underline"
+        >
+          لا تعرف الفندق؟ ابحث بالمحافظة والمدينة والسعر والتاريخ
+        </Link>
+      </p>
+      {ready && (
+        <div className="rounded-md border text-sm">
+          {quoteQ.error ? (
+            <p className="p-3 text-bad">
+              {quoteQ.error instanceof Error ? quoteQ.error.message : "تعذر حساب السعر"}
             </p>
-          ))}
-          {quote.sell && (
-            <p>
-              سعر البيع (
-              {quote.sell.source === "customer"
-                ? "خاص بالعميل"
-                : quote.sell.source === "category"
-                  ? "سعر الفئة"
-                  : "السعر العام"}
-              {quote.sell.origin === "pricing_request" ? "، من طلب تسعير" : ""}):{" "}
-              {Object.entries(quote.sell.rooms)
-                .filter(([, v]) => v !== null)
-                .map(([k, v]) => `${k} ${formatMoney(v, f.currency)}`)
-                .join(" · ")}{" "}
-              · طفل {formatMoney(quote.sell.child, f.currency)}
-            </p>
-          )}
-          {!quote.cost_found && quote.sell && (
-            <p className="text-bad">لا توجد تكلفة معتمدة من هذا المورد لهذه الفترة.</p>
+          ) : !quote ? (
+            <p className="p-3 text-muted-foreground">جارٍ حساب الأسعار…</p>
+          ) : (
+            <>
+              <table className="w-full">
+                <thead className="bg-muted/50 text-xs text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-2 text-start font-medium">الغرفة</th>
+                    <th className="px-3 py-2 text-start font-medium">متوسط الليلة</th>
+                    <th className="px-3 py-2 text-start font-medium">الإجمالي ({n} ليالٍ)</th>
+                    {quote.cost && <th className="px-3 py-2 text-start font-medium">التكلفة</th>}
+                    <th className="px-3 py-2 text-start font-medium">الإتاحة</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {types.map((t) => {
+                    const s = sellOf(t.code);
+                    const c = costOf(t.code);
+                    const a = availabilityText(quote.availability[t.code], n);
+                    return (
+                      <tr key={t.id} className="border-t">
+                        <td className="px-3 py-1.5">
+                          <span dir="ltr" className="font-medium">
+                            {t.code}
+                          </span>{" "}
+                          <span className="text-muted-foreground">{t.name}</span>
+                        </td>
+                        <td className="px-3 py-1.5 tabular-nums">
+                          {s?.complete ? (
+                            formatMoney(s.avg, f.currency)
+                          ) : (
+                            <span className="text-muted-foreground">
+                              {s ? "غير مكتمل" : "بدون سعر"}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-1.5 font-medium tabular-nums">
+                          {s?.complete ? formatMoney(s.total, f.currency) : "—"}
+                        </td>
+                        {quote.cost && (
+                          <td className="px-3 py-1.5 tabular-nums text-muted-foreground">
+                            {c?.complete ? formatMoney(c.total, f.currency) : "—"}
+                          </td>
+                        )}
+                        <td className={`px-3 py-1.5 text-xs ${a.tone}`}>{a.text}</td>
+                        <td className="px-2 py-1 text-end">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            disabled={rooms.some((x) => x.roomTypeId === t.id)}
+                            onClick={() => addRoom(t.id)}
+                          >
+                            <Plus className="size-4" />
+                            اختر
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  <tr className="border-t bg-muted/20">
+                    <td className="px-3 py-1.5">طفل</td>
+                    <td className="px-3 py-1.5 tabular-nums" colSpan={2}>
+                      {quote.sell._child.complete
+                        ? `${formatMoney(quote.sell._child.total, f.currency)} للطفل عن الإقامة`
+                        : "بدون سعر طفل"}
+                    </td>
+                    <td colSpan={quote.cost ? 3 : 2} />
+                  </tr>
+                </tbody>
+              </table>
+              {quote.issues.length > 0 && (
+                <div className="border-t p-3">
+                  {quote.issues.map((i) => (
+                    <p key={i} className="text-bad">
+                      {i}
+                    </p>
+                  ))}
+                </div>
+              )}
+              {chosen.length > 0 && (
+                <div className="border-t px-3 py-2">
+                  <button
+                    type="button"
+                    className="text-xs text-primary hover:underline"
+                    onClick={() => setShowNights(!showNights)}
+                  >
+                    {showNights ? "إخفاء" : "عرض"} سعر كل ليلة
+                  </button>
+                  {showNights && (
+                    <div className="mt-2 overflow-x-auto">
+                      <table className="text-xs">
+                        <thead>
+                          <tr className="text-muted-foreground">
+                            <th className="px-2 text-start font-medium">الليلة</th>
+                            {chosen.map((x) => (
+                              <th
+                                key={x.roomTypeId}
+                                dir="ltr"
+                                className="px-2 text-start font-medium"
+                              >
+                                {codeOf(x.roomTypeId)}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {Array.from({ length: n }, (_, i) => addDays(f.checkIn, i)).map((d) => (
+                            <tr key={d}>
+                              <td className="whitespace-nowrap px-2">
+                                {dateAr(d)}{" "}
+                                <span className="text-muted-foreground">
+                                  {WEEKDAYS.find((w) => w.iso === isoWeekday(d))?.short}
+                                </span>
+                              </td>
+                              {chosen.map((x) => {
+                                const night = sellOf(codeOf(x.roomTypeId))?.nights.find(
+                                  (y) => y.date === d,
+                                );
+                                return (
+                                  <td key={x.roomTypeId} className="px-2 tabular-nums">
+                                    {night?.price != null
+                                      ? formatMoney(night.price, f.currency)
+                                      : "—"}
+                                    {night?.special ? " • خاص" : night?.weekend ? " • ويك إند" : ""}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
+
       <div className="space-y-2 rounded-md border p-3">
-        <p className="text-sm font-medium">الغرف</p>
-        {rooms.map((row, i) => (
-          <div key={i} className="grid gap-2 sm:grid-cols-[1fr_6rem_10rem_auto]">
-            <SelectField
-              label="النوع"
-              value={row.roomTypeId}
-              onChange={(e) =>
-                setRooms(rooms.map((x, j) => (j === i ? { ...x, roomTypeId: e.target.value } : x)))
-              }
-            >
-              <option value="">اختر</option>
-              {types.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.code} — {t.name_ar}
-                </option>
-              ))}
-            </SelectField>
-            <NumberField
-              label="العدد"
-              step="1"
-              min={1}
-              value={row.qty}
-              onChange={(v) => setRooms(rooms.map((x, j) => (j === i ? { ...x, qty: v } : x)))}
-            />
-            <NumberField
-              label="بيع/ليلة (اختياري)"
-              value={row.sell}
-              onChange={(v) => setRooms(rooms.map((x, j) => (j === i ? { ...x, sell: v } : x)))}
-              hint={
-                quote?.sell && row.roomTypeId
-                  ? `المعتمد: ${formatMoney(quote.sell.rooms[codeOf(row.roomTypeId)] ?? null, f.currency)}`
-                  : "فارغ = السعر المعتمد"
-              }
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="self-end"
-              aria-label="حذف الصف"
-              disabled={rooms.length === 1}
-              onClick={() => setRooms(rooms.filter((_, j) => j !== i))}
-            >
-              <Trash2 className="size-4" />
-            </Button>
-          </div>
-        ))}
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={() => setRooms([...rooms, { roomTypeId: "", qty: "1", sell: "" }])}
-        >
-          <Plus className="size-4" />
-          نوع آخر
-        </Button>
+        <p className="text-sm font-medium">الغرف المطلوبة</p>
+        {!hotel ? (
+          <p className="text-sm text-muted-foreground">اختر الفندق أولًا.</p>
+        ) : types.length === 0 ? (
+          <p className="text-sm text-bad">لا توجد أنواع غرف مربوطة بهذا الفندق.</p>
+        ) : (
+          rooms.map((row, i) => (
+            <div key={i} className="grid gap-2 sm:grid-cols-[1fr_6rem_10rem_auto]">
+              <SelectField
+                label="النوع"
+                value={row.roomTypeId}
+                onChange={(e) =>
+                  setRooms(
+                    rooms.map((x, j) => (j === i ? { ...x, roomTypeId: e.target.value } : x)),
+                  )
+                }
+              >
+                <option value="">اختر</option>
+                {types.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.code} — {t.name}
+                  </option>
+                ))}
+              </SelectField>
+              <NumberField
+                label="عدد الغرف"
+                step="1"
+                min={1}
+                value={row.qty}
+                onChange={(v) => setRooms(rooms.map((x, j) => (j === i ? { ...x, qty: v } : x)))}
+              />
+              <NumberField
+                label="سعر يدوي/ليلة (اختياري)"
+                value={row.sell}
+                onChange={(v) => setRooms(rooms.map((x, j) => (j === i ? { ...x, sell: v } : x)))}
+                hint="فارغ = سعر التقويم لكل ليلة"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="self-end"
+                aria-label="حذف الصف"
+                disabled={rooms.length === 1}
+                onClick={() => setRooms(rooms.filter((_, j) => j !== i))}
+              >
+                <Trash2 className="size-4" />
+              </Button>
+            </div>
+          ))
+        )}
+        {hotel && types.length > rooms.length && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => setRooms([...rooms, { roomTypeId: "", qty: "1", sell: "" }])}
+          >
+            <Plus className="size-4" />
+            نوع آخر
+          </Button>
+        )}
+        {overbooked.length > 0 && (
+          <p className="rounded-md bg-bad/5 p-2 text-sm text-bad">
+            لا توجد غرف كافية في: {overbooked.map((x) => codeOf(x.roomTypeId)).join("، ")}.{" "}
+            {allows("reservations.approve")
+              ? "يمكنك الحجز فوق المتاح (Overbooking) وسيُسجل في سجل الحجز."
+              : "الحجز فوق المتاح يحتاج موافقة المدير العام."}
+          </p>
+        )}
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <NumberField
           label="عدد الأطفال"
           step="1"
           value={f.children}
-          onChange={(v) => setF({ ...f, children: v })}
+          onChange={(v) => upd({ children: v })}
         />
         <NumberField
-          label="بيع الطفل/ليلة (اختياري)"
+          label="سعر يدوي للطفل/ليلة (اختياري)"
           value={f.childSell}
-          onChange={(v) => setF({ ...f, childSell: v })}
+          onChange={(v) => upd({ childSell: v })}
         />
         <NumberField
           label="غرف مجانية (مكافئ دبل)"
           step="0.5"
           value={f.free}
-          onChange={(v) => setF({ ...f, free: v })}
+          onChange={(v) => upd({ free: v })}
         />
         <NumberField
           label="تسوية على الإجمالي (+/−)"
           min={-1e9}
           value={f.adj}
-          onChange={(v) => setF({ ...f, adj: v })}
+          onChange={(v) => upd({ adj: v })}
         />
         <TextField
           className="sm:col-span-2"
           label="سبب التسوية"
           value={f.adjReason}
-          onChange={(e) => setF({ ...f, adjReason: e.target.value })}
+          onChange={(e) => upd({ adjReason: e.target.value })}
           maxLength={500}
         />
       </div>
       <TextAreaField
         label="سبب السعر المختلف (مطلوب إذا غيّرت السعر)"
         value={f.note}
-        onChange={(e) => setF({ ...f, note: e.target.value })}
+        onChange={(e) => upd({ note: e.target.value })}
         maxLength={500}
         rows={2}
       />
       <TextAreaField
         label="ملاحظات البند"
         value={f.notes}
-        onChange={(e) => setF({ ...f, notes: e.target.value })}
+        onChange={(e) => upd({ notes: e.target.value })}
         maxLength={1000}
         rows={2}
       />
@@ -1613,7 +1912,11 @@ function AmendDialog({
   return (
     <ActionDialog
       title="تعديل سعر البيع"
-      description="يُحفظ السعر السابق والجديد في سجل الحجز. التخفيض يحتاج اعتماد الخصومات."
+      description={
+        kind === "stay"
+          ? "السعر الجديد لليلة يُطبق على كل الليالي (يحل محل أسعار التقويم). يُحفظ السعر السابق والجديد في سجل الحجز، والتخفيض يحتاج اعتماد الخصومات."
+          : "يُحفظ السعر السابق والجديد في سجل الحجز. التخفيض يحتاج اعتماد الخصومات."
+      }
       submitLabel="حفظ"
       needReason
       reasonLabel="سبب التعديل"

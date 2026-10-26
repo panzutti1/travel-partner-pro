@@ -23,7 +23,7 @@ describe("App routing", () => {
       "/cash-accounts",
       "/reference-data",
       "/rates",
-      "/hotel-calendar",
+      "/hotel",
       "/hotel-search",
       "/pricing-requests",
       "/reservations",

@@ -400,8 +400,8 @@ function HotelCard({
           )}
           <Button variant="ghost" size="icon" asChild title="تقويم الفندق">
             <Link
-              to="/hotel-calendar"
-              search={{ hotel: h.id, month: checkIn.slice(0, 7) }}
+              to="/hotel"
+              search={{ id: h.id, tab: "calendar", month: checkIn.slice(0, 7) }}
               aria-label={`تقويم ${h.name}`}
             >
               <CalendarDays className="size-4" />

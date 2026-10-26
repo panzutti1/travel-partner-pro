@@ -43,3 +43,4 @@
 - Allotment: write only via `set_allotment`; new stay functions must call `ops_private.take_allotment` (locks rows in order) and respect stop sale / `reservations.approve` for overbooking.
 - Use `quote_stay`, `hotel_calendar` (≤ 62 days), `search_hotel_offers` (≤ 60 nights, 300 rows) and `pricing_request_add_offer`; `pricing_request_add_option` is revoked.
 - Avoid DROP/DELETE in migrations (Supabase asks the owner to confirm); revoke instead.
+- Hotel admin lives on one page `/hotel?id=&tab=info|prices|calendar` built from `features/hotels/*` (HotelForms, HotelSeasons, HotelCalendar). Don't add separate hotel price/calendar screens.

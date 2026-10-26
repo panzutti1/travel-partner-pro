@@ -33,7 +33,7 @@ import { Route as AuthenticatedAuditRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedBalancesRouteImport } from './routes/_authenticated/balances'
 import { Route as AuthenticatedCashAccountsRouteImport } from './routes/_authenticated/cash-accounts'
 import { Route as AuthenticatedCashBalancesRouteImport } from './routes/_authenticated/cash-balances'
-import { Route as AuthenticatedHotelCalendarRouteImport } from './routes/_authenticated/hotel-calendar'
+import { Route as AuthenticatedHotelRouteImport } from './routes/_authenticated/hotel'
 import { Route as AuthenticatedHotelSearchRouteImport } from './routes/_authenticated/hotel-search'
 import { Route as AuthenticatedPartiesRouteImport } from './routes/_authenticated/parties'
 import { Route as AuthenticatedPricingRequestsRouteImport } from './routes/_authenticated/pricing-requests'
@@ -176,12 +176,11 @@ const AuthenticatedCashBalancesRoute =
     path: '/cash-balances',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedHotelCalendarRoute =
-  AuthenticatedHotelCalendarRouteImport.update({
-    id: '/hotel-calendar',
-    path: '/hotel-calendar',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
+const AuthenticatedHotelRoute = AuthenticatedHotelRouteImport.update({
+  id: '/hotel',
+  path: '/hotel',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedHotelSearchRoute =
   AuthenticatedHotelSearchRouteImport.update({
     id: '/hotel-search',
@@ -311,7 +310,7 @@ export interface FileRoutesByFullPath {
   '/balances': typeof AuthenticatedBalancesRoute
   '/cash-accounts': typeof AuthenticatedCashAccountsRoute
   '/cash-balances': typeof AuthenticatedCashBalancesRoute
-  '/hotel-calendar': typeof AuthenticatedHotelCalendarRoute
+  '/hotel': typeof AuthenticatedHotelRoute
   '/hotel-search': typeof AuthenticatedHotelSearchRoute
   '/parties': typeof AuthenticatedPartiesRoute
   '/pricing-requests': typeof AuthenticatedPricingRequestsRoute
@@ -356,7 +355,7 @@ export interface FileRoutesByTo {
   '/balances': typeof AuthenticatedBalancesRoute
   '/cash-accounts': typeof AuthenticatedCashAccountsRoute
   '/cash-balances': typeof AuthenticatedCashBalancesRoute
-  '/hotel-calendar': typeof AuthenticatedHotelCalendarRoute
+  '/hotel': typeof AuthenticatedHotelRoute
   '/hotel-search': typeof AuthenticatedHotelSearchRoute
   '/parties': typeof AuthenticatedPartiesRoute
   '/pricing-requests': typeof AuthenticatedPricingRequestsRoute
@@ -404,7 +403,7 @@ export interface FileRoutesById {
   '/_authenticated/balances': typeof AuthenticatedBalancesRoute
   '/_authenticated/cash-accounts': typeof AuthenticatedCashAccountsRoute
   '/_authenticated/cash-balances': typeof AuthenticatedCashBalancesRoute
-  '/_authenticated/hotel-calendar': typeof AuthenticatedHotelCalendarRoute
+  '/_authenticated/hotel': typeof AuthenticatedHotelRoute
   '/_authenticated/hotel-search': typeof AuthenticatedHotelSearchRoute
   '/_authenticated/parties': typeof AuthenticatedPartiesRoute
   '/_authenticated/pricing-requests': typeof AuthenticatedPricingRequestsRoute
@@ -451,7 +450,7 @@ export interface FileRouteTypes {
     | '/balances'
     | '/cash-accounts'
     | '/cash-balances'
-    | '/hotel-calendar'
+    | '/hotel'
     | '/hotel-search'
     | '/parties'
     | '/pricing-requests'
@@ -496,7 +495,7 @@ export interface FileRouteTypes {
     | '/balances'
     | '/cash-accounts'
     | '/cash-balances'
-    | '/hotel-calendar'
+    | '/hotel'
     | '/hotel-search'
     | '/parties'
     | '/pricing-requests'
@@ -543,7 +542,7 @@ export interface FileRouteTypes {
     | '/_authenticated/balances'
     | '/_authenticated/cash-accounts'
     | '/_authenticated/cash-balances'
-    | '/_authenticated/hotel-calendar'
+    | '/_authenticated/hotel'
     | '/_authenticated/hotel-search'
     | '/_authenticated/parties'
     | '/_authenticated/pricing-requests'
@@ -745,11 +744,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCashBalancesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/hotel-calendar': {
-      id: '/_authenticated/hotel-calendar'
-      path: '/hotel-calendar'
-      fullPath: '/hotel-calendar'
-      preLoaderRoute: typeof AuthenticatedHotelCalendarRouteImport
+    '/_authenticated/hotel': {
+      id: '/_authenticated/hotel'
+      path: '/hotel'
+      fullPath: '/hotel'
+      preLoaderRoute: typeof AuthenticatedHotelRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/hotel-search': {
@@ -902,7 +901,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBalancesRoute: typeof AuthenticatedBalancesRoute
   AuthenticatedCashAccountsRoute: typeof AuthenticatedCashAccountsRoute
   AuthenticatedCashBalancesRoute: typeof AuthenticatedCashBalancesRoute
-  AuthenticatedHotelCalendarRoute: typeof AuthenticatedHotelCalendarRoute
+  AuthenticatedHotelRoute: typeof AuthenticatedHotelRoute
   AuthenticatedHotelSearchRoute: typeof AuthenticatedHotelSearchRoute
   AuthenticatedPartiesRoute: typeof AuthenticatedPartiesRoute
   AuthenticatedPricingRequestsRoute: typeof AuthenticatedPricingRequestsRoute
@@ -921,7 +920,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBalancesRoute: AuthenticatedBalancesRoute,
   AuthenticatedCashAccountsRoute: AuthenticatedCashAccountsRoute,
   AuthenticatedCashBalancesRoute: AuthenticatedCashBalancesRoute,
-  AuthenticatedHotelCalendarRoute: AuthenticatedHotelCalendarRoute,
+  AuthenticatedHotelRoute: AuthenticatedHotelRoute,
   AuthenticatedHotelSearchRoute: AuthenticatedHotelSearchRoute,
   AuthenticatedPartiesRoute: AuthenticatedPartiesRoute,
   AuthenticatedPricingRequestsRoute: AuthenticatedPricingRequestsRoute,

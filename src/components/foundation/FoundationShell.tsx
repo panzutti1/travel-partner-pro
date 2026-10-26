@@ -18,7 +18,6 @@ import {
   Wallet,
   Scale,
   SearchCheck,
-  CalendarRange,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { ACCESS_ROLES } from "@/features/access/model";
@@ -42,20 +41,15 @@ const navigation = [
     permissions: ["rates.view", "reservations.create"],
   },
   {
-    to: "/hotel-calendar",
-    label: "تقويم الفنادق",
-    icon: CalendarRange,
-    permissions: ["rates.view", "reservations.view"],
-  },
-  {
     to: "/pricing-requests",
     label: "طلبات التسعير",
     icon: MessageSquareQuote,
     permissions: ["pricing_requests.view"],
   },
+  { to: "/accommodations", label: "الفنادق", icon: Hotel, permissions: ["workspace.view"] },
   {
     to: "/rates",
-    label: "الأسعار",
+    label: "أسعار النقل",
     icon: Tags,
     permissions: ["rates.view", "supplier_costs.view"],
   },
@@ -78,7 +72,6 @@ const navigation = [
     icon: Building2,
     permissions: ["customers.view", "suppliers.view"],
   },
-  { to: "/accommodations", label: "الفنادق", icon: Hotel, permissions: ["workspace.view"] },
   {
     to: "/cash-accounts",
     label: "الخزن والحسابات",

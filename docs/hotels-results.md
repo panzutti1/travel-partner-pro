@@ -39,6 +39,15 @@ Owner request (2026-10-26): hotels priced like Booking.com, with the booking tea
 - Hotels already link to a destination.
 
 ## Screens
+
+**One hotel section (owner request 2026-10-27):** everything for adding and editing a hotel and its prices is in one place. Open **Hotels** and click a hotel to get `/hotel?id=`, which has three tabs:
+1. **Data & rooms**: main data (edit dialog with weekend days), plus the room types the hotel offers, edited inline.
+2. **Prices**: the hotel's seasons with the room-price grid, copy to a new period, and special days.
+3. **Calendar & available rooms**: month grid, with the allotment and stop-sale editor.
+
+New hotels open straight on their page after saving. `/rates` now holds only transfer prices, and `/hotel-calendar` was removed (its content is tab 3). Booking stays separate (hotel search, add stay on the reservation).
+
+Details of each part:
 - **Hotels** (`/accommodations`):
   - filters by governorate and city;
   - the city list in the hotel form is grouped by governorate;
@@ -47,12 +56,12 @@ Owner request (2026-10-26): hotels priced like Booking.com, with the booking tea
 - **Reference data:**
   - a new "Governorates" tab;
   - "Cities & destinations" with a governorate select.
-- **Rates** (`/rates`):
+- **Prices** (tab 2 of `/hotel`):
   - each season shows a room-type grid (weekday / weekend price per night) plus the child row;
   - a "fill TBL/SGL/child from DBL" helper uses the Excel rules and can be edited afterwards;
   - "copy to a new period";
   - a special-days dialog (a price per night for a date range, optionally only some weekdays, for one or all room types).
-- **Hotel calendar** (`/hotel-calendar?hotel=`):
+- **Hotel calendar** (tab 3 of `/hotel`):
   - month grid per room type showing the sell price per night, special-day marker, weekend shading, cost (with permission), and available / allotment;
   - "on request" when there is no allotment;
   - clicking a day opens the allotment / stop-sale editor.

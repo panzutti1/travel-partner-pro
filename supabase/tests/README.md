@@ -13,8 +13,10 @@ SQL editor; the "error" message is the report.
   bank, client and hotel statements to the general ledger (25 checks).
 - `phase1.sql` — Phase 1 access rules with temporary accounts (29 checks).
 - `phase2_master_data.sql` — Phase 2 master data: visibility, rights per side, codes, duplicates, audit, search (36 checks).
-- `phase3_reservations.sql` — Phase 3 rates, pricing requests and reservations: derived prices, overlap, cost hiding, approvals, price freezing, line lifecycle, cancellation fees, search (31 checks).
+- `phase3_reservations.sql` — Phase 3 rates (season + room prices), pricing requests and reservations, overlap, cost hiding, approvals, price freezing, line lifecycle, cancellation fees, search (31 checks).
 - `phase4_finance.sql` — Phase 4 money: receipts, payments, allocations, refunds, direct hotel payments, reversals, balances, statements, reconciliation (44 checks). Parallel-session results: `phase4_concurrency.md`.
+- `hotels_rates.sql` — hotel rate calendar: seasons, weekend/special-day nightly pricing across seasons, cost hiding, allotment hold/release, overbooking rule, stop sale, search (26 checks). Parallel last-room race: `hotels_concurrency.md`.
+- `hotels_ui_paths.sql` — the exact table/RPC calls the hotel screens make, as contracting, sales and admin (11 checks).
 - `documents_changes.sql` — (legacy) invoices and credit notes, date changes after approval (repricing,
   reconfirmation, ledger adjustments), hotel invoices with variance approval (27 checks).
 

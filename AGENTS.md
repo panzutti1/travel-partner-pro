@@ -35,3 +35,11 @@
 - Balances are computed (no stored balance columns). Use `fin_reservation_summary`, `fin_party_balances`, `fin_balances_list`, `fin_party_statement`, `fin_cash_account_summary`, `fin_account_movements`, `fin_reconcile`.
 - Allocations must respect the document remainder, the party pool (credit/advance after refunds) and the reservation's remaining due/cost; keep the party lock order (party → document → reservation → account) in new functions.
 - Legacy `_app` route names (`/finance`, `/treasury`, `/expenses`, ...) are taken; pick new paths for new screens.
+
+## Hotel rate calendar (seasons, allotment, search)
+- A `stay_rates` row is a season (scope, meal plan, currency, period, child prices); room prices live in `stay_rate_rooms` (weekday + optional weekend) and `stay_rate_dates` (one night). Never add price columns back to `stay_rates`.
+- Night price = special date → weekend (hotel's `weekend_days`, ISO 1=Mon…7=Sun) → weekday. Only `ops_private.price_nights` / `price_summary` compute it; the client mirror (`nightPrice`, `stayTotal` in `features/operations/model.ts`) is for previews only.
+- Bookings freeze totals (`sell_total`, `child_sell_total`, `free_sell_total`, `room_cost_totals`…) and nightly prices; `sell_unit` is a display average. Manual and amended prices are per night × nights.
+- Allotment: write only via `set_allotment`; new stay functions must call `ops_private.take_allotment` (locks rows in order) and respect stop sale / `reservations.approve` for overbooking.
+- Use `quote_stay`, `hotel_calendar` (≤ 62 days), `search_hotel_offers` (≤ 60 nights, 300 rows) and `pricing_request_add_offer`; `pricing_request_add_option` is revoked.
+- Avoid DROP/DELETE in migrations (Supabase asks the owner to confirm); revoke instead.

@@ -1,6 +1,6 @@
 -- Phase 3 acceptance: rates, quoting, pricing requests, reservations. ROLLBACK-ONLY.
--- Figures follow the company's Excel (row 3): sell DBL 7185 → TBL 10777.50, child 1796.25;
--- cost DBL 6630, TBL discount 20, SGL ×1.6 → TBL 9885, child 1657.50.
+-- Figures follow the company's Excel (row 3), entered as explicit room prices since the rate calendar (2026-10-26):
+-- sell DBL 7185, TBL 10777.50, child 1796.25; cost DBL 6630, TBL 9885, child 1657.50.
 -- Sequences (reservation / pricing request / hotel codes) advance during the run.
 BEGIN;
 INSERT INTO auth.users(instance_id,id,aud,role,email,raw_user_meta_data,created_at,updated_at) VALUES
@@ -26,15 +26,20 @@ SET LOCAL ROLE authenticated;
 
 -- ---------------- contracting enters rates
 SELECT set_config('request.jwt.claim.sub','b3333333-3333-4333-8333-333333333333',true);
-DO $$ DECLARE ok boolean;
+DO $$ DECLARE ok boolean; s uuid;
 BEGIN
-  INSERT INTO public.stay_rates(kind,accommodation_id,supplier_party_id,currency,valid_from,valid_to,dbl_rate,tbl_person_discount,sgl_factor)
-  VALUES ('cost',current_setting('t.x')::uuid,current_setting('t.h')::uuid,'EGP','2026-08-01','2026-08-31',6630,20,1.6);
-  INSERT INTO public.stay_rates(kind,accommodation_id,currency,valid_from,valid_to,dbl_rate)
-  VALUES ('sell',current_setting('t.x')::uuid,'EGP','2026-08-01','2026-08-31',7185) ;
+  -- seasons with explicit room prices (Excel figures: DBL 7185 → TBL 10777.50, child 1796.25; cost TBL 9885, child 1657.50)
+  INSERT INTO public.stay_rates(kind,accommodation_id,supplier_party_id,currency,valid_from,valid_to,child_price)
+  VALUES ('cost',current_setting('t.x')::uuid,current_setting('t.h')::uuid,'EGP','2026-08-01','2026-08-31',1657.50) RETURNING id INTO s;
+  INSERT INTO public.stay_rate_rooms(rate_id,room_type_id,weekday_price)
+    SELECT s, id, CASE code WHEN 'DBL' THEN 6630 WHEN 'TBL' THEN 9885 END FROM public.room_types WHERE code IN ('DBL','TBL');
+  INSERT INTO public.stay_rates(kind,accommodation_id,currency,valid_from,valid_to,child_price)
+  VALUES ('sell',current_setting('t.x')::uuid,'EGP','2026-08-01','2026-08-31',1796.25) RETURNING id INTO s;
+  INSERT INTO public.stay_rate_rooms(rate_id,room_type_id,weekday_price)
+    SELECT s, id, CASE code WHEN 'DBL' THEN 7185 WHEN 'TBL' THEN 10777.50 END FROM public.room_types WHERE code IN ('DBL','TBL');
   ok:=false; BEGIN
-    INSERT INTO public.stay_rates(kind,accommodation_id,supplier_party_id,currency,valid_from,valid_to,dbl_rate)
-    VALUES ('cost',current_setting('t.x')::uuid,current_setting('t.h')::uuid,'EGP','2026-08-20','2026-09-10',7000);
+    INSERT INTO public.stay_rates(kind,accommodation_id,supplier_party_id,currency,valid_from,valid_to)
+    VALUES ('cost',current_setting('t.x')::uuid,current_setting('t.h')::uuid,'EGP','2026-08-20','2026-09-10');
   EXCEPTION WHEN exclusion_violation THEN ok:=true; END;
   PERFORM set_config('t.r',current_setting('t.r')||E'\n'||(CASE WHEN ok THEN 'PASS' ELSE 'FAIL' END)||' 01 overlapping active rate rejected',true);
   INSERT INTO public.transfer_rates(kind,route_from,route_to,currency,valid_from,valid_to,price_per_seat)
@@ -48,10 +53,10 @@ BEGIN
   SELECT count(*) INTO n FROM public.stay_rates WHERE kind='cost';
   PERFORM set_config('t.r',current_setting('t.r')||E'\n'||(CASE WHEN n=0 THEN 'PASS' ELSE 'FAIL' END)||' 02 sales cannot read cost rates',true);
   q := public.quote_stay(current_setting('t.x')::uuid, current_setting('t.h')::uuid, current_setting('t.c')::uuid, '2026-08-01','2026-08-04','','EGP');
-  PERFORM set_config('t.r',current_setting('t.r')||E'\n'||(CASE WHEN (q->'sell'->'rooms'->>'TBL')::numeric=10777.50 AND (q->'sell'->>'child')::numeric=1796.25
-     AND q->'cost' = 'null'::jsonb AND (q->>'cost_found')::boolean THEN 'PASS' ELSE 'FAIL' END)||' 03 quote: TBL/child derived from DBL, cost hidden but found ('||coalesce(q->'sell'->'rooms'->>'TBL','-')||')',true);
+  PERFORM set_config('t.r',current_setting('t.r')||E'\n'||(CASE WHEN (q->'sell'->'TBL'->>'avg')::numeric=10777.50 AND (q->'sell'->'_child'->>'total')::numeric=5388.75
+     AND q->'cost' = 'null'::jsonb AND (q->>'cost_found')::boolean THEN 'PASS' ELSE 'FAIL' END)||' 03 quote: room prices per night, child 3 nights, cost hidden but found ('||coalesce(q->'sell'->'TBL'->>'avg','-')||')',true);
   q := public.quote_stay(current_setting('t.x')::uuid, current_setting('t.h')::uuid, current_setting('t.c')::uuid, '2026-08-30','2026-09-02','','EGP');
-  PERFORM set_config('t.r',current_setting('t.r')||E'\n'||(CASE WHEN q->'sell' = 'null'::jsonb AND jsonb_array_length(q->'issues')>0 THEN 'PASS' ELSE 'FAIL' END)||' 04 stay crossing rate periods is flagged',true);
+  PERFORM set_config('t.r',current_setting('t.r')||E'\n'||(CASE WHEN NOT (q->'sell'->'TBL'->>'complete')::boolean AND jsonb_array_length(q->'issues')>0 THEN 'PASS' ELSE 'FAIL' END)||' 04 nights without a season are flagged (no invented price)',true);
   res := public.reservation_create(current_setting('t.c')::uuid,'agency','wael mohammed',3,1);
   PERFORM set_config('t.res',res->>'id',true);
   PERFORM set_config('t.r',current_setting('t.r')||E'\n'||(CASE WHEN res->>'ref' ~ '^R26-[0-9]{5}$' THEN 'PASS' ELSE 'FAIL' END)||' 05 reservation created '||(res->>'ref'),true);
@@ -85,7 +90,7 @@ END $$;
 
 -- ---------------- rate change does not touch booked lines
 SELECT set_config('request.jwt.claim.sub','b3333333-3333-4333-8333-333333333333',true);
-UPDATE public.stay_rates SET dbl_rate = 8000 WHERE kind='sell' AND accommodation_id=current_setting('t.x')::uuid;
+UPDATE public.stay_rate_rooms SET weekday_price = 12000 WHERE rate_id IN (SELECT id FROM public.stay_rates WHERE kind='sell' AND accommodation_id=current_setting('t.x')::uuid);
 DO $$ DECLARE v numeric;
 BEGIN
   SELECT sell_unit INTO v FROM public.reservation_stay_rooms WHERE stay_id=current_setting('t.s1')::uuid;
@@ -153,8 +158,8 @@ BEGIN
   SELECT status||' '||ref INTO v FROM public.pricing_requests WHERE id=current_setting('t.pr')::uuid;
   PERFORM set_config('t.r',current_setting('t.r')||E'\n'||(CASE WHEN v ~ '^new PR-[0-9]{5}$' THEN 'PASS' ELSE 'FAIL' END)||' 23 request created as new with generated ref ('||v||')',true);
   ok:=false; BEGIN
-    PERFORM public.pricing_request_add_option(current_setting('t.pr')::uuid, current_setting('t.x')::uuid, current_setting('t.h')::uuid,'EGP','',
-      '2026-09-01','2026-09-03','2026-11-30', 5000,0,1.5,0.25,'{}', 6000,0,1.5,0.25,'{}');
+    PERFORM public.pricing_request_add_offer(current_setting('t.pr')::uuid, current_setting('t.x')::uuid, current_setting('t.h')::uuid,'EGP','',
+      '2026-09-01','2026-09-03','2026-11-30', '{"DBL":5000}', NULL, '{"DBL":6000}', NULL);
   EXCEPTION WHEN insufficient_privilege THEN ok:=true; END;
   PERFORM set_config('t.r',current_setting('t.r')||E'\n'||(CASE WHEN ok THEN 'PASS' ELSE 'FAIL' END)||' 24 sales cannot price requests',true);
 END $$;
@@ -162,8 +167,8 @@ SELECT set_config('request.jwt.claim.sub','b3333333-3333-4333-8333-333333333333'
 DO $$ DECLARE st text; opt uuid;
 BEGIN
   PERFORM public.pricing_request_transition(current_setting('t.pr')::uuid,'start');
-  opt := public.pricing_request_add_option(current_setting('t.pr')::uuid, current_setting('t.x')::uuid, current_setting('t.h')::uuid,'EGP','',
-      '2026-09-01','2026-09-03','2026-11-30', 5000,0,1.5,0.25,'{}', 6000,0,1.5,0.25,'{}','عرض الفندق');
+  opt := public.pricing_request_add_offer(current_setting('t.pr')::uuid, current_setting('t.x')::uuid, current_setting('t.h')::uuid,'EGP','',
+      '2026-09-01','2026-09-03','2026-11-30', '{"DBL":5000}', NULL, '{"DBL":6000}', NULL,'عرض الفندق');
   PERFORM set_config('t.opt',opt::text,true);
   SELECT status INTO st FROM public.pricing_requests WHERE id=current_setting('t.pr')::uuid;
   PERFORM set_config('t.r',current_setting('t.r')||E'\n'||(CASE WHEN st='priced' THEN 'PASS' ELSE 'FAIL' END)||' 25 contracting prices the request',true);
@@ -174,7 +179,7 @@ BEGIN
   PERFORM public.pricing_request_transition(current_setting('t.pr')::uuid,'accept','العميل وافق',current_setting('t.opt')::uuid);
   SELECT status INTO st FROM public.pricing_requests WHERE id=current_setting('t.pr')::uuid;
   q := public.quote_stay(current_setting('t.x')::uuid, current_setting('t.h')::uuid, current_setting('t.c')::uuid, '2026-09-01','2026-09-04','','EGP');
-  PERFORM set_config('t.r',current_setting('t.r')||E'\n'||(CASE WHEN st='accepted' AND q->'sell'->>'source'='customer' AND (q->'sell'->'rooms'->>'DBL')::numeric=6000
+  PERFORM set_config('t.r',current_setting('t.r')||E'\n'||(CASE WHEN st='accepted' AND q->'sell'->'_scopes' ? 'customer' AND (q->'sell'->'DBL'->>'avg')::numeric=6000
      THEN 'PASS' ELSE 'FAIL' END)||' 26 accepted price saved as customer-specific rate and reused by quotes',true);
 END $$;
 

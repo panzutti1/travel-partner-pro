@@ -30,9 +30,14 @@ SELECT set_config('t.us',(SELECT id::text FROM public.cash_accounts WHERE name='
 SELECT set_config('t.cash',(SELECT id::text FROM public.payment_methods WHERE code='cash'),true);
 SELECT set_config('t.bt',(SELECT id::text FROM public.payment_methods WHERE code='bank_transfer'),true);
 SELECT set_config('t.hc',(SELECT id::text FROM public.payment_methods WHERE code='hotel_cash'),true);
-INSERT INTO public.stay_rates(kind,accommodation_id,supplier_party_id,currency,valid_from,valid_to,dbl_rate,tbl_person_discount,sgl_factor)
-VALUES ('cost',current_setting('t.x')::uuid,current_setting('t.h')::uuid,'EGP','2026-08-01','2026-08-31',6630,20,1.6);
-INSERT INTO public.stay_rates(kind,accommodation_id,currency,valid_from,valid_to,dbl_rate) VALUES ('sell',current_setting('t.x')::uuid,'EGP','2026-08-01','2026-08-31',7185);
+WITH c AS (INSERT INTO public.stay_rates(kind,accommodation_id,supplier_party_id,currency,valid_from,valid_to,child_price)
+  VALUES ('cost',current_setting('t.x')::uuid,current_setting('t.h')::uuid,'EGP','2026-08-01','2026-08-31',1657.50) RETURNING id)
+INSERT INTO public.stay_rate_rooms(rate_id,room_type_id,weekday_price)
+  SELECT c.id, rt.id, CASE rt.code WHEN 'DBL' THEN 6630 ELSE 9885 END FROM c, public.room_types rt WHERE rt.code IN ('DBL','TBL');
+WITH s AS (INSERT INTO public.stay_rates(kind,accommodation_id,currency,valid_from,valid_to,child_price)
+  VALUES ('sell',current_setting('t.x')::uuid,'EGP','2026-08-01','2026-08-31',1796.25) RETURNING id)
+INSERT INTO public.stay_rate_rooms(rate_id,room_type_id,weekday_price)
+  SELECT s.id, rt.id, CASE rt.code WHEN 'DBL' THEN 7185 ELSE 10777.50 END FROM s, public.room_types rt WHERE rt.code IN ('DBL','TBL');
 SELECT set_config('t.r','',true);
 SET LOCAL ROLE authenticated;
 

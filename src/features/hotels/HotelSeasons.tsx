@@ -1,18 +1,11 @@
 // Hotel prices tab: seasons (room prices per night, weekday/weekend), special days.
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
-import {
-  DataTable,
-  ErrorBox,
-  Loading,
-  NativeSelect,
-  SelectField,
-  TextField,
-} from "@/components/app/ui";
+import { DataTable, ErrorBox, Loading, SelectField, TextField } from "@/components/app/ui";
 import { FormDialog } from "@/components/app/FormDialog";
 import {
   categoriesQuery,
@@ -30,11 +23,9 @@ import {
   stayRatesQuery,
   suppliersQuery,
   type SeasonRow,
-  type StayRateRoom,
 } from "@/features/operations/api";
 import {
   MEAL_PLANS,
-  RATE_KIND,
   RATE_STATUS,
   WEEKDAYS,
   dateAr,
@@ -56,68 +47,33 @@ import {
   NumberField,
   type PickedCustomer,
 } from "@/features/operations/components";
+import { scopeText, useCanWriteRate, useHotelRooms, type ScopeLike } from "./rate-helpers";
 
 type RateRow = SeasonRow;
 
-/** Active room types of a hotel, in display order (plus any extra codes a season already has). */
-function useHotelRooms(hotel: AccommodationListRow | undefined, extra: StayRateRoom[] = []) {
-  const all = useQuery(roomTypesQuery);
-  return useMemo(() => {
-    const ids = new Set<string>();
-    for (const r of hotel?.room_types ?? []) if (r.is_active) ids.add(r.room_type_id);
-    for (const r of extra) ids.add(r.room_type_id);
-    return (all.data ?? [])
-      .filter((t) => ids.has(t.id))
-      .map((t) => ({ id: t.id, code: t.code, name: t.name_ar, sort: t.sort_order }))
-      .sort((a, b) => a.sort - b.sort);
-  }, [hotel, extra, all.data]);
-}
-
-function scopeText(r: RateRow) {
-  return r.kind === "cost"
-    ? (r.supplier?.name ?? "—")
-    : r.customer
-      ? `خاص: ${r.customer.name}`
-      : r.category
-        ? `فئة: ${r.category.name}`
-        : "عام";
-}
-
-/** All price periods of one hotel, with add / edit / copy and special days. */
+/** Cost price periods of one hotel (what we pay the hotel), with add / edit / copy and special days.
+ *  Sell prices are set by finance on the sell-pricing screen. */
 export function HotelSeasons({ hotel: current }: { hotel: AccommodationListRow }) {
-  const { allows } = useAuth();
+  const canWrite = useCanWriteRate();
   const roomTypes = useQuery(roomTypesQuery);
   const rates = useQuery(stayRatesQuery(current.id));
   const [editing, setEditing] = useState<{ row?: RateRow; copy?: boolean } | null>(null);
   const [dates, setDates] = useState<RateRow | null>(null);
-  const [kind, setKind] = useState("");
   const codeOf = (id: string) => roomTypes.data?.find((t) => t.id === id)?.code ?? "?";
-  const rows = (rates.data ?? []).filter((r) => !kind || r.kind === kind);
+  const rows = (rates.data ?? []).filter((r) => r.kind === "cost");
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="max-w-[70ch] text-sm text-muted-foreground">
-          كل فترة لها سعر لكل نوع غرفة في الليلة (وسط الأسبوع والويك إند) وسعر الطفل. الويك إند في
-          هذا الفندق: {weekendText(current.weekend_days)}. سعر اليوم الخاص يغلب الويك إند، والويك
-          إند يغلب وسط الأسبوع.
+          أسعار التكلفة اللي بناخدها من الفندق: لكل فترة سعر كل نوع غرفة في الليلة (وسط الأسبوع
+          والويك إند) وسعر الطفل. الويك إند في هذا الفندق: {weekendText(current.weekend_days)}. بعد
+          الحفظ تظهر الفترة للإدارة المالية في «تسعير البيع» لتحدد سعر البيع والحد الأدنى.
         </p>
         <div className="flex gap-2">
-          {allows("supplier_costs.view") && (
-            <NativeSelect
-              aria-label="النوع"
-              className="w-auto"
-              value={kind}
-              onChange={(e) => setKind(e.target.value)}
-            >
-              <option value="">بيع وتكلفة</option>
-              <option value="sell">بيع</option>
-              <option value="cost">تكلفة</option>
-            </NativeSelect>
-          )}
-          {allows("rates.manage") && (
+          {canWrite("cost") && (
             <Button onClick={() => setEditing({})}>
               <Plus className="size-4" />
-              إضافة فترة أسعار
+              إضافة سعر تكلفة لفترة
             </Button>
           )}
         </div>
@@ -131,21 +87,11 @@ export function HotelSeasons({ hotel: current }: { hotel: AccommodationListRow }
           rows={rows}
           empty={
             <p className="rounded-lg border border-dashed py-10 text-center text-muted-foreground">
-              لا توجد أسعار لهذا الفندق.
+              لا توجد أسعار تكلفة لهذا الفندق بعد.
             </p>
           }
           columns={[
-            {
-              key: "kind",
-              header: "النوع",
-              cell: (r) => (
-                <Badge
-                  status={r.kind === "sell" ? "confirmed" : "priced"}
-                  label={RATE_KIND[r.kind === "sell" ? "sell" : "cost"]}
-                />
-              ),
-            },
-            { key: "scope", header: "المورد / النطاق", cell: scopeText },
+            { key: "scope", header: "المورد", cell: scopeText },
             {
               key: "period",
               header: "الفترة",
@@ -165,7 +111,7 @@ export function HotelSeasons({ hotel: current }: { hotel: AccommodationListRow }
             },
             {
               key: "rooms",
-              header: "سعر الليلة (وسط / ويك إند)",
+              header: "تكلفة الليلة (وسط / ويك إند)",
               cell: (r) => (
                 <ul className="space-y-0.5 text-xs tabular-nums">
                   {[...r.rooms]
@@ -238,7 +184,7 @@ export function HotelSeasons({ hotel: current }: { hotel: AccommodationListRow }
               key: "actions",
               header: "",
               cell: (r) =>
-                allows("rates.manage") && (
+                canWrite("cost") && (
                   <div className="flex gap-1">
                     <Button
                       variant="ghost"
@@ -315,7 +261,7 @@ function StayRateDialog({
   const rooms = useHotelRooms(hotel, row?.rooms);
   const editing = Boolean(row) && !copy;
   const [f, setF] = useState<StayForm>(() => ({
-    kind: row ? (row.kind === "cost" ? "cost" : "sell") : "sell",
+    kind: "cost",
     supplier: row?.supplier_party_id ?? hotel.supplier_party_id ?? "",
     scope: row?.customer_party_id ? "customer" : row?.category_id ? "category" : "general",
     category: row?.category_id ?? "",
@@ -398,7 +344,9 @@ function StayRateDialog({
       onOpenChange={(o) => {
         if (!o && !save.isPending) onClose();
       }}
-      title={editing ? "تعديل فترة أسعار" : copy ? "نسخ الأسعار لفترة جديدة" : "إضافة فترة أسعار"}
+      title={
+        editing ? "تعديل سعر التكلفة" : copy ? "نسخ التكلفة لفترة جديدة" : "إضافة سعر تكلفة لفترة"
+      }
       description={hotel.name}
       submitLabel="حفظ"
       busy={save.isPending}
@@ -409,73 +357,19 @@ function StayRateDialog({
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <SelectField
-          label="نوع السعر"
-          value={f.kind}
+          label="المورد"
+          value={f.supplier}
           disabled={editing}
-          onChange={(e) => set("kind", e.target.value === "cost" ? "cost" : "sell")}
+          onChange={(e) => set("supplier", e.target.value)}
+          hint="الفندق نفسه أو وكالة نشتري منها (DR)"
         >
-          <option value="sell">سعر بيع للعميل</option>
-          {canCost && <option value="cost">سعر تكلفة من المورد</option>}
+          <option value="">اختر</option>
+          {(suppliers.data ?? []).map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.code} — {s.name}
+            </option>
+          ))}
         </SelectField>
-        {f.kind === "cost" ? (
-          <SelectField
-            label="المورد"
-            value={f.supplier}
-            disabled={editing}
-            onChange={(e) => set("supplier", e.target.value)}
-            hint="الفندق نفسه أو وكالة نشتري منها (DR)"
-          >
-            <option value="">اختر</option>
-            {(suppliers.data ?? []).map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.code} — {s.name}
-              </option>
-            ))}
-          </SelectField>
-        ) : (
-          <SelectField
-            label="ينطبق على"
-            value={f.scope}
-            disabled={editing}
-            onChange={(e) =>
-              set(
-                "scope",
-                e.target.value === "customer"
-                  ? "customer"
-                  : e.target.value === "category"
-                    ? "category"
-                    : "general",
-              )
-            }
-            hint="الأولوية: سعر العميل الخاص ← سعر الفئة ← السعر العام"
-          >
-            <option value="general">كل العملاء (سعر عام)</option>
-            <option value="category">فئة عملاء</option>
-            <option value="customer">عميل محدد</option>
-          </SelectField>
-        )}
-        {f.kind === "sell" && f.scope === "category" && (
-          <SelectField
-            label="الفئة"
-            value={f.category}
-            disabled={editing}
-            onChange={(e) => set("category", e.target.value)}
-          >
-            <option value="">اختر</option>
-            {(categories.data ?? []).map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </SelectField>
-        )}
-        {f.kind === "sell" && f.scope === "customer" && (
-          <CustomerPicker
-            value={f.customer}
-            onChange={(c) => set("customer", c)}
-            disabled={editing}
-          />
-        )}
         <TextField
           label="أول ليلة"
           type="date"
@@ -559,17 +453,18 @@ function StayRateDialog({
   );
 }
 
-function DatePricesDialog({
+export function DatePricesDialog({
   hotel,
   season,
   onClose,
 }: {
   hotel: AccommodationListRow;
-  season: RateRow;
+  season: ScopeLike &
+    Pick<RateRow, "id" | "kind" | "currency" | "valid_from" | "valid_to" | "rooms">;
   onClose: () => void;
 }) {
-  const { allows } = useAuth();
-  const canEdit = allows("rates.manage");
+  const canEdit = useCanWriteRate()(season.kind);
+  const sell = season.kind === "sell";
   const qc = useQueryClient();
   const rooms = useHotelRooms(hotel, season.rooms).filter((r) =>
     season.rooms.some((x) => x.room_type_id === r.id),
@@ -581,6 +476,7 @@ function DatePricesDialog({
     to: season.valid_from,
     weekdays: [] as number[],
     price: "",
+    min: "",
     note: "",
   });
   const [error, setError] = useState("");
@@ -597,6 +493,9 @@ function DatePricesDialog({
       if (f.from < season.valid_from || f.to > season.valid_to)
         throw new Error("الأيام يجب أن تكون داخل فترة السعر");
       if (!(Number(f.price) > 0)) throw new Error("أدخل السعر");
+      const min = sell && f.min.trim() !== "" ? Number(f.min) : null;
+      if (min !== null && !(min > 0 && min <= Number(f.price)))
+        throw new Error("الحد الأدنى يجب أن يكون أكبر من صفر وأقل من أو يساوي سعر البيع");
       let n = 0;
       for (const t of targets)
         n = await saveRateDates({
@@ -606,13 +505,14 @@ function DatePricesDialog({
           to: f.to,
           weekdays: f.weekdays.length ? f.weekdays : null,
           price: Number(f.price),
+          ...(sell ? { minPrice: min } : {}),
           note: f.note.trim(),
         });
       return n;
     },
     onSuccess: (n) => {
       toast.success(`تم حفظ سعر ${n} يوم`);
-      setF((s) => ({ ...s, price: "", note: "" }));
+      setF((s) => ({ ...s, price: "", min: "", note: "" }));
       refresh();
     },
     onError: (e) => setError(e instanceof Error ? e.message : "تعذر الحفظ"),
@@ -691,12 +591,20 @@ function DatePricesDialog({
             />
           </div>
           <NumberField
-            label={`السعر لليلة (${season.currency})`}
+            label={`${sell ? "سعر البيع" : "التكلفة"} لليلة (${season.currency})`}
             value={f.price}
             onChange={(v) => setF({ ...f, price: v })}
           />
+          {sell && (
+            <NumberField
+              label="الحد الأدنى للبيع (اختياري)"
+              value={f.min}
+              onChange={(v) => setF({ ...f, min: v })}
+              hint="فارغ = لا يُباع أقل من سعر البيع"
+            />
+          )}
           <TextField
-            className="sm:col-span-2"
+            className={sell ? "" : "sm:col-span-2"}
             label="ملاحظة"
             value={f.note}
             maxLength={200}
@@ -720,6 +628,7 @@ function DatePricesDialog({
                 <th className="px-3 py-2 text-start font-medium">اليوم</th>
                 <th className="px-3 py-2 text-start font-medium">الغرفة</th>
                 <th className="px-3 py-2 text-start font-medium">السعر</th>
+                {sell && <th className="px-3 py-2 text-start font-medium">الحد الأدنى</th>}
                 <th className="px-3 py-2 text-start font-medium">ملاحظة</th>
                 <th />
               </tr>
@@ -739,6 +648,11 @@ function DatePricesDialog({
                   <td className="px-3 py-1.5 tabular-nums">
                     {formatMoney(d.price, season.currency)}
                   </td>
+                  {sell && (
+                    <td className="px-3 py-1.5 tabular-nums text-muted-foreground">
+                      {d.min_price === null ? "= البيع" : formatMoney(d.min_price, season.currency)}
+                    </td>
+                  )}
                   <td className="px-3 py-1.5 text-muted-foreground">{d.note || "—"}</td>
                   <td className="px-1">
                     {canEdit && (

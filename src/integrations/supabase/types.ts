@@ -3693,6 +3693,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          min_total: number | null
           nightly_sell: Json
           qty: number
           room_type_code: string
@@ -3707,6 +3708,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          min_total?: number | null
           nightly_sell?: Json
           qty: number
           room_type_code: string
@@ -3721,6 +3723,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          min_total?: number | null
           nightly_sell?: Json
           qty?: number
           room_type_code?: string
@@ -3771,6 +3774,7 @@ export type Database = {
           cancelled_at: string | null
           check_in: string
           check_out: string
+          child_min_total: number | null
           child_sell_total: number
           child_sell_unit: number
           children: number
@@ -3804,6 +3808,7 @@ export type Database = {
           cancelled_at?: string | null
           check_in: string
           check_out: string
+          child_min_total?: number | null
           child_sell_total?: number
           child_sell_unit?: number
           children?: number
@@ -3837,6 +3842,7 @@ export type Database = {
           cancelled_at?: string | null
           check_in?: string
           check_out?: string
+          child_min_total?: number | null
           child_sell_total?: number
           child_sell_unit?: number
           children?: number
@@ -4351,6 +4357,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          min_price: number | null
           note: string
           price: number
           rate_date: string
@@ -4363,6 +4370,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          min_price?: number | null
           note?: string
           price: number
           rate_date: string
@@ -4375,6 +4383,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          min_price?: number | null
           note?: string
           price?: number
           rate_date?: string
@@ -4419,6 +4428,8 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          min_weekday_price: number | null
+          min_weekend_price: number | null
           rate_id: string
           room_type_id: string
           updated_at: string
@@ -4430,6 +4441,8 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          min_weekday_price?: number | null
+          min_weekend_price?: number | null
           rate_id: string
           room_type_id: string
           updated_at?: string
@@ -4441,6 +4454,8 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          min_weekday_price?: number | null
+          min_weekend_price?: number | null
           rate_id?: string
           room_type_id?: string
           updated_at?: string
@@ -4483,8 +4498,11 @@ export type Database = {
         Row: {
           accommodation_id: string
           category_id: string | null
+          child_min_price: number | null
+          child_min_weekend_price: number | null
           child_price: number | null
           child_weekend_price: number | null
+          cost_rate_id: string | null
           created_at: string
           created_by: string | null
           currency: string
@@ -4505,8 +4523,11 @@ export type Database = {
         Insert: {
           accommodation_id: string
           category_id?: string | null
+          child_min_price?: number | null
+          child_min_weekend_price?: number | null
           child_price?: number | null
           child_weekend_price?: number | null
+          cost_rate_id?: string | null
           created_at?: string
           created_by?: string | null
           currency?: string
@@ -4527,8 +4548,11 @@ export type Database = {
         Update: {
           accommodation_id?: string
           category_id?: string | null
+          child_min_price?: number | null
+          child_min_weekend_price?: number | null
           child_price?: number | null
           child_weekend_price?: number | null
+          cost_rate_id?: string | null
           created_at?: string
           created_by?: string | null
           currency?: string
@@ -4559,6 +4583,13 @@ export type Database = {
             columns: ["category_id"]
             isOneToOne: false
             referencedRelation: "party_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_rates_cost_rate_id_fkey"
+            columns: ["cost_rate_id"]
+            isOneToOne: false
+            referencedRelation: "stay_rates"
             referencedColumns: ["id"]
           },
           {

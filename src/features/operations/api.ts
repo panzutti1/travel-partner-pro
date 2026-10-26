@@ -120,9 +120,20 @@ export type StayRateInput = {
   child_weekend_price: number | null;
   status: string;
   notes: string;
+  /** sell seasons only */
+  child_min_price?: number | null;
+  child_min_weekend_price?: number | null;
+  cost_rate_id?: string | null;
 };
 
-export type RoomPriceInput = { room_type_id: string; weekday: number; weekend: number | null };
+export type RoomPriceInput = {
+  room_type_id: string;
+  weekday: number;
+  weekend: number | null;
+  /** sell seasons only: lowest price sales may use without GM approval (null = the sell price) */
+  minWeekday?: number | null;
+  minWeekend?: number | null;
+};
 
 /**
  * Saves a season and its room prices. Room types left out of `rooms` are removed from the season.
@@ -143,6 +154,8 @@ export async function saveStayRate(values: StayRateInput, rooms: RoomPriceInput[
         room_type_id: x.room_type_id,
         weekday_price: x.weekday,
         weekend_price: x.weekend,
+        ...(x.minWeekday !== undefined ? { min_weekday_price: x.minWeekday } : {}),
+        ...(x.minWeekend !== undefined ? { min_weekend_price: x.minWeekend } : {}),
       })),
       { onConflict: "rate_id,room_type_id" },
     );
@@ -157,6 +170,51 @@ export async function saveStayRate(values: StayRateInput, rooms: RoomPriceInput[
   }
   return rateId;
 }
+
+// ------------------------------------------------------------------ sell pricing (finance)
+export type CostSeasonRow = StayRate & {
+  supplier: { code: string; name: string } | null;
+  rooms: StayRateRoom[];
+  dates: { count: number }[];
+};
+export type SellSeasonRow = StayRate & {
+  customer: { code: string; name: string } | null;
+  category: { name: string } | null;
+  rooms: StayRateRoom[];
+  dates: { count: number }[];
+};
+
+/** All cost seasons (what contracting entered) and all sell seasons, for the sell-pricing screen. */
+export const sellPricingQuery = queryOptions({
+  queryKey: ["ops", "sell-pricing"] as const,
+  queryFn: async () => {
+    const [cost, sell] = await Promise.all([
+      supabase
+        .from("stay_rates")
+        .select(
+          "*, supplier:parties!stay_rates_supplier_party_id_fkey(code,name), rooms:stay_rate_rooms(*), dates:stay_rate_dates(count)",
+        )
+        .eq("kind", "cost")
+        .neq("status", "archived")
+        .order("valid_from", { ascending: false })
+        .limit(2000),
+      supabase
+        .from("stay_rates")
+        .select(
+          "*, customer:parties!stay_rates_customer_party_id_fkey(code,name), category:party_categories(name), rooms:stay_rate_rooms(*), dates:stay_rate_dates(count)",
+        )
+        .eq("kind", "sell")
+        .neq("status", "archived")
+        .limit(4000),
+    ]);
+    if (cost.error) fail(cost.error, "تعذر تحميل أسعار التكلفة.");
+    if (sell.error) fail(sell.error, "تعذر تحميل أسعار البيع.");
+    return {
+      cost: cost.data as unknown as CostSeasonRow[],
+      sell: sell.data as unknown as SellSeasonRow[],
+    };
+  },
+});
 
 export function rateDatesQuery(rateId: string) {
   return queryOptions({
@@ -182,6 +240,7 @@ export async function saveRateDates(v: {
   to: string;
   weekdays: number[] | null;
   price: number;
+  minPrice?: number | null;
   note: string;
 }) {
   const days: string[] = [];
@@ -196,6 +255,7 @@ export async function saveRateDates(v: {
       room_type_id: v.roomType,
       rate_date,
       price: v.price,
+      ...(v.minPrice !== undefined ? { min_price: v.minPrice } : {}),
       note: v.note,
     })),
     { onConflict: "rate_id,room_type_id,rate_date" },
@@ -347,16 +407,25 @@ export async function saveTransferRate(values: TransferRateInput, id?: string) {
   if (!r.data) throw new Error("ليس لديك صلاحية إدارة أسعار النقل.");
 }
 
-export type NightPrice = { date: string; price: number; weekend: boolean; special: boolean };
+export type NightPrice = {
+  date: string;
+  price: number;
+  /** lowest price allowed without GM approval (sell only) */
+  min?: number;
+  weekend: boolean;
+  special: boolean;
+};
 export type RoomSummary = {
   total: number | null;
   avg: number | null;
+  min_total?: number | null;
+  min_avg?: number | null;
   complete: boolean;
   nights: NightPrice[];
 };
 /** ops_private.price_summary: room codes plus _child/_seasons/_scopes/_uncovered. */
 export type PriceSummary = Record<string, unknown> & {
-  _child: { total: number | null; complete: boolean };
+  _child: { total: number | null; min_total?: number | null; complete: boolean };
   _seasons: string[];
   _scopes: string[];
   _uncovered: number;

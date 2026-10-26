@@ -38,6 +38,26 @@ Owner request (2026-10-26): hotels priced like Booking.com, with the booking tea
 - `destinations` (cities and resorts) now link to a governorate; 28 tourist destinations are seeded (Hurghada, El Gouna, Sharm El Sheikh, Dahab, Marsa Alam, North Coast, Ain Sokhna, Galala, Luxor, Aswan…).
 - Hotels already link to a destination.
 
+## Cost vs sell pricing (owner request 2026-10-27)
+- **Contracting** enters only **cost** prices, on the hotel page: tab 1 «الغرف وأسعار التكلفة» has the room types plus the cost per room type per night (weekday / weekend), by date range, with special days.
+- **Finance** prices each cost period on the new **«تسعير البيع»** screen (`/sell-pricing`, permission `sell_prices.manage`: finance, GM, admin):
+  - each card shows the cost per room type;
+  - finance enters the **sell price** and the **minimum sell price** for weekday and weekend, plus the child prices;
+  - an optional helper fills the prices from the cost with a % or fixed margin;
+  - sell prices can carry special days with a minimum, and a customer or category can get its own price;
+  - cells below cost are shown in red;
+  - the filter "بحاجة لتسعير" lists cost periods that still have no sell price.
+- The sell season is linked to its cost season (`stay_rates.cost_rate_id`) and covers the same dates, meal plan and currency.
+- **Rule when booking:**
+  - Sales may sell at any price between the minimum and the sell price, with no approval and no reason.
+  - Below the minimum, or below cost, needs the GM (`discounts.approve`) and a written reason.
+  - The minimum is frozen on each booking line (`min_total`), so amendments follow the same rule.
+  - An empty minimum means the minimum equals the sell price.
+- Database enforcement:
+  - sell rows can be written only with `sell_prices.manage`; cost rows need `rates.manage` and `supplier_costs.view`;
+  - a minimum above the sell price is rejected;
+  - the migrations are `hotels_c_sell_pricing_minimum` and `hotels_c2_fix_child_min_variable`.
+
 ## Screens
 
 **One hotel section (owner request 2026-10-27):** everything for adding and editing a hotel and its prices is in one place. Open **Hotels** and click a hotel to get `/hotel?id=`, which has three tabs:
@@ -80,7 +100,7 @@ Details of each part:
 
 ## Verification (all live, rolled back)
 - `supabase/tests/hotels_rates.sql`: 26/26 checks — seasons, overlap, nightly pricing across seasons, weekend and special days, cost hiding, allotment hold and release, overbooking rule, stop sale, search.
-- `supabase/tests/hotels_ui_paths.sql`: the exact table and RPC calls the screens make, run as contracting, sales and admin users:
+- `supabase/tests/hotels_ui_paths.sql` (19/19, re-run 2026-10-27 after the sell-pricing change): the exact table and RPC calls the screens make, run as contracting, finance, sales, GM and admin users. It now also covers the cost/sell split, the minimum sell price, and the rule that below the minimum needs the GM. Earlier checks:
   - season upsert and room removal;
   - special-day upsert and delete;
   - allotment;

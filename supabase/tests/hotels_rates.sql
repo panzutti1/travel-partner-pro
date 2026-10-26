@@ -29,17 +29,10 @@ CREATE FUNCTION pg_temp.rooms(_dbl int, _tbl int) RETURNS jsonb LANGUAGE sql AS 
                             UNION ALL SELECT jsonb_build_object('room_type_id', current_setting('t.tbl'), 'qty', _tbl) WHERE _tbl > 0) q $$;
 SET LOCAL ROLE authenticated;
 
--- ---------------- contracting enters seasons through the normal table API (RLS)
+-- ---------------- contracting enters COST seasons on the hotel page (table API, RLS)
 SELECT set_config('request.jwt.claim.sub','e3333333-3333-4333-8333-333333333333',true);
 DO $$ DECLARE s uuid; ok boolean := false;
 BEGIN
-  INSERT INTO public.stay_rates(kind,accommodation_id,currency,valid_from,valid_to,meal_plan,child_price,child_weekend_price)
-  VALUES ('sell',current_setting('t.x')::uuid,'EGP','2026-08-01','2026-08-31','BB',500,600) RETURNING id INTO s;
-  INSERT INTO public.stay_rate_rooms(rate_id,room_type_id,weekday_price,weekend_price) VALUES
-    (s,current_setting('t.dbl')::uuid,2000,2500),(s,current_setting('t.tbl')::uuid,2800,3300);
-  INSERT INTO public.stay_rate_dates(rate_id,room_type_id,rate_date,price,note) VALUES (s,current_setting('t.dbl')::uuid,'2026-08-15',3000,'حفلة');
-  INSERT INTO public.stay_rates(kind,accommodation_id,currency,valid_from,valid_to,meal_plan) VALUES ('sell',current_setting('t.x')::uuid,'EGP','2026-09-01','2026-09-30','BB') RETURNING id INTO s;
-  INSERT INTO public.stay_rate_rooms(rate_id,room_type_id,weekday_price,weekend_price) VALUES (s,current_setting('t.dbl')::uuid,1800,2200);
   INSERT INTO public.stay_rates(kind,accommodation_id,supplier_party_id,currency,valid_from,valid_to,meal_plan,child_price)
   VALUES ('cost',current_setting('t.x')::uuid,current_setting('t.h')::uuid,'EGP','2026-08-01','2026-08-31','BB',300) RETURNING id INTO s;
   INSERT INTO public.stay_rate_rooms(rate_id,room_type_id,weekday_price,weekend_price) VALUES
@@ -48,13 +41,27 @@ BEGIN
   VALUES ('cost',current_setting('t.x')::uuid,current_setting('t.h')::uuid,'EGP','2026-09-01','2026-09-30','BB') RETURNING id INTO s;
   INSERT INTO public.stay_rate_rooms(rate_id,room_type_id,weekday_price,weekend_price) VALUES (s,current_setting('t.dbl')::uuid,1400,1700);
   BEGIN
-    INSERT INTO public.stay_rates(kind,accommodation_id,currency,valid_from,valid_to,meal_plan) VALUES ('sell',current_setting('t.x')::uuid,'EGP','2026-08-20','2026-09-05','BB');
+    INSERT INTO public.stay_rates(kind,accommodation_id,supplier_party_id,currency,valid_from,valid_to,meal_plan)
+    VALUES ('cost',current_setting('t.x')::uuid,current_setting('t.h')::uuid,'EGP','2026-08-20','2026-09-05','BB');
   EXCEPTION WHEN exclusion_violation THEN ok := true; END;
   PERFORM pg_temp.ok('01 overlapping season for the same scope rejected', ok);
   ok := false;
   BEGIN INSERT INTO public.stay_rate_dates(rate_id,room_type_id,rate_date,price) VALUES (s,current_setting('t.dbl')::uuid,'2026-10-05',999);
   EXCEPTION WHEN check_violation THEN ok := true; END;
   PERFORM pg_temp.ok('02 special-date price outside its season rejected', ok);
+END $$;
+
+-- ---------------- sell prices: finance / GM (sell_prices.manage)
+SELECT set_config('request.jwt.claim.sub','e4444444-4444-4444-8444-444444444444',true);
+DO $$ DECLARE s uuid;
+BEGIN
+  INSERT INTO public.stay_rates(kind,accommodation_id,currency,valid_from,valid_to,meal_plan,child_price,child_weekend_price)
+  VALUES ('sell',current_setting('t.x')::uuid,'EGP','2026-08-01','2026-08-31','BB',500,600) RETURNING id INTO s;
+  INSERT INTO public.stay_rate_rooms(rate_id,room_type_id,weekday_price,weekend_price) VALUES
+    (s,current_setting('t.dbl')::uuid,2000,2500),(s,current_setting('t.tbl')::uuid,2800,3300);
+  INSERT INTO public.stay_rate_dates(rate_id,room_type_id,rate_date,price,note) VALUES (s,current_setting('t.dbl')::uuid,'2026-08-15',3000,'حفلة');
+  INSERT INTO public.stay_rates(kind,accommodation_id,currency,valid_from,valid_to,meal_plan) VALUES ('sell',current_setting('t.x')::uuid,'EGP','2026-09-01','2026-09-30','BB') RETURNING id INTO s;
+  INSERT INTO public.stay_rate_rooms(rate_id,room_type_id,weekday_price,weekend_price) VALUES (s,current_setting('t.dbl')::uuid,1800,2200);
 END $$;
 
 -- ---------------- sales: quote, add stay

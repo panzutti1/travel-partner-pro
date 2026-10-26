@@ -41,6 +41,7 @@ import { Route as AuthenticatedRatesRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedReferenceDataRouteImport } from './routes/_authenticated/reference-data'
 import { Route as AuthenticatedReservationRouteImport } from './routes/_authenticated/reservation'
 import { Route as AuthenticatedReservationsRouteImport } from './routes/_authenticated/reservations'
+import { Route as AuthenticatedSellPricingRouteImport } from './routes/_authenticated/sell-pricing'
 import { Route as AuthenticatedVouchersRouteImport } from './routes/_authenticated/vouchers'
 import { Route as AuthenticatedWorkspaceRouteImport } from './routes/_authenticated/workspace'
 import { Route as AppBookingsIndexRouteImport } from './routes/_app/bookings/index'
@@ -221,6 +222,12 @@ const AuthenticatedReservationsRoute =
     path: '/reservations',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedSellPricingRoute =
+  AuthenticatedSellPricingRouteImport.update({
+    id: '/sell-pricing',
+    path: '/sell-pricing',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedVouchersRoute = AuthenticatedVouchersRouteImport.update({
   id: '/vouchers',
   path: '/vouchers',
@@ -318,6 +325,7 @@ export interface FileRoutesByFullPath {
   '/reference-data': typeof AuthenticatedReferenceDataRoute
   '/reservation': typeof AuthenticatedReservationRoute
   '/reservations': typeof AuthenticatedReservationsRoute
+  '/sell-pricing': typeof AuthenticatedSellPricingRoute
   '/vouchers': typeof AuthenticatedVouchersRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/bookings/$id': typeof AppBookingsIdRoute
@@ -363,6 +371,7 @@ export interface FileRoutesByTo {
   '/reference-data': typeof AuthenticatedReferenceDataRoute
   '/reservation': typeof AuthenticatedReservationRoute
   '/reservations': typeof AuthenticatedReservationsRoute
+  '/sell-pricing': typeof AuthenticatedSellPricingRoute
   '/vouchers': typeof AuthenticatedVouchersRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/bookings/$id': typeof AppBookingsIdRoute
@@ -411,6 +420,7 @@ export interface FileRoutesById {
   '/_authenticated/reference-data': typeof AuthenticatedReferenceDataRoute
   '/_authenticated/reservation': typeof AuthenticatedReservationRoute
   '/_authenticated/reservations': typeof AuthenticatedReservationsRoute
+  '/_authenticated/sell-pricing': typeof AuthenticatedSellPricingRoute
   '/_authenticated/vouchers': typeof AuthenticatedVouchersRoute
   '/_authenticated/workspace': typeof AuthenticatedWorkspaceRoute
   '/_app/bookings/$id': typeof AppBookingsIdRoute
@@ -458,6 +468,7 @@ export interface FileRouteTypes {
     | '/reference-data'
     | '/reservation'
     | '/reservations'
+    | '/sell-pricing'
     | '/vouchers'
     | '/workspace'
     | '/bookings/$id'
@@ -503,6 +514,7 @@ export interface FileRouteTypes {
     | '/reference-data'
     | '/reservation'
     | '/reservations'
+    | '/sell-pricing'
     | '/vouchers'
     | '/workspace'
     | '/bookings/$id'
@@ -550,6 +562,7 @@ export interface FileRouteTypes {
     | '/_authenticated/reference-data'
     | '/_authenticated/reservation'
     | '/_authenticated/reservations'
+    | '/_authenticated/sell-pricing'
     | '/_authenticated/vouchers'
     | '/_authenticated/workspace'
     | '/_app/bookings/$id'
@@ -800,6 +813,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedReservationsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/sell-pricing': {
+      id: '/_authenticated/sell-pricing'
+      path: '/sell-pricing'
+      fullPath: '/sell-pricing'
+      preLoaderRoute: typeof AuthenticatedSellPricingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/vouchers': {
       id: '/_authenticated/vouchers'
       path: '/vouchers'
@@ -909,6 +929,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedReferenceDataRoute: typeof AuthenticatedReferenceDataRoute
   AuthenticatedReservationRoute: typeof AuthenticatedReservationRoute
   AuthenticatedReservationsRoute: typeof AuthenticatedReservationsRoute
+  AuthenticatedSellPricingRoute: typeof AuthenticatedSellPricingRoute
   AuthenticatedVouchersRoute: typeof AuthenticatedVouchersRoute
   AuthenticatedWorkspaceRoute: typeof AuthenticatedWorkspaceRoute
 }
@@ -928,6 +949,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedReferenceDataRoute: AuthenticatedReferenceDataRoute,
   AuthenticatedReservationRoute: AuthenticatedReservationRoute,
   AuthenticatedReservationsRoute: AuthenticatedReservationsRoute,
+  AuthenticatedSellPricingRoute: AuthenticatedSellPricingRoute,
   AuthenticatedVouchersRoute: AuthenticatedVouchersRoute,
   AuthenticatedWorkspaceRoute: AuthenticatedWorkspaceRoute,
 }

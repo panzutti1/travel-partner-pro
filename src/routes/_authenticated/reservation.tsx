@@ -1092,6 +1092,23 @@ function AddStayDialog({
         adjustment: Number(f.adj) || 0,
       })
     : null;
+  // A manual price per night is free between the minimum and the sell price; below needs the GM.
+  const minAvgOf = (row: RoomRow) => {
+    const s = sellOf(codeOf(row.roomTypeId));
+    return s?.complete && s.min_total != null ? s.min_total / n : null;
+  };
+  const belowMin = chosen.filter((x) => {
+    const m = minAvgOf(x);
+    return x.sell.trim() !== "" && m !== null && Number(x.sell) * n < m * n - 0.005;
+  });
+  const manualHint = (row: RoomRow) => {
+    const s = sellOf(codeOf(row.roomTypeId));
+    const m = minAvgOf(row);
+    if (!s?.complete || m === null) return "فارغ = سعر التقويم لكل ليلة";
+    return m < (s.avg ?? 0)
+      ? `مسموح من ${formatMoney(Math.ceil(m * 100) / 100, f.currency)} لليلة`
+      : "فارغ = سعر التقويم لكل ليلة";
+  };
   const overbooked = chosen.filter((x) => {
     const a = quote?.availability[codeOf(x.roomTypeId)];
     return a && (a.stop_sale || (a.tracked && (Number(x.qty) || 0) > (a.available ?? 0)));
@@ -1254,6 +1271,7 @@ function AddStayDialog({
                   <tr>
                     <th className="px-3 py-2 text-start font-medium">الغرفة</th>
                     <th className="px-3 py-2 text-start font-medium">متوسط الليلة</th>
+                    <th className="px-3 py-2 text-start font-medium">الحد الأدنى/ليلة</th>
                     <th className="px-3 py-2 text-start font-medium">الإجمالي ({n} ليالٍ)</th>
                     {quote.cost && <th className="px-3 py-2 text-start font-medium">التكلفة</th>}
                     <th className="px-3 py-2 text-start font-medium">الإتاحة</th>
@@ -1281,6 +1299,13 @@ function AddStayDialog({
                               {s ? "غير مكتمل" : "بدون سعر"}
                             </span>
                           )}
+                        </td>
+                        <td className="px-3 py-1.5 tabular-nums text-muted-foreground">
+                          {s?.complete && s.min_avg != null
+                            ? s.min_avg < (s.avg ?? 0)
+                              ? formatMoney(s.min_avg, f.currency)
+                              : "= البيع"
+                            : "—"}
                         </td>
                         <td className="px-3 py-1.5 font-medium tabular-nums">
                           {s?.complete ? formatMoney(s.total, f.currency) : "—"}
@@ -1423,7 +1448,7 @@ function AddStayDialog({
                 label="سعر يدوي/ليلة (اختياري)"
                 value={row.sell}
                 onChange={(v) => setRooms(rooms.map((x, j) => (j === i ? { ...x, sell: v } : x)))}
-                hint="فارغ = سعر التقويم لكل ليلة"
+                hint={manualHint(row)}
               />
               <Button
                 type="button"
@@ -1449,6 +1474,15 @@ function AddStayDialog({
             <Plus className="size-4" />
             نوع آخر
           </Button>
+        )}
+        {belowMin.length > 0 && (
+          <p className="rounded-md bg-bad/5 p-2 text-sm text-bad">
+            السعر أقل من الحد الأدنى للبيع في:{" "}
+            {belowMin.map((x) => codeOf(x.roomTypeId)).join("، ")}.{" "}
+            {allows("discounts.approve")
+              ? "اكتب السبب في «سبب السعر المختلف» وسيُسجل."
+              : "يحتاج موافقة المدير؛ لن يُحفظ بهذا السعر."}
+          </p>
         )}
         {overbooked.length > 0 && (
           <p className="rounded-md bg-bad/5 p-2 text-sm text-bad">
@@ -1914,7 +1948,7 @@ function AmendDialog({
       title="تعديل سعر البيع"
       description={
         kind === "stay"
-          ? "السعر الجديد لليلة يُطبق على كل الليالي (يحل محل أسعار التقويم). يُحفظ السعر السابق والجديد في سجل الحجز، والتخفيض يحتاج اعتماد الخصومات."
+          ? "السعر الجديد لليلة يُطبق على كل الليالي (يحل محل أسعار التقويم). يُحفظ السعر السابق والجديد في سجل الحجز، والتخفيض مسموح حتى الحد الأدنى للبيع؛ الأقل منه يحتاج موافقة المدير."
           : "يُحفظ السعر السابق والجديد في سجل الحجز. التخفيض يحتاج اعتماد الخصومات."
       }
       submitLabel="حفظ"

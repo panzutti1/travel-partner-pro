@@ -33,10 +33,6 @@ BEGIN
   VALUES ('cost',current_setting('t.x')::uuid,current_setting('t.h')::uuid,'EGP','2026-08-01','2026-08-31',1657.50) RETURNING id INTO s;
   INSERT INTO public.stay_rate_rooms(rate_id,room_type_id,weekday_price)
     SELECT s, id, CASE code WHEN 'DBL' THEN 6630 WHEN 'TBL' THEN 9885 END FROM public.room_types WHERE code IN ('DBL','TBL');
-  INSERT INTO public.stay_rates(kind,accommodation_id,currency,valid_from,valid_to,child_price)
-  VALUES ('sell',current_setting('t.x')::uuid,'EGP','2026-08-01','2026-08-31',1796.25) RETURNING id INTO s;
-  INSERT INTO public.stay_rate_rooms(rate_id,room_type_id,weekday_price)
-    SELECT s, id, CASE code WHEN 'DBL' THEN 7185 WHEN 'TBL' THEN 10777.50 END FROM public.room_types WHERE code IN ('DBL','TBL');
   ok:=false; BEGIN
     INSERT INTO public.stay_rates(kind,accommodation_id,supplier_party_id,currency,valid_from,valid_to)
     VALUES ('cost',current_setting('t.x')::uuid,current_setting('t.h')::uuid,'EGP','2026-08-20','2026-09-10');
@@ -44,6 +40,16 @@ BEGIN
   PERFORM set_config('t.r',current_setting('t.r')||E'\n'||(CASE WHEN ok THEN 'PASS' ELSE 'FAIL' END)||' 01 overlapping active rate rejected',true);
   INSERT INTO public.transfer_rates(kind,route_from,route_to,currency,valid_from,valid_to,price_per_seat)
   VALUES ('sell','القاهرة','طابا','EGP','2026-08-01','2026-08-31',525);
+END $$;
+
+-- ---------------- sell prices are set by finance / GM (sell_prices.manage), not contracting
+SELECT set_config('request.jwt.claim.sub','b4444444-4444-4444-8444-444444444444',true);
+DO $$ DECLARE s uuid;
+BEGIN
+  INSERT INTO public.stay_rates(kind,accommodation_id,currency,valid_from,valid_to,child_price)
+  VALUES ('sell',current_setting('t.x')::uuid,'EGP','2026-08-01','2026-08-31',1796.25) RETURNING id INTO s;
+  INSERT INTO public.stay_rate_rooms(rate_id,room_type_id,weekday_price)
+    SELECT s, id, CASE code WHEN 'DBL' THEN 7185 WHEN 'TBL' THEN 10777.50 END FROM public.room_types WHERE code IN ('DBL','TBL');
 END $$;
 
 -- ---------------- sales: sees sell only, quotes, creates reservation
@@ -88,13 +94,14 @@ BEGIN
   PERFORM set_config('t.r',current_setting('t.r')||E'\n'||(CASE WHEN ok AND sid IS NOT NULL THEN 'PASS' ELSE 'FAIL' END)||' 09 lower price needs a written reason; approved with reason',true);
 END $$;
 
--- ---------------- rate change does not touch booked lines
-SELECT set_config('request.jwt.claim.sub','b3333333-3333-4333-8333-333333333333',true);
+-- ---------------- rate change does not touch booked lines (GM edits the sell price)
+SELECT set_config('request.jwt.claim.sub','b4444444-4444-4444-8444-444444444444',true);
 UPDATE public.stay_rate_rooms SET weekday_price = 12000 WHERE rate_id IN (SELECT id FROM public.stay_rates WHERE kind='sell' AND accommodation_id=current_setting('t.x')::uuid);
-DO $$ DECLARE v numeric;
+DO $$ DECLARE v numeric; p numeric;
 BEGIN
   SELECT sell_unit INTO v FROM public.reservation_stay_rooms WHERE stay_id=current_setting('t.s1')::uuid;
-  PERFORM set_config('t.r',current_setting('t.r')||E'\n'||(CASE WHEN v=10777.50 THEN 'PASS' ELSE 'FAIL' END)||' 10 price frozen on the booking after rate change ('||v||')',true);
+  SELECT max(weekday_price) INTO p FROM public.stay_rate_rooms WHERE rate_id IN (SELECT id FROM public.stay_rates WHERE kind='sell' AND accommodation_id=current_setting('t.x')::uuid);
+  PERFORM set_config('t.r',current_setting('t.r')||E'\n'||(CASE WHEN v=10777.50 AND p=12000 THEN 'PASS' ELSE 'FAIL' END)||' 10 price frozen on the booking after rate change ('||v||', rate now '||p||')',true);
 END $$;
 
 -- ---------------- submit, confirm, cancel

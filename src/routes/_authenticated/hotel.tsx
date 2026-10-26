@@ -15,7 +15,7 @@ import { AccommodationDialog, RoomTypesPanel } from "@/features/hotels/HotelForm
 import { HotelSeasons } from "@/features/hotels/HotelSeasons";
 import { HotelCalendar } from "@/features/hotels/HotelCalendar";
 
-const TABS = ["info", "prices", "calendar"] as const;
+const TABS = ["info", "calendar", "details"] as const;
 type Tab = (typeof TABS)[number];
 type HotelSearch = { id: string; tab?: Tab; month?: string };
 
@@ -60,7 +60,7 @@ function HotelPage() {
   if (!h) return <p className="py-10 text-muted-foreground">الفندق غير موجود.</p>;
   const tab = search.tab ?? "info";
   const canManage = allows("hotels.manage");
-  const canSeePrices = allows("rates.view") || allows("supplier_costs.view");
+  const canSeeCost = allows("supplier_costs.view");
   const canSeeCalendar = allows("rates.view") || allows("reservations.view");
   const gov = governorates.data?.find((g) => g.id === h.destination?.governorate_id)?.name;
   const rooms = h.room_types.filter((r) => r.is_active && r.room_type);
@@ -113,28 +113,29 @@ function HotelPage() {
         }
       >
         <TabsList className="mb-3 flex h-auto flex-wrap justify-start">
-          <TabsTrigger value="info">البيانات والغرف</TabsTrigger>
-          {canSeePrices && <TabsTrigger value="prices">الأسعار</TabsTrigger>}
+          <TabsTrigger value="info">{canSeeCost ? "الغرف وأسعار التكلفة" : "الغرف"}</TabsTrigger>
           {canSeeCalendar && <TabsTrigger value="calendar">التقويم والغرف المتاحة</TabsTrigger>}
+          <TabsTrigger value="details">بيانات الفندق</TabsTrigger>
         </TabsList>
 
         <TabsContent value="info" className="space-y-4">
-          <SectionCard
-            title="أنواع الغرف"
-            actions={
-              rooms.length > 0 && canSeePrices ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => void navigate({ search: { ...search, tab: "prices" } })}
-                >
-                  الخطوة التالية: الأسعار
-                </Button>
-              ) : undefined
-            }
-          >
+          <SectionCard title="أنواع الغرف">
             <RoomTypesPanel hotel={h} canManage={canManage} />
           </SectionCard>
+          {canSeeCost && (
+            <SectionCard title="أسعار التكلفة (من الفندق)">
+              {rooms.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  أضف أنواع الغرف أولًا، ثم أدخل سعر التكلفة لكل نوع بالفترة.
+                </p>
+              ) : (
+                <HotelSeasons hotel={h} />
+              )}
+            </SectionCard>
+          )}
+        </TabsContent>
+
+        <TabsContent value="details">
           <SectionCard title="بيانات الفندق">
             <Dl
               items={[
@@ -159,18 +160,6 @@ function HotelPage() {
             />
           </SectionCard>
         </TabsContent>
-
-        {canSeePrices && (
-          <TabsContent value="prices">
-            {rooms.length === 0 ? (
-              <p className="rounded-lg border border-dashed py-10 text-center text-muted-foreground">
-                أضف أنواع الغرف أولًا من تبويب «البيانات والغرف»، ثم أدخل الأسعار هنا.
-              </p>
-            ) : (
-              <HotelSeasons hotel={h} />
-            )}
-          </TabsContent>
-        )}
 
         {canSeeCalendar && (
           <TabsContent value="calendar">

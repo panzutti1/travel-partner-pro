@@ -68,3 +68,4 @@
 - [x] Screens: season editor with room grid and special days, one hotel page `/hotel` (data & rooms / prices / calendar & allotment tabs; `/rates` is transfer-only), `/hotel-search` (governorate/city/date/price, book or add to reservation), governorates in reference data, weekend days on hotels, nightly quote in "add stay", offers with room grids.
 - [x] Toolchain: tsc clean, vitest 37/37, vite build OK.
 - [ ] Owner walkthrough on the live app: enter one real hotel's seasons and allotment, search, book 2 rooms across a weekend.
+- [x] 2026-10-27 owner request: contracting enters cost only (hotel page); finance sets sell + minimum sell price on «تسعير البيع» (`/sell-pricing`); sales sell between minimum and sell price freely, below needs GM. Tests: hotels_ui_paths 19/19, hotels_rates 26/26, phase3 31/31.

@@ -18,6 +18,7 @@ import {
   Wallet,
   Scale,
   SearchCheck,
+  BadgePercent,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { ACCESS_ROLES } from "@/features/access/model";
@@ -47,6 +48,12 @@ const navigation = [
     permissions: ["pricing_requests.view"],
   },
   { to: "/accommodations", label: "الفنادق", icon: Hotel, permissions: ["workspace.view"] },
+  {
+    to: "/sell-pricing",
+    label: "تسعير البيع",
+    icon: BadgePercent,
+    permissions: ["sell_prices.manage"],
+  },
   {
     to: "/rates",
     label: "أسعار النقل",

@@ -62,6 +62,7 @@ import {
   stayTotal,
 } from "@/features/operations/model";
 import { ActionDialog, Badge, NumberField, SectionCard } from "@/features/operations/components";
+import { ReservationPayments } from "@/features/finance/ReservationPayments";
 
 export const Route = createFileRoute("/_authenticated/reservation")({
   validateSearch: (s: Record<string, unknown>): { id: string } => ({
@@ -130,6 +131,7 @@ function ReservationPage() {
     refresh: () => {
       void qc.invalidateQueries({ queryKey: opsKeys.reservation(id) });
       void qc.invalidateQueries({ queryKey: opsKeys.reservations });
+      void qc.invalidateQueries({ queryKey: ["fin"] });
     },
     can: {
       modify:
@@ -226,17 +228,13 @@ function ReservationPage() {
             ],
             ["الأفراد", `${r.adults} بالغ، ${r.children} طفل`],
             ["تاريخ الإنشاء", dateTimeAr(r.created_at)],
-            [
-              "حالة السداد",
-              <span key="p" className="text-muted-foreground">
-                تُفعّل في المرحلة المالية
-              </span>,
-            ],
             ["ملاحظات", r.notes || "—"],
             ["تعليمات التشغيل", r.ops_notes || "—"],
           ]}
         />
       </SectionCard>
+
+      <ReservationPayments reservation={r} />
 
       <SectionCard
         title="الإقامات"

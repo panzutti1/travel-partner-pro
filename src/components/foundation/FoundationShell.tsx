@@ -14,6 +14,9 @@ import {
   CalendarCheck,
   Tags,
   MessageSquareQuote,
+  ReceiptText,
+  Wallet,
+  Scale,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { ACCESS_ROLES } from "@/features/access/model";
@@ -41,6 +44,19 @@ const navigation = [
     label: "الأسعار",
     icon: Tags,
     permissions: ["rates.view", "supplier_costs.view"],
+  },
+  {
+    to: "/vouchers",
+    label: "سندات القبض والصرف",
+    icon: ReceiptText,
+    permissions: ["finance.view", "payment_requests.create"],
+  },
+  { to: "/cash-balances", label: "أرصدة الخزائن", icon: Wallet, permissions: ["finance.view"] },
+  {
+    to: "/balances",
+    label: "أرصدة العملاء والموردين",
+    icon: Scale,
+    permissions: ["statements.view", "finance.view"],
   },
   {
     to: "/parties",

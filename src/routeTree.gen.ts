@@ -30,13 +30,16 @@ import { Route as AppUsersRouteImport } from './routes/_app/users'
 import { Route as AuthenticatedAccommodationsRouteImport } from './routes/_authenticated/accommodations'
 import { Route as AuthenticatedAccountsRouteImport } from './routes/_authenticated/accounts'
 import { Route as AuthenticatedAuditRouteImport } from './routes/_authenticated/audit'
+import { Route as AuthenticatedBalancesRouteImport } from './routes/_authenticated/balances'
 import { Route as AuthenticatedCashAccountsRouteImport } from './routes/_authenticated/cash-accounts'
+import { Route as AuthenticatedCashBalancesRouteImport } from './routes/_authenticated/cash-balances'
 import { Route as AuthenticatedPartiesRouteImport } from './routes/_authenticated/parties'
 import { Route as AuthenticatedPricingRequestsRouteImport } from './routes/_authenticated/pricing-requests'
 import { Route as AuthenticatedRatesRouteImport } from './routes/_authenticated/rates'
 import { Route as AuthenticatedReferenceDataRouteImport } from './routes/_authenticated/reference-data'
 import { Route as AuthenticatedReservationRouteImport } from './routes/_authenticated/reservation'
 import { Route as AuthenticatedReservationsRouteImport } from './routes/_authenticated/reservations'
+import { Route as AuthenticatedVouchersRouteImport } from './routes/_authenticated/vouchers'
 import { Route as AuthenticatedWorkspaceRouteImport } from './routes/_authenticated/workspace'
 import { Route as AppBookingsIndexRouteImport } from './routes/_app/bookings/index'
 import { Route as AppBookingsIdRouteImport } from './routes/_app/bookings/$id'
@@ -154,10 +157,21 @@ const AuthenticatedAuditRoute = AuthenticatedAuditRouteImport.update({
   path: '/audit',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedBalancesRoute = AuthenticatedBalancesRouteImport.update({
+  id: '/balances',
+  path: '/balances',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedCashAccountsRoute =
   AuthenticatedCashAccountsRouteImport.update({
     id: '/cash-accounts',
     path: '/cash-accounts',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedCashBalancesRoute =
+  AuthenticatedCashBalancesRouteImport.update({
+    id: '/cash-balances',
+    path: '/cash-balances',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedPartiesRoute = AuthenticatedPartiesRouteImport.update({
@@ -194,6 +208,11 @@ const AuthenticatedReservationsRoute =
     path: '/reservations',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedVouchersRoute = AuthenticatedVouchersRouteImport.update({
+  id: '/vouchers',
+  path: '/vouchers',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedWorkspaceRoute = AuthenticatedWorkspaceRouteImport.update({
   id: '/workspace',
   path: '/workspace',
@@ -275,13 +294,16 @@ export interface FileRoutesByFullPath {
   '/accommodations': typeof AuthenticatedAccommodationsRoute
   '/accounts': typeof AuthenticatedAccountsRoute
   '/audit': typeof AuthenticatedAuditRoute
+  '/balances': typeof AuthenticatedBalancesRoute
   '/cash-accounts': typeof AuthenticatedCashAccountsRoute
+  '/cash-balances': typeof AuthenticatedCashBalancesRoute
   '/parties': typeof AuthenticatedPartiesRoute
   '/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/rates': typeof AuthenticatedRatesRoute
   '/reference-data': typeof AuthenticatedReferenceDataRoute
   '/reservation': typeof AuthenticatedReservationRoute
   '/reservations': typeof AuthenticatedReservationsRoute
+  '/vouchers': typeof AuthenticatedVouchersRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/bookings/$id': typeof AppBookingsIdRoute
   '/bookings/new': typeof AppBookingsNewRoute
@@ -315,13 +337,16 @@ export interface FileRoutesByTo {
   '/accommodations': typeof AuthenticatedAccommodationsRoute
   '/accounts': typeof AuthenticatedAccountsRoute
   '/audit': typeof AuthenticatedAuditRoute
+  '/balances': typeof AuthenticatedBalancesRoute
   '/cash-accounts': typeof AuthenticatedCashAccountsRoute
+  '/cash-balances': typeof AuthenticatedCashBalancesRoute
   '/parties': typeof AuthenticatedPartiesRoute
   '/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/rates': typeof AuthenticatedRatesRoute
   '/reference-data': typeof AuthenticatedReferenceDataRoute
   '/reservation': typeof AuthenticatedReservationRoute
   '/reservations': typeof AuthenticatedReservationsRoute
+  '/vouchers': typeof AuthenticatedVouchersRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/bookings/$id': typeof AppBookingsIdRoute
   '/bookings/new': typeof AppBookingsNewRoute
@@ -358,13 +383,16 @@ export interface FileRoutesById {
   '/_authenticated/accommodations': typeof AuthenticatedAccommodationsRoute
   '/_authenticated/accounts': typeof AuthenticatedAccountsRoute
   '/_authenticated/audit': typeof AuthenticatedAuditRoute
+  '/_authenticated/balances': typeof AuthenticatedBalancesRoute
   '/_authenticated/cash-accounts': typeof AuthenticatedCashAccountsRoute
+  '/_authenticated/cash-balances': typeof AuthenticatedCashBalancesRoute
   '/_authenticated/parties': typeof AuthenticatedPartiesRoute
   '/_authenticated/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/_authenticated/rates': typeof AuthenticatedRatesRoute
   '/_authenticated/reference-data': typeof AuthenticatedReferenceDataRoute
   '/_authenticated/reservation': typeof AuthenticatedReservationRoute
   '/_authenticated/reservations': typeof AuthenticatedReservationsRoute
+  '/_authenticated/vouchers': typeof AuthenticatedVouchersRoute
   '/_authenticated/workspace': typeof AuthenticatedWorkspaceRoute
   '/_app/bookings/$id': typeof AppBookingsIdRoute
   '/_app/bookings/new': typeof AppBookingsNewRoute
@@ -400,13 +428,16 @@ export interface FileRouteTypes {
     | '/accommodations'
     | '/accounts'
     | '/audit'
+    | '/balances'
     | '/cash-accounts'
+    | '/cash-balances'
     | '/parties'
     | '/pricing-requests'
     | '/rates'
     | '/reference-data'
     | '/reservation'
     | '/reservations'
+    | '/vouchers'
     | '/workspace'
     | '/bookings/$id'
     | '/bookings/new'
@@ -440,13 +471,16 @@ export interface FileRouteTypes {
     | '/accommodations'
     | '/accounts'
     | '/audit'
+    | '/balances'
     | '/cash-accounts'
+    | '/cash-balances'
     | '/parties'
     | '/pricing-requests'
     | '/rates'
     | '/reference-data'
     | '/reservation'
     | '/reservations'
+    | '/vouchers'
     | '/workspace'
     | '/bookings/$id'
     | '/bookings/new'
@@ -482,13 +516,16 @@ export interface FileRouteTypes {
     | '/_authenticated/accommodations'
     | '/_authenticated/accounts'
     | '/_authenticated/audit'
+    | '/_authenticated/balances'
     | '/_authenticated/cash-accounts'
+    | '/_authenticated/cash-balances'
     | '/_authenticated/parties'
     | '/_authenticated/pricing-requests'
     | '/_authenticated/rates'
     | '/_authenticated/reference-data'
     | '/_authenticated/reservation'
     | '/_authenticated/reservations'
+    | '/_authenticated/vouchers'
     | '/_authenticated/workspace'
     | '/_app/bookings/$id'
     | '/_app/bookings/new'
@@ -661,11 +698,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAuditRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/balances': {
+      id: '/_authenticated/balances'
+      path: '/balances'
+      fullPath: '/balances'
+      preLoaderRoute: typeof AuthenticatedBalancesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/cash-accounts': {
       id: '/_authenticated/cash-accounts'
       path: '/cash-accounts'
       fullPath: '/cash-accounts'
       preLoaderRoute: typeof AuthenticatedCashAccountsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/cash-balances': {
+      id: '/_authenticated/cash-balances'
+      path: '/cash-balances'
+      fullPath: '/cash-balances'
+      preLoaderRoute: typeof AuthenticatedCashBalancesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/parties': {
@@ -708,6 +759,13 @@ declare module '@tanstack/react-router' {
       path: '/reservations'
       fullPath: '/reservations'
       preLoaderRoute: typeof AuthenticatedReservationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/vouchers': {
+      id: '/_authenticated/vouchers'
+      path: '/vouchers'
+      fullPath: '/vouchers'
+      preLoaderRoute: typeof AuthenticatedVouchersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/workspace': {
@@ -801,13 +859,16 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccommodationsRoute: typeof AuthenticatedAccommodationsRoute
   AuthenticatedAccountsRoute: typeof AuthenticatedAccountsRoute
   AuthenticatedAuditRoute: typeof AuthenticatedAuditRoute
+  AuthenticatedBalancesRoute: typeof AuthenticatedBalancesRoute
   AuthenticatedCashAccountsRoute: typeof AuthenticatedCashAccountsRoute
+  AuthenticatedCashBalancesRoute: typeof AuthenticatedCashBalancesRoute
   AuthenticatedPartiesRoute: typeof AuthenticatedPartiesRoute
   AuthenticatedPricingRequestsRoute: typeof AuthenticatedPricingRequestsRoute
   AuthenticatedRatesRoute: typeof AuthenticatedRatesRoute
   AuthenticatedReferenceDataRoute: typeof AuthenticatedReferenceDataRoute
   AuthenticatedReservationRoute: typeof AuthenticatedReservationRoute
   AuthenticatedReservationsRoute: typeof AuthenticatedReservationsRoute
+  AuthenticatedVouchersRoute: typeof AuthenticatedVouchersRoute
   AuthenticatedWorkspaceRoute: typeof AuthenticatedWorkspaceRoute
 }
 
@@ -815,13 +876,16 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccommodationsRoute: AuthenticatedAccommodationsRoute,
   AuthenticatedAccountsRoute: AuthenticatedAccountsRoute,
   AuthenticatedAuditRoute: AuthenticatedAuditRoute,
+  AuthenticatedBalancesRoute: AuthenticatedBalancesRoute,
   AuthenticatedCashAccountsRoute: AuthenticatedCashAccountsRoute,
+  AuthenticatedCashBalancesRoute: AuthenticatedCashBalancesRoute,
   AuthenticatedPartiesRoute: AuthenticatedPartiesRoute,
   AuthenticatedPricingRequestsRoute: AuthenticatedPricingRequestsRoute,
   AuthenticatedRatesRoute: AuthenticatedRatesRoute,
   AuthenticatedReferenceDataRoute: AuthenticatedReferenceDataRoute,
   AuthenticatedReservationRoute: AuthenticatedReservationRoute,
   AuthenticatedReservationsRoute: AuthenticatedReservationsRoute,
+  AuthenticatedVouchersRoute: AuthenticatedVouchersRoute,
   AuthenticatedWorkspaceRoute: AuthenticatedWorkspaceRoute,
 }
 

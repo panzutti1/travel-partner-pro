@@ -15,7 +15,7 @@ describe("App routing", () => {
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
 
-  it("serves the Phase 2 master-data pages inside the protected workspace", () => {
+  it("serves the workspace pages (phases 2–4) inside the protected workspace", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     for (const path of [
       "/parties",
@@ -26,6 +26,9 @@ describe("App routing", () => {
       "/pricing-requests",
       "/reservations",
       "/reservation",
+      "/vouchers",
+      "/cash-balances",
+      "/balances",
     ]) {
       const ids = router.matchRoutes(path).map((m) => m.routeId);
       expect(ids).toContain("/_authenticated");

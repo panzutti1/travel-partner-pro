@@ -1561,6 +1561,346 @@ export type Database = {
           },
         ]
       }
+      fin_allocations: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string | null
+          currency: string
+          document_id: string
+          id: string
+          note: string
+          release_reason: string
+          released_at: string | null
+          released_by: string | null
+          reservation_id: string
+          side: string
+          status: string
+          supplier_party_id: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          created_by?: string | null
+          currency: string
+          document_id: string
+          id?: string
+          note?: string
+          release_reason?: string
+          released_at?: string | null
+          released_by?: string | null
+          reservation_id: string
+          side: string
+          status?: string
+          supplier_party_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          document_id?: string
+          id?: string
+          note?: string
+          release_reason?: string
+          released_at?: string | null
+          released_by?: string | null
+          reservation_id?: string
+          side?: string
+          status?: string
+          supplier_party_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fin_allocations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fin_allocations_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "fin_allocations_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "fin_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fin_allocations_released_by_fkey"
+            columns: ["released_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fin_allocations_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fin_allocations_supplier_party_id_fkey"
+            columns: ["supplier_party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fin_allocations_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fin_cash_movements: {
+        Row: {
+          amount: number
+          cash_account_id: string
+          created_at: string
+          created_by: string | null
+          currency: string
+          direction: number
+          document_id: string
+          id: string
+          movement_date: string
+        }
+        Insert: {
+          amount: number
+          cash_account_id: string
+          created_at?: string
+          created_by?: string | null
+          currency: string
+          direction: number
+          document_id: string
+          id?: string
+          movement_date: string
+        }
+        Update: {
+          amount?: number
+          cash_account_id?: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          direction?: number
+          document_id?: string
+          id?: string
+          movement_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fin_cash_movements_cash_account_id_fkey"
+            columns: ["cash_account_id"]
+            isOneToOne: false
+            referencedRelation: "cash_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fin_cash_movements_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fin_cash_movements_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "fin_cash_movements_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "fin_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fin_documents: {
+        Row: {
+          amount: number
+          cancelled_at: string | null
+          cancelled_by: string | null
+          cash_account_id: string | null
+          counterparty_name: string
+          created_at: string
+          created_by: string | null
+          currency: string
+          doc_date: string
+          id: string
+          idempotency_key: string
+          kind: string
+          notes: string
+          party_id: string | null
+          payment_method_id: string | null
+          planned_allocations: Json
+          posted_at: string | null
+          posted_by: string | null
+          reason: string
+          ref: string
+          reversal_of: string | null
+          status: string
+          supplier_party_id: string | null
+          to_cash_account_id: string | null
+          transfer_ref: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          amount: number
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          cash_account_id?: string | null
+          counterparty_name?: string
+          created_at?: string
+          created_by?: string | null
+          currency: string
+          doc_date: string
+          id?: string
+          idempotency_key: string
+          kind: string
+          notes?: string
+          party_id?: string | null
+          payment_method_id?: string | null
+          planned_allocations?: Json
+          posted_at?: string | null
+          posted_by?: string | null
+          reason?: string
+          ref: string
+          reversal_of?: string | null
+          status: string
+          supplier_party_id?: string | null
+          to_cash_account_id?: string | null
+          transfer_ref?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          amount?: number
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          cash_account_id?: string | null
+          counterparty_name?: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          doc_date?: string
+          id?: string
+          idempotency_key?: string
+          kind?: string
+          notes?: string
+          party_id?: string | null
+          payment_method_id?: string | null
+          planned_allocations?: Json
+          posted_at?: string | null
+          posted_by?: string | null
+          reason?: string
+          ref?: string
+          reversal_of?: string | null
+          status?: string
+          supplier_party_id?: string | null
+          to_cash_account_id?: string | null
+          transfer_ref?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fin_documents_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fin_documents_cash_account_id_fkey"
+            columns: ["cash_account_id"]
+            isOneToOne: false
+            referencedRelation: "cash_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fin_documents_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fin_documents_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "fin_documents_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fin_documents_payment_method_id_fkey"
+            columns: ["payment_method_id"]
+            isOneToOne: false
+            referencedRelation: "payment_methods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fin_documents_posted_by_fkey"
+            columns: ["posted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fin_documents_reversal_of_fkey"
+            columns: ["reversal_of"]
+            isOneToOne: true
+            referencedRelation: "fin_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fin_documents_supplier_party_id_fkey"
+            columns: ["supplier_party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fin_documents_to_cash_account_id_fkey"
+            columns: ["to_cash_account_id"]
+            isOneToOne: false
+            referencedRelation: "cash_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fin_documents_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       gl_accounts: {
         Row: {
           account_type: Database["public"]["Enums"]["account_type"]
@@ -4351,6 +4691,7 @@ export type Database = {
           reservation_id: string | null
           sell_total: number | null
           status: string | null
+          supplier_party_id: string | null
         }
         Relationships: []
       }
@@ -4513,6 +4854,275 @@ export type Database = {
       decide_supplier_variance: {
         Args: { _accept: boolean; _id: string; _note: string }
         Returns: undefined
+      }
+      fin_account_movements: {
+        Args: {
+          _account: string
+          _from?: string
+          _limit?: number
+          _offset?: number
+          _to?: string
+        }
+        Returns: {
+          amount: number
+          balance: number
+          created_at: string
+          description: string
+          direction: number
+          document_id: string
+          id: string
+          kind: string
+          movement_date: string
+          party_name: string
+          ref: string
+          total_count: number
+        }[]
+      }
+      fin_account_transfer: {
+        Args: {
+          _amount: number
+          _doc_date: string
+          _from: string
+          _key: string
+          _notes?: string
+          _to: string
+          _transfer_ref?: string
+        }
+        Returns: Json
+      }
+      fin_allocate: {
+        Args: {
+          _amount: number
+          _doc: string
+          _note?: string
+          _reservation: string
+        }
+        Returns: Json
+      }
+      fin_balances_list: {
+        Args: { _only_open?: boolean; _q?: string; _side: string }
+        Returns: {
+          charged: number
+          code: string
+          currency: string
+          name: string
+          net_balance: number
+          party_id: string
+          pending_cost_lines: number
+          remaining: number
+          settled: number
+          unallocated: number
+        }[]
+      }
+      fin_cancel_draft: {
+        Args: { _doc: string; _reason: string }
+        Returns: undefined
+      }
+      fin_cash_account_summary: {
+        Args: never
+        Returns: {
+          balance: number
+          code: string
+          currency: string
+          id: string
+          inflow: number
+          is_active: boolean
+          kind: string
+          last_movement: string
+          movements: number
+          name: string
+          outflow: number
+        }[]
+      }
+      fin_document_detail: { Args: { _doc: string }; Returns: Json }
+      fin_open_items: {
+        Args: {
+          _currency: string
+          _party: string
+          _side: string
+          _supplier?: string
+        }
+        Returns: {
+          due: number
+          first_date: string
+          lead_guest: string
+          outstanding: number
+          paid: number
+          ref: string
+          reservation_id: string
+          status: string
+          supplier_due: number
+          supplier_outstanding: number
+          supplier_paid: number
+        }[]
+      }
+      fin_opening_balance: {
+        Args: {
+          _account: string
+          _amount: number
+          _doc_date: string
+          _key: string
+          _notes?: string
+        }
+        Returns: Json
+      }
+      fin_party_balances: { Args: { _party: string }; Returns: Json }
+      fin_party_statement: {
+        Args: {
+          _currency: string
+          _from?: string
+          _party: string
+          _side: string
+          _to?: string
+        }
+        Returns: {
+          balance: number
+          charge: number
+          description: string
+          document_id: string
+          entry_date: string
+          entry_type: string
+          payment: number
+          ref: string
+          reservation_id: string
+        }[]
+      }
+      fin_post_supplier_payment: {
+        Args: {
+          _account: string
+          _counterparty?: string
+          _doc: string
+          _doc_date: string
+          _method: string
+          _transfer_ref?: string
+        }
+        Returns: Json
+      }
+      fin_reconcile: {
+        Args: never
+        Returns: {
+          check_code: string
+          details: Json
+          problem_count: number
+          severity: string
+        }[]
+      }
+      fin_record_direct_payment: {
+        Args: {
+          _amount: number
+          _counterparty?: string
+          _currency: string
+          _customer: string
+          _doc_date: string
+          _key: string
+          _method?: string
+          _notes?: string
+          _reservation: string
+          _supplier: string
+          _transfer_ref?: string
+        }
+        Returns: Json
+      }
+      fin_record_receipt: {
+        Args: {
+          _account: string
+          _allocations?: Json
+          _amount: number
+          _counterparty?: string
+          _customer: string
+          _doc_date: string
+          _key: string
+          _method: string
+          _notes?: string
+          _transfer_ref?: string
+        }
+        Returns: Json
+      }
+      fin_record_refund: {
+        Args: {
+          _account: string
+          _amount: number
+          _counterparty?: string
+          _doc_date: string
+          _key: string
+          _method: string
+          _notes?: string
+          _party: string
+          _side: string
+          _transfer_ref?: string
+        }
+        Returns: Json
+      }
+      fin_record_supplier_payment: {
+        Args: {
+          _account: string
+          _allocations?: Json
+          _amount: number
+          _counterparty?: string
+          _doc_date: string
+          _key: string
+          _method: string
+          _notes?: string
+          _supplier: string
+          _transfer_ref?: string
+        }
+        Returns: Json
+      }
+      fin_release_allocation: {
+        Args: { _allocation: string; _reason: string }
+        Returns: undefined
+      }
+      fin_request_supplier_payment: {
+        Args: {
+          _allocations?: Json
+          _amount: number
+          _currency: string
+          _key: string
+          _notes?: string
+          _supplier: string
+        }
+        Returns: Json
+      }
+      fin_reservation_summary: { Args: { _reservation: string }; Returns: Json }
+      fin_reverse: {
+        Args: { _doc: string; _key: string; _reason: string }
+        Returns: Json
+      }
+      fin_search_documents: {
+        Args: {
+          _account?: string
+          _from?: string
+          _kind?: string
+          _limit?: number
+          _offset?: number
+          _party?: string
+          _q?: string
+          _status?: string
+          _to?: string
+        }
+        Returns: {
+          account_name: string
+          allocated: number
+          amount: number
+          counterparty_name: string
+          created_at: string
+          currency: string
+          doc_date: string
+          id: string
+          kind: string
+          method_name: string
+          notes: string
+          party_id: string
+          party_name: string
+          ref: string
+          reversal_of_ref: string
+          reversed_by_ref: string
+          status: string
+          supplier_name: string
+          to_account_name: string
+          total_count: number
+          transfer_ref: string
+        }[]
       }
       finance_review: {
         Args: { _action: string; _comment: string; _id: string }

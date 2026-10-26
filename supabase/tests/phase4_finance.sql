@@ -296,13 +296,22 @@ BEGIN
     AND pg_temp.bal('t.bk') = 1000 AND pg_temp.bal('t.us') = 0);
 END $$;
 
+-- 43: money already refunded cannot also be allocated (bug found by the concurrency run)
+DO $$ DECLARE ok boolean := false; r jsonb; e text;
+BEGIN
+  r := public.fin_record_receipt(pg_temp.k(80), current_setting('t.c2')::uuid, current_setting('t.bk')::uuid, current_setting('t.bt')::uuid, 500, current_date, 'TRX-500');
+  PERFORM public.fin_record_refund(pg_temp.k(81), 'customer', current_setting('t.c2')::uuid, current_setting('t.bk')::uuid, current_setting('t.bt')::uuid, 500, current_date, 'RF-2');
+  BEGIN PERFORM public.fin_allocate((r->>'id')::uuid, current_setting('t.r4')::uuid, 500); EXCEPTION WHEN check_violation THEN ok := true; GET STACKED DIAGNOSTICS e = MESSAGE_TEXT; END;
+  PERFORM pg_temp.ok('43 money already refunded cannot also be allocated', ok AND pg_temp.bal('t.bk') = 1000, e);
+END $$;
+
 RESET ROLE;
 SET LOCAL ROLE anon;
 DO $$ DECLARE ok boolean := false;
 BEGIN
   BEGIN PERFORM public.fin_record_receipt(pg_temp.k(90), current_setting('t.c')::uuid, current_setting('t.cb')::uuid, current_setting('t.cash')::uuid, 1, current_date);
   EXCEPTION WHEN insufficient_privilege THEN ok := true; END;
-  PERFORM pg_temp.ok('43 anonymous callers rejected', ok);
+  PERFORM pg_temp.ok('44 anonymous callers rejected', ok);
 END $$;
 RESET ROLE;
 DO $$ BEGIN RAISE EXCEPTION 'PHASE4 RESULTS (rolled back):%', current_setting('t.r'); END $$;

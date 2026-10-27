@@ -49,7 +49,7 @@
 
 ## Hotel bookings (حجز فنادق)
 - Page `/hotel-bookings?tab=hotels|awaiting|hotel|collect|confirmed|checkin|refund&open=<reservation>` built from `features/hotel-bookings/*`. A hotel booking is a normal reservation with one stay plus a `hotel_bookings` row holding the stage (`awaiting → hotel_confirmation → confirmed → checked_in`, or `cancelled`).
-- Sections are derived on the server (`hotel_booking_board.section`): money still due → `collect`, arrival day (Cairo) → `checkin`, overpaid after check-in → `refund`, settled after check-in → `done`. Don't store sections.
+- Sections are derived on the server (`hotel_booking_board.section`): money still due → `collect`, arrival day (Cairo) → `checkin`, overpaid after check-in → `refund`, settled after check-in → `done` (tab «حجز مكتمل»). Don't store sections.
 - Write only through `public.hotel_booking_*` RPCs (`create`, `set_rooms`, `record_payment`, `send_to_hotel`, `hotel_confirm`, `check_in`, `cancel`, `refund`). Permission `hotel_bookings.manage` (sales, operations, admin); payments also `receipts.create`; refunds finance only.
 - Going to the hotel needs a payment > 0 and a receiver name for every room (`reservation_stay_rooms.guest_names`). Room changes keep the agreed per-room price; a new room type is priced at today's sell/cost. After check-in `res_require_modify` blocks every edit.
 - Hotel cover photos live in the public `hotel-photos` bucket (`accommodations.cover_path`), uploaded from the hotel page by `hotels.manage`.

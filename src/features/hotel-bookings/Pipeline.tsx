@@ -75,7 +75,8 @@ export function sectionCounts(rows: BoardRow[] | undefined): Record<SectionKey, 
   const c = Object.fromEntries(SECTION_ORDER.map((k) => [k, 0])) as Record<SectionKey, number>;
   for (const r of rows ?? []) {
     const t = tabOf(r.section);
-    if (t !== "cancelled" && r.section !== "done") c[t] += 1;
+    // completed bookings only grow; no badge for them
+    if (t !== "cancelled" && t !== "done") c[t] += 1;
   }
   return c;
 }
@@ -93,11 +94,7 @@ export function PipelineList({
 }) {
   const q = useDebounced(search, 300).trim();
   const board = useBoard(q);
-  const [showDone, setShowDone] = useState(false);
-  const rows = (board.data ?? []).filter(
-    (r) => tabOf(r.section) === tab && (tab !== "confirmed" || showDone || r.section !== "done"),
-  );
-  const doneCount = (board.data ?? []).filter((r) => r.section === "done").length;
+  const rows = (board.data ?? []).filter((r) => tabOf(r.section) === tab);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -111,16 +108,6 @@ export function PipelineList({
             className="h-10 pe-9"
           />
         </label>
-        {tab === "confirmed" && doneCount > 0 && (
-          <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={showDone}
-              onChange={(e) => setShowDone(e.target.checked)}
-            />
-            عرض الحجوزات المنتهية بعد التسكين ({doneCount})
-          </label>
-        )}
       </div>
       <p className="text-sm text-muted-foreground">{SECTIONS[tab].hint}</p>
       {board.error ? (
@@ -239,7 +226,7 @@ function BoardCard({ row: r, onOpen }: { row: BoardRow; onOpen: () => void }) {
           )}
           {r.section === "done" && (
             <span className="inline-flex items-center gap-1 text-good">
-              <CheckCircle2 className="size-3" /> تم التسكين
+              <CheckCircle2 className="size-3" /> مكتمل
             </span>
           )}
           {r.hotel_confirmation_no && <span dir="ltr">#{r.hotel_confirmation_no}</span>}
@@ -255,10 +242,13 @@ const STEPS = [
   { key: "hotel_confirmation", label: "تأكيد من الفندق" },
   { key: "confirmed", label: "حجز مؤكد" },
   { key: "checked_in", label: "تسكين" },
+  { key: "done", label: "حجز مكتمل" },
 ] as const;
 
-function Stepper({ stage }: { stage: BookingDetail["stage"] }) {
-  const idx = STEPS.findIndex((s) => s.key === stage);
+function Stepper({ stage, settled }: { stage: BookingDetail["stage"]; settled: boolean }) {
+  // checked in with nothing due or to refund = completed (all steps done)
+  const idx =
+    stage === "checked_in" && settled ? STEPS.length : STEPS.findIndex((s) => s.key === stage);
   return (
     <ol className="flex items-center gap-1 text-xs sm:text-sm">
       {STEPS.map((s, i) => (
@@ -364,7 +354,7 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
       </div>
 
       <div className="space-y-4 p-5">
-        {b.stage !== "cancelled" && <Stepper stage={b.stage} />}
+        {b.stage !== "cancelled" && <Stepper stage={b.stage} settled={b.outstanding === 0} />}
         <div className="grid gap-3 text-sm sm:grid-cols-3">
           <p className="flex items-center gap-2">
             <User className="size-4 text-muted-foreground" /> أنشأه:{" "}
@@ -646,6 +636,7 @@ function StageActions({
         الحجز.
         {b.outstanding < 0 && " مطلوب رد الزيادة للعميل من الحسابات."}
         {b.outstanding > 0 && " متبقي تحصيل من العميل."}
+        {b.outstanding === 0 && " الحساب مسدد بالكامل — حجز مكتمل."}
       </p>
     );
   }
@@ -1121,7 +1112,7 @@ function RefundForm({ b, onDone }: { b: BookingDetail; onDone: () => void }) {
       });
     },
     onSuccess: () => {
-      toast.success("تم رد المبلغ للعميل وإغلاق الحجز");
+      toast.success("تم رد المبلغ للعميل — حجز مكتمل");
       setKey(newKey());
       onDone();
     },
@@ -1143,7 +1134,8 @@ function RefundForm({ b, onDone }: { b: BookingDetail; onDone: () => void }) {
         }}
       >
         <p className="text-sm text-muted-foreground">
-          تم تقليل الغرف بعد الدفع. سجّل تحويل الزيادة للعميل؛ بعد التسجيل يُغلق الحجز كـ«حجز مؤكد».
+          تم تقليل الغرف بعد الدفع. سجّل تحويل الزيادة للعميل؛ بعد التسجيل يُغلق الحجز وينتقل إلى
+          «حجز مكتمل».
         </p>
         <div className="grid gap-3 sm:grid-cols-3">
           <SelectField

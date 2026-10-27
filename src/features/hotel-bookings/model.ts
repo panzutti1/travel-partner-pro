@@ -8,6 +8,7 @@ export const SECTIONS = {
   confirmed: { label: "حجز مؤكد", hint: "مدفوع بالكامل حتى يوم الوصول" },
   checkin: { label: "تسكين", hint: "يوم الوصول: أكد أن الغرف المتفق عليها تم تسكينها" },
   refund: { label: "مطلوب رد للعميل", hint: "بعد التسكين: العميل دفع أكثر من المستحق" },
+  done: { label: "حجز مكتمل", hint: "تم التسكين والحساب مسدد بالكامل — لا تعديل" },
 } as const;
 export type SectionKey = keyof typeof SECTIONS;
 export const SECTION_ORDER: SectionKey[] = [
@@ -17,11 +18,11 @@ export const SECTION_ORDER: SectionKey[] = [
   "confirmed",
   "checkin",
   "refund",
+  "done",
 ];
 
-/** Board sections that are not shown as their own tab. */
+/** Tab of a board section (cancelled bookings have no tab). */
 export function tabOf(section: string): SectionKey | "cancelled" {
-  if (section === "done") return "confirmed";
   if (section === "cancelled") return "cancelled";
   return (section in SECTIONS ? section : "awaiting") as SectionKey;
 }

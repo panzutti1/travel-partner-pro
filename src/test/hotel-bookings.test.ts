@@ -56,7 +56,8 @@ describe("hotel booking helpers", () => {
   });
 
   it("maps board sections to tabs and counts open work", () => {
-    expect(tabOf("done")).toBe("confirmed");
+    expect(tabOf("done")).toBe("done");
+    expect(tabOf("cancelled")).toBe("cancelled");
     expect(tabOf("refund")).toBe("refund");
     const rows = [
       { section: "awaiting" },
@@ -69,5 +70,6 @@ describe("hotel booking helpers", () => {
     expect(c.awaiting).toBe(2);
     expect(c.confirmed).toBe(0);
     expect(c.refund).toBe(1);
+    expect(c.done).toBe(0);
   });
 });

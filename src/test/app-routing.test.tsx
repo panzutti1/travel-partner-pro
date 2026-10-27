@@ -26,6 +26,7 @@ describe("App routing", () => {
       "/hotel",
       "/sell-pricing",
       "/hotel-search",
+      "/hotel-bookings",
       "/pricing-requests",
       "/reservations",
       "/reservation",

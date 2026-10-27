@@ -20,6 +20,8 @@ import {
   Scale,
   SearchCheck,
   BadgePercent,
+  BedDouble,
+  Undo2,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { ACCESS_ROLES } from "@/features/access/model";
@@ -51,6 +53,12 @@ const groups: readonly NavGroup[] = [
     key: "sales",
     label: "المبيعات والحجوزات",
     items: [
+      {
+        to: "/hotel-bookings",
+        label: "حجز فنادق",
+        icon: BedDouble,
+        permissions: ["hotel_bookings.manage"],
+      },
       {
         to: "/reservations",
         label: "الحجوزات",
@@ -106,6 +114,12 @@ const groups: readonly NavGroup[] = [
         label: "تسعير البيع",
         icon: BadgePercent,
         permissions: ["sell_prices.manage"],
+      },
+      {
+        to: "/hotel-bookings",
+        label: "تحصيل ومردودات الفنادق",
+        icon: Undo2,
+        permissions: ["receipts.create"],
       },
       {
         to: "/vouchers",

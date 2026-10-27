@@ -17,6 +17,7 @@ import { HotelDocumentsPanel, MissingDocumentsBanner } from "@/features/hotels/H
 import { PayoutAccountsPanel } from "@/features/hotels/PayoutAccounts";
 import { ensureHotelSupplier } from "@/features/operations/api";
 import { HotelCalendar } from "@/features/hotels/HotelCalendar";
+import { HotelCoverPanel } from "@/features/hotels/HotelCoverPanel";
 
 const TABS = ["info", "calendar", "details"] as const;
 type Tab = (typeof TABS)[number];
@@ -129,6 +130,14 @@ function HotelPage() {
               وأكملهم.
             </p>
           )}
+          <SectionCard title="صورة الفندق">
+            <HotelCoverPanel
+              hotelId={h.id}
+              name={h.name}
+              coverPath={h.cover_path}
+              canManage={canManage}
+            />
+          </SectionCard>
           <SectionCard title="أنواع الغرف">
             <RoomTypesPanel hotel={h} canManage={canManage} />
           </SectionCard>

@@ -1,0 +1,795 @@
+// «حجز فنادق» — hotel cards with search tools, hotel details and the booking form.
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  BedDouble,
+  Building2,
+  CalendarRange,
+  Hotel,
+  MapPin,
+  Minus,
+  Phone,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Star,
+  UserPlus,
+  Users,
+} from "lucide-react";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { ErrorBox, Field, Loading, SelectField, TextField } from "@/components/app/ui";
+import { governoratesQuery, destinationsQuery } from "@/features/master-data/api";
+import { FormError, TextAreaField, useDebounced } from "@/features/master-data/components";
+import { CustomerPicker, type PickedCustomer } from "@/features/operations/components";
+import { MEAL_PLANS, addDays, formatMoney, nights, todayIso } from "@/features/operations/model";
+import { roomSummary } from "@/features/operations/api";
+import {
+  catalogQuery,
+  coverUrl,
+  createBooking,
+  hbKeys,
+  offersOf,
+  quoteHotel,
+  roomTypesOf,
+  type CatalogHotel,
+  type NewCustomer,
+} from "./api";
+import { bookingTotal, fitNames } from "./model";
+
+const mealLabel = (m: string) =>
+  MEAL_PLANS[(m in MEAL_PLANS ? m : "") as keyof typeof MEAL_PLANS] || m || "بدون وجبات";
+
+export function Stars({ n, className }: { n: number | null | undefined; className?: string }) {
+  if (!n) return null;
+  return (
+    <span
+      className={cn("inline-flex items-center gap-0.5 text-[oklch(0.72_0.15_80)]", className)}
+      aria-label={`${n} نجوم`}
+    >
+      {Array.from({ length: n }, (_, i) => (
+        <Star key={i} className="size-3.5 fill-current" />
+      ))}
+    </span>
+  );
+}
+
+export function HotelCover({
+  path,
+  name,
+  className,
+}: {
+  path: string | null | undefined;
+  name: string;
+  className?: string;
+}) {
+  const url = coverUrl(path);
+  const [broken, setBroken] = useState(false);
+  return (
+    <div className={cn("relative overflow-hidden bg-muted", className)}>
+      {url && !broken ? (
+        <img
+          src={url}
+          alt={name}
+          loading="lazy"
+          onError={() => setBroken(true)}
+          className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+        />
+      ) : (
+        <div className="flex size-full items-center justify-center bg-[linear-gradient(135deg,oklch(0.93_0.03_220),oklch(0.88_0.05_200))] dark:bg-[linear-gradient(135deg,oklch(0.3_0.03_220),oklch(0.25_0.04_200))]">
+          <Hotel className="size-12 text-primary/40" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+type Filters = {
+  q: string;
+  governorate: string;
+  destination: string;
+  stars: string;
+  maxFrom: string;
+  sort: string;
+  priced: boolean;
+};
+
+export function HotelCatalog({ onBooked }: { onBooked: (id: string) => void }) {
+  const catalog = useQuery(catalogQuery);
+  const governorates = useQuery(governoratesQuery);
+  const destinations = useQuery(destinationsQuery);
+  const [f, setF] = useState<Filters>({
+    q: "",
+    governorate: "",
+    destination: "",
+    stars: "",
+    maxFrom: "",
+    sort: "price",
+    priced: true,
+  });
+  const [open, setOpen] = useState<CatalogHotel | null>(null);
+  const q = useDebounced(f.q, 200).trim().toLowerCase();
+  const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setF((s) => ({ ...s, [k]: v }));
+
+  const list = useMemo(() => {
+    const max = Number(f.maxFrom) > 0 ? Number(f.maxFrom) : null;
+    const rows = (catalog.data ?? []).filter(
+      (h) =>
+        (!q ||
+          h.name.toLowerCase().includes(q) ||
+          (h.destination ?? "").toLowerCase().includes(q)) &&
+        (!f.governorate || h.governorate_id === f.governorate) &&
+        (!f.destination || h.destination_id === f.destination) &&
+        (!f.stars || (h.stars ?? 0) >= Number(f.stars)) &&
+        (!f.priced || h.from_price !== null) &&
+        (max === null || (h.from_price !== null && h.from_price <= max)),
+    );
+    const price = (h: CatalogHotel) => h.from_price ?? Number.MAX_VALUE;
+    return rows.sort((a, b) =>
+      f.sort === "name"
+        ? a.name.localeCompare(b.name, "ar")
+        : f.sort === "stars"
+          ? (b.stars ?? 0) - (a.stars ?? 0) || price(a) - price(b)
+          : f.sort === "price_desc"
+            ? (b.from_price ?? -1) - (a.from_price ?? -1)
+            : price(a) - price(b),
+    );
+  }, [catalog.data, q, f]);
+
+  const dests = (destinations.data ?? []).filter(
+    (d) => d.is_active && (!f.governorate || d.governorate_id === f.governorate),
+  );
+  const filtered = Boolean(
+    f.q || f.governorate || f.destination || f.stars || f.maxFrom || !f.priced,
+  );
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border bg-card p-3 shadow-sm">
+        <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
+          <label className="relative block">
+            <span className="sr-only">بحث</span>
+            <Search className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={f.q}
+              onChange={(e) => set("q", e.target.value)}
+              placeholder="ابحث باسم الفندق أو المدينة"
+              className="h-10 pe-9"
+            />
+          </label>
+          <select
+            aria-label="المحافظة"
+            className="h-10 rounded-md border bg-background px-3 text-sm"
+            value={f.governorate}
+            onChange={(e) => setF((s) => ({ ...s, governorate: e.target.value, destination: "" }))}
+          >
+            <option value="">كل المحافظات</option>
+            {(governorates.data ?? [])
+              .filter((g) => g.is_active)
+              .map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+          </select>
+          <select
+            aria-label="المدينة"
+            className="h-10 rounded-md border bg-background px-3 text-sm"
+            value={f.destination}
+            onChange={(e) => set("destination", e.target.value)}
+          >
+            <option value="">كل المدن</option>
+            {dests.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="الترتيب"
+            className="h-10 rounded-md border bg-background px-3 text-sm"
+            value={f.sort}
+            onChange={(e) => set("sort", e.target.value)}
+          >
+            <option value="price">الأرخص أولًا</option>
+            <option value="price_desc">الأغلى أولًا</option>
+            <option value="stars">الأعلى تصنيفًا</option>
+            <option value="name">الاسم</option>
+          </select>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+          <SlidersHorizontal className="size-4 text-muted-foreground" />
+          {["", "3", "4", "5"].map((s) => (
+            <button
+              key={s || "all"}
+              type="button"
+              onClick={() => set("stars", s)}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full border px-3 py-1 transition-colors",
+                f.stars === s
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "hover:bg-muted",
+              )}
+            >
+              {s ? (
+                <>
+                  {s}+ <Star className="size-3 fill-current" />
+                </>
+              ) : (
+                "كل التصنيفات"
+              )}
+            </button>
+          ))}
+          <span className="mx-1 h-5 w-px bg-border" />
+          <label className="inline-flex items-center gap-2">
+            <span className="text-muted-foreground">يبدأ حتى</span>
+            <Input
+              type="number"
+              dir="ltr"
+              min={0}
+              value={f.maxFrom}
+              onChange={(e) => set("maxFrom", e.target.value)}
+              className="h-8 w-28"
+              placeholder="أي سعر"
+            />
+          </label>
+          <label className="inline-flex cursor-pointer items-center gap-2">
+            <input
+              type="checkbox"
+              checked={f.priced}
+              onChange={(e) => set("priced", e.target.checked)}
+              className="size-4 accent-[var(--primary)]"
+            />
+            <span>الفنادق المسعّرة فقط</span>
+          </label>
+          {filtered && (
+            <button
+              type="button"
+              className="ms-auto text-primary hover:underline"
+              onClick={() =>
+                setF({
+                  q: "",
+                  governorate: "",
+                  destination: "",
+                  stars: "",
+                  maxFrom: "",
+                  sort: f.sort,
+                  priced: true,
+                })
+              }
+            >
+              مسح الفلاتر
+            </button>
+          )}
+        </div>
+      </div>
+
+      {catalog.error ? (
+        <ErrorBox error={catalog.error} />
+      ) : !catalog.data ? (
+        <Loading label="جارٍ تحميل الفنادق" />
+      ) : list.length === 0 ? (
+        <p className="rounded-xl border border-dashed py-14 text-center text-muted-foreground">
+          لا توجد فنادق مطابقة. جرّب مدينة أخرى أو امسح الفلاتر.
+        </p>
+      ) : (
+        <>
+          <p className="text-sm text-muted-foreground">{list.length} فندق</p>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {list.map((h) => (
+              <HotelCard key={h.id} hotel={h} onOpen={() => setOpen(h)} />
+            ))}
+          </div>
+        </>
+      )}
+
+      {open && (
+        <HotelBookingDialog
+          hotel={open}
+          onClose={() => setOpen(null)}
+          onBooked={(id) => {
+            setOpen(null);
+            onBooked(id);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function HotelCard({ hotel: h, onOpen }: { hotel: CatalogHotel; onOpen: () => void }) {
+  const rooms = roomTypesOf(h);
+  const meals = [...new Set(offersOf(h).map((o) => o.meal_plan))];
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="group flex flex-col overflow-hidden rounded-xl border bg-card text-start shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <div className="relative">
+        <HotelCover path={h.cover_path} name={h.name} className="aspect-[16/10] w-full" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+        {h.stars ? (
+          <span className="absolute start-3 top-3 rounded-full bg-black/45 px-2 py-1 backdrop-blur-sm">
+            <Stars n={h.stars} />
+          </span>
+        ) : null}
+        <div className="absolute inset-x-3 bottom-3 text-white">
+          <h3 className="line-clamp-1 text-lg font-semibold drop-shadow">{h.name}</h3>
+          <p className="flex items-center gap-1 text-sm text-white/85">
+            <MapPin className="size-3.5 shrink-0" />
+            <span className="line-clamp-1">
+              {[h.destination, h.governorate].filter(Boolean).join("، ") || "بدون مدينة"}
+            </span>
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        <div className="flex flex-wrap gap-1.5">
+          {rooms.slice(0, 4).map((r) => (
+            <span
+              key={r.id}
+              className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs"
+            >
+              <BedDouble className="size-3" />
+              {r.name}
+            </span>
+          ))}
+          {rooms.length > 4 && (
+            <span className="rounded-md bg-muted px-2 py-0.5 text-xs">+{rooms.length - 4}</span>
+          )}
+          {meals.slice(0, 2).map((m) => (
+            <span key={m} className="rounded-md bg-primary/8 px-2 py-0.5 text-xs text-primary">
+              {mealLabel(m)}
+            </span>
+          ))}
+        </div>
+        <div className="mt-auto flex items-end justify-between gap-2 border-t pt-3">
+          {h.from_price !== null ? (
+            <p>
+              <span className="block text-xs text-muted-foreground">يبدأ من</span>
+              <span className="text-xl font-bold tabular-nums text-foreground">
+                {formatMoney(h.from_price, h.from_currency ?? "EGP")}
+              </span>
+              <span className="text-xs text-muted-foreground"> / ليلة</span>
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">لا توجد أسعار بيع حالية</p>
+          )}
+          <span className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-colors group-hover:bg-primary/90">
+            عرض وحجز
+          </span>
+        </div>
+      </div>
+    </button>
+  );
+}
+
+// ------------------------------------------------------------------ details + booking
+type Line = { qty: number; names: string[] };
+
+function HotelBookingDialog({
+  hotel: h,
+  onClose,
+  onBooked,
+}: {
+  hotel: CatalogHotel;
+  onClose: () => void;
+  onBooked: (id: string) => void;
+}) {
+  const qc = useQueryClient();
+  const offers = offersOf(h);
+  const rooms = roomTypesOf(h);
+  const currencies = [...new Set(offers.map((o) => o.currency))];
+  const [checkIn, setCheckIn] = useState(addDays(todayIso(), 1));
+  const [checkOut, setCheckOut] = useState(addDays(todayIso(), 3));
+  const [currency, setCurrency] = useState(currencies[0] ?? h.from_currency ?? "EGP");
+  const meals = [...new Set(offers.filter((o) => o.currency === currency).map((o) => o.meal_plan))];
+  const [meal, setMeal] = useState(meals[0] ?? "");
+  const [lines, setLines] = useState<Record<string, Line>>({});
+  const [mode, setMode] = useState<"existing" | "new">("existing");
+  const [picked, setPicked] = useState<PickedCustomer | null>(null);
+  const [nc, setNc] = useState<NewCustomer>({ name: "", kind: "individual", phone: "" });
+  const [notes, setNotes] = useState("");
+  const [error, setError] = useState("");
+  const n = nights(checkIn, checkOut);
+  const valid = n > 0 && n <= 60 && Boolean(meal || meals.length === 0);
+  const customerForPrice = mode === "existing" ? (picked?.id ?? null) : null;
+
+  const quote = useQuery({
+    queryKey: hbKeys.quote(
+      [h.id, checkIn, checkOut, meal, currency, customerForPrice ?? ""].join("|"),
+    ),
+    queryFn: () =>
+      quoteHotel({ hotel: h.id, checkIn, checkOut, meal, currency, customer: customerForPrice }),
+    enabled: valid && offers.length > 0,
+  });
+
+  const rows = rooms.map((r) => {
+    const s = roomSummary(quote.data?.sell, r.code);
+    const av = quote.data?.availability[r.code];
+    const line = lines[r.id] ?? { qty: 0, names: [] };
+    return {
+      ...r,
+      line,
+      complete: Boolean(s?.complete && s.total !== null),
+      total: s?.complete ? (s.total ?? null) : null,
+      avg: s?.complete ? (s.avg ?? null) : null,
+      available: av?.tracked ? av.available : null,
+      stopSale: Boolean(av?.stop_sale),
+    };
+  });
+  const total = bookingTotal(rows.map((r) => ({ qty: r.line.qty, unitTotal: r.total })));
+  const roomCount = rows.reduce((s, r) => s + r.line.qty, 0);
+
+  const setQty = (id: string, qty: number) =>
+    setLines((s) => {
+      const q = Math.max(0, Math.min(99, qty));
+      const cur = s[id] ?? { qty: 0, names: [] };
+      return { ...s, [id]: { qty: q, names: fitNames(cur.names, q) } };
+    });
+  const setName = (id: string, i: number, v: string) =>
+    setLines((s) => {
+      const cur = s[id] ?? { qty: 0, names: [] };
+      const names = fitNames(cur.names, cur.qty);
+      names[i] = v;
+      return { ...s, [id]: { ...cur, names } };
+    });
+
+  const create = useMutation({
+    mutationFn: () => {
+      if (!valid) throw new Error("اختر تاريخ وصول ومغادرة صحيحين");
+      if (roomCount === 0) throw new Error("اختر عدد الغرف المطلوبة");
+      if (rows.some((r) => r.line.qty > 0 && !r.complete))
+        throw new Error("نوع غرفة مختار بدون سعر لكل الليالي");
+      if (mode === "existing" && !picked) throw new Error("اختر العميل أو أضف عميلًا جديدًا");
+      if (mode === "new") {
+        if (nc.name.trim().length < 2) throw new Error("اكتب اسم العميل");
+        if (nc.phone.replace(/\D/g, "").length < 7) throw new Error("اكتب رقم تليفون صحيح للعميل");
+      }
+      return createBooking({
+        hotel: h.id,
+        checkIn,
+        checkOut,
+        meal,
+        currency,
+        rooms: rows
+          .filter((r) => r.line.qty > 0)
+          .map((r) => ({
+            room_type_id: r.id,
+            qty: r.line.qty,
+            guest_names: fitNames(r.line.names, r.line.qty).map((x) => x.trim()),
+          })),
+        customer: mode === "existing" ? (picked?.id ?? null) : null,
+        newCustomer:
+          mode === "new" ? { name: nc.name.trim(), kind: nc.kind, phone: nc.phone.trim() } : null,
+        notes: notes.trim(),
+      });
+    },
+    onSuccess: (r) => {
+      toast.success(`تم إنشاء الحجز ${r.ref} — انتظار التأكيد`);
+      void qc.invalidateQueries({ queryKey: hbKeys.all });
+      onBooked(r.id);
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : "تعذر إنشاء الحجز"),
+  });
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && !create.isPending && onClose()}>
+      <DialogContent className="max-h-[94vh] gap-0 overflow-y-auto p-0 sm:max-w-4xl">
+        <div className="relative">
+          <HotelCover path={h.cover_path} name={h.name} className="h-48 w-full sm:h-60" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+          <div className="absolute inset-x-5 bottom-4 text-white">
+            <Stars n={h.stars} />
+            <DialogTitle className="mt-1 text-2xl font-bold text-white">{h.name}</DialogTitle>
+            <DialogDescription className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/85">
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="size-4" />
+                {[h.address, h.destination, h.governorate].filter(Boolean).join("، ") ||
+                  "بدون عنوان"}
+              </span>
+              {h.phone && (
+                <a
+                  href={`tel:${h.phone}`}
+                  dir="ltr"
+                  className="inline-flex items-center gap-1 hover:underline"
+                >
+                  <Phone className="size-4" />
+                  {h.phone}
+                </a>
+              )}
+            </DialogDescription>
+          </div>
+        </div>
+
+        <form
+          className="space-y-5 p-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setError("");
+            create.mutate();
+          }}
+        >
+          <section className="grid gap-3 sm:grid-cols-4">
+            <TextField
+              label="الوصول"
+              type="date"
+              dir="ltr"
+              value={checkIn}
+              min={todayIso()}
+              onChange={(e) => {
+                const v = e.target.value;
+                setCheckIn(v);
+                if (checkOut <= v) setCheckOut(addDays(v, 1));
+              }}
+            />
+            <TextField
+              label="المغادرة"
+              type="date"
+              dir="ltr"
+              value={checkOut}
+              min={addDays(checkIn, 1)}
+              onChange={(e) => setCheckOut(e.target.value)}
+              hint={n > 0 ? `${n} ليالٍ` : "تاريخ غير صالح"}
+            />
+            <SelectField
+              label="الوجبات"
+              value={meal}
+              onChange={(e) => setMeal(e.target.value)}
+              disabled={meals.length <= 1}
+            >
+              {meals.length === 0 && <option value="">—</option>}
+              {meals.map((m) => (
+                <option key={m} value={m}>
+                  {mealLabel(m)}
+                </option>
+              ))}
+            </SelectField>
+            <SelectField
+              label="العملة"
+              value={currency}
+              onChange={(e) => {
+                setCurrency(e.target.value);
+                const m = offers
+                  .filter((o) => o.currency === e.target.value)
+                  .map((o) => o.meal_plan);
+                if (!m.includes(meal)) setMeal(m[0] ?? "");
+              }}
+              disabled={currencies.length <= 1}
+            >
+              {currencies.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </SelectField>
+          </section>
+
+          <section className="overflow-hidden rounded-lg border">
+            <header className="flex items-center justify-between gap-2 border-b bg-muted/40 px-4 py-2.5">
+              <h3 className="flex items-center gap-2 font-semibold">
+                <BedDouble className="size-4" /> الغرف والأسعار
+              </h3>
+              <span className="text-xs text-muted-foreground">
+                السعر للغرفة الواحدة{customerForPrice ? " · بأسعار هذا العميل" : ""}
+              </span>
+            </header>
+            {offers.length === 0 ? (
+              <p className="p-4 text-sm text-muted-foreground">
+                لا توجد أسعار بيع حالية لهذا الفندق؛ تواصل مع المالية/التعاقدات.
+              </p>
+            ) : !valid ? (
+              <p className="p-4 text-sm text-muted-foreground">اختر تاريخين صحيحين لعرض الأسعار.</p>
+            ) : quote.error ? (
+              <div className="p-4">
+                <ErrorBox error={quote.error} />
+              </div>
+            ) : !quote.data ? (
+              <Loading label="جارٍ حساب الأسعار" />
+            ) : (
+              <ul className="divide-y">
+                {rows.map((r) => (
+                  <li key={r.id} className={cn("px-4 py-3", !r.complete && "opacity-60")}>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <div className="min-w-40 flex-1">
+                        <p className="font-medium">
+                          {r.name}{" "}
+                          <span dir="ltr" className="text-xs text-muted-foreground">
+                            {r.code}
+                          </span>
+                        </p>
+                        <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <Users className="size-3" /> حتى {r.occupancy} أفراد
+                          {r.stopSale ? (
+                            <span className="ms-2 text-bad">موقوف البيع</span>
+                          ) : r.available !== null ? (
+                            <span
+                              className={cn("ms-2", r.available > 0 ? "text-good" : "text-bad")}
+                            >
+                              {r.available > 0 ? `متاح ${r.available}` : "ممتلئ"}
+                            </span>
+                          ) : (
+                            <span className="ms-2">يُؤكد من الفندق</span>
+                          )}
+                        </p>
+                      </div>
+                      <div className="text-end">
+                        {r.complete ? (
+                          <>
+                            <p className="font-semibold tabular-nums">
+                              {formatMoney(r.total, currency)}
+                            </p>
+                            <p className="text-xs text-muted-foreground tabular-nums">
+                              {formatMoney(r.avg, currency)} / ليلة
+                            </p>
+                          </>
+                        ) : (
+                          <p className="text-xs text-bad">بدون سعر لكل الليالي</p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1" aria-label={`عدد غرف ${r.name}`}>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="outline"
+                          className="size-8"
+                          disabled={r.line.qty === 0}
+                          onClick={() => setQty(r.id, r.line.qty - 1)}
+                          aria-label="أقل"
+                        >
+                          <Minus className="size-4" />
+                        </Button>
+                        <Input
+                          dir="ltr"
+                          inputMode="numeric"
+                          className="h-8 w-12 text-center tabular-nums"
+                          value={r.line.qty}
+                          disabled={!r.complete}
+                          onChange={(e) => setQty(r.id, Math.floor(Number(e.target.value) || 0))}
+                        />
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="outline"
+                          className="size-8"
+                          disabled={!r.complete || r.stopSale}
+                          onClick={() => setQty(r.id, r.line.qty + 1)}
+                          aria-label="أكثر"
+                        >
+                          <Plus className="size-4" />
+                        </Button>
+                      </div>
+                    </div>
+                    {r.line.qty > 0 && (
+                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        {fitNames(r.line.names, r.line.qty).map((v, i) => (
+                          <Input
+                            key={i}
+                            value={v}
+                            maxLength={120}
+                            onChange={(e) => setName(r.id, i, e.target.value)}
+                            placeholder={`مستلم ${r.name} ${r.line.qty > 1 ? i + 1 : ""} (اختياري الآن)`}
+                            className="h-8 text-sm"
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {quote.data && quote.data.issues.length > 0 && (
+              <p className="border-t bg-warn/10 px-4 py-2 text-xs">{quote.data.issues.join(" ")}</p>
+            )}
+          </section>
+
+          <section className="rounded-lg border p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 font-semibold">
+                <Building2 className="size-4" /> العميل
+              </h3>
+              <div className="inline-flex rounded-md border p-0.5 text-sm">
+                {(
+                  [
+                    ["existing", "عميل مسجل"],
+                    ["new", "عميل جديد"],
+                  ] as const
+                ).map(([k, v]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setMode(k)}
+                    className={cn(
+                      "rounded px-3 py-1",
+                      mode === k ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                    )}
+                  >
+                    {k === "new" && <UserPlus className="me-1 inline size-3.5" />}
+                    {v}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {mode === "existing" ? (
+              <CustomerPicker value={picked} onChange={setPicked} label="ابحث عن العميل" />
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-3">
+                <TextField
+                  label="اسم العميل"
+                  value={nc.name}
+                  maxLength={200}
+                  onChange={(e) => setNc({ ...nc, name: e.target.value })}
+                  required
+                />
+                <Field label="النوع">
+                  <div className="flex h-9 items-center gap-4 text-sm">
+                    {(
+                      [
+                        ["individual", "أفراد"],
+                        ["company", "شركة"],
+                      ] as const
+                    ).map(([k, v]) => (
+                      <label key={k} className="inline-flex cursor-pointer items-center gap-1.5">
+                        <input
+                          type="radio"
+                          name="kind"
+                          checked={nc.kind === k}
+                          onChange={() => setNc({ ...nc, kind: k })}
+                        />
+                        {v}
+                      </label>
+                    ))}
+                  </div>
+                </Field>
+                <TextField
+                  label="رقم التليفون"
+                  dir="ltr"
+                  inputMode="tel"
+                  value={nc.phone}
+                  maxLength={40}
+                  onChange={(e) => setNc({ ...nc, phone: e.target.value })}
+                  required
+                />
+              </div>
+            )}
+          </section>
+
+          <TextAreaField
+            label="ملاحظات (اختياري)"
+            value={notes}
+            rows={2}
+            maxLength={2000}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+          <FormError message={error} />
+
+          <footer className="sticky bottom-0 -mx-5 -mb-5 flex flex-wrap items-center justify-between gap-3 border-t bg-card/95 px-5 py-3 backdrop-blur">
+            <div>
+              <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                <CalendarRange className="size-3.5" />
+                {roomCount} غرفة · {n > 0 ? n : 0} ليالٍ
+              </p>
+              <p className="text-2xl font-bold tabular-nums">{formatMoney(total, currency)}</p>
+            </div>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={onClose} disabled={create.isPending}>
+                إغلاق
+              </Button>
+              <Button
+                type="submit"
+                disabled={create.isPending || roomCount === 0}
+                className="min-w-44"
+              >
+                {create.isPending ? "جارٍ الحجز…" : "احجز — انتظار التأكيد"}
+              </Button>
+            </div>
+          </footer>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

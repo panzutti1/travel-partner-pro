@@ -45,6 +45,19 @@ describe("sidebar grouped by department", () => {
     expect(nav.getByText("العملاء والموردون")).toBeTruthy();
     expect(nav.queryByText("الحسابات والمالية")).toBeNull();
     expect(nav.queryByText("تسعير البيع")).toBeNull();
+    expect(nav.queryByText("حجز فنادق")).toBeNull();
+  });
+
+  it("shows hotel booking to the booking team and the refunds link to finance", async () => {
+    const team = await renderShell("/hotel-bookings", ["workspace.view", "hotel_bookings.manage"]);
+    expect(team.getByText("حجز فنادق").closest("a")?.getAttribute("aria-current")).toBe("page");
+    expect(team.queryByText("تحصيل ومردودات الفنادق")).toBeNull();
+  });
+
+  it("shows finance the hotel collections and refunds link", async () => {
+    const fin = await renderShell("/workspace", ["workspace.view", "receipts.create"]);
+    expect(fin.getByText("تحصيل ومردودات الفنادق")).toBeTruthy();
+    expect(fin.queryByText("حجز فنادق")).toBeNull();
   });
 
   it("puts finance screens under the finance group and marks detail pages", async () => {

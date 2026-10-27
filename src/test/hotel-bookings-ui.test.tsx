@@ -1,0 +1,81 @@
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+const hotel = {
+  id: "11111111-1111-4111-8111-111111111111",
+  name: "Palm Resort",
+  stars: 5,
+  destination: "الغردقة",
+  governorate: "البحر الأحمر",
+  governorate_id: "g1",
+  destination_id: "d1",
+  address: "الكورنيش",
+  phone: "0653000000",
+  cover_path: "",
+  from_price: 1000,
+  from_currency: "EGP",
+  offers: [{ meal_plan: "BB", currency: "EGP" }],
+  room_types: [
+    { id: "r-dbl", code: "DBL", name: "دبل", occupancy: 2 },
+    { id: "r-tbl", code: "TBL", name: "تربل", occupancy: 3 },
+  ],
+};
+
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: { storage: { from: () => ({ getPublicUrl: () => ({ data: { publicUrl: "" } }) }) } },
+}));
+vi.mock("@/features/master-data/api", () => ({
+  governoratesQuery: { queryKey: ["gov"], queryFn: async () => [] },
+  destinationsQuery: { queryKey: ["dest"], queryFn: async () => [] },
+}));
+vi.mock("@/features/operations/components", () => ({
+  CustomerPicker: () => <div>customer-picker</div>,
+}));
+vi.mock("@/features/hotel-bookings/api", async (orig) => {
+  const real = await orig<typeof import("@/features/hotel-bookings/api")>();
+  return {
+    ...real,
+    catalogQuery: { queryKey: ["hb", "catalog"], queryFn: async () => [hotel] },
+    quoteHotel: async () => ({
+      nights: 2,
+      sell: {
+        DBL: { total: 2000, avg: 1000, complete: true, nights: [] },
+        TBL: { total: 3000, avg: 1500, complete: true, nights: [] },
+        _child: { total: null, complete: false },
+        _seasons: [],
+        _scopes: [],
+        _uncovered: 0,
+      },
+      cost: null,
+      cost_found: false,
+      cost_complete: {},
+      availability: {},
+      issues: [],
+    }),
+  };
+});
+
+import { HotelCatalog } from "@/features/hotel-bookings/HotelCatalog";
+
+describe("hotel booking cards", () => {
+  it("shows the hotel card with its from-price and books rooms with a live total", async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <HotelCatalog onBooked={() => undefined} />
+      </QueryClientProvider>,
+    );
+    const card = await screen.findByText("Palm Resort");
+    expect(screen.getByText("يبدأ من")).toBeTruthy();
+    fireEvent.click(card);
+    await screen.findByText("الغرف والأسعار");
+    const plus = await screen.findAllByLabelText("أكثر");
+    fireEvent.click(plus[0]!);
+    fireEvent.click(plus[0]!);
+    fireEvent.click(plus[1]!);
+    // 2 × 2000 + 1 × 3000
+    expect((await screen.findAllByText(/7,000/)).length).toBeGreaterThan(0);
+    expect(screen.getByText("3 غرفة · 2 ليالٍ")).toBeTruthy();
+    expect(screen.getAllByPlaceholderText(/مستلم دبل/).length).toBe(2);
+  });
+});

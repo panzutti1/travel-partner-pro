@@ -1,0 +1,112 @@
+import { describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+const base = {
+  stage: "awaiting",
+  reservation_id: "r1",
+  ref: "R26-00001",
+  notes: "",
+  created_at: "2026-10-27T10:00:00Z",
+  created_by_name: "Booker",
+  customer: { id: "c1", name: "عميل", code: "IND-0001", phone: "0100" },
+  hotel: { id: "h1", name: "Palm", phone: "065", address: "", cover_path: "" },
+  check_in: "2026-10-30",
+  check_out: "2026-11-01",
+  nights: 2,
+  meal_plan: "BB",
+  currency: "EGP",
+  due: 7000,
+  paid: 0,
+  outstanding: 7000,
+  hotel_confirmation_no: "",
+  today: "2026-10-27",
+  names_complete: false,
+  sent_to_hotel_at: null,
+  hotel_confirmed_at: null,
+  checked_in_at: null,
+  refunded_at: null,
+  rooms: [
+    {
+      room_type_id: "t1",
+      code: "DBL",
+      name: "دبل",
+      qty: 2,
+      unit_total: 2000,
+      per_night: 1000,
+      total: 4000,
+      guest_names: ["أحمد"],
+    },
+  ],
+  payments: [],
+  refund: null,
+  events: [
+    {
+      event: "hotel_booking_created",
+      reason: "",
+      details: {},
+      at: "2026-10-27T10:00:00Z",
+      by: "Booker",
+    },
+  ],
+};
+let detail: Record<string, unknown> = base;
+let perms = ["hotel_bookings.manage"];
+
+vi.mock("@/lib/auth", () => ({ useAuth: () => ({ allows: (p: string) => perms.includes(p) }) }));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: { storage: { from: () => ({ getPublicUrl: () => ({ data: { publicUrl: "" } }) }) } },
+}));
+vi.mock("@/features/master-data/api", () => ({
+  governoratesQuery: { queryKey: ["gov"], queryFn: async () => [] },
+  destinationsQuery: { queryKey: ["dest"], queryFn: async () => [] },
+}));
+vi.mock("@/features/hotel-bookings/api", async (orig) => {
+  const real = await orig<typeof import("@/features/hotel-bookings/api")>();
+  return {
+    ...real,
+    detailQuery: (id: string) => ({ queryKey: ["hb", "detail", id], queryFn: async () => detail }),
+    catalogQuery: { queryKey: ["hb", "catalog"], queryFn: async () => [] },
+    accountsQuery: {
+      queryKey: ["hb", "accounts"],
+      queryFn: async () => [
+        { id: "a1", name: "بنك", kind: "bank", currency: "EGP", bank_name: "", account_number: "" },
+      ],
+    },
+    methodsQuery: {
+      queryKey: ["hb", "methods"],
+      queryFn: async () => [
+        { id: "m1", code: "bank_transfer", name_ar: "تحويل بنكي", kind: "bank_transfer" },
+      ],
+    },
+  };
+});
+
+import { BookingDialog } from "@/features/hotel-bookings/Pipeline";
+
+const show = () =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <BookingDialog id="r1" onClose={() => undefined} />
+    </QueryClientProvider>,
+  );
+
+describe("hotel booking dialog", () => {
+  it("awaiting: asks for receiver names and a payment before sending to the hotel", async () => {
+    detail = base;
+    perms = ["hotel_bookings.manage"];
+    show();
+    expect(await screen.findByText("أسماء مستلمي كل الغرف")).toBeTruthy();
+    expect(await screen.findByText("تسجيل الدفع والإرسال للفندق")).toBeTruthy();
+    expect(screen.getAllByPlaceholderText(/اسم مستلم الغرفة/).length).toBe(2);
+    expect(screen.getByText("إلغاء الحجز")).toBeTruthy();
+  });
+
+  it("checked in with overpayment: finance sees the refund form, nothing is editable", async () => {
+    detail = { ...base, stage: "checked_in", paid: 8000, outstanding: -1000, names_complete: true };
+    perms = ["receipts.create"];
+    show();
+    expect(await screen.findByText(/مطلوب رد/)).toBeTruthy();
+    expect(screen.queryByPlaceholderText(/اسم مستلم الغرفة/)).toBeNull();
+  });
+});

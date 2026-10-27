@@ -19,6 +19,7 @@ SQL editor; the "error" message is the report.
 - `hotels_ui_paths.sql` — the exact table/RPC calls the hotel screens make: contracting cost prices, finance sell + minimum prices, sales between minimum and sell, GM below minimum, calendar/search, weekend days, governorates (19 checks).
 - `hotels_identity_docs.sql` — hotel tax number / commercial registration required and unique (Arabic digits normalised), duplicate check, documents required before cost prices, contracting adds room types (13 checks).
 - `payout_accounts.sql` — supplier/hotel payout accounts: several per supplier, one default per currency, required details per kind, audit, finance read-only, hidden from sales (5 checks).
+- `hotel_bookings.sql` — hotel booking pipeline: cards/from-price, booking with a new customer, payments by the booking team (cashbox receiver / transfer number), names + payment before the hotel, hotel confirmation, collect vs confirmed, room changes at the agreed price, check-in lock, overpaid refund by finance, viewer denied (33 checks).
 - `documents_changes.sql` — (legacy) invoices and credit notes, date changes after approval (repricing,
   reconfirmation, ledger adjustments), hotel invoices with variance approval (27 checks).
 

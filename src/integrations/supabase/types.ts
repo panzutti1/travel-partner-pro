@@ -282,6 +282,7 @@ export type Database = {
           code: string
           commercial_registration: string
           contract_mode: string
+          cover_path: string
           cr_key: string | null
           created_at: string
           created_by: string | null
@@ -308,6 +309,7 @@ export type Database = {
           code: string
           commercial_registration?: string
           contract_mode?: string
+          cover_path?: string
           cr_key?: string | null
           created_at?: string
           created_by?: string | null
@@ -334,6 +336,7 @@ export type Database = {
           code?: string
           commercial_registration?: string
           contract_mode?: string
+          cover_path?: string
           cr_key?: string | null
           created_at?: string
           created_by?: string | null
@@ -2076,6 +2079,82 @@ export type Database = {
             columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hotel_bookings: {
+        Row: {
+          checked_in_at: string | null
+          checked_in_by: string | null
+          created_at: string
+          created_by: string | null
+          hotel_confirmed_at: string | null
+          hotel_confirmed_by: string | null
+          refund_document_id: string | null
+          refunded_at: string | null
+          reservation_id: string
+          sent_to_hotel_at: string | null
+          sent_to_hotel_by: string | null
+          stage: string
+          stay_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          checked_in_at?: string | null
+          checked_in_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          hotel_confirmed_at?: string | null
+          hotel_confirmed_by?: string | null
+          refund_document_id?: string | null
+          refunded_at?: string | null
+          reservation_id: string
+          sent_to_hotel_at?: string | null
+          sent_to_hotel_by?: string | null
+          stage?: string
+          stay_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          checked_in_at?: string | null
+          checked_in_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          hotel_confirmed_at?: string | null
+          hotel_confirmed_by?: string | null
+          refund_document_id?: string | null
+          refunded_at?: string | null
+          reservation_id?: string
+          sent_to_hotel_at?: string | null
+          sent_to_hotel_by?: string | null
+          stage?: string
+          stay_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hotel_bookings_refund_document_id_fkey"
+            columns: ["refund_document_id"]
+            isOneToOne: false
+            referencedRelation: "fin_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hotel_bookings_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: true
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hotel_bookings_stay_id_fkey"
+            columns: ["stay_id"]
+            isOneToOne: true
+            referencedRelation: "reservation_stays"
             referencedColumns: ["id"]
           },
         ]
@@ -3872,6 +3951,7 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          guest_names: string[]
           id: string
           min_total: number | null
           nightly_sell: Json
@@ -3887,6 +3967,7 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
+          guest_names?: string[]
           id?: string
           min_total?: number | null
           nightly_sell?: Json
@@ -3902,6 +3983,7 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
+          guest_names?: string[]
           id?: string
           min_total?: number | null
           nightly_sell?: Json
@@ -5678,6 +5760,129 @@ export type Database = {
       has_role: {
         Args: { _role: Database["public"]["Enums"]["app_role"] }
         Returns: boolean
+      }
+      hotel_booking_accounts: {
+        Args: never
+        Returns: {
+          account_number: string
+          bank_name: string
+          currency: string
+          id: string
+          kind: string
+          name: string
+        }[]
+      }
+      hotel_booking_board: {
+        Args: { _q?: string }
+        Returns: {
+          check_in: string
+          check_out: string
+          checked_in_at: string
+          cover_path: string
+          created_at: string
+          created_by_name: string
+          currency: string
+          customer_id: string
+          customer_name: string
+          customer_phone: string
+          due: number
+          hotel_confirmation_no: string
+          hotel_id: string
+          hotel_name: string
+          meal_plan: string
+          names_complete: boolean
+          nights: number
+          outstanding: number
+          paid: number
+          ref: string
+          refunded_at: string
+          reservation_id: string
+          rooms: Json
+          rooms_count: number
+          section: string
+          stage: string
+        }[]
+      }
+      hotel_booking_cancel: {
+        Args: { _reason: string; _reservation: string }
+        Returns: undefined
+      }
+      hotel_booking_catalog: {
+        Args: never
+        Returns: {
+          address: string
+          cover_path: string
+          destination: string
+          destination_id: string
+          from_currency: string
+          from_price: number
+          governorate: string
+          governorate_id: string
+          id: string
+          name: string
+          offers: Json
+          phone: string
+          room_types: Json
+          stars: number
+        }[]
+      }
+      hotel_booking_check_in: {
+        Args: { _note?: string; _reservation: string }
+        Returns: undefined
+      }
+      hotel_booking_create: {
+        Args: {
+          _check_in: string
+          _check_out: string
+          _currency: string
+          _customer?: string
+          _hotel: string
+          _meal_plan: string
+          _new_customer?: Json
+          _notes?: string
+          _rooms: Json
+        }
+        Returns: Json
+      }
+      hotel_booking_detail: { Args: { _reservation: string }; Returns: Json }
+      hotel_booking_hotel_confirm: {
+        Args: { _confirmation_no: string; _reservation: string }
+        Returns: undefined
+      }
+      hotel_booking_record_payment: {
+        Args: {
+          _account: string
+          _amount: number
+          _doc_date?: string
+          _key: string
+          _method: string
+          _notes?: string
+          _receiver?: string
+          _reservation: string
+          _transfer_ref?: string
+        }
+        Returns: Json
+      }
+      hotel_booking_refund: {
+        Args: {
+          _account: string
+          _counterparty?: string
+          _doc_date?: string
+          _key: string
+          _method: string
+          _notes?: string
+          _reservation: string
+          _transfer_ref?: string
+        }
+        Returns: Json
+      }
+      hotel_booking_send_to_hotel: {
+        Args: { _reservation: string }
+        Returns: undefined
+      }
+      hotel_booking_set_rooms: {
+        Args: { _reason?: string; _reservation: string; _rooms: Json }
+        Returns: Json
       }
       hotel_calendar: {
         Args: {

@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import {
+  arrivalText,
+  bookingTotal,
+  daysUntil,
+  fitNames,
+  namesComplete,
+  paymentKind,
+  roomsText,
+  tabOf,
+} from "@/features/hotel-bookings/model";
+import { sectionCounts } from "@/features/hotel-bookings/Pipeline";
+
+describe("hotel booking helpers", () => {
+  it("sizes receiver names to the number of rooms", () => {
+    expect(fitNames(["أحمد"], 3)).toEqual(["أحمد", "", ""]);
+    expect(fitNames(["a", "b", "c"], 2)).toEqual(["a", "b"]);
+    expect(fitNames(undefined, 0)).toEqual([]);
+  });
+
+  it("requires a non-empty name for every room", () => {
+    expect(namesComplete([{ qty: 2, guest_names: ["a", "b"] }])).toBe(true);
+    expect(namesComplete([{ qty: 2, guest_names: ["a", " "] }])).toBe(false);
+    expect(namesComplete([{ qty: 2, guest_names: ["a"] }])).toBe(false);
+    expect(namesComplete([{ qty: 0, guest_names: [] }])).toBe(true);
+  });
+
+  it("totals rooms × price for the whole stay (same figures as the database test)", () => {
+    // 2 DBL × 2 nights × 1000 + 1 TBL × 2 nights × 1500 = 7000
+    expect(
+      bookingTotal([
+        { qty: 2, unitTotal: 2000 },
+        { qty: 1, unitTotal: 3000 },
+        { qty: 0, unitTotal: null },
+      ]),
+    ).toBe(7000);
+    expect(
+      roomsText([
+        { name: "دبل", qty: 2 },
+        { name: "تربل", qty: 1 },
+      ]),
+    ).toBe("2 × دبل · 1 × تربل");
+  });
+
+  it("cashbox payments take a receiver, accounts take a transfer number", () => {
+    expect(paymentKind("cashbox")).toBe("cash");
+    expect(paymentKind("bank")).toBe("transfer");
+    expect(paymentKind("wallet")).toBe("transfer");
+  });
+
+  it("describes the arrival day", () => {
+    expect(daysUntil("2026-10-27", "2026-10-30")).toBe(3);
+    expect(arrivalText("2026-10-27", "2026-10-27")).toBe("الوصول اليوم");
+    expect(arrivalText("2026-10-27", "2026-10-28")).toBe("الوصول غدًا");
+    expect(arrivalText("2026-10-27", "2026-10-25")).toBe("وصل منذ 2 يوم");
+  });
+
+  it("maps board sections to tabs and counts open work", () => {
+    expect(tabOf("done")).toBe("confirmed");
+    expect(tabOf("refund")).toBe("refund");
+    const rows = [
+      { section: "awaiting" },
+      { section: "awaiting" },
+      { section: "done" },
+      { section: "refund" },
+      { section: "cancelled" },
+    ];
+    const c = sectionCounts(rows as never);
+    expect(c.awaiting).toBe(2);
+    expect(c.confirmed).toBe(0);
+    expect(c.refund).toBe(1);
+  });
+});

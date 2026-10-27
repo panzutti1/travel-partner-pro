@@ -15,7 +15,7 @@ const hotel = {
   cover_path: "",
   from_price: 1000,
   from_currency: "EGP",
-  offers: [{ meal_plan: "BB", currency: "EGP" }],
+  offers: [{ meal_plan: "", currency: "EGP" }],
   room_types: [
     { id: "r-dbl", code: "DBL", name: "دبل", occupancy: 2 },
     { id: "r-tbl", code: "TBL", name: "تربل", occupancy: 3 },
@@ -59,7 +59,7 @@ vi.mock("@/features/hotel-bookings/api", async (orig) => {
 import { HotelCatalog } from "@/features/hotel-bookings/HotelCatalog";
 
 describe("hotel booking cards", () => {
-  it("shows the hotel card with its from-price and books rooms with a live total", async () => {
+  it("shows prices for a hotel priced without a meal plan and books rooms with a live total", async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <HotelCatalog onBooked={() => undefined} />

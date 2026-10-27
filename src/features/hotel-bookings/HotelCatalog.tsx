@@ -396,7 +396,8 @@ function HotelBookingDialog({
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
   const n = nights(checkIn, checkOut);
-  const valid = n > 0 && n <= 60 && Boolean(meal || meals.length === 0);
+  // "" is a real meal plan (بدون تحديد), so check membership rather than truthiness
+  const valid = n > 0 && n <= 60 && (meals.length === 0 || meals.includes(meal));
   const customerForPrice = mode === "existing" ? (picked?.id ?? null) : null;
 
   const quote = useQuery({

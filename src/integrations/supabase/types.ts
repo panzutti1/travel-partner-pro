@@ -5830,6 +5830,21 @@ export type Database = {
         Args: { _note?: string; _reservation: string }
         Returns: undefined
       }
+      hotel_booking_book: {
+        Args: {
+          _check_in: string
+          _check_out: string
+          _currency: string
+          _customer?: string
+          _hotel: string
+          _meal_plan: string
+          _new_customer?: Json
+          _notes?: string
+          _rooms: Json
+          _sell_total?: number
+        }
+        Returns: Json
+      }
       hotel_booking_create: {
         Args: {
           _check_in: string

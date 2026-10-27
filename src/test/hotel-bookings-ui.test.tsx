@@ -40,8 +40,8 @@ vi.mock("@/features/hotel-bookings/api", async (orig) => {
     quoteHotel: async () => ({
       nights: 2,
       sell: {
-        DBL: { total: 2000, avg: 1000, complete: true, nights: [] },
-        TBL: { total: 3000, avg: 1500, complete: true, nights: [] },
+        DBL: { total: 2000, avg: 1000, min_total: 1800, complete: true, nights: [] },
+        TBL: { total: 3000, avg: 1500, min_total: 2600, complete: true, nights: [] },
         _child: { total: null, complete: false },
         _seasons: [],
         _scopes: [],
@@ -82,5 +82,17 @@ describe("hotel booking cards", () => {
     expect((await screen.findAllByText(/7,000/)).length).toBeGreaterThan(0);
     expect(screen.getByText("3 غرفة · 2 ليالٍ")).toBeTruthy();
     expect(screen.getAllByPlaceholderText(/مستلم دبل/).length).toBe(2);
+    // agreed price: minimum 2×1800 + 2600 = 6200
+    expect(screen.getByText("الحد الأدنى للبيع")).toBeTruthy();
+    expect(screen.getAllByText(/6,200/).length).toBeGreaterThan(0);
+    const price = screen.getByLabelText(/السعر المتفق عليه/) as HTMLInputElement;
+    const book = screen.getByRole("button", { name: "احجز — انتظار التأكيد" }) as HTMLButtonElement;
+    fireEvent.change(price, { target: { value: "6000" } });
+    expect(await screen.findByText(/لا يمكن الحجز/)).toBeTruthy();
+    expect(book.disabled).toBe(true);
+    fireEvent.change(price, { target: { value: "6500" } });
+    expect(await screen.findByText(/خصم/)).toBeTruthy();
+    expect(book.disabled).toBe(false);
+    expect(screen.getAllByText(/6,500/).length).toBeGreaterThan(0);
   });
 });

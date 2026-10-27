@@ -20,6 +20,7 @@ SQL editor; the "error" message is the report.
 - `hotels_identity_docs.sql` — hotel tax number / commercial registration required and unique (Arabic digits normalised), duplicate check, documents required before cost prices, contracting adds room types (13 checks).
 - `payout_accounts.sql` — supplier/hotel payout accounts: several per supplier, one default per currency, required details per kind, audit, finance read-only, hidden from sales (5 checks).
 - `hotel_bookings.sql` — hotel booking pipeline: cards/from-price, booking with a new customer, payments by the booking team (cashbox receiver / transfer number), names + payment before the hotel, hotel confirmation, collect vs confirmed, room changes at the agreed price, check-in lock, overpaid refund by finance, viewer denied (33 checks).
+- `hotel_bookings_price.sql` — price agreed with the customer: below the minimum sell total refused, between minimum and list accepted, above list accepted, room changes keep the agreed per-room price, old entry point closed (6 checks).
 - `documents_changes.sql` — (legacy) invoices and credit notes, date changes after approval (repricing,
   reconfirmation, ledger adjustments), hotel invoices with variance approval (27 checks).
 

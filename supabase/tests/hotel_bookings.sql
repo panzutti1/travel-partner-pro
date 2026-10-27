@@ -56,7 +56,7 @@ BEGIN
   SELECT * INTO c FROM public.hotel_booking_catalog() WHERE id = current_setting('t.x')::uuid;
   PERFORM pg_temp.ok('01 card shows from-price 1000 EGP, phone, 2 room types', c.from_price = 1000 AND c.from_currency = 'EGP'
           AND c.phone = '0653000000' AND jsonb_array_length(c.room_types) = 2, c.from_price || ' ' || c.room_types::text);
-  res := public.hotel_booking_create(current_setting('t.x')::uuid, t + 3, t + 5, 'BB', 'EGP',
+  res := public.hotel_booking_book(current_setting('t.x')::uuid, t + 3, t + 5, 'BB', 'EGP',
            jsonb_build_array(pg_temp.room('t.dbl', 2, ARRAY['أحمد علي']), pg_temp.room('t.tbl', 1)),
            NULL, '{"name":"HB عميل جديد","kind":"individual","phone":"0100 123 4567"}', 'حجز تجريبي');
   PERFORM set_config('t.a', res->>'id', true);
@@ -70,7 +70,7 @@ BEGIN
   PERFORM pg_temp.ok('03 new customer is an individual with a primary phone',
     EXISTS (SELECT 1 FROM public.parties p JOIN public.party_categories k ON k.id = p.category_id JOIN public.party_contacts ct ON ct.party_id = p.id
             WHERE p.id = (res->>'customer_id')::uuid AND p.is_customer AND k.code_prefix = 'IND' AND ct.phone = '0100 123 4567'));
-  e := pg_temp.err(format($q$SELECT public.hotel_booking_create(%L, %L, %L, 'BB', 'EGP', %L, NULL, '{"name":"آخر","kind":"company","phone":"01001234567"}')$q$,
+  e := pg_temp.err(format($q$SELECT public.hotel_booking_book(%L, %L, %L, 'BB', 'EGP', %L, NULL, '{"name":"آخر","kind":"company","phone":"01001234567"}')$q$,
          current_setting('t.x'), t + 3, t + 4, jsonb_build_array(pg_temp.room('t.dbl', 1))));
   PERFORM pg_temp.ok('04 a second new customer with the same phone is refused', e LIKE '%نفس رقم التليفون%', e);
   e := pg_temp.err(format('SELECT public.hotel_booking_send_to_hotel(%L)', current_setting('t.a')));
@@ -136,7 +136,7 @@ END $$;
 -- ---------------- booking B: arrives today; reduced after full payment → refund after check-in
 DO $$ DECLARE res jsonb; e text; t date := ops_private.hb_today();
 BEGIN
-  res := public.hotel_booking_create(current_setting('t.x')::uuid, t, t + 1, 'BB', 'EGP',
+  res := public.hotel_booking_book(current_setting('t.x')::uuid, t, t + 1, 'BB', 'EGP',
            jsonb_build_array(pg_temp.room('t.dbl', 2, ARRAY['ضيف 1','ضيف 2'])), current_setting('t.c')::uuid, NULL, '');
   PERFORM set_config('t.b', res->>'id', true);
   PERFORM public.hotel_booking_record_payment(gen_random_uuid(), (res->>'id')::uuid, 2000, current_setting('t.bank')::uuid,
@@ -163,7 +163,7 @@ DO $$ DECLARE e text;
 BEGIN
   e := pg_temp.err('SELECT count(*) FROM public.hotel_booking_board('''')');
   PERFORM pg_temp.ok('26 viewer cannot open the booking board', e IS NOT NULL, e);
-  e := pg_temp.err(format('SELECT public.hotel_booking_create(%L, current_date, current_date + 1, %L, %L, %L)',
+  e := pg_temp.err(format('SELECT public.hotel_booking_book(%L, current_date, current_date + 1, %L, %L, %L)',
          current_setting('t.x'), 'BB', 'EGP', jsonb_build_array(pg_temp.room('t.dbl', 1))));
   PERFORM pg_temp.ok('27 viewer cannot book', e IS NOT NULL, e);
 END $$;
@@ -196,7 +196,7 @@ END $$;
 SELECT set_config('request.jwt.claim.sub','b1111111-1111-4111-8111-111111111111',true);
 DO $$ DECLARE res jsonb; t date := ops_private.hb_today();
 BEGIN
-  res := public.hotel_booking_create(current_setting('t.x')::uuid, t + 10, t + 11, 'BB', 'EGP',
+  res := public.hotel_booking_book(current_setting('t.x')::uuid, t + 10, t + 11, 'BB', 'EGP',
            jsonb_build_array(pg_temp.room('t.dbl', 1)), current_setting('t.c')::uuid, NULL, '');
   PERFORM public.hotel_booking_cancel((res->>'id')::uuid, 'العميل اعتذر');
   PERFORM pg_temp.ok('32 unpaid awaiting booking cancelled', pg_temp.sec(res->>'id') = 'cancelled'

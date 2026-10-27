@@ -419,12 +419,21 @@ function HotelBookingDialog({
       complete: Boolean(s?.complete && s.total !== null),
       total: s?.complete ? (s.total ?? null) : null,
       avg: s?.complete ? (s.avg ?? null) : null,
+      // minimum sell total for one room for the whole stay (finance's minimum; list price if none)
+      min: s?.complete ? (s.min_total ?? s.total ?? null) : null,
       available: av?.tracked ? av.available : null,
       stopSale: Boolean(av?.stop_sale),
     };
   });
   const total = bookingTotal(rows.map((r) => ({ qty: r.line.qty, unitTotal: r.total })));
   const roomCount = rows.reduce((s, r) => s + r.line.qty, 0);
+  const minTotal = bookingTotal(rows.map((r) => ({ qty: r.line.qty, unitTotal: r.min })));
+  // price agreed with the customer; empty = list price
+  const [sold, setSold] = useState("");
+  const typed = sold.trim() !== "" ? Number(sold) : null;
+  const finalTotal =
+    typed !== null && Number.isFinite(typed) ? Math.round(typed * 100) / 100 : total;
+  const belowMin = roomCount > 0 && finalTotal < minTotal;
 
   const setQty = (id: string, qty: number) =>
     setLines((s) => {
@@ -446,6 +455,9 @@ function HotelBookingDialog({
       if (roomCount === 0) throw new Error("اختر عدد الغرف المطلوبة");
       if (rows.some((r) => r.line.qty > 0 && !r.complete))
         throw new Error("نوع غرفة مختار بدون سعر لكل الليالي");
+      if (typed !== null && !(typed > 0)) throw new Error("اكتب سعر البيع للعميل");
+      if (belowMin)
+        throw new Error(`سعر البيع أقل من الحد الأدنى للبيع (${formatMoney(minTotal, currency)})`);
       if (mode === "existing" && !picked) throw new Error("اختر العميل أو أضف عميلًا جديدًا");
       if (mode === "new") {
         if (nc.name.trim().length < 2) throw new Error("اكتب اسم العميل");
@@ -468,6 +480,7 @@ function HotelBookingDialog({
         newCustomer:
           mode === "new" ? { name: nc.name.trim(), kind: nc.kind, phone: nc.phone.trim() } : null,
         notes: notes.trim(),
+        sellTotal: finalTotal === total ? null : finalTotal,
       });
     },
     onSuccess: (r) => {
@@ -635,6 +648,11 @@ function HotelBookingDialog({
                             <p className="text-xs text-muted-foreground tabular-nums">
                               {formatMoney(r.avg, currency)} / ليلة
                             </p>
+                            {r.min !== null && r.total !== null && r.min < r.total && (
+                              <p className="text-xs text-[oklch(0.5_0.12_65)] tabular-nums">
+                                حد أدنى {formatMoney(r.min, currency)}
+                              </p>
+                            )}
                           </>
                         ) : (
                           <p className="text-xs text-bad">بدون سعر لكل الليالي</p>
@@ -767,6 +785,54 @@ function HotelBookingDialog({
             )}
           </section>
 
+          {roomCount > 0 && (
+            <section className="rounded-lg border p-4">
+              <h3 className="mb-3 font-semibold">سعر البيع للعميل</h3>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-md bg-muted/60 px-3 py-2">
+                  <p className="text-xs text-muted-foreground">سعر القائمة</p>
+                  <p className="font-semibold tabular-nums">{formatMoney(total, currency)}</p>
+                </div>
+                <div className="rounded-md bg-warn/10 px-3 py-2">
+                  <p className="text-xs text-muted-foreground">الحد الأدنى للبيع</p>
+                  <p className="font-semibold tabular-nums">{formatMoney(minTotal, currency)}</p>
+                </div>
+                <TextField
+                  label={`السعر المتفق عليه (${currency}) — إجمالي الحجز`}
+                  aria-label="السعر المتفق عليه"
+                  type="number"
+                  dir="ltr"
+                  min={minTotal}
+                  step="0.01"
+                  value={sold}
+                  placeholder={String(total)}
+                  onChange={(e) => setSold(e.target.value)}
+                  hint="اتركه فارغًا للبيع بسعر القائمة"
+                />
+              </div>
+              {belowMin && (
+                <p className="mt-2 rounded-md bg-bad/10 p-2 text-sm text-bad">
+                  السعر أقل من الحد الأدنى للبيع ({formatMoney(minTotal, currency)})؛ لا يمكن الحجز
+                  به.
+                </p>
+              )}
+              {typed !== null && !belowMin && finalTotal !== total && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {finalTotal < total
+                    ? `خصم ${formatMoney(total - finalTotal, currency)} من سعر القائمة.`
+                    : `أعلى من سعر القائمة بـ ${formatMoney(finalTotal - total, currency)}.`}{" "}
+                  <button
+                    type="button"
+                    className="text-primary hover:underline"
+                    onClick={() => setSold("")}
+                  >
+                    رجوع لسعر القائمة
+                  </button>
+                </p>
+              )}
+            </section>
+          )}
+
           <TextAreaField
             label="ملاحظات (اختياري)"
             value={notes}
@@ -782,7 +848,7 @@ function HotelBookingDialog({
                 <CalendarRange className="size-3.5" />
                 {roomCount} غرفة · {n > 0 ? n : 0} ليالٍ
               </p>
-              <p className="text-2xl font-bold tabular-nums">{formatMoney(total, currency)}</p>
+              <p className="text-2xl font-bold tabular-nums">{formatMoney(finalTotal, currency)}</p>
             </div>
             <div className="flex gap-2">
               <Button type="button" variant="outline" onClick={onClose} disabled={create.isPending}>
@@ -790,7 +856,7 @@ function HotelBookingDialog({
               </Button>
               <Button
                 type="submit"
-                disabled={create.isPending || roomCount === 0}
+                disabled={create.isPending || roomCount === 0 || belowMin}
                 className="min-w-44"
               >
                 {create.isPending ? "جارٍ الحجز…" : "احجز — انتظار التأكيد"}

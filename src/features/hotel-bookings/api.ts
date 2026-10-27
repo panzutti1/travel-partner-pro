@@ -100,8 +100,10 @@ export async function createBooking(args: {
   customer: string | null;
   newCustomer: NewCustomer | null;
   notes: string;
+  /** price agreed with the customer for the whole stay; null = list price */
+  sellTotal: number | null;
 }): Promise<{ id: string; ref: string }> {
-  const r = await supabase.rpc("hotel_booking_create", {
+  const r = await supabase.rpc("hotel_booking_book", {
     _hotel: args.hotel,
     _check_in: args.checkIn,
     _check_out: args.checkOut,
@@ -111,6 +113,7 @@ export async function createBooking(args: {
     _customer: nullable(args.customer),
     _new_customer: nullable(args.newCustomer as unknown as Json),
     _notes: args.notes,
+    _sell_total: nullable(args.sellTotal),
   });
   if (r.error) fail(r.error, "تعذر إنشاء الحجز.");
   return r.data as unknown as { id: string; ref: string };

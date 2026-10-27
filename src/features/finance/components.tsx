@@ -14,6 +14,7 @@ import { FormError, TextAreaField, useDebounced } from "@/features/master-data/c
 import { ActionDialog, Badge, NumberField } from "@/features/operations/components";
 import { dateAr, dateTimeAr, formatMoney } from "@/features/operations/model";
 import { opsKeys } from "@/features/operations/api";
+import { PayoutAccountsHint } from "@/features/hotels/PayoutAccounts";
 import {
   accountTransfer,
   activeAccountsQuery,
@@ -588,6 +589,9 @@ export function NewDocumentDialog({
           }}
           label={partyKind === "customer" ? "العميل" : "المورد"}
         />
+      )}
+      {party && (kind === "supplier_payment" || kind === "payment_request") && (
+        <PayoutAccountsHint partyId={party.id} currency={currency} />
       )}
       {kind === "direct_payment" && (
         <PartyPicker

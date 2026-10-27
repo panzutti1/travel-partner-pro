@@ -14,6 +14,8 @@ import { SectionCard } from "@/features/operations/components";
 import { AccommodationDialog, RoomTypesPanel } from "@/features/hotels/HotelForms";
 import { HotelSeasons } from "@/features/hotels/HotelSeasons";
 import { HotelDocumentsPanel, MissingDocumentsBanner } from "@/features/hotels/HotelDocuments";
+import { PayoutAccountsPanel } from "@/features/hotels/PayoutAccounts";
+import { ensureHotelSupplier } from "@/features/operations/api";
 import { HotelCalendar } from "@/features/hotels/HotelCalendar";
 
 const TABS = ["info", "calendar", "details"] as const;
@@ -116,7 +118,7 @@ function HotelPage() {
         <TabsList className="mb-3 flex h-auto flex-wrap justify-start">
           <TabsTrigger value="info">{canSeeCost ? "الغرف وأسعار التكلفة" : "الغرف"}</TabsTrigger>
           {canSeeCalendar && <TabsTrigger value="calendar">التقويم والغرف المتاحة</TabsTrigger>}
-          <TabsTrigger value="details">بيانات الفندق والمستندات</TabsTrigger>
+          <TabsTrigger value="details">البيانات والحسابات والمستندات</TabsTrigger>
         </TabsList>
 
         <TabsContent value="info" className="space-y-4">
@@ -144,6 +146,18 @@ function HotelPage() {
         </TabsContent>
 
         <TabsContent value="details" className="space-y-4">
+          {(allows("finance.view") ||
+            allows("suppliers.edit") ||
+            allows("hotels.manage") ||
+            canSeeCost) && (
+            <SectionCard title="حسابات التحويل للفندق">
+              <PayoutAccountsPanel
+                partyId={h.supplier_party_id}
+                ensureParty={() => ensureHotelSupplier(h.id)}
+                defaultCurrency={h.default_currency}
+              />
+            </SectionCard>
+          )}
           {(allows("hotels.manage") || canSeeCost) && (
             <SectionCard title="مستندات الفندق">
               <HotelDocumentsPanel hotelId={h.id} />

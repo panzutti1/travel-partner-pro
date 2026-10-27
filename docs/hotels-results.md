@@ -93,6 +93,23 @@ Owner request (2026-10-26): hotels priced like Booking.com, with the booking tea
   - `hotels_identity_docs.sql` 13/13;
   - `hotels_rates.sql` 26/26, re-run with the new fixtures.
 
+## Hotel payout accounts (owner request 2026-10-27)
+- The hotel page has a «حسابات التحويل للفندق» section on the «البيانات والحسابات والمستندات» tab. It holds as many accounts as needed:
+  - kinds: bank account, InstaPay or wallet;
+  - details: holder name, bank, branch, account number, IBAN, SWIFT, wallet / phone, InstaPay address, currency, label, notes;
+  - one default account per currency;
+  - accounts are deactivated, never deleted;
+  - each detail has a copy button.
+- The accounts belong to the hotel's supplier account (`party_payout_accounts`). If that account does not exist yet, it is created automatically on the first save.
+- The same accounts appear as a reminder in the supplier payment and payment request vouchers when the supplier is chosen.
+- Permissions:
+  - edit: contracting / hotel managers (`suppliers.edit` or `hotels.manage`);
+  - read: also finance, GM and anyone with `supplier_costs.view`;
+  - sales and operations do not see them.
+- Every create and change is audited (old and new values), because changed bank details are a fraud risk.
+- Migration: `supplier_payout_accounts`.
+- Test: `supabase/tests/payout_accounts.sql`, 5/5.
+
 ## Screens
 
 **One hotel section (owner request 2026-10-27):** everything for adding and editing a hotel and its prices is in one place. Open **Hotels** and click a hotel to get `/hotel?id=`, which has three tabs:

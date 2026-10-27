@@ -410,6 +410,85 @@ export async function openHotelDocument(path: string) {
   window.open(r.data.signedUrl, "_blank", "noopener");
 }
 
+// ------------------------------------------------------------------ supplier payout accounts
+export type PayoutAccount = Tables["party_payout_accounts"]["Row"];
+export const PAYOUT_KINDS = {
+  bank: "حساب بنكي",
+  instapay: "إنستاباي",
+  wallet: "محفظة إلكترونية",
+  other: "أخرى",
+} as const;
+export type PayoutKind = keyof typeof PAYOUT_KINDS;
+export type PayoutInput = {
+  kind: PayoutKind;
+  label: string;
+  holder_name: string;
+  bank_name: string;
+  branch: string;
+  account_number: string;
+  iban: string;
+  swift: string;
+  wallet_number: string;
+  instapay_address: string;
+  currency: string;
+  is_default: boolean;
+  is_active: boolean;
+  notes: string;
+};
+
+export function payoutAccountsQuery(partyId: string) {
+  return queryOptions({
+    queryKey: ["md", "payout-accounts", partyId] as const,
+    queryFn: async (): Promise<PayoutAccount[]> => {
+      const r = await supabase
+        .from("party_payout_accounts")
+        .select("*")
+        .eq("party_id", partyId)
+        .order("is_active", { ascending: false })
+        .order("is_default", { ascending: false })
+        .order("created_at");
+      if (r.error) fail(r.error, "تعذر تحميل حسابات التحويل.");
+      return r.data;
+    },
+  });
+}
+
+export async function savePayoutAccount(partyId: string, v: PayoutInput, id?: string) {
+  const values = { ...v, is_default: v.is_active && v.is_default };
+  const r = id
+    ? await supabase
+        .from("party_payout_accounts")
+        .update(values)
+        .eq("id", id)
+        .select("id")
+        .maybeSingle()
+    : await supabase
+        .from("party_payout_accounts")
+        .insert({ ...values, party_id: partyId })
+        .select("id")
+        .maybeSingle();
+  if (r.error) fail(r.error, "تعذر حفظ حساب التحويل.");
+  if (!r.data) throw new Error("ليس لديك صلاحية تعديل حسابات التحويل.");
+}
+
+/** One line summary, e.g. "البنك الأهلي · 100200300 · IBAN EG38…". */
+export function payoutSummary(a: PayoutAccount): string {
+  const parts: string[] = [];
+  if (a.kind === "bank") {
+    parts.push(a.bank_name + (a.branch ? ` (${a.branch})` : ""));
+    if (a.account_number) parts.push(`رقم ${a.account_number}`);
+    if (a.iban) parts.push(`IBAN ${a.iban}`);
+    if (a.swift) parts.push(`SWIFT ${a.swift}`);
+  } else if (a.kind === "instapay") {
+    parts.push(`إنستاباي ${a.instapay_address || a.wallet_number}`);
+  } else if (a.kind === "wallet") {
+    parts.push(`محفظة ${a.wallet_number}${a.bank_name ? ` (${a.bank_name})` : ""}`);
+  } else {
+    if (a.account_number) parts.push(a.account_number);
+  }
+  return parts.filter(Boolean).join(" · ");
+}
+
 export async function createRoomType(v: { code: string; name_ar: string; base_occupancy: number }) {
   const r = await supabase
     .from("room_types")

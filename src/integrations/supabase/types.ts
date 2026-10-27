@@ -2816,6 +2816,104 @@ export type Database = {
           },
         ]
       }
+      party_payout_accounts: {
+        Row: {
+          account_number: string
+          bank_name: string
+          branch: string
+          created_at: string
+          created_by: string | null
+          currency: string
+          holder_name: string
+          iban: string
+          id: string
+          instapay_address: string
+          is_active: boolean
+          is_default: boolean
+          kind: string
+          label: string
+          notes: string
+          party_id: string
+          swift: string
+          updated_at: string
+          updated_by: string | null
+          wallet_number: string
+        }
+        Insert: {
+          account_number?: string
+          bank_name?: string
+          branch?: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          holder_name: string
+          iban?: string
+          id?: string
+          instapay_address?: string
+          is_active?: boolean
+          is_default?: boolean
+          kind: string
+          label?: string
+          notes?: string
+          party_id: string
+          swift?: string
+          updated_at?: string
+          updated_by?: string | null
+          wallet_number?: string
+        }
+        Update: {
+          account_number?: string
+          bank_name?: string
+          branch?: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          holder_name?: string
+          iban?: string
+          id?: string
+          instapay_address?: string
+          is_active?: boolean
+          is_default?: boolean
+          kind?: string
+          label?: string
+          notes?: string
+          party_id?: string
+          swift?: string
+          updated_at?: string
+          updated_by?: string | null
+          wallet_number?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "party_payout_accounts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "party_payout_accounts_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "party_payout_accounts_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "party_payout_accounts_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payment_methods: {
         Row: {
           code: string

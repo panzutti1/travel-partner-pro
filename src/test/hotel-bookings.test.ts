@@ -73,3 +73,34 @@ describe("hotel booking helpers", () => {
     expect(c.done).toBe(0);
   });
 });
+
+import {
+  kindWords,
+  sectionLabel,
+  serviceLine,
+  serviceSummary,
+} from "@/features/hotel-bookings/model";
+
+describe("service bookings wording", () => {
+  it("speaks of the supplier and «تنفيذ الخدمة» for services, the hotel for stays", () => {
+    expect(kindWords("service").doneStep).toBe("تنفيذ الخدمة");
+    expect(kindWords("hotel").doneStep).toBe("تسكين");
+    expect(sectionLabel("hotel", "service")).toBe("تأكيد من المورد");
+    expect(sectionLabel("checkin", "service")).toBe("تنفيذ الخدمة");
+  });
+
+  it("summarises what a supplier offers and what was booked", () => {
+    const base = { title: "", countries: [], route_from: "", route_to: "" };
+    expect(serviceLine({ ...base, kind: "visa", countries: ["السعودية", "تركيا"] })).toBe(
+      "السعودية، تركيا",
+    );
+    expect(
+      serviceLine({ ...base, kind: "transport", route_from: "القاهرة", route_to: "الغردقة" }),
+    ).toBe("القاهرة ← الغردقة");
+    expect(serviceLine({ ...base, kind: "flight", title: "داخلي" })).toBe("داخلي");
+    expect(serviceSummary("transport", { from: "القاهرة", to: "الغردقة", time: "08:00" })).toBe(
+      "القاهرة ← الغردقة · 08:00",
+    );
+    expect(serviceSummary("visa", { country: "تركيا" })).toBe("تركيا");
+  });
+});

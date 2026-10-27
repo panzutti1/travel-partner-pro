@@ -12,7 +12,7 @@ import {
   sectionCounts,
   useBoard,
 } from "@/features/hotel-bookings/Pipeline";
-import { SECTIONS, SECTION_ORDER, type SectionKey } from "@/features/hotel-bookings/model";
+import { SECTION_ORDER, sectionLabel, type SectionKey } from "@/features/hotel-bookings/model";
 
 type Tab = "hotels" | SectionKey;
 type SearchParams = { tab?: Tab; open?: string };
@@ -47,7 +47,7 @@ function HotelBookingsPage() {
   const canSee = canManage || allows("receipts.create") || allows("finance.view");
   const tab: Tab = params.tab ?? (canManage ? "hotels" : "refund");
   const [search, setSearch] = useState("");
-  const board = useBoard("", canSee);
+  const board = useBoard("hotel", "", canSee);
   const counts = sectionCounts(board.data);
   if (!canSee) return <NoAccess what="حجز الفنادق" />;
   const go = (next: { tab?: Tab | undefined; open?: string | undefined }) =>
@@ -88,7 +88,7 @@ function HotelBookingsPage() {
               )}
             >
               {t === "hotels" && <Hotel className="size-4" />}
-              {t === "hotels" ? "الفنادق" : SECTIONS[t].label}
+              {t === "hotels" ? "الفنادق" : sectionLabel(t, "hotel")}
               {count !== null && count > 0 && (
                 <span
                   className={cn(
@@ -112,6 +112,7 @@ function HotelBookingsPage() {
         <HotelCatalog onBooked={(id) => go({ tab: "awaiting", open: id })} />
       ) : (
         <PipelineList
+          kind="hotel"
           tab={tab}
           search={search}
           onSearch={setSearch}

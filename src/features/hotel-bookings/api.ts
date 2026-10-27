@@ -8,7 +8,8 @@ import type { StayQuote } from "@/features/operations/api";
 
 type Fns = Database["public"]["Functions"];
 export type CatalogHotel = Fns["hotel_booking_catalog"]["Returns"][number];
-export type BoardRow = Fns["hotel_booking_board"]["Returns"][number];
+export type BoardRow = Fns["booking_board"]["Returns"][number];
+export type BookingKind = "hotel" | "service";
 export type PaymentAccount = Fns["hotel_booking_accounts"]["Returns"][number];
 export type CatalogRoomType = { id: string; code: string; name: string; occupancy: number };
 export type CatalogOffer = { meal_plan: string; currency: string };
@@ -102,7 +103,7 @@ export async function createBooking(args: {
   notes: string;
   /** price agreed with the customer for the whole stay; null = list price */
   sellTotal: number | null;
-}): Promise<{ id: string; ref: string }> {
+}): Promise<{ id: string; ref: string; auto_sent: boolean }> {
   const r = await supabase.rpc("hotel_booking_book", {
     _hotel: args.hotel,
     _check_in: args.checkIn,
@@ -116,14 +117,14 @@ export async function createBooking(args: {
     _sell_total: nullable(args.sellTotal),
   });
   if (r.error) fail(r.error, "تعذر إنشاء الحجز.");
-  return r.data as unknown as { id: string; ref: string };
+  return r.data as unknown as { id: string; ref: string; auto_sent: boolean };
 }
 
-export function boardQuery(q: string) {
+export function boardQuery(kind: BookingKind, q: string) {
   return queryOptions({
-    queryKey: hbKeys.board(q),
+    queryKey: [...hbKeys.board(q), kind] as const,
     queryFn: async () => {
-      const r = await supabase.rpc("hotel_booking_board", { _q: q });
+      const r = await supabase.rpc("booking_board", { _kind: kind, _q: q });
       if (r.error) fail(r.error, "تعذر تحميل الحجوزات.");
       return r.data ?? [];
     },
@@ -157,6 +158,8 @@ export type DetailPayment = {
   check: "pending" | "confirmed" | "rejected" | null;
   checked_by: string | null;
   checked_at: string | null;
+  /** allocated automatically from the customer's balance */
+  from_balance: boolean;
 };
 export type RejectedTransfer = {
   ref: string;
@@ -176,14 +179,47 @@ export type DetailEvent = {
   at: string;
   by: string | null;
 };
+export type CreditStatus = {
+  mode: "cash" | "credit";
+  currency: string;
+  limit: number;
+  balance: number;
+  pending_deposits: number;
+  used: number;
+  headroom: number;
+};
+export type ServiceInfo = {
+  kind: ServiceKind;
+  title: string;
+  date: string;
+  details: Record<string, string>;
+  persons: number;
+  guest_names: string[];
+  sell: number;
+  cost: number | null;
+  supplier: { id: string; name: string; phone: string | null };
+};
+export type ServiceKind = "flight" | "hajj" | "umrah" | "visa" | "transport" | "other";
 export type BookingDetail = {
   reservation_id: string;
+  kind: BookingKind;
   ref: string;
   stage: "awaiting" | "hotel_confirmation" | "confirmed" | "checked_in" | "cancelled";
   notes: string;
   created_at: string;
   created_by_name: string | null;
-  customer: { id: string; name: string; code: string; phone: string | null };
+  customer: {
+    id: string;
+    name: string;
+    code: string;
+    phone: string | null;
+    mode: "cash" | "credit";
+  };
+  credit: CreditStatus;
+  credit_approved_at: string | null;
+  /** why an awaiting booking cannot go to the hotel/supplier yet (credit customers: over the limit) */
+  payment_block: string | null;
+  service: ServiceInfo | null;
   hotel: { id: string; name: string; phone: string; address: string; cover_path: string };
   check_in: string;
   check_out: string;
@@ -348,17 +384,199 @@ export async function verifyTransfer(doc: string, received: boolean, note: strin
   if (r.error) fail(r.error, "تعذر حفظ المراجعة.");
 }
 
-export type BookingFlags = Record<string, { pending: number; rejected: number }>;
-export const flagsQuery = queryOptions({
-  queryKey: ["hb", "flags"] as const,
-  queryFn: async (): Promise<BookingFlags> => {
-    const r = await supabase.rpc("hotel_booking_flags");
-    if (r.error) fail(r.error, "تعذر تحميل حالة التحويلات.");
-    return Object.fromEntries(
-      (r.data ?? []).map((f) => [
-        f.reservation_id,
-        { pending: f.pending_transfers, rejected: f.rejected_transfers },
-      ]),
-    );
-  },
-});
+// ------------------------------------------------------------------ customer credit (رصيد / حد ائتماني)
+export type CustomerAccount = Fns["customer_accounts"]["Returns"][number];
+
+export function customerAccountsQuery(q: string, party: string | null = null) {
+  return queryOptions({
+    queryKey: ["hb", "customer-accounts", q, party ?? ""] as const,
+    queryFn: async () => {
+      const r = await supabase.rpc("customer_accounts", { _q: q, _party: nullable(party) });
+      if (r.error) fail(r.error, "تعذر تحميل أرصدة العملاء.");
+      return r.data ?? [];
+    },
+    placeholderData: (prev) => prev,
+  });
+}
+
+export async function setCustomerCredit(
+  party: string,
+  mode: "cash" | "credit",
+  limit: number | null,
+) {
+  const r = await supabase.rpc("customer_set_credit", {
+    _party: party,
+    _mode: mode,
+    _limit: nullable(limit),
+  });
+  if (r.error) fail(r.error, "تعذر حفظ نوع التعامل.");
+}
+
+export async function customerDeposit(args: {
+  key: string;
+  party: string;
+  amount: number;
+  account: string;
+  method: string;
+  transferRef: string;
+  receiver: string;
+  date: string;
+  notes: string;
+}) {
+  const r = await supabase.rpc("customer_deposit", {
+    _key: args.key,
+    _party: args.party,
+    _amount: args.amount,
+    _account: args.account,
+    _method: args.method,
+    _transfer_ref: args.transferRef,
+    _receiver: args.receiver,
+    _doc_date: args.date,
+    _notes: args.notes,
+  });
+  if (r.error) fail(r.error, "تعذر شحن الرصيد.");
+  return r.data as unknown as { id: string; ref: string };
+}
+
+export async function partyNetting(
+  key: string,
+  party: string,
+  currency: string,
+  amount: number,
+  note: string,
+) {
+  const r = await supabase.rpc("party_netting", {
+    _key: key,
+    _party: party,
+    _currency: currency,
+    _amount: amount,
+    _note: note,
+  });
+  if (r.error) fail(r.error, "تعذر تنفيذ المقاصة.");
+  return r.data as unknown as { id: string; ref: string; supplier_payment: string };
+}
+
+export async function creditApprove(id: string, note: string) {
+  const r = await supabase.rpc("hotel_booking_credit_approve", { _reservation: id, _note: note });
+  if (r.error) fail(r.error, "تعذر حفظ الموافقة.");
+  return r.data as unknown as { auto_sent: boolean };
+}
+
+// ------------------------------------------------------------------ service suppliers + «حجوزات أخرى»
+export type ServiceSupplier = Fns["service_suppliers"]["Returns"][number];
+export type SupplierService = {
+  id?: string;
+  kind: ServiceKind;
+  title: string;
+  countries: string[];
+  route_from: string;
+  route_to: string;
+  notes: string;
+  is_active: boolean;
+};
+export const servicesOf = (s: ServiceSupplier) =>
+  (s.services ?? []) as unknown as SupplierService[];
+
+export function serviceSuppliersQuery(f: {
+  kind: ServiceKind | null;
+  q: string;
+  country: string;
+  from: string;
+  to: string;
+}) {
+  return queryOptions({
+    queryKey: ["hb", "service-suppliers", f.kind ?? "", f.q, f.country, f.from, f.to] as const,
+    queryFn: async () => {
+      const r = await supabase.rpc("service_suppliers", {
+        _kind: nullable(f.kind),
+        _q: f.q,
+        _country: f.country,
+        _from: f.from,
+        _to: f.to,
+      });
+      if (r.error) fail(r.error, "تعذر تحميل موردي الخدمات.");
+      return r.data ?? [];
+    },
+    placeholderData: (prev) => prev,
+  });
+}
+
+export async function saveServiceSupplier(args: {
+  party: string | null;
+  name: string;
+  phone: string;
+  email: string;
+  isCustomer: boolean;
+  services: SupplierService[];
+  /** null keeps the supplier's existing notes */
+  notes: string | null;
+}): Promise<string> {
+  const r = await supabase.rpc("service_supplier_save", {
+    _party: nullable(args.party),
+    _name: args.name,
+    _phone: args.phone,
+    _email: args.email,
+    _is_customer: args.isCustomer,
+    _services: args.services as unknown as Json,
+    _notes: nullable(args.notes),
+  });
+  if (r.error) fail(r.error, "تعذر حفظ المورد.");
+  return r.data as unknown as string;
+}
+
+export async function createServiceBooking(args: {
+  supplier: string;
+  kind: ServiceKind;
+  title: string;
+  date: string;
+  details: Record<string, string>;
+  persons: number;
+  guestNames: string[];
+  currency: string;
+  cost: number;
+  sell: number;
+  customer: string | null;
+  newCustomer: NewCustomer | null;
+  notes: string;
+}): Promise<{ id: string; ref: string; auto_sent: boolean }> {
+  const r = await supabase.rpc("service_booking_create", {
+    _supplier: args.supplier,
+    _kind: args.kind,
+    _title: args.title,
+    _service_date: args.date,
+    _details: args.details as unknown as Json,
+    _persons: args.persons,
+    _guest_names: args.guestNames as unknown as Json,
+    _currency: args.currency,
+    _cost: args.cost,
+    _sell: args.sell,
+    _customer: nullable(args.customer),
+    _new_customer: nullable(args.newCustomer as unknown as Json),
+    _notes: args.notes,
+  });
+  if (r.error) fail(r.error, "تعذر إنشاء الحجز.");
+  return r.data as unknown as { id: string; ref: string; auto_sent: boolean };
+}
+
+export async function updateServiceBooking(args: {
+  id: string;
+  date: string;
+  details: Record<string, string>;
+  persons: number;
+  guestNames: string[];
+  cost: number;
+  sell: number;
+  reason: string;
+}) {
+  const r = await supabase.rpc("service_booking_update", {
+    _reservation: args.id,
+    _service_date: args.date,
+    _details: args.details as unknown as Json,
+    _persons: args.persons,
+    _guest_names: args.guestNames as unknown as Json,
+    _cost: args.cost,
+    _sell: args.sell,
+    _reason: args.reason,
+  });
+  if (r.error) fail(r.error, "تعذر حفظ التعديل.");
+}

@@ -12,6 +12,7 @@ import {
   Phone,
   Search,
   User,
+  Wallet,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -186,17 +187,29 @@ function TransferCard({ t }: { t: TransferCheck }) {
 
       <div className="grid gap-1 rounded-lg bg-muted/40 p-3 text-sm">
         <p className="flex flex-wrap items-center gap-x-2">
-          <Hotel className="size-3.5 text-muted-foreground" />
-          <span className="font-medium">{t.hotel_name ?? "—"}</span>
-          <span className="text-muted-foreground">·</span>
-          <Link
-            to="/hotel-bookings"
-            search={{ open: t.reservation_id }}
-            dir="ltr"
-            className="text-primary hover:underline"
-          >
-            {t.booking_ref}
-          </Link>
+          {t.reservation_id ? (
+            <>
+              <Hotel className="size-3.5 text-muted-foreground" />
+              <span className="font-medium">{t.hotel_name ?? "—"}</span>
+              <span className="text-muted-foreground">·</span>
+              <Link
+                to={
+                  t.check_in && t.check_in === t.check_out ? "/service-bookings" : "/hotel-bookings"
+                }
+                search={{ open: t.reservation_id }}
+                dir="ltr"
+                className="text-primary hover:underline"
+              >
+                {t.booking_ref}
+              </Link>
+            </>
+          ) : (
+            <>
+              <Wallet className="size-3.5 text-muted-foreground" />
+              <span className="font-medium">شحن رصيد للعميل</span>
+              <span className="text-xs text-muted-foreground">(يُضاف للرصيد بعد التأكيد)</span>
+            </>
+          )}
         </p>
         <p className="flex flex-wrap items-center gap-x-2">
           <User className="size-3.5 text-muted-foreground" /> {t.customer_name}
@@ -261,7 +274,10 @@ function TransferCard({ t }: { t: TransferCheck }) {
       )}
       {t.status === "pending" && (
         <p className="flex items-center gap-1 text-xs text-muted-foreground">
-          <Clock className="size-3" /> التسكين لهذا الحجز ينتظر مراجعتك.
+          <Clock className="size-3" />{" "}
+          {t.reservation_id
+            ? "تنفيذ هذا الحجز ينتظر مراجعتك."
+            : "الرصيد لا يُحتسب للعميل قبل مراجعتك."}
         </p>
       )}
 
@@ -283,7 +299,7 @@ function TransferCard({ t }: { t: TransferCheck }) {
       {dialog === "no" && (
         <ActionDialog
           title="التحويل لم يصل"
-          description={`سيُلغى ${formatMoney(t.amount, t.currency)} من ${t.account_name} ومن المدفوع على الحجز ${t.booking_ref}، ويظهر تنبيه لفريق الحجوزات بالسبب.`}
+          description={`سيُلغى ${formatMoney(t.amount, t.currency)} من ${t.account_name} ${t.reservation_id ? `ومن المدفوع على الحجز ${t.booking_ref}` : "ولن يُضاف لرصيد العميل"}، ويظهر تنبيه لفريق الحجوزات بالسبب.`}
           submitLabel="تأكيد: لم يصل"
           destructive
           needReason

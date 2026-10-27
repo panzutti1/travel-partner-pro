@@ -53,6 +53,13 @@ export const EVENT_TEXT: Record<string, string> = {
   transfer_rejected: "الحسابات: التحويل لم يصل (أُلغي المبلغ)",
   sell_agreed: "سعر البيع المتفق مع العميل",
   cancelled: "إلغاء الحجز",
+  credit_approved: "الحسابات وافقت على تجاوز الحد الائتماني",
+  sent_to_supplier: "إرسال للمورد",
+  service_done: "تأكيد تنفيذ الخدمة",
+  service_booking_created: "إنشاء حجز الخدمة",
+  service_repriced: "تعديل سعر الخدمة",
+  service_updated: "تعديل تفاصيل الخدمة",
+  extra_added: "إضافة خدمة",
 };
 
 /** Names array sized to the number of rooms (extra entries dropped, missing ones empty). */
@@ -98,4 +105,146 @@ export function arrivalText(today: string, checkIn: string): string {
   if (d === 1) return "الوصول غدًا";
   if (d > 1) return `الوصول بعد ${d} يوم`;
   return `وصل منذ ${-d} يوم`;
+}
+
+// ------------------------------------------------------------------ hotel vs service wording
+export type BookingKindWord = "hotel" | "service";
+
+/** Section label for the hotel page or the «حجوزات أخرى» page. */
+export function sectionLabel(key: SectionKey, kind: BookingKindWord): string {
+  if (kind === "service") {
+    if (key === "hotel") return "تأكيد من المورد";
+    if (key === "checkin") return "تنفيذ الخدمة";
+  }
+  return SECTIONS[key].label;
+}
+export function sectionHint(key: SectionKey, kind: BookingKindWord): string {
+  if (kind === "service") {
+    if (key === "awaiting") return "سجّل الدفع ثم أرسل للمورد (عملاء الكريديت يُرسلون تلقائيًا)";
+    if (key === "hotel") return "بانتظار رقم/مرجع تأكيد المورد";
+    if (key === "confirmed") return "مدفوع بالكامل حتى يوم الخدمة";
+    if (key === "checkin") return "يوم الخدمة: أكد أن الخدمة تمت كما اتفقنا";
+    if (key === "refund") return "بعد التنفيذ: العميل دفع أكثر من المستحق";
+    if (key === "done") return "تم تنفيذ الخدمة والحساب مسدد بالكامل — لا تعديل";
+  }
+  return SECTIONS[key].hint;
+}
+
+export function kindWords(kind: BookingKindWord) {
+  return kind === "service"
+    ? {
+        party: "المورد",
+        toParty: "للمورد",
+        confirmStage: "تأكيد من المورد",
+        confirmNo: "رقم/مرجع تأكيد المورد",
+        doneStep: "تنفيذ الخدمة",
+        doneAction: "تأكيد تنفيذ الخدمة",
+        doneDone: "تم تنفيذ الخدمة",
+        dayWord: "يوم الخدمة",
+      }
+    : {
+        party: "الفندق",
+        toParty: "للفندق",
+        confirmStage: "تأكيد من الفندق",
+        confirmNo: "رقم تأكيد الفندق",
+        doneStep: "تسكين",
+        doneAction: "تأكيد التسكين",
+        doneDone: "تم التسكين",
+        dayWord: "يوم الوصول",
+      };
+}
+
+// ------------------------------------------------------------------ services
+export const SERVICE_KINDS = {
+  flight: "طيران",
+  hajj: "حج",
+  umrah: "عمرة",
+  visa: "تأشيرات",
+  transport: "نقل",
+  other: "خدمات أخرى",
+} as const;
+export type ServiceKindKey = keyof typeof SERVICE_KINDS;
+export const SERVICE_KIND_ORDER: ServiceKindKey[] = [
+  "flight",
+  "hajj",
+  "umrah",
+  "visa",
+  "transport",
+  "other",
+];
+
+export type ServiceField = {
+  key: string;
+  label: string;
+  type?: "text" | "time" | "date";
+  ltr?: boolean;
+};
+/** Details the booking agent fills for each kind of service (stored as booking details). */
+export const SERVICE_FIELDS: Record<ServiceKindKey, ServiceField[]> = {
+  flight: [
+    { key: "from", label: "من (مطار/مدينة)" },
+    { key: "to", label: "إلى" },
+    { key: "airline", label: "شركة الطيران" },
+    { key: "flight_no", label: "رقم الرحلة", ltr: true },
+    { key: "time", label: "ساعة الإقلاع", type: "time", ltr: true },
+    { key: "return_date", label: "تاريخ العودة (إن وجد)", type: "date", ltr: true },
+    { key: "class", label: "الدرجة" },
+  ],
+  hajj: [
+    { key: "program", label: "البرنامج" },
+    { key: "return_date", label: "تاريخ العودة", type: "date", ltr: true },
+    { key: "makkah_hotel", label: "فندق مكة" },
+    { key: "madinah_hotel", label: "فندق المدينة" },
+    { key: "room", label: "نوع الغرفة" },
+  ],
+  umrah: [
+    { key: "program", label: "البرنامج" },
+    { key: "return_date", label: "تاريخ العودة", type: "date", ltr: true },
+    { key: "makkah_hotel", label: "فندق مكة" },
+    { key: "madinah_hotel", label: "فندق المدينة" },
+    { key: "room", label: "نوع الغرفة" },
+  ],
+  visa: [
+    { key: "country", label: "الدولة" },
+    { key: "visa_type", label: "نوع التأشيرة" },
+    { key: "duration", label: "المدة" },
+    { key: "entries", label: "عدد السفرات" },
+  ],
+  transport: [
+    { key: "from", label: "من" },
+    { key: "to", label: "إلى" },
+    { key: "time", label: "الساعة", type: "time", ltr: true },
+    { key: "vehicle", label: "نوع المركبة" },
+    { key: "trip", label: "ذهاب / ذهاب وعودة" },
+  ],
+  other: [{ key: "description", label: "تفاصيل الخدمة" }],
+};
+
+/** Short line describing a service booking from its details. */
+export function serviceSummary(
+  kind: string | null | undefined,
+  d: Record<string, string> | null | undefined,
+): string {
+  const x = d ?? {};
+  if (kind === "transport" || kind === "flight")
+    return [x["from"] && x["to"] ? `${x["from"]} ← ${x["to"]}` : "", x["time"] ?? ""]
+      .filter(Boolean)
+      .join(" · ");
+  if (kind === "visa") return [x["country"], x["visa_type"]].filter(Boolean).join(" · ");
+  if (kind === "hajj" || kind === "umrah") return x["program"] ?? "";
+  return x["description"] ?? "";
+}
+
+/** What a supplier offers in one line: visa countries, a transport route, or the title. */
+export function serviceLine(s: {
+  kind: string;
+  title: string;
+  countries: readonly string[];
+  route_from: string;
+  route_to: string;
+}): string {
+  if (s.kind === "visa" && s.countries.length) return s.countries.join("، ");
+  if (s.kind === "transport" && (s.route_from || s.route_to))
+    return `${s.route_from} ← ${s.route_to}`;
+  return s.title;
 }

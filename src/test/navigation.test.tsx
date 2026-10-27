@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import {
   RouterProvider,
   createMemoryHistory,
@@ -58,6 +58,23 @@ describe("sidebar grouped by department", () => {
     const fin = await renderShell("/workspace", ["workspace.view", "receipts.create"]);
     expect(fin.getByText("تحصيل ومردودات الفنادق")).toBeTruthy();
     expect(fin.queryByText("تأكيد التحويلات")).toBeNull();
+  });
+
+  it("shows other bookings and customer balances to the booking team, service suppliers to contracting", async () => {
+    const team = await renderShell("/service-bookings", [
+      "workspace.view",
+      "hotel_bookings.manage",
+    ]);
+    expect(team.getByText("حجوزات أخرى").closest("a")?.getAttribute("aria-current")).toBe("page");
+    expect(team.getByText("أرصدة العملاء")).toBeTruthy();
+    expect(team.queryByText("موردو الخدمات")).toBeNull();
+    cleanup();
+    const contracting = await renderShell("/workspace", ["workspace.view", "suppliers.view"]);
+    expect(contracting.getByText("موردو الخدمات")).toBeTruthy();
+    cleanup();
+    const fin = await renderShell("/workspace", ["workspace.view", "receipts.create"]);
+    expect(fin.getByText("أرصدة العملاء والائتمان")).toBeTruthy();
+    expect(fin.getByText("تحصيل الحجوزات الأخرى")).toBeTruthy();
   });
 
   it("shows transfer verification to finance reviewers", async () => {

@@ -25,6 +25,7 @@ import { ErrorBox, Field, Loading, SelectField, TextField } from "@/components/a
 import { governoratesQuery, destinationsQuery } from "@/features/master-data/api";
 import { FormError, TextAreaField, useDebounced } from "@/features/master-data/components";
 import { CustomerPicker, type PickedCustomer } from "@/features/operations/components";
+import { CustomerCreditHint } from "./CustomerCredit";
 import { MEAL_PLANS, addDays, formatMoney, nights, todayIso } from "@/features/operations/model";
 import { roomSummary } from "@/features/operations/api";
 import {
@@ -484,7 +485,11 @@ function HotelBookingDialog({
       });
     },
     onSuccess: (r) => {
-      toast.success(`تم إنشاء الحجز ${r.ref} — انتظار التأكيد`);
+      toast.success(
+        r.auto_sent
+          ? `تم إنشاء الحجز ${r.ref} وخصمه من حساب العميل — أُرسل للفندق`
+          : `تم إنشاء الحجز ${r.ref} — انتظار التأكيد`,
+      );
       void qc.invalidateQueries({ queryKey: hbKeys.all });
       onBooked(r.id);
     },
@@ -742,7 +747,10 @@ function HotelBookingDialog({
               </div>
             </div>
             {mode === "existing" ? (
-              <CustomerPicker value={picked} onChange={setPicked} label="ابحث عن العميل" />
+              <>
+                <CustomerPicker value={picked} onChange={setPicked} label="ابحث عن العميل" />
+                <CustomerCreditHint party={picked?.id ?? null} amount={finalTotal} />
+              </>
             ) : (
               <div className="grid gap-3 sm:grid-cols-3">
                 <TextField

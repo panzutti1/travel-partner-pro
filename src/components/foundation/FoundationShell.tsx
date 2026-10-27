@@ -23,6 +23,9 @@ import {
   BedDouble,
   BadgeCheck,
   Undo2,
+  Briefcase,
+  WalletCards,
+  Plane,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { ACCESS_ROLES } from "@/features/access/model";
@@ -58,6 +61,18 @@ const groups: readonly NavGroup[] = [
         to: "/hotel-bookings",
         label: "حجز فنادق",
         icon: BedDouble,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/service-bookings",
+        label: "حجوزات أخرى",
+        icon: Briefcase,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/customer-accounts",
+        label: "أرصدة العملاء",
+        icon: WalletCards,
         permissions: ["hotel_bookings.manage"],
       },
       {
@@ -104,6 +119,12 @@ const groups: readonly NavGroup[] = [
         icon: Tags,
         permissions: ["rates.view", "supplier_costs.view"],
       },
+      {
+        to: "/service-suppliers",
+        label: "موردو الخدمات",
+        icon: Plane,
+        permissions: ["suppliers.view"],
+      },
     ],
   },
   {
@@ -127,6 +148,18 @@ const groups: readonly NavGroup[] = [
         label: "تحصيل ومردودات الفنادق",
         icon: Undo2,
         permissions: ["receipts.create"],
+      },
+      {
+        to: "/service-bookings",
+        label: "تحصيل الحجوزات الأخرى",
+        icon: Briefcase,
+        permissions: ["receipts.create"],
+      },
+      {
+        to: "/customer-accounts",
+        label: "أرصدة العملاء والائتمان",
+        icon: WalletCards,
+        permissions: ["receipts.create", "finance.view"],
       },
       {
         to: "/vouchers",

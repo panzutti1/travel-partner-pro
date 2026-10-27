@@ -3,7 +3,9 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
+  BadgeCheck,
   BedDouble,
+  Briefcase,
   CalendarDays,
   CheckCircle2,
   Circle,
@@ -38,8 +40,8 @@ import {
   cancelBooking,
   catalogQuery,
   checkIn,
+  creditApprove,
   detailQuery,
-  flagsQuery,
   hbKeys,
   hotelConfirm,
   methodsQuery,
@@ -48,31 +50,41 @@ import {
   roomTypesOf,
   sendToHotel,
   setRooms,
+  updateServiceBooking,
   type BoardRow,
   type BookingDetail,
+  type BookingKind,
   type DetailPayment,
 } from "./api";
 import { HotelCover } from "./HotelCatalog";
 import {
   EVENT_TEXT,
-  SECTIONS,
   SECTION_ORDER,
+  SERVICE_FIELDS,
+  SERVICE_KINDS,
   STAGE_LABEL,
   arrivalText,
   fitNames,
+  kindWords,
   namesComplete,
   paymentKind,
   roomsText,
+  sectionHint,
+  serviceSummary,
   tabOf,
   type SectionKey,
+  type ServiceKindKey,
 } from "./model";
 
 const mealLabel = (m: string) =>
   MEAL_PLANS[(m in MEAL_PLANS ? m : "") as keyof typeof MEAL_PLANS] || m;
 
-export function useBoard(q: string, enabled = true) {
-  return useQuery({ ...boardQuery(q), enabled });
+export function useBoard(kind: BookingKind, q: string, enabled = true) {
+  return useQuery({ ...boardQuery(kind, q), enabled });
 }
+
+const kindLabel = (k: string | null | undefined) =>
+  k && k in SERVICE_KINDS ? SERVICE_KINDS[k as ServiceKindKey] : "خدمة";
 
 export function sectionCounts(rows: BoardRow[] | undefined): Record<SectionKey, number> {
   const c = Object.fromEntries(SECTION_ORDER.map((k) => [k, 0])) as Record<SectionKey, number>;
@@ -85,19 +97,20 @@ export function sectionCounts(rows: BoardRow[] | undefined): Record<SectionKey, 
 }
 
 export function PipelineList({
+  kind = "hotel",
   tab,
   onOpen,
   search,
   onSearch,
 }: {
+  kind?: BookingKind;
   tab: SectionKey;
   onOpen: (id: string) => void;
   search: string;
   onSearch: (v: string) => void;
 }) {
   const q = useDebounced(search, 300).trim();
-  const board = useBoard(q);
-  const flags = useQuery(flagsQuery);
+  const board = useBoard(kind, q);
   const rows = (board.data ?? []).filter((r) => tabOf(r.section) === tab);
   return (
     <div className="space-y-3">
@@ -108,12 +121,16 @@ export function PipelineList({
           <Input
             value={search}
             onChange={(e) => onSearch(e.target.value)}
-            placeholder="رقم الحجز، العميل، التليفون، الفندق أو اسم مستلم غرفة"
+            placeholder={
+              kind === "service"
+                ? "رقم الحجز، العميل، التليفون، الخدمة، الشركة أو اسم مسافر"
+                : "رقم الحجز، العميل، التليفون، الفندق أو اسم مستلم غرفة"
+            }
             className="h-10 pe-9"
           />
         </label>
       </div>
-      <p className="text-sm text-muted-foreground">{SECTIONS[tab].hint}</p>
+      <p className="text-sm text-muted-foreground">{sectionHint(tab, kind)}</p>
       {board.error ? (
         <ErrorBox error={board.error} />
       ) : !board.data ? (
@@ -126,11 +143,7 @@ export function PipelineList({
         <ul className="grid gap-3 lg:grid-cols-2">
           {rows.map((r) => (
             <li key={r.reservation_id}>
-              <BoardCard
-                row={r}
-                flags={flags.data?.[r.reservation_id]}
-                onOpen={() => onOpen(r.reservation_id)}
-              />
+              <BoardCard row={r} onOpen={() => onOpen(r.reservation_id)} />
             </li>
           ))}
         </ul>
@@ -175,27 +188,27 @@ function MoneyLine({
   );
 }
 
-function BoardCard({
-  row: r,
-  flags,
-  onOpen,
-}: {
-  row: BoardRow;
-  flags: { pending: number; rejected: number } | undefined;
-  onOpen: () => void;
-}) {
+function BoardCard({ row: r, onOpen }: { row: BoardRow; onOpen: () => void }) {
   const today = todayCairo();
+  const service = r.kind === "service";
   return (
     <button
       type="button"
       onClick={onOpen}
       className="group flex w-full gap-3 rounded-xl border bg-card p-3 text-start shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <HotelCover
-        path={r.cover_path}
-        name={r.hotel_name}
-        className="hidden h-auto w-24 shrink-0 rounded-lg sm:block"
-      />
+      {service ? (
+        <div className="hidden w-24 shrink-0 flex-col items-center justify-center gap-1 rounded-lg bg-primary/8 text-primary sm:flex">
+          <Briefcase className="size-7" />
+          <span className="text-xs font-medium">{kindLabel(r.service_kind)}</span>
+        </div>
+      ) : (
+        <HotelCover
+          path={r.cover_path}
+          name={r.title}
+          className="hidden h-auto w-24 shrink-0 rounded-lg sm:block"
+        />
+      )}
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
@@ -207,7 +220,11 @@ function BoardCard({
             </p>
             <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1">
-                <HotelIcon className="size-3" /> {r.hotel_name}
+                {service ? <Briefcase className="size-3" /> : <HotelIcon className="size-3" />}{" "}
+                {r.title}
+                {service && r.subtitle && (
+                  <span className="text-muted-foreground">· {r.subtitle}</span>
+                )}
               </span>
               {r.customer_phone && (
                 <span dir="ltr" className="inline-flex items-center gap-1">
@@ -217,17 +234,30 @@ function BoardCard({
             </p>
           </div>
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
-            {arrivalText(today, r.check_in)}
+            {service
+              ? arrivalText(today, r.start_date).replace("الوصول", "الخدمة").replace("وصل", "تمت")
+              : arrivalText(today, r.start_date)}
           </span>
         </div>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <span className="inline-flex items-center gap-1">
             <CalendarDays className="size-3.5 text-muted-foreground" />
-            {dateAr(r.check_in)} ← {dateAr(r.check_out)} · {r.nights} ليالٍ
+            {service
+              ? dateAr(r.start_date)
+              : `${dateAr(r.start_date)} ← ${dateAr(r.end_date)} · ${r.nights} ليالٍ`}
           </span>
           <span className="inline-flex items-center gap-1">
-            <BedDouble className="size-3.5 text-muted-foreground" />
-            {roomsText(r.rooms as unknown as { name: string; qty: number }[])}
+            {service ? (
+              <>
+                <User className="size-3.5 text-muted-foreground" />
+                {r.rooms_count} فرد
+              </>
+            ) : (
+              <>
+                <BedDouble className="size-3.5 text-muted-foreground" />
+                {roomsText(r.rooms as unknown as { name: string; qty: number }[])}
+              </>
+            )}
           </span>
         </p>
         <MoneyLine due={r.due} paid={r.paid} outstanding={r.outstanding} currency={r.currency} />
@@ -240,12 +270,22 @@ function BoardCard({
               <AlertTriangle className="size-3" /> أسماء مستلمين ناقصة
             </span>
           )}
-          {flags && flags.rejected > 0 && r.outstanding > 0 && (
+          {r.customer_mode === "credit" && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 text-primary">
+              كريديت
+            </span>
+          )}
+          {r.credit_hold && (
+            <span className="inline-flex items-center gap-1 font-medium text-bad">
+              <AlertTriangle className="size-3" /> تجاوز الحد الائتماني — يحتاج موافقة الحسابات
+            </span>
+          )}
+          {r.rejected_transfers > 0 && r.outstanding > 0 && (
             <span className="inline-flex items-center gap-1 font-medium text-bad">
               <XCircle className="size-3" /> تحويل مرفوض من الحسابات
             </span>
           )}
-          {flags && flags.pending > 0 && (
+          {r.pending_transfers > 0 && (
             <span className="inline-flex items-center gap-1 text-[oklch(0.5_0.12_65)]">
               <Clock className="size-3" /> تحويل بانتظار تأكيد الحسابات
             </span>
@@ -255,7 +295,7 @@ function BoardCard({
               <CheckCircle2 className="size-3" /> مكتمل
             </span>
           )}
-          {r.hotel_confirmation_no && <span dir="ltr">#{r.hotel_confirmation_no}</span>}
+          {r.confirmation_no && <span dir="ltr">#{r.confirmation_no}</span>}
         </div>
       </div>
     </button>
@@ -263,15 +303,27 @@ function BoardCard({
 }
 
 // ------------------------------------------------------------------ booking dialog
-const STEPS = [
-  { key: "awaiting", label: "انتظار التأكيد" },
-  { key: "hotel_confirmation", label: "تأكيد من الفندق" },
-  { key: "confirmed", label: "حجز مؤكد" },
-  { key: "checked_in", label: "تسكين" },
-  { key: "done", label: "حجز مكتمل" },
-] as const;
+const stepsFor = (kind: BookingKind) => {
+  const w = kindWords(kind);
+  return [
+    { key: "awaiting", label: "انتظار التأكيد" },
+    { key: "hotel_confirmation", label: w.confirmStage },
+    { key: "confirmed", label: "حجز مؤكد" },
+    { key: "checked_in", label: w.doneStep },
+    { key: "done", label: "حجز مكتمل" },
+  ] as const;
+};
 
-function Stepper({ stage, settled }: { stage: BookingDetail["stage"]; settled: boolean }) {
+function Stepper({
+  stage,
+  settled,
+  kind,
+}: {
+  stage: BookingDetail["stage"];
+  settled: boolean;
+  kind: BookingKind;
+}) {
+  const STEPS = stepsFor(kind);
   // checked in with nothing due or to refund = completed (all steps done)
   const idx =
     stage === "checked_in" && settled ? STEPS.length : STEPS.findIndex((s) => s.key === stage);
@@ -357,11 +409,17 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
   const refresh = () => void qc.invalidateQueries({ queryKey: hbKeys.all });
   const [cancelOpen, setCancelOpen] = useState(false);
   const [checkInOpen, setCheckInOpen] = useState(false);
+  const service = b.kind === "service";
+  const w = kindWords(b.kind);
 
   return (
     <>
       <div className="relative">
-        <HotelCover path={b.hotel.cover_path} name={b.hotel.name} className="h-28 w-full" />
+        {service ? (
+          <div className="h-28 w-full bg-gradient-to-l from-primary/70 to-primary" />
+        ) : (
+          <HotelCover path={b.hotel.cover_path} name={b.hotel.name} className="h-28 w-full" />
+        )}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 to-black/10" />
         <div className="absolute inset-x-5 bottom-3 flex flex-wrap items-end justify-between gap-2 text-white">
           <div>
@@ -369,8 +427,18 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
               <span dir="ltr">{b.ref}</span> · {b.customer.name}
             </DialogTitle>
             <DialogDescription className="text-sm text-white/85">
-              {b.hotel.name} · {dateAr(b.check_in)} ← {dateAr(b.check_out)} ({b.nights} ليالٍ) ·{" "}
-              {mealLabel(b.meal_plan)}
+              {b.service ? (
+                <>
+                  {kindLabel(b.service.kind)} · {b.service.title} · {dateAr(b.service.date)}
+                  {serviceSummary(b.service.kind, b.service.details) &&
+                    ` · ${serviceSummary(b.service.kind, b.service.details)}`}
+                </>
+              ) : (
+                <>
+                  {b.hotel.name} · {dateAr(b.check_in)} ← {dateAr(b.check_out)} ({b.nights} ليالٍ) ·{" "}
+                  {mealLabel(b.meal_plan)}
+                </>
+              )}
             </DialogDescription>
           </div>
           <span className="rounded-full bg-white/20 px-3 py-1 text-xs backdrop-blur">
@@ -380,7 +448,9 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
       </div>
 
       <div className="space-y-4 p-5">
-        {b.stage !== "cancelled" && <Stepper stage={b.stage} settled={b.outstanding === 0} />}
+        {b.stage !== "cancelled" && (
+          <Stepper stage={b.stage} settled={b.outstanding === 0} kind={b.kind} />
+        )}
         <div className="grid gap-3 text-sm sm:grid-cols-3">
           <p className="flex items-center gap-2">
             <User className="size-4 text-muted-foreground" /> أنشأه:{" "}
@@ -391,15 +461,27 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
             <span dir="ltr">{b.customer.phone ?? "—"}</span>
           </p>
           <p className="flex items-center gap-2">
-            <HotelIcon className="size-4 text-muted-foreground" /> الفندق:{" "}
+            {service ? (
+              <Briefcase className="size-4 text-muted-foreground" />
+            ) : (
+              <HotelIcon className="size-4 text-muted-foreground" />
+            )}{" "}
+            {w.party}
+            {service && b.service ? ` (${b.service.supplier.name})` : ""}:{" "}
             <a href={`tel:${b.hotel.phone}`} dir="ltr" className="text-primary hover:underline">
               {b.hotel.phone || "—"}
             </a>
           </p>
         </div>
         <MoneyLine due={b.due} paid={b.paid} outstanding={b.outstanding} currency={b.currency} />
+        {b.customer.mode === "credit" && <CreditPanel b={b} />}
 
-        {b.stage === "awaiting" && <RoomsEditor b={b} editable={editable} onSaved={refresh} />}
+        {b.stage === "awaiting" &&
+          (service ? (
+            <ServiceEditor b={b} editable={editable} onSaved={refresh} />
+          ) : (
+            <RoomsEditor b={b} editable={editable} onSaved={refresh} />
+          ))}
         <StageActions
           b={b}
           canManage={canManage}
@@ -407,7 +489,12 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
           onCancel={() => setCancelOpen(true)}
           onCheckIn={() => setCheckInOpen(true)}
         />
-        {b.stage !== "awaiting" && <RoomsEditor b={b} editable={editable} onSaved={refresh} />}
+        {b.stage !== "awaiting" &&
+          (service ? (
+            <ServiceEditor b={b} editable={editable} onSaved={refresh} />
+          ) : (
+            <RoomsEditor b={b} editable={editable} onSaved={refresh} />
+          ))}
 
         {b.rejected_transfers.length > 0 && (
           <div className="space-y-1 rounded-lg border-2 border-bad/40 bg-bad/5 p-3 text-sm">
@@ -446,6 +533,11 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
                         <span dir="ltr">{p.ref}</span> · {formatMoney(p.amount, p.currency)}
                       </span>
                       <TransferBadge p={p} />
+                      {p.from_balance && (
+                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-normal text-primary">
+                          من رصيد العميل
+                        </span>
+                      )}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {p.method} ← {p.account}
@@ -526,9 +618,13 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
       )}
       {checkInOpen && (
         <ActionDialog
-          title="تأكيد التسكين"
-          description={`تأكيد أن الغرف المتفق عليها (${roomsText(b.rooms)}) تم تسكينها في ${b.hotel.name}. بعد التأكيد لا يمكن تعديل الحجز.`}
-          submitLabel="تأكيد التسكين"
+          title={w.doneAction}
+          description={
+            service
+              ? `تأكيد أن خدمة «${b.hotel.name}» تم تنفيذها للعميل كما اتفقنا. بعد التأكيد لا يمكن تعديل الحجز.`
+              : `تأكيد أن الغرف المتفق عليها (${roomsText(b.rooms)}) تم تسكينها في ${b.hotel.name}. بعد التأكيد لا يمكن تعديل الحجز.`
+          }
+          submitLabel={w.doneAction}
           needReason={false}
           reasonLabel="ملاحظة (اختياري)"
           extra={
@@ -541,7 +637,7 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
           }
           onSubmit={async (note) => {
             await checkIn(b.reservation_id, note);
-            toast.success("تم تأكيد التسكين");
+            toast.success(`${w.doneDone}`);
             refresh();
           }}
           onClose={() => setCheckInOpen(false)}
@@ -564,47 +660,106 @@ function StageActions({
   onCancel: () => void;
   onCheckIn: () => void;
 }) {
+  const { allows } = useAuth();
+  const w = kindWords(b.kind);
+  const service = b.kind === "service";
+  const credit = b.customer.mode === "credit";
   const [conf, setConf] = useState("");
   const [error, setError] = useState("");
+  const [approveOpen, setApproveOpen] = useState(false);
   const send = useMutation({
     mutationFn: () => sendToHotel(b.reservation_id),
     onSuccess: () => {
-      toast.success("تم الإرسال — تأكيد من الفندق");
+      toast.success(`تم الإرسال — ${w.confirmStage}`);
       onDone();
     },
     onError: (e) => setError(e instanceof Error ? e.message : "تعذر الإرسال"),
   });
   const confirm = useMutation({
     mutationFn: () => {
-      if (!conf.trim()) throw new Error("أدخل رقم تأكيد الفندق");
+      if (!conf.trim()) throw new Error(`أدخل ${w.confirmNo}`);
       return hotelConfirm(b.reservation_id, conf.trim());
     },
     onSuccess: () => {
-      toast.success("تم تأكيد الحجز من الفندق");
+      toast.success(`تم تأكيد الحجز من ${w.party}`);
       onDone();
     },
     onError: (e) => setError(e instanceof Error ? e.message : "تعذر التأكيد"),
   });
+  const canApprove = allows("receipts.create");
   if (!canManage && b.stage !== "awaiting") return null;
 
   if (b.stage === "awaiting") {
+    const creditOk = credit && !b.payment_block;
+    const ready = b.names_complete && !b.payment_block;
     return (
       <div className="rounded-lg border-2 border-primary/30 bg-primary/5 p-4">
         <p className="mb-1 font-semibold">انتظار التأكيد</p>
         <p className="mb-3 text-sm text-muted-foreground">
-          للانتقال إلى «تأكيد من الفندق»: اكتب اسم مستلم كل غرفة، وسجّل دفعة مقدمًا أو المبلغ كاملًا
-          مع مكان الدفع.
+          {credit
+            ? `عميل كريديت: يُخصم المبلغ من رصيده ثم حده الائتماني تلقائيًا ويُرسل الحجز ${w.toParty}. لو تجاوز الحد يحتاج موافقة الحسابات.`
+            : `للانتقال إلى «${w.confirmStage}»: ${service ? "" : "اكتب اسم مستلم كل غرفة، و"}سجّل دفعة مقدمًا أو المبلغ كاملًا مع مكان الدفع.`}
         </p>
         <ul className="mb-3 space-y-1 text-sm">
-          <Check ok={b.names_complete}>أسماء مستلمي كل الغرف</Check>
-          <Check ok={b.paid > 0}>دفعة مسجلة ({formatMoney(b.paid, b.currency)})</Check>
+          {!service && <Check ok={b.names_complete}>أسماء مستلمي كل الغرف</Check>}
+          {credit ? (
+            <Check ok={creditOk}>
+              {b.payment_block ??
+                (b.credit_approved_at
+                  ? "وافقت الحسابات على تجاوز الحد"
+                  : "داخل الرصيد/الحد الائتماني")}
+            </Check>
+          ) : (
+            <Check ok={b.paid > 0}>دفعة مسجلة ({formatMoney(b.paid, b.currency)})</Check>
+          )}
         </ul>
-        {canManage && b.paid <= 0 && <PaymentForm b={b} onDone={onDone} sendAfter />}
-        {canManage && b.paid > 0 && (
-          <Button onClick={() => send.mutate()} disabled={send.isPending || !b.names_complete}>
+        {credit && b.payment_block && (
+          <div className="mb-3 rounded-md border border-bad/40 bg-bad/5 p-3 text-sm">
+            <p className="flex items-center gap-2 font-medium text-bad">
+              <AlertTriangle className="size-4" /> {b.payment_block}
+            </p>
+            {canApprove ? (
+              <Button size="sm" className="mt-2" onClick={() => setApproveOpen(true)}>
+                <BadgeCheck className="size-4" /> موافقة الحسابات على التجاوز
+              </Button>
+            ) : (
+              <p className="mt-1 text-xs text-muted-foreground">
+                الحجز ظاهر للحسابات للموافقة، أو سجّل دفعة من العميل لتقليل المطلوب.
+              </p>
+            )}
+          </div>
+        )}
+        {canManage && !credit && b.paid <= 0 && <PaymentForm b={b} onDone={onDone} sendAfter />}
+        {canManage && (credit || b.paid > 0) && (
+          <Button onClick={() => send.mutate()} disabled={send.isPending || !ready}>
             <Send className="size-4" />
-            إرسال للفندق
+            إرسال {w.toParty}
           </Button>
+        )}
+        {canManage && credit && b.payment_block && (
+          <details className="mt-3">
+            <summary className="cursor-pointer text-sm text-primary">تسجيل دفعة من العميل</summary>
+            <div className="mt-2">
+              <PaymentForm b={b} onDone={onDone} />
+            </div>
+          </details>
+        )}
+        {approveOpen && (
+          <ActionDialog
+            title="موافقة على تجاوز الحد الائتماني"
+            description={`السماح بحجز ${b.ref} للعميل ${b.customer.name} رغم تجاوز الحد. سيُرسل الحجز ${w.toParty} تلقائيًا إن كان مكتملًا.`}
+            submitLabel="موافقة"
+            needReason={false}
+            reasonLabel="ملاحظة (اختياري)"
+            onSubmit={async (note) => {
+              const r = await creditApprove(b.reservation_id, note);
+              toast.success(
+                r.auto_sent ? `تمت الموافقة وأُرسل الحجز ${w.toParty}` : "تمت الموافقة",
+              );
+              onDone();
+            }}
+            onClose={() => setApproveOpen(false)}
+          />
         )}
         {canManage && b.paid <= 0 && (
           <Button variant="ghost" className="mt-2 text-bad" onClick={onCancel}>
@@ -625,13 +780,14 @@ function StageActions({
           confirm.mutate();
         }}
       >
-        <p className="mb-1 font-semibold">تأكيد من الفندق</p>
+        <p className="mb-1 font-semibold">{w.confirmStage}</p>
         <p className="mb-3 text-sm text-muted-foreground">
-          اتصل بالفندق <span dir="ltr">{b.hotel.phone}</span> وأكد الحجز، ثم اكتب رقم التأكيد.
+          اتصل {service ? "بالمورد" : "بالفندق"} <span dir="ltr">{b.hotel.phone}</span> وأكد الحجز،
+          ثم اكتب رقم التأكيد.
         </p>
         <div className="flex flex-wrap items-end gap-2">
           <TextField
-            label="رقم تأكيد الفندق"
+            label={w.confirmNo}
             dir="ltr"
             value={conf}
             onChange={(e) => setConf(e.target.value)}
@@ -640,7 +796,7 @@ function StageActions({
           />
           <Button type="submit" disabled={confirm.isPending}>
             <CheckCircle2 className="size-4" />
-            تم التأكيد من الفندق
+            تم التأكيد من {w.party}
           </Button>
         </div>
         <FormError message={error} />
@@ -660,26 +816,28 @@ function StageActions({
           {b.outstanding > 0 ? "حجز مؤكد — مطلوب تحصيل" : "حجز مؤكد"}
           {b.hotel_confirmation_no && (
             <span className="ms-2 text-sm font-normal text-muted-foreground">
-              رقم تأكيد الفندق <span dir="ltr">{b.hotel_confirmation_no}</span>
+              {w.confirmNo} <span dir="ltr">{b.hotel_confirmation_no}</span>
             </span>
           )}
         </p>
         <p className="mb-3 text-sm text-muted-foreground">
           {arrived
-            ? "اليوم يوم الوصول أو بعده: أكد أن نفس الغرف المتفق عليها تم تسكينها."
-            : `${arrivalText(b.today, b.check_in)}. زر التسكين يظهر يوم الوصول.`}
+            ? service
+              ? "اليوم يوم الخدمة أو بعده: أكد أن الخدمة تم تنفيذها للعميل."
+              : "اليوم يوم الوصول أو بعده: أكد أن نفس الغرف المتفق عليها تم تسكينها."
+            : `${arrivalText(b.today, b.check_in)}. زر «${w.doneStep}» يظهر ${w.dayWord}.`}
         </p>
         {arrived && b.pending_transfers > 0 && (
           <p className="mb-2 flex items-center gap-2 rounded-md bg-warn/15 p-2 text-sm">
             <Clock className="size-4" />
             يوجد {b.pending_transfers === 1 ? "تحويل" : `${b.pending_transfers} تحويلات`} لم تؤكده
-            الحسابات بعد؛ التسكين بعد التأكيد.
+            الحسابات بعد؛ {w.doneStep} بعد التأكيد.
           </p>
         )}
         {arrived && (
           <Button onClick={onCheckIn} disabled={b.pending_transfers > 0}>
             <KeyRound className="size-4" />
-            تأكيد التسكين
+            {w.doneAction}
           </Button>
         )}
       </div>
@@ -689,7 +847,7 @@ function StageActions({
     return (
       <p className="flex items-center gap-2 rounded-lg border border-good/40 bg-good/5 p-3 text-sm">
         <CheckCircle2 className="size-4 text-good" />
-        تم التسكين {b.checked_in_at ? `في ${dateTimeAr(b.checked_in_at)}` : ""} — لا يمكن تعديل
+        {w.doneDone} {b.checked_in_at ? `في ${dateTimeAr(b.checked_in_at)}` : ""} — لا يمكن تعديل
         الحجز.
         {b.outstanding < 0 && " مطلوب رد الزيادة للعميل من الحسابات."}
         {b.outstanding > 0 && " متبقي تحصيل من العميل."}
@@ -698,6 +856,250 @@ function StageActions({
     );
   }
   return <p className="rounded-lg border p-3 text-sm text-muted-foreground">الحجز ملغى.</p>;
+}
+
+function CreditPanel({ b }: { b: BookingDetail }) {
+  const c = b.credit;
+  const cells: [string, number, string | undefined][] = [
+    ["الرصيد", c.balance, c.balance > 0 ? "text-good" : undefined],
+    ["الحد الائتماني", c.limit, undefined],
+    ["المستخدم", c.used, c.used > 0 ? "text-bad" : undefined],
+    ["المتاح للحجز", c.headroom, c.headroom <= 0 ? "text-bad" : "text-good"],
+  ];
+  return (
+    <div className="rounded-lg border border-primary/30 p-3 text-sm">
+      <p className="mb-2 flex items-center gap-2 font-semibold">
+        <Wallet className="size-4 text-primary" /> عميل كريديت — الرصيد والحد الائتماني
+        {b.credit_approved_at && (
+          <span className="rounded-full bg-good/10 px-2 text-xs font-normal text-good">
+            وافقت الحسابات على التجاوز
+          </span>
+        )}
+      </p>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {cells.map(([label, v, tone]) => (
+          <div key={label} className="rounded-md bg-muted/50 p-2">
+            <p className="text-xs text-muted-foreground">{label}</p>
+            <p className={cn("font-semibold tabular-nums", tone)}>{formatMoney(v, c.currency)}</p>
+          </div>
+        ))}
+      </div>
+      {c.pending_deposits > 0 && (
+        <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
+          <Clock className="size-3" /> شحن رصيد {formatMoney(c.pending_deposits, c.currency)}{" "}
+          بانتظار تأكيد الحسابات (لا يُحتسب قبل التأكيد).
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ServiceEditor({
+  b,
+  editable,
+  onSaved,
+}: {
+  b: BookingDetail;
+  editable: boolean;
+  onSaved: () => void;
+}) {
+  const sv = b.service;
+  const { allows } = useAuth();
+  const seeCost = allows("hotel_bookings.manage") || allows("supplier_costs.view");
+  const [editing, setEditing] = useState(false);
+  const [date, setDate] = useState(sv?.date ?? "");
+  const [details, setDetails] = useState<Record<string, string>>(sv?.details ?? {});
+  const [persons, setPersons] = useState(String(sv?.persons ?? 1));
+  const [names, setNames] = useState((sv?.guest_names ?? []).join("\n"));
+  const [cost, setCost] = useState(String(sv?.cost ?? ""));
+  const [sell, setSell] = useState(String(sv?.sell ?? ""));
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const save = useMutation({
+    mutationFn: async () => {
+      const c = parseAmount(cost);
+      const p = parseAmount(sell);
+      const n = Number(persons);
+      if (!date) throw new Error("اختر تاريخ الخدمة");
+      if (!Number.isInteger(n) || n < 1) throw new Error("عدد الأفراد غير صحيح");
+      if (c === null || c < 0) throw new Error("أدخل التكلفة");
+      if (p === null || p <= 0) throw new Error("أدخل سعر البيع");
+      if (p < c) throw new Error("سعر البيع لا يمكن أن يكون أقل من التكلفة");
+      if (b.stage !== "awaiting" && !reason.trim()) throw new Error("اكتب سبب التعديل");
+      await updateServiceBooking({
+        id: b.reservation_id,
+        date,
+        details,
+        persons: n,
+        guestNames: names
+          .split("\n")
+          .map((x) => x.trim())
+          .filter(Boolean),
+        cost: c,
+        sell: p,
+        reason: reason.trim(),
+      });
+    },
+    onSuccess: () => {
+      toast.success("تم حفظ التعديل");
+      setEditing(false);
+      setReason("");
+      onSaved();
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : "تعذر الحفظ"),
+  });
+  if (!sv) return null;
+  const fields = SERVICE_FIELDS[(sv.kind in SERVICE_FIELDS ? sv.kind : "other") as ServiceKindKey];
+  return (
+    <Block title="تفاصيل الخدمة" icon={<Briefcase className="size-4" />}>
+      {!editing ? (
+        <div className="space-y-2 text-sm">
+          <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+            <div className="flex gap-2">
+              <dt className="text-muted-foreground">النوع:</dt>
+              <dd>{kindLabel(sv.kind)}</dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="text-muted-foreground">المورد:</dt>
+              <dd>
+                {sv.supplier.name}
+                {sv.supplier.phone && (
+                  <a href={`tel:${sv.supplier.phone}`} dir="ltr" className="ms-2 text-primary">
+                    {sv.supplier.phone}
+                  </a>
+                )}
+              </dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="text-muted-foreground">التاريخ:</dt>
+              <dd>{dateAr(sv.date)}</dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="text-muted-foreground">عدد الأفراد:</dt>
+              <dd>{sv.persons}</dd>
+            </div>
+            {fields
+              .filter((f) => sv.details[f.key])
+              .map((f) => (
+                <div key={f.key} className="flex gap-2">
+                  <dt className="text-muted-foreground">{f.label}:</dt>
+                  <dd dir={f.ltr ? "ltr" : undefined}>
+                    {f.type === "date" ? dateAr(sv.details[f.key] ?? "") : sv.details[f.key]}
+                  </dd>
+                </div>
+              ))}
+            <div className="flex gap-2">
+              <dt className="text-muted-foreground">سعر البيع:</dt>
+              <dd className="font-semibold">{formatMoney(sv.sell, b.currency)}</dd>
+            </div>
+            {seeCost && sv.cost !== null && (
+              <div className="flex gap-2">
+                <dt className="text-muted-foreground">التكلفة:</dt>
+                <dd>
+                  {formatMoney(sv.cost, b.currency)}
+                  <span className="ms-2 text-xs text-good">
+                    ربح {formatMoney(sv.sell - sv.cost, b.currency)}
+                  </span>
+                </dd>
+              </div>
+            )}
+          </dl>
+          {sv.guest_names.length > 0 && (
+            <p>
+              <span className="text-muted-foreground">المسافرون: </span>
+              {sv.guest_names.join("، ")}
+            </p>
+          )}
+          {editable && (
+            <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+              تعديل الخدمة
+            </Button>
+          )}
+        </div>
+      ) : (
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setError("");
+            save.mutate();
+          }}
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextField
+              label="تاريخ الخدمة"
+              type="date"
+              dir="ltr"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              required
+            />
+            <TextField
+              label="عدد الأفراد"
+              type="number"
+              min={1}
+              dir="ltr"
+              value={persons}
+              onChange={(e) => setPersons(e.target.value)}
+              required
+            />
+            {fields.map((f) => (
+              <TextField
+                key={f.key}
+                label={f.label}
+                type={f.type ?? "text"}
+                dir={f.ltr ? "ltr" : undefined}
+                value={details[f.key] ?? ""}
+                onChange={(e) => setDetails((d) => ({ ...d, [f.key]: e.target.value }))}
+              />
+            ))}
+            <TextField
+              label={`التكلفة (${b.currency})`}
+              inputMode="decimal"
+              dir="ltr"
+              value={cost}
+              onChange={(e) => setCost(e.target.value)}
+              required
+            />
+            <TextField
+              label={`سعر البيع (${b.currency})`}
+              inputMode="decimal"
+              dir="ltr"
+              value={sell}
+              onChange={(e) => setSell(e.target.value)}
+              required
+            />
+          </div>
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium">أسماء المسافرين (اسم في كل سطر)</span>
+            <textarea
+              aria-label="أسماء المسافرين"
+              className="min-h-20 w-full rounded-md border bg-background p-2"
+              value={names}
+              onChange={(e) => setNames(e.target.value)}
+            />
+          </label>
+          {b.stage !== "awaiting" && (
+            <TextField
+              label="سبب التعديل"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              required
+            />
+          )}
+          <FormError message={error} />
+          <div className="flex gap-2">
+            <Button type="submit" disabled={save.isPending}>
+              حفظ
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
+              إلغاء
+            </Button>
+          </div>
+        </form>
+      )}
+    </Block>
+  );
 }
 
 function TransferBadge({ p }: { p: DetailPayment }) {
@@ -967,7 +1369,7 @@ function RoomsEditor({
 }
 
 // ------------------------------------------------------------------ payment (booking team / finance)
-function useAccountsFor(currency: string) {
+export function useAccountsFor(currency: string) {
   const accounts = useQuery(accountsQuery);
   const methods = useQuery(methodsQuery);
   return {
@@ -1029,7 +1431,9 @@ function PaymentForm({
     },
     onSuccess: () => {
       toast.success(
-        sendAfter ? "تم تسجيل الدفع وإرسال الحجز — تأكيد من الفندق" : "تم تسجيل الدفعة",
+        sendAfter
+          ? `تم تسجيل الدفع وإرسال الحجز — ${kindWords(b.kind).confirmStage}`
+          : "تم تسجيل الدفعة",
       );
       setKey(newKey());
       onDone();
@@ -1149,7 +1553,7 @@ function PaymentForm({
           </div>
           <Button type="submit" disabled={pay.isPending}>
             {sendAfter ? <Send className="size-4" /> : <Wallet className="size-4" />}
-            {sendAfter ? "تسجيل الدفع والإرسال للفندق" : "تسجيل الدفعة"}
+            {sendAfter ? `تسجيل الدفع والإرسال ${kindWords(b.kind).toParty}` : "تسجيل الدفعة"}
           </Button>
         </>
       )}

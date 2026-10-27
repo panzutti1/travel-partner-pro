@@ -44,7 +44,7 @@ CREATE FUNCTION pg_temp.ok(_n text, _cond boolean, _info text DEFAULT '') RETURN
 CREATE FUNCTION pg_temp.err(_sql text) RETURNS text LANGUAGE plpgsql AS $$
 BEGIN EXECUTE _sql; RETURN NULL; EXCEPTION WHEN OTHERS THEN RETURN SQLERRM; END $$;
 CREATE FUNCTION pg_temp.sec(_r text) RETURNS text LANGUAGE sql AS $$
-  SELECT section FROM public.hotel_booking_board('') WHERE reservation_id = _r::uuid $$;
+  SELECT section FROM public.booking_board('hotel', '') WHERE reservation_id = _r::uuid $$;
 CREATE FUNCTION pg_temp.room(_t text, _q int, _names text[] DEFAULT '{}') RETURNS jsonb LANGUAGE sql AS $$
   SELECT jsonb_build_object('room_type_id', current_setting(_t), 'qty', _q, 'guest_names', to_jsonb(_names)) $$;
 SET LOCAL ROLE authenticated;
@@ -63,10 +63,10 @@ BEGIN
   PERFORM set_config('t.c', res->>'customer_id', true);
   PERFORM pg_temp.ok('02 booking A created in «انتظار التأكيد», due 7000, lead guest from names',
     pg_temp.sec(res->>'id') = 'awaiting'
-    AND (SELECT due FROM public.hotel_booking_board('') WHERE reservation_id = (res->>'id')::uuid) = 7000
+    AND (SELECT due FROM public.booking_board('hotel', '') WHERE reservation_id = (res->>'id')::uuid) = 7000
     AND (SELECT lead_guest FROM public.reservations WHERE id = (res->>'id')::uuid) = 'أحمد علي'
-    AND (SELECT created_by_name FROM public.hotel_booking_board('') WHERE reservation_id = (res->>'id')::uuid) = 'Booker',
-    (SELECT due::text FROM public.hotel_booking_board('') WHERE reservation_id = (res->>'id')::uuid));
+    AND (SELECT created_by_name FROM public.booking_board('hotel', '') WHERE reservation_id = (res->>'id')::uuid) = 'Booker',
+    (SELECT due::text FROM public.booking_board('hotel', '') WHERE reservation_id = (res->>'id')::uuid));
   PERFORM pg_temp.ok('03 new customer is an individual with a primary phone',
     EXISTS (SELECT 1 FROM public.parties p JOIN public.party_categories k ON k.id = p.category_id JOIN public.party_contacts ct ON ct.party_id = p.id
             WHERE p.id = (res->>'customer_id')::uuid AND p.is_customer AND k.code_prefix = 'IND' AND ct.phone = '0100 123 4567'));
@@ -88,7 +88,7 @@ BEGIN
   PERFORM pg_temp.ok('07 cashbox without receiver name refused', e LIKE '%مستلم%', e);
   res := public.hotel_booking_record_payment(gen_random_uuid(), current_setting('t.a')::uuid, 2000, current_setting('t.box')::uuid,
            current_setting('t.cash')::uuid, '', 'محمد الخزينة');
-  PERFORM pg_temp.ok('08 deposit 2000 in cashbox recorded as a posted receipt', (SELECT paid FROM public.hotel_booking_board('') WHERE reservation_id = current_setting('t.a')::uuid) = 2000
+  PERFORM pg_temp.ok('08 deposit 2000 in cashbox recorded as a posted receipt', (SELECT paid FROM public.booking_board('hotel', '') WHERE reservation_id = current_setting('t.a')::uuid) = 2000
     AND public.hotel_booking_detail(current_setting('t.a')::uuid)->'payments'->0->>'receiver' = 'محمد الخزينة');
   e := pg_temp.err(format('SELECT public.hotel_booking_record_payment(gen_random_uuid(), %L, 6000, %L, %L, %L)',
          current_setting('t.a'), current_setting('t.bank'), current_setting('t.trf'), 'TR-1'));
@@ -121,8 +121,8 @@ BEGIN
   PERFORM public.hotel_booking_set_rooms(current_setting('t.a')::uuid,
     jsonb_build_array(pg_temp.room('t.dbl', 3, ARRAY['أحمد علي','سارة علي','منى'])), 'العميل طلب غرفة زيادة');
   PERFORM pg_temp.ok('17 +1 DBL keeps the agreed price: due 9000, outstanding 7000',
-    (SELECT due FROM public.hotel_booking_board('') WHERE reservation_id = current_setting('t.a')::uuid) = 9000
-    AND (SELECT outstanding FROM public.hotel_booking_board('') WHERE reservation_id = current_setting('t.a')::uuid) = 7000);
+    (SELECT due FROM public.booking_board('hotel', '') WHERE reservation_id = current_setting('t.a')::uuid) = 9000
+    AND (SELECT outstanding FROM public.booking_board('hotel', '') WHERE reservation_id = current_setting('t.a')::uuid) = 7000);
   PERFORM public.hotel_booking_record_payment(gen_random_uuid(), current_setting('t.a')::uuid, 7000, current_setting('t.bank')::uuid,
            current_setting('t.trf')::uuid, 'TRX-123', '');
   PERFORM pg_temp.ok('18 fully paid → «حجز مؤكد»', pg_temp.sec(current_setting('t.a')) = 'confirmed');
@@ -145,9 +145,14 @@ BEGIN
   PERFORM public.hotel_booking_hotel_confirm((res->>'id')::uuid, 'HC-B');
   PERFORM pg_temp.ok('21 confirmed on the arrival day → «تسكين»', pg_temp.sec(res->>'id') = 'checkin');
   PERFORM public.hotel_booking_set_rooms((res->>'id')::uuid, jsonb_build_array(pg_temp.room('t.dbl', 1, ARRAY['ضيف 1'])), 'غرفة اتلغت');
+  -- since «تأكيد التحويلات»: finance confirms the transfer before check-in
+  PERFORM set_config('request.jwt.claim.sub','b2222222-2222-4222-8222-222222222222',true);
+  PERFORM public.transfer_verify((SELECT t.document_id FROM public.fin_transfer_checks t JOIN public.fin_documents d ON d.id = t.document_id
+                                  WHERE d.transfer_ref = 'TRX-B'), true, '');
+  PERFORM set_config('request.jwt.claim.sub','b1111111-1111-4111-8111-111111111111',true);
   PERFORM public.hotel_booking_check_in((res->>'id')::uuid, 'تم');
   PERFORM pg_temp.ok('22 checked in with 1000 overpaid → «مطلوب رد»', pg_temp.sec(res->>'id') = 'refund'
-    AND (SELECT outstanding FROM public.hotel_booking_board('') WHERE reservation_id = (res->>'id')::uuid) = -1000);
+    AND (SELECT outstanding FROM public.booking_board('hotel', '') WHERE reservation_id = (res->>'id')::uuid) = -1000);
   e := pg_temp.err(format('SELECT public.hotel_booking_set_rooms(%L, %L, %L)', res->>'id', jsonb_build_array(pg_temp.room('t.dbl', 2)), 'x'));
   PERFORM pg_temp.ok('23 no room edits after check-in', e IS NOT NULL, e);
   e := pg_temp.err(format('SELECT public.reservation_update_header(%L, %L, %L, 1, 0, %L, %L)', res->>'id', 'direct', 'x', '', ''));
@@ -178,7 +183,7 @@ BEGIN
   PERFORM pg_temp.ok('29 refund 1000 posted; booking closed (paid = due)',
     (SELECT amount FROM public.fin_documents WHERE id = (res->>'id')::uuid) = 1000
     AND pg_temp.sec(current_setting('t.b')) = 'done'
-    AND (SELECT paid FROM public.hotel_booking_board('') WHERE reservation_id = current_setting('t.b')::uuid) = 1000);
+    AND (SELECT paid FROM public.booking_board('hotel', '') WHERE reservation_id = current_setting('t.b')::uuid) = 1000);
   SELECT sum(direction * amount) INTO bal FROM public.fin_cash_movements WHERE cash_account_id = current_setting('t.bank')::uuid;
   PERFORM pg_temp.ok('30 bank: +7000 +2000 −1000 = 8000; no customer credit left',
     bal = 8000 AND (SELECT sum(CASE kind WHEN 'receipt' THEN amount ELSE -amount END) FROM public.fin_documents

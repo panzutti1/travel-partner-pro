@@ -59,3 +59,16 @@
 - Every hotel-booking payment into a non-cashbox account opens a row in `fin_transfer_checks` (pending). Finance (`transfers.verify`: finance, GM, admin) reviews it on `/transfer-checks` via `public.transfer_verify(doc, received, note)`; anyone with that permission may review any transfer, including one they recorded (business decision).
 - Not received → the receipt is reversed inside `ops_private.hb_verify_transfer` (allocations released, reversal document, cash movement back) and the booking shows the reason (`hotel_booking_detail.rejected_transfers`, `hotel_booking_flags`).
 - A pending check counts only while its receipt is posted (`ops_private.hb_pending_transfers`). Check-in is blocked while one is pending; nothing else waits for it.
+
+## Customer credit (عملاء كاش / كريديت)
+- `parties.payment_mode` cash|credit and `credit_limit`; only `receipts.create` (finance) may change them (`md_private.party_credit_guard`, `public.customer_set_credit`).
+- Balance = confirmed unallocated receipts (`fin_private.confirmed_credit`); a deposit by transfer (`public.customer_deposit`, booking team or finance) waits in `fin_transfer_checks` with `party_id` and no reservation until finance confirms it, then `ops_private.apply_customer_balance` spends it on open bookings.
+- Credit bookings: balance first, then the limit (`ops_private.credit_status`, `hb_payment_block`); covered bookings are sent automatically (`hb_try_auto_send`), over the limit they wait in «انتظار التأكيد» until `public.hotel_booking_credit_approve` (finance).
+- Customer who is also a supplier: finance moves supplier dues into customer balance with `public.party_netting` (internal `NET-<CUR>` cash account, method `netting`, excluded from payment accounts).
+- Page `/customer-accounts` (balances, deposit, mode/limit, netting, over-limit approvals).
+
+## Other bookings (حجوزات أخرى) and service suppliers
+- Contracting registers suppliers and what they offer on `/service-suppliers` (`supplier_services`: flight, hajj, umrah, visa + countries, transport + from/to, other; no prices) via `public.service_supplier_save`.
+- `/service-bookings`: search suppliers (`public.service_suppliers`), call for the price, book with `public.service_booking_create` (cost + sell, sell ≥ cost strictly). The booking is a reservation with one `reservation_extras` line (`service_kind`, `details` jsonb, `guest_names`, `persons`) and a `hotel_bookings` row with `kind = 'service'`.
+- Same stages and screens as hotels (`Pipeline.tsx` is kind-aware through `kindWords`/`sectionLabel`); «تسكين» reads «تنفيذ الخدمة». Board: `public.booking_board(kind, q)`.
+

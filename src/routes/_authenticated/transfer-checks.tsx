@@ -220,7 +220,7 @@ function TransferCard({ t }: { t: TransferCheck }) {
       {t.status === "pending" ? (
         t.own ? (
           <p className="mt-auto rounded-md bg-warn/15 p-2 text-sm">
-            أنت من سجّل هذا التحويل؛ يراجعه موظف حسابات آخر.
+            أنت من سجّل هذا التحويل؛ يراجعه موظف حسابات آخر أو المدير.
           </p>
         ) : (
           <div className="mt-auto flex flex-wrap gap-2">

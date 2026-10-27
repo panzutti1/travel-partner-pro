@@ -21,7 +21,7 @@ SQL editor; the "error" message is the report.
 - `payout_accounts.sql` — supplier/hotel payout accounts: several per supplier, one default per currency, required details per kind, audit, finance read-only, hidden from sales (5 checks).
 - `hotel_bookings.sql` — hotel booking pipeline: cards/from-price, booking with a new customer, payments by the booking team (cashbox receiver / transfer number), names + payment before the hotel, hotel confirmation, collect vs confirmed, room changes at the agreed price, check-in lock, overpaid refund by finance, viewer denied (33 checks).
 - `hotel_bookings_price.sql` — price agreed with the customer: below the minimum sell total refused, between minimum and list accepted, above list accepted, room changes keep the agreed per-room price, old entry point closed (6 checks).
-- `transfer_checks.sql` — transfer verification: only bank/wallet payments wait, booking continues, check-in blocked while pending, booking team cannot review, confirm → badge, reject needs reason and reverses the receipt (booking due again, account balance back, alert with reason), no double review, no self-review (13 checks).
+- `transfer_checks.sql` — transfer verification: only bank/wallet payments wait, booking continues, check-in blocked while pending, booking team cannot review, confirm → badge, reject needs reason and reverses the receipt (booking due again, account balance back, alert with reason), no double review, no self-review for finance staff (13 checks); managers may review their own transfers (5 checks run on 2026-10-28).
 - `documents_changes.sql` — (legacy) invoices and credit notes, date changes after approval (repricing,
   reconfirmation, ledger adjustments), hotel invoices with variance approval (27 checks).
 

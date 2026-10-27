@@ -64,7 +64,7 @@ describe("transfer verification page", () => {
       getParentRoute: () => root,
       path: "/transfer-checks",
       validateSearch: Route.options.validateSearch,
-      component: Route.options.component,
+      ...(Route.options.component ? { component: Route.options.component } : {}),
     });
     const hb = createRoute({ getParentRoute: () => root, path: "/hotel-bookings" });
     const router = createRouter({

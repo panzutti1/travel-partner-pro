@@ -56,6 +56,6 @@
 - Hotel cover photos live in the public `hotel-photos` bucket (`accommodations.cover_path`), uploaded from the hotel page by `hotels.manage`.
 
 ## Transfer verification (تأكيد التحويلات)
-- Every hotel-booking payment into a non-cashbox account opens a row in `fin_transfer_checks` (pending). Finance (`transfers.verify`: finance, GM, admin) reviews it on `/transfer-checks` via `public.transfer_verify(doc, received, note)`; nobody reviews a transfer they recorded.
+- Every hotel-booking payment into a non-cashbox account opens a row in `fin_transfer_checks` (pending). Finance (`transfers.verify`: finance, GM, admin) reviews it on `/transfer-checks` via `public.transfer_verify(doc, received, note)`; finance staff cannot review a transfer they recorded (managers with `transactions.approve` — GM, admin — can).
 - Not received → the receipt is reversed inside `ops_private.hb_verify_transfer` (allocations released, reversal document, cash movement back) and the booking shows the reason (`hotel_booking_detail.rejected_transfers`, `hotel_booking_flags`).
 - A pending check counts only while its receipt is posted (`ops_private.hb_pending_transfers`). Check-in is blocked while one is pending; nothing else waits for it.

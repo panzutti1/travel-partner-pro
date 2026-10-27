@@ -107,7 +107,9 @@ export function dbErrorMessage(
   if (!error) return fallback;
   switch (error.code) {
     case "23505":
-      return "يوجد سجل بنفس الاسم أو الكود. ابحث عنه بدل إنشاء سجل مكرر.";
+      return error.message && /[؀-ۿ]/.test(error.message)
+        ? error.message
+        : "يوجد سجل بنفس الاسم أو الكود. ابحث عنه بدل إنشاء سجل مكرر.";
     case "42501":
       return error.message && /[؀-ۿ]/.test(error.message)
         ? error.message

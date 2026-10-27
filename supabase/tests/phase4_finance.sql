@@ -17,7 +17,13 @@ VALUES ('c4444444-4444-4444-8444-444444444444','transactions.approve','EGP',1000
 INSERT INTO public.parties(code,name,category_id,is_customer) SELECT '', 'شركة العميل الأول', id, true FROM public.party_categories WHERE code_prefix='TA';
 INSERT INTO public.parties(code,name,category_id,is_customer) SELECT '', 'شركة العميل الثاني', id, true FROM public.party_categories WHERE code_prefix='TA';
 INSERT INTO public.parties(code,name,category_id,is_supplier,supplier_types) SELECT '', 'P4 Galala Hotel', id, true, '{hotel}' FROM public.party_categories WHERE code_prefix='HTL';
-INSERT INTO public.accommodations(code,name,contract_mode,supplier_party_id) SELECT '', 'P4 Galala', 'contracted', id FROM public.parties WHERE name='P4 Galala Hotel';
+INSERT INTO public.accommodations(code,name,contract_mode,supplier_party_id,tax_id,commercial_registration) SELECT '', 'P4 Galala', 'contracted', id, 'T4-901', 'CR4-901' FROM public.parties WHERE name='P4 Galala Hotel';
+-- hotel documents fixture (required before cost prices since 2026-10-27)
+INSERT INTO storage.objects(bucket_id, name) SELECT 'hotel-documents', a.id || '/' || k || '/test.pdf'
+  FROM public.accommodations a, unnest(ARRAY['commercial_register','tax_card','contract']) k WHERE a.name IN ('P4 Galala');
+INSERT INTO public.accommodation_documents(accommodation_id, kind, storage_path, file_name)
+  SELECT a.id, k, a.id || '/' || k || '/test.pdf', 'test.pdf'
+  FROM public.accommodations a, unnest(ARRAY['commercial_register','tax_card','contract']) k WHERE a.name IN ('P4 Galala');
 INSERT INTO public.cash_accounts(code,name,kind,currency) VALUES ('P4CB','P4 خزينة','cashbox','EGP'),('P4BK','P4 بنك','bank','EGP'),('P4US','P4 خزينة دولار','cashbox','USD');
 SELECT set_config('t.c',(SELECT id::text FROM public.parties WHERE name='شركة العميل الأول'),true);
 SELECT set_config('t.c2',(SELECT id::text FROM public.parties WHERE name='شركة العميل الثاني'),true);

@@ -15,7 +15,13 @@ INSERT INTO public.access_assignments(user_id,role_code) VALUES
 INSERT INTO public.parties(code,name,category_id,is_customer) SELECT '', 'لا فيه', id, true FROM public.party_categories WHERE code_prefix='TA';
 INSERT INTO public.parties(code,name,category_id,is_supplier,supplier_types) SELECT '', 'Galala AquaPark Hotel', id, true, '{hotel}' FROM public.party_categories WHERE code_prefix='HTL';
 INSERT INTO public.parties(code,name,category_id,is_supplier,supplier_types) SELECT '', 'ايوتا للنقل', id, true, '{transport}' FROM public.party_categories WHERE code_prefix='TRN';
-INSERT INTO public.accommodations(code,name,contract_mode,supplier_party_id) SELECT '', 'Galala AquaPark', 'contracted', id FROM public.parties WHERE name='Galala AquaPark Hotel';
+INSERT INTO public.accommodations(code,name,contract_mode,supplier_party_id,tax_id,commercial_registration) SELECT '', 'Galala AquaPark', 'contracted', id, 'T3-901', 'CR3-901' FROM public.parties WHERE name='Galala AquaPark Hotel';
+-- hotel documents fixture (required before cost prices since 2026-10-27)
+INSERT INTO storage.objects(bucket_id, name) SELECT 'hotel-documents', a.id || '/' || k || '/test.pdf'
+  FROM public.accommodations a, unnest(ARRAY['commercial_register','tax_card','contract']) k WHERE a.name IN ('Galala AquaPark');
+INSERT INTO public.accommodation_documents(accommodation_id, kind, storage_path, file_name)
+  SELECT a.id, k, a.id || '/' || k || '/test.pdf', 'test.pdf'
+  FROM public.accommodations a, unnest(ARRAY['commercial_register','tax_card','contract']) k WHERE a.name IN ('Galala AquaPark');
 SELECT set_config('t.c',(SELECT id::text FROM public.parties WHERE name='لا فيه'),true);
 SELECT set_config('t.h',(SELECT id::text FROM public.parties WHERE name='Galala AquaPark Hotel'),true);
 SELECT set_config('t.tr',(SELECT id::text FROM public.parties WHERE name='ايوتا للنقل'),true);

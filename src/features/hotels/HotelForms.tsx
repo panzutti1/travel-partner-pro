@@ -1,16 +1,27 @@
 // Hotel main data form and its room types — used by the hotels list and the hotel page.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus } from "lucide-react";
+import { AlertTriangle, Pencil, Plus } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { ErrorBox, Loading, SelectField, TextField } from "@/components/app/ui";
 import { FormDialog } from "@/components/app/FormDialog";
 import {
+  HOTEL_DOC_ACCEPT,
+  HOTEL_DOC_KINDS,
+  REQUIRED_HOTEL_DOCS,
   accommodationKeys,
   accommodationRoomTypesQuery,
+  checkHotelFile,
+  createRoomType,
   currenciesQuery,
+  findHotelDuplicates,
+  uploadHotelDocument,
+  type HotelDocKind,
+  type HotelDuplicate,
   hotelSuppliersQuery,
   roomTypesQuery,
   saveAccommodation,
@@ -35,6 +46,7 @@ import {
   CheckField,
   FormError,
   TextAreaField,
+  useDebounced,
 } from "@/features/master-data/components";
 import { DestinationOptions, WeekdayPicker } from "@/features/operations/hotel-components";
 
@@ -52,7 +64,11 @@ type HotelForm = {
   notes: string;
   status: RecordStatus;
   weekend_days: number[];
+  tax_id: string;
+  commercial_registration: string;
 };
+
+const MATCH_LABEL = { tax: "نفس الرقم الضريبي", cr: "نفس السجل التجاري", name: "نفس الاسم" };
 
 /** Add or edit a hotel's main data. `onSaved` receives the hotel id (new or existing). */
 export function AccommodationDialog({
@@ -83,8 +99,33 @@ export function AccommodationDialog({
     notes: row?.notes ?? "",
     status: row && isKey(RECORD_STATUS, row.status) ? row.status : "active",
     weekend_days: row?.weekend_days ?? [4, 5],
+    tax_id: row?.tax_id ?? "",
+    commercial_registration: row?.commercial_registration ?? "",
   });
+  const [files, setFiles] = useState<Partial<Record<HotelDocKind, File>>>({});
   const [error, setError] = useState("");
+  // Live duplicate check on name / tax number / commercial registration.
+  // Debounce a primitive key (a fresh object each render would never settle).
+  const probeKey = useDebounced(
+    JSON.stringify([f.name.trim(), f.tax_id.trim(), f.commercial_registration.trim()]),
+    400,
+  );
+  const [dups, setDups] = useState<HotelDuplicate[]>([]);
+  useEffect(() => {
+    let live = true;
+    const [name, tax, cr] = JSON.parse(probeKey) as [string, string, string];
+    if (!name && !tax && !cr) {
+      setDups([]);
+      return;
+    }
+    findHotelDuplicates({ name, tax, cr, exclude: row?.id ?? null })
+      .then((d) => live && setDups(d))
+      .catch(() => live && setDups([]));
+    return () => {
+      live = false;
+    };
+  }, [probeKey, row?.id]);
+  const hardDup = dups.find((d) => d.match !== "name");
   const set = <K extends keyof HotelForm>(k: K, v: HotelForm[K]) => setF((s) => ({ ...s, [k]: v }));
   const save = useMutation({
     mutationFn: async () => {
@@ -95,10 +136,38 @@ export function AccommodationDialog({
         stars: numberOrNull(f.stars),
       });
       if (!parsed.success) throw new Error(firstIssue(parsed.error));
-      return saveAccommodation(parsed.data, row?.id);
+      if (hardDup)
+        throw new Error(
+          `الفندق مسجل بالفعل: ${hardDup.name} (${hardDup.code}) — ${MATCH_LABEL[hardDup.match]}`,
+        );
+      if (!row) {
+        for (const k of REQUIRED_HOTEL_DOCS) {
+          const file = files[k];
+          if (!file) throw new Error(`ارفع ملف ${HOTEL_DOC_KINDS[k]}`);
+          const bad = checkHotelFile(file);
+          if (bad) throw new Error(bad);
+        }
+      }
+      const id = await saveAccommodation(parsed.data, row?.id);
+      if (!row) {
+        const failed: string[] = [];
+        for (const k of REQUIRED_HOTEL_DOCS) {
+          const file = files[k];
+          if (!file) continue;
+          try {
+            await uploadHotelDocument(id, k, file);
+          } catch {
+            failed.push(HOTEL_DOC_KINDS[k]);
+          }
+        }
+        if (failed.length)
+          toast.error(`تم حفظ الفندق لكن تعذر رفع: ${failed.join("، ")}. ارفعها من صفحة الفندق.`);
+      }
+      return id;
     },
     onSuccess: (id) => {
-      toast.success(row ? "تم حفظ التعديلات" : "تمت إضافة الفندق");
+      toast.success(row ? "تم حفظ التعديلات" : "تمت إضافة الفندق ومستنداته");
+      void qc.invalidateQueries({ queryKey: ["md"] });
       void qc.invalidateQueries({ queryKey: accommodationKeys.all });
       onClose();
       onSaved?.(id);
@@ -131,6 +200,47 @@ export function AccommodationDialog({
         maxLength={200}
         autoFocus
       />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField
+          label="الرقم الضريبي"
+          dir="ltr"
+          value={f.tax_id}
+          onChange={(e) => set("tax_id", e.target.value)}
+          required
+          maxLength={40}
+          hint="مطلوب — يمنع تسجيل نفس الفندق مرتين"
+        />
+        <TextField
+          label="رقم السجل التجاري"
+          dir="ltr"
+          value={f.commercial_registration}
+          onChange={(e) => set("commercial_registration", e.target.value)}
+          required
+          maxLength={40}
+        />
+      </div>
+      {dups.length > 0 && (
+        <div
+          className={`rounded-md border p-3 text-sm ${hardDup ? "border-bad/40 bg-bad/5 text-bad" : "border-warn/40 bg-warn/10"}`}
+        >
+          <p className="flex items-center gap-1 font-medium">
+            <AlertTriangle className="size-4" />
+            {hardDup
+              ? "هذا الفندق مسجل بالفعل — لا يمكن تسجيله مرة أخرى:"
+              : "يوجد فندق باسم مشابه:"}
+          </p>
+          <ul className="mt-1 space-y-0.5">
+            {dups.map((d) => (
+              <li key={d.id}>
+                <Link to="/hotel" search={{ id: d.id }} className="underline" onClick={onClose}>
+                  {d.name} ({d.code})
+                </Link>{" "}
+                — {MATCH_LABEL[d.match]}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <SelectField
           label="المدينة / الوجهة"
@@ -263,6 +373,32 @@ export function AccommodationDialog({
         maxLength={2000}
         rows={2}
       />
+      {!row && (
+        <fieldset className="space-y-2 rounded-md border p-3">
+          <legend className="px-1 text-sm font-medium">مستندات الفندق (مطلوبة)</legend>
+          {REQUIRED_HOTEL_DOCS.map((k) => (
+            <label key={k} className="grid items-center gap-2 text-sm sm:grid-cols-[10rem_1fr]">
+              <span>{HOTEL_DOC_KINDS[k]}</span>
+              <Input
+                type="file"
+                accept={HOTEL_DOC_ACCEPT}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  setFiles((s) => {
+                    const next = { ...s };
+                    if (file) next[k] = file;
+                    else delete next[k];
+                    return next;
+                  });
+                }}
+              />
+            </label>
+          ))}
+          <p className="text-xs text-muted-foreground">
+            PDF أو صورة، حتى 10 ميجا للملف. لا يمكن إدخال أسعار التكلفة قبل اكتمال المستندات.
+          </p>
+        </fieldset>
+      )}
       <FormError message={error} />
     </FormDialog>
   );
@@ -288,11 +424,29 @@ export function RoomTypesPanel({
     is_active: boolean;
   } | null>(null);
   const [error, setError] = useState("");
+  const [fresh, setFresh] = useState({ code: "", name: "", occupancy: "2" });
+  const NEW = "__new";
   const save = useMutation({
     mutationFn: async () => {
       if (!form) return;
+      let roomTypeId = form.room_type_id;
+      if (roomTypeId === NEW) {
+        const code = fresh.code.trim().toUpperCase();
+        if (!/^[A-Z0-9_-]{2,12}$/.test(code))
+          throw new Error("كود النوع: حروف إنجليزية وأرقام (2 إلى 12)، مثل QUAD أو FAM");
+        if (!fresh.name.trim()) throw new Error("اكتب اسم نوع الغرفة");
+        const occ = Number(fresh.occupancy);
+        if (!(Number.isInteger(occ) && occ >= 1 && occ <= 20)) throw new Error("السعة من 1 إلى 20");
+        if ((types.data ?? []).some((t) => t.code === code))
+          throw new Error(`النوع ${code} موجود بالفعل؛ اختره من القائمة`);
+        roomTypeId = await createRoomType({
+          code,
+          name_ar: fresh.name.trim(),
+          base_occupancy: occ,
+        });
+      }
       const parsed = roomTypeLinkSchema.safeParse({
-        room_type_id: form.room_type_id,
+        room_type_id: roomTypeId,
         max_adults: numberOrNull(form.max_adults),
         max_children: numberOrNull(form.max_children),
         notes: form.notes,
@@ -304,6 +458,8 @@ export function RoomTypesPanel({
     onSuccess: () => {
       toast.success("تم الحفظ");
       setForm(null);
+      setFresh({ code: "", name: "", occupancy: "2" });
+      void qc.invalidateQueries({ queryKey: ["md", "reference", "room_types"] });
       void qc.invalidateQueries({ queryKey: accommodationKeys.roomTypes(hotel.id) });
       void qc.invalidateQueries({ queryKey: accommodationKeys.all });
     },
@@ -395,7 +551,37 @@ export function RoomTypesPanel({
                   {t.code} — {t.name_ar}
                 </option>
               ))}
+            {!form.id && <option value={NEW}>+ نوع جديد غير موجود في القائمة…</option>}
           </SelectField>
+          {form.room_type_id === NEW && (
+            <div className="grid gap-3 rounded-md bg-muted/30 p-3 sm:grid-cols-3">
+              <TextField
+                label="الكود"
+                dir="ltr"
+                value={fresh.code}
+                onChange={(e) => setFresh({ ...fresh, code: e.target.value })}
+                placeholder="QUAD"
+                maxLength={12}
+                hint="إنجليزي، يظهر في الأسعار والحجوزات"
+              />
+              <TextField
+                label="الاسم"
+                value={fresh.name}
+                onChange={(e) => setFresh({ ...fresh, name: e.target.value })}
+                placeholder="رباعية / فاميلي / سويت"
+                maxLength={80}
+              />
+              <TextField
+                label="السعة (أفراد)"
+                type="number"
+                dir="ltr"
+                min={1}
+                max={20}
+                value={fresh.occupancy}
+                onChange={(e) => setFresh({ ...fresh, occupancy: e.target.value })}
+              />
+            </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
               label="أقصى عدد بالغين"

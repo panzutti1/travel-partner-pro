@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { DataTable, ErrorBox, Loading, SelectField, TextField } from "@/components/app/ui";
 import { FormDialog } from "@/components/app/FormDialog";
 import {
-  categoriesQuery,
   currenciesQuery,
   roomTypesQuery,
   type AccommodationListRow,
@@ -30,6 +29,7 @@ import {
   MEAL_PLANS,
   RATE_STATUS,
   WEEKDAYS,
+  addDays,
   dateAr,
   formatMoney,
   isoWeekday,
@@ -43,12 +43,7 @@ import {
   type ChildValue,
   type GridValue,
 } from "@/features/operations/hotel-components";
-import {
-  Badge,
-  CustomerPicker,
-  NumberField,
-  type PickedCustomer,
-} from "@/features/operations/components";
+import { Badge, NumberField } from "@/features/operations/components";
 import { scopeText, useCanWriteRate, useHotelRooms, type ScopeLike } from "./rate-helpers";
 
 type RateRow = SeasonRow;
@@ -75,7 +70,7 @@ export function HotelSeasons({ hotel: current }: { hotel: AccommodationListRow }
           {canWrite("cost") && (
             <Button onClick={() => setEditing({})}>
               <Plus className="size-4" />
-              إضافة سعر تكلفة لفترة
+              إضافة أسعار تكلفة
             </Button>
           )}
         </div>
@@ -232,24 +227,13 @@ export function HotelSeasons({ hotel: current }: { hotel: AccommodationListRow }
   );
 }
 
-type StayForm = {
-  kind: "cost" | "sell";
-  supplier: string;
-  scope: "general" | "category" | "customer";
-  category: string;
-  customer: PickedCustomer | null;
-  currency: string;
-  from: string;
-  to: string;
-  meal: string;
-  rooms: GridValue;
-  child: ChildValue;
-  status: string;
-  notes: string;
-};
+type Period = { key: number; from: string; to: string; rooms: GridValue; child: ChildValue };
 
 const str = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n));
+const nextDay = (d: string) => (d ? addDays(d, 1) : "");
 
+/** Cost prices from the hotel. Adding: several periods at once (each with its own prices).
+ *  Editing: one period. */
 function StayRateDialog({
   hotel,
   row,
@@ -263,33 +247,31 @@ function StayRateDialog({
 }) {
   const { allows } = useAuth();
   const qc = useQueryClient();
-  const canCost = allows("supplier_costs.view");
-  const suppliers = useQuery({ ...suppliersQuery(["hotel", "agency"]), enabled: canCost });
-  const categories = useQuery(categoriesQuery);
+  const suppliers = useQuery({
+    ...suppliersQuery(["hotel", "agency"]),
+    enabled: allows("supplier_costs.view"),
+  });
   const currencies = useQuery(currenciesQuery);
   const rooms = useHotelRooms(hotel, row?.rooms);
   const editing = Boolean(row) && !copy;
-  const [f, setF] = useState<StayForm>(() => ({
-    kind: "cost",
-    supplier:
-      row?.supplier_party_id && row.supplier_party_id !== hotel.supplier_party_id
-        ? row.supplier_party_id
-        : HOTEL_ITSELF,
-    scope: row?.customer_party_id ? "customer" : row?.category_id ? "category" : "general",
-    category: row?.category_id ?? "",
-    customer:
-      row?.customer && row.customer_party_id
-        ? { id: row.customer_party_id, code: row.customer.code, name: row.customer.name }
-        : null,
-    currency: row?.currency ?? hotel.default_currency ?? "EGP",
-    from: copy ? "" : (row?.valid_from ?? ""),
-    to: copy ? "" : (row?.valid_to ?? ""),
-    meal: row?.meal_plan ?? "",
-    rooms: {},
-    child: { weekday: str(row?.child_price), weekend: str(row?.child_weekend_price) },
-    status: copy ? "active" : (row?.status ?? "active"),
-    notes: row?.notes ?? "",
-  }));
+  const [supplier, setSupplier] = useState(
+    row?.supplier_party_id && row.supplier_party_id !== hotel.supplier_party_id
+      ? row.supplier_party_id
+      : HOTEL_ITSELF,
+  );
+  const [meal, setMeal] = useState(row?.meal_plan ?? "");
+  const [currency, setCurrency] = useState(row?.currency ?? hotel.default_currency ?? "EGP");
+  const [status, setStatus] = useState(copy ? "active" : (row?.status ?? "active"));
+  const [notes, setNotes] = useState(row?.notes ?? "");
+  const [periods, setPeriods] = useState<Period[]>(() => [
+    {
+      key: 1,
+      from: copy ? nextDay(row?.valid_to ?? "") : (row?.valid_from ?? ""),
+      to: copy ? "" : (row?.valid_to ?? ""),
+      rooms: {},
+      child: { weekday: str(row?.child_price), weekend: str(row?.child_weekend_price) },
+    },
+  ]);
   // room codes are known only after room types load
   const [seeded, setSeeded] = useState(false);
   if (!seeded && rooms.length && row) {
@@ -302,52 +284,91 @@ function StayRateDialog({
           weekend: x.weekend_price === x.weekday_price ? "" : str(x.weekend_price),
         };
     }
-    setF((s) => ({ ...s, rooms: grid }));
+    setPeriods((ps) => ps.map((p, i) => (i === 0 ? { ...p, rooms: grid } : p)));
     setSeeded(true);
   }
+  const setPeriod = (key: number, patch: Partial<Period>) =>
+    setPeriods((ps) => ps.map((p) => (p.key === key ? { ...p, ...patch } : p)));
+  const addPeriod = () =>
+    setPeriods((ps) => {
+      const last = ps[ps.length - 1];
+      return [
+        ...ps,
+        {
+          key: Math.max(...ps.map((p) => p.key)) + 1,
+          from: nextDay(last?.to ?? ""),
+          to: "",
+          rooms: structuredClone(last?.rooms ?? {}),
+          child: { ...(last?.child ?? { weekday: "", weekend: "" }) },
+        },
+      ];
+    });
   const [error, setError] = useState("");
-  const set = <K extends keyof StayForm>(k: K, v: StayForm[K]) => setF((s) => ({ ...s, [k]: v }));
+  const [savedCount, setSavedCount] = useState(0);
   const save = useMutation({
     mutationFn: async () => {
-      if (!f.from || !f.to || f.to < f.from)
-        throw new Error("حدد فترة صحيحة (آخر ليلة بعد أول ليلة)");
-      if (f.kind === "cost" && !f.supplier) throw new Error("اختر من نشتري منه");
-      if (f.scope === "category" && !f.category) throw new Error("اختر الفئة");
-      if (f.scope === "customer" && !f.customer) throw new Error("اختر العميل");
-      const roomRows = gridToRooms(rooms, f.rooms);
-      if (!roomRows.length) throw new Error("أدخل سعر نوع غرفة واحد على الأقل");
-      const child = childToPrices(f.child);
-      const supplier = f.kind === "cost" ? await resolveSupplier(f.supplier, hotel.id) : null;
-      await saveStayRate(
-        {
-          kind: f.kind,
-          accommodation_id: hotel.id,
-          supplier_party_id: supplier,
-          customer_party_id:
-            f.kind === "sell" && f.scope === "customer" ? (f.customer?.id ?? null) : null,
-          category_id: f.kind === "sell" && f.scope === "category" ? f.category : null,
-          currency: f.currency,
-          valid_from: f.from,
-          valid_to: f.to,
-          meal_plan: f.meal,
-          child_price: child.weekday,
-          child_weekend_price: child.weekend,
-          status: f.status,
-          notes: f.notes.trim(),
-        },
-        roomRows,
-        editing ? row?.id : undefined,
-      );
+      if (!supplier) throw new Error("اختر من نشتري منه");
+      // validate everything before writing anything
+      const prepared = periods.map((p, i) => {
+        const label = periods.length > 1 ? `الفترة ${i + 1}: ` : "";
+        if (!p.from || !p.to || p.to < p.from)
+          throw new Error(`${label}حدد فترة صحيحة (آخر ليلة بعد أول ليلة)`);
+        let roomRows;
+        let child;
+        try {
+          roomRows = gridToRooms(rooms, p.rooms);
+          child = childToPrices(p.child);
+        } catch (e) {
+          throw new Error(label + (e instanceof Error ? e.message : ""));
+        }
+        if (!roomRows.length) throw new Error(`${label}أدخل سعر نوع غرفة واحد على الأقل`);
+        return { p, roomRows, child };
+      });
+      const sorted = [...prepared].sort((a, b) => a.p.from.localeCompare(b.p.from));
+      for (let i = 1; i < sorted.length; i++)
+        if (sorted[i]!.p.from <= sorted[i - 1]!.p.to)
+          throw new Error("الفترات متداخلة؛ كل فترة يجب أن تبدأ بعد نهاية السابقة");
+      const supplierId = await resolveSupplier(supplier, hotel.id);
+      let done = 0;
+      for (const x of prepared.slice(savedCount)) {
+        await saveStayRate(
+          {
+            kind: "cost",
+            accommodation_id: hotel.id,
+            supplier_party_id: supplierId,
+            customer_party_id: null,
+            category_id: null,
+            currency,
+            valid_from: x.p.from,
+            valid_to: x.p.to,
+            meal_plan: meal,
+            child_price: x.child.weekday,
+            child_weekend_price: x.child.weekend,
+            status,
+            notes: notes.trim(),
+          },
+          x.roomRows,
+          editing ? row?.id : undefined,
+        );
+        done++;
+        setSavedCount((c) => c + 1);
+      }
+      return done;
     },
-    onSuccess: () => {
-      toast.success("تم حفظ الأسعار");
+    onSuccess: (n) => {
+      toast.success(n > 1 ? `تم حفظ ${n} فترات` : "تم حفظ سعر التكلفة");
       void qc.invalidateQueries({ queryKey: opsKeys.rates(hotel.id) });
       void qc.invalidateQueries({ queryKey: opsKeys.calendar(hotel.id) });
       void qc.invalidateQueries({ queryKey: ["md", "accommodations"] });
       onClose();
     },
     onError: (e) => {
-      setError(e instanceof Error ? e.message : "تعذر الحفظ");
+      const msg = e instanceof Error ? e.message : "تعذر الحفظ";
+      setError(
+        savedCount > 0
+          ? `تم حفظ أول ${savedCount} فترة. ${msg} — صحّح وحفظ مرة أخرى لاستكمال الباقي.`
+          : msg,
+      );
       void qc.invalidateQueries({ queryKey: opsKeys.rates(hotel.id) });
     },
   });
@@ -358,23 +379,21 @@ function StayRateDialog({
       onOpenChange={(o) => {
         if (!o && !save.isPending) onClose();
       }}
-      title={
-        editing ? "تعديل سعر التكلفة" : copy ? "نسخ التكلفة لفترة جديدة" : "إضافة سعر تكلفة لفترة"
-      }
+      title={editing ? "تعديل سعر التكلفة" : copy ? "نسخ التكلفة لفترة جديدة" : "إضافة أسعار تكلفة"}
       description={hotel.name}
-      submitLabel="حفظ"
+      submitLabel={periods.length > 1 ? `حفظ ${periods.length} فترات` : "حفظ"}
       busy={save.isPending}
       onSubmit={() => {
         setError("");
         save.mutate();
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3">
         <SelectField
           label="نشتري من"
-          value={f.supplier}
+          value={supplier}
           disabled={editing}
-          onChange={(e) => set("supplier", e.target.value)}
+          onChange={(e) => setSupplier(e.target.value)}
           hint="الافتراضي: الفندق نفسه. اختر وكالة فقط لو بنشتري عن طريق وسيط (DR)."
         >
           <option value={HOTEL_ITSELF}>الفندق نفسه — {hotel.name}</option>
@@ -386,24 +405,7 @@ function StayRateDialog({
               </option>
             ))}
         </SelectField>
-        <TextField
-          label="أول ليلة"
-          type="date"
-          dir="ltr"
-          value={f.from}
-          onChange={(e) => set("from", e.target.value)}
-          required
-        />
-        <TextField
-          label="آخر ليلة"
-          type="date"
-          dir="ltr"
-          value={f.to}
-          onChange={(e) => set("to", e.target.value)}
-          required
-          hint="آخر ليلة مشمولة (ليس يوم المغادرة)"
-        />
-        <SelectField label="الوجبات" value={f.meal} onChange={(e) => set("meal", e.target.value)}>
+        <SelectField label="الوجبات" value={meal} onChange={(e) => setMeal(e.target.value)}>
           {Object.entries(MEAL_PLANS).map(([k, v]) => (
             <option key={k} value={k}>
               {v}
@@ -412,12 +414,12 @@ function StayRateDialog({
         </SelectField>
         <SelectField
           label="العملة"
-          value={f.currency}
+          value={currency}
           disabled={editing}
-          onChange={(e) => set("currency", e.target.value)}
+          onChange={(e) => setCurrency(e.target.value)}
         >
           {(currencies.data ?? [])
-            .filter((c) => c.is_active || c.code === f.currency)
+            .filter((c) => c.is_active || c.code === currency)
             .map((c) => (
               <option key={c.code} value={c.code}>
                 {c.code}
@@ -427,27 +429,79 @@ function StayRateDialog({
       </div>
       {rooms.length === 0 ? (
         <p className="rounded-md border border-dashed p-3 text-sm text-bad">
-          لم تُربط أنواع غرف بهذا الفندق. أضفها أولًا من شاشة الفنادق (زر أنواع الغرف).
+          لم تُربط أنواع غرف بهذا الفندق. أضفها أولًا من «أنواع الغرف» في نفس الصفحة.
         </p>
       ) : (
-        <RoomPriceGrid
-          rooms={rooms}
-          value={f.rooms}
-          onChange={(v) => set("rooms", v)}
-          child={f.child}
-          onChildChange={(v) => set("child", v)}
-          currency={f.currency}
-        />
+        periods.map((p, i) => (
+          <section
+            key={p.key}
+            className={`space-y-3 rounded-md border p-3 ${i < savedCount ? "opacity-60" : ""}`}
+          >
+            <div className="flex flex-wrap items-end gap-3">
+              {periods.length > 1 && (
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
+                  الفترة {i + 1}
+                  {i < savedCount ? " — محفوظة" : ""}
+                </span>
+              )}
+              <TextField
+                label="من ليلة"
+                type="date"
+                dir="ltr"
+                value={p.from}
+                onChange={(e) => setPeriod(p.key, { from: e.target.value })}
+                required
+              />
+              <TextField
+                label="حتى ليلة"
+                type="date"
+                dir="ltr"
+                min={p.from || undefined}
+                value={p.to}
+                onChange={(e) => setPeriod(p.key, { to: e.target.value })}
+                required
+                hint="آخر ليلة مشمولة"
+              />
+              {periods.length > 1 && i >= savedCount && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-bad"
+                  onClick={() => setPeriods((ps) => ps.filter((x) => x.key !== p.key))}
+                >
+                  <Trash2 className="size-4" />
+                  حذف الفترة
+                </Button>
+              )}
+            </div>
+            <RoomPriceGrid
+              rooms={rooms}
+              value={p.rooms}
+              onChange={(v) => setPeriod(p.key, { rooms: v })}
+              child={p.child}
+              onChildChange={(v) => setPeriod(p.key, { child: v })}
+              currency={currency}
+            />
+          </section>
+        ))
+      )}
+      {!editing && rooms.length > 0 && (
+        <Button type="button" variant="outline" onClick={addPeriod}>
+          <Plus className="size-4" />
+          إضافة فترة أخرى بسعر مختلف
+        </Button>
       )}
       <p className="text-xs text-muted-foreground">
-        الويك إند في هذا الفندق: {weekendText(hotel.weekend_days)}. لأسعار أيام بعينها (عيد، رأس
-        سنة) استخدم «أيام خاصة» بعد الحفظ.
+        الويك إند في هذا الفندق: {weekendText(hotel.weekend_days)}. الفترة الجديدة تبدأ تلقائيًا بعد
+        نهاية السابقة وبنفس أسعارها لتعدّل عليها. لأيام بعينها (عيد، رأس سنة) استخدم «أيام خاصة» بعد
+        الحفظ.
       </p>
       {editing && (
         <SelectField
           label="الحالة"
-          value={f.status}
-          onChange={(e) => set("status", e.target.value)}
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
           hint="الأرشفة توقف استخدام السعر في الحجوزات الجديدة فقط."
         >
           {Object.entries(RATE_STATUS).map(([k, v]) => (
@@ -459,8 +513,8 @@ function StayRateDialog({
       )}
       <TextAreaField
         label="ملاحظات"
-        value={f.notes}
-        onChange={(e) => set("notes", e.target.value)}
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
         maxLength={1000}
         rows={2}
       />

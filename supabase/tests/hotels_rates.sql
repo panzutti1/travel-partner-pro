@@ -11,10 +11,16 @@ INSERT INTO public.access_assignments(user_id,role_code) VALUES
  ('e1111111-1111-4111-8111-111111111111','sales'), ('e3333333-3333-4333-8333-333333333333','purchasing'), ('e4444444-4444-4444-8444-444444444444','general_manager');
 INSERT INTO public.parties(code,name,category_id,is_customer) SELECT '', 'H عميل', id, true FROM public.party_categories WHERE code_prefix='TA';
 INSERT INTO public.parties(code,name,category_id,is_supplier,supplier_types) SELECT '', 'H Sea View Hotel', id, true, '{hotel}' FROM public.party_categories WHERE code_prefix='HTL';
-INSERT INTO public.accommodations(code,name,contract_mode,supplier_party_id,destination_id,stars)
-  SELECT '', 'H Sea View', 'contracted', p.id, (SELECT id FROM public.destinations WHERE name='الغردقة'), 4 FROM public.parties p WHERE p.name='H Sea View Hotel';
-INSERT INTO public.accommodations(code,name,contract_mode,destination_id,stars)
-  SELECT '', 'H No Rates', 'on_request', (SELECT id FROM public.destinations WHERE name='الغردقة'), 5;
+INSERT INTO public.accommodations(code,name,contract_mode,supplier_party_id,destination_id,stars,tax_id,commercial_registration)
+  SELECT '', 'H Sea View', 'contracted', p.id, (SELECT id FROM public.destinations WHERE name='الغردقة'), 4, 'TH-901', 'CRH-901' FROM public.parties p WHERE p.name='H Sea View Hotel';
+INSERT INTO public.accommodations(code,name,contract_mode,destination_id,stars,tax_id,commercial_registration)
+  SELECT '', 'H No Rates', 'on_request', (SELECT id FROM public.destinations WHERE name='الغردقة'), 5, 'TH-902', 'CRH-902';
+-- hotel documents fixture (required before cost prices since 2026-10-27)
+INSERT INTO storage.objects(bucket_id, name) SELECT 'hotel-documents', a.id || '/' || k || '/test.pdf'
+  FROM public.accommodations a, unnest(ARRAY['commercial_register','tax_card','contract']) k WHERE a.name IN ('H Sea View');
+INSERT INTO public.accommodation_documents(accommodation_id, kind, storage_path, file_name)
+  SELECT a.id, k, a.id || '/' || k || '/test.pdf', 'test.pdf'
+  FROM public.accommodations a, unnest(ARRAY['commercial_register','tax_card','contract']) k WHERE a.name IN ('H Sea View');
 SELECT set_config('t.c',(SELECT id::text FROM public.parties WHERE name='H عميل'),true);
 SELECT set_config('t.h',(SELECT id::text FROM public.parties WHERE name='H Sea View Hotel'),true);
 SELECT set_config('t.x',(SELECT id::text FROM public.accommodations WHERE name='H Sea View'),true);

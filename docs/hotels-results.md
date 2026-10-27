@@ -71,6 +71,28 @@ Owner request (2026-10-26): hotels priced like Booking.com, with the booking tea
   - a cost price can be saved against the hotel itself;
   - a party with the same name is reused, with no duplicate.
 
+## Hotel registration controls (owner request 2026-10-27)
+- **Several price periods at once:** "إضافة أسعار تكلفة" opens one form with as many periods as needed (e.g. 1–30 Nov one price, 1 Dec–1 Jan another).
+  - Each new period starts the night after the previous one ends and copies its prices, ready to edit.
+  - Overlapping periods are rejected before anything is saved.
+  - If a period fails after the earlier ones were saved, the form says which periods were saved; saving again completes the rest.
+- **New room types from the hotel page:** «+ نوع جديد» in the room-type list.
+  - Fields: code (e.g. QUAD), name and capacity.
+  - Contracting (`hotels.manage`) may now add room types, not only settings admins.
+- **No duplicate hotels:**
+  - The tax number and commercial registration are required for new hotels and unique; they are normalised (Arabic digits and separators ignored) and cannot be cleared once set.
+  - While typing, the form shows any hotel with the same name, tax number or commercial registration, with a link to it; a matching tax number or commercial registration blocks saving.
+  - The hotel's auto-created supplier account copies both numbers.
+- **Required documents:** commercial register, tax card and contract are uploaded with a new hotel. Files are kept in a private storage bucket, PDF or image, up to 10 MB each.
+  - Opening, uploading, history: the «بيانات الفندق والمستندات» tab lists them, opens them through short-lived links, and accepts new versions (old versions stay).
+  - Enforcement: **cost prices cannot be entered for a hotel until all three documents exist**, and the hotel page shows a red warning while any are missing.
+  - Who sees the files: contracting / hotel managers and anyone with `supplier_costs.view` (finance, GM); sales does not.
+- Existing hotels without these numbers (e.g. "test", "moaz") show a warning; the numbers become required the next time the hotel is edited.
+- Migration: `hotels_e_identity_documents_room_types`.
+- Tests:
+  - `hotels_identity_docs.sql` 13/13;
+  - `hotels_rates.sql` 26/26, re-run with the new fixtures.
+
 ## Screens
 
 **One hotel section (owner request 2026-10-27):** everything for adding and editing a hotel and its prices is in one place. Open **Hotels** and click a hotel to get `/hotel?id=`, which has three tabs:

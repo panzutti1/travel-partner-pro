@@ -84,6 +84,8 @@ export const accommodationSchema = z.object({
   notes: text(2000),
   status: z.enum(keys(RECORD_STATUS)),
   weekend_days: z.array(z.number().int().min(1).max(7)).max(7),
+  tax_id: z.string().trim().min(1, "الرقم الضريبي للفندق مطلوب").max(40),
+  commercial_registration: z.string().trim().min(1, "رقم السجل التجاري للفندق مطلوب").max(40),
 });
 export type AccommodationValues = z.output<typeof accommodationSchema>;
 

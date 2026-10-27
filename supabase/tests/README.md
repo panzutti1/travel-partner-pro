@@ -17,6 +17,7 @@ SQL editor; the "error" message is the report.
 - `phase4_finance.sql` — Phase 4 money: receipts, payments, allocations, refunds, direct hotel payments, reversals, balances, statements, reconciliation (44 checks). Parallel-session results: `phase4_concurrency.md`.
 - `hotels_rates.sql` — hotel rate calendar: seasons, weekend/special-day nightly pricing across seasons, cost hiding, allotment hold/release, overbooking rule, stop sale, search (26 checks). Parallel last-room race: `hotels_concurrency.md`.
 - `hotels_ui_paths.sql` — the exact table/RPC calls the hotel screens make: contracting cost prices, finance sell + minimum prices, sales between minimum and sell, GM below minimum, calendar/search, weekend days, governorates (19 checks).
+- `hotels_identity_docs.sql` — hotel tax number / commercial registration required and unique (Arabic digits normalised), duplicate check, documents required before cost prices, contracting adds room types (13 checks).
 - `documents_changes.sql` — (legacy) invoices and credit notes, date changes after approval (repricing,
   reconfirmation, ledger adjustments), hotel invoices with variance approval (27 checks).
 

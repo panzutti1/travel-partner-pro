@@ -312,6 +312,114 @@ export async function saveAccommodation(values: AccommodationValues, id?: string
   return r.data.id;
 }
 
+// ------------------------------------------------------------------ hotel identity & documents
+export type HotelDuplicate = {
+  id: string;
+  code: string;
+  name: string;
+  match: "tax" | "cr" | "name";
+};
+
+/** Hotels already registered with the same name, tax number or commercial registration. */
+export async function findHotelDuplicates(v: {
+  name: string;
+  tax: string;
+  cr: string;
+  exclude: string | null;
+}): Promise<HotelDuplicate[]> {
+  const r = await supabase.rpc("hotel_find_duplicates", {
+    _name: v.name,
+    _tax: v.tax,
+    _cr: v.cr,
+    ...(v.exclude ? { _exclude: v.exclude } : {}),
+  });
+  if (r.error) fail(r.error, "تعذر التحقق من التكرار.");
+  return (r.data ?? []) as HotelDuplicate[];
+}
+
+export const HOTEL_DOC_KINDS = {
+  commercial_register: "السجل التجاري",
+  tax_card: "البطاقة الضريبية",
+  contract: "العقد مع الفندق",
+  other: "مستند آخر",
+} as const;
+export type HotelDocKind = keyof typeof HOTEL_DOC_KINDS;
+export const REQUIRED_HOTEL_DOCS: HotelDocKind[] = ["commercial_register", "tax_card", "contract"];
+export const HOTEL_DOC_ACCEPT = "application/pdf,image/jpeg,image/png,image/webp";
+export const HOTEL_DOC_MAX = 10 * 1024 * 1024;
+export type HotelDocument = Tables["accommodation_documents"]["Row"];
+
+export function hotelDocumentsQuery(hotelId: string) {
+  return queryOptions({
+    queryKey: ["md", "hotel-documents", hotelId] as const,
+    queryFn: async (): Promise<HotelDocument[]> => {
+      const r = await supabase
+        .from("accommodation_documents")
+        .select("*")
+        .eq("accommodation_id", hotelId)
+        .order("created_at", { ascending: false });
+      if (r.error) fail(r.error, "تعذر تحميل مستندات الفندق.");
+      return r.data;
+    },
+  });
+}
+
+export function hotelMissingDocumentsQuery(hotelId: string) {
+  return queryOptions({
+    queryKey: ["md", "hotel-missing-documents", hotelId] as const,
+    queryFn: async (): Promise<HotelDocKind[]> => {
+      const r = await supabase.rpc("hotel_missing_documents", { _hotel: hotelId });
+      if (r.error) fail(r.error, "تعذر التحقق من المستندات.");
+      return (r.data ?? []) as HotelDocKind[];
+    },
+  });
+}
+
+export function checkHotelFile(file: File): string | null {
+  if (!HOTEL_DOC_ACCEPT.split(",").includes(file.type))
+    return `الملف ${file.name}: الأنواع المسموحة PDF أو صورة (JPG/PNG)`;
+  if (file.size > HOTEL_DOC_MAX) return `الملف ${file.name} أكبر من 10 ميجا`;
+  return null;
+}
+
+/** Uploads one file to the private bucket, then records it. Files are never replaced or deleted;
+ *  a newer upload of the same kind becomes the current one. */
+export async function uploadHotelDocument(hotelId: string, kind: HotelDocKind, file: File) {
+  const bad = checkHotelFile(file);
+  if (bad) throw new Error(bad);
+  const ext = (file.name.split(".").pop() ?? "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const path = `${hotelId}/${kind}/${crypto.randomUUID()}.${ext || "bin"}`;
+  const up = await supabase.storage
+    .from("hotel-documents")
+    .upload(path, file, { contentType: file.type, upsert: false });
+  if (up.error) throw new Error(`تعذر رفع ${HOTEL_DOC_KINDS[kind]}: ${up.error.message}`);
+  const r = await supabase.from("accommodation_documents").insert({
+    accommodation_id: hotelId,
+    kind,
+    storage_path: path,
+    file_name: file.name.slice(0, 200),
+    mime_type: file.type,
+    size_bytes: file.size,
+  });
+  if (r.error) fail(r.error, `تعذر حفظ ${HOTEL_DOC_KINDS[kind]}.`);
+}
+
+export async function openHotelDocument(path: string) {
+  const r = await supabase.storage.from("hotel-documents").createSignedUrl(path, 120);
+  if (r.error || !r.data) throw new Error("تعذر فتح الملف.");
+  window.open(r.data.signedUrl, "_blank", "noopener");
+}
+
+export async function createRoomType(v: { code: string; name_ar: string; base_occupancy: number }) {
+  const r = await supabase
+    .from("room_types")
+    .insert({ ...v, sort_order: 100, is_active: true })
+    .select("id")
+    .single();
+  if (r.error) fail(r.error, "تعذر إضافة نوع الغرفة.");
+  return r.data.id;
+}
+
 export async function saveAccommodationRoomType(
   accommodationId: string,
   values: RoomTypeLinkValues,

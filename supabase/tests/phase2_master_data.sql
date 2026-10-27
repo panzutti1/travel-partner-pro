@@ -61,9 +61,9 @@ BEGIN
   PERFORM set_config('t.r',current_setting('t.r')||E'\n'||(CASE WHEN v='{hotel}' THEN 'PASS' ELSE 'FAIL' END)||' 13 supplier types de-duplicated',true);
   SELECT count(*) INTO n FROM public.parties WHERE id=current_setting('t.customer')::uuid;
   PERFORM set_config('t.r',current_setting('t.r')||E'\n'||(CASE WHEN n=0 THEN 'PASS' ELSE 'FAIL' END)||' 14 purchasing cannot see customer-only party',true);
-  INSERT INTO public.accommodations(name,contract_mode,supplier_party_id) VALUES('Tolip Taba','contracted',hp) RETURNING id, code INTO acc, v;
+  INSERT INTO public.accommodations(name,contract_mode,supplier_party_id,tax_id,commercial_registration) VALUES('Tolip Taba','contracted',hp,'T2-901','CR2-901') RETURNING id, code INTO acc, v;
   PERFORM set_config('t.r',current_setting('t.r')||E'\n'||(CASE WHEN v ~ '^H-[0-9]{4}$' THEN 'PASS' ELSE 'FAIL' END)||' 15 hotel created with code '||v,true);
-  ok:=false; BEGIN INSERT INTO public.accommodations(name,supplier_party_id) VALUES('Bad link',current_setting('t.customer')::uuid); EXCEPTION WHEN check_violation THEN ok:=true; END;
+  ok:=false; BEGIN INSERT INTO public.accommodations(name,supplier_party_id,tax_id,commercial_registration) VALUES('Bad link',current_setting('t.customer')::uuid,'T2-902','CR2-902'); EXCEPTION WHEN check_violation THEN ok:=true; END;
   PERFORM set_config('t.r',current_setting('t.r')||E'\n'||(CASE WHEN ok THEN 'PASS' ELSE 'FAIL' END)||' 16 hotel cannot link to a non-supplier party',true);
   SELECT id INTO dbl FROM public.room_types WHERE code='DBL';
   INSERT INTO public.accommodation_room_types(accommodation_id,room_type_id,max_adults) VALUES(acc,dbl,2);

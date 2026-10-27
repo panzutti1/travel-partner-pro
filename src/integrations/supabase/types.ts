@@ -135,6 +135,76 @@ export type Database = {
         }
         Relationships: []
       }
+      accommodation_documents: {
+        Row: {
+          accommodation_id: string
+          created_at: string
+          created_by: string | null
+          file_name: string
+          id: string
+          kind: string
+          mime_type: string
+          notes: string
+          size_bytes: number
+          storage_path: string
+          updated_at: string
+          updated_by: string | null
+          valid_until: string | null
+        }
+        Insert: {
+          accommodation_id: string
+          created_at?: string
+          created_by?: string | null
+          file_name: string
+          id?: string
+          kind: string
+          mime_type?: string
+          notes?: string
+          size_bytes?: number
+          storage_path: string
+          updated_at?: string
+          updated_by?: string | null
+          valid_until?: string | null
+        }
+        Update: {
+          accommodation_id?: string
+          created_at?: string
+          created_by?: string | null
+          file_name?: string
+          id?: string
+          kind?: string
+          mime_type?: string
+          notes?: string
+          size_bytes?: number
+          storage_path?: string
+          updated_at?: string
+          updated_by?: string | null
+          valid_until?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "accommodation_documents_accommodation_id_fkey"
+            columns: ["accommodation_id"]
+            isOneToOne: false
+            referencedRelation: "accommodations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accommodation_documents_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accommodation_documents_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       accommodation_room_types: {
         Row: {
           accommodation_id: string
@@ -210,7 +280,9 @@ export type Database = {
         Row: {
           address: string
           code: string
+          commercial_registration: string
           contract_mode: string
+          cr_key: string | null
           created_at: string
           created_by: string | null
           default_currency: string
@@ -225,6 +297,8 @@ export type Database = {
           stars: number | null
           status: string
           supplier_party_id: string | null
+          tax_id: string
+          tax_key: string | null
           updated_at: string
           updated_by: string | null
           weekend_days: number[]
@@ -232,7 +306,9 @@ export type Database = {
         Insert: {
           address?: string
           code: string
+          commercial_registration?: string
           contract_mode?: string
+          cr_key?: string | null
           created_at?: string
           created_by?: string | null
           default_currency?: string
@@ -247,6 +323,8 @@ export type Database = {
           stars?: number | null
           status?: string
           supplier_party_id?: string | null
+          tax_id?: string
+          tax_key?: string | null
           updated_at?: string
           updated_by?: string | null
           weekend_days?: number[]
@@ -254,7 +332,9 @@ export type Database = {
         Update: {
           address?: string
           code?: string
+          commercial_registration?: string
           contract_mode?: string
+          cr_key?: string | null
           created_at?: string
           created_by?: string | null
           default_currency?: string
@@ -269,6 +349,8 @@ export type Database = {
           stars?: number | null
           status?: string
           supplier_party_id?: string | null
+          tax_id?: string
+          tax_key?: string | null
           updated_at?: string
           updated_by?: string | null
           weekend_days?: number[]
@@ -5525,6 +5607,16 @@ export type Database = {
         }[]
       }
       hotel_ensure_supplier: { Args: { _hotel: string }; Returns: string }
+      hotel_find_duplicates: {
+        Args: { _cr: string; _exclude?: string; _name: string; _tax: string }
+        Returns: {
+          code: string
+          id: string
+          match: string
+          name: string
+        }[]
+      }
+      hotel_missing_documents: { Args: { _hotel: string }; Returns: string[] }
       is_staff: { Args: never; Returns: boolean }
       list_receiving_accounts: {
         Args: never
@@ -5536,6 +5628,7 @@ export type Database = {
           id: string
         }[]
       }
+      md_ident_key: { Args: { _value: string }; Returns: string }
       md_like_escape: { Args: { _value: string }; Returns: string }
       md_name_key: { Args: { _value: string }; Returns: string }
       pay_expense: { Args: { _id: string; p: Json }; Returns: undefined }

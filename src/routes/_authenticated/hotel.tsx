@@ -13,6 +13,7 @@ import { todayIso, weekendText } from "@/features/operations/model";
 import { SectionCard } from "@/features/operations/components";
 import { AccommodationDialog, RoomTypesPanel } from "@/features/hotels/HotelForms";
 import { HotelSeasons } from "@/features/hotels/HotelSeasons";
+import { HotelDocumentsPanel, MissingDocumentsBanner } from "@/features/hotels/HotelDocuments";
 import { HotelCalendar } from "@/features/hotels/HotelCalendar";
 
 const TABS = ["info", "calendar", "details"] as const;
@@ -115,10 +116,17 @@ function HotelPage() {
         <TabsList className="mb-3 flex h-auto flex-wrap justify-start">
           <TabsTrigger value="info">{canSeeCost ? "الغرف وأسعار التكلفة" : "الغرف"}</TabsTrigger>
           {canSeeCalendar && <TabsTrigger value="calendar">التقويم والغرف المتاحة</TabsTrigger>}
-          <TabsTrigger value="details">بيانات الفندق</TabsTrigger>
+          <TabsTrigger value="details">بيانات الفندق والمستندات</TabsTrigger>
         </TabsList>
 
         <TabsContent value="info" className="space-y-4">
+          <MissingDocumentsBanner hotelId={h.id} />
+          {(!h.tax_id || !h.commercial_registration) && (
+            <p className="rounded-md border border-bad/40 bg-bad/5 p-3 text-sm text-bad">
+              الرقم الضريبي أو السجل التجاري غير مسجل لهذا الفندق. اضغط «تعديل بيانات الفندق»
+              وأكملهم.
+            </p>
+          )}
           <SectionCard title="أنواع الغرف">
             <RoomTypesPanel hotel={h} canManage={canManage} />
           </SectionCard>
@@ -135,7 +143,12 @@ function HotelPage() {
           )}
         </TabsContent>
 
-        <TabsContent value="details">
+        <TabsContent value="details" className="space-y-4">
+          {(allows("hotels.manage") || canSeeCost) && (
+            <SectionCard title="مستندات الفندق">
+              <HotelDocumentsPanel hotelId={h.id} />
+            </SectionCard>
+          )}
           <SectionCard title="بيانات الفندق">
             <Dl
               items={[
@@ -153,6 +166,8 @@ function HotelPage() {
                 ["أيام الويك إند", weekendText(h.weekend_days)],
                 ["الهاتف", h.phone || "—"],
                 ["البريد", h.email || "—"],
+                ["الرقم الضريبي", h.tax_id || "غير مسجل"],
+                ["السجل التجاري", h.commercial_registration || "غير مسجل"],
                 ["العنوان", h.address || "—"],
                 ["قواعد خاصة", h.rules || "—"],
                 ["ملاحظات", h.notes || "—"],

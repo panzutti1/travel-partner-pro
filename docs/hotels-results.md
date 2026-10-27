@@ -58,6 +58,19 @@ Owner request (2026-10-26): hotels priced like Booking.com, with the booking tea
   - a minimum above the sell price is rejected;
   - the migrations are `hotels_c_sell_pricing_minimum` and `hotels_c2_fix_child_min_variable`.
 
+## The hotel itself as the supplier (owner request 2026-10-27)
+- When entering a cost price, «نشتري من» defaults to **the hotel itself**; an agency is chosen only when buying through an intermediary.
+- If the hotel has no supplier account yet, `hotel_ensure_supplier` creates one automatically:
+  - the account uses the HTL category (code `HTL-xxxx`), the hotel's name, currency and address;
+  - it is linked to the hotel;
+  - if a party with the same name already exists, that party is reused and gains the hotel-supplier role.
+- Only contracting or hotel managers can call it.
+- Tested live and rolled back. All 4 checks passed:
+  - sales is refused;
+  - the account is created once and linked;
+  - a cost price can be saved against the hotel itself;
+  - a party with the same name is reused, with no duplicate.
+
 ## Screens
 
 **One hotel section (owner request 2026-10-27):** everything for adding and editing a hotel and its prices is in one place. Open **Hotels** and click a hotel to get `/hotel?id=`, which has three tabs:

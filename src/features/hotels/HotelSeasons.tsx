@@ -22,6 +22,8 @@ import {
   saveStayRate,
   stayRatesQuery,
   suppliersQuery,
+  HOTEL_ITSELF,
+  resolveSupplier,
   type SeasonRow,
 } from "@/features/operations/api";
 import {
@@ -91,7 +93,14 @@ export function HotelSeasons({ hotel: current }: { hotel: AccommodationListRow }
             </p>
           }
           columns={[
-            { key: "scope", header: "المورد", cell: scopeText },
+            {
+              key: "scope",
+              header: "نشتري من",
+              cell: (r) =>
+                r.supplier_party_id === current.supplier_party_id
+                  ? "الفندق نفسه"
+                  : `عن طريق: ${scopeText(r)}`,
+            },
             {
               key: "period",
               header: "الفترة",
@@ -262,7 +271,10 @@ function StayRateDialog({
   const editing = Boolean(row) && !copy;
   const [f, setF] = useState<StayForm>(() => ({
     kind: "cost",
-    supplier: row?.supplier_party_id ?? hotel.supplier_party_id ?? "",
+    supplier:
+      row?.supplier_party_id && row.supplier_party_id !== hotel.supplier_party_id
+        ? row.supplier_party_id
+        : HOTEL_ITSELF,
     scope: row?.customer_party_id ? "customer" : row?.category_id ? "category" : "general",
     category: row?.category_id ?? "",
     customer:
@@ -299,17 +311,18 @@ function StayRateDialog({
     mutationFn: async () => {
       if (!f.from || !f.to || f.to < f.from)
         throw new Error("حدد فترة صحيحة (آخر ليلة بعد أول ليلة)");
-      if (f.kind === "cost" && !f.supplier) throw new Error("اختر المورد الذي نشتري منه");
+      if (f.kind === "cost" && !f.supplier) throw new Error("اختر من نشتري منه");
       if (f.scope === "category" && !f.category) throw new Error("اختر الفئة");
       if (f.scope === "customer" && !f.customer) throw new Error("اختر العميل");
       const roomRows = gridToRooms(rooms, f.rooms);
       if (!roomRows.length) throw new Error("أدخل سعر نوع غرفة واحد على الأقل");
       const child = childToPrices(f.child);
+      const supplier = f.kind === "cost" ? await resolveSupplier(f.supplier, hotel.id) : null;
       await saveStayRate(
         {
           kind: f.kind,
           accommodation_id: hotel.id,
-          supplier_party_id: f.kind === "cost" ? f.supplier : null,
+          supplier_party_id: supplier,
           customer_party_id:
             f.kind === "sell" && f.scope === "customer" ? (f.customer?.id ?? null) : null,
           category_id: f.kind === "sell" && f.scope === "category" ? f.category : null,
@@ -330,6 +343,7 @@ function StayRateDialog({
       toast.success("تم حفظ الأسعار");
       void qc.invalidateQueries({ queryKey: opsKeys.rates(hotel.id) });
       void qc.invalidateQueries({ queryKey: opsKeys.calendar(hotel.id) });
+      void qc.invalidateQueries({ queryKey: ["md", "accommodations"] });
       onClose();
     },
     onError: (e) => {
@@ -357,18 +371,20 @@ function StayRateDialog({
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <SelectField
-          label="المورد"
+          label="نشتري من"
           value={f.supplier}
           disabled={editing}
           onChange={(e) => set("supplier", e.target.value)}
-          hint="الفندق نفسه أو وكالة نشتري منها (DR)"
+          hint="الافتراضي: الفندق نفسه. اختر وكالة فقط لو بنشتري عن طريق وسيط (DR)."
         >
-          <option value="">اختر</option>
-          {(suppliers.data ?? []).map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.code} — {s.name}
-            </option>
-          ))}
+          <option value={HOTEL_ITSELF}>الفندق نفسه — {hotel.name}</option>
+          {(suppliers.data ?? [])
+            .filter((s) => s.id !== hotel.supplier_party_id)
+            .map((s) => (
+              <option key={s.id} value={s.id}>
+                عن طريق: {s.name} ({s.code})
+              </option>
+            ))}
         </SelectField>
         <TextField
           label="أول ليلة"

@@ -5524,6 +5524,7 @@ export type Database = {
           weekend: boolean
         }[]
       }
+      hotel_ensure_supplier: { Args: { _hotel: string }; Returns: string }
       is_staff: { Args: never; Returns: boolean }
       list_receiving_accounts: {
         Args: never

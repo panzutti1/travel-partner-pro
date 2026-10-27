@@ -237,8 +237,10 @@ function SellPricing() {
                   </p>
                   <p className="text-sm text-muted-foreground">
                     {dateAr(r.cost.valid_from)} ← {dateAr(r.cost.valid_to)} ·{" "}
-                    {mealLabel(r.cost.meal_plan)} · {r.cost.currency} · المورد:{" "}
-                    {r.cost.supplier?.name ?? "—"}
+                    {mealLabel(r.cost.meal_plan)} · {r.cost.currency} ·{" "}
+                    {r.cost.supplier_party_id === r.hotel?.supplier_party_id
+                      ? "من الفندق نفسه"
+                      : `عن طريق: ${r.cost.supplier?.name ?? "—"}`}
                     {r.hotel && ` · الويك إند: ${weekendText(r.hotel.weekend_days)}`}
                   </p>
                 </div>

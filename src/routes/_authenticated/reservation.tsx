@@ -1122,7 +1122,8 @@ function AddStayDialog({
   const save = useMutation({
     mutationFn: async () => {
       if (!f.hotel) throw new Error("اختر الفندق");
-      if (!supplier) throw new Error("اختر المورد (الفندق ليس له حساب مورد مربوط)");
+      if (!supplier)
+        throw new Error("الفندق ليس له أسعار تكلفة بعد؛ اطلب من التعاقدات إدخالها أو اختر وكالة");
       if (n <= 0) throw new Error("تاريخ المغادرة يجب أن يكون بعد الوصول");
       if (chosen.length === 0) throw new Error("أضف نوع غرفة");
       await addStay({
@@ -1194,9 +1195,9 @@ function AddStayDialog({
           label="نشتري من"
           value={f.supplier}
           onChange={(e) => upd({ supplier: e.target.value })}
-          hint="الافتراضي حساب الفندق؛ أو اختر وكالة (DR)"
+          hint="الافتراضي: الفندق نفسه؛ أو اختر وكالة لو بنشتري عن طريق وسيط (DR)"
         >
-          <option value="">{hotel?.supplier_party_id ? "حساب الفندق" : "اختر المورد"}</option>
+          <option value="">الفندق نفسه</option>
           {(suppliers.data ?? []).map((s) => (
             <option key={s.id} value={s.id}>
               {s.code} — {s.name}

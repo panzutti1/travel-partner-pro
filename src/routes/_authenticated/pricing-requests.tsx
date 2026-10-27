@@ -26,6 +26,7 @@ import {
 import { FormError, NoAccess, TextAreaField } from "@/features/master-data/components";
 import {
   addPricingOffer,
+  ensureHotelSupplier,
   createPricingRequest,
   opsKeys,
   pricingOptionsQuery,
@@ -684,8 +685,7 @@ function AddOptionDialog({
   const save = useMutation({
     mutationFn: async () => {
       if (!f.hotel) throw new Error("اختر الفندق (أضفه لدليل الفنادق إن لم يكن موجودًا)");
-      const supplier = f.supplier || hotel?.supplier_party_id || "";
-      if (!supplier) throw new Error("اختر المورد");
+      const supplier = f.supplier || (await ensureHotelSupplier(f.hotel));
       if (!f.until) throw new Error("حدد تاريخ صلاحية العرض");
       const costRooms = toOffer(cost);
       const sellRooms = toOffer(sell);
@@ -751,12 +751,12 @@ function AddOptionDialog({
             ))}
         </SelectField>
         <SelectField
-          label="المورد"
+          label="نشتري من"
           value={f.supplier}
           onChange={(e) => setF({ ...f, supplier: e.target.value })}
-          hint="فارغ = حساب الفندق نفسه"
+          hint="الافتراضي: الفندق نفسه. اختر وكالة لو بنشتري عن طريق وسيط."
         >
-          <option value="">حساب الفندق</option>
+          <option value="">الفندق نفسه</option>
           {(suppliers.data ?? []).map((s) => (
             <option key={s.id} value={s.id}>
               {s.code} — {s.name}

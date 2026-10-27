@@ -171,6 +171,21 @@ export async function saveStayRate(values: StayRateInput, rooms: RoomPriceInput[
   return rateId;
 }
 
+/** The hotel's own supplier account; created and linked automatically when missing. */
+export async function ensureHotelSupplier(hotelId: string): Promise<string> {
+  const r = await supabase.rpc("hotel_ensure_supplier", { _hotel: hotelId });
+  if (r.error) fail(r.error, "تعذر تجهيز حساب الفندق كمورد.");
+  return r.data as unknown as string;
+}
+
+/** "__hotel" in a supplier select means "the hotel itself". */
+export const HOTEL_ITSELF = "__hotel";
+
+/** Resolves a supplier select value to a party id (creating the hotel's own account if needed). */
+export async function resolveSupplier(value: string, hotelId: string): Promise<string> {
+  return value === HOTEL_ITSELF ? ensureHotelSupplier(hotelId) : value;
+}
+
 // ------------------------------------------------------------------ sell pricing (finance)
 export type CostSeasonRow = StayRate & {
   supplier: { code: string; name: string } | null;

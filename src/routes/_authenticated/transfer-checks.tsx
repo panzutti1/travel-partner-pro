@@ -218,27 +218,21 @@ function TransferCard({ t }: { t: TransferCheck }) {
       </p>
 
       {t.status === "pending" ? (
-        t.own ? (
-          <p className="mt-auto rounded-md bg-warn/15 p-2 text-sm">
-            أنت من سجّل هذا التحويل؛ يراجعه موظف حسابات آخر أو المدير.
-          </p>
-        ) : (
-          <div className="mt-auto flex flex-wrap gap-2">
-            <Button
-              className="flex-1 bg-good text-white hover:bg-good/90"
-              onClick={() => setDialog("yes")}
-            >
-              <CheckCircle2 className="size-4" /> وصل التحويل
-            </Button>
-            <Button
-              variant="outline"
-              className="flex-1 border-bad/40 text-bad"
-              onClick={() => setDialog("no")}
-            >
-              <XCircle className="size-4" /> لم يصل
-            </Button>
-          </div>
-        )
+        <div className="mt-auto flex flex-wrap gap-2">
+          <Button
+            className="flex-1 bg-good text-white hover:bg-good/90"
+            onClick={() => setDialog("yes")}
+          >
+            <CheckCircle2 className="size-4" /> وصل التحويل
+          </Button>
+          <Button
+            variant="outline"
+            className="flex-1 border-bad/40 text-bad"
+            onClick={() => setDialog("no")}
+          >
+            <XCircle className="size-4" /> لم يصل
+          </Button>
+        </div>
       ) : (
         <p
           className={cn(
@@ -265,7 +259,7 @@ function TransferCard({ t }: { t: TransferCheck }) {
           )}
         </p>
       )}
-      {t.status === "pending" && !t.own && (
+      {t.status === "pending" && (
         <p className="flex items-center gap-1 text-xs text-muted-foreground">
           <Clock className="size-3" /> التسكين لهذا الحجز ينتظر مراجعتك.
         </p>

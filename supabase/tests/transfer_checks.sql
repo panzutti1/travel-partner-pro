@@ -94,9 +94,7 @@ BEGIN
     AND (SELECT rejected_transfers FROM public.hotel_booking_flags() WHERE reservation_id = current_setting('t.b')::uuid) = 1
     AND EXISTS (SELECT 1 FROM public.reservation_events WHERE reservation_id = current_setting('t.b')::uuid AND event = 'transfer_rejected'));
   PERFORM public.hotel_booking_record_payment(gen_random_uuid(), current_setting('t.b')::uuid, 1000, current_setting('t.bank')::uuid, current_setting('t.trf')::uuid, 'TR-FIN', '');
-  e := pg_temp.err(format('SELECT public.transfer_verify(%L, true)', pg_temp.doc('TR-FIN')));
-  PERFORM pg_temp.ok('12 nobody confirms a transfer they recorded themselves', e LIKE '%سجلته بنفسك%'
-    AND (SELECT own FROM public.transfer_checks('pending', 'TR-FIN')), e);
+  PERFORM pg_temp.ok('12 finance sees its own transfer as reviewable', NOT (SELECT own FROM public.transfer_checks('pending', 'TR-FIN')));
 END $$;
 
 SELECT set_config('request.jwt.claim.sub','b1111111-1111-4111-8111-111111111111',true);
@@ -104,6 +102,22 @@ DO $$ DECLARE e text;
 BEGIN
   e := pg_temp.err(format('SELECT public.hotel_booking_check_in(%L)', current_setting('t.b')));
   PERFORM pg_temp.ok('13 the new transfer is pending again → check-in still waits', e LIKE '%الحسابات%', e);
+END $$;
+
+SELECT set_config('request.jwt.claim.sub','b2222222-2222-4222-8222-222222222222',true);
+DO $$
+BEGIN
+  PERFORM public.transfer_verify(pg_temp.doc('TR-FIN'), true, '');
+  PERFORM pg_temp.ok('14 finance confirms a transfer it recorded itself (allowed since 2026-10-28)',
+    (SELECT status FROM public.fin_transfer_checks WHERE document_id = pg_temp.doc('TR-FIN')) = 'confirmed');
+END $$;
+
+SELECT set_config('request.jwt.claim.sub','b1111111-1111-4111-8111-111111111111',true);
+DO $$
+BEGIN
+  PERFORM public.hotel_booking_check_in(current_setting('t.b')::uuid, '');
+  PERFORM pg_temp.ok('15 all transfers reviewed → check-in allowed',
+    (SELECT stage FROM public.hotel_bookings WHERE reservation_id = current_setting('t.b')::uuid) = 'checked_in');
 END $$;
 
 DO $$ BEGIN RAISE EXCEPTION 'RESULTS:%', current_setting('t.r'); END $$;

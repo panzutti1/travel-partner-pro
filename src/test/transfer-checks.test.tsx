@@ -58,7 +58,7 @@ vi.mock("@/features/hotel-bookings/api", () => ({
 import { Route } from "@/routes/_authenticated/transfer-checks";
 
 describe("transfer verification page", () => {
-  it("lists pending transfers with the booking and lets another person confirm or reject", async () => {
+  it("lists pending transfers with the booking and lets finance confirm or reject any of them", async () => {
     const root = createRootRoute();
     const page = createRoute({
       getParentRoute: () => root,
@@ -78,8 +78,7 @@ describe("transfer verification page", () => {
     );
     expect(await screen.findByText("TR-777")).toBeTruthy();
     expect(screen.getAllByText("Palm").length).toBe(2);
-    expect(screen.getAllByRole("button", { name: /وصل التحويل/ }).length).toBe(1);
-    expect(screen.getAllByRole("button", { name: "لم يصل" }).length).toBe(1);
-    expect(screen.getByText(/أنت من سجّل هذا التحويل/)).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /وصل التحويل/ }).length).toBe(2);
+    expect(screen.getAllByRole("button", { name: "لم يصل" }).length).toBe(2);
   });
 });

@@ -21,6 +21,7 @@ import {
   SearchCheck,
   BadgePercent,
   BedDouble,
+  BadgeCheck,
   Undo2,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
@@ -114,6 +115,12 @@ const groups: readonly NavGroup[] = [
         label: "تسعير البيع",
         icon: BadgePercent,
         permissions: ["sell_prices.manage"],
+      },
+      {
+        to: "/transfer-checks",
+        label: "تأكيد التحويلات",
+        icon: BadgeCheck,
+        permissions: ["transfers.verify"],
       },
       {
         to: "/hotel-bookings",

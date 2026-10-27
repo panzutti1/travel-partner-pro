@@ -54,3 +54,8 @@
 - Going to the hotel needs a payment > 0 and a receiver name for every room (`reservation_stay_rooms.guest_names`). Room changes keep the agreed per-room price; a new room type is priced at today's sell/cost. After check-in `res_require_modify` blocks every edit.
 - The agent may type the price agreed with the customer (`_sell_total`, whole stay): ≥ the minimum sell total (sum of rooms' `min_total`) and ≥ cost, above list allowed; it is spread over the room lines (`ops_private.hb_apply_total`).
 - Hotel cover photos live in the public `hotel-photos` bucket (`accommodations.cover_path`), uploaded from the hotel page by `hotels.manage`.
+
+## Transfer verification (تأكيد التحويلات)
+- Every hotel-booking payment into a non-cashbox account opens a row in `fin_transfer_checks` (pending). Finance (`transfers.verify`: finance, GM, admin) reviews it on `/transfer-checks` via `public.transfer_verify(doc, received, note)`; nobody reviews a transfer they recorded.
+- Not received → the receipt is reversed inside `ops_private.hb_verify_transfer` (allocations released, reversal document, cash movement back) and the booking shows the reason (`hotel_booking_detail.rejected_transfers`, `hotel_booking_flags`).
+- A pending check counts only while its receipt is posted (`ops_private.hb_pending_transfers`). Check-in is blocked while one is pending; nothing else waits for it.

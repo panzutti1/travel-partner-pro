@@ -57,6 +57,14 @@ describe("sidebar grouped by department", () => {
   it("shows finance the hotel collections and refunds link", async () => {
     const fin = await renderShell("/workspace", ["workspace.view", "receipts.create"]);
     expect(fin.getByText("تحصيل ومردودات الفنادق")).toBeTruthy();
+    expect(fin.queryByText("تأكيد التحويلات")).toBeNull();
+  });
+
+  it("shows transfer verification to finance reviewers", async () => {
+    const fin = await renderShell("/transfer-checks", ["workspace.view", "transfers.verify"]);
+    expect(fin.getByText("تأكيد التحويلات").closest("a")?.getAttribute("aria-current")).toBe(
+      "page",
+    );
     expect(fin.queryByText("حجز فنادق")).toBeNull();
   });
 

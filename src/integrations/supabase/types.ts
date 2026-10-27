@@ -1999,6 +1999,70 @@ export type Database = {
           },
         ]
       }
+      fin_transfer_checks: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          document_id: string
+          note: string
+          reservation_id: string
+          reversal_document_id: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          document_id: string
+          note?: string
+          reservation_id: string
+          reversal_document_id?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          document_id?: string
+          note?: string
+          reservation_id?: string
+          reversal_document_id?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fin_transfer_checks_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: true
+            referencedRelation: "fin_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fin_transfer_checks_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fin_transfer_checks_reversal_document_id_fkey"
+            columns: ["reversal_document_id"]
+            isOneToOne: false
+            referencedRelation: "fin_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       gl_accounts: {
         Row: {
           account_type: Database["public"]["Enums"]["account_type"]
@@ -5803,6 +5867,21 @@ export type Database = {
           stage: string
         }[]
       }
+      hotel_booking_book: {
+        Args: {
+          _check_in: string
+          _check_out: string
+          _currency: string
+          _customer?: string
+          _hotel: string
+          _meal_plan: string
+          _new_customer?: Json
+          _notes?: string
+          _rooms: Json
+          _sell_total?: number
+        }
+        Returns: Json
+      }
       hotel_booking_cancel: {
         Args: { _reason: string; _reservation: string }
         Returns: undefined
@@ -5830,21 +5909,6 @@ export type Database = {
         Args: { _note?: string; _reservation: string }
         Returns: undefined
       }
-      hotel_booking_book: {
-        Args: {
-          _check_in: string
-          _check_out: string
-          _currency: string
-          _customer?: string
-          _hotel: string
-          _meal_plan: string
-          _new_customer?: Json
-          _notes?: string
-          _rooms: Json
-          _sell_total?: number
-        }
-        Returns: Json
-      }
       hotel_booking_create: {
         Args: {
           _check_in: string
@@ -5860,6 +5924,14 @@ export type Database = {
         Returns: Json
       }
       hotel_booking_detail: { Args: { _reservation: string }; Returns: Json }
+      hotel_booking_flags: {
+        Args: never
+        Returns: {
+          pending_transfers: number
+          rejected_transfers: number
+          reservation_id: string
+        }[]
+      }
       hotel_booking_hotel_confirm: {
         Args: { _confirmation_no: string; _reservation: string }
         Returns: undefined
@@ -6343,6 +6415,41 @@ export type Database = {
       submit_booking: { Args: { _id: string }; Returns: undefined }
       submit_expense: { Args: { p: Json }; Returns: string }
       submit_rate: { Args: { _id: string }; Returns: undefined }
+      transfer_checks: {
+        Args: { _q?: string; _status?: string }
+        Returns: {
+          account_name: string
+          account_number: string
+          amount: number
+          bank_name: string
+          booking_ref: string
+          check_in: string
+          check_out: string
+          cover_path: string
+          currency: string
+          customer_name: string
+          customer_phone: string
+          doc_date: string
+          document_id: string
+          hotel_name: string
+          method: string
+          note: string
+          own: boolean
+          recorded_at: string
+          recorded_by: string
+          ref: string
+          reservation_id: string
+          reversal_ref: string
+          reviewed_at: string
+          reviewed_by: string
+          status: string
+          transfer_ref: string
+        }[]
+      }
+      transfer_verify: {
+        Args: { _doc: string; _note?: string; _received: boolean }
+        Returns: undefined
+      }
       trial_balance: {
         Args: { _to: string }
         Returns: {

@@ -153,6 +153,21 @@ export type DetailPayment = {
   receiver: string;
   by: string | null;
   created_at: string;
+  /** transfer verification by finance; null for cash */
+  check: "pending" | "confirmed" | "rejected" | null;
+  checked_by: string | null;
+  checked_at: string | null;
+};
+export type RejectedTransfer = {
+  ref: string;
+  date: string;
+  amount: number;
+  currency: string;
+  account: string | null;
+  transfer_ref: string;
+  reason: string;
+  by: string | null;
+  at: string;
 };
 export type DetailEvent = {
   event: string;
@@ -181,12 +196,14 @@ export type BookingDetail = {
   hotel_confirmation_no: string;
   today: string;
   names_complete: boolean;
+  pending_transfers: number;
   sent_to_hotel_at: string | null;
   hotel_confirmed_at: string | null;
   checked_in_at: string | null;
   refunded_at: string | null;
   rooms: DetailRoom[];
   payments: DetailPayment[];
+  rejected_transfers: RejectedTransfer[];
   refund: {
     ref: string;
     date: string;
@@ -309,3 +326,39 @@ export async function refundBooking(args: {
   if (r.error) fail(r.error, "تعذر تسجيل الرد.");
   return r.data as unknown as { id: string; ref: string };
 }
+
+// ------------------------------------------------------------------ transfer verification (finance)
+export type TransferCheck = Fns["transfer_checks"]["Returns"][number];
+export type TransferStatus = "pending" | "confirmed" | "rejected";
+
+export function transferChecksQuery(status: TransferStatus, q: string) {
+  return queryOptions({
+    queryKey: ["hb", "transfers", status, q] as const,
+    queryFn: async () => {
+      const r = await supabase.rpc("transfer_checks", { _status: status, _q: q });
+      if (r.error) fail(r.error, "تعذر تحميل التحويلات.");
+      return r.data ?? [];
+    },
+    placeholderData: (prev) => prev,
+  });
+}
+
+export async function verifyTransfer(doc: string, received: boolean, note: string) {
+  const r = await supabase.rpc("transfer_verify", { _doc: doc, _received: received, _note: note });
+  if (r.error) fail(r.error, "تعذر حفظ المراجعة.");
+}
+
+export type BookingFlags = Record<string, { pending: number; rejected: number }>;
+export const flagsQuery = queryOptions({
+  queryKey: ["hb", "flags"] as const,
+  queryFn: async (): Promise<BookingFlags> => {
+    const r = await supabase.rpc("hotel_booking_flags");
+    if (r.error) fail(r.error, "تعذر تحميل حالة التحويلات.");
+    return Object.fromEntries(
+      (r.data ?? []).map((f) => [
+        f.reservation_id,
+        { pending: f.pending_transfers, rejected: f.rejected_transfers },
+      ]),
+    );
+  },
+});

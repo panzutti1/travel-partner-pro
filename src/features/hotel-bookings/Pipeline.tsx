@@ -19,6 +19,7 @@ import {
   Undo2,
   User,
   Wallet,
+  XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -38,6 +39,7 @@ import {
   catalogQuery,
   checkIn,
   detailQuery,
+  flagsQuery,
   hbKeys,
   hotelConfirm,
   methodsQuery,
@@ -48,6 +50,7 @@ import {
   setRooms,
   type BoardRow,
   type BookingDetail,
+  type DetailPayment,
 } from "./api";
 import { HotelCover } from "./HotelCatalog";
 import {
@@ -94,6 +97,7 @@ export function PipelineList({
 }) {
   const q = useDebounced(search, 300).trim();
   const board = useBoard(q);
+  const flags = useQuery(flagsQuery);
   const rows = (board.data ?? []).filter((r) => tabOf(r.section) === tab);
   return (
     <div className="space-y-3">
@@ -122,7 +126,11 @@ export function PipelineList({
         <ul className="grid gap-3 lg:grid-cols-2">
           {rows.map((r) => (
             <li key={r.reservation_id}>
-              <BoardCard row={r} onOpen={() => onOpen(r.reservation_id)} />
+              <BoardCard
+                row={r}
+                flags={flags.data?.[r.reservation_id]}
+                onOpen={() => onOpen(r.reservation_id)}
+              />
             </li>
           ))}
         </ul>
@@ -167,7 +175,15 @@ function MoneyLine({
   );
 }
 
-function BoardCard({ row: r, onOpen }: { row: BoardRow; onOpen: () => void }) {
+function BoardCard({
+  row: r,
+  flags,
+  onOpen,
+}: {
+  row: BoardRow;
+  flags: { pending: number; rejected: number } | undefined;
+  onOpen: () => void;
+}) {
   const today = todayCairo();
   return (
     <button
@@ -222,6 +238,16 @@ function BoardCard({ row: r, onOpen }: { row: BoardRow; onOpen: () => void }) {
           {!r.names_complete && r.stage !== "cancelled" && (
             <span className="inline-flex items-center gap-1 text-[oklch(0.5_0.12_65)]">
               <AlertTriangle className="size-3" /> أسماء مستلمين ناقصة
+            </span>
+          )}
+          {flags && flags.rejected > 0 && r.outstanding > 0 && (
+            <span className="inline-flex items-center gap-1 font-medium text-bad">
+              <XCircle className="size-3" /> تحويل مرفوض من الحسابات
+            </span>
+          )}
+          {flags && flags.pending > 0 && (
+            <span className="inline-flex items-center gap-1 text-[oklch(0.5_0.12_65)]">
+              <Clock className="size-3" /> تحويل بانتظار تأكيد الحسابات
             </span>
           )}
           {r.section === "done" && (
@@ -383,6 +409,27 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
         />
         {b.stage !== "awaiting" && <RoomsEditor b={b} editable={editable} onSaved={refresh} />}
 
+        {b.rejected_transfers.length > 0 && (
+          <div className="space-y-1 rounded-lg border-2 border-bad/40 bg-bad/5 p-3 text-sm">
+            <p className="flex items-center gap-2 font-semibold text-bad">
+              <XCircle className="size-4" /> تحويل لم يصل — رفضته الحسابات
+            </p>
+            {b.rejected_transfers.map((t) => (
+              <p key={t.ref}>
+                {formatMoney(t.amount, t.currency)} على {t.account} · رقم التحويل{" "}
+                <span dir="ltr">{t.transfer_ref}</span> · السبب: <b>{t.reason}</b>
+                <span className="text-xs text-muted-foreground">
+                  {" "}
+                  ({t.by ?? "الحسابات"} · {dateTimeAr(t.at)})
+                </span>
+              </p>
+            ))}
+            <p className="text-xs text-muted-foreground">
+              تم إلغاء المبلغ من المدفوع؛ تواصل مع العميل وسجّل الدفع من جديد.
+            </p>
+          </div>
+        )}
+
         <Block title="المدفوعات" icon={<Wallet className="size-4" />}>
           {b.payments.length === 0 ? (
             <p className="text-sm text-muted-foreground">لم تُسجل أي دفعة بعد.</p>
@@ -394,8 +441,11 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
                   className="flex flex-wrap items-center justify-between gap-2 py-2"
                 >
                   <div>
-                    <p className="font-medium">
-                      <span dir="ltr">{p.ref}</span> · {formatMoney(p.amount, p.currency)}
+                    <p className="flex flex-wrap items-center gap-2 font-medium">
+                      <span>
+                        <span dir="ltr">{p.ref}</span> · {formatMoney(p.amount, p.currency)}
+                      </span>
+                      <TransferBadge p={p} />
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {p.method} ← {p.account}
@@ -619,8 +669,15 @@ function StageActions({
             ? "اليوم يوم الوصول أو بعده: أكد أن نفس الغرف المتفق عليها تم تسكينها."
             : `${arrivalText(b.today, b.check_in)}. زر التسكين يظهر يوم الوصول.`}
         </p>
+        {arrived && b.pending_transfers > 0 && (
+          <p className="mb-2 flex items-center gap-2 rounded-md bg-warn/15 p-2 text-sm">
+            <Clock className="size-4" />
+            يوجد {b.pending_transfers === 1 ? "تحويل" : `${b.pending_transfers} تحويلات`} لم تؤكده
+            الحسابات بعد؛ التسكين بعد التأكيد.
+          </p>
+        )}
         {arrived && (
-          <Button onClick={onCheckIn}>
+          <Button onClick={onCheckIn} disabled={b.pending_transfers > 0}>
             <KeyRound className="size-4" />
             تأكيد التسكين
           </Button>
@@ -641,6 +698,25 @@ function StageActions({
     );
   }
   return <p className="rounded-lg border p-3 text-sm text-muted-foreground">الحجز ملغى.</p>;
+}
+
+function TransferBadge({ p }: { p: DetailPayment }) {
+  if (p.check === "confirmed")
+    return (
+      <span
+        className="inline-flex items-center gap-1 rounded-full bg-good/10 px-2 py-0.5 text-xs font-normal text-good"
+        title={`${p.checked_by ?? ""} ${p.checked_at ? dateTimeAr(p.checked_at) : ""}`}
+      >
+        <CheckCircle2 className="size-3" /> تم تأكيد التحويل
+      </span>
+    );
+  if (p.check === "pending")
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-warn/15 px-2 py-0.5 text-xs font-normal">
+        <Clock className="size-3" /> بانتظار تأكيد الحسابات
+      </span>
+    );
+  return null;
 }
 
 function Check({ ok, children }: { ok: boolean; children: ReactNode }) {

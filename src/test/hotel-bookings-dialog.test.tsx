@@ -22,6 +22,8 @@ const base = {
   hotel_confirmation_no: "",
   today: "2026-10-27",
   names_complete: false,
+  pending_transfers: 0,
+  rejected_transfers: [],
   sent_to_hotel_at: null,
   hotel_confirmed_at: null,
   checked_in_at: null,
@@ -92,6 +94,56 @@ const show = () =>
   );
 
 describe("hotel booking dialog", () => {
+  it("arrival day with a transfer not yet confirmed by finance: check-in is blocked", async () => {
+    detail = {
+      ...base,
+      stage: "confirmed",
+      check_in: "2026-10-27",
+      paid: 7000,
+      outstanding: 0,
+      names_complete: true,
+      pending_transfers: 1,
+      payments: [
+        {
+          ref: "RC-1",
+          date: "2026-10-27",
+          amount: 7000,
+          currency: "EGP",
+          account: "بنك",
+          account_kind: "bank",
+          method: "تحويل بنكي",
+          transfer_ref: "TR-9",
+          receiver: "",
+          by: "Booker",
+          created_at: "2026-10-27T10:00:00Z",
+          check: "pending",
+          checked_by: null,
+          checked_at: null,
+        },
+      ],
+      rejected_transfers: [
+        {
+          ref: "RC-0",
+          date: "2026-10-26",
+          amount: 1000,
+          currency: "EGP",
+          account: "بنك",
+          transfer_ref: "FAKE-1",
+          reason: "غير موجود في الكشف",
+          by: "Finance",
+          at: "2026-10-27T09:00:00Z",
+        },
+      ],
+    };
+    perms = ["hotel_bookings.manage"];
+    show();
+    expect(await screen.findByText("بانتظار تأكيد الحسابات")).toBeTruthy();
+    expect(screen.getByText(/لم تؤكده/)).toBeTruthy();
+    const btn = screen.getByRole("button", { name: /تأكيد التسكين/ }) as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+    expect(screen.getByText("غير موجود في الكشف")).toBeTruthy();
+  });
+
   it("awaiting: asks for receiver names and a payment before sending to the hotel", async () => {
     detail = base;
     perms = ["hotel_bookings.manage"];

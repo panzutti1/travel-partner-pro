@@ -539,16 +539,24 @@ function HotelBookingDialog({
             />
             <SelectField
               label="الوجبات"
+              aria-label="الوجبات"
               value={meal}
               onChange={(e) => setMeal(e.target.value)}
-              disabled={meals.length <= 1}
+              hint={
+                meals.length === 0
+                  ? "لا توجد أسعار بهذه العملة"
+                  : `مسعّر: ${meals.map(mealLabel).join("، ")}${meals.length === 1 ? " فقط" : ""}`
+              }
             >
-              {meals.length === 0 && <option value="">—</option>}
-              {meals.map((m) => (
-                <option key={m} value={m}>
-                  {mealLabel(m)}
-                </option>
-              ))}
+              {/* every meal plan is listed; the ones without a price at this hotel can't be picked */}
+              {(Object.keys(MEAL_PLANS) as (keyof typeof MEAL_PLANS)[])
+                .filter((m) => m !== "" || meals.includes(""))
+                .map((m) => (
+                  <option key={m || "none"} value={m} disabled={!meals.includes(m)}>
+                    {mealLabel(m)}
+                    {meals.includes(m) ? "" : " — لا يوجد سعر"}
+                  </option>
+                ))}
             </SelectField>
             <SelectField
               label="العملة"

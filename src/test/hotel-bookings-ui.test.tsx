@@ -69,6 +69,11 @@ describe("hotel booking cards", () => {
     expect(screen.getByText("يبدأ من")).toBeTruthy();
     fireEvent.click(card);
     await screen.findByText("الغرف والأسعار");
+    // every meal plan is listed; only the priced one can be picked
+    const meal = screen.getByLabelText("الوجبات") as HTMLSelectElement;
+    expect(meal.disabled).toBe(false);
+    expect(meal.options.length).toBeGreaterThan(1);
+    expect([...meal.options].filter((o) => !o.disabled).map((o) => o.value)).toEqual([""]);
     const plus = await screen.findAllByLabelText("أكثر");
     fireEvent.click(plus[0]!);
     fireEvent.click(plus[0]!);

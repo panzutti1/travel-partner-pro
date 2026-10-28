@@ -26,6 +26,8 @@ import {
   Briefcase,
   WalletCards,
   Plane,
+  ArrowLeftRight,
+  Siren,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { ACCESS_ROLES } from "@/features/access/model";
@@ -103,6 +105,18 @@ const groups: readonly NavGroup[] = [
     ],
   },
   {
+    key: "requests",
+    label: "الطلبات",
+    items: [
+      {
+        to: "/transfer-requests",
+        label: "طلبات التحويل",
+        icon: ArrowLeftRight,
+        permissions: ["workspace.view"],
+      },
+    ],
+  },
+  {
     key: "contracting",
     label: "التعاقدات",
     items: [
@@ -136,6 +150,12 @@ const groups: readonly NavGroup[] = [
         label: "تسعير البيع",
         icon: BadgePercent,
         permissions: ["sell_prices.manage"],
+      },
+      {
+        to: "/transfer-requests",
+        label: "طلب تحويل عاجل",
+        icon: Siren,
+        permissions: ["transfer_requests.execute", "transfer_requests.approve"],
       },
       {
         to: "/transfer-checks",

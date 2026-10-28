@@ -77,6 +77,15 @@ describe("sidebar grouped by department", () => {
     expect(fin.getByText("تحصيل الحجوزات الأخرى")).toBeTruthy();
   });
 
+  it("every employee can open transfer requests; finance and the GM see «طلب تحويل عاجل»", async () => {
+    const emp = await renderShell("/workspace", ["workspace.view"]);
+    expect(emp.getByText("طلبات التحويل")).toBeTruthy();
+    expect(emp.queryByText("طلب تحويل عاجل")).toBeNull();
+    cleanup();
+    const fin = await renderShell("/workspace", ["workspace.view", "transfer_requests.execute"]);
+    expect(fin.getByText("طلب تحويل عاجل")).toBeTruthy();
+  });
+
   it("shows transfer verification to finance reviewers", async () => {
     const fin = await renderShell("/transfer-checks", ["workspace.view", "transfers.verify"]);
     expect(fin.getByText("تأكيد التحويلات").closest("a")?.getAttribute("aria-current")).toBe(

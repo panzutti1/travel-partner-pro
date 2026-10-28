@@ -72,3 +72,8 @@
 - `/service-bookings`: search suppliers (`public.service_suppliers`), call for the price, book with `public.service_booking_create` (cost + sell, sell ≥ cost strictly). The booking is a reservation with one `reservation_extras` line (`service_kind`, `details` jsonb, `guest_names`, `persons`) and a `hotel_bookings` row with `kind = 'service'`.
 - Same stages and screens as hotels (`Pipeline.tsx` is kind-aware through `kindWords`/`sectionLabel`); «تسكين» reads «تنفيذ الخدمة». Board: `public.booking_board(kind, q)`.
 
+## Transfer requests (طلبات التحويل)
+- `/transfer-requests?tab=mine|approval|urgent|refunds|all`. Any active employee creates a request (`public.transfer_request_create`): `customer_withdrawal` (≤ `fin_private.confirmed_credit`, deducted only when paid), `supplier_deposit` (booking's supplier, ≤ supplier due − paid − open requests via `ops_private.tr_deposit_room`), `other` (category mission|purchase|other). Source is «البنك» (no account) or a named cashbox.
+- Only `transfer_requests.approve` (general manager) decides (`transfer_request_decide`), optionally fixing the account. Finance (`transfer_requests.execute`) pays approved requests in «طلب تحويل عاجل» (`transfer_request_execute`): customer_refund / supplier_payment + supplier allocation / `expense` document. Bank payments need the transfer number and a receipt in the private `transfer-receipts` bucket at `{request_id}/…`.
+- A paid deposit whose booking is cancelled is due back (`ops_private.tr_refund_due`, tab «مستحق على الموردين»); finance records the hotel's refund with `transfer_request_refund` (allocation released + supplier_refund). It is never applied to other bookings automatically.
+

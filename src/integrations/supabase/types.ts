@@ -5293,6 +5293,189 @@ export type Database = {
           },
         ]
       }
+      transfer_requests: {
+        Row: {
+          amount: number
+          approved_account_id: string | null
+          category: string
+          created_at: string
+          created_by: string | null
+          currency: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string
+          department: string
+          description: string
+          document_id: string | null
+          executed_at: string | null
+          executed_by: string | null
+          id: string
+          party_id: string | null
+          payee_account: string
+          payee_bank: string
+          payee_name: string
+          purpose: string
+          receipt_path: string
+          ref: string
+          refund_document_id: string | null
+          refunded_at: string | null
+          refunded_by: string | null
+          requested_by: string | null
+          reservation_id: string | null
+          source_account_id: string | null
+          source_kind: string
+          status: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          amount: number
+          approved_account_id?: string | null
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          currency: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string
+          department?: string
+          description: string
+          document_id?: string | null
+          executed_at?: string | null
+          executed_by?: string | null
+          id?: string
+          party_id?: string | null
+          payee_account?: string
+          payee_bank?: string
+          payee_name?: string
+          purpose: string
+          receipt_path?: string
+          ref: string
+          refund_document_id?: string | null
+          refunded_at?: string | null
+          refunded_by?: string | null
+          requested_by?: string | null
+          reservation_id?: string | null
+          source_account_id?: string | null
+          source_kind: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          amount?: number
+          approved_account_id?: string | null
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string
+          department?: string
+          description?: string
+          document_id?: string | null
+          executed_at?: string | null
+          executed_by?: string | null
+          id?: string
+          party_id?: string | null
+          payee_account?: string
+          payee_bank?: string
+          payee_name?: string
+          purpose?: string
+          receipt_path?: string
+          ref?: string
+          refund_document_id?: string | null
+          refunded_at?: string | null
+          refunded_by?: string | null
+          requested_by?: string | null
+          reservation_id?: string | null
+          source_account_id?: string | null
+          source_kind?: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transfer_requests_approved_account_id_fkey"
+            columns: ["approved_account_id"]
+            isOneToOne: false
+            referencedRelation: "cash_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transfer_requests_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "transfer_requests_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transfer_requests_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: true
+            referencedRelation: "fin_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transfer_requests_executed_by_fkey"
+            columns: ["executed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transfer_requests_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transfer_requests_refund_document_id_fkey"
+            columns: ["refund_document_id"]
+            isOneToOne: true
+            referencedRelation: "fin_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transfer_requests_refunded_by_fkey"
+            columns: ["refunded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transfer_requests_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transfer_requests_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transfer_requests_source_account_id_fkey"
+            columns: ["source_account_id"]
+            isOneToOne: false
+            referencedRelation: "cash_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -6695,6 +6878,135 @@ export type Database = {
           reversal_ref: string
           reviewed_at: string
           reviewed_by: string
+          status: string
+          transfer_ref: string
+        }[]
+      }
+      transfer_request_bookings: {
+        Args: { _q?: string }
+        Returns: {
+          currency: string
+          customer_name: string
+          kind: string
+          ref: string
+          remaining: number
+          reservation_id: string
+          stage: string
+          start_date: string
+          supplier_name: string
+          title: string
+        }[]
+      }
+      transfer_request_cancel: {
+        Args: { _id: string; _reason?: string }
+        Returns: undefined
+      }
+      transfer_request_create: {
+        Args: {
+          _amount: number
+          _category?: string
+          _currency?: string
+          _department?: string
+          _description: string
+          _party?: string
+          _payee_account?: string
+          _payee_bank?: string
+          _payee_name?: string
+          _purpose: string
+          _reservation?: string
+          _source_account?: string
+          _source_kind: string
+        }
+        Returns: Json
+      }
+      transfer_request_decide: {
+        Args: {
+          _account?: string
+          _approve: boolean
+          _id: string
+          _note?: string
+        }
+        Returns: undefined
+      }
+      transfer_request_execute: {
+        Args: {
+          _account?: string
+          _doc_date?: string
+          _id: string
+          _key: string
+          _method: string
+          _notes?: string
+          _receipt_path?: string
+          _receiver?: string
+          _transfer_ref?: string
+        }
+        Returns: Json
+      }
+      transfer_request_refund: {
+        Args: {
+          _account: string
+          _doc_date?: string
+          _id: string
+          _key: string
+          _method: string
+          _notes?: string
+          _transfer_ref?: string
+        }
+        Returns: Json
+      }
+      transfer_request_sources: {
+        Args: never
+        Returns: {
+          account_number: string
+          bank_name: string
+          currency: string
+          id: string
+          kind: string
+          name: string
+        }[]
+      }
+      transfer_requests_list: {
+        Args: { _q?: string; _scope?: string }
+        Returns: {
+          amount: number
+          approved_account_id: string
+          approved_account_name: string
+          available: number
+          booking_kind: string
+          booking_ref: string
+          booking_stage: string
+          booking_title: string
+          category: string
+          created_at: string
+          currency: string
+          decided_at: string
+          decided_by_name: string
+          decision_note: string
+          department: string
+          description: string
+          document_ref: string
+          executed_at: string
+          executed_by_name: string
+          id: string
+          mine: boolean
+          paid_from: string
+          party_id: string
+          party_name: string
+          payee_account: string
+          payee_bank: string
+          payee_name: string
+          purpose: string
+          receipt_path: string
+          receiver: string
+          ref: string
+          refund_due: boolean
+          refund_ref: string
+          refunded_at: string
+          requested_by_name: string
+          reservation_id: string
+          source_account_id: string
+          source_account_name: string
+          source_kind: string
           status: string
           transfer_ref: string
         }[]

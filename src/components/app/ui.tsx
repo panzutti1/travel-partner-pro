@@ -1,4 +1,11 @@
-import { useMemo, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { useI18n } from "@/lib/i18n";
+import {
+  useMemo,
+  useState,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+} from "react";
 import { Link } from "@tanstack/react-router";
 import { CircleAlert, LoaderCircle, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -6,12 +13,23 @@ import { humanize } from "@/lib/format";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
+export function PageHeader({
+  title,
+  description,
+  actions,
+}: {
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+}) {
+  const { t } = useI18n();
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-[1.6rem] font-semibold leading-tight tracking-[-0.015em]">{title}</h1>
-        {description && <p className="mt-1 max-w-[70ch] text-sm text-muted-foreground">{description}</p>}
+        <h1 className="text-[1.75rem] font-semibold leading-tight">{t(title)}</h1>
+        {description && (
+          <p className="mt-1 max-w-[70ch] text-sm text-muted-foreground">{t(description)}</p>
+        )}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
@@ -32,14 +50,14 @@ export function Panel({
   bodyClassName?: string;
 }) {
   return (
-    <section className={cn("rounded-lg border bg-card", className)}>
+    <section className={cn("vx-card overflow-hidden", className)}>
       {(title || actions) && (
-        <header className="flex items-center justify-between gap-3 border-b px-4 py-3">
+        <header className="flex items-center justify-between gap-3 border-b px-5 py-3.5">
           {title && <h2 className="text-[0.95rem] font-semibold">{title}</h2>}
           {actions}
         </header>
       )}
-      <div className={cn("p-4", bodyClassName)}>{children}</div>
+      <div className={cn("p-5", bodyClassName)}>{children}</div>
     </section>
   );
 }
@@ -75,7 +93,11 @@ export function TextField({
   hint,
   className,
   ...props
-}: { label: string; hint?: string | undefined; className?: string | undefined } & InputHTMLAttributes<HTMLInputElement>) {
+}: {
+  label: string;
+  hint?: string | undefined;
+  className?: string | undefined;
+} & InputHTMLAttributes<HTMLInputElement>) {
   return (
     <Field label={label} hint={hint} className={className}>
       <Input {...props} />
@@ -83,7 +105,11 @@ export function TextField({
   );
 }
 
-export function NativeSelect({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+export function NativeSelect({
+  className,
+  children,
+  ...props
+}: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <select
       className={cn(
@@ -103,7 +129,11 @@ export function SelectField({
   className,
   children,
   ...props
-}: { label: string; hint?: string | undefined; className?: string | undefined } & SelectHTMLAttributes<HTMLSelectElement>) {
+}: {
+  label: string;
+  hint?: string | undefined;
+  className?: string | undefined;
+} & SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <Field label={label} hint={hint} className={className}>
       <NativeSelect {...props}>{children}</NativeSelect>
@@ -295,15 +325,28 @@ export function DataTable<T>({
                 {columns.map((c) => (
                   <th
                     key={c.key}
-                    className={cn("whitespace-nowrap px-3 py-2 font-medium", c.align === "right" && "text-right")}
-                    aria-sort={sort?.key === c.key ? (sort.dir === 1 ? "ascending" : "descending") : undefined}
+                    className={cn(
+                      "whitespace-nowrap px-3 py-2 font-medium",
+                      c.align === "right" && "text-right",
+                    )}
+                    aria-sort={
+                      sort?.key === c.key
+                        ? sort.dir === 1
+                          ? "ascending"
+                          : "descending"
+                        : undefined
+                    }
                   >
                     {c.sortValue ? (
                       <button
                         type="button"
                         className="hover:text-foreground"
                         onClick={() =>
-                          setSort((s) => (s?.key === c.key ? { key: c.key, dir: s.dir === 1 ? -1 : 1 } : { key: c.key, dir: 1 }))
+                          setSort((s) =>
+                            s?.key === c.key
+                              ? { key: c.key, dir: s.dir === 1 ? -1 : 1 }
+                              : { key: c.key, dir: 1 },
+                          )
                         }
                       >
                         {c.header}
@@ -322,7 +365,11 @@ export function DataTable<T>({
                   {columns.map((c, ci) => (
                     <td
                       key={c.key}
-                      className={cn("px-3 py-2 align-middle", c.align === "right" && "tabular text-right", c.className)}
+                      className={cn(
+                        "px-3 py-2 align-middle",
+                        c.align === "right" && "tabular text-right",
+                        c.className,
+                      )}
                     >
                       {href && ci === 0 ? (
                         <Link to={href(row)} className="font-medium text-primary hover:underline">
@@ -361,7 +408,7 @@ export function Stat({
       <div className="text-[0.8rem] text-muted-foreground">{label}</div>
       <div
         className={cn(
-          "tabular mt-1 text-xl font-semibold",
+          "tabular mt-2 text-2xl font-semibold",
           tone === "bad" && "text-bad",
           tone === "warn" && "text-[oklch(0.45_0.11_65)]",
         )}
@@ -371,11 +418,15 @@ export function Stat({
     </>
   );
   return to ? (
-    <Link to={to} {...(search ? { search } : {})} className="block rounded-lg border bg-card p-4 transition-colors hover:border-primary/40">
+    <Link
+      to={to}
+      {...(search ? { search } : {})}
+      className="vx-card block p-5 transition-colors hover:border-primary/40"
+    >
       {body}
     </Link>
   ) : (
-    <div className="rounded-lg border bg-card p-4">{body}</div>
+    <div className="vx-card p-5">{body}</div>
   );
 }
 

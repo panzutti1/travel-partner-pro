@@ -77,3 +77,13 @@
 - Only `transfer_requests.approve` (general manager) decides (`transfer_request_decide`), optionally fixing the account. Finance (`transfer_requests.execute`) pays approved requests in «طلب تحويل عاجل» (`transfer_request_execute`): customer_refund / supplier_payment + supplier allocation / `expense` document. Bank payments need the transfer number and a receipt in the private `transfer-receipts` bucket at `{request_id}/…`.
 - A paid deposit whose booking is cancelled is due back (`ops_private.tr_refund_due`, tab «مستحق على الموردين»); finance records the hotel's refund with `transfer_request_refund` (allocation released + supplier_refund). It is never applied to other bookings automatically.
 
+
+## KPI dashboards (مؤشرات الأداء)
+- `/workspace` is the company dashboard for `kpis.view_all` (GM, admin: `public.company_dashboard(month, demo)`), otherwise the employee's own KPIs. `/kpis?dept=` shows one department (`public.kpi_team`); any employee opens in a sheet (`public.kpi_person`).
+- Department = the employee's role (`ops_private.kpi_dept`); metrics per group come from `ops_private.kpi_catalog` and actuals from `kpi_actuals` (EGP). The GM sets monthly targets (`kpi_set_target`, table `kpi_targets`); the success score is the average achievement of metrics that have a target (capped at 150%).
+- Photos: public `avatars` bucket at `{user_id}/…` via `public.profile_set_avatar`; `static:demo/NN.svg` points to bundled demo portraits in `public/demo`.
+- Demo data is flagged `is_demo` on profiles, parties, accommodations and cash accounts (seed in `supabase/seed/demo_data.sql`); dashboards take `_demo` to show/hide it.
+
+## Language (عربي / English)
+- `I18nProvider` (`src/lib/i18n`) switches `<html lang/dir>` and remounts the page; the choice is kept in `localStorage` (`vx.lang`). Arabic is the source text: use `t(arabic)` for strings in the `EN` dictionary (`src/lib/i18n/en.ts`, keyed by the exact Arabic) or `tr(ar, en)` inline. `PageHeader` translates its title/description automatically; plain helpers read `getLang()`.
+- Use logical classes (`ms-/me-/start/end`) and `ltr:`/`rtl:` variants for direction-dependent icons.

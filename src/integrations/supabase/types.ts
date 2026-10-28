@@ -290,6 +290,7 @@ export type Database = {
           destination_id: string | null
           email: string
           id: string
+          is_demo: boolean
           name: string
           name_key: string | null
           notes: string
@@ -317,6 +318,7 @@ export type Database = {
           destination_id?: string | null
           email?: string
           id?: string
+          is_demo?: boolean
           name: string
           name_key?: string | null
           notes?: string
@@ -344,6 +346,7 @@ export type Database = {
           destination_id?: string | null
           email?: string
           id?: string
+          is_demo?: boolean
           name?: string
           name_key?: string | null
           notes?: string
@@ -1050,6 +1053,7 @@ export type Database = {
           iban: string
           id: string
           is_active: boolean
+          is_demo: boolean
           kind: string
           name: string
           name_key: string | null
@@ -1068,6 +1072,7 @@ export type Database = {
           iban?: string
           id?: string
           is_active?: boolean
+          is_demo?: boolean
           kind: string
           name: string
           name_key?: string | null
@@ -1086,6 +1091,7 @@ export type Database = {
           iban?: string
           id?: string
           is_active?: boolean
+          is_demo?: boolean
           kind?: string
           name?: string
           name_key?: string | null
@@ -2716,6 +2722,47 @@ export type Database = {
           },
         ]
       }
+      kpi_targets: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          metric: string
+          month: string
+          target: number | null
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          metric: string
+          month: string
+          target?: number | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          metric?: string
+          month?: string
+          target?: number | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kpi_targets_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           body: string
@@ -2772,6 +2819,7 @@ export type Database = {
           default_currency: string
           id: string
           is_customer: boolean
+          is_demo: boolean
           is_supplier: boolean
           legal_name: string
           name: string
@@ -2796,6 +2844,7 @@ export type Database = {
           default_currency?: string
           id?: string
           is_customer?: boolean
+          is_demo?: boolean
           is_supplier?: boolean
           legal_name?: string
           name: string
@@ -2820,6 +2869,7 @@ export type Database = {
           default_currency?: string
           id?: string
           is_customer?: boolean
+          is_demo?: boolean
           is_supplier?: boolean
           legal_name?: string
           name?: string
@@ -3656,25 +3706,34 @@ export type Database = {
       }
       profiles: {
         Row: {
+          avatar_path: string
           created_at: string
           email: string
           full_name: string
           id: string
           is_active: boolean
+          is_demo: boolean
+          job_title: string
         }
         Insert: {
+          avatar_path?: string
           created_at?: string
           email?: string
           full_name?: string
           id: string
           is_active?: boolean
+          is_demo?: boolean
+          job_title?: string
         }
         Update: {
+          avatar_path?: string
           created_at?: string
           email?: string
           full_name?: string
           id?: string
           is_active?: boolean
+          is_demo?: boolean
+          job_title?: string
         }
         Relationships: []
       }
@@ -5790,6 +5849,10 @@ export type Database = {
         }[]
       }
       client_deposit: { Args: { p: Json }; Returns: string }
+      company_dashboard: {
+        Args: { _demo?: boolean; _month?: string }
+        Returns: Json
+      }
       confirm_reservation: {
         Args: {
           _confirmation_ref: string
@@ -6373,6 +6436,34 @@ export type Database = {
       }
       hotel_missing_documents: { Args: { _hotel: string }; Returns: string[] }
       is_staff: { Args: never; Returns: boolean }
+      kpi_my_dept: { Args: never; Returns: string }
+      kpi_person: {
+        Args: { _month?: string; _months?: number; _user?: string }
+        Returns: Json
+      }
+      kpi_set_target: {
+        Args: {
+          _metric: string
+          _month: string
+          _target: number
+          _user: string
+        }
+        Returns: undefined
+      }
+      kpi_team: {
+        Args: { _demo?: boolean; _dept?: string; _month?: string }
+        Returns: {
+          avatar_path: string
+          dept: string
+          full_name: string
+          is_demo: boolean
+          job_title: string
+          metrics: Json
+          rank: number
+          score: number
+          user_id: string
+        }[]
+      }
       list_receiving_accounts: {
         Args: never
         Returns: {
@@ -6461,6 +6552,10 @@ export type Database = {
           _option?: string
           _request: string
         }
+        Returns: undefined
+      }
+      profile_set_avatar: {
+        Args: { _job_title?: string; _path: string; _user?: string }
         Returns: undefined
       }
       profit_and_loss: {

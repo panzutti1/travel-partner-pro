@@ -62,47 +62,58 @@
   --color-good: var(--good);
   --color-warn: var(--warn);
   --color-bad: var(--bad);
-  --font-sans: "Noto Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", "IBM Plex Sans Arabic", "Noto Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --color-gold: var(--gold);
+  --color-lime: var(--lime);
+  --color-lime-foreground: var(--lime-foreground);
+  --color-nile: var(--nile);
+  --color-paper: var(--paper);
 }
 
 :root {
-  --radius: 0.5rem;
-  /* Valley X palette — basalt ink, Nile teal, cool paper, one gold (logo only) */
-  --background: oklch(0.968 0.004 180);
-  --foreground: oklch(0.26 0.025 230);
+  --radius: 0.875rem;
+  /* Valley X — fresh fintech look: soft paper background, white cards, deep forest green ink and one lime accent */
+  --background: oklch(0.966 0.004 120);
+  --foreground: oklch(0.24 0.025 155);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.26 0.025 230);
+  --card-foreground: oklch(0.24 0.025 155);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.26 0.025 230);
-  --primary: oklch(0.48 0.085 200);
+  --popover-foreground: oklch(0.24 0.025 155);
+  --primary: oklch(0.37 0.075 155);
   --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.94 0.012 195);
-  --secondary-foreground: oklch(0.3 0.04 210);
-  --muted: oklch(0.95 0.006 200);
-  --muted-foreground: oklch(0.5 0.02 225);
-  --accent: oklch(0.94 0.02 195);
-  --accent-foreground: oklch(0.3 0.05 205);
-  --destructive: oklch(0.55 0.17 25);
+  --secondary: oklch(0.95 0.012 125);
+  --secondary-foreground: oklch(0.3 0.05 155);
+  --muted: oklch(0.955 0.005 120);
+  --muted-foreground: oklch(0.52 0.015 150);
+  --accent: oklch(0.95 0.05 125);
+  --accent-foreground: oklch(0.3 0.06 150);
+  --destructive: oklch(0.57 0.19 25);
   --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.9 0.008 210);
-  --input: oklch(0.87 0.01 210);
-  --ring: oklch(0.6 0.09 200);
-  --chart-1: oklch(0.48 0.085 200);
-  --chart-2: oklch(0.73 0.13 85);
-  --chart-3: oklch(0.55 0.12 150);
-  --chart-4: oklch(0.6 0.15 30);
-  --chart-5: oklch(0.45 0.03 240);
-  --sidebar: oklch(0.26 0.025 230);
-  --sidebar-foreground: oklch(0.9 0.01 210);
-  --sidebar-primary: oklch(0.62 0.09 195);
+  --border: oklch(0.915 0.006 120);
+  --input: oklch(0.885 0.008 120);
+  --ring: oklch(0.62 0.14 135);
+  --chart-1: oklch(0.37 0.075 155);
+  --chart-2: oklch(0.88 0.17 125);
+  --chart-3: oklch(0.6 0.12 150);
+  --chart-4: oklch(0.65 0.15 45);
+  --chart-5: oklch(0.55 0.03 150);
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.3 0.02 155);
+  --sidebar-primary: oklch(0.37 0.075 155);
   --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.32 0.03 225);
-  --sidebar-accent-foreground: oklch(0.99 0 0);
-  --sidebar-border: oklch(0.34 0.025 230);
-  --sidebar-ring: oklch(0.62 0.09 195);
-  --good: oklch(0.52 0.12 150);
-  --warn: oklch(0.62 0.13 70);
-  --bad: oklch(0.55 0.17 25);
+  --sidebar-accent: oklch(0.95 0.05 125);
+  --sidebar-accent-foreground: oklch(0.24 0.025 155);
+  --sidebar-border: oklch(0.915 0.006 120);
+  --sidebar-ring: oklch(0.62 0.14 135);
+  --good: oklch(0.55 0.14 145);
+  --warn: oklch(0.68 0.14 70);
+  --bad: oklch(0.57 0.19 25);
+  /* lime = the single bright accent (hero card, highlights, chart pair); gold only for the top performer */
+  --lime: oklch(0.89 0.17 125);
+  --lime-foreground: oklch(0.24 0.04 150);
+  --gold: oklch(0.74 0.13 80);
+  --nile: oklch(0.37 0.075 155);
+  --paper: oklch(0.985 0.003 120);
 }
 
 .dark {
@@ -154,6 +165,11 @@
   .tabular {
     font-variant-numeric: tabular-nums;
   }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.01em;
+  }
   :focus-visible {
     outline: 2px solid var(--color-ring);
     outline-offset: 2px;
@@ -177,3 +193,21 @@
 }
 
 body { letter-spacing: 0; }
+
+/* Surfaces: content cards sit on the paper background with a soft lift; the hero panel is the only dark surface. */
+@layer components {
+  .vx-card {
+    background: var(--color-card);
+    border: 1px solid var(--color-border);
+    border-radius: calc(var(--radius) + 8px);
+    box-shadow: 0 1px 2px oklch(0.3 0.03 150 / 0.03), 0 10px 30px -18px oklch(0.3 0.03 150 / 0.16);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

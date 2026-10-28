@@ -37,6 +37,7 @@ import { Route as AuthenticatedCustomerAccountsRouteImport } from './routes/_aut
 import { Route as AuthenticatedHotelRouteImport } from './routes/_authenticated/hotel'
 import { Route as AuthenticatedHotelBookingsRouteImport } from './routes/_authenticated/hotel-bookings'
 import { Route as AuthenticatedHotelSearchRouteImport } from './routes/_authenticated/hotel-search'
+import { Route as AuthenticatedKpisRouteImport } from './routes/_authenticated/kpis'
 import { Route as AuthenticatedPartiesRouteImport } from './routes/_authenticated/parties'
 import { Route as AuthenticatedPricingRequestsRouteImport } from './routes/_authenticated/pricing-requests'
 import { Route as AuthenticatedRatesRouteImport } from './routes/_authenticated/rates'
@@ -206,6 +207,11 @@ const AuthenticatedHotelSearchRoute =
     path: '/hotel-search',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedKpisRoute = AuthenticatedKpisRouteImport.update({
+  id: '/kpis',
+  path: '/kpis',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedPartiesRoute = AuthenticatedPartiesRouteImport.update({
   id: '/parties',
   path: '/parties',
@@ -363,6 +369,7 @@ export interface FileRoutesByFullPath {
   '/hotel': typeof AuthenticatedHotelRoute
   '/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/hotel-search': typeof AuthenticatedHotelSearchRoute
+  '/kpis': typeof AuthenticatedKpisRoute
   '/parties': typeof AuthenticatedPartiesRoute
   '/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/rates': typeof AuthenticatedRatesRoute
@@ -415,6 +422,7 @@ export interface FileRoutesByTo {
   '/hotel': typeof AuthenticatedHotelRoute
   '/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/hotel-search': typeof AuthenticatedHotelSearchRoute
+  '/kpis': typeof AuthenticatedKpisRoute
   '/parties': typeof AuthenticatedPartiesRoute
   '/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/rates': typeof AuthenticatedRatesRoute
@@ -470,6 +478,7 @@ export interface FileRoutesById {
   '/_authenticated/hotel': typeof AuthenticatedHotelRoute
   '/_authenticated/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/_authenticated/hotel-search': typeof AuthenticatedHotelSearchRoute
+  '/_authenticated/kpis': typeof AuthenticatedKpisRoute
   '/_authenticated/parties': typeof AuthenticatedPartiesRoute
   '/_authenticated/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/_authenticated/rates': typeof AuthenticatedRatesRoute
@@ -524,6 +533,7 @@ export interface FileRouteTypes {
     | '/hotel'
     | '/hotel-bookings'
     | '/hotel-search'
+    | '/kpis'
     | '/parties'
     | '/pricing-requests'
     | '/rates'
@@ -576,6 +586,7 @@ export interface FileRouteTypes {
     | '/hotel'
     | '/hotel-bookings'
     | '/hotel-search'
+    | '/kpis'
     | '/parties'
     | '/pricing-requests'
     | '/rates'
@@ -630,6 +641,7 @@ export interface FileRouteTypes {
     | '/_authenticated/hotel'
     | '/_authenticated/hotel-bookings'
     | '/_authenticated/hotel-search'
+    | '/_authenticated/kpis'
     | '/_authenticated/parties'
     | '/_authenticated/pricing-requests'
     | '/_authenticated/rates'
@@ -863,6 +875,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHotelSearchRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/kpis': {
+      id: '/_authenticated/kpis'
+      path: '/kpis'
+      fullPath: '/kpis'
+      preLoaderRoute: typeof AuthenticatedKpisRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/parties': {
       id: '/_authenticated/parties'
       path: '/parties'
@@ -1045,6 +1064,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHotelRoute: typeof AuthenticatedHotelRoute
   AuthenticatedHotelBookingsRoute: typeof AuthenticatedHotelBookingsRoute
   AuthenticatedHotelSearchRoute: typeof AuthenticatedHotelSearchRoute
+  AuthenticatedKpisRoute: typeof AuthenticatedKpisRoute
   AuthenticatedPartiesRoute: typeof AuthenticatedPartiesRoute
   AuthenticatedPricingRequestsRoute: typeof AuthenticatedPricingRequestsRoute
   AuthenticatedRatesRoute: typeof AuthenticatedRatesRoute
@@ -1071,6 +1091,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHotelRoute: AuthenticatedHotelRoute,
   AuthenticatedHotelBookingsRoute: AuthenticatedHotelBookingsRoute,
   AuthenticatedHotelSearchRoute: AuthenticatedHotelSearchRoute,
+  AuthenticatedKpisRoute: AuthenticatedKpisRoute,
   AuthenticatedPartiesRoute: AuthenticatedPartiesRoute,
   AuthenticatedPricingRequestsRoute: AuthenticatedPricingRequestsRoute,
   AuthenticatedRatesRoute: AuthenticatedRatesRoute,

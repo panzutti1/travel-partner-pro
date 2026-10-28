@@ -1,49 +1,101 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ShieldCheck, UserRound } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { ChevronLeft } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { ACCESS_ROLES } from "@/features/access/model";
+import { useI18n } from "@/lib/i18n";
+import { Loading } from "@/components/app/ui";
+import { CompanyDashboard } from "@/features/kpis/CompanyDashboard";
+import {
+  Card,
+  Leaderboard,
+  MonthPicker,
+  PersonPanel,
+  PersonSheet,
+} from "@/features/kpis/components";
+import { myDeptQuery, teamQuery } from "@/features/kpis/api";
+import { deptLabel, monthLabel, monthStart } from "@/features/kpis/model";
 
 export const Route = createFileRoute("/_authenticated/workspace")({
   head: () => ({
     meta: [
-      { title: "مساحة العمل — Valley X" },
-      { name: "description", content: "مساحة العمل الآمنة للشركة السياحية." },
-      { property: "og:title", content: "مساحة العمل — Valley X" },
-      { property: "og:description", content: "مساحة العمل الآمنة للشركة السياحية." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      { title: "الرئيسية — Valley X" },
+      { name: "description", content: "لوحة الشركة ومؤشرات الأداء." },
     ],
   }),
   component: Workspace,
 });
+
 function Workspace() {
-  const { profile, accessRoles } = useAuth();
+  const { profile, allows } = useAuth();
+  if (allows("kpis.view_all")) return <CompanyDashboard name={profile?.full_name ?? ""} />;
+  return <MyDashboard />;
+}
+
+function MyDashboard() {
+  const { profile } = useAuth();
+  const { tr } = useI18n();
+  const max = monthStart();
+  const [month, setMonth] = useState(max);
+  const [open, setOpen] = useState<string | null>(null);
+  const dept = useQuery(myDeptQuery);
+  const team = useQuery({ ...teamQuery(dept.data ?? null, month, true), enabled: !!dept.data });
+  const first = (profile?.full_name ?? "").split(/\s+/)[0];
   return (
-    <>
-      <p className="mb-2 text-sm text-muted-foreground">مساحة العمل</p>
-      <h1 className="text-2xl font-semibold">مرحباً، {profile?.full_name}</h1>
-      <section className="mt-8 border-y py-6">
-        <h2 className="flex items-center gap-2 text-lg font-medium">
-          <UserRound className="size-5 text-primary" />
-          الحساب
-        </h2>
-        <dl className="mt-5 grid gap-5 sm:grid-cols-2">
-          <div>
-            <dt className="text-sm text-muted-foreground">البريد الإلكتروني</dt>
-            <dd dir="ltr" className="mt-2 break-all text-start">
-              {profile?.email}
-            </dd>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[1.75rem] font-semibold leading-tight">
+            {tr(`أهلاً ${first}`, `Welcome back, ${first}`)}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {tr("أداؤك في", "Your performance in")} {monthLabel(month)}
+            {dept.data && ` — ${deptLabel(dept.data)}`}
+          </p>
+        </div>
+        <MonthPicker month={month} onChange={setMonth} max={max} />
+      </div>
+      {dept.isLoading ? (
+        <Loading label={tr("جارٍ التحميل", "Loading")} />
+      ) : !dept.data ? (
+        <Card>
+          <p className="text-sm text-muted-foreground">
+            {tr(
+              "حسابك غير مرتبط بإدارة لها مؤشرات أداء بعد. اطلب من المدير العام تحديد إدارتك.",
+              "Your account is not linked to a department with KPIs yet. Ask the general manager to set it.",
+            )}
+          </p>
+        </Card>
+      ) : (
+        <div className="grid gap-5 xl:grid-cols-12">
+          <div className="vx-card xl:col-span-8">
+            <PersonPanel userId={null} month={month} />
           </div>
-          <div>
-            <dt className="text-sm text-muted-foreground">الأدوار المعينة</dt>
-            <dd className="mt-2">{accessRoles.map((r) => ACCESS_ROLES[r]).join("، ")}</dd>
-          </div>
-        </dl>
-      </section>
-      <p className="mt-6 flex items-center gap-2 text-sm text-good">
-        <ShieldCheck className="size-4" />
-        الحساب نشط
-      </p>
-    </>
+          <Card
+            title={tr(`ترتيب ${deptLabel(dept.data)}`, `${deptLabel(dept.data)} ranking`)}
+            className="xl:col-span-4"
+            action={
+              <Link
+                to="/kpis"
+                className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+              >
+                {tr("الإدارة", "Department")} <ChevronLeft className="size-4 ltr:rotate-180" />
+              </Link>
+            }
+          >
+            {team.data ? (
+              <Leaderboard
+                rows={team.data}
+                onOpen={(id) => id === profile?.id && setOpen(id)}
+                limit={10}
+              />
+            ) : (
+              <Loading label={tr("جارٍ التحميل", "Loading")} />
+            )}
+          </Card>
+        </div>
+      )}
+      {open && <PersonSheet userId={open} month={month} onClose={() => setOpen(null)} />}
+    </div>
   );
 }

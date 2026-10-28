@@ -32,6 +32,7 @@ describe("App routing", () => {
       "/service-suppliers",
       "/customer-accounts",
       "/transfer-requests",
+      "/kpis",
       "/pricing-requests",
       "/reservations",
       "/reservation",

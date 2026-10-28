@@ -28,8 +28,12 @@ import {
   Plane,
   ArrowLeftRight,
   Siren,
+  Gauge,
+  Search,
 } from "lucide-react";
+import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
+import { LangSwitch, useI18n } from "@/lib/i18n";
 import { ACCESS_ROLES } from "@/features/access/model";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -51,6 +55,12 @@ const home: NavItem = {
   to: "/workspace",
   label: "الرئيسية",
   icon: LayoutDashboard,
+  permissions: ["workspace.view"],
+};
+const kpis: NavItem = {
+  to: "/kpis",
+  label: "مؤشرات الأداء",
+  icon: Gauge,
   permissions: ["workspace.view"],
 };
 
@@ -240,6 +250,7 @@ function readCollapsed(): string[] {
 
 export function FoundationShell({ children }: { children: ReactNode }) {
   const { ready, profile, accessRoles, allows, error, reload, signOut } = useAuth();
+  const { t, tr, lang } = useI18n();
   const [open, setOpen] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const navigate = useNavigate();
@@ -292,98 +303,149 @@ export function FoundationShell({ children }: { children: ReactNode }) {
         )}
       </main>
     );
+  const roleNames = accessRoles.map((r) => t(ACCESS_ROLES[r])).join(lang === "ar" ? "، " : ", ");
+  const visibleGroups = groups
+    .map((g) => ({ ...g, items: g.items.filter((x) => x.permissions.some((p) => allows(p))) }))
+    .filter((g) => g.items.length > 0);
   const sidebar = (
-    <div className="flex h-full flex-col bg-card">
-      <div className="border-b px-5 py-6">
+    <div className="flex h-full flex-col">
+      <div className="px-5 pb-5 pt-6">
         <Logo subtitle={false} />
-        <p className="mt-3 text-xs text-muted-foreground">إدارة الشركة السياحية</p>
       </div>
-      <nav aria-label="القائمة الرئيسية" className="flex-1 space-y-3 overflow-y-auto p-3">
-        <NavLink item={home} path={path} onNavigate={() => setOpen(false)} />
-        {groups.map((g) => {
-          const items = g.items.filter((x) => x.permissions.some((p) => allows(p)));
-          if (items.length === 0) return null;
-          const active = items.some((x) => matches(x, path));
+      <Link
+        to="/kpis"
+        onClick={() => setOpen(false)}
+        className="mx-3 mb-3 flex items-center gap-3 rounded-2xl border bg-background/60 p-2.5 transition-colors hover:border-primary/30"
+      >
+        <PersonAvatar name={profile.full_name} path={profile.avatar_path} size={40} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold">{profile.full_name}</span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {profile.job_title ? t(profile.job_title) : roleNames}
+          </span>
+        </span>
+        <ChevronDown className="size-4 text-muted-foreground" />
+      </Link>
+      <nav
+        aria-label={t("القائمة الرئيسية")}
+        className="flex-1 space-y-5 overflow-y-auto px-3 py-2"
+      >
+        <div className="space-y-0.5">
+          <p className="px-3 pb-1.5 text-[0.7rem] font-semibold uppercase tracking-wider text-muted-foreground/80">
+            {tr("القائمة الرئيسية", "Main menu")}
+          </p>
+          <NavLink item={home} path={path} onNavigate={() => setOpen(false)} />
+          <NavLink item={kpis} path={path} onNavigate={() => setOpen(false)} />
+        </div>
+        {visibleGroups.map((g) => {
+          const active = g.items.some((x) => matches(x, path));
           const isOpen = active || !collapsed.includes(g.key);
           return (
-            <div key={g.key} className="space-y-1">
+            <div key={g.key} className="space-y-0.5">
               <button
                 type="button"
                 onClick={() => toggle(g.key)}
                 aria-expanded={isOpen}
-                className="flex w-full items-center justify-between rounded-md px-3 py-1 text-xs font-semibold tracking-wide text-muted-foreground hover:text-foreground"
+                className="flex w-full items-center justify-between rounded-md px-3 pb-1.5 text-[0.7rem] font-semibold uppercase tracking-wider text-muted-foreground/80 hover:text-foreground"
               >
-                {g.label}
+                {t(g.label)}
                 <ChevronDown
-                  className={`size-3.5 transition-transform ${isOpen ? "" : "rotate-90"}`}
+                  className={`size-3.5 transition-transform ${isOpen ? "" : "ltr:-rotate-90 rtl:rotate-90"}`}
                 />
               </button>
               {isOpen &&
-                items.map((x) => (
-                  <NavLink key={x.to} item={x} path={path} onNavigate={() => setOpen(false)} />
+                g.items.map((x) => (
+                  <NavLink
+                    key={x.to + x.label}
+                    item={x}
+                    path={path}
+                    onNavigate={() => setOpen(false)}
+                  />
                 ))}
             </div>
           );
         })}
       </nav>
-      <div className="border-t p-4">
-        <p className="truncate text-sm font-medium">{profile.full_name}</p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {accessRoles.map((r) => ACCESS_ROLES[r]).join("، ")}
-        </p>
+      <div className="border-t p-3">
+        <Button
+          variant="ghost"
+          className="w-full justify-start text-muted-foreground"
+          onClick={logout}
+        >
+          <LogOut className="size-4 rtl:rotate-180" />
+          {t("تسجيل الخروج")}
+        </Button>
       </div>
     </div>
   );
+  const crumb = "size-4 shrink-0 ltr:rotate-180";
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[15rem_1fr]">
-      <aside className="sticky top-0 hidden h-screen border-e lg:block">{sidebar}</aside>
+    <div className="min-h-screen lg:grid lg:grid-cols-[16.5rem_1fr]">
+      <aside className="sticky top-0 hidden h-screen border-e bg-card lg:block">{sidebar}</aside>
       <div className="min-w-0">
-        <header className="flex min-h-16 flex-wrap items-center gap-3 border-b bg-card px-4 lg:px-8">
+        <header className="sticky top-0 z-30 flex min-h-16 flex-wrap items-center gap-3 border-b bg-background/85 px-4 py-2.5 backdrop-blur lg:px-6">
           <Button
             variant="ghost"
             size="icon"
             className="lg:hidden"
-            aria-label="فتح القائمة"
+            aria-label={t("فتح القائمة")}
             onClick={() => setOpen(true)}
           >
             <Menu className="size-5" />
           </Button>
           <nav
-            aria-label="مسار الصفحة"
-            className="flex items-center gap-2 text-sm text-muted-foreground"
+            aria-label={t("مسار الصفحة")}
+            className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground"
           >
-            <Link to="/workspace">الرئيسية</Link>
+            <Link to="/workspace" className="font-medium text-foreground hover:text-primary">
+              {t("الرئيسية")}
+            </Link>
+            {path === "/kpis" && (
+              <>
+                <ChevronLeft className={crumb} />
+                <span className="text-foreground">{t("مؤشرات الأداء")}</span>
+              </>
+            )}
             {path !== "/workspace" && found && (
               <>
-                <ChevronLeft className="size-4" />
-                <span>{found.group.label}</span>
-                <ChevronLeft className="size-4" />
+                <ChevronLeft className={crumb} />
+                <span className="hidden sm:inline">{t(found.group.label)}</span>
+                <ChevronLeft className={`${crumb} hidden sm:block`} />
                 {found.item.to === path ? (
-                  <span className="text-foreground">{found.item.label}</span>
+                  <span className="truncate text-foreground">{t(found.item.label)}</span>
                 ) : (
                   <>
-                    <Link to={found.item.to}>{found.item.label}</Link>
-                    <ChevronLeft className="size-4" />
+                    <Link to={found.item.to}>{t(found.item.label)}</Link>
+                    <ChevronLeft className={crumb} />
                     <span className="text-foreground">
-                      {path === "/reservation" ? "ملف الحجز" : path === "/hotel" ? "الفندق" : ""}
+                      {path === "/reservation"
+                        ? tr("ملف الحجز", "Reservation file")
+                        : path === "/hotel"
+                          ? tr("الفندق", "Hotel")
+                          : ""}
                     </span>
                   </>
                 )}
               </>
             )}
           </nav>
-          <Button variant="ghost" className="ms-auto" onClick={logout}>
-            <LogOut className="size-4" />
-            <span>تسجيل الخروج</span>
-          </Button>
+          <div className="ms-auto flex items-center gap-2">
+            <NavSearch groups={visibleGroups} extra={[home, kpis]} />
+            <LangSwitch />
+            <span className="hidden text-end text-sm leading-tight md:block">
+              <span className="block font-medium">{profile.full_name}</span>
+              <span className="block text-xs text-muted-foreground">{roleNames}</span>
+            </span>
+            <PersonAvatar name={profile.full_name} path={profile.avatar_path} size={38} />
+          </div>
         </header>
         <Sheet open={open} onOpenChange={setOpen}>
-          <SheetContent side="right" className="w-72 p-0">
-            <SheetTitle className="sr-only">القائمة الرئيسية</SheetTitle>
+          <SheetContent side={lang === "ar" ? "right" : "left"} className="w-72 p-0">
+            <SheetTitle className="sr-only">{t("القائمة الرئيسية")}</SheetTitle>
             {sidebar}
           </SheetContent>
         </Sheet>
-        <main className="mx-auto max-w-6xl px-4 py-8 lg:px-8">
+        <main className="mx-auto max-w-[1440px] px-4 py-6 lg:px-6">
           {logoutError && (
             <p role="alert" className="mb-4 text-bad">
               {logoutError}
@@ -392,6 +454,60 @@ export function FoundationShell({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
+    </div>
+  );
+}
+
+/** Quick jump to any screen the user can open. */
+function NavSearch({ groups: gs, extra }: { groups: readonly NavGroup[]; extra: NavItem[] }) {
+  const { t, tr } = useI18n();
+  const navigate = useNavigate();
+  const [q, setQ] = useState("");
+  const [focus, setFocus] = useState(false);
+  const all = [...extra, ...gs.flatMap((g) => g.items)].filter(
+    (x, i, arr) => arr.findIndex((y) => y.to === x.to) === i,
+  );
+  const needle = q.trim().toLowerCase();
+  const hits = needle
+    ? all.filter((x) => `${x.label} ${t(x.label)}`.toLowerCase().includes(needle)).slice(0, 7)
+    : [];
+  const go = (to: string) => {
+    setQ("");
+    void navigate({ to });
+  };
+  return (
+    <div className="relative hidden md:block">
+      <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <input
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        onFocus={() => setFocus(true)}
+        onBlur={() => setTimeout(() => setFocus(false), 150)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && hits[0]) go(hits[0].to);
+          if (e.key === "Escape") setQ("");
+        }}
+        aria-label={tr("ابحث عن شاشة", "Find a screen")}
+        placeholder={tr("ابحث عن أي شاشة…", "Search anything…")}
+        className="h-10 w-56 rounded-full border bg-card ps-9 pe-3 text-sm outline-none transition-[width] placeholder:text-muted-foreground focus:w-72 focus:border-primary/40"
+      />
+      {focus && hits.length > 0 && (
+        <ul className="absolute end-0 top-12 z-40 w-72 overflow-hidden rounded-2xl border bg-card p-1 shadow-lg">
+          {hits.map((x) => (
+            <li key={x.to + x.label}>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => go(x.to)}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-start text-sm hover:bg-muted"
+              >
+                <x.icon className="size-4 text-primary" />
+                {t(x.label)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -405,13 +521,21 @@ function NavLink({
   path: string;
   onNavigate: () => void;
 }) {
+  const { t } = useI18n();
   const active = matches(item, path);
   return (
-    <Button variant={active ? "secondary" : "ghost"} className="w-full justify-start" asChild>
-      <Link to={item.to} onClick={onNavigate} aria-current={active ? "page" : undefined}>
-        <item.icon className="size-4" />
-        {item.label}
-      </Link>
-    </Button>
+    <Link
+      to={item.to}
+      onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
+      className={
+        active
+          ? "relative flex items-center gap-3 rounded-xl border border-lime/60 bg-lime/25 px-3 py-2 text-sm font-semibold text-foreground"
+          : "flex items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-sm text-foreground/70 transition-colors hover:bg-muted hover:text-foreground"
+      }
+    >
+      <item.icon className={`size-4 shrink-0 ${active ? "text-primary" : ""}`} />
+      <span className="truncate">{t(item.label)}</span>
+    </Link>
   );
 }

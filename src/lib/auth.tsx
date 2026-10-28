@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { auth, select, type Session } from "./sb";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -31,7 +39,14 @@ export const ROLE_LABELS: Record<Role, string> = {
   auditor: "Auditor (read only)",
 };
 
-export type Profile = { id: string; full_name: string; email: string; is_active: boolean };
+export type Profile = {
+  id: string;
+  full_name: string;
+  email: string;
+  is_active: boolean;
+  avatar_path?: string;
+  job_title?: string;
+};
 
 type AuthState = {
   ready: boolean;
@@ -70,17 +85,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const verified = await supabase.auth.getUser();
       if (verified.error || !verified.data.user || verified.data.user.id !== s.user.id) return;
       const [p, a, g] = await Promise.all([
-        supabase.from('profiles').select('id,full_name,email,is_active').eq('id', s.user.id).maybeSingle(),
-        supabase.from('access_assignments').select('role_code').eq('user_id', s.user.id),
-        supabase.from('access_permissions').select('role_code,permission'),
+        supabase
+          .from("profiles")
+          .select("id,full_name,email,is_active,avatar_path,job_title")
+          .eq("id", s.user.id)
+          .maybeSingle(),
+        supabase.from("access_assignments").select("role_code").eq("user_id", s.user.id),
+        supabase.from("access_permissions").select("role_code,permission"),
       ]);
-      if (p.error || a.error || g.error) throw new Error('تعذر تحميل صلاحيات الحساب.');
-      const assigned = (a.data ?? []).map(x => x.role_code).filter(isAccessRole);
+      if (p.error || a.error || g.error) throw new Error("تعذر تحميل صلاحيات الحساب.");
+      const assigned = (a.data ?? []).map((x) => x.role_code).filter(isAccessRole);
       setProfile(p.data);
       setAccessRoles(assigned);
-      setPermissions((g.data ?? []).filter(x => assigned.some(r => r === x.role_code)).map(x => x.permission));
+      setPermissions(
+        (g.data ?? [])
+          .filter((x) => assigned.some((r) => r === x.role_code))
+          .map((x) => x.permission),
+      );
     } catch {
-      setError('تعذر التحقق من صلاحيات الحساب. أعد المحاولة.');
+      setError("تعذر التحقق من صلاحيات الحساب. أعد المحاولة.");
     }
   }, []);
 
@@ -94,9 +117,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await loadUser(next);
       if (live && request === revision) setReady(true);
     };
-    const off = auth.onChange((next) => { void synchronize(next); });
-    void auth.init().then(synchronize).catch(() => synchronize(null));
-    return () => { live = false; revision++; off(); };
+    const off = auth.onChange((next) => {
+      void synchronize(next);
+    });
+    void auth
+      .init()
+      .then(synchronize)
+      .catch(() => synchronize(null));
+    return () => {
+      live = false;
+      revision++;
+      off();
+    };
   }, [loadUser]);
 
   const value = useMemo<AuthState>(

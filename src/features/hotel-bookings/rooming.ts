@@ -1,0 +1,254 @@
+// Rooming list (شيت المستلمين): the booking team sends the customer a sheet with one row per room,
+// the customer fills receiver name / phone / notes, and the filled sheet is imported back.
+// This file holds the pure logic (rows, matching, preview); rooming-excel.ts reads/writes the .xlsx.
+import type { DetailRoom, RoomingImportLine } from "./api";
+
+/** More rooms than this is a group: the sheet is suggested and names may come after sending. */
+export const GROUP_ROOMS = 10;
+
+export const roomCount = (rooms: readonly { qty: number }[]) =>
+  rooms.reduce((s, r) => s + r.qty, 0);
+export const isGroup = (rooms: readonly { qty: number }[]) => roomCount(rooms) > GROUP_ROOMS;
+
+/** Hidden key written next to every room row so a re-ordered sheet still lands on the right room. */
+export const roomKey = (typeId: string, index: number) => `${typeId}#${index + 1}`;
+export function parseKey(key: string): { typeId: string; index: number } | null {
+  const m = /^([0-9a-f-]{36})#(\d{1,3})$/i.exec(key.trim());
+  return m?.[1] && m[2] ? { typeId: m[1].toLowerCase(), index: Number(m[2]) - 1 } : null;
+}
+
+export const typeLabel = (r: { name: string; code: string }) => `${r.name} (${r.code})`;
+
+const pad = (a: readonly string[] | undefined, n: number) =>
+  Array.from({ length: n }, (_, i) => (a?.[i] ?? "").trim());
+
+export type SheetRoom = {
+  key: string;
+  typeId: string;
+  type: string;
+  number: number;
+  name: string;
+  phone: string;
+  notes: string;
+};
+
+/** One row per booked room, in the booking's room-type order. */
+export function sheetRooms(rooms: readonly DetailRoom[]): SheetRoom[] {
+  return rooms.flatMap((r) => {
+    const names = pad(r.guest_names, r.qty);
+    const phones = pad(r.guest_phones, r.qty);
+    const notes = pad(r.guest_notes, r.qty);
+    return names.map((name, i) => ({
+      key: roomKey(r.room_type_id, i),
+      typeId: r.room_type_id,
+      type: typeLabel(r),
+      number: i + 1,
+      name,
+      phone: phones[i] ?? "",
+      notes: notes[i] ?? "",
+    }));
+  });
+}
+
+/** A data row read back from the sheet (1-based Excel row number for messages). */
+export type ParsedRow = {
+  row: number;
+  key: string;
+  type: string;
+  name: string;
+  phone: string;
+  notes: string;
+};
+
+export type PlannedRoom = {
+  typeId: string;
+  type: string;
+  number: number;
+  name: string;
+  phone: string;
+  notes: string;
+  status: "new" | "changed" | "same" | "empty" | "added";
+};
+export type RoomingIssue = { row: number | null; level: "error" | "warn"; message: string };
+export type RoomingPlan = {
+  lines: RoomingImportLine[];
+  rooms: PlannedRoom[];
+  issues: RoomingIssue[];
+  total: number;
+  filled: number;
+  changed: number;
+  added: { type: string; count: number; value: number }[];
+  addedValue: number;
+  ok: boolean;
+};
+
+const norm = (s: string) =>
+  s
+    .replace(/[ً-ْـ]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+
+function matchType(rooms: readonly DetailRoom[], text: string): DetailRoom | undefined {
+  const t = norm(text);
+  if (!t) return undefined;
+  return rooms.find((r) => norm(typeLabel(r)) === t || norm(r.name) === t || norm(r.code) === t);
+}
+
+/**
+ * Lay the sheet over the booking. Rows with a key go to their room; a blank cell keeps what the
+ * booking already has. Rows without a key but with a booked room type and a name are extra rooms.
+ */
+export function planImport(rooms: readonly DetailRoom[], rows: readonly ParsedRow[]): RoomingPlan {
+  const issues: RoomingIssue[] = [];
+  const base = new Map(
+    rooms.map((r) => [
+      r.room_type_id.toLowerCase(),
+      {
+        room: r,
+        names: pad(r.guest_names, r.qty),
+        phones: pad(r.guest_phones, r.qty),
+        notes: pad(r.guest_notes, r.qty),
+        extra: [] as { name: string; phone: string; notes: string }[],
+      },
+    ]),
+  );
+  const seen = new Set<string>();
+  let used = 0;
+
+  for (const row of rows) {
+    const name = row.name.trim();
+    const phone = row.phone.trim();
+    const notes = row.notes.trim();
+    const blank = !name && !phone && !notes;
+    const k = row.key ? parseKey(row.key) : null;
+    if (k) {
+      const t = base.get(k.typeId);
+      if (!t) {
+        issues.push({
+          row: row.row,
+          level: "warn",
+          message: `صف ${row.row}: غرفة مش من الحجز ده، اتجاهلت`,
+        });
+        continue;
+      }
+      used += 1;
+      if (k.index >= t.room.qty) {
+        if (!blank && name) t.extra.push({ name, phone, notes });
+        continue;
+      }
+      const key = roomKey(k.typeId, k.index);
+      if (seen.has(key)) {
+        issues.push({
+          row: row.row,
+          level: "warn",
+          message: `صف ${row.row}: نفس الغرفة متكررة، اتاخد أول صف`,
+        });
+        continue;
+      }
+      seen.add(key);
+      if (name) t.names[k.index] = name;
+      if (phone) t.phones[k.index] = phone;
+      if (notes) t.notes[k.index] = notes;
+      continue;
+    }
+    if (blank) continue;
+    const r = matchType(rooms, row.type);
+    if (!r) {
+      issues.push({
+        row: row.row,
+        level: "error",
+        message: row.type.trim()
+          ? `صف ${row.row}: نوع الغرفة «${row.type.trim()}» مش في الحجز — أضفه من ملف الحجز الأول`
+          : `صف ${row.row}: اختار نوع الغرفة للصف الزيادة`,
+      });
+      continue;
+    }
+    used += 1;
+    if (!name) {
+      issues.push({
+        row: row.row,
+        level: "warn",
+        message: `صف ${row.row}: غرفة زيادة من غير اسم، اتجاهلت`,
+      });
+      continue;
+    }
+    base.get(r.room_type_id.toLowerCase())!.extra.push({ name, phone, notes });
+  }
+
+  if (used === 0 && issues.length === 0)
+    issues.push({ row: null, level: "error", message: "الشيت فاضي أو مش شيت مستلمين الحجز ده" });
+
+  const planned: PlannedRoom[] = [];
+  const lines: RoomingImportLine[] = [];
+  const added: RoomingPlan["added"] = [];
+  let changed = 0;
+  for (const t of base.values()) {
+    const r = t.room;
+    const before = {
+      n: pad(r.guest_names, r.qty),
+      p: pad(r.guest_phones, r.qty),
+      o: pad(r.guest_notes, r.qty),
+    };
+    t.names.forEach((name, i) => {
+      const diff =
+        name !== before.n[i] || t.phones[i] !== before.p[i] || t.notes[i] !== before.o[i];
+      const status: PlannedRoom["status"] = !name
+        ? "empty"
+        : !diff
+          ? "same"
+          : before.n[i]
+            ? "changed"
+            : "new";
+      if (diff) changed += 1;
+      planned.push({
+        typeId: r.room_type_id,
+        type: typeLabel(r),
+        number: i + 1,
+        name,
+        phone: t.phones[i] ?? "",
+        notes: t.notes[i] ?? "",
+        status,
+      });
+    });
+    t.extra.forEach((x, j) =>
+      planned.push({
+        typeId: r.room_type_id,
+        type: typeLabel(r),
+        number: r.qty + j + 1,
+        ...x,
+        status: "added",
+      }),
+    );
+    if (t.extra.length)
+      added.push({
+        type: typeLabel(r),
+        count: t.extra.length,
+        value: t.extra.length * r.unit_total,
+      });
+    lines.push({
+      room_type_id: r.room_type_id,
+      names: [...t.names, ...t.extra.map((x) => x.name)],
+      phones: [...t.phones, ...t.extra.map((x) => x.phone)],
+      notes: [...t.notes, ...t.extra.map((x) => x.notes)],
+    });
+  }
+  const filled = planned.filter((p) => p.name).length;
+  const nothing = changed === 0 && added.length === 0;
+  if (nothing && !issues.some((i) => i.level === "error"))
+    issues.push({ row: null, level: "warn", message: "مفيش أي تغيير عن اللي في الحجز" });
+  return {
+    lines,
+    rooms: planned,
+    issues,
+    total: planned.length,
+    filled,
+    changed,
+    added,
+    addedValue: added.reduce((s, a) => s + a.value, 0),
+    ok: !issues.some((i) => i.level === "error") && !nothing,
+  };
+}

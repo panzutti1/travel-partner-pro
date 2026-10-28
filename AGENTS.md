@@ -51,9 +51,14 @@
 - Page `/hotel-bookings?tab=hotels|awaiting|hotel|collect|confirmed|checkin|refund&open=<reservation>` built from `features/hotel-bookings/*`. A hotel booking is a normal reservation with one stay plus a `hotel_bookings` row holding the stage (`awaiting → hotel_confirmation → confirmed → checked_in`, or `cancelled`).
 - Sections are derived on the server (`hotel_booking_board.section`): money still due → `collect`, arrival day (Cairo) → `checkin`, overpaid after check-in → `refund`, settled after check-in → `done` (tab «حجز مكتمل»). Don't store sections.
 - Write only through `public.hotel_booking_*` RPCs (`book` — `create` is revoked, `set_rooms`, `record_payment`, `send_to_hotel`, `hotel_confirm`, `check_in`, `cancel`, `refund`). Permission `hotel_bookings.manage` (sales, operations, admin); payments also `receipts.create`; refunds finance only.
-- Going to the hotel needs a payment > 0 and a receiver name for every room (`reservation_stay_rooms.guest_names`). Room changes keep the agreed per-room price; a new room type is priced at today's sell/cost. After check-in `res_require_modify` blocks every edit.
+- Going to the hotel needs a payment > 0 and a receiver name for every room (`reservation_stay_rooms.guest_names`), except a group (more than 10 rooms, `ops_private.hb_is_group`), which may go first; check-in always needs every name. Room changes keep the agreed per-room price; a new room type is priced at today's sell/cost. After check-in `res_require_modify` blocks every edit.
 - The agent may type the price agreed with the customer (`_sell_total`, whole stay): ≥ the minimum sell total (sum of rooms' `min_total`) and ≥ cost, above list allowed; it is spread over the room lines (`ops_private.hb_apply_total`).
 - Hotel cover photos live in the public `hotel-photos` bucket (`accommodations.cover_path`), uploaded from the hotel page by `hotels.manage`.
+
+## Rooming list (شيت المستلمين)
+- Rooms keep `guest_names`, `guest_phones`, `guest_notes` (arrays by room index; trigger `hb_rooms_trim` keeps phones/notes ≤ qty). `hotel_booking_detail` returns them and `is_group`.
+- The booking file has `RoomingListPanel` (`features/hotel-bookings/RoomingList.tsx`): download an .xlsx for the customer (`rooming-excel.ts`, exceljs loaded lazily: locked sheet, coloured cells to type in, hidden `typeId#n` key column, hidden `vx` sheet with the reservation id), upload it back with a preview (`rooming.ts` `planImport`), and a list for the hotel.
+- Saving goes through `public.hotel_booking_rooming_import(reservation, rooms)`: one entry per booked room type with names/phones/notes arrays; more names than rooms adds rooms through `hb_set_rooms` (agreed price), a room type not in the booking is refused, fewer rows never remove rooms.
 
 ## Transfer verification (تأكيد التحويلات)
 - Every hotel-booking payment into a non-cashbox account opens a row in `fin_transfer_checks` (pending). Finance (`transfers.verify`: finance, GM, admin) reviews it on `/transfer-checks` via `public.transfer_verify(doc, received, note)`; anyone with that permission may review any transfer, including one they recorded (business decision).

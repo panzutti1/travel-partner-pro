@@ -26,6 +26,7 @@ import { governoratesQuery, destinationsQuery } from "@/features/master-data/api
 import { FormError, TextAreaField, useDebounced } from "@/features/master-data/components";
 import { CustomerPicker, type PickedCustomer } from "@/features/operations/components";
 import { CustomerCreditHint } from "./CustomerCredit";
+import { GROUP_ROOMS } from "./rooming";
 import { MEAL_PLANS, addDays, formatMoney, nights, todayIso } from "@/features/operations/model";
 import { roomSummary } from "@/features/operations/api";
 import {
@@ -696,7 +697,7 @@ function HotelBookingDialog({
                         </Button>
                       </div>
                     </div>
-                    {r.line.qty > 0 && (
+                    {r.line.qty > 0 && roomCount <= GROUP_ROOMS && (
                       <div className="mt-2 grid gap-2 sm:grid-cols-2">
                         {fitNames(r.line.names, r.line.qty).map((v, i) => (
                           <Input
@@ -713,6 +714,15 @@ function HotelBookingDialog({
                   </li>
                 ))}
               </ul>
+            )}
+            {roomCount > GROUP_ROOMS && (
+              <p className="flex items-start gap-2 border-t bg-lime/20 px-4 py-2.5 text-sm">
+                <Users className="mt-0.5 size-4 shrink-0 text-primary" />
+                <span>
+                  حجز مجموعة ({roomCount} غرفة): الأسماء بعدين بـ«شيت المستلمين» من ملف الحجز،
+                  والحجز يتبعت للفندق من غير ما يستنى الأسماء.
+                </span>
+              </p>
             )}
             {quote.data && quote.data.issues.length > 0 && (
               <p className="border-t bg-warn/10 px-4 py-2 text-xs">{quote.data.issues.join(" ")}</p>

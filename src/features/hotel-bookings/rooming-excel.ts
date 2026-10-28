@@ -1,0 +1,288 @@
+// Excel files for the rooming list. exceljs is loaded only when a sheet is made or read.
+import type { Workbook, Worksheet, CellValue } from "exceljs";
+import { MEAL_PLANS, dateAr } from "@/features/operations/model";
+import type { BookingDetail } from "./api";
+import { sheetRooms, typeLabel, type ParsedRow } from "./rooming";
+
+const MARK = "valleyx-rooming-v1";
+const HEAD_ROW = 9;
+/** Blank rows under the rooms for extra rooms the customer wants to add. */
+const EXTRA_ROWS = 20;
+const GREEN = "FF1F4A33";
+const LIME = "FFF1F9D2";
+const LINE = "FFD7DED3";
+
+const COLS = [
+  { key: "n", header: "#", width: 6 },
+  { key: "type", header: "نوع الغرفة", width: 22 },
+  { key: "no", header: "رقم الغرفة", width: 11 },
+  { key: "name", header: "اسم المستلم", width: 34 },
+  { key: "phone", header: "التليفون", width: 18 },
+  { key: "notes", header: "ملاحظات", width: 34 },
+  { key: "key", header: "key", width: 4 },
+] as const;
+
+async function newBook(): Promise<Workbook> {
+  const ExcelJS = (await import("exceljs")).default;
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "Valley X";
+  wb.created = new Date();
+  return wb;
+}
+
+const meal = (m: string) => MEAL_PLANS[(m in MEAL_PLANS ? m : "") as keyof typeof MEAL_PLANS] || m;
+
+function info(ws: Worksheet, b: BookingDetail, title: string, lines: [string, string][]) {
+  ws.mergeCells(1, 1, 1, 6);
+  const t = ws.getCell(1, 1);
+  t.value = title;
+  t.font = { bold: true, size: 16, color: { argb: GREEN } };
+  ws.getRow(1).height = 28;
+  lines.forEach(([k, v], i) => {
+    const r = 2 + i;
+    ws.getCell(r, 1).value = k;
+    ws.mergeCells(r, 1, r, 2);
+    ws.getCell(r, 1).font = { bold: true, color: { argb: "FF56655A" } };
+    ws.getCell(r, 3).value = v;
+    ws.mergeCells(r, 3, r, 6);
+    ws.getCell(r, 3).alignment = {
+      horizontal: "right",
+      vertical: "middle",
+      wrapText: true,
+      readingOrder: "rtl",
+    };
+    if (!k) ws.getRow(r).height = 30;
+  });
+}
+
+function header(ws: Worksheet, labels: string[]) {
+  const row = ws.getRow(HEAD_ROW);
+  labels.forEach((h, i) => {
+    const c = row.getCell(i + 1);
+    c.value = h;
+    c.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GREEN } };
+    c.alignment = { vertical: "middle", horizontal: "center" };
+  });
+  row.height = 22;
+}
+
+const border = { style: "thin" as const, color: { argb: LINE } };
+const boxed = { top: border, left: border, bottom: border, right: border };
+
+async function download(wb: Workbook, file: string) {
+  const buf = await wb.xlsx.writeBuffer();
+  const url = URL.createObjectURL(
+    new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+  );
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = file;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+const safe = (s: string) => s.replace(/[^\w.-]+/g, "-");
+
+/** The sheet the customer fills: one locked row per room, coloured cells to type in, extra rows. */
+export async function buildCustomerSheet(b: BookingDetail): Promise<Workbook> {
+  const wb = await newBook();
+  const ws = wb.addWorksheet("Rooming List", {
+    views: [{ rightToLeft: true, state: "frozen", ySplit: HEAD_ROW }],
+    properties: { defaultRowHeight: 20 },
+    pageSetup: {
+      orientation: "landscape",
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      paperSize: 9,
+    },
+  });
+  ws.columns = COLS.map((c) => ({ key: c.key, width: c.width }));
+  info(ws, b, `شيت المستلمين — ${b.hotel.name}`, [
+    ["رقم الحجز", b.ref],
+    ["العميل", b.customer.name],
+    ["الوصول ← المغادرة", `${dateAr(b.check_in)} ← ${dateAr(b.check_out)} (${b.nights} ليالي)`],
+    ["الوجبات", meal(b.meal_plan)],
+    ["الغرف", b.rooms.map((r) => `${r.qty} ${typeLabel(r)}`).join(" + ")],
+    ["", "اكتب في الخانات الملونة بس: اسم المستلم، تليفونه، وأي ملاحظات (سرير إضافي، دور عالي…)."],
+    [
+      "",
+      "لو محتاج غرف زيادة: استخدم الصفوف الفاضية تحت واختار نوع الغرفة. الغرف الزيادة بنفس سعر الحجز.",
+    ],
+  ]);
+  ws.getRow(7).getCell(3).font = { color: { argb: "FF3C7A4E" } };
+  ws.getRow(8).getCell(3).font = { color: { argb: "FF3C7A4E" } };
+  header(
+    ws,
+    COLS.map((c) => c.header),
+  );
+
+  const rooms = sheetRooms(b.rooms);
+  const types = b.rooms.map(typeLabel);
+  const total = rooms.length + EXTRA_ROWS;
+  for (let i = 0; i < total; i++) {
+    const r = rooms[i];
+    const row = ws.getRow(HEAD_ROW + 1 + i);
+    row.values = r
+      ? [i + 1, r.type, r.number, r.name, r.phone, r.notes, r.key]
+      : [i + 1, "", "زيادة", "", "", "", ""];
+    for (let c = 1; c <= 6; c++) {
+      const cell = row.getCell(c);
+      cell.border = boxed;
+      cell.alignment = { vertical: "middle", horizontal: c <= 3 ? "center" : "right" };
+      const editable = c >= 4 || (!r && c === 2);
+      if (editable) {
+        cell.protection = { locked: false };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: LIME } };
+      }
+      if (c === 5) cell.numFmt = "@";
+    }
+    if (!r) {
+      row.getCell(2).dataValidation = {
+        type: "list",
+        allowBlank: true,
+        formulae: [`"${types.join(",").replace(/"/g, "")}"`],
+        showErrorMessage: true,
+        errorTitle: "نوع الغرفة",
+        error: "اختار نوع غرفة من الحجز",
+      };
+      row.getCell(3).font = { color: { argb: "FF7A887D" } };
+    }
+  }
+  ws.getColumn(7).hidden = true;
+  // the room key stays readable for the import but never shows or spills into the next column
+  ws.getColumn(7).eachCell((c) => {
+    c.numFmt = ";;;";
+  });
+
+  const meta = wb.addWorksheet("vx", { state: "veryHidden" });
+  meta.getCell("A1").value = MARK;
+  meta.getCell("A2").value = b.reservation_id;
+  meta.getCell("A3").value = b.ref;
+
+  await ws.protect("", {
+    selectLockedCells: true,
+    selectUnlockedCells: true,
+    formatColumns: true,
+    formatRows: true,
+  });
+  return wb;
+}
+
+export async function downloadCustomerSheet(b: BookingDetail) {
+  await download(await buildCustomerSheet(b), `Rooming-List-${safe(b.ref)}.xlsx`);
+}
+
+/** The list for the hotel: booking facts and every room with its receiver. */
+export async function buildHotelSheet(b: BookingDetail): Promise<Workbook> {
+  const wb = await newBook();
+  const ws = wb.addWorksheet("Rooming List", {
+    views: [{ rightToLeft: true, state: "frozen", ySplit: HEAD_ROW }],
+    pageSetup: {
+      orientation: "landscape",
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      paperSize: 9,
+    },
+  });
+  ws.columns = [6, 22, 11, 34, 18, 34].map((width) => ({ width }));
+  info(ws, b, `Rooming List — ${b.hotel.name}`, [
+    ["رقم الحجز / Booking", b.ref],
+    ["الوصول / Check-in", b.check_in],
+    ["المغادرة / Check-out", `${b.check_out} (${b.nights} nights)`],
+    ["الوجبات / Board", meal(b.meal_plan)],
+    ["رقم تأكيد الفندق", b.hotel_confirmation_no || "—"],
+    ["الغرف / Rooms", b.rooms.map((r) => `${r.qty} ${typeLabel(r)}`).join(" + ")],
+  ]);
+  header(ws, [
+    "#",
+    "نوع الغرفة / Room",
+    "رقم",
+    "اسم المستلم / Guest",
+    "التليفون / Phone",
+    "ملاحظات / Notes",
+  ]);
+  sheetRooms(b.rooms).forEach((r, i) => {
+    const row = ws.getRow(HEAD_ROW + 1 + i);
+    row.values = [i + 1, r.type, r.number, r.name || "—", r.phone, r.notes];
+    for (let c = 1; c <= 6; c++) {
+      row.getCell(c).border = boxed;
+      row.getCell(c).alignment = { vertical: "middle", horizontal: c <= 3 ? "center" : "right" };
+    }
+  });
+  return wb;
+}
+
+export async function downloadHotelSheet(b: BookingDetail) {
+  await download(await buildHotelSheet(b), `Rooming-List-${safe(b.ref)}-hotel.xlsx`);
+}
+
+function text(v: CellValue): string {
+  if (v === null || v === undefined) return "";
+  if (typeof v === "string") return v;
+  if (typeof v === "number" || typeof v === "boolean") return String(v);
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  if (typeof v === "object") {
+    if ("richText" in v && Array.isArray(v.richText)) return v.richText.map((t) => t.text).join("");
+    if ("text" in v && typeof v.text === "string") return v.text;
+    if ("result" in v) return text((v as { result?: CellValue }).result ?? null);
+  }
+  return "";
+}
+
+export type ReadSheet = { reservationId: string | null; ref: string | null; rows: ParsedRow[] };
+
+/** Read the filled sheet; columns are found by their header so a re-arranged file still works. */
+export async function readRoomingSheet(data: ArrayBuffer): Promise<ReadSheet> {
+  const wb = await newBook();
+  try {
+    await wb.xlsx.load(data);
+  } catch {
+    throw new Error("الملف مش Excel (.xlsx) أو بايظ");
+  }
+  const meta = wb.getWorksheet("vx");
+  const mark = meta ? text(meta.getCell("A1").value) : "";
+  const reservationId = mark === MARK ? text(meta!.getCell("A2").value) || null : null;
+  const ref = mark === MARK ? text(meta!.getCell("A3").value) || null : null;
+
+  const sheets = wb.worksheets.filter((w) => w.name !== "vx");
+  for (const ws of sheets) {
+    let head = 0;
+    const col: Partial<Record<"name" | "type" | "phone" | "notes" | "key", number>> = {};
+    ws.eachRow((row, n) => {
+      if (head) return;
+      row.eachCell((cell, c) => {
+        const h = text(cell.value).trim();
+        if (h.startsWith("اسم المستلم")) col.name = c;
+        else if (h.startsWith("نوع الغرفة")) col.type = c;
+        else if (h.startsWith("التليفون")) col.phone = c;
+        else if (h.startsWith("ملاحظات")) col.notes = c;
+        else if (h === "key") col.key = c;
+      });
+      if (col.name) head = n;
+    });
+    if (!head) continue;
+    const rows: ParsedRow[] = [];
+    for (let n = head + 1; n <= Math.min(ws.rowCount, head + 600); n++) {
+      const row = ws.getRow(n);
+      const get = (k: keyof typeof col) => {
+        const c = col[k];
+        return c ? text(row.getCell(c).value).trim() : "";
+      };
+      rows.push({
+        row: n,
+        key: get("key"),
+        type: get("type"),
+        name: get("name"),
+        phone: get("phone"),
+        notes: get("notes"),
+      });
+    }
+    return { reservationId, ref, rows };
+  }
+  throw new Error("مش لاقي عمود «اسم المستلم» في الشيت");
+}

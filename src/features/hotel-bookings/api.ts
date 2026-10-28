@@ -141,6 +141,9 @@ export type DetailRoom = {
   per_night: number;
   total: number;
   guest_names: string[];
+  /** receiver phones / notes, aligned with guest_names (may be shorter) */
+  guest_phones?: string[];
+  guest_notes?: string[];
 };
 export type DetailPayment = {
   ref: string;
@@ -232,6 +235,8 @@ export type BookingDetail = {
   hotel_confirmation_no: string;
   today: string;
   names_complete: boolean;
+  /** more than 10 rooms: may go to the hotel before the names (rooming list later) */
+  is_group?: boolean;
   pending_transfers: number;
   sent_to_hotel_at: string | null;
   hotel_confirmed_at: string | null;
@@ -292,6 +297,29 @@ export async function setRooms(id: string, rooms: RoomLine[], reason: string) {
     _reason: reason,
   });
   if (r.error) fail(r.error, "تعذر حفظ الغرف.");
+}
+
+/** One booked room type from the rooming list: arrays in room order. More names than rooms adds rooms. */
+export type RoomingImportLine = {
+  room_type_id: string;
+  names: string[];
+  phones: string[];
+  notes: string[];
+};
+export type RoomingImportResult = {
+  filled: number;
+  rooms: number;
+  added: Record<string, number>;
+  names_complete: boolean;
+  due: number;
+};
+export async function importRoomingList(id: string, rooms: RoomingImportLine[]) {
+  const r = await supabase.rpc("hotel_booking_rooming_import", {
+    _reservation: id,
+    _rooms: rooms as unknown as Json,
+  });
+  if (r.error) fail(r.error, "تعذر حفظ شيت المستلمين.");
+  return r.data as unknown as RoomingImportResult;
 }
 
 export async function recordPayment(args: {

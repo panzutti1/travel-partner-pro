@@ -42,6 +42,7 @@ export const EVENT_TEXT: Record<string, string> = {
   stay_added: "إضافة الإقامة",
   rooms_changed: "تعديل الغرف",
   guest_names_saved: "حفظ أسماء المستلمين",
+  rooming_list_imported: "رفع شيت المستلمين",
   payment_allocated: "تسجيل دفعة",
   payment_released: "فك تخصيص دفعة",
   sent_to_hotel: "إرسال للفندق",

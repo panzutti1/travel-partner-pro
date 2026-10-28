@@ -4122,6 +4122,8 @@ export type Database = {
           created_at: string
           created_by: string | null
           guest_names: string[]
+          guest_notes: string[]
+          guest_phones: string[]
           id: string
           min_total: number | null
           nightly_sell: Json
@@ -4138,6 +4140,8 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           guest_names?: string[]
+          guest_notes?: string[]
+          guest_phones?: string[]
           id?: string
           min_total?: number | null
           nightly_sell?: Json
@@ -4154,6 +4158,8 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           guest_names?: string[]
+          guest_notes?: string[]
+          guest_phones?: string[]
           id?: string
           min_total?: number | null
           nightly_sell?: Json
@@ -6389,6 +6395,10 @@ export type Database = {
           _reservation: string
           _transfer_ref?: string
         }
+        Returns: Json
+      }
+      hotel_booking_rooming_import: {
+        Args: { _reservation: string; _rooms: Json }
         Returns: Json
       }
       hotel_booking_send_to_hotel: {

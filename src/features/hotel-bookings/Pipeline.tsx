@@ -57,6 +57,7 @@ import {
   type DetailPayment,
 } from "./api";
 import { HotelCover } from "./HotelCatalog";
+import { RoomingListPanel } from "./RoomingList";
 import {
   EVENT_TEXT,
   SECTION_ORDER,
@@ -691,17 +692,23 @@ function StageActions({
 
   if (b.stage === "awaiting") {
     const creditOk = credit && !b.payment_block;
-    const ready = b.names_complete && !b.payment_block;
+    const namesOk = b.names_complete || !!b.is_group;
+    const ready = namesOk && !b.payment_block;
     return (
       <div className="rounded-lg border-2 border-primary/30 bg-primary/5 p-4">
         <p className="mb-1 font-semibold">انتظار التأكيد</p>
         <p className="mb-3 text-sm text-muted-foreground">
           {credit
             ? `عميل كريديت: يُخصم المبلغ من رصيده ثم حده الائتماني تلقائيًا ويُرسل الحجز ${w.toParty}. لو تجاوز الحد يحتاج موافقة الحسابات.`
-            : `للانتقال إلى «${w.confirmStage}»: ${service ? "" : "اكتب اسم مستلم كل غرفة، و"}سجّل دفعة مقدمًا أو المبلغ كاملًا مع مكان الدفع.`}
+            : `للانتقال إلى «${w.confirmStage}»: ${service || b.is_group ? "" : "اكتب اسم مستلم كل غرفة، و"}سجّل دفعة مقدمًا أو المبلغ كاملًا مع مكان الدفع.`}
         </p>
         <ul className="mb-3 space-y-1 text-sm">
-          {!service && <Check ok={b.names_complete}>أسماء مستلمي كل الغرف</Check>}
+          {!service &&
+            (b.is_group && !b.names_complete ? (
+              <Check ok>حجز مجموعة: الأسماء بشيت المستلمين قبل التسكين</Check>
+            ) : (
+              <Check ok={b.names_complete}>أسماء مستلمي كل الغرف</Check>
+            ))}
           {credit ? (
             <Check ok={creditOk}>
               {b.payment_block ??
@@ -1182,6 +1189,16 @@ function RoomsEditor({
         (initial.find((i) => i.room_type_id === l.room_type_id)?.names.join("|") ?? ""),
     );
   const preview = lines.reduce((s, l) => s + (l.unit ?? 0) * l.qty, 0);
+  const extra = useMemo(
+    () =>
+      new Map(
+        b.rooms.map((r) => [
+          r.room_type_id,
+          { phones: r.guest_phones ?? [], notes: r.guest_notes ?? [] },
+        ]),
+      ),
+    [b.rooms],
+  );
   const unknownPrice = lines.some((l) => l.unit === null && l.qty > 0);
 
   const save = useMutation({
@@ -1224,11 +1241,15 @@ function RoomsEditor({
         !namesComplete(lines.map((l) => ({ qty: l.qty, guest_names: l.names }))) &&
         b.stage !== "cancelled" ? (
           <span className="inline-flex items-center gap-1 text-xs text-[oklch(0.5_0.12_65)]">
-            <AlertTriangle className="size-3.5" /> اسم المستلم إجباري لكل غرفة
+            <AlertTriangle className="size-3.5" />{" "}
+            {b.is_group ? "أسماء المستلمين مطلوبة قبل التسكين" : "اسم المستلم إجباري لكل غرفة"}
           </span>
         ) : undefined
       }
     >
+      {b.kind === "hotel" && b.stage !== "cancelled" && (
+        <RoomingListPanel b={b} canImport={editable} onSaved={onSaved} />
+      )}
       <ul className="space-y-3">
         {lines.map((l, i) => (
           <li key={l.room_type_id} className="rounded-md border p-3">
@@ -1275,24 +1296,42 @@ function RoomsEditor({
             </div>
             {l.qty > 0 && (
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                {l.names.map((v, k) =>
-                  editable ? (
-                    <Input
-                      key={k}
-                      value={v}
-                      maxLength={120}
-                      placeholder={`اسم مستلم الغرفة ${k + 1}`}
-                      className={cn("h-8 text-sm", !v.trim() && "border-[oklch(0.75_0.12_65)]")}
-                      onChange={(e) =>
-                        update(i, { names: l.names.map((x, z) => (z === k ? e.target.value : x)) })
-                      }
-                    />
-                  ) : (
-                    <p key={k} className="rounded bg-muted/50 px-2 py-1 text-sm">
-                      {k + 1}. {v || "—"}
+                {l.names.map((v, k) => {
+                  const phone = extra.get(l.room_type_id)?.phones[k]?.trim();
+                  const note = extra.get(l.room_type_id)?.notes[k]?.trim();
+                  const more = (phone || note) && (
+                    <p className="mt-0.5 truncate px-1 text-xs text-muted-foreground">
+                      {phone && (
+                        <span dir="ltr" className="tabular-nums">
+                          {phone}
+                        </span>
+                      )}
+                      {phone && note && " · "}
+                      {note}
                     </p>
-                  ),
-                )}
+                  );
+                  return editable ? (
+                    <div key={k}>
+                      <Input
+                        value={v}
+                        maxLength={120}
+                        placeholder={`اسم مستلم الغرفة ${k + 1}`}
+                        className={cn("h-8 text-sm", !v.trim() && "border-[oklch(0.75_0.12_65)]")}
+                        onChange={(e) =>
+                          update(i, {
+                            names: l.names.map((x, z) => (z === k ? e.target.value : x)),
+                          })
+                        }
+                      />
+                      {more}
+                    </div>
+                  ) : (
+                    <div key={k} className="rounded bg-muted/50 px-2 py-1 text-sm">
+                      {k + 1}. {v || "—"}
+                      {more}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </li>
@@ -1410,7 +1449,7 @@ function PaymentForm({
       if (v > b.outstanding)
         throw new Error(`المبلغ أكبر من المتبقي (${formatMoney(b.outstanding, b.currency)})`);
       if (!acc) throw new Error("اختر الحساب أو الخزينة");
-      if (sendAfter && !b.names_complete)
+      if (sendAfter && !b.names_complete && !b.is_group)
         throw new Error("اكتب اسم مستلم كل غرفة واحفظ الأسماء أولًا");
       const m = kind === "cash" ? cash?.id : method;
       if (!m) throw new Error("اختر طريقة التحويل");

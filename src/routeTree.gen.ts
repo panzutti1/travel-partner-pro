@@ -34,6 +34,7 @@ import { Route as AuthenticatedBalancesRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedCashAccountsRouteImport } from './routes/_authenticated/cash-accounts'
 import { Route as AuthenticatedCashBalancesRouteImport } from './routes/_authenticated/cash-balances'
 import { Route as AuthenticatedCollectionsRouteImport } from './routes/_authenticated/collections'
+import { Route as AuthenticatedCompanyRouteImport } from './routes/_authenticated/company'
 import { Route as AuthenticatedCustomerAccountsRouteImport } from './routes/_authenticated/customer-accounts'
 import { Route as AuthenticatedFinanceDeskRouteImport } from './routes/_authenticated/finance-desk'
 import { Route as AuthenticatedHotelRouteImport } from './routes/_authenticated/hotel'
@@ -193,6 +194,11 @@ const AuthenticatedCollectionsRoute =
     path: '/collections',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCompanyRoute = AuthenticatedCompanyRouteImport.update({
+  id: '/company',
+  path: '/company',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedCustomerAccountsRoute =
   AuthenticatedCustomerAccountsRouteImport.update({
     id: '/customer-accounts',
@@ -386,6 +392,7 @@ export interface FileRoutesByFullPath {
   '/cash-accounts': typeof AuthenticatedCashAccountsRoute
   '/cash-balances': typeof AuthenticatedCashBalancesRoute
   '/collections': typeof AuthenticatedCollectionsRoute
+  '/company': typeof AuthenticatedCompanyRoute
   '/customer-accounts': typeof AuthenticatedCustomerAccountsRoute
   '/finance-desk': typeof AuthenticatedFinanceDeskRoute
   '/hotel': typeof AuthenticatedHotelRoute
@@ -442,6 +449,7 @@ export interface FileRoutesByTo {
   '/cash-accounts': typeof AuthenticatedCashAccountsRoute
   '/cash-balances': typeof AuthenticatedCashBalancesRoute
   '/collections': typeof AuthenticatedCollectionsRoute
+  '/company': typeof AuthenticatedCompanyRoute
   '/customer-accounts': typeof AuthenticatedCustomerAccountsRoute
   '/finance-desk': typeof AuthenticatedFinanceDeskRoute
   '/hotel': typeof AuthenticatedHotelRoute
@@ -501,6 +509,7 @@ export interface FileRoutesById {
   '/_authenticated/cash-accounts': typeof AuthenticatedCashAccountsRoute
   '/_authenticated/cash-balances': typeof AuthenticatedCashBalancesRoute
   '/_authenticated/collections': typeof AuthenticatedCollectionsRoute
+  '/_authenticated/company': typeof AuthenticatedCompanyRoute
   '/_authenticated/customer-accounts': typeof AuthenticatedCustomerAccountsRoute
   '/_authenticated/finance-desk': typeof AuthenticatedFinanceDeskRoute
   '/_authenticated/hotel': typeof AuthenticatedHotelRoute
@@ -559,6 +568,7 @@ export interface FileRouteTypes {
     | '/cash-accounts'
     | '/cash-balances'
     | '/collections'
+    | '/company'
     | '/customer-accounts'
     | '/finance-desk'
     | '/hotel'
@@ -615,6 +625,7 @@ export interface FileRouteTypes {
     | '/cash-accounts'
     | '/cash-balances'
     | '/collections'
+    | '/company'
     | '/customer-accounts'
     | '/finance-desk'
     | '/hotel'
@@ -673,6 +684,7 @@ export interface FileRouteTypes {
     | '/_authenticated/cash-accounts'
     | '/_authenticated/cash-balances'
     | '/_authenticated/collections'
+    | '/_authenticated/company'
     | '/_authenticated/customer-accounts'
     | '/_authenticated/finance-desk'
     | '/_authenticated/hotel'
@@ -890,6 +902,13 @@ declare module '@tanstack/react-router' {
       path: '/collections'
       fullPath: '/collections'
       preLoaderRoute: typeof AuthenticatedCollectionsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/company': {
+      id: '/_authenticated/company'
+      path: '/company'
+      fullPath: '/company'
+      preLoaderRoute: typeof AuthenticatedCompanyRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/customer-accounts': {
@@ -1120,6 +1139,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCashAccountsRoute: typeof AuthenticatedCashAccountsRoute
   AuthenticatedCashBalancesRoute: typeof AuthenticatedCashBalancesRoute
   AuthenticatedCollectionsRoute: typeof AuthenticatedCollectionsRoute
+  AuthenticatedCompanyRoute: typeof AuthenticatedCompanyRoute
   AuthenticatedCustomerAccountsRoute: typeof AuthenticatedCustomerAccountsRoute
   AuthenticatedFinanceDeskRoute: typeof AuthenticatedFinanceDeskRoute
   AuthenticatedHotelRoute: typeof AuthenticatedHotelRoute
@@ -1150,6 +1170,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCashAccountsRoute: AuthenticatedCashAccountsRoute,
   AuthenticatedCashBalancesRoute: AuthenticatedCashBalancesRoute,
   AuthenticatedCollectionsRoute: AuthenticatedCollectionsRoute,
+  AuthenticatedCompanyRoute: AuthenticatedCompanyRoute,
   AuthenticatedCustomerAccountsRoute: AuthenticatedCustomerAccountsRoute,
   AuthenticatedFinanceDeskRoute: AuthenticatedFinanceDeskRoute,
   AuthenticatedHotelRoute: AuthenticatedHotelRoute,

@@ -58,6 +58,8 @@ import {
 } from "./api";
 import { HotelCover } from "./HotelCatalog";
 import { RoomingListPanel } from "./RoomingList";
+import { DocumentDialog, type DocRequest } from "@/features/documents/DocumentDialog";
+import { DocumentsBar, ReceiptButton } from "@/features/documents/DocumentsBar";
 import {
   EVENT_TEXT,
   SECTION_ORDER,
@@ -410,6 +412,7 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
   const refresh = () => void qc.invalidateQueries({ queryKey: hbKeys.all });
   const [cancelOpen, setCancelOpen] = useState(false);
   const [checkInOpen, setCheckInOpen] = useState(false);
+  const [doc, setDoc] = useState<DocRequest | null>(null);
   const service = b.kind === "service";
   const w = kindWords(b.kind);
 
@@ -476,6 +479,7 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
         </div>
         <MoneyLine due={b.due} paid={b.paid} outstanding={b.outstanding} currency={b.currency} />
         {b.customer.mode === "credit" && <CreditPanel b={b} />}
+        <DocumentsBar b={b} onOpen={setDoc} />
 
         {b.stage === "awaiting" &&
           (service ? (
@@ -551,9 +555,12 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
                       {p.receiver && <> · المستلم {p.receiver}</>}
                     </p>
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    {dateAr(p.date)} · {p.by ?? "—"}
-                  </p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-xs text-muted-foreground">
+                      {dateAr(p.date)} · {p.by ?? "—"}
+                    </p>
+                    <ReceiptButton p={p} onOpen={setDoc} />
+                  </div>
                 </li>
               ))}
             </ul>
@@ -601,6 +608,7 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
         </div>
       </div>
 
+      {doc && <DocumentDialog b={b} doc={doc} onClose={() => setDoc(null)} />}
       {cancelOpen && (
         <ActionDialog
           title="إلغاء الحجز"

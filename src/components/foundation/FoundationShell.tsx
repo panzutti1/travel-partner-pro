@@ -40,6 +40,7 @@ import { ACCESS_ROLES } from "@/features/access/model";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Logo } from "@/components/brand/Logo";
+import { CompanyBrand } from "@/features/company/CompanyBrand";
 
 // Menu grouped by department. An item is shown when the user holds any of its permissions, and a
 // group only when it has a visible item; the database enforces the same rules.
@@ -230,6 +231,12 @@ const groups: readonly NavGroup[] = [
         icon: ListChecks,
         permissions: ["workspace.view"],
       },
+      {
+        to: "/company",
+        label: "إعدادات الشركة",
+        icon: Building2,
+        permissions: ["settings.edit", "settings.view"],
+      },
       { to: "/accounts", label: "المستخدمون والأدوار", icon: Users, permissions: ["users.view"] },
       { to: "/audit", label: "سجل التدقيق", icon: ShieldCheck, permissions: ["audit.view"] },
     ],
@@ -318,7 +325,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
   const sidebar = (
     <div className="flex h-full flex-col">
       <div className="px-5 pb-5 pt-6">
-        <Logo subtitle={false} />
+        <CompanyBrand />
       </div>
       <Link
         to="/kpis"

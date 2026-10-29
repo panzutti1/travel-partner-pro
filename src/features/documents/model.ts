@@ -1,0 +1,250 @@
+// Customer documents from a booking file: voucher, quote / invoice, payment receipt. Pure helpers:
+// the lines and totals of each document, Arabic amounts in words, and WhatsApp links/messages.
+import { MEAL_PLANS } from "@/features/operations/model";
+import type { BookingDetail, DetailPayment } from "@/features/hotel-bookings/api";
+import { SERVICE_FIELDS, SERVICE_KINDS, serviceSummary } from "@/features/hotel-bookings/model";
+
+export type DocKind = "voucher" | "quote" | "invoice" | "receipt";
+
+export const DOC_TITLE: Record<DocKind, string> = {
+  voucher: "فاوتشر حجز",
+  quote: "عرض سعر",
+  invoice: "فاتورة",
+  receipt: "إيصال استلام",
+};
+
+export const mealText = (m: string) =>
+  MEAL_PLANS[(m in MEAL_PLANS ? m : "") as keyof typeof MEAL_PLANS] || m;
+
+const serviceKindText = (k: string | null | undefined) =>
+  k && k in SERVICE_KINDS ? SERVICE_KINDS[k as keyof typeof SERVICE_KINDS] : "خدمة";
+
+/** "دبل (DBL)" */
+export const roomLabel = (r: { name: string; code: string }) =>
+  r.code && r.code !== r.name ? `${r.name} (${r.code})` : r.name;
+
+/** Voucher title: hotel or the kind of service. */
+export function voucherTitle(b: BookingDetail): string {
+  if (b.kind === "service") return `فاوتشر ${serviceKindText(b.service?.kind)}`;
+  return "فاوتشر حجز فندق";
+}
+
+/** Shown across the voucher when the hotel/supplier hasn't confirmed yet, or it was cancelled. */
+export function voucherWarning(b: BookingDetail): string | null {
+  if (b.stage === "cancelled") return "ملغى";
+  if (b.stage === "awaiting" || b.stage === "hotel_confirmation" || !b.hotel_confirmation_no)
+    return "غير مؤكد بعد";
+  return null;
+}
+
+/** Labelled service details in the agent's order, empty ones left out. */
+export function serviceDetails(b: BookingDetail): [string, string][] {
+  const s = b.service;
+  if (!s) return [];
+  const fields = SERVICE_FIELDS[s.kind as keyof typeof SERVICE_FIELDS] ?? [];
+  const d = s.details ?? {};
+  return fields
+    .map((f) => [f.label.replace(/ \(.*\)$/, ""), (d[f.key] ?? "").trim()] as [string, string])
+    .filter(([, v]) => v);
+}
+
+export type DocLine = {
+  description: string;
+  detail: string;
+  qty: number;
+  unit: number;
+  total: number;
+};
+
+/** Priced lines of a quote / invoice (selling prices only — never costs). */
+export function docLines(b: BookingDetail): DocLine[] {
+  if (b.kind === "service" && b.service) {
+    const s = b.service;
+    const qty = Math.max(1, s.persons || 1);
+    return [
+      {
+        description: `${serviceKindText(s.kind)} — ${s.title}`,
+        detail: serviceSummary(s.kind, s.details),
+        qty,
+        unit: Math.round((Number(b.due) / qty) * 100) / 100,
+        total: Number(b.due),
+      },
+    ];
+  }
+  const stay = `${b.nights} ${b.nights === 1 ? "ليلة" : "ليالي"} · ${mealText(b.meal_plan)}`;
+  return b.rooms.map((r) => ({
+    description: roomLabel(r),
+    detail: stay,
+    qty: r.qty,
+    unit: Number(r.unit_total),
+    total: Number(r.total),
+  }));
+}
+
+export function docTotals(b: BookingDetail) {
+  const total = Number(b.due);
+  const paid = Number(b.paid);
+  return { total, paid, remaining: Math.round((total - paid) * 100) / 100 };
+}
+
+/** Every receiver name of the booking, room by room. */
+export function receivers(b: BookingDetail): string[] {
+  if (b.kind === "service") return (b.service?.guest_names ?? []).filter((n) => n?.trim());
+  return b.rooms.flatMap((r) => (r.guest_names ?? []).filter((n) => n?.trim()));
+}
+
+export const receiptTitle = (p: DetailPayment) =>
+  p.from_balance
+    ? "إيصال خصم من الرصيد"
+    : p.account_kind === "cashbox"
+      ? "إيصال استلام نقدية"
+      : "إيصال استلام مبلغ";
+
+// ------------------------------------------------------------------ amounts in words (تفقيط)
+const ONES = ["", "واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة"];
+const TEENS = [
+  "عشرة",
+  "أحد عشر",
+  "اثنا عشر",
+  "ثلاثة عشر",
+  "أربعة عشر",
+  "خمسة عشر",
+  "ستة عشر",
+  "سبعة عشر",
+  "ثمانية عشر",
+  "تسعة عشر",
+];
+const TENS = ["", "", "عشرون", "ثلاثون", "أربعون", "خمسون", "ستون", "سبعون", "ثمانون", "تسعون"];
+const HUNDREDS = [
+  "",
+  "مائة",
+  "مائتان",
+  "ثلاثمائة",
+  "أربعمائة",
+  "خمسمائة",
+  "ستمائة",
+  "سبعمائة",
+  "ثمانمائة",
+  "تسعمائة",
+];
+
+function below1000(n: number): string {
+  const h = Math.floor(n / 100);
+  const rest = n % 100;
+  const parts: string[] = [];
+  if (h) parts.push(HUNDREDS[h] ?? "");
+  if (rest) {
+    if (rest < 10) parts.push(ONES[rest] ?? "");
+    else if (rest < 20) parts.push(TEENS[rest - 10] ?? "");
+    else {
+      const o = rest % 10;
+      const t = TENS[Math.floor(rest / 10)] ?? "";
+      parts.push(o ? `${ONES[o]} و${t}` : t);
+    }
+  }
+  return parts.join(" و");
+}
+
+const SCALES: [number, string, string, string][] = [
+  [1e9, "مليار", "ملياران", "مليارات"],
+  [1e6, "مليون", "مليونان", "ملايين"],
+  [1e3, "ألف", "ألفان", "آلاف"],
+];
+
+/** Whole number in Arabic words: 1250 → «ألف ومائتان وخمسون». */
+export function numberWords(value: number): string {
+  let n = Math.floor(Math.abs(value));
+  if (n === 0) return "صفر";
+  const parts: string[] = [];
+  for (const [size, one, two, many] of SCALES) {
+    const k = Math.floor(n / size);
+    n %= size;
+    if (!k) continue;
+    if (k === 1) parts.push(one);
+    else if (k === 2) parts.push(two);
+    else if (k % 100 >= 3 && k % 100 <= 10) parts.push(`${below1000(k)} ${many}`);
+    else parts.push(`${below1000(k)} ${one}`);
+  }
+  if (n) parts.push(below1000(n));
+  return parts.join(" و");
+}
+
+const CURRENCY_WORDS: Record<string, [string, string]> = {
+  EGP: ["جنيه مصري", "قرش"],
+  USD: ["دولار أمريكي", "سنت"],
+  EUR: ["يورو", "سنت"],
+  SAR: ["ريال سعودي", "هللة"],
+  AED: ["درهم إماراتي", "فلس"],
+  KWD: ["دينار كويتي", "فلس"],
+  GBP: ["جنيه إسترليني", "بنس"],
+};
+
+/** «فقط خمسة آلاف جنيه مصري و50 قرش لا غير» */
+export function amountWords(value: number, currency: string): string {
+  const [main, sub] = CURRENCY_WORDS[currency] ?? [currency, ""];
+  const whole = Math.floor(Math.abs(value) + 1e-9);
+  const fraction = Math.round((Math.abs(value) - whole) * 100);
+  let s = `فقط ${numberWords(whole)} ${main}`;
+  if (fraction > 0) s += ` و${numberWords(fraction)} ${sub || "من مائة"}`;
+  return `${s} لا غير`;
+}
+
+// ------------------------------------------------------------------ WhatsApp
+/** Phone → wa.me number (digits with country code). Egyptian mobiles 01xxxxxxxxx become 201xxxxxxxxx. */
+export function waNumber(phone: string | null | undefined): string | null {
+  if (!phone) return null;
+  let d = phone.replace(/[^\d+]/g, "");
+  if (d.startsWith("+")) d = d.slice(1);
+  else if (d.startsWith("00")) d = d.slice(2);
+  else if (/^01\d{9}$/.test(d)) d = `2${d}`;
+  d = d.replace(/\D/g, "");
+  return d.length >= 8 && d.length <= 15 ? d : null;
+}
+
+export function waLink(phone: string | null | undefined, text: string): string {
+  const n = waNumber(phone);
+  return `https://wa.me/${n ?? ""}?text=${encodeURIComponent(text)}`;
+}
+
+const fmt = (v: number, cur: string) =>
+  `${new Intl.NumberFormat("en-EG", { maximumFractionDigits: 2 }).format(v)} ${cur}`;
+
+/** Message sent with a document. */
+export function docMessage(
+  kind: DocKind,
+  b: BookingDetail,
+  company: string,
+  dateText: (d: string) => string,
+  payment?: DetailPayment,
+): string {
+  const hello = `أهلاً ${b.customer.name}،`;
+  const where =
+    b.kind === "service"
+      ? `${serviceKindText(b.service?.kind)} — ${b.service?.title ?? b.hotel.name} (${dateText(b.check_in)})`
+      : `${b.hotel.name} من ${dateText(b.check_in)} إلى ${dateText(b.check_out)}`;
+  const t = docTotals(b);
+  const lines: string[] = [hello];
+  if (kind === "voucher") {
+    lines.push(`مرفق فاوتشر حجزك رقم ${b.ref}: ${where}.`);
+    if (b.hotel_confirmation_no) lines.push(`رقم التأكيد: ${b.hotel_confirmation_no}`);
+  } else if (kind === "quote") {
+    lines.push(`مرفق عرض السعر لحجز ${b.ref}: ${where}.`, `الإجمالي: ${fmt(t.total, b.currency)}`);
+  } else if (kind === "invoice") {
+    lines.push(
+      `مرفق فاتورة حجز ${b.ref}: ${where}.`,
+      `الإجمالي ${fmt(t.total, b.currency)} · المدفوع ${fmt(t.paid, b.currency)} · المتبقي ${fmt(t.remaining, b.currency)}`,
+    );
+  } else if (payment) {
+    lines.push(
+      `استلمنا ${fmt(Number(payment.amount), payment.currency)} على حجز ${b.ref} (إيصال ${payment.ref}). شكرًا لك.`,
+    );
+  }
+  lines.push(`— ${company}`);
+  return lines.join("\n");
+}
+
+/** ASCII file name for the PDF (browsers mangle Arabic names in downloads). */
+export function docFileName(kind: DocKind, ref: string, extra = ""): string {
+  const base = { voucher: "Voucher", quote: "Quote", invoice: "Invoice", receipt: "Receipt" }[kind];
+  return `${base}-${[ref, extra].filter(Boolean).join("-")}.pdf`.replace(/[^A-Za-z0-9._-]+/g, "-");
+}

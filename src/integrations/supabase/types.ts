@@ -1289,6 +1289,84 @@ export type Database = {
           },
         ]
       }
+      company_profile: {
+        Row: {
+          address: string
+          bank_details: Json
+          brand_color: string
+          commercial_registration: string
+          created_at: string
+          created_by: string | null
+          email: string
+          id: boolean
+          invoice_notes: string
+          legal_name: string
+          logo_path: string | null
+          name: string
+          name_en: string
+          phone: string
+          receipt_notes: string
+          tagline: string
+          tax_id: string
+          tourism_license: string
+          updated_at: string
+          updated_by: string | null
+          voucher_notes: string
+          website: string
+          whatsapp: string
+        }
+        Insert: {
+          address?: string
+          bank_details?: Json
+          brand_color?: string
+          commercial_registration?: string
+          created_at?: string
+          created_by?: string | null
+          email?: string
+          id?: boolean
+          invoice_notes?: string
+          legal_name?: string
+          logo_path?: string | null
+          name?: string
+          name_en?: string
+          phone?: string
+          receipt_notes?: string
+          tagline?: string
+          tax_id?: string
+          tourism_license?: string
+          updated_at?: string
+          updated_by?: string | null
+          voucher_notes?: string
+          website?: string
+          whatsapp?: string
+        }
+        Update: {
+          address?: string
+          bank_details?: Json
+          brand_color?: string
+          commercial_registration?: string
+          created_at?: string
+          created_by?: string | null
+          email?: string
+          id?: boolean
+          invoice_notes?: string
+          legal_name?: string
+          logo_path?: string | null
+          name?: string
+          name_en?: string
+          phone?: string
+          receipt_notes?: string
+          tagline?: string
+          tax_id?: string
+          tourism_license?: string
+          updated_at?: string
+          updated_by?: string | null
+          voucher_notes?: string
+          website?: string
+          whatsapp?: string
+        }
+        Relationships: []
+      }
       company_settings: {
         Row: {
           address: string
@@ -5878,6 +5956,40 @@ export type Database = {
       company_dashboard: {
         Args: { _demo?: boolean; _month?: string }
         Returns: Json
+      }
+      company_profile_save: {
+        Args: { _p: Json }
+        Returns: {
+          address: string
+          bank_details: Json
+          brand_color: string
+          commercial_registration: string
+          created_at: string
+          created_by: string | null
+          email: string
+          id: boolean
+          invoice_notes: string
+          legal_name: string
+          logo_path: string | null
+          name: string
+          name_en: string
+          phone: string
+          receipt_notes: string
+          tagline: string
+          tax_id: string
+          tourism_license: string
+          updated_at: string
+          updated_by: string | null
+          voucher_notes: string
+          website: string
+          whatsapp: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "company_profile"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       confirm_reservation: {
         Args: {

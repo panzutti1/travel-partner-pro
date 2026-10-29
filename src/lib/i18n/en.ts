@@ -2,6 +2,9 @@
 // Keep keys byte-identical to the Arabic used in the code (PageHeader titles, nav labels, dashboard labels).
 export const EN: Record<string, string> = {
   "مستحقات الدفع": "Supplier payables",
+  "إعدادات الشركة": "Company settings",
+  "اسم الشركة واللوجو واللون والتليفونات والحسابات البنكية. كل ده بيظهر في القائمة الجانبية وعلى الفاوتشر وعرض السعر والفاتورة والإيصال.":
+    "Company name, logo, colour, phones and bank accounts. They appear in the sidebar and on every voucher, quote, invoice and receipt.",
   "المستحق للفنادق والموردين على كل حجز اتبعت لهم ولسه ما اتدفعش بالكامل. ميعاد الدفع = يوم الوصول ناقص مدة الدفع للمورد (من ملف الفندق أو المورد)، والحسابات تقدر تحدد ميعاد مخصوص لأي حجز.":
     "What we owe each hotel and supplier on every booking already sent to them and not fully paid. Due date = arrival day minus the supplier's payment days (set on the hotel or supplier), and finance can set a specific date for any booking.",
   "تحصيل الحجوزات": "Collections",

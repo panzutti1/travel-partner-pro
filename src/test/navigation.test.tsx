@@ -6,6 +6,7 @@ import {
   createRootRoute,
   createRouter,
 } from "@tanstack/react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FoundationShell } from "@/components/foundation/FoundationShell";
 
 let granted: string[] = [];
@@ -21,6 +22,13 @@ vi.mock("@/lib/auth", () => ({
   }),
 }));
 
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    storage: { from: () => ({ getPublicUrl: () => ({ data: { publicUrl: "" } }) }) },
+    from: () => ({ select: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
+  },
+}));
+
 async function renderShell(path: string, perms: string[]) {
   granted = perms;
   const root = createRootRoute({ component: () => <FoundationShell>page</FoundationShell> });
@@ -28,7 +36,11 @@ async function renderShell(path: string, perms: string[]) {
     routeTree: root,
     history: createMemoryHistory({ initialEntries: [path] }),
   });
-  render(<RouterProvider router={router} />);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
   return within(await screen.findByRole("navigation", { name: "القائمة الرئيسية" }));
 }
 
@@ -121,5 +133,18 @@ describe("sidebar grouped by department", () => {
     expect(headings).toContain("التعاقدات");
     expect(nav.getByText("تسعير البيع")).toBeTruthy();
     expect(nav.getByText("الفنادق").closest("a")?.getAttribute("aria-current")).toBe("page");
+  });
+
+  it("company settings: admin and the general manager (read-only), not sales", async () => {
+    const admin = await renderShell("/company", ["workspace.view", "settings.edit"]);
+    expect(admin.getByText("إعدادات الشركة").closest("a")?.getAttribute("aria-current")).toBe(
+      "page",
+    );
+    cleanup();
+    const gm = await renderShell("/workspace", ["workspace.view", "settings.view"]);
+    expect(gm.getByText("إعدادات الشركة")).toBeTruthy();
+    cleanup();
+    const sales = await renderShell("/workspace", ["workspace.view", "hotel_bookings.manage"]);
+    expect(sales.queryByText("إعدادات الشركة")).toBeNull();
   });
 });

@@ -59,6 +59,27 @@ export function depositBookingsQuery(q: string) {
   });
 }
 
+/** What a supplier-deposit request will carry: the reason the GM reads and the saved payout account. */
+export type DepositPreview = {
+  reason: string;
+  account: { holder: string; bank: string; label: string; currency: string; number: string } | null;
+};
+export function depositPreviewQuery(reservation: string | null, amount: number) {
+  return queryOptions({
+    queryKey: ["tr", "deposit-preview", reservation, amount] as const,
+    queryFn: async (): Promise<DepositPreview> => {
+      const r = await supabase.rpc("transfer_request_deposit_preview", {
+        _reservation: reservation as string,
+        _amount: amount,
+      });
+      if (r.error) fail(r.error, "تعذر تجهيز بيانات الطلب.");
+      return r.data as unknown as DepositPreview;
+    },
+    enabled: !!reservation,
+    placeholderData: (prev) => prev,
+  });
+}
+
 export async function createRequest(a: {
   purpose: Purpose;
   amount: number;

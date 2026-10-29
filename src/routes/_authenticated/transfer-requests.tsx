@@ -45,6 +45,7 @@ import {
   createRequest,
   decideRequest,
   depositBookingsQuery,
+  depositPreviewQuery,
   executeRequest,
   receiptUrl,
   recordRefund,
@@ -288,7 +289,23 @@ function RequestCard({
         </div>
       </header>
 
-      <p className="rounded-lg bg-muted/40 p-3 text-sm">{t.description}</p>
+      <div className="rounded-lg bg-muted/40 p-3 text-sm leading-relaxed">
+        {t.description.split("\n").map((line, i) =>
+          i === 0 && t.purpose === "supplier_deposit" && line.includes(" · ") ? (
+            <ul key={i} className="flex flex-wrap gap-x-3 gap-y-1">
+              {line.split(" · ").map((part, k) => (
+                <li key={k} className={k === 0 ? "w-full font-semibold" : "text-muted-foreground"}>
+                  {part}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p key={i} className={i > 0 ? "mt-1.5 border-t pt-1.5" : undefined}>
+              {line}
+            </p>
+          ),
+        )}
+      </div>
 
       <div className="grid gap-1 text-sm">
         {t.purpose === "customer_withdrawal" && (
@@ -912,7 +929,6 @@ function NewRequestDialog({
       setBooking(hit);
       setPayeeName((v) => v || hit.supplier_name);
       if (hit.remaining > 0) setAmount(String(hit.remaining));
-      setDescription((v) => v || `جدية حجز ${hit.ref} — ${hit.title}`);
     }
     setPrefilled(true);
   }, [payFor, prefilled, bookings.data]);
@@ -921,6 +937,18 @@ function NewRequestDialog({
     enabled: purpose === "customer_withdrawal" && !!customer,
   });
   const cur = purpose === "supplier_deposit" ? (booking?.currency ?? "EGP") : currency;
+  // supplier deposit: the reason and the hotel's saved account come from the server
+  const deposit = purpose === "supplier_deposit" && !!booking;
+  const amountDebounced = useDebounced(amount, 400);
+  const preview = useQuery({
+    ...depositPreviewQuery(
+      deposit ? (booking?.reservation_id ?? null) : null,
+      parseAmount(amountDebounced) ?? 0,
+    ),
+  });
+  const saved = deposit ? (preview.data?.account ?? null) : null;
+  const [manualPayee, setManualPayee] = useState(false);
+  const useSaved = !!saved && !manualPayee;
   const cashboxes = (sources.data ?? []).filter((a) => a.kind === "cashbox" && a.currency === cur);
   const acct = balance.data?.[0];
 
@@ -928,13 +956,14 @@ function NewRequestDialog({
     mutationFn: async () => {
       const v = parseAmount(amount);
       if (v === null || v <= 0) throw new Error("اكتب المبلغ");
-      if (!description.trim()) throw new Error("اكتب تفاصيل الطلب");
+      if (purpose !== "supplier_deposit" && !description.trim())
+        throw new Error("اكتب تفاصيل الطلب");
       if (purpose === "customer_withdrawal" && !customer) throw new Error("اختر العميل");
       if (purpose === "supplier_deposit" && !booking) throw new Error("اختر الحجز");
       if (purpose === "other" && !category) throw new Error("اختر نوع الصرف");
       if (purpose === "other" && !payeeName.trim()) throw new Error("اكتب اسم المستفيد");
       if (sourceKind === "cashbox" && !cashboxId) throw new Error("اختر الخزينة");
-      if (sourceKind === "bank" && !payeeAccount.trim())
+      if (sourceKind === "bank" && !useSaved && !payeeAccount.trim())
         throw new Error("اكتب رقم حساب أو محفظة المستفيد");
       return createRequest({
         purpose,
@@ -947,9 +976,10 @@ function NewRequestDialog({
         party: purpose === "customer_withdrawal" ? (customer?.id ?? null) : null,
         reservation: purpose === "supplier_deposit" ? (booking?.reservation_id ?? null) : null,
         currency: cur,
-        payeeName: payeeName.trim(),
-        payeeBank: payeeBank.trim(),
-        payeeAccount: payeeAccount.trim(),
+        // the saved account is filled in on the server
+        payeeName: useSaved ? "" : payeeName.trim(),
+        payeeBank: useSaved ? "" : payeeBank.trim(),
+        payeeAccount: useSaved ? "" : payeeAccount.trim(),
       });
     },
     onSuccess: (r) => {
@@ -1121,12 +1151,21 @@ function NewRequestDialog({
               ))}
             </SelectField>
           </div>
+          {deposit && (
+            <div className="rounded-lg border border-lime/70 bg-lime/20 p-3 text-sm">
+              <p className="mb-1 flex items-center gap-1.5 font-semibold">
+                <FileText className="size-4" /> السبب اللي هيوصل للمدير العام (بيتكتب لوحده)
+              </p>
+              <p className="leading-relaxed text-foreground/90">{preview.data?.reason ?? "…"}</p>
+            </div>
+          )}
           <TextAreaField
-            label="تفاصيل الطلب / السبب"
+            label={deposit ? "ملاحظة إضافية (اختياري)" : "تفاصيل الطلب / السبب"}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             maxLength={1000}
-            required
+            required={purpose !== "supplier_deposit"}
+            placeholder={deposit ? "مثلًا: الفندق طالب الجدية قبل يوم الخميس" : undefined}
           />
 
           <section className="space-y-3 rounded-lg border p-3">
@@ -1169,40 +1208,96 @@ function NewRequestDialog({
             )}
           </section>
 
-          <section className="space-y-3 rounded-lg border p-3">
-            <p className="font-semibold">بيانات المستفيد</p>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <TextField
-                label="اسم المستفيد"
-                value={payeeName}
-                onChange={(e) => setPayeeName(e.target.value)}
-                placeholder={
-                  purpose === "customer_withdrawal"
-                    ? (customer?.name ?? "")
-                    : purpose === "supplier_deposit"
-                      ? (booking?.supplier_name ?? "")
-                      : ""
-                }
-                maxLength={200}
-              />
-              <TextField
-                label="البنك / المحفظة"
-                value={payeeBank}
-                onChange={(e) => setPayeeBank(e.target.value)}
-                maxLength={120}
-              />
-              <TextField
-                label={
-                  sourceKind === "bank" ? "رقم الحساب / IBAN / المحفظة" : "رقم الحساب (اختياري)"
-                }
-                dir="ltr"
-                value={payeeAccount}
-                onChange={(e) => setPayeeAccount(e.target.value)}
-                maxLength={120}
-                required={sourceKind === "bank"}
-              />
-            </div>
-          </section>
+          {useSaved && saved ? (
+            <section className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 font-semibold">
+                  <Landmark className="size-4" /> هيتحول على حساب الفندق المحفوظ
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setManualPayee(true)}
+                >
+                  حساب تاني؟
+                </Button>
+              </div>
+              <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
+                <div>
+                  <dt className="text-xs text-muted-foreground">اسم المستفيد</dt>
+                  <dd className="font-medium">{saved.holder}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">البنك / المحفظة</dt>
+                  <dd className="font-medium">{saved.bank}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">رقم الحساب</dt>
+                  <dd className="font-medium tabular-nums" dir="ltr">
+                    {saved.number}
+                  </dd>
+                </div>
+              </dl>
+              <p className="text-xs text-muted-foreground">
+                من «حسابات التحويل للفندق» في صفحة الفندق/المورد
+                {saved.label ? ` (${saved.label})` : ""}.
+              </p>
+            </section>
+          ) : (
+            <section className="space-y-3 rounded-lg border p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold">بيانات المستفيد</p>
+                {saved && manualPayee && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setManualPayee(false)}
+                  >
+                    رجوع للحساب المحفوظ
+                  </Button>
+                )}
+              </div>
+              {deposit && !saved && preview.data && (
+                <p className="rounded-md bg-warn/10 p-2 text-xs">
+                  مفيش حساب تحويل محفوظ للمورد ده. اكتبه هنا، وخلّي التعاقدات تسجله في صفحة
+                  الفندق/المورد عشان المرة الجاية يتملي لوحده.
+                </p>
+              )}
+              <div className="grid gap-3 sm:grid-cols-3">
+                <TextField
+                  label="اسم المستفيد"
+                  value={payeeName}
+                  onChange={(e) => setPayeeName(e.target.value)}
+                  placeholder={
+                    purpose === "customer_withdrawal"
+                      ? (customer?.name ?? "")
+                      : purpose === "supplier_deposit"
+                        ? (booking?.supplier_name ?? "")
+                        : ""
+                  }
+                  maxLength={200}
+                />
+                <TextField
+                  label="البنك / المحفظة"
+                  value={payeeBank}
+                  onChange={(e) => setPayeeBank(e.target.value)}
+                  maxLength={120}
+                />
+                <TextField
+                  label={
+                    sourceKind === "bank" ? "رقم الحساب / IBAN / المحفظة" : "رقم الحساب (اختياري)"
+                  }
+                  dir="ltr"
+                  value={payeeAccount}
+                  onChange={(e) => setPayeeAccount(e.target.value)}
+                  maxLength={120}
+                  required={sourceKind === "bank"}
+                />
+              </div>
+            </section>
+          )}
 
           <FormError message={error} />
           <div className="flex justify-end gap-2">

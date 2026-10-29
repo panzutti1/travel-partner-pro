@@ -5385,6 +5385,7 @@ export type Database = {
           payee_account: string
           payee_bank: string
           payee_name: string
+          payout_account_id: string | null
           purpose: string
           receipt_path: string
           ref: string
@@ -5419,6 +5420,7 @@ export type Database = {
           payee_account?: string
           payee_bank?: string
           payee_name?: string
+          payout_account_id?: string | null
           purpose: string
           receipt_path?: string
           ref: string
@@ -5453,6 +5455,7 @@ export type Database = {
           payee_account?: string
           payee_bank?: string
           payee_name?: string
+          payout_account_id?: string | null
           purpose?: string
           receipt_path?: string
           ref?: string
@@ -5508,6 +5511,13 @@ export type Database = {
             columns: ["party_id"]
             isOneToOne: false
             referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transfer_requests_payout_account_id_fkey"
+            columns: ["payout_account_id"]
+            isOneToOne: false
+            referencedRelation: "party_payout_accounts"
             referencedColumns: ["id"]
           },
           {
@@ -7070,6 +7080,10 @@ export type Database = {
           _note?: string
         }
         Returns: undefined
+      }
+      transfer_request_deposit_preview: {
+        Args: { _amount?: number; _reservation: string }
+        Returns: Json
       }
       transfer_request_execute: {
         Args: {

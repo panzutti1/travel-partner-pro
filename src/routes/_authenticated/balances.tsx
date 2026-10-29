@@ -1,21 +1,15 @@
 import { useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Printer, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CheckField, NoAccess, useDebounced } from "@/features/master-data/components";
-import { DataTable, ErrorBox, Loading, PageHeader, Panel } from "@/components/app/ui";
-import { dateAr, formatMoney } from "@/features/operations/model";
-import {
-  balancesQuery,
-  partyBalancesQuery,
-  statementQuery,
-  type PartyKind,
-} from "@/features/finance/api";
-import { DOC_KINDS, label } from "@/features/finance/model";
+import { DataTable, ErrorBox, Loading, PageHeader } from "@/components/app/ui";
+import { formatMoney } from "@/features/operations/model";
+import { balancesQuery, type PartyKind } from "@/features/finance/api";
+import { StatementView } from "@/features/statements/StatementView";
 
 type Search = { side?: PartyKind; party?: string; currency?: string };
 
@@ -169,7 +163,13 @@ function Balances() {
         </div>
       )}
       {search.party && search.currency && (
-        <StatementPanel party={search.party} side={side} currency={search.currency} />
+        <StatementView
+          key={`${search.party}-${search.currency}-${side}`}
+          party={search.party}
+          side={side}
+          currency={search.currency}
+          onClose={() => void navigate({ search: { side } })}
+        />
       )}
     </>
   );
@@ -208,180 +208,5 @@ function Money({ v, c, strong }: { v: number | string | null; c: string; strong?
     >
       {formatMoney(n, c)}
     </span>
-  );
-}
-
-function StatementPanel({
-  party,
-  side,
-  currency,
-}: {
-  party: string;
-  side: PartyKind;
-  currency: string;
-}) {
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const balances = useQuery(partyBalancesQuery(party));
-  const rows = useQuery(statementQuery({ party, side, currency, from, to }));
-  const list = useQuery({ ...balancesQuery(side, "", false) });
-  const head = list.data?.find((r) => r.party_id === party && r.currency === currency);
-  const cust = balances.data?.customer.find((b) => b.currency === currency);
-  const sup = balances.data?.supplier?.find((b) => b.currency === currency);
-  const closing = rows.data && rows.data.length > 0 ? rows.data[rows.data.length - 1]?.balance : 0;
-
-  return (
-    <Panel
-      title={`كشف حساب ${head?.name ?? ""} — ${currency}`}
-      className="mt-6"
-      actions={
-        <div className="flex flex-wrap items-center gap-2 print:hidden">
-          <Input
-            type="date"
-            dir="ltr"
-            aria-label="من تاريخ"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
-            className="h-8 w-36"
-          />
-          <Input
-            type="date"
-            dir="ltr"
-            aria-label="إلى تاريخ"
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-            className="h-8 w-36"
-          />
-          <Button size="sm" variant="outline" onClick={() => window.print()}>
-            <Printer className="size-4" />
-            طباعة
-          </Button>
-        </div>
-      }
-    >
-      {side === "customer" && cust && (
-        <div className="mb-4 grid gap-2 text-sm sm:grid-cols-3 lg:grid-cols-6">
-          <Fig l="المستحق" v={cust.charged} c={currency} />
-          <Fig l="المحصل (قبض + دفع مباشر)" v={cust.received} c={currency} />
-          <Fig l="المخصص على الحجوزات" v={cust.allocated} c={currency} />
-          <Fig l="رصيد مقدم غير مخصص" v={cust.unallocated_credit} c={currency} />
-          <Fig l="المردود للعميل" v={cust.refunded} c={currency} />
-          <Fig l="المتبقي على الحجوزات" v={cust.remaining} c={currency} strong />
-        </div>
-      )}
-      {side === "supplier" && sup && (
-        <div className="mb-4 grid gap-2 text-sm sm:grid-cols-3 lg:grid-cols-6">
-          <Fig l="التكلفة المستحقة" v={sup.owed} c={currency} />
-          <Fig l="المدفوع (صرف + دفع مباشر)" v={sup.paid} c={currency} />
-          <Fig l="المخصص على الحجوزات" v={sup.allocated} c={currency} />
-          <Fig l="دفعات مقدمة غير مخصصة" v={sup.unallocated_advance} c={currency} />
-          <Fig l="المسترد من المورد" v={sup.refunded} c={currency} />
-          <Fig l="المتبقي للمورد" v={sup.remaining} c={currency} strong />
-        </div>
-      )}
-      {rows.error ? (
-        <ErrorBox error={rows.error} />
-      ) : !rows.data ? (
-        <Loading label="جارٍ التحميل" />
-      ) : (
-        <>
-          <DataTable
-            rows={rows.data}
-            empty={
-              <p className="py-6 text-center text-muted-foreground">لا توجد حركات في الفترة.</p>
-            }
-            columns={[
-              {
-                key: "date",
-                header: "التاريخ",
-                cell: (r) => (
-                  <span className="whitespace-nowrap">
-                    {r.entry_type === "opening" ? "—" : dateAr(r.entry_date)}
-                  </span>
-                ),
-              },
-              {
-                key: "ref",
-                header: "المرجع",
-                cell: (r) =>
-                  r.reservation_id ? (
-                    <Link
-                      to="/reservation"
-                      search={{ id: r.reservation_id }}
-                      dir="ltr"
-                      className="text-primary hover:underline"
-                    >
-                      {r.ref}
-                    </Link>
-                  ) : r.document_id ? (
-                    <Link
-                      to="/vouchers"
-                      search={{ doc: r.document_id }}
-                      dir="ltr"
-                      className="text-primary hover:underline"
-                    >
-                      {r.ref}
-                    </Link>
-                  ) : (
-                    "—"
-                  ),
-              },
-              {
-                key: "desc",
-                header: "البيان",
-                cell: (r) => (
-                  <span>
-                    {r.entry_type === "reservation"
-                      ? side === "customer"
-                        ? "حجز"
-                        : "تكلفة حجز"
-                      : r.entry_type === "opening"
-                        ? ""
-                        : label(DOC_KINDS, r.entry_type)}
-                    <span className="block text-xs text-muted-foreground">{r.description}</span>
-                  </span>
-                ),
-              },
-              {
-                key: "charge",
-                header: side === "customer" ? "مدين (مستحق)" : "دائن (مستحق للمورد)",
-                cell: (r) => (Number(r.charge) ? <Money v={r.charge} c={currency} /> : ""),
-              },
-              {
-                key: "payment",
-                header: side === "customer" ? "دائن (مدفوع)" : "مدين (مدفوع)",
-                cell: (r) => (Number(r.payment) ? <Money v={r.payment} c={currency} /> : ""),
-              },
-              {
-                key: "balance",
-                header: "الرصيد",
-                cell: (r) => <Money v={r.balance} c={currency} strong />,
-              },
-            ]}
-          />
-          <p className="mt-3 text-sm">
-            الرصيد الختامي: <Money v={closing ?? 0} c={currency} strong />{" "}
-            <span className="text-muted-foreground">
-              {Number(closing ?? 0) > 0
-                ? side === "customer"
-                  ? "مستحق على العميل"
-                  : "مستحق للمورد"
-                : Number(closing ?? 0) < 0
-                  ? "رصيد مقدم"
-                  : "لا يوجد رصيد"}
-            </span>
-          </p>
-        </>
-      )}
-    </Panel>
-  );
-}
-
-function Fig({ l, v, c, strong }: { l: string; v: number; c: string; strong?: boolean }) {
-  return (
-    <div className="rounded-md border p-2">
-      <div className="text-xs text-muted-foreground">{l}</div>
-      <Money v={v} c={c} {...(strong ? { strong } : {})} />
-    </div>
   );
 }

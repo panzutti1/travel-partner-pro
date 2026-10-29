@@ -7,6 +7,7 @@ import {
   BadgeCheck,
   Phone,
   Search,
+  ScrollText,
   Settings2,
   Wallet,
 } from "lucide-react";
@@ -202,6 +203,8 @@ function AccountCard({
   isFinance: boolean;
 }) {
   const [dialog, setDialog] = useState<"deposit" | "credit" | "netting" | null>(null);
+  const { allows } = useAuth();
+  const canStatement = allows("statements.view") || allows("finance.view");
   const credit = a.payment_mode === "credit";
   const cells: [string, number, string | undefined][] = [
     ["الرصيد", a.balance, a.balance > 0 ? "text-good" : undefined],
@@ -270,6 +273,13 @@ function AccountCard({
         {isFinance && a.is_supplier && a.supplier_owed > 0 && (
           <Button size="sm" variant="outline" onClick={() => setDialog("netting")}>
             <ArrowLeftRight className="size-4" /> مقاصة لرصيد
+          </Button>
+        )}
+        {canStatement && (
+          <Button asChild size="sm" variant="ghost">
+            <Link to="/balances" search={{ side: "customer", party: a.id, currency: a.currency }}>
+              <ScrollText className="size-4" /> كشف حساب
+            </Link>
           </Button>
         )}
       </div>

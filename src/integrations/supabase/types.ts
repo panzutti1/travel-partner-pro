@@ -6517,6 +6517,16 @@ export type Database = {
         }
         Returns: Json
       }
+      party_statement_detail: {
+        Args: {
+          _currency: string
+          _from?: string
+          _party: string
+          _side: string
+          _to?: string
+        }
+        Returns: Json
+      }
       pay_expense: { Args: { _id: string; p: Json }; Returns: undefined }
       pay_supplier: { Args: { p: Json }; Returns: string }
       payables_aging: {

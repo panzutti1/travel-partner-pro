@@ -391,7 +391,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen lg:grid lg:grid-cols-[16.5rem_1fr]">
       <aside className="sticky top-0 hidden h-screen border-e bg-card lg:block">{sidebar}</aside>
       <div className="min-w-0">
-        <header className="sticky top-0 z-30 flex min-h-16 flex-wrap items-center gap-3 border-b bg-background/85 px-4 py-2.5 backdrop-blur lg:px-6">
+        <header className="sticky top-0 z-30 print:hidden flex min-h-16 flex-wrap items-center gap-3 border-b bg-background/85 px-4 py-2.5 backdrop-blur lg:px-6">
           <Button
             variant="ghost"
             size="icon"

@@ -19,7 +19,7 @@ import {
   type DocKind,
 } from "./model";
 
-const FONT = "'IBM Plex Sans Arabic', 'Noto Sans Arabic', Tahoma, sans-serif";
+const FONT = "'Readex Pro Variable', 'Noto Sans Arabic', Tahoma, sans-serif";
 
 /** Dark text on light brand colours, white on dark ones. */
 export function inkOn(hex: string): string {

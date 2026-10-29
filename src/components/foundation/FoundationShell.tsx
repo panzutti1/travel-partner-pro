@@ -32,6 +32,7 @@ import {
   PanelsTopLeft,
   HandCoins,
   CalendarClock,
+  Settings,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
@@ -52,7 +53,14 @@ type NavItem = {
   /** detail pages that belong to this item (highlight + breadcrumb) */
   also?: readonly string[];
 };
-type NavGroup = { key: string; label: string; items: readonly NavItem[] };
+type NavGroup = {
+  key: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  /** chip colours: [soft background + text, solid when the group holds the current page] */
+  tone: readonly [string, string];
+  items: readonly NavItem[];
+};
 
 const home: NavItem = {
   to: "/workspace",
@@ -71,6 +79,8 @@ const groups: readonly NavGroup[] = [
   {
     key: "sales",
     label: "المبيعات والحجوزات",
+    icon: BedDouble,
+    tone: ["bg-emerald-500/12 text-emerald-700 dark:text-emerald-300", "bg-emerald-600 text-white"],
     items: [
       {
         to: "/hotel-bookings",
@@ -120,6 +130,8 @@ const groups: readonly NavGroup[] = [
   {
     key: "requests",
     label: "الطلبات",
+    icon: ArrowLeftRight,
+    tone: ["bg-amber-500/14 text-amber-700 dark:text-amber-300", "bg-amber-500 text-white"],
     items: [
       {
         to: "/transfer-requests",
@@ -132,6 +144,8 @@ const groups: readonly NavGroup[] = [
   {
     key: "contracting",
     label: "التعاقدات",
+    icon: Hotel,
+    tone: ["bg-sky-500/12 text-sky-700 dark:text-sky-300", "bg-sky-600 text-white"],
     items: [
       {
         to: "/accommodations",
@@ -157,6 +171,8 @@ const groups: readonly NavGroup[] = [
   {
     key: "finance",
     label: "الحسابات والمالية",
+    icon: Landmark,
+    tone: ["bg-violet-500/12 text-violet-700 dark:text-violet-300", "bg-violet-600 text-white"],
     items: [
       {
         to: "/finance-desk",
@@ -224,6 +240,8 @@ const groups: readonly NavGroup[] = [
   {
     key: "admin",
     label: "الإعدادات والإدارة",
+    icon: Settings,
+    tone: ["bg-slate-500/12 text-slate-700 dark:text-slate-300", "bg-slate-600 text-white"],
     items: [
       {
         to: "/reference-data",
@@ -343,43 +361,56 @@ export function FoundationShell({ children }: { children: ReactNode }) {
       </Link>
       <nav
         aria-label={t("القائمة الرئيسية")}
-        className="flex-1 space-y-5 overflow-y-auto px-3 py-2"
+        className="vx-scroll flex-1 space-y-3 overflow-y-auto px-3 py-2"
       >
         <div className="space-y-0.5">
-          <p className="px-3 pb-1.5 text-[0.7rem] font-semibold uppercase tracking-wider text-muted-foreground/80">
-            {tr("القائمة الرئيسية", "Main menu")}
-          </p>
-          <NavLink item={home} path={path} onNavigate={() => setOpen(false)} />
-          <NavLink item={kpis} path={path} onNavigate={() => setOpen(false)} />
+          <TopLink item={home} path={path} onNavigate={() => setOpen(false)} />
+          <TopLink item={kpis} path={path} onNavigate={() => setOpen(false)} />
         </div>
-        {visibleGroups.map((g) => {
-          const active = g.items.some((x) => matches(x, path));
-          const isOpen = active || !collapsed.includes(g.key);
-          return (
-            <div key={g.key} className="space-y-0.5">
-              <button
-                type="button"
-                onClick={() => toggle(g.key)}
-                aria-expanded={isOpen}
-                className="flex w-full items-center justify-between rounded-md px-3 pb-1.5 text-[0.7rem] font-semibold uppercase tracking-wider text-muted-foreground/80 hover:text-foreground"
-              >
-                {t(g.label)}
-                <ChevronDown
-                  className={`size-3.5 transition-transform ${isOpen ? "" : "ltr:-rotate-90 rtl:rotate-90"}`}
-                />
-              </button>
-              {isOpen &&
-                g.items.map((x) => (
-                  <NavLink
-                    key={x.to + x.label}
-                    item={x}
-                    path={path}
-                    onNavigate={() => setOpen(false)}
+        <div className="mx-2 border-t" />
+        <div className="space-y-1">
+          {visibleGroups.map((g) => {
+            const active = g.items.some((x) => matches(x, path));
+            const isOpen = active || !collapsed.includes(g.key);
+            return (
+              <div key={g.key}>
+                <button
+                  type="button"
+                  onClick={() => toggle(g.key)}
+                  aria-expanded={isOpen}
+                  className={`group/nav flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-start text-[0.9rem] font-semibold transition-colors hover:bg-muted ${active ? "text-foreground" : "text-foreground/80"}`}
+                >
+                  <span
+                    className={`grid size-8 shrink-0 place-items-center rounded-lg transition-colors ${active ? g.tone[1] : g.tone[0]}`}
+                  >
+                    <g.icon className="size-[1.05rem]" />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{t(g.label)}</span>
+                  {!isOpen && (
+                    <span className="rounded-full bg-muted px-1.5 text-[0.7rem] font-medium text-muted-foreground">
+                      {g.items.length}
+                    </span>
+                  )}
+                  <ChevronDown
+                    className={`size-4 shrink-0 text-muted-foreground transition-transform ${isOpen ? "" : "ltr:-rotate-90 rtl:rotate-90"}`}
                   />
-                ))}
-            </div>
-          );
-        })}
+                </button>
+                {isOpen && (
+                  <div className="mb-1.5 ms-[1.5rem] mt-0.5 space-y-0.5 border-s ps-2.5">
+                    {g.items.map((x) => (
+                      <NavLink
+                        key={x.to + x.label}
+                        item={x}
+                        path={path}
+                        onNavigate={() => setOpen(false)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </nav>
       <div className="border-t p-3">
         <Button
@@ -545,11 +576,40 @@ function NavLink({
       aria-current={active ? "page" : undefined}
       className={
         active
-          ? "relative flex items-center gap-3 rounded-xl border border-lime/60 bg-lime/25 px-3 py-2 text-sm font-semibold text-foreground"
-          : "flex items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-sm text-foreground/70 transition-colors hover:bg-muted hover:text-foreground"
+          ? "relative flex items-center gap-2.5 rounded-lg bg-lime/35 px-2.5 py-1.5 text-[0.86rem] font-semibold text-foreground before:absolute before:-start-[0.72rem] before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-full before:bg-primary"
+          : "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[0.86rem] text-foreground/70 transition-colors hover:bg-muted hover:text-foreground"
       }
     >
-      <item.icon className={`size-4 shrink-0 ${active ? "text-primary" : ""}`} />
+      <item.icon className={`size-4 shrink-0 ${active ? "text-primary" : "opacity-70"}`} />
+      <span className="truncate">{t(item.label)}</span>
+    </Link>
+  );
+}
+
+/** Home / KPIs: same row shape as the group headers, without children. */
+function TopLink({
+  item,
+  path,
+  onNavigate,
+}: {
+  item: NavItem;
+  path: string;
+  onNavigate: () => void;
+}) {
+  const { t } = useI18n();
+  const active = matches(item, path);
+  return (
+    <Link
+      to={item.to}
+      onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
+      className={`flex items-center gap-3 rounded-xl px-2 py-1.5 text-[0.9rem] font-semibold transition-colors ${active ? "bg-lime/35 text-foreground" : "text-foreground/80 hover:bg-muted"}`}
+    >
+      <span
+        className={`grid size-8 shrink-0 place-items-center rounded-lg ${active ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary"}`}
+      >
+        <item.icon className="size-[1.05rem]" />
+      </span>
       <span className="truncate">{t(item.label)}</span>
     </Link>
   );

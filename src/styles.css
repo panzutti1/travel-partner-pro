@@ -1,3 +1,4 @@
+@import "@fontsource-variable/readex-pro";
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
@@ -62,7 +63,7 @@
   --color-good: var(--good);
   --color-warn: var(--warn);
   --color-bad: var(--bad);
-  --font-sans: "Inter", "IBM Plex Sans Arabic", "Noto Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Readex Pro Variable", "IBM Plex Sans Arabic", "Noto Sans Arabic", ui-sans-serif, system-ui, sans-serif;
   --color-gold: var(--gold);
   --color-lime: var(--lime);
   --color-lime-foreground: var(--lime-foreground);
@@ -210,4 +211,17 @@ body { letter-spacing: 0; }
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Thin, quiet scrollbar for the sidebar menu */
+.vx-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--foreground) 18%, transparent) transparent;
+}
+.vx-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.vx-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 18%, transparent);
 }

@@ -44,6 +44,16 @@ import {
   type GridValue,
 } from "@/features/operations/hotel-components";
 import { Badge, NumberField } from "@/features/operations/components";
+import { ChildBandsEditor } from "@/features/operations/ChildBandsEditor";
+import {
+  bandsJson,
+  bandsToRows,
+  bandText,
+  newBandRow,
+  parseBands,
+  rowsToBands,
+  type BandRow,
+} from "@/features/operations/child-bands";
 import { scopeText, useCanWriteRate, useHotelRooms, type ScopeLike } from "./rate-helpers";
 
 type RateRow = SeasonRow;
@@ -140,6 +150,11 @@ export function HotelSeasons({ hotel: current }: { hotel: AccommodationListRow }
                         )}
                     </li>
                   )}
+                  {parseBands(r.child_bands).map((b, i) => (
+                    <li key={`b${i}`} className="whitespace-nowrap text-muted-foreground">
+                      {bandText(b, (n) => formatMoney(n, r.currency))}
+                    </li>
+                  ))}
                   {r.rooms.length === 0 && <li className="text-bad">بدون أسعار غرف</li>}
                 </ul>
               ),
@@ -227,7 +242,14 @@ export function HotelSeasons({ hotel: current }: { hotel: AccommodationListRow }
   );
 }
 
-type Period = { key: number; from: string; to: string; rooms: GridValue; child: ChildValue };
+type Period = {
+  key: number;
+  from: string;
+  to: string;
+  rooms: GridValue;
+  child: ChildValue;
+  bands: BandRow[];
+};
 
 const str = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n));
 const nextDay = (d: string) => (d ? addDays(d, 1) : "");
@@ -270,6 +292,7 @@ function StayRateDialog({
       to: copy ? "" : (row?.valid_to ?? ""),
       rooms: {},
       child: { weekday: str(row?.child_price), weekend: str(row?.child_weekend_price) },
+      bands: bandsToRows(parseBands(row?.child_bands)),
     },
   ]);
   // room codes are known only after room types load
@@ -300,6 +323,7 @@ function StayRateDialog({
           to: "",
           rooms: structuredClone(last?.rooms ?? {}),
           child: { ...(last?.child ?? { weekday: "", weekend: "" }) },
+          bands: (last?.bands ?? []).map(({ key: _k, ...b }) => newBandRow(b)),
         },
       ];
     });
@@ -315,14 +339,16 @@ function StayRateDialog({
           throw new Error(`${label}حدد فترة صحيحة (آخر ليلة بعد أول ليلة)`);
         let roomRows;
         let child;
+        let bands;
         try {
           roomRows = gridToRooms(rooms, p.rooms);
           child = childToPrices(p.child);
+          bands = rowsToBands(p.bands, false);
         } catch (e) {
           throw new Error(label + (e instanceof Error ? e.message : ""));
         }
         if (!roomRows.length) throw new Error(`${label}أدخل سعر نوع غرفة واحد على الأقل`);
-        return { p, roomRows, child };
+        return { p, roomRows, child, bands };
       });
       const sorted = [...prepared].sort((a, b) => a.p.from.localeCompare(b.p.from));
       for (let i = 1; i < sorted.length; i++)
@@ -344,6 +370,7 @@ function StayRateDialog({
             meal_plan: meal,
             child_price: x.child.weekday,
             child_weekend_price: x.child.weekend,
+            child_bands: bandsJson(x.bands),
             status,
             notes: notes.trim(),
           },
@@ -481,6 +508,11 @@ function StayRateDialog({
               onChange={(v) => setPeriod(p.key, { rooms: v })}
               child={p.child}
               onChildChange={(v) => setPeriod(p.key, { child: v })}
+              currency={currency}
+            />
+            <ChildBandsEditor
+              rows={p.bands}
+              onChange={(v) => setPeriod(p.key, { bands: v })}
               currency={currency}
             />
           </section>

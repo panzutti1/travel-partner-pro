@@ -28,6 +28,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("@/features/master-data/api", () => ({
   governoratesQuery: { queryKey: ["gov"], queryFn: async () => [] },
   destinationsQuery: { queryKey: ["dest"], queryFn: async () => [] },
+  roomTypesQuery: { queryKey: ["rt"], queryFn: async () => [] },
 }));
 vi.mock("@/features/operations/components", () => ({
   CustomerPicker: () => <div>customer-picker</div>,

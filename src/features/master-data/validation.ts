@@ -146,6 +146,7 @@ export const roomTypeSchema = z.object({
     .regex(/^[A-Z0-9_]{1,12}$/, "الكود: حروف إنجليزية كبيرة وأرقام مثل DBL"),
   name_ar: required(60),
   base_occupancy: num().int().min(1).max(20),
+  max_children: num().int().min(0).max(6),
   is_active: z.boolean(),
   sort_order: num().int(),
 });

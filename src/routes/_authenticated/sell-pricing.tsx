@@ -1,5 +1,15 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { ChildBandsEditor } from "@/features/operations/ChildBandsEditor";
+import {
+  bandsJson,
+  bandsToRows,
+  bandsWithMargin,
+  bandText,
+  parseBands,
+  rowsToBands,
+  type BandRow,
+} from "@/features/operations/child-bands";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Search, Tag, UserRound } from "lucide-react";
 import { toast } from "sonner";
@@ -479,6 +489,8 @@ function SellPriceDialog({
     minWd: str(sell?.child_min_price),
     minWe: str(sell?.child_min_weekend_price),
   });
+  const costBands = parseBands(cost.child_bands);
+  const [bands, setBands] = useState<BandRow[]>(() => bandsToRows(parseBands(sell?.child_bands)));
   const [mode, setMode] = useState<"pct" | "amount">("pct");
   const [sellMargin, setSellMargin] = useState("");
   const [minMargin, setMinMargin] = useState("");
@@ -506,6 +518,14 @@ function SellPriceDialog({
       };
     }
     setCells(next);
+    if (costBands.length)
+      setBands(
+        bandsWithMargin(
+          costBands,
+          (b) => apply(b, sellMargin),
+          (b) => apply(b, minMargin),
+        ),
+      );
     if (cost.child_price !== null) {
       const we =
         cost.child_weekend_price !== null && cost.child_weekend_price !== cost.child_price
@@ -564,6 +584,7 @@ function SellPriceDialog({
         throw new Error("الحد الأدنى للطفل أعلى من سعر البيع");
       if (cmwe !== null && cmwe > (cwe ?? cwd ?? 0))
         throw new Error("الحد الأدنى للطفل أعلى من سعر البيع");
+      const childBands = rowsToBands(bands, true);
       await saveStayRate(
         {
           kind: "sell",
@@ -579,6 +600,7 @@ function SellPriceDialog({
           child_weekend_price: cwe,
           child_min_price: cmwd,
           child_min_weekend_price: cmwe,
+          child_bands: bandsJson(childBands),
           cost_rate_id: cost.id,
           status: "active",
           notes: notes.trim(),
@@ -832,6 +854,17 @@ function SellPriceDialog({
           </tbody>
         </table>
       </div>
+      {costBands.length > 0 && (
+        <div className="rounded-lg bg-muted/50 px-3 py-2 text-xs">
+          <p className="mb-1 font-semibold">سياسة الأطفال في التكلفة:</p>
+          <ul className="space-y-0.5">
+            {costBands.map((b, i) => (
+              <li key={i}>{bandText(b, (n) => formatMoney(n, cur))}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <ChildBandsEditor rows={bands} onChange={setBands} currency={cur} sell />
       <p className="text-xs text-muted-foreground">
         السعر للغرفة في الليلة ({cur}). الخانة الحمراء أقل من التكلفة. الحد الأدنى الفارغ = لا يُباع
         أقل من سعر البيع إلا بموافقة المدير. لأيام بعينها (رأس السنة…) استخدم «أيام خاصة» بعد الحفظ.

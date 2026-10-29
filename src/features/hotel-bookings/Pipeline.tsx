@@ -58,6 +58,8 @@ import {
 } from "./api";
 import { HotelCover } from "./HotelCatalog";
 import { RoomingListPanel } from "./RoomingList";
+import { ChildrenPicker, readyAges, type KidAges } from "./ChildrenPicker";
+import { roomTypesQuery } from "@/features/master-data/api";
 import { DocumentDialog, type DocRequest } from "@/features/documents/DocumentDialog";
 import { DocumentsBar, ReceiptButton } from "@/features/documents/DocumentsBar";
 import {
@@ -1153,7 +1155,12 @@ type EditLine = {
   qty: number;
   names: string[];
   unit: number | null;
+  /** children's ages per room */
+  kids: KidAges[];
 };
+const sizeKids = (kids: KidAges[], qty: number): KidAges[] =>
+  Array.from({ length: Math.max(0, qty) }, (_, i) => [...(kids[i] ?? [])]);
+const kidsKey = (kids: KidAges[]) => JSON.stringify(readyAges(kids) ?? kids);
 
 function RoomsEditor({
   b,
@@ -1174,9 +1181,27 @@ function RoomsEditor({
         qty: r.qty,
         names: fitNames(r.guest_names, r.qty),
         unit: r.unit_total,
+        kids: sizeKids(r.child_ages ?? [], r.qty),
       })),
     [b.rooms],
   );
+  const roomTypes = useQuery({ ...roomTypesQuery, enabled: editable });
+  const maxKids = (id: string) =>
+    b.rooms.find((r) => r.room_type_id === id)?.max_children ??
+    roomTypes.data?.find((t) => t.id === id)?.max_children ??
+    2;
+  // price note for each booked child (unchanged rooms only)
+  const bookedPrice = (code: string, roomNo: number, ages: KidAges): (string | null)[] => {
+    const pool = (b.children?.lines ?? []).filter(
+      (x) => x.room_code === code && x.room_no === roomNo,
+    );
+    return ages.map((a) => {
+      const i = pool.findIndex((x) => x.age === a);
+      if (a === null || i < 0) return null;
+      const x = pool.splice(i, 1)[0]!;
+      return x.sell === 0 ? "مجاني" : formatMoney(x.sell, b.currency);
+    });
+  };
   const [lines, setLines] = useState<EditLine[]>(initial);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
@@ -1189,8 +1214,17 @@ function RoomsEditor({
   const qtyChanged = lines.some(
     (l) => l.qty !== (initial.find((i) => i.room_type_id === l.room_type_id)?.qty ?? 0),
   );
+  const kidsChanged = lines.some(
+    (l) =>
+      kidsKey(sizeKids(l.kids, l.qty)) !==
+      kidsKey(initial.find((i) => i.room_type_id === l.room_type_id)?.kids ?? []),
+  );
+  const missingAge = lines.some((l) =>
+    l.kids.slice(0, l.qty).some((k) => k.some((a) => a === null)),
+  );
   const dirty =
     qtyChanged ||
+    kidsChanged ||
     lines.some(
       (l) =>
         l.names.join("|") !==
@@ -1212,7 +1246,8 @@ function RoomsEditor({
   const save = useMutation({
     mutationFn: () => {
       if (!lines.some((l) => l.qty > 0)) throw new Error("الحجز يحتاج غرفة واحدة على الأقل");
-      if (qtyChanged && b.stage !== "awaiting" && !reason.trim())
+      if (missingAge) throw new Error("اختر سن كل طفل");
+      if ((qtyChanged || kidsChanged) && b.stage !== "awaiting" && !reason.trim())
         throw new Error("اكتب سبب تعديل الغرف");
       return setRooms(
         b.reservation_id,
@@ -1220,12 +1255,15 @@ function RoomsEditor({
           room_type_id: l.room_type_id,
           qty: l.qty,
           guest_names: fitNames(l.names, l.qty).map((x) => x.trim()),
+          ...(kidsChanged ? { children: readyAges(sizeKids(l.kids, l.qty)) ?? [] } : {}),
         })),
         reason.trim(),
       );
     },
     onSuccess: () => {
-      toast.success(qtyChanged ? "تم تعديل الغرف" : "تم حفظ الأسماء");
+      toast.success(
+        qtyChanged ? "تم تعديل الغرف" : kidsChanged ? "تم تعديل الأطفال وسعرهم" : "تم حفظ الأسماء",
+      );
       setReason("");
       onSaved();
     },
@@ -1236,7 +1274,12 @@ function RoomsEditor({
     setLines((s) =>
       s.map((l, j) =>
         j === i
-          ? { ...l, ...patch, names: fitNames(patch.names ?? l.names, patch.qty ?? l.qty) }
+          ? {
+              ...l,
+              ...patch,
+              names: fitNames(patch.names ?? l.names, patch.qty ?? l.qty),
+              kids: sizeKids(patch.kids ?? l.kids, patch.qty ?? l.qty),
+            }
           : l,
       ),
     );
@@ -1318,8 +1361,10 @@ function RoomsEditor({
                       {note}
                     </p>
                   );
+                  const kids = l.kids[k] ?? [];
+                  const kidNotes = kidsChanged ? undefined : bookedPrice(l.code, k + 1, kids);
                   return editable ? (
-                    <div key={k}>
+                    <div key={k} className="space-y-1">
                       <Input
                         value={v}
                         maxLength={120}
@@ -1332,11 +1377,30 @@ function RoomsEditor({
                         }
                       />
                       {more}
+                      {b.kind === "hotel" && (
+                        <ChildrenPicker
+                          ages={kids}
+                          max={maxKids(l.room_type_id)}
+                          prices={kidNotes}
+                          onChange={(nv) =>
+                            update(i, { kids: l.kids.map((x, z) => (z === k ? nv : x)) })
+                          }
+                        />
+                      )}
                     </div>
                   ) : (
                     <div key={k} className="rounded bg-muted/50 px-2 py-1 text-sm">
                       {k + 1}. {v || "—"}
                       {more}
+                      {kids.length > 0 && (
+                        <ChildrenPicker
+                          ages={kids}
+                          max={0}
+                          disabled
+                          prices={kidNotes}
+                          onChange={() => undefined}
+                        />
+                      )}
                     </div>
                   );
                 })}
@@ -1364,6 +1428,7 @@ function RoomsEditor({
                     qty: 1,
                     names: [""],
                     unit: null,
+                    kids: [[]],
                   },
                 ])
               }
@@ -1382,6 +1447,11 @@ function RoomsEditor({
             save.mutate();
           }}
         >
+          {kidsChanged && (
+            <p className="rounded-md bg-lime/25 p-2 text-sm">
+              سعر الأطفال هيتحسب من سياسة الفندق (السن وترتيب الطفل) عند الحفظ.
+            </p>
+          )}
           {qtyChanged && (
             <p className="rounded-md bg-muted p-2 text-sm">
               الإجمالي بعد التعديل:{" "}
@@ -1391,7 +1461,7 @@ function RoomsEditor({
               {preview < b.paid && " العميل دفع أكثر؛ الزيادة تُرد له من الحسابات بعد التسكين."}
             </p>
           )}
-          {qtyChanged && b.stage !== "awaiting" && (
+          {(qtyChanged || kidsChanged) && b.stage !== "awaiting" && (
             <TextField
               label="سبب تعديل الغرف"
               value={reason}
@@ -1402,7 +1472,7 @@ function RoomsEditor({
           )}
           <div className="flex gap-2">
             <Button type="submit" disabled={save.isPending}>
-              {qtyChanged ? "حفظ تعديل الغرف" : "حفظ الأسماء"}
+              {qtyChanged ? "حفظ تعديل الغرف" : kidsChanged ? "حفظ الأطفال" : "حفظ الأسماء"}
             </Button>
             <Button type="button" variant="ghost" onClick={() => setLines(initial)}>
               تراجع

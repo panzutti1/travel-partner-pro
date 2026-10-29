@@ -12,6 +12,7 @@ import {
   mealText,
   receiptTitle,
   receivers,
+  roomKids,
   roomLabel,
   serviceDetails,
   voucherTitle,
@@ -222,6 +223,7 @@ export function VoucherSheet({ b, company }: { b: BookingDetail; company: Compan
   const brand = company.brand_color || "#1F4A33";
   const service = b.kind === "service";
   const names = receivers(b);
+  const hasKids = b.rooms.some((r) => (r.child_ages ?? []).some((a) => a.length > 0));
   return (
     <Sheet
       company={company}
@@ -318,6 +320,7 @@ export function VoucherSheet({ b, company }: { b: BookingDetail; company: Compan
                 <th className="pb-2 text-start font-medium">نوع الغرفة</th>
                 <th className="pb-2 text-start font-medium">العدد</th>
                 <th className="pb-2 text-start font-medium">المستلمين</th>
+                {hasKids && <th className="pb-2 text-start font-medium">الأطفال</th>}
               </tr>
             </thead>
             <tbody>
@@ -330,6 +333,13 @@ export function VoucherSheet({ b, company }: { b: BookingDetail; company: Compan
                     <td className="py-2">
                       {list.length ? list.join("، ") : <span className="text-[#9AA59E]">—</span>}
                     </td>
+                    {hasKids && (
+                      <td className="py-2">
+                        {roomKids(r.child_ages).map((x) => (
+                          <div key={x}>{x}</div>
+                        ))}
+                      </td>
+                    )}
                   </tr>
                 );
               })}

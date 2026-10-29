@@ -75,6 +75,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("@/features/master-data/api", () => ({
   governoratesQuery: { queryKey: ["gov"], queryFn: async () => [] },
   destinationsQuery: { queryKey: ["dest"], queryFn: async () => [] },
+  roomTypesQuery: { queryKey: ["rt"], queryFn: async () => [] },
 }));
 vi.mock("@/features/hotel-bookings/api", async (orig) => {
   const real = await orig<typeof import("@/features/hotel-bookings/api")>();

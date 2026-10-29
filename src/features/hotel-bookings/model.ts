@@ -250,3 +250,25 @@ export function serviceLine(s: {
     return `${s.route_from} ← ${s.route_to}`;
   return s.title;
 }
+
+// ------------------------------------------------------------------ children
+/** Ages per room, resized to the number of rooms (extra rooms empty, removed rooms dropped). */
+export function fitAges(ages: readonly (readonly number[])[] | undefined, qty: number): number[][] {
+  return Array.from({ length: Math.max(0, qty) }, (_, i) => [...(ages?.[i] ?? [])]);
+}
+/** Drops trailing rooms with no children (what the database stores). */
+export function trimAges(ages: number[][]): number[][] {
+  const out = ages.map((a) => [...a]);
+  while (out.length && out[out.length - 1]!.length === 0) out.pop();
+  return out;
+}
+export const childCount = (ages: readonly (readonly number[])[] | undefined) =>
+  (ages ?? []).reduce((s, a) => s + a.length, 0);
+/** «طفلين (سن 9 و4)» */
+export function kidsText(ages: readonly number[]): string {
+  if (!ages.length) return "";
+  const n = ages.length;
+  const word = n === 1 ? "طفل" : n === 2 ? "طفلين" : `${n} أطفال`;
+  const sorted = [...ages].sort((a, b) => b - a);
+  return `${word} (سن ${sorted.join(" و")})`;
+}

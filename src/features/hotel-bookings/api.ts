@@ -89,7 +89,52 @@ export async function quoteHotel(args: {
   return r.data as unknown as StayQuote;
 }
 
-export type RoomLine = { room_type_id: string; qty: number; guest_names: string[] };
+export type RoomLine = {
+  room_type_id: string;
+  qty: number;
+  guest_names: string[];
+  /** children's ages, one list per room (room 1, room 2…); omitted = keep the booked children */
+  children?: number[][];
+};
+
+export type ChildQuoteLine = {
+  room_type_id: string;
+  room_no: number;
+  age: number;
+  child_no: number;
+  complete: boolean;
+  sell: number | null;
+  min: number | null;
+};
+export type ChildQuote = {
+  lines: ChildQuoteLine[];
+  total: number;
+  min_total: number;
+  complete: boolean;
+};
+
+/** Selling price of the children typed in the booking form (by age and child order). */
+export async function quoteChildren(args: {
+  hotel: string;
+  checkIn: string;
+  checkOut: string;
+  meal: string;
+  currency: string;
+  customer: string | null;
+  rooms: { room_type_id: string; qty: number; children: number[][] }[];
+}): Promise<ChildQuote> {
+  const r = await supabase.rpc("hotel_booking_child_quote", {
+    _hotel: args.hotel,
+    _check_in: args.checkIn,
+    _check_out: args.checkOut,
+    _meal: args.meal,
+    _currency: args.currency,
+    _customer: nullable(args.customer),
+    _rooms: args.rooms as unknown as Json,
+  });
+  if (r.error) fail(r.error, "تعذر حساب سعر الأطفال.");
+  return r.data as unknown as ChildQuote;
+}
 export type NewCustomer = { name: string; kind: "individual" | "company"; phone: string };
 
 export async function createBooking(args: {
@@ -145,6 +190,18 @@ export type DetailRoom = {
   /** receiver phones / notes, aligned with guest_names (may be shorter) */
   guest_phones?: string[];
   guest_notes?: string[];
+  /** children's ages per room (room 1, room 2…) */
+  child_ages?: number[][];
+  max_children?: number;
+};
+export type ChildLine = {
+  room_code: string;
+  room_name: string;
+  room_no: number;
+  age: number;
+  child_no: number;
+  sell: number;
+  min: number;
 };
 export type DetailPayment = {
   ref: string;
@@ -244,6 +301,8 @@ export type BookingDetail = {
   checked_in_at: string | null;
   refunded_at: string | null;
   rooms: DetailRoom[];
+  /** priced children of the stay (selling prices) */
+  children?: { count: number; sell_total: number; lines: ChildLine[] };
   payments: DetailPayment[];
   rejected_transfers: RejectedTransfer[];
   refund: {

@@ -120,6 +120,8 @@ export type StayRateInput = {
   child_weekend_price: number | null;
   status: string;
   notes: string;
+  /** children's prices by age and child order (see features/operations/child-bands.ts) */
+  child_bands?: Json;
   /** sell seasons only */
   child_min_price?: number | null;
   child_min_weekend_price?: number | null;

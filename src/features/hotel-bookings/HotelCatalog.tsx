@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ErrorBox, Field, Loading, SelectField, TextField } from "@/components/app/ui";
-import { governoratesQuery, destinationsQuery } from "@/features/master-data/api";
+import { governoratesQuery, destinationsQuery, roomTypesQuery } from "@/features/master-data/api";
 import { FormError, TextAreaField, useDebounced } from "@/features/master-data/components";
 import { CustomerPicker, type PickedCustomer } from "@/features/operations/components";
 import { CustomerCreditHint } from "./CustomerCredit";
@@ -35,12 +35,34 @@ import {
   createBooking,
   hbKeys,
   offersOf,
+  quoteChildren,
   quoteHotel,
   roomTypesOf,
   type CatalogHotel,
+  type ChildQuoteLine,
   type NewCustomer,
 } from "./api";
 import { bookingTotal, fitNames } from "./model";
+import { ChildrenPicker, readyAges, type KidAges } from "./ChildrenPicker";
+
+/** Price note per child of one room, from the quote (children are matched by age within the room). */
+function kidPrices(
+  lines: ChildQuoteLine[] | undefined,
+  typeId: string,
+  roomNo: number,
+  ages: KidAges,
+  currency: string,
+): (string | null)[] {
+  if (!lines) return ages.map(() => null);
+  const pool = lines.filter((l) => l.room_type_id === typeId && l.room_no === roomNo);
+  return ages.map((a) => {
+    const i = pool.findIndex((l) => l.age === a);
+    if (a === null || i < 0) return null;
+    const l = pool.splice(i, 1)[0]!;
+    if (!l.complete || l.sell === null) return "بدون سعر";
+    return l.sell === 0 ? "مجاني" : formatMoney(l.sell, currency);
+  });
+}
 
 const mealLabel = (m: string) =>
   MEAL_PLANS[(m in MEAL_PLANS ? m : "") as keyof typeof MEAL_PLANS] || m || "بدون وجبات";
@@ -371,7 +393,7 @@ function HotelCard({ hotel: h, onOpen }: { hotel: CatalogHotel; onOpen: () => vo
 }
 
 // ------------------------------------------------------------------ details + booking
-type Line = { qty: number; names: string[] };
+type Line = { qty: number; names: string[]; kids: KidAges[] };
 
 function HotelBookingDialog({
   hotel: h,
@@ -402,6 +424,8 @@ function HotelBookingDialog({
   const valid = n > 0 && n <= 60 && (meals.length === 0 || meals.includes(meal));
   const customerForPrice = mode === "existing" ? (picked?.id ?? null) : null;
 
+  const roomTypes = useQuery(roomTypesQuery);
+  const maxKids = (id: string) => roomTypes.data?.find((t) => t.id === id)?.max_children ?? 2;
   const quote = useQuery({
     queryKey: hbKeys.quote(
       [h.id, checkIn, checkOut, meal, currency, customerForPrice ?? ""].join("|"),
@@ -414,7 +438,7 @@ function HotelBookingDialog({
   const rows = rooms.map((r) => {
     const s = roomSummary(quote.data?.sell, r.code);
     const av = quote.data?.availability[r.code];
-    const line = lines[r.id] ?? { qty: 0, names: [] };
+    const line = lines[r.id] ?? { qty: 0, names: [], kids: [] };
     return {
       ...r,
       line,
@@ -427,9 +451,47 @@ function HotelBookingDialog({
       stopSale: Boolean(av?.stop_sale),
     };
   });
-  const total = bookingTotal(rows.map((r) => ({ qty: r.line.qty, unitTotal: r.total })));
   const roomCount = rows.reduce((s, r) => s + r.line.qty, 0);
-  const minTotal = bookingTotal(rows.map((r) => ({ qty: r.line.qty, unitTotal: r.min })));
+  // children: ages per room → priced by the hotel's policy (age and child order)
+  const kidRooms = rows
+    .filter((r) => r.line.qty > 0)
+    .map((r) => ({ room_type_id: r.id, qty: r.line.qty, kids: r.line.kids.slice(0, r.line.qty) }));
+  const kidCount = kidRooms.reduce((s, r) => s + r.kids.reduce((x, k) => x + k.length, 0), 0);
+  const kidsMissingAge = kidRooms.some((r) => r.kids.some((k) => k.some((a) => a === null)));
+  const kidPayload = kidRooms
+    .map((r) => ({ room_type_id: r.room_type_id, qty: r.qty, children: readyAges(r.kids) ?? [] }))
+    .filter((r) => r.children.length > 0);
+  const kidQuote = useQuery({
+    queryKey: hbKeys.quote(
+      [
+        "kids",
+        h.id,
+        checkIn,
+        checkOut,
+        meal,
+        currency,
+        customerForPrice ?? "",
+        JSON.stringify(kidPayload),
+      ].join("|"),
+    ),
+    queryFn: () =>
+      quoteChildren({
+        hotel: h.id,
+        checkIn,
+        checkOut,
+        meal,
+        currency,
+        customer: customerForPrice,
+        rooms: kidPayload,
+      }),
+    enabled: valid && kidPayload.length > 0 && !kidsMissingAge,
+  });
+  const kidsTotal = kidPayload.length ? (kidQuote.data?.total ?? 0) : 0;
+  const kidsMin = kidPayload.length ? (kidQuote.data?.min_total ?? 0) : 0;
+  const kidsUnpriced = kidPayload.length > 0 && kidQuote.data?.complete === false;
+  const total =
+    bookingTotal(rows.map((r) => ({ qty: r.line.qty, unitTotal: r.total }))) + kidsTotal;
+  const minTotal = bookingTotal(rows.map((r) => ({ qty: r.line.qty, unitTotal: r.min }))) + kidsMin;
   // price agreed with the customer; empty = list price
   const [sold, setSold] = useState("");
   const typed = sold.trim() !== "" ? Number(sold) : null;
@@ -440,15 +502,29 @@ function HotelBookingDialog({
   const setQty = (id: string, qty: number) =>
     setLines((s) => {
       const q = Math.max(0, Math.min(99, qty));
-      const cur = s[id] ?? { qty: 0, names: [] };
-      return { ...s, [id]: { qty: q, names: fitNames(cur.names, q) } };
+      const cur = s[id] ?? { qty: 0, names: [], kids: [] };
+      return {
+        ...s,
+        [id]: {
+          qty: q,
+          names: fitNames(cur.names, q),
+          kids: Array.from({ length: q }, (_, i) => cur.kids[i] ?? []),
+        },
+      };
     });
   const setName = (id: string, i: number, v: string) =>
     setLines((s) => {
-      const cur = s[id] ?? { qty: 0, names: [] };
+      const cur = s[id] ?? { qty: 0, names: [], kids: [] };
       const names = fitNames(cur.names, cur.qty);
       names[i] = v;
       return { ...s, [id]: { ...cur, names } };
+    });
+  const setKids = (id: string, i: number, v: KidAges) =>
+    setLines((s) => {
+      const cur = s[id] ?? { qty: 0, names: [], kids: [] };
+      const kids = Array.from({ length: cur.qty }, (_, j) => cur.kids[j] ?? []);
+      kids[i] = v;
+      return { ...s, [id]: { ...cur, kids } };
     });
 
   const create = useMutation({
@@ -457,6 +533,10 @@ function HotelBookingDialog({
       if (roomCount === 0) throw new Error("اختر عدد الغرف المطلوبة");
       if (rows.some((r) => r.line.qty > 0 && !r.complete))
         throw new Error("نوع غرفة مختار بدون سعر لكل الليالي");
+      if (kidsMissingAge) throw new Error("اختر سن كل طفل");
+      if (kidPayload.length && !kidQuote.data)
+        throw new Error("لسه بنحسب سعر الأطفال؛ ثانية واحدة");
+      if (kidsUnpriced) throw new Error("فيه طفل سنه مالوش سعر في أسعار الفندق؛ تواصل مع الحسابات");
       if (typed !== null && !(typed > 0)) throw new Error("اكتب سعر البيع للعميل");
       if (belowMin)
         throw new Error(`سعر البيع أقل من الحد الأدنى للبيع (${formatMoney(minTotal, currency)})`);
@@ -477,6 +557,7 @@ function HotelBookingDialog({
             room_type_id: r.id,
             qty: r.line.qty,
             guest_names: fitNames(r.line.names, r.line.qty).map((x) => x.trim()),
+            children: readyAges(r.line.kids.slice(0, r.line.qty)) ?? [],
           })),
         customer: mode === "existing" ? (picked?.id ?? null) : null,
         newCustomer:
@@ -700,14 +781,27 @@ function HotelBookingDialog({
                     {r.line.qty > 0 && roomCount <= GROUP_ROOMS && (
                       <div className="mt-2 grid gap-2 sm:grid-cols-2">
                         {fitNames(r.line.names, r.line.qty).map((v, i) => (
-                          <Input
-                            key={i}
-                            value={v}
-                            maxLength={120}
-                            onChange={(e) => setName(r.id, i, e.target.value)}
-                            placeholder={`مستلم ${r.name} ${r.line.qty > 1 ? i + 1 : ""} (اختياري الآن)`}
-                            className="h-8 text-sm"
-                          />
+                          <div key={i} className="space-y-1.5 rounded-md border border-dashed p-2">
+                            <Input
+                              value={v}
+                              maxLength={120}
+                              onChange={(e) => setName(r.id, i, e.target.value)}
+                              placeholder={`مستلم ${r.name} ${r.line.qty > 1 ? i + 1 : ""} (اختياري الآن)`}
+                              className="h-8 text-sm"
+                            />
+                            <ChildrenPicker
+                              ages={r.line.kids[i] ?? []}
+                              max={maxKids(r.id)}
+                              onChange={(v) => setKids(r.id, i, v)}
+                              prices={kidPrices(
+                                kidQuote.data?.lines,
+                                r.id,
+                                i + 1,
+                                r.line.kids[i] ?? [],
+                                currency,
+                              )}
+                            />
+                          </div>
                         ))}
                       </div>
                     )}
@@ -806,6 +900,22 @@ function HotelBookingDialog({
           {roomCount > 0 && (
             <section className="rounded-lg border p-4">
               <h3 className="mb-3 font-semibold">سعر البيع للعميل</h3>
+              {kidCount > 0 && (
+                <p
+                  className={cn(
+                    "mb-3 rounded-md px-3 py-2 text-sm",
+                    kidsUnpriced ? "bg-bad/10 text-bad" : "bg-lime/25",
+                  )}
+                >
+                  {kidsMissingAge
+                    ? `${kidCount} أطفال — اختر سن كل طفل عشان يتحسب سعرهم`
+                    : kidsUnpriced
+                      ? "فيه طفل سنه مالوش سعر في أسعار الفندق؛ تواصل مع الحسابات"
+                      : kidQuote.isLoading
+                        ? "جارٍ حساب سعر الأطفال…"
+                        : `الأطفال (${kidCount}): ${kidsTotal === 0 ? "مجانًا" : formatMoney(kidsTotal, currency)} — داخلين في الإجمالي`}
+                </p>
+              )}
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="rounded-md bg-muted/60 px-3 py-2">
                   <p className="text-xs text-muted-foreground">سعر القائمة</p>
@@ -864,7 +974,7 @@ function HotelBookingDialog({
             <div>
               <p className="flex items-center gap-1 text-xs text-muted-foreground">
                 <CalendarRange className="size-3.5" />
-                {roomCount} غرفة · {n > 0 ? n : 0} ليالٍ
+                {roomCount} غرفة{kidCount > 0 ? ` · ${kidCount} أطفال` : ""} · {n > 0 ? n : 0} ليالٍ
               </p>
               <p className="text-2xl font-bold tabular-nums">{formatMoney(finalTotal, currency)}</p>
             </div>

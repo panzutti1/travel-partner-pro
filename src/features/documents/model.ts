@@ -72,13 +72,41 @@ export function docLines(b: BookingDetail): DocLine[] {
     ];
   }
   const stay = `${b.nights} ${b.nights === 1 ? "ليلة" : "ليالي"} · ${mealText(b.meal_plan)}`;
-  return b.rooms.map((r) => ({
+  const rooms: DocLine[] = b.rooms.map((r) => ({
     description: roomLabel(r),
     detail: stay,
     qty: r.qty,
     unit: Number(r.unit_total),
     total: Number(r.total),
   }));
+  // children: one line per room type, ages in the detail (free children show with 0)
+  const byRoom = new Map<string, { name: string; ages: number[]; total: number }>();
+  for (const c of b.children?.lines ?? []) {
+    const g = byRoom.get(c.room_code) ?? { name: c.room_name, ages: [], total: 0 };
+    g.ages.push(Number(c.age));
+    g.total += Number(c.sell);
+    byRoom.set(c.room_code, g);
+  }
+  const kids: DocLine[] = [...byRoom.values()].map((g) => ({
+    description: `أطفال — ${g.name}`,
+    detail: `سن ${[...g.ages].sort((x, y) => y - x).join(" و")} · ${stay}`,
+    qty: g.ages.length,
+    unit: Math.round((g.total / g.ages.length) * 100) / 100,
+    total: Math.round(g.total * 100) / 100,
+  }));
+  return [...rooms, ...kids];
+}
+
+/** Children of one room type, room by room: «غرفة 1: طفلين (سن 9 و4)». */
+export function roomKids(ages: readonly (readonly number[])[] | undefined): string[] {
+  return (ages ?? [])
+    .map((a, i) => (a.length ? `غرفة ${i + 1}: ${kidsLabel(a)}` : ""))
+    .filter(Boolean);
+}
+function kidsLabel(ages: readonly number[]): string {
+  const n = ages.length;
+  const word = n === 1 ? "طفل" : n === 2 ? "طفلين" : `${n} أطفال`;
+  return `${word} (سن ${[...ages].sort((x, y) => y - x).join(" و")})`;
 }
 
 export function docTotals(b: BookingDetail) {

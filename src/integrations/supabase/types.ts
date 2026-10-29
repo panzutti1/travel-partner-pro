@@ -4203,6 +4203,7 @@ export type Database = {
       }
       reservation_stay_rooms: {
         Row: {
+          child_ages: Json
           created_at: string
           created_by: string | null
           guest_names: string[]
@@ -4221,6 +4222,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          child_ages?: Json
           created_at?: string
           created_by?: string | null
           guest_names?: string[]
@@ -4239,6 +4241,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          child_ages?: Json
           created_at?: string
           created_by?: string | null
           guest_names?: string[]
@@ -4296,6 +4299,7 @@ export type Database = {
           cancelled_at: string | null
           check_in: string
           check_out: string
+          child_details: Json
           child_min_total: number | null
           child_sell_total: number
           child_sell_unit: number
@@ -4330,6 +4334,7 @@ export type Database = {
           cancelled_at?: string | null
           check_in: string
           check_out: string
+          child_details?: Json
           child_min_total?: number | null
           child_sell_total?: number
           child_sell_unit?: number
@@ -4364,6 +4369,7 @@ export type Database = {
           cancelled_at?: string | null
           check_in?: string
           check_out?: string
+          child_details?: Json
           child_min_total?: number | null
           child_sell_total?: number
           child_sell_unit?: number
@@ -4828,6 +4834,7 @@ export type Database = {
           created_by: string | null
           id: string
           is_active: boolean
+          max_children: number
           name_ar: string
           sort_order: number
           updated_at: string
@@ -4840,6 +4847,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           is_active?: boolean
+          max_children?: number
           name_ar: string
           sort_order?: number
           updated_at?: string
@@ -4852,6 +4860,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           is_active?: boolean
+          max_children?: number
           name_ar?: string
           sort_order?: number
           updated_at?: string
@@ -5020,6 +5029,7 @@ export type Database = {
         Row: {
           accommodation_id: string
           category_id: string | null
+          child_bands: Json
           child_min_price: number | null
           child_min_weekend_price: number | null
           child_price: number | null
@@ -5045,6 +5055,7 @@ export type Database = {
         Insert: {
           accommodation_id: string
           category_id?: string | null
+          child_bands?: Json
           child_min_price?: number | null
           child_min_weekend_price?: number | null
           child_price?: number | null
@@ -5070,6 +5081,7 @@ export type Database = {
         Update: {
           accommodation_id?: string
           category_id?: string | null
+          child_bands?: Json
           child_min_price?: number | null
           child_min_weekend_price?: number | null
           child_price?: number | null
@@ -6470,6 +6482,18 @@ export type Database = {
       hotel_booking_check_in: {
         Args: { _note?: string; _reservation: string }
         Returns: undefined
+      }
+      hotel_booking_child_quote: {
+        Args: {
+          _check_in: string
+          _check_out: string
+          _currency: string
+          _customer: string
+          _hotel: string
+          _meal: string
+          _rooms: Json
+        }
+        Returns: Json
       }
       hotel_booking_create: {
         Args: {

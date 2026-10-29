@@ -2,10 +2,31 @@
 import { Logo, LogoMark } from "@/components/brand/Logo";
 import { isDefaultBrand, logoUrl, useCompany } from "./api";
 
-export function CompanyBrand() {
+export function CompanyBrand({ compact = false }: { compact?: boolean }) {
   const c = useCompany();
-  if (isDefaultBrand(c)) return <Logo subtitle={false} />;
   const logo = logoUrl(c.logo_path);
+  if (compact) {
+    if (logo)
+      return (
+        <img
+          src={logo}
+          alt={c.name}
+          title={c.name}
+          className="size-10 rounded-xl border bg-white object-contain p-0.5"
+        />
+      );
+    if (isDefaultBrand(c)) return <LogoMark size={40} />;
+    return (
+      <div
+        title={c.name}
+        className="grid size-10 place-items-center rounded-xl text-lg font-bold text-white"
+        style={{ background: c.brand_color }}
+      >
+        {c.name.trim().charAt(0)}
+      </div>
+    );
+  }
+  if (isDefaultBrand(c)) return <Logo subtitle={false} />;
   return (
     <div>
       <div className="flex items-center gap-3">

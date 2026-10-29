@@ -3,6 +3,7 @@
 export const EN: Record<string, string> = {
   "مستحقات الدفع": "Supplier payables",
   "إعدادات الشركة": "Company settings",
+  "تصغير القائمة": "Collapse menu",
   "اسم الشركة واللوجو واللون والتليفونات والحسابات البنكية. كل ده بيظهر في القائمة الجانبية وعلى الفاوتشر وعرض السعر والفاتورة والإيصال.":
     "Company name, logo, colour, phones and bank accounts. They appear in the sidebar and on every voucher, quote, invoice and receipt.",
   "المستحق للفنادق والموردين على كل حجز اتبعت لهم ولسه ما اتدفعش بالكامل. ميعاد الدفع = يوم الوصول ناقص مدة الدفع للمورد (من ملف الفندق أو المورد)، والحسابات تقدر تحدد ميعاد مخصوص لأي حجز.":

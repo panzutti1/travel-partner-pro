@@ -147,4 +147,17 @@ describe("sidebar grouped by department", () => {
     const sales = await renderShell("/workspace", ["workspace.view", "hotel_bookings.manage"]);
     expect(sales.queryByText("إعدادات الشركة")).toBeNull();
   });
+
+  it("the menu shrinks to icons and back, and remembers it", async () => {
+    localStorage.removeItem("vx.nav.mini");
+    await renderShell("/hotel-bookings", ["workspace.view", "hotel_bookings.manage"]);
+    screen.getByRole("button", { name: "تصغير القائمة" }).click();
+    expect(await screen.findByRole("button", { name: "فتح القائمة", pressed: true })).toBeTruthy();
+    expect(localStorage.getItem("vx.nav.mini")).toBe("1");
+    expect(screen.getByRole("button", { name: "المبيعات والحجوزات" })).toBeTruthy();
+    cleanup();
+    await renderShell("/hotel-bookings", ["workspace.view", "hotel_bookings.manage"]);
+    expect(screen.getByRole("button", { name: "فتح القائمة", pressed: true })).toBeTruthy();
+    localStorage.removeItem("vx.nav.mini");
+  });
 });

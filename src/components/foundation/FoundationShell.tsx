@@ -33,6 +33,8 @@ import {
   HandCoins,
   CalendarClock,
   Settings,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
@@ -42,6 +44,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Logo } from "@/components/brand/Logo";
 import { CompanyBrand } from "@/features/company/CompanyBrand";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 // Menu grouped by department. An item is shown when the user holds any of its permissions, and a
 // group only when it has a visible item; the database enforces the same rules.
@@ -271,6 +274,15 @@ function locate(path: string) {
   return null;
 }
 
+const MINI_KEY = "vx.nav.mini";
+function readMini(): boolean {
+  try {
+    return localStorage.getItem(MINI_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 const COLLAPSED_KEY = "vx.nav.collapsed";
 function readCollapsed(): string[] {
   try {
@@ -290,6 +302,17 @@ export function FoundationShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const found = locate(path);
   const [collapsed, setCollapsed] = useState<string[]>(readCollapsed);
+  const [mini, setMini] = useState<boolean>(readMini);
+  const [railOpen, setRailOpen] = useState<string | null>(null);
+  const toggleMini = () =>
+    setMini((m) => {
+      try {
+        localStorage.setItem(MINI_KEY, m ? "0" : "1");
+      } catch {
+        /* storage unavailable */
+      }
+      return !m;
+    });
   const toggle = (key: string) =>
     setCollapsed((c) => {
       const next = c.includes(key) ? c.filter((k) => k !== key) : [...c, key];
@@ -424,10 +447,92 @@ export function FoundationShell({ children }: { children: ReactNode }) {
       </div>
     </div>
   );
+  // Narrow menu (icons only) for wide screens: each department opens its pages beside the bar.
+  const popSide = lang === "ar" ? "left" : "right";
+  const rail = (
+    <div className="flex h-full flex-col items-center gap-1 py-4">
+      <Link to="/workspace" className="mb-2" aria-label={t("الرئيسية")}>
+        <CompanyBrand compact />
+      </Link>
+      <Link
+        to="/kpis"
+        title={profile.full_name}
+        className="mb-2 rounded-full ring-offset-2 hover:ring-2 hover:ring-primary/30"
+      >
+        <PersonAvatar name={profile.full_name} path={profile.avatar_path} size={36} />
+      </Link>
+      <nav
+        aria-label={t("القائمة الرئيسية")}
+        className="vx-scroll flex w-full flex-1 flex-col items-center gap-1 overflow-y-auto px-2"
+      >
+        {[home, kpis].map((item) => {
+          const active = matches(item, path);
+          return (
+            <Link
+              key={item.to}
+              to={item.to}
+              title={t(item.label)}
+              aria-label={t(item.label)}
+              aria-current={active ? "page" : undefined}
+              className={`grid size-10 place-items-center rounded-xl transition-colors ${active ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary hover:bg-primary/15"}`}
+            >
+              <item.icon className="size-[1.15rem]" />
+            </Link>
+          );
+        })}
+        <div className="my-1.5 w-8 border-t" />
+        {visibleGroups.map((g) => {
+          const active = g.items.some((x) => matches(x, path));
+          return (
+            <Popover
+              key={g.key}
+              open={railOpen === g.key}
+              onOpenChange={(o) => setRailOpen(o ? g.key : null)}
+            >
+              <PopoverTrigger
+                title={t(g.label)}
+                aria-label={t(g.label)}
+                className={`grid size-10 place-items-center rounded-xl transition-colors ${active ? g.tone[1] : g.tone[0]} hover:brightness-95`}
+              >
+                <g.icon className="size-[1.15rem]" />
+              </PopoverTrigger>
+              <PopoverContent side={popSide} align="start" sideOffset={10} className="w-60 p-2">
+                <p className="px-2 pb-1.5 pt-1 text-sm font-semibold">{t(g.label)}</p>
+                <div className="space-y-0.5">
+                  {g.items.map((x) => (
+                    <NavLink
+                      key={x.to + x.label}
+                      item={x}
+                      path={path}
+                      onNavigate={() => setRailOpen(null)}
+                    />
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
+          );
+        })}
+      </nav>
+      <Button
+        variant="ghost"
+        size="icon"
+        title={t("تسجيل الخروج")}
+        aria-label={t("تسجيل الخروج")}
+        onClick={logout}
+        className="text-muted-foreground"
+      >
+        <LogOut className="size-4 rtl:rotate-180" />
+      </Button>
+    </div>
+  );
   const crumb = "size-4 shrink-0 ltr:rotate-180";
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[16.5rem_1fr]">
-      <aside className="sticky top-0 hidden h-screen border-e bg-card lg:block">{sidebar}</aside>
+    <div
+      className={`min-h-screen lg:grid ${mini ? "lg:grid-cols-[4.5rem_1fr]" : "lg:grid-cols-[16.5rem_1fr]"}`}
+    >
+      <aside className="sticky top-0 hidden h-screen border-e bg-card lg:block print:hidden">
+        {mini ? rail : sidebar}
+      </aside>
       <div className="min-w-0">
         <header className="sticky top-0 z-30 print:hidden flex min-h-16 flex-wrap items-center gap-3 border-b bg-background/85 px-4 py-2.5 backdrop-blur lg:px-6">
           <Button
@@ -438,6 +543,21 @@ export function FoundationShell({ children }: { children: ReactNode }) {
             onClick={() => setOpen(true)}
           >
             <Menu className="size-5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="hidden lg:inline-flex"
+            aria-label={mini ? t("فتح القائمة") : t("تصغير القائمة")}
+            title={mini ? t("فتح القائمة") : t("تصغير القائمة")}
+            aria-pressed={mini}
+            onClick={toggleMini}
+          >
+            {mini ? (
+              <PanelLeftOpen className="size-5 rtl:-scale-x-100" />
+            ) : (
+              <PanelLeftClose className="size-5 rtl:-scale-x-100" />
+            )}
           </Button>
           <nav
             aria-label={t("مسار الصفحة")}

@@ -5,6 +5,7 @@ import { Briefcase, Pencil, Phone, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
+import { PaymentTermsField } from "@/features/finance-desk/components";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -116,6 +117,11 @@ function ServiceSuppliersPage() {
                       <span dir="ltr">{s.code}</span>
                       {s.also_customer && " · عميل أيضًا"}
                     </p>
+                    <PaymentTermsField
+                      party={s.party_id}
+                      compact
+                      canEdit={canEdit || allows("transfer_requests.execute")}
+                    />
                   </td>
                   <td className="p-3" dir="ltr">
                     {s.phone && (

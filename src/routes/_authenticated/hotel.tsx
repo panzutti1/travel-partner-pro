@@ -18,6 +18,7 @@ import { PayoutAccountsPanel } from "@/features/hotels/PayoutAccounts";
 import { ensureHotelSupplier } from "@/features/operations/api";
 import { HotelCalendar } from "@/features/hotels/HotelCalendar";
 import { HotelCoverPanel } from "@/features/hotels/HotelCoverPanel";
+import { PaymentTermsField } from "@/features/finance-desk/components";
 
 const TABS = ["info", "calendar", "details"] as const;
 type Tab = (typeof TABS)[number];
@@ -184,6 +185,21 @@ function HotelPage() {
                     : h.supplier_party_id
                       ? "مقيد"
                       : "—",
+                ],
+                [
+                  "مدة الدفع للفندق",
+                  h.supplier_party_id ? (
+                    <PaymentTermsField
+                      party={h.supplier_party_id}
+                      canEdit={
+                        allows("suppliers.edit") ||
+                        allows("hotels.manage") ||
+                        allows("transfer_requests.execute")
+                      }
+                    />
+                  ) : (
+                    "—"
+                  ),
                 ],
                 ["عملة التعامل", h.default_currency],
                 ["أيام الويك إند", weekendText(h.weekend_days)],

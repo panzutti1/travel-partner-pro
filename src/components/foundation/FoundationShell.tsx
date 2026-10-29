@@ -22,7 +22,6 @@ import {
   BadgePercent,
   BedDouble,
   BadgeCheck,
-  Undo2,
   Briefcase,
   WalletCards,
   Plane,
@@ -30,6 +29,9 @@ import {
   Siren,
   Gauge,
   Search,
+  PanelsTopLeft,
+  HandCoins,
+  CalendarClock,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
@@ -156,16 +158,16 @@ const groups: readonly NavGroup[] = [
     label: "الحسابات والمالية",
     items: [
       {
-        to: "/sell-pricing",
-        label: "تسعير البيع",
-        icon: BadgePercent,
-        permissions: ["sell_prices.manage"],
+        to: "/finance-desk",
+        label: "لوحة الحسابات",
+        icon: PanelsTopLeft,
+        permissions: ["finance.view"],
       },
       {
-        to: "/transfer-requests",
-        label: "طلب تحويل عاجل",
-        icon: Siren,
-        permissions: ["transfer_requests.execute", "transfer_requests.approve"],
+        to: "/collections",
+        label: "تحصيل الحجوزات",
+        icon: HandCoins,
+        permissions: ["receipts.create", "finance.view"],
       },
       {
         to: "/transfer-checks",
@@ -174,16 +176,16 @@ const groups: readonly NavGroup[] = [
         permissions: ["transfers.verify"],
       },
       {
-        to: "/hotel-bookings",
-        label: "تحصيل ومردودات الفنادق",
-        icon: Undo2,
-        permissions: ["receipts.create"],
+        to: "/payables",
+        label: "مستحقات الدفع",
+        icon: CalendarClock,
+        permissions: ["finance.view", "transfer_requests.execute", "transfer_requests.approve"],
       },
       {
-        to: "/service-bookings",
-        label: "تحصيل الحجوزات الأخرى",
-        icon: Briefcase,
-        permissions: ["receipts.create"],
+        to: "/transfer-requests",
+        label: "طلب تحويل عاجل",
+        icon: Siren,
+        permissions: ["transfer_requests.execute", "transfer_requests.approve"],
       },
       {
         to: "/customer-accounts",
@@ -209,6 +211,12 @@ const groups: readonly NavGroup[] = [
         label: "الخزن والحسابات البنكية",
         icon: Landmark,
         permissions: ["cash_accounts.view"],
+      },
+      {
+        to: "/sell-pricing",
+        label: "تسعير البيع",
+        icon: BadgePercent,
+        permissions: ["sell_prices.manage"],
       },
     ],
   },

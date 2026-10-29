@@ -1,0 +1,466 @@
+// «مستحقات الدفع»: what we owe each hotel / service supplier, booking by booking, and by when.
+import { useMemo, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, CalendarClock, Phone, Search, Send, Undo2 } from "lucide-react";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { ErrorBox, Loading, PageHeader, TextField } from "@/components/app/ui";
+import { FormError, NoAccess, useDebounced } from "@/features/master-data/components";
+import { dateAr, formatMoney } from "@/features/operations/model";
+import { todayCairo } from "@/features/finance/model";
+import { BookingDialog } from "@/features/hotel-bookings/Pipeline";
+import { requestsQuery } from "@/features/transfer-requests/api";
+import { fdKeys, payablesQuery, setSupplierDue, type Payable } from "@/features/finance-desk/api";
+import { MoneyLines, PaymentTermsField } from "@/features/finance-desk/components";
+import {
+  BUCKET_LABEL,
+  byCurrency,
+  dueBucket,
+  dueText,
+  groupPayables,
+  type DueBucket,
+} from "@/features/finance-desk/model";
+
+type Filter = "all" | DueBucket;
+type SearchParams = { due?: Filter };
+const FILTERS: Filter[] = ["all", "overdue", "today", "week", "later"];
+
+export const Route = createFileRoute("/_authenticated/payables")({
+  validateSearch: (s: Record<string, unknown>): SearchParams =>
+    typeof s["due"] === "string" && (FILTERS as string[]).includes(s["due"])
+      ? { due: s["due"] as Filter }
+      : {},
+  head: () => ({
+    meta: [
+      { title: "مستحقات الدفع — Valley X" },
+      { name: "description", content: "المستحق للفنادق والموردين على كل حجز وآخر ميعاد للدفع." },
+    ],
+  }),
+  component: PayablesPage,
+});
+
+const BUCKET_TONE: Record<DueBucket, string> = {
+  overdue: "bg-bad/12 text-bad",
+  today: "bg-warn/20 text-[oklch(0.45_0.12_65)]",
+  week: "bg-lime/40 text-primary",
+  later: "bg-muted text-muted-foreground",
+};
+
+function PayablesPage() {
+  const { allows } = useAuth();
+  const params = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const canSee =
+    allows("finance.view") ||
+    allows("transfer_requests.execute") ||
+    allows("transfer_requests.approve");
+  const canExecute = allows("transfer_requests.execute");
+  const list = useQuery({ ...payablesQuery, enabled: canSee });
+  const refunds = useQuery({ ...requestsQuery("refunds", ""), enabled: canExecute });
+  const [search, setSearch] = useState("");
+  const q = useDebounced(search, 200).trim().toLowerCase();
+  const [open, setOpen] = useState<string | null>(null);
+  const [fix, setFix] = useState<Payable | null>(null);
+  const today = todayCairo();
+  const filter = params.due ?? "all";
+
+  const rows = useMemo(
+    () =>
+      (list.data ?? []).filter(
+        (r) =>
+          (filter === "all" || dueBucket(r.due_date, today) === filter) &&
+          (!q ||
+            [r.supplier_name, r.ref, r.title, r.customer_name].some((x) =>
+              x?.toLowerCase().includes(q),
+            )),
+      ),
+    [list.data, filter, q, today],
+  );
+  const groups = useMemo(() => groupPayables(rows, today), [rows, today]);
+  if (!canSee) return <NoAccess what="مستحقات الدفع" />;
+
+  const all = list.data ?? [];
+  const counts = Object.fromEntries(
+    FILTERS.map((f) => [
+      f,
+      f === "all" ? all.length : all.filter((r) => dueBucket(r.due_date, today) === f).length,
+    ]),
+  ) as Record<Filter, number>;
+  const overdue = all.filter((r) => dueBucket(r.due_date, today) === "overdue");
+  const week = all.filter((r) => ["today", "week"].includes(dueBucket(r.due_date, today)));
+
+  return (
+    <>
+      <PageHeader
+        title="مستحقات الدفع"
+        description="المستحق للفنادق والموردين على كل حجز اتبعت لهم ولسه ما اتدفعش بالكامل. ميعاد الدفع = يوم الوصول ناقص مدة الدفع للمورد (من ملف الفندق أو المورد)، والحسابات تقدر تحدد ميعاد مخصوص لأي حجز."
+      />
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Summary label="إجمالي المستحق" tone="dark">
+          <MoneyLines
+            totals={byCurrency(
+              all,
+              (r) => r.currency,
+              (r) => r.remaining,
+            )}
+          />
+        </Summary>
+        <Summary label={`متأخر (${overdue.length})`} tone={overdue.length ? "bad" : "plain"}>
+          <MoneyLines
+            totals={byCurrency(
+              overdue,
+              (r) => r.currency,
+              (r) => r.remaining,
+            )}
+            empty="مفيش"
+          />
+        </Summary>
+        <Summary label={`خلال أسبوع (${week.length})`} tone="lime">
+          <MoneyLines
+            totals={byCurrency(
+              week,
+              (r) => r.currency,
+              (r) => r.remaining,
+            )}
+            empty="مفيش"
+          />
+        </Summary>
+        <Summary label="في طلبات تحويل مفتوحة">
+          <MoneyLines
+            totals={byCurrency(
+              all,
+              (r) => r.currency,
+              (r) => r.requested,
+            )}
+            empty="مفيش"
+          />
+        </Summary>
+      </div>
+      {canExecute && (refunds.data?.length ?? 0) > 0 && (
+        <Link
+          to="/transfer-requests"
+          search={{ tab: "refunds" }}
+          className="mb-4 flex items-center gap-2 rounded-xl border border-warn/40 bg-warn/10 px-4 py-2.5 text-sm hover:bg-warn/15"
+        >
+          <Undo2 className="size-4" />
+          <span>
+            <b>{refunds.data?.length}</b> جدية اتدفعت على حجوزات اتلغت — مستحق رجوعها من الموردين
+          </span>
+        </Link>
+      )}
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <nav
+          className="flex flex-wrap gap-1 rounded-xl border bg-card p-1"
+          aria-label="ميعاد الدفع"
+        >
+          {FILTERS.map((f) => (
+            <button
+              key={f}
+              type="button"
+              onClick={() => void navigate({ search: f === "all" ? {} : { due: f } })}
+              className={cn(
+                "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                f === filter
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              {f === "all" ? "الكل" : BUCKET_LABEL[f]}
+              <span
+                className={cn(
+                  "min-w-5 rounded-full px-1.5 text-xs tabular-nums",
+                  f === filter
+                    ? "bg-primary-foreground/20"
+                    : f === "overdue" && counts[f]
+                      ? "bg-bad/15 text-bad"
+                      : "bg-muted",
+                )}
+              >
+                {counts[f]}
+              </span>
+            </button>
+          ))}
+        </nav>
+        <label className="relative min-w-64 flex-1">
+          <span className="sr-only">بحث</span>
+          <Search className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="المورد، الفندق، رقم الحجز أو العميل"
+            className="h-10 pe-9"
+          />
+        </label>
+      </div>
+
+      {list.error ? (
+        <ErrorBox error={list.error} />
+      ) : !list.data ? (
+        <Loading label="جارٍ تحميل المستحقات" />
+      ) : groups.length === 0 ? (
+        <p className="rounded-xl border border-dashed py-14 text-center text-muted-foreground">
+          مفيش مستحقات هنا.
+        </p>
+      ) : (
+        <ul className="space-y-4">
+          {groups.map((g) => (
+            <li key={g.key} className="vx-card overflow-hidden">
+              <header className="flex flex-wrap items-start justify-between gap-3 border-b bg-muted/30 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-2 text-lg font-semibold">
+                    {g.name}
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-0.5 text-xs font-medium",
+                        BUCKET_TONE[g.worst],
+                      )}
+                    >
+                      {g.worst === "overdue"
+                        ? "فيه متأخر"
+                        : `أقرب ميعاد ${dueText(g.nextDue, today)}`}
+                    </span>
+                  </p>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                    {g.phone && (
+                      <a
+                        href={`tel:${g.phone}`}
+                        dir="ltr"
+                        className="inline-flex items-center gap-1 hover:underline"
+                      >
+                        <Phone className="size-3.5" />
+                        {g.phone}
+                      </a>
+                    )}
+                    <PaymentTermsField party={g.supplierId} days={g.terms} canEdit={canExecute} />
+                    <span>{g.rows.length} حجز</span>
+                  </p>
+                </div>
+                <div className="text-end">
+                  <p className="text-xs text-muted-foreground">المستحق</p>
+                  <p className="text-xl font-bold tabular-nums">
+                    {formatMoney(g.remaining, g.currency)}
+                  </p>
+                  {g.overdue > 0 && (
+                    <p className="text-xs font-medium text-bad tabular-nums">
+                      منه متأخر {formatMoney(g.overdue, g.currency)}
+                    </p>
+                  )}
+                  {g.requested > 0 && (
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      في طلبات تحويل {formatMoney(g.requested, g.currency)}
+                    </p>
+                  )}
+                </div>
+              </header>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] text-sm">
+                  <thead className="text-xs text-muted-foreground">
+                    <tr className="border-b">
+                      <th className="px-4 py-2 text-start font-medium">الحجز</th>
+                      <th className="px-3 py-2 text-start font-medium">الوصول</th>
+                      <th className="px-3 py-2 text-start font-medium">ميعاد الدفع</th>
+                      <th className="px-3 py-2 text-end font-medium">التكلفة</th>
+                      <th className="px-3 py-2 text-end font-medium">المدفوع</th>
+                      <th className="px-3 py-2 text-end font-medium">المستحق</th>
+                      <th className="px-4 py-2" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {g.rows.map((r) => {
+                      const b = dueBucket(r.due_date, today);
+                      const open_ = r.remaining - r.requested;
+                      return (
+                        <tr key={r.reservation_id} className="border-b last:border-0">
+                          <td className="px-4 py-2">
+                            <button
+                              type="button"
+                              className="font-semibold text-primary hover:underline"
+                              onClick={() => setOpen(r.reservation_id)}
+                            >
+                              {r.ref}
+                            </button>
+                            <p className="text-xs text-muted-foreground">
+                              {r.title} · {r.customer_name}
+                              {r.is_demo && (
+                                <span className="ms-1 rounded bg-muted px-1">تجريبي</span>
+                              )}
+                            </p>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2">{dateAr(r.start_date)}</td>
+                          <td className="whitespace-nowrap px-3 py-2">
+                            <span
+                              className={cn(
+                                "rounded-full px-2 py-0.5 text-xs font-medium",
+                                BUCKET_TONE[b],
+                              )}
+                            >
+                              {dueText(r.due_date, today)}
+                            </span>
+                            <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                              {dateAr(r.due_date)}
+                              {r.due_fixed && <span title="ميعاد حددته الحسابات">· مخصوص</span>}
+                              {canExecute && (
+                                <button
+                                  type="button"
+                                  className="rounded p-0.5 hover:bg-muted"
+                                  onClick={() => setFix(r)}
+                                  aria-label={`تغيير ميعاد الدفع لحجز ${r.ref}`}
+                                >
+                                  <CalendarClock className="size-3.5" />
+                                </button>
+                              )}
+                            </p>
+                          </td>
+                          <td className="px-3 py-2 text-end tabular-nums">
+                            {formatMoney(r.cost, r.currency)}
+                          </td>
+                          <td className="px-3 py-2 text-end tabular-nums text-muted-foreground">
+                            {formatMoney(r.paid, r.currency)}
+                          </td>
+                          <td className="px-3 py-2 text-end font-semibold tabular-nums">
+                            {formatMoney(r.remaining, r.currency)}
+                            {r.requested > 0 && (
+                              <p className="text-xs font-normal text-muted-foreground">
+                                مطلوب تحويل {formatMoney(r.requested, r.currency)}
+                              </p>
+                            )}
+                          </td>
+                          <td className="px-4 py-2 text-end">
+                            {open_ > 0.005 ? (
+                              <Button
+                                asChild
+                                size="sm"
+                                variant={b === "overdue" || b === "today" ? "default" : "outline"}
+                              >
+                                <Link to="/transfer-requests" search={{ pay: r.ref }}>
+                                  <Send className="size-3.5" />
+                                  اطلب تحويل
+                                </Link>
+                              </Button>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">الطلب مفتوح</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {open && <BookingDialog id={open} onClose={() => setOpen(null)} />}
+      {fix && <DueDialog p={fix} onClose={() => setFix(null)} />}
+    </>
+  );
+}
+
+function Summary({
+  label,
+  tone = "plain",
+  children,
+}: {
+  label: string;
+  tone?: "plain" | "dark" | "bad" | "lime";
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "rounded-2xl border p-4",
+        tone === "dark" && "border-primary bg-primary text-primary-foreground",
+        tone === "bad" && "border-bad/30 bg-bad/5",
+        tone === "lime" && "border-lime/70 bg-lime/25",
+        tone === "plain" && "bg-card",
+      )}
+    >
+      <p
+        className={cn(
+          "flex items-center gap-1 text-sm",
+          tone === "dark" ? "text-primary-foreground/80" : "text-muted-foreground",
+        )}
+      >
+        {tone === "bad" && <AlertTriangle className="size-3.5 text-bad" />}
+        {label}
+      </p>
+      <div className="mt-1 text-xl font-bold">{children}</div>
+    </div>
+  );
+}
+
+function DueDialog({ p, onClose }: { p: Payable; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [date, setDate] = useState(p.due_date);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const save = useMutation({
+    mutationFn: (clear: boolean) =>
+      setSupplierDue(p.reservation_id, clear ? null : date, reason.trim()),
+    onSuccess: () => {
+      toast.success("اتحفظ ميعاد الدفع");
+      void qc.invalidateQueries({ queryKey: fdKeys.all });
+      onClose();
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : "تعذر الحفظ"),
+  });
+  return (
+    <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogTitle>ميعاد الدفع — {p.ref}</DialogTitle>
+        <DialogDescription>
+          {p.supplier_name}: الميعاد العادي قبل الوصول بـ {p.terms_days} يوم. حدد ميعاد مخصوص للحجز
+          ده لو الفندق طلب غير كده.
+        </DialogDescription>
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setError("");
+            save.mutate(false);
+          }}
+        >
+          <TextField
+            label="آخر ميعاد للدفع"
+            type="date"
+            dir="ltr"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            required
+          />
+          <TextField
+            label="السبب (اختياري)"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            maxLength={300}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={save.isPending || !date}>
+              حفظ الميعاد
+            </Button>
+            {p.due_fixed && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={save.isPending}
+                onClick={() => save.mutate(true)}
+              >
+                رجّع الميعاد العادي
+              </Button>
+            )}
+            <Button type="button" variant="ghost" onClick={onClose}>
+              إلغاء
+            </Button>
+          </div>
+          <FormError message={error} />
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

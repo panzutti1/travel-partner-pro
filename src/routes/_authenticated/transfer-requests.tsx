@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -70,14 +70,17 @@ import {
   purposeLabel,
 } from "@/features/transfer-requests/model";
 
-type SearchParams = { tab?: RequestScope };
+/** `pay` = a booking ref from «مستحقات الدفع»: opens a new supplier-deposit request for it. */
+type SearchParams = { tab?: RequestScope; pay?: string };
 const ALL_SCOPES: RequestScope[] = ["mine", "approval", "urgent", "refunds", "all"];
 
 export const Route = createFileRoute("/_authenticated/transfer-requests")({
-  validateSearch: (s: Record<string, unknown>): SearchParams =>
-    typeof s["tab"] === "string" && (ALL_SCOPES as string[]).includes(s["tab"])
+  validateSearch: (s: Record<string, unknown>): SearchParams => ({
+    ...(typeof s["tab"] === "string" && (ALL_SCOPES as string[]).includes(s["tab"])
       ? { tab: s["tab"] as RequestScope }
-      : {},
+      : {}),
+    ...(typeof s["pay"] === "string" && /^[\w-]{1,40}$/.test(s["pay"]) ? { pay: s["pay"] } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "طلبات التحويل — Valley X" },
@@ -216,7 +219,15 @@ function TransferRequestsPage() {
         </ul>
       )}
 
-      {creating && <NewRequestDialog onClose={() => setCreating(false)} />}
+      {(creating || params.pay) && (
+        <NewRequestDialog
+          payFor={params.pay}
+          onClose={() => {
+            setCreating(false);
+            if (params.pay) void navigate({ search: params.tab ? { tab: params.tab } : {} });
+          }}
+        />
+      )}
     </>
   );
 }
@@ -861,17 +872,23 @@ function RefundDialog({
 }
 
 // ------------------------------------------------------------------ new request
-function NewRequestDialog({ onClose }: { onClose: () => void }) {
+function NewRequestDialog({
+  onClose,
+  payFor,
+}: {
+  onClose: () => void;
+  payFor?: string | undefined;
+}) {
   const qc = useQueryClient();
   const navigate = Route.useNavigate();
   const sources = useQuery(sourcesQuery);
   const currencies = useQuery(currenciesListQuery);
-  const [purpose, setPurpose] = useState<Purpose>("other");
+  const [purpose, setPurpose] = useState<Purpose>(payFor ? "supplier_deposit" : "other");
   const [category, setCategory] = useState<Category | "">("");
   const [department, setDepartment] = useState("");
   const [customer, setCustomer] = useState<PickedCustomer | null>(null);
   const [booking, setBooking] = useState<DepositBooking | null>(null);
-  const [bookingSearch, setBookingSearch] = useState("");
+  const [bookingSearch, setBookingSearch] = useState(payFor ?? "");
   const [currency, setCurrency] = useState("EGP");
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
@@ -886,6 +903,19 @@ function NewRequestDialog({ onClose }: { onClose: () => void }) {
     ...depositBookingsQuery(bq),
     enabled: purpose === "supplier_deposit",
   });
+  // opened from «مستحقات الدفع»: pick that booking and suggest what is still owed
+  const [prefilled, setPrefilled] = useState(false);
+  useEffect(() => {
+    if (!payFor || prefilled || !bookings.data) return;
+    const hit = bookings.data.find((x) => x.ref === payFor);
+    if (hit) {
+      setBooking(hit);
+      setPayeeName((v) => v || hit.supplier_name);
+      if (hit.remaining > 0) setAmount(String(hit.remaining));
+      setDescription((v) => v || `جدية حجز ${hit.ref} — ${hit.title}`);
+    }
+    setPrefilled(true);
+  }, [payFor, prefilled, bookings.data]);
   const balance = useQuery({
     ...customerAccountsQuery("", customer?.id ?? null),
     enabled: purpose === "customer_withdrawal" && !!customer,

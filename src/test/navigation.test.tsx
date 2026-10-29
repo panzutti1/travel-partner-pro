@@ -48,16 +48,31 @@ describe("sidebar grouped by department", () => {
     expect(nav.queryByText("حجز فنادق")).toBeNull();
   });
 
-  it("shows hotel booking to the booking team and the refunds link to finance", async () => {
+  it("shows hotel booking to the booking team, not the finance collections", async () => {
     const team = await renderShell("/hotel-bookings", ["workspace.view", "hotel_bookings.manage"]);
     expect(team.getByText("حجز فنادق").closest("a")?.getAttribute("aria-current")).toBe("page");
-    expect(team.queryByText("تحصيل ومردودات الفنادق")).toBeNull();
+    expect(team.queryByText("تحصيل الحجوزات")).toBeNull();
+    expect(team.queryByText("مستحقات الدفع")).toBeNull();
   });
 
-  it("shows finance the hotel collections and refunds link", async () => {
-    const fin = await renderShell("/workspace", ["workspace.view", "receipts.create"]);
-    expect(fin.getByText("تحصيل ومردودات الفنادق")).toBeTruthy();
-    expect(fin.queryByText("تأكيد التحويلات")).toBeNull();
+  it("finance menu: desk, collections, payables — and no links into the booking screens", async () => {
+    const fin = await renderShell("/payables", [
+      "workspace.view",
+      "receipts.create",
+      "finance.view",
+      "transfer_requests.execute",
+    ]);
+    expect(fin.getByText("لوحة الحسابات")).toBeTruthy();
+    expect(fin.getByText("تحصيل الحجوزات")).toBeTruthy();
+    expect(fin.getByText("مستحقات الدفع").closest("a")?.getAttribute("aria-current")).toBe("page");
+    expect(fin.queryByText("تحصيل ومردودات الفنادق")).toBeNull();
+    expect(fin.queryByText("تحصيل الحجوزات الأخرى")).toBeNull();
+    expect(fin.queryByText("حجز فنادق")).toBeNull();
+    cleanup();
+    const cashier = await renderShell("/workspace", ["workspace.view", "receipts.create"]);
+    expect(cashier.getByText("تحصيل الحجوزات")).toBeTruthy();
+    expect(cashier.queryByText("تأكيد التحويلات")).toBeNull();
+    expect(cashier.queryByText("لوحة الحسابات")).toBeNull();
   });
 
   it("shows other bookings and customer balances to the booking team, service suppliers to contracting", async () => {
@@ -74,7 +89,7 @@ describe("sidebar grouped by department", () => {
     cleanup();
     const fin = await renderShell("/workspace", ["workspace.view", "receipts.create"]);
     expect(fin.getByText("أرصدة العملاء والائتمان")).toBeTruthy();
-    expect(fin.getByText("تحصيل الحجوزات الأخرى")).toBeTruthy();
+    expect(fin.getByText("تحصيل الحجوزات")).toBeTruthy();
   });
 
   it("every employee can open transfer requests; finance and the GM see «طلب تحويل عاجل»", async () => {

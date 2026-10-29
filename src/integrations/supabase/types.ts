@@ -2183,6 +2183,7 @@ export type Database = {
           sent_to_hotel_by: string | null
           stage: string
           stay_id: string | null
+          supplier_due_date: string | null
           updated_at: string
           updated_by: string | null
         }
@@ -2205,6 +2206,7 @@ export type Database = {
           sent_to_hotel_by?: string | null
           stage?: string
           stay_id?: string | null
+          supplier_due_date?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -2227,6 +2229,7 @@ export type Database = {
           sent_to_hotel_by?: string | null
           stage?: string
           stay_id?: string | null
+          supplier_due_date?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -2825,6 +2828,7 @@ export type Database = {
           name: string
           name_key: string | null
           notes: string
+          payment_due_days: number
           payment_mode: string
           payment_terms_days: number
           status: string
@@ -2850,6 +2854,7 @@ export type Database = {
           name: string
           name_key?: string | null
           notes?: string
+          payment_due_days?: number
           payment_mode?: string
           payment_terms_days?: number
           status?: string
@@ -2875,6 +2880,7 @@ export type Database = {
           name?: string
           name_key?: string | null
           notes?: string
+          payment_due_days?: number
           payment_mode?: string
           payment_terms_days?: number
           status?: string
@@ -5827,6 +5833,10 @@ export type Database = {
           verified_paid: number
         }[]
       }
+      booking_set_supplier_due: {
+        Args: { _date: string; _reason?: string; _reservation: string }
+        Returns: undefined
+      }
       cancel_booking: {
         Args: {
           _client_penalty?: number
@@ -6956,6 +6966,34 @@ export type Database = {
       submit_booking: { Args: { _id: string }; Returns: undefined }
       submit_expense: { Args: { p: Json }; Returns: string }
       submit_rate: { Args: { _id: string }; Returns: undefined }
+      supplier_payables: {
+        Args: never
+        Returns: {
+          cost: number
+          currency: string
+          customer_name: string
+          due_date: string
+          due_fixed: boolean
+          is_demo: boolean
+          kind: string
+          paid: number
+          ref: string
+          remaining: number
+          requested: number
+          reservation_id: string
+          stage: string
+          start_date: string
+          supplier_id: string
+          supplier_name: string
+          supplier_phone: string
+          terms_days: number
+          title: string
+        }[]
+      }
+      supplier_set_payment_days: {
+        Args: { _days: number; _party: string }
+        Returns: undefined
+      }
       transfer_checks: {
         Args: { _q?: string; _status?: string }
         Returns: {

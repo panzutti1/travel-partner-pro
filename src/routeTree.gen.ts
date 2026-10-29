@@ -33,12 +33,15 @@ import { Route as AuthenticatedAuditRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedBalancesRouteImport } from './routes/_authenticated/balances'
 import { Route as AuthenticatedCashAccountsRouteImport } from './routes/_authenticated/cash-accounts'
 import { Route as AuthenticatedCashBalancesRouteImport } from './routes/_authenticated/cash-balances'
+import { Route as AuthenticatedCollectionsRouteImport } from './routes/_authenticated/collections'
 import { Route as AuthenticatedCustomerAccountsRouteImport } from './routes/_authenticated/customer-accounts'
+import { Route as AuthenticatedFinanceDeskRouteImport } from './routes/_authenticated/finance-desk'
 import { Route as AuthenticatedHotelRouteImport } from './routes/_authenticated/hotel'
 import { Route as AuthenticatedHotelBookingsRouteImport } from './routes/_authenticated/hotel-bookings'
 import { Route as AuthenticatedHotelSearchRouteImport } from './routes/_authenticated/hotel-search'
 import { Route as AuthenticatedKpisRouteImport } from './routes/_authenticated/kpis'
 import { Route as AuthenticatedPartiesRouteImport } from './routes/_authenticated/parties'
+import { Route as AuthenticatedPayablesRouteImport } from './routes/_authenticated/payables'
 import { Route as AuthenticatedPricingRequestsRouteImport } from './routes/_authenticated/pricing-requests'
 import { Route as AuthenticatedRatesRouteImport } from './routes/_authenticated/rates'
 import { Route as AuthenticatedReferenceDataRouteImport } from './routes/_authenticated/reference-data'
@@ -184,10 +187,22 @@ const AuthenticatedCashBalancesRoute =
     path: '/cash-balances',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCollectionsRoute =
+  AuthenticatedCollectionsRouteImport.update({
+    id: '/collections',
+    path: '/collections',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCustomerAccountsRoute =
   AuthenticatedCustomerAccountsRouteImport.update({
     id: '/customer-accounts',
     path: '/customer-accounts',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedFinanceDeskRoute =
+  AuthenticatedFinanceDeskRouteImport.update({
+    id: '/finance-desk',
+    path: '/finance-desk',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedHotelRoute = AuthenticatedHotelRouteImport.update({
@@ -215,6 +230,11 @@ const AuthenticatedKpisRoute = AuthenticatedKpisRouteImport.update({
 const AuthenticatedPartiesRoute = AuthenticatedPartiesRouteImport.update({
   id: '/parties',
   path: '/parties',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPayablesRoute = AuthenticatedPayablesRouteImport.update({
+  id: '/payables',
+  path: '/payables',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedPricingRequestsRoute =
@@ -365,12 +385,15 @@ export interface FileRoutesByFullPath {
   '/balances': typeof AuthenticatedBalancesRoute
   '/cash-accounts': typeof AuthenticatedCashAccountsRoute
   '/cash-balances': typeof AuthenticatedCashBalancesRoute
+  '/collections': typeof AuthenticatedCollectionsRoute
   '/customer-accounts': typeof AuthenticatedCustomerAccountsRoute
+  '/finance-desk': typeof AuthenticatedFinanceDeskRoute
   '/hotel': typeof AuthenticatedHotelRoute
   '/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/hotel-search': typeof AuthenticatedHotelSearchRoute
   '/kpis': typeof AuthenticatedKpisRoute
   '/parties': typeof AuthenticatedPartiesRoute
+  '/payables': typeof AuthenticatedPayablesRoute
   '/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/rates': typeof AuthenticatedRatesRoute
   '/reference-data': typeof AuthenticatedReferenceDataRoute
@@ -418,12 +441,15 @@ export interface FileRoutesByTo {
   '/balances': typeof AuthenticatedBalancesRoute
   '/cash-accounts': typeof AuthenticatedCashAccountsRoute
   '/cash-balances': typeof AuthenticatedCashBalancesRoute
+  '/collections': typeof AuthenticatedCollectionsRoute
   '/customer-accounts': typeof AuthenticatedCustomerAccountsRoute
+  '/finance-desk': typeof AuthenticatedFinanceDeskRoute
   '/hotel': typeof AuthenticatedHotelRoute
   '/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/hotel-search': typeof AuthenticatedHotelSearchRoute
   '/kpis': typeof AuthenticatedKpisRoute
   '/parties': typeof AuthenticatedPartiesRoute
+  '/payables': typeof AuthenticatedPayablesRoute
   '/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/rates': typeof AuthenticatedRatesRoute
   '/reference-data': typeof AuthenticatedReferenceDataRoute
@@ -474,12 +500,15 @@ export interface FileRoutesById {
   '/_authenticated/balances': typeof AuthenticatedBalancesRoute
   '/_authenticated/cash-accounts': typeof AuthenticatedCashAccountsRoute
   '/_authenticated/cash-balances': typeof AuthenticatedCashBalancesRoute
+  '/_authenticated/collections': typeof AuthenticatedCollectionsRoute
   '/_authenticated/customer-accounts': typeof AuthenticatedCustomerAccountsRoute
+  '/_authenticated/finance-desk': typeof AuthenticatedFinanceDeskRoute
   '/_authenticated/hotel': typeof AuthenticatedHotelRoute
   '/_authenticated/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/_authenticated/hotel-search': typeof AuthenticatedHotelSearchRoute
   '/_authenticated/kpis': typeof AuthenticatedKpisRoute
   '/_authenticated/parties': typeof AuthenticatedPartiesRoute
+  '/_authenticated/payables': typeof AuthenticatedPayablesRoute
   '/_authenticated/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/_authenticated/rates': typeof AuthenticatedRatesRoute
   '/_authenticated/reference-data': typeof AuthenticatedReferenceDataRoute
@@ -529,12 +558,15 @@ export interface FileRouteTypes {
     | '/balances'
     | '/cash-accounts'
     | '/cash-balances'
+    | '/collections'
     | '/customer-accounts'
+    | '/finance-desk'
     | '/hotel'
     | '/hotel-bookings'
     | '/hotel-search'
     | '/kpis'
     | '/parties'
+    | '/payables'
     | '/pricing-requests'
     | '/rates'
     | '/reference-data'
@@ -582,12 +614,15 @@ export interface FileRouteTypes {
     | '/balances'
     | '/cash-accounts'
     | '/cash-balances'
+    | '/collections'
     | '/customer-accounts'
+    | '/finance-desk'
     | '/hotel'
     | '/hotel-bookings'
     | '/hotel-search'
     | '/kpis'
     | '/parties'
+    | '/payables'
     | '/pricing-requests'
     | '/rates'
     | '/reference-data'
@@ -637,12 +672,15 @@ export interface FileRouteTypes {
     | '/_authenticated/balances'
     | '/_authenticated/cash-accounts'
     | '/_authenticated/cash-balances'
+    | '/_authenticated/collections'
     | '/_authenticated/customer-accounts'
+    | '/_authenticated/finance-desk'
     | '/_authenticated/hotel'
     | '/_authenticated/hotel-bookings'
     | '/_authenticated/hotel-search'
     | '/_authenticated/kpis'
     | '/_authenticated/parties'
+    | '/_authenticated/payables'
     | '/_authenticated/pricing-requests'
     | '/_authenticated/rates'
     | '/_authenticated/reference-data'
@@ -847,11 +885,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCashBalancesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/collections': {
+      id: '/_authenticated/collections'
+      path: '/collections'
+      fullPath: '/collections'
+      preLoaderRoute: typeof AuthenticatedCollectionsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/customer-accounts': {
       id: '/_authenticated/customer-accounts'
       path: '/customer-accounts'
       fullPath: '/customer-accounts'
       preLoaderRoute: typeof AuthenticatedCustomerAccountsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/finance-desk': {
+      id: '/_authenticated/finance-desk'
+      path: '/finance-desk'
+      fullPath: '/finance-desk'
+      preLoaderRoute: typeof AuthenticatedFinanceDeskRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/hotel': {
@@ -887,6 +939,13 @@ declare module '@tanstack/react-router' {
       path: '/parties'
       fullPath: '/parties'
       preLoaderRoute: typeof AuthenticatedPartiesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/payables': {
+      id: '/_authenticated/payables'
+      path: '/payables'
+      fullPath: '/payables'
+      preLoaderRoute: typeof AuthenticatedPayablesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/pricing-requests': {
@@ -1060,12 +1119,15 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBalancesRoute: typeof AuthenticatedBalancesRoute
   AuthenticatedCashAccountsRoute: typeof AuthenticatedCashAccountsRoute
   AuthenticatedCashBalancesRoute: typeof AuthenticatedCashBalancesRoute
+  AuthenticatedCollectionsRoute: typeof AuthenticatedCollectionsRoute
   AuthenticatedCustomerAccountsRoute: typeof AuthenticatedCustomerAccountsRoute
+  AuthenticatedFinanceDeskRoute: typeof AuthenticatedFinanceDeskRoute
   AuthenticatedHotelRoute: typeof AuthenticatedHotelRoute
   AuthenticatedHotelBookingsRoute: typeof AuthenticatedHotelBookingsRoute
   AuthenticatedHotelSearchRoute: typeof AuthenticatedHotelSearchRoute
   AuthenticatedKpisRoute: typeof AuthenticatedKpisRoute
   AuthenticatedPartiesRoute: typeof AuthenticatedPartiesRoute
+  AuthenticatedPayablesRoute: typeof AuthenticatedPayablesRoute
   AuthenticatedPricingRequestsRoute: typeof AuthenticatedPricingRequestsRoute
   AuthenticatedRatesRoute: typeof AuthenticatedRatesRoute
   AuthenticatedReferenceDataRoute: typeof AuthenticatedReferenceDataRoute
@@ -1087,12 +1149,15 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBalancesRoute: AuthenticatedBalancesRoute,
   AuthenticatedCashAccountsRoute: AuthenticatedCashAccountsRoute,
   AuthenticatedCashBalancesRoute: AuthenticatedCashBalancesRoute,
+  AuthenticatedCollectionsRoute: AuthenticatedCollectionsRoute,
   AuthenticatedCustomerAccountsRoute: AuthenticatedCustomerAccountsRoute,
+  AuthenticatedFinanceDeskRoute: AuthenticatedFinanceDeskRoute,
   AuthenticatedHotelRoute: AuthenticatedHotelRoute,
   AuthenticatedHotelBookingsRoute: AuthenticatedHotelBookingsRoute,
   AuthenticatedHotelSearchRoute: AuthenticatedHotelSearchRoute,
   AuthenticatedKpisRoute: AuthenticatedKpisRoute,
   AuthenticatedPartiesRoute: AuthenticatedPartiesRoute,
+  AuthenticatedPayablesRoute: AuthenticatedPayablesRoute,
   AuthenticatedPricingRequestsRoute: AuthenticatedPricingRequestsRoute,
   AuthenticatedRatesRoute: AuthenticatedRatesRoute,
   AuthenticatedReferenceDataRoute: AuthenticatedReferenceDataRoute,

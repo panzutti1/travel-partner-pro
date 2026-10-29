@@ -1,6 +1,15 @@
 // English for the interface, keyed by the Arabic text it replaces. Missing keys fall back to Arabic.
 // Keep keys byte-identical to the Arabic used in the code (PageHeader titles, nav labels, dashboard labels).
 export const EN: Record<string, string> = {
+  "مستحقات الدفع": "Supplier payables",
+  "المستحق للفنادق والموردين على كل حجز اتبعت لهم ولسه ما اتدفعش بالكامل. ميعاد الدفع = يوم الوصول ناقص مدة الدفع للمورد (من ملف الفندق أو المورد)، والحسابات تقدر تحدد ميعاد مخصوص لأي حجز.":
+    "What we owe each hotel and supplier on every booking already sent to them and not fully paid. Due date = arrival day minus the supplier's payment days (set on the hotel or supplier), and finance can set a specific date for any booking.",
+  "تحصيل الحجوزات": "Collections",
+  "كل حجز اتبعت للفندق أو المورد ولسه فيه فلوس على العميل — الفنادق والخدمات مع بعض. «متأخر» يعني العميل وصل أو الخدمة بدأت ولسه ما دفعش. افتح الحجز لتسجيل الدفعة أو رد الزيادة.":
+    "Every booking sent to the hotel or supplier where the customer still owes money — hotels and services together. «Late» means the guest has arrived or the service has started and it is still unpaid. Open the booking to record a payment or return an overpayment.",
+  "لوحة الحسابات": "Finance desk",
+  "كل اللي مستني الحسابات النهارده في مكان واحد: تحصيل، تحويلات تتأكد، مدفوعات للموردين، وأرصدة الخزائن. اضغط على أي كارت يفتح الشاشة بتاعته.":
+    "Everything waiting for finance today in one place: collections, transfers to verify, supplier payments and cash balances. Click any card to open its screen.",
   "أرصدة العملاء والائتمان": "Customer balances & credit",
   "عميل كاش يدفع قبل الإرسال. عميل كريديت يشحن رصيدًا بتحويل (يُحتسب بعد تأكيد الحسابات)، والحجز يُخصم من رصيده ثم من حده الائتماني تلقائيًا؛ ما فوق الحد ينتظر موافقة الحسابات. العميل المورد: مستحقاته عندنا تتحول لرصيد بالمقاصة.":
     "Cash customers pay before the booking is sent. Credit customers top up by transfer (counted once finance confirms it); bookings are deducted from their balance, then from their credit limit, automatically — anything above the limit waits for finance approval. Customers who are also suppliers: what we owe them becomes balance through netting.",

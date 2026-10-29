@@ -53,7 +53,7 @@
 - Write only through `public.hotel_booking_*` RPCs (`book` — `create` is revoked, `set_rooms`, `record_payment`, `send_to_hotel`, `hotel_confirm`, `check_in`, `cancel`, `refund`). Permission `hotel_bookings.manage` (sales, operations, admin); payments also `receipts.create`; refunds finance only.
 - Going to the hotel needs a payment > 0 and a receiver name for every room (`reservation_stay_rooms.guest_names`), except a group (more than 10 rooms, `ops_private.hb_is_group`), which may go first; check-in always needs every name. Room changes keep the agreed per-room price; a new room type is priced at today's sell/cost. After check-in `res_require_modify` blocks every edit.
 - The agent may type the price agreed with the customer (`_sell_total`, whole stay): ≥ the minimum sell total (sum of rooms' `min_total`) and ≥ cost, above list allowed; it is spread over the room lines (`ops_private.hb_apply_total`).
-- Hotel cover photos live in the public `hotel-photos` bucket (`accommodations.cover_path`), uploaded from the hotel page by `hotels.manage`.
+- Hotel cover photos live in the public `hotel-photos` bucket (`accommodations.cover_path`), uploaded from the hotel page by `hotels.manage`. Demo hotels use bundled illustrations: `cover_path = 'static:demo/hotels/<place>.svg'` (files in `public/demo/hotels`, resolved by `coverUrl`).
 
 ## Rooming list (شيت المستلمين)
 - Rooms keep `guest_names`, `guest_phones`, `guest_notes` (arrays by room index; trigger `hb_rooms_trim` keeps phones/notes ≤ qty). `hotel_booking_detail` returns them and `is_group`.

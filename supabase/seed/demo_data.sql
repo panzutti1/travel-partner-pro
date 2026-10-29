@@ -272,6 +272,11 @@ ALTER TABLE public.reservations ENABLE TRIGGER md_stamp;
 ALTER TABLE public.parties DISABLE TRIGGER md_stamp;
 UPDATE public.parties SET created_at = now() - make_interval(days => (abs(hashtext(id::text)) % 170)) WHERE is_demo AND is_supplier;
 ALTER TABLE public.parties ENABLE TRIGGER md_stamp;
+-- bundled cover pictures for the demo hotels (public/demo/hotels)
+UPDATE public.accommodations a SET cover_path = 'static:demo/hotels/' || v.f
+FROM (VALUES ('Steigenberger Aldau Demo','hurghada.svg'),('Rixos Seagate Demo','sharm.svg'),('Siva Port Ghalib Demo','marsa-alam.svg'),
+ ('Jaz Little Venice Demo','ain-sokhna.svg'),('Tolip El Galala Demo','galala.svg'),('Marriott Mena House Demo','giza.svg')) v(n,f)
+WHERE a.name = v.n AND a.is_demo AND a.cover_path = '';
 ALTER TABLE public.accommodations DISABLE TRIGGER md_stamp;
 UPDATE public.accommodations SET created_at = now() - make_interval(days => (abs(hashtext(id::text)) % 170)) WHERE is_demo;
 ALTER TABLE public.accommodations ENABLE TRIGGER md_stamp;

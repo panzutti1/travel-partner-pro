@@ -45,9 +45,10 @@ export const roomTypesOf = (h: CatalogHotel) =>
   (h.room_types ?? []) as unknown as CatalogRoomType[];
 export const offersOf = (h: CatalogHotel) => (h.offers ?? []) as unknown as CatalogOffer[];
 
-/** Public URL of a hotel cover (bucket hotel-photos is public). */
+/** Public URL of a hotel cover (bucket hotel-photos is public); `static:demo/…` = bundled demo picture. */
 export function coverUrl(path: string | null | undefined): string | null {
   if (!path) return null;
+  if (path.startsWith("static:")) return `/${path.slice(7)}`;
   return supabase.storage.from("hotel-photos").getPublicUrl(path).data.publicUrl;
 }
 

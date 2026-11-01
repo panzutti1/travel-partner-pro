@@ -12,12 +12,11 @@ import {
   Phone,
   Plus,
   Search,
-  Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loading, NativeSelect } from "@/components/app/ui";
+import { Loading } from "@/components/app/ui";
 import { useDebounced } from "@/features/master-data/components";
 import { destinationsQuery, governoratesQuery } from "@/features/master-data/api";
 import { formatMoney, todayIso } from "@/features/operations/model";
@@ -68,13 +67,14 @@ export function TransportBooking({
   onChange: (l: ServiceLine) => void;
 }) {
   const d: D = line.details;
-  const seats = line.pax ?? pax.map((p) => p.key);
-  const update = (patch: { details?: D; supplierId?: string; date?: string; pax?: number[] }) => {
+  const seats = line.seatNames ?? pax.map((p) => p.name);
+  const update = (patch: { details?: D; supplierId?: string; date?: string; seats?: string[] }) => {
     const next: ServiceLine = {
       ...line,
       ...(patch.supplierId !== undefined ? { supplierId: patch.supplierId } : {}),
       ...(patch.date !== undefined ? { date: patch.date } : {}),
-      pax: patch.pax ?? seats,
+      pax: null,
+      seatNames: patch.seats ?? seats,
       details: { ...d, ...(patch.details ?? {}) },
     };
     const t = transportTotals(next);
@@ -131,10 +131,14 @@ export function TransportBooking({
   // ------------------------------------------------ 3. seats
   const t = transportTotals(line);
   const setSeatCount = (n: number) => {
-    const k = Math.max(1, Math.min(pax.length, n));
+    const k = Math.max(1, Math.min(99, n));
     const next = seats.slice(0, k);
-    for (const p of pax) if (next.length < k && !next.includes(p.key)) next.push(p.key);
-    update({ pax: next, details: { seats: String(next.length) } });
+    // a new seat takes the next passenger not seated yet, else stays blank for any name
+    while (next.length < k) {
+      const free = pax.find((p) => p.name.trim() && !next.includes(p.name));
+      next.push(free?.name ?? "");
+    }
+    update({ seats: next, details: { seats: String(next.length) } });
   };
   const round = d["trip"] === "round";
 
@@ -339,7 +343,7 @@ export function TransportBooking({
                     variant="outline"
                     className="size-9"
                     aria-label="كرسي زيادة"
-                    disabled={seats.length >= pax.length}
+                    disabled={seats.length >= 99}
                     onClick={() => setSeatCount(seats.length + 1)}
                   >
                     <Plus className="size-4" />
@@ -385,48 +389,41 @@ export function TransportBooking({
                 )}
               </div>
             </div>
-            {pax.length > seats.length && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                <Users className="me-1 inline size-3.5" />
-                عندك {pax.length} مسافرين؛ الكراسي على قد المسافرين اللي اخترتهم تحت.
-              </p>
-            )}
           </Step>
 
-          <Step
-            n={5}
-            title="الكراسي بأسماء مين"
-            done={seats.length > 0 && new Set(seats).size === seats.length}
-          >
+          <Step n={5} title="الكراسي بأسماء مين" done={seats.every((n) => n.trim() !== "")}>
+            <datalist id={`seat-names-${line.key}`}>
+              {pax
+                .filter((p) => p.name.trim())
+                .map((p) => (
+                  <option key={p.key} value={p.name.trim()} />
+                ))}
+            </datalist>
             <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {seats.map((k, i) => {
-                const dup = seats.indexOf(k) !== i;
-                return (
-                  <li key={i} className="flex items-center gap-2">
-                    <span className="grid size-8 shrink-0 place-items-center rounded-md bg-amber-500/14 text-xs font-bold text-amber-800 tabular-nums dark:text-amber-200">
-                      {i + 1}
-                    </span>
-                    <NativeSelect
-                      aria-label={`كرسي ${i + 1}`}
-                      className={cn("h-9", dup && "border-bad")}
-                      value={String(k)}
-                      onChange={(e) => {
-                        const next = [...seats];
-                        next[i] = Number(e.target.value);
-                        update({ pax: next });
-                      }}
-                    >
-                      {pax.map((p, j) => (
-                        <option key={p.key} value={p.key}>
-                          {p.name.trim() || `مسافر ${j + 1}`}
-                          {p.type === "child" ? ` (طفل ${p.age})` : ""}
-                        </option>
-                      ))}
-                    </NativeSelect>
-                  </li>
-                );
-              })}
+              {seats.map((name, i) => (
+                <li key={i} className="flex items-center gap-2">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-md bg-amber-500/14 text-xs font-bold text-amber-800 tabular-nums dark:text-amber-200">
+                    {i + 1}
+                  </span>
+                  <Input
+                    aria-label={`اسم كرسي ${i + 1}`}
+                    list={`seat-names-${line.key}`}
+                    maxLength={120}
+                    placeholder="اسم الراكب"
+                    className="h-9"
+                    value={name}
+                    onChange={(e) => {
+                      const next = [...seats];
+                      next[i] = e.target.value;
+                      update({ seats: next });
+                    }}
+                  />
+                </li>
+              ))}
             </ol>
+            <p className="mt-1 text-xs text-muted-foreground">
+              اكتب أي اسم — مش لازم يكون من المسافرين أو العميل.
+            </p>
           </Step>
 
           <Step n={6} title="مكان وميعاد التحرك" done={Boolean(d["go_place"] && d["go_time"])}>

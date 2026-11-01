@@ -84,8 +84,12 @@ export function ServiceLineCard({
               sell: "",
               // outside transport: one seat per passenger to start with
               ...(v === "manual" && line.kind === "transport"
-                ? { pax: pax.map((p) => p.key), details: { trip: "one_way" } }
-                : { pax: null, details: {} }),
+                ? {
+                    pax: null,
+                    seatNames: pax.map((p) => p.name),
+                    details: { trip: "one_way" },
+                  }
+                : { pax: null, seatNames: undefined, details: {} }),
             })
           }
         />

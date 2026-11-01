@@ -71,6 +71,8 @@ export type ServiceLine = {
   details: Record<string, string>;
   /** passenger keys on this service; null = everybody */
   pax: number[] | null;
+  /** outside transport: one name per seat (free text; seats needn't be the booking's passengers) */
+  seatNames?: string[] | undefined;
   /** offer unit price (per person or per booking) for totals */
   offer: {
     sell: number;
@@ -170,7 +172,7 @@ const num = (s: string) => {
 /** Outside transport: totals from the seat prices (agreed seat price, or the company's price). */
 export function transportTotals(l: ServiceLine) {
   const d = l.details;
-  const seats = l.pax?.length ?? Number(d["seats"] ?? 0);
+  const seats = l.seatNames?.length ?? l.pax?.length ?? Number(d["seats"] ?? 0);
   const unitCost = num(d["seat_cost"] ?? "") ?? num(d["seat_price"] ?? "");
   const unitSell = num(d["seat_sell"] ?? "");
   const costN = unitCost !== null && seats > 0 ? Math.round(unitCost * seats * 100) / 100 : null;
@@ -290,6 +292,8 @@ export function firstProblem(
         if (num(d["seat_cost"] ?? "") === null && num(d["seat_price"] ?? "") === null)
           return "اكتب سعر الكرسي";
         if (num(d["seat_sell"] ?? "") === null) return "اكتب سعر بيع الكرسي";
+        if (l.seatNames && l.seatNames.length === 0) return "اختار عدد الكراسي";
+        if (l.seatNames?.some((n) => n.trim().length < 2)) return "اكتب اسم كل كرسي";
       }
       if (l.source === "manual") {
         if (!l.supplierId) return `اختار الشركة المقدمة لـ${t}`;
@@ -383,7 +387,17 @@ export function buildPayload(args: {
           cost: num(l.cost),
           sell: num(l.sell),
           details: clean,
-          passengers: idx(l.pax),
+          ...(l.seatNames
+            ? {
+                seat_names: l.seatNames.map((n) => n.trim()),
+                // passengers sitting on a seat (by name), so they stay linked to this booking
+                passengers: idx(
+                  args.pax
+                    .filter((p) => l.seatNames!.some((n) => n.trim() && n.trim() === p.name.trim()))
+                    .map((p) => p.key),
+                ),
+              }
+            : { passengers: idx(l.pax) }),
         };
   });
   const c = args.customer;

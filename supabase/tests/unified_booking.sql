@@ -135,6 +135,16 @@ BEGIN
 
   PERFORM pg_temp.ok('16 phone lookup finds the customer',
     (SELECT bool_or(c->>'name' = 'UB سارة حسن') FROM jsonb_array_elements(public.customer_by_phone('01001112233')) c));
+
+  res := public.unified_booking_create(jsonb_build_object('idem_key', gen_random_uuid(), 'currency', 'EGP',
+    'customer_id', (current_setting('t.res')::jsonb)->>'customer_id',
+    'passengers', jsonb_build_array(jsonb_build_object('name', 'UB سارة حسن', 'phone', '01001112233', 'type', 'adult')),
+    'lines', jsonb_build_array(jsonb_build_object('type', 'service', 'kind', 'transport', 'supplier_id', current_setting('t.air'),
+       'title', 'نقل القاهرة ← الغردقة · ذهاب · 3 كرسي', 'service_date', t + 3, 'currency', 'EGP', 'cost', 900, 'sell', 1200,
+       'seat_names', '["UB سارة حسن", "أحمد سمير", "سلمى"]'::jsonb, 'passengers', '[0]'::jsonb))));
+  PERFORM pg_temp.ok('17 transport seats carry their own names and count (not only the passengers)',
+    (SELECT x->>'persons' = '3' AND x->'guest_names' = '["UB سارة حسن", "أحمد سمير", "سلمى"]'::jsonb
+       FROM pg_temp.q(format('SELECT persons, guest_names FROM public.reservation_extras WHERE reservation_id = %L', res->'bookings'->0->>'id')) x));
 END $$;
 
 DO $$ BEGIN RAISE EXCEPTION 'RESULTS:%', current_setting('t.r'); END $$;

@@ -157,9 +157,31 @@ describe("new booking: outside transport", () => {
       seat_price: "900",
       seat_sell: "1100",
     },
-    pax: [1, 2, 3],
+    pax: null,
+    seatNames: ["سارة", "كريم", "منى"],
     offer: null,
     ...p,
+  });
+
+  it("seats are free names, more than the passengers", () => {
+    const pax = [newPax({ key: 1, name: "سارة", phone: "01001112233" })];
+    const p = buildPayload({
+      key: "k",
+      currency: "EGP",
+      notes: "",
+      customer: { mode: "existing", id: "c1", name: "سارة", phone: "01001112233" },
+      pax,
+      lines: [
+        {
+          ...bus({ seatNames: ["سارة", "أحمد سمير", "سلمى", "يوسف"] }),
+          cost: "3600",
+          sell: "4400",
+        },
+      ],
+    }) as Record<string, unknown>;
+    const [l] = p["lines"] as Record<string, unknown>[];
+    expect(l).toMatchObject({ seat_names: ["سارة", "أحمد سمير", "سلمى", "يوسف"], passengers: [0] });
+    expect(transportTotals(bus({ seatNames: ["أ", "ب", "ج", "د"] })).sellN).toBe(4400);
   });
 
   it("totals per seat: agreed price wins over the company price, title from the route", () => {
@@ -193,7 +215,9 @@ describe("new booking: outside transport", () => {
     expect(
       firstProblem(customer, pax, [fill(bus({ details: { ...bus().details, return_date: "" } }))]),
     ).toBe("حدد تاريخ العودة");
-    expect(firstProblem(customer, pax, [fill(bus({ pax: [1, 1, 3] }))])).toMatch(/مكرر/);
+    expect(firstProblem(customer, pax, [fill(bus({ seatNames: ["سارة", ""] }))])).toBe(
+      "اكتب اسم كل كرسي",
+    );
     expect(firstProblem(customer, pax, [fill(bus())])).toBeNull();
   });
 });

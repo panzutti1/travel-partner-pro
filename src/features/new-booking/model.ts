@@ -179,10 +179,12 @@ export function transportTotals(l: ServiceLine) {
   const sellN = unitSell !== null && seats > 0 ? Math.round(unitSell * seats * 100) / 100 : null;
   const round = d["trip"] === "round";
   const route = [d["from"], d["to"]].filter((x) => x && x.trim()).join(" ← ");
+  const flight = l.kind === "flight";
   const title = [
-    `نقل ${route}`.trim(),
+    `${flight ? "طيران" : "نقل"} ${route}`.trim(),
     round ? "ذهاب وعودة" : "ذهاب",
-    seats > 0 ? `${seats} كرسي` : "",
+    seats > 0 ? (flight ? `${seats} ${seats === 1 ? "تذكرة" : "تذاكر"}` : `${seats} كرسي`) : "",
+    flight ? (d["airline"] ?? "").trim() : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -283,17 +285,22 @@ export function firstProblem(
       if (l.pax && l.pax.length === 0) return `اختار المسافرين في ${t}`;
       if (l.source === "offer" && !l.offerId) return `اختار عرض ${t} أو «خارجي»`;
       if (l.pax && new Set(l.pax).size !== l.pax.length) return `نفس المسافر مكرر في ${t}`;
-      if (l.source === "manual" && l.kind === "transport") {
+      if (l.source === "manual" && (l.kind === "transport" || l.kind === "flight")) {
         const d = l.details;
-        if (!d["from"]?.trim() || !d["to"]?.trim()) return "اكتب طريق النقل (من / إلى)";
-        if (!l.supplierId) return "اختار شركة النقل";
+        const fl = l.kind === "flight";
+        if (!d["from"]?.trim() || !d["to"]?.trim())
+          return fl ? "اكتب خط الطيران (من / إلى)" : "اكتب طريق النقل (من / إلى)";
+        if (!l.supplierId) return fl ? "اختار شركة الطيران / الحجز" : "اختار شركة النقل";
         if (d["trip"] === "round" && !(d["return_date"] && d["return_date"] >= l.date))
           return "حدد تاريخ العودة";
         if (num(d["seat_cost"] ?? "") === null && num(d["seat_price"] ?? "") === null)
-          return "اكتب سعر الكرسي";
-        if (num(d["seat_sell"] ?? "") === null) return "اكتب سعر بيع الكرسي";
-        if (l.seatNames && l.seatNames.length === 0) return "اختار عدد الكراسي";
-        if (l.seatNames?.some((n) => n.trim().length < 2)) return "اكتب اسم كل كرسي";
+          return fl ? "اكتب سعر التذكرة" : "اكتب سعر الكرسي";
+        if (num(d["seat_sell"] ?? "") === null)
+          return fl ? "اكتب سعر بيع التذكرة" : "اكتب سعر بيع الكرسي";
+        if (l.seatNames && l.seatNames.length === 0)
+          return fl ? "اختار عدد التذاكر" : "اختار عدد الكراسي";
+        if (l.seatNames?.some((n) => n.trim().length < 2))
+          return fl ? "اكتب اسم كل تذكرة زي الباسبور" : "اكتب اسم كل كرسي";
       }
       if (l.source === "manual") {
         if (!l.supplierId) return `اختار الشركة المقدمة لـ${t}`;

@@ -249,3 +249,48 @@ describe("new booking: a company's saved pickup points", () => {
     expect(routeStops([svc({})], "الإسكندرية", "أسوان")).toEqual({ go: [], back: [] });
   });
 });
+
+describe("new booking: outside flight", () => {
+  it("title, totals and checks speak about tickets", () => {
+    const l: ServiceLine = {
+      key: 9,
+      type: "service",
+      kind: "flight",
+      source: "manual",
+      offerId: "",
+      supplierId: "a1",
+      title: "",
+      date: "2026-11-10",
+      currency: "EGP",
+      cost: "",
+      sell: "",
+      details: {
+        from: "القاهرة (CAI)",
+        to: "جدة (JED)",
+        trip: "round",
+        return_date: "2026-11-20",
+        airline: "مصر للطيران",
+        seat_price: "16000",
+        seat_sell: "18500",
+      },
+      pax: null,
+      seatNames: ["سارة حسن", "كريم حسن"],
+      offer: null,
+    };
+    expect(transportTotals(l)).toMatchObject({
+      costN: 32000,
+      sellN: 37000,
+      title: "طيران القاهرة (CAI) ← جدة (JED) · ذهاب وعودة · 2 تذاكر · مصر للطيران",
+    });
+    const customer = { mode: "existing", id: "c1", name: "سارة", phone: "01001112233" } as const;
+    const pax = [newPax({ name: "سارة حسن", phone: "01001112233" })];
+    const fill = (x: ServiceLine) => ({ ...x, ...transportTotals(x) });
+    expect(firstProblem(customer, pax, [fill({ ...l, supplierId: "" })])).toBe(
+      "اختار شركة الطيران / الحجز",
+    );
+    expect(firstProblem(customer, pax, [fill({ ...l, seatNames: ["سارة حسن", ""] })])).toMatch(
+      /زي الباسبور/,
+    );
+    expect(firstProblem(customer, pax, [fill(l)])).toBeNull();
+  });
+});

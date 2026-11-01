@@ -12,6 +12,7 @@ import { offersQuery, type Offer } from "./api";
 import { NB_LABEL, type NbKind, type Pax, type ServiceLine } from "./model";
 import { LineCard, PaxChips, Toggle } from "./shared";
 import { TransportBooking } from "./TransportBooking";
+import { FlightBooking } from "./FlightBooking";
 
 export const emptyService = (
   key: number,
@@ -59,6 +60,7 @@ export function ServiceLineCard({
   const persons = (line.pax ?? pax.map((p) => p.key)).length;
   const label = NB_LABEL[line.kind as NbKind] ?? "خدمة";
   const transport = line.kind === "transport" && view === "manual";
+  const flight = line.kind === "flight" && view === "manual";
 
   return (
     <LineCard
@@ -82,12 +84,15 @@ export function ServiceLineCard({
               title: "",
               cost: "",
               sell: "",
-              // outside transport: one seat per passenger to start with
-              ...(v === "manual" && line.kind === "transport"
+              // outside transport/flight: one seat/ticket per passenger to start with
+              ...(v === "manual" && (line.kind === "transport" || line.kind === "flight")
                 ? {
                     pax: null,
                     seatNames: pax.map((p) => p.name),
-                    details: { trip: "one_way" },
+                    details:
+                      line.kind === "flight"
+                        ? { trip: "one_way", class: "سياحية" }
+                        : { trip: "one_way" },
                   }
                 : { pax: null, seatNames: undefined, details: {} }),
             })
@@ -97,6 +102,8 @@ export function ServiceLineCard({
     >
       {transport ? (
         <TransportBooking line={line} pax={pax} onChange={onChange} />
+      ) : flight ? (
+        <FlightBooking line={line} pax={pax} onChange={onChange} />
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-4">

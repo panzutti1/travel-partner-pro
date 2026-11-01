@@ -119,6 +119,8 @@ function Dates({
   onChange: (d: { checkIn: string; checkOut: string }) => void;
 }) {
   const n = nights(checkIn, checkOut);
+  // typed nights (kept as text so the field can be cleared while typing)
+  const [typed, setTyped] = useState<string | null>(null);
   return (
     <>
       <TextField
@@ -129,8 +131,26 @@ function Dates({
         min={todayIso()}
         onChange={(e) => {
           const v = e.target.value;
-          onChange({ checkIn: v, checkOut: checkOut <= v ? addDays(v, 1) : checkOut });
+          if (!v) return;
+          // moving the arrival keeps the number of nights
+          onChange({ checkIn: v, checkOut: addDays(v, n > 0 ? n : 1) });
         }}
+      />
+      <TextField
+        label="الليالي"
+        aria-label="عدد الليالي"
+        type="number"
+        dir="ltr"
+        inputMode="numeric"
+        min={1}
+        max={60}
+        value={typed ?? (n > 0 ? String(n) : "")}
+        onChange={(e) => {
+          setTyped(e.target.value);
+          const k = Math.floor(Number(e.target.value));
+          if (k >= 1 && k <= 60) onChange({ checkIn, checkOut: addDays(checkIn, k) });
+        }}
+        onBlur={() => setTyped(null)}
       />
       <TextField
         label="المغادرة"
@@ -138,8 +158,11 @@ function Dates({
         dir="ltr"
         value={checkOut}
         min={addDays(checkIn, 1)}
-        hint={n > 0 ? `${n} ليالٍ` : "تاريخ غير صالح"}
-        onChange={(e) => onChange({ checkIn, checkOut: e.target.value })}
+        hint={n > 0 ? undefined : "تاريخ غير صالح"}
+        onChange={(e) => {
+          setTyped(null);
+          onChange({ checkIn, checkOut: e.target.value });
+        }}
       />
     </>
   );
@@ -411,7 +434,7 @@ function ContractedHotel({
         </Button>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-[1fr_6rem_1fr_1fr_1fr]">
         <Dates checkIn={line.checkIn} checkOut={line.checkOut} onChange={(d) => set(d)} />
         <SelectField
           label="الوجبات"

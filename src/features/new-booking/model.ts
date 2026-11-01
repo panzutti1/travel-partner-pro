@@ -441,6 +441,11 @@ export function routeStops(
     const back = st.filter((x) => x.side === (swap ? "go" : "back"));
     return { go, back };
   };
+  if (!from.trim() && !to.trim()) {
+    // no route typed yet: every pickup point the company has
+    const all = routes.flatMap((r) => r.stops ?? []);
+    return { go: all.filter((x) => x.side === "go"), back: all.filter((x) => x.side === "back") };
+  }
   const same = routes.find((s) => near(s.route_from, from) && near(s.route_to, to));
   if (same) return split(same, false);
   const rev = routes.find((s) => near(s.route_from, to) && near(s.route_to, from));

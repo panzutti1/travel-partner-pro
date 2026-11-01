@@ -2,6 +2,7 @@
 // (cards with a call button) → one way / round trip → seat prices → who sits where → pickup points.
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -16,7 +17,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loading } from "@/components/app/ui";
+import { Loading, NativeSelect } from "@/components/app/ui";
 import { useDebounced } from "@/features/master-data/components";
 import { destinationsQuery, governoratesQuery } from "@/features/master-data/api";
 import { formatMoney, todayIso } from "@/features/operations/model";
@@ -122,8 +123,12 @@ export function TransportBooking({
     update({
       supplierId: c.party_id,
       details: {
-        ...(g ? { go_place: g.place, go_time: g.time, time: g.time } : {}),
-        ...(r ? { back_place: r.place, back_time: r.time } : {}),
+        // another company: its own pickup points (or empty to type)
+        go_place: g?.place ?? "",
+        go_time: g?.time ?? "",
+        time: g?.time ?? "",
+        back_place: r?.place ?? "",
+        back_time: r?.time ?? "",
       },
     });
   };
@@ -561,56 +566,56 @@ function Pickup({
   onPick: (t: TransportStop) => void;
   placeholder: string;
 }) {
+  const known = options.findIndex((t) => t.place === place);
+  // the company's own pickup points come first; typing is only for a place it didn't register
+  const [other, setOther] = useState(false);
+  const typing = options.length === 0 || other || (place !== "" && known < 0);
   return (
-    <div className="space-y-2 rounded-lg border border-dashed p-2.5">
-      {options.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-muted-foreground">مواقف الشركة:</span>
-          {options.map((t, i) => {
-            const on = t.place === place;
-            return (
-              <button
-                key={i}
-                type="button"
-                aria-pressed={on}
-                onClick={() => onPick(t)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors",
-                  on
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "hover:border-primary/50 hover:bg-primary/5",
-                )}
-              >
-                <MapPin className="size-3" /> {t.place}
-                {t.time && (
-                  <span
-                    dir="ltr"
-                    className={cn("tabular-nums", on ? "opacity-90" : "text-muted-foreground")}
-                  >
-                    {t.time}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
+    <div className="space-y-1.5 rounded-lg border border-dashed p-2.5">
       <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-end gap-2 sm:grid-cols-[10rem_minmax(0,1fr)_8rem]">
         <p className="col-span-2 flex items-center gap-1.5 text-sm font-medium sm:col-span-1 sm:self-center">
           <ArrowRight className="size-4 text-primary rtl:rotate-180" /> {label}
         </p>
-        <label className="relative block">
-          <span className="sr-only">مكان التحرك</span>
-          <MapPin className="pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
+        {typing ? (
+          <label className="relative block">
+            <span className="sr-only">مكان التحرك</span>
+            <MapPin className="pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              aria-label={`مكان ${label}`}
+              className="pe-8"
+              maxLength={150}
+              placeholder={placeholder}
+              value={place}
+              onChange={(e) => onPlace(e.target.value)}
+            />
+          </label>
+        ) : (
+          <NativeSelect
             aria-label={`مكان ${label}`}
-            className="pe-8"
-            maxLength={150}
-            placeholder={placeholder}
-            value={place}
-            onChange={(e) => onPlace(e.target.value)}
-          />
-        </label>
+            className="h-9"
+            value={known >= 0 ? String(known) : ""}
+            onChange={(e) => {
+              if (e.target.value === "other") {
+                setOther(true);
+                onPlace("");
+                return;
+              }
+              const t = options[Number(e.target.value)];
+              if (t) onPick(t);
+            }}
+          >
+            <option value="" disabled>
+              اختار موقف الشركة…
+            </option>
+            {options.map((t, i) => (
+              <option key={i} value={i}>
+                {t.place}
+                {t.time ? ` — ${t.time}` : ""}
+              </option>
+            ))}
+            <option value="other">مكان تاني (اكتبه)</option>
+          </NativeSelect>
+        )}
         <label className="relative block">
           <span className="sr-only">الساعة</span>
           <Input
@@ -622,6 +627,29 @@ function Pickup({
           />
         </label>
       </div>
+      {options.length === 0 ? (
+        <p className="text-[11px] text-muted-foreground">
+          الشركة مالهاش مواقف متسجلة للطريق ده — ضيفها مرة واحدة من{" "}
+          <Link to="/service-suppliers" className="text-primary hover:underline">
+            موردو الخدمات
+          </Link>{" "}
+          وهتظهر هنا للاختيار.
+        </p>
+      ) : (
+        typing && (
+          <button
+            type="button"
+            className="text-[11px] text-primary hover:underline"
+            onClick={() => {
+              setOther(false);
+              const t = options[0];
+              if (t) onPick(t);
+            }}
+          >
+            ارجع لمواقف الشركة
+          </button>
+        )
+      )}
     </div>
   );
 }

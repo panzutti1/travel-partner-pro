@@ -8,6 +8,7 @@ import {
   lineTotal,
   newPax,
   totals,
+  transportTotals,
   type HotelLine,
   type Pax,
   type RoomPick,
@@ -130,5 +131,67 @@ describe("new booking: checks and payload", () => {
     expect(h!["rooms"]).toEqual([{ room_type_id: "dbl", qty: 2, guests: [[0, 1, 2], [3]] }]);
     expect(h!["sell_total"]).toBeNull();
     expect(f).toMatchObject({ type: "service", offer_id: "o1", passengers: [0, 3], sell: null });
+  });
+});
+
+describe("new booking: outside transport", () => {
+  const bus = (p: Partial<ServiceLine> = {}): ServiceLine => ({
+    key: 3,
+    type: "service",
+    kind: "transport",
+    source: "manual",
+    offerId: "",
+    supplierId: "s4",
+    title: "",
+    date: "2026-11-02",
+    currency: "EGP",
+    cost: "",
+    sell: "",
+    details: {
+      from: "القاهرة",
+      to: "الغردقة",
+      trip: "round",
+      return_date: "2026-11-07",
+      seat_price: "900",
+      seat_sell: "1100",
+    },
+    pax: [1, 2, 3],
+    offer: null,
+    ...p,
+  });
+
+  it("totals per seat: agreed price wins over the company price, title from the route", () => {
+    expect(transportTotals(bus())).toMatchObject({
+      costN: 2700,
+      sellN: 3300,
+      title: "نقل القاهرة ← الغردقة · ذهاب وعودة · 3 كرسي",
+    });
+    expect(transportTotals(bus({ details: { ...bus().details, seat_cost: "850" } })).costN).toBe(
+      2550,
+    );
+  });
+
+  it("asks for the route, the company, the return date and a passenger per seat", () => {
+    const customer = {
+      mode: "new",
+      name: "سارة",
+      phone: "01001112233",
+      kind: "individual",
+    } as const;
+    const pax = [
+      newPax({ key: 1, name: "سارة", phone: "01001112233" }),
+      newPax({ key: 2, name: "كريم", phone: "01004445566" }),
+      newPax({ key: 3, name: "منى", phone: "01007778899" }),
+    ];
+    const fill = (l: ServiceLine) => ({ ...l, ...transportTotals(l) });
+    expect(
+      firstProblem(customer, pax, [fill(bus({ details: { ...bus().details, to: "" } }))]),
+    ).toMatch(/من \/ إلى/);
+    expect(firstProblem(customer, pax, [fill(bus({ supplierId: "" }))])).toBe("اختار شركة النقل");
+    expect(
+      firstProblem(customer, pax, [fill(bus({ details: { ...bus().details, return_date: "" } }))]),
+    ).toBe("حدد تاريخ العودة");
+    expect(firstProblem(customer, pax, [fill(bus({ pax: [1, 1, 3] }))])).toMatch(/مكرر/);
+    expect(firstProblem(customer, pax, [fill(bus())])).toBeNull();
   });
 });

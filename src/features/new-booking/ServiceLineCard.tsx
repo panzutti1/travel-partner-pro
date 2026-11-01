@@ -11,6 +11,7 @@ import { SERVICE_FIELDS } from "@/features/hotel-bookings/model";
 import { offersQuery, type Offer } from "./api";
 import { NB_LABEL, type NbKind, type Pax, type ServiceLine } from "./model";
 import { LineCard, PaxChips, Toggle } from "./shared";
+import { TransportBooking } from "./TransportBooking";
 
 export const emptyService = (
   key: number,
@@ -57,6 +58,7 @@ export function ServiceLineCard({
   });
   const persons = (line.pax ?? pax.map((p) => p.key)).length;
   const label = NB_LABEL[line.kind as NbKind] ?? "خدمة";
+  const transport = line.kind === "transport" && view === "manual";
 
   return (
     <LineCard
@@ -80,47 +82,62 @@ export function ServiceLineCard({
               title: "",
               cost: "",
               sell: "",
+              // outside transport: one seat per passenger to start with
+              ...(v === "manual" && line.kind === "transport"
+                ? { pax: pax.map((p) => p.key), details: { trip: "one_way" } }
+                : { pax: null, details: {} }),
             })
           }
         />
       }
     >
-      <div className="grid gap-3 sm:grid-cols-4">
-        <TextField
-          label="التاريخ"
-          type="date"
-          dir="ltr"
-          min={todayIso()}
-          value={line.date}
-          onChange={(e) => set({ date: e.target.value })}
-        />
-        <div className="sm:col-span-3">
-          <Field label="مين رايح">
-            <PaxChips pax={pax} value={line.pax} onChange={(v) => set({ pax: v })} />
-          </Field>
-        </div>
-      </div>
-
-      {view === "offer" ? (
-        <OfferList
-          offers={offers.data}
-          loading={offers.isLoading}
-          selected={line.offerId}
-          persons={persons}
-          onPick={(o) =>
-            set({
-              offerId: o.id,
-              supplierId: "",
-              title: "",
-              currency: o.currency,
-              sell: "",
-              offer: { sell: o.sell, min: o.min_sell, pricing: o.pricing, currency: o.currency },
-            })
-          }
-          empty={`مفيش عروض ${label} سارية في التاريخ ده — اختار «خارجي» واكتب السعر.`}
-        />
+      {transport ? (
+        <TransportBooking line={line} pax={pax} onChange={onChange} />
       ) : (
-        <ManualService line={line} onChange={onChange} />
+        <>
+          <div className="grid gap-3 sm:grid-cols-4">
+            <TextField
+              label="التاريخ"
+              type="date"
+              dir="ltr"
+              min={todayIso()}
+              value={line.date}
+              onChange={(e) => set({ date: e.target.value })}
+            />
+            <div className="sm:col-span-3">
+              <Field label="مين رايح">
+                <PaxChips pax={pax} value={line.pax} onChange={(v) => set({ pax: v })} />
+              </Field>
+            </div>
+          </div>
+
+          {view === "offer" ? (
+            <OfferList
+              offers={offers.data}
+              loading={offers.isLoading}
+              selected={line.offerId}
+              persons={persons}
+              onPick={(o) =>
+                set({
+                  offerId: o.id,
+                  supplierId: "",
+                  title: "",
+                  currency: o.currency,
+                  sell: "",
+                  offer: {
+                    sell: o.sell,
+                    min: o.min_sell,
+                    pricing: o.pricing,
+                    currency: o.currency,
+                  },
+                })
+              }
+              empty={`مفيش عروض ${label} سارية في التاريخ ده — اختار «خارجي» واكتب السعر.`}
+            />
+          ) : (
+            <ManualService line={line} onChange={onChange} />
+          )}
+        </>
       )}
 
       {view === "offer" && line.offer && (

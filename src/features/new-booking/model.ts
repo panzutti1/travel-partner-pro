@@ -166,6 +166,33 @@ const num = (s: string) => {
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
 };
 
+/** Outside transport: totals from the seat prices (agreed seat price, or the company's price). */
+export function transportTotals(l: ServiceLine) {
+  const d = l.details;
+  const seats = l.pax?.length ?? Number(d["seats"] ?? 0);
+  const unitCost = num(d["seat_cost"] ?? "") ?? num(d["seat_price"] ?? "");
+  const unitSell = num(d["seat_sell"] ?? "");
+  const costN = unitCost !== null && seats > 0 ? Math.round(unitCost * seats * 100) / 100 : null;
+  const sellN = unitSell !== null && seats > 0 ? Math.round(unitSell * seats * 100) / 100 : null;
+  const round = d["trip"] === "round";
+  const route = [d["from"], d["to"]].filter((x) => x && x.trim()).join(" ← ");
+  const title = [
+    `نقل ${route}`.trim(),
+    round ? "ذهاب وعودة" : "ذهاب",
+    seats > 0 ? `${seats} كرسي` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return {
+    cost: costN === null ? "" : String(costN),
+    sell: sellN === null ? "" : String(sellN),
+    costN,
+    sellN,
+    title,
+    ready: costN !== null && sellN !== null,
+  };
+}
+
 /** Selling total of a line (null while unknown) and its currency. */
 export function lineTotal(
   l: Line,
@@ -252,6 +279,17 @@ export function firstProblem(
       if (!l.date) return `حدد تاريخ ${t}`;
       if (l.pax && l.pax.length === 0) return `اختار المسافرين في ${t}`;
       if (l.source === "offer" && !l.offerId) return `اختار عرض ${t} أو «خارجي»`;
+      if (l.pax && new Set(l.pax).size !== l.pax.length) return `نفس المسافر مكرر في ${t}`;
+      if (l.source === "manual" && l.kind === "transport") {
+        const d = l.details;
+        if (!d["from"]?.trim() || !d["to"]?.trim()) return "اكتب طريق النقل (من / إلى)";
+        if (!l.supplierId) return "اختار شركة النقل";
+        if (d["trip"] === "round" && !(d["return_date"] && d["return_date"] >= l.date))
+          return "حدد تاريخ العودة";
+        if (num(d["seat_cost"] ?? "") === null && num(d["seat_price"] ?? "") === null)
+          return "اكتب سعر الكرسي";
+        if (num(d["seat_sell"] ?? "") === null) return "اكتب سعر بيع الكرسي";
+      }
       if (l.source === "manual") {
         if (!l.supplierId) return `اختار الشركة المقدمة لـ${t}`;
         if (l.title.trim().length < 2) return `اكتب وصف ${t}`;

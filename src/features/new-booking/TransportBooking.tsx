@@ -21,7 +21,7 @@ import { useDebounced } from "@/features/master-data/components";
 import { destinationsQuery, governoratesQuery } from "@/features/master-data/api";
 import { formatMoney, todayIso } from "@/features/operations/model";
 import { serviceSuppliersQuery, servicesOf } from "@/features/hotel-bookings/api";
-import { routeStops, transportTotals, type Pax, type ServiceLine } from "./model";
+import { routeServes, routeStops, transportTotals, type Pax, type ServiceLine } from "./model";
 import type { TransportStop } from "@/features/hotel-bookings/api";
 
 type D = Record<string, string>;
@@ -199,12 +199,13 @@ export function TransportBooking({
                 النقل:
               </p>
             )}
-            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3 [&>li]:min-w-0">
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 [&>li]:min-w-0">
               {companies.map((c) => {
                 const on = c.party_id === line.supplierId;
-                const routes = servicesOf(c)
-                  .filter((s) => s.kind === "transport" && (s.route_from || s.route_to))
-                  .map((s) => `${s.route_from} ← ${s.route_to}`);
+                const routes = servicesOf(c).filter(
+                  (s) => s.kind === "transport" && (s.route_from || s.route_to),
+                );
+                const st = stopsOf(c);
                 return (
                   <li key={c.party_id}>
                     <div
@@ -220,13 +221,61 @@ export function TransportBooking({
                           <Bus className="size-4" />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate font-semibold">{c.name}</p>
-                          <p className="truncate text-xs text-muted-foreground">
-                            {routes.slice(0, 3).join(" · ") || "نقل"}
-                          </p>
+                          <p className="font-semibold leading-snug">{c.name}</p>
+                          {c.email && (
+                            <p
+                              dir="ltr"
+                              className="truncate text-end text-[11px] text-muted-foreground rtl:text-start"
+                            >
+                              {c.email}
+                            </p>
+                          )}
                         </div>
                         {on && <Check className="size-5 shrink-0 text-primary" />}
                       </div>
+                      {routes.length > 0 && (
+                        <ul className="flex flex-wrap gap-1" aria-label={`خطوط ${c.name}`}>
+                          {routes.map((r, i) => {
+                            const hit = routeServes(r, d["from"] ?? "", d["to"] ?? "");
+                            return (
+                              <li
+                                key={r.id ?? i}
+                                className={cn(
+                                  "rounded-md px-2 py-0.5 text-xs",
+                                  hit
+                                    ? "bg-amber-500/16 font-medium text-amber-800 dark:text-amber-200"
+                                    : "bg-muted text-muted-foreground",
+                                )}
+                              >
+                                {r.route_from} ← {r.route_to}
+                                {(r.stops ?? []).length > 0 && (
+                                  <span className="ms-1 opacity-70">
+                                    · {(r.stops ?? []).length} مواقف
+                                  </span>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                      {st.go.length > 0 && (
+                        <ul className="space-y-0.5 text-[11px] text-muted-foreground">
+                          {st.go.map((x, i) => (
+                            <li key={i} className="flex items-center gap-1">
+                              <MapPin className="size-3 shrink-0" />
+                              <span className="min-w-0 flex-1 truncate">{x.place}</span>
+                              {x.time && (
+                                <span
+                                  dir="ltr"
+                                  className="font-medium tabular-nums text-foreground/70"
+                                >
+                                  {x.time}
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                       <div className="mt-auto flex items-center gap-2">
                         {c.phone ? (
                           <a

@@ -449,3 +449,16 @@ export function routeStops(
   if (byFrom) return { go: split(byFrom, false).go, back: [] };
   return { go: [], back: [] };
 }
+
+/** Does a supplier's route serve the typed route (either direction)? */
+export function routeServes(
+  r: Pick<SupplierService, "route_from" | "route_to">,
+  from: string,
+  to: string,
+) {
+  if (!from.trim() && !to.trim()) return false;
+  const ok = (a: string, b: string) => !b.trim() || near(a, b);
+  return (
+    (ok(r.route_from, from) && ok(r.route_to, to)) || (ok(r.route_from, to) && ok(r.route_to, from))
+  );
+}

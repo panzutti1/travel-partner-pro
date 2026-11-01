@@ -552,6 +552,8 @@ export async function creditApprove(id: string, note: string) {
 
 // ------------------------------------------------------------------ service suppliers + «حجوزات أخرى»
 export type ServiceSupplier = Fns["service_suppliers"]["Returns"][number];
+/** A pickup point of a transport route: going (in the «from» city) or coming back (in the «to» city). */
+export type TransportStop = { side: "go" | "back"; place: string; time: string };
 export type SupplierService = {
   id?: string;
   kind: ServiceKind;
@@ -561,6 +563,8 @@ export type SupplierService = {
   route_to: string;
   notes: string;
   is_active: boolean;
+  /** transport only */
+  stops?: TransportStop[];
 };
 export const servicesOf = (s: ServiceSupplier) =>
   (s.services ?? []) as unknown as SupplierService[];

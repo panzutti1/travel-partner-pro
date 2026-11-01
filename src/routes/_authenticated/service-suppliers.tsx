@@ -20,6 +20,7 @@ import {
   type SupplierService,
 } from "@/features/hotel-bookings/api";
 import { SERVICE_KINDS, SERVICE_KIND_ORDER, serviceLine } from "@/features/hotel-bookings/model";
+import { StopsEditor } from "@/features/hotel-bookings/StopsEditor";
 
 export const Route = createFileRoute("/_authenticated/service-suppliers")({
   head: () => ({
@@ -185,6 +186,7 @@ const blank = (kind: ServiceKind = "transport"): SupplierService => ({
   route_to: "",
   notes: "",
   is_active: true,
+  stops: [],
 });
 
 function SupplierDialog({ s, onClose }: { s: ServiceSupplier | null; onClose: () => void }) {
@@ -225,6 +227,12 @@ function SupplierDialog({ s, onClose }: { s: ServiceSupplier | null; onClose: ()
           countries: x.kind === "visa" ? countries : [],
           route_from: x.kind === "transport" ? x.route_from.trim() : "",
           route_to: x.kind === "transport" ? x.route_to.trim() : "",
+          stops:
+            x.kind === "transport"
+              ? (x.stops ?? [])
+                  .filter((t) => t.place.trim())
+                  .map((t) => ({ ...t, place: t.place.trim() }))
+              : [],
           is_active: true,
         };
       });
@@ -359,6 +367,14 @@ function SupplierDialog({ s, onClose }: { s: ServiceSupplier | null; onClose: ()
                 >
                   <Trash2 className="size-4" />
                 </Button>
+                {x.kind === "transport" && (
+                  <StopsEditor
+                    stops={x.stops ?? []}
+                    from={x.route_from}
+                    to={x.route_to}
+                    onChange={(stops) => patch(i, { stops })}
+                  />
+                )}
               </div>
             ))}
             <Button

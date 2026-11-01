@@ -22,7 +22,8 @@ import { useDebounced } from "@/features/master-data/components";
 import { destinationsQuery, governoratesQuery } from "@/features/master-data/api";
 import { formatMoney, todayIso } from "@/features/operations/model";
 import { serviceSuppliersQuery, servicesOf } from "@/features/hotel-bookings/api";
-import { transportTotals, type Pax, type ServiceLine } from "./model";
+import { routeStops, transportTotals, type Pax, type ServiceLine } from "./model";
+import type { TransportStop } from "@/features/hotel-bookings/api";
 
 type D = Record<string, string>;
 
@@ -108,6 +109,24 @@ export function TransportBooking({
   const picked =
     companies.find((c) => c.party_id === line.supplierId) ??
     route.data?.find((c) => c.party_id === line.supplierId);
+
+  const stopsOf = (c: (typeof companies)[number] | undefined) =>
+    c ? routeStops(servicesOf(c), d["from"] ?? "", d["to"] ?? "") : { go: [], back: [] };
+  const stops = stopsOf(picked);
+  /** picking a company fills its first pickup point each way (the agent can change it) */
+  const pickCompany = (c: (typeof companies)[number], on: boolean) => {
+    if (on) return update({ supplierId: "" });
+    const st = stopsOf(c);
+    const g = st.go[0];
+    const r = st.back[0];
+    update({
+      supplierId: c.party_id,
+      details: {
+        ...(g ? { go_place: g.place, go_time: g.time, time: g.time } : {}),
+        ...(r ? { back_place: r.place, back_time: r.time } : {}),
+      },
+    });
+  };
 
   // ------------------------------------------------ 3. seats
   const t = transportTotals(line);
@@ -220,7 +239,7 @@ export function TransportBooking({
                           type="button"
                           size="sm"
                           variant={on ? "default" : "outline"}
-                          onClick={() => update({ supplierId: on ? "" : c.party_id })}
+                          onClick={() => pickCompany(c, on)}
                         >
                           {on ? "مختارة" : "اختار"}
                         </Button>
@@ -418,6 +437,10 @@ export function TransportBooking({
                 time={d["go_time"] ?? ""}
                 onPlace={(v) => setD("go_place", v)}
                 onTime={(v) => update({ details: { go_time: v, time: v } })}
+                options={stops.go}
+                onPick={(t) =>
+                  update({ details: { go_place: t.place, go_time: t.time, time: t.time } })
+                }
                 placeholder="مدينة نصر — ميدان الحجاز"
               />
               {round && (
@@ -427,6 +450,8 @@ export function TransportBooking({
                   time={d["back_time"] ?? ""}
                   onPlace={(v) => setD("back_place", v)}
                   onTime={(v) => setD("back_time", v)}
+                  options={stops.back}
+                  onPick={(t) => update({ details: { back_place: t.place, back_time: t.time } })}
                   placeholder="الغردقة — موقف الشركة بالدهار"
                 />
               )}
@@ -477,6 +502,8 @@ function Pickup({
   time,
   onPlace,
   onTime,
+  options,
+  onPick,
   placeholder,
 }: {
   label: string;
@@ -484,35 +511,71 @@ function Pickup({
   time: string;
   onPlace: (v: string) => void;
   onTime: (v: string) => void;
+  options: TransportStop[];
+  onPick: (t: TransportStop) => void;
   placeholder: string;
 }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-end gap-2 rounded-lg border border-dashed p-2.5 sm:grid-cols-[10rem_minmax(0,1fr)_8rem]">
-      <p className="col-span-2 flex items-center gap-1.5 text-sm font-medium sm:col-span-1 sm:self-center">
-        <ArrowRight className="size-4 text-primary rtl:rotate-180" /> {label}
-      </p>
-      <label className="relative block">
-        <span className="sr-only">مكان التحرك</span>
-        <MapPin className="pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          aria-label={`مكان ${label}`}
-          className="pe-8"
-          maxLength={150}
-          placeholder={placeholder}
-          value={place}
-          onChange={(e) => onPlace(e.target.value)}
-        />
-      </label>
-      <label className="relative block">
-        <span className="sr-only">الساعة</span>
-        <Input
-          type="time"
-          dir="ltr"
-          aria-label={`ساعة ${label}`}
-          value={time}
-          onChange={(e) => onTime(e.target.value)}
-        />
-      </label>
+    <div className="space-y-2 rounded-lg border border-dashed p-2.5">
+      {options.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs text-muted-foreground">مواقف الشركة:</span>
+          {options.map((t, i) => {
+            const on = t.place === place;
+            return (
+              <button
+                key={i}
+                type="button"
+                aria-pressed={on}
+                onClick={() => onPick(t)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors",
+                  on
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "hover:border-primary/50 hover:bg-primary/5",
+                )}
+              >
+                <MapPin className="size-3" /> {t.place}
+                {t.time && (
+                  <span
+                    dir="ltr"
+                    className={cn("tabular-nums", on ? "opacity-90" : "text-muted-foreground")}
+                  >
+                    {t.time}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-end gap-2 sm:grid-cols-[10rem_minmax(0,1fr)_8rem]">
+        <p className="col-span-2 flex items-center gap-1.5 text-sm font-medium sm:col-span-1 sm:self-center">
+          <ArrowRight className="size-4 text-primary rtl:rotate-180" /> {label}
+        </p>
+        <label className="relative block">
+          <span className="sr-only">مكان التحرك</span>
+          <MapPin className="pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            aria-label={`مكان ${label}`}
+            className="pe-8"
+            maxLength={150}
+            placeholder={placeholder}
+            value={place}
+            onChange={(e) => onPlace(e.target.value)}
+          />
+        </label>
+        <label className="relative block">
+          <span className="sr-only">الساعة</span>
+          <Input
+            type="time"
+            dir="ltr"
+            aria-label={`ساعة ${label}`}
+            value={time}
+            onChange={(e) => onTime(e.target.value)}
+          />
+        </label>
+      </div>
     </div>
   );
 }

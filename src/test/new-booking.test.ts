@@ -9,11 +9,13 @@ import {
   newPax,
   totals,
   transportTotals,
+  routeStops,
   type HotelLine,
   type Pax,
   type RoomPick,
   type ServiceLine,
 } from "@/features/new-booking/model";
+import type { SupplierService } from "@/features/hotel-bookings/api";
 
 const dbl = (qty: number): RoomPick => ({ id: "dbl", name: "دبل", code: "DBL", occupancy: 2, qty });
 const family = (): Pax[] => [
@@ -193,5 +195,33 @@ describe("new booking: outside transport", () => {
     ).toBe("حدد تاريخ العودة");
     expect(firstProblem(customer, pax, [fill(bus({ pax: [1, 1, 3] }))])).toMatch(/مكرر/);
     expect(firstProblem(customer, pax, [fill(bus())])).toBeNull();
+  });
+});
+
+describe("new booking: a company's saved pickup points", () => {
+  const svc = (p: Partial<SupplierService>): SupplierService => ({
+    kind: "transport",
+    title: "",
+    countries: [],
+    route_from: "القاهرة",
+    route_to: "الغردقة",
+    notes: "",
+    is_active: true,
+    stops: [
+      { side: "go", place: "مدينة نصر — ميدان الحجاز", time: "07:30" },
+      { side: "go", place: "رمسيس", time: "08:15" },
+      { side: "back", place: "الغردقة — الدهار", time: "15:00" },
+    ],
+    ...p,
+  });
+  it("matches the route, and swaps going/back for the opposite direction", () => {
+    expect(routeStops([svc({})], "القاهره", "الغردقة").go.map((s) => s.place)).toEqual([
+      "مدينة نصر — ميدان الحجاز",
+      "رمسيس",
+    ]);
+    const back = routeStops([svc({})], "الغردقة", "القاهرة");
+    expect(back.go).toEqual([{ side: "back", place: "الغردقة — الدهار", time: "15:00" }]);
+    expect(back.back).toHaveLength(2);
+    expect(routeStops([svc({})], "الإسكندرية", "أسوان")).toEqual({ go: [], back: [] });
   });
 });

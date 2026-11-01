@@ -2,6 +2,7 @@
 // Pure helpers (state → payload, room assignment, checks). The server re-checks everything in
 // public.unified_booking_create and books each line through the existing pipeline.
 import type { Json } from "@/integrations/supabase/types";
+import type { SupplierService, TransportStop } from "@/features/hotel-bookings/api";
 
 export type PaxType = "adult" | "child";
 export type Pax = { key: number; name: string; phone: string; type: PaxType; age: string };
@@ -401,4 +402,36 @@ export function buildPayload(args: {
     })),
     lines,
   } as unknown as Json;
+}
+
+const norm = (x: string) => x.trim().toLowerCase().replace(/[أإآ]/g, "ا").replace(/ة/g, "ه");
+const near = (a: string, b: string) => {
+  const x = norm(a);
+  const y = norm(b);
+  return x !== "" && y !== "" && (x.includes(y) || y.includes(x));
+};
+
+/**
+ * Pickup points a transport company saved for the typed route. A route saved the other way round
+ * (القاهرة ← الغردقة booked as الغردقة ← القاهرة) swaps going and coming back.
+ */
+export function routeStops(
+  services: readonly SupplierService[],
+  from: string,
+  to: string,
+): { go: TransportStop[]; back: TransportStop[] } {
+  const routes = services.filter((s) => s.kind === "transport" && s.is_active !== false);
+  const split = (s: SupplierService, swap: boolean) => {
+    const st = s.stops ?? [];
+    const go = st.filter((x) => x.side === (swap ? "back" : "go"));
+    const back = st.filter((x) => x.side === (swap ? "go" : "back"));
+    return { go, back };
+  };
+  const same = routes.find((s) => near(s.route_from, from) && near(s.route_to, to));
+  if (same) return split(same, false);
+  const rev = routes.find((s) => near(s.route_from, to) && near(s.route_to, from));
+  if (rev) return split(rev, true);
+  const byFrom = routes.find((s) => near(s.route_from, from));
+  if (byFrom) return { go: split(byFrom, false).go, back: [] };
+  return { go: [], back: [] };
 }

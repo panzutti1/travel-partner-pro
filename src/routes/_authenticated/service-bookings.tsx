@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Briefcase } from "lucide-react";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { CirclePlus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { PageHeader } from "@/components/app/ui";
 import { NoAccess } from "@/features/master-data/components";
-import { ServiceCatalog } from "@/features/hotel-bookings/ServiceCatalog";
 import {
   BookingDialog,
   PipelineList,
@@ -46,7 +46,9 @@ function ServiceBookingsPage() {
   const navigate = useNavigate({ from: "/service-bookings" });
   const canManage = allows("hotel_bookings.manage");
   const canSee = canManage || allows("receipts.create") || allows("finance.view");
-  const tab: Tab = params.tab ?? (canManage ? "services" : "refund");
+  // «services» was the old booking tab; new bookings are made on /new-booking
+  const tab: SectionKey =
+    !params.tab || params.tab === "services" ? (canManage ? "awaiting" : "refund") : params.tab;
   const [search, setSearch] = useState("");
   const board = useBoard("service", "", canSee);
   const counts = sectionCounts(board.data);
@@ -61,13 +63,20 @@ function ServiceBookingsPage() {
         };
       },
     });
-  const tabs: Tab[] = canManage ? TABS : SECTION_ORDER;
+  const tabs: SectionKey[] = SECTION_ORDER;
 
   return (
     <>
       <PageHeader
         title="حجوزات أخرى"
-        description="طيران، حج، عمرة، تأشيرات ونقل: ابحث عن الشركة، اتصل بها للسعر، واحجز للعميل بالتكلفة وسعر البيع، ثم تابع: انتظار التأكيد ← تأكيد من المورد ← حجز مؤكد ← تنفيذ الخدمة."
+        description="تابع حجوزات الطيران والحج والعمرة والتأشيرات والنقل: انتظار التأكيد ← تأكيد من المورد ← حجز مؤكد ← تنفيذ الخدمة. الحجز الجديد من «حجز جديد»."
+        actions={
+          canManage ? (
+            <Link to="/new-booking" className={buttonVariants()}>
+              <CirclePlus className="size-4" /> حجز جديد
+            </Link>
+          ) : null
+        }
       />
       <nav
         className="mb-4 flex gap-1 overflow-x-auto rounded-xl border bg-card p-1"
@@ -75,7 +84,7 @@ function ServiceBookingsPage() {
       >
         {tabs.map((t) => {
           const active = t === tab;
-          const count = t === "services" ? null : counts[t];
+          const count = counts[t];
           return (
             <button
               key={t}
@@ -88,8 +97,7 @@ function ServiceBookingsPage() {
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
-              {t === "services" && <Briefcase className="size-4" />}
-              {t === "services" ? "الخدمات" : sectionLabel(t, "service")}
+              {sectionLabel(t, "service")}
               {count !== null && count > 0 && (
                 <span
                   className={cn(
@@ -109,17 +117,13 @@ function ServiceBookingsPage() {
         })}
       </nav>
 
-      {tab === "services" ? (
-        <ServiceCatalog onBooked={(id) => go({ tab: "awaiting", open: id })} />
-      ) : (
-        <PipelineList
-          kind="service"
-          tab={tab}
-          search={search}
-          onSearch={setSearch}
-          onOpen={(id) => go({ open: id })}
-        />
-      )}
+      <PipelineList
+        kind="service"
+        tab={tab}
+        search={search}
+        onSearch={setSearch}
+        onOpen={(id) => go({ open: id })}
+      />
 
       {params.open && <BookingDialog id={params.open} onClose={() => go({ open: undefined })} />}
     </>

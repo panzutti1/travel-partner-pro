@@ -1,0 +1,366 @@
+// «حجز جديد» — one page: customer, passengers (name + phone each), and any mix of services.
+// Pure helpers (state → payload, room assignment, checks). The server re-checks everything in
+// public.unified_booking_create and books each line through the existing pipeline.
+import type { Json } from "@/integrations/supabase/types";
+
+export type PaxType = "adult" | "child";
+export type Pax = { key: number; name: string; phone: string; type: PaxType; age: string };
+
+export type ServiceKindNB = "flight" | "visa" | "hajj" | "umrah" | "transport" | "other";
+export const NB_KINDS = ["hotel", "transport", "flight", "visa", "hajj", "umrah"] as const;
+export type NbKind = (typeof NB_KINDS)[number];
+export const NB_LABEL: Record<NbKind, string> = {
+  hotel: "فندق",
+  transport: "نقل",
+  flight: "طيران",
+  visa: "تأشيرة",
+  hajj: "حج",
+  umrah: "عمرة",
+};
+
+/** One room type picked at a contracted hotel. */
+export type RoomPick = { id: string; name: string; code: string; occupancy: number; qty: number };
+
+export type HotelLine = {
+  key: number;
+  type: "hotel";
+  hotelId: string;
+  checkIn: string;
+  checkOut: string;
+  meal: string;
+  currency: string;
+  rooms: RoomPick[];
+  /** passenger key → room slot (`<room type id>#<n>`, n from 1); missing = not in a room */
+  assign: Record<number, string>;
+  /** agreed total for the stay; "" = list price */
+  sold: string;
+  /** list total and minimum from the quote (rooms + children), for the summary and checks */
+  quoted: { total: number | null; min: number | null; ready: boolean };
+};
+
+export type ExternalHotelLine = {
+  key: number;
+  type: "external_hotel";
+  hotelName: string;
+  city: string;
+  checkIn: string;
+  checkOut: string;
+  meal: string;
+  roomsText: string;
+  supplierId: string;
+  currency: string;
+  cost: string;
+  sell: string;
+  pax: number[] | null;
+};
+
+export type ServiceLine = {
+  key: number;
+  type: "service";
+  kind: ServiceKindNB;
+  /** an offer from the catalog, or an outside service priced by phone */
+  source: "offer" | "manual";
+  offerId: string;
+  supplierId: string;
+  title: string;
+  date: string;
+  currency: string;
+  cost: string;
+  sell: string;
+  details: Record<string, string>;
+  /** passenger keys on this service; null = everybody */
+  pax: number[] | null;
+  /** offer unit price (per person or per booking) for totals */
+  offer: {
+    sell: number;
+    min: number | null;
+    pricing: "person" | "booking";
+    currency: string;
+  } | null;
+};
+
+export type Line = HotelLine | ExternalHotelLine | ServiceLine;
+
+export type CustomerState =
+  | { mode: "existing"; id: string; name: string; phone: string }
+  | { mode: "new"; name: string; phone: string; kind: "individual" | "company" };
+
+export const digits = (s: string) => s.replace(/\D/g, "");
+export const phoneOk = (s: string) => digits(s).length >= 7;
+
+let seq = 1;
+export const nextKey = () => seq++;
+
+export const newPax = (p: Partial<Pax> = {}): Pax => ({
+  key: nextKey(),
+  name: "",
+  phone: "",
+  type: "adult",
+  age: "",
+  ...p,
+});
+
+export const slotId = (typeId: string, n: number) => `${typeId}#${n}`;
+
+/** Every room of the line, in order: [{slot, typeId, n, name, occupancy}]. */
+export function roomSlots(rooms: readonly RoomPick[]) {
+  const out: { slot: string; typeId: string; n: number; name: string; occupancy: number }[] = [];
+  for (const r of rooms)
+    for (let n = 1; n <= r.qty; n++)
+      out.push({ slot: slotId(r.id, n), typeId: r.id, n, name: r.name, occupancy: r.occupancy });
+  return out;
+}
+
+/**
+ * Put passengers into rooms in the order they were typed: adults fill a room up to its occupancy,
+ * a child goes with the adults before it (a family stays together).
+ */
+export function autoAssign(
+  pax: readonly Pax[],
+  rooms: readonly RoomPick[],
+): Record<number, string> {
+  const slots = roomSlots(rooms);
+  const out: Record<number, string> = {};
+  if (slots.length === 0) return out;
+  let i = 0;
+  let adults = 0;
+  for (const p of pax) {
+    if (p.type === "adult") {
+      if (adults >= (slots[i]?.occupancy ?? 2) && i < slots.length - 1) {
+        i += 1;
+        adults = 0;
+      }
+      adults += 1;
+    }
+    out[p.key] = slots[i]!.slot;
+  }
+  return out;
+}
+
+/** Drop assignments to rooms that no longer exist. */
+export function keepAssign(assign: Record<number, string>, rooms: readonly RoomPick[]) {
+  const ok = new Set(roomSlots(rooms).map((s) => s.slot));
+  const out: Record<number, string> = {};
+  for (const [k, v] of Object.entries(assign)) if (ok.has(v)) out[Number(k)] = v;
+  return out;
+}
+
+/** Children's ages per room of one room type (input for the children price quote). */
+export function childAges(line: HotelLine, pax: readonly Pax[], typeId: string, qty: number) {
+  const rooms: number[][] = Array.from({ length: qty }, () => []);
+  for (const p of pax) {
+    const s = line.assign[p.key];
+    if (p.type !== "child" || !s) continue;
+    const [t, n] = s.split("#");
+    if (t !== typeId) continue;
+    const age = Number(p.age);
+    if (p.age.trim() !== "" && Number.isFinite(age)) rooms[Number(n) - 1]?.push(age);
+  }
+  return rooms;
+}
+
+const num = (s: string) => {
+  const v = s.trim().replace(/,/g, "");
+  if (v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
+};
+
+/** Selling total of a line (null while unknown) and its currency. */
+export function lineTotal(
+  l: Line,
+  pax: readonly Pax[],
+): { amount: number | null; currency: string } {
+  if (l.type === "hotel") {
+    const typed = num(l.sold);
+    return { amount: typed ?? l.quoted.total, currency: l.currency };
+  }
+  if (l.type === "external_hotel") return { amount: num(l.sell), currency: l.currency };
+  const persons = (l.pax ?? pax.map((p) => p.key)).length;
+  const typed = num(l.sell);
+  if (typed !== null) return { amount: typed, currency: l.offer?.currency ?? l.currency };
+  if (l.source === "offer" && l.offerId && l.offer)
+    return {
+      amount: l.offer.sell * (l.offer.pricing === "person" ? persons : 1),
+      currency: l.offer.currency,
+    };
+  return { amount: null, currency: l.currency };
+}
+
+/** Totals by currency for the summary. */
+export function totals(lines: readonly Line[], pax: readonly Pax[]) {
+  const by: Record<string, number> = {};
+  let unknown = false;
+  for (const l of lines) {
+    const t = lineTotal(l, pax);
+    if (t.amount === null) unknown = true;
+    else by[t.currency] = Math.round(((by[t.currency] ?? 0) + t.amount) * 100) / 100;
+  }
+  return { by, unknown };
+}
+
+export const lineTitle = (l: Line) =>
+  l.type === "hotel"
+    ? "فندق"
+    : l.type === "external_hotel"
+      ? "فندق خارجي"
+      : (NB_LABEL[l.kind as NbKind] ?? "خدمة");
+
+/** First problem that stops the booking, in the order the agent fills the page. */
+export function firstProblem(
+  customer: CustomerState | null,
+  pax: readonly Pax[],
+  lines: readonly Line[],
+): string | null {
+  if (!customer) return "اختار العميل أو اكتب تليفونه";
+  if (customer.mode === "new") {
+    if (!phoneOk(customer.phone)) return "اكتب رقم تليفون العميل";
+    if (customer.name.trim().length < 2) return "اكتب اسم العميل";
+  }
+  if (pax.length === 0) return "أضف مسافر واحد على الأقل";
+  for (const [i, p] of pax.entries()) {
+    const who = p.name.trim() || `المسافر ${i + 1}`;
+    if (p.name.trim().length < 2) return `اكتب اسم المسافر ${i + 1}`;
+    if (!phoneOk(p.phone)) return `اكتب تليفون ${who}`;
+    if (p.type === "child") {
+      const a = Number(p.age);
+      if (p.age.trim() === "" || !(a >= 0 && a <= 17.99)) return `اكتب سن ${who}`;
+    }
+  }
+  if (lines.length === 0) return "اختار خدمة واحدة على الأقل (فندق، نقل، طيران…)";
+  for (const l of lines) {
+    const t = lineTitle(l);
+    if (l.type === "hotel") {
+      if (!l.hotelId) return "اختار الفندق";
+      if (!(l.checkOut > l.checkIn)) return "تاريخ المغادرة لازم يكون بعد الوصول";
+      if (!l.rooms.some((r) => r.qty > 0)) return "اختار الغرف";
+      if (!l.quoted.ready) return "لسه بنحسب سعر الفندق…";
+      if (l.quoted.total === null) return "في غرفة أو طفل مالوش سعر في الفترة دي";
+      const sold = num(l.sold);
+      if (sold !== null && l.quoted.min !== null && sold < l.quoted.min)
+        return "سعر الفندق أقل من الحد الأدنى للبيع";
+      if (!pax.some((p) => p.type === "adult" && l.assign[p.key])) return "سكّن مسافر بالغ في غرفة";
+    } else if (l.type === "external_hotel") {
+      if (l.hotelName.trim().length < 2) return "اكتب اسم الفندق الخارجي";
+      if (!(l.checkOut > l.checkIn)) return "تاريخ المغادرة لازم يكون بعد الوصول";
+      if (!l.supplierId) return "اختار الجهة اللي هتحجز منها الفندق الخارجي";
+      if (num(l.cost) === null) return "اكتب تكلفة الفندق الخارجي";
+      const s = num(l.sell);
+      if (s === null || s <= 0) return "اكتب سعر بيع الفندق الخارجي";
+      if (s < (num(l.cost) ?? 0)) return "سعر البيع أقل من التكلفة";
+    } else {
+      if (!l.date) return `حدد تاريخ ${t}`;
+      if (l.pax && l.pax.length === 0) return `اختار المسافرين في ${t}`;
+      if (l.source === "offer" && !l.offerId) return `اختار عرض ${t} أو «خارجي»`;
+      if (l.source === "manual") {
+        if (!l.supplierId) return `اختار الشركة المقدمة لـ${t}`;
+        if (l.title.trim().length < 2) return `اكتب وصف ${t}`;
+        if (num(l.cost) === null) return `اكتب تكلفة ${t}`;
+        const s = num(l.sell);
+        if (s === null || s <= 0) return `اكتب سعر بيع ${t}`;
+        if (s < (num(l.cost) ?? 0)) return `سعر بيع ${t} أقل من التكلفة`;
+      } else if (l.offer && num(l.sell) !== null && l.offer.min !== null) {
+        const persons = (l.pax ?? pax.map((p) => p.key)).length;
+        const min = l.offer.min * (l.offer.pricing === "person" ? persons : 1);
+        if ((num(l.sell) ?? 0) < min) return `سعر ${t} أقل من الحد الأدنى للعرض`;
+      }
+    }
+  }
+  return null;
+}
+
+/** The payload of public.unified_booking_create (passengers by index). */
+export function buildPayload(args: {
+  key: string;
+  currency: string;
+  notes: string;
+  customer: CustomerState;
+  pax: readonly Pax[];
+  lines: readonly Line[];
+}): Json {
+  const index = new Map(args.pax.map((p, i) => [p.key, i]));
+  const idx = (keys: readonly number[] | null) =>
+    (keys ?? args.pax.map((p) => p.key)).map((k) => index.get(k)).filter((i) => i !== undefined);
+  const lines = args.lines.map((l) => {
+    if (l.type === "hotel") {
+      return {
+        type: "hotel",
+        hotel_id: l.hotelId,
+        check_in: l.checkIn,
+        check_out: l.checkOut,
+        meal_plan: l.meal,
+        currency: l.currency,
+        sell_total: num(l.sold),
+        rooms: l.rooms
+          .filter((r) => r.qty > 0)
+          .map((r) => ({
+            room_type_id: r.id,
+            qty: r.qty,
+            guests: Array.from({ length: r.qty }, (_, n) =>
+              args.pax
+                .filter((p) => l.assign[p.key] === slotId(r.id, n + 1))
+                .map((p) => index.get(p.key)!),
+            ),
+          })),
+      };
+    }
+    if (l.type === "external_hotel") {
+      return {
+        type: "external_hotel",
+        supplier_id: l.supplierId,
+        hotel_name: l.hotelName.trim(),
+        city: l.city.trim(),
+        check_in: l.checkIn,
+        check_out: l.checkOut,
+        meal_plan: l.meal,
+        rooms_text: l.roomsText.trim(),
+        currency: l.currency,
+        cost: num(l.cost),
+        sell: num(l.sell),
+        passengers: idx(l.pax),
+      };
+    }
+    const clean = Object.fromEntries(
+      Object.entries(l.details)
+        .map(([k, v]) => [k, v.trim()] as const)
+        .filter(([, v]) => v !== ""),
+    );
+    return l.source === "offer"
+      ? {
+          type: "service",
+          offer_id: l.offerId,
+          service_date: l.date,
+          sell: num(l.sell),
+          details: clean,
+          passengers: idx(l.pax),
+        }
+      : {
+          type: "service",
+          kind: l.kind,
+          supplier_id: l.supplierId,
+          title: l.title.trim(),
+          service_date: l.date,
+          currency: l.currency,
+          cost: num(l.cost),
+          sell: num(l.sell),
+          details: clean,
+          passengers: idx(l.pax),
+        };
+  });
+  const c = args.customer;
+  return {
+    idem_key: args.key,
+    currency: args.currency,
+    notes: args.notes.trim(),
+    ...(c.mode === "existing"
+      ? { customer_id: c.id }
+      : { new_customer: { name: c.name.trim(), phone: c.phone.trim(), kind: c.kind } }),
+    passengers: args.pax.map((p) => ({
+      name: p.name.trim(),
+      phone: p.phone.trim(),
+      type: p.type,
+      ...(p.type === "child" ? { age: Number(p.age) } : {}),
+    })),
+    lines,
+  } as unknown as Json;
+}

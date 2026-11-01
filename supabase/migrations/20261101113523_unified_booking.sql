@@ -33,7 +33,6 @@ ALTER TABLE public.parties ENABLE TRIGGER md_stamp;
 ALTER TABLE public.parties ENABLE TRIGGER md_audit;
 
 CREATE UNIQUE INDEX IF NOT EXISTS parties_name_key_org_uq ON public.parties (name_key) WHERE NOT is_individual;
-DROP INDEX IF EXISTS public.parties_name_key_uq;
 CREATE INDEX IF NOT EXISTS parties_name_key_idx ON public.parties (name_key);
 
 CREATE INDEX IF NOT EXISTS party_contacts_phone_digits_idx
@@ -54,9 +53,6 @@ BEGIN
 END $$;
 
 -- ------------------------------------------------------------------ external hotel as a service line
-ALTER TABLE public.reservation_extras DROP CONSTRAINT reservation_extras_service_kind_check;
-ALTER TABLE public.reservation_extras ADD CONSTRAINT reservation_extras_service_kind_check
-  CHECK (service_kind IS NULL OR service_kind IN ('flight','hajj','umrah','visa','transport','hotel','other'));
 
 DO $$
 DECLARE src text; patched text;
@@ -320,7 +316,7 @@ DECLARE k uuid; g public.booking_groups; cur text := _p->>'currency'; notes text
         ln jsonb; rm jsonb; i int; j int; r int; idx int; lcur text; res jsonb; rid uuid; sid uuid; eid uuid;
         rooms jsonb; names text[]; phones text[]; kids jsonb; members int[]; room_kids jsonb;
         outj jsonb := '[]'; used int[]; t text; kd text; off record; persons int; cost numeric; sell numeric;
-        det jsonb; ttl text; sdate date; sup uuid; gid uuid; nm text; a numeric;
+        det jsonb; ttl text; sdate date; sup uuid; gid uuid; nm text; a numeric; mult int;
 BEGIN
   PERFORM ops_private.hb_require();
   BEGIN k := (_p->>'idem_key')::uuid; EXCEPTION WHEN others THEN k := NULL; END;
@@ -465,11 +461,11 @@ BEGIN
           kd := off.kind; sup := off.supplier_party_id; lcur := off.currency;
           IF ttl = '' THEN ttl := off.title; END IF;
           det := off.details || det || jsonb_build_object('offer_id', off.id);
-          cost := coalesce(off.offer_cost, 0) * CASE WHEN off.pricing = 'person' THEN persons ELSE 1 END;
+          mult := CASE WHEN off.pricing = 'person' THEN persons ELSE 1 END;
+          cost := coalesce(off.offer_cost, 0) * mult;
           IF sell IS NULL THEN
-            sell := off.sell_price * CASE WHEN off.pricing = 'person' THEN persons ELSE 1 END;
-          ELSIF off.min_sell_price IS NOT NULL
-                AND sell < off.min_sell_price * CASE WHEN off.pricing = 'person' THEN persons ELSE 1 END
+            sell := off.sell_price * mult;
+          ELSIF off.min_sell_price IS NOT NULL AND sell < off.min_sell_price * mult
                 AND NOT public.access_can('discounts.approve') THEN
             RAISE EXCEPTION 'السعر أقل من الحد الأدنى للعرض «%»', off.title USING ERRCODE = '23514';
           END IF;

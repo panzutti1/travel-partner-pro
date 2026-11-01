@@ -28,6 +28,8 @@ import {
   ArrowLeftRight,
   Siren,
   Gauge,
+  CirclePlus,
+  PackageOpen,
   Search,
   PanelsTopLeft,
   HandCoins,
@@ -85,6 +87,12 @@ const groups: readonly NavGroup[] = [
     icon: BedDouble,
     tone: ["bg-emerald-500/12 text-emerald-700 dark:text-emerald-300", "bg-emerald-600 text-white"],
     items: [
+      {
+        to: "/new-booking",
+        label: "حجز جديد",
+        icon: CirclePlus,
+        permissions: ["hotel_bookings.manage"],
+      },
       {
         to: "/hotel-bookings",
         label: "حجز فنادق",
@@ -168,6 +176,12 @@ const groups: readonly NavGroup[] = [
         label: "موردو الخدمات",
         icon: Plane,
         permissions: ["suppliers.view"],
+      },
+      {
+        to: "/service-offers",
+        label: "العروض والباقات",
+        icon: PackageOpen,
+        permissions: ["rates.manage", "sell_prices.manage", "hotel_bookings.manage"],
       },
     ],
   },

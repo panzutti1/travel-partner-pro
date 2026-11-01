@@ -773,6 +773,50 @@ export type Database = {
           },
         ]
       }
+      booking_groups: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          customer_party_id: string
+          id: string
+          idem_key: string
+          passengers: number
+          result: Json
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          customer_party_id: string
+          id?: string
+          idem_key: string
+          passengers?: number
+          result?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          customer_party_id?: string
+          id?: string
+          idem_key?: string
+          passengers?: number
+          result?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_groups_customer_party_id_fkey"
+            columns: ["customer_party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bookings: {
         Row: {
           adults: number
@@ -2901,6 +2945,7 @@ export type Database = {
           id: string
           is_customer: boolean
           is_demo: boolean
+          is_individual: boolean
           is_supplier: boolean
           legal_name: string
           name: string
@@ -2927,6 +2972,7 @@ export type Database = {
           id?: string
           is_customer?: boolean
           is_demo?: boolean
+          is_individual?: boolean
           is_supplier?: boolean
           legal_name?: string
           name: string
@@ -2953,6 +2999,7 @@ export type Database = {
           id?: string
           is_customer?: boolean
           is_demo?: boolean
+          is_individual?: boolean
           is_supplier?: boolean
           legal_name?: string
           name?: string
@@ -4043,40 +4090,58 @@ export type Database = {
       }
       reservation_guests: {
         Row: {
+          age: number | null
           created_at: string
           created_by: string | null
+          extra_id: string | null
           full_name: string
           guest_type: string
           id: string
           notes: string
+          party_id: string | null
           phone: string
           reservation_id: string
+          room_no: number | null
+          room_type_id: string | null
+          sort_no: number
           stay_id: string | null
           updated_at: string
           updated_by: string | null
         }
         Insert: {
+          age?: number | null
           created_at?: string
           created_by?: string | null
+          extra_id?: string | null
           full_name: string
           guest_type?: string
           id?: string
           notes?: string
+          party_id?: string | null
           phone?: string
           reservation_id: string
+          room_no?: number | null
+          room_type_id?: string | null
+          sort_no?: number
           stay_id?: string | null
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
+          age?: number | null
           created_at?: string
           created_by?: string | null
+          extra_id?: string | null
           full_name?: string
           guest_type?: string
           id?: string
           notes?: string
+          party_id?: string | null
           phone?: string
           reservation_id?: string
+          room_no?: number | null
+          room_type_id?: string | null
+          sort_no?: number
           stay_id?: string | null
           updated_at?: string
           updated_by?: string | null
@@ -4090,10 +4155,31 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "reservation_guests_extra_id_fkey"
+            columns: ["extra_id"]
+            isOneToOne: false
+            referencedRelation: "reservation_extras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_guests_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "reservation_guests_reservation_id_fkey"
             columns: ["reservation_id"]
             isOneToOne: false
             referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_guests_room_type_id_fkey"
+            columns: ["room_type_id"]
+            isOneToOne: false
+            referencedRelation: "room_types"
             referencedColumns: ["id"]
           },
           {
@@ -4669,6 +4755,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           customer_party_id: string
+          group_id: string | null
           id: string
           lead_guest: string
           notes: string
@@ -4689,6 +4776,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           customer_party_id: string
+          group_id?: string | null
           id?: string
           lead_guest?: string
           notes?: string
@@ -4709,6 +4797,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           customer_party_id?: string
+          group_id?: string | null
           id?: string
           lead_guest?: string
           notes?: string
@@ -4740,6 +4829,13 @@ export type Database = {
             columns: ["customer_party_id"]
             isOneToOne: false
             referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "booking_groups"
             referencedColumns: ["id"]
           },
           {
@@ -4879,6 +4975,116 @@ export type Database = {
             columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      service_offer_costs: {
+        Row: {
+          cost: number
+          created_at: string
+          created_by: string | null
+          offer_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          cost: number
+          created_at?: string
+          created_by?: string | null
+          offer_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          cost?: number
+          created_at?: string
+          created_by?: string | null
+          offer_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_offer_costs_offer_id_fkey"
+            columns: ["offer_id"]
+            isOneToOne: true
+            referencedRelation: "service_offers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      service_offers: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          currency: string
+          details: Json
+          id: string
+          is_active: boolean
+          kind: string
+          min_sell_price: number | null
+          notes: string
+          pricing: string
+          sell_price: number
+          supplier_party_id: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+          valid_from: string | null
+          valid_to: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          currency: string
+          details?: Json
+          id?: string
+          is_active?: boolean
+          kind: string
+          min_sell_price?: number | null
+          notes?: string
+          pricing?: string
+          sell_price: number
+          supplier_party_id: string
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+          valid_from?: string | null
+          valid_to?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          details?: Json
+          id?: string
+          is_active?: boolean
+          kind?: string
+          min_sell_price?: number | null
+          notes?: string
+          pricing?: string
+          sell_price?: number
+          supplier_party_id?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+          valid_from?: string | null
+          valid_to?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_offers_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "service_offers_supplier_party_id_fkey"
+            columns: ["supplier_party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
             referencedColumns: ["id"]
           },
         ]
@@ -6032,6 +6238,7 @@ export type Database = {
           used: number
         }[]
       }
+      customer_by_phone: { Args: { _phone: string }; Returns: Json }
       customer_deposit: {
         Args: {
           _account: string
@@ -7051,6 +7258,12 @@ export type Database = {
         }
         Returns: Json
       }
+      service_offer_can_edit: { Args: never; Returns: boolean }
+      service_offer_save: { Args: { _offer: Json }; Returns: string }
+      service_offers_list: {
+        Args: { _all?: boolean; _kind?: string; _on?: string; _q?: string }
+        Returns: Json
+      }
       service_supplier_save: {
         Args: {
           _email: string
@@ -7330,6 +7543,7 @@ export type Database = {
           name: string
         }[]
       }
+      unified_booking_create: { Args: { _payload: Json }; Returns: Json }
       update_price_request_status: {
         Args: {
           _id: string

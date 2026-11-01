@@ -1,0 +1,710 @@
+// Hotel in «حجز جديد»: a contracted hotel (catalog prices, rooms, passengers in rooms, children by age)
+// or an external hotel (typed cost and sell, booked through a supplier).
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { MapPin, Minus, Plus, Search, Wand2, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Field, Loading, NativeSelect, SelectField, TextField } from "@/components/app/ui";
+import { hotelSuppliersQuery, roomTypesQuery } from "@/features/master-data/api";
+import { currenciesListQuery } from "@/features/finance/api";
+import { MEAL_PLANS, addDays, formatMoney, nights, todayIso } from "@/features/operations/model";
+import { roomSummary } from "@/features/operations/api";
+import {
+  catalogQuery,
+  hbKeys,
+  offersOf,
+  quoteChildren,
+  quoteHotel,
+  roomTypesOf,
+  type CatalogHotel,
+} from "@/features/hotel-bookings/api";
+import { HotelCover, Stars } from "@/features/hotel-bookings/HotelCatalog";
+import {
+  autoAssign,
+  childAges,
+  keepAssign,
+  roomSlots,
+  type ExternalHotelLine,
+  type HotelLine,
+  type Pax,
+  type RoomPick,
+} from "./model";
+import { LineCard, PaxChips, Toggle } from "./shared";
+
+const mealLabel = (m: string) =>
+  MEAL_PLANS[(m in MEAL_PLANS ? m : "") as keyof typeof MEAL_PLANS] || m || "بدون وجبات";
+
+type Props = {
+  line: HotelLine | ExternalHotelLine;
+  pax: readonly Pax[];
+  customerId: string | null;
+  onChange: (l: HotelLine | ExternalHotelLine) => void;
+  onRemove: () => void;
+};
+
+export function HotelLineCard({ line, pax, customerId, onChange, onRemove }: Props) {
+  const toggle = (
+    <Toggle
+      label="نوع الفندق"
+      value={line.type}
+      options={[
+        ["hotel", "متعاقد"],
+        ["external_hotel", "خارجي"],
+      ]}
+      onChange={(v) => {
+        if (v === line.type) return;
+        if (v === "external_hotel")
+          onChange({
+            key: line.key,
+            type: "external_hotel",
+            hotelName: "",
+            city: "",
+            checkIn: line.checkIn,
+            checkOut: line.checkOut,
+            meal: line.meal || "BB",
+            roomsText: "",
+            supplierId: "",
+            currency: line.currency || "EGP",
+            cost: "",
+            sell: "",
+            pax: null,
+          });
+        else onChange(emptyHotel(line.key, line.checkIn, line.checkOut));
+      }}
+    />
+  );
+  return (
+    <LineCard
+      kind="hotel"
+      title={line.type === "hotel" ? "فندق" : "فندق خارجي"}
+      aside={toggle}
+      onRemove={onRemove}
+    >
+      {line.type === "hotel" ? (
+        <ContractedHotel line={line} pax={pax} customerId={customerId} onChange={onChange} />
+      ) : (
+        <ExternalHotel line={line} pax={pax} onChange={onChange} />
+      )}
+    </LineCard>
+  );
+}
+
+export const emptyHotel = (
+  key: number,
+  checkIn = addDays(todayIso(), 1),
+  checkOut = addDays(todayIso(), 3),
+): HotelLine => ({
+  key,
+  type: "hotel",
+  hotelId: "",
+  checkIn,
+  checkOut,
+  meal: "",
+  currency: "EGP",
+  rooms: [],
+  assign: {},
+  sold: "",
+  quoted: { total: null, min: null, ready: false },
+});
+
+function Dates({
+  checkIn,
+  checkOut,
+  onChange,
+}: {
+  checkIn: string;
+  checkOut: string;
+  onChange: (d: { checkIn: string; checkOut: string }) => void;
+}) {
+  const n = nights(checkIn, checkOut);
+  return (
+    <>
+      <TextField
+        label="الوصول"
+        type="date"
+        dir="ltr"
+        value={checkIn}
+        min={todayIso()}
+        onChange={(e) => {
+          const v = e.target.value;
+          onChange({ checkIn: v, checkOut: checkOut <= v ? addDays(v, 1) : checkOut });
+        }}
+      />
+      <TextField
+        label="المغادرة"
+        type="date"
+        dir="ltr"
+        value={checkOut}
+        min={addDays(checkIn, 1)}
+        hint={n > 0 ? `${n} ليالٍ` : "تاريخ غير صالح"}
+        onChange={(e) => onChange({ checkIn, checkOut: e.target.value })}
+      />
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ contracted hotel
+function HotelSearch({ onPick }: { onPick: (h: CatalogHotel) => void }) {
+  const catalog = useQuery(catalogQuery);
+  const [q, setQ] = useState("");
+  const list = useMemo(() => {
+    const k = q.trim().toLowerCase();
+    return (catalog.data ?? [])
+      .filter(
+        (h) =>
+          !k ||
+          h.name.toLowerCase().includes(k) ||
+          (h.destination ?? "").toLowerCase().includes(k) ||
+          (h.governorate ?? "").toLowerCase().includes(k),
+      )
+      .sort((a, b) => (a.from_price ?? 1e12) - (b.from_price ?? 1e12))
+      .slice(0, 8);
+  }, [catalog.data, q]);
+  return (
+    <div>
+      <label className="relative block">
+        <span className="sr-only">ابحث عن فندق</span>
+        <Search className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          autoFocus
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="اسم الفندق أو المدينة (الغردقة، شرم…)"
+          className="h-10 pe-9"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && list[0]) {
+              e.preventDefault();
+              onPick(list[0]);
+            }
+          }}
+        />
+      </label>
+      {!catalog.data ? (
+        <Loading label="جارٍ تحميل الفنادق" />
+      ) : (
+        <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 [&>li]:min-w-0">
+          {list.map((h) => (
+            <li key={h.id}>
+              <button
+                type="button"
+                onClick={() => onPick(h)}
+                className="group flex w-full items-center gap-3 rounded-lg border p-2 text-start transition-colors hover:border-primary/50 hover:bg-primary/5"
+              >
+                <HotelCover
+                  path={h.cover_path}
+                  name={h.name}
+                  className="size-14 shrink-0 rounded-md"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{h.name}</span>
+                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <MapPin className="size-3" />
+                    <span className="truncate">{h.destination ?? h.governorate ?? ""}</span>
+                    <Stars n={h.stars} className="ms-1 [&_svg]:size-2.5" />
+                  </span>
+                </span>
+                <span className="text-end text-xs">
+                  {h.from_price !== null ? (
+                    <>
+                      <span className="block text-muted-foreground">من</span>
+                      <span className="font-semibold tabular-nums">
+                        {formatMoney(h.from_price, h.from_currency ?? "EGP")}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-muted-foreground">بدون سعر</span>
+                  )}
+                </span>
+              </button>
+            </li>
+          ))}
+          {list.length === 0 && (
+            <li className="col-span-full py-4 text-center text-sm text-muted-foreground">
+              مفيش فندق متعاقد بالاسم ده — جرّب «خارجي» فوق.
+            </li>
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function ContractedHotel({
+  line,
+  pax,
+  customerId,
+  onChange,
+}: {
+  line: HotelLine;
+  pax: readonly Pax[];
+  customerId: string | null;
+  onChange: (l: HotelLine) => void;
+}) {
+  const catalog = useQuery(catalogQuery);
+  const roomTypes = useQuery(roomTypesQuery);
+  const hotel = catalog.data?.find((h) => h.id === line.hotelId) ?? null;
+  const [manual, setManual] = useState(false);
+  const set = (p: Partial<HotelLine>) => onChange({ ...line, ...p });
+
+  const pick = (h: CatalogHotel) => {
+    const offers = offersOf(h);
+    const currency = offers[0]?.currency ?? h.from_currency ?? "EGP";
+    const meals = offers.filter((o) => o.currency === currency).map((o) => o.meal_plan);
+    const types = roomTypesOf(h);
+    const adults = Math.max(1, pax.filter((p) => p.type === "adult").length);
+    const main = types.find((t) => t.occupancy === 2) ?? types[0];
+    const rooms: RoomPick[] = types.map((t) => ({
+      id: t.id,
+      name: t.name,
+      code: t.code,
+      occupancy: t.occupancy,
+      qty: main && t.id === main.id ? Math.ceil(adults / Math.max(1, t.occupancy)) : 0,
+    }));
+    setManual(false);
+    onChange({
+      ...line,
+      hotelId: h.id,
+      currency,
+      meal: meals.includes("BB") ? "BB" : (meals[0] ?? ""),
+      rooms,
+      assign: autoAssign(pax, rooms),
+      sold: "",
+      quoted: { total: null, min: null, ready: false },
+    });
+  };
+
+  // passengers follow the rooms unless the agent moved someone by hand
+  const paxSig = pax.map((p) => `${p.key}:${p.type}`).join(",");
+  const roomSig = line.rooms.map((r) => `${r.id}:${r.qty}`).join(",");
+  useEffect(() => {
+    const next = manual ? keepAssign(line.assign, line.rooms) : autoAssign(pax, line.rooms);
+    if (JSON.stringify(next) !== JSON.stringify(line.assign)) set({ assign: next });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paxSig, roomSig, manual]);
+
+  const n = nights(line.checkIn, line.checkOut);
+  const valid = Boolean(hotel) && n > 0 && n <= 60;
+  const quote = useQuery({
+    queryKey: hbKeys.quote(
+      [line.hotelId, line.checkIn, line.checkOut, line.meal, line.currency, customerId ?? ""].join(
+        "|",
+      ),
+    ),
+    queryFn: () =>
+      quoteHotel({
+        hotel: line.hotelId,
+        checkIn: line.checkIn,
+        checkOut: line.checkOut,
+        meal: line.meal,
+        currency: line.currency,
+        customer: customerId,
+      }),
+    enabled: valid,
+  });
+  const picked = line.rooms.filter((r) => r.qty > 0);
+  const kidRooms = picked
+    .map((r) => ({ room_type_id: r.id, qty: r.qty, children: childAges(line, pax, r.id, r.qty) }))
+    .filter((r) => r.children.some((c) => c.length > 0));
+  const kidSig = JSON.stringify(kidRooms);
+  const kidQuote = useQuery({
+    queryKey: hbKeys.quote(
+      [
+        "kids",
+        line.hotelId,
+        line.checkIn,
+        line.checkOut,
+        line.meal,
+        line.currency,
+        customerId ?? "",
+        kidSig,
+      ].join("|"),
+    ),
+    queryFn: () =>
+      quoteChildren({
+        hotel: line.hotelId,
+        checkIn: line.checkIn,
+        checkOut: line.checkOut,
+        meal: line.meal,
+        currency: line.currency,
+        customer: customerId,
+        rooms: kidRooms,
+      }),
+    enabled: valid && kidRooms.length > 0,
+  });
+
+  const priced = line.rooms.map((r) => {
+    const s = roomSummary(quote.data?.sell, r.code);
+    const av = quote.data?.availability[r.code];
+    return {
+      ...r,
+      total: s?.complete ? (s.total ?? null) : null,
+      min: s?.complete ? (s.min_total ?? s.total ?? null) : null,
+      avg: s?.complete ? (s.avg ?? null) : null,
+      available: av?.tracked ? av.available : null,
+      stopSale: Boolean(av?.stop_sale),
+    };
+  });
+  const ready = Boolean(quote.data) && (kidRooms.length === 0 || Boolean(kidQuote.data));
+  const roomsOk = picked.length > 0 && priced.every((r) => r.qty === 0 || r.total !== null);
+  const kidsOk = kidRooms.length === 0 || kidQuote.data?.complete !== false;
+  const kidsTotal = kidRooms.length ? (kidQuote.data?.total ?? 0) : 0;
+  const total =
+    ready && roomsOk && kidsOk
+      ? priced.reduce((s, r) => s + r.qty * (r.total ?? 0), 0) + kidsTotal
+      : null;
+  const min =
+    ready && roomsOk && kidsOk
+      ? priced.reduce((s, r) => s + r.qty * (r.min ?? 0), 0) +
+        (kidRooms.length ? (kidQuote.data?.min_total ?? 0) : 0)
+      : null;
+  const q = {
+    total: total === null ? null : Math.round(total * 100) / 100,
+    min: min === null ? null : Math.round(min * 100) / 100,
+    ready: ready || picked.length === 0,
+  };
+  useEffect(() => {
+    if (q.total !== line.quoted.total || q.min !== line.quoted.min || q.ready !== line.quoted.ready)
+      set({ quoted: q });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q.total, q.min, q.ready]);
+
+  if (!hotel) return <HotelSearch onPick={pick} />;
+
+  const offers = offersOf(hotel);
+  const currencies = [...new Set(offers.map((o) => o.currency))];
+  const meals = [
+    ...new Set(offers.filter((o) => o.currency === line.currency).map((o) => o.meal_plan)),
+  ];
+  const slots = roomSlots(line.rooms);
+  const maxKids = (id: string) => roomTypes.data?.find((t) => t.id === id)?.max_children ?? 2;
+  const setQty = (id: string, qty: number) =>
+    set({
+      rooms: line.rooms.map((r) =>
+        r.id === id ? { ...r, qty: Math.max(0, Math.min(50, qty)) } : r,
+      ),
+    });
+
+  return (
+    <>
+      <div className="flex items-center gap-3 rounded-lg bg-muted/40 p-2">
+        <HotelCover
+          path={hotel.cover_path}
+          name={hotel.name}
+          className="size-12 shrink-0 rounded-md"
+        />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-medium">{hotel.name}</p>
+          <p className="flex items-center gap-1 text-xs text-muted-foreground">
+            <MapPin className="size-3" /> {hotel.destination ?? hotel.governorate ?? ""}
+            <Stars n={hotel.stars} className="ms-1 [&_svg]:size-2.5" />
+          </p>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={() => set({ hotelId: "", rooms: [], assign: {} })}
+        >
+          <X className="size-4" /> غيّر
+        </Button>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-4">
+        <Dates checkIn={line.checkIn} checkOut={line.checkOut} onChange={(d) => set(d)} />
+        <SelectField
+          label="الوجبات"
+          value={line.meal}
+          onChange={(e) => set({ meal: e.target.value })}
+        >
+          {meals.length === 0 && <option value="">لا يوجد سعر</option>}
+          {meals.map((m) => (
+            <option key={m || "none"} value={m}>
+              {mealLabel(m)}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label="العملة"
+          value={line.currency}
+          disabled={currencies.length <= 1}
+          onChange={(e) => {
+            const m = offers.filter((o) => o.currency === e.target.value).map((o) => o.meal_plan);
+            set({
+              currency: e.target.value,
+              meal: m.includes(line.meal) ? line.meal : (m[0] ?? ""),
+            });
+          }}
+        >
+          {currencies.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </SelectField>
+      </div>
+
+      <div className="overflow-hidden rounded-lg border">
+        {!valid ? (
+          <p className="p-3 text-sm text-muted-foreground">اختر تاريخين صحيحين.</p>
+        ) : !quote.data ? (
+          <Loading label="جارٍ حساب الأسعار" />
+        ) : (
+          <ul className="divide-y">
+            {priced.map((r) => (
+              <li
+                key={r.id}
+                className={cn(
+                  "flex flex-wrap items-center gap-3 px-3 py-2",
+                  r.total === null && "opacity-55",
+                )}
+              >
+                <div className="min-w-32 flex-1">
+                  <p className="text-sm font-medium">{r.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    حتى {r.occupancy} أفراد · لحد {maxKids(r.id)} أطفال
+                    {r.stopSale ? (
+                      <span className="ms-2 text-bad">موقوف البيع</span>
+                    ) : r.available !== null ? (
+                      <span className={cn("ms-2", r.available > 0 ? "text-good" : "text-bad")}>
+                        {r.available > 0 ? `متاح ${r.available}` : "ممتلئ"}
+                      </span>
+                    ) : null}
+                  </p>
+                </div>
+                <p className="text-end text-sm tabular-nums">
+                  {r.total !== null ? (
+                    <>
+                      <span className="font-semibold">{formatMoney(r.total, line.currency)}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        للغرفة · {n} ليالٍ
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-xs text-bad">بدون سعر</span>
+                  )}
+                </p>
+                <div className="flex items-center gap-1" aria-label={`عدد غرف ${r.name}`}>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="outline"
+                    className="size-7"
+                    aria-label="أقل"
+                    disabled={r.qty === 0}
+                    onClick={() => setQty(r.id, r.qty - 1)}
+                  >
+                    <Minus className="size-3.5" />
+                  </Button>
+                  <span className="w-6 text-center text-sm font-semibold tabular-nums">
+                    {r.qty}
+                  </span>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="outline"
+                    className="size-7"
+                    aria-label="أكثر"
+                    disabled={r.total === null || r.stopSale}
+                    onClick={() => setQty(r.id, r.qty + 1)}
+                  >
+                    <Plus className="size-3.5" />
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {slots.length > 0 && pax.length > 0 && (
+        <div className="rounded-lg border border-dashed p-3">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-sm font-medium">التسكين</p>
+            {manual && (
+              <Button type="button" size="sm" variant="ghost" onClick={() => setManual(false)}>
+                <Wand2 className="size-4" /> توزيع تلقائي
+              </Button>
+            )}
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {pax.map((p, i) => (
+              <label key={p.key} className="flex items-center gap-2 text-sm">
+                <span className="min-w-0 flex-1 truncate">
+                  {p.name.trim() || `مسافر ${i + 1}`}
+                  {p.type === "child" && (
+                    <span className="ms-1 text-xs text-muted-foreground">(طفل {p.age || "؟"})</span>
+                  )}
+                </span>
+                <NativeSelect
+                  aria-label={`غرفة ${p.name || i + 1}`}
+                  className="h-8 w-40"
+                  value={line.assign[p.key] ?? ""}
+                  onChange={(e) => {
+                    setManual(true);
+                    const assign = { ...line.assign };
+                    if (e.target.value) assign[p.key] = e.target.value;
+                    else delete assign[p.key];
+                    set({ assign });
+                  }}
+                >
+                  <option value="">مش في الفندق</option>
+                  {slots.map((s) => (
+                    <option key={s.slot} value={s.slot}>
+                      غرفة {slots.indexOf(s) + 1} — {s.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
+            ))}
+          </div>
+          {kidRooms.length > 0 && kidQuote.data && (
+            <p
+              className={cn(
+                "mt-2 text-xs",
+                kidQuote.data.complete ? "text-muted-foreground" : "text-bad",
+              )}
+            >
+              {kidQuote.data.complete
+                ? `الأطفال: ${kidQuote.data.total === 0 ? "مجانًا" : formatMoney(kidQuote.data.total, line.currency)} — داخلين في الإجمالي`
+                : "فيه طفل سنه مالوش سعر في الفندق ده"}
+            </p>
+          )}
+        </div>
+      )}
+
+      {picked.length > 0 && (
+        <div className="grid items-end gap-3 sm:grid-cols-3">
+          <div className="rounded-md bg-muted/60 px-3 py-2">
+            <p className="text-xs text-muted-foreground">سعر القائمة</p>
+            <p className="font-semibold tabular-nums">
+              {q.total !== null ? formatMoney(q.total, line.currency) : "—"}
+            </p>
+          </div>
+          <div className="rounded-md bg-warn/10 px-3 py-2">
+            <p className="text-xs text-muted-foreground">الحد الأدنى</p>
+            <p className="font-semibold tabular-nums">
+              {q.min !== null ? formatMoney(q.min, line.currency) : "—"}
+            </p>
+          </div>
+          <TextField
+            label="السعر المتفق عليه"
+            type="number"
+            dir="ltr"
+            step="0.01"
+            min={q.min ?? 0}
+
+            placeholder={q.total !== null ? String(q.total) : ""}
+            value={line.sold}
+            onChange={(e) => set({ sold: e.target.value })}
+            hint="فاضي = سعر القائمة"
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ external hotel
+function ExternalHotel({
+  line,
+  pax,
+  onChange,
+}: {
+  line: ExternalHotelLine;
+  pax: readonly Pax[];
+  onChange: (l: ExternalHotelLine) => void;
+}) {
+  const suppliers = useQuery(hotelSuppliersQuery);
+  const currencies = useQuery(currenciesListQuery);
+  const set = (p: Partial<ExternalHotelLine>) => onChange({ ...line, ...p });
+  return (
+    <>
+      <p className="rounded-md bg-sky-500/10 px-3 py-2 text-xs text-sky-800 dark:text-sky-200">
+        فندق مش متعاقدين معاه: اتصل بالجهة اللي هتحجز منها واكتب التكلفة وسعر البيع. الحجز بيمشي في
+        نفس المتابعة والحسابات.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-4">
+        <TextField
+          label="اسم الفندق"
+          value={line.hotelName}
+          maxLength={150}
+          onChange={(e) => set({ hotelName: e.target.value })}
+          className="sm:col-span-2"
+        />
+        <TextField
+          label="المدينة"
+          value={line.city}
+          maxLength={80}
+          onChange={(e) => set({ city: e.target.value })}
+        />
+        <SelectField
+          label="الوجبات"
+          value={line.meal}
+          onChange={(e) => set({ meal: e.target.value })}
+        >
+          {(Object.keys(MEAL_PLANS) as (keyof typeof MEAL_PLANS)[]).map((m) => (
+            <option key={m || "none"} value={m}>
+              {mealLabel(m)}
+            </option>
+          ))}
+        </SelectField>
+        <Dates checkIn={line.checkIn} checkOut={line.checkOut} onChange={(d) => set(d)} />
+        <TextField
+          label="الغرف"
+          placeholder="مثلًا: 2 دبل + 1 تريبل"
+          value={line.roomsText}
+          maxLength={200}
+          onChange={(e) => set({ roomsText: e.target.value })}
+          className="sm:col-span-2"
+        />
+        <SelectField
+          label="بنحجز من"
+          value={line.supplierId}
+          onChange={(e) => set({ supplierId: e.target.value })}
+          className="sm:col-span-2"
+        >
+          <option value="">اختار الجهة…</option>
+          {(suppliers.data ?? []).map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label="العملة"
+          value={line.currency}
+          onChange={(e) => set({ currency: e.target.value })}
+        >
+          {(currencies.data ?? [{ code: "EGP", name_ar: "" }]).map((c) => (
+            <option key={c.code} value={c.code}>
+              {c.code}
+            </option>
+          ))}
+        </SelectField>
+        <div className="grid grid-cols-2 gap-3">
+          <TextField
+            label="التكلفة"
+            type="number"
+            dir="ltr"
+            min={0}
+            step="0.01"
+            value={line.cost}
+            onChange={(e) => set({ cost: e.target.value })}
+          />
+          <TextField
+            label="سعر البيع"
+            type="number"
+            dir="ltr"
+            min={0}
+            step="0.01"
+            value={line.sell}
+            onChange={(e) => set({ sell: e.target.value })}
+          />
+        </div>
+      </div>
+      <Field label="مين نازل في الفندق">
+        <PaxChips pax={pax} value={line.pax} onChange={(v) => set({ pax: v })} />
+      </Field>
+    </>
+  );
+}

@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import {
+  autoAssign,
+  buildPayload,
+  childAges,
+  firstProblem,
+  keepAssign,
+  lineTotal,
+  newPax,
+  totals,
+  type HotelLine,
+  type Pax,
+  type RoomPick,
+  type ServiceLine,
+} from "@/features/new-booking/model";
+
+const dbl = (qty: number): RoomPick => ({ id: "dbl", name: "دبل", code: "DBL", occupancy: 2, qty });
+const family = (): Pax[] => [
+  newPax({ name: "سارة حسن", phone: "01001112233" }),
+  newPax({ name: "كريم حسن", phone: "01004445566" }),
+  newPax({ name: "ليلى", phone: "01001112233", type: "child", age: "9" }),
+  newPax({ name: "منى علي", phone: "01007778899" }),
+];
+const hotel = (pax: Pax[], rooms: RoomPick[]): HotelLine => ({
+  key: 1,
+  type: "hotel",
+  hotelId: "h1",
+  checkIn: "2026-11-10",
+  checkOut: "2026-11-12",
+  meal: "BB",
+  currency: "EGP",
+  rooms,
+  assign: autoAssign(pax, rooms),
+  sold: "",
+  quoted: { total: 4700, min: 4200, ready: true },
+});
+const flight = (p: Partial<ServiceLine> = {}): ServiceLine => ({
+  key: 2,
+  type: "service",
+  kind: "flight",
+  source: "offer",
+  offerId: "o1",
+  supplierId: "",
+  title: "",
+  date: "2026-11-10",
+  currency: "EGP",
+  cost: "",
+  sell: "",
+  details: {},
+  pax: null,
+  offer: { sell: 9000, min: 8500, pricing: "person", currency: "EGP" },
+  ...p,
+});
+
+describe("new booking: rooms", () => {
+  it("fills rooms in order: two adults per double, the child stays with its family", () => {
+    const pax = family();
+    const a = autoAssign(pax, [dbl(2)]);
+    expect(a[pax[0]!.key]).toBe("dbl#1");
+    expect(a[pax[1]!.key]).toBe("dbl#1");
+    expect(a[pax[2]!.key]).toBe("dbl#1");
+    expect(a[pax[3]!.key]).toBe("dbl#2");
+  });
+
+  it("more adults than beds stay in the last room; fewer rooms drop the extra assignments", () => {
+    const pax = family();
+    const a = autoAssign(pax, [dbl(1)]);
+    expect(new Set(Object.values(a))).toEqual(new Set(["dbl#1"]));
+    expect(keepAssign(autoAssign(pax, [dbl(2)]), [dbl(1)])[pax[3]!.key]).toBeUndefined();
+  });
+
+  it("children's ages go to their room for the price quote", () => {
+    const pax = family();
+    expect(childAges(hotel(pax, [dbl(2)]), pax, "dbl", 2)).toEqual([[9], []]);
+  });
+});
+
+describe("new booking: checks and payload", () => {
+  const customer = {
+    mode: "new",
+    name: "سارة حسن",
+    phone: "01001112233",
+    kind: "individual",
+  } as const;
+
+  it("asks for what's missing, in page order", () => {
+    expect(firstProblem(null, [], [])).toMatch(/العميل/);
+    const pax = family();
+    pax[1]!.phone = "12";
+    expect(firstProblem(customer, pax, [])).toBe("اكتب تليفون كريم حسن");
+    const ok = family();
+    expect(firstProblem(customer, ok, [])).toMatch(/خدمة/);
+    ok[2]!.age = "";
+    expect(firstProblem(customer, ok, [flight()])).toBe("اكتب سن ليلى");
+    const p3 = family();
+    expect(firstProblem(customer, p3, [flight({ sell: "20000" })])).toMatch(/الحد الأدنى/);
+    expect(firstProblem(customer, p3, [hotel(p3, [dbl(2)]), flight()])).toBeNull();
+  });
+
+  it("totals: offer per person, agreed hotel price wins", () => {
+    const pax = family();
+    expect(lineTotal(flight(), pax).amount).toBe(36000);
+    expect(lineTotal(flight({ pax: [pax[0]!.key] }), pax).amount).toBe(9000);
+    const h = { ...hotel(pax, [dbl(2)]), sold: "4500" };
+    expect(totals([h, flight()], pax)).toEqual({ by: { EGP: 40500 }, unknown: false });
+  });
+
+  it("payload sends passengers by index and rooms with their guests", () => {
+    const pax = family();
+    const p = buildPayload({
+      key: "k",
+      currency: "EGP",
+      notes: " ",
+      customer,
+      pax,
+      lines: [hotel(pax, [dbl(2)]), flight({ pax: [pax[0]!.key, pax[3]!.key] })],
+    }) as Record<string, unknown>;
+    expect(p["new_customer"]).toEqual({
+      name: "سارة حسن",
+      phone: "01001112233",
+      kind: "individual",
+    });
+    expect((p["passengers"] as unknown[])[2]).toEqual({
+      name: "ليلى",
+      phone: "01001112233",
+      type: "child",
+      age: 9,
+    });
+    const [h, f] = p["lines"] as Record<string, unknown>[];
+    expect(h!["rooms"]).toEqual([{ room_type_id: "dbl", qty: 2, guests: [[0, 1, 2], [3]] }]);
+    expect(h!["sell_total"]).toBeNull();
+    expect(f).toMatchObject({ type: "service", offer_id: "o1", passengers: [0, 3], sell: null });
+  });
+});

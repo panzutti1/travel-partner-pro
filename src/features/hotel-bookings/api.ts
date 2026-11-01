@@ -260,7 +260,7 @@ export type ServiceInfo = {
   cost: number | null;
   supplier: { id: string; name: string; phone: string | null };
 };
-export type ServiceKind = "flight" | "hajj" | "umrah" | "visa" | "transport" | "other";
+export type ServiceKind = "flight" | "hajj" | "umrah" | "visa" | "transport" | "hotel" | "other";
 export type BookingDetail = {
   reservation_id: string;
   kind: BookingKind;

@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Hotel } from "lucide-react";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { CirclePlus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { PageHeader } from "@/components/app/ui";
 import { NoAccess } from "@/features/master-data/components";
-import { HotelCatalog } from "@/features/hotel-bookings/HotelCatalog";
 import {
   BookingDialog,
   PipelineList,
@@ -45,7 +45,9 @@ function HotelBookingsPage() {
   const navigate = useNavigate({ from: "/hotel-bookings" });
   const canManage = allows("hotel_bookings.manage");
   const canSee = canManage || allows("receipts.create") || allows("finance.view");
-  const tab: Tab = params.tab ?? (canManage ? "hotels" : "refund");
+  // «hotels» was the old booking tab; new bookings are made on /new-booking
+  const tab: SectionKey =
+    !params.tab || params.tab === "hotels" ? (canManage ? "awaiting" : "refund") : params.tab;
   const [search, setSearch] = useState("");
   const board = useBoard("hotel", "", canSee);
   const counts = sectionCounts(board.data);
@@ -60,13 +62,20 @@ function HotelBookingsPage() {
         };
       },
     });
-  const tabs: Tab[] = canManage ? TABS : SECTION_ORDER;
+  const tabs: SectionKey[] = SECTION_ORDER;
 
   return (
     <>
       <PageHeader
         title="حجز فنادق"
-        description="اختر الفندق، حدد التاريخ والغرف واحجز للعميل، ثم تابع الحجز: انتظار التأكيد ← تأكيد من الفندق ← حجز مؤكد ← تسكين."
+        description="تابع حجوزات الفنادق: انتظار التأكيد ← تأكيد من الفندق ← حجز مؤكد ← تسكين. الحجز الجديد من «حجز جديد»."
+        actions={
+          canManage ? (
+            <Link to="/new-booking" className={buttonVariants()}>
+              <CirclePlus className="size-4" /> حجز جديد
+            </Link>
+          ) : null
+        }
       />
       <nav
         className="mb-4 flex gap-1 overflow-x-auto rounded-xl border bg-card p-1"
@@ -74,7 +83,7 @@ function HotelBookingsPage() {
       >
         {tabs.map((t) => {
           const active = t === tab;
-          const count = t === "hotels" ? null : counts[t];
+          const count = counts[t];
           return (
             <button
               key={t}
@@ -87,8 +96,7 @@ function HotelBookingsPage() {
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
-              {t === "hotels" && <Hotel className="size-4" />}
-              {t === "hotels" ? "الفنادق" : sectionLabel(t, "hotel")}
+              {sectionLabel(t, "hotel")}
               {count !== null && count > 0 && (
                 <span
                   className={cn(
@@ -108,17 +116,13 @@ function HotelBookingsPage() {
         })}
       </nav>
 
-      {tab === "hotels" ? (
-        <HotelCatalog onBooked={(id) => go({ tab: "awaiting", open: id })} />
-      ) : (
-        <PipelineList
-          kind="hotel"
-          tab={tab}
-          search={search}
-          onSearch={setSearch}
-          onOpen={(id) => go({ open: id })}
-        />
-      )}
+      <PipelineList
+        kind="hotel"
+        tab={tab}
+        search={search}
+        onSearch={setSearch}
+        onOpen={(id) => go({ open: id })}
+      />
 
       {params.open && <BookingDialog id={params.open} onClose={() => go({ open: undefined })} />}
     </>

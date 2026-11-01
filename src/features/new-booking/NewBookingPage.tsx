@@ -1,0 +1,609 @@
+// «حجز جديد» — everything on one page: customer by phone, passengers, then tap the services
+// (hotel, transport, flight, visa, hajj, umrah) and «احجز». One call books every line.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import {
+  Baby,
+  CheckCircle2,
+  ExternalLink,
+  Phone,
+  Plus,
+  Search,
+  Trash2,
+  UserPlus,
+  UserRound,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/app/ui";
+import { FormError, TextAreaField, useDebounced } from "@/features/master-data/components";
+import { CustomerPicker } from "@/features/operations/components";
+import { addDays, formatMoney, todayIso } from "@/features/operations/model";
+import { newKey } from "@/features/finance/model";
+import { hbKeys } from "@/features/hotel-bookings/api";
+import { CustomerCreditHint } from "@/features/hotel-bookings/CustomerCredit";
+import { createUnified, customersByPhone, nbKeys, type UnifiedResult } from "./api";
+import {
+  NB_KINDS,
+  NB_LABEL,
+  buildPayload,
+  digits,
+  firstProblem,
+  lineTitle,
+  lineTotal,
+  newPax,
+  nextKey,
+  phoneOk,
+  totals,
+  type CustomerState,
+  type Line,
+  type NbKind,
+  type Pax,
+} from "./model";
+import { HotelLineCard, emptyHotel } from "./HotelLineCard";
+import { ServiceLineCard, emptyService } from "./ServiceLineCard";
+import { NB_ICON, NB_TONE } from "./shared";
+
+export function NewBookingPage() {
+  const qc = useQueryClient();
+  const [phone, setPhone] = useState("");
+  const [customer, setCustomer] = useState<CustomerState | null>(null);
+  const [byName, setByName] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [kind, setKind] = useState<"individual" | "company">("individual");
+  const [pax, setPax] = useState<Pax[]>([newPax()]);
+  const [lines, setLines] = useState<Line[]>([]);
+  const [notes, setNotes] = useState("");
+  const [key, setKey] = useState(newKey);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState<UnifiedResult | null>(null);
+  const linesEnd = useRef<HTMLDivElement>(null);
+
+  // ---------------------------------------------------------------- customer by phone
+  const phoneQ = useDebounced(phone, 250);
+  const matches = useQuery({
+    queryKey: nbKeys.phone(digits(phoneQ)),
+    queryFn: () => customersByPhone(phoneQ),
+    enabled: phoneOk(phoneQ) && customer?.mode !== "existing",
+  });
+  const found = matches.data ?? [];
+  // a single match is the customer; otherwise it's a new customer with this phone
+  useEffect(() => {
+    if (customer?.mode === "existing" || !phoneOk(phoneQ) || !matches.data) return;
+    const only = found.length === 1 ? found[0] : undefined;
+    if (only) pickCustomer({ id: only.id, name: only.name, phone: only.phone });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matches.data]);
+  const effective: CustomerState | null =
+    customer?.mode === "existing"
+      ? customer
+      : phoneOk(phone) && found.length === 0
+        ? { mode: "new", name: newName, phone, kind }
+        : null;
+
+  const pickCustomer = (c: { id: string; name: string; phone: string }) => {
+    setCustomer({ mode: "existing", ...c });
+    setPhone(c.phone);
+    // the customer travels too, unless the first passenger was already typed
+    setPax((list) => {
+      const [first, ...rest] = list;
+      if (first && !first.name.trim() && !first.phone.trim())
+        return [{ ...first, name: c.name, phone: c.phone }, ...rest];
+      return list;
+    });
+  };
+  const clearCustomer = () => {
+    setCustomer(null);
+    setPhone("");
+    setNewName("");
+  };
+  // a new customer's name/phone flows into passenger 1 while it's still the same person
+  const syncFirst = (name: string, ph: string) =>
+    setPax((list) => {
+      const [first, ...rest] = list;
+      if (!first) return list;
+      return [{ ...first, name, phone: ph }, ...rest];
+    });
+
+  // ---------------------------------------------------------------- passengers
+  const setP = (k: number, p: Partial<Pax>) =>
+    setPax((l) => l.map((x) => (x.key === k ? { ...x, ...p } : x)));
+  const addPax = (type: Pax["type"]) =>
+    setPax((l) => {
+      const adultPhone = l.find((x) => x.type === "adult" && phoneOk(x.phone))?.phone ?? "";
+      return [...l, newPax({ type, phone: type === "child" ? adultPhone : "" })];
+    });
+  const removePax = (k: number) => setPax((l) => (l.length > 1 ? l.filter((x) => x.key !== k) : l));
+
+  // ---------------------------------------------------------------- services
+  const firstDate = useMemo(() => {
+    const h = lines.find((l) => l.type === "hotel" || l.type === "external_hotel");
+    return h && "checkIn" in h ? h.checkIn : addDays(todayIso(), 1);
+  }, [lines]);
+  const addLine = (k: NbKind) => {
+    const key = nextKey();
+    setLines((l) => [...l, k === "hotel" ? emptyHotel(key) : emptyService(key, k, firstDate)]);
+    setTimeout(() => linesEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" }), 50);
+  };
+  const setLine = (l: Line) => setLines((all) => all.map((x) => (x.key === l.key ? l : x)));
+  const removeLine = (k: number) => setLines((all) => all.filter((x) => x.key !== k));
+
+  // ---------------------------------------------------------------- book
+  const problem = firstProblem(effective, pax, lines);
+  const sum = totals(lines, pax);
+  const book = useMutation({
+    mutationFn: () => {
+      if (problem) throw new Error(problem);
+      const currency = lines.map((l) => lineTotal(l, pax).currency)[0] ?? "EGP";
+      return createUnified(
+        buildPayload({ key, currency, notes, customer: effective!, pax, lines }),
+      );
+    },
+    onSuccess: (r) => {
+      toast.success(`تم الحجز: ${r.bookings.map((b) => b.ref).join("، ")}`);
+      void qc.invalidateQueries({ queryKey: hbKeys.all });
+      setDone(r);
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : "تعذر إنشاء الحجز"),
+  });
+  const submit = () => {
+    setError("");
+    if (!book.isPending) book.mutate();
+  };
+  const reset = () => {
+    clearCustomer();
+    setPax([newPax()]);
+    setLines([]);
+    setNotes("");
+    setKey(newKey());
+    setDone(null);
+    setError("");
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        submit();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  if (done) return <Done result={done} lines={lines} onAgain={reset} />;
+
+  const customerId = customer?.mode === "existing" ? customer.id : null;
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="min-w-0 space-y-4">
+        {/* customer */}
+        <section className="rounded-xl border bg-card p-4 shadow-sm" aria-label="العميل">
+          <div className="mb-3 flex items-center gap-2">
+            <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
+              <UserRound className="size-4" />
+            </span>
+            <h2 className="font-semibold">العميل</h2>
+            {!customer && (
+              <button
+                type="button"
+                className="ms-auto text-xs text-primary hover:underline"
+                onClick={() => setByName((v) => !v)}
+              >
+                {byName ? "بحث بالتليفون" : "بحث بالاسم"}
+              </button>
+            )}
+          </div>
+          {customer?.mode === "existing" ? (
+            <div className="space-y-2">
+              <div className="flex items-center gap-3 rounded-lg bg-primary/8 px-3 py-2">
+                <CheckCircle2 className="size-5 text-primary" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{customer.name}</p>
+                  <p dir="ltr" className="text-end text-xs text-muted-foreground rtl:text-start">
+                    {customer.phone}
+                  </p>
+                </div>
+                <Button type="button" size="sm" variant="ghost" onClick={clearCustomer}>
+                  <X className="size-4" /> تغيير
+                </Button>
+              </div>
+              <CustomerCreditHint
+                party={customer.id}
+                amount={sum.by[Object.keys(sum.by)[0] ?? "EGP"] ?? 0}
+              />
+            </div>
+          ) : byName ? (
+            <CustomerPicker
+              value={null}
+              label="ابحث عن العميل"
+              onChange={(c) => {
+                if (!c) return;
+                pickCustomer({ id: c.id, name: c.name, phone: "" });
+                setByName(false);
+              }}
+            />
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto]">
+              <label className="relative block">
+                <span className="sr-only">تليفون العميل</span>
+                <Phone className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  autoFocus
+                  dir="ltr"
+                  inputMode="tel"
+                  maxLength={40}
+                  placeholder="01xxxxxxxxx"
+                  aria-label="تليفون العميل"
+                  className="h-10 pl-9 text-base tabular-nums"
+                  value={phone}
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    if (kind === "individual") syncFirst(newName, e.target.value);
+                  }}
+                />
+              </label>
+              {phoneOk(phone) && found.length === 0 && !matches.isFetching ? (
+                <Input
+                  aria-label="اسم العميل الجديد"
+                  placeholder="عميل جديد — اكتب الاسم"
+                  className="h-10"
+                  maxLength={200}
+                  value={newName}
+                  onChange={(e) => {
+                    setNewName(e.target.value);
+                    if (kind === "individual") syncFirst(e.target.value, phone);
+                  }}
+                />
+              ) : found.length > 1 ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs text-muted-foreground">الرقم ده لأكتر من عميل:</span>
+                  {found.map((c) => (
+                    <Button
+                      key={c.id}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => pickCustomer(c)}
+                    >
+                      {c.name}
+                    </Button>
+                  ))}
+                </div>
+              ) : (
+                <p className="self-center text-sm text-muted-foreground">
+                  {matches.isFetching ? "بندوّر…" : "اكتب التليفون — لو العميل مسجل هيظهر لوحده"}
+                </p>
+              )}
+              {phoneOk(phone) && found.length === 0 && !matches.isFetching && (
+                <div
+                  className="inline-flex h-10 rounded-md border p-0.5 text-xs"
+                  role="radiogroup"
+                  aria-label="نوع العميل"
+                >
+                  {(
+                    [
+                      ["individual", "فرد"],
+                      ["company", "شركة"],
+                    ] as const
+                  ).map(([k, v]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      role="radio"
+                      aria-checked={kind === k}
+                      onClick={() => setKind(k)}
+                      className={cn(
+                        "rounded px-3",
+                        kind === k ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                      )}
+                    >
+                      {v}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* passengers */}
+        <section className="rounded-xl border bg-card p-4 shadow-sm" aria-label="المسافرين">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
+              <UserPlus className="size-4" />
+            </span>
+            <h2 className="font-semibold">المسافرين</h2>
+            <span className="text-xs text-muted-foreground">
+              {pax.filter((p) => p.type === "adult").length} بالغ
+              {pax.some((p) => p.type === "child")
+                ? ` · ${pax.filter((p) => p.type === "child").length} طفل`
+                : ""}
+            </span>
+            <div className="ms-auto flex gap-1.5">
+              <Button type="button" size="sm" variant="outline" onClick={() => addPax("adult")}>
+                <Plus className="size-4" /> بالغ
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => addPax("child")}>
+                <Baby className="size-4" /> طفل
+              </Button>
+            </div>
+          </div>
+          <ol className="space-y-2">
+            {pax.map((p, i) => (
+              <li
+                key={p.key}
+                className="grid grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1fr)_2rem] items-center gap-2 max-sm:rounded-lg max-sm:border max-sm:p-2 sm:grid-cols-[1.5rem_minmax(0,1fr)_12rem_7rem_4.5rem_2rem]"
+              >
+                <span className="text-center text-xs text-muted-foreground tabular-nums max-sm:row-start-1">
+                  {i + 1}
+                </span>
+                <Input
+                  aria-label={`اسم المسافر ${i + 1}`}
+                  placeholder="الاسم زي الباسبور"
+                  maxLength={120}
+                  className="h-9 max-sm:col-span-2 max-sm:row-start-1"
+                  value={p.name}
+                  onChange={(e) => setP(p.key, { name: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (i === pax.length - 1) addPax("adult");
+                    }
+                  }}
+                />
+                <Input
+                  aria-label={`تليفون المسافر ${i + 1}`}
+                  placeholder="التليفون"
+                  dir="ltr"
+                  inputMode="tel"
+                  maxLength={40}
+                  className={cn(
+                    "h-9 tabular-nums max-sm:col-start-2 max-sm:row-start-2",
+                    p.phone && !phoneOk(p.phone) && "border-bad",
+                  )}
+                  value={p.phone}
+                  onChange={(e) => setP(p.key, { phone: e.target.value })}
+                />
+                <NativeSelect
+                  aria-label={`نوع المسافر ${i + 1}`}
+                  className="h-9 max-sm:col-start-3 max-sm:row-start-2"
+                  value={p.type}
+                  onChange={(e) => setP(p.key, { type: e.target.value as Pax["type"] })}
+                >
+                  <option value="adult">بالغ</option>
+                  <option value="child">طفل</option>
+                </NativeSelect>
+                {p.type === "child" ? (
+                  <Input
+                    aria-label={`سن الطفل ${i + 1}`}
+                    placeholder="السن"
+                    type="number"
+                    min={0}
+                    max={17}
+                    dir="ltr"
+                    className="h-9 tabular-nums max-sm:col-start-3 max-sm:row-start-3"
+                    value={p.age}
+                    onChange={(e) => setP(p.key, { age: e.target.value })}
+                  />
+                ) : (
+                  <span className="max-sm:hidden" />
+                )}
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="size-8 text-muted-foreground hover:text-bad max-sm:col-start-4 max-sm:row-start-1"
+                  aria-label={`شيل المسافر ${i + 1}`}
+                  disabled={pax.length === 1}
+                  onClick={() => removePax(p.key)}
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-2 text-xs text-muted-foreground">
+            كل مسافر بيتسجل عميل باسمه وتليفونه. Enter في آخر اسم يضيف مسافر.
+          </p>
+        </section>
+
+        {/* services */}
+        <section aria-label="الخدمات" className="rounded-xl border bg-card p-3 shadow-sm">
+          <p className="mb-2 px-1 text-sm font-semibold">ضيف خدمة</p>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+            {NB_KINDS.map((k) => {
+              const Icon = NB_ICON[k];
+              const count = lines.filter((l) =>
+                l.type === "service" ? l.kind === k : k === "hotel",
+              ).length;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => addLine(k)}
+                  className="group relative flex flex-col items-center gap-1.5 rounded-lg border p-3 text-sm font-medium transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm"
+                >
+                  <span className={cn("grid size-10 place-items-center rounded-xl", NB_TONE[k])}>
+                    <Icon className="size-5" />
+                  </span>
+                  {NB_LABEL[k]}
+                  {count > 0 && (
+                    <span className="absolute end-1.5 top-1.5 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] text-primary-foreground tabular-nums">
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {lines.map((l) =>
+          l.type === "service" ? (
+            <ServiceLineCard
+              key={l.key}
+              line={l}
+              pax={pax}
+              onChange={setLine}
+              onRemove={() => removeLine(l.key)}
+            />
+          ) : (
+            <HotelLineCard
+              key={l.key}
+              line={l}
+              pax={pax}
+              customerId={customerId}
+              onChange={setLine}
+              onRemove={() => removeLine(l.key)}
+            />
+          ),
+        )}
+        <div ref={linesEnd} />
+        {lines.length === 0 && (
+          <p className="flex items-center justify-center gap-2 rounded-xl border border-dashed py-8 text-sm text-muted-foreground">
+            <Search className="size-4" /> اضغط على خدمة فوق عشان تبدأ
+          </p>
+        )}
+      </div>
+
+      {/* summary */}
+      <aside className="lg:sticky lg:top-4 lg:self-start">
+        <div className="space-y-3 rounded-xl border bg-card p-4 shadow-sm">
+          <h2 className="font-semibold">ملخص الحجز</h2>
+          <dl className="space-y-1.5 text-sm">
+            <div className="flex justify-between gap-2">
+              <dt className="text-muted-foreground">العميل</dt>
+              <dd className="truncate font-medium">
+                {customer?.mode === "existing" ? customer.name : newName.trim() || "—"}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-muted-foreground">المسافرين</dt>
+              <dd className="tabular-nums">{pax.length}</dd>
+            </div>
+          </dl>
+          {lines.length > 0 && (
+            <ul className="divide-y rounded-lg border text-sm">
+              {lines.map((l) => {
+                const t = lineTotal(l, pax);
+                return (
+                  <li key={l.key} className="flex items-center justify-between gap-2 px-3 py-2">
+                    <span>{lineTitle(l)}</span>
+                    <span className="tabular-nums">
+                      {t.amount !== null ? formatMoney(t.amount, t.currency) : "—"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <div className="rounded-lg bg-muted/60 px-3 py-2">
+            <p className="text-xs text-muted-foreground">الإجمالي</p>
+            {Object.keys(sum.by).length === 0 ? (
+              <p className="text-2xl font-bold">—</p>
+            ) : (
+              Object.entries(sum.by).map(([c, v]) => (
+                <p key={c} className="text-2xl font-bold tabular-nums">
+                  {formatMoney(v, c)}
+                </p>
+              ))
+            )}
+          </div>
+          <TextAreaField
+            label="ملاحظات (اختياري)"
+            rows={2}
+            maxLength={2000}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+          <FormError message={error} />
+          {problem && !error && <p className="text-xs text-muted-foreground">⟵ {problem}</p>}
+          <Button
+            type="button"
+            className="h-11 w-full text-base"
+            disabled={book.isPending || Boolean(problem)}
+            onClick={submit}
+          >
+            {book.isPending ? "جارٍ الحجز…" : "احجز"}
+          </Button>
+          <p className="text-center text-[11px] text-muted-foreground">
+            Ctrl + Enter · كل خدمة بتبقى حجز في «انتظار التأكيد»
+          </p>
+        </div>
+      </aside>
+
+      {/* phones: total and «احجز» always in reach */}
+      <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-3 border-t bg-card/95 px-4 py-2.5 backdrop-blur lg:hidden">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs text-muted-foreground">{problem ?? "جاهز للحجز"}</p>
+          <p className="truncate text-lg font-bold tabular-nums">
+            {Object.entries(sum.by)
+              .map(([c, v]) => formatMoney(v, c))
+              .join(" + ") || "—"}
+          </p>
+        </div>
+        <Button
+          type="button"
+          className="h-10 min-w-28"
+          disabled={book.isPending || Boolean(problem)}
+          onClick={submit}
+        >
+          {book.isPending ? "جارٍ الحجز…" : "احجز"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function Done({
+  result,
+  lines,
+  onAgain,
+}: {
+  result: UnifiedResult;
+  lines: readonly Line[];
+  onAgain: () => void;
+}) {
+  return (
+    <div className="mx-auto max-w-xl rounded-2xl border bg-card p-6 text-center shadow-sm">
+      <CheckCircle2 className="mx-auto size-12 text-good" />
+      <h2 className="mt-3 text-xl font-bold">تم الحجز</h2>
+      <p className="text-sm text-muted-foreground">
+        {result.bookings.length === 1 ? "حجز واحد" : `${result.bookings.length} حجوزات`} في «انتظار
+        التأكيد».
+      </p>
+      <ul className="mt-4 divide-y rounded-lg border text-start">
+        {result.bookings.map((b, i) => {
+          const hotel = b.type === "hotel";
+          return (
+            <li key={b.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+              <span>
+                <span className="font-medium">
+                  {lines[i] ? lineTitle(lines[i]) : hotel ? "فندق" : "خدمة"}
+                </span>{" "}
+                <span dir="ltr" className="text-sm text-muted-foreground">
+                  {b.ref}
+                </span>
+              </span>
+              <Link
+                to={hotel ? "/hotel-bookings" : "/service-bookings"}
+                search={{ tab: "awaiting", open: b.id }}
+                className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+              >
+                افتح <ExternalLink className="size-3.5" />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <Button type="button" className="mt-5" onClick={onAgain}>
+        حجز جديد
+      </Button>
+    </div>
+  );
+}

@@ -1,0 +1,193 @@
+// «حجز جديد» and the offers catalog: thin wrappers over public.unified_booking_create,
+// public.customer_by_phone, public.service_offers_list and public.service_offer_save.
+import { queryOptions } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
+import { dbErrorMessage } from "@/features/master-data/model";
+
+type DbErr = { code?: string; message?: string } | null;
+function fail(error: DbErr, fallback: string): never {
+  const msg = error?.message ?? "";
+  throw new Error(/[؀-ۿ]/.test(msg) ? msg : dbErrorMessage(error, fallback));
+}
+const nullable = <T>(v: T | null): T => v as T;
+
+export type OfferKind = "flight" | "hajj" | "umrah" | "visa" | "transport" | "other";
+export type Offer = {
+  id: string;
+  kind: OfferKind;
+  title: string;
+  supplier_id: string;
+  supplier_name: string;
+  currency: string;
+  pricing: "person" | "booking";
+  sell: number;
+  min_sell: number | null;
+  /** only for people who may see costs */
+  cost: number | null;
+  valid_from: string | null;
+  valid_to: string | null;
+  details: Record<string, string>;
+  notes: string;
+  is_active: boolean;
+};
+
+export const OFFER_KINDS: Record<OfferKind, string> = {
+  flight: "طيران",
+  visa: "تأشيرات",
+  hajj: "حج",
+  umrah: "عمرة",
+  transport: "نقل",
+  other: "أخرى",
+};
+export const OFFER_KIND_ORDER: OfferKind[] = [
+  "flight",
+  "visa",
+  "hajj",
+  "umrah",
+  "transport",
+  "other",
+];
+
+/** Fields shown for each kind (kept in `details`). */
+export const OFFER_FIELDS: Record<OfferKind, { key: string; label: string; ltr?: boolean }[]> = {
+  flight: [
+    { key: "from", label: "من" },
+    { key: "to", label: "إلى" },
+    { key: "airline", label: "شركة الطيران" },
+    { key: "class", label: "الدرجة" },
+    { key: "baggage", label: "الشنط" },
+  ],
+  visa: [
+    { key: "country", label: "الدولة" },
+    { key: "visa_type", label: "نوع التأشيرة" },
+    { key: "duration", label: "مدة الإقامة" },
+    { key: "processing", label: "مدة الاستخراج" },
+  ],
+  hajj: [
+    { key: "program", label: "البرنامج" },
+    { key: "nights", label: "عدد الليالي", ltr: true },
+    { key: "makkah_hotel", label: "فندق مكة" },
+    { key: "madinah_hotel", label: "فندق المدينة" },
+  ],
+  umrah: [
+    { key: "program", label: "البرنامج" },
+    { key: "nights", label: "عدد الليالي", ltr: true },
+    { key: "makkah_hotel", label: "فندق مكة" },
+    { key: "madinah_hotel", label: "فندق المدينة" },
+  ],
+  transport: [
+    { key: "from", label: "من" },
+    { key: "to", label: "إلى" },
+    { key: "vehicle", label: "نوع العربية" },
+    { key: "seats", label: "عدد الكراسي", ltr: true },
+  ],
+  other: [{ key: "description", label: "الوصف" }],
+};
+
+export const nbKeys = {
+  offers: (kind: string, on: string, all: boolean, q: string) =>
+    ["nb", "offers", kind, on, all, q] as const,
+  phone: (p: string) => ["nb", "phone", p] as const,
+};
+
+const toOffer = (o: Record<string, unknown>): Offer => ({
+  id: String(o["id"]),
+  kind: o["kind"] as OfferKind,
+  title: String(o["title"] ?? ""),
+  supplier_id: String(o["supplier_id"]),
+  supplier_name: String(o["supplier_name"] ?? ""),
+  currency: String(o["currency"] ?? "EGP").trim(),
+  pricing: o["pricing"] === "booking" ? "booking" : "person",
+  sell: Number(o["sell"]),
+  min_sell: o["min_sell"] === null || o["min_sell"] === undefined ? null : Number(o["min_sell"]),
+  cost: o["cost"] === null || o["cost"] === undefined ? null : Number(o["cost"]),
+  valid_from: (o["valid_from"] as string | null) ?? null,
+  valid_to: (o["valid_to"] as string | null) ?? null,
+  details: (o["details"] as Record<string, string>) ?? {},
+  notes: String(o["notes"] ?? ""),
+  is_active: o["is_active"] !== false,
+});
+
+export function offersQuery(f: { kind: OfferKind | ""; on: string; all?: boolean; q?: string }) {
+  return queryOptions({
+    queryKey: nbKeys.offers(f.kind, f.on, Boolean(f.all), f.q ?? ""),
+    queryFn: async () => {
+      const r = await supabase.rpc("service_offers_list", {
+        _kind: nullable<string>(f.kind || null),
+        _q: f.q ?? "",
+        _on: nullable<string>(f.on || null),
+        _all: Boolean(f.all),
+      });
+      if (r.error) fail(r.error, "تعذر تحميل العروض.");
+      return ((r.data ?? []) as Record<string, unknown>[]).map(toOffer);
+    },
+    staleTime: 30_000,
+  });
+}
+
+export const offerCanEditQuery = queryOptions({
+  queryKey: ["nb", "offer-can-edit"] as const,
+  queryFn: async () => {
+    const r = await supabase.rpc("service_offer_can_edit");
+    if (r.error) return false;
+    return Boolean(r.data);
+  },
+  staleTime: 300_000,
+});
+
+export type OfferInput = {
+  id: string | null;
+  kind: OfferKind;
+  title: string;
+  supplier_id: string;
+  currency: string;
+  pricing: "person" | "booking";
+  sell: number;
+  min_sell: number | null;
+  cost: number;
+  valid_from: string | null;
+  valid_to: string | null;
+  details: Record<string, string>;
+  notes: string;
+  is_active: boolean;
+};
+
+export async function saveOffer(o: OfferInput): Promise<string> {
+  const r = await supabase.rpc("service_offer_save", { _offer: o as unknown as Json });
+  if (r.error) fail(r.error, "تعذر حفظ العرض.");
+  return r.data as unknown as string;
+}
+
+export type PhoneMatch = {
+  id: string;
+  name: string;
+  code: string;
+  phone: string;
+  is_individual: boolean;
+};
+
+export async function customersByPhone(phone: string): Promise<PhoneMatch[]> {
+  const r = await supabase.rpc("customer_by_phone", { _phone: phone });
+  if (r.error) fail(r.error, "تعذر البحث بالتليفون.");
+  return (r.data ?? []) as unknown as PhoneMatch[];
+}
+
+export type UnifiedResult = {
+  group_id: string;
+  customer_id: string;
+  replayed?: boolean;
+  bookings: {
+    id: string;
+    ref: string;
+    type: "hotel" | "service" | "external_hotel";
+    kind?: string;
+    auto_sent: boolean;
+  }[];
+};
+
+export async function createUnified(payload: Json): Promise<UnifiedResult> {
+  const r = await supabase.rpc("unified_booking_create", { _payload: payload });
+  if (r.error) fail(r.error, "تعذر إنشاء الحجز.");
+  return r.data as unknown as UnifiedResult;
+}

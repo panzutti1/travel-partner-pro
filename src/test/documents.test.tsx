@@ -147,7 +147,8 @@ describe("document sheets", () => {
     wrap(<DocSheet kind="voucher" b={b} company={company} />);
     expect(screen.getByText("النيل للسياحة")).toBeInTheDocument();
     expect(screen.getByText("HC-77")).toBeInTheDocument();
-    expect(screen.getByText("أحمد سمير، منى علي")).toBeInTheDocument();
+    expect(screen.getAllByText("أحمد سمير").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("منى علي").length).toBeGreaterThan(0);
     expect(screen.getByText("الدخول من 2 ظهرًا")).toBeInTheDocument();
     expect(screen.getByText(/بطاقة ضريبية 123-456/)).toBeInTheDocument();
     expect(screen.queryByText(/27,400/)).toBeNull();

@@ -250,6 +250,11 @@ export function TripVoucherSheet({
   const refs = trip.map((b) => b.ref);
   const [l1, l2] = mrz(refs, people, first.today);
   const contact = company.whatsapp || company.phone;
+  const legal = [
+    company.commercial_registration && `سجل تجاري ${company.commercial_registration}`,
+    company.tax_id && `بطاقة ضريبية ${company.tax_id}`,
+    company.tourism_license && `ترخيص سياحة ${company.tourism_license}`,
+  ].filter(Boolean);
   const start = trip[0]!.check_in;
   const end = trip.reduce((m, b) => (b.check_out > m ? b.check_out : m), trip[0]!.check_out);
 
@@ -351,6 +356,13 @@ export function TripVoucherSheet({
           )}
         </div>
       </div>
+
+      {legal.length > 0 && (
+        <div className="absolute inset-x-12 bottom-[118px] text-[11px] text-[#5E6B65]">
+          {company.legal_name && <span className="me-2 font-semibold">{company.legal_name}</span>}
+          {legal.join("، ")}
+        </div>
+      )}
 
       {/* passport-style strip */}
       <div className="absolute inset-x-0 bottom-0 px-12 pb-8 pt-4" style={{ background: MIST }}>

@@ -19,6 +19,7 @@ import { ensureHotelSupplier } from "@/features/operations/api";
 import { HotelCalendar } from "@/features/hotels/HotelCalendar";
 import { HotelCoverPanel } from "@/features/hotels/HotelCoverPanel";
 import { TermsEditor } from "@/features/payments/TermsEditor";
+import { RequirementsEditor } from "@/features/booking-docs/RequirementsEditor";
 import { PaymentTermsField } from "@/features/finance-desk/components";
 
 const TABS = ["info", "calendar", "details"] as const;
@@ -154,6 +155,14 @@ function HotelPage() {
               )}
             </SectionCard>
           )}
+          <SectionCard title="المطلوب من العميل (زيادة لهذا الفندق)">
+            <RequirementsEditor
+              scope={{ kind: "hotel", accommodation_id: h.id }}
+              canEdit={
+                allows("hotels.manage") || allows("rates.manage") || allows("suppliers.edit")
+              }
+            />
+          </SectionCard>
           <SectionCard title="شروط الدفع">
             <TermsEditor
               accommodationId={h.id}

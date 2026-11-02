@@ -3951,6 +3951,81 @@ export type Database = {
         }
         Relationships: []
       }
+      reservation_documents: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          doc_kind: string
+          file_name: string
+          guest_name: string
+          guest_no: number
+          id: string
+          is_active: boolean
+          label: string
+          mime: string
+          removed_at: string | null
+          removed_by: string | null
+          requirement_id: string | null
+          reservation_id: string
+          size_bytes: number
+          storage_path: string
+          via: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          doc_kind?: string
+          file_name?: string
+          guest_name?: string
+          guest_no?: number
+          id?: string
+          is_active?: boolean
+          label?: string
+          mime?: string
+          removed_at?: string | null
+          removed_by?: string | null
+          requirement_id?: string | null
+          reservation_id: string
+          size_bytes?: number
+          storage_path: string
+          via?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          doc_kind?: string
+          file_name?: string
+          guest_name?: string
+          guest_no?: number
+          id?: string
+          is_active?: boolean
+          label?: string
+          mime?: string
+          removed_at?: string | null
+          removed_by?: string | null
+          requirement_id?: string | null
+          reservation_id?: string
+          size_bytes?: number
+          storage_path?: string
+          via?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservation_documents_requirement_id_fkey"
+            columns: ["requirement_id"]
+            isOneToOne: false
+            referencedRelation: "service_requirements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_documents_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reservation_events: {
         Row: {
           actor_id: string | null
@@ -5242,6 +5317,75 @@ export type Database = {
           },
         ]
       }
+      service_requirements: {
+        Row: {
+          accommodation_id: string | null
+          country: string
+          created_at: string
+          created_by: string | null
+          hint: string
+          id: string
+          is_active: boolean
+          kind: string
+          label: string
+          party_id: string | null
+          per: string
+          required: boolean
+          sort_no: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          accommodation_id?: string | null
+          country?: string
+          created_at?: string
+          created_by?: string | null
+          hint?: string
+          id?: string
+          is_active?: boolean
+          kind: string
+          label: string
+          party_id?: string | null
+          per?: string
+          required?: boolean
+          sort_no?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          accommodation_id?: string | null
+          country?: string
+          created_at?: string
+          created_by?: string | null
+          hint?: string
+          id?: string
+          is_active?: boolean
+          kind?: string
+          label?: string
+          party_id?: string | null
+          per?: string
+          required?: boolean
+          sort_no?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_requirements_accommodation_id_fkey"
+            columns: ["accommodation_id"]
+            isOneToOne: false
+            referencedRelation: "accommodations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_requirements_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stay_rate_dates: {
         Row: {
           created_at: string
@@ -6299,6 +6443,12 @@ export type Database = {
           prepaid_ok: boolean
         }[]
       }
+      booking_doc_add: {
+        Args: { _p: Json; _reservation: string }
+        Returns: string
+      }
+      booking_doc_remove: { Args: { _doc: string }; Returns: undefined }
+      booking_docs: { Args: { _reservation: string }; Returns: Json }
       booking_money: {
         Args: { _booking: string }
         Returns: {
@@ -7451,6 +7601,11 @@ export type Database = {
         Args: { _all?: boolean; _kind?: string; _on?: string; _q?: string }
         Returns: Json
       }
+      service_requirement_save: {
+        Args: { _items: Json; _scope: Json }
+        Returns: Json
+      }
+      service_requirements_list: { Args: never; Returns: Json }
       service_supplier_save: {
         Args: {
           _email: string

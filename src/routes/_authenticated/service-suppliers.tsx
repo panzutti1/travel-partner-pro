@@ -23,6 +23,9 @@ import { SERVICE_KINDS, SERVICE_KIND_ORDER, serviceLine } from "@/features/hotel
 import { StopsEditor } from "@/features/hotel-bookings/StopsEditor";
 import { SchedulesEditor } from "@/features/hotel-bookings/SchedulesEditor";
 import { TermsEditor } from "@/features/payments/TermsEditor";
+import { RequirementsPanel } from "@/features/booking-docs/RequirementsPanel";
+import { RequirementsEditor } from "@/features/booking-docs/RequirementsEditor";
+import type { ReqKind } from "@/features/booking-docs/api";
 
 export const Route = createFileRoute("/_authenticated/service-suppliers")({
   head: () => ({
@@ -64,6 +67,9 @@ function ServiceSuppliersPage() {
           ) : undefined
         }
       />
+      {allows("suppliers.view") && (
+        <RequirementsPanel canEdit={canEdit || allows("rates.manage") || allows("hotels.manage")} />
+      )}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="flex flex-wrap gap-2" role="group" aria-label="نوع الخدمة">
           {[null, ...SERVICE_KIND_ORDER].map((k) => (
@@ -428,7 +434,24 @@ function SupplierDialog({ s, onClose }: { s: ServiceSupplier | null; onClose: ()
         </form>
         {s && (
           <section className="mt-2 space-y-2 border-t pt-4">
-            <h3 className="font-semibold">شروط الدفع</h3>
+            <h3 className="font-semibold">المطلوب من العميل — زيادة لهذا المورد</h3>
+            {[
+              ...new Set(
+                servicesOf(s)
+                  .filter((x) => x.is_active)
+                  .map((x) => x.kind),
+              ),
+            ].map((k) => (
+              <RequirementsEditor
+                key={k}
+                scope={{ kind: k as ReqKind, party_id: s.party_id }}
+                canEdit={
+                  allows("suppliers.edit") || allows("rates.manage") || allows("hotels.manage")
+                }
+                title={SERVICE_KINDS[k as keyof typeof SERVICE_KINDS] ?? k}
+              />
+            ))}
+            <h3 className="pt-2 font-semibold">شروط الدفع</h3>
             <TermsEditor
               partyId={s.party_id}
               hotelWord="المورد"

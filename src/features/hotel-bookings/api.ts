@@ -298,6 +298,8 @@ export type BookingDetail = {
   pending_transfers: number;
   /** how this booking is paid (payment terms): minimum before sending, on arrival, at the hotel */
   payment_plan?: unknown;
+  /** requirements checklist + files (customer papers, supplier result) */
+  docs?: unknown;
   /** other bookings made with this one in «حجز جديد» (only when more than one) */
   group?: { id: string; members: { reservation_id: string; ref: string; kind: string }[] } | null;
   sent_to_hotel_at: string | null;

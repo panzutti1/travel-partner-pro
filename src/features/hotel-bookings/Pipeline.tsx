@@ -82,6 +82,8 @@ import {
   type ServiceKindKey,
 } from "./model";
 import { PlanBlock } from "@/features/payments/PlanBlock";
+import { DocsBlock } from "@/features/booking-docs/DocsBlock";
+import { readDocs } from "@/features/booking-docs/api";
 import { readPlan } from "@/features/payments/api";
 
 const mealLabel = (m: string) =>
@@ -527,6 +529,16 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
           </div>
         )}
 
+        {readDocs(b.docs) && (
+          <DocsBlock
+            id={b.reservation_id}
+            docs={readDocs(b.docs)!}
+            serviceKind={b.kind === "service" ? (b.service?.kind ?? null) : "hotel"}
+            canEdit={canPay && b.stage !== "cancelled"}
+            onDone={refresh}
+          />
+        )}
+
         {readPlan(b.payment_plan) && (
           <PlanBlock
             id={b.reservation_id}
@@ -825,6 +837,12 @@ function StageActions({
         <p className="mb-3 text-sm text-muted-foreground">
           اتصل {service ? "بالمورد" : "بالفندق"} <span dir="ltr">{b.hotel.phone}</span> وأكد الحجز،
           ثم اكتب رقم التأكيد.
+          {service && (b.service?.kind === "visa" || b.service?.kind === "flight") && (
+            <b className="block text-foreground">
+              ارفع {b.service?.kind === "visa" ? "التأشيرة" : "التذكرة"} في «المستندات» تحت الأول —
+              الحجز مش هيتأكد من غيرها.
+            </b>
+          )}
         </p>
         <div className="flex flex-wrap items-end gap-2">
           <TextField

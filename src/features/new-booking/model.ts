@@ -3,6 +3,7 @@
 // public.unified_booking_create and books each line through the existing pipeline.
 import type { Json } from "@/integrations/supabase/types";
 import type { SupplierService, TransportStop } from "@/features/hotel-bookings/api";
+import { pickPersons, pickTotal, type Program, type ProgramPick } from "./program";
 
 export type PaxType = "adult" | "child";
 export type Pax = { key: number; name: string; phone: string; type: PaxType; age: string };
@@ -79,7 +80,11 @@ export type ServiceLine = {
     min: number | null;
     pricing: "person" | "booking";
     currency: string;
+    /** umrah/hajj program: priced by hotel option and people per room */
+    program?: Program | null;
   } | null;
+  /** program bookings: the hotel option and people per room type */
+  programPick?: ProgramPick | undefined;
 };
 
 export type Line = HotelLine | ExternalHotelLine | ServiceLine;
@@ -181,27 +186,35 @@ export function transportTotals(l: ServiceLine) {
   const route = [d["from"], d["to"]].filter((x) => x && x.trim()).join(" ← ");
   const flight = l.kind === "flight";
   const title =
-    l.kind === "visa"
+    l.kind === "umrah" || l.kind === "hajj"
       ? [
-          `تأشيرة ${(d["country"] ?? "").trim()}`.trim(),
-          (d["visa_type"] ?? "").trim(),
-          (d["entries"] ?? "").trim(),
-          seats > 0 ? `${seats} ${seats === 1 ? "تأشيرة" : "تأشيرات"}` : "",
+          `${l.kind === "umrah" ? "عمرة" : "حج"} ${(d["program"] ?? "").trim()}`.trim(),
+          (d["room"] ?? "").trim(),
+          seats > 0 ? `${seats} ${seats === 1 ? "فرد" : "أفراد"}` : "",
         ]
           .filter(Boolean)
           .join(" · ")
-      : [
-          `${flight ? "طيران" : "نقل"} ${route}`.trim(),
-          round ? "ذهاب وعودة" : "ذهاب",
-          seats > 0
-            ? flight
-              ? `${seats} ${seats === 1 ? "تذكرة" : "تذاكر"}`
-              : `${seats} كرسي`
-            : "",
-          flight ? (d["airline"] ?? "").trim() : "",
-        ]
-          .filter(Boolean)
-          .join(" · ");
+      : l.kind === "visa"
+        ? [
+            `تأشيرة ${(d["country"] ?? "").trim()}`.trim(),
+            (d["visa_type"] ?? "").trim(),
+            (d["entries"] ?? "").trim(),
+            seats > 0 ? `${seats} ${seats === 1 ? "تأشيرة" : "تأشيرات"}` : "",
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        : [
+            `${flight ? "طيران" : "نقل"} ${route}`.trim(),
+            round ? "ذهاب وعودة" : "ذهاب",
+            seats > 0
+              ? flight
+                ? `${seats} ${seats === 1 ? "تذكرة" : "تذاكر"}`
+                : `${seats} كرسي`
+              : "",
+            flight ? (d["airline"] ?? "").trim() : "",
+          ]
+            .filter(Boolean)
+            .join(" · ");
   return {
     cost: costN === null ? "" : String(costN),
     sell: sellN === null ? "" : String(sellN),
@@ -225,6 +238,8 @@ export function lineTotal(
   const persons = (l.pax ?? pax.map((p) => p.key)).length;
   const typed = num(l.sell);
   if (typed !== null) return { amount: typed, currency: l.offer?.currency ?? l.currency };
+  if (l.source === "offer" && l.offerId && l.offer?.program && l.programPick)
+    return { amount: pickTotal(l.offer.program, l.programPick), currency: l.offer.currency };
   if (l.source === "offer" && l.offerId && l.offer)
     return {
       amount: l.offer.sell * (l.offer.pricing === "person" ? persons : 1),
@@ -298,6 +313,26 @@ export function firstProblem(
       if (!l.date) return `حدد تاريخ ${t}`;
       if (l.pax && l.pax.length === 0) return `اختار المسافرين في ${t}`;
       if (l.source === "offer" && !l.offerId) return `اختار عرض ${t} أو «خارجي»`;
+      if (l.source === "offer" && l.offer?.program) {
+        const pk = l.programPick;
+        const persons = pk ? pickPersons(pk) : 0;
+        if (!pk || persons === 0) return `اختار عدد الأفراد في كل غرفة (${t})`;
+        if (pickTotal(l.offer.program, pk) === null)
+          return `في غرفة مالهاش سعر في الاختيار ده (${t})`;
+        if ((l.seatNames?.length ?? 0) !== persons) return `اكتب اسم كل فرد في ${t}`;
+        if (l.seatNames?.some((n) => n.trim().length < 2))
+          return `اكتب اسم كل فرد زي الباسبور (${t})`;
+      }
+      if (l.source === "manual" && (l.kind === "umrah" || l.kind === "hajj") && l.seatNames) {
+        const d = l.details;
+        if (!l.supplierId) return `اختار شركة ${t}`;
+        if ((d["program"] ?? "").trim().length < 2) return `اكتب اسم برنامج ${t}`;
+        if (num(d["seat_cost"] ?? "") === null && num(d["seat_price"] ?? "") === null)
+          return `اكتب سعر الفرد في ${t}`;
+        if (num(d["seat_sell"] ?? "") === null) return `اكتب سعر البيع للفرد في ${t}`;
+        if (l.seatNames.some((n) => n.trim().length < 2))
+          return `اكتب اسم كل فرد زي الباسبور (${t})`;
+      }
       if (l.pax && new Set(l.pax).size !== l.pax.length) return `نفس المسافر مكرر في ${t}`;
       if (l.source === "manual" && l.kind === "visa" && l.seatNames) {
         const d = l.details;
@@ -407,7 +442,17 @@ export function buildPayload(args: {
           service_date: l.date,
           sell: num(l.sell),
           details: clean,
-          passengers: idx(l.pax),
+          ...(l.programPick && l.seatNames
+            ? {
+                program: l.programPick,
+                seat_names: l.seatNames.map((n) => n.trim()),
+                passengers: idx(
+                  args.pax
+                    .filter((p) => l.seatNames!.some((n) => n.trim() && n.trim() === p.name.trim()))
+                    .map((p) => p.key),
+                ),
+              }
+            : { passengers: idx(l.pax) }),
         }
       : {
           type: "service",

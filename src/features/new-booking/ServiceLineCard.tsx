@@ -14,6 +14,7 @@ import { LineCard, PaxChips, Toggle } from "./shared";
 import { TransportBooking } from "./TransportBooking";
 import { FlightBooking } from "./FlightBooking";
 import { VisaBooking } from "./VisaBooking";
+import { PilgrimageExternal, ProgramBooking } from "./Pilgrimage";
 
 export const emptyService = (
   key: number,
@@ -56,13 +57,14 @@ export function ServiceLineCard({
   const view = line.source;
   const offers = useQuery({
     ...offersQuery({ kind: line.kind, on: line.date }),
-    enabled: view === "offer",
+    enabled: view === "offer" && line.kind !== "umrah" && line.kind !== "hajj",
   });
   const persons = (line.pax ?? pax.map((p) => p.key)).length;
   const label = NB_LABEL[line.kind as NbKind] ?? "خدمة";
   const transport = line.kind === "transport" && view === "manual";
   const flight = line.kind === "flight" && view === "manual";
   const visa = line.kind === "visa" && view === "manual";
+  const pilgrimage = line.kind === "umrah" || line.kind === "hajj";
 
   return (
     <LineCard
@@ -74,7 +76,7 @@ export function ServiceLineCard({
           label={`مصدر ${label}`}
           value={view}
           options={[
-            ["offer", "من العروض"],
+            ["offer", pilgrimage ? "برامجنا" : "من العروض"],
             ["manual", "خارجي"],
           ]}
           onChange={(v) =>
@@ -87,8 +89,13 @@ export function ServiceLineCard({
               cost: "",
               sell: "",
               // outside transport/flight: one seat/ticket per passenger to start with
+              programPick: undefined,
               ...(v === "manual" &&
-              (line.kind === "transport" || line.kind === "flight" || line.kind === "visa")
+              (line.kind === "transport" ||
+                line.kind === "flight" ||
+                line.kind === "visa" ||
+                line.kind === "umrah" ||
+                line.kind === "hajj")
                 ? {
                     pax: null,
                     seatNames: pax.map((p) => p.name),
@@ -102,7 +109,9 @@ export function ServiceLineCard({
                               processing: "عادي",
                               papers: "صورة الباسبور|صورة شخصية خلفية بيضاء",
                             }
-                          : { trip: "one_way" },
+                          : line.kind === "umrah" || line.kind === "hajj"
+                            ? { room: "ثنائي" }
+                            : { trip: "one_way" },
                   }
                 : { pax: null, seatNames: undefined, details: {} }),
             })
@@ -110,7 +119,11 @@ export function ServiceLineCard({
         />
       }
     >
-      {transport ? (
+      {pilgrimage && view === "offer" ? (
+        <ProgramBooking line={line} pax={pax} onChange={onChange} />
+      ) : pilgrimage ? (
+        <PilgrimageExternal line={line} pax={pax} onChange={onChange} />
+      ) : transport ? (
         <TransportBooking line={line} pax={pax} onChange={onChange} />
       ) : flight ? (
         <FlightBooking line={line} pax={pax} onChange={onChange} />
@@ -163,7 +176,7 @@ export function ServiceLineCard({
         </>
       )}
 
-      {view === "offer" && line.offer && (
+      {view === "offer" && line.offer && !line.offer.program && (
         <div className="grid items-end gap-3 sm:grid-cols-3">
           <div className="rounded-md bg-muted/60 px-3 py-2">
             <p className="text-xs text-muted-foreground">

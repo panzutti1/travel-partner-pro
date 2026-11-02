@@ -16,6 +16,14 @@ import {
   type ServiceLine,
 } from "@/features/new-booking/model";
 import type { SupplierService } from "@/features/hotel-bookings/api";
+import {
+  emptyPick,
+  fromPrice,
+  pickPersons,
+  pickText,
+  pickTotal,
+  type Program,
+} from "@/features/new-booking/program";
 
 const dbl = (qty: number): RoomPick => ({ id: "dbl", name: "دبل", code: "DBL", occupancy: 2, qty });
 const family = (): Pax[] => [
@@ -336,5 +344,82 @@ describe("new booking: outside visa", () => {
     );
     expect(firstProblem(customer, pax, [fill({ ...l, seatNames: ["X"] })])).toMatch(/متقدم/);
     expect(firstProblem(customer, pax, [fill(l)])).toBeNull();
+  });
+});
+
+describe("umrah programs", () => {
+  const prog: Program = {
+    days: 15,
+    nights: 14,
+    route: "القاهرة ← جدة ← المدينة ← القاهرة",
+    airline: "مصر للطيران",
+    includes: [],
+    papers: [],
+    notes: "",
+    child_age: "2 – 11.9",
+    child_price: 31500,
+    infant_price: 19500,
+    options: [
+      { name: "اقتصادي", stays: [], prices: { double: 56500, triple: 49200, quad: 45600 } },
+      { name: "مشي", stays: [], prices: { double: 62000, triple: 53000 } },
+    ],
+  };
+  it("prices people per room on the chosen option, children and infants", () => {
+    const p = {
+      ...emptyPick(1),
+      rooms: { double: 0, triple: 3, quad: 0 },
+      children: 1,
+      infants: 0,
+    };
+    expect(pickPersons(p)).toBe(4);
+    expect(pickTotal(prog, p)).toBe(190500);
+    expect(pickText(p)).toBe("3 ثلاثي + 1 طفل");
+    expect(pickTotal(prog, { ...p, rooms: { double: 0, triple: 0, quad: 2 } })).toBeNull();
+    expect(fromPrice(prog)).toBe(45600);
+  });
+  it("the booking needs a name for every person and sends the pick", () => {
+    const line: ServiceLine = {
+      key: 21,
+      type: "service",
+      kind: "umrah",
+      source: "offer",
+      offerId: "o9",
+      supplierId: "",
+      title: "",
+      date: "2027-01-03",
+      currency: "EGP",
+      cost: "",
+      sell: "",
+      details: {},
+      pax: null,
+      offer: { sell: 45600, min: null, pricing: "person", currency: "EGP", program: prog },
+      programPick: {
+        ...emptyPick(0),
+        rooms: { double: 2, triple: 0, quad: 0 },
+        children: 0,
+        infants: 0,
+      },
+      seatNames: ["MONA ALI", ""],
+    };
+    const customer = { mode: "existing", id: "c1", name: "منى", phone: "01001112233" } as const;
+    const pax = [newPax({ name: "MONA ALI", phone: "01001112233" })];
+    expect(firstProblem(customer, pax, [line])).toMatch(/اسم كل فرد/);
+    const ok = { ...line, seatNames: ["MONA ALI", "AHMED ALI"] };
+    expect(firstProblem(customer, pax, [ok])).toBeNull();
+    expect(lineTotal(ok, pax).amount).toBe(113000);
+    const p = buildPayload({
+      key: "k",
+      currency: "EGP",
+      notes: "",
+      customer,
+      pax,
+      lines: [ok],
+    }) as Record<string, unknown>;
+    expect((p["lines"] as Record<string, unknown>[])[0]).toMatchObject({
+      offer_id: "o9",
+      program: { option: 0, rooms: { double: 2, triple: 0, quad: 0 } },
+      seat_names: ["MONA ALI", "AHMED ALI"],
+      passengers: [0],
+    });
   });
 });

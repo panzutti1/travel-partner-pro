@@ -4,6 +4,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { dbErrorMessage } from "@/features/master-data/model";
+import { readProgram, type Program, type ProgramCost } from "./program";
 
 type DbErr = { code?: string; message?: string } | null;
 function fail(error: DbErr, fallback: string): never {
@@ -30,6 +31,11 @@ export type Offer = {
   details: Record<string, string>;
   notes: string;
   is_active: boolean;
+  supplier_phone: string;
+  /** umrah/hajj program (flyer shape); null for plain offers */
+  program: Program | null;
+  /** program costs, only for people who may see costs */
+  program_cost: ProgramCost | null;
 };
 
 export const OFFER_KINDS: Record<OfferKind, string> = {
@@ -107,6 +113,12 @@ const toOffer = (o: Record<string, unknown>): Offer => ({
   details: (o["details"] as Record<string, string>) ?? {},
   notes: String(o["notes"] ?? ""),
   is_active: o["is_active"] !== false,
+  supplier_phone: String(o["supplier_phone"] ?? ""),
+  program: readProgram(o["program"]),
+  program_cost:
+    o["program_cost"] && typeof o["program_cost"] === "object"
+      ? (o["program_cost"] as ProgramCost)
+      : null,
 });
 
 export function offersQuery(f: { kind: OfferKind | ""; on: string; all?: boolean; q?: string }) {
@@ -151,6 +163,8 @@ export type OfferInput = {
   details: Record<string, string>;
   notes: string;
   is_active: boolean;
+  program?: Program;
+  program_cost?: ProgramCost;
 };
 
 export async function saveOffer(o: OfferInput): Promise<string> {

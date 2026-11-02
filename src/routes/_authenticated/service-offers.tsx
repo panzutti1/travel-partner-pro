@@ -31,6 +31,12 @@ import {
   type Offer,
   type OfferKind,
 } from "@/features/new-booking/api";
+import {
+  ProgramEditor,
+  programForm,
+  programPayload,
+  type ProgramForm,
+} from "@/features/new-booking/ProgramEditor";
 
 export const Route = createFileRoute("/_authenticated/service-offers")({
   head: () => ({
@@ -237,9 +243,35 @@ function OfferDialog({
     is_active: offer?.is_active ?? true,
   });
   const [error, setError] = useState("");
+  const [prog, setProg] = useState<ProgramForm>(() =>
+    programForm(offer?.program ?? null, offer?.program_cost ?? null),
+  );
+  const isProgram = f.kind === "umrah" || f.kind === "hajj";
   const set = (p: Partial<typeof f>) => setF((s) => ({ ...s, ...p }));
   const save = useMutation({
     mutationFn: () => {
+      if (isProgram) {
+        if (f.title.trim().length < 2) throw new Error("اكتب اسم البرنامج");
+        if (!f.supplier_id) throw new Error("اختار المورد");
+        const pp = programPayload(prog);
+        return saveOffer({
+          id: offer?.id ?? null,
+          kind: f.kind,
+          title: f.title.trim(),
+          supplier_id: f.supplier_id,
+          currency: f.currency,
+          pricing: "person",
+          sell: 1,
+          min_sell: null,
+          cost: 0,
+          valid_from: f.valid_from || null,
+          valid_to: f.valid_to || null,
+          details: {},
+          notes: f.notes.trim(),
+          is_active: f.is_active,
+          ...pp,
+        });
+      }
       const sell = Number(f.sell);
       const cost = Number(f.cost);
       if (f.title.trim().length < 2) throw new Error("اكتب اسم العرض");
@@ -333,67 +365,92 @@ function OfferDialog({
                 </option>
               ))}
             </SelectField>
-            <SelectField
-              label="السعر"
-              value={f.pricing}
-              onChange={(e) => set({ pricing: e.target.value as "person" | "booking" })}
-            >
-              <option value="person">للفرد</option>
-              <option value="booking">للحجز كله</option>
-            </SelectField>
-            <TextField
-              label="التكلفة"
-              type="number"
-              dir="ltr"
-              min={0}
-              step="0.01"
-              value={f.cost}
-              onChange={(e) => set({ cost: e.target.value })}
-            />
-            <TextField
-              label="سعر البيع"
-              type="number"
-              dir="ltr"
-              min={0}
-              step="0.01"
-              value={f.sell}
-              onChange={(e) => set({ sell: e.target.value })}
-            />
-            <TextField
-              label="الحد الأدنى (اختياري)"
-              type="number"
-              dir="ltr"
-              min={0}
-              step="0.01"
-              value={f.min_sell}
-              onChange={(e) => set({ min_sell: e.target.value })}
-            />
-            <TextField
-              label="ساري من"
-              type="date"
-              dir="ltr"
-              value={f.valid_from}
-              onChange={(e) => set({ valid_from: e.target.value })}
-            />
-            <TextField
-              label="لحد"
-              type="date"
-              dir="ltr"
-              value={f.valid_to}
-              onChange={(e) => set({ valid_to: e.target.value })}
-            />
+            {isProgram ? (
+              <>
+                <TextField
+                  label="تاريخ الرحلة"
+                  type="date"
+                  dir="ltr"
+                  value={f.valid_from}
+                  onChange={(e) => set({ valid_from: e.target.value })}
+                />
+                <TextField
+                  label="آخر يوم للحجز (اختياري)"
+                  type="date"
+                  dir="ltr"
+                  value={f.valid_to}
+                  onChange={(e) => set({ valid_to: e.target.value })}
+                />
+              </>
+            ) : (
+              <>
+                <SelectField
+                  label="السعر"
+                  value={f.pricing}
+                  onChange={(e) => set({ pricing: e.target.value as "person" | "booking" })}
+                >
+                  <option value="person">للفرد</option>
+                  <option value="booking">للحجز كله</option>
+                </SelectField>
+                <TextField
+                  label="التكلفة"
+                  type="number"
+                  dir="ltr"
+                  min={0}
+                  step="0.01"
+                  value={f.cost}
+                  onChange={(e) => set({ cost: e.target.value })}
+                />
+                <TextField
+                  label="سعر البيع"
+                  type="number"
+                  dir="ltr"
+                  min={0}
+                  step="0.01"
+                  value={f.sell}
+                  onChange={(e) => set({ sell: e.target.value })}
+                />
+                <TextField
+                  label="الحد الأدنى (اختياري)"
+                  type="number"
+                  dir="ltr"
+                  min={0}
+                  step="0.01"
+                  value={f.min_sell}
+                  onChange={(e) => set({ min_sell: e.target.value })}
+                />
+                <TextField
+                  label="ساري من"
+                  type="date"
+                  dir="ltr"
+                  value={f.valid_from}
+                  onChange={(e) => set({ valid_from: e.target.value })}
+                />
+                <TextField
+                  label="لحد"
+                  type="date"
+                  dir="ltr"
+                  value={f.valid_to}
+                  onChange={(e) => set({ valid_to: e.target.value })}
+                />
+              </>
+            )}
           </div>
-          <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">
-            {OFFER_FIELDS[f.kind].map((x) => (
-              <TextField
-                key={x.key}
-                label={x.label}
-                dir={x.ltr ? "ltr" : undefined}
-                value={f.details[x.key] ?? ""}
-                onChange={(e) => set({ details: { ...f.details, [x.key]: e.target.value } })}
-              />
-            ))}
-          </div>
+          {isProgram ? (
+            <ProgramEditor f={prog} onChange={setProg} />
+          ) : (
+            <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">
+              {OFFER_FIELDS[f.kind].map((x) => (
+                <TextField
+                  key={x.key}
+                  label={x.label}
+                  dir={x.ltr ? "ltr" : undefined}
+                  value={f.details[x.key] ?? ""}
+                  onChange={(e) => set({ details: { ...f.details, [x.key]: e.target.value } })}
+                />
+              ))}
+            </div>
+          )}
           <TextAreaField
             label="ملاحظات"
             rows={2}

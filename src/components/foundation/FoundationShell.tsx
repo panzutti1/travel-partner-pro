@@ -106,6 +106,12 @@ const groups: readonly NavGroup[] = [
         permissions: ["hotel_bookings.manage"],
       },
       {
+        to: "/arrivals",
+        label: "تحصيل الوصول",
+        icon: Wallet,
+        permissions: ["hotel_bookings.manage", "receipts.create", "transfers.verify"],
+      },
+      {
         to: "/customer-accounts",
         label: "أرصدة العملاء",
         icon: WalletCards,

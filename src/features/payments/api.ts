@@ -1,0 +1,255 @@
+// Payment terms (شروط الدفع), payment plans and arrival collections (تحصيل الوصول):
+// thin wrappers over public.payment_terms_*, customer_balance, arrival_collect, cashbox_confirm,
+// arrivals_board, staff_pick and cash_account_set_custodian.
+import { queryOptions } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { dbErrorMessage } from "@/features/master-data/model";
+
+type DbErr = { code?: string; message?: string } | null;
+function fail(error: DbErr, fallback: string): never {
+  const msg = error?.message ?? "";
+  throw new Error(/[؀-ۿ]/.test(msg) ? msg : dbErrorMessage(error, fallback));
+}
+
+export type HotelPay = "none" | "part" | "full";
+export type PaymentTerms = {
+  id: string;
+  accommodation_id: string | null;
+  party_id: string | null;
+  min_prepay_pct: number;
+  arrival_account_id: string | null;
+  arrival_account_name: string | null;
+  hotel_pay: HotelPay;
+  hotel_max_pct: number;
+  notes: string;
+};
+export type TermsInput = {
+  accommodation_id?: string;
+  party_id?: string;
+  min_prepay_pct: number;
+  arrival_account_id: string | null;
+  hotel_pay: HotelPay;
+  hotel_max_pct: number;
+  notes: string;
+};
+
+const readTerms = (v: unknown): PaymentTerms | null => {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  return {
+    id: String(o["id"]),
+    accommodation_id: (o["accommodation_id"] as string | null) ?? null,
+    party_id: (o["party_id"] as string | null) ?? null,
+    min_prepay_pct: Number(o["min_prepay_pct"] ?? 0),
+    arrival_account_id: (o["arrival_account_id"] as string | null) ?? null,
+    arrival_account_name: (o["arrival_account_name"] as string | null) ?? null,
+    hotel_pay: (o["hotel_pay"] as HotelPay) ?? "none",
+    hotel_max_pct: Number(o["hotel_max_pct"] ?? 0),
+    notes: String(o["notes"] ?? ""),
+  };
+};
+
+export const payKeys = {
+  terms: (hotels: readonly string[], parties: readonly string[]) =>
+    ["pay", "terms", [...hotels].sort().join(","), [...parties].sort().join(",")] as const,
+  balance: (party: string) => ["pay", "balance", party] as const,
+  arrivals: (account: string, q: string) => ["pay", "arrivals", account, q] as const,
+};
+
+export type Cashbox = { id: string; name: string; currency: string };
+export type TermsLookup = {
+  hotels: Record<string, PaymentTerms>;
+  parties: Record<string, PaymentTerms>;
+  cashboxes: Cashbox[];
+};
+
+export function termsQuery(hotels: readonly string[], parties: readonly string[]) {
+  return queryOptions({
+    queryKey: payKeys.terms(hotels, parties),
+    queryFn: async (): Promise<TermsLookup> => {
+      const r = await supabase.rpc("payment_terms_lookup", {
+        _hotels: [...hotels],
+        _parties: [...parties],
+      });
+      if (r.error) fail(r.error, "تعذر تحميل شروط الدفع.");
+      const d = (r.data ?? {}) as {
+        hotels?: Record<string, unknown>;
+        parties?: Record<string, unknown>;
+        cashboxes?: Cashbox[];
+      };
+      const map = (x: Record<string, unknown> | undefined) =>
+        Object.fromEntries(
+          Object.entries(x ?? {})
+            .map(([k, v]) => [k, readTerms(v)] as const)
+            .filter((e): e is [string, PaymentTerms] => e[1] !== null),
+        );
+      return { hotels: map(d.hotels), parties: map(d.parties), cashboxes: d.cashboxes ?? [] };
+    },
+    staleTime: 60_000,
+  });
+}
+
+export async function saveTerms(input: TermsInput): Promise<PaymentTerms> {
+  const r = await supabase.rpc("payment_terms_save", { _p: input });
+  if (r.error) fail(r.error, "تعذر حفظ شروط الدفع.");
+  return readTerms(r.data)!;
+}
+
+export function balanceQuery(party: string) {
+  return queryOptions({
+    queryKey: payKeys.balance(party),
+    queryFn: async (): Promise<Record<string, number>> => {
+      const r = await supabase.rpc("customer_balance", { _party: party });
+      if (r.error) fail(r.error, "تعذر تحميل رصيد العميل.");
+      return Object.fromEntries(
+        Object.entries((r.data ?? {}) as Record<string, unknown>).map(([k, v]) => [k, Number(v)]),
+      );
+    },
+    enabled: Boolean(party),
+    staleTime: 30_000,
+  });
+}
+
+// ------------------------------------------------------------------ the plan on a booking
+export type PaymentPlan = {
+  currency: string;
+  total: number;
+  prepay_pct: number;
+  prepay_min: number;
+  confirmed: number;
+  arrival_amount: number;
+  arrival_account_id: string | null;
+  arrival_account_name: string | null;
+  arrival_collected: number;
+  arrival_pending: number;
+  hotel_amount: number;
+  hotel_recorded: { ref: string; amount: number; date: string } | null;
+  custodian: string | null;
+  can_confirm: boolean;
+};
+
+export function readPlan(v: unknown): PaymentPlan | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  const n = (k: string) => Number(o[k] ?? 0);
+  return {
+    currency: String(o["currency"] ?? "EGP"),
+    total: n("total"),
+    prepay_pct: n("prepay_pct"),
+    prepay_min: n("prepay_min"),
+    confirmed: n("confirmed"),
+    arrival_amount: n("arrival_amount"),
+    arrival_account_id: (o["arrival_account_id"] as string | null) ?? null,
+    arrival_account_name: (o["arrival_account_name"] as string | null) ?? null,
+    arrival_collected: n("arrival_collected"),
+    arrival_pending: n("arrival_pending"),
+    hotel_amount: n("hotel_amount"),
+    hotel_recorded: (o["hotel_recorded"] as PaymentPlan["hotel_recorded"]) ?? null,
+    custodian: (o["custodian"] as string | null) ?? null,
+    can_confirm: Boolean(o["can_confirm"]),
+  };
+}
+
+export async function collectOnArrival(args: {
+  key: string;
+  id: string;
+  amount: number;
+  receiver: string;
+  note: string;
+}) {
+  const r = await supabase.rpc("arrival_collect", {
+    _key: args.key,
+    _reservation: args.id,
+    _amount: args.amount,
+    _receiver: args.receiver,
+    _note: args.note,
+  });
+  if (r.error) fail(r.error, "تعذر تسجيل التحصيل.");
+}
+
+export async function confirmCashbox(doc: string, received: boolean, note: string) {
+  const r = await supabase.rpc("cashbox_confirm", { _doc: doc, _received: received, _note: note });
+  if (r.error) fail(r.error, "تعذر تأكيد التحصيل.");
+}
+
+// ------------------------------------------------------------------ arrivals board
+export type ArrivalPending = {
+  document_id: string;
+  ref: string;
+  amount: number;
+  receiver: string;
+  by: string | null;
+  at: string;
+};
+export type ArrivalRow = {
+  reservation_id: string;
+  ref: string;
+  stage: string;
+  kind: string;
+  customer: string;
+  phone: string | null;
+  title: string;
+  start: string;
+  end: string;
+  account_id: string;
+  account: string;
+  currency: string;
+  arrival_amount: number;
+  outstanding: number;
+  can_confirm: boolean;
+  can_collect: boolean;
+  pending: ArrivalPending[];
+  confirmed: number;
+};
+export type ArrivalAccount = {
+  id: string;
+  name: string;
+  currency: string;
+  custodian: string | null;
+  mine: boolean;
+};
+export type ArrivalsBoard = { today: string; accounts: ArrivalAccount[]; rows: ArrivalRow[] };
+
+export function arrivalsQuery(account: string, q: string) {
+  return queryOptions({
+    queryKey: payKeys.arrivals(account, q),
+    queryFn: async (): Promise<ArrivalsBoard> => {
+      const r = await supabase.rpc(
+        "arrivals_board",
+        account ? { _account: account, _q: q } : { _q: q },
+      );
+      if (r.error) fail(r.error, "تعذر تحميل تحصيل الوصول.");
+      const d = (r.data ?? {}) as Partial<ArrivalsBoard>;
+      return {
+        today: d.today ?? "",
+        accounts: d.accounts ?? [],
+        rows: (d.rows ?? []).map((x) => ({
+          ...x,
+          arrival_amount: Number(x.arrival_amount),
+          outstanding: Number(x.outstanding),
+          confirmed: Number(x.confirmed),
+          pending: (x.pending ?? []).map((p) => ({ ...p, amount: Number(p.amount) })),
+        })),
+      };
+    },
+  });
+}
+
+// ------------------------------------------------------------------ cashbox custodian
+export const staffQuery = queryOptions({
+  queryKey: ["pay", "staff"] as const,
+  queryFn: async () => {
+    const r = await supabase.rpc("staff_pick");
+    if (r.error) fail(r.error, "تعذر تحميل الموظفين.");
+    return r.data ?? [];
+  },
+  staleTime: 5 * 60_000,
+});
+
+export async function setCustodian(account: string, user: string | null) {
+  const r = await supabase.rpc("cash_account_set_custodian", {
+    _account: account,
+    _user: user as string,
+  });
+  if (r.error) fail(r.error, "تعذر حفظ مسؤول الخزنة.");
+}

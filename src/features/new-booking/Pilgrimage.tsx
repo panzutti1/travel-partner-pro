@@ -195,6 +195,7 @@ export function ProgramBooking({
         pricing: "person",
         currency: o.currency,
         program: o.program,
+        supplier: o.supplier_id,
       },
       programPick: emptyPick(),
       seatNames: [],

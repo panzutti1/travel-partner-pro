@@ -21,6 +21,7 @@ import {
 } from "@/features/hotel-bookings/api";
 import { SERVICE_KINDS, SERVICE_KIND_ORDER, serviceLine } from "@/features/hotel-bookings/model";
 import { StopsEditor } from "@/features/hotel-bookings/StopsEditor";
+import { TermsEditor } from "@/features/payments/TermsEditor";
 
 export const Route = createFileRoute("/_authenticated/service-suppliers")({
   head: () => ({
@@ -191,6 +192,7 @@ const blank = (kind: ServiceKind = "transport"): SupplierService => ({
 
 function SupplierDialog({ s, onClose }: { s: ServiceSupplier | null; onClose: () => void }) {
   const qc = useQueryClient();
+  const { allows } = useAuth();
   const [name, setName] = useState(s?.name ?? "");
   const [phone, setPhone] = useState(s?.phone ?? "");
   const [email, setEmail] = useState(s?.email ?? "");
@@ -396,6 +398,18 @@ function SupplierDialog({ s, onClose }: { s: ServiceSupplier | null; onClose: ()
             </Button>
           </div>
         </form>
+        {s && (
+          <section className="mt-2 space-y-2 border-t pt-4">
+            <h3 className="font-semibold">شروط الدفع</h3>
+            <TermsEditor
+              partyId={s.party_id}
+              hotelWord="المورد"
+              canEdit={
+                allows("suppliers.edit") || allows("rates.manage") || allows("hotels.manage")
+              }
+            />
+          </section>
+        )}
       </DialogContent>
     </Dialog>
   );

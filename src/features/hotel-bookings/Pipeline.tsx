@@ -80,6 +80,8 @@ import {
   type SectionKey,
   type ServiceKindKey,
 } from "./model";
+import { PlanBlock } from "@/features/payments/PlanBlock";
+import { readPlan } from "@/features/payments/api";
 
 const mealLabel = (m: string) =>
   MEAL_PLANS[(m in MEAL_PLANS ? m : "") as keyof typeof MEAL_PLANS] || m;
@@ -522,6 +524,18 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
               تم إلغاء المبلغ من المدفوع؛ تواصل مع العميل وسجّل الدفع من جديد.
             </p>
           </div>
+        )}
+
+        {readPlan(b.payment_plan) && (
+          <PlanBlock
+            id={b.reservation_id}
+            plan={readPlan(b.payment_plan)!}
+            stage={b.stage}
+            outstanding={b.outstanding}
+            canCollect={canPay}
+            hotelWord={b.kind === "service" ? "المورد" : "الفندق"}
+            onDone={refresh}
+          />
         )}
 
         <Block title="المدفوعات" icon={<Wallet className="size-4" />}>

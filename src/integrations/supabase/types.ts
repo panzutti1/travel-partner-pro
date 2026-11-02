@@ -1093,6 +1093,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           currency: string
+          custodian_id: string | null
           holder_name: string
           iban: string
           id: string
@@ -1112,6 +1113,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           currency: string
+          custodian_id?: string | null
           holder_name?: string
           iban?: string
           id?: string
@@ -1131,6 +1133,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           currency?: string
+          custodian_id?: string | null
           holder_name?: string
           iban?: string
           id?: string
@@ -1157,6 +1160,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "currencies"
             referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "cash_accounts_custodian_id_fkey"
+            columns: ["custodian_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "cash_accounts_updated_by_fkey"
@@ -2132,6 +2142,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           document_id: string
+          kind: string
           note: string
           party_id: string | null
           reservation_id: string | null
@@ -2146,6 +2157,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           document_id: string
+          kind?: string
           note?: string
           party_id?: string | null
           reservation_id?: string | null
@@ -2160,6 +2172,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           document_id?: string
+          kind?: string
           note?: string
           party_id?: string | null
           reservation_id?: string | null
@@ -3372,6 +3385,73 @@ export type Database = {
           },
         ]
       }
+      payment_terms: {
+        Row: {
+          accommodation_id: string | null
+          arrival_account_id: string | null
+          created_at: string
+          created_by: string | null
+          hotel_max_pct: number
+          hotel_pay: string
+          id: string
+          min_prepay_pct: number
+          notes: string
+          party_id: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          accommodation_id?: string | null
+          arrival_account_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          hotel_max_pct?: number
+          hotel_pay?: string
+          id?: string
+          min_prepay_pct?: number
+          notes?: string
+          party_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          accommodation_id?: string | null
+          arrival_account_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          hotel_max_pct?: number
+          hotel_pay?: string
+          id?: string
+          min_prepay_pct?: number
+          notes?: string
+          party_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_terms_accommodation_id_fkey"
+            columns: ["accommodation_id"]
+            isOneToOne: true
+            referencedRelation: "accommodations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_terms_arrival_account_id_fkey"
+            columns: ["arrival_account_id"]
+            isOneToOne: false
+            referencedRelation: "cash_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_terms_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: true
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payments: {
         Row: {
           amount: number
@@ -4198,6 +4278,70 @@ export type Database = {
           },
         ]
       }
+      reservation_payment_plans: {
+        Row: {
+          arrival_account_id: string | null
+          arrival_amount: number
+          created_at: string
+          created_by: string | null
+          currency: string
+          hotel_amount: number
+          hotel_document_id: string | null
+          prepay_min: number
+          prepay_pct: number
+          reservation_id: string
+          total: number
+        }
+        Insert: {
+          arrival_account_id?: string | null
+          arrival_amount?: number
+          created_at?: string
+          created_by?: string | null
+          currency: string
+          hotel_amount?: number
+          hotel_document_id?: string | null
+          prepay_min?: number
+          prepay_pct?: number
+          reservation_id: string
+          total: number
+        }
+        Update: {
+          arrival_account_id?: string | null
+          arrival_amount?: number
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          hotel_amount?: number
+          hotel_document_id?: string | null
+          prepay_min?: number
+          prepay_pct?: number
+          reservation_id?: string
+          total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservation_payment_plans_arrival_account_id_fkey"
+            columns: ["arrival_account_id"]
+            isOneToOne: false
+            referencedRelation: "cash_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_payment_plans_hotel_document_id_fkey"
+            columns: ["hotel_document_id"]
+            isOneToOne: false
+            referencedRelation: "fin_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_payment_plans_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: true
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reservation_stay_costs: {
         Row: {
           cancel_fee_cost: number
@@ -4985,6 +5129,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           offer_id: string
+          program_cost: Json
           updated_at: string
           updated_by: string | null
         }
@@ -4993,6 +5138,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           offer_id: string
+          program_cost?: Json
           updated_at?: string
           updated_by?: string | null
         }
@@ -5001,6 +5147,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           offer_id?: string
+          program_cost?: Json
           updated_at?: string
           updated_by?: string | null
         }
@@ -5026,6 +5173,7 @@ export type Database = {
           min_sell_price: number | null
           notes: string
           pricing: string
+          program: Json
           sell_price: number
           supplier_party_id: string
           title: string
@@ -5045,6 +5193,7 @@ export type Database = {
           min_sell_price?: number | null
           notes?: string
           pricing?: string
+          program?: Json
           sell_price: number
           supplier_party_id: string
           title: string
@@ -5064,6 +5213,7 @@ export type Database = {
           min_sell_price?: number | null
           notes?: string
           pricing?: string
+          program?: Json
           sell_price?: number
           supplier_party_id?: string
           title?: string
@@ -5510,6 +5660,7 @@ export type Database = {
           party_id: string
           route_from: string
           route_to: string
+          stops: Json
           title: string
           updated_at: string
           updated_by: string | null
@@ -5525,6 +5676,7 @@ export type Database = {
           party_id: string
           route_from?: string
           route_to?: string
+          stops?: Json
           title?: string
           updated_at?: string
           updated_by?: string | null
@@ -5540,6 +5692,7 @@ export type Database = {
           party_id?: string
           route_from?: string
           route_to?: string
+          stops?: Json
           title?: string
           updated_at?: string
           updated_by?: string | null
@@ -6075,6 +6228,20 @@ export type Database = {
       }
       approve_rate: { Args: { _id: string }; Returns: undefined }
       archive_rate: { Args: { _id: string }; Returns: undefined }
+      arrival_collect: {
+        Args: {
+          _amount: number
+          _key: string
+          _note?: string
+          _receiver: string
+          _reservation: string
+        }
+        Returns: Json
+      }
+      arrivals_board: {
+        Args: { _account?: string; _q?: string }
+        Returns: Json
+      }
       bank_transfer: { Args: { p: Json }; Returns: string }
       booking_board: {
         Args: { _kind?: string; _q?: string }
@@ -6152,6 +6319,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      cash_account_set_custodian: {
+        Args: { _account: string; _user: string }
+        Returns: undefined
+      }
       cash_flow: {
         Args: { _from: string; _to: string }
         Returns: {
@@ -6159,6 +6330,10 @@ export type Database = {
           cash_out: number
           txn_type: Database["public"]["Enums"]["bank_txn_type"]
         }[]
+      }
+      cashbox_confirm: {
+        Args: { _doc: string; _note?: string; _received: boolean }
+        Returns: undefined
       }
       client_account_summary: {
         Args: { _client: string }
@@ -6238,6 +6413,7 @@ export type Database = {
           used: number
         }[]
       }
+      customer_balance: { Args: { _party: string }; Returns: Json }
       customer_by_phone: { Args: { _phone: string }; Returns: Json }
       customer_deposit: {
         Args: {
@@ -6885,6 +7061,11 @@ export type Database = {
           total: number
         }[]
       }
+      payment_terms_lookup: {
+        Args: { _hotels?: string[]; _parties?: string[] }
+        Returns: Json
+      }
+      payment_terms_save: { Args: { _p: Json }; Returns: Json }
       post_journal: { Args: { _id: string }; Returns: undefined }
       pricing_request_add_offer: {
         Args: {
@@ -7321,6 +7502,13 @@ export type Database = {
           _user: string
         }
         Returns: undefined
+      }
+      staff_pick: {
+        Args: never
+        Returns: {
+          full_name: string
+          id: string
+        }[]
       }
       stay_room_price: {
         Args: {

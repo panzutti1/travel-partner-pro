@@ -47,6 +47,8 @@ import {
 import { HotelLineCard, emptyHotel } from "./HotelLineCard";
 import { ServiceLineCard, emptyService } from "./ServiceLineCard";
 import { NB_ICON, NB_TONE } from "./shared";
+import { PaymentSection, usePayment } from "./PaymentSection";
+import { emptyPay, payPayload, payProblem, type PayState } from "./payment";
 
 export function NewBookingPage() {
   const qc = useQueryClient();
@@ -58,6 +60,7 @@ export function NewBookingPage() {
   const [pax, setPax] = useState<Pax[]>([newPax()]);
   const [lines, setLines] = useState<Line[]>([]);
   const [notes, setNotes] = useState("");
+  const [pay, setPay] = useState<PayState>(emptyPay);
   const [key, setKey] = useState(newKey);
   const [error, setError] = useState("");
   const [done, setDone] = useState<UnifiedResult | null>(null);
@@ -133,14 +136,26 @@ export function NewBookingPage() {
   const removeLine = (k: number) => setLines((all) => all.filter((x) => x.key !== k));
 
   // ---------------------------------------------------------------- book
-  const problem = firstProblem(effective, pax, lines);
   const sum = totals(lines, pax);
+  const currency = lines.map((l) => lineTotal(l, pax).currency)[0] ?? "EGP";
+  const customerId = customer?.mode === "existing" ? customer.id : null;
+  const payment = usePayment(lines, pax, pay, customerId, currency);
+  const problem =
+    firstProblem(effective, pax, lines) ??
+    payProblem(payment.rows, pay, currency, payment.available);
   const book = useMutation({
     mutationFn: () => {
       if (problem) throw new Error(problem);
-      const currency = lines.map((l) => lineTotal(l, pax).currency)[0] ?? "EGP";
       return createUnified(
-        buildPayload({ key, currency, notes, customer: effective!, pax, lines }),
+        buildPayload({
+          key,
+          currency,
+          notes,
+          customer: effective!,
+          pax,
+          lines,
+          pay: payPayload(payment.rows, pay, currency, payment.cashMethod),
+        }),
       );
     },
     onSuccess: (r) => {
@@ -159,6 +174,7 @@ export function NewBookingPage() {
     setPax([newPax()]);
     setLines([]);
     setNotes("");
+    setPay(emptyPay());
     setKey(newKey());
     setDone(null);
     setError("");
@@ -175,8 +191,6 @@ export function NewBookingPage() {
   });
 
   if (done) return <Done result={done} lines={lines} onAgain={reset} />;
-
-  const customerId = customer?.mode === "existing" ? customer.id : null;
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -463,6 +477,16 @@ export function NewBookingPage() {
             />
           ),
         )}
+        {lines.length > 0 && (
+          <PaymentSection
+            lines={lines}
+            pay={pay}
+            onPay={setPay}
+            state={payment}
+            currency={currency}
+            customerName={customer?.mode === "existing" ? customer.name : newName}
+          />
+        )}
         <div ref={linesEnd} />
         {lines.length === 0 && (
           <p className="flex items-center justify-center gap-2 rounded-xl border border-dashed py-8 text-sm text-muted-foreground">
@@ -514,6 +538,12 @@ export function NewBookingPage() {
               ))
             )}
           </div>
+          {payment.summary.now > 0 && (
+            <p className="flex justify-between rounded-lg border px-3 py-2 text-sm">
+              <span className="text-muted-foreground">مدفوع دلوقتي</span>
+              <b className="tabular-nums">{formatMoney(payment.summary.now, currency)}</b>
+            </p>
+          )}
           <TextAreaField
             label="ملاحظات (اختياري)"
             rows={2}

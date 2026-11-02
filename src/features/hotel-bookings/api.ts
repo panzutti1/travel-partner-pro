@@ -296,6 +296,8 @@ export type BookingDetail = {
   /** more than 10 rooms: may go to the hotel before the names (rooming list later) */
   is_group?: boolean;
   pending_transfers: number;
+  /** how this booking is paid (payment terms): minimum before sending, on arrival, at the hotel */
+  payment_plan?: unknown;
   sent_to_hotel_at: string | null;
   hotel_confirmed_at: string | null;
   checked_in_at: string | null;

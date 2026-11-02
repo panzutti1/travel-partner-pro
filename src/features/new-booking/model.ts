@@ -93,6 +93,8 @@ export type ServiceLine = {
     currency: string;
     /** umrah/hajj program: priced by hotel option and people per room */
     program?: Program | null;
+    /** the offer's supplier (its payment terms apply) */
+    supplier?: string;
   } | null;
   /** program bookings: the hotel option and people per room type */
   programPick?: ProgramPick | undefined;
@@ -436,6 +438,8 @@ export function buildPayload(args: {
   customer: CustomerState;
   pax: readonly Pax[];
   lines: readonly Line[];
+  /** payment plan per line (by key) and the payments made now */
+  pay?: { lines: Record<number, { arrival: number; hotel: number }>; group: Json } | undefined;
 }): Json {
   const index = new Map(args.pax.map((p, i) => [p.key, i]));
   const idx = (keys: readonly number[] | null) =>
@@ -540,7 +544,11 @@ export function buildPayload(args: {
       type: p.type,
       ...(p.type === "child" ? { age: Number(p.age) } : {}),
     })),
-    lines,
+    lines: lines.map((x, i) => {
+      const part = args.pay?.lines[args.lines[i]!.key];
+      return part && (part.arrival > 0 || part.hotel > 0) ? { ...x, payment: part } : x;
+    }),
+    ...(args.pay ? { payment: args.pay.group } : {}),
   } as unknown as Json;
 }
 

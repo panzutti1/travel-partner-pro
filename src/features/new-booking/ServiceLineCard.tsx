@@ -177,6 +177,7 @@ export function ServiceLineCard({
                     min: o.min_sell,
                     pricing: o.pricing,
                     currency: o.currency,
+                    supplier: o.supplier_id,
                   },
                 })
               }

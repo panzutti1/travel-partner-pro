@@ -14,6 +14,7 @@ import {
   TextField,
 } from "@/components/app/ui";
 import { FormDialog } from "@/components/app/FormDialog";
+import { setCustodian, staffQuery } from "@/features/payments/api";
 import {
   cashAccountsQuery,
   currenciesQuery,
@@ -182,12 +183,17 @@ function CashAccountDialog({
     is_active: row?.is_active ?? true,
   });
   const [error, setError] = useState("");
+  // مسؤول الخزنة: confirms cash collected on arrival into this cashbox
+  const [custodian, setCustodianId] = useState(row?.custodian_id ?? "");
+  const staff = useQuery({ ...staffQuery, enabled: Boolean(row) && f.kind === "cashbox" });
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((s) => ({ ...s, [k]: v }));
   const save = useMutation({
     mutationFn: async () => {
       const parsed = cashAccountSchema.safeParse(f);
       if (!parsed.success) throw new Error(firstIssue(parsed.error));
       await saveCashAccount(parsed.data, row?.id);
+      if (row && f.kind === "cashbox" && custodian !== (row.custodian_id ?? ""))
+        await setCustodian(row.id, custodian || null);
     },
     onSuccess: () => {
       toast.success("تم الحفظ");
@@ -296,6 +302,21 @@ function CashAccountDialog({
           onChange={(e) => set("holder_name", e.target.value)}
           maxLength={120}
         />
+        {row && f.kind === "cashbox" && (
+          <SelectField
+            label="مسؤول الخزنة (يأكد تحصيل الوصول)"
+            value={custodian}
+            onChange={(e) => setCustodianId(e.target.value)}
+            hint="الموظف ده هيلاقي تحصيل الوصول بتاع الخزنة دي ويأكد إنه استلم الفلوس."
+          >
+            <option value="">— مفيش (الحسابات بتأكد) —</option>
+            {(staff.data ?? []).map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.full_name}
+              </option>
+            ))}
+          </SelectField>
+        )}
       </div>
       <TextAreaField
         label="ملاحظات"

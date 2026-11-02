@@ -166,11 +166,11 @@ export async function createBooking(args: {
   return r.data as unknown as { id: string; ref: string; auto_sent: boolean };
 }
 
-export function boardQuery(kind: BookingKind, q: string) {
+export function boardQuery(kind: BookingKind | "all", q: string) {
   return queryOptions({
     queryKey: [...hbKeys.board(q), kind] as const,
     queryFn: async () => {
-      const r = await supabase.rpc("booking_board", { _kind: kind, _q: q });
+      const r = await supabase.rpc("booking_board", { _kind: kind === "all" ? "" : kind, _q: q });
       if (r.error) fail(r.error, "تعذر تحميل الحجوزات.");
       return r.data ?? [];
     },

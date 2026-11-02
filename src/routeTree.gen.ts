@@ -32,6 +32,7 @@ import { Route as AuthenticatedAccountsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedArrivalsRouteImport } from './routes/_authenticated/arrivals'
 import { Route as AuthenticatedAuditRouteImport } from './routes/_authenticated/audit'
 import { Route as AuthenticatedBalancesRouteImport } from './routes/_authenticated/balances'
+import { Route as AuthenticatedBookingStagesRouteImport } from './routes/_authenticated/booking-stages'
 import { Route as AuthenticatedCashAccountsRouteImport } from './routes/_authenticated/cash-accounts'
 import { Route as AuthenticatedCashBalancesRouteImport } from './routes/_authenticated/cash-balances'
 import { Route as AuthenticatedCollectionsRouteImport } from './routes/_authenticated/collections'
@@ -185,6 +186,12 @@ const AuthenticatedBalancesRoute = AuthenticatedBalancesRouteImport.update({
   path: '/balances',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedBookingStagesRoute =
+  AuthenticatedBookingStagesRouteImport.update({
+    id: '/booking-stages',
+    path: '/booking-stages',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCashAccountsRoute =
   AuthenticatedCashAccountsRouteImport.update({
     id: '/cash-accounts',
@@ -415,6 +422,7 @@ export interface FileRoutesByFullPath {
   '/arrivals': typeof AuthenticatedArrivalsRoute
   '/audit': typeof AuthenticatedAuditRoute
   '/balances': typeof AuthenticatedBalancesRoute
+  '/booking-stages': typeof AuthenticatedBookingStagesRoute
   '/cash-accounts': typeof AuthenticatedCashAccountsRoute
   '/cash-balances': typeof AuthenticatedCashBalancesRoute
   '/collections': typeof AuthenticatedCollectionsRoute
@@ -476,6 +484,7 @@ export interface FileRoutesByTo {
   '/arrivals': typeof AuthenticatedArrivalsRoute
   '/audit': typeof AuthenticatedAuditRoute
   '/balances': typeof AuthenticatedBalancesRoute
+  '/booking-stages': typeof AuthenticatedBookingStagesRoute
   '/cash-accounts': typeof AuthenticatedCashAccountsRoute
   '/cash-balances': typeof AuthenticatedCashBalancesRoute
   '/collections': typeof AuthenticatedCollectionsRoute
@@ -540,6 +549,7 @@ export interface FileRoutesById {
   '/_authenticated/arrivals': typeof AuthenticatedArrivalsRoute
   '/_authenticated/audit': typeof AuthenticatedAuditRoute
   '/_authenticated/balances': typeof AuthenticatedBalancesRoute
+  '/_authenticated/booking-stages': typeof AuthenticatedBookingStagesRoute
   '/_authenticated/cash-accounts': typeof AuthenticatedCashAccountsRoute
   '/_authenticated/cash-balances': typeof AuthenticatedCashBalancesRoute
   '/_authenticated/collections': typeof AuthenticatedCollectionsRoute
@@ -603,6 +613,7 @@ export interface FileRouteTypes {
     | '/arrivals'
     | '/audit'
     | '/balances'
+    | '/booking-stages'
     | '/cash-accounts'
     | '/cash-balances'
     | '/collections'
@@ -664,6 +675,7 @@ export interface FileRouteTypes {
     | '/arrivals'
     | '/audit'
     | '/balances'
+    | '/booking-stages'
     | '/cash-accounts'
     | '/cash-balances'
     | '/collections'
@@ -727,6 +739,7 @@ export interface FileRouteTypes {
     | '/_authenticated/arrivals'
     | '/_authenticated/audit'
     | '/_authenticated/balances'
+    | '/_authenticated/booking-stages'
     | '/_authenticated/cash-accounts'
     | '/_authenticated/cash-balances'
     | '/_authenticated/collections'
@@ -938,6 +951,13 @@ declare module '@tanstack/react-router' {
       path: '/balances'
       fullPath: '/balances'
       preLoaderRoute: typeof AuthenticatedBalancesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/booking-stages': {
+      id: '/_authenticated/booking-stages'
+      path: '/booking-stages'
+      fullPath: '/booking-stages'
+      preLoaderRoute: typeof AuthenticatedBookingStagesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/cash-accounts': {
@@ -1215,6 +1235,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedArrivalsRoute: typeof AuthenticatedArrivalsRoute
   AuthenticatedAuditRoute: typeof AuthenticatedAuditRoute
   AuthenticatedBalancesRoute: typeof AuthenticatedBalancesRoute
+  AuthenticatedBookingStagesRoute: typeof AuthenticatedBookingStagesRoute
   AuthenticatedCashAccountsRoute: typeof AuthenticatedCashAccountsRoute
   AuthenticatedCashBalancesRoute: typeof AuthenticatedCashBalancesRoute
   AuthenticatedCollectionsRoute: typeof AuthenticatedCollectionsRoute
@@ -1249,6 +1270,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedArrivalsRoute: AuthenticatedArrivalsRoute,
   AuthenticatedAuditRoute: AuthenticatedAuditRoute,
   AuthenticatedBalancesRoute: AuthenticatedBalancesRoute,
+  AuthenticatedBookingStagesRoute: AuthenticatedBookingStagesRoute,
   AuthenticatedCashAccountsRoute: AuthenticatedCashAccountsRoute,
   AuthenticatedCashBalancesRoute: AuthenticatedCashBalancesRoute,
   AuthenticatedCollectionsRoute: AuthenticatedCollectionsRoute,

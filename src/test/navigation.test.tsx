@@ -60,9 +60,15 @@ describe("sidebar grouped by department", () => {
     expect(nav.queryByText("حجز فنادق")).toBeNull();
   });
 
-  it("shows hotel booking to the booking team, not the finance collections", async () => {
-    const team = await renderShell("/hotel-bookings", ["workspace.view", "hotel_bookings.manage"]);
-    expect(team.getByText("حجز فنادق").closest("a")?.getAttribute("aria-current")).toBe("page");
+  it("the booking team: «إنشاء حجز» then the stages of the process, not the finance collections", async () => {
+    const team = await renderShell("/booking-stages", ["workspace.view", "hotel_bookings.manage"]);
+    expect(team.getByText("إنشاء حجز")).toBeTruthy();
+    expect(team.getByText("حجز مبدئي").closest("a")?.getAttribute("aria-current")).toBe("page");
+    expect(team.getByText("مستني المورد")).toBeTruthy();
+    expect(team.getByText("مكتملة")).toBeTruthy();
+    expect(team.queryByText("حجز فنادق")).toBeNull();
+    expect(team.queryByText("حجوزات أخرى")).toBeNull();
+    expect(team.queryByText("طلبات التسعير")).toBeNull();
     expect(team.queryByText("تحصيل الحجوزات")).toBeNull();
     expect(team.queryByText("مستحقات الدفع")).toBeNull();
   });
@@ -87,12 +93,8 @@ describe("sidebar grouped by department", () => {
     expect(cashier.queryByText("لوحة الحسابات")).toBeNull();
   });
 
-  it("shows other bookings and customer balances to the booking team, service suppliers to contracting", async () => {
-    const team = await renderShell("/service-bookings", [
-      "workspace.view",
-      "hotel_bookings.manage",
-    ]);
-    expect(team.getByText("حجوزات أخرى").closest("a")?.getAttribute("aria-current")).toBe("page");
+  it("shows customer balances to the booking team, service suppliers to contracting", async () => {
+    const team = await renderShell("/booking-stages", ["workspace.view", "hotel_bookings.manage"]);
     expect(team.getByText("أرصدة العملاء")).toBeTruthy();
     expect(team.queryByText("موردو الخدمات")).toBeNull();
     cleanup();

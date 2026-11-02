@@ -1,5 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { boardQuery } from "@/features/hotel-bookings/api";
+import { PROCESS, tabOf, type SectionKey } from "@/features/hotel-bookings/model";
 import {
   LayoutDashboard,
   Users,
@@ -37,6 +40,11 @@ import {
   Settings,
   PanelLeftClose,
   PanelLeftOpen,
+  FilePen,
+  Hourglass,
+  DoorOpen,
+  Undo2,
+  CircleCheckBig,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
@@ -57,6 +65,8 @@ type NavItem = {
   permissions: readonly string[];
   /** detail pages that belong to this item (highlight + breadcrumb) */
   also?: readonly string[];
+  /** a stage of the booking process: /bookings?tab=… shown indented under «إنشاء حجز» */
+  stage?: SectionKey;
 };
 type NavGroup = {
   key: string;
@@ -89,20 +99,57 @@ const groups: readonly NavGroup[] = [
     items: [
       {
         to: "/new-booking",
-        label: "حجز جديد",
+        label: "إنشاء حجز",
         icon: CirclePlus,
         permissions: ["hotel_bookings.manage"],
       },
       {
-        to: "/hotel-bookings",
-        label: "حجز فنادق",
-        icon: BedDouble,
+        to: "/booking-stages",
+        stage: "awaiting",
+        label: PROCESS.awaiting.label,
+        icon: FilePen,
         permissions: ["hotel_bookings.manage"],
       },
       {
-        to: "/service-bookings",
-        label: "حجوزات أخرى",
-        icon: Briefcase,
+        to: "/booking-stages",
+        stage: "hotel",
+        label: PROCESS.hotel.label,
+        icon: Hourglass,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/booking-stages",
+        stage: "collect",
+        label: PROCESS.collect.label,
+        icon: HandCoins,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/booking-stages",
+        stage: "confirmed",
+        label: PROCESS.confirmed.label,
+        icon: BadgeCheck,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/booking-stages",
+        stage: "checkin",
+        label: PROCESS.checkin.label,
+        icon: DoorOpen,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/booking-stages",
+        stage: "refund",
+        label: PROCESS.refund.label,
+        icon: Undo2,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/booking-stages",
+        stage: "done",
+        label: PROCESS.done.label,
+        icon: CircleCheckBig,
         permissions: ["hotel_bookings.manage"],
       },
       {
@@ -129,12 +176,6 @@ const groups: readonly NavGroup[] = [
         label: "البحث عن فندق",
         icon: SearchCheck,
         permissions: ["rates.view", "reservations.create"],
-      },
-      {
-        to: "/pricing-requests",
-        label: "طلبات التسعير",
-        icon: MessageSquareQuote,
-        permissions: ["pricing_requests.view"],
       },
       {
         to: "/parties",
@@ -284,13 +325,15 @@ const groups: readonly NavGroup[] = [
   },
 ];
 
-const matches = (item: NavItem, path: string) =>
-  item.to === path || (item.also ?? []).includes(path);
+const matches = (item: NavItem, path: string, tab?: string) =>
+  item.stage
+    ? path === "/booking-stages" && (tab ?? "awaiting") === item.stage
+    : item.to === path || (item.also ?? []).includes(path);
 
 /** Page title for the breadcrumb: group › item (› detail). */
-function locate(path: string) {
+function locate(path: string, tab?: string) {
   for (const g of groups)
-    for (const item of g.items) if (matches(item, path)) return { group: g, item };
+    for (const item of g.items) if (matches(item, path, tab)) return { group: g, item };
   return null;
 }
 
@@ -320,7 +363,10 @@ export function FoundationShell({ children }: { children: ReactNode }) {
   const [logoutError, setLogoutError] = useState("");
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const found = locate(path);
+  const tab = useRouterState({
+    select: (s) => (s.location.search as { tab?: string } | undefined)?.tab,
+  });
+  const found = locate(path, tab);
   const [collapsed, setCollapsed] = useState<string[]>(readCollapsed);
   const [mini, setMini] = useState<boolean>(readMini);
   const [railOpen, setRailOpen] = useState<string | null>(null);
@@ -413,7 +459,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
         <div className="mx-2 border-t" />
         <div className="space-y-1">
           {visibleGroups.map((g) => {
-            const active = g.items.some((x) => matches(x, path));
+            const active = g.items.some((x) => matches(x, path, tab));
             const isOpen = active || !collapsed.includes(g.key);
             return (
               <div key={g.key}>
@@ -502,7 +548,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
         })}
         <div className="my-1.5 w-8 border-t" />
         {visibleGroups.map((g) => {
-          const active = g.items.some((x) => matches(x, path));
+          const active = g.items.some((x) => matches(x, path, tab));
           return (
             <Popover
               key={g.key}
@@ -708,10 +754,15 @@ function NavLink({
   onNavigate: () => void;
 }) {
   const { t } = useI18n();
-  const active = matches(item, path);
+  const tab = useRouterState({
+    select: (s) => (s.location.search as { tab?: string } | undefined)?.tab,
+  });
+  const count = useStageCount(item.stage);
+  const active = matches(item, path, tab);
   return (
     <Link
       to={item.to}
+      {...(item.stage ? { search: { tab: item.stage } } : {})}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={
@@ -720,10 +771,36 @@ function NavLink({
           : "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[0.86rem] text-foreground/70 transition-colors hover:bg-muted hover:text-foreground"
       }
     >
-      <item.icon className={`size-4 shrink-0 ${active ? "text-primary" : "opacity-70"}`} />
-      <span className="truncate">{t(item.label)}</span>
+      <item.icon
+        className={`${item.stage ? "ms-3 size-3.5" : "size-4"} shrink-0 ${active ? "text-primary" : "opacity-70"}`}
+      />
+      <span className={`min-w-0 flex-1 truncate ${item.stage ? "text-[0.82rem]" : ""}`}>
+        {t(item.label)}
+      </span>
+      {count > 0 && (
+        <span
+          className={`rounded-full px-1.5 text-[0.7rem] font-medium tabular-nums ${
+            item.stage === "checkin" || item.stage === "refund"
+              ? "bg-bad/15 text-bad"
+              : "bg-muted text-muted-foreground"
+          }`}
+        >
+          {count}
+        </span>
+      )}
     </Link>
   );
+}
+
+/** How many bookings wait in a stage (shared, cached board query). */
+function useStageCount(stage: SectionKey | undefined): number {
+  const { allows } = useAuth();
+  const on =
+    Boolean(stage) &&
+    (allows("hotel_bookings.manage") || allows("receipts.create") || allows("finance.view"));
+  const board = useQuery({ ...boardQuery("all", ""), enabled: on, staleTime: 60_000 });
+  if (!stage || !board.data || stage === "done") return 0;
+  return board.data.filter((r) => tabOf(r.section) === stage).length;
 }
 
 /** Home / KPIs: same row shape as the group headers, without children. */

@@ -625,7 +625,7 @@ function Done({
                 </span>
               </span>
               <Link
-                to={hotel ? "/hotel-bookings" : "/service-bookings"}
+                to="/booking-stages"
                 search={{ tab: "awaiting", open: b.id }}
                 className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
               >

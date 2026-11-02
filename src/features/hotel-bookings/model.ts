@@ -11,6 +11,29 @@ export const SECTIONS = {
   done: { label: "حجز مكتمل", hint: "تم التسكين والحساب مسدد بالكامل — لا تعديل" },
 } as const;
 export type SectionKey = keyof typeof SECTIONS;
+
+/** The booking process as one list for every kind (hotels and services), under «إنشاء حجز». */
+export const PROCESS: Record<SectionKey, { label: string; hint: string }> = {
+  awaiting: {
+    label: "حجز مبدئي",
+    hint: "خد بيانات العملاء والمستندات المطلوبة وسجّل المقدم، وبعدين ابعت الملف للمورد. تقدر تبعت للعميل فاوتشر مبدئي.",
+  },
+  hotel: {
+    label: "مستني المورد",
+    hint: "اتبعت للفندق أو المورد — مستني التأكيد أو التأشيرة أو التذكرة (المورد يقدر يرفعها على لينكه).",
+  },
+  collect: {
+    label: "مؤكد وعليه فلوس",
+    hint: "اتأكد من المورد والعميل لسه عليه باقي — حصّل قبل الوصول.",
+  },
+  confirmed: { label: "مؤكد", hint: "اتأكد واتدفع بالكامل — مستني يوم الوصول أو الخدمة." },
+  checkin: {
+    label: "وصول / تنفيذ",
+    hint: "النهارده يوم الوصول أو الخدمة: أكد التسكين أو تنفيذ الخدمة.",
+  },
+  refund: { label: "مطلوب رد للعميل", hint: "العميل دفع أكتر من المستحق بعد التنفيذ." },
+  done: { label: "مكتملة", hint: "اتنفذت واتدفعت بالكامل — لا تعديل." },
+};
 export const SECTION_ORDER: SectionKey[] = [
   "awaiting",
   "hotel",

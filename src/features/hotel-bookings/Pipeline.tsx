@@ -78,6 +78,7 @@ import {
   sectionHint,
   serviceSummary,
   tabOf,
+  PROCESS,
   type SectionKey,
   type ServiceKindKey,
 } from "./model";
@@ -90,7 +91,7 @@ import { readPlan } from "@/features/payments/api";
 const mealLabel = (m: string) =>
   MEAL_PLANS[(m in MEAL_PLANS ? m : "") as keyof typeof MEAL_PLANS] || m;
 
-export function useBoard(kind: BookingKind, q: string, enabled = true) {
+export function useBoard(kind: BookingKind | "all", q: string, enabled = true) {
   return useQuery({ ...boardQuery(kind, q), enabled });
 }
 
@@ -114,7 +115,7 @@ export function PipelineList({
   search,
   onSearch,
 }: {
-  kind?: BookingKind;
+  kind?: BookingKind | "all";
   tab: SectionKey;
   onOpen: (id: string) => void;
   search: string;
@@ -133,15 +134,19 @@ export function PipelineList({
             value={search}
             onChange={(e) => onSearch(e.target.value)}
             placeholder={
-              kind === "service"
-                ? "رقم الحجز، العميل، التليفون، الخدمة، الشركة أو اسم مسافر"
-                : "رقم الحجز، العميل، التليفون، الفندق أو اسم مستلم غرفة"
+              kind === "all"
+                ? "رقم الحجز، العميل، التليفون، الفندق أو الخدمة أو اسم مسافر"
+                : kind === "service"
+                  ? "رقم الحجز، العميل، التليفون، الخدمة، الشركة أو اسم مسافر"
+                  : "رقم الحجز، العميل، التليفون، الفندق أو اسم مستلم غرفة"
             }
             className="h-10 pe-9"
           />
         </label>
       </div>
-      <p className="text-sm text-muted-foreground">{sectionHint(tab, kind)}</p>
+      <p className="text-sm text-muted-foreground">
+        {kind === "all" ? PROCESS[tab].hint : sectionHint(tab, kind)}
+      </p>
       {board.error ? (
         <ErrorBox error={board.error} />
       ) : !board.data ? (

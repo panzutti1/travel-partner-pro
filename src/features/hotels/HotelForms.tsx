@@ -64,6 +64,7 @@ type HotelForm = {
   notes: string;
   status: RecordStatus;
   weekend_days: number[];
+  child_order: "oldest_first" | "youngest_first";
   tax_id: string;
   commercial_registration: string;
 };
@@ -99,6 +100,7 @@ export function AccommodationDialog({
     notes: row?.notes ?? "",
     status: row && isKey(RECORD_STATUS, row.status) ? row.status : "active",
     weekend_days: row?.weekend_days ?? [4, 5],
+    child_order: row?.child_order === "youngest_first" ? "youngest_first" : "oldest_first",
     tax_id: row?.tax_id ?? "",
     commercial_registration: row?.commercial_registration ?? "",
   });
@@ -352,6 +354,20 @@ export function AccommodationDialog({
         onChange={(v) => set("weekend_days", v)}
         hint="ليالي هذه الأيام تأخذ سعر الويك إند. الافتراضي الخميس والجمعة."
       />
+      <SelectField
+        label="سياسة الأطفال: مين «الطفل الأول» في الغرفة"
+        value={f.child_order}
+        onChange={(e) =>
+          set(
+            "child_order",
+            e.target.value === "youngest_first" ? "youngest_first" : "oldest_first",
+          )
+        }
+        hint="حسب عقد الفندق — أسعار «الطفل الأول / الثاني» في المواسم بتتطبق بالترتيب ده."
+      >
+        <option value="oldest_first">الطفل الأكبر سنًا هو الأول</option>
+        <option value="youngest_first">الطفل الأصغر سنًا هو الأول</option>
+      </SelectField>
       <TextAreaField
         label="العنوان"
         value={f.address}

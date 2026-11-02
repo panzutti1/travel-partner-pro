@@ -21,6 +21,7 @@ import {
 } from "@/features/hotel-bookings/api";
 import { SERVICE_KINDS, SERVICE_KIND_ORDER, serviceLine } from "@/features/hotel-bookings/model";
 import { StopsEditor } from "@/features/hotel-bookings/StopsEditor";
+import { SchedulesEditor } from "@/features/hotel-bookings/SchedulesEditor";
 import { TermsEditor } from "@/features/payments/TermsEditor";
 
 export const Route = createFileRoute("/_authenticated/service-suppliers")({
@@ -188,6 +189,7 @@ const blank = (kind: ServiceKind = "transport"): SupplierService => ({
   notes: "",
   is_active: true,
   stops: [],
+  schedules: [],
 });
 
 function SupplierDialog({ s, onClose }: { s: ServiceSupplier | null; onClose: () => void }) {
@@ -227,13 +229,19 @@ function SupplierDialog({ s, onClose }: { s: ServiceSupplier | null; onClose: ()
           ...rest,
           title: x.title.trim(),
           countries: x.kind === "visa" ? countries : [],
-          route_from: x.kind === "transport" ? x.route_from.trim() : "",
-          route_to: x.kind === "transport" ? x.route_to.trim() : "",
+          route_from: x.kind === "transport" || x.kind === "flight" ? x.route_from.trim() : "",
+          route_to: x.kind === "transport" || x.kind === "flight" ? x.route_to.trim() : "",
           stops:
             x.kind === "transport"
               ? (x.stops ?? [])
                   .filter((t) => t.place.trim())
                   .map((t) => ({ ...t, place: t.place.trim() }))
+              : [],
+          schedules:
+            x.kind === "flight"
+              ? (x.schedules ?? [])
+                  .filter((t) => t.airline.trim() || t.flight_no.trim())
+                  .map((t) => ({ ...t, airline: t.airline.trim(), flight_no: t.flight_no.trim() }))
               : [],
           is_active: true,
         };
@@ -339,8 +347,13 @@ function SupplierDialog({ s, onClose }: { s: ServiceSupplier | null; onClose: ()
                     onChange={(e) => patch(i, { countriesText: e.target.value })}
                     placeholder="السعودية، الإمارات، تركيا"
                   />
-                ) : x.kind === "transport" ? (
-                  <div className="grid grid-cols-2 gap-2">
+                ) : x.kind === "transport" || x.kind === "flight" ? (
+                  <div
+                    className={cn(
+                      "grid gap-2",
+                      x.kind === "flight" ? "grid-cols-3" : "grid-cols-2",
+                    )}
+                  >
                     <TextField
                       label="من"
                       value={x.route_from}
@@ -351,13 +364,20 @@ function SupplierDialog({ s, onClose }: { s: ServiceSupplier | null; onClose: ()
                       value={x.route_to}
                       onChange={(e) => patch(i, { route_to: e.target.value })}
                     />
+                    {x.kind === "flight" && (
+                      <TextField
+                        label="وصف (اختياري)"
+                        value={x.title}
+                        onChange={(e) => patch(i, { title: e.target.value })}
+                        placeholder="داخلي ودولي"
+                      />
+                    )}
                   </div>
                 ) : (
                   <TextField
                     label="وصف (اختياري)"
                     value={x.title}
                     onChange={(e) => patch(i, { title: e.target.value })}
-                    placeholder={x.kind === "flight" ? "مثلًا: داخلي ودولي" : ""}
                   />
                 )}
                 <Button
@@ -369,6 +389,14 @@ function SupplierDialog({ s, onClose }: { s: ServiceSupplier | null; onClose: ()
                 >
                   <Trash2 className="size-4" />
                 </Button>
+                {x.kind === "flight" && (
+                  <SchedulesEditor
+                    rows={x.schedules ?? []}
+                    from={x.route_from}
+                    to={x.route_to}
+                    onChange={(schedules) => patch(i, { schedules })}
+                  />
+                )}
                 {x.kind === "transport" && (
                   <StopsEditor
                     stops={x.stops ?? []}

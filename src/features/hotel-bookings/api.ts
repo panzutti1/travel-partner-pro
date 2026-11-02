@@ -298,6 +298,8 @@ export type BookingDetail = {
   pending_transfers: number;
   /** how this booking is paid (payment terms): minimum before sending, on arrival, at the hotel */
   payment_plan?: unknown;
+  /** other bookings made with this one in «حجز جديد» (only when more than one) */
+  group?: { id: string; members: { reservation_id: string; ref: string; kind: string }[] } | null;
   sent_to_hotel_at: string | null;
   hotel_confirmed_at: string | null;
   checked_in_at: string | null;
@@ -567,6 +569,17 @@ export type SupplierService = {
   is_active: boolean;
   /** transport only */
   stops?: TransportStop[];
+  /** flight only: fixed flights on this route */
+  schedules?: FlightSchedule[];
+};
+/** A fixed flight of a route: going (from → to) or coming back; days ISO 1=Mon…7=Sun, empty = daily. */
+export type FlightSchedule = {
+  side: "go" | "back";
+  airline: string;
+  flight_no: string;
+  time: string;
+  arrival_time: string;
+  days: number[];
 };
 export const servicesOf = (s: ServiceSupplier) =>
   (s.services ?? []) as unknown as SupplierService[];

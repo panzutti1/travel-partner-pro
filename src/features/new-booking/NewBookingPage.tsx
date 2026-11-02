@@ -7,6 +7,7 @@ import {
   Baby,
   CheckCircle2,
   ExternalLink,
+  FileText,
   Phone,
   Plus,
   Search,
@@ -47,6 +48,7 @@ import {
 import { HotelLineCard, emptyHotel } from "./HotelLineCard";
 import { ServiceLineCard, emptyService } from "./ServiceLineCard";
 import { NB_ICON, NB_TONE } from "./shared";
+import { GroupDocDialog } from "@/features/documents/GroupDocDialog";
 import { PaymentSection, usePayment } from "./PaymentSection";
 import { emptyPay, payPayload, payProblem, type PayState } from "./payment";
 
@@ -599,6 +601,7 @@ function Done({
   lines: readonly Line[];
   onAgain: () => void;
 }) {
+  const [doc, setDoc] = useState<"quote" | "invoice" | null>(null);
   return (
     <div className="mx-auto max-w-xl rounded-2xl border bg-card p-6 text-center shadow-sm">
       <CheckCircle2 className="mx-auto size-12 text-good" />
@@ -631,9 +634,26 @@ function Done({
           );
         })}
       </ul>
-      <Button type="button" className="mt-5" onClick={onAgain}>
-        حجز جديد
-      </Button>
+      <div className="mt-5 flex flex-wrap justify-center gap-2">
+        <Button type="button" variant="outline" onClick={() => setDoc("quote")}>
+          <FileText className="size-4" />
+          {result.bookings.length > 1 ? "عرض سعر للحجز كله" : "عرض سعر"}
+        </Button>
+        <Button type="button" variant="outline" onClick={() => setDoc("invoice")}>
+          <FileText className="size-4" />
+          {result.bookings.length > 1 ? "فاتورة واحدة للحجز كله" : "فاتورة"}
+        </Button>
+        <Button type="button" onClick={onAgain}>
+          حجز جديد
+        </Button>
+      </div>
+      {doc && (
+        <GroupDocDialog
+          ids={result.bookings.map((b) => b.id)}
+          kind={doc}
+          onClose={() => setDoc(null)}
+        />
+      )}
     </div>
   );
 }

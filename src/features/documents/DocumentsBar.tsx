@@ -1,5 +1,5 @@
 // «المستندات» row in the booking file: voucher, quote, invoice (and receipts from the payments list).
-import { FileText, Receipt, Ticket } from "lucide-react";
+import { Files, FileText, Receipt, Ticket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { BookingDetail, DetailPayment } from "@/features/hotel-bookings/api";
 import type { DocRequest } from "./DocumentDialog";
@@ -23,6 +23,25 @@ export function DocumentsBar({ b, onOpen }: { b: BookingDetail; onOpen: (d: DocR
       <Button size="sm" variant="outline" onClick={() => onOpen({ kind: "invoice" })}>
         <FileText className="size-4" /> فاتورة
       </Button>
+      {b.group && b.group.members.length > 1 && (
+        <>
+          <span className="mx-1 h-5 w-px bg-border" />
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => onOpen({ kind: "quote", whole: true })}
+          >
+            <Files className="size-4" /> عرض سعر الحجز كله ({b.group.members.length})
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => onOpen({ kind: "invoice", whole: true })}
+          >
+            <Files className="size-4" /> فاتورة الحجز كله
+          </Button>
+        </>
+      )}
       <span className="text-xs text-muted-foreground">
         PDF باسم الشركة ولوجوها، وتتبعت للعميل على واتساب
       </span>

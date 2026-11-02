@@ -276,3 +276,63 @@ export function docFileName(kind: DocKind, ref: string, extra = ""): string {
   const base = { voucher: "Voucher", quote: "Quote", invoice: "Invoice", receipt: "Receipt" }[kind];
   return `${base}-${[ref, extra].filter(Boolean).join("-")}.pdf`.replace(/[^A-Za-z0-9._-]+/g, "-");
 }
+
+// ------------------------------------------------------------------ the whole booking (group)
+/** One booking of a group in a line's detail: «Steigenberger Aldau · 2–5 نوفمبر» or «طيران». */
+export function bookingHeadline(b: BookingDetail): string {
+  return b.kind === "service"
+    ? `${serviceKindText(b.service?.kind)} — ${b.service?.title ?? b.hotel.name}`
+    : `فندق ${b.hotel.name}`;
+}
+
+export type GroupLine = DocLine & { currency: string; ref: string };
+
+/** Every priced line of every booking in the group, the booking named in the detail. */
+export function groupLines(list: readonly BookingDetail[]): GroupLine[] {
+  return list.flatMap((b) =>
+    docLines(b).map((l) => ({
+      ...l,
+      description: b.kind === "service" ? l.description : `${b.hotel.name} — ${l.description}`,
+      currency: b.currency,
+      ref: b.ref,
+    })),
+  );
+}
+
+/** Totals per currency (a group may mix currencies). */
+export function groupTotals(list: readonly BookingDetail[]) {
+  const by = new Map<string, { total: number; paid: number; remaining: number }>();
+  for (const b of list) {
+    const t = docTotals(b);
+    const g = by.get(b.currency) ?? { total: 0, paid: 0, remaining: 0 };
+    g.total = Math.round((g.total + t.total) * 100) / 100;
+    g.paid = Math.round((g.paid + t.paid) * 100) / 100;
+    g.remaining = Math.round((g.remaining + t.remaining) * 100) / 100;
+    by.set(b.currency, g);
+  }
+  return [...by.entries()].map(([currency, t]) => ({ currency, ...t }));
+}
+
+/** «R26-00481 + 2» — the document number of a group. */
+export const groupRef = (list: readonly BookingDetail[]) =>
+  list.length > 1 ? `${list[0]!.ref} + ${list.length - 1}` : (list[0]?.ref ?? "");
+
+export function groupMessage(
+  kind: "quote" | "invoice",
+  list: readonly BookingDetail[],
+  company: string,
+): string {
+  const b = list[0]!;
+  const lines = [
+    `أهلاً ${b.customer.name}،`,
+    `مرفق ${kind === "quote" ? "عرض السعر" : "الفاتورة"} لحجزك (${list.map((x) => x.ref).join("، ")}):`,
+    ...list.map((x) => `• ${bookingHeadline(x)}`),
+    ...groupTotals(list).map((t) =>
+      kind === "quote"
+        ? `الإجمالي: ${fmt(t.total, t.currency)}`
+        : `الإجمالي ${fmt(t.total, t.currency)} · المدفوع ${fmt(t.paid, t.currency)} · المتبقي ${fmt(t.remaining, t.currency)}`,
+    ),
+    `— ${company}`,
+  ];
+  return lines.join("\n");
+}

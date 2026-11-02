@@ -17,8 +17,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loading, NativeSelect } from "@/components/app/ui";
 import { formatMoney, todayIso } from "@/features/operations/model";
-import { serviceSuppliersQuery, servicesOf } from "@/features/hotel-bookings/api";
-import { transportTotals, type Pax, type ServiceLine } from "./model";
+import {
+  serviceSuppliersQuery,
+  servicesOf,
+  type FlightSchedule,
+} from "@/features/hotel-bookings/api";
+import { daysText } from "@/features/hotel-bookings/SchedulesEditor";
+import {
+  fliesOn,
+  routeFlights,
+  routeServes,
+  transportTotals,
+  type Pax,
+  type ServiceLine,
+} from "./model";
 import { Label, Money, Step } from "./trip-parts";
 
 type D = Record<string, string>;
@@ -65,6 +77,64 @@ const AIRLINES = [
 ];
 const CLASSES = ["سياحية", "سياحية مميزة", "رجال أعمال", "أولى"];
 
+const flightText = (f: FlightSchedule) =>
+  [
+    [f.flight_no, f.airline].filter(Boolean).join(" · "),
+    f.time ? `${f.time}${f.arrival_time ? ` ← ${f.arrival_time}` : ""}` : "",
+  ]
+    .filter(Boolean)
+    .join(" — ");
+
+/** The company's fixed flights for one direction, as chips; picking one fills the fields. */
+function FlightPicks({
+  flights,
+  date,
+  chosen,
+  onPick,
+}: {
+  flights: FlightSchedule[];
+  date: string;
+  chosen: string;
+  onPick: (f: FlightSchedule) => void;
+}) {
+  if (flights.length === 0) return null;
+  return (
+    <div className="col-span-2 flex flex-wrap gap-1.5 sm:col-span-4" role="radiogroup">
+      {flights.map((f, i) => {
+        const ok = fliesOn(f, date);
+        const on = chosen !== "" && chosen === `${f.flight_no}|${f.time}`;
+        return (
+          <button
+            key={i}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            disabled={!ok}
+            onClick={() => onPick(f)}
+            title={ok ? "" : `الرحلة دي مش بتطير اليوم ده (${daysText(f.days)})`}
+            className={cn(
+              "rounded-lg border px-2.5 py-1.5 text-start text-xs transition-colors",
+              on
+                ? "border-primary bg-primary text-primary-foreground"
+                : ok
+                  ? "hover:border-primary/50 hover:bg-primary/5"
+                  : "cursor-not-allowed opacity-45",
+            )}
+          >
+            <span dir="auto" className="block font-semibold">
+              {flightText(f)}
+            </span>
+            <span className={cn("block", on ? "opacity-80" : "text-muted-foreground")}>
+              {daysText(f.days)}
+              {!ok && " — مش اليوم ده"}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function FlightBooking({
   line,
   pax,
@@ -98,7 +168,13 @@ export function FlightBooking({
   const companies = useQuery(
     serviceSuppliersQuery({ kind: "flight", q: "", country: "", from: "", to: "" }),
   );
+  const from = d["from"] ?? "";
+  const to = d["to"] ?? "";
+  const serves = (c: { services: unknown }) =>
+    servicesOf(c as never).some((s) => s.kind === "flight" && routeServes(s, from, to));
+  const list = [...(companies.data ?? [])].sort((a, b) => Number(serves(b)) - Number(serves(a)));
   const picked = companies.data?.find((c) => c.party_id === line.supplierId);
+  const flights = picked ? routeFlights(servicesOf(picked), from, to) : { go: [], back: [] };
   const t = transportTotals(line);
   const round = d["trip"] === "round";
   const setCount = (n: number) => {
@@ -185,8 +261,10 @@ export function FlightBooking({
           </p>
         ) : (
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 [&>li]:min-w-0">
-            {companies.data.map((c) => {
+            {list.map((c) => {
               const on = c.party_id === line.supplierId;
+              const fl = from.trim() || to.trim() ? routeFlights(servicesOf(c), from, to).go : [];
+              const mine = serves(c);
               const what = servicesOf(c)
                 .filter((s) => s.kind === "flight" || s.kind === "umrah" || s.kind === "hajj")
                 .map(
@@ -218,8 +296,29 @@ export function FlightBooking({
                           </p>
                         )}
                       </div>
+                      {mine && (
+                        <span className="shrink-0 rounded-full bg-good/12 px-2 py-0.5 text-[11px] font-medium text-good">
+                          على خطك
+                        </span>
+                      )}
                       {on && <Check className="size-5 shrink-0 text-primary" />}
                     </div>
+                    {fl.length > 0 && (
+                      <ul className="space-y-0.5 rounded-md bg-sky-500/6 px-2 py-1.5 text-xs">
+                        {fl.slice(0, 4).map((f, i) => (
+                          <li key={i} className="flex items-center gap-1.5">
+                            <PlaneTakeoff className="size-3.5 shrink-0 text-sky-600" />
+                            <span className="min-w-0 truncate">{flightText(f)}</span>
+                            <span className="ms-auto shrink-0 text-muted-foreground">
+                              {daysText(f.days)}
+                            </span>
+                          </li>
+                        ))}
+                        {fl.length > 4 && (
+                          <li className="text-muted-foreground">+ {fl.length - 4} رحلات تانية</li>
+                        )}
+                      </ul>
+                    )}
                     {what.length > 0 && (
                       <ul className="flex flex-wrap gap-1">
                         {what.map((w, i) => (
@@ -336,6 +435,23 @@ export function FlightBooking({
                   <PlaneTakeoff className="size-4 text-sky-600" /> الذهاب — {d["from"] || "…"} ←{" "}
                   {d["to"] || "…"}
                 </p>
+                <FlightPicks
+                  flights={flights.go}
+                  date={line.date}
+                  chosen={
+                    d["flight_no"] || d["time"] ? `${d["flight_no"] ?? ""}|${d["time"] ?? ""}` : ""
+                  }
+                  onPick={(f) =>
+                    update({
+                      details: {
+                        airline: f.airline,
+                        flight_no: f.flight_no,
+                        time: f.time,
+                        arrival_time: f.arrival_time,
+                      },
+                    })
+                  }
+                />
                 {field("airline", "شركة الطيران", {
                   ph: "مصر للطيران",
                   list: `airlines-${line.key}`,
@@ -350,6 +466,25 @@ export function FlightBooking({
                     <PlaneLanding className="size-4 text-sky-600" /> العودة — {d["to"] || "…"} ←{" "}
                     {d["from"] || "…"}
                   </p>
+                  <FlightPicks
+                    flights={flights.back}
+                    date={d["return_date"] ?? ""}
+                    chosen={
+                      d["return_flight_no"] || d["return_time"]
+                        ? `${d["return_flight_no"] ?? ""}|${d["return_time"] ?? ""}`
+                        : ""
+                    }
+                    onPick={(f) =>
+                      update({
+                        details: {
+                          return_airline: f.airline,
+                          return_flight_no: f.flight_no,
+                          return_time: f.time,
+                          return_arrival_time: f.arrival_time,
+                        },
+                      })
+                    }
+                  />
                   {field("return_airline", "شركة الطيران", {
                     ph: d["airline"] || "نفس الذهاب",
                     list: `airlines-${line.key}`,

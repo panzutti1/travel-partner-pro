@@ -61,6 +61,7 @@ import { RoomingListPanel } from "./RoomingList";
 import { ChildrenPicker, readyAges, type KidAges } from "./ChildrenPicker";
 import { roomTypesQuery } from "@/features/master-data/api";
 import { DocumentDialog, type DocRequest } from "@/features/documents/DocumentDialog";
+import { GroupDocDialog } from "@/features/documents/GroupDocDialog";
 import { DocumentsBar, ReceiptButton } from "@/features/documents/DocumentsBar";
 import {
   EVENT_TEXT,
@@ -624,7 +625,16 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
         </div>
       </div>
 
-      {doc && <DocumentDialog b={b} doc={doc} onClose={() => setDoc(null)} />}
+      {doc &&
+        (doc.whole && b.group && (doc.kind === "quote" || doc.kind === "invoice") ? (
+          <GroupDocDialog
+            ids={b.group.members.map((m) => m.reservation_id)}
+            kind={doc.kind}
+            onClose={() => setDoc(null)}
+          />
+        ) : (
+          <DocumentDialog b={b} doc={doc} onClose={() => setDoc(null)} />
+        ))}
       {cancelOpen && (
         <ActionDialog
           title="إلغاء الحجز"

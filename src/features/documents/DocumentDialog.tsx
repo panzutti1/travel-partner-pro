@@ -14,23 +14,41 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { BookingDetail, DetailPayment } from "@/features/hotel-bookings/api";
 import { useCompany } from "@/features/company/api";
-import { DocSheet, shortDate } from "./Sheets";
-import { DOC_TITLE, docFileName, docMessage, receiptTitle, waNumber, type DocKind } from "./model";
+import { DocSheet, GroupInvoiceSheet, shortDate } from "./Sheets";
+import {
+  DOC_TITLE,
+  docFileName,
+  docMessage,
+  groupMessage,
+  groupRef,
+  receiptTitle,
+  waNumber,
+  type DocKind,
+} from "./model";
 import { downloadBlob, nodeToPdf, openBlob, shareOnWhatsApp } from "./pdf";
 
-export type DocRequest = { kind: DocKind; payment?: DetailPayment };
+export type DocRequest = {
+  kind: DocKind;
+  payment?: DetailPayment;
+  /** quote / invoice of the whole booking (every service booked together) */
+  whole?: boolean;
+};
 
 const SHEET_W = 794;
 
 export function DocumentDialog({
   b,
   doc,
+  group,
   onClose,
 }: {
   b: BookingDetail;
   doc: DocRequest;
+  /** the whole booking (every service booked together): one quote / invoice */
+  group?: readonly BookingDetail[] | undefined;
   onClose: () => void;
 }) {
+  const whole = group && group.length > 1 && (doc.kind === "quote" || doc.kind === "invoice");
   const company = useCompany();
   const [sheet, setSheet] = useState<HTMLDivElement | null>(null);
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
@@ -57,8 +75,12 @@ export function DocumentDialog({
 
   const title =
     doc.kind === "receipt" && doc.payment ? receiptTitle(doc.payment) : DOC_TITLE[doc.kind];
-  const fileName = docFileName(doc.kind, b.ref, doc.payment?.ref ?? "");
-  const message = docMessage(doc.kind, b, company.name, shortDate, doc.payment);
+  const fileName = whole
+    ? docFileName(doc.kind, b.ref, "all")
+    : docFileName(doc.kind, b.ref, doc.payment?.ref ?? "");
+  const message = whole
+    ? groupMessage(doc.kind as "quote" | "invoice", group, company.name)
+    : docMessage(doc.kind, b, company.name, shortDate, doc.payment);
   const phone = b.customer.phone;
 
   async function pdf(): Promise<Blob> {
@@ -91,8 +113,9 @@ export function DocumentDialog({
           <div className="min-w-0">
             <DialogTitle className="flex items-center gap-2 text-lg">
               <Icon className="size-5 text-primary" /> {title}
+              {whole && " الحجز كله"}
               <span className="text-muted-foreground" dir="ltr">
-                {doc.payment?.ref ?? b.ref}
+                {whole ? groupRef(group) : (doc.payment?.ref ?? b.ref)}
               </span>
             </DialogTitle>
             <DialogDescription className="text-xs">
@@ -153,7 +176,15 @@ export function DocumentDialog({
               style={{ width: SHEET_W, transform: `scale(${scale})`, transformOrigin: "top left" }}
             >
               <div ref={setSheet}>
-                <DocSheet kind={doc.kind} b={b} company={company} payment={doc.payment} />
+                {whole ? (
+                  <GroupInvoiceSheet
+                    list={group}
+                    company={company}
+                    kind={doc.kind === "quote" ? "quote" : "invoice"}
+                  />
+                ) : (
+                  <DocSheet kind={doc.kind} b={b} company={company} payment={doc.payment} />
+                )}
               </div>
             </div>
           </div>

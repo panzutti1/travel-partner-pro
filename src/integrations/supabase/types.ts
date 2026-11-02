@@ -279,6 +279,7 @@ export type Database = {
       accommodations: {
         Row: {
           address: string
+          child_order: string
           code: string
           commercial_registration: string
           contract_mode: string
@@ -307,6 +308,7 @@ export type Database = {
         }
         Insert: {
           address?: string
+          child_order?: string
           code: string
           commercial_registration?: string
           contract_mode?: string
@@ -335,6 +337,7 @@ export type Database = {
         }
         Update: {
           address?: string
+          child_order?: string
           code?: string
           commercial_registration?: string
           contract_mode?: string
@@ -5660,6 +5663,7 @@ export type Database = {
           party_id: string
           route_from: string
           route_to: string
+          schedules: Json
           stops: Json
           title: string
           updated_at: string
@@ -5676,6 +5680,7 @@ export type Database = {
           party_id: string
           route_from?: string
           route_to?: string
+          schedules?: Json
           stops?: Json
           title?: string
           updated_at?: string
@@ -5692,6 +5697,7 @@ export type Database = {
           party_id?: string
           route_from?: string
           route_to?: string
+          schedules?: Json
           stops?: Json
           title?: string
           updated_at?: string

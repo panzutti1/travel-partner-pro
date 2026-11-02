@@ -2,7 +2,7 @@
 // Pure helpers (state → payload, room assignment, checks). The server re-checks everything in
 // public.unified_booking_create and books each line through the existing pipeline.
 import type { Json } from "@/integrations/supabase/types";
-import type { SupplierService, TransportStop } from "@/features/hotel-bookings/api";
+import type { FlightSchedule, SupplierService, TransportStop } from "@/features/hotel-bookings/api";
 import {
   emptyPick,
   formProgram,
@@ -601,3 +601,41 @@ export function routeServes(
     (ok(r.route_from, from) && ok(r.route_to, to)) || (ok(r.route_from, to) && ok(r.route_to, from))
   );
 }
+
+/**
+ * Fixed flights a ticketing company saved for the typed route. A route saved the other way round
+ * swaps going and coming back. Nothing typed yet: every flight it has.
+ */
+export function routeFlights(
+  services: readonly SupplierService[],
+  from: string,
+  to: string,
+): { go: FlightSchedule[]; back: FlightSchedule[] } {
+  const routes = services.filter((s) => s.kind === "flight" && s.is_active !== false);
+  const split = (s: SupplierService, swap: boolean) => {
+    const st = s.schedules ?? [];
+    return {
+      go: st.filter((x) => x.side === (swap ? "back" : "go")),
+      back: st.filter((x) => x.side === (swap ? "go" : "back")),
+    };
+  };
+  if (!from.trim() && !to.trim()) {
+    const all = routes.flatMap((r) => r.schedules ?? []);
+    return { go: all.filter((x) => x.side === "go"), back: all.filter((x) => x.side === "back") };
+  }
+  const same = routes.find((s) => near(s.route_from, from) && near(s.route_to, to));
+  if (same) return split(same, false);
+  const rev = routes.find((s) => near(s.route_from, to) && near(s.route_to, from));
+  if (rev) return split(rev, true);
+  return { go: [], back: [] };
+}
+
+/** ISO weekday (1=Mon … 7=Sun) of a yyyy-mm-dd date. */
+export const isoDay = (d: string) => {
+  const w = new Date(`${d}T00:00:00`).getDay();
+  return w === 0 ? 7 : w;
+};
+
+/** Does this flight fly on that date? (no days = every day; no date yet = yes) */
+export const fliesOn = (f: Pick<FlightSchedule, "days">, date: string) =>
+  !date || f.days.length === 0 || f.days.includes(isoDay(date));

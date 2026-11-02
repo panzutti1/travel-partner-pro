@@ -8,7 +8,8 @@ import type { StayQuote } from "@/features/operations/api";
 
 type Fns = Database["public"]["Functions"];
 export type CatalogHotel = Fns["hotel_booking_catalog"]["Returns"][number];
-export type BoardRow = Fns["booking_board"]["Returns"][number];
+/** A row of the board; `group_id` = the booking (several services booked together) it belongs to. */
+export type BoardRow = Fns["booking_board"]["Returns"][number] & { group_id?: string | null };
 export type BookingKind = "hotel" | "service";
 export type PaymentAccount = Fns["hotel_booking_accounts"]["Returns"][number];
 export type CatalogRoomType = { id: string; code: string; name: string; occupancy: number };
@@ -172,7 +173,15 @@ export function boardQuery(kind: BookingKind | "all", q: string) {
     queryFn: async () => {
       const r = await supabase.rpc("booking_board", { _kind: kind === "all" ? "" : kind, _q: q });
       if (r.error) fail(r.error, "تعذر تحميل الحجوزات.");
-      return r.data ?? [];
+      const rows: BoardRow[] = r.data ?? [];
+      if (rows.length === 0) return rows;
+      // services booked together are one booking (one row of the sheet)
+      const g = await supabase.rpc("booking_group_ids", {
+        _ids: rows.map((x) => x.reservation_id),
+      });
+      if (g.error) fail(g.error, "تعذر تحميل الحجوزات.");
+      const of = new Map((g.data ?? []).map((x) => [x.reservation_id, x.group_id] as const));
+      return rows.map((x) => ({ ...x, group_id: of.get(x.reservation_id) ?? null }));
     },
     placeholderData: (prev) => prev,
   });
@@ -301,7 +310,17 @@ export type BookingDetail = {
   /** requirements checklist + files (customer papers, supplier result) */
   docs?: unknown;
   /** other bookings made with this one in «حجز جديد» (only when more than one) */
-  group?: { id: string; members: { reservation_id: string; ref: string; kind: string }[] } | null;
+  group?: {
+    id: string;
+    members: {
+      reservation_id: string;
+      ref: string;
+      kind: string;
+      stage?: string;
+      title?: string | null;
+      service_kind?: string | null;
+    }[];
+  } | null;
   sent_to_hotel_at: string | null;
   hotel_confirmed_at: string | null;
   checked_in_at: string | null;

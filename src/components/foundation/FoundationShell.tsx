@@ -3,6 +3,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { boardQuery } from "@/features/hotel-bookings/api";
 import { PROCESS, tabOf, type SectionKey } from "@/features/hotel-bookings/model";
+import { groupBoard } from "@/features/hotel-bookings/sheet";
 import {
   LayoutDashboard,
   Users,
@@ -800,7 +801,7 @@ function useStageCount(stage: SectionKey | undefined): number {
     (allows("hotel_bookings.manage") || allows("receipts.create") || allows("finance.view"));
   const board = useQuery({ ...boardQuery("all", ""), enabled: on, staleTime: 60_000 });
   if (!stage || !board.data || stage === "done") return 0;
-  return board.data.filter((r) => tabOf(r.section) === stage).length;
+  return groupBoard(board.data).filter((g) => tabOf(g.section) === stage).length;
 }
 
 /** Home / KPIs: same row shape as the group headers, without children. */

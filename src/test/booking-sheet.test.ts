@@ -8,8 +8,13 @@ import {
   payState,
   sheetCsv,
   sheetTotals,
+  groupBoard,
+  groupCounts,
+  groupPay,
+  groupTypes,
   sortRows,
   typeOf,
+  type SheetRow,
 } from "@/features/hotel-bookings/sheet";
 
 const row = (p: Partial<BoardRow>): BoardRow =>
@@ -65,6 +70,8 @@ const rows = [
   row({ ref: "R3", paid: 1000, outstanding: 0, names_complete: false, pending_transfers: 1 }),
 ];
 
+const refs = (g: SheetRow[]) => g.map((x) => x.lead.ref);
+
 describe("booking sheet", () => {
   it("types, payment state and alerts", () => {
     expect(rows.map(typeOf)).toEqual(["hotel", "visa", "hotel"]);
@@ -72,28 +79,57 @@ describe("booking sheet", () => {
     expect(payState(row({ paid: 1200, outstanding: -200 }))).toBe("over");
     expect(alertsOf(rows[2]!)).toEqual(["names", "pending"]);
   });
+  it("services booked together are one row; the least advanced service sets the stage", () => {
+    const hotel = row({
+      ref: "R10",
+      group_id: "g1",
+      section: "confirmed",
+      stage: "confirmed",
+      paid: 1000,
+      outstanding: 0,
+    });
+    const visa = row({
+      ref: "R11",
+      group_id: "g1",
+      kind: "service",
+      service_kind: "visa",
+      section: "awaiting",
+      start_date: "2026-11-01",
+      due: 500,
+      outstanding: 500,
+    });
+    const g = groupBoard([hotel, visa, rows[0]!]);
+    expect(g).toHaveLength(2);
+    const trip = g.find((x) => x.key === "g1")!;
+    expect(trip.lead.ref).toBe("R11");
+    expect(trip.section).toBe("awaiting");
+    expect(trip.members.map((m) => m.ref)).toEqual(["R11", "R10"]);
+    expect(trip.money).toEqual([{ currency: "EGP", due: 1500, paid: 1000, outstanding: 500 }]);
+    expect(trip.start).toBe("2026-11-01");
+    expect(groupTypes(trip)).toEqual(["visa", "hotel"]);
+    expect(groupPay(trip)).toBe("part");
+    expect(groupCounts(g)["awaiting"]).toBe(2);
+    expect(groupCounts(g)["confirmed"]).toBe(0);
+    expect(filterRows(g, { ...emptyFilters(), type: "hotel" })).toHaveLength(2);
+  });
   it("filters by everything on the row", () => {
+    const g = groupBoard(rows);
     const f = emptyFilters();
-    expect(filterRows(rows, { ...f, type: "visa" }).map((r) => r.ref)).toEqual(["R2"]);
-    expect(filterRows(rows, { ...f, from: "2026-11-15" }).map((r) => r.ref)).toEqual(["R2"]);
-    expect(filterRows(rows, { ...f, pay: "unpaid" }).map((r) => r.ref)).toEqual(["R1"]);
-    expect(filterRows(rows, { ...f, staff: "كريم" }).map((r) => r.ref)).toEqual(["R2"]);
-    expect(filterRows(rows, { ...f, mode: "credit" }).map((r) => r.ref)).toEqual(["R2"]);
-    expect(filterRows(rows, { ...f, alert: "names" }).map((r) => r.ref)).toEqual(["R3"]);
-    expect(
-      filterRows(rows, { ...f, dateField: "created", to: "2026-10-31" }).map((r) => r.ref),
-    ).toEqual([]);
+    expect(refs(filterRows(g, { ...f, type: "visa" }))).toEqual(["R2"]);
+    expect(refs(filterRows(g, { ...f, from: "2026-11-15" }))).toEqual(["R2"]);
+    expect(refs(filterRows(g, { ...f, pay: "unpaid" }))).toEqual(["R1"]);
+    expect(refs(filterRows(g, { ...f, staff: "كريم" }))).toEqual(["R2"]);
+    expect(refs(filterRows(g, { ...f, mode: "credit" }))).toEqual(["R2"]);
+    expect(refs(filterRows(g, { ...f, alert: "names" }))).toEqual(["R3"]);
+    expect(refs(filterRows(g, { ...f, dateField: "created", to: "2026-10-31" }))).toEqual([]);
     expect(activeFilters({ ...f, type: "visa", pay: "part" })).toBe(2);
   });
   it("sorts, sums and exports", () => {
-    expect(sortRows(rows, { key: "outstanding", dir: -1 }).map((r) => r.ref)).toEqual([
-      "R1",
-      "R2",
-      "R3",
-    ]);
-    expect(sheetTotals(rows)["EGP"]).toEqual({ due: 3000, paid: 1400, outstanding: 1600, n: 3 });
-    const csv = sheetCsv(rows);
-    expect(csv.startsWith("﻿رقم الحجز,")).toBe(true);
+    const g = groupBoard(rows);
+    expect(refs(sortRows(g, { key: "outstanding", dir: -1 }))).toEqual(["R1", "R2", "R3"]);
+    expect(sheetTotals(g)["EGP"]).toEqual({ due: 3000, paid: 1400, outstanding: 1600, n: 3 });
+    const csv = sheetCsv(g);
+    expect(csv.startsWith("\uFEFFرقم الحجز,")).toBe(true);
     expect(csv.split("\r\n")).toHaveLength(4);
     expect(csv).toContain("R2,تأشيرات,أحمد");
   });

@@ -19,18 +19,20 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/app/ui";
 import { dateAr, dateTimeAr } from "@/features/operations/model";
 import type { BoardRow } from "./api";
+import { PROCESS, tabOf } from "./model";
 import {
   ALERT_LABEL,
   PAY_LABEL,
   activeFilters,
-  alertsOf,
   emptyFilters,
-  payState,
+  groupAlerts,
+  groupPay,
   sheetCsv,
   sheetTotals,
   sortRows,
   typeLabel,
   typeOf,
+  type SheetRow,
   type AlertFilter,
   type PayFilter,
   type SheetFilters,
@@ -195,7 +197,7 @@ export function SheetFilterBar({
   );
 }
 
-export function downloadCsv(rows: readonly BoardRow[], name: string) {
+export function downloadCsv(rows: readonly SheetRow[], name: string) {
   const blob = new Blob([sheetCsv(rows)], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -208,10 +210,8 @@ export function downloadCsv(rows: readonly BoardRow[], name: string) {
 const COLS: { key: SortKey | null; label: string; num?: boolean }[] = [
   { key: "ref", label: "رقم الحجز" },
   { key: "customer", label: "العميل" },
-  { key: "type", label: "النوع" },
-  { key: null, label: "الفندق / الخدمة" },
+  { key: "type", label: "الخدمات" },
   { key: "start", label: "التاريخ" },
-  { key: null, label: "غرف / أفراد" },
   { key: "due", label: "الإجمالي", num: true },
   { key: "paid", label: "المدفوع", num: true },
   { key: "outstanding", label: "المتبقي", num: true },
@@ -219,11 +219,35 @@ const COLS: { key: SortKey | null; label: string; num?: boolean }[] = [
   { key: "created", label: "أنشأه" },
 ];
 
+/** «2 × دبل · 3 ليالي» / «4 أفراد» */
+function memberDetail(m: BoardRow): string {
+  if (m.kind === "hotel") {
+    const rooms = ((m.rooms ?? []) as unknown as { name: string; qty: number }[])
+      .map((x) => `${x.qty} × ${x.name}`)
+      .join(" · ");
+    return [rooms, `${m.nights} ليالي`].filter(Boolean).join(" · ");
+  }
+  return `${m.rooms_count} فرد`;
+}
+
+function Money({ list, k }: { list: SheetRow["money"]; k: "due" | "paid" | "outstanding" }) {
+  return (
+    <>
+      {list.map((m) => (
+        <span key={m.currency} className="block">
+          {k === "outstanding" && m.outstanding < 0 ? `+${num(-m.outstanding)}` : num(m[k])}
+          {k === "due" && <span className="ms-1 text-xs text-muted-foreground">{m.currency}</span>}
+        </span>
+      ))}
+    </>
+  );
+}
+
 export function BookingSheet({
   rows,
   onOpen,
 }: {
-  rows: readonly BoardRow[];
+  rows: readonly SheetRow[];
   onOpen: (id: string) => void;
 }) {
   const [sort, setSort] = useState<Sort>({ key: "start", dir: 1 });
@@ -251,7 +275,7 @@ export function BookingSheet({
   };
   return (
     <div className="overflow-x-auto rounded-xl border bg-card">
-      <table className="w-full min-w-[1240px] border-collapse text-sm">
+      <table className="w-full min-w-[1180px] border-collapse text-sm">
         <thead className="sticky top-0 z-10 bg-muted text-xs text-muted-foreground">
           <tr>
             <th className="w-10 border-b border-e px-2 py-2 text-center font-normal">#</th>
@@ -277,13 +301,16 @@ export function BookingSheet({
           </tr>
         </thead>
         <tbody>
-          {sorted.map((r, i) => {
-            const t = typeOf(r);
-            const pay = payState(r);
-            const alerts = alertsOf(r);
+          {sorted.map((g, i) => {
+            const r = g.lead;
+            const pay = groupPay(g);
+            const alerts = groupAlerts(g);
+            const many = g.members.length > 1;
+            const out = g.money.reduce((a, m) => a + m.outstanding, 0);
+            const confs = g.members.map((m) => m.confirmation_no).filter(Boolean);
             return (
               <tr
-                key={r.reservation_id}
+                key={g.key}
                 tabIndex={0}
                 onClick={() => onOpen(r.reservation_id)}
                 onKeyDown={(e) => {
@@ -292,13 +319,20 @@ export function BookingSheet({
                     onOpen(r.reservation_id);
                   }
                 }}
-                className="cursor-pointer border-b even:bg-muted/25 hover:bg-primary/5 focus-visible:bg-primary/10 focus-visible:outline-none"
+                className="cursor-pointer border-b align-top even:bg-muted/25 hover:bg-primary/5 focus-visible:bg-primary/10 focus-visible:outline-none"
               >
                 <td className="border-e px-2 py-2 text-center text-xs tabular-nums text-muted-foreground">
                   {i + 1}
                 </td>
-                <td className="whitespace-nowrap border-e px-3 py-2 font-semibold text-primary">
-                  <span dir="ltr">{r.ref}</span>
+                <td className="whitespace-nowrap border-e px-3 py-2">
+                  <span dir="ltr" className="font-semibold text-primary">
+                    {r.ref}
+                  </span>
+                  {many && (
+                    <span className="block text-xs text-muted-foreground">
+                      {g.members.length} خدمات
+                    </span>
+                  )}
                 </td>
                 <td className="max-w-48 border-e px-3 py-2">
                   <p className="truncate font-medium">
@@ -315,57 +349,80 @@ export function BookingSheet({
                     </p>
                   )}
                 </td>
-                <td className="whitespace-nowrap border-e px-3 py-2">
-                  <span className="inline-flex items-center gap-1.5">
-                    {t === "hotel" ? (
-                      <HotelIcon className="size-3.5 text-muted-foreground" />
-                    ) : (
-                      <Briefcase className="size-3.5 text-muted-foreground" />
-                    )}
-                    {typeLabel(t)}
-                  </span>
-                </td>
-                <td className="max-w-56 border-e px-3 py-2">
-                  <p className="truncate">
-                    <bdi>{r.title}</bdi>
-                  </p>
-                  {r.subtitle && (
-                    <p className="truncate text-xs text-muted-foreground">
-                      <bdi>{r.subtitle}</bdi>
-                    </p>
-                  )}
+                <td className="min-w-80 border-e px-1.5 py-1">
+                  <ul className="space-y-0.5">
+                    {g.members.map((m) => {
+                      const t = typeOf(m);
+                      const tab = tabOf(m.section);
+                      return (
+                        <li key={m.reservation_id}>
+                          <button
+                            type="button"
+                            title={`افتح ${m.ref}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpen(m.reservation_id);
+                            }}
+                            className={cn(
+                              "flex w-full items-start gap-2 rounded px-1.5 py-1 text-start hover:bg-primary/10",
+                              m.stage === "cancelled" && "opacity-50 line-through",
+                            )}
+                          >
+                            {t === "hotel" ? (
+                              <HotelIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                            ) : (
+                              <Briefcase className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                            )}
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate">
+                                <span className="text-muted-foreground">{typeLabel(t)}: </span>
+                                <bdi className="font-medium">{m.title}</bdi>
+                              </span>
+                              <span className="block truncate text-xs text-muted-foreground">
+                                {memberDetail(m)}
+                                {m.subtitle ? ` · ${m.subtitle}` : ""}
+                              </span>
+                            </span>
+                            {many && tab !== "cancelled" && (
+                              <span
+                                className={cn(
+                                  "shrink-0 rounded px-1.5 py-0.5 text-[11px]",
+                                  m.reservation_id === r.reservation_id
+                                    ? "bg-primary/10 text-primary"
+                                    : "bg-muted text-muted-foreground",
+                                )}
+                              >
+                                {PROCESS[tab].label}
+                              </span>
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </td>
                 <td className="whitespace-nowrap border-e px-3 py-2 tabular-nums">
-                  {dateAr(r.start_date)}
-                  {r.kind === "hotel" && (
-                    <span className="block text-xs text-muted-foreground">
-                      ← {dateAr(r.end_date)} · {r.nights} ليالي
-                    </span>
+                  {dateAr(g.start)}
+                  {g.end && g.end !== g.start && (
+                    <span className="block text-xs text-muted-foreground">← {dateAr(g.end)}</span>
                   )}
                 </td>
-                <td className="whitespace-nowrap border-e px-3 py-2 text-xs">
-                  {r.kind === "hotel"
-                    ? ((r.rooms ?? []) as unknown as { name: string; qty: number }[])
-                        .map((x) => `${x.qty} × ${x.name}`)
-                        .join(" · ") || "—"
-                    : `${r.rooms_count} فرد`}
-                </td>
                 <td className="whitespace-nowrap border-e px-3 py-2 text-end tabular-nums">
-                  {num(r.due)} <span className="text-xs text-muted-foreground">{r.currency}</span>
+                  <Money list={g.money} k="due" />
                 </td>
                 <td className="whitespace-nowrap border-e px-3 py-2 text-end tabular-nums text-good">
-                  {num(r.paid)}
+                  <Money list={g.money} k="paid" />
                 </td>
                 <td
                   className={cn(
                     "whitespace-nowrap border-e px-3 py-2 text-end font-semibold tabular-nums",
-                    r.outstanding > 0 ? "text-bad" : r.outstanding < 0 ? "text-warn" : "",
+                    out > 0 ? "text-bad" : out < 0 ? "text-warn" : "",
                   )}
                 >
-                  {r.outstanding < 0 ? `+${num(-r.outstanding)}` : num(r.outstanding)}
+                  <Money list={g.money} k="outstanding" />
                 </td>
                 <td className="min-w-40 border-e px-3 py-2">
-                  <div className="flex flex-wrap gap-1 text-[11px] whitespace-nowrap">
+                  <div className="flex flex-wrap gap-1 whitespace-nowrap text-[11px]">
                     <span
                       className={cn(
                         "rounded px-1.5 py-0.5",
@@ -400,11 +457,11 @@ export function BookingSheet({
                         {ALERT_LABEL[a]}
                       </span>
                     ))}
-                    {r.confirmation_no && (
-                      <span dir="ltr" className="rounded bg-muted px-1.5 py-0.5">
-                        #{r.confirmation_no}
+                    {confs.map((c) => (
+                      <span key={c} dir="ltr" className="rounded bg-muted px-1.5 py-0.5">
+                        #{c}
                       </span>
-                    )}
+                    ))}
                   </div>
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-xs">
@@ -419,7 +476,7 @@ export function BookingSheet({
           {Object.entries(totals).map(([c, t]) => (
             <tr key={c} className="border-t">
               <td className="border-e px-2 py-2" />
-              <td colSpan={6} className="border-e px-3 py-2">
+              <td colSpan={4} className="border-e px-3 py-2">
                 الإجمالي ({t.n} حجز · {c})
               </td>
               <td className="whitespace-nowrap border-e px-3 py-2 text-end tabular-nums">

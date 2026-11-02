@@ -59,13 +59,16 @@ describe("hotel booking helpers", () => {
     expect(tabOf("done")).toBe("done");
     expect(tabOf("cancelled")).toBe("cancelled");
     expect(tabOf("refund")).toBe("refund");
-    const rows = [
-      { section: "awaiting" },
-      { section: "awaiting" },
-      { section: "done" },
-      { section: "refund" },
-      { section: "cancelled" },
-    ];
+    const rows = ["awaiting", "awaiting", "done", "refund", "cancelled"].map((section, i) => ({
+      section,
+      stage: section === "cancelled" ? "cancelled" : "confirmed",
+      reservation_id: `r${i}`,
+      ref: `R${i}`,
+      currency: "EGP",
+      due: 0,
+      paid: 0,
+      outstanding: 0,
+    }));
     const c = sectionCounts(rows as never);
     expect(c.awaiting).toBe(2);
     expect(c.confirmed).toBe(0);

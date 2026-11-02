@@ -84,7 +84,14 @@ import {
 } from "./model";
 import { BalanceUse, PlanBlock } from "@/features/payments/PlanBlock";
 import { BookingSheet, SheetFilterBar, downloadCsv } from "./BookingSheet";
-import { emptyFilters, filterRows, type SheetFilters } from "./sheet";
+import {
+  emptyFilters,
+  filterRows,
+  groupBoard,
+  groupCounts,
+  typeLabel,
+  type SheetFilters,
+} from "./sheet";
 import { DocsBlock } from "@/features/booking-docs/DocsBlock";
 import { SupplierPackDialog } from "@/features/booking-docs/SupplierPackDialog";
 import { readDocs } from "@/features/booking-docs/api";
@@ -100,14 +107,9 @@ export function useBoard(kind: BookingKind | "all", q: string, enabled = true) {
 const kindLabel = (k: string | null | undefined) =>
   k && k in SERVICE_KINDS ? SERVICE_KINDS[k as ServiceKindKey] : "خدمة";
 
+/** Bookings per stage for the tab badges (services booked together count once). */
 export function sectionCounts(rows: BoardRow[] | undefined): Record<SectionKey, number> {
-  const c = Object.fromEntries(SECTION_ORDER.map((k) => [k, 0])) as Record<SectionKey, number>;
-  for (const r of rows ?? []) {
-    const t = tabOf(r.section);
-    // completed bookings only grow; no badge for them
-    if (t !== "cancelled" && t !== "done") c[t] += 1;
-  }
-  return c;
+  return groupCounts(groupBoard(rows ?? []));
 }
 
 export function PipelineList({
@@ -125,9 +127,13 @@ export function PipelineList({
 }) {
   const q = useDebounced(search, 300).trim();
   const board = useBoard(kind, q);
+  // the whole board, so a booking keeps all its services when the search finds only one of them
+  const full = useBoard(kind, "");
   const [filters, setFilters] = useState<SheetFilters>(emptyFilters);
-  const all = board.data ?? [];
-  const inTab = all.filter((r) => tabOf(r.section) === tab);
+  const all = full.data ?? [];
+  const hits = new Set((board.data ?? []).map((r) => r.reservation_id));
+  const groups = groupBoard(all).filter((g) => g.members.some((m) => hits.has(m.reservation_id)));
+  const inTab = groups.filter((g) => tabOf(g.section) === tab);
   const rows = filterRows(inTab, filters);
   return (
     <div className="space-y-3">
@@ -153,7 +159,7 @@ export function PipelineList({
       </p>
       {board.error ? (
         <ErrorBox error={board.error} />
-      ) : !board.data ? (
+      ) : !board.data || !full.data ? (
         <Loading label="جارٍ تحميل الحجوزات" />
       ) : rows.length === 0 ? (
         <p className="rounded-xl border border-dashed py-12 text-center text-muted-foreground">
@@ -277,11 +283,20 @@ export function BookingDialog({ id, onClose }: { id: string; onClose: () => void
 }
 
 /** The booking file as a full page (same layout as «إنشاء حجز»: main column + summary). */
-export function BookingPage({ id, onBack }: { id: string; onBack: () => void }) {
+export function BookingPage({
+  id,
+  onBack,
+  onOpen,
+}: {
+  id: string;
+  onBack: () => void;
+  /** another service of the same booking */
+  onOpen?: (id: string) => void;
+}) {
   const d = useQuery(detailQuery(id));
   if (d.error) return <ErrorBox error={d.error} />;
   if (!d.data) return <Loading label="جارٍ تحميل الحجز" />;
-  return <BookingBody b={d.data} onClose={onBack} page />;
+  return <BookingBody b={d.data} onClose={onBack} page {...(onOpen ? { onSwitch: onOpen } : {})} />;
 }
 
 function Block({
@@ -313,11 +328,13 @@ function BookingBody({
   b,
   onClose,
   page = false,
+  onSwitch,
 }: {
   b: BookingDetail;
   onClose: () => void;
   /** full page (from «مراحل الحجز») instead of the dialog */
   page?: boolean;
+  onSwitch?: (id: string) => void;
 }) {
   const { allows } = useAuth();
   const qc = useQueryClient();
@@ -585,6 +602,48 @@ function BookingBody({
             </div>
           )}
         </section>
+
+        {b.group && b.group.members.length > 1 && (
+          <nav
+            aria-label="خدمات الحجز"
+            className="flex gap-2 overflow-x-auto rounded-xl border bg-card p-1.5"
+          >
+            {b.group.members.map((m) => {
+              const on = m.reservation_id === b.reservation_id;
+              const k = m.kind === "hotel" ? "hotel" : (m.service_kind ?? "other");
+              return (
+                <button
+                  key={m.reservation_id}
+                  type="button"
+                  aria-current={on ? "page" : undefined}
+                  disabled={on || !onSwitch}
+                  onClick={() => onSwitch?.(m.reservation_id)}
+                  className={cn(
+                    "flex min-w-48 shrink-0 items-start gap-2 rounded-lg px-3 py-2 text-start text-sm transition-colors",
+                    on ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                  )}
+                >
+                  {k === "hotel" ? (
+                    <HotelIcon className="mt-0.5 size-4 shrink-0" />
+                  ) : (
+                    <Briefcase className="mt-0.5 size-4 shrink-0" />
+                  )}
+                  <span className="min-w-0">
+                    <span className="block max-w-56 truncate font-medium">
+                      {typeLabel(k)}: <bdi>{m.title ?? m.ref}</bdi>
+                    </span>
+                    <span
+                      className={cn("block text-xs", on ? "opacity-80" : "text-muted-foreground")}
+                    >
+                      <span dir="ltr">{m.ref}</span>
+                      {m.stage ? ` · ${STAGE_LABEL[m.stage] ?? m.stage}` : ""}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+        )}
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="min-w-0 space-y-4">

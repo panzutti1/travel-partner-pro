@@ -6490,6 +6490,13 @@ export type Database = {
       }
       booking_doc_remove: { Args: { _doc: string }; Returns: undefined }
       booking_docs: { Args: { _reservation: string }; Returns: Json }
+      booking_group_ids: {
+        Args: { _ids: string[] }
+        Returns: {
+          group_id: string
+          reservation_id: string
+        }[]
+      }
       booking_money: {
         Args: { _booking: string }
         Returns: {

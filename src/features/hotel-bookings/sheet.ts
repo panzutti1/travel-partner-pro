@@ -1,6 +1,6 @@
 // «شيت الحجوزات»: filters, sorting, totals and the CSV export of the booking board — pure helpers.
 import type { BoardRow } from "./api";
-import { SERVICE_KINDS, type ServiceKindKey } from "./model";
+import { SECTION_ORDER, SERVICE_KINDS, tabOf, type SectionKey, type ServiceKindKey } from "./model";
 
 /** hotel, or the service kind (flight, visa, …) */
 export const typeOf = (r: Pick<BoardRow, "kind" | "service_kind">): string =>
@@ -72,20 +72,94 @@ export function alertsOf(r: BoardRow): Exclude<AlertFilter, "">[] {
   return a;
 }
 
-const dayOf = (r: BoardRow, f: DateField) =>
-  f === "created" ? (r.created_at ?? "").slice(0, 10) : (r.start_date ?? "");
+// ------------------------------------------------------------------ one row per booking
+export type Money = { currency: string; due: number; paid: number; outstanding: number };
 
-export function filterRows(rows: readonly BoardRow[], f: SheetFilters): BoardRow[] {
-  return rows.filter((r) => {
-    if (f.type && typeOf(r) !== f.type) return false;
-    const d = dayOf(r, f.dateField);
+/** One booking = every service booked together (same `group_id`), or a single service. */
+export type SheetRow = {
+  key: string;
+  /** the service that sets the booking's stage: the least advanced one */
+  lead: BoardRow;
+  /** its services, by date */
+  members: BoardRow[];
+  section: string;
+  start: string;
+  end: string;
+  money: Money[];
+};
+
+const rank = (r: BoardRow) => {
+  const t = tabOf(r.section);
+  return t === "cancelled" ? 99 : SECTION_ORDER.indexOf(t);
+};
+const r2 = (x: number) => Math.round(x * 100) / 100;
+
+export function groupBoard(rows: readonly BoardRow[]): SheetRow[] {
+  const by = new Map<string, BoardRow[]>();
+  for (const r of rows) {
+    const k = r.group_id ?? r.reservation_id;
+    const list = by.get(k);
+    if (list) list.push(r);
+    else by.set(k, [r]);
+  }
+  return [...by.entries()].map(([key, list]) => {
+    const members = [...list].sort(
+      (a, b) =>
+        (a.start_date ?? "").localeCompare(b.start_date ?? "") || a.ref.localeCompare(b.ref),
+    );
+    const live = members.filter((m) => m.stage !== "cancelled");
+    const lead = [...(live.length ? live : members)].sort((a, b) => rank(a) - rank(b))[0]!;
+    const money = new Map<string, Money>();
+    for (const m of live.length ? live : members) {
+      const t = money.get(m.currency) ?? { currency: m.currency, due: 0, paid: 0, outstanding: 0 };
+      t.due = r2(t.due + m.due);
+      t.paid = r2(t.paid + m.paid);
+      t.outstanding = r2(t.outstanding + m.outstanding);
+      money.set(m.currency, t);
+    }
+    return {
+      key,
+      lead,
+      members,
+      section: live.length ? lead.section : "cancelled",
+      start: members.reduce(
+        (x, m) => ((m.start_date ?? "") < x ? (m.start_date ?? "") : x),
+        members[0]!.start_date ?? "",
+      ),
+      end: members.reduce(
+        (x, m) => ((m.end_date ?? "") > x ? (m.end_date ?? "") : x),
+        members[0]!.end_date ?? "",
+      ),
+      money: [...money.values()],
+    };
+  });
+}
+
+export const groupTypes = (g: SheetRow) => [...new Set(g.members.map(typeOf))];
+export const groupPay = (g: SheetRow) =>
+  payState({
+    due: g.money.reduce((a, m) => a + m.due, 0),
+    paid: g.money.reduce((a, m) => a + m.paid, 0),
+    outstanding: g.money.reduce((a, m) => a + m.outstanding, 0),
+  });
+export const groupAlerts = (g: SheetRow) => [
+  ...new Set(g.members.filter((m) => m.stage !== "cancelled").flatMap(alertsOf)),
+];
+
+const dayOf = (g: SheetRow, f: DateField) =>
+  f === "created" ? (g.lead.created_at ?? "").slice(0, 10) : g.start;
+
+export function filterRows(rows: readonly SheetRow[], f: SheetFilters): SheetRow[] {
+  return rows.filter((g) => {
+    if (f.type && !groupTypes(g).includes(f.type)) return false;
+    const d = dayOf(g, f.dateField);
     if (f.from && d < f.from) return false;
     if (f.to && d > f.to) return false;
-    if (f.pay && payState(r) !== f.pay) return false;
-    if (f.staff && (r.created_by_name ?? "") !== f.staff) return false;
-    if (f.mode && r.customer_mode !== f.mode) return false;
-    if (f.alert && !alertsOf(r).includes(f.alert)) return false;
-    if (f.currency && r.currency !== f.currency) return false;
+    if (f.pay && groupPay(g) !== f.pay) return false;
+    if (f.staff && !g.members.some((m) => (m.created_by_name ?? "") === f.staff)) return false;
+    if (f.mode && g.lead.customer_mode !== f.mode) return false;
+    if (f.alert && !groupAlerts(g).includes(f.alert)) return false;
+    if (f.currency && !g.money.some((m) => m.currency === f.currency)) return false;
     return true;
   });
 }
@@ -94,28 +168,28 @@ export type SortKey =
   "ref" | "customer" | "type" | "start" | "due" | "paid" | "outstanding" | "created";
 export type Sort = { key: SortKey; dir: 1 | -1 };
 
-const sortVal = (r: BoardRow, k: SortKey): string | number => {
+const sum = (g: SheetRow, k: "due" | "paid" | "outstanding") =>
+  g.money.reduce((a, m) => a + m[k], 0);
+const sortVal = (g: SheetRow, k: SortKey): string | number => {
   switch (k) {
     case "ref":
-      return r.ref;
+      return g.lead.ref;
     case "customer":
-      return r.customer_name;
+      return g.lead.customer_name;
     case "type":
-      return typeLabel(typeOf(r));
+      return groupTypes(g).map(typeLabel).join(" ");
     case "start":
-      return r.start_date ?? "";
+      return g.start;
     case "due":
-      return r.due;
     case "paid":
-      return r.paid;
     case "outstanding":
-      return r.outstanding;
+      return sum(g, k);
     case "created":
-      return r.created_at ?? "";
+      return g.lead.created_at ?? "";
   }
 };
 
-export function sortRows(rows: readonly BoardRow[], s: Sort): BoardRow[] {
+export function sortRows(rows: readonly SheetRow[], s: Sort): SheetRow[] {
   return [...rows].sort((a, b) => {
     const x = sortVal(a, s.key);
     const y = sortVal(b, s.key);
@@ -123,26 +197,32 @@ export function sortRows(rows: readonly BoardRow[], s: Sort): BoardRow[] {
       typeof x === "number" && typeof y === "number"
         ? x - y
         : String(x).localeCompare(String(y), "ar");
-    return c * s.dir || a.ref.localeCompare(b.ref);
+    return c * s.dir || a.lead.ref.localeCompare(b.lead.ref);
   });
 }
 
-/** Sums per currency: total, paid, remaining. */
-export function sheetTotals(rows: readonly BoardRow[]) {
+/** Sums per currency: total, paid, remaining, and how many bookings. */
+export function sheetTotals(rows: readonly SheetRow[]) {
   const by: Record<string, { due: number; paid: number; outstanding: number; n: number }> = {};
-  for (const r of rows) {
-    const t = (by[r.currency] ??= { due: 0, paid: 0, outstanding: 0, n: 0 });
-    t.due += r.due;
-    t.paid += r.paid;
-    t.outstanding += r.outstanding;
-    t.n += 1;
-  }
-  for (const t of Object.values(by)) {
-    t.due = Math.round(t.due * 100) / 100;
-    t.paid = Math.round(t.paid * 100) / 100;
-    t.outstanding = Math.round(t.outstanding * 100) / 100;
-  }
+  for (const g of rows)
+    for (const m of g.money) {
+      const t = (by[m.currency] ??= { due: 0, paid: 0, outstanding: 0, n: 0 });
+      t.due = r2(t.due + m.due);
+      t.paid = r2(t.paid + m.paid);
+      t.outstanding = r2(t.outstanding + m.outstanding);
+      t.n += 1;
+    }
   return by;
+}
+
+/** Tab badges: bookings (not services) per stage. */
+export function groupCounts(rows: readonly SheetRow[]): Record<SectionKey, number> {
+  const c = Object.fromEntries(SECTION_ORDER.map((k) => [k, 0])) as Record<SectionKey, number>;
+  for (const g of rows) {
+    const t = tabOf(g.section);
+    if (t !== "cancelled" && t !== "done") c[t] += 1;
+  }
+  return c;
 }
 
 const cell = (v: unknown) => {
@@ -150,55 +230,57 @@ const cell = (v: unknown) => {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-/** CSV for Excel (UTF-8 with BOM so Arabic opens right). */
-export function sheetCsv(rows: readonly BoardRow[]): string {
+/** CSV for Excel (UTF-8 with BOM so Arabic opens right): one line per booking. */
+export function sheetCsv(rows: readonly SheetRow[]): string {
   const head = [
     "رقم الحجز",
-    "النوع",
+    "الخدمات",
     "العميل",
     "التليفون",
-    "الفندق / الخدمة",
-    "تفاصيل",
+    "التفاصيل",
     "من",
     "إلى",
-    "ليالي",
-    "غرف / أفراد",
     "العملة",
     "الإجمالي",
     "المدفوع",
     "المتبقي",
     "حالة الدفع",
-    "رقم التأكيد",
+    "أرقام التأكيد",
     "تنبيهات",
     "أنشأه",
     "تاريخ الإنشاء",
   ];
-  const lines = rows.map((r) =>
-    [
-      r.ref,
-      typeLabel(typeOf(r)),
-      r.customer_name,
-      r.customer_phone,
-      r.title,
-      r.subtitle,
-      r.start_date,
-      r.end_date,
-      r.kind === "hotel" ? r.nights : "",
-      r.rooms_count,
-      r.currency,
-      r.due,
-      r.paid,
-      r.outstanding,
-      PAY_LABEL[payState(r)],
-      r.confirmation_no,
-      alertsOf(r)
-        .map((a) => ALERT_LABEL[a])
-        .join(" / "),
-      r.created_by_name,
-      (r.created_at ?? "").slice(0, 10),
-    ]
-      .map(cell)
-      .join(","),
+  const lines = rows.flatMap((g) =>
+    (g.money.length
+      ? g.money
+      : [{ currency: g.lead.currency, due: 0, paid: 0, outstanding: 0 }]
+    ).map((m) =>
+      [
+        g.members.map((x) => x.ref).join(" + "),
+        groupTypes(g).map(typeLabel).join(" + "),
+        g.lead.customer_name,
+        g.lead.customer_phone,
+        g.members.map((x) => `${typeLabel(typeOf(x))}: ${x.title}`).join(" | "),
+        g.start,
+        g.end,
+        m.currency,
+        m.due,
+        m.paid,
+        m.outstanding,
+        PAY_LABEL[groupPay(g)],
+        g.members
+          .map((x) => x.confirmation_no)
+          .filter(Boolean)
+          .join(" / "),
+        groupAlerts(g)
+          .map((a) => ALERT_LABEL[a])
+          .join(" / "),
+        g.lead.created_by_name,
+        (g.lead.created_at ?? "").slice(0, 10),
+      ]
+        .map(cell)
+        .join(","),
+    ),
   );
   return "﻿" + [head.map(cell).join(","), ...lines].join("\r\n");
 }

@@ -57,7 +57,14 @@ function BookingsPage() {
       },
     });
 
-  if (params.open) return <BookingPage id={params.open} onBack={() => go({ open: undefined })} />;
+  if (params.open)
+    return (
+      <BookingPage
+        id={params.open}
+        onBack={() => go({ open: undefined })}
+        onOpen={(id) => go({ open: id })}
+      />
+    );
 
   return (
     <>

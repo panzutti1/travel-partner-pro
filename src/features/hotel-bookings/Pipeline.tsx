@@ -1,6 +1,6 @@
 // Booking pipeline: انتظار التأكيد → تأكيد من الفندق → حجز مؤكد تحصيل / حجز مؤكد → تسكين → (مطلوب رد)
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   BadgeCheck,
@@ -282,6 +282,84 @@ export function BookingDialog({ id, onClose }: { id: string; onClose: () => void
   );
 }
 
+/** «الحجز كله»: every service of the booking with its price, and the booking's total / paid / remaining. */
+function GroupMoney({
+  b,
+  onSwitch,
+}: {
+  b: BookingDetail;
+  onSwitch?: ((id: string) => void) | undefined;
+}) {
+  const members = b.group?.members ?? [];
+  const qs = useQueries({ queries: members.map((m) => detailQuery(m.reservation_id)) });
+  const list = qs.map((q) => q.data).filter((x): x is BookingDetail => Boolean(x));
+  const by = new Map<string, { due: number; paid: number; outstanding: number }>();
+  for (const x of list) {
+    const t = by.get(x.currency) ?? { due: 0, paid: 0, outstanding: 0 };
+    t.due += x.due;
+    t.paid += x.paid;
+    t.outstanding += x.outstanding;
+    by.set(x.currency, t);
+  }
+  return (
+    <div className="space-y-2 rounded-lg border p-3">
+      <p className="text-sm font-semibold">الحجز كله ({members.length} خدمات)</p>
+      <ul className="divide-y text-sm">
+        {members.map((m, i) => {
+          const x = qs[i]?.data;
+          const on = m.reservation_id === b.reservation_id;
+          return (
+            <li key={m.reservation_id}>
+              <button
+                type="button"
+                disabled={on || !onSwitch}
+                onClick={() => onSwitch?.(m.reservation_id)}
+                className={cn(
+                  "flex w-full items-center justify-between gap-2 py-1.5 text-start",
+                  !on && onSwitch && "hover:text-primary",
+                  on && "font-semibold",
+                )}
+              >
+                <span className="min-w-0 truncate">
+                  <bdi>{m.title ?? m.ref}</bdi>
+                </span>
+                <span className="shrink-0 tabular-nums">
+                  {x ? formatMoney(x.due, x.currency) : "…"}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {[...by.entries()].map(([c, t]) => (
+        <div key={c} className="space-y-2">
+          <div className="rounded-lg bg-muted/60 px-3 py-2">
+            <p className="text-xs text-muted-foreground">إجمالي الحجز كله</p>
+            <p className="text-2xl font-bold tabular-nums">{formatMoney(t.due, c)}</p>
+          </div>
+          <dl className="grid grid-cols-2 gap-2 text-sm">
+            <div className="rounded-lg bg-good/10 px-3 py-2">
+              <dt className="text-xs text-muted-foreground">المدفوع</dt>
+              <dd className="font-semibold tabular-nums text-good">{formatMoney(t.paid, c)}</dd>
+            </div>
+            <div
+              className={cn(
+                "rounded-lg px-3 py-2",
+                t.outstanding > 0 ? "bg-bad/10" : "bg-muted/60",
+              )}
+            >
+              <dt className="text-xs text-muted-foreground">المتبقي</dt>
+              <dd className={cn("font-semibold tabular-nums", t.outstanding > 0 && "text-bad")}>
+                {formatMoney(t.outstanding, c)}
+              </dd>
+            </div>
+          </dl>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** The booking file as a full page (same layout as «إنشاء حجز»: main column + summary). */
 export function BookingPage({
   id,
@@ -379,7 +457,7 @@ function BookingBody({
   const partyLine = (
     <>
       {w.party}
-      {service && b.service ? ` (${b.service.supplier.name})` : ""}:{" "}
+      {service && b.service ? ` (${b.service.supplier?.name ?? "—"})` : ""}:{" "}
       <a href={`tel:${b.hotel.phone}`} dir="ltr" className="text-primary hover:underline">
         {b.hotel.phone || "—"}
       </a>
@@ -711,7 +789,7 @@ function BookingBody({
                 <div className="flex justify-between gap-2">
                   <dt className="text-muted-foreground">{service ? "المورد" : "الفندق"}</dt>
                   <dd className="truncate text-end">
-                    {service ? (b.service?.supplier.name ?? "—") : b.hotel.name}
+                    {service ? (b.service?.supplier?.name ?? "—") : b.hotel.name}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
@@ -737,8 +815,11 @@ function BookingBody({
                   <dd>{b.created_by_name ?? "—"}</dd>
                 </div>
               </dl>
+              {b.group && b.group.members.length > 1 && <GroupMoney b={b} onSwitch={onSwitch} />}
               <div className="rounded-lg bg-muted/60 px-3 py-2">
-                <p className="text-xs text-muted-foreground">الإجمالي</p>
+                <p className="text-xs text-muted-foreground">
+                  {b.group && b.group.members.length > 1 ? "إجمالي الخدمة دي" : "الإجمالي"}
+                </p>
                 <p className="text-2xl font-bold tabular-nums">{formatMoney(b.due, b.currency)}</p>
               </div>
               <dl className="grid grid-cols-2 gap-2 text-sm">
@@ -1202,10 +1283,10 @@ function ServiceEditor({
             <div className="flex gap-2">
               <dt className="text-muted-foreground">المورد:</dt>
               <dd>
-                {sv.supplier.name}
-                {sv.supplier.phone && (
-                  <a href={`tel:${sv.supplier.phone}`} dir="ltr" className="ms-2 text-primary">
-                    {sv.supplier.phone}
+                {sv.supplier?.name}
+                {sv.supplier?.phone && (
+                  <a href={`tel:${sv.supplier?.phone}`} dir="ltr" className="ms-2 text-primary">
+                    {sv.supplier?.phone}
                   </a>
                 )}
               </dd>

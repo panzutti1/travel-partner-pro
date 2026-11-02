@@ -2,7 +2,7 @@
 // every uploaded paper in one PDF, sent on WhatsApp to the hotel / supplier.
 import { useState } from "react";
 import { toast } from "sonner";
-import { Download, LoaderCircle, MessageCircle, Paperclip, Send } from "lucide-react";
+import { Download, Link2, LoaderCircle, MessageCircle, Paperclip, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useCompany, logoUrl } from "@/features/company/api";
@@ -11,7 +11,8 @@ import type { BookingDetail } from "@/features/hotel-bookings/api";
 import { mealText, serviceDetails } from "@/features/documents/model";
 import { shortDate } from "@/features/documents/Sheets";
 import { downloadBlob, shareOnWhatsApp } from "@/features/documents/pdf";
-import type { BookingDocs, DocFile } from "./api";
+import { useQuery } from "@tanstack/react-query";
+import { linkQuery, linkUrl, type BookingDocs, type DocFile } from "./api";
 import { buildPack, packFileName } from "./pack";
 
 const SHEET_W = 794;
@@ -198,15 +199,15 @@ function RequestSheet({
 export function SupplierPackDialog({
   b,
   docs,
-  link,
   onClose,
 }: {
   b: BookingDetail;
   docs: BookingDocs;
-  /** the supplier's own link (no login) to see the request and upload the answer */
-  link?: string | undefined;
   onClose: () => void;
 }) {
+  // the supplier's own link (no login) to see the request and upload the answer
+  const token = useQuery(linkQuery(b.reservation_id));
+  const link = token.data ? linkUrl(token.data) : undefined;
   const [sheet, setSheet] = useState<HTMLDivElement | null>(null);
   const [busy, setBusy] = useState<"" | "wa" | "pdf">("");
   const company = useCompany();
@@ -224,7 +225,7 @@ export function SupplierPackDialog({
     .join("\n");
 
   async function run(kind: "wa" | "pdf") {
-    if (!sheet) return;
+    if (!sheet || token.isLoading) return;
     setBusy(kind);
     try {
       const { blob, skipped } = await buildPack(sheet, files);
@@ -266,7 +267,20 @@ export function SupplierPackDialog({
               <Paperclip className="inline size-3" /> {files.length} مستند
             </DialogDescription>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            {link && (
+              <Button
+                variant="ghost"
+                onClick={() =>
+                  void navigator.clipboard
+                    ?.writeText(link)
+                    .then(() => toast.success("اتنسخ لينك المورد"))
+                    .catch(() => undefined)
+                }
+              >
+                <Link2 className="size-4" /> انسخ لينك المورد
+              </Button>
+            )}
             <Button
               onClick={() => void run("wa")}
               disabled={!!busy}

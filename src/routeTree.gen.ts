@@ -58,6 +58,7 @@ import { Route as AuthenticatedTransferChecksRouteImport } from './routes/_authe
 import { Route as AuthenticatedTransferRequestsRouteImport } from './routes/_authenticated/transfer-requests'
 import { Route as AuthenticatedVouchersRouteImport } from './routes/_authenticated/vouchers'
 import { Route as AuthenticatedWorkspaceRouteImport } from './routes/_authenticated/workspace'
+import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as AppBookingsIndexRouteImport } from './routes/_app/bookings/index'
 import { Route as AppBookingsIdRouteImport } from './routes/_app/bookings/$id'
 import { Route as AppBookingsNewRouteImport } from './routes/_app/bookings/new'
@@ -331,6 +332,11 @@ const AuthenticatedWorkspaceRoute = AuthenticatedWorkspaceRouteImport.update({
   path: '/workspace',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const STokenRoute = STokenRouteImport.update({
+  id: '/s/$token',
+  path: '/s/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppBookingsIndexRoute = AppBookingsIndexRouteImport.update({
   id: '/bookings/',
   path: '/bookings/',
@@ -435,6 +441,7 @@ export interface FileRoutesByFullPath {
   '/transfer-requests': typeof AuthenticatedTransferRequestsRoute
   '/vouchers': typeof AuthenticatedVouchersRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
+  '/s/$token': typeof STokenRoute
   '/bookings/$id': typeof AppBookingsIdRoute
   '/bookings/new': typeof AppBookingsNewRoute
   '/clients/$id': typeof AppClientsIdRoute
@@ -495,6 +502,7 @@ export interface FileRoutesByTo {
   '/transfer-requests': typeof AuthenticatedTransferRequestsRoute
   '/vouchers': typeof AuthenticatedVouchersRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
+  '/s/$token': typeof STokenRoute
   '/bookings/$id': typeof AppBookingsIdRoute
   '/bookings/new': typeof AppBookingsNewRoute
   '/clients/$id': typeof AppClientsIdRoute
@@ -558,6 +566,7 @@ export interface FileRoutesById {
   '/_authenticated/transfer-requests': typeof AuthenticatedTransferRequestsRoute
   '/_authenticated/vouchers': typeof AuthenticatedVouchersRoute
   '/_authenticated/workspace': typeof AuthenticatedWorkspaceRoute
+  '/s/$token': typeof STokenRoute
   '/_app/bookings/$id': typeof AppBookingsIdRoute
   '/_app/bookings/new': typeof AppBookingsNewRoute
   '/_app/clients/$id': typeof AppClientsIdRoute
@@ -620,6 +629,7 @@ export interface FileRouteTypes {
     | '/transfer-requests'
     | '/vouchers'
     | '/workspace'
+    | '/s/$token'
     | '/bookings/$id'
     | '/bookings/new'
     | '/clients/$id'
@@ -680,6 +690,7 @@ export interface FileRouteTypes {
     | '/transfer-requests'
     | '/vouchers'
     | '/workspace'
+    | '/s/$token'
     | '/bookings/$id'
     | '/bookings/new'
     | '/clients/$id'
@@ -742,6 +753,7 @@ export interface FileRouteTypes {
     | '/_authenticated/transfer-requests'
     | '/_authenticated/vouchers'
     | '/_authenticated/workspace'
+    | '/s/$token'
     | '/_app/bookings/$id'
     | '/_app/bookings/new'
     | '/_app/clients/$id'
@@ -762,6 +774,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   LoginRoute: typeof LoginRoute
   PrintRoute: typeof PrintRouteWithChildren
+  STokenRoute: typeof STokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1109,6 +1122,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWorkspaceRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/s/$token': {
+      id: '/s/$token'
+      path: '/s/$token'
+      fullPath: '/s/$token'
+      preLoaderRoute: typeof STokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/bookings/': {
       id: '/_app/bookings/'
       path: '/bookings'
@@ -1329,6 +1349,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   LoginRoute: LoginRoute,
   PrintRoute: PrintRouteWithChildren,
+  STokenRoute: STokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

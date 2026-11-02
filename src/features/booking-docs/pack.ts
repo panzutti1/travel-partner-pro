@@ -66,7 +66,7 @@ export function nameFile(...parts: string[]): string {
   return `${parts
     .map((p) =>
       p
-        .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ")
+        .replace(/[\\/:*?"<>|]+/g, " ")
         .replace(/\s+/g, " ")
         .trim(),
     )

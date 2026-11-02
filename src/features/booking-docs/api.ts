@@ -177,3 +177,87 @@ export async function docBlob(path: string): Promise<Blob> {
   if (r.error || !r.data) throw new Error("تعذر تحميل الملف");
   return r.data;
 }
+
+// ------------------------------------------------------------------ supplier link (no login)
+export function linkQuery(reservation: string) {
+  return queryOptions({
+    queryKey: ["docs", "link", reservation] as const,
+    queryFn: async (): Promise<string> => {
+      const r = await supabase.rpc("supplier_link_get", { _reservation: reservation });
+      if (r.error) fail(r.error, "تعذر تجهيز لينك المورد.");
+      return r.data as string;
+    },
+    staleTime: 10 * 60_000,
+  });
+}
+
+export const linkUrl = (token: string) =>
+  `${typeof window === "undefined" ? "" : window.location.origin}/s/${token}`;
+
+export type LinkView = {
+  ref: string;
+  stage: string;
+  kind: "hotel" | "service";
+  company: {
+    name: string;
+    phone: string;
+    whatsapp: string;
+    logo_path: string | null;
+    brand_color: string | null;
+  };
+  supplier: string;
+  hotel: string | null;
+  service: {
+    kind: string;
+    title: string;
+    date: string;
+    details: Record<string, string>;
+    persons: number;
+  } | null;
+  check_in: string;
+  check_out: string;
+  meal_plan: string;
+  rooms: {
+    name: string;
+    qty: number;
+    guest_names: string[] | null;
+    child_ages: number[][] | null;
+  }[];
+  people: string[];
+  confirmation_no: string;
+  answers: { label: string; file_name: string; at: string }[];
+};
+
+export function linkViewQuery(token: string) {
+  return queryOptions({
+    queryKey: ["supplier-link", token] as const,
+    queryFn: async (): Promise<LinkView> => {
+      const r = await supabase.rpc("supplier_link_view", { _token: token });
+      if (r.error) fail(r.error, "اللينك ده مش شغال.");
+      return r.data as unknown as LinkView;
+    },
+    retry: false,
+  });
+}
+
+export async function linkSubmit(token: string, files: File[], confirmation: string, note: string) {
+  const uploaded: { path: string; file_name: string; mime: string; size: number }[] = [];
+  for (const f of files) {
+    const bad = checkFile(f);
+    if (bad) throw new Error(`${f.name}: ${bad}`);
+    const path = `s/${token}/${safeName(f.name)}`;
+    const up = await supabase.storage
+      .from("booking-docs")
+      .upload(path, f, f.type ? { contentType: f.type, upsert: false } : { upsert: false });
+    if (up.error) throw new Error(`تعذر رفع ${f.name} — جرّب تاني`);
+    uploaded.push({ path, file_name: f.name, mime: f.type, size: f.size });
+  }
+  const r = await supabase.rpc("supplier_link_submit", {
+    _token: token,
+    _confirmation_no: confirmation,
+    _files: uploaded as never,
+    _note: note,
+  });
+  if (r.error) fail(r.error, "تعذر الإرسال.");
+  return r.data as { files: number; confirmed: boolean };
+}

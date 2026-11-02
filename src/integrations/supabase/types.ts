@@ -5795,6 +5795,47 @@ export type Database = {
           },
         ]
       }
+      supplier_links: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          opened_at: string | null
+          reservation_id: string
+          revoked_at: string | null
+          submitted_at: string | null
+          token: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          opened_at?: string | null
+          reservation_id: string
+          revoked_at?: string | null
+          submitted_at?: string | null
+          token: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          opened_at?: string | null
+          reservation_id?: string
+          revoked_at?: string | null
+          submitted_at?: string | null
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplier_links_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       supplier_services: {
         Row: {
           countries: string[]
@@ -7684,6 +7725,18 @@ export type Database = {
       submit_booking: { Args: { _id: string }; Returns: undefined }
       submit_expense: { Args: { p: Json }; Returns: string }
       submit_rate: { Args: { _id: string }; Returns: undefined }
+      supplier_link_get: { Args: { _reservation: string }; Returns: string }
+      supplier_link_ok: { Args: { _token: string }; Returns: boolean }
+      supplier_link_submit: {
+        Args: {
+          _confirmation_no: string
+          _files: Json
+          _note?: string
+          _token: string
+        }
+        Returns: Json
+      }
+      supplier_link_view: { Args: { _token: string }; Returns: Json }
       supplier_payables: {
         Args: never
         Returns: {

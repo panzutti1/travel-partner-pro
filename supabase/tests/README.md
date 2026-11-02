@@ -36,6 +36,7 @@ SQL editor; the "error" message is the report.
 - `transport_stops.sql` — pickup points per transport route: wrong time refused, blank places dropped, saving without stops keeps them, the booking team sees them in the supplier search (4 checks).
 - `payment_terms.sql` — payment terms: only contracting saves them, arrival account must be a cashbox, the 20% minimum can't be eaten by later parts, at most the hotel's % at the hotel, plan stored with the booking, not sent while the minimum transfer waits for finance, arrival collection waits for the cashbox custodian (not finance's list, doesn't block check-in), check-in records the hotel part as a direct payment (13 checks).
 - `booking_documents.sql` — requirements and booking files: only contracting edits requirements, checklist = general visa papers per traveller + country extra + supplier extra, a second upload replaces the first, files outside the booking folder refused, a visa is confirmed only with the visa uploaded (6 checks).
+- `supplier_links.sql` — supplier link: the same link per booking, the supplier (anon) sees names but no prices, a wrong token shows nothing, uploads only into its own folder, submitting the visa confirms the booking, no access to staff functions, the team sees the file «من المورد» (8 checks).
 - `documents_changes.sql` — (legacy) invoices and credit notes, date changes after approval (repricing,
   reconfirmation, ledger adjustments), hotel invoices with variance approval (27 checks).
 

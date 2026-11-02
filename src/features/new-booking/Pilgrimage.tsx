@@ -5,7 +5,11 @@
 //    price per person (company / agreed / selling), then the names.
 import { useQuery } from "@tanstack/react-query";
 import {
-  BedDouble,
+  Bus,
+  Gift,
+  Stamp,
+  Users,
+  Utensils,
   Building2,
   CalendarDays,
   Check,
@@ -40,9 +44,11 @@ import { Label, Money, Step } from "./trip-parts";
 
 const dateAr = (d: string | null | undefined) =>
   d
-    ? new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long", year: "numeric" }).format(
-        new Date(d),
-      )
+    ? new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }).format(new Date(d))
     : "";
 
 /** Names follow the head count: keep typed names, fill new places from the passengers. */
@@ -203,7 +209,7 @@ export function ProgramBooking({
             مفيش برامج {word} متسجلة — ضيفها من «العروض والباقات»، أو اختار «خارجي».
           </p>
         ) : (
-          <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2 [&>li]:min-w-0">
+          <ul className="grid grid-cols-1 gap-4 [&>li]:min-w-0">
             {programs.map((o) => (
               <li key={o.id}>
                 <ProgramCard offer={o} onPick={() => choose(o)} />
@@ -404,7 +410,60 @@ export function ProgramBooking({
   );
 }
 
-/** A program as a card, like the company's flyer. */
+/** «45,600 ج» — whole pounds, the way flyers show prices. */
+function Price({ v, currency, className }: { v: number; currency: string; className?: string }) {
+  return (
+    <span className={cn("whitespace-nowrap tabular-nums", className)}>
+      {new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(v)}
+      <span className="ms-1 text-[0.7em] font-medium opacity-70">
+        {currency === "EGP" ? "ج" : currency}
+      </span>
+    </span>
+  );
+}
+
+const includeIcon = (x: string) =>
+  /طيران|تذكرة/.test(x)
+    ? Plane
+    : /إقامة|فندق/.test(x)
+      ? Building2
+      : /نقل|باص/.test(x)
+        ? Bus
+        : /مزار/.test(x)
+          ? Landmark
+          : /إشراف|مشرف/.test(x)
+            ? Users
+            : /تأشيرة|باركود/.test(x)
+              ? Stamp
+              : /وجب|أكل/.test(x)
+                ? Utensils
+                : /هدي/.test(x)
+                  ? Gift
+                  : Check;
+
+/** The route «القاهرة ← جدة ← المدينة ← القاهرة» as stops joined by a plane. */
+function RouteStrip({ route }: { route: string }) {
+  const stops = route
+    .split(/←|->|→|–|-/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  if (stops.length < 2) return <span>{route}</span>;
+  return (
+    <span className="flex flex-wrap items-center gap-1.5">
+      {stops.map((x, i) => (
+        <span key={i} className="flex items-center gap-1.5">
+          {i > 0 && <Plane className="size-3.5 text-sky-600 rtl:-scale-x-100" />}
+          <span className="rounded-full bg-sky-500/10 px-2.5 py-0.5 text-xs font-medium text-sky-900 dark:text-sky-100">
+            {x}
+          </span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** A program as a card, like the company's flyer: header band, route, hotel options with room
+    prices, what's included, and the company with a call button. */
 function ProgramCard({
   offer: o,
   onPick,
@@ -417,94 +476,178 @@ function ProgramCard({
   const p = o.program!;
   const from = fromPrice(p);
   const Icon = o.kind === "hajj" ? Landmark : MoonStar;
+  const rooms = ROOM_KINDS.filter((k) => p.options.some((x) => x.prices[k] !== undefined));
   return (
-    <div className="overflow-hidden rounded-xl border bg-card">
-      <div className="flex items-start gap-3 bg-[linear-gradient(135deg,oklch(0.95_0.04_175),oklch(0.97_0.03_85))] p-3 dark:bg-[linear-gradient(135deg,oklch(0.3_0.04_175),oklch(0.28_0.03_85))]">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-teal-600 text-white">
-          <Icon className="size-5" />
+    <article className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+      <header className="relative flex flex-wrap items-center gap-4 bg-[linear-gradient(120deg,#0b4f55,#0e6b73_55%,#c8892f)] px-4 py-4 text-white">
+        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/30 max-sm:hidden">
+          <Icon className="size-6" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-bold leading-snug">{o.title}</p>
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-foreground/75">
+          <h4 className="text-lg font-bold leading-snug">{o.title}</h4>
+          <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
             {o.valid_from && (
-              <span className="inline-flex items-center gap-1">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5">
                 <CalendarDays className="size-3.5" /> {dateAr(o.valid_from)}
               </span>
             )}
             {(p.days > 0 || p.nights > 0) && (
-              <span>
-                {p.days > 0 ? `${p.days} يوم` : ""}
-                {p.days > 0 && p.nights > 0 ? " · " : ""}
-                {p.nights > 0 ? `${p.nights} ليلة` : ""}
+              <span className="rounded-full bg-white/15 px-2.5 py-0.5">
+                {[p.days > 0 ? `${p.days} يوم` : "", p.nights > 0 ? `${p.nights} ليلة` : ""]
+                  .filter(Boolean)
+                  .join(" · ")}
               </span>
             )}
-          </p>
+            {p.airline && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5">
+                <Plane className="size-3.5" /> {p.airline}
+              </span>
+            )}
+          </div>
         </div>
         {from !== null && (
-          <span className="shrink-0 text-end">
-            <span className="block text-[11px] text-muted-foreground">يبدأ من</span>
-            <span className="text-lg font-bold tabular-nums text-teal-700 dark:text-teal-300">
-              {formatMoney(from, o.currency)}
-            </span>
-          </span>
-        )}
-      </div>
-      {!compact && (
-        <div className="space-y-2 p-3 text-sm">
-          {(p.route || p.airline) && (
-            <p className="flex items-center gap-1.5 text-muted-foreground">
-              <Plane className="size-3.5 shrink-0 text-sky-600" />
-              {[p.route, p.airline].filter(Boolean).join(" — ")}
+          <div className="rounded-xl bg-white px-3 py-2 text-end text-foreground shadow-sm max-sm:flex max-sm:w-full max-sm:items-center max-sm:justify-between">
+            <p className="text-[11px] text-muted-foreground">يبدأ من / للفرد</p>
+            <p className="text-2xl font-extrabold text-[#0e6b73]">
+              <Price v={from} currency={o.currency} />
             </p>
+          </div>
+        )}
+      </header>
+
+      {!compact && (
+        <div className="space-y-4 p-4">
+          {p.route && (
+            <div>
+              <p className="mb-1.5 text-xs font-semibold text-muted-foreground">خط السير</p>
+              <RouteStrip route={p.route} />
+            </div>
           )}
-          <ul className="space-y-0.5">
-            {p.options.slice(0, 3).map((x, i) => (
-              <li key={i} className="flex items-start gap-1.5 text-xs">
-                <BedDouble className="mt-0.5 size-3.5 shrink-0 text-teal-600" />
-                <span className="min-w-0 flex-1 truncate">
-                  {x.stays.map((st) => `${st.city} ${st.nights || ""} — ${st.hotel}`).join(" · ") ||
-                    x.name}
-                </span>
-              </li>
-            ))}
-            {p.options.length > 3 && (
-              <li className="text-xs text-muted-foreground">
-                + {p.options.length - 3} اختيارات تانية
-              </li>
-            )}
-          </ul>
-          {p.includes.length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {p.includes.map((x) => (
-                <span
-                  key={x}
-                  className="rounded-md bg-teal-500/10 px-2 py-0.5 text-[11px] text-teal-800 dark:text-teal-200"
+
+          <div>
+            <p className="mb-1.5 text-xs font-semibold text-muted-foreground">
+              الإقامة والأسعار (للفرد في الغرفة)
+            </p>
+            <div className="overflow-hidden rounded-xl border">
+              {p.options.map((x, i) => (
+                <div
+                  key={i}
+                  className={cn(
+                    "grid gap-3 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center",
+                    i > 0 && "border-t",
+                    i % 2 === 1 && "bg-muted/30",
+                  )}
                 >
-                  {x}
-                </span>
+                  <div className="min-w-0 space-y-1">
+                    {x.name && <p className="text-sm font-semibold">{x.name}</p>}
+                    {x.stays.map((st, j) => (
+                      <p key={j} className="flex items-start gap-1.5 text-sm leading-snug">
+                        <Building2 className="mt-0.5 size-4 shrink-0 text-teal-600" />
+                        <span>
+                          <b className="font-semibold">{st.city}</b>
+                          {st.nights > 0 && (
+                            <span className="text-muted-foreground"> · {st.nights} ليالي</span>
+                          )}
+                          <span> — {st.hotel}</span>
+                          {st.note && (
+                            <span className="ms-1 rounded bg-amber-500/12 px-1.5 text-[11px] text-amber-800 dark:text-amber-200">
+                              {st.note}
+                            </span>
+                          )}
+                        </span>
+                      </p>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5 sm:w-80">
+                    {rooms.map((k) => (
+                      <div
+                        key={k}
+                        className="rounded-lg bg-background px-2 py-1.5 text-center ring-1 ring-border"
+                      >
+                        <p className="text-[11px] text-muted-foreground">{ROOM_LABEL[k]}</p>
+                        <p className="text-base font-bold">
+                          {x.prices[k] !== undefined ? (
+                            <Price v={x.prices[k]!} currency={o.currency} />
+                          ) : (
+                            "—"
+                          )}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               ))}
+            </div>
+            {(p.child_price !== null || p.infant_price !== null) && (
+              <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                {p.child_price !== null && (
+                  <span>
+                    الطفل{p.child_age ? ` (${p.child_age})` : ""}:{" "}
+                    <b className="text-foreground">
+                      <Price v={p.child_price} currency={o.currency} />
+                    </b>
+                  </span>
+                )}
+                {p.infant_price !== null && (
+                  <span>
+                    الرضيع (0–2):{" "}
+                    <b className="text-foreground">
+                      <Price v={p.infant_price} currency={o.currency} />
+                    </b>
+                  </span>
+                )}
+              </p>
+            )}
+          </div>
+
+          {p.includes.length > 0 && (
+            <div>
+              <p className="mb-1.5 text-xs font-semibold text-muted-foreground">البرنامج بيشمل</p>
+              <ul className="flex flex-wrap gap-2">
+                {p.includes.map((x) => {
+                  const I = includeIcon(x);
+                  return (
+                    <li
+                      key={x}
+                      className="flex items-center gap-1.5 rounded-full border border-teal-500/30 bg-teal-500/8 py-1 pe-3 ps-1 text-xs font-medium text-teal-900 dark:text-teal-100"
+                    >
+                      <span className="grid size-6 place-items-center rounded-full bg-teal-600 text-white">
+                        <I className="size-3.5" />
+                      </span>
+                      {x}
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           )}
         </div>
       )}
-      <div className="flex items-center gap-2 border-t px-3 py-2">
-        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-          {o.supplier_name}
+
+      <footer className="flex flex-wrap items-center gap-2 border-t bg-muted/30 px-4 py-2.5">
+        <span className="min-w-0 flex-1 text-sm">
+          <span className="text-xs text-muted-foreground">الشركة: </span>
+          <b className="font-medium">{o.supplier_name}</b>
         </span>
         {o.supplier_phone && (
           <a
             href={`tel:${o.supplier_phone}`}
             dir="ltr"
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border bg-background px-2 text-xs font-medium tabular-nums hover:bg-muted"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border bg-background px-3 text-sm font-medium tabular-nums hover:bg-muted"
           >
-            <Phone className="size-3.5 text-primary" /> {o.supplier_phone}
+            <Phone className="size-4 text-primary" /> {o.supplier_phone}
           </a>
         )}
-        <Button type="button" size="sm" variant={compact ? "outline" : "default"} onClick={onPick}>
-          {compact ? "غيّر البرنامج" : "اختار"}
+        <Button
+          type="button"
+          variant={compact ? "outline" : "default"}
+          className="h-9 px-5"
+          onClick={onPick}
+        >
+          {compact ? "غيّر البرنامج" : "احجز البرنامج ده"}
         </Button>
-      </div>
-    </div>
+      </footer>
+    </article>
   );
 }
 

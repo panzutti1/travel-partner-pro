@@ -336,3 +336,17 @@ export function groupMessage(
   ];
   return lines.join("\n");
 }
+
+/** WhatsApp text with the trip voucher. */
+export function voucherMessage(list: readonly BookingDetail[], company: string): string {
+  const b = list[0]!;
+  const ok = list.every(
+    (x) => ["confirmed", "checked_in"].includes(x.stage) && !!x.hotel_confirmation_no,
+  );
+  return [
+    `أهلاً ${b.customer.name}،`,
+    `مرفق فاوتشر رحلتك (${list.map((x) => x.ref).join("، ")})${ok ? "" : " — مبدئي لحد ما كل الخدمات تتأكد"}.`,
+    ...list.map((x) => `• ${bookingHeadline(x)}`),
+    `— ${company}`,
+  ].join("\n");
+}

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { formatMoney } from "@/features/operations/model";
 import type { BookingDetail, DetailPayment } from "@/features/hotel-bookings/api";
 import { logoUrl, type Company } from "@/features/company/api";
+import { TripVoucherSheet } from "./TripVoucher";
 import {
   amountWords,
   DOC_TITLE,
@@ -786,7 +787,7 @@ export function DocSheet({
   company: Company;
   payment?: DetailPayment | undefined;
 }) {
-  if (kind === "voucher") return <VoucherSheet b={b} company={company} />;
+  if (kind === "voucher") return <TripVoucherSheet list={[b]} company={company} />;
   if (kind === "receipt" && payment) return <ReceiptSheet b={b} p={payment} company={company} />;
   return <InvoiceSheet b={b} company={company} kind={kind === "quote" ? "quote" : "invoice"} />;
 }

@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ExternalLink,
   FileText,
+  Ticket,
   Phone,
   Plus,
   Search,
@@ -601,7 +602,7 @@ function Done({
   lines: readonly Line[];
   onAgain: () => void;
 }) {
-  const [doc, setDoc] = useState<"quote" | "invoice" | null>(null);
+  const [doc, setDoc] = useState<"quote" | "invoice" | "voucher" | null>(null);
   return (
     <div className="mx-auto max-w-xl rounded-2xl border bg-card p-6 text-center shadow-sm">
       <CheckCircle2 className="mx-auto size-12 text-good" />
@@ -635,6 +636,10 @@ function Done({
         })}
       </ul>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
+        <Button type="button" variant="outline" onClick={() => setDoc("voucher")}>
+          <Ticket className="size-4" />
+          {result.bookings.length > 1 ? "فاوتشر مبدئي للرحلة" : "فاوتشر مبدئي"}
+        </Button>
         <Button type="button" variant="outline" onClick={() => setDoc("quote")}>
           <FileText className="size-4" />
           {result.bookings.length > 1 ? "عرض سعر للحجز كله" : "عرض سعر"}

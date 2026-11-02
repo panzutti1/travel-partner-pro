@@ -648,7 +648,9 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
         <SupplierPackDialog b={b} docs={readDocs(b.docs)!} onClose={() => setPack(false)} />
       )}
       {doc &&
-        (doc.whole && b.group && (doc.kind === "quote" || doc.kind === "invoice") ? (
+        (doc.whole &&
+        b.group &&
+        (doc.kind === "quote" || doc.kind === "invoice" || doc.kind === "voucher") ? (
           <GroupDocDialog
             ids={b.group.members.map((m) => m.reservation_id)}
             kind={doc.kind}

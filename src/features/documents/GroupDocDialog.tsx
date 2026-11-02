@@ -12,7 +12,7 @@ export function GroupDocDialog({
   onClose,
 }: {
   ids: readonly string[];
-  kind: "quote" | "invoice";
+  kind: "quote" | "invoice" | "voucher";
   onClose: () => void;
 }) {
   const qs = useQueries({ queries: ids.map((id) => detailQuery(id)) });
@@ -23,7 +23,13 @@ export function GroupDocDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-sm">
-        <DialogTitle>{kind === "quote" ? "عرض سعر الحجز كله" : "فاتورة الحجز كله"}</DialogTitle>
+        <DialogTitle>
+          {kind === "quote"
+            ? "عرض سعر الحجز كله"
+            : kind === "voucher"
+              ? "فاوتشر الرحلة"
+              : "فاتورة الحجز كله"}
+        </DialogTitle>
         <DialogDescription className="sr-only">تحميل الحجوزات</DialogDescription>
         {error ? (
           <ErrorBox error={error} />

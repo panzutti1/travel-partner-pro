@@ -15,12 +15,16 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import type { BookingDetail, DetailPayment } from "@/features/hotel-bookings/api";
 import { useCompany } from "@/features/company/api";
 import { DocSheet, GroupInvoiceSheet, shortDate } from "./Sheets";
+import { TripVoucherSheet } from "./TripVoucher";
+import { readDocs } from "@/features/booking-docs/api";
+import { buildPack, nameFile } from "@/features/booking-docs/pack";
 import {
   DOC_TITLE,
   docFileName,
   docMessage,
   groupMessage,
   groupRef,
+  voucherMessage,
   receiptTitle,
   waNumber,
   type DocKind,
@@ -48,7 +52,11 @@ export function DocumentDialog({
   group?: readonly BookingDetail[] | undefined;
   onClose: () => void;
 }) {
-  const whole = group && group.length > 1 && (doc.kind === "quote" || doc.kind === "invoice");
+  const whole =
+    group &&
+    group.length > 1 &&
+    (doc.kind === "quote" || doc.kind === "invoice" || doc.kind === "voucher");
+  const trip = whole ? group : [b];
   const company = useCompany();
   const [sheet, setSheet] = useState<HTMLDivElement | null>(null);
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
@@ -75,17 +83,31 @@ export function DocumentDialog({
 
   const title =
     doc.kind === "receipt" && doc.payment ? receiptTitle(doc.payment) : DOC_TITLE[doc.kind];
-  const fileName = whole
-    ? docFileName(doc.kind, b.ref, "all")
-    : docFileName(doc.kind, b.ref, doc.payment?.ref ?? "");
-  const message = whole
-    ? groupMessage(doc.kind as "quote" | "invoice", group, company.name)
-    : docMessage(doc.kind, b, company.name, shortDate, doc.payment);
+  const fileName =
+    doc.kind === "voucher"
+      ? nameFile("فاوتشر", b.customer.name, whole ? `${b.ref} +${group.length - 1}` : b.ref)
+      : whole
+        ? docFileName(doc.kind, b.ref, "all")
+        : docFileName(doc.kind, b.ref, doc.payment?.ref ?? "");
+  const message =
+    whole && doc.kind === "voucher"
+      ? voucherMessage(group, company.name)
+      : whole
+        ? groupMessage(doc.kind as "quote" | "invoice", group, company.name)
+        : docMessage(doc.kind, b, company.name, shortDate, doc.payment);
+  // the voucher carries what came back from the suppliers (visa, tickets) after its page
+  const attached =
+    doc.kind === "voucher"
+      ? trip.flatMap((x) => readDocs(x.docs)?.files.filter((f) => f.doc_kind === "result") ?? [])
+      : [];
   const phone = b.customer.phone;
 
   async function pdf(): Promise<Blob> {
     if (!sheet) throw new Error("المستند لسه بيتحمل");
-    return nodeToPdf(sheet);
+    if (attached.length === 0) return nodeToPdf(sheet);
+    const { blob, skipped } = await buildPack(sheet, attached);
+    if (skipped.length) toast.warning(`ملفات متضافتش: ${skipped.join("، ")}`);
+    return blob;
   }
   async function run(kind: "wa" | "pdf" | "print") {
     setBusy(kind);
@@ -176,7 +198,9 @@ export function DocumentDialog({
               style={{ width: SHEET_W, transform: `scale(${scale})`, transformOrigin: "top left" }}
             >
               <div ref={setSheet}>
-                {whole ? (
+                {doc.kind === "voucher" ? (
+                  <TripVoucherSheet list={trip} company={company} />
+                ) : whole ? (
                   <GroupInvoiceSheet
                     list={group}
                     company={company}

@@ -28,6 +28,13 @@ export function DocumentsBar({ b, onOpen }: { b: BookingDetail; onOpen: (d: DocR
           <span className="mx-1 h-5 w-px bg-border" />
           <Button
             size="sm"
+            variant={confirmed ? "default" : "outline"}
+            onClick={() => onOpen({ kind: "voucher", whole: true })}
+          >
+            <Ticket className="size-4" /> فاوتشر الرحلة كلها ({b.group.members.length})
+          </Button>
+          <Button
+            size="sm"
             variant="outline"
             onClick={() => onOpen({ kind: "quote", whole: true })}
           >

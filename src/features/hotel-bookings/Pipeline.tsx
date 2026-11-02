@@ -83,6 +83,7 @@ import {
 } from "./model";
 import { PlanBlock } from "@/features/payments/PlanBlock";
 import { DocsBlock } from "@/features/booking-docs/DocsBlock";
+import { SupplierPackDialog } from "@/features/booking-docs/SupplierPackDialog";
 import { readDocs } from "@/features/booking-docs/api";
 import { readPlan } from "@/features/payments/api";
 
@@ -420,6 +421,7 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
   const [cancelOpen, setCancelOpen] = useState(false);
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [doc, setDoc] = useState<DocRequest | null>(null);
+  const [pack, setPack] = useState(false);
   const service = b.kind === "service";
   const w = kindWords(b.kind);
 
@@ -536,6 +538,11 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
             serviceKind={b.kind === "service" ? (b.service?.kind ?? null) : "hotel"}
             canEdit={canPay && b.stage !== "cancelled"}
             onDone={refresh}
+            onSend={
+              canManage && (b.stage === "awaiting" || b.stage === "hotel_confirmation")
+                ? () => setPack(true)
+                : undefined
+            }
           />
         )}
 
@@ -637,6 +644,9 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
         </div>
       </div>
 
+      {pack && readDocs(b.docs) && (
+        <SupplierPackDialog b={b} docs={readDocs(b.docs)!} onClose={() => setPack(false)} />
+      )}
       {doc &&
         (doc.whole && b.group && (doc.kind === "quote" || doc.kind === "invoice") ? (
           <GroupDocDialog

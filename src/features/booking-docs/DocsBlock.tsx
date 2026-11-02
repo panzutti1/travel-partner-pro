@@ -13,6 +13,7 @@ import {
   ImageIcon,
   LoaderCircle,
   RefreshCw,
+  Send,
   Stamp,
   Trash2,
   Upload,
@@ -100,12 +101,15 @@ export function DocsBlock({
   serviceKind,
   canEdit,
   onDone,
+  onSend,
 }: {
   id: string;
   docs: BookingDocs;
   serviceKind: string | null;
   canEdit: boolean;
   onDone: () => void;
+  /** «ابعت الملف للمورد» (only while the supplier still has to answer) */
+  onSend?: (() => void) | undefined;
 }) {
   const [busy, setBusy] = useState("");
   const up = useMutation({
@@ -166,6 +170,11 @@ export function DocsBlock({
               {docs.have} من {docs.need}
             </span>
           </div>
+        )}
+        {onSend && (
+          <Button type="button" size="sm" className="h-8" onClick={onSend}>
+            <Send className="size-4" /> ابعت الملف للمورد
+          </Button>
         )}
       </header>
       <div className="space-y-4 p-4">

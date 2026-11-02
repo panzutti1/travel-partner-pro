@@ -10,6 +10,7 @@ import {
   totals,
   transportTotals,
   routeStops,
+  syncExternal,
   type HotelLine,
   type Pax,
   type RoomPick,
@@ -23,6 +24,7 @@ import {
   pickText,
   pickTotal,
   type Program,
+  type ProgramForm,
 } from "@/features/new-booking/program";
 
 const dbl = (qty: number): RoomPick => ({ id: "dbl", name: "دبل", code: "DBL", occupancy: 2, qty });
@@ -421,5 +423,99 @@ describe("umrah programs", () => {
       seat_names: ["MONA ALI", "AHMED ALI"],
       passengers: [0],
     });
+  });
+});
+
+describe("another company's umrah program (خارجي)", () => {
+  const form: ProgramForm = {
+    days: "10",
+    nights: "9",
+    route: "القاهرة ← جدة ← القاهرة",
+    airline: "السعودية",
+    includes: ["تذكرة طيران", "إقامة فندقية"],
+    papers: "",
+    notes: "",
+    child_age: "2 – 11.9",
+    child_price: "30000",
+    child_cost: "27000",
+    infant_price: "",
+    infant_cost: "",
+    options: [
+      {
+        key: 1,
+        name: "اقتصادي",
+        stays: [
+          { city: "مكة المكرمة", nights: "6", hotel: "منازل العين", note: "" },
+          { city: "المدينة المنورة", nights: "3", hotel: "وادي السفراء", note: "" },
+        ],
+        price: { double: "50000", triple: "45000", quad: "" },
+        cost: { double: "46000", triple: "", quad: "" },
+      },
+    ],
+  };
+  const base: ServiceLine = {
+    key: 31,
+    type: "service",
+    kind: "umrah",
+    source: "manual",
+    offerId: "",
+    supplierId: "s9",
+    title: "",
+    date: "2027-02-01",
+    currency: "EGP",
+    cost: "",
+    sell: "",
+    details: { program: "عمرة الشتاء" },
+    pax: null,
+    offer: null,
+    extProgram: form,
+    programPick: emptyPick(),
+    seatNames: [],
+  };
+  const customer = { mode: "existing", id: "c1", name: "منى", phone: "01001112233" } as const;
+  const pax = [newPax({ name: "MONA ALI", phone: "01001112233" })];
+
+  it("prices the pick from the typed prices and company prices", () => {
+    const l = syncExternal({
+      ...base,
+      programPick: { ...emptyPick(), rooms: { double: 2, triple: 0, quad: 0 }, children: 1 },
+      seatNames: ["MONA ALI", "AHMED ALI", "OMAR ALI"],
+    });
+    expect(l.sell).toBe("130000");
+    expect(l.cost).toBe("119000");
+    expect(l.details["room"]).toBe("2 ثنائي + 1 طفل");
+    expect(l.details["hotels"]).toContain("منازل العين");
+    expect(l.title).toBe("عمرة عمرة الشتاء · 2 ثنائي + 1 طفل · 3 أفراد");
+    expect(firstProblem(customer, pax, [l])).toBeNull();
+    // agreed price wins over the list price
+    expect(syncExternal({ ...l, details: { ...l.details, agreed_sell: "128000" } }).sell).toBe(
+      "128000",
+    );
+    const p = buildPayload({ key: "k", currency: "EGP", notes: "", customer, pax, lines: [l] });
+    expect((p as { lines: Record<string, unknown>[] }).lines[0]).toMatchObject({
+      kind: "umrah",
+      supplier_id: "s9",
+      cost: 119000,
+      sell: 130000,
+      seat_names: ["MONA ALI", "AHMED ALI", "OMAR ALI"],
+      passengers: [0],
+    });
+  });
+
+  it("stops on a room without a company price, nobody picked, or missing names", () => {
+    expect(firstProblem(customer, pax, [syncExternal(base)])).toMatch(/عدد الأفراد/);
+    const noCost = syncExternal({
+      ...base,
+      programPick: { ...emptyPick(), rooms: { double: 0, triple: 1, quad: 0 } },
+      seatNames: ["MONA ALI"],
+    });
+    expect(noCost.cost).toBe("");
+    expect(firstProblem(customer, pax, [noCost])).toMatch(/سعر الشركة/);
+    const noName = syncExternal({
+      ...base,
+      programPick: { ...emptyPick(), rooms: { double: 1, triple: 0, quad: 0 } },
+      seatNames: [""],
+    });
+    expect(firstProblem(customer, pax, [noName])).toMatch(/اسم كل فرد/);
   });
 });

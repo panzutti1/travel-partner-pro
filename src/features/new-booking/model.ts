@@ -3,7 +3,18 @@
 // public.unified_booking_create and books each line through the existing pipeline.
 import type { Json } from "@/integrations/supabase/types";
 import type { SupplierService, TransportStop } from "@/features/hotel-bookings/api";
-import { pickPersons, pickTotal, type Program, type ProgramPick } from "./program";
+import {
+  emptyPick,
+  formProgram,
+  pickCost,
+  pickPersons,
+  pickText,
+  pickTotal,
+  staysText,
+  type Program,
+  type ProgramForm,
+  type ProgramPick,
+} from "./program";
 
 export type PaxType = "adult" | "child";
 export type Pax = { key: number; name: string; phone: string; type: PaxType; age: string };
@@ -85,6 +96,8 @@ export type ServiceLine = {
   } | null;
   /** program bookings: the hotel option and people per room type */
   programPick?: ProgramPick | undefined;
+  /** another company's umrah/hajj program, typed like ours (priced from it on the page) */
+  extProgram?: ProgramForm | undefined;
 };
 
 export type Line = HotelLine | ExternalHotelLine | ServiceLine;
@@ -225,6 +238,40 @@ export function transportTotals(l: ServiceLine) {
   };
 }
 
+/** Recomputes an outside program line from what was typed: totals, title and the details kept on
+    the booking (option, hotels, rooms, route…). */
+export function syncExternal(next: ServiceLine): ServiceLine {
+  const f = next.extProgram;
+  if (!f) return next;
+  const { program, cost } = formProgram(f);
+  const raw = next.programPick ?? emptyPick();
+  const pk = raw.option < program.options.length ? raw : { ...raw, option: 0 };
+  const opt = program.options[pk.option];
+  const persons = pickPersons(pk);
+  const total = persons > 0 ? pickTotal(program, pk) : null;
+  const c = persons > 0 ? pickCost(cost, pk) : null;
+  const agreed = num(next.details["agreed_sell"] ?? "");
+  const sell = persons > 0 ? (agreed ?? total) : null;
+  const details: Record<string, string> = {
+    ...next.details,
+    option: opt?.name ?? "",
+    hotels: staysText(opt),
+    room: pickText(pk),
+    days: program.days > 0 ? String(program.days) : "",
+    nights: program.nights > 0 ? String(program.nights) : "",
+    route: program.route,
+    airline: program.airline,
+    includes: program.includes.join("، "),
+  };
+  const withD: ServiceLine = { ...next, extProgram: f, details, programPick: pk, pax: null };
+  return {
+    ...withD,
+    cost: c === null ? "" : String(c),
+    sell: sell === null ? "" : String(sell),
+    title: transportTotals(withD).title,
+  };
+}
+
 /** Selling total of a line (null while unknown) and its currency. */
 export function lineTotal(
   l: Line,
@@ -323,14 +370,16 @@ export function firstProblem(
         if (l.seatNames?.some((n) => n.trim().length < 2))
           return `اكتب اسم كل فرد زي الباسبور (${t})`;
       }
-      if (l.source === "manual" && (l.kind === "umrah" || l.kind === "hajj") && l.seatNames) {
-        const d = l.details;
+      if (l.source === "manual" && (l.kind === "umrah" || l.kind === "hajj") && l.extProgram) {
+        const pk = l.programPick;
+        const persons = pk ? pickPersons(pk) : 0;
         if (!l.supplierId) return `اختار شركة ${t}`;
-        if ((d["program"] ?? "").trim().length < 2) return `اكتب اسم برنامج ${t}`;
-        if (num(d["seat_cost"] ?? "") === null && num(d["seat_price"] ?? "") === null)
-          return `اكتب سعر الفرد في ${t}`;
-        if (num(d["seat_sell"] ?? "") === null) return `اكتب سعر البيع للفرد في ${t}`;
-        if (l.seatNames.some((n) => n.trim().length < 2))
+        if ((l.details["program"] ?? "").trim().length < 2) return `اكتب اسم برنامج ${t}`;
+        if (!pk || persons === 0) return `اختار عدد الأفراد في كل غرفة (${t})`;
+        if (num(l.sell) === null) return `اكتب سعر البيع لكل غرفة اخترتها (${t})`;
+        if (num(l.cost) === null) return `اكتب سعر الشركة لكل غرفة اخترتها (${t})`;
+        if ((l.seatNames?.length ?? 0) !== persons) return `اكتب اسم كل فرد في ${t}`;
+        if (l.seatNames?.some((n) => n.trim().length < 2))
           return `اكتب اسم كل فرد زي الباسبور (${t})`;
       }
       if (l.pax && new Set(l.pax).size !== l.pax.length) return `نفس المسافر مكرر في ${t}`;

@@ -15,6 +15,8 @@ import { TransportBooking } from "./TransportBooking";
 import { FlightBooking } from "./FlightBooking";
 import { VisaBooking } from "./VisaBooking";
 import { PilgrimageExternal, ProgramBooking } from "./Pilgrimage";
+import { programForm } from "./ProgramEditor";
+import { emptyPick } from "./program";
 
 export const emptyService = (
   key: number,
@@ -88,32 +90,42 @@ export function ServiceLineCard({
               title: "",
               cost: "",
               sell: "",
-              // outside transport/flight: one seat/ticket per passenger to start with
-              programPick: undefined,
-              ...(v === "manual" &&
-              (line.kind === "transport" ||
-                line.kind === "flight" ||
-                line.kind === "visa" ||
-                line.kind === "umrah" ||
-                line.kind === "hajj")
+              // outside transport/flight/visa: one seat/ticket per passenger to start with
+              ...(v === "manual" && pilgrimage
                 ? {
+                    // another company's program, typed in the same shape as ours
                     pax: null,
-                    seatNames: pax.map((p) => p.name),
-                    details:
-                      line.kind === "flight"
-                        ? { trip: "one_way", class: "سياحية" }
-                        : line.kind === "visa"
-                          ? {
-                              visa_type: "سياحية",
-                              entries: "سفرة واحدة",
-                              processing: "عادي",
-                              papers: "صورة الباسبور|صورة شخصية خلفية بيضاء",
-                            }
-                          : line.kind === "umrah" || line.kind === "hajj"
-                            ? { room: "ثنائي" }
-                            : { trip: "one_way" },
+                    seatNames: [],
+                    details: {},
+                    programPick: emptyPick(),
+                    extProgram: programForm(null, null),
                   }
-                : { pax: null, seatNames: undefined, details: {} }),
+                : v === "manual" &&
+                    (line.kind === "transport" || line.kind === "flight" || line.kind === "visa")
+                  ? {
+                      pax: null,
+                      seatNames: pax.map((p) => p.name),
+                      details:
+                        line.kind === "flight"
+                          ? { trip: "one_way", class: "سياحية" }
+                          : line.kind === "visa"
+                            ? {
+                                visa_type: "سياحية",
+                                entries: "سفرة واحدة",
+                                processing: "عادي",
+                                papers: "صورة الباسبور|صورة شخصية خلفية بيضاء",
+                              }
+                            : { trip: "one_way" },
+                      programPick: undefined,
+                      extProgram: undefined,
+                    }
+                  : {
+                      pax: null,
+                      seatNames: undefined,
+                      details: {},
+                      programPick: undefined,
+                      extProgram: undefined,
+                    }),
             })
           }
         />

@@ -11,32 +11,13 @@ import {
   ROOM_LABEL,
   type Program,
   type ProgramCost,
+  type ProgramForm,
   type RoomKind,
 } from "./program";
 import { Label } from "./trip-parts";
 
 type Money = Record<RoomKind, string>;
-export type ProgramForm = {
-  days: string;
-  nights: string;
-  route: string;
-  airline: string;
-  includes: string[];
-  papers: string;
-  notes: string;
-  child_age: string;
-  child_price: string;
-  child_cost: string;
-  infant_price: string;
-  infant_cost: string;
-  options: {
-    key: number;
-    name: string;
-    stays: { city: string; nights: string; hotel: string; note: string }[];
-    price: Money;
-    cost: Money;
-  }[];
-};
+export type { ProgramForm };
 
 let seq = 1;
 const blankMoney = (): Money => ({ double: "", triple: "", quad: "" });
@@ -165,9 +146,12 @@ const small = "h-8 text-sm";
 export function ProgramEditor({
   f,
   onChange,
+  costWord = "التكلفة",
 }: {
   f: ProgramForm;
   onChange: (f: ProgramForm) => void;
+  /** «التكلفة» for our programs, «سعر الشركة» for another company's */
+  costWord?: string;
 }) {
   const set = (p: Partial<ProgramForm>) => onChange({ ...f, ...p });
   const setOpt = (i: number, p: Partial<ProgramForm["options"][number]>) =>
@@ -357,7 +341,7 @@ export function ProgramEditor({
                 {(["price", "cost"] as const).map((row) => (
                   <tr key={row}>
                     <td className="pe-2 text-xs text-muted-foreground">
-                      {row === "price" ? "سعر البيع" : "التكلفة"}
+                      {row === "price" ? "سعر البيع" : costWord}
                     </td>
                     {ROOM_KINDS.map((k) => (
                       <td key={k} className="p-0.5">
@@ -383,9 +367,9 @@ export function ProgramEditor({
       <div className="grid grid-cols-2 gap-3 rounded-lg border p-3 sm:grid-cols-5">
         {text("child_age", "سن الطفل", "2 – 11.9")}
         {text("child_price", "سعر الطفل", "", true)}
-        {text("child_cost", "تكلفة الطفل", "", true)}
+        {text("child_cost", `${costWord} (طفل)`, "", true)}
         {text("infant_price", "سعر الرضيع (0–2)", "", true)}
-        {text("infant_cost", "تكلفة الرضيع", "", true)}
+        {text("infant_cost", `${costWord} (رضيع)`, "", true)}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">

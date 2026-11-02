@@ -142,3 +142,119 @@ export function readProgram(v: unknown): Program | null {
     }),
   };
 }
+
+/** The program as typed in `ProgramEditor` (strings while editing). */
+export type ProgramForm = {
+  days: string;
+  nights: string;
+  route: string;
+  airline: string;
+  includes: string[];
+  papers: string;
+  notes: string;
+  child_age: string;
+  child_price: string;
+  child_cost: string;
+  infant_price: string;
+  infant_cost: string;
+  options: {
+    key: number;
+    name: string;
+    stays: { city: string; nights: string; hotel: string; note: string }[];
+    price: Record<RoomKind, string>;
+    cost: Record<RoomKind, string>;
+  }[];
+};
+
+const typed = (v: string) => {
+  const t = v.trim().replace(/,/g, "");
+  if (t === "") return null;
+  const x = Number(t);
+  return Number.isFinite(x) ? x : null;
+};
+
+/** Form → program and costs without failing (another company's program, typed while on the
+    phone): every option is kept so the picked option's index stays the same. */
+export function formProgram(f: ProgramForm): { program: Program; cost: ProgramCost } {
+  const program: Program = {
+    days: Number(f.days) || 0,
+    nights: Number(f.nights) || 0,
+    route: f.route.trim(),
+    airline: f.airline.trim(),
+    includes: f.includes,
+    papers: f.papers
+      .split("\n")
+      .map((x) => x.trim())
+      .filter(Boolean),
+    notes: f.notes.trim(),
+    child_age: f.child_age.trim(),
+    child_price: typed(f.child_price),
+    infant_price: typed(f.infant_price),
+    options: f.options.map((o) => {
+      const prices: Partial<Record<RoomKind, number>> = {};
+      for (const k of ROOM_KINDS) {
+        const v = typed(o.price[k]);
+        if (v !== null && v > 0) prices[k] = v;
+      }
+      return {
+        name: o.name.trim(),
+        stays: o.stays
+          .filter((x) => x.city.trim() || x.hotel.trim())
+          .map((x) => ({
+            city: x.city.trim(),
+            nights: Number(x.nights) || 0,
+            hotel: x.hotel.trim(),
+            note: x.note.trim(),
+          })),
+        prices,
+      };
+    }),
+  };
+  const cost: ProgramCost = {
+    options: f.options.map((o) => {
+      const out: Partial<Record<RoomKind, number>> = {};
+      for (const k of ROOM_KINDS) {
+        const v = typed(o.cost[k]);
+        if (v !== null && v >= 0) out[k] = v;
+      }
+      return out;
+    }),
+  };
+  const ch = typed(f.child_cost);
+  const inf = typed(f.infant_cost);
+  if (ch !== null) cost.child = ch;
+  if (inf !== null) cost.infant = inf;
+  return { program, cost };
+}
+
+/** Cost total of a pick (null when a picked room/child has no cost typed). */
+export function pickCost(c: ProgramCost, p: ProgramPick): number | null {
+  const opt = c.options[p.option];
+  if (!opt) return null;
+  let t = 0;
+  for (const k of ROOM_KINDS) {
+    if (p.rooms[k] === 0) continue;
+    const v = opt[k];
+    if (v === undefined) return null;
+    t += p.rooms[k] * v;
+  }
+  if (p.children > 0) {
+    if (c.child === undefined) return null;
+    t += p.children * c.child;
+  }
+  if (p.infants > 0) {
+    if (c.infant === undefined) return null;
+    t += p.infants * c.infant;
+  }
+  return Math.round(t * 100) / 100;
+}
+
+/** «مكة المكرمة 11 ليلة — منازل العين | المدينة المنورة 3 ليالي — وادي السفراء» */
+export const staysText = (o: ProgramOption | undefined) =>
+  (o?.stays ?? [])
+    .map((s) =>
+      [s.city, s.nights > 0 ? `${s.nights} ليالي` : "", s.hotel ? `— ${s.hotel}` : ""]
+        .filter(Boolean)
+        .join(" "),
+    )
+    .join(" | ");

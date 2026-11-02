@@ -1,8 +1,10 @@
 // Umrah / Hajj in «حجز جديد».
 //  • ProgramBooking — a program from the catalog, shown like the company's flyer: pick the program,
 //    the hotel option, people per room (double/triple/quad, children, infants), then the names.
-//  • PilgrimageExternal — another company's program: call them, type the program, the room and the
-//    price per person (company / agreed / selling), then the names.
+//  • PilgrimageExternal — another company's program: call them, type their program in the same
+//    shape (hotel options, price and company price per room); it then shows as the same card and is
+//    booked with the same steps, priced on the page and sent as an outside service with the names.
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Bus,
@@ -17,6 +19,7 @@ import {
   MapPin,
   Minus,
   MoonStar,
+  Pencil,
   Phone,
   Plane,
   Plus,
@@ -28,19 +31,22 @@ import { Loading } from "@/components/app/ui";
 import { formatMoney, todayIso } from "@/features/operations/model";
 import { serviceSuppliersQuery, servicesOf } from "@/features/hotel-bookings/api";
 import { offersQuery, type Offer } from "./api";
-import { transportTotals, type Pax, type ServiceLine } from "./model";
+import { syncExternal, type Pax, type ServiceLine } from "./model";
 import {
   ROOM_KINDS,
   ROOM_LABEL,
   emptyPick,
+  formProgram,
   fromPrice,
   pickPersons,
   pickTotal,
   pickText,
+  type Program,
   type ProgramPick,
   type RoomKind,
 } from "./program";
-import { Label, Money, Step } from "./trip-parts";
+import { ProgramEditor, programForm } from "./ProgramEditor";
+import { Label, Step } from "./trip-parts";
 
 const dateAr = (d: string | null | undefined) =>
   d
@@ -194,10 +200,6 @@ export function ProgramBooking({
       seatNames: [],
       pax: null,
     });
-  const setPick = (pk: ProgramPick) =>
-    onChange({ ...line, programPick: pk, seatNames: fitNames(names, pickPersons(pk), pax) });
-  const total = prog ? pickTotal(prog, pick) : null;
-  const opt = prog?.options[pick.option];
 
   if (!picked || !prog)
     return (
@@ -212,7 +214,7 @@ export function ProgramBooking({
           <ul className="grid grid-cols-1 gap-4 [&>li]:min-w-0">
             {programs.map((o) => (
               <li key={o.id}>
-                <ProgramCard offer={o} onPick={() => choose(o)} />
+                <ProgramCard info={offerCard(o)} onPick={() => choose(o)} />
               </li>
             ))}
           </ul>
@@ -224,7 +226,7 @@ export function ProgramBooking({
     <div className="space-y-5">
       <Step n={1} title={`البرنامج`} done>
         <ProgramCard
-          offer={picked}
+          info={offerCard(picked)}
           compact
           onPick={() =>
             onChange({
@@ -237,8 +239,62 @@ export function ProgramBooking({
           }
         />
       </Step>
+      <PickSteps
+        n0={2}
+        prog={prog}
+        currency={picked.currency}
+        pick={pick}
+        names={names}
+        pax={pax}
+        listId={`prog-names-${line.key}`}
+        agreed={line.sell}
+        onPick={(pk) =>
+          onChange({ ...line, programPick: pk, seatNames: fitNames(names, pickPersons(pk), pax) })
+        }
+        onNames={(n) => onChange({ ...line, seatNames: n })}
+        onAgreed={(v) => onChange({ ...line, sell: v })}
+      />
+    </div>
+  );
+}
 
-      <Step n={2} title="اختار الفنادق" done={Boolean(opt)}>
+/** The booking steps of a program (ours or another company's): hotel option → people per room
+    type, children and infants → a passport name per person → papers and notes. */
+function PickSteps({
+  n0,
+  prog,
+  currency,
+  pick,
+  names,
+  pax,
+  listId,
+  agreed,
+  cost,
+  onPick,
+  onNames,
+  onAgreed,
+}: {
+  n0: number;
+  prog: Program;
+  currency: string;
+  pick: ProgramPick;
+  names: string[];
+  pax: readonly Pax[];
+  listId: string;
+  agreed: string;
+  /** another company's program: what we pay them for this pick */
+  cost?: number | null;
+  onPick: (pk: ProgramPick) => void;
+  onNames: (n: string[]) => void;
+  onAgreed: (v: string) => void;
+}) {
+  const total = pickTotal(prog, pick);
+  const opt = prog.options[pick.option];
+  const agreedN = agreed.trim() === "" ? null : Number(agreed);
+  const sellN = agreedN !== null && Number.isFinite(agreedN) ? agreedN : total;
+  return (
+    <>
+      <Step n={n0} title="اختار الفنادق" done={Boolean(opt)}>
         <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 [&>li]:min-w-0">
           {prog.options.map((o, i) => {
             const on = i === pick.option;
@@ -247,7 +303,7 @@ export function ProgramBooking({
                 <button
                   type="button"
                   aria-pressed={on}
-                  onClick={() => setPick({ ...pick, option: i })}
+                  onClick={() => onPick({ ...pick, option: i })}
                   className={cn(
                     "flex h-full w-full flex-col gap-2 rounded-xl border p-3 text-start transition-colors",
                     on
@@ -287,9 +343,7 @@ export function ProgramBooking({
                           {ROOM_LABEL[k]}
                         </span>
                         <span className="block text-sm font-semibold tabular-nums">
-                          {o.prices[k] !== undefined
-                            ? formatMoney(o.prices[k]!, picked.currency)
-                            : "—"}
+                          {o.prices[k] !== undefined ? formatMoney(o.prices[k]!, currency) : "—"}
                         </span>
                       </span>
                     ))}
@@ -303,7 +357,7 @@ export function ProgramBooking({
 
       {opt && (
         <>
-          <Step n={3} title="عدد الأفراد في الغرف" done={pickPersons(pick) > 0}>
+          <Step n={n0 + 1} title="عدد الأفراد في الغرف" done={pickPersons(pick) > 0}>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
               {ROOM_KINDS.map((k: RoomKind) => (
                 <Counter
@@ -311,37 +365,33 @@ export function ProgramBooking({
                   label={`${ROOM_LABEL[k]} (فرد)`}
                   hint={
                     opt.prices[k] !== undefined
-                      ? `${formatMoney(opt.prices[k]!, picked.currency)} للفرد`
+                      ? `${formatMoney(opt.prices[k]!, currency)} للفرد`
                       : "مش متاح"
                   }
                   value={pick.rooms[k]}
                   disabled={opt.prices[k] === undefined}
                   onChange={(n) =>
-                    setPick({ ...pick, rooms: { ...pick.rooms, [k]: Math.max(0, n) } })
+                    onPick({ ...pick, rooms: { ...pick.rooms, [k]: Math.max(0, n) } })
                   }
                 />
               ))}
               <Counter
                 label={`طفل${prog.child_age ? ` (${prog.child_age})` : ""}`}
                 hint={
-                  prog.child_price !== null
-                    ? formatMoney(prog.child_price, picked.currency)
-                    : "مش متاح"
+                  prog.child_price !== null ? formatMoney(prog.child_price, currency) : "مش متاح"
                 }
                 value={pick.children}
                 disabled={prog.child_price === null}
-                onChange={(n) => setPick({ ...pick, children: Math.max(0, n) })}
+                onChange={(n) => onPick({ ...pick, children: Math.max(0, n) })}
               />
               <Counter
                 label="رضيع (0–2)"
                 hint={
-                  prog.infant_price !== null
-                    ? formatMoney(prog.infant_price, picked.currency)
-                    : "مش متاح"
+                  prog.infant_price !== null ? formatMoney(prog.infant_price, currency) : "مش متاح"
                 }
                 value={pick.infants}
                 disabled={prog.infant_price === null}
-                onChange={(n) => setPick({ ...pick, infants: Math.max(0, n) })}
+                onChange={(n) => onPick({ ...pick, infants: Math.max(0, n) })}
               />
             </div>
             {pickPersons(pick) > 0 && (
@@ -349,8 +399,19 @@ export function ProgramBooking({
                 <div>
                   <p className="text-xs text-muted-foreground">{pickText(pick)}</p>
                   <p className="text-lg font-bold tabular-nums">
-                    {total !== null ? formatMoney(total, picked.currency) : "—"}
+                    {total !== null ? formatMoney(total, currency) : "—"}
                   </p>
+                  {cost !== undefined && (
+                    <p className="text-xs tabular-nums text-muted-foreground">
+                      سعر الشركة{" "}
+                      {cost !== null ? formatMoney(cost, currency) : "— (اكتبه في البرنامج)"}
+                      {cost !== null && sellN !== null && (
+                        <span className={cn("ms-2", sellN - cost >= 0 ? "text-good" : "text-bad")}>
+                          ربح {formatMoney(sellN - cost, currency)}
+                        </span>
+                      )}
+                    </p>
+                  )}
                 </div>
                 <label className="w-44">
                   <Label>السعر المتفق عليه</Label>
@@ -361,8 +422,8 @@ export function ProgramBooking({
                     aria-label="السعر المتفق عليه للبرنامج"
                     placeholder={total !== null ? String(total) : ""}
                     className="h-9 tabular-nums"
-                    value={line.sell}
-                    onChange={(e) => onChange({ ...line, sell: e.target.value })}
+                    value={agreed}
+                    onChange={(e) => onAgreed(e.target.value)}
                   />
                 </label>
               </div>
@@ -371,16 +432,11 @@ export function ProgramBooking({
 
           {names.length > 0 && (
             <Step
-              n={4}
+              n={n0 + 2}
               title="الأسماء (زي الباسبور)"
               done={names.every((n) => n.trim().length >= 2)}
             >
-              <Names
-                names={names}
-                pax={pax}
-                listId={`prog-names-${line.key}`}
-                onChange={(n) => onChange({ ...line, seatNames: n })}
-              />
+              <Names names={names} pax={pax} listId={listId} onChange={onNames} />
             </Step>
           )}
 
@@ -406,7 +462,7 @@ export function ProgramBooking({
           )}
         </>
       )}
-    </div>
+    </>
   );
 }
 
@@ -464,16 +520,39 @@ function RouteStrip({ route }: { route: string }) {
 
 /** A program as a card, like the company's flyer: header band, route, hotel options with room
     prices, what's included, and the company with a call button. */
+type CardInfo = {
+  kind: string;
+  title: string;
+  date: string | null;
+  currency: string;
+  program: Program;
+  supplierName: string;
+  supplierPhone: string | null;
+};
+
+const offerCard = (o: Offer): CardInfo => ({
+  kind: o.kind,
+  title: o.title,
+  date: o.valid_from,
+  currency: o.currency,
+  program: o.program!,
+  supplierName: o.supplier_name,
+  supplierPhone: o.supplier_phone,
+});
+
 function ProgramCard({
-  offer: o,
+  info: o,
   onPick,
   compact,
+  action,
 }: {
-  offer: Offer;
-  onPick: () => void;
+  info: CardInfo;
+  onPick?: () => void;
   compact?: boolean;
+  /** button text and look (default «احجز البرنامج ده», or «غيّر البرنامج» when compact) */
+  action?: { label: string; outline?: boolean; icon?: boolean };
 }) {
-  const p = o.program!;
+  const p = o.program;
   const from = fromPrice(p);
   const Icon = o.kind === "hajj" ? Landmark : MoonStar;
   const rooms = ROOM_KINDS.filter((k) => p.options.some((x) => x.prices[k] !== undefined));
@@ -484,11 +563,11 @@ function ProgramCard({
           <Icon className="size-6" />
         </span>
         <div className="min-w-0 flex-1">
-          <h4 className="text-lg font-bold leading-snug">{o.title}</h4>
+          <h4 className="text-lg font-bold leading-snug">{o.title || "اسم البرنامج"}</h4>
           <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
-            {o.valid_from && (
+            {o.date && (
               <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5">
-                <CalendarDays className="size-3.5" /> {dateAr(o.valid_from)}
+                <CalendarDays className="size-3.5" /> {dateAr(o.date)}
               </span>
             )}
             {(p.days > 0 || p.nights > 0) && (
@@ -627,31 +706,41 @@ function ProgramCard({
       <footer className="flex flex-wrap items-center gap-2 border-t bg-muted/30 px-4 py-2.5">
         <span className="min-w-0 flex-1 text-sm">
           <span className="text-xs text-muted-foreground">الشركة: </span>
-          <b className="font-medium">{o.supplier_name}</b>
+          <b className="font-medium">{o.supplierName}</b>
         </span>
-        {o.supplier_phone && (
+        {o.supplierPhone && (
           <a
-            href={`tel:${o.supplier_phone}`}
+            href={`tel:${o.supplierPhone}`}
             dir="ltr"
             className="inline-flex h-9 items-center gap-1.5 rounded-md border bg-background px-3 text-sm font-medium tabular-nums hover:bg-muted"
           >
-            <Phone className="size-4 text-primary" /> {o.supplier_phone}
+            <Phone className="size-4 text-primary" /> {o.supplierPhone}
           </a>
         )}
-        <Button
-          type="button"
-          variant={compact ? "outline" : "default"}
-          className="h-9 px-5"
-          onClick={onPick}
-        >
-          {compact ? "غيّر البرنامج" : "احجز البرنامج ده"}
-        </Button>
+        {onPick && (
+          <Button
+            type="button"
+            variant={(action?.outline ?? compact) ? "outline" : "default"}
+            className="h-9 px-5"
+            onClick={onPick}
+          >
+            {action?.icon && <Pencil className="size-4" />}
+            {action?.label ?? (compact ? "غيّر البرنامج" : "احجز البرنامج ده")}
+          </Button>
+        )}
       </footer>
     </article>
   );
 }
 
 // ------------------------------------------------------------------ another company's program
+const typedNum = (v: string) => {
+  const t = v.trim();
+  if (t === "") return null;
+  const x = Number(t);
+  return Number.isFinite(x) ? x : null;
+};
+
 export function PilgrimageExternal({
   line,
   pax,
@@ -661,27 +750,17 @@ export function PilgrimageExternal({
   pax: readonly Pax[];
   onChange: (l: ServiceLine) => void;
 }) {
-  const d = line.details;
-  const people = line.seatNames ?? pax.map((p) => p.name);
+  const f = line.extProgram ?? programForm(null, null);
+  const { program } = formProgram(f);
+  const pick = line.programPick ?? emptyPick();
+  const names = line.seatNames ?? [];
   const word = line.kind === "hajj" ? "الحج" : "العمرة";
-  const update = (patch: {
-    details?: Record<string, string>;
-    supplierId?: string;
-    date?: string;
-    people?: string[];
-  }) => {
-    const next: ServiceLine = {
-      ...line,
-      ...(patch.supplierId !== undefined ? { supplierId: patch.supplierId } : {}),
-      ...(patch.date !== undefined ? { date: patch.date } : {}),
-      pax: null,
-      seatNames: patch.people ?? people,
-      details: { ...d, ...(patch.details ?? {}) },
-    };
-    const t = transportTotals(next);
-    onChange({ ...next, cost: t.cost, sell: t.sell, title: t.title });
-  };
-  const setD = (k: string, v: string) => update({ details: { [k]: v } });
+  const title = (line.details["program"] ?? "").trim();
+  const hasPrices = program.options.some((o) => Object.keys(o.prices).length > 0);
+  const typedOk = title.length >= 2 && hasPrices;
+  const [editing, setEditing] = useState(!typedOk);
+  const update = (p: Partial<ServiceLine>) =>
+    onChange(syncExternal({ ...line, extProgram: f, ...p }));
   const companies = useQuery(
     serviceSuppliersQuery({
       kind: line.kind as "umrah" | "hajj",
@@ -691,20 +770,7 @@ export function PilgrimageExternal({
       to: "",
     }),
   );
-  const t = transportTotals(line);
-  const field = (k: string, label: string, ph = "", ltr = false) => (
-    <label>
-      <Label>{label}</Label>
-      <Input
-        aria-label={label}
-        dir={ltr ? "ltr" : undefined}
-        placeholder={ph}
-        maxLength={120}
-        value={d[k] ?? ""}
-        onChange={(e) => setD(k, e.target.value)}
-      />
-    </label>
-  );
+  const company = companies.data?.find((c) => c.party_id === line.supplierId) ?? null;
 
   return (
     <div className="space-y-5">
@@ -780,148 +846,89 @@ export function PilgrimageExternal({
 
       {line.supplierId && (
         <>
-          <Step n={2} title="البرنامج" done={Boolean(d["program"]?.trim() && line.date)}>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="col-span-2">
-                {field("program", "اسم البرنامج", "عمرة 15 يوم — اقتصادي")}
-              </div>
-              <label>
-                <Label>تاريخ السفر</Label>
-                <Input
-                  type="date"
-                  dir="ltr"
-                  aria-label="تاريخ السفر"
-                  min={todayIso()}
-                  value={line.date}
-                  onChange={(e) => update({ date: e.target.value })}
+          <Step
+            n={2}
+            title={editing ? "اكتب البرنامج زي ما الشركة قالت" : "البرنامج"}
+            done={!editing && typedOk}
+          >
+            {editing ? (
+              <div className="space-y-4 rounded-xl border bg-muted/20 p-3">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <label className="col-span-2">
+                    <Label>اسم البرنامج</Label>
+                    <Input
+                      aria-label="اسم البرنامج"
+                      maxLength={120}
+                      placeholder={`${word} 15 يوم — اقتصادي`}
+                      value={line.details["program"] ?? ""}
+                      onChange={(e) =>
+                        update({ details: { ...line.details, program: e.target.value } })
+                      }
+                    />
+                  </label>
+                  <label className="col-span-2 sm:col-span-1">
+                    <Label>تاريخ السفر</Label>
+                    <Input
+                      type="date"
+                      dir="ltr"
+                      aria-label="تاريخ السفر"
+                      min={todayIso()}
+                      value={line.date}
+                      onChange={(e) => update({ date: e.target.value })}
+                    />
+                  </label>
+                </div>
+                <ProgramEditor
+                  f={f}
+                  costWord="سعر الشركة"
+                  onChange={(nf) => update({ extProgram: nf })}
                 />
-              </label>
-              {field("days", "عدد الأيام", "15", true)}
-              <div className="col-span-2 grid grid-cols-[minmax(0,1fr)_5rem] gap-2">
-                {field("makkah_hotel", "فندق مكة", "منازل العين")}
-                {field("makkah_nights", "ليالي", "11", true)}
-              </div>
-              <div className="col-span-2 grid grid-cols-[minmax(0,1fr)_5rem] gap-2">
-                {field("madinah_hotel", "فندق المدينة", "وادي السفراء")}
-                {field("madinah_nights", "ليالي", "3", true)}
-              </div>
-              <div className="col-span-2">
-                {field(
-                  "route",
-                  "خط السير والطيران",
-                  "القاهرة ← جدة ← المدينة ← القاهرة — مصر للطيران",
-                )}
-              </div>
-              <div className="col-span-2">
-                {field("includes", "بيشمل", "طيران، إقامة، نقل، مزارات، تأشيرة")}
-              </div>
-            </div>
-          </Step>
-
-          <Step n={3} title="الغرفة والأسعار (للفرد)" done={t.ready}>
-            <div className="mb-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="نوع الغرفة">
-              {(["ثنائي", "ثلاثي", "رباعي", "خماسي"] as const).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  role="radio"
-                  aria-checked={d["room"] === r}
-                  onClick={() => setD("room", r)}
-                  className={cn(
-                    "rounded-full border px-3 py-1 text-sm transition-colors",
-                    d["room"] === r
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "hover:bg-muted",
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {!typedOk && (
+                    <span className="text-xs text-muted-foreground">
+                      اكتب اسم البرنامج وسعر غرفة واحدة على الأقل
+                    </span>
                   )}
-                >
-                  {r}
-                </button>
-              ))}
-            </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-              <div>
-                <Label>عدد الأفراد</Label>
-                <div className="flex h-9 items-center gap-1">
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="outline"
-                    className="size-9"
-                    aria-label="فرد أقل"
-                    disabled={people.length <= 1}
-                    onClick={() => update({ people: fitNames(people, people.length - 1, pax) })}
-                  >
-                    <Minus className="size-4" />
-                  </Button>
-                  <span className="w-8 text-center font-semibold tabular-nums">
-                    {people.length}
-                  </span>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="outline"
-                    className="size-9"
-                    aria-label="فرد زيادة"
-                    disabled={people.length >= 99}
-                    onClick={() => update({ people: fitNames(people, people.length + 1, pax) })}
-                  >
-                    <Plus className="size-4" />
+                  <Button type="button" disabled={!typedOk} onClick={() => setEditing(false)}>
+                    <Check className="size-4" /> اعرض البرنامج
                   </Button>
                 </div>
               </div>
-              <Money
-                label="سعر الفرد"
-                hint="سعر الشركة"
-                value={d["seat_price"] ?? ""}
-                onChange={(v) => setD("seat_price", v)}
+            ) : (
+              <ProgramCard
+                info={{
+                  kind: line.kind,
+                  title,
+                  date: line.date || null,
+                  currency: line.currency,
+                  program,
+                  supplierName: company?.name ?? "",
+                  supplierPhone: company?.phone ?? null,
+                }}
+                onPick={() => setEditing(true)}
+                action={{ label: "عدّل البرنامج", outline: true, icon: true }}
               />
-              <Money
-                label="الفرد المتفق عليه"
-                hint="فاضي = سعر الشركة"
-                value={d["seat_cost"] ?? ""}
-                placeholder={d["seat_price"] ?? ""}
-                onChange={(v) => setD("seat_cost", v)}
-              />
-              <Money
-                label="سعر البيع للفرد"
-                hint="للعميل"
-                value={d["seat_sell"] ?? ""}
-                onChange={(v) => setD("seat_sell", v)}
-              />
-              <div className="col-span-2 rounded-lg bg-muted/60 px-3 py-2 sm:col-span-1">
-                <p className="text-xs text-muted-foreground">{people.length} أفراد</p>
-                <p className="text-xs tabular-nums">
-                  تكلفة {t.costN !== null ? formatMoney(t.costN, line.currency) : "—"}
-                </p>
-                <p className="font-semibold tabular-nums">
-                  بيع {t.sellN !== null ? formatMoney(t.sellN, line.currency) : "—"}
-                </p>
-                {t.costN !== null && t.sellN !== null && (
-                  <p
-                    className={cn(
-                      "text-xs tabular-nums",
-                      t.sellN - t.costN >= 0 ? "text-good" : "text-bad",
-                    )}
-                  >
-                    ربح {formatMoney(t.sellN - t.costN, line.currency)}
-                  </p>
-                )}
-              </div>
-            </div>
+            )}
           </Step>
 
-          <Step
-            n={4}
-            title="الأسماء (زي الباسبور)"
-            done={people.every((n) => n.trim().length >= 2)}
-          >
-            <Names
-              names={people}
+          {!editing && (
+            <PickSteps
+              n0={3}
+              prog={program}
+              currency={line.currency}
+              pick={pick}
+              names={names}
               pax={pax}
               listId={`pil-names-${line.key}`}
-              onChange={(n) => update({ people: n })}
+              agreed={line.details["agreed_sell"] ?? ""}
+              cost={pickPersons(pick) > 0 ? typedNum(line.cost) : null}
+              onPick={(pk) =>
+                update({ programPick: pk, seatNames: fitNames(names, pickPersons(pk), pax) })
+              }
+              onNames={(n) => update({ seatNames: n })}
+              onAgreed={(v) => update({ details: { ...line.details, agreed_sell: v } })}
             />
-          </Step>
+          )}
         </>
       )}
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">

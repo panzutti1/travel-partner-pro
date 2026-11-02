@@ -13,6 +13,7 @@ import { NB_LABEL, type NbKind, type Pax, type ServiceLine } from "./model";
 import { LineCard, PaxChips, Toggle } from "./shared";
 import { TransportBooking } from "./TransportBooking";
 import { FlightBooking } from "./FlightBooking";
+import { VisaBooking } from "./VisaBooking";
 
 export const emptyService = (
   key: number,
@@ -61,6 +62,7 @@ export function ServiceLineCard({
   const label = NB_LABEL[line.kind as NbKind] ?? "خدمة";
   const transport = line.kind === "transport" && view === "manual";
   const flight = line.kind === "flight" && view === "manual";
+  const visa = line.kind === "visa" && view === "manual";
 
   return (
     <LineCard
@@ -85,14 +87,22 @@ export function ServiceLineCard({
               cost: "",
               sell: "",
               // outside transport/flight: one seat/ticket per passenger to start with
-              ...(v === "manual" && (line.kind === "transport" || line.kind === "flight")
+              ...(v === "manual" &&
+              (line.kind === "transport" || line.kind === "flight" || line.kind === "visa")
                 ? {
                     pax: null,
                     seatNames: pax.map((p) => p.name),
                     details:
                       line.kind === "flight"
                         ? { trip: "one_way", class: "سياحية" }
-                        : { trip: "one_way" },
+                        : line.kind === "visa"
+                          ? {
+                              visa_type: "سياحية",
+                              entries: "سفرة واحدة",
+                              processing: "عادي",
+                              papers: "صورة الباسبور|صورة شخصية خلفية بيضاء",
+                            }
+                          : { trip: "one_way" },
                   }
                 : { pax: null, seatNames: undefined, details: {} }),
             })
@@ -104,6 +114,8 @@ export function ServiceLineCard({
         <TransportBooking line={line} pax={pax} onChange={onChange} />
       ) : flight ? (
         <FlightBooking line={line} pax={pax} onChange={onChange} />
+      ) : visa ? (
+        <VisaBooking line={line} pax={pax} onChange={onChange} />
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-4">

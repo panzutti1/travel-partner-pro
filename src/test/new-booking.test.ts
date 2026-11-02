@@ -294,3 +294,47 @@ describe("new booking: outside flight", () => {
     expect(firstProblem(customer, pax, [fill(l)])).toBeNull();
   });
 });
+
+describe("new booking: outside visa", () => {
+  it("title from country, type and count; asks for country, company, type and names", () => {
+    const l: ServiceLine = {
+      key: 11,
+      type: "service",
+      kind: "visa",
+      source: "manual",
+      offerId: "",
+      supplierId: "v1",
+      title: "",
+      date: "2026-11-20",
+      currency: "EGP",
+      cost: "",
+      sell: "",
+      details: {
+        country: "السعودية",
+        visa_type: "عمرة",
+        entries: "سفرة واحدة",
+        seat_price: "4100",
+        seat_sell: "4800",
+      },
+      pax: null,
+      seatNames: ["SARA HASSAN", "KARIM HASSAN", "LAILA KARIM"],
+      offer: null,
+    };
+    expect(transportTotals(l)).toMatchObject({
+      costN: 12300,
+      sellN: 14400,
+      title: "تأشيرة السعودية · عمرة · سفرة واحدة · 3 تأشيرات",
+    });
+    const customer = { mode: "existing", id: "c1", name: "سارة", phone: "01001112233" } as const;
+    const pax = [newPax({ name: "سارة", phone: "01001112233" })];
+    const fill = (x: ServiceLine) => ({ ...x, ...transportTotals(x) });
+    expect(
+      firstProblem(customer, pax, [fill({ ...l, details: { ...l.details, country: "" } })]),
+    ).toBe("اكتب دولة التأشيرة");
+    expect(firstProblem(customer, pax, [fill({ ...l, supplierId: "" })])).toBe(
+      "اختار شركة التأشيرات",
+    );
+    expect(firstProblem(customer, pax, [fill({ ...l, seatNames: ["X"] })])).toMatch(/متقدم/);
+    expect(firstProblem(customer, pax, [fill(l)])).toBeNull();
+  });
+});

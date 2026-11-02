@@ -180,14 +180,28 @@ export function transportTotals(l: ServiceLine) {
   const round = d["trip"] === "round";
   const route = [d["from"], d["to"]].filter((x) => x && x.trim()).join(" ← ");
   const flight = l.kind === "flight";
-  const title = [
-    `${flight ? "طيران" : "نقل"} ${route}`.trim(),
-    round ? "ذهاب وعودة" : "ذهاب",
-    seats > 0 ? (flight ? `${seats} ${seats === 1 ? "تذكرة" : "تذاكر"}` : `${seats} كرسي`) : "",
-    flight ? (d["airline"] ?? "").trim() : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const title =
+    l.kind === "visa"
+      ? [
+          `تأشيرة ${(d["country"] ?? "").trim()}`.trim(),
+          (d["visa_type"] ?? "").trim(),
+          (d["entries"] ?? "").trim(),
+          seats > 0 ? `${seats} ${seats === 1 ? "تأشيرة" : "تأشيرات"}` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : [
+          `${flight ? "طيران" : "نقل"} ${route}`.trim(),
+          round ? "ذهاب وعودة" : "ذهاب",
+          seats > 0
+            ? flight
+              ? `${seats} ${seats === 1 ? "تذكرة" : "تذاكر"}`
+              : `${seats} كرسي`
+            : "",
+          flight ? (d["airline"] ?? "").trim() : "",
+        ]
+          .filter(Boolean)
+          .join(" · ");
   return {
     cost: costN === null ? "" : String(costN),
     sell: sellN === null ? "" : String(sellN),
@@ -285,6 +299,17 @@ export function firstProblem(
       if (l.pax && l.pax.length === 0) return `اختار المسافرين في ${t}`;
       if (l.source === "offer" && !l.offerId) return `اختار عرض ${t} أو «خارجي»`;
       if (l.pax && new Set(l.pax).size !== l.pax.length) return `نفس المسافر مكرر في ${t}`;
+      if (l.source === "manual" && l.kind === "visa" && l.seatNames) {
+        const d = l.details;
+        if (!d["country"]?.trim()) return "اكتب دولة التأشيرة";
+        if (!l.supplierId) return "اختار شركة التأشيرات";
+        if (!d["visa_type"]?.trim()) return "اختار نوع التأشيرة";
+        if (num(d["seat_cost"] ?? "") === null && num(d["seat_price"] ?? "") === null)
+          return "اكتب سعر التأشيرة";
+        if (num(d["seat_sell"] ?? "") === null) return "اكتب سعر بيع التأشيرة";
+        if (l.seatNames.length === 0) return "اختار عدد التأشيرات";
+        if (l.seatNames.some((n) => n.trim().length < 2)) return "اكتب اسم كل متقدم زي الباسبور";
+      }
       if (l.source === "manual" && (l.kind === "transport" || l.kind === "flight")) {
         const d = l.details;
         const fl = l.kind === "flight";

@@ -63,6 +63,22 @@ export function DocumentDialog({
   const [scale, setScale] = useState(1);
   const [busy, setBusy] = useState<"" | "wa" | "pdf" | "print">("");
   const [height, setHeight] = useState(1123);
+  // prices on the voucher: on by default; remembered per browser (off when it goes to a hotel)
+  const [prices, setPrices] = useState(() => {
+    try {
+      return localStorage.getItem("vx.voucher.prices") !== "off";
+    } catch {
+      return true;
+    }
+  });
+  const togglePrices = (v: boolean) => {
+    setPrices(v);
+    try {
+      localStorage.setItem("vx.voucher.prices", v ? "on" : "off");
+    } catch {
+      /* private mode: keep it for this dialog only */
+    }
+  };
 
   // the dialog mounts in a portal after the first render, so measure once the nodes exist
   useLayoutEffect(() => {
@@ -152,7 +168,18 @@ export function DocumentDialog({
               )}
             </DialogDescription>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {doc.kind === "voucher" && (
+              <label className="me-1 inline-flex cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-[var(--primary)]"
+                  checked={prices}
+                  onChange={(e) => togglePrices(e.target.checked)}
+                />
+                الأسعار
+              </label>
+            )}
             <Button
               onClick={() => run("wa")}
               disabled={!!busy}
@@ -199,7 +226,7 @@ export function DocumentDialog({
             >
               <div ref={setSheet}>
                 {doc.kind === "voucher" ? (
-                  <TripVoucherSheet list={trip} company={company} />
+                  <TripVoucherSheet list={trip} company={company} prices={prices} />
                 ) : whole ? (
                   <GroupInvoiceSheet
                     list={group}

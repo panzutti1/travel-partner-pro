@@ -25,6 +25,7 @@ import {
 } from "@/features/documents/model";
 import { SAMPLE_BOOKING as b } from "@/features/documents/sample";
 import { DocSheet, inkOn, shortDate } from "@/features/documents/Sheets";
+import { TripVoucherSheet } from "@/features/documents/TripVoucher";
 import { DEFAULT_COMPANY, type Company } from "@/features/company/api";
 import type { BookingDetail } from "@/features/hotel-bookings/api";
 
@@ -143,7 +144,7 @@ const wrap = (ui: React.ReactNode) =>
   render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 
 describe("document sheets", () => {
-  it("voucher: company letterhead, confirmation number, rooms and receivers, no prices", () => {
+  it("voucher: company letterhead, confirmation number, rooms, receivers and prices", () => {
     wrap(<DocSheet kind="voucher" b={b} company={company} />);
     expect(screen.getByText("النيل للسياحة")).toBeInTheDocument();
     expect(screen.getByText("HC-77")).toBeInTheDocument();
@@ -151,8 +152,14 @@ describe("document sheets", () => {
     expect(screen.getAllByText("منى علي").length).toBeGreaterThan(0);
     expect(screen.getByText("الدخول من 2 ظهرًا")).toBeInTheDocument();
     expect(screen.getByText(/بطاقة ضريبية 123-456/)).toBeInTheDocument();
-    expect(screen.queryByText(/27,400/)).toBeNull();
+    expect(screen.getAllByText("41,100.00 EGP").length).toBeGreaterThan(0);
+    expect(screen.getByText("21,100.00 EGP")).toBeInTheDocument();
     expect(document.querySelector("img")?.getAttribute("src")).toBe("https://cdn/company/logo.png");
+  });
+  it("voucher without prices (for the hotel / supplier)", () => {
+    wrap(<TripVoucherSheet list={[b]} company={company} prices={false} />);
+    expect(screen.queryByText(/41,100/)).toBeNull();
+    expect(screen.getByText("HC-77")).toBeInTheDocument();
   });
   it("invoice: lines, paid, remaining in words and the bank account", () => {
     wrap(<DocSheet kind="invoice" b={b} company={company} />);

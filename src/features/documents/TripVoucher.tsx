@@ -6,6 +6,7 @@ import { BedDouble, Bus, Landmark, MoonStar, Plane, Stamp, Ticket } from "lucide
 import { logoUrl, type Company } from "@/features/company/api";
 import type { BookingDetail } from "@/features/hotel-bookings/api";
 import { SERVICE_KINDS } from "@/features/hotel-bookings/model";
+import { formatMoney } from "@/features/operations/model";
 import { mealText, receivers, serviceDetails, roomKids } from "./model";
 
 const INK = "#18231F";
@@ -92,7 +93,17 @@ function Qr({ text, size, color }: { text: string; size: number; color: string }
   );
 }
 
-function Ticketed({ b, brand, last }: { b: BookingDetail; brand: string; last: boolean }) {
+function Ticketed({
+  b,
+  brand,
+  last,
+  prices,
+}: {
+  b: BookingDetail;
+  brand: string;
+  last: boolean;
+  prices: boolean;
+}) {
   const k = kindOf(b);
   const Icon = ICON[k as keyof typeof ICON] ?? Ticket;
   const ok = isConfirmed(b);
@@ -123,8 +134,15 @@ function Ticketed({ b, brand, last }: { b: BookingDetail; brand: string; last: b
           >
             <Icon className="size-4" /> {kindLabel(k)}
           </div>
-          <div className="mt-0.5 text-[19px] font-bold leading-snug" dir="auto">
-            {b.kind === "service" ? b.service?.title : b.hotel.name}
+          <div className="mt-0.5 flex items-baseline justify-between gap-3">
+            <div className="min-w-0 text-[19px] font-bold leading-snug" dir="auto">
+              {b.kind === "service" ? b.service?.title : b.hotel.name}
+            </div>
+            {prices && (
+              <div className="shrink-0 text-[15px] font-bold tabular-nums" dir="ltr">
+                {formatMoney(b.due, b.currency)}
+              </div>
+            )}
           </div>
           {b.kind === "service" ? (
             <div className="mt-2 grid grid-cols-2 gap-x-5 gap-y-1 text-[13px]">
@@ -225,12 +243,32 @@ function Ticketed({ b, brand, last }: { b: BookingDetail; brand: string; last: b
   );
 }
 
+/** Total, paid and remaining per currency (currencies are never added together). */
+export function voucherMoney(list: readonly BookingDetail[]) {
+  const by: Record<string, { total: number; paid: number; remaining: number }> = {};
+  for (const b of list) {
+    const t = (by[b.currency] ??= { total: 0, paid: 0, remaining: 0 });
+    t.total += b.due;
+    t.paid += b.paid;
+    t.remaining += b.outstanding;
+  }
+  return Object.entries(by).map(([currency, t]) => ({
+    currency,
+    total: Math.round(t.total * 100) / 100,
+    paid: Math.round(t.paid * 100) / 100,
+    remaining: Math.round(t.remaining * 100) / 100,
+  }));
+}
+
 export function TripVoucherSheet({
   list,
   company,
+  prices = true,
 }: {
   list: readonly BookingDetail[];
   company: Company;
+  /** price of each service and the trip's total (off when the voucher goes to a hotel / supplier) */
+  prices?: boolean;
 }) {
   const brand = company.brand_color || "#1F4A33";
   const trip = [...list].sort(
@@ -317,9 +355,64 @@ export function TripVoucherSheet({
       {/* the route */}
       <div className="mx-12 mt-7 space-y-4">
         {trip.map((b, i) => (
-          <Ticketed key={b.reservation_id} b={b} brand={brand} last={i === trip.length - 1} />
+          <Ticketed
+            key={b.reservation_id}
+            b={b}
+            brand={brand}
+            last={i === trip.length - 1}
+            prices={prices}
+          />
         ))}
       </div>
+
+      {/* the price of the trip */}
+      {prices && (
+        <div
+          className="mx-12 mt-6 overflow-hidden rounded-[14px] border"
+          style={{ borderColor: `${brand}33` }}
+        >
+          {voucherMoney(trip).map((m) => (
+            <div
+              key={m.currency}
+              className="flex items-center justify-between gap-6 px-5 py-3 [&+&]:border-t"
+              style={{ borderColor: `${brand}22` }}
+            >
+              <div>
+                <div className="text-[12px] text-[#5E6B65]">
+                  إجمالي الرحلة{trip.length > 1 ? ` (${trip.length} خدمات)` : ""}
+                </div>
+                <div
+                  className="text-[24px] font-extrabold tabular-nums"
+                  dir="ltr"
+                  style={{ color: brand }}
+                >
+                  {formatMoney(m.total, m.currency)}
+                </div>
+              </div>
+              <div className="flex gap-6 text-[13px]">
+                <div>
+                  <div className="text-[#5E6B65]">المدفوع</div>
+                  <b className="tabular-nums" dir="ltr">
+                    {formatMoney(m.paid, m.currency)}
+                  </b>
+                </div>
+                <div>
+                  <div className="text-[#5E6B65]">
+                    {m.remaining < 0 ? "زيادة للعميل" : "المتبقي"}
+                  </div>
+                  <b
+                    className="tabular-nums"
+                    dir="ltr"
+                    style={{ color: m.remaining > 0 ? AMBER : undefined }}
+                  >
+                    {formatMoney(Math.abs(m.remaining), m.currency)}
+                  </b>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* travellers */}
       {people.length > 0 && (

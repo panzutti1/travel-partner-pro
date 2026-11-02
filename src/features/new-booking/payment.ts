@@ -75,8 +75,11 @@ export function linePays(
       terms,
       arrival: bad ? 0 : arrival,
       hotel: bad ? 0 : hotel,
+      // no terms: any confirmed payment is enough to send (the server's rule)
       beforeSend:
-        total.amount === null ? 0 : dueBeforeSend(terms, total.amount, arrival || 0, hotel || 0),
+        total.amount === null || !terms
+          ? 0
+          : dueBeforeSend(terms, total.amount, arrival || 0, hotel || 0),
       problem: bad ? "اكتب المبلغ أرقام بس" : planProblem(terms, total.amount, arrival, hotel),
     };
   });
@@ -98,6 +101,8 @@ export function paySummary(
   const transfer = Math.max(0, num(pay.transfer.amount) || 0);
   const cash = Math.max(0, num(pay.cash.amount) || 0);
   const now = r2(balance + transfer + cash);
+  /** a line with no payment terms waits for any payment before it is sent */
+  const needsAny = mine.some((r) => !r.terms && (r.total ?? 0) > 0);
   return {
     total,
     hotel,
@@ -111,6 +116,7 @@ export function paySummary(
     now,
     /** still short of the minimum before sending (the booking waits) */
     short: r2(Math.max(0, beforeSend - now)),
+    needsAny,
   };
 }
 

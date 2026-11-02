@@ -124,4 +124,11 @@ describe("«الدفع» in new booking", () => {
       /أكبر من المطلوب/,
     );
   });
+
+  it("no terms: nothing fixed before sending, but any payment is needed", () => {
+    const none: TermsLookup = { hotels: {}, parties: {}, cashboxes: [] };
+    const rows = linePays([line], pax, emptyPay(), none);
+    expect(rows[0]).toMatchObject({ beforeSend: 0, terms: null });
+    expect(paySummary(rows, emptyPay(), "EGP", 0)).toMatchObject({ needsAny: true, now: 0 });
+  });
 });

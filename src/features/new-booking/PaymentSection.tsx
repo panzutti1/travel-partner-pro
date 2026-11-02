@@ -101,7 +101,7 @@ function LineParts({
         </span>
       </div>
       <p className="text-xs text-muted-foreground">
-        {t ? termsText(t) || "مفيش شروط خاصة" : "أي دفعة لينا تكفي قبل الإرسال"}
+        {t ? termsText(t) || "مفيش شروط خاصة" : "مفيش شروط دفع — أي دفعة تكفي عشان يتبعت"}
       </p>
       {(arrivalOk || hotelOk) && total !== null && (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -152,10 +152,37 @@ function LineParts({
   );
 }
 
+/** «الدفع بعدين» (default) or «العميل هيدفع دلوقتي». */
+function ModeSwitch({ now, onNow }: { now: boolean; onNow: (v: boolean) => void }) {
+  const opt = (v: boolean, title: string, hint: string) => (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={now === v}
+      onClick={() => onNow(v)}
+      className={cn(
+        "rounded-lg border px-3 py-2 text-start transition-colors",
+        now === v ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted",
+      )}
+    >
+      <span className="block text-sm font-medium">{title}</span>
+      <span className="block text-xs text-muted-foreground">{hint}</span>
+    </button>
+  );
+  return (
+    <div role="radiogroup" aria-label="الدفع" className="grid gap-2 sm:grid-cols-2">
+      {opt(false, "حجز مبدئي — الدفع بعدين", "تحدد الدفع من ملف الحجز قبل ما يتبعت")}
+      {opt(true, "العميل هيدفع دلوقتي", "رصيد، تحويل، كاش، أو جزء عند الوصول / في الفندق")}
+    </div>
+  );
+}
+
 export function PaymentSection({
   lines,
   pay,
   onPay,
+  now: payNow,
+  onNow,
   state,
   currency,
   customerName,
@@ -163,6 +190,8 @@ export function PaymentSection({
   lines: readonly Line[];
   pay: PayState;
   onPay: (p: PayState) => void;
+  now: boolean;
+  onNow: (v: boolean) => void;
   state: ReturnType<typeof usePayment>;
   currency: string;
   customerName: string;
@@ -193,168 +222,199 @@ export function PaymentSection({
       </header>
 
       <div className="space-y-4 p-4">
-        <ul className="divide-y rounded-lg border">
-          {lines.map((l, i) => (
-            <LineParts key={l.key} line={l} row={state.rows[i]!} pay={pay} onPay={onPay} />
-          ))}
-        </ul>
-
-        <div className="space-y-3">
-          <p className="text-sm font-semibold">العميل هيدفع دلوقتي</p>
-
-          {state.available > 0 && (
-            <div className="grid items-end gap-2 rounded-lg border border-good/40 bg-good/5 p-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
-              <p className="flex items-center gap-2 text-sm">
-                <PiggyBank className="size-4 text-good" />
-                رصيد {customerName || "العميل"}:{" "}
-                <b className="tabular-nums">{formatMoney(state.available, currency)}</b>
-              </p>
-              <Amount
-                label="خصم من الرصيد"
-                value={pay.balance}
-                max={state.available}
-                onChange={(v) => onPay({ ...pay, balance: v })}
-              />
-              <button
-                type="button"
-                className="h-9 rounded-md border px-3 text-sm hover:bg-muted"
-                onClick={() =>
-                  onPay({
-                    ...pay,
-                    balance: String(
-                      Math.min(state.available, Math.max(0, s.toUs - s.transfer - s.cash)),
-                    ),
-                  })
-                }
-              >
-                استخدم الرصيد
-              </button>
-            </div>
-          )}
-
-          <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-4">
-            <p className="flex items-center gap-2 text-sm font-medium sm:col-span-4">
-              <Landmark className="size-4 text-primary" /> تحويل بنكي / محفظة
+        <ModeSwitch now={payNow} onNow={onNow} />
+        {!payNow ? (
+          <div className="space-y-2">
+            <ul className="divide-y rounded-lg border text-sm">
+              {lines.map((l, i) => {
+                const r = state.rows[i]!;
+                return (
+                  <li
+                    key={l.key}
+                    className="flex flex-wrap items-baseline justify-between gap-x-3 px-3 py-2"
+                  >
+                    <span className="font-medium">{lineTitle(l)}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {r.terms ? termsText(r.terms) || "مفيش شروط خاصة" : "أي دفعة تكفي عشان يتبعت"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="text-xs text-muted-foreground">
+              الحجز هيتسجل في «حجز مبدئي». تقدر تبعت للعميل فاوتشر مبدئي وعرض السعر، وبعدين من ملف
+              الحجز تسجل الدفع وتخصم من رصيده وتحدد اللي يتدفع عند الوصول أو في الفندق — ولما الدفع
+              يكمل الحجز يتبعت للمورد.
             </p>
-            <Amount
-              label="مبلغ التحويل"
-              value={pay.transfer.amount}
-              onChange={(v) => setT({ amount: v })}
-            />
-            <label className="block min-w-0">
-              <Label>اتحول على</Label>
-              <NativeSelect
-                aria-label="حساب التحويل"
-                className="h-9"
-                value={pay.transfer.account}
-                onChange={(e) => setT({ account: e.target.value })}
-              >
-                <option value="">اختار الحساب</option>
-                {banks.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                    {a.account_number ? ` ${a.account_number}` : ""}
-                  </option>
-                ))}
-              </NativeSelect>
-            </label>
-            <label className="block min-w-0">
-              <Label>الطريقة</Label>
-              <NativeSelect
-                aria-label="طريقة التحويل"
-                className="h-9"
-                value={pay.transfer.method}
-                onChange={(e) => setT({ method: e.target.value })}
-              >
-                <option value="">اختار</option>
-                {transferMethods.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name_ar}
-                  </option>
-                ))}
-              </NativeSelect>
-            </label>
-            <label className="block min-w-0">
-              <Label>رقم التحويل</Label>
-              <Input
-                aria-label="رقم التحويل"
-                dir="ltr"
-                maxLength={80}
-                className="h-9"
-                value={pay.transfer.ref}
-                onChange={(e) => setT({ ref: e.target.value })}
-              />
-            </label>
           </div>
-
-          <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-4">
-            <p className="flex items-center gap-2 text-sm font-medium sm:col-span-4">
-              <Wallet className="size-4 text-primary" /> كاش في خزنتنا
-            </p>
-            <Amount
-              label="مبلغ الكاش"
-              value={pay.cash.amount}
-              onChange={(v) => setC({ amount: v })}
-            />
-            <label className="block min-w-0">
-              <Label>الخزنة</Label>
-              <NativeSelect
-                aria-label="خزنة الكاش"
-                className="h-9"
-                value={pay.cash.account}
-                onChange={(e) => setC({ account: e.target.value })}
-              >
-                <option value="">اختار الخزنة</option>
-                {boxes.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </NativeSelect>
-            </label>
-            <label className="block min-w-0 sm:col-span-2">
-              <Label>اسم اللي استلم</Label>
-              <Input
-                aria-label="مستلم الكاش"
-                maxLength={120}
-                className="h-9"
-                value={pay.cash.receiver}
-                onChange={(e) => setC({ receiver: e.target.value })}
-              />
-            </label>
-          </div>
-        </div>
-
-        <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-          {[
-            ["دلوقتي", s.now, "text-primary"],
-            // paying more now lowers what is left for arrival
-            ["عند الوصول", Math.max(0, s.arrival - Math.max(0, s.now - s.toUs)), ""],
-            ["في الفندق / المورد", s.hotel, ""],
-            ["باقي لينا بعدين", Math.max(0, Math.round((s.toUs - s.now) * 100) / 100), ""],
-          ].map(([k, v, c]) => (
-            <div key={k as string} className="rounded-lg bg-muted/60 px-3 py-2">
-              <dt className="text-xs text-muted-foreground">{k}</dt>
-              <dd className={cn("font-semibold tabular-nums", c as string)}>
-                {formatMoney(v as number, currency)}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        {s.short > 0 ? (
-          <p className="flex items-start gap-1.5 rounded-md bg-warn/10 px-3 py-2 text-xs">
-            <Building2 className="mt-0.5 size-3.5 shrink-0" />
-            ناقص {formatMoney(s.short, currency)} عشان الحجز يتبعت. تقدر تحجز دلوقتي والحجز هيستنى
-            في «انتظار التأكيد» لحد ما المقدم يكمل ويتأكد.
-          </p>
         ) : (
-          s.now > 0 && (
-            <p className="text-xs text-good">
-              {s.transfer > 0
-                ? "المقدم كامل — بعد ما الحسابات تأكد التحويل الحجز يقدر يتبعت."
-                : "المقدم كامل — الحجز يقدر يتبعت."}
-            </p>
-          )
+          <>
+            <ul className="divide-y rounded-lg border">
+              {lines.map((l, i) => (
+                <LineParts key={l.key} line={l} row={state.rows[i]!} pay={pay} onPay={onPay} />
+              ))}
+            </ul>
+
+            <div className="space-y-3">
+              <p className="text-sm font-semibold">العميل هيدفع دلوقتي</p>
+
+              {state.available > 0 && (
+                <div className="grid items-end gap-2 rounded-lg border border-good/40 bg-good/5 p-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
+                  <p className="flex items-center gap-2 text-sm">
+                    <PiggyBank className="size-4 text-good" />
+                    رصيد {customerName || "العميل"}:{" "}
+                    <b className="tabular-nums">{formatMoney(state.available, currency)}</b>
+                  </p>
+                  <Amount
+                    label="خصم من الرصيد"
+                    value={pay.balance}
+                    max={state.available}
+                    onChange={(v) => onPay({ ...pay, balance: v })}
+                  />
+                  <button
+                    type="button"
+                    className="h-9 rounded-md border px-3 text-sm hover:bg-muted"
+                    onClick={() =>
+                      onPay({
+                        ...pay,
+                        balance: String(
+                          Math.min(state.available, Math.max(0, s.toUs - s.transfer - s.cash)),
+                        ),
+                      })
+                    }
+                  >
+                    استخدم الرصيد
+                  </button>
+                </div>
+              )}
+
+              <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-4">
+                <p className="flex items-center gap-2 text-sm font-medium sm:col-span-4">
+                  <Landmark className="size-4 text-primary" /> تحويل بنكي / محفظة
+                </p>
+                <Amount
+                  label="مبلغ التحويل"
+                  value={pay.transfer.amount}
+                  onChange={(v) => setT({ amount: v })}
+                />
+                <label className="block min-w-0">
+                  <Label>اتحول على</Label>
+                  <NativeSelect
+                    aria-label="حساب التحويل"
+                    className="h-9"
+                    value={pay.transfer.account}
+                    onChange={(e) => setT({ account: e.target.value })}
+                  >
+                    <option value="">اختار الحساب</option>
+                    {banks.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                        {a.account_number ? ` ${a.account_number}` : ""}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </label>
+                <label className="block min-w-0">
+                  <Label>الطريقة</Label>
+                  <NativeSelect
+                    aria-label="طريقة التحويل"
+                    className="h-9"
+                    value={pay.transfer.method}
+                    onChange={(e) => setT({ method: e.target.value })}
+                  >
+                    <option value="">اختار</option>
+                    {transferMethods.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name_ar}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </label>
+                <label className="block min-w-0">
+                  <Label>رقم التحويل</Label>
+                  <Input
+                    aria-label="رقم التحويل"
+                    dir="ltr"
+                    maxLength={80}
+                    className="h-9"
+                    value={pay.transfer.ref}
+                    onChange={(e) => setT({ ref: e.target.value })}
+                  />
+                </label>
+              </div>
+
+              <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-4">
+                <p className="flex items-center gap-2 text-sm font-medium sm:col-span-4">
+                  <Wallet className="size-4 text-primary" /> كاش في خزنتنا
+                </p>
+                <Amount
+                  label="مبلغ الكاش"
+                  value={pay.cash.amount}
+                  onChange={(v) => setC({ amount: v })}
+                />
+                <label className="block min-w-0">
+                  <Label>الخزنة</Label>
+                  <NativeSelect
+                    aria-label="خزنة الكاش"
+                    className="h-9"
+                    value={pay.cash.account}
+                    onChange={(e) => setC({ account: e.target.value })}
+                  >
+                    <option value="">اختار الخزنة</option>
+                    {boxes.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </label>
+                <label className="block min-w-0 sm:col-span-2">
+                  <Label>اسم اللي استلم</Label>
+                  <Input
+                    aria-label="مستلم الكاش"
+                    maxLength={120}
+                    className="h-9"
+                    value={pay.cash.receiver}
+                    onChange={(e) => setC({ receiver: e.target.value })}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+              {[
+                ["دلوقتي", s.now, "text-primary"],
+                // paying more now lowers what is left for arrival
+                ["عند الوصول", Math.max(0, s.arrival - Math.max(0, s.now - s.toUs)), ""],
+                ["في الفندق / المورد", s.hotel, ""],
+                ["باقي لينا بعدين", Math.max(0, Math.round((s.toUs - s.now) * 100) / 100), ""],
+              ].map(([k, v, c]) => (
+                <div key={k as string} className="rounded-lg bg-muted/60 px-3 py-2">
+                  <dt className="text-xs text-muted-foreground">{k}</dt>
+                  <dd className={cn("font-semibold tabular-nums", c as string)}>
+                    {formatMoney(v as number, currency)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {s.short > 0 || (s.needsAny && s.now <= 0) ? (
+              <p className="flex items-start gap-1.5 rounded-md bg-warn/10 px-3 py-2 text-xs">
+                <Building2 className="mt-0.5 size-3.5 shrink-0" />
+                {s.short > 0
+                  ? `ناقص ${formatMoney(s.short, currency)} عشان الحجز يتبعت.`
+                  : "لسه مفيش دفعة عشان الحجز يتبعت."}{" "}
+                تقدر تحجز دلوقتي والحجز هيستنى في «حجز مبدئي» لحد ما الدفع يكمل ويتأكد.
+              </p>
+            ) : (
+              s.now > 0 && (
+                <p className="text-xs text-good">
+                  {s.transfer > 0
+                    ? "المقدم كامل — بعد ما الحسابات تأكد التحويل الحجز يقدر يتبعت."
+                    : "المقدم كامل — الحجز يقدر يتبعت."}
+                </p>
+              )
+            )}
+          </>
         )}
       </div>
     </section>

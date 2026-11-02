@@ -1,17 +1,25 @@
 // «خطة الدفع» in the booking file: the minimum before sending (confirmed or not), the part to
 // collect on arrival in our cashbox (with «تحصيل عند الوصول»), and the part paid at the hotel.
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Building2, CheckCircle2, Clock, Landmark, Wallet } from "lucide-react";
+import { Building2, CheckCircle2, Clock, Landmark, Pencil, PiggyBank, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormError } from "@/features/master-data/components";
 import { formatMoney } from "@/features/operations/model";
 import { newKey } from "@/features/finance/model";
-import { collectOnArrival, type PaymentPlan } from "./api";
+import {
+  balanceQuery,
+  collectOnArrival,
+  payKeys,
+  setPlan,
+  spendBalance,
+  type PaymentPlan,
+} from "./api";
+import { planProblem, termsLimits, termsText } from "./model";
 
 function Tile({
   icon,
@@ -39,6 +47,112 @@ function Tile({
   );
 }
 
+/** «غيّر طريقة الدفع»: before sending, how much is left for arrival and how much is paid at the hotel. */
+function PlanEditor({
+  id,
+  plan: p,
+  outstanding,
+  hotelWord,
+  onDone,
+  onClose,
+}: {
+  id: string;
+  plan: PaymentPlan;
+  outstanding: number;
+  hotelWord: string;
+  onDone: () => void;
+  onClose: () => void;
+}) {
+  const t = p.terms;
+  const l = termsLimits(t, p.total);
+  const [arrival, setArrival] = useState(p.arrival_amount ? String(p.arrival_amount) : "");
+  const [hotel, setHotel] = useState(p.hotel_amount ? String(p.hotel_amount) : "");
+  const [error, setError] = useState("");
+  const a = Number(arrival || 0);
+  const h = Number(hotel || 0);
+  const save = useMutation({
+    mutationFn: async () => {
+      if (!Number.isFinite(a) || !Number.isFinite(h)) throw new Error("اكتب المبالغ أرقام بس");
+      const bad = planProblem(t, p.total, a, h);
+      if (bad) throw new Error(bad);
+      if (Math.round((a + h) * 100) > Math.round(outstanding * 100))
+        throw new Error(`أكبر من المتبقي على العميل (${formatMoney(outstanding, p.currency)})`);
+      await setPlan(id, a, h);
+    },
+    onSuccess: () => {
+      toast.success("اتحفظت طريقة الدفع");
+      onDone();
+      onClose();
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : "تعذر الحفظ"),
+  });
+  if (!l) return null;
+  const restLater = Math.max(0, Math.min(l.later, outstanding) - (l.hotel ? h : 0));
+  return (
+    <form
+      className="space-y-3 border-t pt-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setError("");
+        save.mutate();
+      }}
+    >
+      <p className="text-xs text-muted-foreground">{termsText(t)}</p>
+      <div className="grid items-end gap-2 sm:grid-cols-3">
+        {l.arrival && (
+          <label className="block">
+            <span className="mb-1 block text-xs text-muted-foreground">
+              عند الوصول — {t?.arrival_account_name ?? "الخزنة"}
+            </span>
+            <Input
+              aria-label="المبلغ عند الوصول"
+              type="number"
+              dir="ltr"
+              min={0}
+              className="h-9 tabular-nums"
+              value={arrival}
+              onChange={(e) => setArrival(e.target.value)}
+            />
+            <button
+              type="button"
+              className="mt-1 text-xs text-primary hover:underline"
+              onClick={() => setArrival(String(Math.round(restLater * 100) / 100))}
+            >
+              الباقي كله عند الوصول ({formatMoney(restLater, p.currency)})
+            </button>
+          </label>
+        )}
+        {l.hotel && (
+          <label className="block">
+            <span className="mb-1 block text-xs text-muted-foreground">يدفعه في {hotelWord}</span>
+            <Input
+              aria-label={`المبلغ في ${hotelWord}`}
+              type="number"
+              dir="ltr"
+              min={0}
+              className="h-9 tabular-nums"
+              value={hotel}
+              onChange={(e) => setHotel(e.target.value)}
+            />
+            <span className="mt-1 block text-xs text-muted-foreground">
+              لحد {formatMoney(l.hotelMax, p.currency)} — بيتخصم من حق {hotelWord}
+            </span>
+          </label>
+        )}
+        <div className="flex gap-2 sm:self-start sm:pt-5">
+          <Button type="submit" disabled={save.isPending}>
+            حفظ
+          </Button>
+          <Button type="button" variant="ghost" onClick={onClose}>
+            إلغاء
+          </Button>
+        </div>
+      </div>
+      <FormError message={error} />
+    </form>
+  );
+}
+
 export function PlanBlock({
   id,
   plan: p,
@@ -58,6 +172,9 @@ export function PlanBlock({
 }) {
   const left = Math.max(0, Math.round((p.arrival_amount - p.arrival_collected) * 100) / 100);
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const canEdit =
+    p.editable && Boolean(p.terms && (p.terms.arrival_account_id || p.terms.hotel_pay !== "none"));
   const [amount, setAmount] = useState("");
   const [receiver, setReceiver] = useState("");
   const [key, setKey] = useState(newKey);
@@ -87,11 +204,22 @@ export function PlanBlock({
         <h3 className="flex items-center gap-2 font-semibold">
           <Landmark className="size-4" /> خطة الدفع
         </h3>
-        {p.arrival_amount > 0 && (
-          <Link to="/arrivals" className="text-xs text-primary hover:underline">
-            تحصيل الوصول ←
-          </Link>
-        )}
+        <span className="flex items-center gap-3">
+          {canEdit && !editing && (
+            <button
+              type="button"
+              className="flex items-center gap-1 text-xs text-primary hover:underline"
+              onClick={() => setEditing(true)}
+            >
+              <Pencil className="size-3" /> غيّر طريقة الدفع
+            </button>
+          )}
+          {p.arrival_amount > 0 && (
+            <Link to="/arrivals" className="text-xs text-primary hover:underline">
+              تحصيل الوصول ←
+            </Link>
+          )}
+        </span>
       </header>
       <div className="space-y-3 p-4">
         <div className="grid gap-2 sm:grid-cols-3">
@@ -165,6 +293,17 @@ export function PlanBlock({
           )}
         </div>
 
+        {editing && (
+          <PlanEditor
+            id={id}
+            plan={p}
+            outstanding={outstanding}
+            hotelWord={hotelWord}
+            onDone={onDone}
+            onClose={() => setEditing(false)}
+          />
+        )}
+
         {canCollect && p.arrival_amount > 0 && stage !== "cancelled" && outstanding > 0 && (
           <div className="border-t pt-3">
             {!open ? (
@@ -228,5 +367,80 @@ export function PlanBlock({
         )}
       </div>
     </section>
+  );
+}
+
+/** «رصيد العميل» in the booking file: money he paid before and didn't spend — use it on this booking. */
+export function BalanceUse({
+  id,
+  party,
+  name,
+  currency,
+  outstanding,
+  onDone,
+}: {
+  id: string;
+  party: string;
+  name: string;
+  currency: string;
+  outstanding: number;
+  onDone: () => void;
+}) {
+  const qc = useQueryClient();
+  const bal = useQuery(balanceQuery(party));
+  const available = bal.data?.[currency] ?? 0;
+  const max = Math.round(Math.min(available, outstanding) * 100) / 100;
+  const [amount, setAmount] = useState("");
+  const [error, setError] = useState("");
+  const use = useMutation({
+    mutationFn: async () => {
+      const v = Number(amount || max);
+      if (!(v > 0)) throw new Error("اكتب المبلغ");
+      if (v > max) throw new Error(`أقصى مبلغ ${formatMoney(max, currency)}`);
+      return spendBalance(id, v);
+    },
+    onSuccess: (used) => {
+      toast.success(`اتخصم ${formatMoney(used, currency)} من رصيد ${name}`);
+      setAmount("");
+      void qc.invalidateQueries({ queryKey: payKeys.balance(party) });
+      onDone();
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : "تعذر الخصم"),
+  });
+  if (max <= 0) return null;
+  return (
+    <form
+      className="rounded-lg border border-good/40 bg-good/5 p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setError("");
+        use.mutate();
+      }}
+    >
+      <div className="grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
+        <p className="flex items-center gap-2 text-sm">
+          <PiggyBank className="size-4 text-good" />
+          <span>
+            رصيد <bdi>{name}</bdi>:{" "}
+            <b className="tabular-nums">{formatMoney(available, currency)}</b>
+          </span>
+        </p>
+        <Input
+          aria-label="الخصم من الرصيد"
+          type="number"
+          dir="ltr"
+          min={0}
+          max={max}
+          placeholder={String(max)}
+          className="h-9 tabular-nums"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+        />
+        <Button type="submit" variant="outline" disabled={use.isPending}>
+          خصم من الرصيد
+        </Button>
+      </div>
+      <FormError message={error} />
+    </form>
   );
 }

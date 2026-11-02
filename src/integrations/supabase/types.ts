@@ -6503,9 +6503,17 @@ export type Database = {
           verified_paid: number
         }[]
       }
+      booking_payment_plan_set: {
+        Args: { _arrival: number; _hotel: number; _reservation: string }
+        Returns: Json
+      }
       booking_set_supplier_due: {
         Args: { _date: string; _reason?: string; _reservation: string }
         Returns: undefined
+      }
+      booking_use_balance: {
+        Args: { _amount: number; _reservation: string }
+        Returns: Json
       }
       cancel_booking: {
         Args: {

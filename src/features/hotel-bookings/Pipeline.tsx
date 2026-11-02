@@ -82,7 +82,7 @@ import {
   type SectionKey,
   type ServiceKindKey,
 } from "./model";
-import { PlanBlock } from "@/features/payments/PlanBlock";
+import { BalanceUse, PlanBlock } from "@/features/payments/PlanBlock";
 import { DocsBlock } from "@/features/booking-docs/DocsBlock";
 import { SupplierPackDialog } from "@/features/booking-docs/SupplierPackDialog";
 import { readDocs } from "@/features/booking-docs/api";
@@ -563,6 +563,17 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
           />
         )}
 
+        {canPay && b.customer.mode === "cash" && b.outstanding > 0 && b.stage !== "cancelled" && (
+          <BalanceUse
+            id={b.reservation_id}
+            party={b.customer.id}
+            name={b.customer.name}
+            currency={b.currency}
+            outstanding={b.outstanding}
+            onDone={refresh}
+          />
+        )}
+
         <Block title="المدفوعات" icon={<Wallet className="size-4" />}>
           {b.payments.length === 0 ? (
             <p className="text-sm text-muted-foreground">لم تُسجل أي دفعة بعد.</p>
@@ -759,7 +770,7 @@ function StageActions({
     const ready = namesOk && !b.payment_block;
     return (
       <div className="rounded-lg border-2 border-primary/30 bg-primary/5 p-4">
-        <p className="mb-1 font-semibold">انتظار التأكيد</p>
+        <p className="mb-1 font-semibold">حجز مبدئي</p>
         <p className="mb-3 text-sm text-muted-foreground">
           {credit
             ? `عميل كريديت: يُخصم المبلغ من رصيده ثم حده الائتماني تلقائيًا ويُرسل الحجز ${w.toParty}. لو تجاوز الحد يحتاج موافقة الحسابات.`

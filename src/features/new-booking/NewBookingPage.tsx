@@ -64,6 +64,9 @@ export function NewBookingPage() {
   const [lines, setLines] = useState<Line[]>([]);
   const [notes, setNotes] = useState("");
   const [pay, setPay] = useState<PayState>(emptyPay);
+  // «حجز مبدئي — الدفع بعدين» by default; payment details only when the customer pays now
+  const [payNow, setPayNow] = useState(false);
+  const usedPay = payNow ? pay : emptyPay();
   const [key, setKey] = useState(newKey);
   const [error, setError] = useState("");
   const [done, setDone] = useState<UnifiedResult | null>(null);
@@ -142,10 +145,10 @@ export function NewBookingPage() {
   const sum = totals(lines, pax);
   const currency = lines.map((l) => lineTotal(l, pax).currency)[0] ?? "EGP";
   const customerId = customer?.mode === "existing" ? customer.id : null;
-  const payment = usePayment(lines, pax, pay, customerId, currency);
+  const payment = usePayment(lines, pax, usedPay, customerId, currency);
   const problem =
     firstProblem(effective, pax, lines) ??
-    payProblem(payment.rows, pay, currency, payment.available);
+    payProblem(payment.rows, usedPay, currency, payment.available);
   const book = useMutation({
     mutationFn: () => {
       if (problem) throw new Error(problem);
@@ -157,7 +160,7 @@ export function NewBookingPage() {
           customer: effective!,
           pax,
           lines,
-          pay: payPayload(payment.rows, pay, currency, payment.cashMethod),
+          pay: payPayload(payment.rows, usedPay, currency, payment.cashMethod),
         }),
       );
     },
@@ -178,6 +181,7 @@ export function NewBookingPage() {
     setLines([]);
     setNotes("");
     setPay(emptyPay());
+    setPayNow(false);
     setKey(newKey());
     setDone(null);
     setError("");
@@ -485,6 +489,8 @@ export function NewBookingPage() {
             lines={lines}
             pay={pay}
             onPay={setPay}
+            now={payNow}
+            onNow={setPayNow}
             state={payment}
             currency={currency}
             customerName={customer?.mode === "existing" ? customer.name : newName}
@@ -565,7 +571,7 @@ export function NewBookingPage() {
             {book.isPending ? "جارٍ الحجز…" : "احجز"}
           </Button>
           <p className="text-center text-[11px] text-muted-foreground">
-            Ctrl + Enter · كل خدمة بتبقى حجز في «انتظار التأكيد»
+            Ctrl + Enter · كل خدمة بتبقى حجز في «حجز مبدئي»
           </p>
         </div>
       </aside>

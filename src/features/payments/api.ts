@@ -126,6 +126,10 @@ export type PaymentPlan = {
   hotel_recorded: { ref: string; amount: number; date: string } | null;
   custodian: string | null;
   can_confirm: boolean;
+  /** the hotel's / supplier's terms — what the plan may hold */
+  terms: PaymentTerms | null;
+  /** the booking team may still change it (before sending, nothing collected yet) */
+  editable: boolean;
 };
 
 export function readPlan(v: unknown): PaymentPlan | null {
@@ -147,7 +151,26 @@ export function readPlan(v: unknown): PaymentPlan | null {
     hotel_recorded: (o["hotel_recorded"] as PaymentPlan["hotel_recorded"]) ?? null,
     custodian: (o["custodian"] as string | null) ?? null,
     can_confirm: Boolean(o["can_confirm"]),
+    terms: readTerms(o["terms"]),
+    editable: Boolean(o["editable"]),
   };
+}
+
+/** «طريقة الدفع» from the booking file: part on arrival, part at the hotel (before sending). */
+export async function setPlan(id: string, arrival: number, hotel: number): Promise<void> {
+  const r = await supabase.rpc("booking_payment_plan_set", {
+    _reservation: id,
+    _arrival: arrival,
+    _hotel: hotel,
+  });
+  if (r.error) fail(r.error, "تعذر حفظ طريقة الدفع.");
+}
+
+/** «خصم من رصيد العميل» on a booking; returns what was used. */
+export async function spendBalance(id: string, amount: number): Promise<number> {
+  const r = await supabase.rpc("booking_use_balance", { _reservation: id, _amount: amount });
+  if (r.error) fail(r.error, "تعذر الخصم من الرصيد.");
+  return Number((r.data as { used?: number } | null)?.used ?? 0);
 }
 
 export async function collectOnArrival(args: {

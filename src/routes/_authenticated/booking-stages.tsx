@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { PageHeader } from "@/components/app/ui";
 import { NoAccess } from "@/features/master-data/components";
 import {
-  BookingDialog,
+  BookingPage,
   PipelineList,
   sectionCounts,
   useBoard,
@@ -56,6 +56,8 @@ function BookingsPage() {
         };
       },
     });
+
+  if (params.open) return <BookingPage id={params.open} onBack={() => go({ open: undefined })} />;
 
   return (
     <>
@@ -117,8 +119,6 @@ function BookingsPage() {
         onSearch={setSearch}
         onOpen={(id) => go({ open: id })}
       />
-
-      {params.open && <BookingDialog id={params.open} onClose={() => go({ open: undefined })} />}
     </>
   );
 }

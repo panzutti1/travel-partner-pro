@@ -83,6 +83,8 @@ import {
   type ServiceKindKey,
 } from "./model";
 import { BalanceUse, PlanBlock } from "@/features/payments/PlanBlock";
+import { BookingSheet, SheetFilterBar, downloadCsv } from "./BookingSheet";
+import { emptyFilters, filterRows, type SheetFilters } from "./sheet";
 import { DocsBlock } from "@/features/booking-docs/DocsBlock";
 import { SupplierPackDialog } from "@/features/booking-docs/SupplierPackDialog";
 import { readDocs } from "@/features/booking-docs/api";
@@ -123,27 +125,29 @@ export function PipelineList({
 }) {
   const q = useDebounced(search, 300).trim();
   const board = useBoard(kind, q);
-  const rows = (board.data ?? []).filter((r) => tabOf(r.section) === tab);
+  const [filters, setFilters] = useState<SheetFilters>(emptyFilters);
+  const all = board.data ?? [];
+  const inTab = all.filter((r) => tabOf(r.section) === tab);
+  const rows = filterRows(inTab, filters);
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="relative min-w-64 flex-1">
-          <span className="sr-only">بحث</span>
-          <Search className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => onSearch(e.target.value)}
-            placeholder={
-              kind === "all"
-                ? "رقم الحجز، العميل، التليفون، الفندق أو الخدمة أو اسم مسافر"
-                : kind === "service"
-                  ? "رقم الحجز، العميل، التليفون، الخدمة، الشركة أو اسم مسافر"
-                  : "رقم الحجز، العميل، التليفون، الفندق أو اسم مستلم غرفة"
-            }
-            className="h-10 pe-9"
-          />
-        </label>
-      </div>
+      <label className="relative block">
+        <span className="sr-only">بحث</span>
+        <Search className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={search}
+          onChange={(e) => onSearch(e.target.value)}
+          placeholder="ابحث: رقم الحجز، العميل، التليفون، الفندق أو الخدمة، المورد أو الوجهة، اسم مسافر، رقم التأكيد، الموظف"
+          className="h-10 pe-9"
+        />
+      </label>
+      <SheetFilterBar
+        all={all}
+        f={filters}
+        onF={setFilters}
+        shown={rows.length}
+        onDownload={() => downloadCsv(rows, `bookings-${tab}-${todayCairo()}.csv`)}
+      />
       <p className="text-sm text-muted-foreground">
         {kind === "all" ? PROCESS[tab].hint : sectionHint(tab, kind)}
       </p>
@@ -153,16 +157,12 @@ export function PipelineList({
         <Loading label="جارٍ تحميل الحجوزات" />
       ) : rows.length === 0 ? (
         <p className="rounded-xl border border-dashed py-12 text-center text-muted-foreground">
-          لا توجد حجوزات في هذا القسم.
+          {inTab.length > 0
+            ? "مفيش حجوزات بالفلاتر دي — غيّرها أو امسحها."
+            : "لا توجد حجوزات في هذا القسم."}
         </p>
       ) : (
-        <ul className="grid gap-3 lg:grid-cols-2">
-          {rows.map((r) => (
-            <li key={r.reservation_id}>
-              <BoardCard row={r} onOpen={() => onOpen(r.reservation_id)} />
-            </li>
-          ))}
-        </ul>
+        <BookingSheet rows={rows} onOpen={onOpen} />
       )}
     </div>
   );
@@ -204,125 +204,11 @@ function MoneyLine({
   );
 }
 
-function BoardCard({ row: r, onOpen }: { row: BoardRow; onOpen: () => void }) {
-  const today = todayCairo();
-  const service = r.kind === "service";
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="group flex w-full gap-3 rounded-xl border bg-card p-3 text-start shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      {service ? (
-        <div className="hidden w-24 shrink-0 flex-col items-center justify-center gap-1 rounded-lg bg-primary/8 text-primary sm:flex">
-          <Briefcase className="size-7" />
-          <span className="text-xs font-medium">{kindLabel(r.service_kind)}</span>
-        </div>
-      ) : (
-        <HotelCover
-          path={r.cover_path}
-          name={r.title}
-          className="hidden h-auto w-24 shrink-0 rounded-lg sm:block"
-        />
-      )}
-      <div className="min-w-0 flex-1 space-y-2">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="font-semibold">
-              <span dir="ltr" className="me-2 text-primary">
-                {r.ref}
-              </span>
-              {r.customer_name}
-            </p>
-            <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-1">
-                {service ? <Briefcase className="size-3" /> : <HotelIcon className="size-3" />}{" "}
-                {r.title}
-                {service && r.subtitle && (
-                  <span className="text-muted-foreground">· {r.subtitle}</span>
-                )}
-              </span>
-              {r.customer_phone && (
-                <span dir="ltr" className="inline-flex items-center gap-1">
-                  <Phone className="size-3" /> {r.customer_phone}
-                </span>
-              )}
-            </p>
-          </div>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
-            {service
-              ? arrivalText(today, r.start_date).replace("الوصول", "الخدمة").replace("وصل", "تمت")
-              : arrivalText(today, r.start_date)}
-          </span>
-        </div>
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <span className="inline-flex items-center gap-1">
-            <CalendarDays className="size-3.5 text-muted-foreground" />
-            {service
-              ? dateAr(r.start_date)
-              : `${dateAr(r.start_date)} ← ${dateAr(r.end_date)} · ${r.nights} ليالٍ`}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            {service ? (
-              <>
-                <User className="size-3.5 text-muted-foreground" />
-                {r.rooms_count} فرد
-              </>
-            ) : (
-              <>
-                <BedDouble className="size-3.5 text-muted-foreground" />
-                {roomsText(r.rooms as unknown as { name: string; qty: number }[])}
-              </>
-            )}
-          </span>
-        </p>
-        <MoneyLine due={r.due} paid={r.paid} outstanding={r.outstanding} currency={r.currency} />
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1">
-            <User className="size-3" /> {r.created_by_name ?? "—"} · {dateTimeAr(r.created_at)}
-          </span>
-          {!r.names_complete && r.stage !== "cancelled" && (
-            <span className="inline-flex items-center gap-1 text-[oklch(0.5_0.12_65)]">
-              <AlertTriangle className="size-3" /> أسماء مستلمين ناقصة
-            </span>
-          )}
-          {r.customer_mode === "credit" && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 text-primary">
-              كريديت
-            </span>
-          )}
-          {r.credit_hold && (
-            <span className="inline-flex items-center gap-1 font-medium text-bad">
-              <AlertTriangle className="size-3" /> تجاوز الحد الائتماني — يحتاج موافقة الحسابات
-            </span>
-          )}
-          {r.rejected_transfers > 0 && r.outstanding > 0 && (
-            <span className="inline-flex items-center gap-1 font-medium text-bad">
-              <XCircle className="size-3" /> تحويل مرفوض من الحسابات
-            </span>
-          )}
-          {r.pending_transfers > 0 && (
-            <span className="inline-flex items-center gap-1 text-[oklch(0.5_0.12_65)]">
-              <Clock className="size-3" /> تحويل بانتظار تأكيد الحسابات
-            </span>
-          )}
-          {r.section === "done" && (
-            <span className="inline-flex items-center gap-1 text-good">
-              <CheckCircle2 className="size-3" /> مكتمل
-            </span>
-          )}
-          {r.confirmation_no && <span dir="ltr">#{r.confirmation_no}</span>}
-        </div>
-      </div>
-    </button>
-  );
-}
-
 // ------------------------------------------------------------------ booking dialog
 const stepsFor = (kind: BookingKind) => {
   const w = kindWords(kind);
   return [
-    { key: "awaiting", label: "انتظار التأكيد" },
+    { key: "awaiting", label: "حجز مبدئي" },
     { key: "hotel_confirmation", label: w.confirmStage },
     { key: "confirmed", label: "حجز مؤكد" },
     { key: "checked_in", label: w.doneStep },
@@ -390,6 +276,14 @@ export function BookingDialog({ id, onClose }: { id: string; onClose: () => void
   );
 }
 
+/** The booking file as a full page (same layout as «إنشاء حجز»: main column + summary). */
+export function BookingPage({ id, onBack }: { id: string; onBack: () => void }) {
+  const d = useQuery(detailQuery(id));
+  if (d.error) return <ErrorBox error={d.error} />;
+  if (!d.data) return <Loading label="جارٍ تحميل الحجز" />;
+  return <BookingBody b={d.data} onClose={onBack} page />;
+}
+
 function Block({
   title,
   icon,
@@ -415,7 +309,16 @@ function Block({
   );
 }
 
-function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) {
+function BookingBody({
+  b,
+  onClose,
+  page = false,
+}: {
+  b: BookingDetail;
+  onClose: () => void;
+  /** full page (from «مراحل الحجز») instead of the dialog */
+  page?: boolean;
+}) {
   const { allows } = useAuth();
   const qc = useQueryClient();
   const canManage = allows("hotel_bookings.manage");
@@ -430,236 +333,153 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
   const service = b.kind === "service";
   const w = kindWords(b.kind);
 
-  return (
+  const subtitle = b.service ? (
     <>
-      <div className="relative">
-        {service ? (
-          <div className="h-28 w-full bg-gradient-to-l from-primary/70 to-primary" />
-        ) : (
-          <HotelCover path={b.hotel.cover_path} name={b.hotel.name} className="h-28 w-full" />
-        )}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 to-black/10" />
-        <div className="absolute inset-x-5 bottom-3 flex flex-wrap items-end justify-between gap-2 text-white">
-          <div>
-            <DialogTitle className="text-xl font-bold text-white">
-              <span dir="ltr">{b.ref}</span> · {b.customer.name}
-            </DialogTitle>
-            <DialogDescription className="text-sm text-white/85">
-              {b.service ? (
-                <>
-                  {kindLabel(b.service.kind)} · {b.service.title} · {dateAr(b.service.date)}
-                  {serviceSummary(b.service.kind, b.service.details) &&
-                    ` · ${serviceSummary(b.service.kind, b.service.details)}`}
-                </>
-              ) : (
-                <>
-                  {b.hotel.name} · {dateAr(b.check_in)} ← {dateAr(b.check_out)} ({b.nights} ليالٍ) ·{" "}
-                  {mealLabel(b.meal_plan)}
-                </>
-              )}
-            </DialogDescription>
-          </div>
-          <span className="rounded-full bg-white/20 px-3 py-1 text-xs backdrop-blur">
-            {STAGE_LABEL[b.stage] ?? b.stage}
-          </span>
-        </div>
-      </div>
-
-      <div className="space-y-4 p-5">
-        {b.stage !== "cancelled" && (
-          <Stepper stage={b.stage} settled={b.outstanding === 0} kind={b.kind} />
-        )}
-        <div className="grid gap-3 text-sm sm:grid-cols-3">
-          <p className="flex items-center gap-2">
-            <User className="size-4 text-muted-foreground" /> أنشأه:{" "}
-            <b>{b.created_by_name ?? "—"}</b>
+      {kindLabel(b.service.kind)} · {b.service.title} · {dateAr(b.service.date)}
+      {serviceSummary(b.service.kind, b.service.details) &&
+        ` · ${serviceSummary(b.service.kind, b.service.details)}`}
+    </>
+  ) : (
+    <>
+      {b.hotel.name} · {dateAr(b.check_in)} ← {dateAr(b.check_out)} ({b.nights} ليالٍ) ·{" "}
+      {mealLabel(b.meal_plan)}
+    </>
+  );
+  const editor = service ? (
+    <ServiceEditor b={b} editable={editable} onSaved={refresh} />
+  ) : (
+    <RoomsEditor b={b} editable={editable} onSaved={refresh} />
+  );
+  const actions = (
+    <StageActions
+      b={b}
+      canManage={canManage}
+      onDone={refresh}
+      onCancel={() => setCancelOpen(true)}
+      onCheckIn={() => setCheckInOpen(true)}
+    />
+  );
+  const partyLine = (
+    <>
+      {w.party}
+      {service && b.service ? ` (${b.service.supplier.name})` : ""}:{" "}
+      <a href={`tel:${b.hotel.phone}`} dir="ltr" className="text-primary hover:underline">
+        {b.hotel.phone || "—"}
+      </a>
+    </>
+  );
+  const money = (
+    <>
+      {b.rejected_transfers.length > 0 && (
+        <div className="space-y-1 rounded-lg border-2 border-bad/40 bg-bad/5 p-3 text-sm">
+          <p className="flex items-center gap-2 font-semibold text-bad">
+            <XCircle className="size-4" /> تحويل لم يصل — رفضته الحسابات
           </p>
-          <p className="flex items-center gap-2">
-            <Phone className="size-4 text-muted-foreground" /> العميل:{" "}
-            <span dir="ltr">{b.customer.phone ?? "—"}</span>
-          </p>
-          <p className="flex items-center gap-2">
-            {service ? (
-              <Briefcase className="size-4 text-muted-foreground" />
-            ) : (
-              <HotelIcon className="size-4 text-muted-foreground" />
-            )}{" "}
-            {w.party}
-            {service && b.service ? ` (${b.service.supplier.name})` : ""}:{" "}
-            <a href={`tel:${b.hotel.phone}`} dir="ltr" className="text-primary hover:underline">
-              {b.hotel.phone || "—"}
-            </a>
-          </p>
-        </div>
-        <MoneyLine due={b.due} paid={b.paid} outstanding={b.outstanding} currency={b.currency} />
-        {b.customer.mode === "credit" && <CreditPanel b={b} />}
-        <DocumentsBar b={b} onOpen={setDoc} />
-
-        {b.stage === "awaiting" &&
-          (service ? (
-            <ServiceEditor b={b} editable={editable} onSaved={refresh} />
-          ) : (
-            <RoomsEditor b={b} editable={editable} onSaved={refresh} />
+          {b.rejected_transfers.map((t) => (
+            <p key={t.ref}>
+              {formatMoney(t.amount, t.currency)} على {t.account} · رقم التحويل{" "}
+              <span dir="ltr">{t.transfer_ref}</span> · السبب: <b>{t.reason}</b>
+              <span className="text-xs text-muted-foreground">
+                {" "}
+                ({t.by ?? "الحسابات"} · {dateTimeAr(t.at)})
+              </span>
+            </p>
           ))}
-        <StageActions
-          b={b}
-          canManage={canManage}
+          <p className="text-xs text-muted-foreground">
+            تم إلغاء المبلغ من المدفوع؛ تواصل مع العميل وسجّل الدفع من جديد.
+          </p>
+        </div>
+      )}
+    </>
+  );
+  const paymentParts = (
+    <>
+      {readPlan(b.payment_plan) && (
+        <PlanBlock
+          id={b.reservation_id}
+          plan={readPlan(b.payment_plan)!}
+          stage={b.stage}
+          outstanding={b.outstanding}
+          canCollect={canPay}
+          hotelWord={b.kind === "service" ? "المورد" : "الفندق"}
           onDone={refresh}
-          onCancel={() => setCancelOpen(true)}
-          onCheckIn={() => setCheckInOpen(true)}
         />
-        {b.stage !== "awaiting" &&
-          (service ? (
-            <ServiceEditor b={b} editable={editable} onSaved={refresh} />
-          ) : (
-            <RoomsEditor b={b} editable={editable} onSaved={refresh} />
-          ))}
+      )}
 
-        {b.rejected_transfers.length > 0 && (
-          <div className="space-y-1 rounded-lg border-2 border-bad/40 bg-bad/5 p-3 text-sm">
-            <p className="flex items-center gap-2 font-semibold text-bad">
-              <XCircle className="size-4" /> تحويل لم يصل — رفضته الحسابات
-            </p>
-            {b.rejected_transfers.map((t) => (
-              <p key={t.ref}>
-                {formatMoney(t.amount, t.currency)} على {t.account} · رقم التحويل{" "}
-                <span dir="ltr">{t.transfer_ref}</span> · السبب: <b>{t.reason}</b>
-                <span className="text-xs text-muted-foreground">
-                  {" "}
-                  ({t.by ?? "الحسابات"} · {dateTimeAr(t.at)})
-                </span>
-              </p>
-            ))}
-            <p className="text-xs text-muted-foreground">
-              تم إلغاء المبلغ من المدفوع؛ تواصل مع العميل وسجّل الدفع من جديد.
-            </p>
-          </div>
-        )}
+      {canPay && b.customer.mode === "cash" && b.outstanding > 0 && b.stage !== "cancelled" && (
+        <BalanceUse
+          id={b.reservation_id}
+          party={b.customer.id}
+          name={b.customer.name}
+          currency={b.currency}
+          outstanding={b.outstanding}
+          onDone={refresh}
+        />
+      )}
 
-        {readDocs(b.docs) && (
-          <DocsBlock
-            id={b.reservation_id}
-            docs={readDocs(b.docs)!}
-            serviceKind={b.kind === "service" ? (b.service?.kind ?? null) : "hotel"}
-            canEdit={canPay && b.stage !== "cancelled"}
-            onDone={refresh}
-            onSend={
-              canManage && (b.stage === "awaiting" || b.stage === "hotel_confirmation")
-                ? () => setPack(true)
-                : undefined
-            }
-          />
-        )}
-
-        {readPlan(b.payment_plan) && (
-          <PlanBlock
-            id={b.reservation_id}
-            plan={readPlan(b.payment_plan)!}
-            stage={b.stage}
-            outstanding={b.outstanding}
-            canCollect={canPay}
-            hotelWord={b.kind === "service" ? "المورد" : "الفندق"}
-            onDone={refresh}
-          />
-        )}
-
-        {canPay && b.customer.mode === "cash" && b.outstanding > 0 && b.stage !== "cancelled" && (
-          <BalanceUse
-            id={b.reservation_id}
-            party={b.customer.id}
-            name={b.customer.name}
-            currency={b.currency}
-            outstanding={b.outstanding}
-            onDone={refresh}
-          />
-        )}
-
-        <Block title="المدفوعات" icon={<Wallet className="size-4" />}>
-          {b.payments.length === 0 ? (
-            <p className="text-sm text-muted-foreground">لم تُسجل أي دفعة بعد.</p>
-          ) : (
-            <ul className="divide-y text-sm">
-              {b.payments.map((p) => (
-                <li
-                  key={p.ref + p.created_at}
-                  className="flex flex-wrap items-center justify-between gap-2 py-2"
-                >
-                  <div>
-                    <p className="flex flex-wrap items-center gap-2 font-medium">
-                      <span>
-                        <span dir="ltr">{p.ref}</span> · {formatMoney(p.amount, p.currency)}
+      <Block title="المدفوعات" icon={<Wallet className="size-4" />}>
+        {b.payments.length === 0 ? (
+          <p className="text-sm text-muted-foreground">لم تُسجل أي دفعة بعد.</p>
+        ) : (
+          <ul className="divide-y text-sm">
+            {b.payments.map((p) => (
+              <li
+                key={p.ref + p.created_at}
+                className="flex flex-wrap items-center justify-between gap-2 py-2"
+              >
+                <div>
+                  <p className="flex flex-wrap items-center gap-2 font-medium">
+                    <span>
+                      <span dir="ltr">{p.ref}</span> · {formatMoney(p.amount, p.currency)}
+                    </span>
+                    <TransferBadge p={p} />
+                    {p.from_balance && (
+                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-normal text-primary">
+                        من رصيد العميل
                       </span>
-                      <TransferBadge p={p} />
-                      {p.from_balance && (
-                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-normal text-primary">
-                          من رصيد العميل
-                        </span>
-                      )}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {p.method} ← {p.account}
-                      {p.transfer_ref && (
-                        <>
-                          {" "}
-                          · رقم التحويل <span dir="ltr">{p.transfer_ref}</span>
-                        </>
-                      )}
-                      {p.receiver && <> · المستلم {p.receiver}</>}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <p className="text-xs text-muted-foreground">
-                      {dateAr(p.date)} · {p.by ?? "—"}
-                    </p>
-                    <ReceiptButton p={p} onOpen={setDoc} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-          {b.refund && (
-            <p className="mt-2 rounded-md bg-muted p-2 text-sm">
-              تم رد {formatMoney(b.refund.amount, b.currency)} للعميل بالسند{" "}
-              <span dir="ltr">{b.refund.ref}</span> من {b.refund.account} · {dateAr(b.refund.date)}
-            </p>
-          )}
-          {canPay && b.outstanding > 0 && b.stage !== "cancelled" && b.stage !== "awaiting" && (
-            <div className="mt-3 border-t pt-3">
-              <PaymentForm b={b} onDone={refresh} />
-            </div>
-          )}
-        </Block>
-
-        {canRefund && b.stage === "checked_in" && b.outstanding < 0 && (
-          <RefundForm b={b} onDone={refresh} />
-        )}
-
-        <details className="rounded-lg border">
-          <summary className="cursor-pointer select-none px-4 py-2.5 font-semibold">
-            <Clock className="me-2 inline size-4" />
-            سجل الحجز ({b.events.length})
-          </summary>
-          <ol className="space-y-2 border-t p-4 text-sm">
-            {b.events.map((e, i) => (
-              <li key={i} className="flex flex-wrap justify-between gap-2">
-                <span>
-                  {EVENT_TEXT[e.event] ?? e.event}
-                  {e.reason && <span className="text-muted-foreground"> — {e.reason}</span>}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {e.by ?? "النظام"} · {dateTimeAr(e.at)}
-                </span>
+                    )}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {p.method} ← {p.account}
+                    {p.transfer_ref && (
+                      <>
+                        {" "}
+                        · رقم التحويل <span dir="ltr">{p.transfer_ref}</span>
+                      </>
+                    )}
+                    {p.receiver && <> · المستلم {p.receiver}</>}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <p className="text-xs text-muted-foreground">
+                    {dateAr(p.date)} · {p.by ?? "—"}
+                  </p>
+                  <ReceiptButton p={p} onOpen={setDoc} />
+                </div>
               </li>
             ))}
-          </ol>
-        </details>
-        <div className="flex justify-end">
-          <Button variant="outline" onClick={onClose}>
-            إغلاق
-          </Button>
-        </div>
-      </div>
+          </ul>
+        )}
+        {b.refund && (
+          <p className="mt-2 rounded-md bg-muted p-2 text-sm">
+            تم رد {formatMoney(b.refund.amount, b.currency)} للعميل بالسند{" "}
+            <span dir="ltr">{b.refund.ref}</span> من {b.refund.account} · {dateAr(b.refund.date)}
+          </p>
+        )}
+        {canPay && b.outstanding > 0 && b.stage !== "cancelled" && b.stage !== "awaiting" && (
+          <div className="mt-3 border-t pt-3">
+            <PaymentForm b={b} onDone={refresh} />
+          </div>
+        )}
+      </Block>
 
+      {canRefund && b.stage === "checked_in" && b.outstanding < 0 && (
+        <RefundForm b={b} onDone={refresh} />
+      )}
+    </>
+  );
+  const modals = (
+    <>
       {pack && readDocs(b.docs) && (
         <SupplierPackDialog b={b} docs={readDocs(b.docs)!} onClose={() => setPack(false)} />
       )}
@@ -718,6 +538,280 @@ function BookingBody({ b, onClose }: { b: BookingDetail; onClose: () => void }) 
           onClose={() => setCheckInOpen(false)}
         />
       )}
+    </>
+  );
+
+  if (page)
+    return (
+      <div className="space-y-4">
+        <button
+          type="button"
+          onClick={onClose}
+          className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+        >
+          → رجوع للقايمة
+        </button>
+        <section className="rounded-xl border bg-card p-4 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-3">
+              {service ? (
+                <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                  <Briefcase className="size-5" />
+                </span>
+              ) : (
+                <HotelCover
+                  path={b.hotel.cover_path}
+                  name={b.hotel.name}
+                  className="size-12 shrink-0 rounded-lg"
+                />
+              )}
+              <div className="min-w-0">
+                <h1 className="text-xl font-bold">
+                  <span dir="ltr" className="text-primary">
+                    {b.ref}
+                  </span>{" "}
+                  · <bdi>{b.customer.name}</bdi>
+                </h1>
+                <p className="text-sm text-muted-foreground">{subtitle}</p>
+              </div>
+            </div>
+            <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">
+              {STAGE_LABEL[b.stage] ?? b.stage}
+            </span>
+          </div>
+          {b.stage !== "cancelled" && (
+            <div className="mt-4 overflow-x-auto">
+              <Stepper stage={b.stage} settled={b.outstanding === 0} kind={b.kind} />
+            </div>
+          )}
+        </section>
+
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="min-w-0 space-y-4">
+            {actions}
+            {b.customer.mode === "credit" && <CreditPanel b={b} />}
+            {money}
+            {editor}
+            {readDocs(b.docs) && (
+              <DocsBlock
+                id={b.reservation_id}
+                docs={readDocs(b.docs)!}
+                serviceKind={b.kind === "service" ? (b.service?.kind ?? null) : "hotel"}
+                canEdit={canPay && b.stage !== "cancelled"}
+                onDone={refresh}
+                onSend={
+                  canManage && (b.stage === "awaiting" || b.stage === "hotel_confirmation")
+                    ? () => setPack(true)
+                    : undefined
+                }
+              />
+            )}
+            {paymentParts}
+            <details className="rounded-lg border">
+              <summary className="cursor-pointer select-none px-4 py-2.5 font-semibold">
+                <Clock className="me-2 inline size-4" />
+                سجل الحجز ({b.events.length})
+              </summary>
+              <ol className="space-y-2 border-t p-4 text-sm">
+                {b.events.map((e, i) => (
+                  <li key={i} className="flex flex-wrap justify-between gap-2">
+                    <span>
+                      {EVENT_TEXT[e.event] ?? e.event}
+                      {e.reason && <span className="text-muted-foreground"> — {e.reason}</span>}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {e.by ?? "النظام"} · {dateTimeAr(e.at)}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </details>
+          </div>
+
+          <aside className="lg:sticky lg:top-4 lg:self-start">
+            <div className="space-y-3 rounded-xl border bg-card p-4 shadow-sm">
+              <h2 className="font-semibold">ملخص الحجز</h2>
+              <dl className="space-y-1.5 text-sm">
+                <div className="flex justify-between gap-2">
+                  <dt className="text-muted-foreground">العميل</dt>
+                  <dd className="truncate font-medium">
+                    <bdi>{b.customer.name}</bdi>
+                    {b.customer.mode === "credit" && (
+                      <span className="ms-1 rounded-full bg-primary/10 px-1.5 text-xs text-primary">
+                        كريديت
+                      </span>
+                    )}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-muted-foreground">التليفون</dt>
+                  <dd dir="ltr" className="tabular-nums">
+                    {b.customer.phone ?? "—"}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-muted-foreground">{service ? "المورد" : "الفندق"}</dt>
+                  <dd className="truncate text-end">
+                    {service ? (b.service?.supplier.name ?? "—") : b.hotel.name}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-muted-foreground">تليفونه</dt>
+                  <dd>
+                    <a
+                      href={`tel:${b.hotel.phone}`}
+                      dir="ltr"
+                      className="text-primary hover:underline"
+                    >
+                      {b.hotel.phone || "—"}
+                    </a>
+                  </dd>
+                </div>
+                {b.hotel_confirmation_no && (
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-muted-foreground">رقم التأكيد</dt>
+                    <dd dir="ltr">{b.hotel_confirmation_no}</dd>
+                  </div>
+                )}
+                <div className="flex justify-between gap-2">
+                  <dt className="text-muted-foreground">أنشأه</dt>
+                  <dd>{b.created_by_name ?? "—"}</dd>
+                </div>
+              </dl>
+              <div className="rounded-lg bg-muted/60 px-3 py-2">
+                <p className="text-xs text-muted-foreground">الإجمالي</p>
+                <p className="text-2xl font-bold tabular-nums">{formatMoney(b.due, b.currency)}</p>
+              </div>
+              <dl className="grid grid-cols-2 gap-2 text-sm">
+                <div className="rounded-lg bg-good/10 px-3 py-2">
+                  <dt className="text-xs text-muted-foreground">المدفوع</dt>
+                  <dd className="font-semibold tabular-nums text-good">
+                    {formatMoney(b.paid, b.currency)}
+                  </dd>
+                </div>
+                <div
+                  className={cn(
+                    "rounded-lg px-3 py-2",
+                    b.outstanding > 0
+                      ? "bg-bad/10"
+                      : b.outstanding < 0
+                        ? "bg-warn/15"
+                        : "bg-muted/60",
+                  )}
+                >
+                  <dt className="text-xs text-muted-foreground">
+                    {b.outstanding < 0 ? "زيادة للعميل" : "المتبقي"}
+                  </dt>
+                  <dd className={cn("font-semibold tabular-nums", b.outstanding > 0 && "text-bad")}>
+                    {formatMoney(Math.abs(b.outstanding), b.currency)}
+                  </dd>
+                </div>
+              </dl>
+              <DocumentsBar b={b} onOpen={setDoc} />
+              <Button variant="outline" className="w-full" onClick={onClose}>
+                رجوع للقايمة
+              </Button>
+            </div>
+          </aside>
+        </div>
+        {modals}
+      </div>
+    );
+
+  return (
+    <>
+      <div className="relative">
+        {service ? (
+          <div className="h-28 w-full bg-gradient-to-l from-primary/70 to-primary" />
+        ) : (
+          <HotelCover path={b.hotel.cover_path} name={b.hotel.name} className="h-28 w-full" />
+        )}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 to-black/10" />
+        <div className="absolute inset-x-5 bottom-3 flex flex-wrap items-end justify-between gap-2 text-white">
+          <div>
+            <DialogTitle className="text-xl font-bold text-white">
+              <span dir="ltr">{b.ref}</span> · {b.customer.name}
+            </DialogTitle>
+            <DialogDescription className="text-sm text-white/85">{subtitle}</DialogDescription>
+          </div>
+          <span className="rounded-full bg-white/20 px-3 py-1 text-xs backdrop-blur">
+            {STAGE_LABEL[b.stage] ?? b.stage}
+          </span>
+        </div>
+      </div>
+
+      <div className="space-y-4 p-5">
+        {b.stage !== "cancelled" && (
+          <Stepper stage={b.stage} settled={b.outstanding === 0} kind={b.kind} />
+        )}
+        <div className="grid gap-3 text-sm sm:grid-cols-3">
+          <p className="flex items-center gap-2">
+            <User className="size-4 text-muted-foreground" /> أنشأه:{" "}
+            <b>{b.created_by_name ?? "—"}</b>
+          </p>
+          <p className="flex items-center gap-2">
+            <Phone className="size-4 text-muted-foreground" /> العميل:{" "}
+            <span dir="ltr">{b.customer.phone ?? "—"}</span>
+          </p>
+          <p className="flex items-center gap-2">
+            {service ? (
+              <Briefcase className="size-4 text-muted-foreground" />
+            ) : (
+              <HotelIcon className="size-4 text-muted-foreground" />
+            )}{" "}
+            {partyLine}
+          </p>
+        </div>
+        <MoneyLine due={b.due} paid={b.paid} outstanding={b.outstanding} currency={b.currency} />
+        {b.customer.mode === "credit" && <CreditPanel b={b} />}
+        <DocumentsBar b={b} onOpen={setDoc} />
+
+        {b.stage === "awaiting" && editor}
+        {actions}
+        {b.stage !== "awaiting" && editor}
+        {money}
+        {readDocs(b.docs) && (
+          <DocsBlock
+            id={b.reservation_id}
+            docs={readDocs(b.docs)!}
+            serviceKind={b.kind === "service" ? (b.service?.kind ?? null) : "hotel"}
+            canEdit={canPay && b.stage !== "cancelled"}
+            onDone={refresh}
+            onSend={
+              canManage && (b.stage === "awaiting" || b.stage === "hotel_confirmation")
+                ? () => setPack(true)
+                : undefined
+            }
+          />
+        )}
+
+        {paymentParts}
+        <details className="rounded-lg border">
+          <summary className="cursor-pointer select-none px-4 py-2.5 font-semibold">
+            <Clock className="me-2 inline size-4" />
+            سجل الحجز ({b.events.length})
+          </summary>
+          <ol className="space-y-2 border-t p-4 text-sm">
+            {b.events.map((e, i) => (
+              <li key={i} className="flex flex-wrap justify-between gap-2">
+                <span>
+                  {EVENT_TEXT[e.event] ?? e.event}
+                  {e.reason && <span className="text-muted-foreground"> — {e.reason}</span>}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {e.by ?? "النظام"} · {dateTimeAr(e.at)}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </details>
+        <div className="flex justify-end">
+          <Button variant="outline" onClick={onClose}>
+            إغلاق
+          </Button>
+        </div>
+      </div>
+      {modals}
     </>
   );
 }

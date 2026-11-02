@@ -51,7 +51,7 @@ export function tabOf(section: string): SectionKey | "cancelled" {
 }
 
 export const STAGE_LABEL: Record<string, string> = {
-  awaiting: "انتظار التأكيد",
+  awaiting: "حجز مبدئي",
   hotel_confirmation: "تأكيد من الفندق",
   confirmed: "مؤكد من الفندق",
   checked_in: "تم التسكين",

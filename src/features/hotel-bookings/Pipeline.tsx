@@ -1510,6 +1510,15 @@ function RoomsEditor({
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   useEffect(() => setLines(initial), [initial]);
+  // «كل الغرف باسم مستلم واحد»: one receiver typed once for every room
+  const roomCount = lines.reduce((a, l) => a + l.qty, 0);
+  const allNames = lines.flatMap((l) => l.names.slice(0, l.qty).map((x) => x.trim()));
+  const [oneName, setOneName] = useState(
+    () => allNames.length > 1 && allNames[0] !== "" && allNames.every((x) => x === allNames[0]),
+  );
+  const fillAll = (name: string) =>
+    setLines((s) => s.map((l) => ({ ...l, names: Array.from({ length: l.qty }, () => name) })));
+  const one = oneName ? (allNames[0] ?? "") : "";
 
   const hotelTypes = roomTypesOf(
     catalog.data?.find((h) => h.id === b.hotel.id) ?? ({ room_types: [] } as never),
@@ -1581,7 +1590,9 @@ function RoomsEditor({
           ? {
               ...l,
               ...patch,
-              names: fitNames(patch.names ?? l.names, patch.qty ?? l.qty),
+              names: oneName
+                ? Array.from({ length: patch.qty ?? l.qty }, () => one)
+                : fitNames(patch.names ?? l.names, patch.qty ?? l.qty),
               kids: sizeKids(patch.kids ?? l.kids, patch.qty ?? l.qty),
             }
           : l,
@@ -1604,6 +1615,37 @@ function RoomsEditor({
     >
       {b.kind === "hotel" && b.stage !== "cancelled" && (
         <RoomingListPanel b={b} canImport={editable} onSaved={onSaved} />
+      )}
+      {editable && roomCount > 1 && (
+        <div className="mb-3 space-y-2 rounded-md border bg-muted/30 p-3">
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              className="size-4 accent-[var(--primary)]"
+              checked={oneName}
+              onChange={(e) => {
+                setOneName(e.target.checked);
+                if (e.target.checked) fillAll(allNames.find(Boolean) ?? b.customer.name ?? "");
+              }}
+            />
+            كل الغرف باسم مستلم واحد
+          </label>
+          {oneName && (
+            <Input
+              aria-label="اسم المستلم لكل الغرف"
+              value={one}
+              maxLength={120}
+              placeholder="اسم المستلم"
+              className={cn("h-9 sm:max-w-sm", !one.trim() && "border-[oklch(0.75_0.12_65)]")}
+              onChange={(e) => fillAll(e.target.value)}
+            />
+          )}
+          {oneName && (
+            <p className="text-xs text-muted-foreground">
+              الاسم ده هيتسجل مستلم لكل الـ{roomCount} غرف. شيل العلامة لو عايز تكتب اسم لكل غرفة.
+            </p>
+          )}
+        </div>
       )}
       <ul className="space-y-3">
         {lines.map((l, i) => (
@@ -1672,6 +1714,7 @@ function RoomsEditor({
                       <Input
                         value={v}
                         maxLength={120}
+                        disabled={oneName}
                         placeholder={`اسم مستلم الغرفة ${k + 1}`}
                         className={cn("h-8 text-sm", !v.trim() && "border-[oklch(0.75_0.12_65)]")}
                         onChange={(e) =>

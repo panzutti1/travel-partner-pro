@@ -46,6 +46,7 @@ import {
   DoorOpen,
   Undo2,
   CircleCheckBig,
+  ClipboardList,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
@@ -151,6 +152,12 @@ const groups: readonly NavGroup[] = [
         stage: "done",
         label: PROCESS.done.label,
         icon: CircleCheckBig,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/manifest",
+        label: "كشف الوصول",
+        icon: ClipboardList,
         permissions: ["hotel_bookings.manage"],
       },
       {

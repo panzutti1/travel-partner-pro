@@ -59,6 +59,8 @@ export const STAGE_LABEL: Record<string, string> = {
 };
 
 export const EVENT_TEXT: Record<string, string> = {
+  no_show: "لم يسكن (بلاغ من الفندق / المورد)",
+  no_show_cleared: "اتشالت علامة «لم يسكن»",
   created: "إنشاء الحجز",
   hotel_booking_created: "إنشاء حجز الفندق",
   submitted: "إرسال الحجز",

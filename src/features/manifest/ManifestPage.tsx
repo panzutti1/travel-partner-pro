@@ -1,0 +1,620 @@
+// «كشف الوصول»: every booking that isn't cancelled by hotel / company and date, as a sheet grouped by
+// hotel or company. Search by anything, export Excel / PDF for the hotel (no selling prices), send it
+// on WhatsApp, and mark «تأكيد التسكين» or «لم يسكن» from the arrival day.
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { toast } from "sonner";
+import {
+  Briefcase,
+  Bus,
+  CheckCircle2,
+  Download,
+  FileText,
+  Hotel as HotelIcon,
+  LoaderCircle,
+  MessageCircle,
+  Phone,
+  Plane,
+  Search,
+  Undo2,
+  UserX,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ErrorBox, Loading, NativeSelect } from "@/components/app/ui";
+import { ActionDialog } from "@/features/operations/components";
+import { dateAr, formatMoney } from "@/features/operations/model";
+import { todayCairo } from "@/features/finance/model";
+import { useCompany } from "@/features/company/api";
+import { checkIn, hbKeys } from "@/features/hotel-bookings/api";
+import { downloadBlob, nodeToPdf, shareOnWhatsApp } from "@/features/documents/pdf";
+import { manifestKeys, manifestQuery, setNoShow } from "./api";
+import { manifestXlsx } from "./excel";
+import { ManifestSheet } from "./ManifestSheet";
+import {
+  STATUS_LABEL,
+  byProvider,
+  canCheckIn,
+  canNoShow,
+  detailText,
+  emptyFilters,
+  filterManifest,
+  guestLines,
+  manifestFileName,
+  statusOf,
+  typeLabel,
+  typeOf,
+  type DateMode,
+  type ManifestFilters,
+  type ManifestRow,
+  type Status,
+} from "./model";
+
+const addDays = (d: string, n: number) => {
+  const x = new Date(`${d}T00:00:00Z`);
+  x.setUTCDate(x.getUTCDate() + n);
+  return x.toISOString().slice(0, 10);
+};
+const monthEnd = (d: string) => {
+  const x = new Date(`${d.slice(0, 7)}-01T00:00:00Z`);
+  x.setUTCMonth(x.getUTCMonth() + 1);
+  x.setUTCDate(0);
+  return x.toISOString().slice(0, 10);
+};
+
+const STATUS_TONE: Record<Status, string> = {
+  awaiting: "bg-muted text-muted-foreground",
+  sent: "bg-warn/15 text-[oklch(0.45_0.12_65)]",
+  coming: "bg-primary/10 text-primary",
+  today: "bg-primary text-primary-foreground",
+  late: "bg-bad/10 text-bad",
+  in: "bg-good/15 text-good",
+  no_show: "bg-bad text-white",
+};
+
+function TypeIcon({ t }: { t: string }) {
+  const I = t.startsWith("hotel")
+    ? HotelIcon
+    : t === "transport"
+      ? Bus
+      : t === "flight"
+        ? Plane
+        : Briefcase;
+  return <I className="size-4 shrink-0" />;
+}
+
+export function ManifestPage() {
+  const { allows } = useAuth();
+  const canAct = allows("hotel_bookings.manage");
+  const company = useCompany();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const today = todayCairo();
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(addDays(today, 7));
+  const [f, setF] = useState<ManifestFilters>(emptyFilters);
+  const [act, setAct] = useState<{ kind: "in" | "no" | "undo"; row: ManifestRow } | null>(null);
+  const [busy, setBusy] = useState<"" | "xlsx" | "pdf" | "wa">("");
+  const [sheet, setSheet] = useState<HTMLDivElement | null>(null);
+
+  // stays that began before the period still matter for «موجودين»: load a little earlier
+  const q = useQuery(manifestQuery(f.mode === "stay" ? addDays(from, -60) : from, to));
+  const all = useMemo(() => q.data ?? [], [q.data]);
+  const rows = filterManifest(all, f, from, to, today);
+  const groups = byProvider(rows);
+  const providers = useMemo(() => byProvider(all), [all]);
+  const types = useMemo(() => [...new Set(all.map(typeOf))], [all]);
+  const set = (p: Partial<ManifestFilters>) => setF((x) => ({ ...x, ...p }));
+  const range = (a: string, b: string) => {
+    setFrom(a);
+    setTo(b);
+  };
+  const one = groups.length === 1 ? groups[0]! : null;
+  const fileBase = manifestFileName(one ? one.provider : "كل الفنادق", from, to);
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: manifestKeys.all });
+    void qc.invalidateQueries({ queryKey: hbKeys.all });
+  };
+
+  async function exportAs(kind: "xlsx" | "pdf" | "wa") {
+    setBusy(kind);
+    try {
+      if (kind === "xlsx") {
+        downloadBlob(await manifestXlsx(groups, company, from, to), `${fileBase}.xlsx`);
+      } else {
+        if (!sheet) throw new Error("الكشف لسه بيتجهز");
+        const blob = await nodeToPdf(sheet);
+        if (kind === "pdf") downloadBlob(blob, `${fileBase}.pdf`);
+        else {
+          const msg = `أهلاً ${one?.provider ?? ""}، ده كشف الوصول ${from === to ? `يوم ${from}` : `من ${from} إلى ${to}`} (${rows.length} حجز). برجاء التأكيد.\n— ${company.name}`;
+          const r = await shareOnWhatsApp(blob, `${fileBase}.pdf`, msg, one?.phone ?? null);
+          if (r === "downloaded")
+            toast.success("الملف اتنزل — اسحبه في محادثة الواتساب اللي اتفتحت", { duration: 7000 });
+        }
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "تعذر تجهيز الملف");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* period and filters */}
+      <section className="space-y-3 rounded-xl border bg-card p-4 shadow-sm">
+        <div className="flex flex-wrap items-end gap-3">
+          <div
+            role="radiogroup"
+            aria-label="التاريخ"
+            className="inline-flex rounded-lg border p-0.5 text-sm"
+          >
+            {(
+              [
+                ["arrival", "الوصول في الفترة"],
+                ["stay", "موجودين في الفترة"],
+                ["departure", "المغادرة في الفترة"],
+              ] as [DateMode, string][]
+            ).map(([k, v]) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={f.mode === k}
+                onClick={() => set({ mode: k })}
+                className={cn(
+                  "rounded-md px-3 py-1.5",
+                  f.mode === k ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                )}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+          <label className="block">
+            <span className="mb-1 block text-xs text-muted-foreground">من يوم</span>
+            <Input
+              type="date"
+              dir="ltr"
+              className="h-9 w-40"
+              value={from}
+              onChange={(e) =>
+                e.target.value && range(e.target.value, e.target.value > to ? e.target.value : to)
+              }
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs text-muted-foreground">لحد يوم</span>
+            <Input
+              type="date"
+              dir="ltr"
+              className="h-9 w-40"
+              value={to}
+              min={from}
+              onChange={(e) =>
+                e.target.value && setTo(e.target.value < from ? from : e.target.value)
+              }
+            />
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                ["النهارده", today, today],
+                ["بكره", addDays(today, 1), addDays(today, 1)],
+                ["7 أيام", today, addDays(today, 7)],
+                ["الشهر ده", today, monthEnd(today)],
+              ] as [string, string, string][]
+            ).map(([l, a, b]) => (
+              <Button
+                key={l}
+                type="button"
+                size="sm"
+                variant={from === a && to === b ? "default" : "outline"}
+                onClick={() => range(a, b)}
+              >
+                {l}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
+          <label className="relative block">
+            <span className="sr-only">بحث</span>
+            <Search className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={f.q}
+              onChange={(e) => set({ q: e.target.value })}
+              placeholder="اسم ضيف، تليفون، رقم حجز، رقم تأكيد، عميل…"
+              className="h-9 pe-9"
+            />
+          </label>
+          <NativeSelect
+            aria-label="الفندق / الشركة"
+            value={f.provider}
+            onChange={(e) => set({ provider: e.target.value })}
+          >
+            <option value="">كل الفنادق والشركات</option>
+            {providers.map((p) => (
+              <option key={p.key} value={p.key}>
+                {p.provider} (
+                {typeLabel(
+                  p.type === "hotel_external" ? "hotel" : p.type,
+                  p.type === "hotel_external",
+                )}
+                )
+              </option>
+            ))}
+          </NativeSelect>
+          <NativeSelect
+            aria-label="النوع"
+            value={f.type}
+            onChange={(e) => set({ type: e.target.value })}
+          >
+            <option value="">كل الأنواع</option>
+            {types.map((t) => (
+              <option key={t} value={t}>
+                {typeLabel(t === "hotel_external" ? "hotel" : t, t === "hotel_external")}
+              </option>
+            ))}
+          </NativeSelect>
+          <NativeSelect
+            aria-label="الحالة"
+            value={f.status}
+            onChange={(e) => set({ status: e.target.value as ManifestFilters["status"] })}
+          >
+            <option value="">كل الحالات</option>
+            {Object.entries(STATUS_LABEL).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-t pt-3 text-sm">
+          <span className="text-muted-foreground">
+            <b className="tabular-nums text-foreground">{rows.length}</b> حجز في{" "}
+            <b className="tabular-nums text-foreground">{groups.length}</b>{" "}
+            {groups.length === 1 ? "فندق / شركة" : "فنادق وشركات"}
+          </span>
+          <span className="ms-auto flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!rows.length || !!busy}
+              onClick={() => void exportAs("xlsx")}
+            >
+              {busy === "xlsx" ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <Download className="size-4" />
+              )}
+              Excel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!rows.length || !!busy}
+              onClick={() => void exportAs("pdf")}
+            >
+              {busy === "pdf" ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <FileText className="size-4" />
+              )}
+              PDF
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={!one || !!busy}
+              title={one ? `ابعت الكشف لـ ${one.provider}` : "اختار فندق أو شركة واحدة الأول"}
+              className="bg-[#1FA855] text-white hover:bg-[#178a45]"
+              onClick={() => void exportAs("wa")}
+            >
+              {busy === "wa" ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <MessageCircle className="size-4" />
+              )}
+              {one ? `واتساب لـ ${one.provider}` : "واتساب للفندق"}
+            </Button>
+          </span>
+        </div>
+      </section>
+
+      {q.error ? (
+        <ErrorBox error={q.error} />
+      ) : !q.data ? (
+        <Loading label="جارٍ تحميل الكشف" />
+      ) : rows.length === 0 ? (
+        <p className="rounded-xl border border-dashed py-12 text-center text-muted-foreground">
+          مفيش حجوزات في الفترة دي بالفلاتر دي — غيّر التاريخ أو الفلاتر.
+        </p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border bg-card">
+          <table className="w-full min-w-[1040px] border-collapse text-sm">
+            <thead className="sticky top-0 z-10 bg-muted text-xs text-muted-foreground">
+              <tr>
+                {[
+                  "الوصول ← المغادرة",
+                  "رقم الحجز",
+                  "الضيوف",
+                  "التفاصيل",
+                  "العميل",
+                  "يدفع في الفندق",
+                  "المتبقي على العميل",
+                  "الحالة",
+                ].map((h, i) => (
+                  <th
+                    key={i}
+                    className={cn(
+                      "whitespace-nowrap border-b border-e px-3 py-2 text-start font-medium last:border-e-0",
+                      (i === 5 || i === 6) && "text-end",
+                    )}
+                  >
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            {groups.map((g) => (
+              <tbody key={g.key}>
+                <tr className="border-y bg-primary/5">
+                  <td colSpan={8} className="px-3 py-2">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                      <span className="flex items-center gap-2 font-semibold">
+                        <TypeIcon t={g.type} /> {g.provider}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {g.rows.length} حجز · {g.rooms}{" "}
+                        {g.type.startsWith("hotel") ? "غرفة" : "فرد"}
+                      </span>
+                      {g.phone && (
+                        <a
+                          href={`tel:${g.phone}`}
+                          dir="ltr"
+                          className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                        >
+                          <Phone className="size-3" /> {g.phone}
+                        </a>
+                      )}
+                      {Object.entries(g.atHotel).map(([c, v]) => (
+                        <span key={c} className="text-xs font-semibold text-[oklch(0.45_0.12_65)]">
+                          يتحصّل في الفندق {formatMoney(v, c)}
+                        </span>
+                      ))}
+                      {f.provider !== g.key && groups.length > 1 && (
+                        <button
+                          type="button"
+                          className="ms-auto text-xs text-primary hover:underline"
+                          onClick={() => set({ provider: g.key })}
+                        >
+                          الكشف ده بس
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+                {g.rows.map((r) => {
+                  const st = statusOf(r, today);
+                  const lines = guestLines(r);
+                  return (
+                    <tr
+                      key={r.reservation_id}
+                      className="cursor-pointer border-b align-top hover:bg-primary/5"
+                      onClick={() =>
+                        void navigate({ to: "/booking-stages", search: { open: r.reservation_id } })
+                      }
+                    >
+                      <td className="whitespace-nowrap border-e px-3 py-2 tabular-nums">
+                        {dateAr(r.start)}
+                        {r.end && r.end !== r.start && (
+                          <span className="block text-xs text-muted-foreground">
+                            ← {dateAr(r.end)}
+                          </span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap border-e px-3 py-2">
+                        <span dir="ltr" className="font-semibold text-primary">
+                          {r.ref}
+                        </span>
+                        {r.confirmation_no && (
+                          <span dir="ltr" className="block text-xs text-muted-foreground">
+                            #{r.confirmation_no}
+                          </span>
+                        )}
+                      </td>
+                      <td className="min-w-56 border-e px-3 py-2">
+                        <ul className="space-y-1">
+                          {lines.map((x, i) => (
+                            <li key={i} className="leading-snug">
+                              {x.room && (
+                                <span className="text-xs text-muted-foreground">{x.room}: </span>
+                              )}
+                              <bdi className="font-medium">{x.names || "— من غير اسم —"}</bdi>
+                              {x.kids && (
+                                <span className="text-xs text-muted-foreground"> · {x.kids}</span>
+                              )}
+                              {x.phone && (
+                                <span className="text-xs text-muted-foreground">
+                                  {" · "}
+                                  <span dir="ltr">{x.phone}</span>
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </td>
+                      <td className="min-w-44 max-w-64 border-e px-3 py-2 text-xs">
+                        {detailText(r)}
+                        {r.notes && <span className="block text-muted-foreground">{r.notes}</span>}
+                      </td>
+                      <td className="max-w-44 border-e px-3 py-2">
+                        <p className="truncate">
+                          <bdi>{r.customer}</bdi>
+                        </p>
+                        {r.customer_phone && (
+                          <p dir="ltr" className="text-end text-xs text-muted-foreground">
+                            {r.customer_phone}
+                          </p>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap border-e px-3 py-2 text-end tabular-nums">
+                        {r.at_hotel > 0 ? (
+                          <b
+                            className={
+                              r.at_hotel_recorded ? "text-good" : "text-[oklch(0.45_0.12_65)]"
+                            }
+                          >
+                            {formatMoney(r.at_hotel, r.currency)}
+                            {r.at_hotel_recorded && (
+                              <span className="block text-[11px] font-normal">اتسجل</span>
+                            )}
+                          </b>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
+                      <td
+                        className={cn(
+                          "whitespace-nowrap border-e px-3 py-2 text-end tabular-nums",
+                          r.outstanding > 0 && "font-semibold text-bad",
+                        )}
+                      >
+                        {r.outstanding > 0 ? formatMoney(r.outstanding, r.currency) : "—"}
+                        {r.on_arrival > 0 && r.outstanding > 0 && (
+                          <span className="block text-[11px] font-normal text-muted-foreground">
+                            عند الوصول في {r.arrival_account ?? "الخزنة"}
+                          </span>
+                        )}
+                      </td>
+                      <td className="min-w-40 px-3 py-2">
+                        <span
+                          className={cn(
+                            "inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-[11px]",
+                            STATUS_TONE[st],
+                          )}
+                        >
+                          {STATUS_LABEL[st]}
+                        </span>
+                        {r.no_show_note && (
+                          <span className="mt-1 block max-w-44 text-[11px] text-muted-foreground">
+                            {r.no_show_note}
+                          </span>
+                        )}
+                        {canAct && (
+                          <div
+                            className="mt-1.5 flex flex-col items-start gap-1"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {canCheckIn(r, today) && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                className="h-7"
+                                onClick={() => setAct({ kind: "in", row: r })}
+                              >
+                                <CheckCircle2 className="size-3.5" /> تأكيد التسكين
+                              </Button>
+                            )}
+                            {canNoShow(r, today) && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-bad"
+                                onClick={() => setAct({ kind: "no", row: r })}
+                              >
+                                <UserX className="size-3.5" /> لم يسكن
+                              </Button>
+                            )}
+                            {r.no_show_at && r.stage !== "checked_in" && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="h-7"
+                                onClick={() => setAct({ kind: "undo", row: r })}
+                              >
+                                <Undo2 className="size-3.5" /> شيل «لم يسكن»
+                              </Button>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            ))}
+          </table>
+        </div>
+      )}
+
+      {/* the page that becomes the PDF (off-screen) */}
+      <div aria-hidden className="pointer-events-none fixed -left-[10000px] top-0">
+        <div ref={setSheet}>
+          {rows.length > 0 && (
+            <ManifestSheet groups={groups} company={company} from={from} to={to} />
+          )}
+        </div>
+      </div>
+
+      {act?.kind === "in" && (
+        <ActionDialog
+          title={act.row.kind === "hotel" ? "تأكيد التسكين" : "تأكيد تنفيذ الخدمة"}
+          description={`${act.row.ref} · ${act.row.provider ?? ""} — بعد التأكيد مش هينفع تعديل الحجز.${
+            act.row.at_hotel > 0 && !act.row.at_hotel_recorded
+              ? ` المبلغ اللي بيدفعه في الفندق (${formatMoney(act.row.at_hotel, act.row.currency)}) هيتسجل.`
+              : ""
+          }`}
+          submitLabel="تأكيد"
+          needReason={false}
+          reasonLabel="ملاحظة (اختياري)"
+          onSubmit={async (note) => {
+            await checkIn(act.row.reservation_id, note);
+            toast.success("اتأكد التسكين");
+            refresh();
+          }}
+          onClose={() => setAct(null)}
+        />
+      )}
+      {act?.kind === "no" && (
+        <ActionDialog
+          title="لم يسكن (No-show)"
+          description={`${act.row.ref} · ${act.row.provider ?? ""}. ده علامة بس: الحجز وفلوسه زي ما هم، والحسابات هتقرر رد أو غرامة.`}
+          submitLabel="سجّل «لم يسكن»"
+          destructive
+          needReason
+          reasonLabel="الفندق / الشركة بلّغ بإيه؟"
+          onSubmit={async (note) => {
+            await setNoShow(act.row.reservation_id, true, note);
+            toast.success("اتسجل «لم يسكن»");
+            refresh();
+          }}
+          onClose={() => setAct(null)}
+        />
+      )}
+      {act?.kind === "undo" && (
+        <ActionDialog
+          title="شيل «لم يسكن»"
+          description={`${act.row.ref} — لو الفندق رجع وقال إن الضيف وصل.`}
+          submitLabel="شيل العلامة"
+          needReason={false}
+          reasonLabel="ملاحظة (اختياري)"
+          onSubmit={async (note) => {
+            await setNoShow(act.row.reservation_id, false, note);
+            toast.success("اتشالت العلامة");
+            refresh();
+          }}
+          onClose={() => setAct(null)}
+        />
+      )}
+    </div>
+  );
+}

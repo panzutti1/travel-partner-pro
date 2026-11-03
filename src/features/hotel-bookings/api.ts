@@ -325,6 +325,9 @@ export type BookingDetail = {
   hotel_confirmed_at: string | null;
   checked_in_at: string | null;
   refunded_at: string | null;
+  /** «لم يسكن»: the hotel / supplier said the guest did not arrive (a flag; finance decides) */
+  no_show_at?: string | null;
+  no_show_note?: string;
   rooms: DetailRoom[];
   /** priced children of the stay (selling prices) */
   children?: { count: number; sell_total: number; lines: ChildLine[] };

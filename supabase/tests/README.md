@@ -38,6 +38,7 @@ SQL editor; the "error" message is the report.
 - `booking_documents.sql` — requirements and booking files: only contracting edits requirements, checklist = general visa papers per traveller + country extra + supplier extra, a second upload replaces the first, files outside the booking folder refused, a visa is confirmed only with the visa uploaded (6 checks).
 - `supplier_links.sql` — supplier link: the same link per booking, the supplier (anon) sees names but no prices, a wrong token shows nothing, uploads only into its own folder, submitting the visa confirms the booking, no access to staff functions, the team sees the file «من المورد» (8 checks).
 - `payment_later.sql` — «الدفع بعدين»: a provisional booking with no payment, the file shows the plan as editable with the terms, arrival/hotel parts set later (same 20% / 50% limits), finance can't change it, using a balance that isn't there says so, locked after sending, anon can't call either (10 checks).
+- `manifest.sql` — «كشف الوصول»: the manifest lists a booking with its company, names and pickup; «لم يسكن» only after sending, not before the day, needs what the supplier said, booking team only, is a flag (stage and money unchanged, shown in the manifest and the file), check-in clears it, anon gets nothing (8 checks).
 - `documents_changes.sql` — (legacy) invoices and credit notes, date changes after approval (repricing,
   reconfirmation, ledger adjustments), hotel invoices with variance approval (27 checks).
 

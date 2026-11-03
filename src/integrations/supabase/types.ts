@@ -2314,6 +2314,9 @@ export type Database = {
           hotel_confirmed_at: string | null
           hotel_confirmed_by: string | null
           kind: string
+          no_show_at: string | null
+          no_show_by: string | null
+          no_show_note: string
           refund_document_id: string | null
           refunded_at: string | null
           reservation_id: string
@@ -2337,6 +2340,9 @@ export type Database = {
           hotel_confirmed_at?: string | null
           hotel_confirmed_by?: string | null
           kind?: string
+          no_show_at?: string | null
+          no_show_by?: string | null
+          no_show_note?: string
           refund_document_id?: string | null
           refunded_at?: string | null
           reservation_id: string
@@ -2360,6 +2366,9 @@ export type Database = {
           hotel_confirmed_at?: string | null
           hotel_confirmed_by?: string | null
           kind?: string
+          no_show_at?: string | null
+          no_show_by?: string | null
+          no_show_note?: string
           refund_document_id?: string | null
           refunded_at?: string | null
           reservation_id?: string
@@ -2377,6 +2386,13 @@ export type Database = {
             columns: ["extra_id"]
             isOneToOne: true
             referencedRelation: "reservation_extras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hotel_bookings_no_show_by_fkey"
+            columns: ["no_show_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
           {
@@ -6497,6 +6513,10 @@ export type Database = {
           reservation_id: string
         }[]
       }
+      booking_manifest: {
+        Args: { _from?: string; _to?: string }
+        Returns: Json
+      }
       booking_money: {
         Args: { _booking: string }
         Returns: {
@@ -6509,6 +6529,10 @@ export type Database = {
           total_sell: number
           verified_paid: number
         }[]
+      }
+      booking_no_show: {
+        Args: { _note?: string; _on?: boolean; _reservation: string }
+        Returns: undefined
       }
       booking_payment_plan_set: {
         Args: { _arrival: number; _hotel: number; _reservation: string }

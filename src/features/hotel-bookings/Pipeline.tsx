@@ -477,6 +477,17 @@ function BookingBody({
   );
   const money = (
     <>
+      {b.no_show_at && (
+        <div className="space-y-1 rounded-lg border-2 border-bad/50 bg-bad/5 p-3 text-sm">
+          <p className="flex items-center gap-2 font-semibold text-bad">
+            <XCircle className="size-4" /> لم يسكن (No-show) — {dateTimeAr(b.no_show_at)}
+          </p>
+          {b.no_show_note && <p>{b.no_show_note}</p>}
+          <p className="text-xs text-muted-foreground">
+            الحجز وفلوسه زي ما هم؛ الحسابات تقرر رد أو غرامة. لو الضيف وصل أكّد التسكين عادي.
+          </p>
+        </div>
+      )}
       {b.rejected_transfers.length > 0 && (
         <div className="space-y-1 rounded-lg border-2 border-bad/40 bg-bad/5 p-3 text-sm">
           <p className="flex items-center gap-2 font-semibold text-bad">

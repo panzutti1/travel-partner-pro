@@ -58,8 +58,8 @@ function FinanceDesk() {
   const refunds = useQuery({ ...requestsQuery("refunds", ""), enabled: canExecute });
   const payables = useQuery({ ...payablesQuery, enabled: can });
   const cash = useQuery({ ...accountSummaryQuery, enabled: can });
-  const ledgerAccounts = useQuery({ ...accountsQuery("", "EGP"), enabled: can });
-  const month = useQuery({ ...monthlyQuery(monthStart(today), today, "EGP"), enabled: can });
+  const ledgerAccounts = useQuery({ ...accountsQuery("", "ALL"), enabled: can });
+  const month = useQuery({ ...monthlyQuery(monthStart(today), today, "ALL"), enabled: can });
   if (!can) return <NoAccess what="لوحة الحسابات" />;
 
   const rows = board.data ?? [];

@@ -25,6 +25,10 @@ import {
   monthStart,
   readLedgerSearch,
   toCsv,
+  ALL_CUR,
+  curLabel,
+  entryAmount,
+  entryInView,
 } from "@/features/ledger/model";
 
 // «القيود اليومية»: every entry in the books — the ones the system writes from receipts, payments and
@@ -51,7 +55,7 @@ function JournalPage() {
   const today = todayCairo();
   const from = s.from ?? monthStart(today);
   const to = s.to ?? today;
-  const cur = s.cur ?? "EGP";
+  const cur = s.cur ?? ALL_CUR;
   const [source, setSource] = useState("");
   const [search, setSearch] = useState("");
   const q = useDebounced(search, 300).trim();
@@ -65,11 +69,11 @@ function JournalPage() {
   const accounts = useQuery({ ...accountsQuery("", cur), enabled: can });
   const settings = useQuery({ ...settingsQuery, enabled: can });
   const rows = useMemo(
-    () => (entries.data ?? []).filter((e) => e.lines.some((l) => l.currency === cur)),
+    () => (entries.data ?? []).filter((e) => entryInView(e, cur)),
     [entries.data, cur],
   );
   if (!can) return <NoAccess what="القيود اليومية" />;
-  const total = rows.reduce((sum, e) => sum + e.total, 0);
+  const total = rows.reduce((sum, e) => sum + entryAmount(e, cur), 0);
   const lock = settings.data?.lock_date ?? null;
 
   const exportCsv = () =>
@@ -241,7 +245,7 @@ function JournalPage() {
                       </div>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2 text-end font-semibold">
-                      <Amount v={e.total} />
+                      <Amount v={entryAmount(e, cur)} />
                     </td>
                   </tr>
                 );
@@ -250,7 +254,7 @@ function JournalPage() {
             <tfoot>
               <tr className="border-t bg-muted/40 font-semibold">
                 <td className="px-3 py-2" colSpan={4}>
-                  {rows.length} قيد · {cur}
+                  {rows.length} قيد · {curLabel(cur)}
                 </td>
                 <td className="px-3 py-2 text-end">
                   <Amount v={total} />
@@ -262,7 +266,12 @@ function JournalPage() {
       )}
       <EntrySheet entry={open} canManage={canManage} onClose={() => setOpen(null)} />
       {adding && accounts.data && (
-        <ManualEntryDialog open onOpenChange={setAdding} accounts={accounts.data} currency={cur} />
+        <ManualEntryDialog
+          open
+          onOpenChange={setAdding}
+          accounts={accounts.data}
+          currency={cur === ALL_CUR ? "EGP" : cur}
+        />
       )}
       {locking && <LockDialog current={lock} onClose={() => setLocking(false)} />}
     </>

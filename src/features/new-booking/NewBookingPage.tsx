@@ -148,7 +148,7 @@ export function NewBookingPage() {
   const payment = usePayment(lines, pax, usedPay, customerId, currency);
   const problem =
     firstProblem(effective, pax, lines) ??
-    payProblem(payment.rows, usedPay, currency, payment.available);
+    payProblem(payment.rows, usedPay, currency, payment.available, payment.fx);
   const book = useMutation({
     mutationFn: () => {
       if (problem) throw new Error(problem);

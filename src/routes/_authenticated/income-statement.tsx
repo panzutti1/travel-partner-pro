@@ -17,6 +17,8 @@ import {
   monthLabel,
   readLedgerSearch,
   toCsv,
+  ALL_CUR,
+  curLabel,
 } from "@/features/ledger/model";
 import { fmt } from "@/features/ledger/model";
 
@@ -40,7 +42,7 @@ function IncomePage() {
   const today = todayCairo();
   const from = s.from ?? `${today.slice(0, 4)}-01-01`;
   const to = s.to ?? today;
-  const cur = s.cur ?? "EGP";
+  const cur = s.cur ?? ALL_CUR;
   const accounts = useQuery({ ...accountsQuery("", cur), enabled: can });
   const monthly = useQuery({ ...monthlyQuery(from, to, cur), enabled: can && Boolean(from && to) });
   const pl = useMemo(
@@ -133,7 +135,9 @@ function IncomePage() {
                   <th className="sticky start-0 z-10 min-w-[13rem] bg-muted px-3 py-2 text-start font-medium">
                     البند
                   </th>
-                  <th className="border-e px-3 py-2 text-end font-medium">الإجمالي · {cur}</th>
+                  <th className="border-e px-3 py-2 text-end font-medium">
+                    الإجمالي · {curLabel(cur)}
+                  </th>
                   {showMonths &&
                     pl.months.map((m) => (
                       <th key={m} className="px-2 py-2 text-end font-medium">

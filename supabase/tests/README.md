@@ -54,3 +54,5 @@ select setval('public.booking_ref_seq',1001,false), setval('public.price_request
  setval('public.journal_ref_seq',10001,false), setval('public.expense_ref_seq',3001,false),
  setval('public.invoice_seq',1,false), setval('public.credit_note_seq',1,false);
 ```
+
+- `multi_currency.sql` — only finance types a rate; quotes both ways; a dollar booking paid 1,500 EGP into a pounds bank = 30 USD, its entry balances per currency and in pounds with nothing left on «تحويل العملات»; money checks clean; reversal mirrors it (the manager's EGP limit covers dollars); exchange 1,000 EGP → 20 USD; revaluation at 52 (+40 cashbox, −60 customer advance → 20 loss), posted once; the trial balance in pounds stays at zero (11 checks).

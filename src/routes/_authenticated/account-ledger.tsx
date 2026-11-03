@@ -19,6 +19,10 @@ import {
   toCsv,
   withRunning,
   type AccountType,
+  type LedgerLine,
+  ALL_CUR,
+  curLabel,
+  fmt,
 } from "@/features/ledger/model";
 
 // «دفتر الأستاذ»: one account's movements with a running balance (a group shows everything under it).
@@ -42,7 +46,7 @@ function LedgerPage() {
   const today = todayCairo();
   const from = s.from ?? `${today.slice(0, 4)}-01-01`;
   const to = s.to ?? today;
-  const cur = s.cur ?? "EGP";
+  const cur = s.cur ?? ALL_CUR;
   const accounts = useQuery({ ...accountsQuery("", cur), enabled: can });
   const account = accounts.data?.find((a) => a.id === s.account) ?? null;
   const [party, setParty] = useState<PickedParty | null>(null);
@@ -205,7 +209,7 @@ function LedgerPage() {
           <p className="mb-2 text-xs text-muted-foreground">
             {account.code} — {account.name} · {TYPE_LABEL[account.type as AccountType]} · الرصيد على
             طبيعة الحساب ({["asset", "cost", "expense"].includes(account.type) ? "مدين" : "دائن"}) ·{" "}
-            {cur}
+            {curLabel(cur)}
           </p>
           <div className="vx-card overflow-x-auto">
             <table className="w-full min-w-[820px] text-sm">
@@ -257,9 +261,11 @@ function LedgerPage() {
                     </td>
                     <td className="px-3 py-1.5 text-end">
                       <Amount v={r.debit} zero="" />
+                      <OwnAmount r={r} side="debit" cur={cur} />
                     </td>
                     <td className="px-3 py-1.5 text-end">
                       <Amount v={r.credit} zero="" />
+                      <OwnAmount r={r} side="credit" cur={cur} />
                     </td>
                     <td className="px-3 py-1.5 text-end font-medium">
                       <Amount v={r.balance} zero="0.00" />
@@ -289,5 +295,17 @@ function LedgerPage() {
       )}
       <EntrySheet entry={entry} canManage={canManage} onClose={() => setOpenRef(null)} />
     </>
+  );
+}
+
+/** In «ALL» a foreign line shows its own amount under the pound value. */
+function OwnAmount({ r, side, cur }: { r: LedgerLine; side: "debit" | "credit"; cur: string }) {
+  if (cur !== ALL_CUR || !r.currency || r.currency === "EGP") return null;
+  const own = side === "debit" ? r.fx_debit : r.fx_credit;
+  if (!own) return null;
+  return (
+    <span dir="ltr" className="block text-[11px] text-muted-foreground tabular-nums">
+      {fmt(own)} {r.currency}
+    </span>
   );
 }

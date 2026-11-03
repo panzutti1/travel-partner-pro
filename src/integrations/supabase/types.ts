@@ -2179,6 +2179,7 @@ export type Database = {
           currency: string
           doc_date: string
           expense_account_id: string | null
+          fx_rate: number | null
           id: string
           idempotency_key: string
           kind: string
@@ -2211,6 +2212,7 @@ export type Database = {
           currency: string
           doc_date: string
           expense_account_id?: string | null
+          fx_rate?: number | null
           id?: string
           idempotency_key: string
           kind: string
@@ -2243,6 +2245,7 @@ export type Database = {
           currency?: string
           doc_date?: string
           expense_account_id?: string | null
+          fx_rate?: number | null
           id?: string
           idempotency_key?: string
           kind?: string
@@ -2433,6 +2436,65 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      fx_rates: {
+        Row: {
+          currency: string
+          rate: number
+          rate_date: string
+          source: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          currency: string
+          rate: number
+          rate_date: string
+          source: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          currency?: string
+          rate?: number
+          rate_date?: string
+          source?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fx_rates_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      fx_settings: {
+        Row: {
+          id: boolean
+          last_fetch_at: string | null
+          last_fetch_ok: boolean | null
+          last_message: string
+          provider_time: string
+        }
+        Insert: {
+          id?: boolean
+          last_fetch_at?: string | null
+          last_fetch_ok?: boolean | null
+          last_message?: string
+          provider_time?: string
+        }
+        Update: {
+          id?: boolean
+          last_fetch_at?: string | null
+          last_fetch_ok?: boolean | null
+          last_message?: string
+          provider_time?: string
+        }
+        Relationships: []
       }
       gl_accounts: {
         Row: {
@@ -3277,11 +3339,15 @@ export type Database = {
       ledger_lines: {
         Row: {
           account_id: string
+          base_credit: number | null
+          base_debit: number | null
           cost_center_id: string | null
           credit: number
           currency: string
           debit: number
           entry_id: string
+          fx_currency: string | null
+          fx_rate: number | null
           id: number
           line_id: string | null
           memo: string
@@ -3290,11 +3356,15 @@ export type Database = {
         }
         Insert: {
           account_id: string
+          base_credit?: number | null
+          base_debit?: number | null
           cost_center_id?: string | null
           credit?: number
           currency: string
           debit?: number
           entry_id: string
+          fx_currency?: string | null
+          fx_rate?: number | null
           id?: number
           line_id?: string | null
           memo?: string
@@ -3303,11 +3373,15 @@ export type Database = {
         }
         Update: {
           account_id?: string
+          base_credit?: number | null
+          base_debit?: number | null
           cost_center_id?: string | null
           credit?: number
           currency?: string
           debit?: number
           entry_id?: string
+          fx_currency?: string | null
+          fx_rate?: number | null
           id?: number
           line_id?: string | null
           memo?: string
@@ -7731,6 +7805,31 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      fx_exchange: {
+        Args: {
+          _amount: number
+          _date?: string
+          _from: string
+          _key: string
+          _notes?: string
+          _ref?: string
+          _to: string
+          _to_amount: number
+        }
+        Returns: Json
+      }
+      fx_overview: { Args: { _days?: number }; Returns: Json }
+      fx_quote: {
+        Args: { _from: string; _on?: string; _to: string }
+        Returns: number
+      }
+      fx_rate_set: {
+        Args: { _currency: string; _date: string; _rate: number }
+        Returns: Json
+      }
+      fx_refresh: { Args: never; Returns: Json }
+      fx_revalue: { Args: { _key: string; _on: string }; Returns: string }
+      fx_revalue_preview: { Args: { _on?: string }; Returns: Json }
       general_ledger: {
         Args: { _account: string; _from: string; _to: string }
         Returns: {

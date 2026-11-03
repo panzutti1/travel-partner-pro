@@ -8,10 +8,19 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/app/ui";
 import { formatMoney } from "@/features/operations/model";
 import { accountsQuery, methodsQuery } from "@/features/hotel-bookings/api";
+import { quoteQuery } from "@/features/fx/api";
+import { toBooking } from "@/features/fx/model";
 import { balanceQuery, termsQuery } from "@/features/payments/api";
 import { scheduleText, termsText } from "@/features/payments/model";
 import { lineTitle, type Line, type Pax } from "./model";
-import { linePays, lineSupplier, paySummary, type LinePay, type PayState } from "./payment";
+import {
+  linePays,
+  lineSupplier,
+  paySummary,
+  type LinePay,
+  type PayFx,
+  type PayState,
+} from "./payment";
 import { Label } from "./trip-parts";
 
 /** Everything the page needs to check and send the payment. */
@@ -29,12 +38,26 @@ export function usePayment(
   const terms = useQuery(termsQuery(hotels, parties));
   const balance = useQuery({ ...balanceQuery(customerId ?? ""), enabled: Boolean(customerId) });
   const methods = useQuery(methodsQuery);
+  const accounts = useQuery(accountsQuery);
+  const curOf = (id: string) =>
+    (accounts.data ?? []).find((a) => a.id === id)?.currency ?? currency;
+  const tCur = curOf(pay.transfer.account);
+  const cCur = curOf(pay.cash.account);
+  // a payment into an account in another currency counts at today's rate
+  const tq = useQuery({ ...quoteQuery(currency, tCur), enabled: tCur !== currency });
+  const cq = useQuery({ ...quoteQuery(currency, cCur), enabled: cCur !== currency });
+  const fx: PayFx = {
+    transfer: tCur === currency ? 1 : (tq.data ?? 0),
+    cash: cCur === currency ? 1 : (cq.data ?? 0),
+  };
   const available = customerId ? (balance.data?.[currency] ?? 0) : 0;
   const rows = linePays(lines, pax, pay, terms.data);
   return {
     rows,
     available,
-    summary: paySummary(rows, pay, currency, available),
+    fx,
+    curs: { transfer: tCur, cash: cCur },
+    summary: paySummary(rows, pay, currency, available, fx),
     cashMethod: (methods.data ?? []).find((m) => m.kind === "cash")?.id ?? "",
   };
 }
@@ -51,7 +74,7 @@ function Amount({
   label: string;
   value: string;
   onChange: (v: string) => void;
-  hint?: string;
+  hint?: string | undefined;
   max?: number;
 }) {
   return (
@@ -203,9 +226,13 @@ export function PaymentSection({
 }) {
   const accounts = useQuery(accountsQuery);
   const methods = useQuery(methodsQuery);
-  const mine = (accounts.data ?? []).filter((a) => a.currency === currency);
-  const banks = mine.filter((a) => a.kind !== "cashbox");
-  const boxes = mine.filter((a) => a.kind === "cashbox");
+  // the booking's currency first; accounts in other currencies take the money at today's rate
+  const all = [...(accounts.data ?? [])].sort(
+    (a, b) => Number(b.currency === currency) - Number(a.currency === currency),
+  );
+  const banks = all.filter((a) => a.kind !== "cashbox");
+  const boxes = all.filter((a) => a.kind === "cashbox");
+  const otherCur = (c: string) => (c !== currency ? ` (${c})` : "");
   const transferMethods = (methods.data ?? []).filter(
     (m) => m.kind !== "cash" && m.kind !== "hotel_direct" && m.kind !== "other",
   );
@@ -303,9 +330,15 @@ export function PaymentSection({
                   <Landmark className="size-4 text-primary" /> تحويل بنكي / محفظة
                 </p>
                 <Amount
-                  label="مبلغ التحويل"
+                  label={`مبلغ التحويل${otherCur(state.curs.transfer)}`}
                   value={pay.transfer.amount}
                   onChange={(v) => setT({ amount: v })}
+                  hint={fxHint(
+                    pay.transfer.amount,
+                    state.curs.transfer,
+                    state.fx.transfer,
+                    currency,
+                  )}
                 />
                 <label className="block min-w-0">
                   <Label>اتحول على</Label>
@@ -320,6 +353,7 @@ export function PaymentSection({
                       <option key={a.id} value={a.id}>
                         {a.name}
                         {a.account_number ? ` ${a.account_number}` : ""}
+                        {otherCur(a.currency)}
                       </option>
                     ))}
                   </NativeSelect>
@@ -358,9 +392,10 @@ export function PaymentSection({
                   <Wallet className="size-4 text-primary" /> كاش في خزنتنا
                 </p>
                 <Amount
-                  label="مبلغ الكاش"
+                  label={`مبلغ الكاش${otherCur(state.curs.cash)}`}
                   value={pay.cash.amount}
                   onChange={(v) => setC({ amount: v })}
+                  hint={fxHint(pay.cash.amount, state.curs.cash, state.fx.cash, currency)}
                 />
                 <label className="block min-w-0">
                   <Label>الخزنة</Label>
@@ -374,6 +409,7 @@ export function PaymentSection({
                     {boxes.map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.name}
+                        {otherCur(a.currency)}
                       </option>
                     ))}
                   </NativeSelect>
@@ -429,4 +465,15 @@ export function PaymentSection({
       </div>
     </section>
   );
+}
+
+/** «= 30.00 USD بسعر 50» under an amount typed in another currency. */
+function fxHint(typed: string, accCur: string, rate: number, currency: string): string | undefined {
+  if (accCur === currency) return undefined;
+  if (!(rate > 0)) return "مفيش سعر صرف النهارده — اسأل الحسابات";
+  const v = Number(typed.replace(/,/g, ""));
+  const per = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 }).format(rate);
+  return v > 0
+    ? `= ${formatMoney(toBooking(v, rate), currency)} (1 ${currency} = ${per} ${accCur})`
+    : `1 ${currency} = ${per} ${accCur}`;
 }

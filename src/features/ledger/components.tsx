@@ -25,6 +25,7 @@ import {
 } from "./api";
 import {
   CURRENCIES,
+  REPORT_CURRENCIES,
   SOURCE_LABEL,
   fmt,
   fmt0,
@@ -128,11 +129,13 @@ export function PeriodBar({
           <NativeSelect
             value={currency}
             onChange={(e) => onChange({ currency: e.target.value })}
-            className="mt-0.5 h-8 w-24"
+            className="mt-0.5 h-8 w-40"
             aria-label="العملة"
           >
-            {CURRENCIES.map((c) => (
-              <option key={c}>{c}</option>
+            {REPORT_CURRENCIES.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
             ))}
           </NativeSelect>
         </label>
@@ -144,7 +147,39 @@ export function PeriodBar({
 
 // ───────────── entry view ─────────────
 
+/** A line's amount: in a foreign-currency entry, the pound value with the own amount and rate under it. */
+function LineAmount({
+  l,
+  side,
+  foreign,
+}: {
+  l: Entry["lines"][number];
+  side: "debit" | "credit";
+  foreign: boolean;
+}) {
+  const own = side === "debit" ? l.debit : l.credit;
+  const base = side === "debit" ? l.base_debit : l.base_credit;
+  if (!own) return null;
+  if (!foreign) return <Amount v={own} zero="" />;
+  return (
+    <>
+      <Amount v={base} zero="" />
+      {l.currency !== "EGP" && (
+        <span dir="ltr" className="block text-[11px] text-muted-foreground tabular-nums">
+          {fmt(own)} {l.currency}
+          {l.fx_rate ? ` × ${l.fx_rate}` : ""}
+        </span>
+      )}
+      {l.fx_currency && (
+        <span className="block text-[11px] text-muted-foreground">تقييم {l.fx_currency}</span>
+      )}
+    </>
+  );
+}
+
 export function EntryLines({ entry }: { entry: Entry }) {
+  const curs = [...new Set(entry.lines.map((l) => l.currency))];
+  const foreign = curs.some((c) => c !== "EGP");
   return (
     <table className="w-full text-sm">
       <thead>
@@ -177,22 +212,24 @@ export function EntryLines({ entry }: { entry: Entry }) {
               {l.memo && <span className="block text-xs text-muted-foreground">{l.memo}</span>}
             </td>
             <td className="py-1.5 text-end">
-              <Amount v={l.debit} zero="" />
+              <LineAmount l={l} side="debit" foreign={foreign} />
             </td>
             <td className="py-1.5 text-end">
-              <Amount v={l.credit} zero="" />
+              <LineAmount l={l} side="credit" foreign={foreign} />
             </td>
           </tr>
         ))}
       </tbody>
       <tfoot>
         <tr className="border-t font-semibold">
-          <td className="py-1.5">الإجمالي · {entry.lines[0]?.currency}</td>
-          <td className="py-1.5 text-end">
-            <Amount v={entry.lines.reduce((s, l) => s + l.debit, 0)} />
+          <td className="py-1.5">
+            الإجمالي · {foreign ? "بالجنيه" : (entry.lines[0]?.currency ?? "EGP")}
           </td>
           <td className="py-1.5 text-end">
-            <Amount v={entry.lines.reduce((s, l) => s + l.credit, 0)} />
+            <Amount v={entry.lines.reduce((s, l) => s + (foreign ? l.base_debit : l.debit), 0)} />
+          </td>
+          <td className="py-1.5 text-end">
+            <Amount v={entry.lines.reduce((s, l) => s + (foreign ? l.base_credit : l.credit), 0)} />
           </td>
         </tr>
       </tfoot>

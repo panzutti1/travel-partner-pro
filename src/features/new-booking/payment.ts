@@ -86,11 +86,16 @@ export function linePays(
 }
 
 /** Money paid now in the booking's main currency, and what is still due to us. */
+/** Units of the payment account's currency for one unit of the booking's currency (1 = same currency). */
+export type PayFx = { transfer: number; cash: number };
+const SAME: PayFx = { transfer: 1, cash: 1 };
+
 export function paySummary(
   rows: readonly LinePay[],
   pay: PayState,
   currency: string,
   available: number,
+  fx: PayFx = SAME,
 ) {
   const mine = rows.filter((r) => r.currency === currency && r.total !== null);
   const total = r2(mine.reduce((a, r) => a + (r.total ?? 0), 0));
@@ -98,8 +103,9 @@ export function paySummary(
   const arrival = r2(mine.reduce((a, r) => a + r.arrival, 0));
   const beforeSend = r2(mine.reduce((a, r) => a + r.beforeSend, 0));
   const balance = Math.min(Math.max(0, num(pay.balance) || 0), available);
-  const transfer = Math.max(0, num(pay.transfer.amount) || 0);
-  const cash = Math.max(0, num(pay.cash.amount) || 0);
+  // money typed in another currency counts at the day's rate (the server converts it the same way)
+  const transfer = r2(Math.max(0, num(pay.transfer.amount) || 0) / (fx.transfer || 1));
+  const cash = r2(Math.max(0, num(pay.cash.amount) || 0) / (fx.cash || 1));
   const now = r2(balance + transfer + cash);
   /** a line with no payment terms waits for any payment before it is sent */
   const needsAny = mine.some((r) => !r.terms && (r.total ?? 0) > 0);
@@ -125,6 +131,7 @@ export function payProblem(
   pay: PayState,
   currency: string,
   available: number,
+  fx: PayFx = SAME,
 ): string | null {
   const bad = rows.find((r) => r.problem);
   if (bad) return `الدفع: ${bad.problem}`;
@@ -140,9 +147,11 @@ export function payProblem(
     if (!pay.cash.account) return "الدفع: اختار الخزنة";
     if (pay.cash.receiver.trim().length < 2) return "الدفع: اكتب اسم مستلم الكاش";
   }
-  const s = paySummary(rows, pay, currency, available);
+  if (!(fx.transfer > 0) || !(fx.cash > 0)) return "الدفع: مفيش سعر صرف للعملة دي — اسأل الحسابات";
+  const s = paySummary(rows, pay, currency, available, fx);
   // what we may take now: everything except the hotel's part
-  if (s.now > r2(s.total - s.hotel) + 0.001) return "الدفع: المدفوع دلوقتي أكبر من المطلوب لينا";
+  const slack = fx.transfer === 1 && fx.cash === 1 ? 0.001 : 0.05;
+  if (s.now > r2(s.total - s.hotel) + slack) return "الدفع: المدفوع دلوقتي أكبر من المطلوب لينا";
   return null;
 }
 

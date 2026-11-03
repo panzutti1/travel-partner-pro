@@ -96,6 +96,8 @@ import { DocsBlock } from "@/features/booking-docs/DocsBlock";
 import { SupplierPackDialog } from "@/features/booking-docs/SupplierPackDialog";
 import { readDocs } from "@/features/booking-docs/api";
 import { readPlan } from "@/features/payments/api";
+import { quoteQuery } from "@/features/fx/api";
+import { toAccount, toBooking } from "@/features/fx/model";
 
 const mealLabel = (m: string) =>
   MEAL_PLANS[(m in MEAL_PLANS ? m : "") as keyof typeof MEAL_PLANS] || m;
@@ -1856,11 +1858,14 @@ function RoomsEditor({
 }
 
 // ------------------------------------------------------------------ payment (booking team / finance)
-export function useAccountsFor(currency: string) {
+export function useAccountsFor(currency: string, anyCurrency = false) {
   const accounts = useQuery(accountsQuery);
   const methods = useQuery(methodsQuery);
   return {
-    accounts: (accounts.data ?? []).filter((a) => a.currency === currency),
+    // payments may go into an account in another currency (today's rate); the booking's currency first
+    accounts: (accounts.data ?? [])
+      .filter((a) => anyCurrency || a.currency === currency)
+      .sort((a, b) => Number(b.currency === currency) - Number(a.currency === currency)),
     methods: methods.data ?? [],
     error: accounts.error ?? methods.error,
     loading: !accounts.data || !methods.data,
@@ -1876,7 +1881,7 @@ function PaymentForm({
   onDone: () => void;
   sendAfter?: boolean;
 }) {
-  const { accounts, methods, error: loadError, loading } = useAccountsFor(b.currency);
+  const { accounts, methods, error: loadError, loading } = useAccountsFor(b.currency, true);
   const [key, setKey] = useState(newKey);
   const [amount, setAmount] = useState(String(b.outstanding > 0 ? b.outstanding : ""));
   const [account, setAccount] = useState("");
@@ -1889,14 +1894,28 @@ function PaymentForm({
   const kind = paymentKind(acc?.kind);
   const transferMethods = methods.filter((m) => m.kind !== "cash" && m.kind !== "hotel_direct");
   const cash = methods.find((m) => m.kind === "cash");
+  // money into an account in another currency: typed in that currency, counted at today's rate
+  const accCur = acc?.currency ?? b.currency;
+  const crossed = accCur !== b.currency;
+  const quote = useQuery({ ...quoteQuery(b.currency, accCur), enabled: crossed });
+  const rate = crossed ? (quote.data ?? 0) : 1;
+  const inBooking = (v: number) => (crossed ? toBooking(v, rate) : v);
+  const pickAccount = (id: string) => {
+    const next = accounts.find((a) => a.id === id);
+    // switching currency: keep the same value in the new currency once its rate is known
+    if (next && (next.currency ?? b.currency) !== accCur) setAmount("");
+    setAccount(id);
+  };
 
   const pay = useMutation({
     mutationFn: async () => {
       const v = parseAmount(amount);
       if (v === null || v <= 0) throw new Error("اكتب المبلغ");
-      if (v > b.outstanding)
-        throw new Error(`المبلغ أكبر من المتبقي (${formatMoney(b.outstanding, b.currency)})`);
       if (!acc) throw new Error("اختر الحساب أو الخزينة");
+      if (crossed && !(rate > 0))
+        throw new Error("مفيش سعر صرف للعملة دي النهارده — اسأل الحسابات");
+      if (inBooking(v) > b.outstanding + (crossed ? 0.05 : 0))
+        throw new Error(`المبلغ أكبر من المتبقي (${formatMoney(b.outstanding, b.currency)})`);
       if (sendAfter && !b.names_complete && !b.is_group)
         throw new Error("اكتب اسم مستلم كل غرفة واحفظ الأسماء أولًا");
       const m = kind === "cash" ? cash?.id : method;
@@ -1937,7 +1956,8 @@ function PaymentForm({
     { label: "المبلغ كامل", v: b.outstanding },
     { label: "مقدم 50%", v: Math.round((b.outstanding / 2) * 100) / 100 },
     { label: "مقدم 25%", v: Math.round((b.outstanding / 4) * 100) / 100 },
-  ];
+  ].map((q) => ({ ...q, v: crossed && rate > 0 ? toAccount(q.v, rate) : q.v }));
+  const typed = parseAmount(amount);
   return (
     <form
       className="space-y-3"
@@ -1952,7 +1972,7 @@ function PaymentForm({
       </p>
       {accounts.length === 0 ? (
         <p className="rounded-md bg-bad/10 p-2 text-sm text-bad">
-          لا يوجد حساب أو خزينة بعملة {b.currency}؛ تواصل مع المالية.
+          مفيش حساب أو خزينة للدفع؛ تواصل مع المالية.
         </p>
       ) : (
         <>
@@ -1971,7 +1991,7 @@ function PaymentForm({
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <TextField
-              label={`المبلغ (${b.currency})`}
+              label={`المبلغ (${accCur})`}
               type="number"
               dir="ltr"
               min={0}
@@ -1983,7 +2003,7 @@ function PaymentForm({
             <SelectField
               label="الدفع تم على"
               value={account}
-              onChange={(e) => setAccount(e.target.value)}
+              onChange={(e) => pickAccount(e.target.value)}
               required
             >
               <option value="">اختر حساب الشركة أو الخزينة</option>
@@ -1992,6 +2012,7 @@ function PaymentForm({
                   {a.kind === "cashbox" ? "خزينة" : a.kind === "wallet" ? "محفظة" : "حساب"}:{" "}
                   {a.name}
                   {a.bank_name ? ` — ${a.bank_name}` : ""} {a.account_number}
+                  {a.currency !== b.currency ? ` (${a.currency})` : ""}
                 </option>
               ))}
             </SelectField>
@@ -2038,6 +2059,27 @@ function PaymentForm({
               />
             )}
           </div>
+          {crossed && (
+            <p className="rounded-md bg-sky-500/10 px-3 py-2 text-xs text-sky-900">
+              {rate > 0 ? (
+                <>
+                  الحجز بالـ{b.currency} والدفع بالـ{accCur}: سعر النهارده{" "}
+                  <b dir="ltr">
+                    1 {b.currency} = {rate} {accCur}
+                  </b>
+                  {typed && typed > 0 ? (
+                    <>
+                      {" "}
+                      — المبلغ ده بيتسجل{" "}
+                      <b dir="ltr">{formatMoney(toBooking(typed, rate), b.currency)}</b> على الحجز.
+                    </>
+                  ) : null}
+                </>
+              ) : (
+                "مفيش سعر صرف للعملة دي النهارده — اسأل الحسابات تسجّله من «أسعار الصرف»."
+              )}
+            </p>
+          )}
           <Button type="submit" disabled={pay.isPending}>
             {sendAfter ? <Send className="size-4" /> : <Wallet className="size-4" />}
             {sendAfter ? `تسجيل الدفع والإرسال ${kindWords(b.kind).toParty}` : "تسجيل الدفعة"}

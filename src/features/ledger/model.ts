@@ -87,6 +87,37 @@ const MONTHS_AR = [
 
 export const CURRENCIES = ["EGP", "USD", "EUR", "SAR"] as const;
 
+/** Reports: «ALL» = every currency at its value in pounds (the books' default). */
+export const ALL_CUR = "ALL";
+export const REPORT_CURRENCIES: { value: string; label: string }[] = [
+  { value: ALL_CUR, label: "كل العملات بالجنيه" },
+  ...CURRENCIES.map((c) => ({ value: c, label: c === "EGP" ? "الجنيه بس" : `${c} بس` })),
+];
+export const curLabel = (c: string) => (c === ALL_CUR ? "بالجنيه" : c);
+
+/** An entry's size in the chosen view: pounds for «ALL», else that currency's own debits. */
+export function entryAmount(
+  e: {
+    total: number;
+    lines: readonly { currency: string; debit: number; fx_currency?: string | null }[];
+  },
+  cur: string,
+): number {
+  if (cur === ALL_CUR) return e.total;
+  return (
+    Math.round(
+      e.lines.filter((l) => l.currency === cur && !l.fx_currency).reduce((s, l) => s + l.debit, 0) *
+        100,
+    ) / 100
+  );
+}
+
+/** An entry belongs to the view when it has a line in that currency (revaluation lines only in «ALL»). */
+export const entryInView = (
+  e: { lines: readonly { currency: string; fx_currency?: string | null }[] },
+  cur: string,
+) => cur === ALL_CUR || e.lines.some((l) => l.currency === cur && !l.fx_currency);
+
 export type TreeNode = Account & { depth: number; children: TreeNode[]; total: number };
 
 /**
@@ -476,6 +507,12 @@ export type LedgerLine = {
   document_ref: string | null;
   debit: number;
   credit: number;
+  /** the line's own currency and amounts (debit/credit are in pounds when the report is «ALL») */
+  currency?: string;
+  fx_debit?: number;
+  fx_credit?: number;
+  fx_rate?: number | null;
+  fx_currency?: string | null;
 };
 
 /** Running balance on the account's natural side. */

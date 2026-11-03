@@ -17,6 +17,8 @@ import {
   readLedgerSearch,
   round2,
   toCsv,
+  ALL_CUR,
+  curLabel,
 } from "@/features/ledger/model";
 
 // «ميزان المراجعة»: opening, period debit/credit and closing for every account — debits always equal credits.
@@ -41,7 +43,7 @@ function TrialPage() {
   const today = todayCairo();
   const from = s.from ?? `${today.slice(0, 4)}-01-01`;
   const to = s.to ?? today;
-  const cur = s.cur ?? "EGP";
+  const cur = s.cur ?? ALL_CUR;
   const [detail, setDetail] = useState(true);
   const accounts = useQuery({ ...accountsQuery("", cur), enabled: can });
   const tb = useQuery({ ...trialQuery(from, to, cur), enabled: can });
@@ -244,7 +246,7 @@ function TrialPage() {
               </tbody>
               <tfoot>
                 <tr className="border-t-2 bg-muted/40 font-semibold">
-                  <td className="px-3 py-2">الإجمالي · {cur}</td>
+                  <td className="px-3 py-2">الإجمالي · {curLabel(cur)}</td>
                   {[
                     view.totals.openDr,
                     view.totals.openCr,

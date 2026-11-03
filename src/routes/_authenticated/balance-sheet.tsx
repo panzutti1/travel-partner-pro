@@ -17,6 +17,8 @@ import {
   readLedgerSearch,
   toCsv,
   type BsSection,
+  ALL_CUR,
+  curLabel,
 } from "@/features/ledger/model";
 
 // «الميزانية» (المركز المالي): what the company has and owes on a date.
@@ -37,7 +39,7 @@ function BalanceSheetPage() {
   const s = Route.useSearch();
   const navigate = Route.useNavigate();
   const to = s.to ?? todayCairo();
-  const cur = s.cur ?? "EGP";
+  const cur = s.cur ?? ALL_CUR;
   const accounts = useQuery({ ...accountsQuery("", cur), enabled: can });
   const tb = useQuery({ ...trialQuery("", to, cur), enabled: can });
   const split = useQuery({ ...splitQuery(to, cur), enabled: can });
@@ -71,7 +73,7 @@ function BalanceSheetPage() {
     rows.push(["الالتزامات وحقوق الملكية"]);
     add([...bs.liabilities, bs.equity]);
     rows.push(["إجمالي الالتزامات وحقوق الملكية", bs.totalLiabilities + bs.totalEquity]);
-    downloadText(toCsv(["البند", `المبلغ ${cur}`], rows), `الميزانية ${to}.csv`);
+    downloadText(toCsv(["البند", `المبلغ ${curLabel(cur)}`], rows), `الميزانية ${to}.csv`);
   };
 
   return (
@@ -190,7 +192,8 @@ function Side({
       <div className="flex justify-between bg-lime/25 px-4 py-3 font-semibold">
         <span>إجمالي {title}</span>
         <span>
-          <Amount v={total} zero="0.00" /> <span className="text-xs font-normal">{cur}</span>
+          <Amount v={total} zero="0.00" />{" "}
+          <span className="text-xs font-normal">{curLabel(cur)}</span>
         </span>
       </div>
     </section>

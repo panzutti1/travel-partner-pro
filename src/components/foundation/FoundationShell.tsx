@@ -59,6 +59,7 @@ import {
   GitCompareArrows,
   BellRing,
   ChartSpline,
+  ArrowRightLeft,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
@@ -321,6 +322,12 @@ const groups: readonly NavGroup[] = [
         label: "تسوية البنك",
         icon: GitCompareArrows,
         permissions: ["bank.reconcile"],
+      },
+      {
+        to: "/exchange-rates",
+        label: "أسعار الصرف والعملات",
+        icon: ArrowRightLeft,
+        permissions: ["finance.view", "fx.manage"],
       },
       {
         to: "/cash-forecast",

@@ -20,6 +20,8 @@ import {
   toCsv,
   type Account,
   type AccountType,
+  ALL_CUR,
+  curLabel,
 } from "@/features/ledger/model";
 
 // «دليل الحسابات»: the chart as a tree with each account's balance on a date.
@@ -42,7 +44,7 @@ function ChartPage() {
   const navigate = Route.useNavigate();
   const today = todayCairo();
   const to = s.to ?? today;
-  const cur = s.cur ?? "EGP";
+  const cur = s.cur ?? ALL_CUR;
   const accounts = useQuery({ ...accountsQuery(to, cur), enabled: can });
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [dialog, setDialog] = useState<{ account?: Account; group?: Account } | null>(null);

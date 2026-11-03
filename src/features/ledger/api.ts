@@ -24,6 +24,12 @@ export type EntryLine = {
   debit: number;
   credit: number;
   memo: string;
+  /** value in pounds */
+  base_debit: number;
+  base_credit: number;
+  fx_rate: number | null;
+  /** set on revaluation lines: the currency they re-value */
+  fx_currency: string | null;
 };
 export type Entry = {
   id: string;
@@ -143,7 +149,15 @@ export function entriesQuery(f: EntryFilter) {
       return ((r.data as unknown as Entry[] | null) ?? []).map((e) => ({
         ...e,
         total: num(e.total),
-        lines: (e.lines ?? []).map((l) => ({ ...l, debit: num(l.debit), credit: num(l.credit) })),
+        lines: (e.lines ?? []).map((l) => ({
+          ...l,
+          debit: num(l.debit),
+          credit: num(l.credit),
+          base_debit: num(l.base_debit ?? l.debit),
+          base_credit: num(l.base_credit ?? l.credit),
+          fx_rate: l.fx_rate === null || l.fx_rate === undefined ? null : num(l.fx_rate),
+          fx_currency: l.fx_currency ?? null,
+        })),
       }));
     },
     placeholderData: (prev) => prev,
@@ -174,7 +188,13 @@ export function linesQuery(f: LinesFilter) {
       const d = (r.data ?? {}) as { opening?: number; lines?: LedgerLine[] };
       return {
         opening: num(d.opening),
-        lines: (d.lines ?? []).map((l) => ({ ...l, debit: num(l.debit), credit: num(l.credit) })),
+        lines: (d.lines ?? []).map((l) => ({
+          ...l,
+          debit: num(l.debit),
+          credit: num(l.credit),
+          fx_debit: num(l.fx_debit ?? l.debit),
+          fx_credit: num(l.fx_credit ?? l.credit),
+        })),
       };
     },
     placeholderData: (prev) => prev,

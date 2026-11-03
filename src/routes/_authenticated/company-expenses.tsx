@@ -13,7 +13,14 @@ import { dateAr } from "@/features/operations/model";
 import { newKey, todayCairo } from "@/features/finance/model";
 import { accountsQuery } from "@/features/ledger/api";
 import { Amount, PeriodBar } from "@/features/ledger/components";
-import { downloadText, monthStart, readLedgerSearch, toCsv } from "@/features/ledger/model";
+import {
+  ALL_CUR,
+  curLabel,
+  downloadText,
+  monthStart,
+  readLedgerSearch,
+  toCsv,
+} from "@/features/ledger/model";
 import {
   expenseReportQuery,
   expensesQuery,
@@ -66,7 +73,7 @@ function ExpensesPage() {
   const tab: Tab = s.tab ?? "list";
   const from = s.from ?? monthStart(today);
   const to = s.to ?? today;
-  const cur = s.cur ?? "EGP";
+  const cur = s.cur ?? ALL_CUR;
   const data = useQuery({ ...expensesQuery(from, to), enabled: can });
   const accounts = useQuery({ ...accountsQuery("", cur), enabled: can });
   const report = useQuery({
@@ -269,7 +276,7 @@ function ExpensesPage() {
               <tfoot>
                 <tr className="border-t bg-muted/40 font-semibold">
                   <td className="px-3 py-2" colSpan={5}>
-                    {live.length} مصروف · {cur}
+                    {live.length} مصروف · {curLabel(cur)}
                   </td>
                   <td className="px-3 py-2 text-end">
                     <Amount v={total} />
@@ -379,7 +386,7 @@ function ExpensesPage() {
                       {c ? (centerName.get(c) ?? "—") : "بدون مركز"}
                     </th>
                   ))}
-                  <th className="px-3 py-2 text-end font-medium">الإجمالي · {cur}</th>
+                  <th className="px-3 py-2 text-end font-medium">الإجمالي · {curLabel(cur)}</th>
                 </tr>
               </thead>
               <tbody>

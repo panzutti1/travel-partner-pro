@@ -53,7 +53,9 @@ describe("sidebar grouped by department", () => {
       "customers.view",
     ]);
     expect(nav.getByText("المبيعات والحجوزات")).toBeTruthy();
-    expect(nav.getByText("الحجوزات")).toBeTruthy();
+    // old screens out of the menu: الحجوزات, البحث عن فندق
+    expect(nav.queryByText("الحجوزات")).toBeNull();
+    expect(nav.queryByText("البحث عن فندق")).toBeNull();
     expect(nav.getByText("العملاء والموردون")).toBeTruthy();
     expect(nav.queryByText("الحسابات والمالية")).toBeNull();
     expect(nav.queryByText("تسعير البيع")).toBeNull();
@@ -69,6 +71,8 @@ describe("sidebar grouped by department", () => {
     expect(team.queryByText("حجز فنادق")).toBeNull();
     expect(team.queryByText("حجوزات أخرى")).toBeNull();
     expect(team.queryByText("طلبات التسعير")).toBeNull();
+    expect(team.queryByText("تحصيل الوصول")).toBeNull();
+    expect(team.getByText("كشف الوصول")).toBeTruthy();
     expect(team.queryByText("تحصيل الحجوزات")).toBeNull();
     expect(team.queryByText("مستحقات الدفع")).toBeNull();
   });

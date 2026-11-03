@@ -161,29 +161,10 @@ const groups: readonly NavGroup[] = [
         permissions: ["hotel_bookings.manage"],
       },
       {
-        to: "/arrivals",
-        label: "تحصيل الوصول",
-        icon: Wallet,
-        permissions: ["hotel_bookings.manage", "receipts.create", "transfers.verify"],
-      },
-      {
         to: "/customer-accounts",
         label: "أرصدة العملاء",
         icon: WalletCards,
         permissions: ["hotel_bookings.manage"],
-      },
-      {
-        to: "/reservations",
-        label: "الحجوزات",
-        icon: CalendarCheck,
-        permissions: ["reservations.view"],
-        also: ["/reservation"],
-      },
-      {
-        to: "/hotel-search",
-        label: "البحث عن فندق",
-        icon: SearchCheck,
-        permissions: ["rates.view", "reservations.create"],
       },
       {
         to: "/parties",

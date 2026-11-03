@@ -57,6 +57,8 @@ import {
   FileCheck2,
   Receipt,
   GitCompareArrows,
+  BellRing,
+  ChartSpline,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
@@ -259,6 +261,12 @@ const groups: readonly NavGroup[] = [
         permissions: ["transfers.verify"],
       },
       {
+        to: "/receivables",
+        label: "متابعة التحصيل",
+        icon: BellRing,
+        permissions: ["receipts.create", "finance.view"],
+      },
+      {
         to: "/customer-accounts",
         label: "أرصدة العملاء والائتمان",
         icon: WalletCards,
@@ -313,6 +321,12 @@ const groups: readonly NavGroup[] = [
         label: "تسوية البنك",
         icon: GitCompareArrows,
         permissions: ["bank.reconcile"],
+      },
+      {
+        to: "/cash-forecast",
+        label: "توقع الكاش",
+        icon: ChartSpline,
+        permissions: ["finance.view"],
       },
       {
         to: "/journal",

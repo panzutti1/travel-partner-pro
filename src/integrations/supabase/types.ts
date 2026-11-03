@@ -1466,6 +1466,53 @@ export type Database = {
           },
         ]
       }
+      collection_notes: {
+        Row: {
+          amount: number | null
+          created_at: string
+          created_by: string | null
+          currency: string | null
+          id: string
+          kind: string
+          note: string
+          party_id: string
+          promised_date: string | null
+          refs: string[]
+        }
+        Insert: {
+          amount?: number | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string | null
+          id?: string
+          kind: string
+          note?: string
+          party_id: string
+          promised_date?: string | null
+          refs?: string[]
+        }
+        Update: {
+          amount?: number | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string | null
+          id?: string
+          kind?: string
+          note?: string
+          party_id?: string
+          promised_date?: string | null
+          refs?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collection_notes_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       company_profile: {
         Row: {
           address: string
@@ -7214,6 +7261,7 @@ export type Database = {
           txn_type: Database["public"]["Enums"]["bank_txn_type"]
         }[]
       }
+      cash_forecast: { Args: { _days?: number }; Returns: Json }
       cashbox_confirm: {
         Args: { _doc: string; _note?: string; _received: boolean }
         Returns: undefined
@@ -7229,6 +7277,19 @@ export type Database = {
         }[]
       }
       client_deposit: { Args: { p: Json }; Returns: string }
+      collection_log: {
+        Args: {
+          _amount?: number
+          _currency?: string
+          _kind: string
+          _note?: string
+          _party: string
+          _promised?: string
+          _refs?: string[]
+        }
+        Returns: string
+      }
+      collection_notes_list: { Args: { _party?: string }; Returns: Json }
       company_dashboard: {
         Args: { _demo?: boolean; _month?: string }
         Returns: Json
@@ -8150,6 +8211,7 @@ export type Database = {
         }
         Returns: Json
       }
+      receivables: { Args: never; Returns: Json }
       receivables_aging: {
         Args: never
         Returns: {

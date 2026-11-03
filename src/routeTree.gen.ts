@@ -39,6 +39,7 @@ import { Route as AuthenticatedBookingProfitRouteImport } from './routes/_authen
 import { Route as AuthenticatedBookingStagesRouteImport } from './routes/_authenticated/booking-stages'
 import { Route as AuthenticatedCashAccountsRouteImport } from './routes/_authenticated/cash-accounts'
 import { Route as AuthenticatedCashBalancesRouteImport } from './routes/_authenticated/cash-balances'
+import { Route as AuthenticatedCashForecastRouteImport } from './routes/_authenticated/cash-forecast'
 import { Route as AuthenticatedChartOfAccountsRouteImport } from './routes/_authenticated/chart-of-accounts'
 import { Route as AuthenticatedCollectionsRouteImport } from './routes/_authenticated/collections'
 import { Route as AuthenticatedCompanyRouteImport } from './routes/_authenticated/company'
@@ -57,6 +58,7 @@ import { Route as AuthenticatedPartiesRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedPayablesRouteImport } from './routes/_authenticated/payables'
 import { Route as AuthenticatedPricingRequestsRouteImport } from './routes/_authenticated/pricing-requests'
 import { Route as AuthenticatedRatesRouteImport } from './routes/_authenticated/rates'
+import { Route as AuthenticatedReceivablesRouteImport } from './routes/_authenticated/receivables'
 import { Route as AuthenticatedReferenceDataRouteImport } from './routes/_authenticated/reference-data'
 import { Route as AuthenticatedReservationRouteImport } from './routes/_authenticated/reservation'
 import { Route as AuthenticatedReservationsRouteImport } from './routes/_authenticated/reservations'
@@ -240,6 +242,12 @@ const AuthenticatedCashBalancesRoute =
     path: '/cash-balances',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCashForecastRoute =
+  AuthenticatedCashForecastRouteImport.update({
+    id: '/cash-forecast',
+    path: '/cash-forecast',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedChartOfAccountsRoute =
   AuthenticatedChartOfAccountsRouteImport.update({
     id: '/chart-of-accounts',
@@ -339,6 +347,12 @@ const AuthenticatedRatesRoute = AuthenticatedRatesRouteImport.update({
   path: '/rates',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedReceivablesRoute =
+  AuthenticatedReceivablesRouteImport.update({
+    id: '/receivables',
+    path: '/receivables',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedReferenceDataRoute =
   AuthenticatedReferenceDataRouteImport.update({
     id: '/reference-data',
@@ -510,6 +524,7 @@ export interface FileRoutesByFullPath {
   '/booking-stages': typeof AuthenticatedBookingStagesRoute
   '/cash-accounts': typeof AuthenticatedCashAccountsRoute
   '/cash-balances': typeof AuthenticatedCashBalancesRoute
+  '/cash-forecast': typeof AuthenticatedCashForecastRoute
   '/chart-of-accounts': typeof AuthenticatedChartOfAccountsRoute
   '/collections': typeof AuthenticatedCollectionsRoute
   '/company': typeof AuthenticatedCompanyRoute
@@ -528,6 +543,7 @@ export interface FileRoutesByFullPath {
   '/payables': typeof AuthenticatedPayablesRoute
   '/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/rates': typeof AuthenticatedRatesRoute
+  '/receivables': typeof AuthenticatedReceivablesRoute
   '/reference-data': typeof AuthenticatedReferenceDataRoute
   '/reservation': typeof AuthenticatedReservationRoute
   '/reservations': typeof AuthenticatedReservationsRoute
@@ -584,6 +600,7 @@ export interface FileRoutesByTo {
   '/booking-stages': typeof AuthenticatedBookingStagesRoute
   '/cash-accounts': typeof AuthenticatedCashAccountsRoute
   '/cash-balances': typeof AuthenticatedCashBalancesRoute
+  '/cash-forecast': typeof AuthenticatedCashForecastRoute
   '/chart-of-accounts': typeof AuthenticatedChartOfAccountsRoute
   '/collections': typeof AuthenticatedCollectionsRoute
   '/company': typeof AuthenticatedCompanyRoute
@@ -602,6 +619,7 @@ export interface FileRoutesByTo {
   '/payables': typeof AuthenticatedPayablesRoute
   '/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/rates': typeof AuthenticatedRatesRoute
+  '/receivables': typeof AuthenticatedReceivablesRoute
   '/reference-data': typeof AuthenticatedReferenceDataRoute
   '/reservation': typeof AuthenticatedReservationRoute
   '/reservations': typeof AuthenticatedReservationsRoute
@@ -661,6 +679,7 @@ export interface FileRoutesById {
   '/_authenticated/booking-stages': typeof AuthenticatedBookingStagesRoute
   '/_authenticated/cash-accounts': typeof AuthenticatedCashAccountsRoute
   '/_authenticated/cash-balances': typeof AuthenticatedCashBalancesRoute
+  '/_authenticated/cash-forecast': typeof AuthenticatedCashForecastRoute
   '/_authenticated/chart-of-accounts': typeof AuthenticatedChartOfAccountsRoute
   '/_authenticated/collections': typeof AuthenticatedCollectionsRoute
   '/_authenticated/company': typeof AuthenticatedCompanyRoute
@@ -679,6 +698,7 @@ export interface FileRoutesById {
   '/_authenticated/payables': typeof AuthenticatedPayablesRoute
   '/_authenticated/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/_authenticated/rates': typeof AuthenticatedRatesRoute
+  '/_authenticated/receivables': typeof AuthenticatedReceivablesRoute
   '/_authenticated/reference-data': typeof AuthenticatedReferenceDataRoute
   '/_authenticated/reservation': typeof AuthenticatedReservationRoute
   '/_authenticated/reservations': typeof AuthenticatedReservationsRoute
@@ -737,6 +757,7 @@ export interface FileRouteTypes {
     | '/booking-stages'
     | '/cash-accounts'
     | '/cash-balances'
+    | '/cash-forecast'
     | '/chart-of-accounts'
     | '/collections'
     | '/company'
@@ -755,6 +776,7 @@ export interface FileRouteTypes {
     | '/payables'
     | '/pricing-requests'
     | '/rates'
+    | '/receivables'
     | '/reference-data'
     | '/reservation'
     | '/reservations'
@@ -811,6 +833,7 @@ export interface FileRouteTypes {
     | '/booking-stages'
     | '/cash-accounts'
     | '/cash-balances'
+    | '/cash-forecast'
     | '/chart-of-accounts'
     | '/collections'
     | '/company'
@@ -829,6 +852,7 @@ export interface FileRouteTypes {
     | '/payables'
     | '/pricing-requests'
     | '/rates'
+    | '/receivables'
     | '/reference-data'
     | '/reservation'
     | '/reservations'
@@ -887,6 +911,7 @@ export interface FileRouteTypes {
     | '/_authenticated/booking-stages'
     | '/_authenticated/cash-accounts'
     | '/_authenticated/cash-balances'
+    | '/_authenticated/cash-forecast'
     | '/_authenticated/chart-of-accounts'
     | '/_authenticated/collections'
     | '/_authenticated/company'
@@ -905,6 +930,7 @@ export interface FileRouteTypes {
     | '/_authenticated/payables'
     | '/_authenticated/pricing-requests'
     | '/_authenticated/rates'
+    | '/_authenticated/receivables'
     | '/_authenticated/reference-data'
     | '/_authenticated/reservation'
     | '/_authenticated/reservations'
@@ -1155,6 +1181,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCashBalancesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/cash-forecast': {
+      id: '/_authenticated/cash-forecast'
+      path: '/cash-forecast'
+      fullPath: '/cash-forecast'
+      preLoaderRoute: typeof AuthenticatedCashForecastRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/chart-of-accounts': {
       id: '/_authenticated/chart-of-accounts'
       path: '/chart-of-accounts'
@@ -1279,6 +1312,13 @@ declare module '@tanstack/react-router' {
       path: '/rates'
       fullPath: '/rates'
       preLoaderRoute: typeof AuthenticatedRatesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/receivables': {
+      id: '/_authenticated/receivables'
+      path: '/receivables'
+      fullPath: '/receivables'
+      preLoaderRoute: typeof AuthenticatedReceivablesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/reference-data': {
@@ -1479,6 +1519,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBookingStagesRoute: typeof AuthenticatedBookingStagesRoute
   AuthenticatedCashAccountsRoute: typeof AuthenticatedCashAccountsRoute
   AuthenticatedCashBalancesRoute: typeof AuthenticatedCashBalancesRoute
+  AuthenticatedCashForecastRoute: typeof AuthenticatedCashForecastRoute
   AuthenticatedChartOfAccountsRoute: typeof AuthenticatedChartOfAccountsRoute
   AuthenticatedCollectionsRoute: typeof AuthenticatedCollectionsRoute
   AuthenticatedCompanyRoute: typeof AuthenticatedCompanyRoute
@@ -1497,6 +1538,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPayablesRoute: typeof AuthenticatedPayablesRoute
   AuthenticatedPricingRequestsRoute: typeof AuthenticatedPricingRequestsRoute
   AuthenticatedRatesRoute: typeof AuthenticatedRatesRoute
+  AuthenticatedReceivablesRoute: typeof AuthenticatedReceivablesRoute
   AuthenticatedReferenceDataRoute: typeof AuthenticatedReferenceDataRoute
   AuthenticatedReservationRoute: typeof AuthenticatedReservationRoute
   AuthenticatedReservationsRoute: typeof AuthenticatedReservationsRoute
@@ -1526,6 +1568,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBookingStagesRoute: AuthenticatedBookingStagesRoute,
   AuthenticatedCashAccountsRoute: AuthenticatedCashAccountsRoute,
   AuthenticatedCashBalancesRoute: AuthenticatedCashBalancesRoute,
+  AuthenticatedCashForecastRoute: AuthenticatedCashForecastRoute,
   AuthenticatedChartOfAccountsRoute: AuthenticatedChartOfAccountsRoute,
   AuthenticatedCollectionsRoute: AuthenticatedCollectionsRoute,
   AuthenticatedCompanyRoute: AuthenticatedCompanyRoute,
@@ -1544,6 +1587,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPayablesRoute: AuthenticatedPayablesRoute,
   AuthenticatedPricingRequestsRoute: AuthenticatedPricingRequestsRoute,
   AuthenticatedRatesRoute: AuthenticatedRatesRoute,
+  AuthenticatedReceivablesRoute: AuthenticatedReceivablesRoute,
   AuthenticatedReferenceDataRoute: AuthenticatedReferenceDataRoute,
   AuthenticatedReservationRoute: AuthenticatedReservationRoute,
   AuthenticatedReservationsRoute: AuthenticatedReservationsRoute,

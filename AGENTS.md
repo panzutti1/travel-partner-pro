@@ -1,4 +1,5 @@
 <!-- LOVABLE:BEGIN -->
+
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
 > published git history — force pushing, or rebasing/amending/squashing commits
@@ -7,9 +8,11 @@
 >
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
+
 <!-- LOVABLE:END -->
 
 ## Phase 1 architecture
+
 - Use the generated typed Supabase SDK for authentication and the new access foundation; legacy fetch data helpers remain only for quarantined modules to avoid duplicate session ownership.
 - Keep the protected workspace under the client-only `_authenticated` layout; every server function independently authorizes the caller, because route protection is not an API security boundary.
 - Store roles/grants separately from profiles; keep privileged database helpers in `access_private` behind public invoker wrappers to prevent public API exposure.
@@ -18,18 +21,21 @@
 - Explicitly appointed CEO access uses audited role assignments and concrete grants; the database approval exception is scoped to the verified account UUID plus both leadership roles, never to a browser value or email-only match, to prevent unintended elevation.
 
 ## Phase 2 architecture (master data)
+
 - New master-data tables live beside the quarantined legacy ones; never reuse `clients`/`hotels`/`bank_accounts` for new work.
 - Screens talk to Supabase directly with the typed browser client; RLS and `md_private` triggers are the security boundary (codes, actors, audit, duplicate keys). Keep business rules in the database, mirror them in zod only for UX.
 - Party/hotel codes are trigger-generated: always insert with `code: ''` and never offer code edits.
 - No hard deletes: deactivate/archive. Add new tables to the `md_stamp`/`md_audit` trigger pattern.
 
 ## Phase 3 architecture (pricing & reservations)
+
 - Rates: `stay_rates` / `transfer_rates` (kind cost|sell). Use `quote_stay` / `quote_transfer`; the client mirrors `stay_room_price` only for previews.
 - Reservations are written only through `public.reservation_*` RPCs (invoker wrappers over `ops_private` SECURITY DEFINER functions); never grant table writes. Cost data lives in `*_costs` tables (RLS: `supplier_costs.view`).
 - Never recalculate booked prices from current rates; amendments use `reservation_amend_sell` / `reservation_set_cost` with a reason.
 - Generated RPC types mark nullable SQL args as required strings; pass `null` via the `nullable()` helper in `features/operations/api.ts`.
 
 ## Phase 4 architecture (money)
+
 - Money is written only through `public.fin_*` RPCs (invoker wrappers over `fin_private` SECURITY DEFINER functions). Never insert into `fin_documents`, `fin_cash_movements` or `fin_allocations` directly; triggers block edits/deletes of posted rows, even for the owner.
 - Every create call needs a fresh idempotency key per form (`newKey()` in `features/finance/model.ts`), reused on retry.
 - Balances are computed (no stored balance columns). Use `fin_reservation_summary`, `fin_party_balances`, `fin_balances_list`, `fin_party_statement`, `fin_cash_account_summary`, `fin_account_movements`, `fin_reconcile`.
@@ -37,6 +43,7 @@
 - Legacy `_app` route names (`/finance`, `/treasury`, `/expenses`, ...) are taken; pick new paths for new screens.
 
 ## Hotel rate calendar (seasons, allotment, search)
+
 - A `stay_rates` row is a season (scope, meal plan, currency, period, child prices); room prices live in `stay_rate_rooms` (weekday + optional weekend) and `stay_rate_dates` (one night). Never add price columns back to `stay_rates`.
 - Night price = special date → weekend (hotel's `weekend_days`, ISO 1=Mon…7=Sun) → weekday. Only `ops_private.price_nights` / `price_summary` compute it; the client mirror (`nightPrice`, `stayTotal` in `features/operations/model.ts`) is for previews only.
 - Bookings freeze totals (`sell_total`, `child_sell_total`, `free_sell_total`, `room_cost_totals`…) and nightly prices; `sell_unit` is a display average. Manual and amended prices are per night × nights.
@@ -48,6 +55,7 @@
 - Hotels need `tax_id` + `commercial_registration` (unique via `tax_key`/`cr_key`, `md_ident_key` normalisation; trigger `md_private.accommodation_identity`). Use `hotel_find_duplicates` for live checks. Hotel files live in the private `hotel-documents` bucket at `{hotel_id}/{kind}/…` and are recorded in `accommodation_documents` (no updates/deletes; newest per kind is current). Cost seasons require all three kinds (`commercial_register`, `tax_card`, `contract`) — test fixtures must insert them (see `supabase/tests/hotels_rates.sql`).
 
 ## Hotel bookings (حجز فنادق)
+
 - Page `/hotel-bookings?tab=hotels|awaiting|hotel|collect|confirmed|checkin|refund&open=<reservation>` built from `features/hotel-bookings/*`. A hotel booking is a normal reservation with one stay plus a `hotel_bookings` row holding the stage (`awaiting → hotel_confirmation → confirmed → checked_in`, or `cancelled`).
 - Sections are derived on the server (`hotel_booking_board.section`): money still due → `collect`, arrival day (Cairo) → `checkin`, overpaid after check-in → `refund`, settled after check-in → `done` (tab «حجز مكتمل»). Don't store sections.
 - Write only through `public.hotel_booking_*` RPCs (`book` — `create` is revoked, `set_rooms`, `record_payment`, `send_to_hotel`, `hotel_confirm`, `check_in`, `cancel`, `refund`). Permission `hotel_bookings.manage` (sales, operations, admin); payments also `receipts.create`; refunds finance only.
@@ -56,25 +64,30 @@
 - Hotel cover photos live in the public `hotel-photos` bucket (`accommodations.cover_path`), uploaded from the hotel page by `hotels.manage`. Demo hotels use bundled illustrations: `cover_path = 'static:demo/hotels/<place>.svg'` (files in `public/demo/hotels`, resolved by `coverUrl`).
 
 ## Rooming list (شيت المستلمين)
+
 - Rooms keep `guest_names`, `guest_phones`, `guest_notes` (arrays by room index; trigger `hb_rooms_trim` keeps phones/notes ≤ qty). `hotel_booking_detail` returns them and `is_group`.
 - The booking file has `RoomingListPanel` (`features/hotel-bookings/RoomingList.tsx`): download an .xlsx for the customer (`rooming-excel.ts`, exceljs loaded lazily: locked sheet, coloured cells to type in, hidden `typeId#n` key column, hidden `vx` sheet with the reservation id), upload it back with a preview (`rooming.ts` `planImport`), and a list for the hotel.
 - Saving goes through `public.hotel_booking_rooming_import(reservation, rooms)`: one entry per booked room type with names/phones/notes arrays; more names than rooms adds rooms through `hb_set_rooms` (agreed price), a room type not in the booking is refused, fewer rows never remove rooms.
 
 ## Finance desk (لوحة الحسابات / تحصيل الحجوزات / مستحقات الدفع)
+
 - Finance menu order: `/finance-desk` (start page, client-side aggregates of the queries below), `/collections`, `/transfer-checks`, `/payables`, urgent transfers, balances, vouchers, cash, sell pricing. Finance no longer gets links into the booking screens; it opens bookings with `BookingDialog` from its own pages.
 - `/collections`: `booking_board('', q)` (hotels + services). Owed = sent to hotel/supplier and outstanding > 0; late = owed and started (`start_date ≤ today`); refunds = section `refund` (`features/finance-desk/model.ts`).
 - `/payables`: `public.supplier_payables()` — per booking sent to the supplier (`hotel_confirmation|confirmed|checked_in`) with cost − paid > 0: cost (`reservation_line_totals`), paid (`fin_private.sup_paid`), open supplier-deposit requests, due date = `hotel_bookings.supplier_due_date` or arrival − `parties.payment_due_days` (default 3). Terms: `public.supplier_set_payment_days` (contracting `suppliers.edit`/`hotels.manage` or finance); per-booking date: `public.booking_set_supplier_due` (`transfer_requests.execute`). «اطلب تحويل» opens `/transfer-requests?pay=<ref>` with the deposit request prefilled.
 
 ## Statements of account (كشف الحساب)
+
 - `/balances?side=customer|supplier&party=&currency=` lists balances; picking a party opens `StatementView` (`features/statements/*`) under the list: summary (bookings total, money in/out, closing balance), tabs «الحجوزات» (hotel/service, check-in/out, nights, meal, rooms with receiver names), «التحويلات» (method, account, transfer number, verification, bookings paid) and «كشف الحساب» (running ledger `fin_party_statement`). Period presets + from/to.
 - Detail comes from `public.party_statement_detail(party, side, currency, from, to)` (statements.view/finance.view; suppliers also supplier_costs.view). Excel export (`features/statements/excel.ts`, exceljs lazily: الملخص / كشف الحساب / الحجوزات / التحويلات, RTL with totals); print/PDF uses print styles (all three sections, shell header hidden). Customer cards on `/customer-accounts` link to it.
 
 ## Transfer verification (تأكيد التحويلات)
+
 - Every hotel-booking payment into a non-cashbox account opens a row in `fin_transfer_checks` (pending). Finance (`transfers.verify`: finance, GM, admin) reviews it on `/transfer-checks` via `public.transfer_verify(doc, received, note)`; anyone with that permission may review any transfer, including one they recorded (business decision).
 - Not received → the receipt is reversed inside `ops_private.hb_verify_transfer` (allocations released, reversal document, cash movement back) and the booking shows the reason (`hotel_booking_detail.rejected_transfers`, `hotel_booking_flags`).
 - A pending check counts only while its receipt is posted (`ops_private.hb_pending_transfers`). Check-in is blocked while one is pending; nothing else waits for it.
 
 ## Customer credit (عملاء كاش / كريديت)
+
 - `parties.payment_mode` cash|credit and `credit_limit`; only `receipts.create` (finance) may change them (`md_private.party_credit_guard`, `public.customer_set_credit`).
 - Balance = confirmed unallocated receipts (`fin_private.confirmed_credit`); a deposit by transfer (`public.customer_deposit`, booking team or finance) waits in `fin_transfer_checks` with `party_id` and no reservation until finance confirms it, then `ops_private.apply_customer_balance` spends it on open bookings.
 - Credit bookings: balance first, then the limit (`ops_private.credit_status`, `hb_payment_block`); covered bookings are sent automatically (`hb_try_auto_send`), over the limit they wait in «انتظار التأكيد» until `public.hotel_booking_credit_approve` (finance).
@@ -82,31 +95,35 @@
 - Page `/customer-accounts` (balances, deposit, mode/limit, netting, over-limit approvals).
 
 ## Other bookings (حجوزات أخرى) and service suppliers
+
 - Contracting registers suppliers and what they offer on `/service-suppliers` (`supplier_services`: flight, hajj, umrah, visa + countries, transport + from/to, other; no prices) via `public.service_supplier_save`.
 - `/service-bookings`: search suppliers (`public.service_suppliers`), call for the price, book with `public.service_booking_create` (cost + sell, sell ≥ cost strictly). The booking is a reservation with one `reservation_extras` line (`service_kind`, `details` jsonb, `guest_names`, `persons`) and a `hotel_bookings` row with `kind = 'service'`.
 - Same stages and screens as hotels (`Pipeline.tsx` is kind-aware through `kindWords`/`sectionLabel`); «تسكين» reads «تنفيذ الخدمة». Board: `public.booking_board(kind, q)`.
 
 ## Transfer requests (طلبات التحويل)
+
 - `/transfer-requests?tab=mine|approval|urgent|refunds|all`. Any active employee creates a request (`public.transfer_request_create`): `customer_withdrawal` (≤ `fin_private.confirmed_credit`, deducted only when paid), `supplier_deposit` (booking's supplier, ≤ supplier due − paid − open requests via `ops_private.tr_deposit_room`), `other` (category mission|purchase|other). Source is «البنك» (no account) or a named cashbox.
 - Supplier deposits fill themselves (`ops_private.tr_create`): with no payee typed, the supplier's saved payout account (`party_payout_accounts`, default for the currency first; `ops_private.tr_payout_for`) becomes the payee and is kept in `transfer_requests.payout_account_id`; the reason is written from the booking (`ops_private.tr_deposit_reason`: hotel, rooms, arrival, customer, amount vs cost, last payment date in Arabic dates) and the employee's text is an optional note under it. The form previews both with `public.transfer_request_deposit_preview` (account number masked for employees without finance/GM/contracting rights).
 - Only `transfer_requests.approve` (general manager) decides (`transfer_request_decide`), optionally fixing the account. Finance (`transfer_requests.execute`) pays approved requests in «طلب تحويل عاجل» (`transfer_request_execute`): customer_refund / supplier_payment + supplier allocation / `expense` document. Bank payments need the transfer number and a receipt in the private `transfer-receipts` bucket at `{request_id}/…`.
 - A paid deposit whose booking is cancelled is due back (`ops_private.tr_refund_due`, tab «مستحق على الموردين»); finance records the hotel's refund with `transfer_request_refund` (allocation released + supplier_refund). It is never applied to other bookings automatically.
 
-
 - One open request per thing (`tr_create`): a booking can't get a second supplier deposit while one is `pending|approved`, nor a customer a second withdrawal. «مستحقات الدفع» shows «فيه طلب تحويل مفتوح» instead of the button.
 - Screens (`features/transfer-requests/components.tsx`: `RequestsSheet`, `RequestCard`, dialogs, `NewRequestDialog`): `/transfer-requests` (طلباتي / موافقة المدير العام / كل الطلبات) lists open requests as a sheet — executed ones leave it; a row opens the full request in a side panel; the GM approves inline. `/transfers` «التحويلات» (`transfer_requests.execute|approve`): «للتحويل» (scope `urgent`), «مستحق على الموردين» (`refunds`), «اتحولت» (executed). The supplier-deposit reason is written by the server, the employee's note is optional.
 
 ## KPI dashboards (مؤشرات الأداء)
+
 - `/workspace` is the company dashboard for `kpis.view_all` (GM, admin: `public.company_dashboard(month, demo)`), otherwise the employee's own KPIs. `/kpis?dept=` shows one department (`public.kpi_team`); any employee opens in a sheet (`public.kpi_person`).
 - Department = the employee's role (`ops_private.kpi_dept`); metrics per group come from `ops_private.kpi_catalog` and actuals from `kpi_actuals` (EGP). The GM sets monthly targets (`kpi_set_target`, table `kpi_targets`); the success score is the average achievement of metrics that have a target (capped at 150%).
 - Photos: public `avatars` bucket at `{user_id}/…` via `public.profile_set_avatar`; `static:demo/NN.svg` points to bundled demo portraits in `public/demo`.
 - Demo data is flagged `is_demo` on profiles, parties, accommodations and cash accounts (seed in `supabase/seed/demo_data.sql`); dashboards take `_demo` to show/hide it.
 
 ## Language (عربي / English)
+
 - `I18nProvider` (`src/lib/i18n`) switches `<html lang/dir>` and remounts the page; the choice is kept in `localStorage` (`vx.lang`). Arabic is the source text: use `t(arabic)` for strings in the `EN` dictionary (`src/lib/i18n/en.ts`, keyed by the exact Arabic) or `tr(ar, en)` inline. `PageHeader` translates its title/description automatically; plain helpers read `getLang()`.
 - Use logical classes (`ms-/me-/start/end`) and `ltr:`/`rtl:` variants for direction-dependent icons.
 
 ## Company profile and customer documents (إعدادات الشركة / فاوتشر / عرض سعر / فاتورة / إيصال)
+
 - One installation = one company. Its name, logo, colour, contacts, legal numbers, bank lines and document notes live in the single-row `public.company_profile` (read by every signed-in user; saved only through `public.company_profile_save(jsonb)` with `settings.edit`; keys left out keep their value; audited via `md_audit`). Never hard-code the company name in screens or documents — read `useCompany()` (`features/company/api.ts`). The legacy `company_settings` table stays quarantined.
 - Logo: public `branding` bucket at `company/logo-<uuid>.<ext>` (`uploadLogo`), saved as `logo_path` with the form. Page `/company` (settings.edit edits, settings.view reads) with a live preview; the sidebar shows the company brand (`CompanyBrand`), falling back to the Valley X logo while the profile is the default.
 - Documents come from `hotel_booking_detail` only (selling prices, never costs): `features/documents/*` — `Sheets.tsx` (A4 794×1123 RTL sheets: voucher, quote/invoice, receipt per payment), `model.ts` (lines, totals, Arabic amounts in words, WhatsApp numbers/messages, ASCII file names), `pdf.ts` (html-to-image + jsPDF loaded lazily; slightly long sheets shrink onto one page), `DocumentDialog.tsx` (preview + «واتساب» / «تنزيل PDF» / «طباعة»). WhatsApp: on phones the share sheet sends the PDF itself; on desktop the PDF downloads and `wa.me/<number>?text=` opens with the message (no WhatsApp API). Egyptian mobiles 01xxxxxxxxx → 201xxxxxxxxx.
@@ -114,12 +131,14 @@
 - The booking file shows «المستندات» (`DocumentsBar`) and a «إيصال» button per payment. A voucher before hotel confirmation (or without a confirmation number) carries «غير مؤكد بعد». These are not tax e-invoices.
 
 ## Children in hotel bookings (الأطفال)
+
 - Seasons price children by age and child order: `stay_rates.child_bands` `[{child_no 1..4, age_from, age_to (≤17.99), price, weekend_price?, min_price?, min_weekend_price?}]` per night (0 = free), validated/sorted by trigger `ops_private.stay_rate_child_bands` (no overlap per child; cost seasons drop minimums). A child outside every band falls back to the season's single `child_price`. Edited with `ChildBandsEditor` (`features/operations/child-bands.ts`) on cost seasons (hotel page) and sell seasons (`/sell-pricing`, «تطبيق الهامش» copies the cost bands; free stays free).
 - `room_types.max_children` (reference data; a baby counts as a child). Bookings keep ages per room in `reservation_stay_rooms.child_ages` (one array per room). Which child in a room is «the first child» is the hotel's policy (`accommodations.child_order` oldest_first|youngest_first, set on the hotel form; `ops_private.child_sort` orders the ages for `hb_child_quote` and `hb_children_price`).
 - `ops_private.hb_children_price(stay)` prices every child for the whole stay with `ops_private.child_stay_price` (same season per night as the rooms) into the existing stay totals (`children`, `child_sell_total`, `child_min_total`, `child_details`; cost `child_cost_total`) and `reservations.children`. Called by `hb_create` and by `hb_set_rooms` when the ages change (items may carry `children`; omitted = kept and trimmed to the rooms left). The agreed price (`hb_apply_total`) covers rooms + children: children keep their price, rooms take the rest.
 - Booking form preview: `public.hotel_booking_child_quote` (selling prices only). `hotel_booking_detail` returns `rooms[].child_ages`, `rooms[].max_children` and `children {count, sell_total, lines}`; vouchers list children per room and invoices add a «أطفال» line per room type.
 
 ## Unified booking (حجز جديد) and the offers catalog
+
 - `/new-booking` (`features/new-booking/*`) is the only place to create bookings: customer by phone (`public.customer_by_phone`; one match is picked, none = new customer), passengers (name + phone each, adult/child + age), then any mix of lines — contracted hotel (catalog + `quote_stay`/children quote, passengers placed in rooms, `autoAssign` fills rooms in typed order), external hotel, and transport/flight/visa/hajj/umrah from an offer or «خارجي» (supplier + cost + sell). `/hotel-bookings` and `/service-bookings` are follow-up only (their old booking tabs map to «انتظار التأكيد»).
 - One call: `public.unified_booking_create(payload)` → `ops_private.ub_create`. Each line becomes its own reservation through the existing `hb_book` / `svc_create` (same pipeline, payments, finance), all tied by `reservations.group_id` → `booking_groups` (`idem_key` unique: the same key replays the stored result; the page makes a fresh key per booking with `newKey()`). Payload shape is documented on the function and built by `buildPayload` (passengers by index; hotel rooms carry `guests` per room).
 - Every passenger becomes a customer (`ops_private.ub_person`: same phone + same name = same person, else a new individual). Passengers are stored in `reservation_guests` (`party_id`, `stay_id`/`extra_id`, `room_type_id`, `room_no`, `age`). In a hotel room the adults' names (joined with « + ») are the receiver (`guest_names`), the first adult's phone goes to `guest_phones`, and child passengers' ages become the room's `children` (priced by the hotel's bands).
@@ -134,6 +153,7 @@
 - Offers: `service_offers` (kind flight|visa|hajj|umrah|transport|other, supplier, currency, `pricing` person|booking, `sell_price`, `min_sell_price`, validity, `details`) + cost in `service_offer_costs` (RLS `supplier_costs.view`). Saved only by `public.service_offer_save(jsonb)` (`rates.manage` or `sell_prices.manage`; sell ≥ cost, cost ≤ minimum ≤ sell); listed by `public.service_offers_list(kind, q, on, all)` (cost only for `supplier_costs.view`). Page `/service-offers`. Booking an offer prices it per person (or per booking); below its minimum needs `discounts.approve`.
 
 ## Payment terms, payment plans and arrival collections (شروط الدفع / تحصيل الوصول)
+
 - Contracting records terms once per hotel (`payment_terms.accommodation_id`) or supplier (`party_id`; a hotel without its own terms uses its supplier's): `min_prepay_pct` (paid to us AND confirmed before sending), `arrival_account_id` (a cashbox; the rest may be collected on arrival there), `hotel_pay` none|part|full + `hotel_max_pct`. Saved only by `public.payment_terms_save` (`hotels.manage`/`rates.manage`/`suppliers.edit`), read with `public.payment_terms_lookup(hotels, parties)` (also lists active cashboxes). UI: `features/payments/TermsEditor.tsx` on the hotel page (info tab) and in the service-supplier dialog.
 - «حجز جديد» has a «الدفع» section (`features/new-booking/PaymentSection.tsx`, pure logic in `payment.ts`, previews in `features/payments/model.ts`): per line the part on arrival / at the hotel, then the customer's balance (`public.customer_balance`), a bank transfer and cash paid now. Payload: line `payment {arrival, hotel}` + root `payment {use_balance {CUR: n}, payments [{account_id, method_id, amount, transfer_ref|receiver}]}`; `ops_private.ub_pay` stores `reservation_payment_plans` (`pay_plan_set` checks the terms; the hotel part ≤ the hotel's cost), spends the balance (`pay_use_balance`) and splits each payment over the lines with `hb_record_payment` (each line's minimum first, then what is due to us, then the arrival part).
 - Sending: with a plan, `hb_payment_block` needs `prepay_min` confirmed (`ops_private.pay_confirmed` ignores receipts whose check is pending); with no minimum and everything on arrival/at the hotel nothing is needed; otherwise the old «any payment» rule.
@@ -144,16 +164,19 @@
 - «الدفع بعدين» (default in «إنشاء حجز»): the page sends no payment unless the agent picks «العميل هيدفع دلوقتي»; the booking lands in «حجز مبدئي». Later, from the booking file: `booking_payment_plan_set` (PlanBlock «غيّر طريقة الدفع»; booking team only, stage `awaiting`, nothing collected on arrival / at the hotel yet — `ops_private.pay_plan_editable`; same terms checks via the upsert in `pay_plan_set`, plus arrival + hotel ≤ outstanding) and `booking_use_balance` (`BalanceUse`, cash customers). `pay_plan_json` carries `terms` and `editable`. Tests: `supabase/tests/payment_later.sql`.
 
 ## Booking sheet and booking page («مراحل الحجز»)
+
 - `/booking-stages` lists a stage as a sheet (`BookingSheet.tsx`): sortable columns, totals per currency, Excel (CSV with BOM) download. Filters (`sheet.ts`, pure + tested in `src/test/booking-sheet.test.ts`): type (hotel / service kind), date of arrival or of creation from–to, payment state, cash/credit, employee, alerts, currency. Text search is server-side (`booking_board`: ref, customer, phone, hotel/service, supplier/destination, traveller names, confirmation no., employee).
 - One row = one booking: services booked together (`reservations.group_id`, read with `public.booking_group_ids(ids)` inside `boardQuery` → `BoardRow.group_id`) are grouped by `groupBoard` (`sheet.ts`). The booking sits in the stage of its least advanced live service (`lead`); money is summed per currency; each service line shows its own stage and opens that service. Tab and sidebar counts count bookings (`groupCounts`). With a search, the whole board is loaded too so a matched booking keeps all its services. The page shows the booking's other services as a switcher (`hotel_booking_detail.group.members` carry `stage`, `title`, `service_kind`).
 - A row opens `?open=<id>` as a full page (`BookingPage` = `BookingBody page`): header + stepper, main column (next step, credit, rooms/service, docs, payment plan, balance, payments, log) and a sticky summary aside like «إنشاء حجز». The dialog (`BookingDialog`) stays for the legacy pages and links.
 
 ## Manifest (كشف الوصول)
+
 - `/manifest` (`features/manifest/*`, sidebar under «المبيعات والحجوزات» after the stages; booking team): `public.booking_manifest(from, to)` (≤ 120 days, `hb_can_view`) returns every booking that isn't cancelled overlapping the period — hotels, external hotels (`details.hotel_name`) and services — with provider (hotel or supplier) + phone, rooms with receiver names/phones/notes/children, service names + details, confirmation no., customer, money, and from the payment plan `at_hotel` (paid at the hotel, `at_hotel_recorded` after check-in) and `on_arrival`.
 - The page filters on the client (`model.ts`: arrival / staying / departure in the period, provider, type, status, any text), groups by hotel / company (`byProvider`) and exports what goes to the hotel without selling prices (`supplierLines`): Excel (`excel.ts`, one RTL sheet per provider) and PDF (`ManifestSheet.tsx` → `nodeToPdf`), WhatsApp to the provider when one is selected.
 - «تأكيد التسكين» = the existing `hotel_booking_check_in`. «لم يسكن» = `public.booking_no_show(reservation, on, note)` (booking team; stage `hotel_confirmation|confirmed`, from the arrival day, note required): a flag only (`hotel_bookings.no_show_at/by/note`, events `no_show`/`no_show_cleared`) — stage and money untouched, finance decides. Check-in clears it. `hotel_booking_detail` returns `no_show_at/no_show_note` (red box in the booking file). Tests: `supabase/tests/manifest.sql`, `src/test/manifest.test.ts`.
 
 ## Booking process: requirements, documents, supplier result (المتطلبات والمستندات)
+
 - Contracting lists what each service needs from the customer in `service_requirements` (`kind`, visa `country` ('' = all), extras per supplier `party_id` or hotel `accommodation_id`; `label`, `per` person|booking, `required`). Saved by `public.service_requirement_save(scope, items)` (replaces that scope's list), read by `public.service_requirements_list()`. UI: `RequirementsPanel` (per kind/country) on «موردو الخدمات», `RequirementsEditor` in the supplier dialog (per kind it offers) and on the hotel page.
 - A booking's checklist = `ops_private.res_requirements` × travellers (`ops_private.res_people`: seat/ticket names for services, `reservation_guests` for hotels). `public.booking_docs(id)` (also `hotel_booking_detail.docs`) returns items with `done`, `need/have` and the files.
 - Files go to the private `booking-docs` bucket at `{reservation_id}/<uuid>.<ext>` (`features/booking-docs/api.ts` `uploadDoc`) and are registered with `public.booking_doc_add` (`doc_kind` requirement|result|other; a new file for the same requirement + traveller replaces the old; nothing is deleted, `is_active`), removed with `booking_doc_remove`. UI: `DocsBlock` in the booking file.
@@ -164,6 +187,7 @@
 - Sidebar «المبيعات والحجوزات» (booking team): «إنشاء حجز» (`/new-booking`) then the process stages as indented items (`NavItem.stage`) opening `/booking-stages?tab=<SectionKey>` (`routes/_authenticated/booking-stages.tsx`: every booking, hotels and services, `booking_board('')`, labels/hints in `PROCESS`), each with its count. «حجز فنادق», «حجوزات أخرى», «طلبات التسعير», «تحصيل الوصول» (`/arrivals`), «الحجوزات» (`/reservations`) and «البحث عن فندق» (`/hotel-search`) are no longer in the menu (their pages still open by link; the booking file's payment plan still links to `/arrivals`). `/bookings` belongs to the legacy `_app` tree.
 
 ## The books (الدفاتر: القيود، دفتر الأستاذ، قائمة الدخل، الميزانية)
+
 - Tables `ledger_accounts` (chart: groups + leaves, `type` asset|liability|equity|revenue|cost|expense, `system_key` for the accounts the system posts to, one leaf per cash account via `cash_account_id`), `ledger_entries` / `ledger_lines` (signed by debit/credit, party + reservation + booking line on each line), `ledger_settings.lock_date`. Never touch the legacy `gl_accounts` / `journal_entries` (old `_app` tree). Entries and lines are permanent (trigger `ops_private.ledger_immutable`; only `reversed_by` may be set) and balance per currency at commit (`ledger_balanced` constraint trigger).
 - Entries are written by `ops_private.ledger_sync()`, which every ledger read calls first (no cron needed): each posted/reversed `fin_documents` row → one entry (cash side = its `fin_cash_movements`; the other side by kind: customers / suppliers control with the party, opening balances, expense by the transfer request category, direct payment = suppliers Dr / customers Cr; reversals mirror their original). Booking lines (`reservation_line_totals`) → revenue + cost recognised on the service start date, or the cancellation fee on the cancel date (`ops_private.ledger_targets`); the sync posts only the difference between what the books should show and what they show, so amendments/cancellations/new costs become adjustment entries. Nothing is dated on or before the lock date (moved to the first open day).
 - Customers (1200) and suppliers (2100) are single control accounts with the party on each line; the balance sheet splits them by direction (`ledger_party_split`): owed by customers vs customer advances, prepaid suppliers vs owed to suppliers. Every report is per currency; nothing is converted.
@@ -172,9 +196,16 @@
 - Screens (`features/ledger/*`; pure logic in `model.ts`, tested in `src/test/ledger.test.ts`): `/journal`, `/account-ledger?account=&from=&to=&cur=&party=`, `/chart-of-accounts`, `/income-statement`, `/balance-sheet`, `/trial-balance`, `/booking-profit`. The finance menu is split into sections with `NavItem.section`: فلوس داخلة / فلوس خارجة / البنوك والخزن / الدفاتر / التقارير / الأسعار. «لوحة الحسابات» shows this month's net profit. ETA e-invoicing is done outside the system for now (business decision).
 
 ## Expenses, supplier bills, bank reconciliation (المصروفات / فواتير الموردين / تسوية البنك)
+
 - Permissions: `expenses.manage`, `supplier_invoices.manage`, `bank.reconcile` (finance, GM, admin); reads need `finance.view` (bank pages `bank.reconcile`). Files (expense receipts, supplier bill scans) go to the private `finance-files` bucket at `expenses/…` or `supplier-invoices/…`.
 - Expenses: `public.expense_record(key, cash, expense_account, cost_center, amount, date, payee, notes, receipt, recurring)` writes an `expense` `fin_documents` row (+ cash movement) carrying `expense_account_id` (a leaf `expense` account, or a fixed asset under group 15 — `ops_private.expense_account_ok`), `cost_center_id`, `receipt_path`; the books post it to that account with the cost centre (`ledger_lines.cost_center_id`); requests without an account keep the category mapping. Cancelling = `fin_reverse`. Cost centres: `cost_centers` (branch|department|campaign|project|other), `cost_center_save`. Monthly fixed expenses: `recurring_expenses` (`recurring_expense_save`), due from 3 days before `day_of_month` until paid that month (`last_month`). Reads: `expenses_overview(from, to)` (expenses incl. paid transfer requests, templates with `due`, cost centres), `expense_report(from, to, cur)` (from the books, by account × cost centre × month). Manual entries also accept `cost_center` per line.
 - Supplier bills (legacy `supplier_invoices` table is taken → `supplier_bills` / `supplier_bill_lines`): `supplier_bill_open_lines(supplier)` (booking lines of a supplier with no active bill; with no supplier = finished services without a bill), `supplier_bill_create(key, supplier, invoice_no, date, currency, file, notes, [{line_id, billed}])` (one active bill per supplier + number, one per booking line, same currency; each line `match` or `pending`), `supplier_bill_decide(line, accept|dispute, note)` — accept changes the booking cost (stay/transfer `cost_adjustment += diff`, extra `cost_unit`, cancelled lines `cancel_fee_cost`; event `cost_recorded`), so payables, booking profit and the books follow; a bill above the cost needs `transfer_requests.approve` (GM). `supplier_bill_cancel`, `supplier_bills_list(q, status '', open, active, cancelled)`.
 - Bank: `bank_import(account, file, rows[{date, description, reference, amount ±, balance?}])` (rows parsed in the browser by `features/finance-controls/model.ts`: header row, column guess, day-first dates, bank amount formats; dedup by `row_key`), then `ops_private.bank_auto_match`: same account, same signed amount, ±4 days, posted non-reversal documents; matched only when the transfer number in the text picks exactly one, or there is exactly one candidate. `bank_reconciliation(account)` (book balance, last statement balance, lines, `book_only` = movements since the first statement date with no line), `bank_candidates(line)`, `bank_set(line, match|ignore|reopen, movement, note)` (different amount or ignore needs a note), `bank_record_expense(line, account?, cost_center?, note)` (outgoing line → expense on «مصاريف بنكية» by default, matched).
 - Screens: `/company-expenses?tab=list|recurring|report|centers`, `/supplier-bills?tab=open|all|missing`, `/bank-reconciliation?account=&tab=open|book|done` (`features/finance-controls/*`, tests `src/test/finance-controls.test.ts`, `supabase/tests/finance_controls.sql`). Menu: «فواتير الموردين», «المصروفات» under فلوس خارجة; «تسوية البنك» under البنوك والخزن.
 
+## Collections follow-up and cash forecast (متابعة التحصيل / توقع الكاش)
+
+- `public.receivables()` — one row per booking and currency still owed (draft excluded): due = sell total, paid = customer receipts, `days_late` = today − first service day. Provisional (`pending_confirmation`) rows are included and flagged in the UI («مبدئي»).
+- `collection_notes` + `collection_log(_party,_kind reminder|promise|note,…)` / `collection_notes_list(_party)`: the WhatsApp reminder button logs a `reminder`; a `promise` needs a date ≥ today and moves that customer's money to that day in the forecast. Read for `finance.view` or `receipts.create`.
+- `cash_forecast(_days)` — opening = treasury/bank balances today; customers on the promise date else the start date (never before today, `late` flag); suppliers from the payment schedule (remaining instalments); approved transfer requests today; recurring expenses per month. Pure weekly grouping in `features/receivables/model.ts` (`weekly`, `firstShortfall`).
+- Screens: `/receivables` (aging 0/30/60/90/90+, WhatsApp reminder with the company bank accounts, promise/note dialogs, Excel) and `/cash-forecast` (12 weeks, chart, shortfall warning). Online payment links wait for a payment gateway account (none yet). Tests: `src/test/receivables.test.ts`, `supabase/tests/receivables.sql`.

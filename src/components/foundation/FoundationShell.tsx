@@ -47,6 +47,13 @@ import {
   Undo2,
   CircleCheckBig,
   ClipboardList,
+  NotebookPen,
+  BookOpenText,
+  ListTree,
+  TrendingUp,
+  Scale3d,
+  Sigma,
+  ChartNoAxesColumn,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
@@ -69,6 +76,8 @@ type NavItem = {
   also?: readonly string[];
   /** a stage of the booking process: /bookings?tab=… shown indented under «إنشاء حجز» */
   stage?: SectionKey;
+  /** small heading shown above this item inside its group (finance: فلوس داخلة / خارجة / …) */
+  section?: string;
 };
 type NavGroup = {
   key: string;
@@ -238,6 +247,7 @@ const groups: readonly NavGroup[] = [
         label: "تحصيل الحجوزات",
         icon: HandCoins,
         permissions: ["receipts.create", "finance.view"],
+        section: "فلوس داخلة",
       },
       {
         to: "/transfer-checks",
@@ -246,10 +256,17 @@ const groups: readonly NavGroup[] = [
         permissions: ["transfers.verify"],
       },
       {
+        to: "/customer-accounts",
+        label: "أرصدة العملاء والائتمان",
+        icon: WalletCards,
+        permissions: ["receipts.create", "finance.view"],
+      },
+      {
         to: "/payables",
         label: "مستحقات الدفع",
         icon: CalendarClock,
         permissions: ["finance.view", "transfer_requests.execute", "transfer_requests.approve"],
+        section: "فلوس خارجة",
       },
       {
         to: "/transfers",
@@ -258,10 +275,11 @@ const groups: readonly NavGroup[] = [
         permissions: ["transfer_requests.execute", "transfer_requests.approve"],
       },
       {
-        to: "/customer-accounts",
-        label: "أرصدة العملاء والائتمان",
-        icon: WalletCards,
-        permissions: ["receipts.create", "finance.view"],
+        to: "/cash-balances",
+        label: "أرصدة الخزائن",
+        icon: Wallet,
+        permissions: ["finance.view"],
+        section: "البنوك والخزن",
       },
       {
         to: "/vouchers",
@@ -270,23 +288,57 @@ const groups: readonly NavGroup[] = [
         permissions: ["finance.view", "payment_requests.create"],
       },
       {
-        to: "/balances",
-        label: "أرصدة العملاء والموردين",
-        icon: Scale,
-        permissions: ["statements.view", "finance.view"],
-      },
-      { to: "/cash-balances", label: "أرصدة الخزائن", icon: Wallet, permissions: ["finance.view"] },
-      {
         to: "/cash-accounts",
         label: "الخزن والحسابات البنكية",
         icon: Landmark,
         permissions: ["cash_accounts.view"],
       },
       {
+        to: "/journal",
+        label: "القيود اليومية",
+        icon: NotebookPen,
+        permissions: ["finance.view"],
+        section: "الدفاتر",
+      },
+      {
+        to: "/account-ledger",
+        label: "دفتر الأستاذ",
+        icon: BookOpenText,
+        permissions: ["finance.view"],
+      },
+      {
+        to: "/chart-of-accounts",
+        label: "دليل الحسابات",
+        icon: ListTree,
+        permissions: ["finance.view"],
+      },
+      {
+        to: "/income-statement",
+        label: "قائمة الدخل",
+        icon: TrendingUp,
+        permissions: ["finance.view"],
+        section: "التقارير",
+      },
+      { to: "/balance-sheet", label: "الميزانية", icon: Scale3d, permissions: ["finance.view"] },
+      { to: "/trial-balance", label: "ميزان المراجعة", icon: Sigma, permissions: ["finance.view"] },
+      {
+        to: "/booking-profit",
+        label: "ربحية الحجوزات",
+        icon: ChartNoAxesColumn,
+        permissions: ["finance.view"],
+      },
+      {
+        to: "/balances",
+        label: "كشوف الحساب",
+        icon: Scale,
+        permissions: ["statements.view", "finance.view"],
+      },
+      {
         to: "/sell-pricing",
         label: "تسعير البيع",
         icon: BadgePercent,
         permissions: ["sell_prices.manage"],
+        section: "الأسعار",
       },
     ],
   },
@@ -476,12 +528,9 @@ export function FoundationShell({ children }: { children: ReactNode }) {
                 {isOpen && (
                   <div className="mb-1.5 ms-[1.5rem] mt-0.5 space-y-0.5 border-s ps-2.5">
                     {g.items.map((x) => (
-                      <NavLink
-                        key={x.to + x.label}
-                        item={x}
-                        path={path}
-                        onNavigate={() => setOpen(false)}
-                      />
+                      <SectionedLink key={x.to + x.label} item={x}>
+                        <NavLink item={x} path={path} onNavigate={() => setOpen(false)} />
+                      </SectionedLink>
                     ))}
                   </div>
                 )}
@@ -555,12 +604,9 @@ export function FoundationShell({ children }: { children: ReactNode }) {
                 <p className="px-2 pb-1.5 pt-1 text-sm font-semibold">{t(g.label)}</p>
                 <div className="space-y-0.5">
                   {g.items.map((x) => (
-                    <NavLink
-                      key={x.to + x.label}
-                      item={x}
-                      path={path}
-                      onNavigate={() => setRailOpen(null)}
-                    />
+                    <SectionedLink key={x.to + x.label} item={x}>
+                      <NavLink item={x} path={path} onNavigate={() => setRailOpen(null)} />
+                    </SectionedLink>
                   ))}
                 </div>
               </PopoverContent>
@@ -730,6 +776,20 @@ function NavSearch({ groups: gs, extra }: { groups: readonly NavGroup[]; extra: 
         </ul>
       )}
     </div>
+  );
+}
+
+/** A nav item, with its section heading above it when it opens a section. */
+function SectionedLink({ item, children }: { item: NavItem; children: ReactNode }) {
+  const { t } = useI18n();
+  if (!item.section) return <>{children}</>;
+  return (
+    <>
+      <p className="px-2.5 pb-0.5 pt-2.5 text-[0.7rem] font-semibold text-muted-foreground/80">
+        {t(item.section)}
+      </p>
+      {children}
+    </>
   );
 }
 

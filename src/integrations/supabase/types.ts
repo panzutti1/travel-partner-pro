@@ -2920,6 +2920,232 @@ export type Database = {
           },
         ]
       }
+      ledger_accounts: {
+        Row: {
+          cash_account_id: string | null
+          code: string
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          is_group: boolean
+          name: string
+          notes: string
+          parent_id: string | null
+          system_key: string | null
+          type: string
+        }
+        Insert: {
+          cash_account_id?: string | null
+          code: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          is_group?: boolean
+          name: string
+          notes?: string
+          parent_id?: string | null
+          system_key?: string | null
+          type: string
+        }
+        Update: {
+          cash_account_id?: string | null
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          is_group?: boolean
+          name?: string
+          notes?: string
+          parent_id?: string | null
+          system_key?: string | null
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ledger_accounts_cash_account_id_fkey"
+            columns: ["cash_account_id"]
+            isOneToOne: true
+            referencedRelation: "cash_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ledger_accounts_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ledger_entries: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          document_id: string | null
+          entry_date: string
+          id: string
+          idempotency_key: string | null
+          line_id: string | null
+          memo: string
+          ref: string
+          reservation_id: string | null
+          reversal_of: string | null
+          reversed_by: string | null
+          source: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          document_id?: string | null
+          entry_date: string
+          id?: string
+          idempotency_key?: string | null
+          line_id?: string | null
+          memo?: string
+          ref: string
+          reservation_id?: string | null
+          reversal_of?: string | null
+          reversed_by?: string | null
+          source: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          document_id?: string | null
+          entry_date?: string
+          id?: string
+          idempotency_key?: string | null
+          line_id?: string | null
+          memo?: string
+          ref?: string
+          reservation_id?: string | null
+          reversal_of?: string | null
+          reversed_by?: string | null
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ledger_entries_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "fin_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ledger_entries_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ledger_entries_reversal_of_fkey"
+            columns: ["reversal_of"]
+            isOneToOne: false
+            referencedRelation: "ledger_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ledger_entries_reversed_by_fkey"
+            columns: ["reversed_by"]
+            isOneToOne: false
+            referencedRelation: "ledger_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ledger_lines: {
+        Row: {
+          account_id: string
+          credit: number
+          currency: string
+          debit: number
+          entry_id: string
+          id: number
+          line_id: string | null
+          memo: string
+          party_id: string | null
+          reservation_id: string | null
+        }
+        Insert: {
+          account_id: string
+          credit?: number
+          currency: string
+          debit?: number
+          entry_id: string
+          id?: number
+          line_id?: string | null
+          memo?: string
+          party_id?: string | null
+          reservation_id?: string | null
+        }
+        Update: {
+          account_id?: string
+          credit?: number
+          currency?: string
+          debit?: number
+          entry_id?: string
+          id?: number
+          line_id?: string | null
+          memo?: string
+          party_id?: string | null
+          reservation_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ledger_lines_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ledger_lines_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ledger_lines_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ledger_lines_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ledger_settings: {
+        Row: {
+          id: boolean
+          lock_date: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          id?: boolean
+          lock_date?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: boolean
+          lock_date?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           body: string
@@ -6541,6 +6767,27 @@ export type Database = {
         Args: { _arrival: number; _hotel: number; _reservation: string }
         Returns: Json
       }
+      booking_profit: {
+        Args: { _from?: string; _to?: string }
+        Returns: {
+          cost: number
+          created_by_name: string
+          currency: string
+          customer_id: string
+          customer_name: string
+          end_date: string
+          is_demo: boolean
+          kinds: string[]
+          missing_cost: number
+          paid: number
+          ref: string
+          reservation_id: string
+          sell: number
+          start_date: string
+          status: string
+          supplier_paid: number
+        }[]
+      }
       booking_set_supplier_due: {
         Args: { _date: string; _reason?: string; _reservation: string }
         Returns: undefined
@@ -7250,6 +7497,88 @@ export type Database = {
           rank: number
           score: number
           user_id: string
+        }[]
+      }
+      ledger_account_lines: {
+        Args: {
+          _account: string
+          _currency?: string
+          _from?: string
+          _party?: string
+          _to?: string
+        }
+        Returns: Json
+      }
+      ledger_account_save: { Args: { p: Json }; Returns: string }
+      ledger_accounts_list: {
+        Args: { _currency?: string; _to?: string }
+        Returns: {
+          balance: number
+          code: string
+          id: string
+          is_active: boolean
+          is_cash: boolean
+          is_group: boolean
+          lines: number
+          name: string
+          notes: string
+          parent_id: string
+          system_key: string
+          type: string
+        }[]
+      }
+      ledger_entries_list: {
+        Args: {
+          _account?: string
+          _from?: string
+          _limit?: number
+          _q?: string
+          _source?: string
+          _to?: string
+        }
+        Returns: Json
+      }
+      ledger_lock: { Args: { _date: string }; Returns: string }
+      ledger_manual_entry: {
+        Args: {
+          _currency: string
+          _date: string
+          _key: string
+          _lines: Json
+          _memo: string
+        }
+        Returns: string
+      }
+      ledger_monthly: {
+        Args: { _currency?: string; _from: string; _to: string }
+        Returns: {
+          account_id: string
+          amount: number
+          month: string
+        }[]
+      }
+      ledger_party_split: {
+        Args: { _currency?: string; _to?: string }
+        Returns: {
+          account: string
+          amount: number
+          parties: number
+          side: string
+        }[]
+      }
+      ledger_reverse: {
+        Args: { _date: string; _entry: string; _reason: string }
+        Returns: string
+      }
+      ledger_settings_get: { Args: never; Returns: Json }
+      ledger_trial_balance: {
+        Args: { _currency?: string; _from?: string; _to?: string }
+        Returns: {
+          account_id: string
+          closing: number
+          credit: number
+          debit: number
+          opening: number
         }[]
       }
       list_receiving_accounts: {

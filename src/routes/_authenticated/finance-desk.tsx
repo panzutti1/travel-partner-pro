@@ -8,6 +8,7 @@ import {
   Landmark,
   ShieldAlert,
   Siren,
+  TrendingUp,
   Undo2,
   Wallet,
 } from "lucide-react";
@@ -20,6 +21,8 @@ import { todayCairo } from "@/features/finance/model";
 import { accountSummaryQuery } from "@/features/finance/api";
 import { transferChecksQuery } from "@/features/hotel-bookings/api";
 import { requestsQuery } from "@/features/transfer-requests/api";
+import { accountsQuery, monthlyQuery } from "@/features/ledger/api";
+import { incomeStatement, monthStart } from "@/features/ledger/model";
 import { allBookingsQuery, payablesQuery } from "@/features/finance-desk/api";
 import { MoneyLines, Tile } from "@/features/finance-desk/components";
 import {
@@ -55,6 +58,8 @@ function FinanceDesk() {
   const refunds = useQuery({ ...requestsQuery("refunds", ""), enabled: canExecute });
   const payables = useQuery({ ...payablesQuery, enabled: can });
   const cash = useQuery({ ...accountSummaryQuery, enabled: can });
+  const ledgerAccounts = useQuery({ ...accountsQuery("", "EGP"), enabled: can });
+  const month = useQuery({ ...monthlyQuery(monthStart(today), today, "EGP"), enabled: can });
   if (!can) return <NoAccess what="لوحة الحسابات" />;
 
   const rows = board.data ?? [];
@@ -66,6 +71,10 @@ function FinanceDesk() {
   const payLate = pay.filter((p) => dueBucket(p.due_date, today) === "overdue");
   const payWeek = pay.filter((p) => ["today", "week"].includes(dueBucket(p.due_date, today)));
   const accounts = (cash.data ?? []).filter((a) => a.is_active);
+  const pl =
+    ledgerAccounts.data && month.data
+      ? incomeStatement(ledgerAccounts.data, month.data, monthStart(today), today)
+      : null;
 
   return (
     <>
@@ -204,6 +213,20 @@ function FinanceDesk() {
             </Tile>
           </LinkTile>
         )}
+        <LinkTile to="/income-statement">
+          <Tile
+            title="صافي ربح الشهر"
+            icon={<TrendingUp className="size-4" />}
+            tone={pl && pl.net < 0 ? "bad" : "plain"}
+            footer={
+              pl
+                ? `إيراد ${formatMoney(pl.revenue, "EGP")} · مجمل ${formatMoney(pl.gross, "EGP")}`
+                : "…"
+            }
+          >
+            {pl ? formatMoney(pl.net, "EGP") : "…"}
+          </Tile>
+        </LinkTile>
         <LinkTile to="/customer-accounts">
           <Tile
             title="عملاء عدّوا الحد الائتماني"
@@ -305,6 +328,7 @@ function LinkTile({
     | "/payables"
     | "/transfer-requests"
     | "/transfers"
+    | "/income-statement"
     | "/customer-accounts";
   search?: Record<string, string>;
   children: React.ReactNode;

@@ -451,7 +451,7 @@ function SupplierDialog({ s, onClose }: { s: ServiceSupplier | null; onClose: ()
                 title={SERVICE_KINDS[k as keyof typeof SERVICE_KINDS] ?? k}
               />
             ))}
-            <h3 className="pt-2 font-semibold">شروط الدفع</h3>
+            <h3 className="pt-2 font-semibold">شروط التعامل والدفع</h3>
             <TermsEditor
               partyId={s.party_id}
               hotelWord="المورد"

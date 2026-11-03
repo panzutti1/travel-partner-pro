@@ -9,7 +9,7 @@ import { NativeSelect } from "@/components/app/ui";
 import { formatMoney } from "@/features/operations/model";
 import { accountsQuery, methodsQuery } from "@/features/hotel-bookings/api";
 import { balanceQuery, termsQuery } from "@/features/payments/api";
-import { termsText } from "@/features/payments/model";
+import { scheduleText, termsText } from "@/features/payments/model";
 import { lineTitle, type Line, type Pax } from "./model";
 import { linePays, lineSupplier, paySummary, type LinePay, type PayState } from "./payment";
 import { Label } from "./trip-parts";
@@ -103,6 +103,11 @@ function LineParts({
       <p className="text-xs text-muted-foreground">
         {t ? termsText(t) || "مفيش شروط خاصة" : "مفيش شروط دفع — أي دفعة تكفي عشان يتبعت"}
       </p>
+      {t && t.supplier_schedule.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          إحنا بندفع لـ{word}: {scheduleText(t.supplier_schedule)}
+        </p>
+      )}
       {(arrivalOk || hotelOk) && total !== null && (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {arrivalOk && (
@@ -236,6 +241,11 @@ export function PaymentSection({
                     <span className="font-medium">{lineTitle(l)}</span>
                     <span className="text-xs text-muted-foreground">
                       {r.terms ? termsText(r.terms) || "مفيش شروط خاصة" : "أي دفعة تكفي عشان يتبعت"}
+                      {r.terms && r.terms.supplier_schedule.length > 0 && (
+                        <span className="block">
+                          إحنا بندفع: {scheduleText(r.terms.supplier_schedule)}
+                        </span>
+                      )}
                     </span>
                   </li>
                 );

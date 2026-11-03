@@ -17,6 +17,8 @@ import { BookingDialog } from "@/features/hotel-bookings/Pipeline";
 import { requestsQuery } from "@/features/transfer-requests/api";
 import { fdKeys, payablesQuery, setSupplierDue, type Payable } from "@/features/finance-desk/api";
 import { MoneyLines, PaymentTermsField } from "@/features/finance-desk/components";
+import { schedulesQuery, type SupSchedule } from "@/features/payments/api";
+import { ruleText } from "@/features/payments/model";
 import {
   BUCKET_LABEL,
   byCurrency,
@@ -61,6 +63,11 @@ function PayablesPage() {
     allows("transfer_requests.approve");
   const canExecute = allows("transfer_requests.execute");
   const list = useQuery({ ...payablesQuery, enabled: canSee });
+  // each booking's instalments (جدول الدفع للمورد)
+  const schedules = useQuery({
+    ...schedulesQuery((list.data ?? []).map((r) => r.reservation_id)),
+    enabled: canSee && Boolean(list.data?.length),
+  });
   const refunds = useQuery({ ...requestsQuery("refunds", ""), enabled: canExecute });
   const [search, setSearch] = useState("");
   const q = useDebounced(search, 200).trim().toLowerCase();
@@ -318,6 +325,9 @@ function PayablesPage() {
                           </td>
                           <td className="px-3 py-2 text-end tabular-nums">
                             {formatMoney(r.cost, r.currency)}
+                            {schedules.data?.[r.reservation_id] && (
+                              <Instalments s={schedules.data[r.reservation_id]!} today={today} />
+                            )}
                           </td>
                           <td className="px-3 py-2 text-end tabular-nums text-muted-foreground">
                             {formatMoney(r.paid, r.currency)}
@@ -337,7 +347,20 @@ function PayablesPage() {
                                 size="sm"
                                 variant={b === "overdue" || b === "today" ? "default" : "outline"}
                               >
-                                <Link to="/transfer-requests" search={{ pay: r.ref }}>
+                                <Link
+                                  to="/transfer-requests"
+                                  search={{
+                                    pay: r.ref,
+                                    ...(nextAmount(schedules.data?.[r.reservation_id], open_)
+                                      ? {
+                                          amount: nextAmount(
+                                            schedules.data?.[r.reservation_id],
+                                            open_,
+                                          )!,
+                                        }
+                                      : {}),
+                                  }}
+                                >
                                   <Send className="size-3.5" />
                                   اطلب تحويل
                                 </Link>
@@ -462,5 +485,46 @@ function DueDialog({ p, onClose }: { p: Payable; onClose: () => void }) {
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** What to ask for now: the next instalment (never more than what is still open). */
+function nextAmount(s: SupSchedule | undefined, open: number): number | null {
+  const n = s?.next?.remaining;
+  if (!n || n <= 0) return null;
+  return Math.round(Math.min(n, open) * 100) / 100;
+}
+
+/** The booking's instalments under its cost: «30% عند الإرسال 420 ✓ · الباقي قبل الوصول بـ7 أيام 980». */
+function Instalments({ s, today }: { s: SupSchedule; today: string }) {
+  if (s.default || s.items.length < 1) return null;
+  return (
+    <ul className="mt-1 min-w-64 space-y-0.5 text-start text-[11px] font-normal">
+      {s.items.map((it, i) => {
+        const done = it.remaining <= 0.005;
+        const late = !done && it.due_date !== null && it.due_date < today;
+        return (
+          <li
+            key={i}
+            className={cn(
+              "flex flex-wrap justify-between gap-x-2",
+              done ? "text-good" : late ? "text-bad" : "text-muted-foreground",
+            )}
+          >
+            <span>
+              {done ? "✓ " : ""}
+              {ruleText(it, s.currency)}
+              {it.due_date ? ` (${dateAr(it.due_date)})` : " (لسه)"}
+            </span>
+            <span className="tabular-nums">{formatMoney(it.amount, s.currency)}</span>
+          </li>
+        );
+      })}
+      {s.at_hotel > 0 && (
+        <li className="text-muted-foreground">
+          + {formatMoney(s.at_hotel, s.currency)} بيدفعها العميل في الفندق
+        </li>
+      )}
+    </ul>
   );
 }

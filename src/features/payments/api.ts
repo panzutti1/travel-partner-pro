@@ -12,6 +12,14 @@ function fail(error: DbErr, fallback: string): never {
 }
 
 export type HotelPay = "none" | "part" | "full";
+/** One instalment of what we pay the hotel / supplier (see ops_private.sup_rules_clean). */
+export type SupAnchor = "sent" | "confirmed" | "start" | "end" | "month";
+export type SupRule = {
+  anchor: SupAnchor;
+  days: number;
+  kind: "pct" | "fixed" | "rest";
+  value: number;
+};
 export type PaymentTerms = {
   id: string;
   accommodation_id: string | null;
@@ -22,6 +30,7 @@ export type PaymentTerms = {
   hotel_pay: HotelPay;
   hotel_max_pct: number;
   notes: string;
+  supplier_schedule: SupRule[];
 };
 export type TermsInput = {
   accommodation_id?: string;
@@ -31,6 +40,7 @@ export type TermsInput = {
   hotel_pay: HotelPay;
   hotel_max_pct: number;
   notes: string;
+  supplier_schedule?: SupRule[];
 };
 
 const readTerms = (v: unknown): PaymentTerms | null => {
@@ -46,6 +56,14 @@ const readTerms = (v: unknown): PaymentTerms | null => {
     hotel_pay: (o["hotel_pay"] as HotelPay) ?? "none",
     hotel_max_pct: Number(o["hotel_max_pct"] ?? 0),
     notes: String(o["notes"] ?? ""),
+    supplier_schedule: Array.isArray(o["supplier_schedule"])
+      ? (o["supplier_schedule"] as SupRule[]).map((r) => ({
+          anchor: r.anchor,
+          days: Number(r.days ?? 0),
+          kind: r.kind,
+          value: Number(r.value ?? 0),
+        }))
+      : [],
   };
 };
 
@@ -275,4 +293,37 @@ export async function setCustodian(account: string, user: string | null) {
     _user: user as string,
   });
   if (r.error) fail(r.error, "تعذر حفظ مسؤول الخزنة.");
+}
+
+// ------------------------------------------------------------------ what we owe the supplier, by instalment
+export type SupInstalment = SupRule & {
+  due_date: string | null;
+  amount: number;
+  paid: number;
+  remaining: number;
+};
+export type SupSchedule = {
+  currency: string;
+  cost: number;
+  at_hotel: number;
+  base: number;
+  paid: number;
+  remaining: number;
+  default: boolean;
+  items: SupInstalment[];
+  next: SupInstalment | null;
+  fixed_due: string | null;
+};
+
+export function schedulesQuery(ids: readonly string[]) {
+  return queryOptions({
+    queryKey: ["pay", "sup-schedules", [...ids].sort().join(",")] as const,
+    queryFn: async (): Promise<Record<string, SupSchedule>> => {
+      const r = await supabase.rpc("supplier_schedules", { _ids: [...ids] });
+      if (r.error) fail(r.error, "تعذر تحميل أقساط الموردين.");
+      return (r.data ?? {}) as unknown as Record<string, SupSchedule>;
+    },
+    enabled: ids.length > 0,
+    staleTime: 30_000,
+  });
 }

@@ -1,6 +1,6 @@
 // Payment terms in plain words, and the limits they put on a booking line (previews only;
 // ops_private.pay_plan_set checks the same on the server).
-import type { PaymentTerms } from "./api";
+import type { PaymentTerms, SupAnchor, SupRule } from "./api";
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const pct = (x: number) => `${Number.isInteger(x) ? x : x.toFixed(2).replace(/\.?0+$/, "")}%`;
@@ -73,3 +73,131 @@ export function dueBeforeSend(
   if (arrival + hotel >= total && total > 0) return 0;
   return r2(Math.max(0, total - arrival - hotel));
 }
+
+// ------------------------------------------------------------------ paying the hotel / supplier
+
+/** The choices shown to contracting; each maps to an anchor and a sign for the days. */
+export type SupWhen = "sent" | "confirmed" | "before" | "on" | "after" | "end" | "month";
+export const SUP_WHEN: {
+  key: SupWhen;
+  label: string;
+  days: "none" | "after" | "before" | "day";
+}[] = [
+  { key: "sent", label: "عند الإرسال (الحجز المبدئي)", days: "after" },
+  { key: "confirmed", label: "عند تأكيده للحجز", days: "after" },
+  { key: "before", label: "قبل الوصول", days: "before" },
+  { key: "on", label: "يوم الوصول", days: "none" },
+  { key: "after", label: "بعد الوصول / التسكين", days: "after" },
+  { key: "end", label: "بعد المغادرة / انتهاء الخدمة", days: "after" },
+  { key: "month", label: "آجل: يوم من الشهر اللي بعد الخدمة", days: "day" },
+];
+
+export function whenOf(r: Pick<SupRule, "anchor" | "days">): SupWhen {
+  if (r.anchor === "start") return r.days < 0 ? "before" : r.days > 0 ? "after" : "on";
+  return r.anchor as SupWhen;
+}
+export function ruleFrom(when: SupWhen, n: number): Pick<SupRule, "anchor" | "days"> {
+  const a: Record<SupWhen, SupAnchor> = {
+    sent: "sent",
+    confirmed: "confirmed",
+    before: "start",
+    on: "start",
+    after: "start",
+    end: "end",
+    month: "month",
+  };
+  const days =
+    when === "before"
+      ? -Math.abs(n)
+      : when === "on"
+        ? 0
+        : when === "month"
+          ? Math.min(28, Math.max(1, n || 1))
+          : Math.abs(n);
+  return { anchor: a[when], days };
+}
+
+const plural = (n: number) => (n === 1 ? "يوم" : n === 2 ? "يومين" : `${n} أيام`);
+
+/** «عند الإرسال» · «قبل الوصول بـ7 أيام» · «آجل: يوم 10 من الشهر اللي بعده» */
+export function whenText(r: Pick<SupRule, "anchor" | "days">): string {
+  const n = Math.abs(r.days);
+  switch (whenOf(r)) {
+    case "sent":
+      return n ? `بعد الإرسال بـ${plural(n)}` : "عند الإرسال";
+    case "confirmed":
+      return n ? `بعد التأكيد بـ${plural(n)}` : "عند التأكيد";
+    case "before":
+      return `قبل الوصول بـ${plural(n)}`;
+    case "on":
+      return "يوم الوصول";
+    case "after":
+      return `بعد الوصول بـ${plural(n)}`;
+    case "end":
+      return n ? `بعد المغادرة بـ${plural(n)}` : "يوم المغادرة";
+    case "month":
+      return `آجل: يوم ${r.days} من الشهر اللي بعد الخدمة`;
+  }
+}
+
+export function ruleText(r: SupRule, currency = ""): string {
+  const what =
+    r.kind === "rest"
+      ? "الباقي"
+      : r.kind === "pct"
+        ? pct(r.value)
+        : `${r.value}${currency ? ` ${currency}` : ""}`;
+  return `${what} ${whenText(r)}`;
+}
+
+/** «30% عند الإرسال · الباقي قبل الوصول بـ7 أيام» (empty = no schedule). */
+export function scheduleText(rules: readonly SupRule[] | null | undefined): string {
+  return (rules ?? []).map((r) => ruleText(r)).join(" · ");
+}
+
+/** Same checks as ops_private.sup_rules_clean, for the form. */
+export function scheduleProblem(rules: readonly SupRule[]): string | null {
+  if (rules.length === 0) return null;
+  if (rules.length > 8) return "أقصى حاجة 8 أقساط";
+  let total = 0;
+  let rests = 0;
+  for (const r of rules) {
+    if (r.kind === "rest") rests += 1;
+    else if (!(r.value > 0)) return "اكتب نسبة أو مبلغ كل قسط";
+    if (r.kind === "pct") total += r.value;
+    if (r.anchor === "month" && (r.days < 1 || r.days > 28))
+      return "يوم الدفع في الشهر من 1 لحد 28";
+  }
+  if (total > 100) return "مجموع النسب أكبر من 100%";
+  if (rests > 1) return "سطر «الباقي» مرة واحدة بس";
+  if (rests === 0 && Math.round(total * 100) !== 10000)
+    return "زوّد سطر «الباقي» أو خلّي النسب توصل 100%";
+  return null;
+}
+
+/** Ready-made schedules contracting picks from. */
+export const SUP_PRESETS: { label: string; rules: SupRule[] }[] = [
+  { label: "كامل عند التأكيد", rules: [{ anchor: "confirmed", days: 0, kind: "rest", value: 0 }] },
+  {
+    label: "30% عند الإرسال والباقي قبل الوصول بأسبوع",
+    rules: [
+      { anchor: "sent", days: 0, kind: "pct", value: 30 },
+      { anchor: "start", days: -7, kind: "rest", value: 0 },
+    ],
+  },
+  {
+    label: "50% عند التأكيد والباقي يوم الوصول",
+    rules: [
+      { anchor: "confirmed", days: 0, kind: "pct", value: 50 },
+      { anchor: "start", days: 0, kind: "rest", value: 0 },
+    ],
+  },
+  {
+    label: "كامل بعد المغادرة بـ7 أيام",
+    rules: [{ anchor: "end", days: 7, kind: "rest", value: 0 }],
+  },
+  {
+    label: "آجل: يوم 10 من الشهر اللي بعده",
+    rules: [{ anchor: "month", days: 10, kind: "rest", value: 0 }],
+  },
+];

@@ -3416,6 +3416,7 @@ export type Database = {
           min_prepay_pct: number
           notes: string
           party_id: string | null
+          supplier_schedule: Json
           updated_at: string
           updated_by: string | null
         }
@@ -3430,6 +3431,7 @@ export type Database = {
           min_prepay_pct?: number
           notes?: string
           party_id?: string | null
+          supplier_schedule?: Json
           updated_at?: string
           updated_by?: string | null
         }
@@ -3444,6 +3446,7 @@ export type Database = {
           min_prepay_pct?: number
           notes?: string
           party_id?: string | null
+          supplier_schedule?: Json
           updated_at?: string
           updated_by?: string | null
         }
@@ -7800,6 +7803,7 @@ export type Database = {
           title: string
         }[]
       }
+      supplier_schedules: { Args: { _ids: string[] }; Returns: Json }
       supplier_set_payment_days: {
         Args: { _days: number; _party: string }
         Returns: undefined

@@ -163,7 +163,7 @@ function HotelPage() {
               }
             />
           </SectionCard>
-          <SectionCard title="شروط الدفع">
+          <SectionCard title="شروط التعامل والدفع">
             <TermsEditor
               accommodationId={h.id}
               canEdit={

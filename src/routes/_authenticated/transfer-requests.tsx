@@ -72,7 +72,7 @@ import {
 } from "@/features/transfer-requests/model";
 
 /** `pay` = a booking ref from «مستحقات الدفع»: opens a new supplier-deposit request for it. */
-type SearchParams = { tab?: RequestScope; pay?: string };
+type SearchParams = { tab?: RequestScope; pay?: string; amount?: number };
 const ALL_SCOPES: RequestScope[] = ["mine", "approval", "urgent", "refunds", "all"];
 
 export const Route = createFileRoute("/_authenticated/transfer-requests")({
@@ -81,6 +81,8 @@ export const Route = createFileRoute("/_authenticated/transfer-requests")({
       ? { tab: s["tab"] as RequestScope }
       : {}),
     ...(typeof s["pay"] === "string" && /^[\w-]{1,40}$/.test(s["pay"]) ? { pay: s["pay"] } : {}),
+    // the instalment due now (from «مستحقات الدفع»)
+    ...(Number(s["amount"]) > 0 ? { amount: Math.round(Number(s["amount"]) * 100) / 100 } : {}),
   }),
   head: () => ({
     meta: [
@@ -223,6 +225,7 @@ function TransferRequestsPage() {
       {(creating || params.pay) && (
         <NewRequestDialog
           payFor={params.pay}
+          payAmount={params.amount}
           onClose={() => {
             setCreating(false);
             if (params.pay) void navigate({ search: params.tab ? { tab: params.tab } : {} });
@@ -892,9 +895,12 @@ function RefundDialog({
 function NewRequestDialog({
   onClose,
   payFor,
+  payAmount,
 }: {
   onClose: () => void;
   payFor?: string | undefined;
+  /** the instalment due now; capped at what is still owed */
+  payAmount?: number | undefined;
 }) {
   const qc = useQueryClient();
   const navigate = Route.useNavigate();
@@ -928,10 +934,11 @@ function NewRequestDialog({
     if (hit) {
       setBooking(hit);
       setPayeeName((v) => v || hit.supplier_name);
-      if (hit.remaining > 0) setAmount(String(hit.remaining));
+      if (hit.remaining > 0)
+        setAmount(String(payAmount ? Math.min(payAmount, hit.remaining) : hit.remaining));
     }
     setPrefilled(true);
-  }, [payFor, prefilled, bookings.data]);
+  }, [payFor, payAmount, prefilled, bookings.data]);
   const balance = useQuery({
     ...customerAccountsQuery("", customer?.id ?? null),
     enabled: purpose === "customer_withdrawal" && !!customer,

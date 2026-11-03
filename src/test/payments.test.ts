@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { PaymentTerms, TermsLookup } from "@/features/payments/api";
-import { dueBeforeSend, planProblem, termsLimits, termsText } from "@/features/payments/model";
+import {
+  dueBeforeSend,
+  planProblem,
+  ruleFrom,
+  scheduleProblem,
+  scheduleText,
+  termsLimits,
+  termsText,
+  whenOf,
+} from "@/features/payments/model";
 import {
   emptyPay,
   linePays,
@@ -20,6 +29,7 @@ const terms: PaymentTerms = {
   hotel_pay: "part",
   hotel_max_pct: 50,
   notes: "",
+  supplier_schedule: [],
 };
 
 describe("payment terms", () => {
@@ -130,5 +140,47 @@ describe("«الدفع» in new booking", () => {
     const rows = linePays([line], pax, emptyPay(), none);
     expect(rows[0]).toMatchObject({ beforeSend: 0, terms: null });
     expect(paySummary(rows, emptyPay(), "EGP", 0)).toMatchObject({ needsAny: true, now: 0 });
+  });
+});
+
+describe("supplier schedule (جدول الدفع للمورد)", () => {
+  it("reads as plain Arabic", () => {
+    expect(
+      scheduleText([
+        { anchor: "sent", days: 0, kind: "pct", value: 30 },
+        { anchor: "start", days: -7, kind: "rest", value: 0 },
+      ]),
+    ).toBe("30% عند الإرسال · الباقي قبل الوصول بـ7 أيام");
+    expect(scheduleText([{ anchor: "month", days: 10, kind: "rest", value: 0 }])).toBe(
+      "الباقي آجل: يوم 10 من الشهر اللي بعد الخدمة",
+    );
+    expect(scheduleText([{ anchor: "end", days: 2, kind: "rest", value: 0 }])).toBe(
+      "الباقي بعد المغادرة بـيومين",
+    );
+  });
+  it("maps the form's choices to anchors and back", () => {
+    expect(ruleFrom("before", 7)).toEqual({ anchor: "start", days: -7 });
+    expect(ruleFrom("on", 5)).toEqual({ anchor: "start", days: 0 });
+    expect(ruleFrom("month", 40)).toEqual({ anchor: "month", days: 28 });
+    expect(whenOf({ anchor: "start", days: -3 })).toBe("before");
+    expect(whenOf({ anchor: "start", days: 2 })).toBe("after");
+  });
+  it("checks the schedule like the server", () => {
+    expect(scheduleProblem([])).toBeNull();
+    expect(scheduleProblem([{ anchor: "sent", days: 0, kind: "pct", value: 30 }])).toMatch(
+      /الباقي/,
+    );
+    expect(
+      scheduleProblem([
+        { anchor: "sent", days: 0, kind: "pct", value: 60 },
+        { anchor: "start", days: 0, kind: "pct", value: 50 },
+      ]),
+    ).toMatch(/100/);
+    expect(
+      scheduleProblem([
+        { anchor: "sent", days: 0, kind: "pct", value: 50 },
+        { anchor: "start", days: 0, kind: "pct", value: 50 },
+      ]),
+    ).toBeNull();
   });
 });

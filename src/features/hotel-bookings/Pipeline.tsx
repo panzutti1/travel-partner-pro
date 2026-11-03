@@ -438,6 +438,18 @@ function BookingBody({
     <>
       {b.hotel.name} · {dateAr(b.check_in)} ← {dateAr(b.check_out)} ({b.nights} ليالٍ) ·{" "}
       {mealLabel(b.meal_plan)}
+      {b.rooms.length > 0 && (
+        <>
+          {" · "}
+          <b className="font-semibold">
+            {(() => {
+              const n = b.rooms.reduce((a, r) => a + r.qty, 0);
+              return n === 1 ? "غرفة واحدة" : n === 2 ? "غرفتين" : `${n} غرف`;
+            })()}
+          </b>{" "}
+          ({roomsText(b.rooms)})
+        </>
+      )}
     </>
   );
   const editor = service ? (

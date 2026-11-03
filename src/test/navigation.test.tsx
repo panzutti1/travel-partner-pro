@@ -110,13 +110,13 @@ describe("sidebar grouped by department", () => {
     expect(fin.getByText("تحصيل الحجوزات")).toBeTruthy();
   });
 
-  it("every employee can open transfer requests; finance and the GM see «طلب تحويل عاجل»", async () => {
+  it("every employee can open transfer requests; finance and the GM see «التحويلات»", async () => {
     const emp = await renderShell("/workspace", ["workspace.view"]);
     expect(emp.getByText("طلبات التحويل")).toBeTruthy();
-    expect(emp.queryByText("طلب تحويل عاجل")).toBeNull();
+    expect(emp.queryByText("التحويلات")).toBeNull();
     cleanup();
     const fin = await renderShell("/workspace", ["workspace.view", "transfer_requests.execute"]);
-    expect(fin.getByText("طلب تحويل عاجل")).toBeTruthy();
+    expect(fin.getByText("التحويلات")).toBeTruthy();
   });
 
   it("shows transfer verification to finance reviewers", async () => {

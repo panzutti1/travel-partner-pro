@@ -142,7 +142,7 @@ function FinanceDesk() {
           </Tile>
         </LinkTile>
         {canExecute ? (
-          <LinkTile to="/transfer-requests" search={{ tab: "urgent" }}>
+          <LinkTile to="/transfers" search={{ tab: "todo" }}>
             <Tile
               title="طلبات تحويل للتنفيذ"
               icon={<Siren className="size-4" />}
@@ -194,7 +194,7 @@ function FinanceDesk() {
           </Tile>
         </LinkTile>
         {canExecute && (
-          <LinkTile to="/transfer-requests" search={{ tab: "refunds" }}>
+          <LinkTile to="/transfers" search={{ tab: "refunds" }}>
             <Tile
               title="مستحق رجوعه من الموردين"
               icon={<Undo2 className="size-4" />}
@@ -300,7 +300,12 @@ function LinkTile({
   children,
 }: {
   to:
-    "/collections" | "/transfer-checks" | "/payables" | "/transfer-requests" | "/customer-accounts";
+    | "/collections"
+    | "/transfer-checks"
+    | "/payables"
+    | "/transfer-requests"
+    | "/transfers"
+    | "/customer-accounts";
   search?: Record<string, string>;
   children: React.ReactNode;
 }) {

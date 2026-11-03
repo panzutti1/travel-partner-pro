@@ -150,7 +150,7 @@ function PayablesPage() {
       </div>
       {canExecute && (refunds.data?.length ?? 0) > 0 && (
         <Link
-          to="/transfer-requests"
+          to="/transfers"
           search={{ tab: "refunds" }}
           className="mb-4 flex items-center gap-2 rounded-xl border border-warn/40 bg-warn/10 px-4 py-2.5 text-sm hover:bg-warn/15"
         >
@@ -341,7 +341,7 @@ function PayablesPage() {
                             )}
                           </td>
                           <td className="px-4 py-2 text-end">
-                            {open_ > 0.005 ? (
+                            {r.requested <= 0 && open_ > 0.005 ? (
                               <Button
                                 asChild
                                 size="sm"
@@ -366,7 +366,9 @@ function PayablesPage() {
                                 </Link>
                               </Button>
                             ) : (
-                              <span className="text-xs text-muted-foreground">الطلب مفتوح</span>
+                              <span className="text-xs text-muted-foreground">
+                                {r.requested > 0 ? "فيه طلب تحويل مفتوح" : "الطلب مفتوح"}
+                              </span>
                             )}
                           </td>
                         </tr>

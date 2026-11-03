@@ -69,21 +69,29 @@ vi.mock("@/features/transfer-requests/api", async (orig) => {
   };
 });
 
+import { fireEvent } from "@testing-library/react";
 import { Route } from "@/routes/_authenticated/transfer-requests";
+import { Route as TransfersRoute } from "@/routes/_authenticated/transfers";
 
 function show(path: string) {
   const root = createRootRoute();
-  const page = createRoute({
+  const requests = createRoute({
     getParentRoute: () => root,
     path: "/transfer-requests",
     validateSearch: Route.options.validateSearch,
     ...(Route.options.component ? { component: Route.options.component } : {}),
   });
+  const transfers = createRoute({
+    getParentRoute: () => root,
+    path: "/transfers",
+    validateSearch: TransfersRoute.options.validateSearch,
+    ...(TransfersRoute.options.component ? { component: TransfersRoute.options.component } : {}),
+  });
   const extra = ["/hotel-bookings", "/service-bookings"].map((p) =>
     createRoute({ getParentRoute: () => root, path: p }),
   );
   const router = createRouter({
-    routeTree: root.addChildren([page, ...extra]),
+    routeTree: root.addChildren([requests, transfers, ...extra]),
     history: createMemoryHistory({ initialEntries: [path] }),
   });
   render(
@@ -95,29 +103,25 @@ function show(path: string) {
 
 afterEach(cleanup);
 
-describe("transfer requests page", () => {
-  it("general manager opens on approvals and can approve or reject, seeing the customer balance", async () => {
+describe("transfer requests as a sheet", () => {
+  it("general manager: approvals as rows with «موافقة»; a row opens the full request (balance, رفض)", async () => {
     perms = ["workspace.view", "transfer_requests.approve", "transfer_requests.execute"];
     rows = { approval: [row({})] };
     show("/transfer-requests");
-    expect(await screen.findByText("TQ26-00001")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "موافقة" })).toBeTruthy();
+    fireEvent.click(await screen.findByText("TQ26-00001"));
+    expect(await screen.findByText(/رصيد العميل المتاح الآن/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "رفض" })).toBeTruthy();
-    expect(screen.getByText(/رصيد العميل المتاح الآن/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: /طلب تحويل عاجل/ })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /موافقة/ }).length).toBeGreaterThan(0);
   });
 
-  it("finance sees approved requests in «طلب تحويل عاجل» with the pay button, not approve", async () => {
-    perms = ["workspace.view", "transfer_requests.execute"];
+  it("a request already transferred leaves «طلبات التحويل»", async () => {
+    perms = ["workspace.view", "transfer_requests.approve"];
     rows = {
-      urgent: [
-        row({ status: "approved", decided_at: "2026-10-28T11:00:00Z", decided_by_name: "GM" }),
-      ],
+      all: [row({ status: "executed", ref: "TQ26-00009" }), row({ id: "q2", ref: "TQ26-00010" })],
     };
-    show("/transfer-requests");
-    expect(await screen.findByRole("button", { name: /تنفيذ التحويل/ })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^موافقة$/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /موافقة المدير العام/ })).toBeNull();
+    show("/transfer-requests?tab=all");
+    expect(await screen.findByText("TQ26-00010")).toBeTruthy();
+    expect(screen.queryByText("TQ26-00009")).toBeNull();
   });
 
   it("an employee only has «طلباتي» and can cancel a pending request of their own", async () => {
@@ -134,9 +138,22 @@ describe("transfer requests page", () => {
       ],
     };
     show("/transfer-requests");
-    expect(await screen.findByText(/سبب آخر — مأمورية/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "إلغاء الطلب" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /طلب تحويل عاجل/ })).toBeNull();
+    fireEvent.click(await screen.findByText("TQ26-00001"));
+    expect(await screen.findByRole("button", { name: "إلغاء الطلب" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^موافقة$/ })).toBeNull();
+  });
+});
+
+describe("«التحويلات»", () => {
+  it("the transfer officer sees approved requests with «حوّل», not approve", async () => {
+    perms = ["workspace.view", "transfer_requests.execute"];
+    rows = {
+      urgent: [
+        row({ status: "approved", decided_at: "2026-10-28T11:00:00Z", decided_by_name: "GM" }),
+      ],
+    };
+    show("/transfers");
+    expect(await screen.findByRole("button", { name: /حوّل/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^موافقة$/ })).toBeNull();
   });
 
@@ -160,7 +177,9 @@ describe("transfer requests page", () => {
         }),
       ],
     };
-    show("/transfer-requests?tab=refunds");
+    show("/transfers?tab=refunds");
+    expect(await screen.findByText("مستحق على المورد")).toBeTruthy();
+    fireEvent.click(screen.getByText("TQ26-00001"));
     expect(await screen.findByText(/الحسابات تطالب المورد/)).toBeTruthy();
     expect(screen.getByRole("button", { name: /تسجيل استرداد من المورد/ })).toBeTruthy();
   });

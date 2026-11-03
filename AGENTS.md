@@ -93,6 +93,9 @@
 - A paid deposit whose booking is cancelled is due back (`ops_private.tr_refund_due`, tab «مستحق على الموردين»); finance records the hotel's refund with `transfer_request_refund` (allocation released + supplier_refund). It is never applied to other bookings automatically.
 
 
+- One open request per thing (`tr_create`): a booking can't get a second supplier deposit while one is `pending|approved`, nor a customer a second withdrawal. «مستحقات الدفع» shows «فيه طلب تحويل مفتوح» instead of the button.
+- Screens (`features/transfer-requests/components.tsx`: `RequestsSheet`, `RequestCard`, dialogs, `NewRequestDialog`): `/transfer-requests` (طلباتي / موافقة المدير العام / كل الطلبات) lists open requests as a sheet — executed ones leave it; a row opens the full request in a side panel; the GM approves inline. `/transfers` «التحويلات» (`transfer_requests.execute|approve`): «للتحويل» (scope `urgent`), «مستحق على الموردين» (`refunds`), «اتحولت» (executed). The supplier-deposit reason is written by the server, the employee's note is optional.
+
 ## KPI dashboards (مؤشرات الأداء)
 - `/workspace` is the company dashboard for `kpis.view_all` (GM, admin: `public.company_dashboard(month, demo)`), otherwise the employee's own KPIs. `/kpis?dept=` shows one department (`public.kpi_team`); any employee opens in a sheet (`public.kpi_person`).
 - Department = the employee's role (`ops_private.kpi_dept`); metrics per group come from `ops_private.kpi_catalog` and actuals from `kpi_actuals` (EGP). The GM sets monthly targets (`kpi_set_target`, table `kpi_targets`); the success score is the average achievement of metrics that have a target (capped at 150%).

@@ -252,8 +252,8 @@ const groups: readonly NavGroup[] = [
         permissions: ["finance.view", "transfer_requests.execute", "transfer_requests.approve"],
       },
       {
-        to: "/transfer-requests",
-        label: "طلب تحويل عاجل",
+        to: "/transfers",
+        label: "التحويلات",
         icon: Siren,
         permissions: ["transfer_requests.execute", "transfer_requests.approve"],
       },

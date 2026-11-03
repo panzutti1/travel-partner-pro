@@ -54,6 +54,9 @@ import {
   Scale3d,
   Sigma,
   ChartNoAxesColumn,
+  FileCheck2,
+  Receipt,
+  GitCompareArrows,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
@@ -275,6 +278,18 @@ const groups: readonly NavGroup[] = [
         permissions: ["transfer_requests.execute", "transfer_requests.approve"],
       },
       {
+        to: "/supplier-bills",
+        label: "فواتير الموردين",
+        icon: FileCheck2,
+        permissions: ["finance.view"],
+      },
+      {
+        to: "/company-expenses",
+        label: "المصروفات",
+        icon: Receipt,
+        permissions: ["finance.view"],
+      },
+      {
         to: "/cash-balances",
         label: "أرصدة الخزائن",
         icon: Wallet,
@@ -292,6 +307,12 @@ const groups: readonly NavGroup[] = [
         label: "الخزن والحسابات البنكية",
         icon: Landmark,
         permissions: ["cash_accounts.view"],
+      },
+      {
+        to: "/bank-reconciliation",
+        label: "تسوية البنك",
+        icon: GitCompareArrows,
+        permissions: ["bank.reconcile"],
       },
       {
         to: "/journal",

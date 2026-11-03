@@ -34,6 +34,7 @@ import { Route as AuthenticatedArrivalsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedAuditRouteImport } from './routes/_authenticated/audit'
 import { Route as AuthenticatedBalanceSheetRouteImport } from './routes/_authenticated/balance-sheet'
 import { Route as AuthenticatedBalancesRouteImport } from './routes/_authenticated/balances'
+import { Route as AuthenticatedBankReconciliationRouteImport } from './routes/_authenticated/bank-reconciliation'
 import { Route as AuthenticatedBookingProfitRouteImport } from './routes/_authenticated/booking-profit'
 import { Route as AuthenticatedBookingStagesRouteImport } from './routes/_authenticated/booking-stages'
 import { Route as AuthenticatedCashAccountsRouteImport } from './routes/_authenticated/cash-accounts'
@@ -41,6 +42,7 @@ import { Route as AuthenticatedCashBalancesRouteImport } from './routes/_authent
 import { Route as AuthenticatedChartOfAccountsRouteImport } from './routes/_authenticated/chart-of-accounts'
 import { Route as AuthenticatedCollectionsRouteImport } from './routes/_authenticated/collections'
 import { Route as AuthenticatedCompanyRouteImport } from './routes/_authenticated/company'
+import { Route as AuthenticatedCompanyExpensesRouteImport } from './routes/_authenticated/company-expenses'
 import { Route as AuthenticatedCustomerAccountsRouteImport } from './routes/_authenticated/customer-accounts'
 import { Route as AuthenticatedFinanceDeskRouteImport } from './routes/_authenticated/finance-desk'
 import { Route as AuthenticatedHotelRouteImport } from './routes/_authenticated/hotel'
@@ -62,6 +64,7 @@ import { Route as AuthenticatedSellPricingRouteImport } from './routes/_authenti
 import { Route as AuthenticatedServiceBookingsRouteImport } from './routes/_authenticated/service-bookings'
 import { Route as AuthenticatedServiceOffersRouteImport } from './routes/_authenticated/service-offers'
 import { Route as AuthenticatedServiceSuppliersRouteImport } from './routes/_authenticated/service-suppliers'
+import { Route as AuthenticatedSupplierBillsRouteImport } from './routes/_authenticated/supplier-bills'
 import { Route as AuthenticatedTransferChecksRouteImport } from './routes/_authenticated/transfer-checks'
 import { Route as AuthenticatedTransferRequestsRouteImport } from './routes/_authenticated/transfer-requests'
 import { Route as AuthenticatedTransfersRouteImport } from './routes/_authenticated/transfers'
@@ -207,6 +210,12 @@ const AuthenticatedBalancesRoute = AuthenticatedBalancesRouteImport.update({
   path: '/balances',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedBankReconciliationRoute =
+  AuthenticatedBankReconciliationRouteImport.update({
+    id: '/bank-reconciliation',
+    path: '/bank-reconciliation',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedBookingProfitRoute =
   AuthenticatedBookingProfitRouteImport.update({
     id: '/booking-profit',
@@ -248,6 +257,12 @@ const AuthenticatedCompanyRoute = AuthenticatedCompanyRouteImport.update({
   path: '/company',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCompanyExpensesRoute =
+  AuthenticatedCompanyExpensesRouteImport.update({
+    id: '/company-expenses',
+    path: '/company-expenses',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCustomerAccountsRoute =
   AuthenticatedCustomerAccountsRouteImport.update({
     id: '/customer-accounts',
@@ -364,6 +379,12 @@ const AuthenticatedServiceSuppliersRoute =
   AuthenticatedServiceSuppliersRouteImport.update({
     id: '/service-suppliers',
     path: '/service-suppliers',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedSupplierBillsRoute =
+  AuthenticatedSupplierBillsRouteImport.update({
+    id: '/supplier-bills',
+    path: '/supplier-bills',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedTransferChecksRoute =
@@ -484,6 +505,7 @@ export interface FileRoutesByFullPath {
   '/audit': typeof AuthenticatedAuditRoute
   '/balance-sheet': typeof AuthenticatedBalanceSheetRoute
   '/balances': typeof AuthenticatedBalancesRoute
+  '/bank-reconciliation': typeof AuthenticatedBankReconciliationRoute
   '/booking-profit': typeof AuthenticatedBookingProfitRoute
   '/booking-stages': typeof AuthenticatedBookingStagesRoute
   '/cash-accounts': typeof AuthenticatedCashAccountsRoute
@@ -491,6 +513,7 @@ export interface FileRoutesByFullPath {
   '/chart-of-accounts': typeof AuthenticatedChartOfAccountsRoute
   '/collections': typeof AuthenticatedCollectionsRoute
   '/company': typeof AuthenticatedCompanyRoute
+  '/company-expenses': typeof AuthenticatedCompanyExpensesRoute
   '/customer-accounts': typeof AuthenticatedCustomerAccountsRoute
   '/finance-desk': typeof AuthenticatedFinanceDeskRoute
   '/hotel': typeof AuthenticatedHotelRoute
@@ -512,6 +535,7 @@ export interface FileRoutesByFullPath {
   '/service-bookings': typeof AuthenticatedServiceBookingsRoute
   '/service-offers': typeof AuthenticatedServiceOffersRoute
   '/service-suppliers': typeof AuthenticatedServiceSuppliersRoute
+  '/supplier-bills': typeof AuthenticatedSupplierBillsRoute
   '/transfer-checks': typeof AuthenticatedTransferChecksRoute
   '/transfer-requests': typeof AuthenticatedTransferRequestsRoute
   '/transfers': typeof AuthenticatedTransfersRoute
@@ -555,6 +579,7 @@ export interface FileRoutesByTo {
   '/audit': typeof AuthenticatedAuditRoute
   '/balance-sheet': typeof AuthenticatedBalanceSheetRoute
   '/balances': typeof AuthenticatedBalancesRoute
+  '/bank-reconciliation': typeof AuthenticatedBankReconciliationRoute
   '/booking-profit': typeof AuthenticatedBookingProfitRoute
   '/booking-stages': typeof AuthenticatedBookingStagesRoute
   '/cash-accounts': typeof AuthenticatedCashAccountsRoute
@@ -562,6 +587,7 @@ export interface FileRoutesByTo {
   '/chart-of-accounts': typeof AuthenticatedChartOfAccountsRoute
   '/collections': typeof AuthenticatedCollectionsRoute
   '/company': typeof AuthenticatedCompanyRoute
+  '/company-expenses': typeof AuthenticatedCompanyExpensesRoute
   '/customer-accounts': typeof AuthenticatedCustomerAccountsRoute
   '/finance-desk': typeof AuthenticatedFinanceDeskRoute
   '/hotel': typeof AuthenticatedHotelRoute
@@ -583,6 +609,7 @@ export interface FileRoutesByTo {
   '/service-bookings': typeof AuthenticatedServiceBookingsRoute
   '/service-offers': typeof AuthenticatedServiceOffersRoute
   '/service-suppliers': typeof AuthenticatedServiceSuppliersRoute
+  '/supplier-bills': typeof AuthenticatedSupplierBillsRoute
   '/transfer-checks': typeof AuthenticatedTransferChecksRoute
   '/transfer-requests': typeof AuthenticatedTransferRequestsRoute
   '/transfers': typeof AuthenticatedTransfersRoute
@@ -629,6 +656,7 @@ export interface FileRoutesById {
   '/_authenticated/audit': typeof AuthenticatedAuditRoute
   '/_authenticated/balance-sheet': typeof AuthenticatedBalanceSheetRoute
   '/_authenticated/balances': typeof AuthenticatedBalancesRoute
+  '/_authenticated/bank-reconciliation': typeof AuthenticatedBankReconciliationRoute
   '/_authenticated/booking-profit': typeof AuthenticatedBookingProfitRoute
   '/_authenticated/booking-stages': typeof AuthenticatedBookingStagesRoute
   '/_authenticated/cash-accounts': typeof AuthenticatedCashAccountsRoute
@@ -636,6 +664,7 @@ export interface FileRoutesById {
   '/_authenticated/chart-of-accounts': typeof AuthenticatedChartOfAccountsRoute
   '/_authenticated/collections': typeof AuthenticatedCollectionsRoute
   '/_authenticated/company': typeof AuthenticatedCompanyRoute
+  '/_authenticated/company-expenses': typeof AuthenticatedCompanyExpensesRoute
   '/_authenticated/customer-accounts': typeof AuthenticatedCustomerAccountsRoute
   '/_authenticated/finance-desk': typeof AuthenticatedFinanceDeskRoute
   '/_authenticated/hotel': typeof AuthenticatedHotelRoute
@@ -657,6 +686,7 @@ export interface FileRoutesById {
   '/_authenticated/service-bookings': typeof AuthenticatedServiceBookingsRoute
   '/_authenticated/service-offers': typeof AuthenticatedServiceOffersRoute
   '/_authenticated/service-suppliers': typeof AuthenticatedServiceSuppliersRoute
+  '/_authenticated/supplier-bills': typeof AuthenticatedSupplierBillsRoute
   '/_authenticated/transfer-checks': typeof AuthenticatedTransferChecksRoute
   '/_authenticated/transfer-requests': typeof AuthenticatedTransferRequestsRoute
   '/_authenticated/transfers': typeof AuthenticatedTransfersRoute
@@ -702,6 +732,7 @@ export interface FileRouteTypes {
     | '/audit'
     | '/balance-sheet'
     | '/balances'
+    | '/bank-reconciliation'
     | '/booking-profit'
     | '/booking-stages'
     | '/cash-accounts'
@@ -709,6 +740,7 @@ export interface FileRouteTypes {
     | '/chart-of-accounts'
     | '/collections'
     | '/company'
+    | '/company-expenses'
     | '/customer-accounts'
     | '/finance-desk'
     | '/hotel'
@@ -730,6 +762,7 @@ export interface FileRouteTypes {
     | '/service-bookings'
     | '/service-offers'
     | '/service-suppliers'
+    | '/supplier-bills'
     | '/transfer-checks'
     | '/transfer-requests'
     | '/transfers'
@@ -773,6 +806,7 @@ export interface FileRouteTypes {
     | '/audit'
     | '/balance-sheet'
     | '/balances'
+    | '/bank-reconciliation'
     | '/booking-profit'
     | '/booking-stages'
     | '/cash-accounts'
@@ -780,6 +814,7 @@ export interface FileRouteTypes {
     | '/chart-of-accounts'
     | '/collections'
     | '/company'
+    | '/company-expenses'
     | '/customer-accounts'
     | '/finance-desk'
     | '/hotel'
@@ -801,6 +836,7 @@ export interface FileRouteTypes {
     | '/service-bookings'
     | '/service-offers'
     | '/service-suppliers'
+    | '/supplier-bills'
     | '/transfer-checks'
     | '/transfer-requests'
     | '/transfers'
@@ -846,6 +882,7 @@ export interface FileRouteTypes {
     | '/_authenticated/audit'
     | '/_authenticated/balance-sheet'
     | '/_authenticated/balances'
+    | '/_authenticated/bank-reconciliation'
     | '/_authenticated/booking-profit'
     | '/_authenticated/booking-stages'
     | '/_authenticated/cash-accounts'
@@ -853,6 +890,7 @@ export interface FileRouteTypes {
     | '/_authenticated/chart-of-accounts'
     | '/_authenticated/collections'
     | '/_authenticated/company'
+    | '/_authenticated/company-expenses'
     | '/_authenticated/customer-accounts'
     | '/_authenticated/finance-desk'
     | '/_authenticated/hotel'
@@ -874,6 +912,7 @@ export interface FileRouteTypes {
     | '/_authenticated/service-bookings'
     | '/_authenticated/service-offers'
     | '/_authenticated/service-suppliers'
+    | '/_authenticated/supplier-bills'
     | '/_authenticated/transfer-checks'
     | '/_authenticated/transfer-requests'
     | '/_authenticated/transfers'
@@ -1081,6 +1120,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedBalancesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/bank-reconciliation': {
+      id: '/_authenticated/bank-reconciliation'
+      path: '/bank-reconciliation'
+      fullPath: '/bank-reconciliation'
+      preLoaderRoute: typeof AuthenticatedBankReconciliationRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/booking-profit': {
       id: '/_authenticated/booking-profit'
       path: '/booking-profit'
@@ -1128,6 +1174,13 @@ declare module '@tanstack/react-router' {
       path: '/company'
       fullPath: '/company'
       preLoaderRoute: typeof AuthenticatedCompanyRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/company-expenses': {
+      id: '/_authenticated/company-expenses'
+      path: '/company-expenses'
+      fullPath: '/company-expenses'
+      preLoaderRoute: typeof AuthenticatedCompanyExpensesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/customer-accounts': {
@@ -1277,6 +1330,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedServiceSuppliersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/supplier-bills': {
+      id: '/_authenticated/supplier-bills'
+      path: '/supplier-bills'
+      fullPath: '/supplier-bills'
+      preLoaderRoute: typeof AuthenticatedSupplierBillsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/transfer-checks': {
       id: '/_authenticated/transfer-checks'
       path: '/transfer-checks'
@@ -1414,6 +1474,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAuditRoute: typeof AuthenticatedAuditRoute
   AuthenticatedBalanceSheetRoute: typeof AuthenticatedBalanceSheetRoute
   AuthenticatedBalancesRoute: typeof AuthenticatedBalancesRoute
+  AuthenticatedBankReconciliationRoute: typeof AuthenticatedBankReconciliationRoute
   AuthenticatedBookingProfitRoute: typeof AuthenticatedBookingProfitRoute
   AuthenticatedBookingStagesRoute: typeof AuthenticatedBookingStagesRoute
   AuthenticatedCashAccountsRoute: typeof AuthenticatedCashAccountsRoute
@@ -1421,6 +1482,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedChartOfAccountsRoute: typeof AuthenticatedChartOfAccountsRoute
   AuthenticatedCollectionsRoute: typeof AuthenticatedCollectionsRoute
   AuthenticatedCompanyRoute: typeof AuthenticatedCompanyRoute
+  AuthenticatedCompanyExpensesRoute: typeof AuthenticatedCompanyExpensesRoute
   AuthenticatedCustomerAccountsRoute: typeof AuthenticatedCustomerAccountsRoute
   AuthenticatedFinanceDeskRoute: typeof AuthenticatedFinanceDeskRoute
   AuthenticatedHotelRoute: typeof AuthenticatedHotelRoute
@@ -1442,6 +1504,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedServiceBookingsRoute: typeof AuthenticatedServiceBookingsRoute
   AuthenticatedServiceOffersRoute: typeof AuthenticatedServiceOffersRoute
   AuthenticatedServiceSuppliersRoute: typeof AuthenticatedServiceSuppliersRoute
+  AuthenticatedSupplierBillsRoute: typeof AuthenticatedSupplierBillsRoute
   AuthenticatedTransferChecksRoute: typeof AuthenticatedTransferChecksRoute
   AuthenticatedTransferRequestsRoute: typeof AuthenticatedTransferRequestsRoute
   AuthenticatedTransfersRoute: typeof AuthenticatedTransfersRoute
@@ -1458,6 +1521,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAuditRoute: AuthenticatedAuditRoute,
   AuthenticatedBalanceSheetRoute: AuthenticatedBalanceSheetRoute,
   AuthenticatedBalancesRoute: AuthenticatedBalancesRoute,
+  AuthenticatedBankReconciliationRoute: AuthenticatedBankReconciliationRoute,
   AuthenticatedBookingProfitRoute: AuthenticatedBookingProfitRoute,
   AuthenticatedBookingStagesRoute: AuthenticatedBookingStagesRoute,
   AuthenticatedCashAccountsRoute: AuthenticatedCashAccountsRoute,
@@ -1465,6 +1529,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedChartOfAccountsRoute: AuthenticatedChartOfAccountsRoute,
   AuthenticatedCollectionsRoute: AuthenticatedCollectionsRoute,
   AuthenticatedCompanyRoute: AuthenticatedCompanyRoute,
+  AuthenticatedCompanyExpensesRoute: AuthenticatedCompanyExpensesRoute,
   AuthenticatedCustomerAccountsRoute: AuthenticatedCustomerAccountsRoute,
   AuthenticatedFinanceDeskRoute: AuthenticatedFinanceDeskRoute,
   AuthenticatedHotelRoute: AuthenticatedHotelRoute,
@@ -1486,6 +1551,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedServiceBookingsRoute: AuthenticatedServiceBookingsRoute,
   AuthenticatedServiceOffersRoute: AuthenticatedServiceOffersRoute,
   AuthenticatedServiceSuppliersRoute: AuthenticatedServiceSuppliersRoute,
+  AuthenticatedSupplierBillsRoute: AuthenticatedSupplierBillsRoute,
   AuthenticatedTransferChecksRoute: AuthenticatedTransferChecksRoute,
   AuthenticatedTransferRequestsRoute: AuthenticatedTransferRequestsRoute,
   AuthenticatedTransfersRoute: AuthenticatedTransfersRoute,

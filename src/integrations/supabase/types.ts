@@ -496,6 +496,126 @@ export type Database = {
           },
         ]
       }
+      bank_imports: {
+        Row: {
+          added: number
+          cash_account_id: string
+          created_at: string
+          created_by: string | null
+          file_name: string
+          id: string
+          matched: number
+          rows: number
+        }
+        Insert: {
+          added?: number
+          cash_account_id: string
+          created_at?: string
+          created_by?: string | null
+          file_name?: string
+          id?: string
+          matched?: number
+          rows?: number
+        }
+        Update: {
+          added?: number
+          cash_account_id?: string
+          created_at?: string
+          created_by?: string | null
+          file_name?: string
+          id?: string
+          matched?: number
+          rows?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bank_imports_cash_account_id_fkey"
+            columns: ["cash_account_id"]
+            isOneToOne: false
+            referencedRelation: "cash_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bank_statement_lines: {
+        Row: {
+          amount: number
+          balance: number | null
+          cash_account_id: string
+          created_at: string
+          description: string
+          id: string
+          import_id: string
+          line_date: string
+          match_kind: string
+          matched_at: string | null
+          matched_by: string | null
+          movement_id: string | null
+          note: string
+          reference: string
+          row_key: string
+          status: string
+        }
+        Insert: {
+          amount: number
+          balance?: number | null
+          cash_account_id: string
+          created_at?: string
+          description?: string
+          id?: string
+          import_id: string
+          line_date: string
+          match_kind?: string
+          matched_at?: string | null
+          matched_by?: string | null
+          movement_id?: string | null
+          note?: string
+          reference?: string
+          row_key: string
+          status?: string
+        }
+        Update: {
+          amount?: number
+          balance?: number | null
+          cash_account_id?: string
+          created_at?: string
+          description?: string
+          id?: string
+          import_id?: string
+          line_date?: string
+          match_kind?: string
+          matched_at?: string | null
+          matched_by?: string | null
+          movement_id?: string | null
+          note?: string
+          reference?: string
+          row_key?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bank_statement_lines_cash_account_id_fkey"
+            columns: ["cash_account_id"]
+            isOneToOne: false
+            referencedRelation: "cash_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bank_statement_lines_import_id_fkey"
+            columns: ["import_id"]
+            isOneToOne: false
+            referencedRelation: "bank_imports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bank_statement_lines_movement_id_fkey"
+            columns: ["movement_id"]
+            isOneToOne: true
+            referencedRelation: "fin_cash_movements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bank_transactions: {
         Row: {
           amount: number
@@ -1489,6 +1609,33 @@ export type Database = {
           },
         ]
       }
+      cost_centers: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          kind: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          kind?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          kind?: string
+          name?: string
+        }
+        Relationships: []
+      }
       currencies: {
         Row: {
           code: string
@@ -1978,11 +2125,13 @@ export type Database = {
           cancelled_at: string | null
           cancelled_by: string | null
           cash_account_id: string | null
+          cost_center_id: string | null
           counterparty_name: string
           created_at: string
           created_by: string | null
           currency: string
           doc_date: string
+          expense_account_id: string | null
           id: string
           idempotency_key: string
           kind: string
@@ -1993,6 +2142,7 @@ export type Database = {
           posted_at: string | null
           posted_by: string | null
           reason: string
+          receipt_path: string
           ref: string
           reversal_of: string | null
           status: string
@@ -2007,11 +2157,13 @@ export type Database = {
           cancelled_at?: string | null
           cancelled_by?: string | null
           cash_account_id?: string | null
+          cost_center_id?: string | null
           counterparty_name?: string
           created_at?: string
           created_by?: string | null
           currency: string
           doc_date: string
+          expense_account_id?: string | null
           id?: string
           idempotency_key: string
           kind: string
@@ -2022,6 +2174,7 @@ export type Database = {
           posted_at?: string | null
           posted_by?: string | null
           reason?: string
+          receipt_path?: string
           ref: string
           reversal_of?: string | null
           status: string
@@ -2036,11 +2189,13 @@ export type Database = {
           cancelled_at?: string | null
           cancelled_by?: string | null
           cash_account_id?: string | null
+          cost_center_id?: string | null
           counterparty_name?: string
           created_at?: string
           created_by?: string | null
           currency?: string
           doc_date?: string
+          expense_account_id?: string | null
           id?: string
           idempotency_key?: string
           kind?: string
@@ -2051,6 +2206,7 @@ export type Database = {
           posted_at?: string | null
           posted_by?: string | null
           reason?: string
+          receipt_path?: string
           ref?: string
           reversal_of?: string | null
           status?: string
@@ -2076,6 +2232,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "fin_documents_cost_center_id_fkey"
+            columns: ["cost_center_id"]
+            isOneToOne: false
+            referencedRelation: "cost_centers"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "fin_documents_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false
@@ -2088,6 +2251,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "currencies"
             referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "fin_documents_expense_account_id_fkey"
+            columns: ["expense_account_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_accounts"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "fin_documents_party_id_fkey"
@@ -3060,6 +3230,7 @@ export type Database = {
       ledger_lines: {
         Row: {
           account_id: string
+          cost_center_id: string | null
           credit: number
           currency: string
           debit: number
@@ -3072,6 +3243,7 @@ export type Database = {
         }
         Insert: {
           account_id: string
+          cost_center_id?: string | null
           credit?: number
           currency: string
           debit?: number
@@ -3084,6 +3256,7 @@ export type Database = {
         }
         Update: {
           account_id?: string
+          cost_center_id?: string | null
           credit?: number
           currency?: string
           debit?: number
@@ -3100,6 +3273,13 @@ export type Database = {
             columns: ["account_id"]
             isOneToOne: false
             referencedRelation: "ledger_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ledger_lines_cost_center_id_fkey"
+            columns: ["cost_center_id"]
+            isOneToOne: false
+            referencedRelation: "cost_centers"
             referencedColumns: ["id"]
           },
           {
@@ -4195,6 +4375,73 @@ export type Database = {
           job_title?: string
         }
         Relationships: []
+      }
+      recurring_expenses: {
+        Row: {
+          amount: number
+          cash_account_id: string
+          cost_center_id: string | null
+          created_at: string
+          created_by: string | null
+          day_of_month: number
+          expense_account_id: string
+          id: string
+          is_active: boolean
+          last_month: string | null
+          name: string
+          payee: string
+        }
+        Insert: {
+          amount: number
+          cash_account_id: string
+          cost_center_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          day_of_month?: number
+          expense_account_id: string
+          id?: string
+          is_active?: boolean
+          last_month?: string | null
+          name: string
+          payee?: string
+        }
+        Update: {
+          amount?: number
+          cash_account_id?: string
+          cost_center_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          day_of_month?: number
+          expense_account_id?: string
+          id?: string
+          is_active?: boolean
+          last_month?: string | null
+          name?: string
+          payee?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recurring_expenses_cash_account_id_fkey"
+            columns: ["cash_account_id"]
+            isOneToOne: false
+            referencedRelation: "cash_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recurring_expenses_cost_center_id_fkey"
+            columns: ["cost_center_id"]
+            isOneToOne: false
+            referencedRelation: "cost_centers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recurring_expenses_expense_account_id_fkey"
+            columns: ["expense_account_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       reservation_documents: {
         Row: {
@@ -5918,6 +6165,131 @@ export type Database = {
           },
         ]
       }
+      supplier_bill_lines: {
+        Row: {
+          billed: number
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string
+          expected: number | null
+          id: string
+          invoice_id: string
+          line_id: string
+          line_kind: string
+          reservation_id: string
+          status: string
+        }
+        Insert: {
+          billed: number
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string
+          expected?: number | null
+          id?: string
+          invoice_id: string
+          line_id: string
+          line_kind: string
+          reservation_id: string
+          status: string
+        }
+        Update: {
+          billed?: number
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string
+          expected?: number | null
+          id?: string
+          invoice_id?: string
+          line_id?: string
+          line_kind?: string
+          reservation_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplier_bill_lines_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "supplier_bills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_bill_lines_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      supplier_bills: {
+        Row: {
+          cancel_reason: string
+          cancelled_at: string | null
+          cancelled_by: string | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          file_path: string
+          id: string
+          idempotency_key: string | null
+          invoice_date: string
+          invoice_no: string
+          notes: string
+          ref: string
+          status: string
+          supplier_party_id: string
+          total: number
+        }
+        Insert: {
+          cancel_reason?: string
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency: string
+          file_path?: string
+          id?: string
+          idempotency_key?: string | null
+          invoice_date: string
+          invoice_no: string
+          notes?: string
+          ref: string
+          status?: string
+          supplier_party_id: string
+          total: number
+        }
+        Update: {
+          cancel_reason?: string
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          file_path?: string
+          id?: string
+          idempotency_key?: string | null
+          invoice_date?: string
+          invoice_no?: string
+          notes?: string
+          ref?: string
+          status?: string
+          supplier_party_id?: string
+          total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplier_bills_supplier_party_id_fkey"
+            columns: ["supplier_party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       supplier_invoice_bookings: {
         Row: {
           booking_id: string
@@ -6678,6 +7050,31 @@ export type Database = {
         Args: { _account?: string; _q?: string }
         Returns: Json
       }
+      bank_auto_match: { Args: { _account: string }; Returns: number }
+      bank_candidates: { Args: { _line: string }; Returns: Json }
+      bank_import: {
+        Args: { _account: string; _file: string; _rows: Json }
+        Returns: Json
+      }
+      bank_reconciliation: { Args: { _account: string }; Returns: Json }
+      bank_record_expense: {
+        Args: {
+          _cost_center?: string
+          _expense?: string
+          _line: string
+          _note?: string
+        }
+        Returns: Json
+      }
+      bank_set: {
+        Args: {
+          _action: string
+          _line: string
+          _movement?: string
+          _note?: string
+        }
+        Returns: undefined
+      }
       bank_transfer: { Args: { p: Json }; Returns: string }
       booking_board: {
         Args: { _kind?: string; _q?: string }
@@ -6879,6 +7276,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      cost_center_save: { Args: { p: Json }; Returns: string }
       create_price_request: { Args: { p: Json }; Returns: string }
       customer_accounts: {
         Args: { _party?: string; _q?: string }
@@ -6934,6 +7332,34 @@ export type Database = {
       decide_supplier_variance: {
         Args: { _accept: boolean; _id: string; _note: string }
         Returns: undefined
+      }
+      expense_record: {
+        Args: {
+          _amount: number
+          _cash: string
+          _cost_center: string
+          _date: string
+          _expense: string
+          _key: string
+          _notes?: string
+          _payee?: string
+          _receipt_path?: string
+          _recurring?: string
+        }
+        Returns: Json
+      }
+      expense_report: {
+        Args: { _currency?: string; _from: string; _to: string }
+        Returns: {
+          account_id: string
+          amount: number
+          cost_center_id: string
+          month: string
+        }[]
+      }
+      expenses_overview: {
+        Args: { _from?: string; _to?: string }
+        Returns: Json
       }
       fin_account_movements: {
         Args: {
@@ -7739,6 +8165,7 @@ export type Database = {
       }
       record_payment: { Args: { _booking: string; p: Json }; Returns: string }
       record_supplier_invoice: { Args: { p: Json }; Returns: string }
+      recurring_expense_save: { Args: { p: Json }; Returns: string }
       refund_client: { Args: { p: Json }; Returns: string }
       request_date_change: {
         Args: { _booking: string; p: Json }
@@ -8096,6 +8523,32 @@ export type Database = {
       submit_booking: { Args: { _id: string }; Returns: undefined }
       submit_expense: { Args: { p: Json }; Returns: string }
       submit_rate: { Args: { _id: string }; Returns: undefined }
+      supplier_bill_cancel: {
+        Args: { _id: string; _reason: string }
+        Returns: undefined
+      }
+      supplier_bill_create: {
+        Args: {
+          _currency: string
+          _date: string
+          _file_path: string
+          _invoice_no: string
+          _key: string
+          _lines: Json
+          _notes: string
+          _supplier: string
+        }
+        Returns: Json
+      }
+      supplier_bill_decide: {
+        Args: { _action: string; _line: string; _note: string }
+        Returns: Json
+      }
+      supplier_bill_open_lines: { Args: { _supplier?: string }; Returns: Json }
+      supplier_bills_list: {
+        Args: { _q?: string; _status?: string }
+        Returns: Json
+      }
       supplier_link_get: { Args: { _reservation: string }; Returns: string }
       supplier_link_ok: { Args: { _token: string }; Returns: boolean }
       supplier_link_submit: {

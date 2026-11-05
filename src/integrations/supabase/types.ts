@@ -402,6 +402,42 @@ export type Database = {
           },
         ]
       }
+      advance_recoveries: {
+        Row: {
+          advance_id: string
+          amount: number
+          id: string
+          run_id: string
+        }
+        Insert: {
+          advance_id: string
+          amount: number
+          id?: string
+          run_id: string
+        }
+        Update: {
+          advance_id?: string
+          amount?: number
+          id?: string
+          run_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "advance_recoveries_advance_id_fkey"
+            columns: ["advance_id"]
+            isOneToOne: false
+            referencedRelation: "staff_advances"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "advance_recoveries_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "payroll_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_log: {
         Row: {
           action: string
@@ -1509,6 +1545,67 @@ export type Database = {
             columns: ["party_id"]
             isOneToOne: false
             referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      commission_items: {
+        Row: {
+          amount: number
+          currency: string
+          earned_on: string
+          fx: number
+          id: string
+          profit: number
+          rate_pct: number
+          reservation_id: string
+          run_id: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          currency: string
+          earned_on: string
+          fx: number
+          id?: string
+          profit: number
+          rate_pct: number
+          reservation_id: string
+          run_id: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          currency?: string
+          earned_on?: string
+          fx?: number
+          id?: string
+          profit?: number
+          rate_pct?: number
+          reservation_id?: string
+          run_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commission_items_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commission_items_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "payroll_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commission_items_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -4114,6 +4211,174 @@ export type Database = {
           },
         ]
       }
+      payroll_adjustments: {
+        Row: {
+          amount: number
+          cancelled_at: string | null
+          cancelled_by: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          month: string
+          reason: string
+          run_id: string | null
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind: string
+          month: string
+          reason: string
+          run_id?: string | null
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          month?: string
+          reason?: string
+          run_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payroll_adjustments_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "payroll_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payroll_adjustments_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payroll_lines: {
+        Row: {
+          advance_recovery: number
+          allowance: number
+          base_salary: number
+          bonus: number
+          commission: number
+          deduction: number
+          document_id: string | null
+          id: string
+          net: number
+          run_id: string
+          user_id: string
+        }
+        Insert: {
+          advance_recovery?: number
+          allowance?: number
+          base_salary?: number
+          bonus?: number
+          commission?: number
+          deduction?: number
+          document_id?: string | null
+          id?: string
+          net: number
+          run_id: string
+          user_id: string
+        }
+        Update: {
+          advance_recovery?: number
+          allowance?: number
+          base_salary?: number
+          bonus?: number
+          commission?: number
+          deduction?: number
+          document_id?: string | null
+          id?: string
+          net?: number
+          run_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payroll_lines_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "fin_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payroll_lines_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "payroll_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payroll_lines_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payroll_runs: {
+        Row: {
+          cancel_reason: string
+          cancelled_at: string | null
+          cancelled_by: string | null
+          created_at: string
+          created_by: string | null
+          entry_id: string | null
+          id: string
+          month: string
+          notes: string
+          status: string
+        }
+        Insert: {
+          cancel_reason?: string
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          entry_id?: string | null
+          id?: string
+          month: string
+          notes?: string
+          status?: string
+        }
+        Update: {
+          cancel_reason?: string
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          entry_id?: string | null
+          id?: string
+          month?: string
+          notes?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payroll_runs_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       price_requests: {
         Row: {
           adults: number
@@ -5995,6 +6260,101 @@ export type Database = {
             columns: ["party_id"]
             isOneToOne: false
             referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      staff_advances: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string | null
+          document_id: string
+          given_on: string
+          id: string
+          installment: number
+          reason: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          created_by?: string | null
+          document_id: string
+          given_on: string
+          id?: string
+          installment: number
+          reason?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          document_id?: string
+          given_on?: string
+          id?: string
+          installment?: number
+          reason?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_advances_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: true
+            referencedRelation: "fin_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_advances_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      staff_pay: {
+        Row: {
+          allowance: number
+          base_salary: number
+          commission_by_kind: Json
+          commission_pct: number
+          is_active: boolean
+          notes: string
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+        }
+        Insert: {
+          allowance?: number
+          base_salary?: number
+          commission_by_kind?: Json
+          commission_pct?: number
+          is_active?: boolean
+          notes?: string
+          updated_at?: string
+          updated_by?: string | null
+          user_id: string
+        }
+        Update: {
+          allowance?: number
+          base_salary?: number
+          commission_by_kind?: Json
+          commission_pct?: number
+          is_active?: boolean
+          notes?: string
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_pay_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -8180,6 +8540,7 @@ export type Database = {
       md_ident_key: { Args: { _value: string }; Returns: string }
       md_like_escape: { Args: { _value: string }; Returns: string }
       md_name_key: { Args: { _value: string }; Returns: string }
+      my_commissions: { Args: never; Returns: Json }
       party_netting: {
         Args: {
           _amount: number
@@ -8220,6 +8581,37 @@ export type Database = {
         Returns: Json
       }
       payment_terms_save: { Args: { _p: Json }; Returns: Json }
+      payroll_adjust: {
+        Args: {
+          _amount: number
+          _kind: string
+          _month: string
+          _reason: string
+          _user: string
+        }
+        Returns: string
+      }
+      payroll_adjust_cancel: { Args: { _id: string }; Returns: undefined }
+      payroll_approve: {
+        Args: { _month: string; _notes?: string }
+        Returns: string
+      }
+      payroll_cancel: {
+        Args: { _reason: string; _run: string }
+        Returns: undefined
+      }
+      payroll_month: { Args: { _month?: string }; Returns: Json }
+      payroll_pay: {
+        Args: {
+          _cash: string
+          _date?: string
+          _key: string
+          _line: string
+          _ref?: string
+        }
+        Returns: Json
+      }
+      payroll_staff: { Args: never; Returns: Json }
       post_journal: { Args: { _id: string }; Returns: undefined }
       pricing_request_add_offer: {
         Args: {
@@ -8660,6 +9052,31 @@ export type Database = {
       set_user_roles: {
         Args: {
           _roles: Database["public"]["Enums"]["app_role"][]
+          _user: string
+        }
+        Returns: undefined
+      }
+      staff_advance_give: {
+        Args: {
+          _amount: number
+          _cash: string
+          _date?: string
+          _installment: number
+          _key: string
+          _reason?: string
+          _ref?: string
+          _user: string
+        }
+        Returns: Json
+      }
+      staff_pay_save: {
+        Args: {
+          _active?: boolean
+          _allowance: number
+          _base: number
+          _by_kind: Json
+          _notes?: string
+          _pct: number
           _user: string
         }
         Returns: undefined

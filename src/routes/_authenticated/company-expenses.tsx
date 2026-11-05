@@ -94,8 +94,12 @@ function ExpensesPage() {
   const pivot = useMemo(() => pivotExpenses(report.data ?? []), [report.data]);
   if (!can) return <NoAccess what="المصروفات" />;
   const expenses = data.data?.expenses ?? [];
-  const live = expenses.filter((e) => e.status === "posted" && e.currency === cur);
-  const total = live.reduce((x, e) => x + e.amount, 0);
+  const live = expenses.filter(
+    (e) => e.status === "posted" && (cur === ALL_CUR || e.currency === cur),
+  );
+  // «ALL» lists every currency; the total counts the pounds (foreign expenses are rare and shown on their row)
+  const totalCur = cur === ALL_CUR ? "EGP" : cur;
+  const total = live.reduce((x, e) => x + (e.currency === totalCur ? e.amount : 0), 0);
   const due = (data.data?.recurring ?? []).filter((r) => r.due);
   const go = (p: Record<string, string | undefined>) =>
     void navigate({ search: (o) => ({ ...o, ...p }) });

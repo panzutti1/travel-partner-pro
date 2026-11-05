@@ -54,9 +54,11 @@ import { Route as AuthenticatedIncomeStatementRouteImport } from './routes/_auth
 import { Route as AuthenticatedJournalRouteImport } from './routes/_authenticated/journal'
 import { Route as AuthenticatedKpisRouteImport } from './routes/_authenticated/kpis'
 import { Route as AuthenticatedManifestRouteImport } from './routes/_authenticated/manifest'
+import { Route as AuthenticatedMyCommissionsRouteImport } from './routes/_authenticated/my-commissions'
 import { Route as AuthenticatedNewBookingRouteImport } from './routes/_authenticated/new-booking'
 import { Route as AuthenticatedPartiesRouteImport } from './routes/_authenticated/parties'
 import { Route as AuthenticatedPayablesRouteImport } from './routes/_authenticated/payables'
+import { Route as AuthenticatedPayrollRouteImport } from './routes/_authenticated/payroll'
 import { Route as AuthenticatedPricingRequestsRouteImport } from './routes/_authenticated/pricing-requests'
 import { Route as AuthenticatedRatesRouteImport } from './routes/_authenticated/rates'
 import { Route as AuthenticatedReceivablesRouteImport } from './routes/_authenticated/receivables'
@@ -328,6 +330,12 @@ const AuthenticatedManifestRoute = AuthenticatedManifestRouteImport.update({
   path: '/manifest',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedMyCommissionsRoute =
+  AuthenticatedMyCommissionsRouteImport.update({
+    id: '/my-commissions',
+    path: '/my-commissions',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedNewBookingRoute = AuthenticatedNewBookingRouteImport.update({
   id: '/new-booking',
   path: '/new-booking',
@@ -341,6 +349,11 @@ const AuthenticatedPartiesRoute = AuthenticatedPartiesRouteImport.update({
 const AuthenticatedPayablesRoute = AuthenticatedPayablesRouteImport.update({
   id: '/payables',
   path: '/payables',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPayrollRoute = AuthenticatedPayrollRouteImport.update({
+  id: '/payroll',
+  path: '/payroll',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedPricingRequestsRoute =
@@ -546,9 +559,11 @@ export interface FileRoutesByFullPath {
   '/journal': typeof AuthenticatedJournalRoute
   '/kpis': typeof AuthenticatedKpisRoute
   '/manifest': typeof AuthenticatedManifestRoute
+  '/my-commissions': typeof AuthenticatedMyCommissionsRoute
   '/new-booking': typeof AuthenticatedNewBookingRoute
   '/parties': typeof AuthenticatedPartiesRoute
   '/payables': typeof AuthenticatedPayablesRoute
+  '/payroll': typeof AuthenticatedPayrollRoute
   '/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/rates': typeof AuthenticatedRatesRoute
   '/receivables': typeof AuthenticatedReceivablesRoute
@@ -623,9 +638,11 @@ export interface FileRoutesByTo {
   '/journal': typeof AuthenticatedJournalRoute
   '/kpis': typeof AuthenticatedKpisRoute
   '/manifest': typeof AuthenticatedManifestRoute
+  '/my-commissions': typeof AuthenticatedMyCommissionsRoute
   '/new-booking': typeof AuthenticatedNewBookingRoute
   '/parties': typeof AuthenticatedPartiesRoute
   '/payables': typeof AuthenticatedPayablesRoute
+  '/payroll': typeof AuthenticatedPayrollRoute
   '/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/rates': typeof AuthenticatedRatesRoute
   '/receivables': typeof AuthenticatedReceivablesRoute
@@ -703,9 +720,11 @@ export interface FileRoutesById {
   '/_authenticated/journal': typeof AuthenticatedJournalRoute
   '/_authenticated/kpis': typeof AuthenticatedKpisRoute
   '/_authenticated/manifest': typeof AuthenticatedManifestRoute
+  '/_authenticated/my-commissions': typeof AuthenticatedMyCommissionsRoute
   '/_authenticated/new-booking': typeof AuthenticatedNewBookingRoute
   '/_authenticated/parties': typeof AuthenticatedPartiesRoute
   '/_authenticated/payables': typeof AuthenticatedPayablesRoute
+  '/_authenticated/payroll': typeof AuthenticatedPayrollRoute
   '/_authenticated/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/_authenticated/rates': typeof AuthenticatedRatesRoute
   '/_authenticated/receivables': typeof AuthenticatedReceivablesRoute
@@ -782,9 +801,11 @@ export interface FileRouteTypes {
     | '/journal'
     | '/kpis'
     | '/manifest'
+    | '/my-commissions'
     | '/new-booking'
     | '/parties'
     | '/payables'
+    | '/payroll'
     | '/pricing-requests'
     | '/rates'
     | '/receivables'
@@ -859,9 +880,11 @@ export interface FileRouteTypes {
     | '/journal'
     | '/kpis'
     | '/manifest'
+    | '/my-commissions'
     | '/new-booking'
     | '/parties'
     | '/payables'
+    | '/payroll'
     | '/pricing-requests'
     | '/rates'
     | '/receivables'
@@ -938,9 +961,11 @@ export interface FileRouteTypes {
     | '/_authenticated/journal'
     | '/_authenticated/kpis'
     | '/_authenticated/manifest'
+    | '/_authenticated/my-commissions'
     | '/_authenticated/new-booking'
     | '/_authenticated/parties'
     | '/_authenticated/payables'
+    | '/_authenticated/payroll'
     | '/_authenticated/pricing-requests'
     | '/_authenticated/rates'
     | '/_authenticated/receivables'
@@ -1299,6 +1324,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedManifestRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/my-commissions': {
+      id: '/_authenticated/my-commissions'
+      path: '/my-commissions'
+      fullPath: '/my-commissions'
+      preLoaderRoute: typeof AuthenticatedMyCommissionsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/new-booking': {
       id: '/_authenticated/new-booking'
       path: '/new-booking'
@@ -1318,6 +1350,13 @@ declare module '@tanstack/react-router' {
       path: '/payables'
       fullPath: '/payables'
       preLoaderRoute: typeof AuthenticatedPayablesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/payroll': {
+      id: '/_authenticated/payroll'
+      path: '/payroll'
+      fullPath: '/payroll'
+      preLoaderRoute: typeof AuthenticatedPayrollRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/pricing-requests': {
@@ -1554,9 +1593,11 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedJournalRoute: typeof AuthenticatedJournalRoute
   AuthenticatedKpisRoute: typeof AuthenticatedKpisRoute
   AuthenticatedManifestRoute: typeof AuthenticatedManifestRoute
+  AuthenticatedMyCommissionsRoute: typeof AuthenticatedMyCommissionsRoute
   AuthenticatedNewBookingRoute: typeof AuthenticatedNewBookingRoute
   AuthenticatedPartiesRoute: typeof AuthenticatedPartiesRoute
   AuthenticatedPayablesRoute: typeof AuthenticatedPayablesRoute
+  AuthenticatedPayrollRoute: typeof AuthenticatedPayrollRoute
   AuthenticatedPricingRequestsRoute: typeof AuthenticatedPricingRequestsRoute
   AuthenticatedRatesRoute: typeof AuthenticatedRatesRoute
   AuthenticatedReceivablesRoute: typeof AuthenticatedReceivablesRoute
@@ -1604,9 +1645,11 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedJournalRoute: AuthenticatedJournalRoute,
   AuthenticatedKpisRoute: AuthenticatedKpisRoute,
   AuthenticatedManifestRoute: AuthenticatedManifestRoute,
+  AuthenticatedMyCommissionsRoute: AuthenticatedMyCommissionsRoute,
   AuthenticatedNewBookingRoute: AuthenticatedNewBookingRoute,
   AuthenticatedPartiesRoute: AuthenticatedPartiesRoute,
   AuthenticatedPayablesRoute: AuthenticatedPayablesRoute,
+  AuthenticatedPayrollRoute: AuthenticatedPayrollRoute,
   AuthenticatedPricingRequestsRoute: AuthenticatedPricingRequestsRoute,
   AuthenticatedRatesRoute: AuthenticatedRatesRoute,
   AuthenticatedReceivablesRoute: AuthenticatedReceivablesRoute,

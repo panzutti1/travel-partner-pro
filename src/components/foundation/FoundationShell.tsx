@@ -187,6 +187,12 @@ const groups: readonly NavGroup[] = [
         icon: Building2,
         permissions: ["customers.view", "suppliers.view"],
       },
+      {
+        to: "/my-commissions",
+        label: "عمولاتي",
+        icon: BadgePercent,
+        permissions: ["workspace.view"],
+      },
     ],
   },
   {
@@ -297,6 +303,12 @@ const groups: readonly NavGroup[] = [
         label: "المصروفات",
         icon: Receipt,
         permissions: ["finance.view"],
+      },
+      {
+        to: "/payroll",
+        label: "المرتبات والعمولات",
+        icon: HandCoins,
+        permissions: ["payroll.manage"],
       },
       {
         to: "/cash-balances",

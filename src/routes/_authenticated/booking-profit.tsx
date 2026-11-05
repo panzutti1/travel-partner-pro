@@ -58,7 +58,8 @@ function ProfitPage() {
   const today = todayCairo();
   const from = s.from ?? monthStart(today, 2);
   const to = s.to ?? monthEnd3(today);
-  const cur = s.cur ?? "EGP";
+  // profit per booking is in the booking's own currency; «ALL» falls back to pounds
+  const cur = s.cur && s.cur !== "ALL" ? s.cur : "EGP";
   const [view, setView] = useState<View>("bookings");
   const [sort, setSort] = useState<Sort>("date");
   const [search, setSearch] = useState("");

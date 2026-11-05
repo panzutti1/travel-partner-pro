@@ -2534,6 +2534,72 @@ export type Database = {
           },
         ]
       }
+      fiscal_years: {
+        Row: {
+          closed_at: string
+          closed_by: string | null
+          entry_id: string | null
+          id: string
+          notes: string
+          profit: number
+          reopen_reason: string
+          reopened_at: string | null
+          reopened_by: string | null
+          reversal_entry_id: string | null
+          status: string
+          warnings: Json
+          year: number
+          year_end: string
+        }
+        Insert: {
+          closed_at?: string
+          closed_by?: string | null
+          entry_id?: string | null
+          id?: string
+          notes?: string
+          profit?: number
+          reopen_reason?: string
+          reopened_at?: string | null
+          reopened_by?: string | null
+          reversal_entry_id?: string | null
+          status?: string
+          warnings?: Json
+          year: number
+          year_end: string
+        }
+        Update: {
+          closed_at?: string
+          closed_by?: string | null
+          entry_id?: string | null
+          id?: string
+          notes?: string
+          profit?: number
+          reopen_reason?: string
+          reopened_at?: string | null
+          reopened_by?: string | null
+          reversal_entry_id?: string | null
+          status?: string
+          warnings?: Json
+          year?: number
+          year_end?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_years_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fiscal_years_reversal_entry_id_fkey"
+            columns: ["reversal_entry_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fixed_asset_classes: {
         Row: {
           account_id: string
@@ -8356,6 +8422,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      fiscal_years_overview: { Args: never; Returns: Json }
       fixed_asset_buy: {
         Args: {
           _account: string
@@ -9676,6 +9743,12 @@ export type Database = {
       }
       verify_payment: {
         Args: { _payment: string; _reason: string; _verify: boolean }
+        Returns: undefined
+      }
+      year_close: { Args: { _notes?: string; _year: number }; Returns: Json }
+      year_close_check: { Args: { _year: number }; Returns: Json }
+      year_reopen: {
+        Args: { _reason: string; _year: number }
         Returns: undefined
       }
     }

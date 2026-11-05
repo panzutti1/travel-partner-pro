@@ -77,6 +77,7 @@ import { Route as AuthenticatedTransfersRouteImport } from './routes/_authentica
 import { Route as AuthenticatedTrialBalanceRouteImport } from './routes/_authenticated/trial-balance'
 import { Route as AuthenticatedVouchersRouteImport } from './routes/_authenticated/vouchers'
 import { Route as AuthenticatedWorkspaceRouteImport } from './routes/_authenticated/workspace'
+import { Route as AuthenticatedYearCloseRouteImport } from './routes/_authenticated/year-close'
 import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as AppBookingsIndexRouteImport } from './routes/_app/bookings/index'
 import { Route as AppBookingsIdRouteImport } from './routes/_app/bookings/$id'
@@ -461,6 +462,11 @@ const AuthenticatedWorkspaceRoute = AuthenticatedWorkspaceRouteImport.update({
   path: '/workspace',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedYearCloseRoute = AuthenticatedYearCloseRouteImport.update({
+  id: '/year-close',
+  path: '/year-close',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const STokenRoute = STokenRouteImport.update({
   id: '/s/$token',
   path: '/s/$token',
@@ -589,6 +595,7 @@ export interface FileRoutesByFullPath {
   '/trial-balance': typeof AuthenticatedTrialBalanceRoute
   '/vouchers': typeof AuthenticatedVouchersRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
+  '/year-close': typeof AuthenticatedYearCloseRoute
   '/s/$token': typeof STokenRoute
   '/bookings/$id': typeof AppBookingsIdRoute
   '/bookings/new': typeof AppBookingsNewRoute
@@ -669,6 +676,7 @@ export interface FileRoutesByTo {
   '/trial-balance': typeof AuthenticatedTrialBalanceRoute
   '/vouchers': typeof AuthenticatedVouchersRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
+  '/year-close': typeof AuthenticatedYearCloseRoute
   '/s/$token': typeof STokenRoute
   '/bookings/$id': typeof AppBookingsIdRoute
   '/bookings/new': typeof AppBookingsNewRoute
@@ -752,6 +760,7 @@ export interface FileRoutesById {
   '/_authenticated/trial-balance': typeof AuthenticatedTrialBalanceRoute
   '/_authenticated/vouchers': typeof AuthenticatedVouchersRoute
   '/_authenticated/workspace': typeof AuthenticatedWorkspaceRoute
+  '/_authenticated/year-close': typeof AuthenticatedYearCloseRoute
   '/s/$token': typeof STokenRoute
   '/_app/bookings/$id': typeof AppBookingsIdRoute
   '/_app/bookings/new': typeof AppBookingsNewRoute
@@ -834,6 +843,7 @@ export interface FileRouteTypes {
     | '/trial-balance'
     | '/vouchers'
     | '/workspace'
+    | '/year-close'
     | '/s/$token'
     | '/bookings/$id'
     | '/bookings/new'
@@ -914,6 +924,7 @@ export interface FileRouteTypes {
     | '/trial-balance'
     | '/vouchers'
     | '/workspace'
+    | '/year-close'
     | '/s/$token'
     | '/bookings/$id'
     | '/bookings/new'
@@ -996,6 +1007,7 @@ export interface FileRouteTypes {
     | '/_authenticated/trial-balance'
     | '/_authenticated/vouchers'
     | '/_authenticated/workspace'
+    | '/_authenticated/year-close'
     | '/s/$token'
     | '/_app/bookings/$id'
     | '/_app/bookings/new'
@@ -1498,6 +1510,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWorkspaceRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/year-close': {
+      id: '/_authenticated/year-close'
+      path: '/year-close'
+      fullPath: '/year-close'
+      preLoaderRoute: typeof AuthenticatedYearCloseRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/s/$token': {
       id: '/s/$token'
       path: '/s/$token'
@@ -1636,6 +1655,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTrialBalanceRoute: typeof AuthenticatedTrialBalanceRoute
   AuthenticatedVouchersRoute: typeof AuthenticatedVouchersRoute
   AuthenticatedWorkspaceRoute: typeof AuthenticatedWorkspaceRoute
+  AuthenticatedYearCloseRoute: typeof AuthenticatedYearCloseRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -1689,6 +1709,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTrialBalanceRoute: AuthenticatedTrialBalanceRoute,
   AuthenticatedVouchersRoute: AuthenticatedVouchersRoute,
   AuthenticatedWorkspaceRoute: AuthenticatedWorkspaceRoute,
+  AuthenticatedYearCloseRoute: AuthenticatedYearCloseRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

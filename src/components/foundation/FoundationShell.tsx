@@ -61,6 +61,7 @@ import {
   ChartSpline,
   ArrowRightLeft,
   Archive,
+  Lock,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
@@ -382,6 +383,7 @@ const groups: readonly NavGroup[] = [
       },
       { to: "/balance-sheet", label: "الميزانية", icon: Scale3d, permissions: ["finance.view"] },
       { to: "/trial-balance", label: "ميزان المراجعة", icon: Sigma, permissions: ["finance.view"] },
+      { to: "/year-close", label: "قفل السنة المالية", icon: Lock, permissions: ["finance.view"] },
       {
         to: "/booking-profit",
         label: "ربحية الحجوزات",

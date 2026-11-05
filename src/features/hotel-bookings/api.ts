@@ -464,8 +464,10 @@ export async function refundBooking(args: {
   counterparty: string;
   date: string;
   notes: string;
+  paid?: number | null;
+  fee?: number;
 }) {
-  const r = await supabase.rpc("hotel_booking_refund", {
+  const r = await supabase.rpc("hotel_booking_refund_fx", {
     _key: args.key,
     _reservation: args.id,
     _account: args.account,
@@ -474,6 +476,8 @@ export async function refundBooking(args: {
     _counterparty: args.counterparty,
     _doc_date: args.date,
     _notes: args.notes,
+    _paid: args.paid ?? (null as unknown as number),
+    _fee: args.fee ?? 0,
   });
   if (r.error) fail(r.error, "تعذر تسجيل الرد.");
   return r.data as unknown as { id: string; ref: string };

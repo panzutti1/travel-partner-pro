@@ -8641,6 +8641,21 @@ export type Database = {
         }
         Returns: Json
       }
+      hotel_booking_refund_fx: {
+        Args: {
+          _account: string
+          _counterparty?: string
+          _doc_date?: string
+          _fee?: number
+          _key: string
+          _method: string
+          _notes?: string
+          _paid?: number
+          _reservation: string
+          _transfer_ref?: string
+        }
+        Returns: Json
+      }
       hotel_booking_rooming_import: {
         Args: { _reservation: string; _rooms: Json }
         Returns: Json
@@ -9536,6 +9551,22 @@ export type Database = {
         }
         Returns: Json
       }
+      transfer_request_pay: {
+        Args: {
+          _account?: string
+          _doc_date?: string
+          _fee?: number
+          _id: string
+          _key: string
+          _method: string
+          _notes?: string
+          _paid?: number
+          _receipt_path?: string
+          _receiver?: string
+          _transfer_ref?: string
+        }
+        Returns: Json
+      }
       transfer_request_refund: {
         Args: {
           _account: string
@@ -9544,6 +9575,19 @@ export type Database = {
           _key: string
           _method: string
           _notes?: string
+          _transfer_ref?: string
+        }
+        Returns: Json
+      }
+      transfer_request_refund_in: {
+        Args: {
+          _account: string
+          _doc_date?: string
+          _id: string
+          _key: string
+          _method: string
+          _notes?: string
+          _received?: number
           _transfer_ref?: string
         }
         Returns: Json

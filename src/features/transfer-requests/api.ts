@@ -171,8 +171,12 @@ export async function executeRequest(a: {
   date: string;
   receiptPath: string;
   notes: string;
+  /** what left the account when it is in another currency than the request */
+  paid?: number | null;
+  /** bank charge, in the account's currency */
+  fee?: number;
 }) {
-  const r = await supabase.rpc("transfer_request_execute", {
+  const r = await supabase.rpc("transfer_request_pay", {
     _key: a.key,
     _id: a.id,
     _method: a.method,
@@ -182,9 +186,11 @@ export async function executeRequest(a: {
     _doc_date: a.date,
     _receipt_path: a.receiptPath,
     _notes: a.notes,
+    _paid: nullable(a.paid ?? null),
+    _fee: a.fee ?? 0,
   });
   if (r.error) fail(r.error, "تعذر تنفيذ التحويل.");
-  return r.data as unknown as { id: string; ref: string };
+  return r.data as unknown as { id: string; ref: string; fee_ref: string | null };
 }
 
 export async function recordRefund(a: {
@@ -195,8 +201,10 @@ export async function recordRefund(a: {
   transferRef: string;
   date: string;
   notes: string;
+  /** what entered the account when it is in another currency than the request */
+  received?: number | null;
 }) {
-  const r = await supabase.rpc("transfer_request_refund", {
+  const r = await supabase.rpc("transfer_request_refund_in", {
     _key: a.key,
     _id: a.id,
     _account: a.account,
@@ -204,6 +212,7 @@ export async function recordRefund(a: {
     _transfer_ref: a.transferRef,
     _doc_date: a.date,
     _notes: a.notes,
+    _received: nullable(a.received ?? null),
   });
   if (r.error) fail(r.error, "تعذر تسجيل الاسترداد.");
   return r.data as unknown as { id: string; ref: string };

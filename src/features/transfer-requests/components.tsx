@@ -39,6 +39,7 @@ import {
   type PickedCustomer,
 } from "@/features/operations/components";
 import { dateAr, dateTimeAr, formatMoney } from "@/features/operations/model";
+import { CrossAmount } from "@/features/fx/CrossAmount";
 import { currenciesListQuery } from "@/features/finance/api";
 import { newKey, parseAmount, todayCairo } from "@/features/finance/model";
 import { customerAccountsQuery, methodsQuery } from "@/features/hotel-bookings/api";
@@ -360,7 +361,7 @@ export function RequestCard({
 const accountLabel = (a: SourceAccount) =>
   `${a.kind === "cashbox" ? "خزينة" : a.kind === "wallet" ? "محفظة" : "حساب"}: ${a.name}${
     a.bank_name ? ` — ${a.bank_name}` : ""
-  } ${a.account_number}`.trim();
+  } ${a.account_number}`.trim() + ` (${a.currency})`;
 
 // ------------------------------------------------------------------ GM approval
 export function ApproveDialog({
@@ -460,10 +461,15 @@ export function ExecuteDialog({
   const [date, setDate] = useState(todayCairo());
   const [file, setFile] = useState<File | null>(null);
   const [notes, setNotes] = useState("");
+  const [paid, setPaid] = useState("");
+  const [fee, setFee] = useState("");
   const [error, setError] = useState("");
-  const accounts = (sources.data ?? []).filter(
-    (a) => a.currency === t.currency && (cashbox ? a.kind === "cashbox" : a.kind !== "cashbox"),
-  );
+  // any currency: the request's currency first; another currency needs what actually left the account
+  const accounts = (sources.data ?? [])
+    .filter((a) => (cashbox ? a.kind === "cashbox" : a.kind !== "cashbox"))
+    .sort((a, b) => Number(b.currency === t.currency) - Number(a.currency === t.currency));
+  const chosen = (sources.data ?? []).find((a) => a.id === (fixed ?? account));
+  const crossed = !!chosen && chosen.currency !== t.currency;
   const transferMethods = (methods.data ?? []).filter(
     (m) => m.kind !== "cash" && m.kind !== "hotel_direct",
   );
@@ -476,6 +482,10 @@ export function ExecuteDialog({
       if (!cashbox && !ref.trim()) throw new Error("اكتب رقم التحويل");
       if (cashbox && !receiver.trim()) throw new Error("اكتب اسم مستلم المبلغ");
       if (!cashbox && !file) throw new Error("ارفع صورة إيصال التحويل");
+      const out = parseAmount(paid);
+      if (crossed && !(out && out > 0))
+        throw new Error(`اكتب المبلغ اللي خرج من الحساب بـ ${chosen?.currency}`);
+      const charge = parseAmount(fee) ?? 0;
       const path = file ? await uploadReceipt(t.id, file) : "";
       return executeRequest({
         key,
@@ -487,10 +497,12 @@ export function ExecuteDialog({
         date,
         receiptPath: path,
         notes: notes.trim(),
+        paid: crossed ? out : null,
+        fee: charge,
       });
     },
     onSuccess: (r) => {
-      toast.success(`تم التحويل — السند ${r.ref}`);
+      toast.success(`تم التحويل — السند ${r.ref}${r.fee_ref ? ` · الرسوم ${r.fee_ref}` : ""}`);
       onDone();
       onClose();
     },
@@ -528,7 +540,10 @@ export function ExecuteDialog({
                 <SelectField
                   label="التحويل من"
                   value={account}
-                  onChange={(e) => setAccount(e.target.value)}
+                  onChange={(e) => {
+                    setAccount(e.target.value);
+                    setPaid("");
+                  }}
                   className="sm:col-span-2"
                   required
                 >
@@ -573,6 +588,16 @@ export function ExecuteDialog({
                   />
                 </>
               )}
+              {crossed && chosen && (
+                <CrossAmount
+                  amount={t.amount}
+                  currency={t.currency}
+                  accountCurrency={chosen.currency}
+                  value={paid}
+                  onChange={setPaid}
+                  direction="out"
+                />
+              )}
               <TextField
                 label="التاريخ"
                 type="date"
@@ -581,6 +606,18 @@ export function ExecuteDialog({
                 onChange={(e) => setDate(e.target.value)}
                 required
               />
+              {!cashbox && (
+                <TextField
+                  label={`رسوم البنك (اختياري${chosen ? ` — ${chosen.currency}` : ""})`}
+                  type="number"
+                  dir="ltr"
+                  min={0}
+                  step="0.01"
+                  value={fee}
+                  onChange={(e) => setFee(e.target.value)}
+                  hint="بتتسجل مصروف على «مصاريف بنكية» من نفس الحساب"
+                />
+              )}
               <label className="block text-sm sm:col-span-2">
                 <span className="mb-1 block font-medium">
                   صورة إيصال التحويل {cashbox ? "(اختياري)" : ""}
@@ -634,8 +671,12 @@ export function RefundDialog({
   const [date, setDate] = useState(todayCairo());
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
-  const accounts = (sources.data ?? []).filter((a) => a.currency === t.currency);
+  const [received, setReceived] = useState("");
+  const accounts = [...(sources.data ?? [])].sort(
+    (a, b) => Number(b.currency === t.currency) - Number(a.currency === t.currency),
+  );
   const acc = accounts.find((a) => a.id === account);
+  const crossed = !!acc && acc.currency !== t.currency;
   const cash = (methods.data ?? []).find((m) => m.kind === "cash");
   const transferMethods = (methods.data ?? []).filter(
     (m) => m.kind !== "cash" && m.kind !== "hotel_direct",
@@ -646,6 +687,9 @@ export function RefundDialog({
       const m = acc.kind === "cashbox" ? cash?.id : method;
       if (!m) throw new Error("اختر طريقة التحويل");
       if (acc.kind !== "cashbox" && !ref.trim()) throw new Error("اكتب رقم التحويل");
+      const got = parseAmount(received);
+      if (crossed && !(got && got > 0))
+        throw new Error(`اكتب المبلغ اللي دخل الحساب بـ ${acc.currency}`);
       return recordRefund({
         key,
         id: t.id,
@@ -654,6 +698,7 @@ export function RefundDialog({
         transferRef: acc.kind === "cashbox" ? "" : ref.trim(),
         date,
         notes: notes.trim(),
+        received: crossed ? got : null,
       });
     },
     onSuccess: (r) => {
@@ -681,7 +726,10 @@ export function RefundDialog({
           <SelectField
             label="استلمنا على"
             value={account}
-            onChange={(e) => setAccount(e.target.value)}
+            onChange={(e) => {
+              setAccount(e.target.value);
+              setReceived("");
+            }}
             required
           >
             <option value="">اختر</option>
@@ -714,6 +762,16 @@ export function RefundDialog({
                 required
               />
             </div>
+          )}
+          {crossed && acc && (
+            <CrossAmount
+              amount={t.amount}
+              currency={t.currency}
+              accountCurrency={acc.currency}
+              value={received}
+              onChange={setReceived}
+              direction="in"
+            />
           )}
           <TextField
             label="التاريخ"

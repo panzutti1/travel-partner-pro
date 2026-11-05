@@ -97,6 +97,7 @@ import { SupplierPackDialog } from "@/features/booking-docs/SupplierPackDialog";
 import { readDocs } from "@/features/booking-docs/api";
 import { readPlan } from "@/features/payments/api";
 import { quoteQuery } from "@/features/fx/api";
+import { CrossAmount } from "@/features/fx/CrossAmount";
 import { toAccount, toBooking } from "@/features/fx/model";
 
 const mealLabel = (m: string) =>
@@ -2092,7 +2093,9 @@ function PaymentForm({
 }
 
 function RefundForm({ b, onDone }: { b: BookingDetail; onDone: () => void }) {
-  const { accounts, methods, error: loadError, loading } = useAccountsFor(b.currency);
+  const { accounts, methods, error: loadError, loading } = useAccountsFor(b.currency, true);
+  const [paid, setPaid] = useState("");
+  const [fee, setFee] = useState("");
   const [key, setKey] = useState(newKey);
   const [account, setAccount] = useState("");
   const [method, setMethod] = useState("");
@@ -2103,9 +2106,13 @@ function RefundForm({ b, onDone }: { b: BookingDetail; onDone: () => void }) {
   const acc = accounts.find((a) => a.id === account);
   const kind = paymentKind(acc?.kind);
   const excess = -b.outstanding;
+  const crossed = !!acc && (acc.currency ?? b.currency) !== b.currency;
   const refund = useMutation({
     mutationFn: () => {
       if (!acc) throw new Error("اختر الحساب أو الخزينة");
+      const out = parseAmount(paid);
+      if (crossed && !(out && out > 0))
+        throw new Error(`اكتب المبلغ اللي خرج من الحساب بـ ${acc.currency}`);
       const m = kind === "cash" ? methods.find((x) => x.kind === "cash")?.id : method;
       if (!m) throw new Error("اختر طريقة التحويل");
       if (kind === "transfer" && !ref.trim()) throw new Error("اكتب رقم التحويل");
@@ -2118,6 +2125,8 @@ function RefundForm({ b, onDone }: { b: BookingDetail; onDone: () => void }) {
         counterparty: to.trim(),
         date,
         notes: "",
+        paid: crossed ? out : null,
+        fee: kind === "transfer" ? (parseAmount(fee) ?? 0) : 0,
       });
     },
     onSuccess: () => {
@@ -2150,13 +2159,17 @@ function RefundForm({ b, onDone }: { b: BookingDetail; onDone: () => void }) {
           <SelectField
             label="الرد من"
             value={account}
-            onChange={(e) => setAccount(e.target.value)}
+            onChange={(e) => {
+              setAccount(e.target.value);
+              setPaid("");
+            }}
             required
           >
             <option value="">اختر الحساب أو الخزينة</option>
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.kind === "cashbox" ? "خزينة" : "حساب"}: {a.name}
+                {a.currency && a.currency !== b.currency ? ` (${a.currency})` : ""}
               </option>
             ))}
           </SelectField>
@@ -2199,6 +2212,27 @@ function RefundForm({ b, onDone }: { b: BookingDetail; onDone: () => void }) {
             value={date}
             onChange={(e) => setDate(e.target.value)}
           />
+          {acc && kind === "transfer" && (
+            <TextField
+              label={`رسوم البنك (اختياري — ${acc.currency ?? b.currency})`}
+              type="number"
+              dir="ltr"
+              min={0}
+              step="0.01"
+              value={fee}
+              onChange={(e) => setFee(e.target.value)}
+            />
+          )}
+          {crossed && acc && (
+            <CrossAmount
+              amount={excess}
+              currency={b.currency}
+              accountCurrency={acc.currency ?? b.currency}
+              value={paid}
+              onChange={setPaid}
+              direction="out"
+            />
+          )}
         </div>
         <Button type="submit" disabled={refund.isPending}>
           <Undo2 className="size-4" /> تسجيل رد {formatMoney(excess, b.currency)}

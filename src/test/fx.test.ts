@@ -104,3 +104,16 @@ describe("paying a dollar booking in pounds («حجز جديد»)", () => {
     expect(payProblem(rows, ok, "USD", 0, { transfer: 50, cash: 1 })).toBeNull();
   });
 });
+
+describe("paying in another currency", () => {
+  it("flags an amount far from the day's rate", async () => {
+    const { FX_MAX_GAP } = await import("@/features/fx/model");
+    // 8,000 SAR at 14.6052 ≈ 116,841.6 EGP; the bank took 118,000 (≈ +1%)
+    const ok = exchangeRate(8000, 118000, 14.6052);
+    expect(ok.gap).toBeCloseTo(0.99, 1);
+    expect(Math.abs(ok.gap ?? 0) > FX_MAX_GAP).toBe(false);
+    // typed riyals instead of pounds
+    const typo = exchangeRate(8000, 8000, 14.6052);
+    expect(Math.abs(typo.gap ?? 0) > FX_MAX_GAP).toBe(true);
+  });
+});

@@ -91,3 +91,6 @@ export function exchangeRate(amount: number, toAmount: number, dayRate: number |
   const gap = dayRate ? Math.round(((rate - dayRate) / dayRate) * 10000) / 100 : null;
   return { rate, gap };
 }
+
+/** The server refuses an amount more than this % away from the day's rate (ops_private.fx_paid). */
+export const FX_MAX_GAP = 15;

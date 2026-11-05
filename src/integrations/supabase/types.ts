@@ -1244,6 +1244,110 @@ export type Database = {
           },
         ]
       }
+      budget_events: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          event: string
+          id: string
+          note: string
+          total: number | null
+          year: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          event: string
+          id?: string
+          note?: string
+          total?: number | null
+          year: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          event?: string
+          id?: string
+          note?: string
+          total?: number | null
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "budget_events_year_fkey"
+            columns: ["year"]
+            isOneToOne: false
+            referencedRelation: "budgets"
+            referencedColumns: ["year"]
+          },
+        ]
+      }
+      budget_lines: {
+        Row: {
+          account_id: string
+          amount: number
+          month: number
+          year: number
+        }
+        Insert: {
+          account_id: string
+          amount?: number
+          month: number
+          year: number
+        }
+        Update: {
+          account_id?: string
+          amount?: number
+          month?: number
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "budget_lines_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "budget_lines_year_fkey"
+            columns: ["year"]
+            isOneToOne: false
+            referencedRelation: "budgets"
+            referencedColumns: ["year"]
+          },
+        ]
+      }
+      budgets: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          notes: string
+          status: string
+          updated_at: string
+          updated_by: string | null
+          year: number
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          notes?: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          year: number
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          notes?: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          year?: number
+        }
+        Relationships: []
+      }
       cash_accounts: {
         Row: {
           account_number: string
@@ -7942,6 +8046,16 @@ export type Database = {
       }
       booking_use_balance: {
         Args: { _amount: number; _reservation: string }
+        Returns: Json
+      }
+      budget_approve: {
+        Args: { _note?: string; _year: number }
+        Returns: undefined
+      }
+      budget_get: { Args: { _year: number }; Returns: Json }
+      budget_month: { Args: { _account: string; _date: string }; Returns: Json }
+      budget_save: {
+        Args: { _lines: Json; _notes?: string; _year: number }
         Returns: Json
       }
       cancel_booking: {

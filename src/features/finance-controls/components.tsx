@@ -1,4 +1,5 @@
 // Finance controls: dialogs and panels for expenses, supplier bills and the bank statement.
+import { monthCheckQuery } from "@/features/budgets/api";
 import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, Paperclip, Upload } from "lucide-react";
@@ -324,10 +325,35 @@ export function ExpenseDialog({
         maxLength={500}
       />
       <FilePick file={file} onChange={setFile} label="الإيصال / الفاتورة" />
+      {account && <BudgetHint account={account} date={date} amount={Number(amount) || 0} />}
       <FormError message={error} />
     </FormDialog>
   );
 }
+
+/** «الموازنات»: how this expense sits against the month's budget of its account — a warning only. */
+function BudgetHint({ account, date, amount }: { account: string; date: string; amount: number }) {
+  const q = useQuery(monthCheckQuery(account, date));
+  const b = q.data;
+  if (!b) return null;
+  const after = b.left - amount;
+  return (
+    <p
+      className={
+        after < 0
+          ? "rounded-md bg-bad/10 px-3 py-2 text-xs text-bad"
+          : "rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground"
+      }
+    >
+      موازنة البند الشهر ده {fmtMoney(b.budget)} ج — اتصرف {fmtMoney(b.actual)} ج
+      {after < 0
+        ? `. بالمصروف ده هيعدّي الموازنة بـ ${fmtMoney(-after)} ج (تنبيه بس).`
+        : `. فاضل بعد المصروف ده ${fmtMoney(after)} ج.`}
+    </p>
+  );
+}
+const fmtMoney = (v: number) =>
+  new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(v);
 
 export function RecurringDialog({
   item,

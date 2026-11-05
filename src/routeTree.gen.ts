@@ -37,6 +37,7 @@ import { Route as AuthenticatedBalancesRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedBankReconciliationRouteImport } from './routes/_authenticated/bank-reconciliation'
 import { Route as AuthenticatedBookingProfitRouteImport } from './routes/_authenticated/booking-profit'
 import { Route as AuthenticatedBookingStagesRouteImport } from './routes/_authenticated/booking-stages'
+import { Route as AuthenticatedBudgetsRouteImport } from './routes/_authenticated/budgets'
 import { Route as AuthenticatedCashAccountsRouteImport } from './routes/_authenticated/cash-accounts'
 import { Route as AuthenticatedCashBalancesRouteImport } from './routes/_authenticated/cash-balances'
 import { Route as AuthenticatedCashForecastRouteImport } from './routes/_authenticated/cash-forecast'
@@ -236,6 +237,11 @@ const AuthenticatedBookingStagesRoute =
     path: '/booking-stages',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedBudgetsRoute = AuthenticatedBudgetsRouteImport.update({
+  id: '/budgets',
+  path: '/budgets',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedCashAccountsRoute =
   AuthenticatedCashAccountsRouteImport.update({
     id: '/cash-accounts',
@@ -562,6 +568,7 @@ export interface FileRoutesByFullPath {
   '/bank-reconciliation': typeof AuthenticatedBankReconciliationRoute
   '/booking-profit': typeof AuthenticatedBookingProfitRoute
   '/booking-stages': typeof AuthenticatedBookingStagesRoute
+  '/budgets': typeof AuthenticatedBudgetsRoute
   '/cash-accounts': typeof AuthenticatedCashAccountsRoute
   '/cash-balances': typeof AuthenticatedCashBalancesRoute
   '/cash-forecast': typeof AuthenticatedCashForecastRoute
@@ -644,6 +651,7 @@ export interface FileRoutesByTo {
   '/bank-reconciliation': typeof AuthenticatedBankReconciliationRoute
   '/booking-profit': typeof AuthenticatedBookingProfitRoute
   '/booking-stages': typeof AuthenticatedBookingStagesRoute
+  '/budgets': typeof AuthenticatedBudgetsRoute
   '/cash-accounts': typeof AuthenticatedCashAccountsRoute
   '/cash-balances': typeof AuthenticatedCashBalancesRoute
   '/cash-forecast': typeof AuthenticatedCashForecastRoute
@@ -729,6 +737,7 @@ export interface FileRoutesById {
   '/_authenticated/bank-reconciliation': typeof AuthenticatedBankReconciliationRoute
   '/_authenticated/booking-profit': typeof AuthenticatedBookingProfitRoute
   '/_authenticated/booking-stages': typeof AuthenticatedBookingStagesRoute
+  '/_authenticated/budgets': typeof AuthenticatedBudgetsRoute
   '/_authenticated/cash-accounts': typeof AuthenticatedCashAccountsRoute
   '/_authenticated/cash-balances': typeof AuthenticatedCashBalancesRoute
   '/_authenticated/cash-forecast': typeof AuthenticatedCashForecastRoute
@@ -813,6 +822,7 @@ export interface FileRouteTypes {
     | '/bank-reconciliation'
     | '/booking-profit'
     | '/booking-stages'
+    | '/budgets'
     | '/cash-accounts'
     | '/cash-balances'
     | '/cash-forecast'
@@ -895,6 +905,7 @@ export interface FileRouteTypes {
     | '/bank-reconciliation'
     | '/booking-profit'
     | '/booking-stages'
+    | '/budgets'
     | '/cash-accounts'
     | '/cash-balances'
     | '/cash-forecast'
@@ -979,6 +990,7 @@ export interface FileRouteTypes {
     | '/_authenticated/bank-reconciliation'
     | '/_authenticated/booking-profit'
     | '/_authenticated/booking-stages'
+    | '/_authenticated/budgets'
     | '/_authenticated/cash-accounts'
     | '/_authenticated/cash-balances'
     | '/_authenticated/cash-forecast'
@@ -1241,6 +1253,13 @@ declare module '@tanstack/react-router' {
       path: '/booking-stages'
       fullPath: '/booking-stages'
       preLoaderRoute: typeof AuthenticatedBookingStagesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/budgets': {
+      id: '/_authenticated/budgets'
+      path: '/budgets'
+      fullPath: '/budgets'
+      preLoaderRoute: typeof AuthenticatedBudgetsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/cash-accounts': {
@@ -1635,6 +1654,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBankReconciliationRoute: typeof AuthenticatedBankReconciliationRoute
   AuthenticatedBookingProfitRoute: typeof AuthenticatedBookingProfitRoute
   AuthenticatedBookingStagesRoute: typeof AuthenticatedBookingStagesRoute
+  AuthenticatedBudgetsRoute: typeof AuthenticatedBudgetsRoute
   AuthenticatedCashAccountsRoute: typeof AuthenticatedCashAccountsRoute
   AuthenticatedCashBalancesRoute: typeof AuthenticatedCashBalancesRoute
   AuthenticatedCashForecastRoute: typeof AuthenticatedCashForecastRoute
@@ -1690,6 +1710,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBankReconciliationRoute: AuthenticatedBankReconciliationRoute,
   AuthenticatedBookingProfitRoute: AuthenticatedBookingProfitRoute,
   AuthenticatedBookingStagesRoute: AuthenticatedBookingStagesRoute,
+  AuthenticatedBudgetsRoute: AuthenticatedBudgetsRoute,
   AuthenticatedCashAccountsRoute: AuthenticatedCashAccountsRoute,
   AuthenticatedCashBalancesRoute: AuthenticatedCashBalancesRoute,
   AuthenticatedCashForecastRoute: AuthenticatedCashForecastRoute,

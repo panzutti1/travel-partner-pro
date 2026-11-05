@@ -57,6 +57,7 @@ import { Route as AuthenticatedKpisRouteImport } from './routes/_authenticated/k
 import { Route as AuthenticatedManifestRouteImport } from './routes/_authenticated/manifest'
 import { Route as AuthenticatedMyCommissionsRouteImport } from './routes/_authenticated/my-commissions'
 import { Route as AuthenticatedNewBookingRouteImport } from './routes/_authenticated/new-booking'
+import { Route as AuthenticatedOtherIncomeRouteImport } from './routes/_authenticated/other-income'
 import { Route as AuthenticatedPartiesRouteImport } from './routes/_authenticated/parties'
 import { Route as AuthenticatedPayablesRouteImport } from './routes/_authenticated/payables'
 import { Route as AuthenticatedPayrollRouteImport } from './routes/_authenticated/payroll'
@@ -349,6 +350,12 @@ const AuthenticatedNewBookingRoute = AuthenticatedNewBookingRouteImport.update({
   path: '/new-booking',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedOtherIncomeRoute =
+  AuthenticatedOtherIncomeRouteImport.update({
+    id: '/other-income',
+    path: '/other-income',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedPartiesRoute = AuthenticatedPartiesRouteImport.update({
   id: '/parties',
   path: '/parties',
@@ -575,6 +582,7 @@ export interface FileRoutesByFullPath {
   '/manifest': typeof AuthenticatedManifestRoute
   '/my-commissions': typeof AuthenticatedMyCommissionsRoute
   '/new-booking': typeof AuthenticatedNewBookingRoute
+  '/other-income': typeof AuthenticatedOtherIncomeRoute
   '/parties': typeof AuthenticatedPartiesRoute
   '/payables': typeof AuthenticatedPayablesRoute
   '/payroll': typeof AuthenticatedPayrollRoute
@@ -656,6 +664,7 @@ export interface FileRoutesByTo {
   '/manifest': typeof AuthenticatedManifestRoute
   '/my-commissions': typeof AuthenticatedMyCommissionsRoute
   '/new-booking': typeof AuthenticatedNewBookingRoute
+  '/other-income': typeof AuthenticatedOtherIncomeRoute
   '/parties': typeof AuthenticatedPartiesRoute
   '/payables': typeof AuthenticatedPayablesRoute
   '/payroll': typeof AuthenticatedPayrollRoute
@@ -740,6 +749,7 @@ export interface FileRoutesById {
   '/_authenticated/manifest': typeof AuthenticatedManifestRoute
   '/_authenticated/my-commissions': typeof AuthenticatedMyCommissionsRoute
   '/_authenticated/new-booking': typeof AuthenticatedNewBookingRoute
+  '/_authenticated/other-income': typeof AuthenticatedOtherIncomeRoute
   '/_authenticated/parties': typeof AuthenticatedPartiesRoute
   '/_authenticated/payables': typeof AuthenticatedPayablesRoute
   '/_authenticated/payroll': typeof AuthenticatedPayrollRoute
@@ -823,6 +833,7 @@ export interface FileRouteTypes {
     | '/manifest'
     | '/my-commissions'
     | '/new-booking'
+    | '/other-income'
     | '/parties'
     | '/payables'
     | '/payroll'
@@ -904,6 +915,7 @@ export interface FileRouteTypes {
     | '/manifest'
     | '/my-commissions'
     | '/new-booking'
+    | '/other-income'
     | '/parties'
     | '/payables'
     | '/payroll'
@@ -987,6 +999,7 @@ export interface FileRouteTypes {
     | '/_authenticated/manifest'
     | '/_authenticated/my-commissions'
     | '/_authenticated/new-booking'
+    | '/_authenticated/other-income'
     | '/_authenticated/parties'
     | '/_authenticated/payables'
     | '/_authenticated/payroll'
@@ -1370,6 +1383,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedNewBookingRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/other-income': {
+      id: '/_authenticated/other-income'
+      path: '/other-income'
+      fullPath: '/other-income'
+      preLoaderRoute: typeof AuthenticatedOtherIncomeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/parties': {
       id: '/_authenticated/parties'
       path: '/parties'
@@ -1635,6 +1655,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedManifestRoute: typeof AuthenticatedManifestRoute
   AuthenticatedMyCommissionsRoute: typeof AuthenticatedMyCommissionsRoute
   AuthenticatedNewBookingRoute: typeof AuthenticatedNewBookingRoute
+  AuthenticatedOtherIncomeRoute: typeof AuthenticatedOtherIncomeRoute
   AuthenticatedPartiesRoute: typeof AuthenticatedPartiesRoute
   AuthenticatedPayablesRoute: typeof AuthenticatedPayablesRoute
   AuthenticatedPayrollRoute: typeof AuthenticatedPayrollRoute
@@ -1689,6 +1710,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedManifestRoute: AuthenticatedManifestRoute,
   AuthenticatedMyCommissionsRoute: AuthenticatedMyCommissionsRoute,
   AuthenticatedNewBookingRoute: AuthenticatedNewBookingRoute,
+  AuthenticatedOtherIncomeRoute: AuthenticatedOtherIncomeRoute,
   AuthenticatedPartiesRoute: AuthenticatedPartiesRoute,
   AuthenticatedPayablesRoute: AuthenticatedPayablesRoute,
   AuthenticatedPayrollRoute: AuthenticatedPayrollRoute,

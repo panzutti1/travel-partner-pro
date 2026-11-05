@@ -21,6 +21,7 @@ import {
   assetKeys,
   buyAsset,
   disposeAsset,
+  sellAsset,
   overviewQuery,
   registerExpense,
   saveClass,
@@ -906,6 +907,12 @@ function ViewDialog({
             <Item k="التكلفة" v={`${fmt(a.cost)} ج`} />
             <Item k="اتهلك" v={`${fmt(a.accum)} ج`} />
             <Item k="القيمة الدفترية" v={`${fmt(a.book_value)} ج`} />
+            {a.sale_price ? (
+              <Item
+                k="اتباع بـ"
+                v={`${fmt(a.sale_price)} ج${a.sale_ref ? ` · ${a.sale_ref}` : ""}`}
+              />
+            ) : null}
             {a.salvage > 0 && <Item k="قيمة الخردة" v={`${fmt(a.salvage)} ج`} />}
             {a.serial && <Item k="سيريال" v={a.serial} />}
             {(a.custodian || a.location) && (
@@ -981,7 +988,7 @@ function ViewDialog({
                 className="text-bad"
                 onClick={() => onDispose(a)}
               >
-                <Trash2 className="size-4" /> استبعاد (تكهين / ضاع)
+                <Trash2 className="size-4" /> بيع أو استبعاد
               </Button>
             </div>
           )}
@@ -1074,36 +1081,91 @@ function DisposeDialog({
   onClose: () => void;
 }) {
   const qc = useQueryClient();
+  const cash = useQuery(accountSummaryQuery);
+  const boxes = ((cash.data ?? []) as unknown as CashRow[]).filter(
+    (a) => a.is_active && a.currency === "EGP" && !a.code.startsWith("NET-"),
+  );
+  const [key] = useState(newKey);
+  const [mode, setMode] = useState<"sell" | "scrap">("sell");
   const [date, setDate] = useState(today);
   const [reason, setReason] = useState("");
+  const [price, setPrice] = useState("");
+  const [box, setBox] = useState("");
+  const [buyer, setBuyer] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const min =
     asset.last_month && asset.last_month > asset.in_service ? asset.last_month : asset.in_service;
+  const p = Number(price.replace(/,/g, "")) || 0;
+  // this month's depreciation is still to come; the gain/loss here is a guide, the server has the final one
+  const book = asset.book_value - asset.next_amount;
   return (
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={`استبعاد ${asset.name}`}
-      description="لو اتكهن أو اتكسر أو ضاع. الأصل بيتهلك لحد شهر الاستبعاد، وباقي قيمته الدفترية بتتسجل خسارة (6850). مينفعش يترجع."
-      submitLabel="استبعاد"
+      title={mode === "sell" ? `بيع ${asset.name}` : `استبعاد ${asset.name}`}
+      description={
+        mode === "sell"
+          ? "الأصل بيتهلك لحد شهر البيع، والفلوس بتدخل الخزنة أو البنك. الفرق بين السعر والقيمة الدفترية ربح (4920) أو خسارة (6850). مينفعش يترجع."
+          : "لو اتكهن أو اتكسر أو ضاع. الأصل بيتهلك لحد شهر الاستبعاد، وباقي قيمته الدفترية بتتسجل خسارة (6850). مينفعش يترجع."
+      }
+      submitLabel={mode === "sell" ? "تسجيل البيع" : "استبعاد"}
       destructive
       busy={busy}
       onSubmit={async () => {
         setError("");
+        if (mode === "sell" && !box)
+          return setError("اختار الخزنة أو الحساب اللي دخلت عليه الفلوس");
+        if (mode === "sell" && !(p > 0)) return setError("اكتب سعر البيع");
         setBusy(true);
         try {
-          const r = await disposeAsset(asset.id, date, reason);
-          toast.success(`اتشال — خسارة ${fmt(Number(r.book_value))} ج`);
+          if (mode === "sell") {
+            const r = await sellAsset({
+              key,
+              id: asset.id,
+              date,
+              price: p,
+              cash: box,
+              buyer,
+              notes: reason,
+            });
+            const g = Number(r.gain);
+            toast.success(
+              `اتباع — ${g >= 0 ? "ربح" : "خسارة"} ${fmt(Math.abs(g))} ج · سند ${r.document_ref}`,
+            );
+          } else {
+            const r = await disposeAsset(asset.id, date, reason);
+            toast.success(`اتشال — خسارة ${fmt(Number(r.book_value))} ج`);
+          }
           void qc.invalidateQueries();
           onClose();
         } catch (e) {
-          setError(e instanceof Error ? e.message : "تعذر الاستبعاد");
+          setError(e instanceof Error ? e.message : "تعذر التسجيل");
         } finally {
           setBusy(false);
         }
       }}
     >
+      <div className="flex gap-1 rounded-lg bg-muted p-1 text-sm">
+        {(
+          [
+            ["sell", "اتباع بفلوس"],
+            ["scrap", "اتكهن / ضاع"],
+          ] as const
+        ).map(([k, l]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setMode(k)}
+            className={cn(
+              "flex-1 rounded-md px-3 py-1.5",
+              mode === k ? "bg-card font-semibold shadow-sm" : "text-muted-foreground",
+            )}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField
           label="التاريخ"
@@ -1115,19 +1177,62 @@ function DisposeDialog({
           onChange={(e) => setDate(e.target.value)}
           required
         />
-        <TextField
-          label="السبب"
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          maxLength={500}
-          required
-          placeholder="اتكسر ومش بيتصلح"
-        />
+        {mode === "sell" ? (
+          <>
+            <TextField
+              label="سعر البيع (جنيه)"
+              type="number"
+              dir="ltr"
+              min={0}
+              step="0.01"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              required
+            />
+            <SelectField
+              label="الفلوس دخلت على"
+              value={box}
+              onChange={(e) => setBox(e.target.value)}
+              required
+            >
+              <option value="">اختار الخزنة أو الحساب</option>
+              {boxes.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </SelectField>
+            <TextField
+              label="المشتري (اختياري)"
+              value={buyer}
+              onChange={(e) => setBuyer(e.target.value)}
+              maxLength={200}
+            />
+            <TextField
+              label="ملاحظات (اختياري)"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              maxLength={300}
+            />
+          </>
+        ) : (
+          <TextField
+            label="السبب"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            maxLength={500}
+            required
+            placeholder="اتكسر ومش بيتصلح"
+          />
+        )}
       </div>
-      <p className="text-xs text-muted-foreground">
-        البيع بفلوس لسه مش متاح من هنا — لو اتباع، سجّل الاستبعاد وكلم الحسابات يسجلوا الفلوس اللي
-        دخلت.
-      </p>
+      {mode === "sell" && p > 0 && (
+        <p className="rounded-md bg-muted/60 px-3 py-2 text-sm">
+          القيمة الدفترية حوالي <b className="tabular-nums">{fmt(book)}</b> ج بعد إهلاك الشهر ده →{" "}
+          {p >= book ? "ربح" : "خسارة"} حوالي{" "}
+          <b className="tabular-nums">{fmt(Math.abs(p - book))}</b> ج.
+        </p>
+      )}
       <FormError message={error} />
     </FormDialog>
   );

@@ -171,3 +171,30 @@ export async function saveClass(account: string, life: number) {
   const r = await supabase.rpc("fixed_asset_class_save", { _account: account, _life: life });
   if (r.error) fail(r.error, "تعذر الحفظ.");
 }
+
+export async function sellAsset(a: {
+  key: string;
+  id: string;
+  date: string;
+  price: number;
+  cash: string;
+  buyer: string;
+  notes: string;
+}) {
+  const r = await supabase.rpc("fixed_asset_sell", {
+    _key: a.key,
+    _id: a.id,
+    _date: a.date,
+    _price: a.price,
+    _cash: a.cash,
+    _buyer: a.buyer,
+    _notes: a.notes,
+  });
+  if (r.error) fail(r.error, "تعذر تسجيل البيع.");
+  return r.data as unknown as {
+    id: string;
+    document_ref: string;
+    book_value: number;
+    gain: number;
+  };
+}

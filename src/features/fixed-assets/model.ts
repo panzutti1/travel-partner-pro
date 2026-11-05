@@ -31,6 +31,8 @@ export type Asset = {
   status: AssetStatus;
   disposed_on: string | null;
   disposal_reason: string;
+  sale_price?: number | null;
+  sale_ref?: string | null;
 };
 export type AssetClass = { account_id: string; code: string; name: string; life_months: number };
 export type Unregistered = {

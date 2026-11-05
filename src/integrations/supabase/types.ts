@@ -2695,6 +2695,8 @@ export type Database = {
           opening_accum: number
           opening_as_of: string | null
           opening_entry_id: string | null
+          sale_document_id: string | null
+          sale_price: number | null
           salvage: number
           serial: string
           source: string
@@ -2721,6 +2723,8 @@ export type Database = {
           opening_accum?: number
           opening_as_of?: string | null
           opening_entry_id?: string | null
+          sale_document_id?: string | null
+          sale_price?: number | null
           salvage?: number
           serial?: string
           source: string
@@ -2747,6 +2751,8 @@ export type Database = {
           opening_accum?: number
           opening_as_of?: string | null
           opening_entry_id?: string | null
+          sale_document_id?: string | null
+          sale_price?: number | null
           salvage?: number
           serial?: string
           source?: string
@@ -2787,6 +2793,13 @@ export type Database = {
             columns: ["opening_entry_id"]
             isOneToOne: false
             referencedRelation: "ledger_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fixed_assets_sale_document_id_fkey"
+            columns: ["sale_document_id"]
+            isOneToOne: false
+            referencedRelation: "fin_documents"
             referencedColumns: ["id"]
           },
         ]
@@ -8491,6 +8504,18 @@ export type Database = {
         Returns: Json
       }
       fixed_asset_schedule: { Args: { _id: string }; Returns: Json }
+      fixed_asset_sell: {
+        Args: {
+          _buyer?: string
+          _cash: string
+          _date: string
+          _id: string
+          _key: string
+          _notes?: string
+          _price: number
+        }
+        Returns: Json
+      }
       fixed_asset_update: {
         Args: {
           _custodian?: string
@@ -8896,6 +8921,24 @@ export type Database = {
       md_like_escape: { Args: { _value: string }; Returns: string }
       md_name_key: { Args: { _value: string }; Returns: string }
       my_commissions: { Args: never; Returns: Json }
+      other_income_list: {
+        Args: { _from?: string; _to?: string }
+        Returns: Json
+      }
+      other_income_record: {
+        Args: {
+          _account: string
+          _amount: number
+          _cash: string
+          _cost_center: string
+          _date: string
+          _key: string
+          _notes?: string
+          _payer?: string
+          _receipt_path?: string
+        }
+        Returns: Json
+      }
       party_netting: {
         Args: {
           _amount: number

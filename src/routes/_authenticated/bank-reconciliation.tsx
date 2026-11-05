@@ -45,6 +45,7 @@ const KIND: Record<string, string> = {
   account_transfer: "تحويل بين حسابات",
   opening_balance: "رصيد افتتاحي",
   expense: "مصروف",
+  other_income: "إيراد آخر",
   reversal: "عكس",
 };
 

@@ -11,6 +11,7 @@ export const DOC_KINDS = {
   opening_balance: "رصيد افتتاحي",
   reversal: "قيد عكسي",
   expense: "مصروف (طلب تحويل)",
+  other_income: "إيراد آخر",
 } as const;
 export type DocKind = keyof typeof DOC_KINDS;
 

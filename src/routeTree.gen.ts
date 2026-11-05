@@ -47,6 +47,7 @@ import { Route as AuthenticatedCompanyExpensesRouteImport } from './routes/_auth
 import { Route as AuthenticatedCustomerAccountsRouteImport } from './routes/_authenticated/customer-accounts'
 import { Route as AuthenticatedExchangeRatesRouteImport } from './routes/_authenticated/exchange-rates'
 import { Route as AuthenticatedFinanceDeskRouteImport } from './routes/_authenticated/finance-desk'
+import { Route as AuthenticatedFixedAssetsRouteImport } from './routes/_authenticated/fixed-assets'
 import { Route as AuthenticatedHotelRouteImport } from './routes/_authenticated/hotel'
 import { Route as AuthenticatedHotelBookingsRouteImport } from './routes/_authenticated/hotel-bookings'
 import { Route as AuthenticatedHotelSearchRouteImport } from './routes/_authenticated/hotel-search'
@@ -290,6 +291,12 @@ const AuthenticatedFinanceDeskRoute =
   AuthenticatedFinanceDeskRouteImport.update({
     id: '/finance-desk',
     path: '/finance-desk',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedFixedAssetsRoute =
+  AuthenticatedFixedAssetsRouteImport.update({
+    id: '/fixed-assets',
+    path: '/fixed-assets',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedHotelRoute = AuthenticatedHotelRouteImport.update({
@@ -552,6 +559,7 @@ export interface FileRoutesByFullPath {
   '/customer-accounts': typeof AuthenticatedCustomerAccountsRoute
   '/exchange-rates': typeof AuthenticatedExchangeRatesRoute
   '/finance-desk': typeof AuthenticatedFinanceDeskRoute
+  '/fixed-assets': typeof AuthenticatedFixedAssetsRoute
   '/hotel': typeof AuthenticatedHotelRoute
   '/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/hotel-search': typeof AuthenticatedHotelSearchRoute
@@ -631,6 +639,7 @@ export interface FileRoutesByTo {
   '/customer-accounts': typeof AuthenticatedCustomerAccountsRoute
   '/exchange-rates': typeof AuthenticatedExchangeRatesRoute
   '/finance-desk': typeof AuthenticatedFinanceDeskRoute
+  '/fixed-assets': typeof AuthenticatedFixedAssetsRoute
   '/hotel': typeof AuthenticatedHotelRoute
   '/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/hotel-search': typeof AuthenticatedHotelSearchRoute
@@ -713,6 +722,7 @@ export interface FileRoutesById {
   '/_authenticated/customer-accounts': typeof AuthenticatedCustomerAccountsRoute
   '/_authenticated/exchange-rates': typeof AuthenticatedExchangeRatesRoute
   '/_authenticated/finance-desk': typeof AuthenticatedFinanceDeskRoute
+  '/_authenticated/fixed-assets': typeof AuthenticatedFixedAssetsRoute
   '/_authenticated/hotel': typeof AuthenticatedHotelRoute
   '/_authenticated/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/_authenticated/hotel-search': typeof AuthenticatedHotelSearchRoute
@@ -794,6 +804,7 @@ export interface FileRouteTypes {
     | '/customer-accounts'
     | '/exchange-rates'
     | '/finance-desk'
+    | '/fixed-assets'
     | '/hotel'
     | '/hotel-bookings'
     | '/hotel-search'
@@ -873,6 +884,7 @@ export interface FileRouteTypes {
     | '/customer-accounts'
     | '/exchange-rates'
     | '/finance-desk'
+    | '/fixed-assets'
     | '/hotel'
     | '/hotel-bookings'
     | '/hotel-search'
@@ -954,6 +966,7 @@ export interface FileRouteTypes {
     | '/_authenticated/customer-accounts'
     | '/_authenticated/exchange-rates'
     | '/_authenticated/finance-desk'
+    | '/_authenticated/fixed-assets'
     | '/_authenticated/hotel'
     | '/_authenticated/hotel-bookings'
     | '/_authenticated/hotel-search'
@@ -1275,6 +1288,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFinanceDeskRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/fixed-assets': {
+      id: '/_authenticated/fixed-assets'
+      path: '/fixed-assets'
+      fullPath: '/fixed-assets'
+      preLoaderRoute: typeof AuthenticatedFixedAssetsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/hotel': {
       id: '/_authenticated/hotel'
       path: '/hotel'
@@ -1586,6 +1606,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCustomerAccountsRoute: typeof AuthenticatedCustomerAccountsRoute
   AuthenticatedExchangeRatesRoute: typeof AuthenticatedExchangeRatesRoute
   AuthenticatedFinanceDeskRoute: typeof AuthenticatedFinanceDeskRoute
+  AuthenticatedFixedAssetsRoute: typeof AuthenticatedFixedAssetsRoute
   AuthenticatedHotelRoute: typeof AuthenticatedHotelRoute
   AuthenticatedHotelBookingsRoute: typeof AuthenticatedHotelBookingsRoute
   AuthenticatedHotelSearchRoute: typeof AuthenticatedHotelSearchRoute
@@ -1638,6 +1659,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCustomerAccountsRoute: AuthenticatedCustomerAccountsRoute,
   AuthenticatedExchangeRatesRoute: AuthenticatedExchangeRatesRoute,
   AuthenticatedFinanceDeskRoute: AuthenticatedFinanceDeskRoute,
+  AuthenticatedFixedAssetsRoute: AuthenticatedFixedAssetsRoute,
   AuthenticatedHotelRoute: AuthenticatedHotelRoute,
   AuthenticatedHotelBookingsRoute: AuthenticatedHotelBookingsRoute,
   AuthenticatedHotelSearchRoute: AuthenticatedHotelSearchRoute,

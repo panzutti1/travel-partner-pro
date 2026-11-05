@@ -2534,6 +2534,197 @@ export type Database = {
           },
         ]
       }
+      fixed_asset_classes: {
+        Row: {
+          account_id: string
+          life_months: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          account_id: string
+          life_months: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          account_id?: string
+          life_months?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fixed_asset_classes_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: true
+            referencedRelation: "ledger_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fixed_asset_depreciation: {
+        Row: {
+          amount: number
+          asset_id: string
+          created_at: string
+          entry_id: string | null
+          id: string
+          kind: string
+          month: string
+        }
+        Insert: {
+          amount: number
+          asset_id: string
+          created_at?: string
+          entry_id?: string | null
+          id?: string
+          kind?: string
+          month: string
+        }
+        Update: {
+          amount?: number
+          asset_id?: string
+          created_at?: string
+          entry_id?: string | null
+          id?: string
+          kind?: string
+          month?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fixed_asset_depreciation_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "fixed_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fixed_asset_depreciation_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fixed_assets: {
+        Row: {
+          account_id: string
+          code: string
+          cost: number
+          created_at: string
+          created_by: string | null
+          custodian_id: string | null
+          disposal_entry_id: string | null
+          disposal_reason: string
+          disposed_on: string | null
+          document_id: string | null
+          id: string
+          in_service: string
+          life_months: number
+          location: string
+          name: string
+          notes: string
+          opening_accum: number
+          opening_as_of: string | null
+          opening_entry_id: string | null
+          salvage: number
+          serial: string
+          source: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          code?: string
+          cost: number
+          created_at?: string
+          created_by?: string | null
+          custodian_id?: string | null
+          disposal_entry_id?: string | null
+          disposal_reason?: string
+          disposed_on?: string | null
+          document_id?: string | null
+          id?: string
+          in_service: string
+          life_months: number
+          location?: string
+          name: string
+          notes?: string
+          opening_accum?: number
+          opening_as_of?: string | null
+          opening_entry_id?: string | null
+          salvage?: number
+          serial?: string
+          source: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          code?: string
+          cost?: number
+          created_at?: string
+          created_by?: string | null
+          custodian_id?: string | null
+          disposal_entry_id?: string | null
+          disposal_reason?: string
+          disposed_on?: string | null
+          document_id?: string | null
+          id?: string
+          in_service?: string
+          life_months?: number
+          location?: string
+          name?: string
+          notes?: string
+          opening_accum?: number
+          opening_as_of?: string | null
+          opening_entry_id?: string | null
+          salvage?: number
+          serial?: string
+          source?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fixed_assets_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fixed_assets_custodian_id_fkey"
+            columns: ["custodian_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fixed_assets_disposal_entry_id_fkey"
+            columns: ["disposal_entry_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fixed_assets_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: true
+            referencedRelation: "fin_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fixed_assets_opening_entry_id_fkey"
+            columns: ["opening_entry_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fx_rates: {
         Row: {
           currency: string
@@ -8165,6 +8356,88 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      fixed_asset_buy: {
+        Args: {
+          _account: string
+          _amount: number
+          _cash: string
+          _cost_center?: string
+          _custodian?: string
+          _date: string
+          _key: string
+          _life: number
+          _location?: string
+          _name: string
+          _notes?: string
+          _payee?: string
+          _receipt_path?: string
+          _salvage?: number
+          _serial?: string
+        }
+        Returns: Json
+      }
+      fixed_asset_class_save: {
+        Args: { _account: string; _life: number }
+        Returns: undefined
+      }
+      fixed_asset_dispose: {
+        Args: { _date: string; _id: string; _reason: string }
+        Returns: Json
+      }
+      fixed_asset_from_expense: {
+        Args: {
+          _custodian?: string
+          _doc: string
+          _life: number
+          _location?: string
+          _name: string
+          _notes?: string
+          _salvage?: number
+          _serial?: string
+        }
+        Returns: Json
+      }
+      fixed_asset_opening: {
+        Args: {
+          _account: string
+          _accum?: number
+          _cost: number
+          _custodian?: string
+          _in_service: string
+          _key: string
+          _life: number
+          _location?: string
+          _name: string
+          _notes?: string
+          _salvage?: number
+          _serial?: string
+        }
+        Returns: Json
+      }
+      fixed_asset_opening_preview: {
+        Args: {
+          _cost: number
+          _in_service: string
+          _life: number
+          _salvage: number
+        }
+        Returns: Json
+      }
+      fixed_asset_schedule: { Args: { _id: string }; Returns: Json }
+      fixed_asset_update: {
+        Args: {
+          _custodian?: string
+          _id: string
+          _life: number
+          _location?: string
+          _name: string
+          _notes?: string
+          _salvage: number
+          _serial?: string
+        }
+        Returns: undefined
+      }
+      fixed_assets_overview: { Args: never; Returns: Json }
       fx_exchange: {
         Args: {
           _amount: number

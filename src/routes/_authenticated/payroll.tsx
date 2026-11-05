@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { ROLE_LABELS, useAuth } from "@/lib/auth";
+import { useAuth } from "@/lib/auth";
+import { ACCESS_ROLES } from "@/features/access/model";
 import { Button } from "@/components/ui/button";
 import { ErrorBox, Loading, PageHeader, SelectField, TextField } from "@/components/app/ui";
 import { FormDialog } from "@/components/app/FormDialog";
@@ -816,7 +817,7 @@ function StaffPanel({ staff, canEdit }: { staff: StaffRow[]; canEdit: boolean })
                         <span className="text-xs text-muted-foreground">
                           {p.job_title ||
                             p.roles
-                              .map((r) => (ROLE_LABELS as Record<string, string>)[r] ?? r)
+                              .map((r) => (ACCESS_ROLES as Record<string, string>)[r] ?? r)
                               .join("، ")}
                         </span>
                       </span>

@@ -155,7 +155,7 @@ describe("supplier schedule (جدول الدفع للمورد)", () => {
       "الباقي آجل: يوم 10 من الشهر اللي بعد الخدمة",
     );
     expect(scheduleText([{ anchor: "end", days: 2, kind: "rest", value: 0 }])).toBe(
-      "الباقي بعد المغادرة بـيومين",
+      "الباقي بعد المغادرة بيومين",
     );
   });
   it("maps the form's choices to anchors and back", () => {

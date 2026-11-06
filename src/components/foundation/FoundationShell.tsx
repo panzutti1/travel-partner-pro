@@ -29,6 +29,7 @@ import {
   Briefcase,
   WalletCards,
   Plane,
+  UserPlus,
   ArrowLeftRight,
   Siren,
   Gauge,
@@ -218,6 +219,12 @@ const groups: readonly NavGroup[] = [
     icon: Hotel,
     tone: ["bg-sky-500/12 text-sky-700 dark:text-sky-300", "bg-sky-600 text-white"],
     items: [
+      {
+        to: "/add-supplier",
+        label: "إضافة مورد",
+        icon: UserPlus,
+        permissions: ["hotels.manage", "suppliers.create"],
+      },
       {
         to: "/accommodations",
         label: "الفنادق",

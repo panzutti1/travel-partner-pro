@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Briefcase, Pencil, Phone, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -53,6 +53,7 @@ function ServiceSuppliersPage() {
     enabled: canSee,
   });
   const [editing, setEditing] = useState<ServiceSupplier | "new" | null>(null);
+  const navigate = useNavigate();
   if (!canSee) return <NoAccess what="موردي الخدمات" />;
   return (
     <>
@@ -61,8 +62,8 @@ function ServiceSuppliersPage() {
         description="سجّل كل شركة وخدماتها: طيران، حج، عمرة، تأشيرات (بالدول)، نقل (من/إلى). السعر لا يُسجل هنا — فريق الحجوزات يتصل بالشركة ويسجل التكلفة في كل حجز."
         actions={
           canCreate ? (
-            <Button onClick={() => setEditing("new")}>
-              <Plus className="size-4" /> مورد جديد
+            <Button onClick={() => void navigate({ to: "/add-supplier" })}>
+              <Plus className="size-4" /> إضافة مورد
             </Button>
           ) : undefined
         }

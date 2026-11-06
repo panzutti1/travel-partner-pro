@@ -1,6 +1,6 @@
 // Payment terms in plain words, and the limits they put on a booking line (previews only;
 // ops_private.pay_plan_set checks the same on the server).
-import type { PaymentTerms, SupAnchor, SupRule } from "./api";
+import type { HotelPay, PaymentTerms, SupAnchor, SupRule } from "./api";
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const pct = (x: number) => `${Number.isInteger(x) ? x : x.toFixed(2).replace(/\.?0+$/, "")}%`;
@@ -117,24 +117,25 @@ export function ruleFrom(when: SupWhen, n: number): Pick<SupRule, "anchor" | "da
   return { anchor: a[when], days };
 }
 
-const plural = (n: number) => (n === 1 ? "يوم" : n === 2 ? "يومين" : `${n} أيام`);
+/** «بيوم» · «بيومين» · «بـ7 أيام» */
+const by = (n: number) => (n === 1 ? "بيوم" : n === 2 ? "بيومين" : `بـ${n} أيام`);
 
 /** «عند الإرسال» · «قبل الوصول بـ7 أيام» · «آجل: يوم 10 من الشهر اللي بعده» */
 export function whenText(r: Pick<SupRule, "anchor" | "days">): string {
   const n = Math.abs(r.days);
   switch (whenOf(r)) {
     case "sent":
-      return n ? `بعد الإرسال بـ${plural(n)}` : "عند الإرسال";
+      return n ? `بعد الإرسال ${by(n)}` : "عند الإرسال";
     case "confirmed":
-      return n ? `بعد التأكيد بـ${plural(n)}` : "عند التأكيد";
+      return n ? `بعد التأكيد ${by(n)}` : "عند التأكيد";
     case "before":
-      return `قبل الوصول بـ${plural(n)}`;
+      return `قبل الوصول ${by(n)}`;
     case "on":
       return "يوم الوصول";
     case "after":
-      return `بعد الوصول بـ${plural(n)}`;
+      return `بعد الوصول ${by(n)}`;
     case "end":
-      return n ? `بعد المغادرة بـ${plural(n)}` : "يوم المغادرة";
+      return n ? `بعد المغادرة ${by(n)}` : "يوم المغادرة";
     case "month":
       return `آجل: يوم ${r.days} من الشهر اللي بعد الخدمة`;
   }
@@ -177,6 +178,25 @@ export function scheduleProblem(rules: readonly SupRule[]): string | null {
 
 /** Ready-made schedules contracting picks from. */
 export const SUP_PRESETS: { label: string; rules: SupRule[] }[] = [
+  {
+    label: "20% عند التأكيد والباقي قبل الوصول بيوم",
+    rules: [
+      { anchor: "confirmed", days: 0, kind: "pct", value: 20 },
+      { anchor: "start", days: -1, kind: "rest", value: 0 },
+    ],
+  },
+  {
+    label: "كامل قبل الوصول بيوم",
+    rules: [{ anchor: "start", days: -1, kind: "rest", value: 0 }],
+  },
+  {
+    label: "كامل يوم التسكين",
+    rules: [{ anchor: "start", days: 0, kind: "rest", value: 0 }],
+  },
+  {
+    label: "كامل بعد التسكين بيوم",
+    rules: [{ anchor: "start", days: 1, kind: "rest", value: 0 }],
+  },
   { label: "كامل عند التأكيد", rules: [{ anchor: "confirmed", days: 0, kind: "rest", value: 0 }] },
   {
     label: "30% عند الإرسال والباقي قبل الوصول بأسبوع",
@@ -201,3 +221,47 @@ export const SUP_PRESETS: { label: string; rules: SupRule[] }[] = [
     rules: [{ anchor: "month", days: 10, kind: "rest", value: 0 }],
   },
 ];
+
+// ------------------------------------------------------------------ the terms form
+
+export type TermsForm = {
+  pre: string;
+  arrival: boolean;
+  box: string;
+  hotel: HotelPay;
+  max: string;
+  notes: string;
+  sched: SupRule[];
+};
+export const toTermsForm = (t: PaymentTerms | null): TermsForm => ({
+  pre: t ? String(t.min_prepay_pct) : "0",
+  arrival: Boolean(t?.arrival_account_id),
+  box: t?.arrival_account_id ?? "",
+  hotel: t?.hotel_pay ?? "none",
+  max: t && t.hotel_pay === "part" ? String(t.hotel_max_pct) : "",
+  notes: t?.notes ?? "",
+  sched: t?.supplier_schedule ?? [],
+});
+
+/** First problem with the terms form (same checks as the server), or null. */
+export function termsProblem(f: TermsForm, hotelWord = "الفندق"): string | null {
+  const pre = Number(f.pre || 0);
+  if (!(pre >= 0 && pre <= 100)) return "نسبة المقدم من 0 لحد 100";
+  if (f.arrival && !f.box) return "اختار الخزنة اللي هتحصّل عند الوصول";
+  if (f.hotel === "part" && !(Number(f.max) > 0 && Number(f.max) < 100))
+    return `اكتب أقصى نسبة تتدفع في ${hotelWord} (من 1 لحد 99)`;
+  const bad = scheduleProblem(f.sched);
+  return bad ? `جدول الدفع لـ${hotelWord}: ${bad}` : null;
+}
+
+/** The terms form as payment_terms_save takes it (without the hotel / supplier id). */
+export function termsInput(f: TermsForm) {
+  return {
+    min_prepay_pct: Number(f.pre || 0),
+    arrival_account_id: f.arrival ? f.box : null,
+    hotel_pay: f.hotel,
+    hotel_max_pct: f.hotel === "part" ? Number(f.max) : f.hotel === "full" ? 100 : 0,
+    notes: f.notes,
+    supplier_schedule: f.sched,
+  };
+}

@@ -10,7 +10,6 @@ import { CONTRACT_MODES, RECORD_STATUS, label, nameKey } from "@/features/master
 import { RecordStatusBadge } from "@/features/master-data/components";
 import { DestinationOptions } from "@/features/operations/hotel-components";
 import { weekendText } from "@/features/operations/model";
-import { AccommodationDialog } from "@/features/hotels/HotelForms";
 
 export const Route = createFileRoute("/_authenticated/accommodations")({
   head: () => ({
@@ -35,7 +34,6 @@ function Accommodations() {
   const [governorate, setGovernorate] = useState("");
   const [destination, setDestination] = useState("");
   const [status, setStatus] = useState("active");
-  const [adding, setAdding] = useState(false);
   const navigate = useNavigate();
   const open = (id: string) => void navigate({ to: "/hotel", search: { id } });
   const rows = useMemo(
@@ -56,7 +54,9 @@ function Accommodations() {
         description="اضغط على أي فندق لتفتح صفحته: البيانات وأنواع الغرف والأسعار (وسط الأسبوع، الويك إند، الأيام الخاصة) والغرف المتاحة، كلها في مكان واحد."
         actions={
           canManage && (
-            <Button onClick={() => setAdding(true)}>
+            <Button
+              onClick={() => void navigate({ to: "/add-supplier", search: { type: "hotel" } })}
+            >
               <Plus className="size-4" />
               إضافة فندق
             </Button>
@@ -212,9 +212,6 @@ function Accommodations() {
             },
           ]}
         />
-      )}
-      {adding && (
-        <AccommodationDialog row={undefined} onClose={() => setAdding(false)} onSaved={open} />
       )}
     </>
   );

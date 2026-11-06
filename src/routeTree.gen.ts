@@ -30,6 +30,7 @@ import { Route as AppUsersRouteImport } from './routes/_app/users'
 import { Route as AuthenticatedAccommodationsRouteImport } from './routes/_authenticated/accommodations'
 import { Route as AuthenticatedAccountLedgerRouteImport } from './routes/_authenticated/account-ledger'
 import { Route as AuthenticatedAccountsRouteImport } from './routes/_authenticated/accounts'
+import { Route as AuthenticatedAddSupplierRouteImport } from './routes/_authenticated/add-supplier'
 import { Route as AuthenticatedArrivalsRouteImport } from './routes/_authenticated/arrivals'
 import { Route as AuthenticatedAuditRouteImport } from './routes/_authenticated/audit'
 import { Route as AuthenticatedBalanceSheetRouteImport } from './routes/_authenticated/balance-sheet'
@@ -198,6 +199,12 @@ const AuthenticatedAccountsRoute = AuthenticatedAccountsRouteImport.update({
   path: '/accounts',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAddSupplierRoute =
+  AuthenticatedAddSupplierRouteImport.update({
+    id: '/add-supplier',
+    path: '/add-supplier',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedArrivalsRoute = AuthenticatedArrivalsRouteImport.update({
   id: '/arrivals',
   path: '/arrivals',
@@ -561,6 +568,7 @@ export interface FileRoutesByFullPath {
   '/accommodations': typeof AuthenticatedAccommodationsRoute
   '/account-ledger': typeof AuthenticatedAccountLedgerRoute
   '/accounts': typeof AuthenticatedAccountsRoute
+  '/add-supplier': typeof AuthenticatedAddSupplierRoute
   '/arrivals': typeof AuthenticatedArrivalsRoute
   '/audit': typeof AuthenticatedAuditRoute
   '/balance-sheet': typeof AuthenticatedBalanceSheetRoute
@@ -644,6 +652,7 @@ export interface FileRoutesByTo {
   '/accommodations': typeof AuthenticatedAccommodationsRoute
   '/account-ledger': typeof AuthenticatedAccountLedgerRoute
   '/accounts': typeof AuthenticatedAccountsRoute
+  '/add-supplier': typeof AuthenticatedAddSupplierRoute
   '/arrivals': typeof AuthenticatedArrivalsRoute
   '/audit': typeof AuthenticatedAuditRoute
   '/balance-sheet': typeof AuthenticatedBalanceSheetRoute
@@ -730,6 +739,7 @@ export interface FileRoutesById {
   '/_authenticated/accommodations': typeof AuthenticatedAccommodationsRoute
   '/_authenticated/account-ledger': typeof AuthenticatedAccountLedgerRoute
   '/_authenticated/accounts': typeof AuthenticatedAccountsRoute
+  '/_authenticated/add-supplier': typeof AuthenticatedAddSupplierRoute
   '/_authenticated/arrivals': typeof AuthenticatedArrivalsRoute
   '/_authenticated/audit': typeof AuthenticatedAuditRoute
   '/_authenticated/balance-sheet': typeof AuthenticatedBalanceSheetRoute
@@ -815,6 +825,7 @@ export interface FileRouteTypes {
     | '/accommodations'
     | '/account-ledger'
     | '/accounts'
+    | '/add-supplier'
     | '/arrivals'
     | '/audit'
     | '/balance-sheet'
@@ -898,6 +909,7 @@ export interface FileRouteTypes {
     | '/accommodations'
     | '/account-ledger'
     | '/accounts'
+    | '/add-supplier'
     | '/arrivals'
     | '/audit'
     | '/balance-sheet'
@@ -983,6 +995,7 @@ export interface FileRouteTypes {
     | '/_authenticated/accommodations'
     | '/_authenticated/account-ledger'
     | '/_authenticated/accounts'
+    | '/_authenticated/add-supplier'
     | '/_authenticated/arrivals'
     | '/_authenticated/audit'
     | '/_authenticated/balance-sheet'
@@ -1204,6 +1217,13 @@ declare module '@tanstack/react-router' {
       path: '/accounts'
       fullPath: '/accounts'
       preLoaderRoute: typeof AuthenticatedAccountsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/add-supplier': {
+      id: '/_authenticated/add-supplier'
+      path: '/add-supplier'
+      fullPath: '/add-supplier'
+      preLoaderRoute: typeof AuthenticatedAddSupplierRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/arrivals': {
@@ -1647,6 +1667,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccommodationsRoute: typeof AuthenticatedAccommodationsRoute
   AuthenticatedAccountLedgerRoute: typeof AuthenticatedAccountLedgerRoute
   AuthenticatedAccountsRoute: typeof AuthenticatedAccountsRoute
+  AuthenticatedAddSupplierRoute: typeof AuthenticatedAddSupplierRoute
   AuthenticatedArrivalsRoute: typeof AuthenticatedArrivalsRoute
   AuthenticatedAuditRoute: typeof AuthenticatedAuditRoute
   AuthenticatedBalanceSheetRoute: typeof AuthenticatedBalanceSheetRoute
@@ -1703,6 +1724,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccommodationsRoute: AuthenticatedAccommodationsRoute,
   AuthenticatedAccountLedgerRoute: AuthenticatedAccountLedgerRoute,
   AuthenticatedAccountsRoute: AuthenticatedAccountsRoute,
+  AuthenticatedAddSupplierRoute: AuthenticatedAddSupplierRoute,
   AuthenticatedArrivalsRoute: AuthenticatedArrivalsRoute,
   AuthenticatedAuditRoute: AuthenticatedAuditRoute,
   AuthenticatedBalanceSheetRoute: AuthenticatedBalanceSheetRoute,

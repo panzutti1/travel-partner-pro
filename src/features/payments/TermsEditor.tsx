@@ -19,9 +19,13 @@ import { Input } from "@/components/ui/input";
 import { ErrorBox, Loading } from "@/components/app/ui";
 import { FormError } from "@/features/master-data/components";
 import { NativeSelect } from "@/components/app/ui";
-import { saveTerms, termsQuery, type HotelPay, type PaymentTerms, type SupRule } from "./api";
+import { saveTerms, termsQuery, type Cashbox, type PaymentTerms, type SupRule } from "./api";
 import {
   SUP_PRESETS,
+  termsInput,
+  termsProblem,
+  toTermsForm,
+  type TermsForm,
   SUP_WHEN,
   ruleFrom,
   scheduleProblem,
@@ -30,25 +34,6 @@ import {
   whenOf,
   type SupWhen,
 } from "./model";
-
-type Form = {
-  pre: string;
-  arrival: boolean;
-  box: string;
-  hotel: HotelPay;
-  max: string;
-  notes: string;
-  sched: SupRule[];
-};
-const toForm = (t: PaymentTerms | null): Form => ({
-  pre: t ? String(t.min_prepay_pct) : "0",
-  arrival: Boolean(t?.arrival_account_id),
-  box: t?.arrival_account_id ?? "",
-  hotel: t?.hotel_pay ?? "none",
-  max: t && t.hotel_pay === "part" ? String(t.hotel_max_pct) : "",
-  notes: t?.notes ?? "",
-  sched: t?.supplier_schedule ?? [],
-});
 
 function Choice({
   on,
@@ -96,31 +81,21 @@ export function TermsEditor({
     : null;
   // a hotel without its own terms may inherit its supplier's
   const inherited = Boolean(own && accommodationId && own.accommodation_id !== accommodationId);
-  const [f, setF] = useState<Form>(toForm(null));
+  const [f, setF] = useState<TermsForm>(toTermsForm(null));
   const [error, setError] = useState("");
   useEffect(() => {
-    if (q.data) setF(toForm(own));
+    if (q.data) setF(toTermsForm(own));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q.data]);
-  const set = (p: Partial<Form>) => setF((x) => ({ ...x, ...p }));
+  const set = (p: Partial<TermsForm>) => setF((x) => ({ ...x, ...p }));
 
   const save = useMutation({
     mutationFn: async () => {
-      const pre = Number(f.pre || 0);
-      if (!(pre >= 0 && pre <= 100)) throw new Error("نسبة المقدم من 0 لحد 100");
-      if (f.arrival && !f.box) throw new Error("اختار الخزنة اللي هتحصّل عند الوصول");
-      if (f.hotel === "part" && !(Number(f.max) > 0 && Number(f.max) < 100))
-        throw new Error(`اكتب أقصى نسبة تتدفع في ${hotelWord} (من 1 لحد 99)`);
-      const bad = scheduleProblem(f.sched);
-      if (bad) throw new Error(`جدول الدفع لـ${hotelWord}: ${bad}`);
+      const bad = termsProblem(f, hotelWord);
+      if (bad) throw new Error(bad);
       return saveTerms({
         ...(accommodationId ? { accommodation_id: accommodationId } : { party_id: partyId! }),
-        min_prepay_pct: pre,
-        arrival_account_id: f.arrival ? f.box : null,
-        hotel_pay: f.hotel,
-        hotel_max_pct: f.hotel === "part" ? Number(f.max) : f.hotel === "full" ? 100 : 0,
-        notes: f.notes,
-        supplier_schedule: f.sched,
+        ...termsInput(f),
       });
     },
     onSuccess: () => {
@@ -160,6 +135,54 @@ export function TermsEditor({
           الشروط دي جاية من المورد بتاع {hotelWord}؛ لو حفظت هنا هتبقى خاصة بـ{hotelWord} ده.
         </p>
       )}
+      <TermsFields f={f} set={set} boxes={boxes} hotelWord={hotelWord} />
+
+      <FormError message={error} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs text-muted-foreground">
+          {termsText(own) ? `الحالي: ${termsText(own)}` : "لسه مفيش شروط دفع."}
+        </span>
+        <Button type="submit" disabled={save.isPending}>
+          <Check className="size-4" /> حفظ شروط التعامل
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** The terms fields alone (no loading / saving): used by «شروط التعامل» and «إضافة مورد». */
+export function TermsFields(props: {
+  f: TermsForm;
+  set: (p: Partial<TermsForm>) => void;
+  boxes: Cashbox[];
+  hotelWord?: string;
+}) {
+  const { f, set, hotelWord = "الفندق" } = props;
+  return (
+    <>
+      <CustomerTermsFields {...props} />
+      <ScheduleEditor rules={f.sched} onChange={(sched) => set({ sched })} hotelWord={hotelWord} />
+    </>
+  );
+}
+
+/** How the customer pays us: the minimum before sending, collecting on arrival, paying at the hotel. */
+export function CustomerTermsFields({
+  f,
+  set,
+  boxes,
+  hotelWord = "الفندق",
+  hotelPay = true,
+}: {
+  f: TermsForm;
+  set: (p: Partial<TermsForm>) => void;
+  boxes: Cashbox[];
+  hotelWord?: string;
+  /** «الدفع في الفندق نفسه» — only where the guest can pay at the place (a hotel) */
+  hotelPay?: boolean;
+}) {
+  return (
+    <>
       <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
         <span className="flex items-center gap-2 font-medium">
           <Landmark className="size-4 text-primary" /> المقدم لينا قبل الإرسال
@@ -203,51 +226,51 @@ export function TermsEditor({
           ))}
       </div>
 
-      <div className="space-y-2 rounded-lg border p-3">
-        <p className="flex items-center gap-2 font-medium">
-          <Building2 className="size-4 text-primary" /> الدفع في {hotelWord} نفسه
-        </p>
-        <div
-          className="flex flex-wrap items-center gap-1.5"
-          role="radiogroup"
-          aria-label={`الدفع في ${hotelWord}`}
-        >
-          <Choice on={f.hotel === "none"} onClick={() => set({ hotel: "none" })}>
-            مش متاح
-          </Choice>
-          <Choice on={f.hotel === "part"} onClick={() => set({ hotel: "part" })}>
-            جزء
-          </Choice>
-          <Choice on={f.hotel === "full"} onClick={() => set({ hotel: "full" })}>
-            حقه كامل
-          </Choice>
-          {f.hotel === "part" && (
-            <label className="ms-2 flex items-center gap-2 text-sm">
-              لحد
-              <Input
-                aria-label="أقصى نسبة في الفندق"
-                type="number"
-                dir="ltr"
-                min={1}
-                max={99}
-                className="h-9 w-20 tabular-nums"
-                value={f.max}
-                onChange={(e) => set({ max: e.target.value })}
-              />
-              % من قيمة الحجز
-            </label>
+      {hotelPay && (
+        <div className="space-y-2 rounded-lg border p-3">
+          <p className="flex items-center gap-2 font-medium">
+            <Building2 className="size-4 text-primary" /> الدفع في {hotelWord} نفسه
+          </p>
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            role="radiogroup"
+            aria-label={`الدفع في ${hotelWord}`}
+          >
+            <Choice on={f.hotel === "none"} onClick={() => set({ hotel: "none" })}>
+              مش متاح
+            </Choice>
+            <Choice on={f.hotel === "part"} onClick={() => set({ hotel: "part" })}>
+              جزء
+            </Choice>
+            <Choice on={f.hotel === "full"} onClick={() => set({ hotel: "full" })}>
+              حقه كامل
+            </Choice>
+            {f.hotel === "part" && (
+              <label className="ms-2 flex items-center gap-2 text-sm">
+                لحد
+                <Input
+                  aria-label="أقصى نسبة في الفندق"
+                  type="number"
+                  dir="ltr"
+                  min={1}
+                  max={99}
+                  className="h-9 w-20 tabular-nums"
+                  value={f.max}
+                  onChange={(e) => set({ max: e.target.value })}
+                />
+                % من قيمة الحجز
+              </label>
+            )}
+          </div>
+          {f.hotel !== "none" && (
+            <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+              <Banknote className="mt-0.5 size-3.5 shrink-0" /> اللي العميل يدفعه في {hotelWord}{" "}
+              بيتخصم من حق {hotelWord} علينا ومن المطلوب من العميل، ويتسجل لوحده يوم التسكين. مينفعش
+              يزيد عن حق {hotelWord} (التكلفة).
+            </p>
           )}
         </div>
-        {f.hotel !== "none" && (
-          <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
-            <Banknote className="mt-0.5 size-3.5 shrink-0" /> اللي العميل يدفعه في {hotelWord}{" "}
-            بيتخصم من حق {hotelWord} علينا ومن المطلوب من العميل، ويتسجل لوحده يوم التسكين. مينفعش
-            يزيد عن حق {hotelWord} (التكلفة).
-          </p>
-        )}
-      </div>
-
-      <ScheduleEditor rules={f.sched} onChange={(sched) => set({ sched })} hotelWord={hotelWord} />
+      )}
 
       <label className="block">
         <span className="mb-1 block text-xs text-muted-foreground">ملاحظات للحجوزات</span>
@@ -259,17 +282,7 @@ export function TermsEditor({
           onChange={(e) => set({ notes: e.target.value })}
         />
       </label>
-
-      <FormError message={error} />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs text-muted-foreground">
-          {termsText(own) ? `الحالي: ${termsText(own)}` : "لسه مفيش شروط دفع."}
-        </span>
-        <Button type="submit" disabled={save.isPending}>
-          <Check className="size-4" /> حفظ شروط التعامل
-        </Button>
-      </div>
-    </form>
+    </>
   );
 }
 
@@ -280,7 +293,7 @@ const daysLabel: Record<string, string> = {
 };
 
 /** «إمتى بندفع للفندق / المورد»: instalments, each a % / an amount / «الباقي» with its date. */
-function ScheduleEditor({
+export function ScheduleEditor({
   rules,
   onChange,
   hotelWord,

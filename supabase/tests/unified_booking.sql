@@ -1,4 +1,4 @@
--- Unified booking («حجز جديد»): passengers as customers, hotel + offers + external hotel in one call,
+-- Unified booking («حجز جديد»): travellers are not new customers (phone optional), hotel + offers + external hotel in one call,
 -- idempotency, individuals unique by phone, offers catalog permissions. ROLLBACK-ONLY.
 -- Sell (BB/EGP): DBL 1000/night; child 1: 0–11.99 350. Cost: DBL 700/night; child 200.
 BEGIN;
@@ -45,6 +45,9 @@ SELECT pg_temp.ok('01 two individuals may share a name',
 SELECT pg_temp.ok('02 two companies may not share a name',
   pg_temp.err($$INSERT INTO public.parties(code,name,category_id,is_customer) SELECT '', 'UB Air Agency', id, true FROM public.party_categories WHERE code_prefix='CRP'$$) IS NOT NULL);
 
+INSERT INTO public.parties(code,name,category_id,is_customer) SELECT '', 'UB شركة النيل', id, true FROM public.party_categories WHERE code_prefix='CRP';
+SELECT set_config('t.co',(SELECT id::text FROM public.parties WHERE name='UB شركة النيل'),true);
+
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', 'f1111111-1111-4111-8111-111111111111', true);
 SELECT pg_temp.ok('03 sales cannot edit the offers catalog',
@@ -80,7 +83,7 @@ BEGIN
 
   e := pg_temp.err(format('SELECT public.unified_booking_create(%L::jsonb)',
          jsonb_set(jsonb_set(p, '{idem_key}', to_jsonb(gen_random_uuid())), '{passengers,1,phone}', '"12"')));
-  PERFORM pg_temp.ok('06 every passenger needs a phone', e LIKE '%رقم تليفون صحيح للمسافر%', e);
+  PERFORM pg_temp.ok('06 a traveller phone, when typed, must look like a phone', e LIKE '%رقم تليفون المسافر%مش مظبوط%', e);
 
   e := pg_temp.err(format('SELECT public.unified_booking_create(%L::jsonb)',
          jsonb_set(jsonb_set(p, '{idem_key}', to_jsonb(gen_random_uuid())), '{lines,0,rooms,0}',
@@ -118,11 +121,12 @@ BEGIN
     (SELECT x->>'service_kind' = 'hotel' AND x->'details'->>'hotel_name' = 'Hilton Jeddah' AND (x->'details'->>'external')::boolean
        FROM pg_temp.q(format('SELECT service_kind, details FROM public.reservation_extras WHERE reservation_id = %L', ex)) x));
 
-  PERFORM pg_temp.ok('13 passengers are customers with phones; same phone + same name is one person',
-    (SELECT x->>'n' = '3' FROM pg_temp.q(format('SELECT count(DISTINCT party_id) n FROM public.reservation_guests WHERE reservation_id = %L', hb)) x)
+  PERFORM pg_temp.ok('13 travellers are not new customers: the one named like the customer is the customer, the rest unlinked',
+    (SELECT x->>'n' = '1' FROM pg_temp.q(format('SELECT count(DISTINCT party_id) n FROM public.reservation_guests WHERE reservation_id = %L', hb)) x)
     AND (SELECT x->>'n' = '9' FROM pg_temp.q(format('SELECT count(*) n FROM public.reservation_guests WHERE reservation_id IN (%L, %L, %L)', hb, fl, ex)) x)
     AND (SELECT x->>'same' = 'true' FROM pg_temp.q(format(
-          'SELECT party_id = %L::uuid AS same FROM public.reservation_guests WHERE reservation_id = %L AND full_name = %L', res->>'customer_id', hb, 'UB سارة حسن')) x));
+          'SELECT party_id = %L::uuid AS same FROM public.reservation_guests WHERE reservation_id = %L AND full_name = %L', res->>'customer_id', hb, 'UB سارة حسن')) x)
+    AND (SELECT x->>'n' = '0' FROM pg_temp.q($q$SELECT count(*) n FROM public.parties WHERE name IN ('UB كريم حسن', 'UB ليلى')$q$) x));
 
   res := public.unified_booking_create(p);
   PERFORM pg_temp.ok('14 the same key again returns the same bookings and creates nothing',
@@ -144,6 +148,22 @@ BEGIN
        'seat_names', '["UB سارة حسن", "أحمد سمير", "سلمى"]'::jsonb, 'passengers', '[0]'::jsonb))));
   PERFORM pg_temp.ok('17 transport seats carry their own names and count (not only the passengers)',
     (SELECT x->>'persons' = '3' AND x->'guest_names' = '["UB سارة حسن", "أحمد سمير", "سلمى"]'::jsonb
+       FROM pg_temp.q(format('SELECT persons, guest_names FROM public.reservation_extras WHERE reservation_id = %L', res->'bookings'->0->>'id')) x));
+
+  -- a company customer, a traveller with another name and no phone, seats without names
+  res := public.unified_booking_create(jsonb_build_object('idem_key', gen_random_uuid(), 'currency', 'EGP',
+    'customer_id', current_setting('t.co'),
+    'passengers', jsonb_build_array(jsonb_build_object('name', 'UB مسافر الشركة', 'phone', '', 'type', 'adult')),
+    'lines', jsonb_build_array(jsonb_build_object('type', 'service', 'kind', 'transport', 'supplier_id', current_setting('t.air'),
+       'title', 'نقل القاهرة ← دهب · 4 كرسي', 'service_date', t + 3, 'currency', 'EGP', 'cost', 1200, 'sell', 1600,
+       'seat_names', '["", "", "", ""]'::jsonb, 'passengers', '[0]'::jsonb))));
+  PERFORM pg_temp.ok('18 company booking: the traveller is not registered as a customer, no phone needed',
+    (res->>'customer_id') = current_setting('t.co')
+    AND (SELECT x->>'n' = '0' FROM pg_temp.q($q$SELECT count(*) n FROM public.parties WHERE name = 'UB مسافر الشركة'$q$) x)
+    AND (SELECT x->>'pid' IS NULL AND x->>'phone' = '' FROM pg_temp.q(format(
+          'SELECT party_id pid, phone FROM public.reservation_guests WHERE reservation_id = %L', res->'bookings'->0->>'id')) x), res::text);
+  PERFORM pg_temp.ok('19 seats with no names: 4 seats, the traveller''s name on the first',
+    (SELECT x->>'persons' = '4' AND x->'guest_names' = '["UB مسافر الشركة", "", "", ""]'::jsonb
        FROM pg_temp.q(format('SELECT persons, guest_names FROM public.reservation_extras WHERE reservation_id = %L', res->'bookings'->0->>'id')) x));
 END $$;
 

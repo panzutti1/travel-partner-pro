@@ -331,7 +331,7 @@ export function firstProblem(
   for (const [i, p] of pax.entries()) {
     const who = p.name.trim() || `المسافر ${i + 1}`;
     if (p.name.trim().length < 2) return `اكتب اسم المسافر ${i + 1}`;
-    if (!phoneOk(p.phone)) return `اكتب تليفون ${who}`;
+    if (p.phone.trim() && !phoneOk(p.phone)) return `تليفون ${who} مش مظبوط (أو سيبه فاضي)`;
     if (p.type === "child") {
       const a = Number(p.age);
       if (p.age.trim() === "" || !(a >= 0 && a <= 17.99)) return `اكتب سن ${who}`;
@@ -410,8 +410,10 @@ export function firstProblem(
           return fl ? "اكتب سعر بيع التذكرة" : "اكتب سعر بيع الكرسي";
         if (l.seatNames && l.seatNames.length === 0)
           return fl ? "اختار عدد التذاكر" : "اختار عدد الكراسي";
-        if (l.seatNames?.some((n) => n.trim().length < 2))
-          return fl ? "اكتب اسم كل تذكرة زي الباسبور" : "اكتب اسم كل كرسي";
+        // tickets are issued per passport name; transport seats may stay unnamed (one name is enough)
+        if (fl && l.seatNames?.some((n) => n.trim().length < 2))
+          return "اكتب اسم كل تذكرة زي الباسبور";
+        if (!fl && l.seatNames?.some((n) => n.trim().length === 1)) return "اسم الكرسي قصير أوي";
       }
       if (l.source === "manual") {
         if (!l.supplierId) return `اختار الشركة المقدمة لـ${t}`;

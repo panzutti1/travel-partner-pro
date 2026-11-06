@@ -415,7 +415,11 @@ export function TransportBooking({
             </div>
           </Step>
 
-          <Step n={5} title="الكراسي بأسماء مين" done={seats.every((n) => n.trim() !== "")}>
+          <Step
+            n={5}
+            title="الكراسي بأسماء مين (اختياري)"
+            done={seats.some((n) => n.trim() !== "")}
+          >
             <datalist id={`seat-names-${line.key}`}>
               {pax
                 .filter((p) => p.name.trim())

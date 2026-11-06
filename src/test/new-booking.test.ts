@@ -100,7 +100,9 @@ describe("new booking: checks and payload", () => {
     expect(firstProblem(null, [], [])).toMatch(/العميل/);
     const pax = family();
     pax[1]!.phone = "12";
-    expect(firstProblem(customer, pax, [])).toBe("اكتب تليفون كريم حسن");
+    expect(firstProblem(customer, pax, [])).toBe("تليفون كريم حسن مش مظبوط (أو سيبه فاضي)");
+    pax[1]!.phone = "";
+    expect(firstProblem(customer, pax, [])).toMatch(/خدمة/);
     const ok = family();
     expect(firstProblem(customer, ok, [])).toMatch(/خدمة/);
     ok[2]!.age = "";
@@ -225,9 +227,9 @@ describe("new booking: outside transport", () => {
     expect(
       firstProblem(customer, pax, [fill(bus({ details: { ...bus().details, return_date: "" } }))]),
     ).toBe("حدد تاريخ العودة");
-    expect(firstProblem(customer, pax, [fill(bus({ seatNames: ["سارة", ""] }))])).toBe(
-      "اكتب اسم كل كرسي",
-    );
+    // seats may stay unnamed: one name (or none) is enough
+    expect(firstProblem(customer, pax, [fill(bus({ seatNames: ["سارة", "", ""] }))])).toBeNull();
+    expect(firstProblem(customer, pax, [fill(bus({ seatNames: ["", ""] }))])).toBeNull();
     expect(firstProblem(customer, pax, [fill(bus())])).toBeNull();
   });
 });

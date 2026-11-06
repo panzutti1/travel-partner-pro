@@ -84,7 +84,13 @@ export function NewBookingPage() {
   useEffect(() => {
     if (customer?.mode === "existing" || !phoneOk(phoneQ) || !matches.data) return;
     const only = found.length === 1 ? found[0] : undefined;
-    if (only) pickCustomer({ id: only.id, name: only.name, phone: only.phone });
+    if (only)
+      pickCustomer({
+        id: only.id,
+        name: only.name,
+        phone: only.phone,
+        individual: only.is_individual,
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matches.data]);
   const effective: CustomerState | null =
@@ -94,10 +100,11 @@ export function NewBookingPage() {
         ? { mode: "new", name: newName, phone, kind }
         : null;
 
-  const pickCustomer = (c: { id: string; name: string; phone: string }) => {
-    setCustomer({ mode: "existing", ...c });
+  const pickCustomer = (c: { id: string; name: string; phone: string; individual: boolean }) => {
+    setCustomer({ mode: "existing", id: c.id, name: c.name, phone: c.phone });
     setPhone(c.phone);
-    // the customer travels too, unless the first passenger was already typed
+    // a person travels too, unless the first passenger was already typed; a company doesn't
+    if (!c.individual) return;
     setPax((list) => {
       const [first, ...rest] = list;
       if (first && !first.name.trim() && !first.phone.trim())
@@ -244,7 +251,12 @@ export function NewBookingPage() {
               label="ابحث عن العميل"
               onChange={(c) => {
                 if (!c) return;
-                pickCustomer({ id: c.id, name: c.name, phone: "" });
+                pickCustomer({
+                  id: c.id,
+                  name: c.name,
+                  phone: "",
+                  individual: c.code.startsWith("IND"),
+                });
                 setByName(false);
               }}
             />
@@ -289,7 +301,7 @@ export function NewBookingPage() {
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => pickCustomer(c)}
+                      onClick={() => pickCustomer({ ...c, individual: c.is_individual })}
                     >
                       {c.name}
                     </Button>
@@ -379,7 +391,7 @@ export function NewBookingPage() {
                 />
                 <Input
                   aria-label={`تليفون المسافر ${i + 1}`}
-                  placeholder="التليفون"
+                  placeholder="التليفون (اختياري)"
                   dir="ltr"
                   inputMode="tel"
                   maxLength={40}
@@ -429,7 +441,8 @@ export function NewBookingPage() {
             ))}
           </ol>
           <p className="mt-2 text-xs text-muted-foreground">
-            كل مسافر بيتسجل عميل باسمه وتليفونه. Enter في آخر اسم يضيف مسافر.
+            المسافرين مش بيتسجلوا عملاء — العميل هو اللي فوق بس. التليفون اختياري. Enter في آخر اسم
+            يضيف مسافر.
           </p>
         </section>
 

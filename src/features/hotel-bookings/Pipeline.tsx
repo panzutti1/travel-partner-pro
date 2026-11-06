@@ -57,6 +57,7 @@ import {
   type DetailPayment,
 } from "./api";
 import { HotelCover } from "./HotelCatalog";
+import { bookedDetails } from "./booked";
 import { RoomingListPanel } from "./RoomingList";
 import { ChildrenPicker, readyAges, type KidAges } from "./ChildrenPicker";
 import { roomTypesQuery } from "@/features/master-data/api";
@@ -402,6 +403,50 @@ function Block({
       </header>
       <div className="p-4">{children}</div>
     </section>
+  );
+}
+
+/** «المحجوز»: what was booked — shown on top of the booking file in every stage. */
+function BookedBlock({ b }: { b: BookingDetail }) {
+  const x = bookedDetails(b);
+  const service = b.kind === "service";
+  return (
+    <Block
+      title="المحجوز"
+      icon={service ? <Briefcase className="size-4" /> : <HotelIcon className="size-4" />}
+    >
+      <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 xl:grid-cols-3">
+        {x.facts.map((f) => (
+          <div key={f.label} className="min-w-0">
+            <dt className="text-xs text-muted-foreground">{f.label}</dt>
+            <dd className="font-medium break-words" dir={f.ltr ? "ltr" : undefined}>
+              {f.ltr ? <span className="block text-end">{f.value}</span> : f.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {x.rooms.length > 0 && (
+        <ul className="mt-3 space-y-1.5 border-t pt-3 text-sm">
+          {x.rooms.map((r) => (
+            <li key={r.label} className="flex flex-wrap gap-x-2">
+              <b className="font-semibold">{r.label}</b>
+              <span className="text-muted-foreground">
+                {r.names.length ? r.names.join(" · ") : "لسه من غير أسماء"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {service && (
+        <p className="mt-3 border-t pt-3 text-sm">
+          <span className="text-muted-foreground">الأسماء: </span>
+          {x.names.length ? x.names.join(" · ") : "باسم العميل"}
+          {x.names.length > 0 && x.empty > 0 && (
+            <span className="text-muted-foreground"> + {x.empty} من غير اسم</span>
+          )}
+        </p>
+      )}
+    </Block>
   );
 }
 
@@ -751,6 +796,7 @@ function BookingBody({
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="min-w-0 space-y-4">
+            <BookedBlock b={b} />
             {actions}
             {b.customer.mode === "credit" && <CreditPanel b={b} />}
             {money}
@@ -931,6 +977,7 @@ function BookingBody({
         <MoneyLine due={b.due} paid={b.paid} outstanding={b.outstanding} currency={b.currency} />
         {b.customer.mode === "credit" && <CreditPanel b={b} />}
         <DocumentsBar b={b} onOpen={setDoc} />
+        <BookedBlock b={b} />
 
         {b.stage === "awaiting" && editor}
         {actions}

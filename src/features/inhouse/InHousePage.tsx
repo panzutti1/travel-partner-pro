@@ -73,7 +73,7 @@ function Kpi({
 }
 
 /** One card with the grand total: rooms and guests, actual + waiting for the supplier. */
-function TotalCard({ rooms, guests, pendingRooms, pendingGuests }: { rooms: number; guests: number; pendingRooms: number; pendingGuests: number }) {
+function TotalCard({ label, rooms, guests, pendingRooms, pendingGuests }: { label: string; rooms: number; guests: number; pendingRooms: number; pendingGuests: number }) {
   return (
     <div className="vx-card relative overflow-hidden rounded-2xl border border-primary/40 bg-primary/5 p-4">
       <div className="flex items-center gap-3">
@@ -81,7 +81,7 @@ function TotalCard({ rooms, guests, pendingRooms, pendingGuests }: { rooms: numb
           <Users className="size-5" />
         </span>
         <div className="min-w-0">
-          <p className="text-xs text-muted-foreground">المجموع الكلي دلوقتي</p>
+          <p className="text-xs text-muted-foreground">{label}</p>
           <p className="font-display text-2xl font-semibold tabular-nums leading-tight">
             {n(rooms)} <span className="text-sm font-normal text-muted-foreground">غرفة</span> · {n(guests)}{" "}
             <span className="text-sm font-normal text-muted-foreground">ضيف</span>
@@ -120,9 +120,15 @@ export function InHousePage() {
   }, [view, anchor]);
   const calQ = useQuery(overviewQuery(cFrom, cTo, hotel));
 
-  // A booking waiting for the supplier counts in the totals from the moment it gets there.
-  const nowQ = useQuery(overviewQuery(today, today, hotel));
-  const pendNow = nowQ.data?.days[0];
+  // The grand total follows the period and the hotel: every booking that touches the period
+  // (seated, coming, or waiting for the supplier), once each — never counted per day.
+  const totalQ = useQuery(bookingsQuery(from, to, hotel, ""));
+  const tot = useMemo(() => {
+    const live = (totalQ.data ?? []).filter((b) => b.op_status !== "no_show");
+    const pend = live.filter((b) => b.op_status === "pending_supplier");
+    const sum = (xs: typeof live, key: "rooms" | "guests") => xs.reduce((a, b) => a + b[key], 0);
+    return { rooms: sum(live, "rooms"), guests: sum(live, "guests"), pRooms: sum(pend, "rooms"), pGuests: sum(pend, "guests") };
+  }, [totalQ.data]);
   const k = kpiQ.data?.kpi;
   const hotels = kpiQ.data?.hotels ?? calQ.data?.hotels ?? [];
   const step = (dir: 1 | -1) => {
@@ -188,10 +194,11 @@ export function InHousePage() {
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           <TotalCard
-            rooms={k.rooms_now + (pendNow?.pending_rooms ?? 0)}
-            guests={k.guests_now + (pendNow?.pending_guests ?? 0)}
-            pendingRooms={pendNow?.pending_rooms ?? 0}
-            pendingGuests={pendNow?.pending_guests ?? 0}
+            label={from === to ? (from === today ? "المجموع الكلي النهارده" : `المجموع الكلي ${dayLabel(from)}`) : "المجموع الكلي في الفترة"}
+            rooms={tot.rooms}
+            guests={tot.guests}
+            pendingRooms={tot.pRooms}
+            pendingGuests={tot.pGuests}
           />
           <Kpi icon={BedDouble} label="غرف ساكنة فعلًا" value={k.rooms_now} tone="bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" hint="اللي اتسكّن بس" />
           <Kpi icon={Users} label="ضيوف ساكنين فعلًا" value={k.guests_now} tone="bg-teal-500/12 text-teal-700 dark:text-teal-300" hint={`${n(k.departures_today)} مغادرة النهارده`} />
@@ -305,7 +312,6 @@ function Legend() {
     <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
       <span><b className="text-emerald-600">●</b> فعلي (اتسكّن)</span>
       <span><b className="text-sky-600">○</b> متوقع (مؤكد ولسه ما وصلش)</span>
-      <span><b className="text-amber-600">●</b> الرقم الصغير = حجوزات مستنية المورد (محسوبة في الإجمالي)</span>
     </p>
   );
 }
@@ -357,11 +363,6 @@ function CalendarGrid({
             >
               <span className="flex items-center justify-between text-xs">
                 <span className="font-medium tabular-nums">{Number(d.slice(8))}</span>
-                {r && r.pending > 0 && (
-                  <span className="rounded-full bg-amber-500/20 px-1.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300" title="مستني تأكيد المورد">
-                    {n(r.pending)}
-                  </span>
-                )}
               </span>
               {r && (rooms > 0 || guests > 0) ? (
                 <span className={cn("space-y-0.5 text-[11px] leading-tight", expected ? "text-sky-700 dark:text-sky-300" : "text-emerald-700 dark:text-emerald-300")}>

@@ -125,7 +125,6 @@ function BookingsPage() {
         search={search}
         onSearch={setSearch}
         onOpen={(id) => go({ open: id })}
-        onStage={(t) => go({ tab: t, open: undefined })}
       />
     </>
   );

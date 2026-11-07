@@ -9,7 +9,6 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
-  Clock,
   LogIn,
   Users,
 } from "lucide-react";
@@ -69,6 +68,29 @@ function Kpi({
       </div>
       {hint && <p className="mt-2 text-xs text-muted-foreground">{hint}</p>}
       {alert && value > 0 && <span className="absolute end-3 top-3 size-2.5 animate-pulse rounded-full bg-amber-500" aria-hidden />}
+    </div>
+  );
+}
+
+/** One card with the grand total: rooms and guests, actual + waiting for the supplier. */
+function TotalCard({ rooms, guests, pendingRooms, pendingGuests }: { rooms: number; guests: number; pendingRooms: number; pendingGuests: number }) {
+  return (
+    <div className="vx-card relative overflow-hidden rounded-2xl border border-primary/40 bg-primary/5 p-4">
+      <div className="flex items-center gap-3">
+        <span className="grid size-10 place-items-center rounded-xl bg-primary/15 text-primary">
+          <Users className="size-5" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">المجموع الكلي دلوقتي</p>
+          <p className="font-display text-2xl font-semibold tabular-nums leading-tight">
+            {n(rooms)} <span className="text-sm font-normal text-muted-foreground">غرفة</span> · {n(guests)}{" "}
+            <span className="text-sm font-normal text-muted-foreground">ضيف</span>
+          </p>
+        </div>
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        شامل {n(pendingRooms)} غرفة · {n(pendingGuests)} ضيف مستنيين تأكيد المورد
+      </p>
     </div>
   );
 }
@@ -165,10 +187,15 @@ export function InHousePage() {
         <Loading label="جارٍ التحميل" />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          <Kpi icon={BedDouble} label="غرف مشغولة دلوقتي" value={k.rooms_now + (pendNow?.pending_rooms ?? 0)} tone="bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" hint={`${n(k.rooms_now)} ساكنة فعلًا + ${n(pendNow?.pending_rooms ?? 0)} مستنية المورد`} />
-          <Kpi icon={Users} label="ضيوف ساكنين دلوقتي" value={k.guests_now + (pendNow?.pending_guests ?? 0)} tone="bg-teal-500/12 text-teal-700 dark:text-teal-300" hint={`${n(k.guests_now)} فعلًا + ${n(pendNow?.pending_guests ?? 0)} مستنيين المورد · ${n(k.departures_today)} مغادرة النهارده`} />
+          <TotalCard
+            rooms={k.rooms_now + (pendNow?.pending_rooms ?? 0)}
+            guests={k.guests_now + (pendNow?.pending_guests ?? 0)}
+            pendingRooms={pendNow?.pending_rooms ?? 0}
+            pendingGuests={pendNow?.pending_guests ?? 0}
+          />
+          <Kpi icon={BedDouble} label="غرف ساكنة فعلًا" value={k.rooms_now} tone="bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" hint="اللي اتسكّن بس" />
+          <Kpi icon={Users} label="ضيوف ساكنين فعلًا" value={k.guests_now} tone="bg-teal-500/12 text-teal-700 dark:text-teal-300" hint={`${n(k.departures_today)} مغادرة النهارده`} />
           <Kpi icon={LogIn} label="وصول متوقع" value={k.arrivals_expected} tone="bg-sky-500/12 text-sky-700 dark:text-sky-300" hint={`${n(k.arrivals_expected_rooms)} غرفة · ${n(k.arrivals_expected_guests)} ضيف (مؤكد من المورد)`} />
-          <Kpi icon={Clock} label="مستنية تأكيد المورد" value={k.pending} alert tone="bg-amber-500/14 text-amber-700 dark:text-amber-300" hint={`${n(k.pending_rooms)} غرفة · ${n(k.pending_guests)} ضيف — محسوبين في الإجمالي`} />
           <Kpi icon={Building2} label="فنادق فيها ضيوف" value={k.hotels_now} tone="bg-violet-500/12 text-violet-700 dark:text-violet-300" hint={k.no_show > 0 ? `${n(k.no_show)} حجز لم يسكن في الفترة` : undefined} />
         </div>
       )}

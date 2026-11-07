@@ -50,7 +50,13 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
   );
 }
 
-type HotelCfg = { meal: MealPlan; prices: Record<string, string> };
+type HotelCfg = { meal: MealPlan; prices: Record<string, string>; hero?: string };
+
+/** The hotel's pictures: cover first, then the gallery (no duplicates). */
+const picsOf = (p: { cover_path: string | null; photos: { path: string; room_type_id: string | null }[] }) =>
+  [p.cover_path, ...p.photos.filter((x) => !x.room_type_id).map((x) => x.path)]
+    .map((x) => coverUrl(x))
+    .filter((x, k, a): x is string => Boolean(x) && a.indexOf(x) === k);
 
 export function OfferStudio() {
   const company = useCompany();
@@ -79,10 +85,9 @@ export function OfferStudio() {
         const p = profiles[i]?.data;
         if (!p) return [];
         const c = cfg[id];
-        const gallery = p.photos.filter((x) => !x.room_type_id).map((x) => x.path);
-        const pics = [p.cover_path, ...gallery]
-          .map((x) => coverUrl(x))
-          .filter((x, k, a): x is string => Boolean(x) && a.indexOf(x) === k);
+        const all = picsOf(p);
+        // the picture chosen as the offer's hero goes first
+        const pics = c?.hero && all.includes(c.hero) ? [c.hero, ...all.filter((x) => x !== c.hero)] : all;
         return [
           {
             name: p.name,
@@ -281,6 +286,31 @@ export function OfferStudio() {
                           </option>
                         ))}
                       </NativeSelect>
+                      {picsOf(p).length > 1 && (
+                        <div className="space-y-1">
+                          <p className="text-xs text-muted-foreground">صورة الغلاف الكبيرة في العرض</p>
+                          <div className="flex gap-1.5 overflow-x-auto pb-1">
+                            {picsOf(p).map((u, k) => {
+                              const on = (c?.hero ?? picsOf(p)[0]) === u;
+                              return (
+                                <button
+                                  key={u}
+                                  type="button"
+                                  aria-pressed={on}
+                                  aria-label={`صورة ${k + 1}`}
+                                  onClick={() => setCfgOf(id, { hero: u })}
+                                  className={cn(
+                                    "size-14 shrink-0 overflow-hidden rounded-md border-2",
+                                    on ? "border-primary" : "border-transparent opacity-70 hover:opacity-100",
+                                  )}
+                                >
+                                  <img src={u} alt="" className="size-full object-cover" />
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
                       {opts.prices && (
                         <div className="space-y-1.5">
                           {p.rooms.length === 0 && (

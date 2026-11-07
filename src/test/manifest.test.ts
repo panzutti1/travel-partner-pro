@@ -9,6 +9,8 @@ import {
   guestLines,
   statusOf,
   supplierLines,
+  hotelLines,
+  cashOnArrival,
   type ManifestRow,
 } from "@/features/manifest/model";
 
@@ -132,5 +134,15 @@ describe("manifest", () => {
     expect(lines[0]![10]).toBe("3000 EGP");
     expect(lines[1]![10]).toBe("");
     expect(lines.flat().join(" ")).not.toContain("20000");
+  });
+  it("the short hotel sheet: dates, room type, count, receiver, pay at hotel — no prices", () => {
+    const lines = hotelLines(base);
+    expect(lines[0]).toHaveLength(6);
+    expect(lines[0]![5]).toBe("3,000 EGP");
+    expect(lines.flat().join(" ")).not.toContain("20000");
+  });
+  it("cash on arrival is capped by what is still due", () => {
+    expect(cashOnArrival({ ...base, on_arrival: 500, outstanding: 300 })).toBe(300);
+    expect(cashOnArrival({ ...base, on_arrival: 500, outstanding: 0 })).toBe(0);
   });
 });

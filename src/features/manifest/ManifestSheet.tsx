@@ -3,7 +3,7 @@
 // pays at the hotel.
 import { logoUrl, type Company } from "@/features/company/api";
 import { dateAr } from "@/features/operations/model";
-import { SUPPLIER_HEAD, guestLines, detailText, typeLabel, type ProviderGroup } from "./model";
+import { HOTEL_HEAD, hotelLines, typeLabel, type ProviderGroup } from "./model";
 
 const INK = "#18231F";
 
@@ -56,7 +56,7 @@ export function ManifestSheet({
       </div>
 
       {groups.map((g) => {
-        const rows = g.rows.flatMap((r) => guestLines(r).map((x, i) => ({ r, x, first: i === 0 })));
+        const rows = g.rows.flatMap((r) => hotelLines(r).map((x, i) => ({ r, x, i })));
         const total = Object.entries(g.atHotel);
         return (
           <section key={g.key} className="mt-6 break-inside-avoid">
@@ -76,48 +76,27 @@ export function ManifestSheet({
                 {g.rows.length} حجز · {g.rooms} {g.type.startsWith("hotel") ? "غرفة" : "فرد"}
               </div>
             </div>
-            <table className="w-full border-collapse text-[10.5px] leading-snug">
+            <table className="w-full border-collapse text-[12px] leading-snug">
               <thead>
                 <tr style={{ background: brand, color: "#fff" }}>
-                  {SUPPLIER_HEAD.filter((h) => h !== "التليفون").map((h) => (
-                    <th key={h} className="px-1.5 py-1.5 text-start font-semibold">
+                  {HOTEL_HEAD.map((h) => (
+                    <th key={h} className="px-2 py-1.5 text-start font-semibold">
                       {h}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ r, x, first }, i) => (
+                {rows.map(({ r, x }, i) => (
                   <tr key={`${r.reservation_id}-${i}`} className={i % 2 ? "bg-[#F4F6F5]" : ""}>
-                    <td className="whitespace-nowrap px-1.5 py-1 align-top tabular-nums">
-                      {first ? dateAr(r.start) : ""}
+                    <td className="whitespace-nowrap px-2 py-1.5 align-top tabular-nums">{dateAr(x[0] ?? "")}</td>
+                    <td className="whitespace-nowrap px-2 py-1.5 align-top tabular-nums">{dateAr(x[1] ?? "")}</td>
+                    <td className="px-2 py-1.5 align-top">{x[2]}</td>
+                    <td className="px-2 py-1.5 align-top tabular-nums">{x[3]}</td>
+                    <td className="px-2 py-1.5 align-top font-semibold">
+                      <bdi>{x[4] || "—"}</bdi>
                     </td>
-                    <td className="whitespace-nowrap px-1.5 py-1 align-top tabular-nums">
-                      {first ? dateAr(r.end) : ""}
-                    </td>
-                    <td className="whitespace-nowrap px-1.5 py-1 align-top" dir="ltr">
-                      {first ? r.ref : ""}
-                    </td>
-                    <td className="px-1.5 py-1 align-top" dir="ltr">
-                      {first ? r.confirmation_no : ""}
-                    </td>
-                    <td className="px-1.5 py-1 align-top">{x.room}</td>
-                    <td className="px-1.5 py-1 align-top font-semibold">
-                      <bdi>{x.names || "—"}</bdi>
-                      {x.phone && (
-                        <span className="block font-normal text-[#5E6B65]" dir="ltr">
-                          {x.phone}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-1.5 py-1 align-top">{x.kids}</td>
-                    <td className="px-1.5 py-1 align-top">{first ? detailText(r) : ""}</td>
-                    <td className="px-1.5 py-1 align-top">{x.note || (first ? r.notes : "")}</td>
-                    <td className="whitespace-nowrap px-1.5 py-1 align-top font-bold text-[#A8661B] tabular-nums">
-                      {first && r.at_hotel > 0 && !r.at_hotel_recorded
-                        ? `${r.at_hotel.toLocaleString("en-US")} ${r.currency}`
-                        : ""}
-                    </td>
+                    <td className="whitespace-nowrap px-2 py-1.5 align-top font-bold text-[#A8661B] tabular-nums">{x[5]}</td>
                   </tr>
                 ))}
               </tbody>

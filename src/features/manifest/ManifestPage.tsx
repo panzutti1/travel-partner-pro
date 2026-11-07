@@ -32,7 +32,7 @@ import { useCompany } from "@/features/company/api";
 import { checkIn, hbKeys } from "@/features/hotel-bookings/api";
 import { downloadBlob, nodeToPdf, shareOnWhatsApp } from "@/features/documents/pdf";
 import { manifestKeys, manifestQuery, setNoShow } from "./api";
-import { manifestXlsx } from "./excel";
+import { internalXlsx, manifestXlsx } from "./excel";
 import { ManifestSheet } from "./ManifestSheet";
 import {
   STATUS_LABEL,
@@ -97,7 +97,7 @@ export function ManifestPage() {
   const [to, setTo] = useState(addDays(today, 7));
   const [f, setF] = useState<ManifestFilters>(emptyFilters);
   const [act, setAct] = useState<{ kind: "in" | "no" | "undo"; row: ManifestRow } | null>(null);
-  const [busy, setBusy] = useState<"" | "xlsx" | "pdf" | "wa">("");
+  const [busy, setBusy] = useState<"" | "xlsx" | "internal" | "pdf" | "wa">("");
   const [sheet, setSheet] = useState<HTMLDivElement | null>(null);
 
   // stays that began before the period still matter for «موجودين»: load a little earlier
@@ -119,11 +119,13 @@ export function ManifestPage() {
     void qc.invalidateQueries({ queryKey: hbKeys.all });
   };
 
-  async function exportAs(kind: "xlsx" | "pdf" | "wa") {
+  async function exportAs(kind: "xlsx" | "internal" | "pdf" | "wa") {
     setBusy(kind);
     try {
       if (kind === "xlsx") {
         downloadBlob(await manifestXlsx(groups, company, from, to), `${fileBase}.xlsx`);
+      } else if (kind === "internal") {
+        downloadBlob(await internalXlsx(rows, company, from, to, today), `${fileBase.replace("كشف وصول", "كشف داخلي")}.xlsx`);
       } else {
         if (!sheet) throw new Error("الكشف لسه بيتجهز");
         const blob = await nodeToPdf(sheet);
@@ -292,7 +294,22 @@ export function ManifestPage() {
               ) : (
                 <Download className="size-4" />
               )}
-              Excel
+              Excel للفندق
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!rows.length || !!busy}
+              title="كل التفاصيل + اللي بيدفعه العميل في الفندق + كاش الخزنة عند الوصول"
+              onClick={() => void exportAs("internal")}
+            >
+              {busy === "internal" ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <Download className="size-4" />
+              )}
+              Excel داخلي
             </Button>
             <Button
               type="button"

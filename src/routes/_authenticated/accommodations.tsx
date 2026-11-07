@@ -1,7 +1,10 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, Plus } from "lucide-react";
+import { ChevronLeft, LayoutGrid, MapPin, Plus, Table2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
+import { HotelCover } from "@/features/hotel-bookings/HotelCatalog";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { DataTable, ErrorBox, Loading, NativeSelect, PageHeader } from "@/components/app/ui";
@@ -34,6 +37,8 @@ function Accommodations() {
   const [governorate, setGovernorate] = useState("");
   const [destination, setDestination] = useState("");
   const [status, setStatus] = useState("active");
+  const [view, setView] = useState<"cards" | "table">("cards");
+  const [q, setQ] = useState("");
   const navigate = useNavigate();
   const open = (id: string) => void navigate({ to: "/hotel", search: { id } });
   const rows = useMemo(
@@ -47,31 +52,7 @@ function Accommodations() {
       ),
     [list.data, mode, governorate, destination, status],
   );
-  return (
-    <>
-      <PageHeader
-        title="الفنادق"
-        description="اضغط على أي فندق لتفتح صفحته: البيانات وأنواع الغرف والأسعار (وسط الأسبوع، الويك إند، الأيام الخاصة) والغرف المتاحة، كلها في مكان واحد."
-        actions={
-          canManage && (
-            <Button
-              onClick={() => void navigate({ to: "/add-supplier", search: { type: "hotel" } })}
-            >
-              <Plus className="size-4" />
-              إضافة فندق
-            </Button>
-          )
-        }
-      />
-      {list.error ? (
-        <ErrorBox error={list.error} />
-      ) : !list.data ? (
-        <Loading label="جارٍ التحميل" />
-      ) : (
-        <DataTable
-          rows={rows}
-          search={(h) => `${h.code} ${h.name} ${nameKey(h.name)} ${h.destination?.name ?? ""}`}
-          toolbar={
+  const filters = (
             <>
               <NativeSelect
                 aria-label="التعاقد"
@@ -124,6 +105,98 @@ function Accommodations() {
                   </option>
                 ))}
               </NativeSelect>
+            </>
+  );
+  const shown = rows.filter((h) =>
+    `${h.code} ${h.name} ${nameKey(h.name)} ${h.destination?.name ?? ""}`
+      .toLowerCase()
+      .includes(q.trim().toLowerCase()),
+  );
+  return (
+    <>
+      <PageHeader
+        title="الفنادق"
+        description="اضغط على أي فندق لتفتح صفحته: البيانات وأنواع الغرف والأسعار (وسط الأسبوع، الويك إند، الأيام الخاصة) والغرف المتاحة، كلها في مكان واحد."
+        actions={
+          canManage && (
+            <Button
+              onClick={() => void navigate({ to: "/add-supplier", search: { type: "hotel" } })}
+            >
+              <Plus className="size-4" />
+              إضافة فندق
+            </Button>
+          )
+        }
+      />
+      {list.error ? (
+        <ErrorBox error={list.error} />
+      ) : !list.data ? (
+        <Loading label="جارٍ التحميل" />
+      ) : view === "cards" ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="ابحث باسم الفندق أو الكود أو المدينة"
+              aria-label="بحث"
+              className="h-10 w-full sm:w-72"
+            />
+            {filters}
+            <ViewToggle view={view} onView={setView} />
+          </div>
+          {shown.length === 0 ? (
+            <p className="rounded-lg border border-dashed py-10 text-center text-muted-foreground">
+              {list.data.length ? "لا توجد فنادق مطابقة." : "لم تتم إضافة فنادق بعد."}
+            </p>
+          ) : (
+            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {shown.map((h) => (
+                <li key={h.id}>
+                  <Link
+                    to="/hotel"
+                    search={{ id: h.id }}
+                    className="vx-card group block overflow-hidden rounded-2xl border transition-shadow hover:shadow-lg"
+                  >
+                    <HotelCover path={h.cover_path} name={h.name} className="h-44 w-full" />
+                    <div className="space-y-1.5 p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="font-display text-base font-semibold leading-snug">
+                          {h.name}
+                        </h3>
+                        <RecordStatusBadge status={h.status} />
+                      </div>
+                      <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                        <MapPin className="size-3.5" />
+                        {h.destination?.name ?? "—"}
+                        {h.stars ? <span className="ms-auto text-gold">{"★".repeat(h.stars)}</span> : null}
+                      </p>
+                      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                        <span dir="ltr">{h.code}</span>
+                        <span>{label(CONTRACT_MODES, h.contract_mode)}</span>
+                        <span>
+                          {h.room_types
+                            .filter((r) => r.is_active)
+                            .map((r) => r.room_type?.code)
+                            .filter(Boolean)
+                            .join(" · ") || "—"}
+                        </span>
+                      </p>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : (
+        <DataTable
+          rows={rows}
+          search={(h) => `${h.code} ${h.name} ${nameKey(h.name)} ${h.destination?.name ?? ""}`}
+          toolbar={
+            <>
+              {filters}
+              <ViewToggle view={view} onView={setView} />
             </>
           }
           empty={
@@ -214,5 +287,38 @@ function Accommodations() {
         />
       )}
     </>
+  );
+}
+
+function ViewToggle({
+  view,
+  onView,
+}: {
+  view: "cards" | "table";
+  onView: (v: "cards" | "table") => void;
+}) {
+  return (
+    <div className="inline-flex rounded-lg border bg-card p-0.5" role="group" aria-label="طريقة العرض">
+      {(
+        [
+          ["cards", "كروت", LayoutGrid],
+          ["table", "جدول", Table2],
+        ] as const
+      ).map(([k, text, Icon]) => (
+        <button
+          key={k}
+          type="button"
+          aria-pressed={view === k}
+          onClick={() => onView(k)}
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors",
+            view === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <Icon className="size-3.5" />
+          {text}
+        </button>
+      ))}
+    </div>
   );
 }

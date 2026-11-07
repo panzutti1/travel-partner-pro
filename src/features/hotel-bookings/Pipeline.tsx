@@ -58,6 +58,7 @@ import {
   type DetailPayment,
 } from "./api";
 import { HotelCover } from "./HotelCatalog";
+import { OwnerAssign } from "./OwnerAssign";
 import { PLACES, placeOf } from "@/features/home/model";
 import { bookedDetails } from "./booked";
 import { RoomingListPanel } from "./RoomingList";
@@ -917,8 +918,8 @@ function BookingBody({
                   </div>
                 )}
                 <div className="flex justify-between gap-2">
-                  <dt className="text-muted-foreground">أنشأه</dt>
-                  <dd>{b.created_by_name ?? "—"}</dd>
+                  <dt className="text-muted-foreground">المسؤول</dt>
+                  <dd><OwnerAssign b={b} onDone={refresh} /></dd>
                 </div>
               </dl>
               {b.group && b.group.members.length > 1 && <GroupMoney b={b} onSwitch={onSwitch} />}
@@ -992,8 +993,8 @@ function BookingBody({
         )}
         <div className="grid gap-3 text-sm sm:grid-cols-3">
           <p className="flex items-center gap-2">
-            <User className="size-4 text-muted-foreground" /> أنشأه:{" "}
-            <b>{b.created_by_name ?? "—"}</b>
+            <User className="size-4 text-muted-foreground" /> المسؤول:{" "}
+            <OwnerAssign b={b} onDone={refresh} />
           </p>
           <p className="flex items-center gap-2">
             <Phone className="size-4 text-muted-foreground" /> العميل:{" "}

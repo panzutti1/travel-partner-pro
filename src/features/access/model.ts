@@ -1,6 +1,7 @@
 export const ACCESS_ROLES = {
   system_administrator: "مسؤول النظام",
   general_manager: "المدير العام",
+  reservations_manager: "مدير الحجوزات",
   operations: "الحجوزات والعمليات",
   sales: "المبيعات وخدمة العملاء",
   finance: "المحاسبة والمالية",

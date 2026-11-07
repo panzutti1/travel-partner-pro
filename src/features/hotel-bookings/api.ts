@@ -278,6 +278,10 @@ export type BookingDetail = {
   notes: string;
   created_at: string;
   created_by_name: string | null;
+  /** who is responsible for the booking now (the creator until it is handed over) */
+  owner_id?: string | null;
+  creator_name?: string | null;
+  can_assign?: boolean;
   customer: {
     id: string;
     name: string;
@@ -714,4 +718,21 @@ export async function updateServiceBooking(args: {
     _reason: args.reason,
   });
   if (r.error) fail(r.error, "تعذر حفظ التعديل.");
+}
+
+export type Assignee = { id: string; name: string; job_title: string | null };
+export const assigneesQuery = queryOptions({
+  queryKey: ["hb", "assignees"] as const,
+  queryFn: async (): Promise<Assignee[]> => {
+    const r = await supabase.rpc("reservation_assignees");
+    if (r.error) fail(r.error, "تعذر تحميل الموظفين.");
+    return (r.data ?? []) as unknown as Assignee[];
+  },
+  staleTime: 5 * 60_000,
+});
+/** Hand the booking (and the rest of its group) to another employee. */
+export async function assignBooking(reservation: string, to: string, note: string): Promise<number> {
+  const r = await supabase.rpc("reservation_assign", { _reservation: reservation, _to: to, _note: note });
+  if (r.error) fail(r.error, "تعذر نقل الحجز.");
+  return r.data as number;
 }

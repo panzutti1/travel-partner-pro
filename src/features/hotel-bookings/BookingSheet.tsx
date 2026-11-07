@@ -216,7 +216,7 @@ const COLS: { key: SortKey | null; label: string; num?: boolean }[] = [
   { key: "paid", label: "المدفوع", num: true },
   { key: "outstanding", label: "المتبقي", num: true },
   { key: null, label: "الحالة" },
-  { key: "created", label: "أنشأه" },
+  { key: "created", label: "المسؤول" },
 ];
 
 /** «2 × دبل · 3 ليالي» / «4 أفراد» */

@@ -8122,6 +8122,8 @@ export type Database = {
       hr_employees_list: { Args: Record<PropertyKey, never>; Returns: Json }
       hr_employee_save: { Args: { _p: Json; _user: string }; Returns: undefined }
       hr_config: { Args: Record<PropertyKey, never>; Returns: Json }
+      reservation_assign: { Args: { _note?: string; _reservation: string; _to: string }; Returns: number }
+      reservation_assignees: { Args: Record<PropertyKey, never>; Returns: Json }
       hr_tasks_of: { Args: { _user: string }; Returns: Json }
       hr_task_set: { Args: { _done: boolean; _id: string; _note?: string }; Returns: undefined }
       hr_process_begin: { Args: { _kind: string; _user: string }; Returns: number }

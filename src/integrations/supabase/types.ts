@@ -8122,6 +8122,15 @@ export type Database = {
       hr_employees_list: { Args: Record<PropertyKey, never>; Returns: Json }
       hr_employee_save: { Args: { _p: Json; _user: string }; Returns: undefined }
       hr_config: { Args: Record<PropertyKey, never>; Returns: Json }
+      hr_tasks_of: { Args: { _user: string }; Returns: Json }
+      hr_task_set: { Args: { _done: boolean; _id: string; _note?: string }; Returns: undefined }
+      hr_process_begin: { Args: { _kind: string; _user: string }; Returns: number }
+      hr_processes: { Args: Record<PropertyKey, never>; Returns: Json }
+      hr_template_save: { Args: { _p: Json }; Returns: undefined }
+      hr_cycle_save: { Args: { _from: string; _id?: string; _name: string; _status?: string; _to: string }; Returns: string }
+      hr_cycles: { Args: Record<PropertyKey, never>; Returns: Json }
+      hr_reviews_list: { Args: { _cycle: string }; Returns: Json }
+      hr_review_save: { Args: { _comment?: string; _cycle: string; _improve?: string; _scores: Json; _strengths?: string; _submit?: boolean; _user: string }; Returns: undefined }
       hr_config_save: { Args: { _holiday?: Json; _location?: Json; _settings?: Json }; Returns: undefined }
       hotel_booking_check_out: {
         Args: { _note?: string; _reservation: string }

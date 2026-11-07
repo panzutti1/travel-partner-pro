@@ -33,6 +33,7 @@ import {
   saveEmployee,
   sheetQuery,
 } from "./api";
+import { ProcessesTab, ReviewsTab } from "./Lifecycle";
 import { PunchCard } from "./PunchButton";
 import {
   CONTRACT_LABEL,
@@ -50,7 +51,7 @@ import {
   type SheetRow,
 } from "./model";
 
-type Tab = "me" | "team" | "leaves" | "staff" | "pay" | "settings";
+type Tab = "me" | "team" | "leaves" | "staff" | "process" | "reviews" | "pay" | "settings";
 const n = (v: number) => v.toLocaleString("ar-EG");
 const monthStart = (d: string) => `${d.slice(0, 7)}-01`;
 
@@ -67,7 +68,8 @@ export function HrPage() {
   const tabs = [
     ["me", "حضوري وإجازاتي"],
     ...(hasTeam ? ([["team", "حضور الفريق"], ["leaves", "طلبات الإجازات"]] as const) : []),
-    ...(admin ? ([["staff", "ملفات الموظفين"]] as const) : []),
+    ...(admin ? ([["staff", "ملفات الموظفين"], ["process", "الاستقبال وإنهاء الخدمة"]] as const) : []),
+    ["reviews", "تقييم الأداء"],
     ...(admin || allows("payroll.manage") ? ([["pay", "الحضور والمرتبات"]] as const) : []),
     ...(admin ? ([["settings", "الإعدادات"]] as const) : []),
   ] as const;
@@ -91,6 +93,8 @@ export function HrPage() {
       {tab === "team" && hasTeam && <TeamAttendance />}
       {tab === "leaves" && hasTeam && <LeaveApprovals admin={admin} />}
       {tab === "staff" && admin && <Staff list={emps.data ?? []} loading={emps.isLoading} error={emps.error} />}
+      {tab === "process" && admin && <ProcessesTab />}
+      {tab === "reviews" && <ReviewsTab admin={admin} />}
       {tab === "pay" && (admin || allows("payroll.manage")) && <PayrollLink canApply={allows("payroll.manage")} />}
       {tab === "settings" && admin && <Settings />}
     </div>

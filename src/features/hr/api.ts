@@ -2,7 +2,7 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { dbErrorMessage } from "@/features/master-data/model";
-import type { Employee, HrConfig, LeaveKind, LeaveRow, PayrollPreview, SheetRow, TodayState } from "./model";
+import type { Employee, HrConfig, HrTask, LeaveKind, LeaveRow, PayrollPreview, ProcessKind, ProcessRow, ReviewCycle, ReviewRow, SheetRow, TodayState } from "./model";
 
 type DbErr = { code?: string; message?: string } | null;
 function fail(error: DbErr, fallback: string): never {
@@ -18,6 +18,10 @@ export const hrKeys = {
   employees: ["hr", "employees"] as const,
   config: ["hr", "config"] as const,
   payroll: (m: string) => ["hr", "payroll", m] as const,
+  processes: ["hr", "processes"] as const,
+  tasks: (u: string) => ["hr", "tasks", u] as const,
+  cycles: ["hr", "cycles"] as const,
+  reviews: (c: string) => ["hr", "reviews", c] as const,
 };
 const LIVE = { refetchInterval: 60_000, refetchOnWindowFocus: true, placeholderData: keepPreviousData };
 
@@ -146,4 +150,69 @@ export async function applyPayroll(month: string): Promise<number> {
   const r = await supabase.rpc("hr_payroll_apply", { _month: month });
   if (r.error) fail(r.error, "تعذر التحويل للمرتبات.");
   return r.data as number;
+}
+
+/* ── onboarding / offboarding ── */
+export const processesQuery = queryOptions({
+  queryKey: hrKeys.processes,
+  queryFn: async (): Promise<ProcessRow[]> => {
+    const r = await supabase.rpc("hr_processes");
+    if (r.error) fail(r.error, "تعذر تحميل القوائم.");
+    return (r.data ?? []) as unknown as ProcessRow[];
+  },
+  refetchInterval: 60_000,
+});
+export function tasksQuery(user: string) {
+  return queryOptions({
+    queryKey: hrKeys.tasks(user),
+    queryFn: async (): Promise<HrTask[]> => {
+      const r = await supabase.rpc("hr_tasks_of", { _user: user });
+      if (r.error) fail(r.error, "تعذر تحميل المهام.");
+      return (r.data ?? []) as unknown as HrTask[];
+    },
+    refetchInterval: 30_000,
+  });
+}
+export async function setTask(id: string, done: boolean, note?: string) {
+  const r = await supabase.rpc("hr_task_set", { _id: id, _done: done, ...(note !== undefined ? { _note: note } : {}) });
+  if (r.error) fail(r.error, "تعذر الحفظ.");
+}
+export async function beginProcess(user: string, kind: ProcessKind): Promise<number> {
+  const r = await supabase.rpc("hr_process_begin", { _user: user, _kind: kind });
+  if (r.error) fail(r.error, "تعذر بدء القائمة.");
+  return r.data as number;
+}
+export async function saveTemplate(p: Record<string, unknown>) {
+  const r = await supabase.rpc("hr_template_save", { _p: p as never });
+  if (r.error) fail(r.error, "تعذر حفظ البند.");
+}
+
+/* ── performance reviews ── */
+export const cyclesQuery = queryOptions({
+  queryKey: hrKeys.cycles,
+  queryFn: async (): Promise<ReviewCycle[]> => {
+    const r = await supabase.rpc("hr_cycles");
+    if (r.error) fail(r.error, "تعذر تحميل دورات التقييم.");
+    return (r.data ?? []) as unknown as ReviewCycle[];
+  },
+});
+export function reviewsQuery(cycle: string) {
+  return queryOptions({
+    queryKey: hrKeys.reviews(cycle),
+    queryFn: async (): Promise<ReviewRow[]> => {
+      const r = await supabase.rpc("hr_reviews_list", { _cycle: cycle });
+      if (r.error) fail(r.error, "تعذر تحميل التقييمات.");
+      return (r.data ?? []) as unknown as ReviewRow[];
+    },
+    placeholderData: keepPreviousData,
+  });
+}
+export async function saveCycle(a: { id?: string; name: string; from: string; to: string; status?: string }) {
+  const r = await supabase.rpc("hr_cycle_save", { _name: a.name, _from: a.from, _to: a.to, ...(a.id ? { _id: a.id } : {}), ...(a.status ? { _status: a.status } : {}) });
+  if (r.error) fail(r.error, "تعذر حفظ الدورة.");
+  return r.data as string;
+}
+export async function saveReview(a: { cycle: string; user: string; scores: Record<string, number>; comment: string; strengths: string; improve: string; submit: boolean }) {
+  const r = await supabase.rpc("hr_review_save", { _cycle: a.cycle, _user: a.user, _scores: a.scores as never, _comment: a.comment, _strengths: a.strengths, _improve: a.improve, _submit: a.submit });
+  if (r.error) fail(r.error, "تعذر حفظ التقييم.");
 }

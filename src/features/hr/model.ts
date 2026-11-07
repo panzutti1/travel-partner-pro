@@ -139,6 +139,7 @@ export type HrConfig = {
   settings: { work_start: string; work_end: string; grace_min: number; weekend_days: number[]; max_accuracy_m: number; payroll_days: number; absence_days: number; late_mode: "minutes" | "off" };
   locations: { id: string; name: string; lat: number; lng: number; radius_m: number; is_active: boolean }[];
   holidays: { day: string; name: string }[];
+  templates?: { id: string; kind: "onboarding" | "offboarding"; title: string; auto_key: string | null; sort_no: number; is_active: boolean }[];
 };
 
 export const WEEKDAY_NAMES: [number, string][] = [
@@ -200,4 +201,26 @@ export type PayrollPreview = {
     late_amount: number;
     applied: number;
   }[];
+};
+
+/* ── onboarding / offboarding ── */
+export type ProcessKind = "onboarding" | "offboarding";
+export const PROCESS_LABEL: Record<ProcessKind, string> = { onboarding: "استقبال موظف جديد", offboarding: "إنهاء خدمة" };
+export type HrTask = { id: string; kind: ProcessKind; title: string; auto: boolean; auto_key: string | null; done: boolean; done_at: string | null; note: string };
+export type ProcessRow = { user_id: string; name: string; job_title: string | null; kind: ProcessKind; total: number; done: number };
+
+/* ── performance reviews ── */
+export const REVIEW_CRITERIA: [string, string][] = [
+  ["quality", "جودة الشغل"],
+  ["productivity", "الإنتاجية"],
+  ["teamwork", "التعاون مع الفريق"],
+  ["initiative", "المبادرة"],
+  ["communication", "التواصل"],
+  ["discipline", "الالتزام والانضباط"],
+];
+export type ReviewCycle = { id: string; name: string; period_from: string; period_to: string; status: "open" | "closed" };
+export type ReviewRow = {
+  user_id: string; name: string; job_title: string | null; can_edit: boolean;
+  review: { id: string; scores: Record<string, number>; comment: string; strengths: string; improve: string; status: "draft" | "submitted"; overall: number | null; attendance_rate: number | null; kpi_score: number | null; submitted_at: string | null } | null;
+  auto: { attendance_rate: number | null; kpi_score: number | null };
 };

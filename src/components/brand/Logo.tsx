@@ -50,13 +50,18 @@ export function Logo({
         <div
           className={cn(
             "text-[1.15rem] font-semibold tracking-[-0.01em]",
-            tone === "light" ? "text-white" : "text-[#1B2730]",
+            tone === "light" ? "text-white" : "text-foreground",
           )}
         >
           Valley X
         </div>
         {subtitle && (
-          <div className={cn("mt-1 text-[0.72rem]", tone === "light" ? "text-white/60" : "text-[#5B6B73]")}>
+          <div
+            className={cn(
+              "mt-1 text-[0.72rem]",
+              tone === "light" ? "text-white/60" : "text-muted-foreground",
+            )}
+          >
             Travel operations
           </div>
         )}

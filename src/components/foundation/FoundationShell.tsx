@@ -64,10 +64,13 @@ import {
   Archive,
   Lock,
   Target,
+  Plus,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
 import { LangSwitch, useI18n } from "@/lib/i18n";
+import { ThemeSwitch } from "@/lib/theme";
+import { todayCairo } from "@/features/finance/model";
 import { ACCESS_ROLES } from "@/features/access/model";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -617,6 +620,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
           })}
         </div>
       </nav>
+      {allows("hotel_bookings.manage") && <ArrivalsCard onNavigate={() => setOpen(false)} />}
       <div className="border-t p-3">
         <Button
           variant="ghost"
@@ -707,13 +711,15 @@ export function FoundationShell({ children }: { children: ReactNode }) {
   const crumb = "size-4 shrink-0 ltr:rotate-180";
   return (
     <div
-      className={`min-h-screen lg:grid ${mini ? "lg:grid-cols-[4.5rem_1fr]" : "lg:grid-cols-[16.5rem_1fr]"}`}
+      className={`min-h-screen lg:grid ${mini ? "lg:grid-cols-[5.25rem_1fr]" : "lg:grid-cols-[17.75rem_1fr]"}`}
     >
-      <aside className="sticky top-0 hidden h-screen border-e bg-card lg:block print:hidden">
-        {mini ? rail : sidebar}
+      <aside className="sticky top-0 hidden h-screen py-3 ps-3 lg:block print:hidden">
+        <div className="vx-glass h-full overflow-hidden rounded-[1.6rem] shadow-[var(--shadow)]">
+          {mini ? rail : sidebar}
+        </div>
       </aside>
       <div className="min-w-0">
-        <header className="sticky top-0 z-30 print:hidden flex min-h-16 flex-wrap items-center gap-3 border-b bg-background/85 px-4 py-2.5 backdrop-blur lg:px-6">
+        <header className="sticky top-0 z-30 print:hidden flex min-h-16 flex-wrap items-center gap-3 bg-background/55 px-4 py-2.5 backdrop-blur-xl lg:px-6">
           <Button
             variant="ghost"
             size="icon"
@@ -776,6 +782,16 @@ export function FoundationShell({ children }: { children: ReactNode }) {
           </nav>
           <div className="ms-auto flex items-center gap-2">
             <NavSearch groups={visibleGroups} extra={[home, kpis]} />
+            {allows("hotel_bookings.manage") && path !== "/new-booking" && (
+              <Link
+                to="/new-booking"
+                className="hidden h-9 items-center gap-1.5 rounded-full bg-gradient-to-l from-[oklch(0.85_0.12_78)] to-[oklch(0.74_0.14_62)] px-4 text-sm font-semibold text-[oklch(0.25_0.05_60)] shadow-[0_8px_24px_-10px_oklch(0.75_0.14_70)] transition-transform hover:-translate-y-px sm:inline-flex"
+              >
+                <Plus className="size-4" />
+                {t("حجز جديد")}
+              </Link>
+            )}
+            <ThemeSwitch />
             <LangSwitch />
             <span className="hidden text-end text-sm leading-tight md:block">
               <span className="block font-medium">{profile.full_name}</span>
@@ -894,7 +910,7 @@ function NavLink({
       aria-current={active ? "page" : undefined}
       className={
         active
-          ? "relative flex items-center gap-2.5 rounded-lg bg-lime/35 px-2.5 py-1.5 text-[0.86rem] font-semibold text-foreground before:absolute before:-start-[0.72rem] before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-full before:bg-primary"
+          ? "relative flex items-center gap-2.5 rounded-lg bg-primary/15 px-2.5 py-1.5 text-[0.86rem] font-semibold text-foreground before:absolute before:-start-[0.72rem] before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-full before:bg-primary before:shadow-[0_0_10px_var(--primary)]"
           : "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[0.86rem] text-foreground/70 transition-colors hover:bg-muted hover:text-foreground"
       }
     >
@@ -909,12 +925,39 @@ function NavLink({
           className={`rounded-full px-1.5 text-[0.7rem] font-medium tabular-nums ${
             item.stage === "checkin" || item.stage === "refund"
               ? "bg-bad/15 text-bad"
-              : "bg-muted text-muted-foreground"
+              : item.stage === "awaiting"
+                ? "bg-gold/20 text-gold"
+                : "bg-muted text-muted-foreground"
           }`}
         >
           {count}
         </span>
       )}
+    </Link>
+  );
+}
+
+/** «واصلين النهارده»: a picture card at the foot of the menu, opening the arrivals sheet. */
+function ArrivalsCard({ onNavigate }: { onNavigate: () => void }) {
+  const board = useQuery({ ...boardQuery("all", ""), staleTime: 60_000 });
+  const today = todayCairo();
+  const n = groupBoard(board.data ?? []).filter(
+    (g) => g.start === today && tabOf(g.section) !== "cancelled",
+  ).length;
+  return (
+    <Link
+      to="/manifest"
+      onClick={onNavigate}
+      className="group relative mx-3 mb-3 block h-28 overflow-hidden rounded-2xl border bg-cover bg-center"
+      style={{ backgroundImage: "url(/brand/sinai.jpg)" }}
+    >
+      <span className="absolute inset-0 bg-gradient-to-t from-[oklch(0.14_0.03_210/0.92)] via-[oklch(0.14_0.03_210/0.35)] to-transparent transition-opacity group-hover:opacity-90" />
+      <span className="absolute inset-x-3 bottom-2.5 text-white">
+        <span className="block font-display text-lg leading-tight text-[oklch(0.86_0.12_78)]">
+          {n > 0 ? `${n} واصلين النهارده` : "مفيش وصول النهارده"}
+        </span>
+        <span className="text-xs text-white/80">افتح كشف الوصول</span>
+      </span>
     </Link>
   );
 }
@@ -947,7 +990,7 @@ function TopLink({
       to={item.to}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
-      className={`flex items-center gap-3 rounded-xl px-2 py-1.5 text-[0.9rem] font-semibold transition-colors ${active ? "bg-lime/35 text-foreground" : "text-foreground/80 hover:bg-muted"}`}
+      className={`flex items-center gap-3 rounded-xl px-2 py-1.5 text-[0.9rem] font-semibold transition-colors ${active ? "bg-primary/15 text-foreground" : "text-foreground/80 hover:bg-muted"}`}
     >
       <span
         className={`grid size-8 shrink-0 place-items-center rounded-lg ${active ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary"}`}

@@ -445,6 +445,7 @@ function CompanyForm({ initial, canEdit }: { initial: Company; canEdit: boolean 
             dir="ltr"
           >
             <div
+              className="vx-paper"
               style={{ width: 794, transform: `scale(${440 / 794})`, transformOrigin: "top left" }}
             >
               {preview === "invoice" ? (

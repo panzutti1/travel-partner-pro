@@ -91,7 +91,7 @@ function Sheet({
     <article
       dir="rtl"
       lang="ar"
-      className="relative flex flex-col overflow-hidden bg-white text-[#1B2420]"
+      className="vx-paper relative flex flex-col overflow-hidden bg-white text-[#1B2420]"
       style={{ width: 794, minHeight: 1123, fontFamily: FONT, fontSize: 14, lineHeight: 1.55 }}
     >
       {warning && (

@@ -70,7 +70,7 @@ function RequestSheet({
   return (
     <div
       dir="rtl"
-      className="bg-white text-[#1B2420]"
+      className="vx-paper bg-white text-[#1B2420]"
       style={{ width: SHEET_W, minHeight: 1123, fontFamily: "inherit" }}
     >
       <div

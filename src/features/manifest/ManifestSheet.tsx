@@ -22,7 +22,7 @@ export function ManifestSheet({
   const logo = logoUrl(company.logo_path);
   const contact = company.whatsapp || company.phone;
   return (
-    <div dir="rtl" className="bg-white px-10 py-9" style={{ width: 794, color: INK }}>
+    <div dir="rtl" className="vx-paper bg-white px-10 py-9" style={{ width: 794, color: INK }}>
       <div
         className="flex items-center justify-between border-b-[3px] pb-4"
         style={{ borderColor: brand }}

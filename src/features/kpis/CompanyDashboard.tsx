@@ -47,7 +47,7 @@ import {
   type Dept,
 } from "./model";
 
-export function CompanyDashboard({ name }: { name: string }) {
+export function CompanyDashboard({ name, inHome = false }: { name: string; inHome?: boolean }) {
   const { tr } = useI18n();
   const max = monthStart();
   const [month, setMonth] = useState(max);
@@ -62,9 +62,15 @@ export function CompanyDashboard({ name }: { name: string }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[1.75rem] font-semibold leading-tight">
-            {tr(`أهلاً ${first}`, `Welcome back, ${first}`)}
-          </h1>
+          {inHome ? (
+            <h2 className="font-display text-xl font-semibold leading-tight">
+              {tr("أرقام الشركة", "Company figures")}
+            </h2>
+          ) : (
+            <h1 className="text-[1.75rem] font-semibold leading-tight">
+              {tr(`أهلاً ${first}`, `Welcome back, ${first}`)}
+            </h1>
+          )}
           <p className="text-sm text-muted-foreground">
             {tr(
               `أرقام الشركة كلها لشهر ${monthLabel(month)}، بالجنيه المصري.`,
@@ -381,7 +387,7 @@ function Hero({
   return (
     <section
       className={cn(
-        "relative flex flex-col overflow-hidden rounded-[1.6rem] bg-gradient-to-br from-lime via-[oklch(0.86_0.18_128)] to-[oklch(0.74_0.17_140)] p-6 text-lime-foreground shadow-[0_20px_40px_-24px_oklch(0.5_0.15_135)]",
+        "relative flex flex-col overflow-hidden rounded-[1.6rem] bg-gradient-to-br from-[oklch(0.88_0.11_82)] via-[oklch(0.82_0.13_72)] to-[oklch(0.7_0.14_58)] p-6 text-lime-foreground shadow-[0_20px_40px_-24px_oklch(0.6_0.14_65)]",
         className,
       )}
     >

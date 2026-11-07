@@ -505,7 +505,7 @@ export function PersonPanel({
   const Desc = inSheet ? SheetDescription : "p";
   return (
     <div className="space-y-5 p-6">
-      <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-lime to-[oklch(0.8_0.16_135)] p-5 text-lime-foreground">
+      <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[oklch(0.88_0.11_82)] to-[oklch(0.72_0.14_60)] p-5 text-lime-foreground">
         <span
           className="pointer-events-none absolute -end-10 -top-10 size-40 rounded-full bg-white/25"
           aria-hidden

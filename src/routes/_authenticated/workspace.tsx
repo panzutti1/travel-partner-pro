@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { Loading } from "@/components/app/ui";
 import { CompanyDashboard } from "@/features/kpis/CompanyDashboard";
+import { HomeTop } from "@/features/home/HomeTop";
 import {
   Card,
   Leaderboard,
@@ -28,8 +29,13 @@ export const Route = createFileRoute("/_authenticated/workspace")({
 
 function Workspace() {
   const { profile, allows } = useAuth();
-  if (allows("kpis.view_all")) return <CompanyDashboard name={profile?.full_name ?? ""} />;
-  return <MyDashboard />;
+  const name = profile?.full_name ?? "";
+  return (
+    <div className="space-y-8">
+      <HomeTop name={name} />
+      {allows("kpis.view_all") ? <CompanyDashboard name={name} inHome /> : <MyDashboard />}
+    </div>
+  );
 }
 
 function MyDashboard() {
@@ -45,9 +51,9 @@ function MyDashboard() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[1.75rem] font-semibold leading-tight">
-            {tr(`أهلاً ${first}`, `Welcome back, ${first}`)}
-          </h1>
+          <h2 className="font-display text-xl font-semibold leading-tight">
+            {tr(`أداؤك يا ${first}`, `Your performance, ${first}`)}
+          </h2>
           <p className="text-sm text-muted-foreground">
             {tr("أداؤك في", "Your performance in")} {monthLabel(month)}
             {dept.data && ` — ${deptLabel(dept.data)}`}

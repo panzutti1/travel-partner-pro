@@ -222,6 +222,7 @@ export function DocumentDialog({
             style={{ width: SHEET_W * scale, height: height * scale }}
           >
             <div
+              className="vx-paper"
               style={{ width: SHEET_W, transform: `scale(${scale})`, transformOrigin: "top left" }}
             >
               <div ref={setSheet}>

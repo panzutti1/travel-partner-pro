@@ -297,7 +297,11 @@ export function TripVoucherSheet({
   const end = trip.reduce((m, b) => (b.check_out > m ? b.check_out : m), trip[0]!.check_out);
 
   return (
-    <div dir="rtl" className="relative bg-white" style={{ width: W, minHeight: 1123, color: INK }}>
+    <div
+      dir="rtl"
+      className="vx-paper relative bg-white"
+      style={{ width: W, minHeight: 1123, color: INK }}
+    >
       {/* top: company and the stamp */}
       <div className="flex items-center justify-between px-12 pt-10">
         <div className="flex items-center gap-3">

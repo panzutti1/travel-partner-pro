@@ -35,6 +35,7 @@ import { ActionDialog } from "@/features/operations/components";
 import { MEAL_PLANS, dateAr, dateTimeAr, formatMoney } from "@/features/operations/model";
 import { newKey, parseAmount, todayCairo } from "@/features/finance/model";
 import {
+  coverUrl,
   accountsQuery,
   boardQuery,
   cancelBooking,
@@ -57,6 +58,7 @@ import {
   type DetailPayment,
 } from "./api";
 import { HotelCover } from "./HotelCatalog";
+import { PLACES, placeOf } from "@/features/home/model";
 import { bookedDetails } from "./booked";
 import { RoomingListPanel } from "./RoomingList";
 import { ChildrenPicker, readyAges, type KidAges } from "./ChildrenPicker";
@@ -240,23 +242,48 @@ function Stepper({
   const idx =
     stage === "checked_in" && settled ? STEPS.length : STEPS.findIndex((s) => s.key === stage);
   return (
-    <ol className="flex items-center gap-1 text-xs sm:text-sm">
+    <ol
+      className="relative grid min-w-[30rem] text-center text-xs sm:text-sm"
+      style={{ gridTemplateColumns: `repeat(${STEPS.length}, minmax(0, 1fr))` }}
+    >
       {STEPS.map((s, i) => (
-        <li key={s.key} className="flex flex-1 items-center gap-1">
+        <li
+          key={s.key}
+          aria-current={i === idx ? "step" : undefined}
+          className={cn(
+            "relative flex flex-col items-center gap-2",
+            i === idx
+              ? "font-semibold text-foreground"
+              : i < idx
+                ? "text-foreground/80"
+                : "text-muted-foreground",
+          )}
+        >
+          {i < STEPS.length - 1 && (
+            <span
+              aria-hidden
+              className={cn(
+                "absolute top-[1.0625rem] h-[3px] w-full rounded-full ltr:left-1/2 rtl:right-1/2",
+                i < idx
+                  ? "bg-gradient-to-l from-[var(--nile)] to-[var(--nile)]"
+                  : i === idx
+                    ? "bg-gradient-to-l from-[var(--gold)] to-border ltr:bg-gradient-to-r"
+                    : "bg-border",
+              )}
+            />
+          )}
           <span
             className={cn(
-              "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1",
-              i < idx && "text-good",
-              i === idx && "bg-primary text-primary-foreground",
-              i > idx && "text-muted-foreground",
+              "relative z-10 grid size-[2.125rem] place-items-center rounded-full border font-display text-sm tabular-nums transition-shadow",
+              i < idx && "border-[var(--nile)] bg-[var(--nile)] text-primary-foreground",
+              i === idx &&
+                "border-[var(--gold)] bg-[var(--gold)] text-[oklch(0.25_0.05_60)] shadow-[0_0_0_6px_color-mix(in_oklab,var(--gold)_22%,transparent),0_0_22px_color-mix(in_oklab,var(--gold)_55%,transparent)]",
+              i > idx && "border-border bg-card text-muted-foreground",
             )}
           >
-            {i < idx ? <CheckCircle2 className="size-3.5" /> : <Circle className="size-3.5" />}
-            {s.label}
+            {i < idx ? <CheckCircle2 className="size-4" /> : i + 1}
           </span>
-          {i < STEPS.length - 1 && (
-            <span className={cn("h-px flex-1", i < idx ? "bg-good" : "bg-border")} />
-          )}
+          {s.label}
         </li>
       ))}
     </ol>
@@ -379,6 +406,23 @@ export function BookingPage({
   if (d.error) return <ErrorBox error={d.error} />;
   if (!d.data) return <Loading label="جارٍ تحميل الحجز" />;
   return <BookingBody b={d.data} onClose={onBack} page {...(onOpen ? { onSwitch: onOpen } : {})} />;
+}
+
+/** The booking banner: the hotel's cover, or the destination picture for a service. */
+function bannerImage(b: BookingDetail) {
+  if (b.kind !== "service")
+    return (
+      coverUrl(b.hotel.cover_path) ??
+      PLACES[placeOf({ title: b.hotel.name, subtitle: b.hotel.address })].image
+    );
+  const d = b.service?.details ?? {};
+  return PLACES[
+    placeOf({
+      title: `${b.service?.title ?? ""} ${d["to"] ?? ""} ${d["country"] ?? ""} ${d["hotel_name"] ?? ""} ${d["city"] ?? ""}`,
+      subtitle: d["program"] ?? "",
+      service_kind: b.service?.kind ?? null,
+    })
+  ].image;
 }
 
 function Block({
@@ -717,40 +761,30 @@ function BookingBody({
         >
           → رجوع للقايمة
         </button>
-        <section className="rounded-xl border bg-card p-4 shadow-sm">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex min-w-0 items-start gap-3">
-              {service ? (
-                <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                  <Briefcase className="size-5" />
-                </span>
-              ) : (
-                <HotelCover
-                  path={b.hotel.cover_path}
-                  name={b.hotel.name}
-                  className="size-12 shrink-0 rounded-lg"
-                />
-              )}
-              <div className="min-w-0">
-                <h1 className="text-xl font-bold">
-                  <span dir="ltr" className="text-primary">
-                    {b.ref}
-                  </span>{" "}
-                  · <bdi>{b.customer.name}</bdi>
-                </h1>
-                <p className="text-sm text-muted-foreground">{subtitle}</p>
-              </div>
+        <section
+          className="relative isolate flex min-h-52 flex-col justify-end overflow-hidden rounded-[1.6rem] border bg-[oklch(0.2_0.04_210)] bg-cover bg-center text-white shadow-[var(--shadow)] sm:min-h-60"
+          style={{ backgroundImage: `url(${bannerImage(b)})` }}
+        >
+          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[oklch(0.12_0.03_212/0.95)] via-[oklch(0.12_0.03_212/0.45)] to-[oklch(0.12_0.03_212/0.1)]" />
+          <div className="flex flex-wrap items-end justify-between gap-3 p-5 sm:p-6">
+            <div className="min-w-0">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[oklch(0.83_0.12_75/0.22)] px-3 py-0.5 text-sm text-[oklch(0.88_0.11_80)] backdrop-blur">
+                {STAGE_LABEL[b.stage] ?? b.stage} · <span dir="ltr">{b.ref}</span>
+              </span>
+              <h1 className="mt-1.5 text-balance font-display text-[clamp(1.5rem,3vw,2.25rem)] font-bold leading-tight">
+                <bdi>{service ? (b.service?.title ?? b.hotel.name) : b.hotel.name}</bdi>
+              </h1>
+              <p className="mt-0.5 text-sm text-white/80">
+                <bdi>{b.customer.name}</bdi> · {subtitle}
+              </p>
             </div>
-            <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">
-              {STAGE_LABEL[b.stage] ?? b.stage}
-            </span>
           </div>
-          {b.stage !== "cancelled" && (
-            <div className="mt-4 overflow-x-auto">
-              <Stepper stage={b.stage} settled={b.outstanding === 0} kind={b.kind} />
-            </div>
-          )}
         </section>
+        {b.stage !== "cancelled" && (
+          <section className="vx-card overflow-x-auto px-3 py-4 sm:px-5">
+            <Stepper stage={b.stage} settled={b.outstanding === 0} kind={b.kind} />
+          </section>
+        )}
 
         {b.group && b.group.members.length > 1 && (
           <nav

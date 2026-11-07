@@ -49,12 +49,12 @@ export function LineCard({
 }) {
   const Icon = NB_ICON[kind];
   return (
-    <section className="rounded-xl border bg-card shadow-sm" aria-label={title}>
-      <header className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
-        <span className={cn("grid size-8 place-items-center rounded-lg", NB_TONE[kind])}>
-          <Icon className="size-4" />
+    <section className="vx-card overflow-hidden rounded-2xl border bg-card shadow-sm" aria-label={title}>
+      <header className="flex flex-wrap items-center gap-3 border-b bg-muted/30 px-5 py-3">
+        <span className={cn("grid size-10 place-items-center rounded-xl", NB_TONE[kind])}>
+          <Icon className="size-5" />
         </span>
-        <h3 className="font-semibold">{title}</h3>
+        <h3 className="font-display text-base font-semibold">{title}</h3>
         <div className="ms-auto flex items-center gap-2">
           {aside}
           <Button
@@ -69,7 +69,7 @@ export function LineCard({
           </Button>
         </div>
       </header>
-      <div className="space-y-4 p-4">{children}</div>
+      <div className="space-y-4 p-5">{children}</div>
     </section>
   );
 }
@@ -88,7 +88,7 @@ export function Toggle<T extends string>({
 }) {
   return (
     <div
-      className="inline-flex rounded-md border p-0.5 text-xs"
+      className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-xs"
       role="radiogroup"
       aria-label={label}
     >
@@ -100,7 +100,7 @@ export function Toggle<T extends string>({
           aria-checked={value === k}
           onClick={() => onChange(k)}
           className={cn(
-            "rounded px-2.5 py-1 font-medium transition-colors",
+            "rounded-md px-3 py-1.5 font-medium transition-colors",
             value === k
               ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:bg-muted",
@@ -144,7 +144,7 @@ export function PaxChips({
               onChange(keys.length === pax.length ? null : keys);
             }}
             className={cn(
-              "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs transition-colors",
+              "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs transition-colors",
               active
                 ? "border-primary/40 bg-primary/10 text-primary"
                 : "text-muted-foreground line-through",

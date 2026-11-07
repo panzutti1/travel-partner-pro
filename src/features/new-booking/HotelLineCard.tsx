@@ -209,44 +209,42 @@ function HotelSearch({ onPick }: { onPick: (h: CatalogHotel) => void }) {
       {!catalog.data ? (
         <Loading label="جارٍ تحميل الفنادق" />
       ) : (
-        <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 [&>li]:min-w-0">
+        <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 [&>li]:min-w-0">
           {list.map((h) => (
             <li key={h.id} className="relative">
               <button
                 type="button"
                 onClick={() => onPick(h)}
-                className="group flex w-full items-center gap-3 rounded-lg border p-2 pb-7 text-start transition-colors hover:border-primary/50 hover:bg-primary/5"
+                className="group flex w-full flex-col overflow-hidden rounded-xl border bg-card/60 text-start transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
               >
-                <HotelCover
-                  path={h.cover_path}
-                  name={h.name}
-                  className="size-14 shrink-0 rounded-md"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{h.name}</span>
+                <HotelCover path={h.cover_path} name={h.name} className="h-32 w-full" />
+                <span className="flex flex-1 flex-col gap-1 p-3 pb-9">
+                  <span className="flex items-start justify-between gap-2">
+                    <span className="truncate text-sm font-semibold">{h.name}</span>
+                    <Stars n={h.stars} className="shrink-0 [&_svg]:size-3" />
+                  </span>
                   <span className="flex items-center gap-1 text-xs text-muted-foreground">
                     <MapPin className="size-3" />
                     <span className="truncate">{h.destination ?? h.governorate ?? ""}</span>
-                    <Stars n={h.stars} className="ms-1 [&_svg]:size-2.5" />
                   </span>
-                </span>
-                <span className="text-end text-xs">
-                  {h.from_price !== null ? (
-                    <>
-                      <span className="block text-muted-foreground">من</span>
-                      <span className="font-semibold tabular-nums">
-                        {formatMoney(h.from_price, h.from_currency ?? "EGP")}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-muted-foreground">بدون سعر</span>
-                  )}
+                  <span className="mt-1 text-xs">
+                    {h.from_price !== null ? (
+                      <>
+                        <span className="text-muted-foreground">من </span>
+                        <span className="text-sm font-semibold tabular-nums text-primary">
+                          {formatMoney(h.from_price, h.from_currency ?? "EGP")}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-muted-foreground">بدون سعر</span>
+                    )}
+                  </span>
                 </span>
               </button>
               <button
                 type="button"
                 onClick={() => setInfo(h)}
-                className="absolute bottom-1.5 start-[4.75rem] inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                className="absolute bottom-2.5 start-3 inline-flex items-center gap-1 text-xs text-primary hover:underline"
               >
                 <Images className="size-3.5" /> صور وتفاصيل
               </button>

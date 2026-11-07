@@ -56,6 +56,8 @@ import { Route as AuthenticatedHotelSearchRouteImport } from './routes/_authenti
 import { Route as AuthenticatedIncomeStatementRouteImport } from './routes/_authenticated/income-statement'
 import { Route as AuthenticatedJournalRouteImport } from './routes/_authenticated/journal'
 import { Route as AuthenticatedKpisRouteImport } from './routes/_authenticated/kpis'
+import { Route as AuthenticatedInHouseRouteImport } from './routes/_authenticated/in-house'
+import { Route as AuthenticatedNoShowRouteImport } from './routes/_authenticated/no-show'
 import { Route as AuthenticatedManifestRouteImport } from './routes/_authenticated/manifest'
 import { Route as AuthenticatedMyCommissionsRouteImport } from './routes/_authenticated/my-commissions'
 import { Route as AuthenticatedNewBookingRouteImport } from './routes/_authenticated/new-booking'
@@ -347,6 +349,16 @@ const AuthenticatedKpisRoute = AuthenticatedKpisRouteImport.update({
   path: '/kpis',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedInHouseRoute = AuthenticatedInHouseRouteImport.update({
+  id: '/in-house',
+  path: '/in-house',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedNoShowRoute = AuthenticatedNoShowRouteImport.update({
+  id: '/no-show',
+  path: '/no-show',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedManifestRoute = AuthenticatedManifestRouteImport.update({
   id: '/manifest',
   path: '/manifest',
@@ -594,6 +606,8 @@ export interface FileRoutesByFullPath {
   '/income-statement': typeof AuthenticatedIncomeStatementRoute
   '/journal': typeof AuthenticatedJournalRoute
   '/kpis': typeof AuthenticatedKpisRoute
+  '/in-house': typeof AuthenticatedInHouseRoute
+  '/no-show': typeof AuthenticatedNoShowRoute
   '/manifest': typeof AuthenticatedManifestRoute
   '/my-commissions': typeof AuthenticatedMyCommissionsRoute
   '/new-booking': typeof AuthenticatedNewBookingRoute
@@ -678,6 +692,8 @@ export interface FileRoutesByTo {
   '/income-statement': typeof AuthenticatedIncomeStatementRoute
   '/journal': typeof AuthenticatedJournalRoute
   '/kpis': typeof AuthenticatedKpisRoute
+  '/in-house': typeof AuthenticatedInHouseRoute
+  '/no-show': typeof AuthenticatedNoShowRoute
   '/manifest': typeof AuthenticatedManifestRoute
   '/my-commissions': typeof AuthenticatedMyCommissionsRoute
   '/new-booking': typeof AuthenticatedNewBookingRoute
@@ -765,6 +781,8 @@ export interface FileRoutesById {
   '/_authenticated/income-statement': typeof AuthenticatedIncomeStatementRoute
   '/_authenticated/journal': typeof AuthenticatedJournalRoute
   '/_authenticated/kpis': typeof AuthenticatedKpisRoute
+  '/_authenticated/in-house': typeof AuthenticatedInHouseRoute
+  '/_authenticated/no-show': typeof AuthenticatedNoShowRoute
   '/_authenticated/manifest': typeof AuthenticatedManifestRoute
   '/_authenticated/my-commissions': typeof AuthenticatedMyCommissionsRoute
   '/_authenticated/new-booking': typeof AuthenticatedNewBookingRoute
@@ -851,6 +869,8 @@ export interface FileRouteTypes {
     | '/income-statement'
     | '/journal'
     | '/kpis'
+    | '/in-house'
+    | '/no-show'
     | '/manifest'
     | '/my-commissions'
     | '/new-booking'
@@ -935,6 +955,8 @@ export interface FileRouteTypes {
     | '/income-statement'
     | '/journal'
     | '/kpis'
+    | '/in-house'
+    | '/no-show'
     | '/manifest'
     | '/my-commissions'
     | '/new-booking'
@@ -1021,6 +1043,8 @@ export interface FileRouteTypes {
     | '/_authenticated/income-statement'
     | '/_authenticated/journal'
     | '/_authenticated/kpis'
+    | '/_authenticated/in-house'
+    | '/_authenticated/no-show'
     | '/_authenticated/manifest'
     | '/_authenticated/my-commissions'
     | '/_authenticated/new-booking'
@@ -1401,6 +1425,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedKpisRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/in-house': {
+      id: '/_authenticated/in-house'
+      path: '/in-house'
+      fullPath: '/in-house'
+      preLoaderRoute: typeof AuthenticatedInHouseRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/no-show': {
+      id: '/_authenticated/no-show'
+      path: '/no-show'
+      fullPath: '/no-show'
+      preLoaderRoute: typeof AuthenticatedNoShowRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/manifest': {
       id: '/_authenticated/manifest'
       path: '/manifest'
@@ -1693,6 +1731,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedIncomeStatementRoute: typeof AuthenticatedIncomeStatementRoute
   AuthenticatedJournalRoute: typeof AuthenticatedJournalRoute
   AuthenticatedKpisRoute: typeof AuthenticatedKpisRoute
+  AuthenticatedInHouseRoute: typeof AuthenticatedInHouseRoute
+  AuthenticatedNoShowRoute: typeof AuthenticatedNoShowRoute
   AuthenticatedManifestRoute: typeof AuthenticatedManifestRoute
   AuthenticatedMyCommissionsRoute: typeof AuthenticatedMyCommissionsRoute
   AuthenticatedNewBookingRoute: typeof AuthenticatedNewBookingRoute
@@ -1750,6 +1790,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedIncomeStatementRoute: AuthenticatedIncomeStatementRoute,
   AuthenticatedJournalRoute: AuthenticatedJournalRoute,
   AuthenticatedKpisRoute: AuthenticatedKpisRoute,
+  AuthenticatedInHouseRoute: AuthenticatedInHouseRoute,
+  AuthenticatedNoShowRoute: AuthenticatedNoShowRoute,
   AuthenticatedManifestRoute: AuthenticatedManifestRoute,
   AuthenticatedMyCommissionsRoute: AuthenticatedMyCommissionsRoute,
   AuthenticatedNewBookingRoute: AuthenticatedNewBookingRoute,

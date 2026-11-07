@@ -8106,6 +8106,22 @@ export type Database = {
           verified_paid: number
         }[]
       }
+      hotel_booking_check_out: {
+        Args: { _note?: string; _reservation: string }
+        Returns: undefined
+      }
+      inhouse_overview: {
+        Args: { _from?: string; _hotel?: string; _to?: string }
+        Returns: Json
+      }
+      inhouse_bookings: {
+        Args: { _from?: string; _hotel?: string; _status?: string; _to?: string }
+        Returns: Json
+      }
+      inhouse_report: {
+        Args: { _from?: string; _hotel?: string; _to?: string }
+        Returns: Json
+      }
       booking_no_show: {
         Args: { _note?: string; _on?: boolean; _reservation: string }
         Returns: undefined

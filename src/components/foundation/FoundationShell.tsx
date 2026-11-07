@@ -49,6 +49,7 @@ import {
   Undo2,
   CircleCheckBig,
   ClipboardList,
+  UserX,
   NotebookPen,
   BookOpenText,
   ListTree,
@@ -190,6 +191,18 @@ const groups: readonly NavGroup[] = [
         to: "/manifest",
         label: "كشف الوصول",
         icon: ClipboardList,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/in-house",
+        label: "الإقامة الحالية",
+        icon: BedDouble,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/no-show",
+        label: "لم يسكن",
+        icon: UserX,
         permissions: ["hotel_bookings.manage"],
       },
       {

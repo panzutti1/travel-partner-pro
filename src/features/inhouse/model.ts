@@ -1,0 +1,170 @@
+// «الإقامة الحالية»: pure helpers. The numbers come from the server (`public.inhouse_*`), which derives
+// everything from the booking's stage — nothing here decides who is in the hotel.
+
+export type OpStatus =
+  | "pending_supplier"
+  | "upcoming"
+  | "in_house"
+  | "checked_out"
+  | "no_show";
+
+export const OP_LABEL: Record<OpStatus, string> = {
+  pending_supplier: "مستنية تأكيد المورد",
+  upcoming: "مؤكد · وصول قادم",
+  in_house: "ساكن دلوقتي",
+  checked_out: "غادر",
+  no_show: "لم يسكن",
+};
+
+export const OP_TONE: Record<OpStatus, string> = {
+  pending_supplier: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  upcoming: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
+  in_house: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+  checked_out: "bg-muted text-muted-foreground",
+  no_show: "bg-rose-500/15 text-rose-700 dark:text-rose-300",
+};
+
+export type Kpi = {
+  rooms_now: number;
+  guests_now: number;
+  hotels_now: number;
+  arrivals_expected: number;
+  arrivals_expected_rooms: number;
+  arrivals_expected_guests: number;
+  pending: number;
+  pending_rooms: number;
+  pending_guests: number;
+  no_show: number;
+  departures_today: number;
+};
+
+export type DayRow = {
+  day: string;
+  rooms: number;
+  guests: number;
+  exp_rooms: number;
+  exp_guests: number;
+  arrivals: number;
+  exp_arrivals: number;
+  departures: number;
+  pending: number;
+  pending_rooms: number;
+  pending_guests: number;
+};
+
+export type Overview = {
+  today: string;
+  from: string;
+  to: string;
+  kpi: Kpi;
+  days: DayRow[];
+  hotels: { id: string; name: string }[];
+};
+
+export type InHouseBooking = {
+  reservation_id: string;
+  ref: string;
+  group_id: string | null;
+  hotel_id: string;
+  hotel_name: string;
+  supplier_name: string | null;
+  customer_name: string | null;
+  lead_guest: string | null;
+  check_in: string;
+  check_out: string;
+  nights: number;
+  op_status: OpStatus;
+  supplier_status: "pending" | "confirmed" | "not_sent";
+  rooms: number;
+  guests: number;
+  room_types: string;
+  confirmation_no: string | null;
+  in_date: string | null;
+  out_date: string | null;
+  no_show_at: string | null;
+  no_show_note: string | null;
+  auto_no_show: boolean;
+  checked_in_at: string | null;
+  checked_out_at: string | null;
+};
+
+export type ReportHotel = {
+  hotel_id: string;
+  hotel: string;
+  room_nights: number;
+  guest_nights: number;
+  exp_room_nights: number;
+  exp_guest_nights: number;
+  avg_rooms: number;
+  avg_guests: number;
+  arrivals: number;
+  departures: number;
+  pending: number;
+  no_show: number;
+};
+export type Report = { from: string; to: string; days: number; actual_days: number; hotels: ReportHotel[] };
+
+export function addDays(d: string, n: number): string {
+  const x = new Date(`${d}T00:00:00Z`);
+  x.setUTCDate(x.getUTCDate() + n);
+  return x.toISOString().slice(0, 10);
+}
+export function monthStart(d: string): string {
+  return `${d.slice(0, 7)}-01`;
+}
+export function monthEnd(d: string): string {
+  const x = new Date(`${monthStart(d)}T00:00:00Z`);
+  x.setUTCMonth(x.getUTCMonth() + 1);
+  x.setUTCDate(0);
+  return x.toISOString().slice(0, 10);
+}
+/** Saturday-first week (Egypt). */
+export function weekStart(d: string): string {
+  const x = new Date(`${d}T00:00:00Z`);
+  return addDays(d, -((x.getUTCDay() + 1) % 7));
+}
+export function daysBetween(a: string, b: string): number {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+}
+
+export type Preset = "today" | "week" | "month" | "custom";
+export type CalView = "day" | "week" | "month";
+
+export function presetRange(p: Exclude<Preset, "custom">, today: string): [string, string] {
+  if (p === "today") return [today, today];
+  if (p === "week") {
+    const s = weekStart(today);
+    return [s, addDays(s, 6)];
+  }
+  return [monthStart(today), monthEnd(today)];
+}
+
+/** Cells of the month grid (weeks start on Saturday), padded with days of the neighbour months. */
+export function monthGrid(anchor: string): string[] {
+  const first = monthStart(anchor);
+  const start = weekStart(first);
+  const end = monthEnd(anchor);
+  const n = Math.ceil((daysBetween(start, end) + 1) / 7) * 7;
+  return Array.from({ length: n }, (_, i) => addDays(start, i));
+}
+
+export const WEEKDAYS = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
+
+export function dayLabel(d: string): string {
+  return new Date(`${d}T00:00:00Z`).toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+}
+export function monthLabel(d: string): string {
+  return new Date(`${d}T00:00:00Z`).toLocaleDateString("ar-EG", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+export function sumDays(days: DayRow[]) {
+  return days.reduce(
+    (a, d) => ({
+      rooms: a.rooms + d.rooms,
+      guests: a.guests + d.guests,
+      arrivals: a.arrivals + d.arrivals + d.exp_arrivals,
+      departures: a.departures + d.departures,
+    }),
+    { rooms: 0, guests: 0, arrivals: 0, departures: 0 },
+  );
+}

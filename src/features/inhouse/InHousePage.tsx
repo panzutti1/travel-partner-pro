@@ -98,6 +98,9 @@ export function InHousePage() {
   }, [view, anchor]);
   const calQ = useQuery(overviewQuery(cFrom, cTo, hotel));
 
+  // A booking waiting for the supplier counts in the totals from the moment it gets there.
+  const nowQ = useQuery(overviewQuery(today, today, hotel));
+  const pendNow = nowQ.data?.days[0];
   const k = kpiQ.data?.kpi;
   const hotels = kpiQ.data?.hotels ?? calQ.data?.hotels ?? [];
   const step = (dir: 1 | -1) => {
@@ -162,10 +165,10 @@ export function InHousePage() {
         <Loading label="جارٍ التحميل" />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          <Kpi icon={BedDouble} label="غرف مشغولة دلوقتي" value={k.rooms_now} tone="bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" hint="فعلي — اللي اتسكّن بس" />
-          <Kpi icon={Users} label="ضيوف ساكنين دلوقتي" value={k.guests_now} tone="bg-teal-500/12 text-teal-700 dark:text-teal-300" hint={`${n(k.departures_today)} مغادرة النهارده`} />
+          <Kpi icon={BedDouble} label="غرف مشغولة دلوقتي" value={k.rooms_now + (pendNow?.pending_rooms ?? 0)} tone="bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" hint={`${n(k.rooms_now)} ساكنة فعلًا + ${n(pendNow?.pending_rooms ?? 0)} مستنية المورد`} />
+          <Kpi icon={Users} label="ضيوف ساكنين دلوقتي" value={k.guests_now + (pendNow?.pending_guests ?? 0)} tone="bg-teal-500/12 text-teal-700 dark:text-teal-300" hint={`${n(k.guests_now)} فعلًا + ${n(pendNow?.pending_guests ?? 0)} مستنيين المورد · ${n(k.departures_today)} مغادرة النهارده`} />
           <Kpi icon={LogIn} label="وصول متوقع" value={k.arrivals_expected} tone="bg-sky-500/12 text-sky-700 dark:text-sky-300" hint={`${n(k.arrivals_expected_rooms)} غرفة · ${n(k.arrivals_expected_guests)} ضيف (مؤكد من المورد)`} />
-          <Kpi icon={Clock} label="مستنية تأكيد المورد" value={k.pending} alert tone="bg-amber-500/14 text-amber-700 dark:text-amber-300" hint={`${n(k.pending_rooms)} غرفة · ${n(k.pending_guests)} ضيف — مش محسوبة ساكنين`} />
+          <Kpi icon={Clock} label="مستنية تأكيد المورد" value={k.pending} alert tone="bg-amber-500/14 text-amber-700 dark:text-amber-300" hint={`${n(k.pending_rooms)} غرفة · ${n(k.pending_guests)} ضيف — محسوبين في الإجمالي`} />
           <Kpi icon={Building2} label="فنادق فيها ضيوف" value={k.hotels_now} tone="bg-violet-500/12 text-violet-700 dark:text-violet-300" hint={k.no_show > 0 ? `${n(k.no_show)} حجز لم يسكن في الفترة` : undefined} />
         </div>
       )}
@@ -275,7 +278,7 @@ function Legend() {
     <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
       <span><b className="text-emerald-600">●</b> فعلي (اتسكّن)</span>
       <span><b className="text-sky-600">○</b> متوقع (مؤكد ولسه ما وصلش)</span>
-      <span><b className="text-amber-600">●</b> مستني تأكيد المورد (مش محسوب ساكن)</span>
+      <span><b className="text-amber-600">●</b> الرقم الصغير = حجوزات مستنية المورد (محسوبة في الإجمالي)</span>
     </p>
   );
 }
@@ -307,8 +310,8 @@ function CalendarGrid({
         {cells.map((d) => {
           const r = by.get(d);
           const future = d > today;
-          const rooms = r ? (future || d === today && r.rooms === 0 ? Math.max(r.rooms, r.exp_rooms) : r.rooms) : 0;
-          const guests = r ? (future || d === today && r.guests === 0 ? Math.max(r.guests, r.exp_guests) : r.guests) : 0;
+          const rooms = r ? (future || (d === today && r.rooms === 0) ? Math.max(r.rooms, r.exp_rooms) : r.rooms) + r.pending_rooms : 0;
+          const guests = r ? (future || (d === today && r.guests === 0) ? Math.max(r.guests, r.exp_guests) : r.guests) + r.pending_guests : 0;
           const arrivals = r ? r.arrivals + r.exp_arrivals : 0;
           const outside = d.slice(0, 7) !== month && !tall;
           const expected = future || (d === today && r !== undefined && r.rooms === 0 && r.exp_rooms > 0);
@@ -360,11 +363,11 @@ function DayDetail({ day, hotel, today }: { day: string; hotel: string; today: s
     <div className="space-y-3">
       {d && (
         <div className="flex flex-wrap gap-2 text-sm">
-          <Chip tone="emerald" label={future ? "غرف متوقعة" : "غرف مشغولة"} value={future ? d.exp_rooms : d.rooms} />
-          <Chip tone="teal" label={future ? "ضيوف متوقعين" : "ضيوف ساكنين"} value={future ? d.exp_guests : d.guests} />
+          <Chip tone="emerald" label={future ? "غرف متوقعة" : "غرف مشغولة"} value={(future ? d.exp_rooms : d.rooms) + d.pending_rooms} />
+          <Chip tone="teal" label={future ? "ضيوف متوقعين" : "ضيوف ساكنين"} value={(future ? d.exp_guests : d.guests) + d.pending_guests} />
           <Chip tone="sky" label="وصول" value={d.arrivals + d.exp_arrivals} />
           <Chip tone="slate" label="مغادرة" value={d.departures} />
-          <Chip tone="amber" label="مستني المورد" value={d.pending} />
+          <Chip tone="amber" label={`منهم مستنيين المورد (${n(d.pending_rooms)} غرفة)`} value={d.pending} />
         </div>
       )}
       <BookingsTable rows={rows} today={today} empty="مفيش حجوزات في اليوم ده." />

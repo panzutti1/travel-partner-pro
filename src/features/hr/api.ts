@@ -2,7 +2,7 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { dbErrorMessage } from "@/features/master-data/model";
-import type { Employee, HrConfig, LeaveKind, LeaveRow, SheetRow, TodayState } from "./model";
+import type { Employee, HrConfig, LeaveKind, LeaveRow, PayrollPreview, SheetRow, TodayState } from "./model";
 
 type DbErr = { code?: string; message?: string } | null;
 function fail(error: DbErr, fallback: string): never {
@@ -17,6 +17,7 @@ export const hrKeys = {
   leaves: (s: string) => ["hr", "leaves", s] as const,
   employees: ["hr", "employees"] as const,
   config: ["hr", "config"] as const,
+  payroll: (m: string) => ["hr", "payroll", m] as const,
 };
 const LIVE = { refetchInterval: 60_000, refetchOnWindowFocus: true, placeholderData: keepPreviousData };
 
@@ -128,4 +129,21 @@ export function currentPosition(): Promise<{ lat: number; lng: number; accuracy:
       { enableHighAccuracy: true, timeout: 20_000, maximumAge: 0 },
     );
   });
+}
+
+export function payrollPreviewQuery(month: string) {
+  return queryOptions({
+    queryKey: hrKeys.payroll(month),
+    queryFn: async (): Promise<PayrollPreview> => {
+      const r = await supabase.rpc("hr_payroll_preview", { _month: month });
+      if (r.error) fail(r.error, "تعذر حساب الخصومات.");
+      return r.data as unknown as PayrollPreview;
+    },
+    placeholderData: keepPreviousData,
+  });
+}
+export async function applyPayroll(month: string): Promise<number> {
+  const r = await supabase.rpc("hr_payroll_apply", { _month: month });
+  if (r.error) fail(r.error, "تعذر التحويل للمرتبات.");
+  return r.data as number;
 }

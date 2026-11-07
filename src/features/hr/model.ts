@@ -136,7 +136,7 @@ export const CONTRACT_LABEL: Record<Employee["contract_type"], string> = {
 };
 
 export type HrConfig = {
-  settings: { work_start: string; work_end: string; grace_min: number; weekend_days: number[]; max_accuracy_m: number };
+  settings: { work_start: string; work_end: string; grace_min: number; weekend_days: number[]; max_accuracy_m: number; payroll_days: number; absence_days: number; late_mode: "minutes" | "off" };
   locations: { id: string; name: string; lat: number; lng: number; radius_m: number; is_active: boolean }[];
   holidays: { day: string; name: string }[];
 };
@@ -183,3 +183,21 @@ export function summarize(rows: SheetRow[]): Summary[] {
   }
   return [...by.values()];
 }
+
+export type PayrollPreview = {
+  month: string;
+  closed: boolean;
+  approved: boolean;
+  rows: {
+    user_id: string;
+    name: string;
+    job_title: string | null;
+    base: number;
+    absent_days: number;
+    unpaid_days: number;
+    late_min: number;
+    absence_amount: number;
+    late_amount: number;
+    applied: number;
+  }[];
+};

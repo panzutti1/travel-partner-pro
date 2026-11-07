@@ -18,6 +18,7 @@ import { todayCairo } from "@/features/finance/model";
 import { parseLocation } from "@/features/hotels/profile";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import {
+  applyPayroll,
   cancelLeave,
   configQuery,
   currentPosition,
@@ -26,6 +27,7 @@ import {
   employeesQuery,
   hrKeys,
   leavesQuery,
+  payrollPreviewQuery,
   requestLeave,
   saveConfig,
   saveEmployee,
@@ -48,7 +50,7 @@ import {
   type SheetRow,
 } from "./model";
 
-type Tab = "me" | "team" | "leaves" | "staff" | "settings";
+type Tab = "me" | "team" | "leaves" | "staff" | "pay" | "settings";
 const n = (v: number) => v.toLocaleString("ar-EG");
 const monthStart = (d: string) => `${d.slice(0, 7)}-01`;
 
@@ -65,7 +67,9 @@ export function HrPage() {
   const tabs = [
     ["me", "حضوري وإجازاتي"],
     ...(hasTeam ? ([["team", "حضور الفريق"], ["leaves", "طلبات الإجازات"]] as const) : []),
-    ...(admin ? ([["staff", "ملفات الموظفين"], ["settings", "الإعدادات"]] as const) : []),
+    ...(admin ? ([["staff", "ملفات الموظفين"]] as const) : []),
+    ...(admin || allows("payroll.manage") ? ([["pay", "الحضور والمرتبات"]] as const) : []),
+    ...(admin ? ([["settings", "الإعدادات"]] as const) : []),
   ] as const;
   return (
     <div className="space-y-5">
@@ -87,6 +91,7 @@ export function HrPage() {
       {tab === "team" && hasTeam && <TeamAttendance />}
       {tab === "leaves" && hasTeam && <LeaveApprovals admin={admin} />}
       {tab === "staff" && admin && <Staff list={emps.data ?? []} loading={emps.isLoading} error={emps.error} />}
+      {tab === "pay" && (admin || allows("payroll.manage")) && <PayrollLink canApply={allows("payroll.manage")} />}
       {tab === "settings" && admin && <Settings />}
     </div>
   );
@@ -455,6 +460,60 @@ function EmployeeDialog({ e, all, onClose }: { e: Employee; all: Employee[]; onC
   );
 }
 
+/* ───────────────────────── attendance → payroll ───────────────────────── */
+function PayrollLink({ canApply }: { canApply: boolean }) {
+  const qc = useQueryClient();
+  const today = todayCairo();
+  const [month, setMonth] = useState(() => { const x = new Date(`${monthStart(today)}T00:00:00Z`); x.setUTCMonth(x.getUTCMonth() - 1); return x.toISOString().slice(0, 7); });
+  const q = useQuery(payrollPreviewQuery(`${month}-01`));
+  const [busy, setBusy] = useState(false);
+  const money = (v: number) => v.toLocaleString("ar-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (q.error) return <ErrorBox error={q.error} />;
+  if (!q.data) return <Loading label="جارٍ التحميل" />;
+  const d = q.data;
+  const total = d.rows.reduce((s, r) => s + r.absence_amount + r.late_amount, 0);
+  const pending = d.rows.filter((r) => r.applied === 0 && r.absence_amount + r.late_amount > 0).length;
+  const noSalary = d.rows.filter((r) => r.base === 0).length;
+  return (
+    <section className="vx-card space-y-3 rounded-2xl border p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Input type="month" aria-label="الشهر" className="h-9 w-44" value={month} max={today.slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+        <span className="text-sm text-muted-foreground">الخصومات بتتحسب من الغياب بدون إذن وإجازات بدون أجر والتأخير، وبتتحوّل لخصومات في المرتبات والحسابات بتراجعها قبل الاعتماد.</span>
+        <span className="ms-auto font-display text-lg font-semibold tabular-nums">{money(total)} ج.م</span>
+        {canApply && (
+          <Button disabled={busy || !d.closed || d.approved || pending === 0} onClick={async () => {
+            setBusy(true);
+            try { const c = await applyPayroll(`${month}-01`); toast.success(`اتحوّل ${n(c)} خصم لمرتبات الشهر`); void qc.invalidateQueries({ queryKey: hrKeys.all }); void qc.invalidateQueries({ queryKey: ["payroll"] }); }
+            catch (e) { toast.error(e instanceof Error ? e.message : "تعذر التحويل"); } finally { setBusy(false); }
+          }}>حوّل للمرتبات{pending > 0 ? ` (${n(pending)})` : ""}</Button>
+        )}
+      </div>
+      {!d.closed && <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-200">الشهر لسه ما خلصش: الأرقام لحد امبارح، والتحويل للمرتبات بعد نهاية الشهر.</p>}
+      {d.approved && <p className="rounded-lg bg-muted px-3 py-2 text-sm">مرتبات الشهر ده اتعتمدت، مفيش تحويل تاني.</p>}
+      {noSalary > 0 && <p className="text-xs text-muted-foreground">{n(noSalary)} موظف مرتبهم الأساسي مش مسجّل في «المرتبات»، فخصومهم صفر.</p>}
+      <div className="vx-scroll overflow-x-auto rounded-xl border">
+        <table className="w-full min-w-[46rem] text-sm">
+          <thead className="bg-muted/40 text-xs text-muted-foreground"><tr>{["الموظف", "المرتب الأساسي", "غياب (يوم)", "إجازة بدون أجر", "تأخير (دقيقة)", "خصم الغياب", "خصم التأخير", "اتحوّل"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-2 text-start font-medium">{h}</th>)}</tr></thead>
+          <tbody className="divide-y tabular-nums">
+            {d.rows.map((r) => (
+              <tr key={r.user_id}>
+                <td className="px-3 py-2 font-medium">{r.name}</td>
+                <td className="px-3 py-2">{r.base ? money(r.base) : "—"}</td>
+                <td className="px-3 py-2">{n(r.absent_days)}</td>
+                <td className="px-3 py-2">{n(r.unpaid_days)}</td>
+                <td className="px-3 py-2">{n(r.late_min)}</td>
+                <td className="px-3 py-2">{money(r.absence_amount)}</td>
+                <td className="px-3 py-2">{money(r.late_amount)}</td>
+                <td className="px-3 py-2">{r.applied > 0 ? <span className="text-emerald-600">{money(r.applied)} ✓</span> : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 /* ───────────────────────── settings ───────────────────────── */
 function Settings() {
   const qc = useQueryClient();
@@ -463,10 +522,10 @@ function Settings() {
   const [busy, setBusy] = useState(false);
   const [loc, setLoc] = useState({ name: "مقر الشركة", link: "", radius: "150" });
   const [hol, setHol] = useState({ day: "", name: "" });
-  const [s, setS] = useState<{ work_start: string; work_end: string; grace_min: string; max_accuracy_m: string; weekend: number[] } | null>(null);
+  const [s, setS] = useState<{ work_start: string; work_end: string; grace_min: string; max_accuracy_m: string; weekend: number[]; payroll_days: string; absence_days: string; late_mode: "minutes" | "off" } | null>(null);
   if (cfg.error) return <ErrorBox error={cfg.error} />;
   if (!cfg.data) return <Loading label="جارٍ التحميل" />;
-  const st = s ?? { work_start: hhmm(cfg.data.settings.work_start), work_end: hhmm(cfg.data.settings.work_end), grace_min: String(cfg.data.settings.grace_min), max_accuracy_m: String(cfg.data.settings.max_accuracy_m), weekend: cfg.data.settings.weekend_days };
+  const st = s ?? { work_start: hhmm(cfg.data.settings.work_start), work_end: hhmm(cfg.data.settings.work_end), grace_min: String(cfg.data.settings.grace_min), max_accuracy_m: String(cfg.data.settings.max_accuracy_m), weekend: cfg.data.settings.weekend_days, payroll_days: String(cfg.data.settings.payroll_days), absence_days: String(cfg.data.settings.absence_days), late_mode: cfg.data.settings.late_mode };
   const run = async (fn: () => Promise<void>, ok: string) => {
     setBusy(true);
     try { await fn(); toast.success(ok); refresh(); } catch (e) { toast.error(e instanceof Error ? e.message : "تعذر الحفظ"); } finally { setBusy(false); }
@@ -490,7 +549,19 @@ function Settings() {
             ))}
           </div>
         </div>
-        <Button disabled={busy} onClick={() => void run(() => saveConfig({ settings: { work_start: st.work_start, work_end: st.work_end, grace_min: Number(st.grace_min), max_accuracy_m: Number(st.max_accuracy_m), weekend_days: st.weekend } }), "اتحفظ الدوام")}><Save className="size-4" />حفظ الدوام</Button>
+        <div className="space-y-2 rounded-xl border p-3">
+          <p className="text-sm font-medium">قاعدة الخصم في المرتبات</p>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5"><Label>أيام الشهر للقسمة</Label><Input inputMode="numeric" value={st.payroll_days} onChange={(e) => setS({ ...st, payroll_days: e.target.value })} /></div>
+            <div className="space-y-1.5"><Label>خصم يوم الغياب (أيام)</Label><Input inputMode="decimal" value={st.absence_days} onChange={(e) => setS({ ...st, absence_days: e.target.value })} /></div>
+          </div>
+          <div className="space-y-1.5"><Label>التأخير</Label>
+            <NativeSelect value={st.late_mode} onChange={(e) => setS({ ...st, late_mode: e.target.value as "minutes" | "off" })}>
+              <option value="minutes">يتخصم بالدقيقة</option><option value="off">من غير خصم (تقرير بس)</option>
+            </NativeSelect></div>
+          <p className="text-xs text-muted-foreground">يوم الغياب = المرتب الأساسي ÷ أيام الشهر × عدد الأيام. التأخير = دقائقه × (يوم ÷ دقائق الدوام).</p>
+        </div>
+        <Button disabled={busy} onClick={() => void run(() => saveConfig({ settings: { work_start: st.work_start, work_end: st.work_end, grace_min: Number(st.grace_min), max_accuracy_m: Number(st.max_accuracy_m), weekend_days: st.weekend, payroll_days: Number(st.payroll_days), absence_days: Number(st.absence_days), late_mode: st.late_mode } }), "اتحفظ الدوام")}><Save className="size-4" />حفظ الدوام</Button>
       </section>
 
       <section className="vx-card space-y-3 rounded-2xl border p-4">

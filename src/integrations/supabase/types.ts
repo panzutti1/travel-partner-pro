@@ -8106,6 +8106,8 @@ export type Database = {
           verified_paid: number
         }[]
       }
+      hr_payroll_preview: { Args: { _month?: string }; Returns: Json }
+      hr_payroll_apply: { Args: { _month: string }; Returns: number }
       hr_punch: {
         Args: { _accuracy: number; _kind: string; _lat: number; _lng: number; _reason?: string }
         Returns: Json

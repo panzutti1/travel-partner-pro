@@ -209,9 +209,18 @@ export function NewBookingPage() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <Stepper
+        className="lg:col-span-2"
+        steps={[
+          { id: "nb-customer", label: "العميل", done: Boolean(customer) || newName.trim() !== "" },
+          { id: "nb-pax", label: "المسافرين", done: pax.every((p) => p.name.trim() !== "") },
+          { id: "nb-services", label: "الخدمات", done: lines.length > 0 },
+          { id: lines.length > 0 ? "nb-pay" : "nb-services", label: "الدفع", done: lines.length > 0 && !problem },
+        ]}
+      />
       <div className="min-w-0 space-y-4">
         {/* customer */}
-        <section className="rounded-xl border bg-card p-4 shadow-sm" aria-label="العميل">
+        <section id="nb-customer" className="vx-card scroll-mt-24 rounded-2xl border bg-card p-5 shadow-sm" aria-label="العميل">
           <div className="mb-3 flex items-center gap-2">
             <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
               <UserRound className="size-4" />
@@ -390,7 +399,7 @@ export function NewBookingPage() {
         </section>
 
         {/* passengers */}
-        <section className="rounded-xl border bg-card p-4 shadow-sm" aria-label="المسافرين">
+        <section id="nb-pax" className="vx-card scroll-mt-24 rounded-2xl border bg-card p-5 shadow-sm" aria-label="المسافرين">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
               <UserPlus className="size-4" />
@@ -492,8 +501,8 @@ export function NewBookingPage() {
         </section>
 
         {/* services */}
-        <section aria-label="الخدمات" className="rounded-xl border bg-card p-3 shadow-sm">
-          <p className="mb-2 px-1 text-sm font-semibold">ضيف خدمة</p>
+        <section id="nb-services" aria-label="الخدمات" className="vx-card scroll-mt-24 rounded-2xl border bg-card p-5 shadow-sm">
+          <p className="mb-3 px-1 font-semibold">ضيف خدمة</p>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
             {NB_KINDS.map((k) => {
               const Icon = NB_ICON[k];
@@ -505,10 +514,10 @@ export function NewBookingPage() {
                   key={k}
                   type="button"
                   onClick={() => addLine(k)}
-                  className="group relative flex flex-col items-center gap-1.5 rounded-lg border p-3 text-sm font-medium transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm"
+                  className="group relative flex flex-col items-center gap-2 rounded-xl border p-4 text-sm font-medium transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
                 >
-                  <span className={cn("grid size-10 place-items-center rounded-xl", NB_TONE[k])}>
-                    <Icon className="size-5" />
+                  <span className={cn("grid size-12 place-items-center rounded-2xl", NB_TONE[k])}>
+                    <Icon className="size-6" />
                   </span>
                   {NB_LABEL[k]}
                   {count > 0 && (
@@ -543,16 +552,18 @@ export function NewBookingPage() {
           ),
         )}
         {lines.length > 0 && (
-          <PaymentSection
-            lines={lines}
-            pay={pay}
-            onPay={setPay}
-            now={payNow}
-            onNow={setPayNow}
-            state={payment}
-            currency={currency}
-            customerName={customer?.mode === "existing" ? customer.name : newName}
-          />
+          <div id="nb-pay" className="scroll-mt-24">
+            <PaymentSection
+              lines={lines}
+              pay={pay}
+              onPay={setPay}
+              now={payNow}
+              onNow={setPayNow}
+              state={payment}
+              currency={currency}
+              customerName={customer?.mode === "existing" ? customer.name : newName}
+            />
+          </div>
         )}
         <div ref={linesEnd} />
         {lines.length === 0 && (
@@ -564,8 +575,8 @@ export function NewBookingPage() {
 
       {/* summary */}
       <aside className="lg:sticky lg:top-4 lg:self-start">
-        <div className="space-y-3 rounded-xl border bg-card p-4 shadow-sm">
-          <h2 className="font-semibold">ملخص الحجز</h2>
+        <div className="vx-card space-y-3 rounded-2xl border bg-card p-5 shadow-sm">
+          <h2 className="font-display text-lg font-semibold">ملخص الحجز</h2>
           <dl className="space-y-1.5 text-sm">
             <div className="flex justify-between gap-2">
               <dt className="text-muted-foreground">العميل</dt>
@@ -654,6 +665,60 @@ export function NewBookingPage() {
         </Button>
       </div>
     </div>
+  );
+}
+
+/** Four numbered steps; each jumps to its section and turns into a check when it is filled. */
+function Stepper({
+  steps,
+  className,
+}: {
+  steps: { id: string; label: string; done: boolean }[];
+  className?: string;
+}) {
+  const current = steps.findIndex((x) => !x.done);
+  return (
+    <nav aria-label="خطوات الحجز" className={cn("vx-card rounded-2xl border bg-card px-4 py-3", className)}>
+      <ol className="flex items-center gap-2">
+        {steps.map((st, i) => {
+          const on = i === current;
+          return (
+            <li key={st.label} className="flex min-w-0 flex-1 items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  document.getElementById(st.id)?.scrollIntoView({ behavior: "smooth", block: "start" })
+                }
+                aria-current={on ? "step" : undefined}
+                className="flex min-w-0 items-center gap-2 text-start"
+              >
+                <span
+                  className={cn(
+                    "grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold tabular-nums transition-colors",
+                    st.done
+                      ? "bg-good text-white"
+                      : on
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {st.done ? <CheckCircle2 className="size-4" /> : i + 1}
+                </span>
+                <span
+                  className={cn(
+                    "truncate text-sm font-medium max-sm:hidden",
+                    on ? "text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  {st.label}
+                </span>
+              </button>
+              {i < steps.length - 1 && <span className="h-px min-w-3 flex-1 bg-border" aria-hidden />}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }
 

@@ -1,8 +1,9 @@
-// «إنشاء عروض»: pick a hotel or an Umrah / Hajj program, set the offer dates and the selling prices,
-// choose whether the sheet carries prices and the company brand, and export it as a PDF.
+// «إنشاء عروض»: pick one or several hotels (or an Umrah / Hajj program), set the offer dates and the
+// selling prices, choose the design and whether the sheet carries prices and the company brand, and
+// export one PDF (one page per hotel).
 import { useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Download, FileText, Hotel as HotelIcon, MoonStar } from "lucide-react";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { Download, FileText, Hotel as HotelIcon, MoonStar, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -13,12 +14,15 @@ import { profileQuery } from "@/features/hotels/profile-api";
 import { offersQuery } from "@/features/new-booking/api";
 import { MEAL_PLANS, type MealPlan } from "@/features/operations/model";
 import { useCompany } from "@/features/company/api";
-import { downloadBlob, nodeToPdf } from "@/features/documents/pdf";
+import { downloadBlob } from "@/features/documents/pdf";
 import { todayCairo } from "@/features/finance/model";
 import { ROOM_KINDS, type RoomKind } from "@/features/new-booking/program";
+import { nodesToPdf } from "./pdf";
 import {
+  DESIGNS,
   HotelOfferSheet,
   ProgramOfferSheet,
+  type HotelDesign,
   type HotelOffer,
   type OfferOptions,
   type ProgramOffer,
@@ -32,15 +36,7 @@ const num = (v: string): number | null => {
   return v.trim() !== "" && Number.isFinite(n) && n >= 0 ? n : null;
 };
 
-function Switch({
-  on,
-  onChange,
-  label,
-}: {
-  on: boolean;
-  onChange: (v: boolean) => void;
-  label: string;
-}) {
+function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm">
       {label}
@@ -54,22 +50,64 @@ function Switch({
   );
 }
 
+type HotelCfg = { meal: MealPlan; prices: Record<string, string> };
+
 export function OfferStudio() {
   const company = useCompany();
-  const sheet = useRef<HTMLDivElement>(null);
   const [kind, setKind] = useState<Kind>("hotel");
   const [opts, setOpts] = useState<OfferOptions>({ prices: true, brand: true });
+  const [design, setDesign] = useState<HotelDesign>("luxe");
   const [from, setFrom] = useState(todayCairo());
   const [to, setTo] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  const pages = useRef<(HTMLDivElement | null)[]>([]);
+  const progSheet = useRef<HTMLDivElement>(null);
 
-  // hotel
+  // hotels
   const catalog = useQuery(catalogQuery);
-  const [hotelId, setHotelId] = useState("");
-  const profile = useQuery({ ...profileQuery(hotelId), enabled: hotelId !== "" });
-  const [meal, setMeal] = useState<MealPlan>("");
-  const [rowPrice, setRowPrice] = useState<Record<string, string>>({});
+  const [ids, setIds] = useState<string[]>([]);
+  const [cfg, setCfg] = useState<Record<string, HotelCfg>>({});
+  const [active, setActive] = useState(0);
+  const profiles = useQueries({ queries: ids.map((id) => profileQuery(id)) });
+  const setCfgOf = (id: string, patch: Partial<HotelCfg>) =>
+    setCfg((m) => ({ ...m, [id]: { meal: "", prices: {}, ...m[id], ...patch } }));
+
+  const hotelOffers: HotelOffer[] = useMemo(
+    () =>
+      ids.flatMap((id, i) => {
+        const p = profiles[i]?.data;
+        if (!p) return [];
+        const c = cfg[id];
+        const gallery = p.photos.filter((x) => !x.room_type_id).map((x) => x.path);
+        const pics = [p.cover_path, ...gallery]
+          .map((x) => coverUrl(x))
+          .filter((x, k, a): x is string => Boolean(x) && a.indexOf(x) === k);
+        return [
+          {
+            name: p.name,
+            stars: p.stars,
+            place: [p.destination, p.governorate].filter(Boolean).join("، "),
+            highlights: p.highlights,
+            description: p.description,
+            amenities: p.amenities,
+            photos: pics,
+            from,
+            to,
+            currency: "EGP",
+            mealPlan: c?.meal ? MEAL_PLANS[c.meal] : "",
+            rows: p.rooms.map((r) => ({
+              label: r.name,
+              price: num(c?.prices[r.room_type_id] ?? ""),
+              photo: coverUrl(p.photos.find((x) => x.room_type_id === r.room_type_id)?.path),
+            })),
+            notes,
+          },
+        ];
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ids, profiles.map((q) => q.dataUpdatedAt).join("|"), cfg, from, to, notes],
+  );
 
   // program
   const offers = useQuery(offersQuery({ kind: "", on: "", all: false }));
@@ -80,33 +118,6 @@ export function OfferStudio() {
   const [programId, setProgramId] = useState("");
   const [progPrice, setProgPrice] = useState<Record<string, string>>({});
   const program = programs.find((p) => p.id === programId) ?? null;
-
-  const hotelOffer: HotelOffer | null = useMemo(() => {
-    const p = profile.data;
-    if (!p) return null;
-    const pics = [p.cover_path, ...p.photos.map((x) => x.path)]
-      .map((x) => coverUrl(x))
-      .filter((x, i, a): x is string => Boolean(x) && a.indexOf(x) === i);
-    return {
-      name: p.name,
-      stars: p.stars,
-      place: [p.destination, p.governorate].filter(Boolean).join("، "),
-      highlights: p.highlights,
-      description: p.description,
-      amenities: p.amenities,
-      photos: pics,
-      from,
-      to,
-      currency: "EGP",
-      mealPlan: MEAL_PLANS[meal] && meal ? MEAL_PLANS[meal] : "",
-      rows: p.rooms.map((r) => ({
-        label: r.name,
-        price: num(rowPrice[r.room_type_id] ?? ""),
-      })),
-      notes,
-    };
-  }, [profile.data, from, to, meal, rowPrice, notes]);
-
   const programOffer: ProgramOffer | null = useMemo(() => {
     const pr = program?.program;
     if (!program || !pr) return null;
@@ -127,23 +138,28 @@ export function OfferStudio() {
         name: o.name,
         stays: o.stays.map((s) => ({ city: s.city, nights: s.nights, hotel: s.hotel })),
         prices: Object.fromEntries(
-          ROOM_KINDS.map((k) => [
-            k,
-            num(progPrice[`${i}:${k}`] ?? "") ?? o.prices[k as RoomKind],
-          ]).filter(([, v]) => v !== undefined),
+          ROOM_KINDS.map((k) => [k, num(progPrice[`${i}:${k}`] ?? "") ?? o.prices[k as RoomKind]]).filter(
+            ([, v]) => v !== undefined,
+          ),
         ) as Partial<Record<RoomKind, number>>,
       })),
     };
   }, [program, from, to, notes, progPrice]);
 
-  const ready = kind === "hotel" ? hotelOffer !== null : programOffer !== null;
-  const fileName = `عرض - ${kind === "hotel" ? (hotelOffer?.name ?? "") : (programOffer?.title ?? "")}.pdf`;
+  const ready = kind === "hotel" ? hotelOffers.length > 0 : programOffer !== null;
   const exportPdf = async () => {
-    if (!sheet.current) return;
+    const nodes =
+      kind === "hotel"
+        ? (pages.current.slice(0, hotelOffers.length).filter(Boolean) as HTMLElement[])
+        : progSheet.current
+          ? [progSheet.current]
+          : [];
+    if (nodes.length === 0) return;
     setBusy(true);
     try {
-      downloadBlob(await nodeToPdf(sheet.current), fileName);
-      toast.success("اتحمّل ملف العرض");
+      const name = kind === "hotel" ? (hotelOffers.length === 1 ? hotelOffers[0]!.name : "عروض فنادق") : (programOffer?.title ?? "");
+      downloadBlob(await nodesToPdf(nodes), `عرض - ${name}.pdf`);
+      toast.success(nodes.length > 1 ? `اتحمّل ملف العروض (${nodes.length} صفحات)` : "اتحمّل ملف العرض");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذر تجهيز الملف");
     } finally {
@@ -151,13 +167,16 @@ export function OfferStudio() {
     }
   };
 
+  const current = hotelOffers[Math.min(active, Math.max(0, hotelOffers.length - 1))];
+  const addable = (catalog.data ?? []).filter((h) => !ids.includes(h.id));
+
   return (
-    <div className="grid gap-5 lg:grid-cols-[22rem_minmax(0,1fr)]">
+    <div className="grid gap-5 lg:grid-cols-[23rem_minmax(0,1fr)]">
       <div className="space-y-4">
         <div className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-sm" role="group">
           {(
             [
-              ["hotel", "فندق", HotelIcon],
+              ["hotel", "فنادق", HotelIcon],
               ["program", "عمرة / حج", MoonStar],
             ] as const
           ).map(([k, label, Icon]) => (
@@ -177,42 +196,157 @@ export function OfferStudio() {
           ))}
         </div>
 
+        {kind === "hotel" && (
+          <div className="space-y-1.5">
+            <p className="text-sm font-semibold">التصميم</p>
+            <div className="grid grid-cols-3 gap-2">
+              {DESIGNS.map((d) => (
+                <button
+                  key={d.key}
+                  type="button"
+                  aria-pressed={design === d.key}
+                  onClick={() => setDesign(d.key)}
+                  title={d.hint}
+                  className={cn(
+                    "rounded-lg border px-2 py-2 text-center text-xs font-semibold transition-colors",
+                    design === d.key ? "border-primary bg-primary/10 text-primary" : "hover:border-primary/40",
+                  )}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {kind === "hotel" ? (
-          <>
+          <div className="space-y-3">
             <label className="block space-y-1 text-sm">
-              <span className="text-muted-foreground">الفندق</span>
-              <NativeSelect value={hotelId} onChange={(e) => setHotelId(e.target.value)}>
-                <option value="">اختار فندق…</option>
-                {(catalog.data ?? []).map((h) => (
+              <span className="text-muted-foreground">ضيف فندق ({ids.length} في الملف)</span>
+              <NativeSelect
+                value=""
+                onChange={(e) => {
+                  const id = e.target.value;
+                  if (!id) return;
+                  setIds((a) => [...a, id]);
+                  setActive(ids.length);
+                }}
+              >
+                <option value="">+ اختار فندق…</option>
+                {addable.map((h) => (
                   <option key={h.id} value={h.id}>
                     {h.name}
                   </option>
                 ))}
               </NativeSelect>
             </label>
+            {ids.map((id, i) => {
+              const q = profiles[i];
+              const p = q?.data;
+              const c = cfg[id];
+              return (
+                <div
+                  key={id}
+                  className={cn("space-y-2 rounded-xl border p-3", i === active && "border-primary/50 bg-primary/5")}
+                >
+                  <div className="flex items-center gap-2">
+                    <button type="button" className="min-w-0 flex-1 truncate text-start text-sm font-semibold" onClick={() => setActive(i)}>
+                      {i + 1}. {p?.name ?? "…"}
+                    </button>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="size-7 text-muted-foreground hover:text-bad"
+                      aria-label="شيل الفندق"
+                      onClick={() => {
+                        setIds((a) => a.filter((x) => x !== id));
+                        setActive(0);
+                      }}
+                    >
+                      <X className="size-4" />
+                    </Button>
+                  </div>
+                  {q?.isLoading && <Loading label="جارٍ التحميل" />}
+                  {p && (
+                    <>
+                      <NativeSelect
+                        aria-label="نظام الوجبات"
+                        value={c?.meal ?? ""}
+                        onChange={(e) => setCfgOf(id, { meal: e.target.value as MealPlan })}
+                      >
+                        {Object.entries(MEAL_PLANS).map(([k, v]) => (
+                          <option key={k} value={k}>
+                            {v}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                      {opts.prices && (
+                        <div className="space-y-1.5">
+                          {p.rooms.length === 0 && (
+                            <p className="text-xs text-muted-foreground">الفندق ملوش أنواع غرف متسجلة.</p>
+                          )}
+                          {p.rooms.map((r) => (
+                            <label key={r.room_type_id} className="flex items-center gap-2 text-sm">
+                              <span className="w-20 shrink-0 text-xs">{r.name}</span>
+                              <Input
+                                inputMode="decimal"
+                                dir="ltr"
+                                placeholder="سعر الليلة"
+                                className="h-8"
+                                value={c?.prices[r.room_type_id] ?? ""}
+                                onChange={(e) =>
+                                  setCfgOf(id, { prices: { ...(c?.prices ?? {}), [r.room_type_id]: e.target.value } })
+                                }
+                              />
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <>
             <label className="block space-y-1 text-sm">
-              <span className="text-muted-foreground">نظام الوجبات</span>
-              <NativeSelect value={meal} onChange={(e) => setMeal(e.target.value as MealPlan)}>
-                {Object.entries(MEAL_PLANS).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
+              <span className="text-muted-foreground">البرنامج</span>
+              <NativeSelect value={programId} onChange={(e) => setProgramId(e.target.value)}>
+                <option value="">اختار برنامج…</option>
+                {programs.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title} — {p.supplier_name}
                   </option>
                 ))}
               </NativeSelect>
             </label>
+            {opts.prices && program?.program && (
+              <fieldset className="space-y-3">
+                <legend className="mb-1 text-sm font-semibold">سعر البيع للفرد ({program.currency})</legend>
+                {program.program.options.map((o, i) => (
+                  <div key={i} className="space-y-1.5 rounded-lg border p-2">
+                    <p className="text-sm font-medium">{o.name || `الاختيار ${i + 1}`}</p>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {ROOM_KINDS.map((k) => (
+                        <Input
+                          key={k}
+                          inputMode="decimal"
+                          dir="ltr"
+                          aria-label={`${o.name} ${k}`}
+                          placeholder={o.prices[k] ? String(o.prices[k]) : "—"}
+                          value={progPrice[`${i}:${k}`] ?? ""}
+                          onChange={(e) => setProgPrice((m) => ({ ...m, [`${i}:${k}`]: e.target.value }))}
+                        />
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">ثنائي · ثلاثي · رباعي (سيبه فاضي لسعر البرنامج)</p>
+                  </div>
+                ))}
+              </fieldset>
+            )}
           </>
-        ) : (
-          <label className="block space-y-1 text-sm">
-            <span className="text-muted-foreground">البرنامج</span>
-            <NativeSelect value={programId} onChange={(e) => setProgramId(e.target.value)}>
-              <option value="">اختار برنامج…</option>
-              {programs.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title} — {p.supplier_name}
-                </option>
-              ))}
-            </NativeSelect>
-          </label>
         )}
 
         <div className="grid grid-cols-2 gap-2">
@@ -225,53 +359,6 @@ export function OfferStudio() {
             <Input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
           </label>
         </div>
-
-        {opts.prices && kind === "hotel" && profile.data && (
-          <fieldset className="space-y-2">
-            <legend className="mb-1 text-sm font-semibold">سعر البيع لليلة (جنيه)</legend>
-            {profile.data.rooms.length === 0 && (
-              <p className="text-xs text-muted-foreground">الفندق ملوش أنواع غرف متسجلة.</p>
-            )}
-            {profile.data.rooms.map((r) => (
-              <label key={r.room_type_id} className="flex items-center gap-2 text-sm">
-                <span className="w-24 shrink-0">{r.name}</span>
-                <Input
-                  inputMode="decimal"
-                  dir="ltr"
-                  placeholder="0"
-                  value={rowPrice[r.room_type_id] ?? ""}
-                  onChange={(e) => setRowPrice((m) => ({ ...m, [r.room_type_id]: e.target.value }))}
-                />
-              </label>
-            ))}
-          </fieldset>
-        )}
-
-        {opts.prices && kind === "program" && program?.program && (
-          <fieldset className="space-y-3">
-            <legend className="mb-1 text-sm font-semibold">سعر البيع للفرد ({program.currency})</legend>
-            {program.program.options.map((o, i) => (
-              <div key={i} className="space-y-1.5 rounded-lg border p-2">
-                <p className="text-sm font-medium">{o.name || `الاختيار ${i + 1}`}</p>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {ROOM_KINDS.map((k) => (
-                    <Input
-                      key={k}
-                      inputMode="decimal"
-                      dir="ltr"
-                      aria-label={`${o.name} ${k}`}
-                      placeholder={o.prices[k] ? String(o.prices[k]) : "—"}
-                      value={progPrice[`${i}:${k}`] ?? ""}
-                      onChange={(e) => setProgPrice((m) => ({ ...m, [`${i}:${k}`]: e.target.value }))}
-                    />
-                  ))}
-                </div>
-                <p className="text-[11px] text-muted-foreground">ثنائي · ثلاثي · رباعي (سيبه فاضي لسعر البرنامج)</p>
-              </div>
-            ))}
-          </fieldset>
-        )}
-
         <label className="block space-y-1 text-sm">
           <span className="text-muted-foreground">ملاحظة تظهر في العرض (اختياري)</span>
           <Input value={notes} maxLength={160} onChange={(e) => setNotes(e.target.value)} />
@@ -282,36 +369,76 @@ export function OfferStudio() {
           <Switch
             on={opts.brand}
             onChange={(v) => setOpts((o) => ({ ...o, brand: v }))}
-            label="إظهار لوجو الشركة وبياناتها"
+            label="إظهار اللوجو وبيانات التواصل"
           />
         </div>
 
         <Button type="button" className="h-11 w-full" disabled={!ready || busy} onClick={() => void exportPdf()}>
           <Download className="size-4" />
-          {busy ? "جارٍ تجهيز الملف…" : "تصدير PDF"}
+          {busy
+            ? "جارٍ تجهيز الملف…"
+            : kind === "hotel" && hotelOffers.length > 1
+              ? `تصدير PDF (${hotelOffers.length} صفحات)`
+              : "تصدير PDF"}
         </Button>
       </div>
 
-      <div className="min-w-0 overflow-auto rounded-2xl border bg-muted/30 p-4">
-        {kind === "hotel" && hotelId && profile.isLoading ? (
-          <Loading label="جارٍ تحميل الفندق" />
-        ) : ready ? (
-          <div style={{ width: 794 * SCALE, height: 1123 * SCALE, direction: "ltr" }} className="mx-auto">
-            <div style={{ transform: `scale(${SCALE})`, transformOrigin: "top left", width: 794 }}>
-              {kind === "hotel" && hotelOffer ? (
-                <HotelOfferSheet ref={sheet} offer={hotelOffer} company={company} opts={opts} />
-              ) : programOffer ? (
-                <ProgramOfferSheet ref={sheet} offer={programOffer} company={company} opts={opts} />
-              ) : null}
-            </div>
+      <div className="min-w-0 space-y-3">
+        {kind === "hotel" && hotelOffers.length > 1 && (
+          <div className="flex flex-wrap gap-1.5">
+            {hotelOffers.map((o, i) => (
+              <button
+                key={o.name + i}
+                type="button"
+                onClick={() => setActive(i)}
+                aria-pressed={i === active}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-xs",
+                  i === active ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground",
+                )}
+              >
+                {i + 1}. {o.name}
+              </button>
+            ))}
           </div>
-        ) : (
-          <p className="flex min-h-64 items-center justify-center gap-2 text-sm text-muted-foreground">
-            <FileText className="size-4" />
-            {kind === "hotel" ? "اختار فندق عشان يظهر العرض" : "اختار برنامج عشان يظهر العرض"}
-          </p>
         )}
+        <div className="overflow-auto rounded-2xl border bg-muted/30 p-4">
+          {ready ? (
+            <div style={{ width: 794 * SCALE, height: 1123 * SCALE, direction: "ltr" }} className="mx-auto">
+              <div style={{ transform: `scale(${SCALE})`, transformOrigin: "top left", width: 794 }}>
+                {kind === "hotel" && current ? (
+                  <HotelOfferSheet offer={current} company={company} opts={opts} design={design} />
+                ) : programOffer ? (
+                  <ProgramOfferSheet ref={progSheet} offer={programOffer} company={company} opts={opts} />
+                ) : null}
+              </div>
+            </div>
+          ) : (
+            <p className="flex min-h-64 items-center justify-center gap-2 text-sm text-muted-foreground">
+              <FileText className="size-4" />
+              {kind === "hotel" ? "ضيف فندق عشان يظهر العرض" : "اختار برنامج عشان يظهر العرض"}
+            </p>
+          )}
+        </div>
       </div>
+
+      {/* every hotel page, off screen, for the PDF */}
+      {kind === "hotel" && (
+        <div aria-hidden style={{ position: "fixed", left: -10000, top: 0, width: 794, pointerEvents: "none" }}>
+          {hotelOffers.map((o, i) => (
+            <HotelOfferSheet
+              key={o.name + i}
+              ref={(el) => {
+                pages.current[i] = el;
+              }}
+              offer={o}
+              company={company}
+              opts={opts}
+              design={design}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

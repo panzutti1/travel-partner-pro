@@ -117,7 +117,7 @@ export const unreadCountQuery = queryOptions({
     if (r.error) return 0;
     return Number(r.data ?? 0);
   },
-  refetchInterval: 30_000,
+  refetchInterval: 15_000,
   refetchOnWindowFocus: true,
 });
 export async function markRead(ids: string[] | null, read = true) {

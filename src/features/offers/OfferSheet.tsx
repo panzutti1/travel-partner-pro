@@ -5,6 +5,8 @@ import { forwardRef, useEffect, useState, type CSSProperties, type ReactNode } f
 import { dateAr } from "@/features/operations/model";
 import { logoUrl, type Company } from "@/features/company/api";
 import { AMENITY_LABEL } from "@/features/hotels/profile";
+import { AMENITY_ICON } from "@/features/hotels/amenity-icons";
+import { Sparkles } from "lucide-react";
 import { ROOM_LABEL, ROOM_KINDS, type RoomKind } from "@/features/new-booking/program";
 import { logoWithoutBackground } from "./pdf";
 
@@ -182,16 +184,9 @@ const fromPrice = (o: HotelOffer) => {
 const Stars = ({ n, size = 22 }: { n: number | null; size?: number }) =>
   n ? <div style={{ color: GOLD, fontSize: size, letterSpacing: 3 }}>{"★".repeat(n)}</div> : null;
 
-function Chips({ keys, max, style }: { keys: string[]; max: number; style: CSSProperties }) {
-  return (
-    <>
-      {keys.slice(0, max).map((k) => (
-        <span key={k} style={style}>
-          {AMENITY_LABEL[k] ?? k}
-        </span>
-      ))}
-    </>
-  );
+function AmIcon({ k, size = 16, color }: { k: string; size?: number; color?: string }) {
+  const Icon = AMENITY_ICON[k] ?? Sparkles;
+  return <Icon width={size} height={size} strokeWidth={2} color={color} style={{ flexShrink: 0 }} />;
 }
 
 const Title = ({ children, color = TEAL }: { children: ReactNode; color?: string }) => (
@@ -286,9 +281,11 @@ function Luxe({ offer, company, opts }: { offer: HotelOffer; company: Company; o
           <div>
             <Title>المميزات</Title>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px 20px" }}>
-              {offer.amenities.slice(0, 8).map((k) => (
-                <div key={k} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13.5, background: "#f3f7f6", borderRadius: 8, padding: "5px 10px" }}>
-                  <span style={{ color: GOLD, fontWeight: 900 }}>✔</span>
+              {offer.amenities.slice(0, 10).map((k) => (
+                <div key={k} style={{ display: "flex", gap: 9, alignItems: "center", fontSize: 13.5, background: "#f3f7f6", borderRadius: 8, padding: "4px 8px" }}>
+                  <span style={{ width: 26, height: 26, borderRadius: "50%", background: TEAL, color: "#f1d78a", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                    <AmIcon k={k} size={15} />
+                  </span>
                   {AMENITY_LABEL[k] ?? k}
                 </div>
               ))}
@@ -358,11 +355,12 @@ function Calm({ offer, company, opts }: { offer: HotelOffer; company: Company; o
         </div>
         {offer.amenities.length > 0 && (
           <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 7 }}>
-            <Chips
-              keys={offer.amenities}
-              max={9}
-              style={{ padding: "4px 14px", borderRadius: 999, background: "#e8efe6", color: "#17432f", fontSize: 12.5, fontWeight: 600 }}
-            />
+            {offer.amenities.slice(0, 10).map((k) => (
+              <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 14px", borderRadius: 999, background: "#e8efe6", color: "#17432f", fontSize: 12.5, fontWeight: 600 }}>
+                <AmIcon k={k} size={15} color={GOLD} />
+                {AMENITY_LABEL[k] ?? k}
+              </span>
+            ))}
           </div>
         )}
         {cards.length > 0 && (
@@ -471,7 +469,8 @@ function Bold({ offer, company, opts }: { offer: HotelOffer; company: Company; o
         {offer.amenities.length > 0 && (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 8 }}>
             {offer.amenities.slice(0, 8).map((k) => (
-              <div key={k} style={{ background: "#fff", borderRadius: 10, padding: "7px 6px", textAlign: "center", fontSize: 12.5, fontWeight: 700, color: "#0b4f6c" }}>
+              <div key={k} style={{ background: "#fff", borderRadius: 10, padding: "8px 6px", textAlign: "center", fontSize: 12, fontWeight: 700, color: "#0b4f6c", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+                <AmIcon k={k} size={22} color="#c62828" />
                 {AMENITY_LABEL[k] ?? k}
               </div>
             ))}

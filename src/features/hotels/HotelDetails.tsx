@@ -3,44 +3,15 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Accessibility,
-  AirVent,
-  ArrowUpDown,
-  Baby,
-  Bath,
   BedDouble,
-  Car,
   ChevronLeft,
   ChevronRight,
-  CigaretteOff,
   Clock3,
-  Coffee,
-  ConciergeBell,
-  Dumbbell,
-  Eye,
-  Flame,
   Images,
-  LockKeyhole,
   MapPin,
   Navigation,
-  PartyPopper,
-  Plane,
-  Presentation,
-  Refrigerator,
-  Shirt,
-  Ship,
   Sparkles,
-  Store,
-  Sun,
-  Trees,
-  Tv,
-  Umbrella,
   Users,
-  UtensilsCrossed,
-  Waves,
-  Wifi,
-  Wine,
-  type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -48,6 +19,7 @@ import { ErrorBox, Loading } from "@/components/app/ui";
 import { coverUrl } from "@/features/hotel-bookings/api";
 import { Stars } from "@/features/hotel-bookings/HotelCatalog";
 import { profileQuery } from "./profile-api";
+import { AMENITY_ICON } from "./amenity-icons";
 import {
   AMENITY_LABEL,
   groupAmenities,
@@ -58,49 +30,7 @@ import {
   type HotelProfile,
 } from "./profile";
 
-export const AMENITY_ICON: Record<string, LucideIcon> = {
-  wifi: Wifi,
-  ac: AirVent,
-  parking: Car,
-  elevator: ArrowUpDown,
-  reception_24h: ConciergeBell,
-  nonsmoking: CigaretteOff,
-  accessible: Accessibility,
-  beach: Umbrella,
-  sea_view: Eye,
-  pool: Waves,
-  heated_pool: Flame,
-  kids_pool: Waves,
-  aqua_park: Waves,
-  diving: Ship,
-  restaurant: UtensilsCrossed,
-  buffet: UtensilsCrossed,
-  cafe: Coffee,
-  bar: Wine,
-  room_service: ConciergeBell,
-  dry: Coffee,
-  family_rooms: Users,
-  kids_club: Baby,
-  playground: Baby,
-  animation: PartyPopper,
-  babysitting: Baby,
-  gym: Dumbbell,
-  spa: Sparkles,
-  sauna: Bath,
-  garden: Trees,
-  sports: Sun,
-  airport_shuttle: Plane,
-  laundry: Shirt,
-  meeting_rooms: Presentation,
-  shops: Store,
-  excursions: Navigation,
-  tv: Tv,
-  minibar: Refrigerator,
-  safe: LockKeyhole,
-  balcony: Sun,
-  kettle: Coffee,
-  hairdryer: Sparkles,
-};
+export { AMENITY_ICON };
 
 export function AmenityChip({ k, className }: { k: string; className?: string }) {
   const Icon = AMENITY_ICON[k] ?? Sparkles;

@@ -72,6 +72,7 @@ import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
 import { LangSwitch, useI18n } from "@/lib/i18n";
 import { ThemeSwitch } from "@/lib/theme";
+import { PunchBar } from "@/features/hr/PunchButton";
 import { todayCairo } from "@/features/finance/model";
 import { ACCESS_ROLES } from "@/features/access/model";
 import { Button } from "@/components/ui/button";
@@ -235,6 +236,20 @@ const groups: readonly NavGroup[] = [
         to: "/transfer-requests",
         label: "طلبات التحويل",
         icon: ArrowLeftRight,
+        permissions: ["workspace.view"],
+      },
+    ],
+  },
+  {
+    key: "hr",
+    label: "الموارد البشرية",
+    icon: Users,
+    tone: ["bg-rose-500/12 text-rose-700 dark:text-rose-300", "bg-rose-600 text-white"],
+    items: [
+      {
+        to: "/hr",
+        label: "الحضور والإجازات",
+        icon: Users,
         permissions: ["workspace.view"],
       },
     ],
@@ -816,6 +831,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
                 {t("حجز جديد")}
               </Link>
             )}
+            <PunchBar />
             <ThemeSwitch />
             <LangSwitch />
             <span className="hidden text-end text-sm leading-tight md:block">

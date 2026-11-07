@@ -8106,6 +8106,21 @@ export type Database = {
           verified_paid: number
         }[]
       }
+      hr_punch: {
+        Args: { _accuracy: number; _kind: string; _lat: number; _lng: number; _reason?: string }
+        Returns: Json
+      }
+      hr_today: { Args: Record<PropertyKey, never>; Returns: Json }
+      hr_sheet: { Args: { _from: string; _to: string; _user?: string }; Returns: Json }
+      hr_attendance_decide: { Args: { _approve: boolean; _id: string; _note?: string }; Returns: undefined }
+      hr_leave_request: { Args: { _from: string; _kind: string; _reason?: string; _to: string }; Returns: string }
+      hr_leave_decide: { Args: { _approve: boolean; _id: string; _note?: string }; Returns: undefined }
+      hr_leave_cancel: { Args: { _id: string }; Returns: undefined }
+      hr_leaves: { Args: { _scope?: string }; Returns: Json }
+      hr_employees_list: { Args: Record<PropertyKey, never>; Returns: Json }
+      hr_employee_save: { Args: { _p: Json; _user: string }; Returns: undefined }
+      hr_config: { Args: Record<PropertyKey, never>; Returns: Json }
+      hr_config_save: { Args: { _holiday?: Json; _location?: Json; _settings?: Json }; Returns: undefined }
       hotel_booking_check_out: {
         Args: { _note?: string; _reservation: string }
         Returns: undefined

@@ -43,6 +43,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   FilePen,
+  FileText,
   Hourglass,
   DoorOpen,
   Undo2,
@@ -89,6 +90,8 @@ type NavItem = {
   also?: readonly string[];
   /** a stage of the booking process: /bookings?tab=… shown indented under «إنشاء حجز» */
   stage?: SectionKey;
+  /** opens «إنشاء عروض» (the offers studio on the bookings page) */
+  offers?: boolean;
   /** small heading shown above this item inside its group (finance: فلوس داخلة / خارجة / …) */
   section?: string;
 };
@@ -125,6 +128,13 @@ const groups: readonly NavGroup[] = [
         to: "/new-booking",
         label: "إنشاء حجز",
         icon: CirclePlus,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/booking-stages",
+        offers: true,
+        label: "إنشاء عروض",
+        icon: FileText,
         permissions: ["hotel_bookings.manage"],
       },
       {
@@ -448,7 +458,9 @@ const groups: readonly NavGroup[] = [
 ];
 
 const matches = (item: NavItem, path: string, tab?: string) =>
-  item.stage
+  item.offers
+    ? false
+    : item.stage
     ? path === "/booking-stages" && (tab ?? "awaiting") === item.stage
     : item.to === path || (item.also ?? []).includes(path);
 
@@ -906,6 +918,7 @@ function NavLink({
     <Link
       to={item.to}
       {...(item.stage ? { search: { tab: item.stage } } : {})}
+      {...(item.offers ? { search: { offers: "1" as const } } : {})}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={

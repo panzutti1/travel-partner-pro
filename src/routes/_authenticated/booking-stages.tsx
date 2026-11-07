@@ -16,7 +16,7 @@ import {
 } from "@/features/hotel-bookings/Pipeline";
 import { PROCESS, SECTION_ORDER, type SectionKey } from "@/features/hotel-bookings/model";
 
-type SearchParams = { tab?: SectionKey; open?: string };
+type SearchParams = { tab?: SectionKey; open?: string; offers?: "1" };
 
 // Every booking (hotels and services) by stage of the process: مبدئي ← مستني المورد ← مؤكد ← وصول ← مكتملة.
 export const Route = createFileRoute("/_authenticated/booking-stages")({
@@ -27,6 +27,7 @@ export const Route = createFileRoute("/_authenticated/booking-stages")({
     ...(typeof s["open"] === "string" && /^[0-9a-f-]{36}$/i.test(s["open"])
       ? { open: s["open"] }
       : {}),
+    ...(s["offers"] === "1" || s["offers"] === 1 ? { offers: "1" as const } : {}),
   }),
   head: () => ({
     meta: [
@@ -45,10 +46,17 @@ function BookingsPage() {
   const canSee = canManage || allows("receipts.create") || allows("finance.view");
   const tab: SectionKey = params.tab ?? (canManage ? "awaiting" : "collect");
   const [search, setSearch] = useState("");
-  const [offersOpen, setOffersOpen] = useState(false);
   const board = useBoard("all", "", canSee);
   const counts = sectionCounts(board.data);
   if (!canSee) return <NoAccess what="الحجوزات" />;
+  const offersOpen = params.offers === "1";
+  const setOffersOpen = (v: boolean) =>
+    void navigate({
+      search: (s): SearchParams => {
+        const { offers: _drop, ...rest } = s;
+        return v ? { ...rest, offers: "1" } : rest;
+      },
+    });
   const go = (next: { tab?: SectionKey | undefined; open?: string | undefined }) =>
     void navigate({
       search: (s): SearchParams => {

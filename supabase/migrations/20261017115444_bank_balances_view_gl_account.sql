@@ -1,4 +1,3 @@
--- Expose each bank account's ledger account and how many movements are not yet reconciled
 create or replace view public.bank_account_balances with (security_invoker = true) as
 select a.id, a.code, a.bank_name, a.account_name, a.account_last4, a.currency, a.opening_balance, a.opening_date,
   a.statement_balance, a.statement_date, a.is_active, a.created_at,

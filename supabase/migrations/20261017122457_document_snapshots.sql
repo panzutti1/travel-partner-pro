@@ -1,5 +1,3 @@
--- Freeze what each customer document says at the moment it is issued, so a later date change or
--- cancellation never rewrites an invoice that was already sent.
 alter table public.customer_documents add column details jsonb not null default '{}'::jsonb;
 
 create or replace function internal.on_client_ledger_document() returns trigger

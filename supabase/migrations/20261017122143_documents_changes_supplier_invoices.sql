@@ -1,6 +1,5 @@
 -- Phase 2 (continued): customer documents, booking date changes, supplier invoices.
 
--- ───────────────────────── Customer documents (invoice / credit note), numbered automatically
 create sequence public.invoice_seq start 1;
 create sequence public.credit_note_seq start 1;
 create type public.document_kind as enum ('invoice','credit_note');
@@ -26,7 +25,6 @@ create policy "documents read" on public.customer_documents for select to authen
   public.has_any_role(array['owner','auditor','finance_manager','finance_employee','accountant','sales_manager']::public.app_role[])
   or exists (select 1 from public.bookings b where b.id = booking_id));
 
--- Every booking charge, cancellation or price change on a client account produces its document
 create or replace function internal.on_client_ledger_document() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare b public.bookings; c public.clients; k public.document_kind; num text; d text;
@@ -53,7 +51,6 @@ end $$;
 create trigger client_ledger_document after insert on public.client_ledger
   for each row execute function internal.on_client_ledger_document();
 
--- ───────────────────────── Ledger engine: adjustments (price changes, supplier invoice differences)
 create or replace function internal.on_client_ledger() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare b public.bookings; amt numeric := abs(new.amount); penalty numeric; rev text;
@@ -88,7 +85,7 @@ create or replace function internal.on_hotel_ledger() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare b public.bookings; amt numeric := abs(new.amount); policy text; cost text;
 begin
-  if new.booking_id is null then return null; end if;  -- booking-less adjustments post their own entry
+  if new.booking_id is null then return null; end if;
   select * into b from public.bookings where id = new.booking_id;
   cost := case when b.revenue_recognized_at is null then 'deferred_cost' else 'cogs' end;
   if new.entry_type = 'booking_liability' then
@@ -113,7 +110,6 @@ begin
   return null;
 end $$;
 
--- ───────────────────────── Booking date changes: sales requests, finance approves
 create type public.change_status as enum ('pending','approved','rejected');
 
 create table public.booking_change_requests (
@@ -246,10 +242,6 @@ begin
   perform public._audit('date_change_approved', 'booking', b.id, jsonb_build_object('request', q.id, 'difference', d_sell));
 end $$;
 
--- Reconfirming after a date change must not create a second liability; the original plus the adjustment already cover it.
--- confirm_reservation already inserts the liability with ON CONFLICT DO NOTHING, so nothing else is needed.
-
--- ───────────────────────── Supplier (hotel) invoices
 create type public.supplier_invoice_status as enum ('matched','variance','variance_accepted','disputed');
 
 create table public.supplier_invoices (
@@ -274,7 +266,7 @@ create table public.supplier_invoices (
 );
 create table public.supplier_invoice_bookings (
   invoice_id uuid not null references public.supplier_invoices(id),
-  booking_id uuid not null unique references public.bookings(id),   -- a booking is billed once
+  booking_id uuid not null unique references public.bookings(id),
   owed numeric(14,2) not null,
   primary key (invoice_id, booking_id)
 );
@@ -285,7 +277,6 @@ create policy "supplier invoices read" on public.supplier_invoices for select to
 create policy "supplier invoice bookings read" on public.supplier_invoice_bookings for select to authenticated using (
   public.has_any_role(array['owner','auditor','finance_manager','finance_employee','accountant','reservation_manager']::public.app_role[]));
 
--- Record a hotel's invoice against the confirmed bookings it covers; compare with what we booked
 create or replace function public.record_supplier_invoice(p jsonb) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare _id uuid; h public.hotels; ids uuid[]; bid uuid; owed numeric; expected numeric := 0; amt numeric := (p->>'amount')::numeric; st public.supplier_invoice_status;
@@ -327,7 +318,6 @@ exception when unique_violation then
   raise exception 'This invoice number is already recorded for this hotel, or a booking is already on another invoice';
 end $$;
 
--- Accept the difference (it becomes part of our cost and of what we owe) or dispute it
 create or replace function public.decide_supplier_variance(_id uuid, _accept boolean, _note text) returns void
 language plpgsql security definer set search_path = public as $$
 declare i public.supplier_invoices; h public.hotels;

@@ -1,6 +1,8 @@
+-- Production owner bootstrap: skipped on a fresh database where that account doesn't exist.
 DO $$
 DECLARE owner_id uuid;
 BEGIN
+ IF NOT EXISTS (SELECT 1 FROM auth.users WHERE lower(email)='moazwael1997@gmail.com') THEN RETURN; END IF;
  SELECT id INTO STRICT owner_id FROM auth.users WHERE lower(email)='moazwael1997@gmail.com';
  IF owner_id <> 'bb05656c-e8fd-46cb-ad56-10e4164d2dc2'::uuid THEN RAISE EXCEPTION 'Owner identity mismatch'; END IF;
  UPDATE public.profiles SET is_active=true WHERE id=owner_id;
@@ -20,6 +22,7 @@ GRANT EXECUTE ON FUNCTION access_private.access_can_approve(text,numeric,text) T
 DO $$
 DECLARE previous_sub text := current_setting('request.jwt.claim.sub',true);
 BEGIN
+ IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id='bb05656c-e8fd-46cb-ad56-10e4164d2dc2') THEN RETURN; END IF;
  PERFORM set_config('request.jwt.claim.sub','bb05656c-e8fd-46cb-ad56-10e4164d2dc2',true);
  IF NOT public.access_can('users.roles') OR NOT public.access_can('supplier_costs.view') OR NOT public.access_can_approve('transactions.approve',1000000000000,'EGP') THEN RAISE EXCEPTION 'CEO full access assertion failed'; END IF;
  IF public.access_can_approve('transactions.approve',-1,'EGP') OR public.access_can_approve('transactions.approve',1,'') OR public.access_can('undefined.permission') THEN RAISE EXCEPTION 'CEO safeguards assertion failed'; END IF;

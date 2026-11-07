@@ -1,6 +1,5 @@
 -- Signed-in staff only for the Phase 2 document / change / supplier-invoice actions.
 -- Contains REVOKE, so the Supabase SQL editor asks for confirmation. Safe to run more than once.
-alter function internal.line(uuid, numeric, numeric, text, uuid, uuid) set search_path = public;
 
 revoke execute on function public.request_date_change(uuid, jsonb) from public, anon;
 revoke execute on function public.decide_date_change(uuid, boolean, text) from public, anon;

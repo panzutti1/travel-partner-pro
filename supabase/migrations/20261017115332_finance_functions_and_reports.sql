@@ -1,6 +1,3 @@
--- Phase 2 business functions: settings, expenses, refunds, manual journals, reconciliation, reports.
-
--- ───────────────────────── Settings (owner)
 create or replace function public.save_settings(p jsonb) returns void
 language plpgsql security definer set search_path = public as $$
 begin
@@ -18,7 +15,6 @@ begin
   perform public._audit('settings_changed', 'settings', null, p);
 end $$;
 
--- ───────────────────────── Chart of accounts (accountants add accounts; system accounts can be renamed only)
 create or replace function public.save_gl_account(p jsonb) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare _id uuid := nullif(p->>'id','')::uuid;
@@ -39,7 +35,6 @@ begin
   return _id;
 end $$;
 
--- ───────────────────────── Expenses
 create or replace function public.submit_expense(p jsonb) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare _id uuid; _key text := p->>'idempotency_key'; a public.gl_accounts;
@@ -63,7 +58,6 @@ begin
   return _id;
 end $$;
 
--- Approval recognises the expense (accrual): Dr expense / Cr other payables
 create or replace function public.decide_expense(_id uuid, _approve boolean, _reason text) returns void
 language plpgsql security definer set search_path = public as $$
 declare x public.expenses;
@@ -106,7 +100,6 @@ begin
   perform public._audit('expense_paid', 'expense', _id, p);
 end $$;
 
--- ───────────────────────── Client refunds (money we hold for the client goes back)
 create or replace function public.refund_client(p jsonb) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare _key text := p->>'idempotency_key'; _amt numeric := (p->>'amount')::numeric; c public.clients; bal numeric; dep numeric;
@@ -130,7 +123,6 @@ begin
   returning id into _txn;
   insert into public.client_ledger (idempotency_key, client_id, entry_type, amount, entry_date, booking_id, bank_txn_id, description, created_by)
   values ('refund:' || _key, c.id, 'refund', _amt, _d, nullif(p->>'booking_id','')::uuid, _txn, 'Refund · ' || trim(p->>'reason'), auth.uid());
-  -- refund prepaid deposits first, then any overpayment held in receivables
   select coalesce(sum(credit - debit), 0) into dep from public.journal_lines
     where account_id = internal.acct('customer_deposits') and client_id = c.id;
   from_dep := least(greatest(dep, 0), _amt);
@@ -143,7 +135,6 @@ begin
   return _txn;
 end $$;
 
--- ───────────────────────── Manual journals (accountants)
 create or replace function public.save_manual_journal(p jsonb) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare _id uuid; l jsonb; n int := 0;
@@ -155,7 +146,7 @@ begin
     (p->>'entry_date')::date, trim(p->>'description'), 'manual', 'draft', auth.uid())
   on conflict (idempotency_key) do nothing
   returning id into _id;
-  if _id is null then  -- retried submission
+  if _id is null then
     select id into _id from public.journal_entries where idempotency_key = 'manual:' || (p->>'idempotency_key');
     return _id;
   end if;
@@ -185,7 +176,6 @@ begin
   perform public._audit('journal_posted', 'journal_entry', _id);
 end $$;
 
--- Reversal: a new posted entry with debits and credits swapped; the original is kept and marked reversed
 create or replace function public.reverse_journal(_id uuid, _date date, _reason text) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare e public.journal_entries; r uuid;
@@ -209,7 +199,6 @@ begin
   return r;
 end $$;
 
--- ───────────────────────── Bank reconciliation
 create or replace function public.set_reconciled(_ids uuid[], _value boolean) returns int
 language plpgsql security definer set search_path = public as $$
 declare n int;
@@ -221,7 +210,6 @@ begin
   return n;
 end $$;
 
--- ───────────────────────── Reports (finance, accounting, owner, auditor)
 create or replace function internal.can_report() returns boolean language sql stable security definer set search_path = public as $$
   select public.has_any_role(array['owner','auditor','finance_manager','finance_employee','accountant']::public.app_role[]);
 $$;
@@ -270,7 +258,6 @@ language sql stable security definer set search_path = public as $$
   order by e.entry_date, e.ref, l.id;
 $$;
 
--- What each client owes, by how late it is (due date = balance due date, else check-in)
 create or replace function public.receivables_aging()
 returns table (client_id uuid, client_name text, current_due numeric, d1_30 numeric, d31_60 numeric, d61_90 numeric, d90_plus numeric, total numeric)
 language sql stable security definer set search_path = public as $$
@@ -291,19 +278,16 @@ language sql stable security definer set search_path = public as $$
   group by c.id order by sum(owed) desc;
 $$;
 
--- What we owe each hotel, by how late it is. Payments settle the oldest liabilities first.
 create or replace function public.payables_aging()
 returns table (hotel_id uuid, hotel_name text, not_due numeric, d1_30 numeric, d31_60 numeric, d61_90 numeric, d90_plus numeric, total numeric)
 language plpgsql stable security definer set search_path = public as $$
-#variable_conflict use_column
 declare h record; l record; paid numeric; rem numeric; age int;
 begin
   if not internal.can_report() then return; end if;
   for h in select hh.id, hh.name from public.hotels hh where exists (select 1 from public.hotel_ledger x where x.hotel_id = hh.id) loop
-    select coalesce(-sum(hl.amount),0) into paid from public.hotel_ledger hl where hl.hotel_id = h.id and hl.amount < 0;
+    select coalesce(-sum(amount),0) into paid from public.hotel_ledger where hotel_id = h.id and amount < 0;
     hotel_id := h.id; hotel_name := h.name; not_due := 0; d1_30 := 0; d31_60 := 0; d61_90 := 0; d90_plus := 0; total := 0;
-    for l in select hl.amount, coalesce(hl.due_date, hl.entry_date) due from public.hotel_ledger hl
-             where hl.hotel_id = h.id and hl.amount > 0 order by coalesce(hl.due_date, hl.entry_date) loop
+    for l in select amount, coalesce(due_date, entry_date) due from public.hotel_ledger where hotel_id = h.id and amount > 0 order by coalesce(due_date, entry_date) loop
       rem := greatest(l.amount - paid, 0); paid := greatest(paid - l.amount, 0);
       if rem > 0 then
         age := public._today() - l.due;
@@ -319,7 +303,6 @@ begin
   end loop;
 end $$;
 
--- Cash in and out by type for a period (internal transfers excluded: they are not cash flow)
 create or replace function public.cash_flow(_from date, _to date)
 returns table (txn_type public.bank_txn_type, cash_in numeric, cash_out numeric)
 language sql stable security definer set search_path = public as $$
@@ -331,7 +314,6 @@ language sql stable security definer set search_path = public as $$
   group by t.txn_type order by t.txn_type;
 $$;
 
--- ───────────────────────── Daily jobs: add revenue recognition after check-out
 create or replace function public.run_daily_jobs() returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare sent int := 0; expired int; recog int := 0; x record; policy text;

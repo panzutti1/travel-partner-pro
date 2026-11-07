@@ -396,7 +396,7 @@ END $$;
 CREATE OR REPLACE FUNCTION ops_private.ub_pay(_rids uuid[], _lines jsonb, _p jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE i int; rid uuid; pay jsonb; left_amt numeric; amt numeric; pass int; mon record; pl public.reservation_payment_plans;
-        a public.cash_accounts; m public.payment_methods; cap numeric; bal numeric; used numeric; n int := 0; cur text;
+        a public.cash_accounts; cap numeric; bal numeric; used numeric; n int := 0; cur text;
 BEGIN
   FOR i IN 1 .. cardinality(_rids) LOOP
     PERFORM ops_private.pay_plan_set(_rids[i], nullif(_lines->(i - 1)->'payment'->>'arrival', '')::numeric,

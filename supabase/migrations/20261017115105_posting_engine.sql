@@ -1,7 +1,3 @@
--- Automatic double-entry postings. Every business event already writes to a sub-ledger
--- (bank, client, hotel); triggers on those ledgers post the matching journal entry.
--- Each posting has an idempotency key, so the same event can never post twice.
-
 create or replace function internal.acct(_key text) returns uuid
 language plpgsql stable security definer set search_path = public as $$
 declare a uuid;
@@ -11,7 +7,6 @@ begin
   return a;
 end $$;
 
--- Every bank account gets its own ledger account (11xx)
 create or replace function internal.bank_acct(_bank uuid) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare a uuid; b public.bank_accounts; n int;
@@ -26,7 +21,6 @@ begin
   return a;
 end $$;
 
--- Post a balanced entry. _lines: [{account, debit, credit, memo, client_id, hotel_id}], zero lines skipped.
 create or replace function internal.post(_key text, _date date, _desc text, _source text, _source_id uuid, _booking uuid, _lines jsonb)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare e uuid; l jsonb;
@@ -53,7 +47,6 @@ returns jsonb language sql immutable as $$
     'client_id', _client, 'hotel_id', _hotel);
 $$;
 
--- Revenue recognition: unearned → revenue, deferred cost → cost of stays
 create or replace function internal.recognize(_booking uuid) returns void
 language plpgsql security definer set search_path = public as $$
 declare b public.bookings;
@@ -69,7 +62,6 @@ begin
   update public.bookings set revenue_recognized_at = now() where id = _booking;
 end $$;
 
--- ───────────────────────── Bank accounts: ledger account + opening balance
 create or replace function internal.on_bank_account() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare a uuid; diff numeric;
@@ -88,7 +80,6 @@ end $$;
 create trigger bank_accounts_gl after insert or update of opening_balance on public.bank_accounts
   for each row execute function internal.on_bank_account();
 
--- ───────────────────────── Bank movements
 create or replace function internal.on_bank_txn() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare bank uuid := internal.bank_acct(new.bank_account_id); lines jsonb; src text := new.txn_type::text; d text;
@@ -107,7 +98,7 @@ begin
   elsif new.txn_type = 'bank_fee' then
     lines := jsonb_build_array(internal.line(internal.acct('bank_fees'), new.amount, 0, new.ref), internal.line(bank, 0, new.amount, new.ref));
   else
-    return null; -- expense payments and refunds post their own entries
+    return null;
   end if;
   perform internal.post('gl:bank:' || new.id, new.txn_date, d, src, new.id, new.booking_id, lines);
   return null;
@@ -115,7 +106,6 @@ end $$;
 create trigger bank_transactions_gl after insert on public.bank_transactions
   for each row execute function internal.on_bank_txn();
 
--- ───────────────────────── Client ledger: booking charges and cancellations
 create or replace function internal.on_client_ledger() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare b public.bookings; amt numeric := abs(new.amount); penalty numeric;
@@ -127,7 +117,6 @@ begin
       jsonb_build_array(
         internal.line(internal.acct('ar'), b.total_sell, 0, b.ref, b.client_id),
         internal.line(internal.acct('unearned'), 0, b.total_sell, b.ref, b.client_id),
-        -- part paid from the client's prepaid balance
         internal.line(internal.acct('customer_deposits'), b.prepaid_amount, 0, b.ref || ' prepaid', b.client_id),
         internal.line(internal.acct('ar'), 0, b.prepaid_amount, b.ref || ' prepaid', b.client_id)));
   elsif new.entry_type = 'reversal' then
@@ -143,7 +132,6 @@ end $$;
 create trigger client_ledger_gl after insert on public.client_ledger
   for each row execute function internal.on_client_ledger();
 
--- ───────────────────────── Hotel ledger: liabilities and cancellations
 create or replace function internal.on_hotel_ledger() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare b public.bookings; amt numeric := abs(new.amount); policy text;
@@ -169,9 +157,6 @@ end $$;
 create trigger hotel_ledger_gl after insert on public.hotel_ledger
   for each row execute function internal.on_hotel_ledger();
 
--- Full penalties insert no reversal row (nothing to reverse), so settle the deferred amounts at commit:
--- a hotel that kept the full cost → cancellation cost; a client charged the full price → cancellation income.
--- Runs at commit, after cancel_booking has written any partial reversals.
 create or replace function internal.on_booking_cancelled() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin

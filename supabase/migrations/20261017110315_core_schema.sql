@@ -1,10 +1,6 @@
 -- Valley X — core schema (Phase 1)
--- Money is numeric(14,2). All business writes go through SECURITY DEFINER functions
--- (see later migrations); tables are read through RLS.
-
 create extension if not exists btree_gist with schema extensions;
 
--- ───────────────────────── Enums
 create type public.app_role as enum (
   'owner',
   'pricing_manager','pricing_employee',
@@ -34,7 +30,6 @@ create type public.bank_txn_type as enum (
 create type public.client_entry_type as enum ('opening','deposit','booking_charge','payment','refund','adjustment','reversal');
 create type public.hotel_entry_type as enum ('opening','booking_liability','payment','adjustment','reversal');
 
--- ───────────────────────── People & roles
 create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   full_name text not null default '',
@@ -51,7 +46,6 @@ create table public.user_roles (
   unique (user_id, role)
 );
 
--- Role check helpers (security definer so RLS policies can call them without recursion)
 create or replace function public.has_role(_role public.app_role)
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (
@@ -76,7 +70,6 @@ returns boolean language sql stable security definer set search_path = public as
   );
 $$;
 
--- Audit log & notifications
 create table public.audit_log (
   id bigint generated always as identity primary key,
   actor_id uuid references public.profiles(id),
@@ -103,7 +96,6 @@ create table public.notifications (
 );
 create index on public.notifications (user_id, read_at, created_at desc);
 
--- ───────────────────────── Hotels & rates
 create table public.hotels (
   id uuid primary key default gen_random_uuid(),
   code text not null unique,
@@ -187,7 +179,6 @@ create table public.hotel_rates (
   updated_at timestamptz not null default now(),
   check (valid_to >= valid_from),
   check (min_sell_price >= supplier_cost + extra_charges),
-  -- Two ACTIVE rates for the same hotel/room/meal/occupancy may not overlap at the same priority
   constraint hotel_rates_no_overlap exclude using gist (
     hotel_id with =, room_type with =, meal_plan with =, occupancy with =, priority with =,
     daterange(valid_from, valid_to, '[]') with &&
@@ -197,7 +188,6 @@ create index on public.hotel_rates (hotel_id, status, valid_from, valid_to);
 alter table public.price_requests
   add constraint price_requests_rate_fk foreign key (resulting_rate_id) references public.hotel_rates(id);
 
--- ───────────────────────── Clients
 create table public.clients (
   id uuid primary key default gen_random_uuid(),
   code text not null unique,
@@ -221,7 +211,6 @@ create table public.clients (
 alter table public.price_requests
   add constraint price_requests_client_fk foreign key (client_id) references public.clients(id);
 
--- ───────────────────────── Bank accounts
 create table public.bank_accounts (
   id uuid primary key default gen_random_uuid(),
   code text not null unique,
@@ -237,7 +226,6 @@ create table public.bank_accounts (
   created_at timestamptz not null default now()
 );
 
--- ───────────────────────── Bookings
 create sequence public.booking_ref_seq start 1001;
 create sequence public.price_request_ref_seq start 101;
 create sequence public.payment_ref_seq start 5001;
@@ -262,7 +250,6 @@ create table public.bookings (
   guest_names text not null default '',
   special_requests text not null default '',
   internal_notes text not null default '',
-  -- immutable price snapshot, taken from the rate at save time
   currency char(3) not null default 'EGP',
   pricing_unit public.pricing_unit not null,
   units int not null check (units > 0),
@@ -274,28 +261,23 @@ create table public.bookings (
   total_cost numeric(14,2) not null,
   total_sell numeric(14,2) not null,
   gross_profit numeric(14,2) generated always as (total_sell - total_cost) stored,
-  -- payment arrangement
   prepaid_amount numeric(14,2) not null default 0 check (prepaid_amount >= 0),
   credit_amount numeric(14,2) not null default 0 check (credit_amount >= 0),
   deposit_required numeric(14,2) not null default 0 check (deposit_required >= 0),
   payment_due_date date,
   expected_payment_method public.payment_method,
-  -- exceptions
   below_min_requested boolean not null default false,
   price_exception_reason text not null default '',
   price_exception_approved_by uuid references public.profiles(id),
   price_exception_approved_at timestamptz,
   credit_override_approved_by uuid references public.profiles(id),
   credit_override_approved_at timestamptz,
-  -- statuses (independent)
   sales_status public.sales_status not null default 'draft',
   reservation_status public.reservation_status not null default 'not_started',
   payment_status public.payment_status not null default 'unpaid',
-  -- finance
   submitted_at timestamptz,
   finance_reviewed_by uuid references public.profiles(id),
   finance_reviewed_at timestamptz,
-  -- reservation
   reservation_assignee uuid references public.profiles(id),
   hotel_confirmation_ref text,
   hotel_confirmation_path text,
@@ -325,7 +307,6 @@ create table public.booking_events (
 );
 create index on public.booking_events (booking_id, created_at);
 
--- ───────────────────────── Payments (customer collections against a booking)
 create table public.payments (
   id uuid primary key default gen_random_uuid(),
   ref text not null unique,
@@ -350,7 +331,6 @@ create table public.payments (
 create index on public.payments (booking_id);
 create index on public.payments (status);
 
--- ───────────────────────── Bank ledger (only posted movements change balances)
 create table public.bank_transactions (
   id uuid primary key default gen_random_uuid(),
   ref text not null unique,
@@ -373,8 +353,6 @@ create table public.bank_transactions (
 );
 create index on public.bank_transactions (bank_account_id, txn_date);
 
--- ───────────────────────── Sub-ledgers
--- Client ledger: positive = client owes Valley X; negative = client credit (prepaid wallet)
 create table public.client_ledger (
   id bigint generated always as identity primary key,
   idempotency_key text not null unique,
@@ -391,7 +369,6 @@ create table public.client_ledger (
 );
 create index on public.client_ledger (client_id, entry_date);
 
--- Hotel (supplier) ledger: positive = Valley X owes the hotel
 create table public.hotel_ledger (
   id bigint generated always as identity primary key,
   idempotency_key text not null unique,
@@ -408,7 +385,6 @@ create table public.hotel_ledger (
 );
 create index on public.hotel_ledger (hotel_id, entry_date);
 
--- Reminder history (one row per booking per reminder kind → no duplicates)
 create table public.payment_reminders (
   id bigint generated always as identity primary key,
   booking_id uuid not null references public.bookings(id) on delete cascade,
@@ -420,7 +396,6 @@ create table public.payment_reminders (
   unique (booking_id, kind, check_in)
 );
 
--- ───────────────────────── Balance views (security_invoker → respect caller's RLS)
 create view public.bank_account_balances with (security_invoker = true) as
 select a.*,
   a.opening_balance
@@ -444,7 +419,6 @@ from public.hotels h
 left join public.hotel_ledger l on l.hotel_id = h.id
 group by h.id;
 
--- ───────────────────────── Row Level Security
 alter table public.profiles enable row level security;
 alter table public.user_roles enable row level security;
 alter table public.audit_log enable row level security;
@@ -462,7 +436,6 @@ alter table public.client_ledger enable row level security;
 alter table public.hotel_ledger enable row level security;
 alter table public.payment_reminders enable row level security;
 
--- Profiles: staff see colleagues' names; you always see yourself
 create policy "profiles read" on public.profiles for select to authenticated
   using (id = auth.uid() or public.is_staff());
 create policy "profiles self update name" on public.profiles for update to authenticated
@@ -479,18 +452,15 @@ create policy "notifications own read" on public.notifications for select to aut
 create policy "notifications own mark read" on public.notifications for update to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 
--- Reference data: all staff read
 create policy "hotels read" on public.hotels for select to authenticated using (public.is_staff());
 create policy "rates read" on public.hotel_rates for select to authenticated using (public.is_staff());
 create policy "clients read" on public.clients for select to authenticated using (public.is_staff());
 
--- Price requests: requester, pricing team, sales managers, owner, auditor
 create policy "price requests read" on public.price_requests for select to authenticated using (
   requested_by = auth.uid()
   or public.has_any_role(array['owner','auditor','pricing_manager','pricing_employee','sales_manager']::public.app_role[])
 );
 
--- Bookings: sales employees see their own; every other team sees all
 create policy "bookings read" on public.bookings for select to authenticated using (
   sales_employee_id = auth.uid()
   or public.has_any_role(array['owner','auditor','sales_manager','finance_manager','finance_employee',
@@ -503,7 +473,6 @@ create policy "payments read" on public.payments for select to authenticated usi
   exists (select 1 from public.bookings b where b.id = booking_id)
 );
 
--- Treasury & ledgers: finance, owner, auditor only
 create policy "bank accounts read" on public.bank_accounts for select to authenticated using (
   public.has_any_role(array['owner','auditor','finance_manager','finance_employee']::public.app_role[])
 );
@@ -521,11 +490,6 @@ create policy "reminders read" on public.payment_reminders for select to authent
   exists (select 1 from public.bookings b where b.id = booking_id)
 );
 
--- No INSERT/UPDATE/DELETE policies on business tables: writes happen only through
--- the workflow functions, which check roles and validate amounts server-side.
-
--- Bank account names are needed by sales to pick "which account received the transfer"
--- (selecting an account never changes its balance).
 create or replace function public.list_receiving_accounts()
 returns table (id uuid, code text, bank_name text, account_name text, currency char(3))
 language sql stable security definer set search_path = public as $$
@@ -533,7 +497,6 @@ language sql stable security definer set search_path = public as $$
   where is_active and public.is_staff() order by bank_name;
 $$;
 
--- ───────────────────────── Storage for receipts & confirmations (private)
 insert into storage.buckets (id, name, public) values ('documents', 'documents', false)
   on conflict (id) do nothing;
 create policy "staff upload documents" on storage.objects for insert to authenticated
@@ -541,7 +504,6 @@ create policy "staff upload documents" on storage.objects for insert to authenti
 create policy "staff read documents" on storage.objects for select to authenticated
   using (bucket_id = 'documents' and public.is_staff());
 
--- ───────────────────────── New sign-ups get a profile; the very first user becomes Owner
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin

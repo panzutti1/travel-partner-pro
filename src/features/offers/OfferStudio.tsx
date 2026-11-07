@@ -1,7 +1,7 @@
 // «إنشاء عروض»: pick one or several hotels (or an Umrah / Hajj program), set the offer dates and the
 // selling prices, choose the design and whether the sheet carries prices and the company brand, and
 // export one PDF (one page per hotel).
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Download, FileText, Hotel as HotelIcon, MoonStar, X } from "lucide-react";
 import { toast } from "sonner";
@@ -30,7 +30,6 @@ import {
 } from "./OfferSheet";
 
 type Kind = "hotel" | "program";
-const SCALE = 0.85;
 
 const num = (v: string): number | null => {
   const n = Number(v.replace(/,/g, "").trim());
@@ -80,6 +79,18 @@ export function OfferStudio() {
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const pages = useRef<(HTMLDivElement | null)[]>([]);
+  // The preview sheet shrinks to the width of its column (never above 100%).
+  const previewBox = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.8);
+  useEffect(() => {
+    const el = previewBox.current;
+    if (!el) return;
+    const fit = () => setScale(Math.max(0.3, Math.min(1, (el.clientWidth - 32) / 794)));
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const progSheet = useRef<HTMLDivElement>(null);
 
   // hotels
@@ -509,7 +520,7 @@ export function OfferStudio() {
         </Button>
       </div>
 
-      <div className="min-w-0 space-y-3">
+      <div className="min-w-0 space-y-3 lg:sticky lg:top-0 lg:self-start">
         {kind === "hotel" && hotelOffers.length > 1 && (
           <div className="flex flex-wrap gap-1.5">
             {hotelOffers.map((o, i) => (
@@ -528,10 +539,10 @@ export function OfferStudio() {
             ))}
           </div>
         )}
-        <div className="overflow-auto rounded-2xl border bg-muted/30 p-4">
+        <div ref={previewBox} className="overflow-hidden rounded-2xl border bg-muted/30 p-4">
           {ready ? (
-            <div style={{ width: 794 * SCALE, height: 1123 * SCALE, direction: "ltr" }} className="mx-auto">
-              <div style={{ transform: `scale(${SCALE})`, transformOrigin: "top left", width: 794 }}>
+            <div style={{ width: 794 * scale, height: 1123 * scale, direction: "ltr" }} className="mx-auto">
+              <div style={{ transform: `scale(${scale})`, transformOrigin: "top left", width: 794 }}>
                 {kind === "hotel" && current ? (
                   <HotelOfferSheet offer={current} company={company} opts={opts} design={design} />
                 ) : programOffer ? (

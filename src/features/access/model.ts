@@ -5,6 +5,7 @@ export const ACCESS_ROLES = {
   sales: "المبيعات وخدمة العملاء",
   finance: "المحاسبة والمالية",
   purchasing: "المشتريات وعلاقات الموردين",
+  hr_manager: "مسؤول الموارد البشرية",
   viewer: "عرض فقط",
 } as const;
 export type AccessRole = keyof typeof ACCESS_ROLES;

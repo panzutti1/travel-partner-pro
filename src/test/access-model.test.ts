@@ -3,7 +3,7 @@ import { ACCESS_ROLES, canManageAccount, hasPermission } from "@/features/access
 import { rolesSchema } from "@/features/access/validation";
 
 describe("Phase 1 access rules", () => {
-  it("supports exactly the seven requested business roles", () => {
+  it("supports exactly the requested business roles (seven + HR)", () => {
     expect(Object.keys(ACCESS_ROLES)).toEqual([
       "system_administrator",
       "general_manager",
@@ -11,6 +11,7 @@ describe("Phase 1 access rules", () => {
       "sales",
       "finance",
       "purchasing",
+      "hr_manager",
       "viewer",
     ]);
   });

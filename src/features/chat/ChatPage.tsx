@@ -14,7 +14,7 @@ import { FormDialog } from "@/components/app/FormDialog";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { dateTimeAr } from "@/features/operations/model";
 import {
-  addToChannel, chatKeys, createChannel, deleteRoomMessage, leaveChannel, markRoomRead, openDm, peopleQuery, roomFileUrl,
+  addToChannel, allDmsQuery, chatKeys, createChannel, deleteRoomMessage, leaveChannel, markRoomRead, openDm, peopleQuery, roomFileUrl,
   roomMessagesQuery, roomsQuery, sendRoomMessage, uploadRoomFile, type Channel, type ChatFile, type Person, type RoomMessage,
 } from "./api";
 
@@ -31,13 +31,14 @@ const Count = ({ n }: { n: number }) => n > 0 ? (
   <span className="grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold leading-5 text-primary-foreground">{n > 99 ? "99+" : n.toLocaleString("ar-EG")}</span>
 ) : null;
 
-type Active = { room: string; title: string; person?: Person; channel?: Channel };
+type Active = { room: string; title: string; person?: Person; channel?: Channel; readOnly?: boolean };
 
 export function ChatPage({ initialRoom }: { initialRoom?: string | undefined }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const rooms = useQuery(roomsQuery);
   const people = useQuery(peopleQuery);
+  const allDms = useQuery(allDmsQuery);
   const [roomId, setRoomId] = useState<string | undefined>(initialRoom);
   const [q, setQ] = useState("");
   const [newCh, setNewCh] = useState(false);
@@ -49,8 +50,10 @@ export function ChatPage({ initialRoom }: { initialRoom?: string | undefined }) 
     const c = channels.find((x) => x.id === roomId);
     if (c) return { room: c.id, title: c.name, channel: c };
     const p = staff.find((x) => x.room_id === roomId);
-    return p ? { room: roomId, title: p.name, person: p } : null;
-  }, [roomId, channels, staff]);
+    if (p) return { room: roomId, title: p.name, person: p };
+    const d = allDms.data?.find((x) => x.room_id === roomId);
+    return d ? { room: roomId, title: `${d.a ?? "؟"} ↔ ${d.b ?? "؟"}`, readOnly: true } : null;
+  }, [roomId, channels, staff, allDms.data]);
 
   const filtered = staff.filter((p) => !q.trim() || p.name.includes(q.trim()) || (p.job_title ?? "").includes(q.trim()));
   const sorted = [...filtered].sort((a, b) => (b.last_at ?? "").localeCompare(a.last_at ?? "") || a.name.localeCompare(b.name, "ar"));
@@ -113,6 +116,22 @@ export function ChatPage({ initialRoom }: { initialRoom?: string | undefined }) 
               {sorted.length === 0 && <li className="px-3 py-3 text-sm text-muted-foreground">مفيش نتايج.</li>}
             </ul>
           )}
+          {allDms.data && (
+            <>
+              <p className="px-3 pb-1 pt-4 text-xs font-semibold text-muted-foreground">كل المحادثات (إشراف · قراءة فقط)</p>
+              <ul className="pb-2">
+                {allDms.data.filter((d) => !q.trim() || `${d.a} ${d.b}`.includes(q.trim())).map((d) => (
+                  <li key={d.room_id}>
+                    <button type="button" onClick={() => select(d.room_id)} className={cn("block w-full px-3 py-2 text-start hover:bg-muted", roomId === d.room_id && "bg-primary/10")}>
+                      <b className="block truncate text-sm">{d.a ?? "؟"} ↔ {d.b ?? "؟"}</b>
+                      {d.preview && <span className="block truncate text-xs text-muted-foreground">{d.preview}</span>}
+                    </button>
+                  </li>
+                ))}
+                {allDms.data.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground">مفيش محادثات لسه.</li>}
+              </ul>
+            </>
+          )}
         </div>
       </aside>
 
@@ -145,7 +164,7 @@ function Conversation({ a, people, onBack, onLeft }: { a: Active; people: Person
   // new messages: keep the bottom in view and mark the room read
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
-    if (document.visibilityState === "visible") void markRoomRead(a.room).then(() => qc.invalidateQueries({ queryKey: [...chatKeys.all], predicate: (q) => q.queryKey[1] !== "msgs" }));
+    if (!a.readOnly && document.visibilityState === "visible") void markRoomRead(a.room).then(() => qc.invalidateQueries({ queryKey: [...chatKeys.all], predicate: (q) => q.queryKey[1] !== "msgs" }));
   }, [lastId, a.room, qc]);
 
   const token = a.channel ? /@([^\s@]*)$/.exec(text.slice(0, caret)) : null;
@@ -219,7 +238,7 @@ function Conversation({ a, people, onBack, onLeft }: { a: Active; people: Person
         <div ref={end} />
       </div>
 
-      <div className="relative space-y-2 border-t p-3">
+      {a.readOnly ? <p className="border-t p-3 text-center text-xs text-muted-foreground">محادثة بين زميلين — للإشراف، قراءة فقط.</p> : <div className="relative space-y-2 border-t p-3">
         {suggestions.length > 0 && (
           <ul className="absolute inset-x-3 bottom-full z-10 mb-1 overflow-hidden rounded-lg border bg-popover shadow-md">
             {suggestions.map((p) => (
@@ -247,8 +266,8 @@ function Conversation({ a, people, onBack, onLeft }: { a: Active; people: Person
           </label>
           <Button type="button" size="icon" disabled={!canSend} onClick={() => void send()} aria-label="إرسال">{busy ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}</Button>
         </div>
-        <p className="text-[11px] text-muted-foreground">Enter للإرسال، Shift+Enter لسطر جديد.</p>
-      </div>
+        <p className="text-[11px] text-muted-foreground">Enter للإرسال، Shift+Enter لسطر جديد. تقدر تمسح رسالتك خلال 15 دقيقة من إرسالها.</p>
+      </div>}
       {adding && a.channel && <AddDialog room={a.room} people={people} onClose={() => setAdding(false)} />}
     </>
   );
@@ -269,7 +288,7 @@ function Bubble({ m, names, showName, onDeleted }: { m: RoomMessage; names: stri
         )}
         <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
           <span>{timeOnly(m.at)}</span>
-          {m.mine && !m.deleted && <button type="button" aria-label="مسح الرسالة" disabled={busy} className="hover:text-bad" onClick={async () => { setBusy(true); try { await deleteRoomMessage(m.id); onDeleted(); } catch (e) { toast.error(e instanceof Error ? e.message : "تعذر المسح"); } finally { setBusy(false); } }}><Trash2 className="size-3" /></button>}
+          {m.can_delete && !m.deleted && <button type="button" aria-label="مسح الرسالة" disabled={busy} className="hover:text-bad" onClick={async () => { setBusy(true); try { await deleteRoomMessage(m.id); onDeleted(); } catch (e) { toast.error(e instanceof Error ? e.message : "تعذر المسح"); } finally { setBusy(false); } }}><Trash2 className="size-3" /></button>}
         </div>
       </div>
     </div>

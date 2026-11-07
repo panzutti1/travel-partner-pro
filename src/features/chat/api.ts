@@ -142,7 +142,7 @@ export type Person = {
   id: string; name: string; job_title: string | null; online: boolean; status: "leave" | "working" | "off";
   room_id: string | null; last_at: string | null; preview: string | null; unread: number;
 };
-export type RoomMessage = { id: string; at: string; author_id: string; author: string; mine: boolean; deleted: boolean; body: string; files: ChatFile[] };
+export type RoomMessage = { id: string; at: string; author_id: string; author: string; mine: boolean; deleted: boolean; body: string; files: ChatFile[]; can_delete: boolean };
 
 export const roomsQuery = queryOptions({
   queryKey: chatKeys.rooms,
@@ -235,3 +235,16 @@ export async function roomFileUrl(path: string): Promise<string> {
   if (r.error || !r.data) throw new Error("تعذر فتح الملف");
   return r.data.signedUrl;
 }
+
+// General manager only: everyone else's direct conversations (read-only). Others get null.
+export type SupervisedDm = { room_id: string; last_at: string | null; a: string | null; b: string | null; preview: string | null };
+export const allDmsQuery = queryOptions({
+  queryKey: [...chatKeys.all, "all-dms"] as const,
+  queryFn: async (): Promise<SupervisedDm[] | null> => {
+    const r = await supabase.rpc("chat_all_dms");
+    if (r.error) { if (r.error.code === "42501") return null; fail(r.error, "تعذر تحميل المحادثات."); }
+    return (r.data ?? []) as unknown as SupervisedDm[];
+  },
+  refetchInterval: 15_000,
+  retry: false,
+});

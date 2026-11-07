@@ -8136,6 +8136,7 @@ export type Database = {
       notif_star: { Args: { _id: string; _on?: boolean }; Returns: undefined }
       chat_rooms_list: { Args: Record<PropertyKey, never>; Returns: Json }
       chat_people: { Args: Record<PropertyKey, never>; Returns: Json }
+      chat_all_dms: { Args: Record<PropertyKey, never>; Returns: Json }
       chat_dm_open: { Args: { _user: string }; Returns: string }
       chat_channel_create: { Args: { _members?: string[]; _name: string }; Returns: string }
       chat_channel_add: { Args: { _room: string; _users: string[] }; Returns: undefined }

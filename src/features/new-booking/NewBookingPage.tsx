@@ -57,9 +57,9 @@ export function NewBookingPage() {
   const qc = useQueryClient();
   const [phone, setPhone] = useState("");
   const [customer, setCustomer] = useState<CustomerState | null>(null);
-  const [byName, setByName] = useState(false);
+  // how the customer is found: by phone, by name, or added here (a new individual only)
+  const [mode, setMode] = useState<"phone" | "name" | "new">("phone");
   const [newName, setNewName] = useState("");
-  const [kind, setKind] = useState<"individual" | "company">("individual");
   const [pax, setPax] = useState<Pax[]>([newPax()]);
   const [lines, setLines] = useState<Line[]>([]);
   const [notes, setNotes] = useState("");
@@ -96,8 +96,8 @@ export function NewBookingPage() {
   const effective: CustomerState | null =
     customer?.mode === "existing"
       ? customer
-      : phoneOk(phone) && found.length === 0
-        ? { mode: "new", name: newName, phone, kind }
+      : mode === "new" && phoneOk(phone) && found.length === 0
+        ? { mode: "new", name: newName, phone, kind: "individual" }
         : null;
 
   const pickCustomer = (c: { id: string; name: string; phone: string; individual: boolean }) => {
@@ -116,6 +116,7 @@ export function NewBookingPage() {
     setCustomer(null);
     setPhone("");
     setNewName("");
+    setMode("phone");
   };
   // a new customer's name/phone flows into passenger 1 while it's still the same person
   const syncFirst = (name: string, ph: string) =>
@@ -217,13 +218,20 @@ export function NewBookingPage() {
             </span>
             <h2 className="font-semibold">العميل</h2>
             {!customer && (
-              <button
-                type="button"
-                className="ms-auto text-xs text-primary hover:underline"
-                onClick={() => setByName((v) => !v)}
-              >
-                {byName ? "بحث بالتليفون" : "بحث بالاسم"}
-              </button>
+              <div className="ms-auto flex items-center gap-3 text-xs">
+                <button
+                  type="button"
+                  className="text-primary hover:underline"
+                  onClick={() => setMode(mode === "name" ? "phone" : "name")}
+                >
+                  {mode === "name" ? "بحث بالتليفون" : "بحث بالاسم"}
+                </button>
+                {mode !== "new" && (
+                  <Button type="button" size="sm" variant="outline" onClick={() => setMode("new")}>
+                    <UserPlus className="size-4" /> عميل جديد (فرد)
+                  </Button>
+                )}
+              </div>
             )}
           </div>
           {customer?.mode === "existing" ? (
@@ -245,7 +253,7 @@ export function NewBookingPage() {
                 amount={sum.by[Object.keys(sum.by)[0] ?? "EGP"] ?? 0}
               />
             </div>
-          ) : byName ? (
+          ) : mode === "name" ? (
             <CustomerPicker
               value={null}
               label="ابحث عن العميل"
@@ -257,11 +265,84 @@ export function NewBookingPage() {
                   phone: "",
                   individual: c.code.startsWith("IND"),
                 });
-                setByName(false);
               }}
             />
+          ) : mode === "new" ? (
+            <div className="space-y-2 rounded-lg border border-dashed border-primary/40 bg-primary/5 p-3">
+              <p className="flex items-center gap-2 text-sm font-medium">
+                <UserPlus className="size-4 text-primary" /> عميل جديد — فرد
+              </p>
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)]">
+                <Input
+                  autoFocus
+                  aria-label="اسم العميل الجديد"
+                  placeholder="الاسم"
+                  className="h-10"
+                  maxLength={200}
+                  value={newName}
+                  onChange={(e) => {
+                    setNewName(e.target.value);
+                    syncFirst(e.target.value, phone);
+                  }}
+                />
+                <label className="relative block">
+                  <span className="sr-only">تليفون العميل</span>
+                  <Phone className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    dir="ltr"
+                    inputMode="tel"
+                    maxLength={40}
+                    placeholder="01xxxxxxxxx"
+                    aria-label="تليفون العميل"
+                    className="h-10 pl-9 tabular-nums"
+                    value={phone}
+                    onChange={(e) => {
+                      setPhone(e.target.value);
+                      syncFirst(newName, e.target.value);
+                    }}
+                  />
+                </label>
+              </div>
+              {found.length > 1 ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs text-muted-foreground">الرقم ده مسجل لعملاء:</span>
+                  {found.map((c) => (
+                    <Button
+                      key={c.id}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => pickCustomer({ ...c, individual: c.is_individual })}
+                    >
+                      {c.name}
+                    </Button>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  {matches.isFetching
+                    ? "بندوّر على الرقم…"
+                    : "هيتسجل عميل فرد مع الحجز. لو الرقم مسجل قبل كده هيتختار لوحده."}{" "}
+                  الشركات تتضاف من{" "}
+                  <Link to="/parties" className="text-primary hover:underline">
+                    «العملاء والموردون»
+                  </Link>
+                  .
+                </p>
+              )}
+              <button
+                type="button"
+                className="text-xs text-primary hover:underline"
+                onClick={() => {
+                  setMode("phone");
+                  setNewName("");
+                }}
+              >
+                رجوع للبحث
+              </button>
+            </div>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto]">
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
               <label className="relative block">
                 <span className="sr-only">تليفون العميل</span>
                 <Phone className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -274,25 +355,10 @@ export function NewBookingPage() {
                   aria-label="تليفون العميل"
                   className="h-10 pl-9 text-base tabular-nums"
                   value={phone}
-                  onChange={(e) => {
-                    setPhone(e.target.value);
-                    if (kind === "individual") syncFirst(newName, e.target.value);
-                  }}
+                  onChange={(e) => setPhone(e.target.value)}
                 />
               </label>
-              {phoneOk(phone) && found.length === 0 && !matches.isFetching ? (
-                <Input
-                  aria-label="اسم العميل الجديد"
-                  placeholder="عميل جديد — اكتب الاسم"
-                  className="h-10"
-                  maxLength={200}
-                  value={newName}
-                  onChange={(e) => {
-                    setNewName(e.target.value);
-                    if (kind === "individual") syncFirst(e.target.value, phone);
-                  }}
-                />
-              ) : found.length > 1 ? (
+              {found.length > 1 ? (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-xs text-muted-foreground">الرقم ده لأكتر من عميل:</span>
                   {found.map((c) => (
@@ -307,38 +373,17 @@ export function NewBookingPage() {
                     </Button>
                   ))}
                 </div>
+              ) : phoneOk(phone) && found.length === 0 && !matches.isFetching ? (
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="text-muted-foreground">مفيش عميل بالرقم ده.</span>
+                  <Button type="button" size="sm" onClick={() => setMode("new")}>
+                    <UserPlus className="size-4" /> سجّله عميل جديد
+                  </Button>
+                </div>
               ) : (
                 <p className="self-center text-sm text-muted-foreground">
                   {matches.isFetching ? "بندوّر…" : "اكتب التليفون — لو العميل مسجل هيظهر لوحده"}
                 </p>
-              )}
-              {phoneOk(phone) && found.length === 0 && !matches.isFetching && (
-                <div
-                  className="inline-flex h-10 rounded-md border p-0.5 text-xs"
-                  role="radiogroup"
-                  aria-label="نوع العميل"
-                >
-                  {(
-                    [
-                      ["individual", "فرد"],
-                      ["company", "شركة"],
-                    ] as const
-                  ).map(([k, v]) => (
-                    <button
-                      key={k}
-                      type="button"
-                      role="radio"
-                      aria-checked={kind === k}
-                      onClick={() => setKind(k)}
-                      className={cn(
-                        "rounded px-3",
-                        kind === k ? "bg-primary text-primary-foreground" : "hover:bg-muted",
-                      )}
-                    >
-                      {v}
-                    </button>
-                  ))}
-                </div>
               )}
             </div>
           )}

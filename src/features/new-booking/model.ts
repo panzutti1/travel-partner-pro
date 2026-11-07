@@ -106,7 +106,7 @@ export type Line = HotelLine | ExternalHotelLine | ServiceLine;
 
 export type CustomerState =
   | { mode: "existing"; id: string; name: string; phone: string }
-  | { mode: "new"; name: string; phone: string; kind: "individual" | "company" };
+  | { mode: "new"; name: string; phone: string; kind: "individual" };
 
 export const digits = (s: string) => s.replace(/\D/g, "");
 export const phoneOk = (s: string) => digits(s).length >= 7;

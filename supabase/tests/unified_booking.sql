@@ -165,6 +165,10 @@ BEGIN
   PERFORM pg_temp.ok('19 seats with no names: 4 seats, the traveller''s name on the first',
     (SELECT x->>'persons' = '4' AND x->'guest_names' = '["UB مسافر الشركة", "", "", ""]'::jsonb
        FROM pg_temp.q(format('SELECT persons, guest_names FROM public.reservation_extras WHERE reservation_id = %L', res->'bookings'->0->>'id')) x));
+
+  e := pg_temp.err(format('SELECT public.unified_booking_create(%L::jsonb)',
+         jsonb_set(jsonb_set(p, '{idem_key}', to_jsonb(gen_random_uuid())), '{new_customer,kind}', '"company"')));
+  PERFORM pg_temp.ok('20 a new customer from the booking page is an individual only', e LIKE '%لازم يكون فرد%', e);
 END $$;
 
 DO $$ BEGIN RAISE EXCEPTION 'RESULTS:%', current_setting('t.r'); END $$;

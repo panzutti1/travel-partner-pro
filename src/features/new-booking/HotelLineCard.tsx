@@ -2,7 +2,7 @@
 // or an external hotel (typed cost and sell, booked through a supplier).
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { MapPin, Minus, Plus, Search, Wand2, X } from "lucide-react";
+import { Check, Images, MapPin, Minus, Plus, Search, Wand2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +21,7 @@ import {
   type CatalogHotel,
 } from "@/features/hotel-bookings/api";
 import { HotelCover, Stars } from "@/features/hotel-bookings/HotelCatalog";
+import { HotelDetailsDialog } from "@/features/hotels/HotelDetails";
 import {
   autoAssign,
   childAges,
@@ -172,6 +173,7 @@ function Dates({
 function HotelSearch({ onPick }: { onPick: (h: CatalogHotel) => void }) {
   const catalog = useQuery(catalogQuery);
   const [q, setQ] = useState("");
+  const [info, setInfo] = useState<CatalogHotel | null>(null);
   const list = useMemo(() => {
     const k = q.trim().toLowerCase();
     return (catalog.data ?? [])
@@ -209,11 +211,11 @@ function HotelSearch({ onPick }: { onPick: (h: CatalogHotel) => void }) {
       ) : (
         <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 [&>li]:min-w-0">
           {list.map((h) => (
-            <li key={h.id}>
+            <li key={h.id} className="relative">
               <button
                 type="button"
                 onClick={() => onPick(h)}
-                className="group flex w-full items-center gap-3 rounded-lg border p-2 text-start transition-colors hover:border-primary/50 hover:bg-primary/5"
+                className="group flex w-full items-center gap-3 rounded-lg border p-2 pb-7 text-start transition-colors hover:border-primary/50 hover:bg-primary/5"
               >
                 <HotelCover
                   path={h.cover_path}
@@ -241,6 +243,13 @@ function HotelSearch({ onPick }: { onPick: (h: CatalogHotel) => void }) {
                   )}
                 </span>
               </button>
+              <button
+                type="button"
+                onClick={() => setInfo(h)}
+                className="absolute bottom-1.5 start-[4.75rem] inline-flex items-center gap-1 text-xs text-primary hover:underline"
+              >
+                <Images className="size-3.5" /> صور وتفاصيل
+              </button>
             </li>
           ))}
           {list.length === 0 && (
@@ -249,6 +258,23 @@ function HotelSearch({ onPick }: { onPick: (h: CatalogHotel) => void }) {
             </li>
           )}
         </ul>
+      )}
+      {info && (
+        <HotelDetailsDialog
+          hotelId={info.id}
+          onClose={() => setInfo(null)}
+          footer={
+            <Button
+              type="button"
+              onClick={() => {
+                onPick(info);
+                setInfo(null);
+              }}
+            >
+              <Check className="size-4" /> اختار الفندق ده
+            </Button>
+          }
+        />
       )}
     </div>
   );
@@ -268,6 +294,7 @@ function ContractedHotel({
   const catalog = useQuery(catalogQuery);
   const roomTypes = useQuery(roomTypesQuery);
   const hotel = catalog.data?.find((h) => h.id === line.hotelId) ?? null;
+  const [info, setInfo] = useState(false);
   const [manual, setManual] = useState(false);
   const set = (p: Partial<HotelLine>) => onChange({ ...line, ...p });
 
@@ -424,6 +451,9 @@ function ContractedHotel({
             <Stars n={hotel.stars} className="ms-1 [&_svg]:size-2.5" />
           </p>
         </div>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setInfo(true)}>
+          <Images className="size-4" /> صور وتفاصيل
+        </Button>
         <Button
           type="button"
           size="sm"
@@ -433,6 +463,7 @@ function ContractedHotel({
           <X className="size-4" /> غيّر
         </Button>
       </div>
+      {info && <HotelDetailsDialog hotelId={hotel.id} onClose={() => setInfo(false)} />}
 
       <div className="grid gap-3 sm:grid-cols-[1fr_6rem_1fr_1fr_1fr]">
         <Dates checkIn={line.checkIn} checkOut={line.checkOut} onChange={(d) => set(d)} />

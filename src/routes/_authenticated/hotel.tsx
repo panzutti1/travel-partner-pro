@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, MapPin, Pencil, Star } from "lucide-react";
+import { ChevronRight, Images, MapPin, Pencil, Star } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -17,7 +17,8 @@ import { HotelDocumentsPanel, MissingDocumentsBanner } from "@/features/hotels/H
 import { PayoutAccountsPanel } from "@/features/hotels/PayoutAccounts";
 import { ensureHotelSupplier } from "@/features/operations/api";
 import { HotelCalendar } from "@/features/hotels/HotelCalendar";
-import { HotelCoverPanel } from "@/features/hotels/HotelCoverPanel";
+import { HotelProfileEditor } from "@/features/hotels/HotelProfileEditor";
+import { HotelDetailsDialog } from "@/features/hotels/HotelDetails";
 import { TermsEditor } from "@/features/payments/TermsEditor";
 import { RequirementsEditor } from "@/features/booking-docs/RequirementsEditor";
 import { PaymentTermsField } from "@/features/finance-desk/components";
@@ -60,6 +61,7 @@ function HotelPage() {
   const hotels = useQuery(accommodationsQuery);
   const governorates = useQuery(governoratesQuery);
   const [editing, setEditing] = useState(false);
+  const [showing, setShowing] = useState(false);
   if (!search.id) return <p className="py-10 text-muted-foreground">لم يتم تحديد الفندق.</p>;
   if (hotels.error) return <ErrorBox error={hotels.error} />;
   if (!hotels.data) return <Loading label="جارٍ تحميل الفندق" />;
@@ -104,13 +106,20 @@ function HotelPage() {
             الويك إند: {weekendText(h.weekend_days)}
           </p>
         </div>
-        {canManage && (
-          <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-            <Pencil className="size-4" />
-            تعديل بيانات الفندق
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => setShowing(true)}>
+            <Images className="size-4" />
+            صفحة الفندق
           </Button>
-        )}
+          {canManage && (
+            <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+              <Pencil className="size-4" />
+              تعديل بيانات الفندق
+            </Button>
+          )}
+        </div>
       </header>
+      {showing && <HotelDetailsDialog hotelId={h.id} onClose={() => setShowing(false)} />}
 
       <Tabs
         dir="rtl"
@@ -133,14 +142,11 @@ function HotelPage() {
               وأكملهم.
             </p>
           )}
-          <SectionCard title="صورة الفندق">
-            <HotelCoverPanel
-              hotelId={h.id}
-              name={h.name}
-              coverPath={h.cover_path}
-              canManage={canManage}
-            />
-          </SectionCard>
+          {canManage && (
+            <SectionCard title="صفحة الفندق للعرض (صور، وصف، مميزات، موقع)">
+              <HotelProfileEditor hotelId={h.id} />
+            </SectionCard>
+          )}
           <SectionCard title="أنواع الغرف">
             <RoomTypesPanel hotel={h} canManage={canManage} />
           </SectionCard>

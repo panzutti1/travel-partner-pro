@@ -205,6 +205,77 @@ export type Database = {
           },
         ]
       }
+      accommodation_photos: {
+        Row: {
+          accommodation_id: string
+          caption: string
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          path: string
+          room_type_id: string | null
+          sort_no: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          accommodation_id: string
+          caption?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          path: string
+          room_type_id?: string | null
+          sort_no?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          accommodation_id?: string
+          caption?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          path?: string
+          room_type_id?: string | null
+          sort_no?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "accommodation_photos_accommodation_id_fkey"
+            columns: ["accommodation_id"]
+            isOneToOne: false
+            referencedRelation: "accommodations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accommodation_photos_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accommodation_photos_room_type_id_fkey"
+            columns: ["room_type_id"]
+            isOneToOne: false
+            referencedRelation: "room_types"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accommodation_photos_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       accommodation_room_types: {
         Row: {
           accommodation_id: string
@@ -279,6 +350,9 @@ export type Database = {
       accommodations: {
         Row: {
           address: string
+          amenities: string[]
+          check_in_time: string
+          check_out_time: string
           child_order: string
           code: string
           commercial_registration: string
@@ -288,10 +362,15 @@ export type Database = {
           created_at: string
           created_by: string | null
           default_currency: string
+          description: string
           destination_id: string | null
           email: string
+          highlights: string
           id: string
           is_demo: boolean
+          latitude: number | null
+          longitude: number | null
+          map_url: string
           name: string
           name_key: string | null
           notes: string
@@ -308,6 +387,9 @@ export type Database = {
         }
         Insert: {
           address?: string
+          amenities?: string[]
+          check_in_time?: string
+          check_out_time?: string
           child_order?: string
           code: string
           commercial_registration?: string
@@ -317,10 +399,15 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           default_currency?: string
+          description?: string
           destination_id?: string | null
           email?: string
+          highlights?: string
           id?: string
           is_demo?: boolean
+          latitude?: number | null
+          longitude?: number | null
+          map_url?: string
           name: string
           name_key?: string | null
           notes?: string
@@ -337,6 +424,9 @@ export type Database = {
         }
         Update: {
           address?: string
+          amenities?: string[]
+          check_in_time?: string
+          check_out_time?: string
           child_order?: string
           code?: string
           commercial_registration?: string
@@ -346,10 +436,15 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           default_currency?: string
+          description?: string
           destination_id?: string | null
           email?: string
+          highlights?: string
           id?: string
           is_demo?: boolean
+          latitude?: number | null
+          longitude?: number | null
+          map_url?: string
           name?: string
           name_key?: string | null
           notes?: string
@@ -8910,6 +9005,22 @@ export type Database = {
         }[]
       }
       hotel_missing_documents: { Args: { _hotel: string }; Returns: string[] }
+      hotel_photo_add: {
+        Args: {
+          _caption?: string
+          _hotel: string
+          _path: string
+          _room?: string
+        }
+        Returns: string
+      }
+      hotel_photo_set: { Args: { _id: string; _p: Json }; Returns: undefined }
+      hotel_photos_order: {
+        Args: { _hotel: string; _ids: string[] }
+        Returns: undefined
+      }
+      hotel_profile: { Args: { _hotel: string }; Returns: Json }
+      hotel_profile_save: { Args: { _hotel: string; _p: Json }; Returns: Json }
       is_staff: { Args: never; Returns: boolean }
       kpi_my_dept: { Args: never; Returns: string }
       kpi_person: {

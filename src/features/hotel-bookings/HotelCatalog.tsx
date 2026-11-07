@@ -1,11 +1,13 @@
 // «حجز فنادق» — hotel cards with search tools, hotel details and the booking form.
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { HotelDetailsDialog } from "@/features/hotels/HotelDetails";
 import {
   BedDouble,
   Building2,
   CalendarRange,
   Hotel,
+  Images,
   MapPin,
   Minus,
   Phone,
@@ -408,6 +410,7 @@ function HotelBookingDialog({
   const offers = offersOf(h);
   const rooms = roomTypesOf(h);
   const currencies = [...new Set(offers.map((o) => o.currency))];
+  const [info, setInfo] = useState(false);
   const [checkIn, setCheckIn] = useState(addDays(todayIso(), 1));
   const [checkOut, setCheckOut] = useState(addDays(todayIso(), 3));
   const [currency, setCurrency] = useState(currencies[0] ?? h.from_currency ?? "EGP");
@@ -579,420 +582,445 @@ function HotelBookingDialog({
   });
 
   return (
-    <Dialog open onOpenChange={(o) => !o && !create.isPending && onClose()}>
-      <DialogContent className="max-h-[94vh] gap-0 overflow-y-auto p-0 sm:max-w-4xl">
-        <div className="relative">
-          <HotelCover path={h.cover_path} name={h.name} className="h-48 w-full sm:h-60" />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
-          <div className="absolute inset-x-5 bottom-4 text-white">
-            <Stars n={h.stars} />
-            <DialogTitle className="mt-1 text-2xl font-bold text-white">{h.name}</DialogTitle>
-            <DialogDescription className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/85">
-              <span className="inline-flex items-center gap-1">
-                <MapPin className="size-4" />
-                {[h.address, h.destination, h.governorate].filter(Boolean).join("، ") ||
-                  "بدون عنوان"}
-              </span>
-              {h.phone && (
-                <a
-                  href={`tel:${h.phone}`}
-                  dir="ltr"
-                  className="inline-flex items-center gap-1 hover:underline"
-                >
-                  <Phone className="size-4" />
-                  {h.phone}
-                </a>
-              )}
-            </DialogDescription>
-          </div>
-        </div>
-
-        <form
-          className="space-y-5 p-5"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setError("");
-            create.mutate();
-          }}
-        >
-          <section className="grid gap-3 sm:grid-cols-4">
-            <TextField
-              label="الوصول"
-              type="date"
-              dir="ltr"
-              value={checkIn}
-              min={todayIso()}
-              onChange={(e) => {
-                const v = e.target.value;
-                setCheckIn(v);
-                if (checkOut <= v) setCheckOut(addDays(v, 1));
-              }}
-            />
-            <TextField
-              label="المغادرة"
-              type="date"
-              dir="ltr"
-              value={checkOut}
-              min={addDays(checkIn, 1)}
-              onChange={(e) => setCheckOut(e.target.value)}
-              hint={n > 0 ? `${n} ليالٍ` : "تاريخ غير صالح"}
-            />
-            <SelectField
-              label="الوجبات"
-              aria-label="الوجبات"
-              value={meal}
-              onChange={(e) => setMeal(e.target.value)}
-              hint={
-                meals.length === 0
-                  ? "لا توجد أسعار بهذه العملة"
-                  : `مسعّر: ${meals.map(mealLabel).join("، ")}${meals.length === 1 ? " فقط" : ""}`
-              }
+    <>
+      {info && <HotelDetailsDialog hotelId={h.id} onClose={() => setInfo(false)} />}
+      <Dialog open onOpenChange={(o) => !o && !create.isPending && onClose()}>
+        <DialogContent className="max-h-[94vh] gap-0 overflow-y-auto p-0 sm:max-w-4xl">
+          <div className="relative">
+            <HotelCover path={h.cover_path} name={h.name} className="h-48 w-full sm:h-60" />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+            <button
+              type="button"
+              onClick={() => setInfo(true)}
+              className="absolute end-12 top-3 inline-flex items-center gap-1 rounded-full bg-black/55 px-3 py-1 text-sm text-white hover:bg-black/75"
             >
-              {/* every meal plan is listed; the ones without a price at this hotel can't be picked */}
-              {(Object.keys(MEAL_PLANS) as (keyof typeof MEAL_PLANS)[])
-                .filter((m) => m !== "" || meals.includes(""))
-                .map((m) => (
-                  <option key={m || "none"} value={m} disabled={!meals.includes(m)}>
-                    {mealLabel(m)}
-                    {meals.includes(m) ? "" : " — لا يوجد سعر"}
+              <Images className="size-4" /> صور وتفاصيل
+            </button>
+            <div className="absolute inset-x-5 bottom-4 text-white">
+              <Stars n={h.stars} />
+              <DialogTitle className="mt-1 text-2xl font-bold text-white">{h.name}</DialogTitle>
+              <DialogDescription className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/85">
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="size-4" />
+                  {[h.address, h.destination, h.governorate].filter(Boolean).join("، ") ||
+                    "بدون عنوان"}
+                </span>
+                {h.phone && (
+                  <a
+                    href={`tel:${h.phone}`}
+                    dir="ltr"
+                    className="inline-flex items-center gap-1 hover:underline"
+                  >
+                    <Phone className="size-4" />
+                    {h.phone}
+                  </a>
+                )}
+              </DialogDescription>
+            </div>
+          </div>
+
+          <form
+            className="space-y-5 p-5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setError("");
+              create.mutate();
+            }}
+          >
+            <section className="grid gap-3 sm:grid-cols-4">
+              <TextField
+                label="الوصول"
+                type="date"
+                dir="ltr"
+                value={checkIn}
+                min={todayIso()}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setCheckIn(v);
+                  if (checkOut <= v) setCheckOut(addDays(v, 1));
+                }}
+              />
+              <TextField
+                label="المغادرة"
+                type="date"
+                dir="ltr"
+                value={checkOut}
+                min={addDays(checkIn, 1)}
+                onChange={(e) => setCheckOut(e.target.value)}
+                hint={n > 0 ? `${n} ليالٍ` : "تاريخ غير صالح"}
+              />
+              <SelectField
+                label="الوجبات"
+                aria-label="الوجبات"
+                value={meal}
+                onChange={(e) => setMeal(e.target.value)}
+                hint={
+                  meals.length === 0
+                    ? "لا توجد أسعار بهذه العملة"
+                    : `مسعّر: ${meals.map(mealLabel).join("، ")}${meals.length === 1 ? " فقط" : ""}`
+                }
+              >
+                {/* every meal plan is listed; the ones without a price at this hotel can't be picked */}
+                {(Object.keys(MEAL_PLANS) as (keyof typeof MEAL_PLANS)[])
+                  .filter((m) => m !== "" || meals.includes(""))
+                  .map((m) => (
+                    <option key={m || "none"} value={m} disabled={!meals.includes(m)}>
+                      {mealLabel(m)}
+                      {meals.includes(m) ? "" : " — لا يوجد سعر"}
+                    </option>
+                  ))}
+              </SelectField>
+              <SelectField
+                label="العملة"
+                value={currency}
+                onChange={(e) => {
+                  setCurrency(e.target.value);
+                  const m = offers
+                    .filter((o) => o.currency === e.target.value)
+                    .map((o) => o.meal_plan);
+                  if (!m.includes(meal)) setMeal(m[0] ?? "");
+                }}
+                disabled={currencies.length <= 1}
+              >
+                {currencies.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
                   </option>
                 ))}
-            </SelectField>
-            <SelectField
-              label="العملة"
-              value={currency}
-              onChange={(e) => {
-                setCurrency(e.target.value);
-                const m = offers
-                  .filter((o) => o.currency === e.target.value)
-                  .map((o) => o.meal_plan);
-                if (!m.includes(meal)) setMeal(m[0] ?? "");
-              }}
-              disabled={currencies.length <= 1}
-            >
-              {currencies.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </SelectField>
-          </section>
+              </SelectField>
+            </section>
 
-          <section className="overflow-hidden rounded-lg border">
-            <header className="flex items-center justify-between gap-2 border-b bg-muted/40 px-4 py-2.5">
-              <h3 className="flex items-center gap-2 font-semibold">
-                <BedDouble className="size-4" /> الغرف والأسعار
-              </h3>
-              <span className="text-xs text-muted-foreground">
-                السعر للغرفة الواحدة{customerForPrice ? " · بأسعار هذا العميل" : ""}
-              </span>
-            </header>
-            {offers.length === 0 ? (
-              <p className="p-4 text-sm text-muted-foreground">
-                لا توجد أسعار بيع حالية لهذا الفندق؛ تواصل مع المالية/التعاقدات.
-              </p>
-            ) : !valid ? (
-              <p className="p-4 text-sm text-muted-foreground">اختر تاريخين صحيحين لعرض الأسعار.</p>
-            ) : quote.error ? (
-              <div className="p-4">
-                <ErrorBox error={quote.error} />
-              </div>
-            ) : !quote.data ? (
-              <Loading label="جارٍ حساب الأسعار" />
-            ) : (
-              <ul className="divide-y">
-                {rows.map((r) => (
-                  <li key={r.id} className={cn("px-4 py-3", !r.complete && "opacity-60")}>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <div className="min-w-40 flex-1">
-                        <p className="font-medium">
-                          {r.name}{" "}
-                          <span dir="ltr" className="text-xs text-muted-foreground">
-                            {r.code}
-                          </span>
-                        </p>
-                        <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                          <Users className="size-3" /> حتى {r.occupancy} أفراد
-                          {r.stopSale ? (
-                            <span className="ms-2 text-bad">موقوف البيع</span>
-                          ) : r.available !== null ? (
-                            <span
-                              className={cn("ms-2", r.available > 0 ? "text-good" : "text-bad")}
-                            >
-                              {r.available > 0 ? `متاح ${r.available}` : "ممتلئ"}
-                            </span>
-                          ) : (
-                            <span className="ms-2">يُؤكد من الفندق</span>
-                          )}
-                        </p>
-                      </div>
-                      <div className="text-end">
-                        {r.complete ? (
-                          <>
-                            <p className="font-semibold tabular-nums">
-                              {formatMoney(r.total, currency)}
-                            </p>
-                            <p className="text-xs text-muted-foreground tabular-nums">
-                              {formatMoney(r.avg, currency)} / ليلة
-                            </p>
-                            {r.min !== null && r.total !== null && r.min < r.total && (
-                              <p className="text-xs text-[oklch(0.5_0.12_65)] tabular-nums">
-                                حد أدنى {formatMoney(r.min, currency)}
-                              </p>
-                            )}
-                          </>
-                        ) : (
-                          <p className="text-xs text-bad">بدون سعر لكل الليالي</p>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1" aria-label={`عدد غرف ${r.name}`}>
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="outline"
-                          className="size-8"
-                          disabled={r.line.qty === 0}
-                          onClick={() => setQty(r.id, r.line.qty - 1)}
-                          aria-label="أقل"
-                        >
-                          <Minus className="size-4" />
-                        </Button>
-                        <Input
-                          dir="ltr"
-                          inputMode="numeric"
-                          className="h-8 w-12 text-center tabular-nums"
-                          value={r.line.qty}
-                          disabled={!r.complete}
-                          onChange={(e) => setQty(r.id, Math.floor(Number(e.target.value) || 0))}
-                        />
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="outline"
-                          className="size-8"
-                          disabled={!r.complete || r.stopSale}
-                          onClick={() => setQty(r.id, r.line.qty + 1)}
-                          aria-label="أكثر"
-                        >
-                          <Plus className="size-4" />
-                        </Button>
-                      </div>
-                    </div>
-                    {r.line.qty > 0 && roomCount <= GROUP_ROOMS && (
-                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                        {fitNames(r.line.names, r.line.qty).map((v, i) => (
-                          <div key={i} className="space-y-1.5 rounded-md border border-dashed p-2">
-                            <Input
-                              value={v}
-                              maxLength={120}
-                              onChange={(e) => setName(r.id, i, e.target.value)}
-                              placeholder={`مستلم ${r.name} ${r.line.qty > 1 ? i + 1 : ""} (اختياري الآن)`}
-                              className="h-8 text-sm"
-                            />
-                            <ChildrenPicker
-                              ages={r.line.kids[i] ?? []}
-                              max={maxKids(r.id)}
-                              onChange={(v) => setKids(r.id, i, v)}
-                              prices={kidPrices(
-                                kidQuote.data?.lines,
-                                r.id,
-                                i + 1,
-                                r.line.kids[i] ?? [],
-                                currency,
-                              )}
-                            />
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {roomCount > GROUP_ROOMS && (
-              <p className="flex items-start gap-2 border-t bg-lime/20 px-4 py-2.5 text-sm">
-                <Users className="mt-0.5 size-4 shrink-0 text-primary" />
-                <span>
-                  حجز مجموعة ({roomCount} غرفة): الأسماء بعدين بـ«شيت المستلمين» من ملف الحجز،
-                  والحجز يتبعت للفندق من غير ما يستنى الأسماء.
+            <section className="overflow-hidden rounded-lg border">
+              <header className="flex items-center justify-between gap-2 border-b bg-muted/40 px-4 py-2.5">
+                <h3 className="flex items-center gap-2 font-semibold">
+                  <BedDouble className="size-4" /> الغرف والأسعار
+                </h3>
+                <span className="text-xs text-muted-foreground">
+                  السعر للغرفة الواحدة{customerForPrice ? " · بأسعار هذا العميل" : ""}
                 </span>
-              </p>
-            )}
-            {quote.data && quote.data.issues.length > 0 && (
-              <p className="border-t bg-warn/10 px-4 py-2 text-xs">{quote.data.issues.join(" ")}</p>
-            )}
-          </section>
-
-          <section className="rounded-lg border p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="flex items-center gap-2 font-semibold">
-                <Building2 className="size-4" /> العميل
-              </h3>
-              <div className="inline-flex rounded-md border p-0.5 text-sm">
-                {(
-                  [
-                    ["existing", "عميل مسجل"],
-                    ["new", "عميل جديد"],
-                  ] as const
-                ).map(([k, v]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => setMode(k)}
-                    className={cn(
-                      "rounded px-3 py-1",
-                      mode === k ? "bg-primary text-primary-foreground" : "hover:bg-muted",
-                    )}
-                  >
-                    {k === "new" && <UserPlus className="me-1 inline size-3.5" />}
-                    {v}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {mode === "existing" ? (
-              <>
-                <CustomerPicker value={picked} onChange={setPicked} label="ابحث عن العميل" />
-                <CustomerCreditHint party={picked?.id ?? null} amount={finalTotal} />
-              </>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-3">
-                <TextField
-                  label="اسم العميل"
-                  value={nc.name}
-                  maxLength={200}
-                  onChange={(e) => setNc({ ...nc, name: e.target.value })}
-                  required
-                />
-                <Field label="النوع">
-                  <div className="flex h-9 items-center gap-4 text-sm">
-                    {(
-                      [
-                        ["individual", "أفراد"],
-                        ["company", "شركة"],
-                      ] as const
-                    ).map(([k, v]) => (
-                      <label key={k} className="inline-flex cursor-pointer items-center gap-1.5">
-                        <input
-                          type="radio"
-                          name="kind"
-                          checked={nc.kind === k}
-                          onChange={() => setNc({ ...nc, kind: k })}
-                        />
-                        {v}
-                      </label>
-                    ))}
-                  </div>
-                </Field>
-                <TextField
-                  label="رقم التليفون"
-                  dir="ltr"
-                  inputMode="tel"
-                  value={nc.phone}
-                  maxLength={40}
-                  onChange={(e) => setNc({ ...nc, phone: e.target.value })}
-                  required
-                />
-              </div>
-            )}
-          </section>
-
-          {roomCount > 0 && (
-            <section className="rounded-lg border p-4">
-              <h3 className="mb-3 font-semibold">سعر البيع للعميل</h3>
-              {kidCount > 0 && (
-                <p
-                  className={cn(
-                    "mb-3 rounded-md px-3 py-2 text-sm",
-                    kidsUnpriced ? "bg-bad/10 text-bad" : "bg-lime/25",
-                  )}
-                >
-                  {kidsMissingAge
-                    ? `${kidCount} أطفال — اختر سن كل طفل عشان يتحسب سعرهم`
-                    : kidsUnpriced
-                      ? "فيه طفل سنه مالوش سعر في أسعار الفندق؛ تواصل مع الحسابات"
-                      : kidQuote.isLoading
-                        ? "جارٍ حساب سعر الأطفال…"
-                        : `الأطفال (${kidCount}): ${kidsTotal === 0 ? "مجانًا" : formatMoney(kidsTotal, currency)} — داخلين في الإجمالي`}
+              </header>
+              {offers.length === 0 ? (
+                <p className="p-4 text-sm text-muted-foreground">
+                  لا توجد أسعار بيع حالية لهذا الفندق؛ تواصل مع المالية/التعاقدات.
+                </p>
+              ) : !valid ? (
+                <p className="p-4 text-sm text-muted-foreground">
+                  اختر تاريخين صحيحين لعرض الأسعار.
+                </p>
+              ) : quote.error ? (
+                <div className="p-4">
+                  <ErrorBox error={quote.error} />
+                </div>
+              ) : !quote.data ? (
+                <Loading label="جارٍ حساب الأسعار" />
+              ) : (
+                <ul className="divide-y">
+                  {rows.map((r) => (
+                    <li key={r.id} className={cn("px-4 py-3", !r.complete && "opacity-60")}>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <div className="min-w-40 flex-1">
+                          <p className="font-medium">
+                            {r.name}{" "}
+                            <span dir="ltr" className="text-xs text-muted-foreground">
+                              {r.code}
+                            </span>
+                          </p>
+                          <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Users className="size-3" /> حتى {r.occupancy} أفراد
+                            {r.stopSale ? (
+                              <span className="ms-2 text-bad">موقوف البيع</span>
+                            ) : r.available !== null ? (
+                              <span
+                                className={cn("ms-2", r.available > 0 ? "text-good" : "text-bad")}
+                              >
+                                {r.available > 0 ? `متاح ${r.available}` : "ممتلئ"}
+                              </span>
+                            ) : (
+                              <span className="ms-2">يُؤكد من الفندق</span>
+                            )}
+                          </p>
+                        </div>
+                        <div className="text-end">
+                          {r.complete ? (
+                            <>
+                              <p className="font-semibold tabular-nums">
+                                {formatMoney(r.total, currency)}
+                              </p>
+                              <p className="text-xs text-muted-foreground tabular-nums">
+                                {formatMoney(r.avg, currency)} / ليلة
+                              </p>
+                              {r.min !== null && r.total !== null && r.min < r.total && (
+                                <p className="text-xs text-[oklch(0.5_0.12_65)] tabular-nums">
+                                  حد أدنى {formatMoney(r.min, currency)}
+                                </p>
+                              )}
+                            </>
+                          ) : (
+                            <p className="text-xs text-bad">بدون سعر لكل الليالي</p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1" aria-label={`عدد غرف ${r.name}`}>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="outline"
+                            className="size-8"
+                            disabled={r.line.qty === 0}
+                            onClick={() => setQty(r.id, r.line.qty - 1)}
+                            aria-label="أقل"
+                          >
+                            <Minus className="size-4" />
+                          </Button>
+                          <Input
+                            dir="ltr"
+                            inputMode="numeric"
+                            className="h-8 w-12 text-center tabular-nums"
+                            value={r.line.qty}
+                            disabled={!r.complete}
+                            onChange={(e) => setQty(r.id, Math.floor(Number(e.target.value) || 0))}
+                          />
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="outline"
+                            className="size-8"
+                            disabled={!r.complete || r.stopSale}
+                            onClick={() => setQty(r.id, r.line.qty + 1)}
+                            aria-label="أكثر"
+                          >
+                            <Plus className="size-4" />
+                          </Button>
+                        </div>
+                      </div>
+                      {r.line.qty > 0 && roomCount <= GROUP_ROOMS && (
+                        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                          {fitNames(r.line.names, r.line.qty).map((v, i) => (
+                            <div
+                              key={i}
+                              className="space-y-1.5 rounded-md border border-dashed p-2"
+                            >
+                              <Input
+                                value={v}
+                                maxLength={120}
+                                onChange={(e) => setName(r.id, i, e.target.value)}
+                                placeholder={`مستلم ${r.name} ${r.line.qty > 1 ? i + 1 : ""} (اختياري الآن)`}
+                                className="h-8 text-sm"
+                              />
+                              <ChildrenPicker
+                                ages={r.line.kids[i] ?? []}
+                                max={maxKids(r.id)}
+                                onChange={(v) => setKids(r.id, i, v)}
+                                prices={kidPrices(
+                                  kidQuote.data?.lines,
+                                  r.id,
+                                  i + 1,
+                                  r.line.kids[i] ?? [],
+                                  currency,
+                                )}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {roomCount > GROUP_ROOMS && (
+                <p className="flex items-start gap-2 border-t bg-lime/20 px-4 py-2.5 text-sm">
+                  <Users className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <span>
+                    حجز مجموعة ({roomCount} غرفة): الأسماء بعدين بـ«شيت المستلمين» من ملف الحجز،
+                    والحجز يتبعت للفندق من غير ما يستنى الأسماء.
+                  </span>
                 </p>
               )}
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded-md bg-muted/60 px-3 py-2">
-                  <p className="text-xs text-muted-foreground">سعر القائمة</p>
-                  <p className="font-semibold tabular-nums">{formatMoney(total, currency)}</p>
-                </div>
-                <div className="rounded-md bg-warn/10 px-3 py-2">
-                  <p className="text-xs text-muted-foreground">الحد الأدنى للبيع</p>
-                  <p className="font-semibold tabular-nums">{formatMoney(minTotal, currency)}</p>
-                </div>
-                <TextField
-                  label={`السعر المتفق عليه (${currency}) — إجمالي الحجز`}
-                  aria-label="السعر المتفق عليه"
-                  type="number"
-                  dir="ltr"
-                  min={minTotal}
-                  step="0.01"
-                  value={sold}
-                  placeholder={String(total)}
-                  onChange={(e) => setSold(e.target.value)}
-                  hint="اتركه فارغًا للبيع بسعر القائمة"
-                />
-              </div>
-              {belowMin && (
-                <p className="mt-2 rounded-md bg-bad/10 p-2 text-sm text-bad">
-                  السعر أقل من الحد الأدنى للبيع ({formatMoney(minTotal, currency)})؛ لا يمكن الحجز
-                  به.
-                </p>
-              )}
-              {typed !== null && !belowMin && finalTotal !== total && (
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {finalTotal < total
-                    ? `خصم ${formatMoney(total - finalTotal, currency)} من سعر القائمة.`
-                    : `أعلى من سعر القائمة بـ ${formatMoney(finalTotal - total, currency)}.`}{" "}
-                  <button
-                    type="button"
-                    className="text-primary hover:underline"
-                    onClick={() => setSold("")}
-                  >
-                    رجوع لسعر القائمة
-                  </button>
+              {quote.data && quote.data.issues.length > 0 && (
+                <p className="border-t bg-warn/10 px-4 py-2 text-xs">
+                  {quote.data.issues.join(" ")}
                 </p>
               )}
             </section>
-          )}
 
-          <TextAreaField
-            label="ملاحظات (اختياري)"
-            value={notes}
-            rows={2}
-            maxLength={2000}
-            onChange={(e) => setNotes(e.target.value)}
-          />
-          <FormError message={error} />
+            <section className="rounded-lg border p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-2 font-semibold">
+                  <Building2 className="size-4" /> العميل
+                </h3>
+                <div className="inline-flex rounded-md border p-0.5 text-sm">
+                  {(
+                    [
+                      ["existing", "عميل مسجل"],
+                      ["new", "عميل جديد"],
+                    ] as const
+                  ).map(([k, v]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setMode(k)}
+                      className={cn(
+                        "rounded px-3 py-1",
+                        mode === k ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                      )}
+                    >
+                      {k === "new" && <UserPlus className="me-1 inline size-3.5" />}
+                      {v}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {mode === "existing" ? (
+                <>
+                  <CustomerPicker value={picked} onChange={setPicked} label="ابحث عن العميل" />
+                  <CustomerCreditHint party={picked?.id ?? null} amount={finalTotal} />
+                </>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <TextField
+                    label="اسم العميل"
+                    value={nc.name}
+                    maxLength={200}
+                    onChange={(e) => setNc({ ...nc, name: e.target.value })}
+                    required
+                  />
+                  <Field label="النوع">
+                    <div className="flex h-9 items-center gap-4 text-sm">
+                      {(
+                        [
+                          ["individual", "أفراد"],
+                          ["company", "شركة"],
+                        ] as const
+                      ).map(([k, v]) => (
+                        <label key={k} className="inline-flex cursor-pointer items-center gap-1.5">
+                          <input
+                            type="radio"
+                            name="kind"
+                            checked={nc.kind === k}
+                            onChange={() => setNc({ ...nc, kind: k })}
+                          />
+                          {v}
+                        </label>
+                      ))}
+                    </div>
+                  </Field>
+                  <TextField
+                    label="رقم التليفون"
+                    dir="ltr"
+                    inputMode="tel"
+                    value={nc.phone}
+                    maxLength={40}
+                    onChange={(e) => setNc({ ...nc, phone: e.target.value })}
+                    required
+                  />
+                </div>
+              )}
+            </section>
 
-          <footer className="sticky bottom-0 -mx-5 -mb-5 flex flex-wrap items-center justify-between gap-3 border-t bg-card/95 px-5 py-3 backdrop-blur">
-            <div>
-              <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                <CalendarRange className="size-3.5" />
-                {roomCount} غرفة{kidCount > 0 ? ` · ${kidCount} أطفال` : ""} · {n > 0 ? n : 0} ليالٍ
-              </p>
-              <p className="text-2xl font-bold tabular-nums">{formatMoney(finalTotal, currency)}</p>
-            </div>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={onClose} disabled={create.isPending}>
-                إغلاق
-              </Button>
-              <Button
-                type="submit"
-                disabled={create.isPending || roomCount === 0 || belowMin}
-                className="min-w-44"
-              >
-                {create.isPending ? "جارٍ الحجز…" : "احجز — انتظار التأكيد"}
-              </Button>
-            </div>
-          </footer>
-        </form>
-      </DialogContent>
-    </Dialog>
+            {roomCount > 0 && (
+              <section className="rounded-lg border p-4">
+                <h3 className="mb-3 font-semibold">سعر البيع للعميل</h3>
+                {kidCount > 0 && (
+                  <p
+                    className={cn(
+                      "mb-3 rounded-md px-3 py-2 text-sm",
+                      kidsUnpriced ? "bg-bad/10 text-bad" : "bg-lime/25",
+                    )}
+                  >
+                    {kidsMissingAge
+                      ? `${kidCount} أطفال — اختر سن كل طفل عشان يتحسب سعرهم`
+                      : kidsUnpriced
+                        ? "فيه طفل سنه مالوش سعر في أسعار الفندق؛ تواصل مع الحسابات"
+                        : kidQuote.isLoading
+                          ? "جارٍ حساب سعر الأطفال…"
+                          : `الأطفال (${kidCount}): ${kidsTotal === 0 ? "مجانًا" : formatMoney(kidsTotal, currency)} — داخلين في الإجمالي`}
+                  </p>
+                )}
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-md bg-muted/60 px-3 py-2">
+                    <p className="text-xs text-muted-foreground">سعر القائمة</p>
+                    <p className="font-semibold tabular-nums">{formatMoney(total, currency)}</p>
+                  </div>
+                  <div className="rounded-md bg-warn/10 px-3 py-2">
+                    <p className="text-xs text-muted-foreground">الحد الأدنى للبيع</p>
+                    <p className="font-semibold tabular-nums">{formatMoney(minTotal, currency)}</p>
+                  </div>
+                  <TextField
+                    label={`السعر المتفق عليه (${currency}) — إجمالي الحجز`}
+                    aria-label="السعر المتفق عليه"
+                    type="number"
+                    dir="ltr"
+                    min={minTotal}
+                    step="0.01"
+                    value={sold}
+                    placeholder={String(total)}
+                    onChange={(e) => setSold(e.target.value)}
+                    hint="اتركه فارغًا للبيع بسعر القائمة"
+                  />
+                </div>
+                {belowMin && (
+                  <p className="mt-2 rounded-md bg-bad/10 p-2 text-sm text-bad">
+                    السعر أقل من الحد الأدنى للبيع ({formatMoney(minTotal, currency)})؛ لا يمكن
+                    الحجز به.
+                  </p>
+                )}
+                {typed !== null && !belowMin && finalTotal !== total && (
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {finalTotal < total
+                      ? `خصم ${formatMoney(total - finalTotal, currency)} من سعر القائمة.`
+                      : `أعلى من سعر القائمة بـ ${formatMoney(finalTotal - total, currency)}.`}{" "}
+                    <button
+                      type="button"
+                      className="text-primary hover:underline"
+                      onClick={() => setSold("")}
+                    >
+                      رجوع لسعر القائمة
+                    </button>
+                  </p>
+                )}
+              </section>
+            )}
+
+            <TextAreaField
+              label="ملاحظات (اختياري)"
+              value={notes}
+              rows={2}
+              maxLength={2000}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+            <FormError message={error} />
+
+            <footer className="sticky bottom-0 -mx-5 -mb-5 flex flex-wrap items-center justify-between gap-3 border-t bg-card/95 px-5 py-3 backdrop-blur">
+              <div>
+                <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <CalendarRange className="size-3.5" />
+                  {roomCount} غرفة{kidCount > 0 ? ` · ${kidCount} أطفال` : ""} · {n > 0 ? n : 0}{" "}
+                  ليالٍ
+                </p>
+                <p className="text-2xl font-bold tabular-nums">
+                  {formatMoney(finalTotal, currency)}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onClose}
+                  disabled={create.isPending}
+                >
+                  إغلاق
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={create.isPending || roomCount === 0 || belowMin}
+                  className="min-w-44"
+                >
+                  {create.isPending ? "جارٍ الحجز…" : "احجز — انتظار التأكيد"}
+                </Button>
+              </div>
+            </footer>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

@@ -59,6 +59,7 @@ import {
 } from "./api";
 import { HotelCover } from "./HotelCatalog";
 import { OwnerAssign } from "./OwnerAssign";
+import { BookingThread } from "@/features/chat/BookingThread";
 import { PLACES, placeOf } from "@/features/home/model";
 import { bookedDetails } from "./booked";
 import { RoomingListPanel } from "./RoomingList";
@@ -1034,6 +1035,7 @@ function BookingBody({
         )}
 
         {paymentParts}
+        <BookingThread reservationId={b.reservation_id} />
         <details className="rounded-lg border">
           <summary className="cursor-pointer select-none px-4 py-2.5 font-semibold">
             <Clock className="me-2 inline size-4" />

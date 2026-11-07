@@ -73,6 +73,7 @@ import { useAuth } from "@/lib/auth";
 import { LangSwitch, useI18n } from "@/lib/i18n";
 import { ThemeSwitch } from "@/lib/theme";
 import { PunchBar } from "@/features/hr/PunchButton";
+import { NotificationBell } from "@/features/chat/NotificationBell";
 import { todayCairo } from "@/features/finance/model";
 import { ACCESS_ROLES } from "@/features/access/model";
 import { Button } from "@/components/ui/button";
@@ -832,6 +833,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
               </Link>
             )}
             <PunchBar />
+            <NotificationBell />
             <ThemeSwitch />
             <LangSwitch />
             <span className="hidden text-end text-sm leading-tight md:block">

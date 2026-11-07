@@ -8124,6 +8124,16 @@ export type Database = {
       hr_config: { Args: Record<PropertyKey, never>; Returns: Json }
       reservation_assign: { Args: { _note?: string; _reservation: string; _to: string }; Returns: number }
       reservation_assignees: { Args: Record<PropertyKey, never>; Returns: Json }
+      chat_thread: { Args: { _reservation: string }; Returns: Json }
+      chat_mentionables: { Args: { _reservation: string }; Returns: Json }
+      chat_post: { Args: { _body: string; _files?: Json; _mentions?: string[]; _reservation: string }; Returns: string }
+      chat_delete: { Args: { _id: string }; Returns: undefined }
+      chat_following: { Args: { _reservation: string }; Returns: boolean }
+      chat_follow: { Args: { _on: boolean; _reservation: string }; Returns: undefined }
+      notif_list: { Args: { _filter?: string; _limit?: number }; Returns: Json }
+      notif_count: { Args: Record<PropertyKey, never>; Returns: number }
+      notif_mark: { Args: { _ids?: string[]; _read?: boolean }; Returns: undefined }
+      notif_star: { Args: { _id: string; _on?: boolean }; Returns: undefined }
       hr_tasks_of: { Args: { _user: string }; Returns: Json }
       hr_task_set: { Args: { _done: boolean; _id: string; _note?: string }; Returns: undefined }
       hr_process_begin: { Args: { _kind: string; _user: string }; Returns: number }

@@ -59,6 +59,7 @@ import { Route as AuthenticatedKpisRouteImport } from './routes/_authenticated/k
 import { Route as AuthenticatedInHouseRouteImport } from './routes/_authenticated/in-house'
 import { Route as AuthenticatedNoShowRouteImport } from './routes/_authenticated/no-show'
 import { Route as AuthenticatedHrRouteImport } from './routes/_authenticated/hr'
+import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated/inbox'
 import { Route as AuthenticatedManifestRouteImport } from './routes/_authenticated/manifest'
 import { Route as AuthenticatedMyCommissionsRouteImport } from './routes/_authenticated/my-commissions'
 import { Route as AuthenticatedNewBookingRouteImport } from './routes/_authenticated/new-booking'
@@ -365,6 +366,11 @@ const AuthenticatedHrRoute = AuthenticatedHrRouteImport.update({
   path: '/hr',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedInboxRoute = AuthenticatedInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedManifestRoute = AuthenticatedManifestRouteImport.update({
   id: '/manifest',
   path: '/manifest',
@@ -615,6 +621,7 @@ export interface FileRoutesByFullPath {
   '/in-house': typeof AuthenticatedInHouseRoute
   '/no-show': typeof AuthenticatedNoShowRoute
   '/hr': typeof AuthenticatedHrRoute
+  '/inbox': typeof AuthenticatedInboxRoute
   '/manifest': typeof AuthenticatedManifestRoute
   '/my-commissions': typeof AuthenticatedMyCommissionsRoute
   '/new-booking': typeof AuthenticatedNewBookingRoute
@@ -702,6 +709,7 @@ export interface FileRoutesByTo {
   '/in-house': typeof AuthenticatedInHouseRoute
   '/no-show': typeof AuthenticatedNoShowRoute
   '/hr': typeof AuthenticatedHrRoute
+  '/inbox': typeof AuthenticatedInboxRoute
   '/manifest': typeof AuthenticatedManifestRoute
   '/my-commissions': typeof AuthenticatedMyCommissionsRoute
   '/new-booking': typeof AuthenticatedNewBookingRoute
@@ -792,6 +800,7 @@ export interface FileRoutesById {
   '/_authenticated/in-house': typeof AuthenticatedInHouseRoute
   '/_authenticated/no-show': typeof AuthenticatedNoShowRoute
   '/_authenticated/hr': typeof AuthenticatedHrRoute
+  '/_authenticated/inbox': typeof AuthenticatedInboxRoute
   '/_authenticated/manifest': typeof AuthenticatedManifestRoute
   '/_authenticated/my-commissions': typeof AuthenticatedMyCommissionsRoute
   '/_authenticated/new-booking': typeof AuthenticatedNewBookingRoute
@@ -881,6 +890,7 @@ export interface FileRouteTypes {
     | '/in-house'
     | '/no-show'
     | '/hr'
+    | '/inbox'
     | '/manifest'
     | '/my-commissions'
     | '/new-booking'
@@ -968,6 +978,7 @@ export interface FileRouteTypes {
     | '/in-house'
     | '/no-show'
     | '/hr'
+    | '/inbox'
     | '/manifest'
     | '/my-commissions'
     | '/new-booking'
@@ -1057,6 +1068,7 @@ export interface FileRouteTypes {
     | '/_authenticated/in-house'
     | '/_authenticated/no-show'
     | '/_authenticated/hr'
+    | '/_authenticated/inbox'
     | '/_authenticated/manifest'
     | '/_authenticated/my-commissions'
     | '/_authenticated/new-booking'
@@ -1458,6 +1470,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHrRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/inbox': {
+      id: '/_authenticated/inbox'
+      path: '/inbox'
+      fullPath: '/inbox'
+      preLoaderRoute: typeof AuthenticatedInboxRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/manifest': {
       id: '/_authenticated/manifest'
       path: '/manifest'
@@ -1753,6 +1772,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedInHouseRoute: typeof AuthenticatedInHouseRoute
   AuthenticatedNoShowRoute: typeof AuthenticatedNoShowRoute
   AuthenticatedHrRoute: typeof AuthenticatedHrRoute
+  AuthenticatedInboxRoute: typeof AuthenticatedInboxRoute
   AuthenticatedManifestRoute: typeof AuthenticatedManifestRoute
   AuthenticatedMyCommissionsRoute: typeof AuthenticatedMyCommissionsRoute
   AuthenticatedNewBookingRoute: typeof AuthenticatedNewBookingRoute
@@ -1813,6 +1833,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedInHouseRoute: AuthenticatedInHouseRoute,
   AuthenticatedNoShowRoute: AuthenticatedNoShowRoute,
   AuthenticatedHrRoute: AuthenticatedHrRoute,
+  AuthenticatedInboxRoute: AuthenticatedInboxRoute,
   AuthenticatedManifestRoute: AuthenticatedManifestRoute,
   AuthenticatedMyCommissionsRoute: AuthenticatedMyCommissionsRoute,
   AuthenticatedNewBookingRoute: AuthenticatedNewBookingRoute,

@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { CirclePlus } from "lucide-react";
+import { CirclePlus, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { OfferStudio } from "@/features/offers/OfferStudio";
 import { useAuth } from "@/lib/auth";
 import { PageHeader } from "@/components/app/ui";
 import { NoAccess } from "@/features/master-data/components";
@@ -43,6 +45,7 @@ function BookingsPage() {
   const canSee = canManage || allows("receipts.create") || allows("finance.view");
   const tab: SectionKey = params.tab ?? (canManage ? "awaiting" : "collect");
   const [search, setSearch] = useState("");
+  const [offersOpen, setOffersOpen] = useState(false);
   const board = useBoard("all", "", canSee);
   const counts = sectionCounts(board.data);
   if (!canSee) return <NoAccess what="الحجوزات" />;
@@ -73,9 +76,14 @@ function BookingsPage() {
         description="كل الحجوزات (فنادق وخدمات) ماشية بالترتيب: مبدئي ← مستني المورد ← مؤكد ← وصول / تنفيذ ← مكتملة."
         actions={
           canManage ? (
-            <Link to="/new-booking" className={buttonVariants()}>
-              <CirclePlus className="size-4" /> إنشاء حجز
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" onClick={() => setOffersOpen(true)}>
+                <FileText className="size-4" /> إنشاء عروض
+              </Button>
+              <Link to="/new-booking" className={buttonVariants()}>
+                <CirclePlus className="size-4" /> إنشاء حجز
+              </Link>
+            </div>
           ) : null
         }
       />
@@ -126,6 +134,15 @@ function BookingsPage() {
         onSearch={setSearch}
         onOpen={(id) => go({ open: id })}
       />
+      <Dialog open={offersOpen} onOpenChange={setOffersOpen}>
+        <DialogContent className="max-h-[92vh] max-w-6xl overflow-y-auto">
+          <DialogTitle>إنشاء عروض</DialogTitle>
+          <DialogDescription>
+            اختار فندق أو برنامج عمرة، حدد تاريخ العرض والأسعار، وصدّره PDF للعملاء.
+          </DialogDescription>
+          {offersOpen && <OfferStudio />}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

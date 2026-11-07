@@ -238,41 +238,37 @@ function Luxe({ offer, company, opts }: { offer: HotelOffer; company: Company; o
           <h1 style={{ margin: "4px 0 6px", fontFamily: DISPLAY, fontSize: 44, lineHeight: 1.15 }}>{offer.name}</h1>
           <div style={{ fontSize: 16, opacity: 0.95 }}>📍 {offer.place}</div>
         </div>
-        <div
-          style={{
-            position: "absolute",
-            insetInlineStart: 30,
-            bottom: -54,
-            width: 168,
-            height: 168,
-            borderRadius: "50%",
-            background: `radial-gradient(circle at 30% 25%, #f1d78a, ${GOLD} 70%)`,
-            border: "5px solid #fff",
-            boxShadow: "0 8px 24px rgba(0,0,0,.28)",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            color: "#3a2a05",
-            textAlign: "center",
-            zIndex: 2,
-          }}
-        >
-          {opts.prices && low !== null ? (
-            <>
-              <span style={{ fontSize: 13, fontWeight: 700 }}>ابتداءً من</span>
-              <span style={{ fontSize: 32, fontWeight: 900, lineHeight: 1.1 }}>{Math.round(low).toLocaleString("en-US")}</span>
-              <span style={{ fontSize: 13, fontWeight: 700 }}>جنيه / الليلة</span>
-            </>
-          ) : (
-            <span style={{ fontSize: 22, fontWeight: 900, fontFamily: DISPLAY }}>عرض خاص</span>
-          )}
-        </div>
+        {opts.prices && low !== null && (
+          <div
+            style={{
+              position: "absolute",
+              insetInlineEnd: 30,
+              bottom: -54,
+              width: 168,
+              height: 168,
+              borderRadius: "50%",
+              background: `radial-gradient(circle at 30% 25%, #f1d78a, ${GOLD} 70%)`,
+              border: "5px solid #fff",
+              boxShadow: "0 8px 24px rgba(0,0,0,.28)",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              color: "#3a2a05",
+              textAlign: "center",
+              zIndex: 2,
+            }}
+          >
+            <span style={{ fontSize: 13, fontWeight: 700 }}>ابتداءً من</span>
+            <span style={{ fontSize: 32, fontWeight: 900, lineHeight: 1.1 }}>{Math.round(low).toLocaleString("en-US")}</span>
+            <span style={{ fontSize: 13, fontWeight: 700 }}>جنيه / الليلة</span>
+          </div>
+        )}
       </div>
 
       <div style={{ flex: 1, padding: "24px 34px 14px", display: "flex", flexDirection: "column", gap: 14, minHeight: 0, overflow: "hidden" }}>
         {offer.highlights && (
-          <div style={{ paddingInlineStart: 190, fontSize: 15, fontWeight: 700, color: TEAL, minHeight: 36 }}>{offer.highlights}</div>
+          <div style={{ paddingInlineEnd: opts.prices && low !== null ? 190 : 0, fontSize: 15, fontWeight: 700, color: TEAL, minHeight: 36 }}>{offer.highlights}</div>
         )}
         {gallery.length > 0 && (
           <div style={{ display: "grid", gridTemplateColumns: `repeat(${gallery.length}, 1fr)`, gap: 10 }}>
@@ -436,17 +432,13 @@ function Bold({ offer, company, opts }: { offer: HotelOffer; company: Company; o
             📍 {offer.place}
           </span>
         </div>
-        <div style={{ position: "absolute", insetInlineStart: 26, bottom: 24, width: 150, height: 150, borderRadius: "50%", background: "radial-gradient(circle at 30% 25%, #ef5350, #b71c1c)", border: "5px solid #ffd54f", color: "#fff", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", boxShadow: "0 8px 22px rgba(0,0,0,.35)", transform: "rotate(-4deg)" }}>
-          {opts.prices && low !== null ? (
-            <>
-              <span style={{ fontSize: 12.5, fontWeight: 700 }}>ابتداءً من</span>
-              <span style={{ fontSize: 31, fontWeight: 900, lineHeight: 1.05 }}>{Math.round(low).toLocaleString("en-US")}</span>
-              <span style={{ fontSize: 12.5, fontWeight: 700 }}>جنيه / الليلة</span>
-            </>
-          ) : (
-            <span style={{ fontSize: 21, fontWeight: 900, fontFamily: DISPLAY }}>احجز الآن</span>
-          )}
-        </div>
+        {opts.prices && low !== null && (
+          <div style={{ position: "absolute", insetInlineEnd: 26, bottom: 24, width: 150, height: 150, borderRadius: "50%", background: "radial-gradient(circle at 30% 25%, #ef5350, #b71c1c)", border: "5px solid #ffd54f", color: "#fff", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", boxShadow: "0 8px 22px rgba(0,0,0,.35)", transform: "rotate(4deg)" }}>
+            <span style={{ fontSize: 12.5, fontWeight: 700 }}>ابتداءً من</span>
+            <span style={{ fontSize: 31, fontWeight: 900, lineHeight: 1.05 }}>{Math.round(low).toLocaleString("en-US")}</span>
+            <span style={{ fontSize: 12.5, fontWeight: 700 }}>جنيه / الليلة</span>
+          </div>
+        )}
       </div>
       <div style={{ flex: 1, background: "linear-gradient(180deg,#fdf3dc,#f6e3b8)", padding: "18px 28px 10px", display: "flex", flexDirection: "column", gap: 14, minHeight: 0, overflow: "hidden" }}>
         {thumbs.length > 0 && (

@@ -143,7 +143,7 @@ function BookingsPage() {
         onOpen={(id) => go({ open: id })}
       />
       <Dialog open={offersOpen} onOpenChange={setOffersOpen}>
-        <DialogContent className="max-h-[92vh] max-w-6xl overflow-y-auto">
+        <DialogContent className="h-[96vh] max-h-[96vh] w-[98vw] max-w-[98vw] overflow-y-auto sm:max-w-[98vw]">
           <DialogTitle>إنشاء عروض</DialogTitle>
           <DialogDescription>
             اختار فندق أو برنامج عمرة، حدد تاريخ العرض والأسعار، وصدّره PDF للعملاء.

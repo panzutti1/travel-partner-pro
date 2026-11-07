@@ -14,6 +14,7 @@ import { profileQuery } from "@/features/hotels/profile-api";
 import { offersQuery } from "@/features/new-booking/api";
 import { MEAL_PLANS, type MealPlan } from "@/features/operations/model";
 import { useCompany } from "@/features/company/api";
+import { AMENITY_LABEL } from "@/features/hotels/profile";
 import { downloadBlob } from "@/features/documents/pdf";
 import { todayCairo } from "@/features/finance/model";
 import { ROOM_KINDS, type RoomKind } from "@/features/new-booking/program";
@@ -29,7 +30,7 @@ import {
 } from "./OfferSheet";
 
 type Kind = "hotel" | "program";
-const SCALE = 0.62;
+const SCALE = 0.85;
 
 const num = (v: string): number | null => {
   const n = Number(v.replace(/,/g, "").trim());
@@ -50,7 +51,18 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
   );
 }
 
-type HotelCfg = { meal: MealPlan; prices: Record<string, string>; hero?: string };
+type HotelCfg = {
+  meal: MealPlan;
+  prices: Record<string, string>;
+  hero?: string;
+  /** pictures left out of the offer */
+  hidden?: string[];
+  /** typed over the hotel's own text, for this offer only */
+  highlights?: string;
+  description?: string;
+  /** amenity keys left out */
+  noAmenity?: string[];
+};
 
 /** The hotel's pictures: cover first, then the gallery (no duplicates). */
 const picsOf = (p: { cover_path: string | null; photos: { path: string; room_type_id: string | null }[] }) =>
@@ -87,15 +99,16 @@ export function OfferStudio() {
         const c = cfg[id];
         const all = picsOf(p);
         // the picture chosen as the offer's hero goes first
-        const pics = c?.hero && all.includes(c.hero) ? [c.hero, ...all.filter((x) => x !== c.hero)] : all;
+        const shown = all.filter((x) => !(c?.hidden ?? []).includes(x));
+        const pics = c?.hero && shown.includes(c.hero) ? [c.hero, ...shown.filter((x) => x !== c.hero)] : shown;
         return [
           {
             name: p.name,
             stars: p.stars,
             place: [p.destination, p.governorate].filter(Boolean).join("، "),
-            highlights: p.highlights,
-            description: p.description,
-            amenities: p.amenities,
+            highlights: c?.highlights ?? p.highlights,
+            description: c?.description ?? p.description,
+            amenities: p.amenities.filter((k) => !(c?.noAmenity ?? []).includes(k)),
             photos: pics,
             from,
             to,
@@ -176,7 +189,7 @@ export function OfferStudio() {
   const addable = (catalog.data ?? []).filter((h) => !ids.includes(h.id));
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[23rem_minmax(0,1fr)]">
+    <div className="grid gap-5 lg:grid-cols-[24rem_minmax(0,1fr)]">
       <div className="space-y-4">
         <div className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-sm" role="group">
           {(
@@ -286,31 +299,114 @@ export function OfferStudio() {
                           </option>
                         ))}
                       </NativeSelect>
-                      {picsOf(p).length > 1 && (
+                      {picsOf(p).length > 0 && (
                         <div className="space-y-1">
-                          <p className="text-xs text-muted-foreground">صورة الغلاف الكبيرة في العرض</p>
+                          <p className="text-xs text-muted-foreground">
+                            الصور في العرض: اضغط للإظهار / الإخفاء، والنجمة للصورة الكبيرة
+                          </p>
                           <div className="flex gap-1.5 overflow-x-auto pb-1">
                             {picsOf(p).map((u, k) => {
-                              const on = (c?.hero ?? picsOf(p)[0]) === u;
+                              const off = (c?.hidden ?? []).includes(u);
+                              const hero = (c?.hero && !(c.hidden ?? []).includes(c.hero) ? c.hero : picsOf(p).find((x) => !(c?.hidden ?? []).includes(x))) === u;
                               return (
-                                <button
-                                  key={u}
-                                  type="button"
-                                  aria-pressed={on}
-                                  aria-label={`صورة ${k + 1}`}
-                                  onClick={() => setCfgOf(id, { hero: u })}
-                                  className={cn(
-                                    "size-14 shrink-0 overflow-hidden rounded-md border-2",
-                                    on ? "border-primary" : "border-transparent opacity-70 hover:opacity-100",
+                                <div key={u} className="relative shrink-0">
+                                  <button
+                                    type="button"
+                                    aria-pressed={!off}
+                                    aria-label={`صورة ${k + 1}`}
+                                    onClick={() =>
+                                      setCfgOf(id, {
+                                        hidden: off ? (c?.hidden ?? []).filter((x) => x !== u) : [...(c?.hidden ?? []), u],
+                                      })
+                                    }
+                                    className={cn(
+                                      "size-16 overflow-hidden rounded-md border-2",
+                                      hero ? "border-primary" : off ? "border-transparent opacity-30" : "border-border",
+                                    )}
+                                  >
+                                    <img src={u} alt="" className="size-full object-cover" />
+                                  </button>
+                                  {!off && (
+                                    <button
+                                      type="button"
+                                      aria-label="خليها الصورة الكبيرة"
+                                      onClick={() => setCfgOf(id, { hero: u })}
+                                      className={cn(
+                                        "absolute start-0.5 top-0.5 grid size-5 place-items-center rounded-full text-[11px]",
+                                        hero ? "bg-primary text-primary-foreground" : "bg-black/50 text-white",
+                                      )}
+                                    >
+                                      ★
+                                    </button>
                                   )}
-                                >
-                                  <img src={u} alt="" className="size-full object-cover" />
-                                </button>
+                                </div>
                               );
                             })}
                           </div>
                         </div>
                       )}
+                      <details className="rounded-lg border bg-background/50 p-2 text-sm">
+                        <summary className="cursor-pointer font-medium">تعديل كلام العرض</summary>
+                        <div className="mt-2 space-y-2">
+                          <label className="block space-y-1 text-xs">
+                            <span className="text-muted-foreground">جملة تحت اسم الفندق</span>
+                            <Input
+                              value={c?.highlights ?? p.highlights}
+                              maxLength={140}
+                              onChange={(e) => setCfgOf(id, { highlights: e.target.value })}
+                            />
+                          </label>
+                          <label className="block space-y-1 text-xs">
+                            <span className="text-muted-foreground">الوصف</span>
+                            <textarea
+                              rows={4}
+                              maxLength={600}
+                              value={c?.description ?? p.description}
+                              onChange={(e) => setCfgOf(id, { description: e.target.value })}
+                              className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            />
+                          </label>
+                          {p.amenities.length > 0 && (
+                            <div className="space-y-1 text-xs">
+                              <span className="text-muted-foreground">المميزات اللي تظهر</span>
+                              <div className="flex flex-wrap gap-1.5">
+                                {p.amenities.map((k) => {
+                                  const off = (c?.noAmenity ?? []).includes(k);
+                                  return (
+                                    <button
+                                      key={k}
+                                      type="button"
+                                      aria-pressed={!off}
+                                      onClick={() =>
+                                        setCfgOf(id, {
+                                          noAmenity: off
+                                            ? (c?.noAmenity ?? []).filter((x) => x !== k)
+                                            : [...(c?.noAmenity ?? []), k],
+                                        })
+                                      }
+                                      className={cn(
+                                        "rounded-full border px-2.5 py-0.5",
+                                        off ? "text-muted-foreground line-through" : "border-primary/40 bg-primary/10 text-primary",
+                                      )}
+                                    >
+                                      {AMENITY_LABEL[k] ?? k}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            className="text-xs text-primary hover:underline"
+                            onClick={() =>
+                              setCfgOf(id, { highlights: undefined, description: undefined, noAmenity: [], hidden: [], hero: undefined })
+                            }
+                          >
+                            رجّع كلام وصور الفندق الأصلية
+                          </button>
+                        </div>
+                      </details>
                       {opts.prices && (
                         <div className="space-y-1.5">
                           {p.rooms.length === 0 && (

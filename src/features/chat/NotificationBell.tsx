@@ -11,11 +11,11 @@ import { dateTimeAr } from "@/features/operations/model";
 import { chatKeys, inboxQuery, markRead, unreadCountQuery, type InboxItem } from "./api";
 import { KIND_LABEL, KIND_TONE, parseLink } from "./inbox";
 
-const MUTE_KEY = "vx-notif-muted";
-const readMuted = () => { try { return localStorage.getItem(MUTE_KEY) === "1"; } catch { return false; } };
+export const MUTE_KEY = "vx-notif-muted";
+export const readMuted = () => { try { return localStorage.getItem(MUTE_KEY) === "1"; } catch { return false; } };
 
 /** A short two-note chime made in the browser (no audio file). Silent if the browser blocks audio. */
-function chime() {
+export function chime() {
   try {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return;

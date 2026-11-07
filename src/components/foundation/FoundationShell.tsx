@@ -74,6 +74,7 @@ import { LangSwitch, useI18n } from "@/lib/i18n";
 import { ThemeSwitch } from "@/lib/theme";
 import { PunchBar } from "@/features/hr/PunchButton";
 import { NotificationBell } from "@/features/chat/NotificationBell";
+import { ChatBadge } from "@/features/chat/ChatBadge";
 import { todayCairo } from "@/features/finance/model";
 import { ACCESS_ROLES } from "@/features/access/model";
 import { Button } from "@/components/ui/button";
@@ -833,6 +834,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
               </Link>
             )}
             <PunchBar />
+            <ChatBadge />
             <NotificationBell />
             <ThemeSwitch />
             <LangSwitch />

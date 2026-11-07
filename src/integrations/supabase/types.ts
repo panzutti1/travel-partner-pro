@@ -8134,6 +8134,18 @@ export type Database = {
       notif_count: { Args: Record<PropertyKey, never>; Returns: number }
       notif_mark: { Args: { _ids?: string[]; _read?: boolean }; Returns: undefined }
       notif_star: { Args: { _id: string; _on?: boolean }; Returns: undefined }
+      chat_rooms_list: { Args: Record<PropertyKey, never>; Returns: Json }
+      chat_people: { Args: Record<PropertyKey, never>; Returns: Json }
+      chat_dm_open: { Args: { _user: string }; Returns: string }
+      chat_channel_create: { Args: { _members?: string[]; _name: string }; Returns: string }
+      chat_channel_add: { Args: { _room: string; _users: string[] }; Returns: undefined }
+      chat_channel_leave: { Args: { _room: string }; Returns: undefined }
+      chat_messages: { Args: { _limit?: number; _room: string }; Returns: Json }
+      chat_mark_read: { Args: { _room: string }; Returns: undefined }
+      chat_send: { Args: { _body: string; _files?: Json; _mentions?: string[]; _room: string }; Returns: string }
+      chat_msg_delete: { Args: { _id: string }; Returns: undefined }
+      chat_unread_total: { Args: Record<PropertyKey, never>; Returns: number }
+      chat_ping: { Args: Record<PropertyKey, never>; Returns: undefined }
       hr_tasks_of: { Args: { _user: string }; Returns: Json }
       hr_task_set: { Args: { _done: boolean; _id: string; _note?: string }; Returns: undefined }
       hr_process_begin: { Args: { _kind: string; _user: string }; Returns: number }

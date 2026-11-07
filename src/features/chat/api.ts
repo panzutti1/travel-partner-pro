@@ -33,6 +33,10 @@ export const chatKeys = {
   inbox: (f: string, n: number) => ["chat", "inbox", f, n] as const,
   count: ["chat", "count"] as const,
   all: ["chat"] as const,
+  rooms: ["chat", "rooms"] as const,
+  people: ["chat", "people-all"] as const,
+  msgs: (r: string) => ["chat", "msgs", r] as const,
+  unread: ["chat", "unread-total"] as const,
 };
 
 export function threadQuery(reservation: string) {
@@ -127,4 +131,107 @@ export async function markRead(ids: string[] | null, read = true) {
 export async function starItem(id: string, on: boolean) {
   const r = await supabase.rpc("notif_star", { _id: id, _on: on });
   if (r.error) fail(r.error, "تعذر الحفظ.");
+}
+
+/* ── general chat: channels + direct messages ── */
+export type Channel = {
+  id: string; name: string; access: "all" | "roles" | "invite"; last_at: string | null; preview: string | null;
+  unread: number; members: number | null; is_admin: boolean;
+};
+export type Person = {
+  id: string; name: string; job_title: string | null; online: boolean; status: "leave" | "working" | "off";
+  room_id: string | null; last_at: string | null; preview: string | null; unread: number;
+};
+export type RoomMessage = { id: string; at: string; author_id: string; author: string; mine: boolean; deleted: boolean; body: string; files: ChatFile[] };
+
+export const roomsQuery = queryOptions({
+  queryKey: chatKeys.rooms,
+  queryFn: async (): Promise<Channel[]> => {
+    const r = await supabase.rpc("chat_rooms_list");
+    if (r.error) fail(r.error, "تعذر تحميل القنوات.");
+    return (r.data ?? []) as unknown as Channel[];
+  },
+  refetchInterval: 8_000,
+  refetchOnWindowFocus: true,
+  placeholderData: keepPreviousData,
+});
+export const peopleQuery = queryOptions({
+  queryKey: chatKeys.people,
+  queryFn: async (): Promise<Person[]> => {
+    const r = await supabase.rpc("chat_people");
+    if (r.error) fail(r.error, "تعذر تحميل الزمايل.");
+    return (r.data ?? []) as unknown as Person[];
+  },
+  refetchInterval: 8_000,
+  refetchOnWindowFocus: true,
+  placeholderData: keepPreviousData,
+});
+export function roomMessagesQuery(room: string) {
+  return queryOptions({
+    queryKey: chatKeys.msgs(room),
+    queryFn: async (): Promise<RoomMessage[]> => {
+      const r = await supabase.rpc("chat_messages", { _room: room, _limit: 100 });
+      if (r.error) fail(r.error, "تعذر تحميل الرسايل.");
+      return (r.data ?? []) as unknown as RoomMessage[];
+    },
+    refetchInterval: 4_000,
+    refetchOnWindowFocus: true,
+    placeholderData: keepPreviousData,
+  });
+}
+export const chatUnreadQuery = queryOptions({
+  queryKey: chatKeys.unread,
+  queryFn: async (): Promise<number> => {
+    const r = await supabase.rpc("chat_unread_total");
+    if (r.error) return 0;
+    return Number(r.data ?? 0);
+  },
+  refetchInterval: 10_000,
+  refetchOnWindowFocus: true,
+});
+export async function openDm(user: string): Promise<string> {
+  const r = await supabase.rpc("chat_dm_open", { _user: user });
+  if (r.error) fail(r.error, "تعذر فتح المحادثة.");
+  return r.data as string;
+}
+export async function sendRoomMessage(room: string, body: string, mentions: string[], files: ChatFile[]) {
+  const r = await supabase.rpc("chat_send", { _room: room, _body: body, _mentions: mentions, _files: files as never });
+  if (r.error) fail(r.error, "تعذر الإرسال.");
+}
+export async function markRoomRead(room: string) {
+  await supabase.rpc("chat_mark_read", { _room: room });
+}
+export async function deleteRoomMessage(id: string) {
+  const r = await supabase.rpc("chat_msg_delete", { _id: id });
+  if (r.error) fail(r.error, "تعذر المسح.");
+}
+export async function createChannel(name: string, members: string[]): Promise<string> {
+  const r = await supabase.rpc("chat_channel_create", { _name: name, _members: members });
+  if (r.error) fail(r.error, "تعذر إنشاء القناة.");
+  return r.data as string;
+}
+export async function addToChannel(room: string, users: string[]) {
+  const r = await supabase.rpc("chat_channel_add", { _room: room, _users: users });
+  if (r.error) fail(r.error, "تعذر الإضافة.");
+}
+export async function leaveChannel(room: string) {
+  const r = await supabase.rpc("chat_channel_leave", { _room: room });
+  if (r.error) fail(r.error, "تعذر الخروج.");
+}
+export async function pingPresence() {
+  await supabase.rpc("chat_ping");
+}
+export async function uploadRoomFile(room: string, file: File): Promise<ChatFile> {
+  if (file.size > MAX) throw new Error(`${file.name}: أكبر من 10 ميجا`);
+  const dot = file.name.lastIndexOf(".");
+  const ext = dot > 0 ? file.name.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8) : "";
+  const path = `${room}/${crypto.randomUUID()}${ext ? `.${ext}` : ""}`;
+  const up = await supabase.storage.from("chat-files").upload(path, file, file.type ? { contentType: file.type, upsert: false } : { upsert: false });
+  if (up.error) throw new Error(`تعذر رفع ${file.name} — جرّب تاني`);
+  return { path, name: file.name, size: file.size, type: file.type };
+}
+export async function roomFileUrl(path: string): Promise<string> {
+  const r = await supabase.storage.from("chat-files").createSignedUrl(path, 600);
+  if (r.error || !r.data) throw new Error("تعذر فتح الملف");
+  return r.data.signedUrl;
 }

@@ -50,6 +50,9 @@ export const offersOf = (h: CatalogHotel) => (h.offers ?? []) as unknown as Cata
 export function coverUrl(path: string | null | undefined): string | null {
   if (!path) return null;
   if (path.startsWith("static:")) return `/${path.slice(7)}`;
+  // demo gallery rows must live under the hotel's own folder (`<hotel id>/…`), so they point at a bundled picture after it
+  const demo = path.indexOf("/static:");
+  if (demo > 0) return `/${path.slice(demo + 8)}`;
   return supabase.storage.from("hotel-photos").getPublicUrl(path).data.publicUrl;
 }
 

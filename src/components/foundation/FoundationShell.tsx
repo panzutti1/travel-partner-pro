@@ -75,6 +75,7 @@ import { ACCESS_ROLES } from "@/features/access/model";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Logo } from "@/components/brand/Logo";
+import { SectionTabs } from "@/components/foundation/SectionTabs";
 import { CompanyBrand } from "@/features/company/CompanyBrand";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
@@ -468,14 +469,9 @@ function readMini(): boolean {
   }
 }
 
-const COLLAPSED_KEY = "vx.nav.collapsed";
-function readCollapsed(): string[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]");
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
+/** Where a department's menu row lands: its first working page (not an «add / new» form). */
+function landing(g: NavGroup): NavItem | undefined {
+  return g.items.find((x) => !/^\/(add|new)-/.test(x.to)) ?? g.items[0];
 }
 
 export function FoundationShell({ children }: { children: ReactNode }) {
@@ -489,7 +485,6 @@ export function FoundationShell({ children }: { children: ReactNode }) {
     select: (s) => (s.location.search as { tab?: string } | undefined)?.tab,
   });
   const found = locate(path, tab);
-  const [collapsed, setCollapsed] = useState<string[]>(readCollapsed);
   const [mini, setMini] = useState<boolean>(readMini);
   const [railOpen, setRailOpen] = useState<string | null>(null);
   const toggleMini = () =>
@@ -500,16 +495,6 @@ export function FoundationShell({ children }: { children: ReactNode }) {
         /* storage unavailable */
       }
       return !m;
-    });
-  const toggle = (key: string) =>
-    setCollapsed((c) => {
-      const next = c.includes(key) ? c.filter((k) => k !== key) : [...c, key];
-      try {
-        localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next));
-      } catch {
-        /* storage unavailable: keep in memory only */
-      }
-      return next;
     });
   const logout = async () => {
     try {
@@ -582,40 +567,24 @@ export function FoundationShell({ children }: { children: ReactNode }) {
         <div className="space-y-1">
           {visibleGroups.map((g) => {
             const active = g.items.some((x) => matches(x, path, tab));
-            const isOpen = active || !collapsed.includes(g.key);
+            const target = landing(g);
+            if (!target) return null;
             return (
-              <div key={g.key}>
-                <button
-                  type="button"
-                  onClick={() => toggle(g.key)}
-                  aria-expanded={isOpen}
-                  className={`group/nav flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-start text-[0.9rem] font-semibold transition-colors hover:bg-muted ${active ? "text-foreground" : "text-foreground/80"}`}
+              <Link
+                key={g.key}
+                to={target.to}
+                search={target.stage ? { tab: target.stage } : undefined}
+                onClick={() => setOpen(false)}
+                aria-current={active ? "page" : undefined}
+                className={`group/nav flex w-full items-center gap-3 rounded-xl px-2 py-2 text-start text-[0.95rem] font-semibold transition-colors hover:bg-muted ${active ? "bg-muted text-foreground" : "text-foreground/80"}`}
+              >
+                <span
+                  className={`grid size-9 shrink-0 place-items-center rounded-lg transition-colors ${active ? g.tone[1] : g.tone[0]}`}
                 >
-                  <span
-                    className={`grid size-8 shrink-0 place-items-center rounded-lg transition-colors ${active ? g.tone[1] : g.tone[0]}`}
-                  >
-                    <g.icon className="size-[1.05rem]" />
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">{t(g.label)}</span>
-                  {!isOpen && (
-                    <span className="rounded-full bg-muted px-1.5 text-[0.7rem] font-medium text-muted-foreground">
-                      {g.items.length}
-                    </span>
-                  )}
-                  <ChevronDown
-                    className={`size-4 shrink-0 text-muted-foreground transition-transform ${isOpen ? "" : "ltr:-rotate-90 rtl:rotate-90"}`}
-                  />
-                </button>
-                {isOpen && (
-                  <div className="mb-1.5 ms-[1.5rem] mt-0.5 space-y-0.5 border-s ps-2.5">
-                    {g.items.map((x) => (
-                      <SectionedLink key={x.to + x.label} item={x}>
-                        <NavLink item={x} path={path} onNavigate={() => setOpen(false)} />
-                      </SectionedLink>
-                    ))}
-                  </div>
-                )}
-              </div>
+                  <g.icon className="size-[1.1rem]" />
+                </span>
+                <span className="min-w-0 flex-1 truncate">{t(g.label)}</span>
+              </Link>
             );
           })}
         </div>
@@ -812,6 +781,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
               {logoutError}
             </p>
           )}
+          <SectionTabs groups={visibleGroups} path={path} tab={tab} />
           {children}
         </main>
       </div>

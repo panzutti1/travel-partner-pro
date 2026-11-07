@@ -87,6 +87,8 @@ import {
 } from "./model";
 import { BalanceUse, PlanBlock } from "@/features/payments/PlanBlock";
 import { BookingSheet, SheetFilterBar, downloadCsv } from "./BookingSheet";
+import { BookingKanban } from "./BookingKanban";
+import { LayoutGrid, Table2 } from "lucide-react";
 import {
   emptyFilters,
   filterRows,
@@ -124,13 +126,32 @@ export function PipelineList({
   onOpen,
   search,
   onSearch,
+  onStage,
 }: {
   kind?: BookingKind | "all";
   tab: SectionKey;
   onOpen: (id: string) => void;
   search: string;
   onSearch: (v: string) => void;
+  /** when given, the list can switch to the kanban board; a column header opens that stage */
+  onStage?: (t: SectionKey) => void;
 }) {
+  const [view, setViewState] = useState<"sheet" | "board">(() => {
+    try {
+      return localStorage.getItem("vx.bookings.view") === "board" ? "board" : "sheet";
+    } catch {
+      return "sheet";
+    }
+  });
+  const setView = (v: "sheet" | "board") => {
+    setViewState(v);
+    try {
+      localStorage.setItem("vx.bookings.view", v);
+    } catch {
+      /* storage unavailable: keep in memory only */
+    }
+  };
+  const board_ = onStage !== undefined && view === "board";
   const q = useDebounced(search, 300).trim();
   const board = useBoard(kind, q);
   // the whole board, so a booking keeps all its services when the search finds only one of them
@@ -141,8 +162,37 @@ export function PipelineList({
   const groups = groupBoard(all).filter((g) => g.members.some((m) => hits.has(m.reservation_id)));
   const inTab = groups.filter((g) => tabOf(g.section) === tab);
   const rows = filterRows(inTab, filters);
+  const boardRows = filterRows(groups, filters);
   return (
     <div className="space-y-3">
+      {onStage && (
+        <div className="flex justify-end">
+          <div className="inline-flex rounded-lg border bg-card p-0.5" role="group" aria-label="طريقة العرض">
+            {(
+              [
+                ["sheet", "جدول", Table2],
+                ["board", "كانبان", LayoutGrid],
+              ] as const
+            ).map(([k, label, Icon]) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={view === k}
+                onClick={() => setView(k)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors",
+                  view === k
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Icon className="size-3.5" />
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <label className="relative block">
         <span className="sr-only">بحث</span>
         <Search className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -167,6 +217,8 @@ export function PipelineList({
         <ErrorBox error={board.error} />
       ) : !board.data || !full.data ? (
         <Loading label="جارٍ تحميل الحجوزات" />
+      ) : board_ ? (
+        <BookingKanban rows={boardRows} onOpen={onOpen} onStage={onStage!} />
       ) : rows.length === 0 ? (
         <p className="rounded-xl border border-dashed py-12 text-center text-muted-foreground">
           {inTab.length > 0

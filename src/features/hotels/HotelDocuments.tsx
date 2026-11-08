@@ -24,11 +24,11 @@ export function MissingDocumentsBanner({ hotelId }: { hotelId: string }) {
   const missing = useQuery(hotelMissingDocumentsQuery(hotelId));
   if (!missing.data || missing.data.length === 0) return null;
   return (
-    <p className="flex items-start gap-2 rounded-md border border-bad/40 bg-bad/5 p-3 text-sm text-bad">
-      <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+    <p className="flex items-start gap-2 rounded-md border border-warn/40 bg-warn/10 p-3 text-sm">
+      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warn" />
       <span>
-        مستندات ناقصة: {missing.data.map((k) => HOTEL_DOC_KINDS[k]).join("، ")}. لا يمكن إدخال أسعار
-        التكلفة لهذا الفندق قبل رفعها.
+        ورق ناقص: {missing.data.map((k) => HOTEL_DOC_KINDS[k]).join("، ")}. مش مطلوب عشان تشتغل على
+        الفندق، بس يُفضّل يكمل.
       </span>
     </p>
   );

@@ -70,18 +70,14 @@ export const splitList = (s: string) =>
 export function dataProblem(
   kind: SupplierKind,
   d: Draft,
-  docs: number,
-  docsNeeded: number,
+  _docs: number,
+  _docsNeeded: number,
 ): string | null {
   if (!d.name.trim()) return kind === "hotel" ? "اكتب اسم الفندق" : "اكتب اسم الشركة";
   if (d.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim()))
     return "البريد الإلكتروني مش مظبوط";
-  if (kind === "hotel") {
-    if (!d.tax_id.trim()) return "اكتب الرقم الضريبي للفندق";
-    if (!d.cr.trim()) return "اكتب رقم السجل التجاري للفندق";
-    if (docs < docsNeeded) return "ارفع مستندات الفندق (السجل والبطاقة الضريبية والعقد)";
-    return null;
-  }
+  // a hotel's tax number, registration and papers are optional (owner's decision)
+  if (kind === "hotel") return null;
   if (d.phone.replace(/\D/g, "").length < 7) return "اكتب رقم تليفون الشركة";
   if (kind === "transport" && (!d.from.trim() || !d.to.trim())) return "اكتب خط السير: من وإلى";
   if (kind === "visa" && splitList(d.countries).length === 0)

@@ -1,5 +1,5 @@
 -- Hotel identity (tax number / commercial registration), documents and new room types. ROLLBACK-ONLY.
--- 13/13 passed live on 2026-10-27.
+-- 13/13 passed live on 2026-11-08 (papers optional since then).
 BEGIN;
 INSERT INTO auth.users(instance_id,id,aud,role,email,raw_user_meta_data,created_at,updated_at) VALUES
  ('00000000-0000-0000-0000-000000000000','a3333333-3333-4333-8333-333333333333','authenticated','authenticated','e.purch@test.invalid','{"full_name":"Contracting"}',now(),now()),
@@ -12,9 +12,10 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','a3333333-3333-4333-8333-333333333333',true);
 DO $$ DECLARE ok boolean := false; e text; h uuid; n int; s uuid; rt uuid; k text;
 BEGIN
-  BEGIN INSERT INTO public.accommodations(code,name,contract_mode) VALUES ('','E Coral','contracted');
-  EXCEPTION WHEN check_violation THEN ok := true; GET STACKED DIAGNOSTICS e = MESSAGE_TEXT; END;
-  PERFORM pg_temp.ok('01 new hotel without tax/CR rejected', ok, e);
+  -- tax number / registration / papers are optional since 2026-11-08 (owner's decision)
+  BEGIN INSERT INTO public.accommodations(code,name,contract_mode) VALUES ('','E Paperless','contracted'); ok := true;
+  EXCEPTION WHEN others THEN GET STACKED DIAGNOSTICS e = MESSAGE_TEXT; END;
+  PERFORM pg_temp.ok('01 new hotel without tax/CR saves (optional)', ok, e);
   INSERT INTO public.accommodations(code,name,contract_mode,tax_id,commercial_registration) VALUES ('','E Coral','contracted','٢٠٠-٣٠٠-٤٠٠','CR 55 12') RETURNING id INTO h;
   PERFORM set_config('t.h', h::text, true);
   PERFORM pg_temp.ok('02 hotel saved; Arabic digits and dashes normalised', (SELECT tax_key FROM public.accommodations WHERE id=h) = '200300400', (SELECT tax_key||'/'||cr_key FROM public.accommodations WHERE id=h));
@@ -29,12 +30,13 @@ BEGIN
   SELECT count(*) INTO n FROM public.hotel_find_duplicates('e coral', '', '', NULL);
   PERFORM pg_temp.ok('05 live duplicate check finds by name / tax', n = 1 AND (SELECT match FROM public.hotel_find_duplicates('', '200300400', '', NULL)) = 'tax');
   ok := false;
-  BEGIN UPDATE public.accommodations SET tax_id = '' WHERE id = h; EXCEPTION WHEN check_violation THEN ok := true; END;
-  PERFORM pg_temp.ok('06 tax number cannot be cleared', ok);
+  BEGIN UPDATE public.accommodations SET tax_id = '' WHERE id = (SELECT id FROM public.accommodations WHERE name = 'E Paperless'); ok := true;
+  EXCEPTION WHEN others THEN NULL; END;
+  PERFORM pg_temp.ok('06 an empty tax number is allowed (optional)', ok);
   ok := false;
-  BEGIN INSERT INTO public.stay_rates(kind,accommodation_id,supplier_party_id,currency,valid_from,valid_to) VALUES ('cost',h,public.hotel_ensure_supplier(h),'EGP','2026-12-01','2026-12-31');
-  EXCEPTION WHEN check_violation THEN ok := true; GET STACKED DIAGNOSTICS e = MESSAGE_TEXT; END;
-  PERFORM pg_temp.ok('07 cost prices blocked until documents uploaded', ok, e);
+  BEGIN INSERT INTO public.stay_rates(kind,accommodation_id,supplier_party_id,currency,valid_from,valid_to) VALUES ('cost',h,public.hotel_ensure_supplier(h),'EGP','2027-01-01','2027-01-31'); ok := true;
+  EXCEPTION WHEN others THEN GET STACKED DIAGNOSTICS e = MESSAGE_TEXT; END;
+  PERFORM pg_temp.ok('07 cost prices allowed before documents (optional)', ok, e);
   FOREACH k IN ARRAY ARRAY['commercial_register','tax_card','contract'] LOOP
     INSERT INTO storage.objects(bucket_id, name, owner) VALUES ('hotel-documents', h || '/' || k || '/f.pdf', auth.uid());
     INSERT INTO public.accommodation_documents(accommodation_id, kind, storage_path, file_name, mime_type, size_bytes) VALUES (h, k, h || '/' || k || '/f.pdf', 'f.pdf', 'application/pdf', 100);
@@ -47,7 +49,7 @@ BEGIN
   INSERT INTO public.stay_rates(kind,accommodation_id,supplier_party_id,currency,valid_from,valid_to) VALUES ('cost',h,public.hotel_ensure_supplier(h),'EGP','2026-12-01','2026-12-31') RETURNING id INTO s;
   PERFORM pg_temp.ok('10 cost price allowed after documents; supplier account got the tax number',
     s IS NOT NULL AND (SELECT p.tax_id FROM public.parties p JOIN public.accommodations a ON a.supplier_party_id = p.id WHERE a.id = h) = '٢٠٠-٣٠٠-٤٠٠');
-  INSERT INTO public.room_types(code, name_ar, base_occupancy, sort_order, is_active) VALUES ('QUAD','رباعية',4,100,true) RETURNING id INTO rt;
+  INSERT INTO public.room_types(code, name_ar, base_occupancy, sort_order, is_active) VALUES ('ZQ9','رباعية تجربة',4,100,true) RETURNING id INTO rt;
   INSERT INTO public.accommodation_room_types(accommodation_id, room_type_id) VALUES (h, rt);
   PERFORM pg_temp.ok('11 contracting adds a new room type and links it', rt IS NOT NULL);
 END $$;

@@ -19,13 +19,9 @@ import {
 const draft = (p: Partial<ReturnType<typeof emptyDraft>> = {}) => ({ ...emptyDraft(), ...p });
 
 describe("add supplier — data step", () => {
-  it("asks for the hotel's tax number, registration and documents", () => {
-    expect(dataProblem("hotel", draft(), 0, 3)).toBe("اكتب اسم الفندق");
-    expect(dataProblem("hotel", draft({ name: "سونستا" }), 0, 3)).toMatch("الرقم الضريبي");
-    expect(dataProblem("hotel", draft({ name: "سونستا", tax_id: "1" }), 0, 3)).toMatch("السجل");
-    expect(dataProblem("hotel", draft({ name: "سونستا", tax_id: "1", cr: "2" }), 2, 3)).toMatch(
-      "مستندات",
-    );
+  it("a hotel needs only its name: tax number, registration and documents are optional", () => {
+    expect(dataProblem("hotel", draft({ name: "" }), 0, 3)).toMatch("اسم الفندق");
+    expect(dataProblem("hotel", draft({ name: "سونستا" }), 0, 3)).toBeNull();
     expect(dataProblem("hotel", draft({ name: "سونستا", tax_id: "1", cr: "2" }), 3, 3)).toBeNull();
   });
   it("needs a phone for a service company, a route for transport, countries for visas", () => {

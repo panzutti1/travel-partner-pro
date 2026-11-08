@@ -143,10 +143,10 @@ export function AccommodationDialog({
           `الفندق مسجل بالفعل: ${hardDup.name} (${hardDup.code}) — ${MATCH_LABEL[hardDup.match]}`,
         );
       if (!row) {
+        // papers are optional; the ones picked must still be a valid file
         for (const k of REQUIRED_HOTEL_DOCS) {
           const file = files[k];
-          if (!file) throw new Error(`ارفع ملف ${HOTEL_DOC_KINDS[k]}`);
-          const bad = checkHotelFile(file);
+          const bad = file ? checkHotelFile(file) : null;
           if (bad) throw new Error(bad);
         }
       }
@@ -168,7 +168,7 @@ export function AccommodationDialog({
       return id;
     },
     onSuccess: (id) => {
-      toast.success(row ? "تم حفظ التعديلات" : "تمت إضافة الفندق ومستنداته");
+      toast.success(row ? "تم حفظ التعديلات" : "تمت إضافة الفندق");
       void qc.invalidateQueries({ queryKey: ["md"] });
       void qc.invalidateQueries({ queryKey: accommodationKeys.all });
       onClose();
@@ -208,17 +208,16 @@ export function AccommodationDialog({
           dir="ltr"
           value={f.tax_id}
           onChange={(e) => set("tax_id", e.target.value)}
-          required
           maxLength={40}
-          hint="مطلوب — يمنع تسجيل نفس الفندق مرتين"
+          hint="اختياري — لو اتكتب بيمنع تسجيل نفس الفندق مرتين"
         />
         <TextField
           label="رقم السجل التجاري"
           dir="ltr"
           value={f.commercial_registration}
           onChange={(e) => set("commercial_registration", e.target.value)}
-          required
           maxLength={40}
+          hint="اختياري"
         />
       </div>
       {dups.length > 0 && (
@@ -391,7 +390,7 @@ export function AccommodationDialog({
       />
       {!row && (
         <fieldset className="space-y-2 rounded-md border p-3">
-          <legend className="px-1 text-sm font-medium">مستندات الفندق (مطلوبة)</legend>
+          <legend className="px-1 text-sm font-medium">مستندات الفندق (اختياري)</legend>
           {REQUIRED_HOTEL_DOCS.map((k) => (
             <label key={k} className="grid items-center gap-2 text-sm sm:grid-cols-[10rem_1fr]">
               <span>{HOTEL_DOC_KINDS[k]}</span>
@@ -411,7 +410,7 @@ export function AccommodationDialog({
             </label>
           ))}
           <p className="text-xs text-muted-foreground">
-            PDF أو صورة، حتى 10 ميجا للملف. لا يمكن إدخال أسعار التكلفة قبل اكتمال المستندات.
+            PDF أو صورة، حتى 10 ميجا للملف. ممكن ترفعها دلوقتي أو بعدين من صفحة الفندق.
           </p>
         </fieldset>
       )}

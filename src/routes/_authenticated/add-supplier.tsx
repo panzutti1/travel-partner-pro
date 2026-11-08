@@ -114,7 +114,8 @@ function AddSupplierPage() {
       const bad = dataProblem(kind, d, docs, REQUIRED_HOTEL_DOCS.length);
       if (bad) return setError(bad);
       for (const k of hotel ? REQUIRED_HOTEL_DOCS : []) {
-        const fileBad = checkHotelFile(files[k]!);
+        if (!files[k]) continue; // papers are optional
+        const fileBad = checkHotelFile(files[k]);
         if (fileBad) return setError(`${HOTEL_DOC_KINDS[k]}: ${fileBad}`);
       }
       if (hotel) {
@@ -165,8 +166,10 @@ function AddSupplierPage() {
         const id = await saveAccommodation(parsed.data);
         const failed: string[] = [];
         for (const k of REQUIRED_HOTEL_DOCS) {
+          const file = files[k];
+          if (!file) continue;
           try {
-            await uploadHotelDocument(id, k, files[k]!);
+            await uploadHotelDocument(id, k, file);
           } catch {
             failed.push(HOTEL_DOC_KINDS[k]);
           }
@@ -337,7 +340,7 @@ function AddSupplierPage() {
                   value={d.tax_id}
                   onChange={(e) => set({ tax_id: e.target.value })}
                   maxLength={40}
-                  required
+                  hint="اختياري"
                 />
                 <TextField
                   label="رقم السجل التجاري"
@@ -345,7 +348,7 @@ function AddSupplierPage() {
                   value={d.cr}
                   onChange={(e) => set({ cr: e.target.value })}
                   maxLength={40}
-                  required
+                  hint="اختياري"
                 />
                 <SelectField
                   label="عملة التعامل"
@@ -421,7 +424,7 @@ function AddSupplierPage() {
           {hotel && (
             <fieldset className="space-y-2 rounded-lg border p-3">
               <legend className="flex items-center gap-1.5 px-1 text-sm font-medium">
-                <FileCheck2 className="size-4 text-primary" /> مستندات الفندق
+                <FileCheck2 className="size-4 text-primary" /> مستندات الفندق (اختياري)
               </legend>
               {REQUIRED_HOTEL_DOCS.map((k) => (
                 <label key={k} className="grid items-center gap-2 text-sm sm:grid-cols-[10rem_1fr]">
@@ -444,7 +447,9 @@ function AddSupplierPage() {
                   />
                 </label>
               ))}
-              <p className="text-xs text-muted-foreground">PDF أو صورة، لحد 10 ميجا للملف.</p>
+              <p className="text-xs text-muted-foreground">
+                PDF أو صورة، لحد 10 ميجا للملف. ممكن ترفعها بعدين من صفحة الفندق.
+              </p>
             </fieldset>
           )}
         </div>

@@ -85,8 +85,9 @@ export const accommodationSchema = z.object({
   status: z.enum(keys(RECORD_STATUS)),
   weekend_days: z.array(z.number().int().min(1).max(7)).max(7),
   child_order: z.enum(["oldest_first", "youngest_first"]),
-  tax_id: z.string().trim().min(1, "الرقم الضريبي للفندق مطلوب").max(40),
-  commercial_registration: z.string().trim().min(1, "رقم السجل التجاري للفندق مطلوب").max(40),
+  // optional (owner's decision); when typed, the database keeps them unique
+  tax_id: z.string().trim().max(40),
+  commercial_registration: z.string().trim().max(40),
 });
 export type AccommodationValues = z.output<typeof accommodationSchema>;
 

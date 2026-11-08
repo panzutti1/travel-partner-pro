@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { boardQuery } from "@/features/hotel-bookings/api";
@@ -8,10 +8,8 @@ import {
   LayoutDashboard,
   Users,
   ShieldCheck,
-  Menu,
   LogOut,
   ChevronLeft,
-  ChevronDown,
   Building2,
   Hotel,
   Landmark,
@@ -67,6 +65,7 @@ import {
   Lock,
   Target,
   Plus,
+  Handshake,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
@@ -75,7 +74,6 @@ import { ThemeSwitch } from "@/lib/theme";
 import { PunchBar } from "@/features/hr/PunchButton";
 import { NotificationBell } from "@/features/chat/NotificationBell";
 import { ChatBadge } from "@/features/chat/ChatBadge";
-import { todayCairo } from "@/features/finance/model";
 import { ACCESS_ROLES } from "@/features/access/model";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -102,6 +100,8 @@ type NavItem = {
 type NavGroup = {
   key: string;
   label: string;
+  /** one short word under the rail icon */
+  short: string;
   icon: typeof LayoutDashboard;
   /** chip colours: [soft background + text, solid when the group holds the current page] */
   tone: readonly [string, string];
@@ -123,9 +123,18 @@ const kpis: NavItem = {
 
 const groups: readonly NavGroup[] = [
   {
+    key: "home",
+    label: "الرئيسية",
+    short: "الرئيسية",
+    icon: LayoutDashboard,
+    tone: ["bg-primary/12 text-primary", "bg-primary text-primary-foreground"],
+    items: [home, kpis],
+  },
+  {
     key: "sales",
-    label: "المبيعات والحجوزات",
-    icon: BedDouble,
+    label: "المبيعات",
+    short: "المبيعات",
+    icon: Handshake,
     tone: ["bg-emerald-500/12 text-emerald-700 dark:text-emerald-300", "bg-emerald-600 text-white"],
     items: [
       {
@@ -142,8 +151,36 @@ const groups: readonly NavGroup[] = [
         permissions: ["hotel_bookings.manage"],
       },
       {
+        to: "/customer-accounts",
+        label: "أرصدة العملاء",
+        icon: WalletCards,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/parties",
+        label: "العملاء والموردون",
+        icon: Building2,
+        permissions: ["customers.view", "suppliers.view"],
+      },
+      {
+        to: "/my-commissions",
+        label: "عمولاتي",
+        icon: BadgePercent,
+        permissions: ["workspace.view"],
+      },
+    ],
+  },
+  {
+    key: "bookings",
+    label: "الحجوزات",
+    short: "الحجوزات",
+    icon: BedDouble,
+    tone: ["bg-teal-500/12 text-teal-700 dark:text-teal-300", "bg-teal-600 text-white"],
+    items: [
+      {
         to: "/booking-stages",
         stage: "awaiting",
+        section: "مراحل الحجز",
         label: PROCESS.awaiting.label,
         icon: FilePen,
         permissions: ["hotel_bookings.manage"],
@@ -192,6 +229,7 @@ const groups: readonly NavGroup[] = [
       },
       {
         to: "/manifest",
+        section: "الوصول والإقامة",
         label: "كشف الوصول",
         icon: ClipboardList,
         permissions: ["hotel_bookings.manage"],
@@ -208,29 +246,12 @@ const groups: readonly NavGroup[] = [
         icon: UserX,
         permissions: ["hotel_bookings.manage"],
       },
-      {
-        to: "/customer-accounts",
-        label: "أرصدة العملاء",
-        icon: WalletCards,
-        permissions: ["hotel_bookings.manage"],
-      },
-      {
-        to: "/parties",
-        label: "العملاء والموردون",
-        icon: Building2,
-        permissions: ["customers.view", "suppliers.view"],
-      },
-      {
-        to: "/my-commissions",
-        label: "عمولاتي",
-        icon: BadgePercent,
-        permissions: ["workspace.view"],
-      },
     ],
   },
   {
     key: "requests",
     label: "الطلبات",
+    short: "الطلبات",
     icon: ArrowLeftRight,
     tone: ["bg-amber-500/14 text-amber-700 dark:text-amber-300", "bg-amber-500 text-white"],
     items: [
@@ -245,6 +266,7 @@ const groups: readonly NavGroup[] = [
   {
     key: "hr",
     label: "الموارد البشرية",
+    short: "الموظفين",
     icon: Users,
     tone: ["bg-rose-500/12 text-rose-700 dark:text-rose-300", "bg-rose-600 text-white"],
     items: [
@@ -259,6 +281,7 @@ const groups: readonly NavGroup[] = [
   {
     key: "contracting",
     label: "التعاقدات",
+    short: "التعاقدات",
     icon: Hotel,
     tone: ["bg-sky-500/12 text-sky-700 dark:text-sky-300", "bg-sky-600 text-white"],
     items: [
@@ -298,6 +321,7 @@ const groups: readonly NavGroup[] = [
   {
     key: "finance",
     label: "الحسابات والمالية",
+    short: "الحسابات",
     icon: Landmark,
     tone: ["bg-violet-500/12 text-violet-700 dark:text-violet-300", "bg-violet-600 text-white"],
     items: [
@@ -466,6 +490,7 @@ const groups: readonly NavGroup[] = [
   {
     key: "admin",
     label: "الإعدادات والإدارة",
+    short: "الإعدادات",
     icon: Settings,
     tone: ["bg-slate-500/12 text-slate-700 dark:text-slate-300", "bg-slate-600 text-white"],
     items: [
@@ -491,8 +516,8 @@ const matches = (item: NavItem, path: string, tab?: string) =>
   item.offers
     ? false
     : item.stage
-    ? path === "/booking-stages" && (tab ?? "awaiting") === item.stage
-    : item.to === path || (item.also ?? []).includes(path);
+      ? path === "/booking-stages" && (tab ?? "awaiting") === item.stage
+      : item.to === path || (item.also ?? []).includes(path);
 
 /** Page title for the breadcrumb: group › item (› detail). */
 function locate(path: string, tab?: string) {
@@ -510,20 +535,9 @@ function readMini(): boolean {
   }
 }
 
-const COLLAPSED_KEY = "vx.nav.collapsed";
-function readCollapsed(): string[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]");
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
 export function FoundationShell({ children }: { children: ReactNode }) {
   const { ready, profile, accessRoles, allows, error, reload, signOut } = useAuth();
   const { t, tr, lang } = useI18n();
-  const [open, setOpen] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -531,9 +545,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
     select: (s) => (s.location.search as { tab?: string } | undefined)?.tab,
   });
   const found = locate(path, tab);
-  const [collapsed, setCollapsed] = useState<string[]>(readCollapsed);
   const [mini, setMini] = useState<boolean>(readMini);
-  const [railOpen, setRailOpen] = useState<string | null>(null);
   const toggleMini = () =>
     setMini((m) => {
       try {
@@ -543,16 +555,15 @@ export function FoundationShell({ children }: { children: ReactNode }) {
       }
       return !m;
     });
-  const toggle = (key: string) =>
-    setCollapsed((c) => {
-      const next = c.includes(key) ? c.filter((k) => k !== key) : [...c, key];
-      try {
-        localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next));
-      } catch {
-        /* storage unavailable: keep in memory only */
-      }
-      return next;
-    });
+  // the department shown in the panel: the current page's, until another one is picked
+  const [dept, setDept] = useState<string | null>(null);
+  // phones: the department whose pages slide up from the bottom bar
+  const [sheet, setSheet] = useState<string | null>(null);
+  useEffect(() => {
+    setDept(null);
+    setSheet(null);
+  }, [path]);
+  const popSide = lang === "ar" ? "left" : "right";
   const logout = async () => {
     try {
       await signOut();
@@ -593,199 +604,140 @@ export function FoundationShell({ children }: { children: ReactNode }) {
   const visibleGroups = groups
     .map((g) => ({ ...g, items: g.items.filter((x) => x.permissions.some((p) => allows(p))) }))
     .filter((g) => g.items.length > 0);
-  const sidebar = (
-    <div className="flex h-full flex-col">
-      <div className="px-5 pb-5 pt-6">
-        <CompanyBrand />
-      </div>
-      <Link
-        to="/kpis"
-        onClick={() => setOpen(false)}
-        className="mx-3 mb-3 flex items-center gap-3 rounded-2xl border bg-background/60 p-2.5 transition-colors hover:border-primary/30"
+  // Two layers (Jira-like): a slim rail of departments (icon + one word) and, beside it, the
+  // pages of the chosen department only. A department with one page opens it straight away.
+  const shownKey =
+    visibleGroups.find((g) => g.key === dept)?.key ??
+    found?.group.key ??
+    visibleGroups[0]?.key ??
+    "home";
+  const shown = visibleGroups.find((g) => g.key === shownKey);
+  const pick = (g: (typeof visibleGroups)[number], onPhone = false) => {
+    const only = g.items.length === 1 ? g.items[0] : undefined;
+    if (only) {
+      setDept(g.key);
+      setSheet(null);
+      void navigate({ to: only.to });
+      return;
+    }
+    setDept(g.key);
+    if (onPhone) setSheet(g.key);
+    else if (mini) toggleMini();
+  };
+  const groupActive = (g: NavGroup) => g.items.some((x) => matches(x, path, tab));
+  const railButton = (g: (typeof visibleGroups)[number], onPhone = false) => {
+    const active = groupActive(g);
+    const chosen = !onPhone && !mini && g.key === shownKey;
+    return (
+      <button
+        key={g.key}
+        type="button"
+        onClick={() => pick(g, onPhone)}
+        aria-label={t(g.label)}
+        aria-current={active ? "page" : undefined}
+        aria-expanded={g.items.length > 1 ? (onPhone ? sheet === g.key : chosen) : undefined}
+        className={`group/rail flex shrink-0 flex-col items-center gap-1 rounded-2xl px-1 py-1 transition-colors ${onPhone ? "w-[4.1rem]" : "w-full"} ${chosen ? "bg-foreground/[0.06]" : "hover:bg-foreground/[0.04]"}`}
       >
-        <PersonAvatar name={profile.full_name} path={profile.avatar_path} size={40} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold">{profile.full_name}</span>
-          <span className="block truncate text-xs text-muted-foreground">
-            {profile.job_title ? t(profile.job_title) : roleNames}
-          </span>
-        </span>
-        <ChevronDown className="size-4 text-muted-foreground" />
-      </Link>
-      <nav
-        aria-label={t("القائمة الرئيسية")}
-        className="vx-scroll flex-1 space-y-3 overflow-y-auto px-3 py-2"
-      >
-        <div className="space-y-0.5">
-          <TopLink item={home} path={path} onNavigate={() => setOpen(false)} />
-          <TopLink item={kpis} path={path} onNavigate={() => setOpen(false)} />
-        </div>
-        <div className="mx-2 border-t" />
-        <div className="space-y-1">
-          {visibleGroups.map((g) => {
-            const active = g.items.some((x) => matches(x, path, tab));
-            const isOpen = active || !collapsed.includes(g.key);
-            return (
-              <div key={g.key}>
-                <button
-                  type="button"
-                  onClick={() => toggle(g.key)}
-                  aria-expanded={isOpen}
-                  className={`group/nav flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-start text-[0.9rem] font-semibold transition-colors hover:bg-muted ${active ? "text-foreground" : "text-foreground/80"}`}
-                >
-                  <span
-                    className={`grid size-8 shrink-0 place-items-center rounded-lg transition-colors ${active ? g.tone[1] : g.tone[0]}`}
-                  >
-                    <g.icon className="size-[1.05rem]" />
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">{t(g.label)}</span>
-                  {!isOpen && (
-                    <span className="rounded-full bg-muted px-1.5 text-[0.7rem] font-medium text-muted-foreground">
-                      {g.items.length}
-                    </span>
-                  )}
-                  <ChevronDown
-                    className={`size-4 shrink-0 text-muted-foreground transition-transform ${isOpen ? "" : "ltr:-rotate-90 rtl:rotate-90"}`}
-                  />
-                </button>
-                {isOpen && (
-                  <div className="mb-1.5 ms-[1.5rem] mt-0.5 space-y-0.5 border-s ps-2.5">
-                    {g.items.map((x) => (
-                      <SectionedLink key={x.to + x.label} item={x}>
-                        <NavLink item={x} path={path} onNavigate={() => setOpen(false)} />
-                      </SectionedLink>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </nav>
-      {allows("hotel_bookings.manage") && <ArrivalsCard onNavigate={() => setOpen(false)} />}
-      <div className="border-t p-3">
-        <Button
-          variant="ghost"
-          className="w-full justify-start text-muted-foreground"
-          onClick={logout}
+        <span
+          className={`grid size-9 place-items-center rounded-xl transition-colors ${active ? g.tone[1] : g.tone[0]}`}
         >
-          <LogOut className="size-4 rtl:rotate-180" />
-          {t("تسجيل الخروج")}
-        </Button>
-      </div>
-    </div>
-  );
-  // Narrow menu (icons only) for wide screens: each department opens its pages beside the bar.
-  const popSide = lang === "ar" ? "left" : "right";
+          <g.icon className="size-[1.1rem]" />
+        </span>
+        <span
+          className={`max-w-full truncate text-[0.68rem] leading-tight ${active || chosen ? "font-semibold text-foreground" : "text-muted-foreground group-hover/rail:text-foreground"}`}
+        >
+          {t(g.short)}
+        </span>
+      </button>
+    );
+  };
+  const account = <AccountMenu roleNames={roleNames} onLogout={logout} side={popSide} />;
   const rail = (
-    <div className="flex h-full flex-col items-center gap-1 py-4">
-      <Link to="/workspace" className="mb-2" aria-label={t("الرئيسية")}>
+    <div className="flex h-full w-[5.25rem] shrink-0 flex-col items-center gap-2 py-3">
+      <Link to="/workspace" aria-label={t("الرئيسية")} className="mb-1">
         <CompanyBrand compact />
       </Link>
-      <Link
-        to="/kpis"
-        title={profile.full_name}
-        className="mb-2 rounded-full ring-offset-2 hover:ring-2 hover:ring-primary/30"
-      >
-        <PersonAvatar name={profile.full_name} path={profile.avatar_path} size={36} />
-      </Link>
+      {allows("hotel_bookings.manage") && (
+        <Link
+          to="/new-booking"
+          title={t("حجز جديد")}
+          aria-label={t("حجز جديد")}
+          className="grid size-10 place-items-center rounded-full bg-gradient-to-l from-[oklch(0.85_0.12_78)] to-[oklch(0.74_0.14_62)] text-[oklch(0.25_0.05_60)] shadow-[0_8px_24px_-10px_oklch(0.75_0.14_70)] transition-transform hover:-translate-y-px"
+        >
+          <Plus className="size-5" />
+        </Link>
+      )}
+      <div className="my-0.5 w-8 border-t" />
       <nav
-        aria-label={t("القائمة الرئيسية")}
-        className="vx-scroll flex w-full flex-1 flex-col items-center gap-1 overflow-y-auto px-2"
+        aria-label={t("أقسام الشركة")}
+        className="vx-scroll flex w-full flex-1 flex-col items-center gap-0.5 overflow-y-auto px-1.5"
       >
-        {[home, kpis].map((item) => {
-          const active = matches(item, path);
-          return (
-            <Link
-              key={item.to}
-              to={item.to}
-              title={t(item.label)}
-              aria-label={t(item.label)}
-              aria-current={active ? "page" : undefined}
-              className={`grid size-10 place-items-center rounded-xl transition-colors ${active ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary hover:bg-primary/15"}`}
-            >
-              <item.icon className="size-[1.15rem]" />
-            </Link>
-          );
-        })}
-        <div className="my-1.5 w-8 border-t" />
-        {visibleGroups.map((g) => {
-          const active = g.items.some((x) => matches(x, path, tab));
-          return (
-            <Popover
-              key={g.key}
-              open={railOpen === g.key}
-              onOpenChange={(o) => setRailOpen(o ? g.key : null)}
-            >
-              <PopoverTrigger
-                title={t(g.label)}
-                aria-label={t(g.label)}
-                className={`grid size-10 place-items-center rounded-xl transition-colors ${active ? g.tone[1] : g.tone[0]} hover:brightness-95`}
-              >
-                <g.icon className="size-[1.15rem]" />
-              </PopoverTrigger>
-              <PopoverContent side={popSide} align="start" sideOffset={10} className="w-60 p-2">
-                <p className="px-2 pb-1.5 pt-1 text-sm font-semibold">{t(g.label)}</p>
-                <div className="space-y-0.5">
-                  {g.items.map((x) => (
-                    <SectionedLink key={x.to + x.label} item={x}>
-                      <NavLink item={x} path={path} onNavigate={() => setRailOpen(null)} />
-                    </SectionedLink>
-                  ))}
-                </div>
-              </PopoverContent>
-            </Popover>
-          );
-        })}
+        {visibleGroups.map((g) => railButton(g))}
       </nav>
-      <Button
-        variant="ghost"
-        size="icon"
-        title={t("تسجيل الخروج")}
-        aria-label={t("تسجيل الخروج")}
-        onClick={logout}
-        className="text-muted-foreground"
-      >
-        <LogOut className="size-4 rtl:rotate-180" />
-      </Button>
+      {account}
     </div>
   );
+  const panel = shown && (
+    <div className="flex h-full min-w-0 flex-1 flex-col border-s">
+      <div className="flex items-center gap-2.5 px-4 pb-3 pt-5">
+        <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${shown.tone[0]}`}>
+          <shown.icon className="size-4" />
+        </span>
+        <h2 className="min-w-0 flex-1 truncate font-display text-lg leading-tight">
+          {t(shown.label)}
+        </h2>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8 text-muted-foreground"
+          aria-label={t("تصغير القائمة")}
+          title={t("تصغير القائمة")}
+          onClick={toggleMini}
+        >
+          <PanelLeftClose className="size-4 rtl:-scale-x-100" />
+        </Button>
+      </div>
+      <nav
+        aria-label={t(shown.label)}
+        className="vx-scroll flex-1 space-y-0.5 overflow-y-auto px-3 pb-4"
+      >
+        {shown.items.map((x) => (
+          <SectionedLink key={x.to + x.label} item={x}>
+            <NavLink item={x} path={path} onNavigate={() => {}} />
+          </SectionedLink>
+        ))}
+      </nav>
+    </div>
+  );
+  const sheetGroup = visibleGroups.find((g) => g.key === sheet);
   const crumb = "size-4 shrink-0 ltr:rotate-180";
   return (
     <div
-      className={`min-h-screen lg:grid ${mini ? "lg:grid-cols-[5.25rem_1fr]" : "lg:grid-cols-[17.75rem_1fr]"}`}
+      className={`min-h-screen lg:grid ${mini ? "lg:grid-cols-[6rem_1fr]" : "lg:grid-cols-[20.5rem_1fr]"}`}
     >
       <aside className="sticky top-0 hidden h-screen py-3 ps-3 lg:block print:hidden">
-        <div className="vx-glass h-full overflow-hidden rounded-[1.6rem] shadow-[var(--shadow)]">
-          {mini ? rail : sidebar}
+        <div className="vx-glass flex h-full overflow-hidden rounded-[1.6rem] shadow-[var(--shadow)]">
+          {rail}
+          {!mini && panel}
         </div>
       </aside>
       <div className="min-w-0">
         <header className="sticky top-0 z-30 print:hidden flex min-h-16 flex-wrap items-center gap-3 bg-background/55 px-4 py-2.5 backdrop-blur-xl lg:px-6">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="lg:hidden"
-            aria-label={t("فتح القائمة")}
-            onClick={() => setOpen(true)}
-          >
-            <Menu className="size-5" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="hidden lg:inline-flex"
-            aria-label={mini ? t("فتح القائمة") : t("تصغير القائمة")}
-            title={mini ? t("فتح القائمة") : t("تصغير القائمة")}
-            aria-pressed={mini}
-            onClick={toggleMini}
-          >
-            {mini ? (
+          {mini && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="hidden lg:inline-flex"
+              aria-label={t("فتح القائمة")}
+              title={t("فتح القائمة")}
+              onClick={toggleMini}
+            >
               <PanelLeftOpen className="size-5 rtl:-scale-x-100" />
-            ) : (
-              <PanelLeftClose className="size-5 rtl:-scale-x-100" />
-            )}
-          </Button>
+            </Button>
+          )}
+          <span className="lg:hidden">
+            <CompanyBrand compact />
+          </span>
           <nav
             aria-label={t("مسار الصفحة")}
             className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground"
@@ -799,7 +751,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
                 <span className="text-foreground">{t("مؤشرات الأداء")}</span>
               </>
             )}
-            {path !== "/workspace" && found && (
+            {path !== "/workspace" && found && found.group.key !== "home" && (
               <>
                 <ChevronLeft className={crumb} />
                 <span className="hidden sm:inline">{t(found.group.label)}</span>
@@ -823,7 +775,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
             )}
           </nav>
           <div className="ms-auto flex items-center gap-2">
-            <NavSearch groups={visibleGroups} extra={[home, kpis]} />
+            <NavSearch groups={visibleGroups} extra={[]} />
             {allows("hotel_bookings.manage") && path !== "/new-booking" && (
               <Link
                 to="/new-booking"
@@ -838,20 +790,12 @@ export function FoundationShell({ children }: { children: ReactNode }) {
             <NotificationBell />
             <ThemeSwitch />
             <LangSwitch />
-            <span className="hidden text-end text-sm leading-tight md:block">
-              <span className="block font-medium">{profile.full_name}</span>
-              <span className="block text-xs text-muted-foreground">{roleNames}</span>
+            <span className="lg:hidden">
+              <AccountMenu roleNames={roleNames} onLogout={logout} side="bottom" />
             </span>
-            <PersonAvatar name={profile.full_name} path={profile.avatar_path} size={38} />
           </div>
         </header>
-        <Sheet open={open} onOpenChange={setOpen}>
-          <SheetContent side={lang === "ar" ? "right" : "left"} className="w-72 p-0">
-            <SheetTitle className="sr-only">{t("القائمة الرئيسية")}</SheetTitle>
-            {sidebar}
-          </SheetContent>
-        </Sheet>
-        <main className="mx-auto max-w-[1440px] px-4 py-6 lg:px-6">
+        <main className="mx-auto max-w-[1440px] px-4 pb-28 pt-6 lg:px-6 lg:pb-6">
           {logoutError && (
             <p role="alert" className="mb-4 text-bad">
               {logoutError}
@@ -860,7 +804,96 @@ export function FoundationShell({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
+      {/* phones and tablets: the departments as a bar at the bottom, pages slide up */}
+      <nav
+        aria-label={t("أقسام الشركة")}
+        className="vx-glass vx-scroll fixed inset-x-0 bottom-0 z-40 flex gap-0.5 overflow-x-auto border-t px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] lg:hidden print:hidden"
+      >
+        {visibleGroups.map((g) => railButton(g, true))}
+      </nav>
+      <Sheet open={Boolean(sheetGroup)} onOpenChange={(o) => !o && setSheet(null)}>
+        <SheetContent side="bottom" className="max-h-[78vh] overflow-y-auto rounded-t-3xl p-0">
+          {sheetGroup && (
+            <>
+              <div className="flex items-center gap-2.5 pb-2 pl-5 pr-14 pt-5">
+                <span
+                  className={`grid size-8 shrink-0 place-items-center rounded-lg ${sheetGroup.tone[0]}`}
+                >
+                  <sheetGroup.icon className="size-4" />
+                </span>
+                <SheetTitle className="font-display text-lg">{t(sheetGroup.label)}</SheetTitle>
+              </div>
+              <div className="space-y-0.5 px-3 pb-6">
+                {sheetGroup.items.map((x) => (
+                  <SectionedLink key={x.to + x.label} item={x}>
+                    <NavLink item={x} path={path} onNavigate={() => setSheet(null)} />
+                  </SectionedLink>
+                ))}
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
+  );
+}
+
+/** The person: name, roles, «مؤشراتي» and sign-out (bottom of the rail; top bar on phones). */
+function AccountMenu({
+  roleNames,
+  onLogout,
+  side,
+}: {
+  roleNames: string;
+  onLogout: () => void;
+  side: "left" | "right" | "bottom";
+}) {
+  const { profile } = useAuth();
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  if (!profile) return null;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        aria-label={t("حسابي")}
+        title={profile.full_name}
+        className="rounded-full ring-offset-2 ring-offset-background transition hover:ring-2 hover:ring-primary/40"
+      >
+        <PersonAvatar name={profile.full_name} path={profile.avatar_path} size={38} />
+      </PopoverTrigger>
+      <PopoverContent side={side} align="end" sideOffset={10} className="w-64 p-2">
+        <div className="flex items-center gap-3 px-2 pb-3 pt-2">
+          <PersonAvatar name={profile.full_name} path={profile.avatar_path} size={44} />
+          <span className="min-w-0">
+            <span className="block truncate font-semibold">{profile.full_name}</span>
+            <span className="block truncate text-xs text-muted-foreground">
+              {profile.job_title ? t(profile.job_title) : roleNames}
+            </span>
+          </span>
+        </div>
+        <div className="space-y-0.5 border-t pt-2">
+          <Link
+            to="/kpis"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-muted"
+          >
+            <Gauge className="size-4 text-primary" />
+            {t("مؤشراتي")}
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              onLogout();
+            }}
+            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <LogOut className="size-4 rtl:rotate-180" />
+            {t("تسجيل الخروج")}
+          </button>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -983,31 +1016,6 @@ function NavLink({
   );
 }
 
-/** «واصلين النهارده»: a picture card at the foot of the menu, opening the arrivals sheet. */
-function ArrivalsCard({ onNavigate }: { onNavigate: () => void }) {
-  const board = useQuery({ ...boardQuery("all", ""), staleTime: 60_000 });
-  const today = todayCairo();
-  const n = groupBoard(board.data ?? []).filter(
-    (g) => g.start === today && tabOf(g.section) !== "cancelled",
-  ).length;
-  return (
-    <Link
-      to="/manifest"
-      onClick={onNavigate}
-      className="group relative mx-3 mb-3 block h-28 overflow-hidden rounded-2xl border bg-cover bg-center"
-      style={{ backgroundImage: "url(/brand/sinai.jpg)" }}
-    >
-      <span className="absolute inset-0 bg-gradient-to-t from-[oklch(0.14_0.03_210/0.92)] via-[oklch(0.14_0.03_210/0.35)] to-transparent transition-opacity group-hover:opacity-90" />
-      <span className="absolute inset-x-3 bottom-2.5 text-white">
-        <span className="block font-display text-lg leading-tight text-[oklch(0.86_0.12_78)]">
-          {n > 0 ? `${n} واصلين النهارده` : "مفيش وصول النهارده"}
-        </span>
-        <span className="text-xs text-white/80">افتح كشف الوصول</span>
-      </span>
-    </Link>
-  );
-}
-
 /** How many bookings wait in a stage (shared, cached board query). */
 function useStageCount(stage: SectionKey | undefined): number {
   const { allows } = useAuth();
@@ -1017,33 +1025,4 @@ function useStageCount(stage: SectionKey | undefined): number {
   const board = useQuery({ ...boardQuery("all", ""), enabled: on, staleTime: 60_000 });
   if (!stage || !board.data || stage === "done") return 0;
   return groupBoard(board.data).filter((g) => tabOf(g.section) === stage).length;
-}
-
-/** Home / KPIs: same row shape as the group headers, without children. */
-function TopLink({
-  item,
-  path,
-  onNavigate,
-}: {
-  item: NavItem;
-  path: string;
-  onNavigate: () => void;
-}) {
-  const { t } = useI18n();
-  const active = matches(item, path);
-  return (
-    <Link
-      to={item.to}
-      onClick={onNavigate}
-      aria-current={active ? "page" : undefined}
-      className={`flex items-center gap-3 rounded-xl px-2 py-1.5 text-[0.9rem] font-semibold transition-colors ${active ? "bg-primary/15 text-foreground" : "text-foreground/80 hover:bg-muted"}`}
-    >
-      <span
-        className={`grid size-8 shrink-0 place-items-center rounded-lg ${active ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary"}`}
-      >
-        <item.icon className="size-[1.05rem]" />
-      </span>
-      <span className="truncate">{t(item.label)}</span>
-    </Link>
-  );
 }

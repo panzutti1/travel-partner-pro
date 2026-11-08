@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import {
   RouterProvider,
   createMemoryHistory,
@@ -43,129 +43,137 @@ async function renderShell(path: string, perms: string[]) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return within(await screen.findByRole("navigation", { name: "القائمة الرئيسية" }));
+  await screen.findAllByRole("navigation", { name: "أقسام الشركة" });
+  return router;
 }
+/** The desktop rail (the phone bar is the second nav with the same name). */
+const rail = () => within(screen.getAllByRole("navigation", { name: "أقسام الشركة" })[0]);
+const phoneBar = () => within(screen.getAllByRole("navigation", { name: "أقسام الشركة" })[1]);
+/** The panel beside the rail: the chosen department's pages only. */
+const panel = (dept: string) => within(screen.getByRole("navigation", { name: dept }));
+const open = async (dept: string) => {
+  fireEvent.click(rail().getByRole("button", { name: dept }));
+  return within(await screen.findByRole("navigation", { name: dept }));
+};
+const current = (el: HTMLElement) => el.closest("a")?.getAttribute("aria-current");
 
-describe("sidebar grouped by department", () => {
-  it("shows a sales user only the sales group", async () => {
-    const nav = await renderShell("/workspace", [
+describe("menu: departments on a rail, their pages beside it", () => {
+  it("a sales user sees only the departments they can open", async () => {
+    await renderShell("/workspace", [
       "workspace.view",
       "reservations.view",
       "reservations.create",
       "customers.view",
     ]);
-    expect(nav.getByText("المبيعات والحجوزات")).toBeTruthy();
-    // old screens out of the menu: الحجوزات, البحث عن فندق
-    expect(nav.queryByText("الحجوزات")).toBeNull();
-    expect(nav.queryByText("البحث عن فندق")).toBeNull();
-    expect(nav.getByText("العملاء والموردون")).toBeTruthy();
-    expect(nav.queryByText("الحسابات والمالية")).toBeNull();
-    expect(nav.queryByText("تسعير البيع")).toBeNull();
-    expect(nav.queryByText("حجز فنادق")).toBeNull();
+    expect(rail().getByRole("button", { name: "المبيعات" })).toBeTruthy();
+    expect(rail().queryByRole("button", { name: "الحجوزات" })).toBeNull();
+    expect(rail().queryByRole("button", { name: "الحسابات والمالية" })).toBeNull();
+    const sales = await open("المبيعات");
+    expect(sales.getByText("العملاء والموردون")).toBeTruthy();
+    expect(sales.queryByText("إنشاء حجز")).toBeNull();
+    expect(screen.queryByText("تسعير البيع")).toBeNull();
+    expect(screen.queryByText("حجز فنادق")).toBeNull();
   });
 
-  it("the booking team: «إنشاء حجز» then the stages of the process, not the finance collections", async () => {
-    const team = await renderShell("/booking-stages", ["workspace.view", "hotel_bookings.manage"]);
-    expect(team.getByText("إنشاء حجز")).toBeTruthy();
-    expect(team.getByText("حجز مبدئي").closest("a")?.getAttribute("aria-current")).toBe("page");
-    expect(team.getByText("مستني المورد")).toBeTruthy();
-    expect(team.getByText("مكتملة")).toBeTruthy();
-    expect(team.queryByText("حجز فنادق")).toBeNull();
-    expect(team.queryByText("حجوزات أخرى")).toBeNull();
-    expect(team.queryByText("طلبات التسعير")).toBeNull();
-    expect(team.queryByText("تحصيل الوصول")).toBeNull();
-    expect(team.getByText("كشف الوصول")).toBeTruthy();
-    expect(team.queryByText("تحصيل الحجوزات")).toBeNull();
-    expect(team.queryByText("مستحقات الدفع")).toBeNull();
+  it("sales and bookings are two departments; the page's department opens by itself", async () => {
+    await renderShell("/booking-stages", ["workspace.view", "hotel_bookings.manage"]);
+    const bookings = panel("الحجوزات");
+    expect(current(bookings.getByText("حجز مبدئي"))).toBe("page");
+    expect(bookings.getByText("مستني المورد")).toBeTruthy();
+    expect(bookings.getByText("مكتملة")).toBeTruthy();
+    expect(bookings.getByText("كشف الوصول")).toBeTruthy();
+    expect(bookings.getByText("الإقامة الحالية")).toBeTruthy();
+    expect(bookings.queryByText("إنشاء حجز")).toBeNull();
+    const sales = await open("المبيعات");
+    expect(sales.getByText("إنشاء حجز")).toBeTruthy();
+    expect(sales.getByText("إنشاء عروض")).toBeTruthy();
+    expect(sales.getByText("أرصدة العملاء")).toBeTruthy();
+    expect(sales.queryByText("حجز مبدئي")).toBeNull();
+    expect(rail().queryByRole("button", { name: "الحسابات والمالية" })).toBeNull();
+    expect(screen.queryByText("تحصيل الحجوزات")).toBeNull();
   });
 
-  it("finance menu: desk, collections, payables — and no links into the booking screens", async () => {
-    const fin = await renderShell("/payables", [
+  it("finance: desk, collections, payables — and no booking departments", async () => {
+    await renderShell("/payables", [
       "workspace.view",
       "receipts.create",
       "finance.view",
       "transfer_requests.execute",
     ]);
+    const fin = panel("الحسابات والمالية");
     expect(fin.getByText("لوحة الحسابات")).toBeTruthy();
     expect(fin.getByText("تحصيل الحجوزات")).toBeTruthy();
-    expect(fin.getByText("مستحقات الدفع").closest("a")?.getAttribute("aria-current")).toBe("page");
-    expect(fin.queryByText("تحصيل ومردودات الفنادق")).toBeNull();
-    expect(fin.queryByText("تحصيل الحجوزات الأخرى")).toBeNull();
-    expect(fin.queryByText("حجز فنادق")).toBeNull();
+    expect(current(fin.getByText("مستحقات الدفع"))).toBe("page");
+    expect(rail().queryByRole("button", { name: "الحجوزات" })).toBeNull();
     cleanup();
-    const cashier = await renderShell("/workspace", ["workspace.view", "receipts.create"]);
+    await renderShell("/workspace", ["workspace.view", "receipts.create"]);
+    const cashier = await open("الحسابات والمالية");
     expect(cashier.getByText("تحصيل الحجوزات")).toBeTruthy();
+    expect(cashier.getByText("أرصدة العملاء والائتمان")).toBeTruthy();
     expect(cashier.queryByText("تأكيد التحويلات")).toBeNull();
     expect(cashier.queryByText("لوحة الحسابات")).toBeNull();
   });
 
-  it("shows customer balances to the booking team, service suppliers to contracting", async () => {
-    const team = await renderShell("/booking-stages", ["workspace.view", "hotel_bookings.manage"]);
-    expect(team.getByText("أرصدة العملاء")).toBeTruthy();
-    expect(team.queryByText("موردو الخدمات")).toBeNull();
+  it("a department with one page opens it straight away", async () => {
+    const router = await renderShell("/workspace", ["workspace.view"]);
+    fireEvent.click(rail().getByRole("button", { name: "الطلبات" }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/transfer-requests"));
+    expect(current(panel("الطلبات").getByText("طلبات التحويل"))).toBe("page");
     cleanup();
-    const contracting = await renderShell("/workspace", ["workspace.view", "suppliers.view"]);
-    expect(contracting.getByText("موردو الخدمات")).toBeTruthy();
-    cleanup();
-    const fin = await renderShell("/workspace", ["workspace.view", "receipts.create"]);
-    expect(fin.getByText("أرصدة العملاء والائتمان")).toBeTruthy();
-    expect(fin.getByText("تحصيل الحجوزات")).toBeTruthy();
+    await renderShell("/workspace", ["workspace.view", "transfer_requests.execute"]);
+    expect((await open("الحسابات والمالية")).getByText("التحويلات")).toBeTruthy();
   });
 
-  it("every employee can open transfer requests; finance and the GM see «التحويلات»", async () => {
-    const emp = await renderShell("/workspace", ["workspace.view"]);
-    expect(emp.getByText("طلبات التحويل")).toBeTruthy();
-    expect(emp.queryByText("التحويلات")).toBeNull();
-    cleanup();
-    const fin = await renderShell("/workspace", ["workspace.view", "transfer_requests.execute"]);
-    expect(fin.getByText("التحويلات")).toBeTruthy();
-  });
-
-  it("shows transfer verification to finance reviewers", async () => {
-    const fin = await renderShell("/transfer-checks", ["workspace.view", "transfers.verify"]);
-    expect(fin.getByText("تأكيد التحويلات").closest("a")?.getAttribute("aria-current")).toBe(
-      "page",
-    );
-    expect(fin.queryByText("حجز فنادق")).toBeNull();
-  });
-
-  it("puts finance screens under the finance group and marks detail pages", async () => {
-    const nav = await renderShell("/hotel", [
+  it("contracting pages and detail pages are marked in their department", async () => {
+    await renderShell("/hotel", [
       "workspace.view",
       "finance.view",
       "sell_prices.manage",
       "cash_accounts.view",
     ]);
-    const headings = nav.getAllByRole("button").map((b) => b.textContent);
-    expect(headings).toContain("الحسابات والمالية");
-    expect(headings).toContain("التعاقدات");
-    expect(nav.getByText("تسعير البيع")).toBeTruthy();
-    expect(nav.getByText("الفنادق").closest("a")?.getAttribute("aria-current")).toBe("page");
+    expect(current(panel("التعاقدات").getByText("الفنادق"))).toBe("page");
+    expect((await open("الحسابات والمالية")).getByText("تسعير البيع")).toBeTruthy();
   });
 
-  it("company settings: admin and the general manager (read-only), not sales", async () => {
-    const admin = await renderShell("/company", ["workspace.view", "settings.edit"]);
-    expect(admin.getByText("إعدادات الشركة").closest("a")?.getAttribute("aria-current")).toBe(
-      "page",
-    );
+  it("company settings: admin and the general manager, not sales", async () => {
+    await renderShell("/company", ["workspace.view", "settings.edit"]);
+    expect(current(panel("الإعدادات والإدارة").getByText("إعدادات الشركة"))).toBe("page");
     cleanup();
-    const gm = await renderShell("/workspace", ["workspace.view", "settings.view"]);
-    expect(gm.getByText("إعدادات الشركة")).toBeTruthy();
+    await renderShell("/workspace", ["workspace.view", "settings.view"]);
+    expect((await open("الإعدادات والإدارة")).getByText("إعدادات الشركة")).toBeTruthy();
     cleanup();
-    const sales = await renderShell("/workspace", ["workspace.view", "hotel_bookings.manage"]);
-    expect(sales.queryByText("إعدادات الشركة")).toBeNull();
+    await renderShell("/workspace", ["workspace.view", "hotel_bookings.manage"]);
+    // everyone sees «البيانات المرجعية» there, not the company settings
+    expect((await open("الإعدادات والإدارة")).queryByText("إعدادات الشركة")).toBeNull();
   });
 
-  it("the menu shrinks to icons and back, and remembers it", async () => {
+  it("the panel closes to the rail alone, remembers it, and a department opens it again", async () => {
     localStorage.removeItem("vx.nav.mini");
-    await renderShell("/hotel-bookings", ["workspace.view", "hotel_bookings.manage"]);
-    screen.getByRole("button", { name: "تصغير القائمة" }).click();
-    expect(await screen.findByRole("button", { name: "فتح القائمة", pressed: true })).toBeTruthy();
+    await renderShell("/booking-stages", ["workspace.view", "hotel_bookings.manage"]);
+    fireEvent.click(screen.getByRole("button", { name: "تصغير القائمة" }));
+    expect(await screen.findByRole("button", { name: "فتح القائمة" })).toBeTruthy();
     expect(localStorage.getItem("vx.nav.mini")).toBe("1");
-    expect(screen.getByRole("button", { name: "المبيعات والحجوزات" })).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "الحجوزات" })).toBeNull();
     cleanup();
-    await renderShell("/hotel-bookings", ["workspace.view", "hotel_bookings.manage"]);
-    expect(screen.getByRole("button", { name: "فتح القائمة", pressed: true })).toBeTruthy();
+    await renderShell("/booking-stages", ["workspace.view", "hotel_bookings.manage"]);
+    expect(screen.getByRole("button", { name: "فتح القائمة" })).toBeTruthy();
+    expect((await open("المبيعات")).getByText("إنشاء حجز")).toBeTruthy();
+    expect(localStorage.getItem("vx.nav.mini")).toBe("0");
     localStorage.removeItem("vx.nav.mini");
+  });
+
+  it("phones: departments at the bottom, pages slide up", async () => {
+    await renderShell("/workspace", ["workspace.view", "hotel_bookings.manage"]);
+    fireEvent.click(phoneBar().getByRole("button", { name: "الحجوزات" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    expect(sheet.getByText("كشف الوصول")).toBeTruthy();
+    expect(sheet.getByText("حجز مبدئي")).toBeTruthy();
+  });
+
+  it("the account menu holds the name and sign-out", async () => {
+    await renderShell("/workspace", ["workspace.view"]);
+    fireEvent.click(screen.getAllByRole("button", { name: "حسابي" })[0]);
+    expect(await screen.findByText("تسجيل الخروج")).toBeTruthy();
+    expect(screen.getByText("مؤشراتي")).toBeTruthy();
   });
 });

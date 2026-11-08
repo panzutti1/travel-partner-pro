@@ -1,6 +1,7 @@
 // «كشف الوصول»: every booking that isn't cancelled by hotel / company and date, as a sheet grouped by
 // hotel or company. Search by anything, export Excel / PDF for the hotel (no selling prices), send it
 // on WhatsApp, and mark «تأكيد التسكين» or «لم يسكن» from the arrival day.
+import { OffscreenStage } from "@/components/app/OffscreenStage";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -125,7 +126,10 @@ export function ManifestPage() {
       if (kind === "xlsx") {
         downloadBlob(await manifestXlsx(groups, company, from, to), `${fileBase}.xlsx`);
       } else if (kind === "internal") {
-        downloadBlob(await internalXlsx(rows, company, from, to, today), `${fileBase.replace("كشف وصول", "كشف داخلي")}.xlsx`);
+        downloadBlob(
+          await internalXlsx(rows, company, from, to, today),
+          `${fileBase.replace("كشف وصول", "كشف داخلي")}.xlsx`,
+        );
       } else {
         if (!sheet) throw new Error("الكشف لسه بيتجهز");
         const blob = await nodeToPdf(sheet);
@@ -574,13 +578,13 @@ export function ManifestPage() {
       )}
 
       {/* the page that becomes the PDF (off-screen) */}
-      <div aria-hidden className="pointer-events-none fixed -left-[10000px] top-0">
+      <OffscreenStage width={794}>
         <div ref={setSheet}>
           {rows.length > 0 && (
             <ManifestSheet groups={groups} company={company} from={from} to={to} />
           )}
         </div>
-      </div>
+      </OffscreenStage>
 
       {act?.kind === "in" && (
         <ActionDialog

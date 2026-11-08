@@ -28,6 +28,7 @@ import {
   type OfferOptions,
   type ProgramOffer,
 } from "./OfferSheet";
+import { OffscreenStage } from "@/components/app/OffscreenStage";
 
 type Kind = "hotel" | "program";
 
@@ -561,7 +562,7 @@ export function OfferStudio() {
 
       {/* every hotel page, off screen, for the PDF */}
       {kind === "hotel" && (
-        <div aria-hidden style={{ position: "fixed", left: -10000, top: 0, width: 794, pointerEvents: "none" }}>
+        <OffscreenStage width={794}>
           {hotelOffers.map((o, i) => (
             <HotelOfferSheet
               key={o.name + i}
@@ -574,7 +575,7 @@ export function OfferStudio() {
               design={design}
             />
           ))}
-        </div>
+        </OffscreenStage>
       )}
     </div>
   );

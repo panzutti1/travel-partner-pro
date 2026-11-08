@@ -18,3 +18,6 @@ Object.defineProperty(window, "matchMedia", {
     dispatchEvent: () => {},
   }),
 });
+
+// jsdom has no layout: scrolling a message list into view is a no-op in tests.
+if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => {};

@@ -70,7 +70,11 @@ let perms = ["hotel_bookings.manage"];
 
 vi.mock("@/lib/auth", () => ({ useAuth: () => ({ allows: (p: string) => perms.includes(p) }) }));
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { storage: { from: () => ({ getPublicUrl: () => ({ data: { publicUrl: "" } }) }) } },
+  supabase: {
+    storage: { from: () => ({ getPublicUrl: () => ({ data: { publicUrl: "" } }) }) },
+    // the booking chat, owner and inbox panels inside the dialog read through RPCs: nothing yet
+    rpc: async () => ({ data: [], error: null }),
+  },
 }));
 vi.mock("@/features/master-data/api", () => ({
   governoratesQuery: { queryKey: ["gov"], queryFn: async () => [] },

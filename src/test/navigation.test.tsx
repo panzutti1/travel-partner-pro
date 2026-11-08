@@ -26,6 +26,8 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     storage: { from: () => ({ getPublicUrl: () => ({ data: { publicUrl: "" } }) }) },
     from: () => ({ select: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
+    // the top bar's chat badge, presence and notification bell read through RPCs: nothing yet
+    rpc: async () => ({ data: null, error: null }),
   },
 }));
 

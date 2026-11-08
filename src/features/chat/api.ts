@@ -12,23 +12,49 @@ function fail(error: DbErr, fallback: string): never {
 
 export type ChatFile = { path: string; name: string; size: number; type: string };
 export type ThreadComment = {
-  t: "comment"; id: string; at: string; author_id: string; author: string; mine: boolean; deleted: boolean;
-  body: string; files: ChatFile[]; mentions: string[];
+  t: "comment";
+  id: string;
+  at: string;
+  author_id: string;
+  author: string;
+  mine: boolean;
+  deleted: boolean;
+  body: string;
+  files: ChatFile[];
+  mentions: string[];
 };
-export type ThreadEvent = { t: "event"; id: string; at: string; event: string; label: string; actor: string | null; reason: string };
+export type ThreadEvent = {
+  t: "event";
+  id: string;
+  at: string;
+  event: string;
+  label: string;
+  actor: string | null;
+  reason: string;
+};
 export type ThreadItem = ThreadComment | ThreadEvent;
 export type Mentionable = { id: string; name: string; job_title: string | null };
 
-export type InboxKind = "mention" | "comment" | "booking_update" | "assigned" | "leave_request" | "leave_decision";
+export type InboxKind =
+  "mention" | "comment" | "booking_update" | "assigned" | "leave_request" | "leave_decision";
 export type InboxItem = {
-  id: string; kind: InboxKind; title: string; body: string; link: string | null; reservation_id: string | null;
-  is_read: boolean; starred: boolean; created_at: string; from_name: string | null;
+  id: string;
+  kind: InboxKind;
+  title: string;
+  body: string;
+  link: string | null;
+  reservation_id: string | null;
+  is_read: boolean;
+  starred: boolean;
+  created_at: string;
+  from_name: string | null;
 };
 export type InboxFilter = "all" | "unread" | "starred" | "mentions";
 
 export const chatKeys = {
   thread: (r: string) => ["chat", "thread", r] as const,
-  people: (r: string) => ["chat", "people", r] as const,
+  /** who can be @mentioned on one booking (not the staff list: that is `people`) */
+  mentionables: (r: string) => ["chat", "mentionables", r] as const,
   following: (r: string) => ["chat", "following", r] as const,
   inbox: (f: string, n: number) => ["chat", "inbox", f, n] as const,
   count: ["chat", "count"] as const,
@@ -54,7 +80,7 @@ export function threadQuery(reservation: string) {
 }
 export function mentionablesQuery(reservation: string) {
   return queryOptions({
-    queryKey: chatKeys.people(reservation),
+    queryKey: chatKeys.mentionables(reservation),
     queryFn: async (): Promise<Mentionable[]> => {
       const r = await supabase.rpc("chat_mentionables", { _reservation: reservation });
       if (r.error) fail(r.error, "تعذر تحميل الأسماء.");
@@ -73,8 +99,18 @@ export function followingQuery(reservation: string) {
     },
   });
 }
-export async function postComment(reservation: string, body: string, mentions: string[], files: ChatFile[]) {
-  const r = await supabase.rpc("chat_post", { _reservation: reservation, _body: body, _mentions: mentions, _files: files as never });
+export async function postComment(
+  reservation: string,
+  body: string,
+  mentions: string[],
+  files: ChatFile[],
+) {
+  const r = await supabase.rpc("chat_post", {
+    _reservation: reservation,
+    _body: body,
+    _mentions: mentions,
+    _files: files as never,
+  });
   if (r.error) fail(r.error, "تعذر إرسال الرسالة.");
 }
 export async function deleteComment(id: string) {
@@ -90,9 +126,18 @@ const MAX = 10 * 1024 * 1024;
 export async function uploadChatFile(reservation: string, file: File): Promise<ChatFile> {
   if (file.size > MAX) throw new Error(`${file.name}: أكبر من 10 ميجا`);
   const dot = file.name.lastIndexOf(".");
-  const ext = dot > 0 ? file.name.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8) : "";
+  const ext =
+    dot > 0
+      ? file.name
+          .slice(dot + 1)
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, "")
+          .slice(0, 8)
+      : "";
   const path = `${reservation}/${crypto.randomUUID()}${ext ? `.${ext}` : ""}`;
-  const up = await supabase.storage.from("booking-chat").upload(path, file, file.type ? { contentType: file.type, upsert: false } : { upsert: false });
+  const up = await supabase.storage
+    .from("booking-chat")
+    .upload(path, file, file.type ? { contentType: file.type, upsert: false } : { upsert: false });
   if (up.error) throw new Error(`تعذر رفع ${file.name} — جرّب تاني`);
   return { path, name: file.name, size: file.size, type: file.type };
 }
@@ -135,14 +180,37 @@ export async function starItem(id: string, on: boolean) {
 
 /* ── general chat: channels + direct messages ── */
 export type Channel = {
-  id: string; name: string; access: "all" | "roles" | "invite"; last_at: string | null; preview: string | null;
-  unread: number; members: number | null; is_admin: boolean;
+  id: string;
+  name: string;
+  access: "all" | "roles" | "invite";
+  last_at: string | null;
+  preview: string | null;
+  unread: number;
+  members: number | null;
+  is_admin: boolean;
 };
 export type Person = {
-  id: string; name: string; job_title: string | null; online: boolean; status: "leave" | "working" | "off";
-  room_id: string | null; last_at: string | null; preview: string | null; unread: number;
+  id: string;
+  name: string;
+  job_title: string | null;
+  online: boolean;
+  status: "leave" | "working" | "off";
+  room_id: string | null;
+  last_at: string | null;
+  preview: string | null;
+  unread: number;
 };
-export type RoomMessage = { id: string; at: string; author_id: string; author: string; mine: boolean; deleted: boolean; body: string; files: ChatFile[]; can_delete: boolean };
+export type RoomMessage = {
+  id: string;
+  at: string;
+  author_id: string;
+  author: string;
+  mine: boolean;
+  deleted: boolean;
+  body: string;
+  files: ChatFile[];
+  can_delete: boolean;
+};
 
 export const roomsQuery = queryOptions({
   queryKey: chatKeys.rooms,
@@ -194,8 +262,18 @@ export async function openDm(user: string): Promise<string> {
   if (r.error) fail(r.error, "تعذر فتح المحادثة.");
   return r.data as string;
 }
-export async function sendRoomMessage(room: string, body: string, mentions: string[], files: ChatFile[]) {
-  const r = await supabase.rpc("chat_send", { _room: room, _body: body, _mentions: mentions, _files: files as never });
+export async function sendRoomMessage(
+  room: string,
+  body: string,
+  mentions: string[],
+  files: ChatFile[],
+) {
+  const r = await supabase.rpc("chat_send", {
+    _room: room,
+    _body: body,
+    _mentions: mentions,
+    _files: files as never,
+  });
   if (r.error) fail(r.error, "تعذر الإرسال.");
 }
 export async function markRoomRead(room: string) {
@@ -224,9 +302,18 @@ export async function pingPresence() {
 export async function uploadRoomFile(room: string, file: File): Promise<ChatFile> {
   if (file.size > MAX) throw new Error(`${file.name}: أكبر من 10 ميجا`);
   const dot = file.name.lastIndexOf(".");
-  const ext = dot > 0 ? file.name.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8) : "";
+  const ext =
+    dot > 0
+      ? file.name
+          .slice(dot + 1)
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, "")
+          .slice(0, 8)
+      : "";
   const path = `${room}/${crypto.randomUUID()}${ext ? `.${ext}` : ""}`;
-  const up = await supabase.storage.from("chat-files").upload(path, file, file.type ? { contentType: file.type, upsert: false } : { upsert: false });
+  const up = await supabase.storage
+    .from("chat-files")
+    .upload(path, file, file.type ? { contentType: file.type, upsert: false } : { upsert: false });
   if (up.error) throw new Error(`تعذر رفع ${file.name} — جرّب تاني`);
   return { path, name: file.name, size: file.size, type: file.type };
 }
@@ -237,12 +324,21 @@ export async function roomFileUrl(path: string): Promise<string> {
 }
 
 // General manager only: everyone else's direct conversations (read-only). Others get null.
-export type SupervisedDm = { room_id: string; last_at: string | null; a: string | null; b: string | null; preview: string | null };
+export type SupervisedDm = {
+  room_id: string;
+  last_at: string | null;
+  a: string | null;
+  b: string | null;
+  preview: string | null;
+};
 export const allDmsQuery = queryOptions({
   queryKey: [...chatKeys.all, "all-dms"] as const,
   queryFn: async (): Promise<SupervisedDm[] | null> => {
     const r = await supabase.rpc("chat_all_dms");
-    if (r.error) { if (r.error.code === "42501") return null; fail(r.error, "تعذر تحميل المحادثات."); }
+    if (r.error) {
+      if (r.error.code === "42501") return null;
+      fail(r.error, "تعذر تحميل المحادثات.");
+    }
     return (r.data ?? []) as unknown as SupervisedDm[];
   },
   refetchInterval: 15_000,

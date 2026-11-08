@@ -4,12 +4,14 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { auth, select, type Session } from "./sb";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { clearAllDrafts } from "@/features/new-booking/draft";
 import { hasPermission, isAccessRole, type AccessRole } from "@/features/access/model";
 
 export type Role =
@@ -74,16 +76,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [permissions, setPermissions] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  const loadUser = useCallback(async (s: Session | null) => {
-    setError(null);
-    setRoles([]); // Legacy roles never authorize the rebuilt workspace.
-    setProfile(null);
-    setAccessRoles([]);
-    setPermissions([]);
+  // The user whose profile and permissions are on screen (null = none loaded).
+  const loaded = useRef<string | null>(null);
+
+  const loadUser = useCallback(async (s: Session | null, quiet = false) => {
+    // quiet: the same user again (Supabase re-announces SIGNED_IN whenever the tab comes back);
+    // keep what is on screen and only swap in fresh permissions if they load.
+    if (!quiet) {
+      setError(null);
+      setRoles([]); // Legacy roles never authorize the rebuilt workspace.
+      setProfile(null);
+      setAccessRoles([]);
+      setPermissions([]);
+      loaded.current = null;
+    }
     if (!s) return;
     try {
       const verified = await supabase.auth.getUser();
-      if (verified.error || !verified.data.user || verified.data.user.id !== s.user.id) return;
+      if (verified.error || !verified.data.user || verified.data.user.id !== s.user.id) {
+        if (quiet) throw new Error("unverified");
+        return;
+      }
       const [p, a, g] = await Promise.all([
         supabase
           .from("profiles")
@@ -102,8 +115,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .filter((x) => assigned.some((r) => r === x.role_code))
           .map((x) => x.permission),
       );
+      setError(null);
+      loaded.current = s.user.id;
     } catch {
-      setError("تعذر التحقق من صلاحيات الحساب. أعد المحاولة.");
+      // a quiet re-check that fails (offline for a moment) leaves the page as it is
+      if (!quiet) setError("تعذر التحقق من صلاحيات الحساب. أعد المحاولة.");
     }
   }, []);
 
@@ -111,6 +127,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let live = true;
     let revision = 0;
     const synchronize = async (next: Session | null) => {
+      // Same signed-in user (e.g. back to the tab after a few minutes): never tear the page down,
+      // or whatever the employee was typing (a booking half done) is lost.
+      if (next && loaded.current === next.user.id) {
+        setSession(next);
+        await loadUser(next, true);
+        return;
+      }
       const request = ++revision;
       setReady(false);
       setSession(next);
@@ -146,6 +169,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut: async () => {
         await qc.cancelQueries();
         qc.clear();
+        clearAllDrafts();
         await auth.signOut();
       },
     }),

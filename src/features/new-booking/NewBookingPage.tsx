@@ -8,6 +8,8 @@ import {
   CheckCircle2,
   ExternalLink,
   FileText,
+  History,
+  RotateCcw,
   Ticket,
   Phone,
   Plus,
@@ -26,6 +28,8 @@ import { FormError, TextAreaField, useDebounced } from "@/features/master-data/c
 import { CustomerPicker } from "@/features/operations/components";
 import { addDays, formatMoney, todayIso } from "@/features/operations/model";
 import { newKey } from "@/features/finance/model";
+import { useAuth } from "@/lib/auth";
+import { clearDraft, hasContent, loadDraft, maxKey, saveDraft, type BookingDraft } from "./draft";
 import { hbKeys } from "@/features/hotel-bookings/api";
 import { CustomerCreditHint } from "@/features/hotel-bookings/CustomerCredit";
 import { createUnified, customersByPhone, nbKeys, type UnifiedResult } from "./api";
@@ -45,6 +49,7 @@ import {
   type Line,
   type NbKind,
   type Pax,
+  keysAbove,
 } from "./model";
 import { HotelLineCard, emptyHotel } from "./HotelLineCard";
 import { ServiceLineCard, emptyService } from "./ServiceLineCard";
@@ -55,21 +60,68 @@ import { emptyPay, payPayload, payProblem, type PayState } from "./payment";
 
 export function NewBookingPage() {
   const qc = useQueryClient();
-  const [phone, setPhone] = useState("");
-  const [customer, setCustomer] = useState<CustomerState | null>(null);
+  const uid = useAuth().profile?.id ?? "";
+  // what was typed before a reload / closed tab comes back (see ./draft)
+  const [restored, setRestored] = useState(() => {
+    const d = uid ? loadDraft(uid) : null;
+    if (d) keysAbove(maxKey(d));
+    return d;
+  });
+  const [phone, setPhone] = useState(restored?.phone ?? "");
+  const [customer, setCustomer] = useState<CustomerState | null>(restored?.customer ?? null);
   // how the customer is found: by phone, by name, or added here (a new individual only)
-  const [mode, setMode] = useState<"phone" | "name" | "new">("phone");
-  const [newName, setNewName] = useState("");
-  const [pax, setPax] = useState<Pax[]>([newPax()]);
-  const [lines, setLines] = useState<Line[]>([]);
-  const [notes, setNotes] = useState("");
-  const [pay, setPay] = useState<PayState>(emptyPay);
+  const [mode, setMode] = useState<"phone" | "name" | "new">(restored?.mode ?? "phone");
+  const [newName, setNewName] = useState(restored?.newName ?? "");
+  const [pax, setPax] = useState<Pax[]>(() => restored?.pax ?? [newPax()]);
+  const [lines, setLines] = useState<Line[]>(restored?.lines ?? []);
+  const [notes, setNotes] = useState(restored?.notes ?? "");
+  const [pay, setPay] = useState<PayState>(() => restored?.pay ?? emptyPay());
   // «حجز مبدئي — الدفع بعدين» by default; payment details only when the customer pays now
-  const [payNow, setPayNow] = useState(false);
+  const [payNow, setPayNow] = useState(restored?.payNow ?? false);
   const usedPay = payNow ? pay : emptyPay();
-  const [key, setKey] = useState(newKey);
+  const [key, setKey] = useState(() => restored?.key ?? newKey());
   const [error, setError] = useState("");
   const [done, setDone] = useState<UnifiedResult | null>(null);
+
+  // ---------------------------------------------------------------- keep a draft
+  const latest = useRef<BookingDraft | null>(null);
+  latest.current = {
+    v: 1,
+    savedAt: Date.now(),
+    phone,
+    customer,
+    mode,
+    newName,
+    pax,
+    lines,
+    notes,
+    pay,
+    payNow,
+    key,
+  };
+  const flush = useRef(() => {});
+  flush.current = () => {
+    const d = latest.current;
+    if (!uid || !d) return;
+    if (done || !hasContent(d)) clearDraft(uid);
+    else saveDraft(uid, { ...d, savedAt: Date.now() });
+  };
+  useEffect(() => {
+    const t = window.setTimeout(() => flush.current(), 400);
+    return () => window.clearTimeout(t);
+  }, [phone, customer, mode, newName, pax, lines, notes, pay, payNow, key, done]);
+  useEffect(() => {
+    // leaving the tab or the page: save right away, not after the pause
+    const now = () => flush.current();
+    const hidden = () => document.visibilityState === "hidden" && now();
+    window.addEventListener("pagehide", now);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      now();
+      window.removeEventListener("pagehide", now);
+      document.removeEventListener("visibilitychange", hidden);
+    };
+  }, []);
   const linesEnd = useRef<HTMLDivElement>(null);
 
   // ---------------------------------------------------------------- customer by phone
@@ -184,6 +236,8 @@ export function NewBookingPage() {
     if (!book.isPending) book.mutate();
   };
   const reset = () => {
+    setRestored(null);
+    if (uid) clearDraft(uid);
     clearCustomer();
     setPax([newPax()]);
     setLines([]);
@@ -215,12 +269,45 @@ export function NewBookingPage() {
           { id: "nb-customer", label: "العميل", done: Boolean(customer) || newName.trim() !== "" },
           { id: "nb-pax", label: "المسافرين", done: pax.every((p) => p.name.trim() !== "") },
           { id: "nb-services", label: "الخدمات", done: lines.length > 0 },
-          { id: lines.length > 0 ? "nb-pay" : "nb-services", label: "الدفع", done: lines.length > 0 && !problem },
+          {
+            id: lines.length > 0 ? "nb-pay" : "nb-services",
+            label: "الدفع",
+            done: lines.length > 0 && !problem,
+          },
         ]}
       />
       <div className="min-w-0 space-y-4">
+        {restored && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center gap-3 rounded-2xl border border-primary/30 bg-primary/8 px-4 py-3 text-sm"
+          >
+            <History className="size-4 shrink-0 text-primary" />
+            <p className="min-w-0 flex-1">
+              رجّعنالك الحجز اللي كنت بتعمله
+              <span className="text-muted-foreground">
+                {" "}
+                — آخر حفظ{" "}
+                {new Date(restored.savedAt).toLocaleTimeString("ar-EG", {
+                  hour: "numeric",
+                  minute: "2-digit",
+                })}
+              </span>
+            </p>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setRestored(null)}>
+              تمام
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={reset}>
+              <RotateCcw className="size-4" /> ابدأ حجز جديد
+            </Button>
+          </div>
+        )}
         {/* customer */}
-        <section id="nb-customer" className="vx-card scroll-mt-24 rounded-2xl border bg-card p-5 shadow-sm" aria-label="العميل">
+        <section
+          id="nb-customer"
+          className="vx-card scroll-mt-24 rounded-2xl border bg-card p-5 shadow-sm"
+          aria-label="العميل"
+        >
           <div className="mb-3 flex items-center gap-2">
             <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
               <UserRound className="size-4" />
@@ -399,7 +486,11 @@ export function NewBookingPage() {
         </section>
 
         {/* passengers */}
-        <section id="nb-pax" className="vx-card scroll-mt-24 rounded-2xl border bg-card p-5 shadow-sm" aria-label="المسافرين">
+        <section
+          id="nb-pax"
+          className="vx-card scroll-mt-24 rounded-2xl border bg-card p-5 shadow-sm"
+          aria-label="المسافرين"
+        >
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
               <UserPlus className="size-4" />
@@ -501,7 +592,11 @@ export function NewBookingPage() {
         </section>
 
         {/* services */}
-        <section id="nb-services" aria-label="الخدمات" className="vx-card scroll-mt-24 rounded-2xl border bg-card p-5 shadow-sm">
+        <section
+          id="nb-services"
+          aria-label="الخدمات"
+          className="vx-card scroll-mt-24 rounded-2xl border bg-card p-5 shadow-sm"
+        >
           <p className="mb-3 px-1 font-semibold">ضيف خدمة</p>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
             {NB_KINDS.map((k) => {
@@ -678,7 +773,10 @@ function Stepper({
 }) {
   const current = steps.findIndex((x) => !x.done);
   return (
-    <nav aria-label="خطوات الحجز" className={cn("vx-card rounded-2xl border bg-card px-4 py-3", className)}>
+    <nav
+      aria-label="خطوات الحجز"
+      className={cn("vx-card rounded-2xl border bg-card px-4 py-3", className)}
+    >
       <ol className="flex items-center gap-2">
         {steps.map((st, i) => {
           const on = i === current;
@@ -687,7 +785,9 @@ function Stepper({
               <button
                 type="button"
                 onClick={() =>
-                  document.getElementById(st.id)?.scrollIntoView({ behavior: "smooth", block: "start" })
+                  document
+                    .getElementById(st.id)
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" })
                 }
                 aria-current={on ? "step" : undefined}
                 className="flex min-w-0 items-center gap-2 text-start"
@@ -713,7 +813,9 @@ function Stepper({
                   {st.label}
                 </span>
               </button>
-              {i < steps.length - 1 && <span className="h-px min-w-3 flex-1 bg-border" aria-hidden />}
+              {i < steps.length - 1 && (
+                <span className="h-px min-w-3 flex-1 bg-border" aria-hidden />
+              )}
             </li>
           );
         })}

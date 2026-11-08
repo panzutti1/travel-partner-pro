@@ -113,6 +113,10 @@ export const phoneOk = (s: string) => digits(s).length >= 7;
 
 let seq = 1;
 export const nextKey = () => seq++;
+/** After restoring a draft: new passenger / line keys start above the restored ones. */
+export const keysAbove = (n: number) => {
+  if (n >= seq) seq = n + 1;
+};
 
 export const newPax = (p: Partial<Pax> = {}): Pax => ({
   key: nextKey(),

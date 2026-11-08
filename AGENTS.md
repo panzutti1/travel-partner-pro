@@ -114,7 +114,7 @@
 
 - `/workspace` is the company dashboard for `kpis.view_all` (GM, admin: `public.company_dashboard(month, demo)`), otherwise the employee's own KPIs. `/kpis?dept=` shows one department (`public.kpi_team`); any employee opens in a sheet (`public.kpi_person`).
 - Department = the employee's role (`ops_private.kpi_dept`); metrics per group come from `ops_private.kpi_catalog` and actuals from `kpi_actuals` (EGP). The GM sets monthly targets (`kpi_set_target`, table `kpi_targets`); the success score is the average achievement of metrics that have a target (capped at 150%).
-- Photos: public `avatars` bucket at `{user_id}/…` via `public.profile_set_avatar`; `static:demo/NN.svg` points to bundled demo portraits in `public/demo`.
+- Photos: public `avatars` bucket at `{user_id}/…` via `public.profile_set_avatar` (`_path = ''` removes it → initials); `static:demo/NN.svg` points to bundled demo portraits in `public/demo`. Every employee changes their own photo from the account menu (rail bottom / top bar on phones: «حط صورتك» / «غيّر صورتي» / «شيلها»); the GM (`kpis.manage`) can change anyone's from their KPI sheet. Uploads are cut to a centred 512 px JPEG in the browser first (`features/profile/photo.ts` `squarePhoto`), then `useAuth().refresh()` reloads the profile without leaving the page.
 - Demo data is flagged `is_demo` on profiles, parties, accommodations and cash accounts (seed in `supabase/seed/demo_data.sql`); dashboards take `_demo` to show/hide it.
 
 ## Language (عربي / English)

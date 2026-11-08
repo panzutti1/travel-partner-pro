@@ -61,6 +61,8 @@ type AuthState = {
   allows: (permission: string) => boolean;
   can: (...roles: Role[]) => boolean;
   reload: () => Promise<void>;
+  /** fetch the profile again without leaving the page (e.g. after a new photo) */
+  refresh: () => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -166,6 +168,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       allows: (permission) => hasPermission(profile?.is_active === true, permissions, permission),
       can: (...want: Role[]) => want.some((r) => roles.includes(r)),
       reload: () => loadUser(auth.session()),
+      refresh: () => loadUser(auth.session(), true),
       signOut: async () => {
         await qc.cancelQueries();
         qc.clear();

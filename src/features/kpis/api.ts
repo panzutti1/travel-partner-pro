@@ -3,6 +3,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { dbErrorMessage } from "@/features/master-data/model";
+import { squarePhoto } from "@/features/profile/photo";
 
 type Fns = Database["public"]["Functions"];
 export type TeamRow = Omit<Fns["kpi_team"]["Returns"][number], "metrics"> & { metrics: Metric[] };
@@ -151,10 +152,10 @@ export async function setTarget(
   if (r.error) fail(r.error, "تعذر حفظ الهدف.");
 }
 
-export const AVATAR_ACCEPT = "image/jpeg,image/png,image/webp";
-export async function uploadAvatar(userId: string, file: File, isSelf: boolean) {
-  if (!AVATAR_ACCEPT.split(",").includes(file.type))
-    throw new Error("الصورة يجب أن تكون JPG أو PNG أو WEBP");
+export const AVATAR_ACCEPT = "image/*";
+export async function uploadAvatar(userId: string, picked: File, isSelf: boolean) {
+  // any picture → centred square JPEG (see features/profile/photo.ts)
+  const file = await squarePhoto(picked);
   if (file.size > 3 * 1024 * 1024) throw new Error("الصورة أكبر من 3 ميجا");
   const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
   const path = `${userId}/photo-${crypto.randomUUID()}.${ext}`;
@@ -168,6 +169,15 @@ export async function uploadAvatar(userId: string, file: File, isSelf: boolean) 
   });
   if (r.error) fail(r.error, "تعذر حفظ الصورة.");
   return path;
+}
+
+/** Back to the initials: an empty path clears the photo (`ops_private.profile_set_avatar`). */
+export async function removeAvatar(userId: string, isSelf: boolean) {
+  const r = await supabase.rpc("profile_set_avatar", {
+    _path: "",
+    ...(isSelf ? {} : { _user: userId }),
+  });
+  if (r.error) fail(r.error, "تعذر شيل الصورة.");
 }
 
 export async function setJobTitle(userId: string, title: string, isSelf: boolean) {

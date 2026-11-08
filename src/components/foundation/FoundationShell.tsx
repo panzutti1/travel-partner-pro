@@ -1,6 +1,8 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { AVATAR_ACCEPT, kpiKeys, removeAvatar, uploadAvatar } from "@/features/kpis/api";
 import { boardQuery } from "@/features/hotel-bookings/api";
 import { PROCESS, tabOf, type SectionKey } from "@/features/hotel-bookings/model";
 import { groupBoard } from "@/features/hotel-bookings/sheet";
@@ -66,6 +68,9 @@ import {
   Target,
   Plus,
   Handshake,
+  Camera,
+  Loader2,
+  Trash2,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
@@ -838,7 +843,8 @@ export function FoundationShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** The person: name, roles, «مؤشراتي» and sign-out (bottom of the rail; top bar on phones). */
+/** The person: photo (change / remove), name, roles, «مؤشراتي» and sign-out
+ *  (bottom of the rail; top bar on phones). */
 function AccountMenu({
   roleNames,
   onLogout,
@@ -848,10 +854,28 @@ function AccountMenu({
   onLogout: () => void;
   side: "left" | "right" | "bottom";
 }) {
-  const { profile } = useAuth();
+  const { profile, refresh } = useAuth();
   const { t } = useI18n();
+  const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const done = async (msg: string) => {
+    await refresh();
+    void qc.invalidateQueries({ queryKey: kpiKeys.all });
+    toast.success(msg);
+  };
+  const upload = useMutation({
+    mutationFn: (file: File) => uploadAvatar(profile?.id ?? "", file, true),
+    onSuccess: () => done(t("الصورة اتغيرت")),
+    onError: (e) => toast.error(e instanceof Error ? e.message : t("تعذر رفع الصورة")),
+  });
+  const remove = useMutation({
+    mutationFn: () => removeAvatar(profile?.id ?? "", true),
+    onSuccess: () => done(t("الصورة اتشالت")),
+    onError: (e) => toast.error(e instanceof Error ? e.message : t("تعذر شيل الصورة")),
+  });
   if (!profile) return null;
+  const busy = upload.isPending || remove.isPending;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -861,14 +885,66 @@ function AccountMenu({
       >
         <PersonAvatar name={profile.full_name} path={profile.avatar_path} size={38} />
       </PopoverTrigger>
-      <PopoverContent side={side} align="end" sideOffset={10} className="w-64 p-2">
-        <div className="flex items-center gap-3 px-2 pb-3 pt-2">
-          <PersonAvatar name={profile.full_name} path={profile.avatar_path} size={44} />
+      <PopoverContent side={side} align="end" sideOffset={10} className="w-72 p-2">
+        <div className="flex flex-col items-center gap-2 px-2 pb-3 pt-3 text-center">
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            disabled={busy}
+            aria-label={t("غيّر صورتي")}
+            className="group relative rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <PersonAvatar
+              name={profile.full_name}
+              path={profile.avatar_path}
+              size={84}
+              className={busy ? "opacity-60" : ""}
+            />
+            <span className="absolute -bottom-0.5 -end-0.5 grid size-8 place-items-center rounded-full border-2 border-popover bg-primary text-primary-foreground shadow transition-transform group-hover:scale-105">
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <Camera className="size-4" />}
+            </span>
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept={AVATAR_ACCEPT}
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) upload.mutate(f);
+            }}
+          />
           <span className="min-w-0">
             <span className="block truncate font-semibold">{profile.full_name}</span>
             <span className="block truncate text-xs text-muted-foreground">
               {profile.job_title ? t(profile.job_title) : roleNames}
             </span>
+          </span>
+          <span className="flex gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => fileRef.current?.click()}
+            >
+              <Camera className="size-3.5" />
+              {profile.avatar_path ? t("غيّر صورتي") : t("حط صورتك")}
+            </Button>
+            {profile.avatar_path && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                className="text-muted-foreground"
+                onClick={() => remove.mutate()}
+              >
+                <Trash2 className="size-3.5" />
+                {t("شيلها")}
+              </Button>
+            )}
           </span>
         </div>
         <div className="space-y-0.5 border-t pt-2">

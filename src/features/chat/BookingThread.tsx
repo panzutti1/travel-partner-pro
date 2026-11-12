@@ -82,7 +82,8 @@ export function BookingThread({ reservationId }: { reservationId: string }) {
   const items = thread.data ?? [];
   const names = useMemo(() => (people.data ?? []).map((p) => p.name), [people.data]);
 
-  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [items.length]);
+  // scroll the message list only, never the page (the booking file opens at its top)
+  useEffect(() => { const list = end.current?.parentElement; if (list) list.scrollTop = list.scrollHeight; }, [items.length]);
 
   const token = /@([^\s@]*)$/.exec(text.slice(0, caret));
   const suggestions: Mentionable[] = token

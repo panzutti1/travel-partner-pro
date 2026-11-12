@@ -7,6 +7,7 @@ import {
   ArrowUp,
   ArrowUpDown,
   Briefcase,
+  CheckCircle2,
   Clock,
   Download,
   FilterX,
@@ -263,6 +264,7 @@ export function BookingSheet({
   onOpen,
   showStage = false,
   selected,
+  onConfirm,
 }: {
   rows: readonly SheetRow[];
   onOpen: (id: string) => void;
@@ -270,6 +272,8 @@ export function BookingSheet({
   showStage?: boolean;
   /** the booking open in the side panel */
   selected?: string | undefined;
+  /** «تم التأكيد» straight from the sheet, for a service waiting for its supplier */
+  onConfirm?: ((m: BoardRow) => void) | undefined;
 }) {
   const [sort, setSort] = useState<Sort>({ key: "start", dir: 1 });
   const sorted = useMemo(() => sortRows(rows, sort), [rows, sort]);
@@ -504,6 +508,23 @@ export function BookingSheet({
                       </span>
                     ))}
                   </div>
+                  {onConfirm &&
+                    g.members
+                      .filter((m) => m.stage === "hotel_confirmation")
+                      .map((m) => (
+                        <button
+                          key={m.reservation_id}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onConfirm(m);
+                          }}
+                          className="mt-1.5 flex w-full items-center justify-center gap-1 rounded-md border border-good/40 bg-good/10 px-2 py-1 text-xs font-medium text-good hover:bg-good/20"
+                        >
+                          <CheckCircle2 className="size-3.5" />
+                          {many ? `تم تأكيد ${m.title}` : "تم التأكيد من المورد"}
+                        </button>
+                      ))}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-xs">
                   {r.created_by_name ?? "—"}

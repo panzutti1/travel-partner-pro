@@ -455,6 +455,36 @@ export async function checkIn(id: string, note: string) {
   const r = await supabase.rpc("hotel_booking_check_in", { _reservation: id, _note: note });
   if (r.error) fail(r.error, "تعذر تأكيد التسكين.");
 }
+/** Cancel with what each side pays: the customer's fee and what the hotel / supplier keeps. */
+export async function cancelSettle(args: {
+  id: string;
+  reason: string;
+  customerFee: number;
+  supplierFee: number;
+}) {
+  const r = await supabase.rpc("hotel_booking_cancel_settle", {
+    _reservation: args.id,
+    _reason: args.reason,
+    _customer_fee: args.customerFee,
+    _supplier_fee: args.supplierFee,
+  });
+  if (r.error) fail(r.error, "تعذر إلغاء الحجز.");
+  return r.data as unknown as {
+    currency: string;
+    customer_fee: number;
+    supplier_fee: number;
+    back_to_customer: number;
+    due_from_supplier: number;
+  };
+}
+/** The confirmation number, added after the booking was confirmed without it. */
+export async function setConfirmation(id: string, confirmationNo: string) {
+  const r = await supabase.rpc("hotel_booking_set_confirmation", {
+    _reservation: id,
+    _confirmation_no: confirmationNo,
+  });
+  if (r.error) fail(r.error, "تعذر حفظ رقم التأكيد.");
+}
 export async function cancelBooking(id: string, reason: string) {
   const r = await supabase.rpc("hotel_booking_cancel", { _reservation: id, _reason: reason });
   if (r.error) fail(r.error, "تعذر إلغاء الحجز.");
@@ -731,8 +761,16 @@ export const assigneesQuery = queryOptions({
   staleTime: 5 * 60_000,
 });
 /** Hand the booking (and the rest of its group) to another employee. */
-export async function assignBooking(reservation: string, to: string, note: string): Promise<number> {
-  const r = await supabase.rpc("reservation_assign", { _reservation: reservation, _to: to, _note: note });
+export async function assignBooking(
+  reservation: string,
+  to: string,
+  note: string,
+): Promise<number> {
+  const r = await supabase.rpc("reservation_assign", {
+    _reservation: reservation,
+    _to: to,
+    _note: note,
+  });
   if (r.error) fail(r.error, "تعذر نقل الحجز.");
   return r.data as number;
 }

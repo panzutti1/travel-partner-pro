@@ -9753,6 +9753,15 @@ export type Database = {
         Args: { _reason: string; _reservation: string }
         Returns: undefined
       }
+      hotel_booking_cancel_settle: {
+        Args: {
+          _customer_fee: number
+          _reason: string
+          _reservation: string
+          _supplier_fee: number
+        }
+        Returns: Json
+      }
       hotel_booking_catalog: {
         Args: never
         Returns: {
@@ -9871,6 +9880,10 @@ export type Database = {
       }
       hotel_booking_send_to_hotel: {
         Args: { _reservation: string }
+        Returns: undefined
+      }
+      hotel_booking_set_confirmation: {
+        Args: { _confirmation_no: string; _reservation: string }
         Returns: undefined
       }
       hotel_booking_set_rooms: {

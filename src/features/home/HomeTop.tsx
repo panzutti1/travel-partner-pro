@@ -73,16 +73,15 @@ export function HomeTop({ name }: { name: string }) {
           canBoard && board.data
             ? arr.today
               ? `النهارده فيه ${arr.total} ${arr.total === 1 ? "حجز واصل" : "حجوزات واصلة"}، و${count("hotel")} مستنيين رد المورد.`
-              : `مفيش وصول النهارده. عندك ${count("awaiting")} حجز مبدئي و${count("hotel")} مستنيين رد المورد.`
+              : `مفيش وصول النهارده. عندك ${count("hotel")} مستنيين رد المورد و${count("collect")} مطلوب تحصيل.`
             : "يوم جديد في Valley X."
         }
         chips={
           canBoard
             ? [
                 { n: arr.today ? arr.total : 0, label: "وصول النهارده", to: "checkin" },
-                { n: count("awaiting"), label: "حجز مبدئي", to: "awaiting" },
                 { n: count("hotel"), label: "مستني المورد", to: "hotel" },
-                { n: count("collect"), label: "عليهم فلوس", to: "collect", warn: true },
+                { n: count("collect"), label: "مطلوب تحصيل", to: "collect", warn: true },
               ]
             : []
         }

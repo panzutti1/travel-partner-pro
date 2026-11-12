@@ -93,7 +93,7 @@ export type RiverStation = {
   tone: "gold" | "red" | "teal" | "green";
 };
 
-/** The six stations of the river in booking order; «مكتملة» counts finished bookings too. */
+/** The five stations of the river in booking order; «مكتملة» counts finished bookings too. */
 export function river(groups: readonly SheetRow[]): RiverStation[] {
   const c: Record<string, number> = {};
   for (const g of groups) {
@@ -101,9 +101,14 @@ export function river(groups: readonly SheetRow[]): RiverStation[] {
     if (t !== "cancelled") c[t] = (c[t] ?? 0) + 1;
   }
   return [
-    { key: "awaiting", label: "حجز مبدئي", count: c["awaiting"] ?? 0, tone: "gold" },
-    { key: "hotel", label: "مستني المورد", count: c["hotel"] ?? 0, tone: "teal" },
-    { key: "collect", label: "مؤكد وعليه فلوس", count: c["collect"] ?? 0, tone: "red" },
+    // no «حجز مبدئي»: a booking goes to the supplier right away (owner's decision 2026-11-12)
+    {
+      key: "hotel",
+      label: "مستني المورد",
+      count: (c["hotel"] ?? 0) + (c["awaiting"] ?? 0),
+      tone: "gold",
+    },
+    { key: "collect", label: "مطلوب تحصيل", count: c["collect"] ?? 0, tone: "red" },
     { key: "confirmed", label: "مؤكد", count: c["confirmed"] ?? 0, tone: "teal" },
     { key: "checkin", label: "وصول / تنفيذ", count: c["checkin"] ?? 0, tone: "gold" },
     { key: "done", label: "مكتملة", count: c["done"] ?? 0, tone: "green" },

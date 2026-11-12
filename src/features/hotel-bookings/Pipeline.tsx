@@ -41,7 +41,8 @@ import {
   coverUrl,
   accountsQuery,
   boardQuery,
-  cancelBooking,
+  cancelSettle,
+  setConfirmation,
   catalogQuery,
   checkIn,
   creditApprove,
@@ -151,6 +152,9 @@ export function PipelineList({
   const groups = groupBoard(all).filter((g) => g.members.some((m) => hits.has(m.reservation_id)));
   const inTab = groups.filter((g) => inView(g, tab));
   const rows = filterRows(inTab, filters);
+  const qc = useQueryClient();
+  const canConfirm = useAuth().allows("hotel_bookings.manage");
+  const [confirming, setConfirming] = useState<BoardRow | null>(null);
   return (
     <div className="space-y-3">
       <label className="relative block">
@@ -186,7 +190,28 @@ export function PipelineList({
             : "لا توجد حجوزات في هذا القسم."}
         </p>
       ) : (
-        <BookingSheet rows={rows} onOpen={onOpen} showStage={tab === "open"} selected={selected} />
+        <BookingSheet
+          rows={rows}
+          onOpen={onOpen}
+          showStage={tab === "open"}
+          selected={selected}
+          onConfirm={canConfirm ? setConfirming : undefined}
+        />
+      )}
+      {confirming && (
+        <ActionDialog
+          title={`تم التأكيد — ${confirming.ref}`}
+          description={`${confirming.title}${confirming.customer_name ? ` · ${confirming.customer_name}` : ""}. رقم التأكيد اختياري — تقدر تضيفه بعدين من ملف الحجز.`}
+          submitLabel="تم التأكيد"
+          needReason={false}
+          reasonLabel="رقم التأكيد (اختياري)"
+          onSubmit={async (no) => {
+            await hotelConfirm(confirming.reservation_id, no.trim());
+            toast.success(`اتأكد ${confirming.ref}`);
+            void qc.invalidateQueries({ queryKey: hbKeys.all });
+          }}
+          onClose={() => setConfirming(null)}
+        />
       )}
     </div>
   );
@@ -232,7 +257,6 @@ function MoneyLine({
 const stepsFor = (kind: BookingKind) => {
   const w = kindWords(kind);
   return [
-    { key: "awaiting", label: "حجز مبدئي" },
     { key: "hotel_confirmation", label: w.confirmStage },
     { key: "confirmed", label: "حجز مؤكد" },
     { key: "checked_in", label: w.doneStep },
@@ -761,22 +785,7 @@ function BookingBody({
         ) : (
           <DocumentDialog b={b} doc={doc} onClose={() => setDoc(null)} />
         ))}
-      {cancelOpen && (
-        <ActionDialog
-          title="إلغاء الحجز"
-          description="الإلغاء متاح قبل تسجيل أي دفعة."
-          submitLabel="إلغاء الحجز"
-          destructive
-          needReason
-          reasonLabel="سبب الإلغاء"
-          onSubmit={async (reason) => {
-            await cancelBooking(b.reservation_id, reason);
-            toast.success("تم إلغاء الحجز");
-            refresh();
-          }}
-          onClose={() => setCancelOpen(false)}
-        />
-      )}
+      {cancelOpen && <CancelDialog b={b} onDone={refresh} onClose={() => setCancelOpen(false)} />}
       {checkInOpen && (
         <ActionDialog
           title={w.doneAction}
@@ -1330,10 +1339,7 @@ function StageActions({
     onError: (e) => setError(e instanceof Error ? e.message : "تعذر الإرسال"),
   });
   const confirm = useMutation({
-    mutationFn: () => {
-      if (!conf.trim()) throw new Error(`أدخل ${w.confirmNo}`);
-      return hotelConfirm(b.reservation_id, conf.trim());
-    },
+    mutationFn: () => hotelConfirm(b.reservation_id, conf.trim()),
     onSuccess: () => {
       toast.success(`تم تأكيد الحجز من ${w.party}`);
       onDone();
@@ -1442,27 +1448,24 @@ function StageActions({
       >
         <p className="mb-1 font-semibold">{w.confirmStage}</p>
         <p className="mb-3 text-sm text-muted-foreground">
-          اتصل {service ? "بالمورد" : "بالفندق"} <span dir="ltr">{b.hotel.phone}</span> وأكد الحجز،
-          ثم اكتب رقم التأكيد.
-          {service && (b.service?.kind === "visa" || b.service?.kind === "flight") && (
-            <b className="block text-foreground">
-              ارفع {b.service?.kind === "visa" ? "التأشيرة" : "التذكرة"} في «المستندات» تحت الأول —
-              الحجز مش هيتأكد من غيرها.
-            </b>
-          )}
+          الحجز اتبعت {w.toParty}. اتصل {service ? "بالمورد" : "بالفندق"}{" "}
+          <span dir="ltr">{b.hotel.phone}</span> وأول ما يأكد اضغط «تم التأكيد». رقم التأكيد اختياري
+          ويتضاف بعدين.
         </p>
         <div className="flex flex-wrap items-end gap-2">
           <TextField
-            label={w.confirmNo}
+            label={`${w.confirmNo} (اختياري)`}
             dir="ltr"
             value={conf}
             onChange={(e) => setConf(e.target.value)}
             maxLength={80}
-            required
           />
           <Button type="submit" disabled={confirm.isPending}>
             <CheckCircle2 className="size-4" />
             تم التأكيد من {w.party}
+          </Button>
+          <Button type="button" variant="ghost" className="text-bad" onClick={onCancel}>
+            إلغاء الحجز
           </Button>
         </div>
         <FormError message={error} />
@@ -1500,12 +1503,18 @@ function StageActions({
             الحسابات بعد؛ {w.doneStep} بعد التأكيد.
           </p>
         )}
-        {arrived && (
-          <Button onClick={onCheckIn} disabled={b.pending_transfers > 0}>
-            <KeyRound className="size-4" />
-            {w.doneAction}
+        <div className="flex flex-wrap items-center gap-2">
+          {arrived && (
+            <Button onClick={onCheckIn} disabled={b.pending_transfers > 0}>
+              <KeyRound className="size-4" />
+              {w.doneAction}
+            </Button>
+          )}
+          {!b.hotel_confirmation_no && <AddConfirmation b={b} onDone={onDone} />}
+          <Button type="button" variant="ghost" className="text-bad" onClick={onCancel}>
+            إلغاء الحجز
           </Button>
-        )}
+        </div>
       </div>
     );
   }
@@ -1522,6 +1531,190 @@ function StageActions({
     );
   }
   return <p className="rounded-lg border p-3 text-sm text-muted-foreground">الحجز ملغى.</p>;
+}
+
+/** The confirmation number, added after confirming without it. */
+function AddConfirmation({ b, onDone }: { b: BookingDetail; onDone: () => void }) {
+  const w = kindWords(b.kind);
+  const [open, setOpen] = useState(false);
+  const [no, setNo] = useState("");
+  const [error, setError] = useState("");
+  const save = useMutation({
+    mutationFn: () => setConfirmation(b.reservation_id, no.trim()),
+    onSuccess: () => {
+      toast.success("اتحفظ رقم التأكيد");
+      setOpen(false);
+      onDone();
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : "تعذر الحفظ"),
+  });
+  if (!open)
+    return (
+      <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
+        أضف {w.confirmNo}
+      </Button>
+    );
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setError("");
+        save.mutate();
+      }}
+    >
+      <TextField
+        label={w.confirmNo}
+        dir="ltr"
+        value={no}
+        onChange={(e) => setNo(e.target.value)}
+        maxLength={80}
+        autoFocus
+      />
+      <Button type="submit" size="sm" disabled={save.isPending || !no.trim()}>
+        حفظ
+      </Button>
+      <FormError message={error} />
+    </form>
+  );
+}
+
+/** Cancelling: the booking team decides what the customer pays and what the hotel / supplier keeps. */
+function CancelDialog({
+  b,
+  onDone,
+  onClose,
+}: {
+  b: BookingDetail;
+  onDone: () => void;
+  onClose: () => void;
+}) {
+  const w = kindWords(b.kind);
+  const [reason, setReason] = useState("");
+  const [cfee, setCfee] = useState("0");
+  const [sfee, setSfee] = useState("0");
+  const [error, setError] = useState("");
+  const c = parseAmount(cfee) ?? 0;
+  const s = parseAmount(sfee) ?? 0;
+  const back = Math.max(0, b.paid - c);
+  const owes = Math.max(0, c - b.paid);
+  const cost = b.service?.cost ?? null;
+  const go = useMutation({
+    mutationFn: () => {
+      if (!reason.trim()) throw new Error("اكتب سبب الإلغاء");
+      if (parseAmount(cfee) === null || parseAmount(sfee) === null)
+        throw new Error("اكتب المبالغ بالأرقام (صفر لو مفيش)");
+      return cancelSettle({
+        id: b.reservation_id,
+        reason: reason.trim(),
+        customerFee: c,
+        supplierFee: s,
+      });
+    },
+    onSuccess: (r) => {
+      toast.success(
+        r.back_to_customer > 0
+          ? `اتلغى الحجز — ${formatMoney(r.back_to_customer, r.currency)} رجعوا لرصيد العميل`
+          : "اتلغى الحجز",
+      );
+      onDone();
+      onClose();
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : "تعذر الإلغاء"),
+  });
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogTitle>إلغاء الحجز {b.ref}</DialogTitle>
+        <DialogDescription>
+          حدد هنعمل إيه في الفلوس: العميل هيدفع كام غرامة، و{w.party} هياخد كام. ده اللي هيتسجل في
+          كشف حساب العميل و{w.party}.
+        </DialogDescription>
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setError("");
+            go.mutate();
+          }}
+        >
+          <dl className="grid grid-cols-3 gap-2 text-center text-xs">
+            <div className="rounded-md bg-muted/60 px-2 py-1.5">
+              <dt className="text-muted-foreground">سعر الحجز</dt>
+              <dd className="font-semibold tabular-nums">{formatMoney(b.due, b.currency)}</dd>
+            </div>
+            <div className="rounded-md bg-good/10 px-2 py-1.5">
+              <dt className="text-muted-foreground">العميل دفع</dt>
+              <dd className="font-semibold tabular-nums">{formatMoney(b.paid, b.currency)}</dd>
+            </div>
+            <div className="rounded-md bg-muted/60 px-2 py-1.5">
+              <dt className="text-muted-foreground">التكلفة</dt>
+              <dd className="font-semibold tabular-nums">
+                {cost === null ? "—" : formatMoney(cost, b.currency)}
+              </dd>
+            </div>
+          </dl>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextField
+              label={`غرامة على العميل (${b.currency})`}
+              hint="صفر = مش هيدفع حاجة"
+              inputMode="decimal"
+              dir="ltr"
+              value={cfee}
+              onChange={(e) => setCfee(e.target.value)}
+            />
+            <TextField
+              label={`${w.party} هياخد (${b.currency})`}
+              hint="صفر = مش هياخد حاجة"
+              inputMode="decimal"
+              dir="ltr"
+              value={sfee}
+              onChange={(e) => setSfee(e.target.value)}
+            />
+          </div>
+          <ul className="space-y-1 rounded-lg border bg-muted/30 p-3 text-sm">
+            {back > 0 && (
+              <li>
+                يرجع للعميل <b className="tabular-nums">{formatMoney(back, b.currency)}</b> — بيتسجل
+                رصيد ليه، والحسابات ترجّعه أو يتخصم من حجز جاي.
+              </li>
+            )}
+            {owes > 0 && (
+              <li>
+                العميل لسه عليه <b className="tabular-nums">{formatMoney(owes, b.currency)}</b>{" "}
+                غرامة.
+              </li>
+            )}
+            {back === 0 && owes === 0 && <li>حساب العميل مقفول على الحجز ده.</li>}
+            <li>
+              {w.party} هياخد <b className="tabular-nums">{formatMoney(s, b.currency)}</b>؛ لو
+              دفعناله أكتر من كده الفرق بيبقى عليه لينا في كشف حسابه.
+            </li>
+            {s > c && (
+              <li className="text-bad">
+                تنبيه: {w.party} هياخد أكتر من غرامة العميل — الفرق خسارة على الشركة.
+              </li>
+            )}
+          </ul>
+          <TextField
+            label="سبب الإلغاء"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            required
+          />
+          <FormError message={error} />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={onClose}>
+              رجوع
+            </Button>
+            <Button type="submit" variant="destructive" disabled={go.isPending}>
+              إلغاء الحجز
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 function CreditPanel({ b }: { b: BookingDetail }) {

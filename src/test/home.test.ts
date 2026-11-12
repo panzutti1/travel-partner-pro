@@ -45,17 +45,10 @@ describe("home — river, arrivals, destinations", () => {
     g("5", "cancelled", "2026-11-07"),
     g("6", "hotel", "2026-11-09"),
   ];
-  it("counts every station, finished bookings included, cancelled left out", () => {
+  it("counts every station, finished bookings included, cancelled left out; an old provisional booking counts as waiting for the supplier", () => {
     const r = river(rows);
-    expect(r.map((s) => s.key)).toEqual([
-      "awaiting",
-      "hotel",
-      "collect",
-      "confirmed",
-      "checkin",
-      "done",
-    ]);
-    expect(r.map((s) => s.count)).toEqual([1, 1, 2, 0, 0, 1]);
+    expect(r.map((s) => s.key)).toEqual(["hotel", "collect", "confirmed", "checkin", "done"]);
+    expect(r.map((s) => s.count)).toEqual([2, 2, 0, 0, 1]);
   });
   it("today's arrivals, else the next ones", () => {
     expect(arrivals(rows, "2026-11-07")).toMatchObject({ today: true, total: 2 });

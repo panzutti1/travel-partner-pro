@@ -19,7 +19,8 @@ import { STAGE_TONE } from "@/features/hotel-bookings/BookingSheet";
 import { groupBoard, inView, type BookingView } from "@/features/hotel-bookings/sheet";
 
 type SearchParams = { tab?: BookingView; open?: string; offers?: "1" };
-const VIEWS: BookingView[] = ["open", ...SECTION_ORDER];
+// no «حجز مبدئي» any more: every booking goes to the supplier right away (owner's decision 2026-11-12)
+const VIEWS: BookingView[] = ["open", ...SECTION_ORDER.filter((k) => k !== "awaiting")];
 
 // «الحجوزات»: every booking (hotels and services) on one sheet. «الشغالة» shows every booking not
 // finished yet with its stage as a column; a stage chip narrows it. A row opens the booking in a

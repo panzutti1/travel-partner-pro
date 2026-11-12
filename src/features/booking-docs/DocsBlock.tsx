@@ -178,6 +178,11 @@ export function DocsBlock({
         )}
       </header>
       <div className="space-y-4 p-4">
+        {docs.items.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            رفع المستندات مش إجباري — الحجز بيمشي ويتأكد من غيرها، ودي للمتابعة بس.
+          </p>
+        )}
         {docs.items.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             مفيش مستندات مطلوبة للخدمة دي (التعاقدات بتحددها في «موردو الخدمات»).

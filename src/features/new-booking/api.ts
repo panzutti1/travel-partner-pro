@@ -247,3 +247,32 @@ export async function saveHotelAgent(args: {
   if (r.error) fail(r.error, "تعذر حفظ الشركة.");
   return r.data as unknown as string;
 }
+
+// ------------------------------------------------------------------ customer: company or individual
+export type CustomerKind = "company" | "individual";
+export type FoundCustomer = {
+  id: string;
+  name: string;
+  code: string;
+  phone: string;
+  is_individual: boolean;
+  existed?: boolean;
+};
+
+/** Customers of one kind by name, code or phone digits (booking team). */
+export async function findCustomers(kind: CustomerKind, q: string): Promise<FoundCustomer[]> {
+  const r = await supabase.rpc("booking_customer_find", { _kind: kind, _q: q });
+  if (r.error) fail(r.error, "تعذر البحث عن العميل.");
+  return (r.data ?? []) as unknown as FoundCustomer[];
+}
+
+/** Registers a company / organisation or an individual with a name and a phone, right away. */
+export async function addCustomer(
+  kind: CustomerKind,
+  name: string,
+  phone: string,
+): Promise<FoundCustomer> {
+  const r = await supabase.rpc("booking_customer_add", { _kind: kind, _name: name, _phone: phone });
+  if (r.error) fail(r.error, "تعذر تسجيل العميل.");
+  return r.data as unknown as FoundCustomer;
+}

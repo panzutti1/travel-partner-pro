@@ -10,6 +10,8 @@ export type BookingDraft = {
   phone: string;
   customer: CustomerState | null;
   mode: "phone" | "name" | "new";
+  /** «شركة / هيئة» or «فرد», picked before searching (missing in older drafts) */
+  ckind?: "company" | "individual" | null;
   newName: string;
   pax: Pax[];
   lines: Line[];

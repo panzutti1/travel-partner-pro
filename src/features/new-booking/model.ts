@@ -382,7 +382,7 @@ export function firstProblem(
   pax: readonly Pax[],
   lines: readonly Line[],
 ): string | null {
-  if (!customer) return "اختار العميل أو اكتب تليفونه";
+  if (!customer) return "اختار العميل (شركة أو فرد) أو سجّله";
   if (customer.mode === "new") {
     if (!phoneOk(customer.phone)) return "اكتب رقم تليفون العميل";
     if (customer.name.trim().length < 2) return "اكتب اسم العميل";

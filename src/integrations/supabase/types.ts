@@ -8919,6 +8919,14 @@ export type Database = {
           prepaid_ok: boolean
         }[]
       }
+      booking_customer_add: {
+        Args: { _kind: string; _name: string; _phone: string }
+        Returns: Json
+      }
+      booking_customer_find: {
+        Args: { _kind: string; _q: string }
+        Returns: Json
+      }
       booking_doc_add: {
         Args: { _p: Json; _reservation: string }
         Returns: string

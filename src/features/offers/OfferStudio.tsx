@@ -54,12 +54,12 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
 type HotelCfg = {
   meal: MealPlan;
   prices: Record<string, string>;
-  hero?: string;
+  hero?: string | undefined;
   /** pictures left out of the offer */
   hidden?: string[];
   /** typed over the hotel's own text, for this offer only */
-  highlights?: string;
-  description?: string;
+  highlights?: string | undefined;
+  description?: string | undefined;
   /** amenity keys left out */
   noAmenity?: string[];
 };

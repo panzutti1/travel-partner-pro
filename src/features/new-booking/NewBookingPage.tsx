@@ -86,7 +86,7 @@ export function NewBookingPage() {
   // ---------------------------------------------------------------- keep a draft
   const latest = useRef<BookingDraft | null>(null);
   latest.current = {
-    v: 1,
+    v: 2,
     savedAt: Date.now(),
     phone,
     customer,
@@ -266,9 +266,9 @@ export function NewBookingPage() {
       <Stepper
         className="lg:col-span-2"
         steps={[
+          { id: "nb-services", label: "الخدمة", done: lines.length > 0 },
           { id: "nb-customer", label: "العميل", done: Boolean(customer) || newName.trim() !== "" },
           { id: "nb-pax", label: "المسافرين", done: pax.every((p) => p.name.trim() !== "") },
-          { id: "nb-services", label: "الخدمات", done: lines.length > 0 },
           {
             id: lines.length > 0 ? "nb-pay" : "nb-services",
             label: "الدفع",
@@ -302,6 +302,43 @@ export function NewBookingPage() {
             </Button>
           </div>
         )}
+        {/* services first: what the customer wants decides the rest */}
+        <section
+          id="nb-services"
+          aria-label="الخدمات"
+          className="vx-card scroll-mt-24 rounded-2xl border bg-card p-5 shadow-sm"
+        >
+          <p className="mb-3 px-1 font-semibold">
+            {lines.length ? "ضيف خدمة تانية" : "اختار الخدمة"}
+          </p>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+            {NB_KINDS.map((k) => {
+              const Icon = NB_ICON[k];
+              const count = lines.filter((l) =>
+                l.type === "service" ? l.kind === k : k === "hotel",
+              ).length;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => addLine(k)}
+                  className="group relative flex flex-col items-center gap-2 rounded-xl border p-4 text-sm font-medium transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+                >
+                  <span className={cn("grid size-12 place-items-center rounded-2xl", NB_TONE[k])}>
+                    <Icon className="size-6" />
+                  </span>
+                  {NB_LABEL[k]}
+                  {count > 0 && (
+                    <span className="absolute end-1.5 top-1.5 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] text-primary-foreground tabular-nums">
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
         {/* customer */}
         <section
           id="nb-customer"
@@ -591,41 +628,6 @@ export function NewBookingPage() {
           </p>
         </section>
 
-        {/* services */}
-        <section
-          id="nb-services"
-          aria-label="الخدمات"
-          className="vx-card scroll-mt-24 rounded-2xl border bg-card p-5 shadow-sm"
-        >
-          <p className="mb-3 px-1 font-semibold">ضيف خدمة</p>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-            {NB_KINDS.map((k) => {
-              const Icon = NB_ICON[k];
-              const count = lines.filter((l) =>
-                l.type === "service" ? l.kind === k : k === "hotel",
-              ).length;
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => addLine(k)}
-                  className="group relative flex flex-col items-center gap-2 rounded-xl border p-4 text-sm font-medium transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
-                >
-                  <span className={cn("grid size-12 place-items-center rounded-2xl", NB_TONE[k])}>
-                    <Icon className="size-6" />
-                  </span>
-                  {NB_LABEL[k]}
-                  {count > 0 && (
-                    <span className="absolute end-1.5 top-1.5 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] text-primary-foreground tabular-nums">
-                      {count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
         {lines.map((l) =>
           l.type === "service" ? (
             <ServiceLineCard
@@ -663,7 +665,7 @@ export function NewBookingPage() {
         <div ref={linesEnd} />
         {lines.length === 0 && (
           <p className="flex items-center justify-center gap-2 rounded-xl border border-dashed py-8 text-sm text-muted-foreground">
-            <Search className="size-4" /> اضغط على خدمة فوق عشان تبدأ
+            <Search className="size-4" /> اختار خدمة من فوق عشان تبدأ
           </p>
         )}
       </div>

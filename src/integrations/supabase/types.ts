@@ -367,6 +367,7 @@ export type Database = {
           email: string
           highlights: string
           id: string
+          intermediary_party_id: string | null
           is_demo: boolean
           latitude: number | null
           longitude: number | null
@@ -404,6 +405,7 @@ export type Database = {
           email?: string
           highlights?: string
           id?: string
+          intermediary_party_id?: string | null
           is_demo?: boolean
           latitude?: number | null
           longitude?: number | null
@@ -441,6 +443,7 @@ export type Database = {
           email?: string
           highlights?: string
           id?: string
+          intermediary_party_id?: string | null
           is_demo?: boolean
           latitude?: number | null
           longitude?: number | null
@@ -479,6 +482,13 @@ export type Database = {
             columns: ["destination_id"]
             isOneToOne: false
             referencedRelation: "destinations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accommodations_intermediary_party_id_fkey"
+            columns: ["intermediary_party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
             referencedColumns: ["id"]
           },
           {
@@ -982,6 +992,57 @@ export type Database = {
           },
         ]
       }
+      booking_comments: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          deleted_at: string | null
+          deleted_by: string | null
+          files: Json
+          id: string
+          mentions: string[]
+          reservation_id: string
+        }
+        Insert: {
+          author_id: string
+          body?: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          files?: Json
+          id?: string
+          mentions?: string[]
+          reservation_id: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          files?: Json
+          id?: string
+          mentions?: string[]
+          reservation_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_comments_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_comments_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       booking_events: {
         Row: {
           action: string
@@ -1023,6 +1084,39 @@ export type Database = {
             columns: ["booking_id"]
             isOneToOne: false
             referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      booking_followers: {
+        Row: {
+          created_at: string
+          reservation_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          reservation_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          reservation_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_followers_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_followers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -1534,6 +1628,162 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      chat_members: {
+        Row: {
+          is_admin: boolean
+          joined_at: string
+          room_id: string
+          user_id: string
+        }
+        Insert: {
+          is_admin?: boolean
+          joined_at?: string
+          room_id: string
+          user_id: string
+        }
+        Update: {
+          is_admin?: boolean
+          joined_at?: string
+          room_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_members_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "chat_rooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chat_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chat_messages: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          deleted_at: string | null
+          deleted_by: string | null
+          files: Json
+          id: string
+          mentions: string[]
+          room_id: string
+        }
+        Insert: {
+          author_id: string
+          body?: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          files?: Json
+          id?: string
+          mentions?: string[]
+          room_id: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          files?: Json
+          id?: string
+          mentions?: string[]
+          room_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_messages_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chat_messages_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "chat_rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chat_reads: {
+        Row: {
+          last_read_at: string
+          room_id: string
+          user_id: string
+        }
+        Insert: {
+          last_read_at?: string
+          room_id: string
+          user_id: string
+        }
+        Update: {
+          last_read_at?: string
+          room_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_reads_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "chat_rooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chat_reads_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chat_rooms: {
+        Row: {
+          access: string
+          created_at: string
+          created_by: string | null
+          direct_key: string | null
+          id: string
+          kind: string
+          last_message_at: string | null
+          name: string
+          roles: string[]
+        }
+        Insert: {
+          access?: string
+          created_at?: string
+          created_by?: string | null
+          direct_key?: string | null
+          id?: string
+          kind: string
+          last_message_at?: string | null
+          name?: string
+          roles?: string[]
+        }
+        Update: {
+          access?: string
+          created_at?: string
+          created_by?: string | null
+          direct_key?: string | null
+          id?: string
+          kind?: string
+          last_message_at?: string | null
+          name?: string
+          roles?: string[]
+        }
+        Relationships: []
       }
       client_ledger: {
         Row: {
@@ -3150,6 +3400,8 @@ export type Database = {
         Row: {
           checked_in_at: string | null
           checked_in_by: string | null
+          checked_out_at: string | null
+          checked_out_by: string | null
           created_at: string
           created_by: string | null
           credit_approved_at: string | null
@@ -3162,6 +3414,8 @@ export type Database = {
           no_show_at: string | null
           no_show_by: string | null
           no_show_note: string
+          occ_guests: number | null
+          occ_rooms: number | null
           refund_document_id: string | null
           refunded_at: string | null
           reservation_id: string
@@ -3176,6 +3430,8 @@ export type Database = {
         Insert: {
           checked_in_at?: string | null
           checked_in_by?: string | null
+          checked_out_at?: string | null
+          checked_out_by?: string | null
           created_at?: string
           created_by?: string | null
           credit_approved_at?: string | null
@@ -3188,6 +3444,8 @@ export type Database = {
           no_show_at?: string | null
           no_show_by?: string | null
           no_show_note?: string
+          occ_guests?: number | null
+          occ_rooms?: number | null
           refund_document_id?: string | null
           refunded_at?: string | null
           reservation_id: string
@@ -3202,6 +3460,8 @@ export type Database = {
         Update: {
           checked_in_at?: string | null
           checked_in_by?: string | null
+          checked_out_at?: string | null
+          checked_out_by?: string | null
           created_at?: string
           created_by?: string | null
           credit_approved_at?: string | null
@@ -3214,6 +3474,8 @@ export type Database = {
           no_show_at?: string | null
           no_show_by?: string | null
           no_show_note?: string
+          occ_guests?: number | null
+          occ_rooms?: number | null
           refund_document_id?: string | null
           refunded_at?: string | null
           reservation_id?: string
@@ -3552,6 +3814,554 @@ export type Database = {
           {
             foreignKeyName: "hotels_created_by_fkey"
             columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hr_attendance: {
+        Row: {
+          check_in_at: string | null
+          check_out_at: string | null
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string
+          early_min: number
+          id: string
+          in_accuracy: number | null
+          in_distance: number | null
+          in_lat: number | null
+          in_lng: number | null
+          in_location_id: string | null
+          in_reason: string
+          in_state: string | null
+          late_min: number
+          out_accuracy: number | null
+          out_distance: number | null
+          out_lat: number | null
+          out_lng: number | null
+          out_location_id: string | null
+          out_reason: string
+          out_state: string | null
+          user_id: string
+          work_date: string
+        }
+        Insert: {
+          check_in_at?: string | null
+          check_out_at?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string
+          early_min?: number
+          id?: string
+          in_accuracy?: number | null
+          in_distance?: number | null
+          in_lat?: number | null
+          in_lng?: number | null
+          in_location_id?: string | null
+          in_reason?: string
+          in_state?: string | null
+          late_min?: number
+          out_accuracy?: number | null
+          out_distance?: number | null
+          out_lat?: number | null
+          out_lng?: number | null
+          out_location_id?: string | null
+          out_reason?: string
+          out_state?: string | null
+          user_id: string
+          work_date: string
+        }
+        Update: {
+          check_in_at?: string | null
+          check_out_at?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string
+          early_min?: number
+          id?: string
+          in_accuracy?: number | null
+          in_distance?: number | null
+          in_lat?: number | null
+          in_lng?: number | null
+          in_location_id?: string | null
+          in_reason?: string
+          in_state?: string | null
+          late_min?: number
+          out_accuracy?: number | null
+          out_distance?: number | null
+          out_lat?: number | null
+          out_lng?: number | null
+          out_location_id?: string | null
+          out_reason?: string
+          out_state?: string | null
+          user_id?: string
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hr_attendance_in_location_id_fkey"
+            columns: ["in_location_id"]
+            isOneToOne: false
+            referencedRelation: "hr_locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hr_attendance_out_location_id_fkey"
+            columns: ["out_location_id"]
+            isOneToOne: false
+            referencedRelation: "hr_locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hr_attendance_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hr_employees: {
+        Row: {
+          contract_type: string
+          department: string
+          emergency_name: string
+          emergency_phone: string
+          employee_no: string
+          end_date: string | null
+          hire_date: string | null
+          manager_id: string | null
+          notes: string
+          phone: string
+          probation_end: string | null
+          status: string
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+        }
+        Insert: {
+          contract_type?: string
+          department?: string
+          emergency_name?: string
+          emergency_phone?: string
+          employee_no?: string
+          end_date?: string | null
+          hire_date?: string | null
+          manager_id?: string | null
+          notes?: string
+          phone?: string
+          probation_end?: string | null
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          user_id: string
+        }
+        Update: {
+          contract_type?: string
+          department?: string
+          emergency_name?: string
+          emergency_phone?: string
+          employee_no?: string
+          end_date?: string | null
+          hire_date?: string | null
+          manager_id?: string | null
+          notes?: string
+          phone?: string
+          probation_end?: string | null
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hr_employees_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hr_employees_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hr_holidays: {
+        Row: {
+          day: string
+          name: string
+        }
+        Insert: {
+          day: string
+          name: string
+        }
+        Update: {
+          day?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      hr_leave_requests: {
+        Row: {
+          created_at: string
+          days: number
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string
+          from_date: string
+          id: string
+          kind: string
+          reason: string
+          status: string
+          to_date: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          days: number
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string
+          from_date: string
+          id?: string
+          kind: string
+          reason?: string
+          status?: string
+          to_date: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          days?: number
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string
+          from_date?: string
+          id?: string
+          kind?: string
+          reason?: string
+          status?: string
+          to_date?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hr_leave_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hr_locations: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          lat: number
+          lng: number
+          name: string
+          radius_m: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          lat: number
+          lng: number
+          name: string
+          radius_m?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          lat?: number
+          lng?: number
+          name?: string
+          radius_m?: number
+        }
+        Relationships: []
+      }
+      hr_review_cycles: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          period_from: string
+          period_to: string
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          period_from: string
+          period_to: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          period_from?: string
+          period_to?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      hr_reviews: {
+        Row: {
+          attendance_rate: number | null
+          comment: string
+          created_at: string
+          cycle_id: string
+          id: string
+          improve: string
+          kpi_score: number | null
+          overall: number | null
+          reviewer_id: string
+          scores: Json
+          status: string
+          strengths: string
+          submitted_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          attendance_rate?: number | null
+          comment?: string
+          created_at?: string
+          cycle_id: string
+          id?: string
+          improve?: string
+          kpi_score?: number | null
+          overall?: number | null
+          reviewer_id: string
+          scores?: Json
+          status?: string
+          strengths?: string
+          submitted_at?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          attendance_rate?: number | null
+          comment?: string
+          created_at?: string
+          cycle_id?: string
+          id?: string
+          improve?: string
+          kpi_score?: number | null
+          overall?: number | null
+          reviewer_id?: string
+          scores?: Json
+          status?: string
+          strengths?: string
+          submitted_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hr_reviews_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "hr_review_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hr_reviews_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hr_settings: {
+        Row: {
+          absence_days: number
+          grace_min: number
+          id: boolean
+          late_mode: string
+          max_accuracy_m: number
+          payroll_days: number
+          updated_at: string
+          updated_by: string | null
+          weekend_days: number[]
+          work_end: string
+          work_start: string
+        }
+        Insert: {
+          absence_days?: number
+          grace_min?: number
+          id?: boolean
+          late_mode?: string
+          max_accuracy_m?: number
+          payroll_days?: number
+          updated_at?: string
+          updated_by?: string | null
+          weekend_days?: number[]
+          work_end?: string
+          work_start?: string
+        }
+        Update: {
+          absence_days?: number
+          grace_min?: number
+          id?: boolean
+          late_mode?: string
+          max_accuracy_m?: number
+          payroll_days?: number
+          updated_at?: string
+          updated_by?: string | null
+          weekend_days?: number[]
+          work_end?: string
+          work_start?: string
+        }
+        Relationships: []
+      }
+      hr_task_templates: {
+        Row: {
+          auto_key: string | null
+          id: string
+          is_active: boolean
+          kind: string
+          sort_no: number
+          title: string
+        }
+        Insert: {
+          auto_key?: string | null
+          id?: string
+          is_active?: boolean
+          kind: string
+          sort_no?: number
+          title: string
+        }
+        Update: {
+          auto_key?: string | null
+          id?: string
+          is_active?: boolean
+          kind?: string
+          sort_no?: number
+          title?: string
+        }
+        Relationships: []
+      }
+      hr_tasks: {
+        Row: {
+          auto_key: string | null
+          created_at: string
+          done_at: string | null
+          done_by: string | null
+          id: string
+          is_done: boolean
+          kind: string
+          note: string
+          sort_no: number
+          title: string
+          user_id: string
+        }
+        Insert: {
+          auto_key?: string | null
+          created_at?: string
+          done_at?: string | null
+          done_by?: string | null
+          id?: string
+          is_done?: boolean
+          kind: string
+          note?: string
+          sort_no?: number
+          title: string
+          user_id: string
+        }
+        Update: {
+          auto_key?: string | null
+          created_at?: string
+          done_at?: string | null
+          done_by?: string | null
+          id?: string
+          is_done?: boolean
+          kind?: string
+          note?: string
+          sort_no?: number
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hr_tasks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inbox_items: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string | null
+          id: string
+          is_read: boolean
+          kind: string
+          link: string | null
+          reservation_id: string | null
+          starred: boolean
+          title: string
+          user_id: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_read?: boolean
+          kind: string
+          link?: string | null
+          reservation_id?: string | null
+          starred?: boolean
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_read?: boolean
+          kind?: string
+          link?: string | null
+          reservation_id?: string | null
+          starred?: boolean
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inbox_items_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inbox_items_user_id_fkey"
+            columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -6329,6 +7139,7 @@ export type Database = {
           lead_guest: string
           notes: string
           ops_notes: string
+          owner_id: string | null
           pricing_request_id: string | null
           ref: string
           source: string
@@ -6350,6 +7161,7 @@ export type Database = {
           lead_guest?: string
           notes?: string
           ops_notes?: string
+          owner_id?: string | null
           pricing_request_id?: string | null
           ref: string
           source?: string
@@ -6371,6 +7183,7 @@ export type Database = {
           lead_guest?: string
           notes?: string
           ops_notes?: string
+          owner_id?: string | null
           pricing_request_id?: string | null
           ref?: string
           source?: string
@@ -6405,6 +7218,13 @@ export type Database = {
             columns: ["group_id"]
             isOneToOne: false
             referencedRelation: "booking_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
           {
@@ -7764,6 +8584,29 @@ export type Database = {
           },
         ]
       }
+      user_presence: {
+        Row: {
+          last_seen: string
+          user_id: string
+        }
+        Insert: {
+          last_seen?: string
+          user_id: string
+        }
+        Update: {
+          last_seen?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_presence_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -8106,73 +8949,6 @@ export type Database = {
           verified_paid: number
         }[]
       }
-      hr_payroll_preview: { Args: { _month?: string }; Returns: Json }
-      hr_payroll_apply: { Args: { _month: string }; Returns: number }
-      hr_punch: {
-        Args: { _accuracy: number; _kind: string; _lat: number; _lng: number; _reason?: string }
-        Returns: Json
-      }
-      hr_today: { Args: Record<PropertyKey, never>; Returns: Json }
-      hr_sheet: { Args: { _from: string; _to: string; _user?: string }; Returns: Json }
-      hr_attendance_decide: { Args: { _approve: boolean; _id: string; _note?: string }; Returns: undefined }
-      hr_leave_request: { Args: { _from: string; _kind: string; _reason?: string; _to: string }; Returns: string }
-      hr_leave_decide: { Args: { _approve: boolean; _id: string; _note?: string }; Returns: undefined }
-      hr_leave_cancel: { Args: { _id: string }; Returns: undefined }
-      hr_leaves: { Args: { _scope?: string }; Returns: Json }
-      hr_employees_list: { Args: Record<PropertyKey, never>; Returns: Json }
-      hr_employee_save: { Args: { _p: Json; _user: string }; Returns: undefined }
-      hr_config: { Args: Record<PropertyKey, never>; Returns: Json }
-      reservation_assign: { Args: { _note?: string; _reservation: string; _to: string }; Returns: number }
-      reservation_assignees: { Args: Record<PropertyKey, never>; Returns: Json }
-      chat_thread: { Args: { _reservation: string }; Returns: Json }
-      chat_mentionables: { Args: { _reservation: string }; Returns: Json }
-      chat_post: { Args: { _body: string; _files?: Json; _mentions?: string[]; _reservation: string }; Returns: string }
-      chat_delete: { Args: { _id: string }; Returns: undefined }
-      chat_following: { Args: { _reservation: string }; Returns: boolean }
-      chat_follow: { Args: { _on: boolean; _reservation: string }; Returns: undefined }
-      notif_list: { Args: { _filter?: string; _limit?: number }; Returns: Json }
-      notif_count: { Args: Record<PropertyKey, never>; Returns: number }
-      notif_mark: { Args: { _ids?: string[]; _read?: boolean }; Returns: undefined }
-      notif_star: { Args: { _id: string; _on?: boolean }; Returns: undefined }
-      chat_rooms_list: { Args: Record<PropertyKey, never>; Returns: Json }
-      chat_people: { Args: Record<PropertyKey, never>; Returns: Json }
-      chat_all_dms: { Args: Record<PropertyKey, never>; Returns: Json }
-      chat_dm_open: { Args: { _user: string }; Returns: string }
-      chat_channel_create: { Args: { _members?: string[]; _name: string }; Returns: string }
-      chat_channel_add: { Args: { _room: string; _users: string[] }; Returns: undefined }
-      chat_channel_leave: { Args: { _room: string }; Returns: undefined }
-      chat_messages: { Args: { _limit?: number; _room: string }; Returns: Json }
-      chat_mark_read: { Args: { _room: string }; Returns: undefined }
-      chat_send: { Args: { _body: string; _files?: Json; _mentions?: string[]; _room: string }; Returns: string }
-      chat_msg_delete: { Args: { _id: string }; Returns: undefined }
-      chat_unread_total: { Args: Record<PropertyKey, never>; Returns: number }
-      chat_ping: { Args: Record<PropertyKey, never>; Returns: undefined }
-      hr_tasks_of: { Args: { _user: string }; Returns: Json }
-      hr_task_set: { Args: { _done: boolean; _id: string; _note?: string }; Returns: undefined }
-      hr_process_begin: { Args: { _kind: string; _user: string }; Returns: number }
-      hr_processes: { Args: Record<PropertyKey, never>; Returns: Json }
-      hr_template_save: { Args: { _p: Json }; Returns: undefined }
-      hr_cycle_save: { Args: { _from: string; _id?: string; _name: string; _status?: string; _to: string }; Returns: string }
-      hr_cycles: { Args: Record<PropertyKey, never>; Returns: Json }
-      hr_reviews_list: { Args: { _cycle: string }; Returns: Json }
-      hr_review_save: { Args: { _comment?: string; _cycle: string; _improve?: string; _scores: Json; _strengths?: string; _submit?: boolean; _user: string }; Returns: undefined }
-      hr_config_save: { Args: { _holiday?: Json; _location?: Json; _settings?: Json }; Returns: undefined }
-      hotel_booking_check_out: {
-        Args: { _note?: string; _reservation: string }
-        Returns: undefined
-      }
-      inhouse_overview: {
-        Args: { _from?: string; _hotel?: string; _to?: string }
-        Returns: Json
-      }
-      inhouse_bookings: {
-        Args: { _from?: string; _hotel?: string; _status?: string; _to?: string }
-        Returns: Json
-      }
-      inhouse_report: {
-        Args: { _from?: string; _hotel?: string; _to?: string }
-        Returns: Json
-      }
       booking_no_show: {
         Args: { _note?: string; _on?: boolean; _reservation: string }
         Returns: undefined
@@ -8246,6 +9022,50 @@ export type Database = {
         Args: { _doc: string; _note?: string; _received: boolean }
         Returns: undefined
       }
+      chat_all_dms: { Args: never; Returns: Json }
+      chat_channel_add: {
+        Args: { _room: string; _users: string[] }
+        Returns: undefined
+      }
+      chat_channel_create: {
+        Args: { _members?: string[]; _name: string }
+        Returns: string
+      }
+      chat_channel_leave: { Args: { _room: string }; Returns: undefined }
+      chat_delete: { Args: { _id: string }; Returns: undefined }
+      chat_dm_open: { Args: { _user: string }; Returns: string }
+      chat_follow: {
+        Args: { _on: boolean; _reservation: string }
+        Returns: undefined
+      }
+      chat_following: { Args: { _reservation: string }; Returns: boolean }
+      chat_mark_read: { Args: { _room: string }; Returns: undefined }
+      chat_mentionables: { Args: { _reservation: string }; Returns: Json }
+      chat_messages: { Args: { _limit?: number; _room: string }; Returns: Json }
+      chat_msg_delete: { Args: { _id: string }; Returns: undefined }
+      chat_people: { Args: never; Returns: Json }
+      chat_ping: { Args: never; Returns: undefined }
+      chat_post: {
+        Args: {
+          _body: string
+          _files?: Json
+          _mentions?: string[]
+          _reservation: string
+        }
+        Returns: string
+      }
+      chat_rooms_list: { Args: never; Returns: Json }
+      chat_send: {
+        Args: {
+          _body: string
+          _files?: Json
+          _mentions?: string[]
+          _room: string
+        }
+        Returns: string
+      }
+      chat_thread: { Args: { _reservation: string }; Returns: Json }
+      chat_unread_total: { Args: never; Returns: number }
       client_account_summary: {
         Args: { _client: string }
         Returns: {
@@ -8855,6 +9675,15 @@ export type Database = {
         Args: { _role: Database["public"]["Enums"]["app_role"] }
         Returns: boolean
       }
+      hotel_agent_save: {
+        Args: {
+          _email?: string
+          _name: string
+          _notes?: string
+          _phone: string
+        }
+        Returns: string
+      }
       hotel_booking_accounts: {
         Args: never
         Returns: {
@@ -8936,6 +9765,10 @@ export type Database = {
         }[]
       }
       hotel_booking_check_in: {
+        Args: { _note?: string; _reservation: string }
+        Returns: undefined
+      }
+      hotel_booking_check_out: {
         Args: { _note?: string; _reservation: string }
         Returns: undefined
       }
@@ -9036,6 +9869,7 @@ export type Database = {
         Args: { _reason?: string; _reservation: string; _rooms: Json }
         Returns: Json
       }
+      hotel_booking_sources: { Args: never; Returns: Json }
       hotel_calendar: {
         Args: {
           _currency?: string
@@ -9088,6 +9922,99 @@ export type Database = {
       }
       hotel_profile: { Args: { _hotel: string }; Returns: Json }
       hotel_profile_save: { Args: { _hotel: string; _p: Json }; Returns: Json }
+      hr_attendance_decide: {
+        Args: { _approve: boolean; _id: string; _note?: string }
+        Returns: undefined
+      }
+      hr_config: { Args: never; Returns: Json }
+      hr_config_save: {
+        Args: { _holiday?: Json; _location?: Json; _settings?: Json }
+        Returns: undefined
+      }
+      hr_cycle_save: {
+        Args: {
+          _from: string
+          _id?: string
+          _name: string
+          _status?: string
+          _to: string
+        }
+        Returns: string
+      }
+      hr_cycles: { Args: never; Returns: Json }
+      hr_employee_save: {
+        Args: { _p: Json; _user: string }
+        Returns: undefined
+      }
+      hr_employees_list: { Args: never; Returns: Json }
+      hr_leave_cancel: { Args: { _id: string }; Returns: undefined }
+      hr_leave_decide: {
+        Args: { _approve: boolean; _id: string; _note?: string }
+        Returns: undefined
+      }
+      hr_leave_request: {
+        Args: { _from: string; _kind: string; _reason?: string; _to: string }
+        Returns: string
+      }
+      hr_leaves: { Args: { _scope?: string }; Returns: Json }
+      hr_payroll_apply: { Args: { _month: string }; Returns: number }
+      hr_payroll_preview: { Args: { _month?: string }; Returns: Json }
+      hr_process_begin: {
+        Args: { _kind: string; _user: string }
+        Returns: number
+      }
+      hr_processes: { Args: never; Returns: Json }
+      hr_punch: {
+        Args: {
+          _accuracy: number
+          _kind: string
+          _lat: number
+          _lng: number
+          _reason?: string
+        }
+        Returns: Json
+      }
+      hr_review_save: {
+        Args: {
+          _comment?: string
+          _cycle: string
+          _improve?: string
+          _scores: Json
+          _strengths?: string
+          _submit?: boolean
+          _user: string
+        }
+        Returns: undefined
+      }
+      hr_reviews_list: { Args: { _cycle: string }; Returns: Json }
+      hr_sheet: {
+        Args: { _from: string; _to: string; _user?: string }
+        Returns: Json
+      }
+      hr_task_set: {
+        Args: { _done: boolean; _id: string; _note?: string }
+        Returns: undefined
+      }
+      hr_tasks_of: { Args: { _user: string }; Returns: Json }
+      hr_template_save: { Args: { _p: Json }; Returns: undefined }
+      hr_today: { Args: never; Returns: Json }
+      inhouse_bookings: {
+        Args: {
+          _from?: string
+          _hotel?: string
+          _status?: string
+          _to?: string
+        }
+        Returns: Json
+      }
+      inhouse_overview: {
+        Args: { _from?: string; _hotel?: string; _to?: string }
+        Returns: Json
+      }
+      inhouse_report: {
+        Args: { _from?: string; _hotel?: string; _to?: string }
+        Returns: Json
+      }
       is_staff: { Args: never; Returns: boolean }
       kpi_my_dept: { Args: never; Returns: string }
       kpi_person: {
@@ -9213,6 +10140,13 @@ export type Database = {
       md_like_escape: { Args: { _value: string }; Returns: string }
       md_name_key: { Args: { _value: string }; Returns: string }
       my_commissions: { Args: never; Returns: Json }
+      notif_count: { Args: never; Returns: number }
+      notif_list: { Args: { _filter?: string; _limit?: number }; Returns: Json }
+      notif_mark: {
+        Args: { _ids?: string[]; _read?: boolean }
+        Returns: undefined
+      }
+      notif_star: { Args: { _id: string; _on?: boolean }; Returns: undefined }
       other_income_list: {
         Args: { _from?: string; _to?: string }
         Returns: Json
@@ -9477,6 +10411,11 @@ export type Database = {
         Args: { _kind: string; _line: string; _reason: string; _values: Json }
         Returns: undefined
       }
+      reservation_assign: {
+        Args: { _note?: string; _reservation: string; _to: string }
+        Returns: number
+      }
+      reservation_assignees: { Args: never; Returns: Json }
       reservation_create: {
         Args: {
           _adults?: number

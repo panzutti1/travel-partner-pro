@@ -5,7 +5,7 @@ import type { CustomerState, Line, Pax } from "./model";
 import type { PayState } from "./payment";
 
 export type BookingDraft = {
-  v: 1;
+  v: 2;
   savedAt: number;
   phone: string;
   customer: CustomerState | null;
@@ -41,7 +41,7 @@ export function parseDraft(raw: string | null, now = Date.now()): BookingDraft |
   if (!raw) return null;
   try {
     const d = JSON.parse(raw) as Partial<BookingDraft>;
-    if (d?.v !== 1 || typeof d.savedAt !== "number" || now - d.savedAt > DRAFT_TTL) return null;
+    if (d?.v !== 2 || typeof d.savedAt !== "number" || now - d.savedAt > DRAFT_TTL) return null;
     if (!Array.isArray(d.pax) || !d.pax.length || !Array.isArray(d.lines)) return null;
     if (typeof d.key !== "string" || !d.pay || typeof d.phone !== "string") return null;
     return d as BookingDraft;

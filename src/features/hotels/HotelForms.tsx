@@ -49,6 +49,7 @@ import {
   useDebounced,
 } from "@/features/master-data/components";
 import { DestinationOptions, WeekdayPicker } from "@/features/operations/hotel-components";
+import { ChannelPick, type Channel } from "./ChannelPick";
 
 type HotelForm = {
   name: string;
@@ -59,6 +60,8 @@ type HotelForm = {
   email: string;
   contract_mode: ContractMode;
   supplier_party_id: string;
+  /** «مباشر» (empty) or «وسيط»: the company we buy this hotel through */
+  intermediary_party_id: string;
   default_currency: string;
   rules: string;
   notes: string;
@@ -95,6 +98,7 @@ export function AccommodationDialog({
     contract_mode:
       row && isKey(CONTRACT_MODES, row.contract_mode) ? row.contract_mode : "on_request",
     supplier_party_id: row?.supplier_party_id ?? "",
+    intermediary_party_id: row?.intermediary_party_id ?? "",
     default_currency: row?.default_currency ?? "EGP",
     rules: row?.rules ?? "",
     notes: row?.notes ?? "",
@@ -104,6 +108,9 @@ export function AccommodationDialog({
     tax_id: row?.tax_id ?? "",
     commercial_registration: row?.commercial_registration ?? "",
   });
+  const [channel, setChannel] = useState<Channel>(
+    row?.intermediary_party_id ? "intermediary" : "direct",
+  );
   const [files, setFiles] = useState<Partial<Record<HotelDocKind, File>>>({});
   const [error, setError] = useState("");
   // Live duplicate check on name / tax number / commercial registration.
@@ -135,9 +142,12 @@ export function AccommodationDialog({
         ...f,
         destination_id: f.destination_id || null,
         supplier_party_id: f.supplier_party_id || null,
+        intermediary_party_id: channel === "intermediary" ? f.intermediary_party_id || null : null,
         stars: numberOrNull(f.stars),
       });
       if (!parsed.success) throw new Error(firstIssue(parsed.error));
+      if (channel === "intermediary" && !f.intermediary_party_id)
+        throw new Error("اختار الشركة الوسيط");
       if (hardDup)
         throw new Error(
           `الفندق مسجل بالفعل: ${hardDup.name} (${hardDup.code}) — ${MATCH_LABEL[hardDup.match]}`,
@@ -177,6 +187,10 @@ export function AccommodationDialog({
     onError: (e) => setError(e instanceof Error ? e.message : "تعذر الحفظ"),
   });
   const supplierOptions = suppliers.data ?? [];
+  // intermediary companies: suppliers registered as «وسيط» (agency), not the hotel's own account
+  const companies = supplierOptions.filter(
+    (x) => x.supplier_types?.includes("agency") && x.id !== f.supplier_party_id,
+  );
   const supplierHidden = !allows("suppliers.view");
   const currentSupplier = row?.supplier_party_id ?? null;
   return (
@@ -292,28 +306,35 @@ export function AccommodationDialog({
         </SelectField>
         {supplierHidden ? (
           <p className="text-sm text-muted-foreground sm:col-span-2">
-            ربط الفندق بحساب مورد يتطلب صلاحية عرض الموردين.
+            اختيار التعاقد المباشر أو عن طريق وسيط يتطلب صلاحية عرض الموردين.
           </p>
         ) : (
-          <SelectField
-            className="sm:col-span-2"
-            label="حساب الفندق كمورد"
-            value={f.supplier_party_id}
-            onChange={(e) => set("supplier_party_id", e.target.value)}
-            hint="اختياري. الشراء عبر وكالة يُحدد لاحقًا في بند الحجز. أضف المورد أولًا من شاشة العملاء والموردين."
-          >
-            <option value="">بدون ربط</option>
-            {currentSupplier && !supplierOptions.some((s) => s.id === currentSupplier) && (
-              <option value={currentSupplier}>
-                {row?.supplier ? `${row.supplier.code} ${row.supplier.name}` : "المورد الحالي"}
-              </option>
+          <div className="space-y-3 sm:col-span-2">
+            <ChannelPick value={channel} onChange={setChannel} label="بنتعاقد مع الفندق إزاي؟" />
+            {channel === "intermediary" && (
+              <SelectField
+                label="الشركة الوسيط"
+                value={f.intermediary_party_id}
+                onChange={(e) => set("intermediary_party_id", e.target.value)}
+                hint={
+                  companies.length
+                    ? "أسعار التكلفة والحساب هيبقوا على الشركة دي"
+                    : "مفيش شركات وسيط مسجلة — سجّلها من «إضافة مورد» ← وسيط فنادق"
+                }
+              >
+                <option value="">اختار الشركة…</option>
+                {f.intermediary_party_id &&
+                  !companies.some((c) => c.id === f.intermediary_party_id) && (
+                    <option value={f.intermediary_party_id}>الشركة الحالية</option>
+                  )}
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.code} — {c.name}
+                  </option>
+                ))}
+              </SelectField>
             )}
-            {supplierOptions.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.code} — {s.name}
-              </option>
-            ))}
-          </SelectField>
+          </div>
         )}
         <TextField
           label="الهاتف"

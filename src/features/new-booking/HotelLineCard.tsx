@@ -7,7 +7,9 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, Loading, NativeSelect, SelectField, TextField } from "@/components/app/ui";
-import { hotelSuppliersQuery, roomTypesQuery } from "@/features/master-data/api";
+import { roomTypesQuery } from "@/features/master-data/api";
+import { useAuth } from "@/lib/auth";
+import { bookingSourcesQuery } from "./api";
 import { currenciesListQuery } from "@/features/finance/api";
 import { MEAL_PLANS, addDays, formatMoney, nights, todayIso } from "@/features/operations/model";
 import { roomSummary } from "@/features/operations/api";
@@ -22,11 +24,15 @@ import {
 } from "@/features/hotel-bookings/api";
 import { HotelCover, Stars } from "@/features/hotel-bookings/HotelCatalog";
 import { HotelDetailsDialog } from "@/features/hotels/HotelDetails";
+import { ChannelPick } from "@/features/hotels/ChannelPick";
 import {
   autoAssign,
   childAges,
+  extTotals,
   keepAssign,
+  nextKey,
   roomSlots,
+  type ExtRoom,
   type ExternalHotelLine,
   type HotelLine,
   type Pax,
@@ -57,21 +63,14 @@ export function HotelLineCard({ line, pax, customerId, onChange, onRemove }: Pro
       onChange={(v) => {
         if (v === line.type) return;
         if (v === "external_hotel")
-          onChange({
-            key: line.key,
-            type: "external_hotel",
-            hotelName: "",
-            city: "",
-            checkIn: line.checkIn,
-            checkOut: line.checkOut,
-            meal: line.meal || "BB",
-            roomsText: "",
-            supplierId: "",
-            currency: line.currency || "EGP",
-            cost: "",
-            sell: "",
-            pax: null,
-          });
+          onChange(
+            emptyExternal(line.key, {
+              checkIn: line.checkIn,
+              checkOut: line.checkOut,
+              meal: line.meal,
+              currency: line.currency,
+            }),
+          );
         else onChange(emptyHotel(line.key, line.checkIn, line.checkOut));
       }}
     />
@@ -657,6 +656,27 @@ function ContractedHotel({
 }
 
 // ------------------------------------------------------------------ external hotel
+/** A new outside hotel line (kept dates / meal / currency when switching from a contracted one). */
+export const emptyExternal = (
+  key: number,
+  from?: { checkIn?: string; checkOut?: string; meal?: string; currency?: string },
+): ExternalHotelLine => ({
+  key,
+  type: "external_hotel",
+  channel: "direct",
+  hotelId: "",
+  hotelName: "",
+  city: "",
+  address: "",
+  checkIn: from?.checkIn || addDays(todayIso(), 1),
+  checkOut: from?.checkOut || addDays(todayIso(), 3),
+  meal: from?.meal || "BB",
+  rooms: [{ key: nextKey(), room: "", qty: 1, cost: "", sell: "" }],
+  supplierId: "",
+  currency: from?.currency || "EGP",
+  pax: null,
+});
+
 function ExternalHotel({
   line,
   pax,
@@ -666,29 +686,104 @@ function ExternalHotel({
   pax: readonly Pax[];
   onChange: (l: ExternalHotelLine) => void;
 }) {
-  const suppliers = useQuery(hotelSuppliersQuery);
+  const { allows } = useAuth();
+  const sources = useQuery(bookingSourcesQuery);
+  const roomTypes = useQuery(roomTypesQuery);
   const currencies = useQuery(currenciesListQuery);
   const set = (p: Partial<ExternalHotelLine>) => onChange({ ...line, ...p });
+  const setRoom = (k: number, p: Partial<ExtRoom>) =>
+    set({ rooms: line.rooms.map((r) => (r.key === k ? { ...r, ...p } : r)) });
+  const t = extTotals(line);
+  const hotels = sources.data?.hotels ?? [];
+  const companies = sources.data?.companies ?? [];
+  const roomNames = (roomTypes.data ?? []).filter((r) => r.is_active).map((r) => r.name_ar);
+  const canRegister = allows("suppliers.create") || allows("hotels.manage");
+  const money = (n: number) => formatMoney(n, line.currency);
   return (
     <>
       <p className="rounded-md bg-sky-500/10 px-3 py-2 text-xs text-sky-800 dark:text-sky-200">
-        فندق مش متعاقدين معاه: اتصل بالجهة اللي هتحجز منها واكتب التكلفة وسعر البيع. الحجز بيمشي في
-        نفس المتابعة والحسابات.
+        فندق مش متعاقدين معاه (قطاعي): اختار بنحجز منه مباشر ولا عن طريق شركة، واكتب سعر الليلة لكل
+        غرفة. السيستم بيحسب الإجمالي، والحساب بيروح للفندق أو للشركة.
       </p>
+      <ChannelPick
+        label="بنحجز إزاي؟"
+        value={line.channel}
+        onChange={(v) =>
+          set(
+            v === "direct"
+              ? { channel: "direct", supplierId: "" }
+              : { channel: "intermediary", hotelId: "" },
+          )
+        }
+      />
       <div className="grid gap-3 sm:grid-cols-4">
-        <TextField
-          label="اسم الفندق"
-          value={line.hotelName}
-          maxLength={150}
-          onChange={(e) => set({ hotelName: e.target.value })}
-          className="sm:col-span-2"
-        />
+        {line.channel === "direct" ? (
+          <SelectField
+            label="الفندق"
+            value={line.hotelId}
+            className="sm:col-span-2"
+            hint={sources.isLoading ? "جارٍ التحميل…" : "الحساب بيروح لحساب الفندق ده كمورد"}
+            onChange={(e) => {
+              const h = hotels.find((x) => x.id === e.target.value);
+              set({
+                hotelId: e.target.value,
+                hotelName: h?.name ?? "",
+                city: h?.city || line.city,
+                address: h?.address || line.address,
+              });
+            }}
+          >
+            <option value="">اختار الفندق…</option>
+            {hotels.map((h) => (
+              <option key={h.id} value={h.id}>
+                {h.name}
+                {h.city ? ` — ${h.city}` : ""}
+              </option>
+            ))}
+          </SelectField>
+        ) : (
+          <>
+            <SelectField
+              label="الشركة الوسيط"
+              value={line.supplierId}
+              hint={
+                sources.isLoading
+                  ? "جارٍ التحميل…"
+                  : companies.length
+                    ? "الحساب بيروح لحساب الشركة دي"
+                    : "مفيش شركات وسيط مسجلة لسه"
+              }
+              onChange={(e) => set({ supplierId: e.target.value })}
+            >
+              <option value="">اختار الشركة…</option>
+              {companies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </SelectField>
+            <TextField
+              label="اسم الفندق"
+              value={line.hotelName}
+              maxLength={150}
+              onChange={(e) => set({ hotelName: e.target.value })}
+            />
+          </>
+        )}
         <TextField
           label="المدينة"
           value={line.city}
           maxLength={80}
           onChange={(e) => set({ city: e.target.value })}
         />
+        <TextField
+          label="المكان / العنوان"
+          placeholder="مثلًا: طريق الجونة، جنب المارينا"
+          value={line.address}
+          maxLength={300}
+          onChange={(e) => set({ address: e.target.value })}
+        />
+        <Dates checkIn={line.checkIn} checkOut={line.checkOut} onChange={(d) => set(d)} />
         <SelectField
           label="الوجبات"
           value={line.meal}
@@ -697,28 +792,6 @@ function ExternalHotel({
           {(Object.keys(MEAL_PLANS) as (keyof typeof MEAL_PLANS)[]).map((m) => (
             <option key={m || "none"} value={m}>
               {mealLabel(m)}
-            </option>
-          ))}
-        </SelectField>
-        <Dates checkIn={line.checkIn} checkOut={line.checkOut} onChange={(d) => set(d)} />
-        <TextField
-          label="الغرف"
-          placeholder="مثلًا: 2 دبل + 1 تريبل"
-          value={line.roomsText}
-          maxLength={200}
-          onChange={(e) => set({ roomsText: e.target.value })}
-          className="sm:col-span-2"
-        />
-        <SelectField
-          label="بنحجز من"
-          value={line.supplierId}
-          onChange={(e) => set({ supplierId: e.target.value })}
-          className="sm:col-span-2"
-        >
-          <option value="">اختار الجهة…</option>
-          {(suppliers.data ?? []).map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
             </option>
           ))}
         </SelectField>
@@ -733,27 +806,137 @@ function ExternalHotel({
             </option>
           ))}
         </SelectField>
-        <div className="grid grid-cols-2 gap-3">
-          <TextField
-            label="التكلفة"
-            type="number"
-            dir="ltr"
-            min={0}
-            step="0.01"
-            value={line.cost}
-            onChange={(e) => set({ cost: e.target.value })}
-          />
-          <TextField
-            label="سعر البيع"
-            type="number"
-            dir="ltr"
-            min={0}
-            step="0.01"
-            value={line.sell}
-            onChange={(e) => set({ sell: e.target.value })}
-          />
+      </div>
+      {canRegister && (
+        <p className="text-xs text-muted-foreground">
+          مش لاقي {line.channel === "direct" ? "الفندق" : "الشركة"}؟{" "}
+          <a
+            href={`/add-supplier?type=${line.channel === "direct" ? "hotel" : "agent"}`}
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-primary underline-offset-2 hover:underline"
+          >
+            سجّل{line.channel === "direct" ? " الفندق" : " الشركة"} في تبويب جديد
+          </a>{" "}
+          وارجع اختاره.
+        </p>
+      )}
+
+      <Field label={`الغرف — السعر لليلة الواحدة${t.nights ? ` × ${t.nights} ليالي` : ""}`}>
+        <div className="space-y-2">
+          {line.rooms.map((r, i) => {
+            const lt = t.lines[i];
+            return (
+              <div
+                key={r.key}
+                className="grid items-end gap-2 rounded-xl border bg-muted/30 p-2.5 sm:grid-cols-[1.4fr_auto_1fr_1fr_auto_auto]"
+              >
+                <TextField
+                  label="نوع الغرفة"
+                  placeholder="دبل، تربل، سويت…"
+                  list={`ext-rooms-${line.key}`}
+                  maxLength={60}
+                  value={r.room}
+                  onChange={(e) => setRoom(r.key, { room: e.target.value })}
+                />
+                <Field label="العدد">
+                  <div className="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="outline"
+                      className="size-9"
+                      aria-label="أقل"
+                      onClick={() => setRoom(r.key, { qty: Math.max(1, r.qty - 1) })}
+                    >
+                      <Minus className="size-4" />
+                    </Button>
+                    <span className="w-7 text-center font-semibold tabular-nums">{r.qty}</span>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="outline"
+                      className="size-9"
+                      aria-label="أكتر"
+                      onClick={() => setRoom(r.key, { qty: Math.min(200, r.qty + 1) })}
+                    >
+                      <Plus className="size-4" />
+                    </Button>
+                  </div>
+                </Field>
+                <TextField
+                  label="تكلفة الليلة"
+                  type="number"
+                  dir="ltr"
+                  min={0}
+                  step="0.01"
+                  value={r.cost}
+                  onChange={(e) => setRoom(r.key, { cost: e.target.value })}
+                />
+                <TextField
+                  label="بيع الليلة"
+                  type="number"
+                  dir="ltr"
+                  min={0}
+                  step="0.01"
+                  value={r.sell}
+                  onChange={(e) => setRoom(r.key, { sell: e.target.value })}
+                />
+                <div className="pb-2 text-end text-xs leading-tight">
+                  <span className="block text-muted-foreground">إجمالي البيع</span>
+                  <span className="font-semibold tabular-nums">{lt ? money(lt.sell) : "—"}</span>
+                </div>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="mb-0.5 size-9 text-muted-foreground"
+                  aria-label="شيل الغرفة"
+                  disabled={line.rooms.length === 1}
+                  onClick={() => set({ rooms: line.rooms.filter((x) => x.key !== r.key) })}
+                >
+                  <X className="size-4" />
+                </Button>
+              </div>
+            );
+          })}
+          <datalist id={`ext-rooms-${line.key}`}>
+            {roomNames.map((n) => (
+              <option key={n} value={n} />
+            ))}
+          </datalist>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              set({
+                rooms: [...line.rooms, { key: nextKey(), room: "", qty: 1, cost: "", sell: "" }],
+              })
+            }
+          >
+            <Plus className="size-4" /> ضيف نوع غرفة
+          </Button>
+        </div>
+      </Field>
+
+      <div className="grid grid-cols-3 gap-2 rounded-xl border bg-card p-3 text-center text-sm">
+        <div>
+          <p className="text-xs text-muted-foreground">التكلفة</p>
+          <p className="font-semibold tabular-nums">{money(t.cost)}</p>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">البيع</p>
+          <p className="font-semibold tabular-nums">{money(t.sell)}</p>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">المكسب</p>
+          <p className={cn("font-semibold tabular-nums", t.profit < 0 ? "text-bad" : "text-good")}>
+            {money(t.profit)}
+          </p>
         </div>
       </div>
+
       <Field label="مين نازل في الفندق">
         <PaxChips pax={pax} value={line.pax} onChange={(v) => set({ pax: v })} />
       </Field>

@@ -79,6 +79,7 @@ export const accommodationSchema = z.object({
   email,
   contract_mode: z.enum(keys(CONTRACT_MODES)),
   supplier_party_id: z.string().uuid().nullable(),
+  intermediary_party_id: z.string().uuid().nullable().default(null),
   default_currency: currency,
   rules: text(2000),
   notes: text(2000),

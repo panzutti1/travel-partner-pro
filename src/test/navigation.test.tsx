@@ -47,8 +47,8 @@ async function renderShell(path: string, perms: string[]) {
   return router;
 }
 /** The desktop rail (the phone bar is the second nav with the same name). */
-const rail = () => within(screen.getAllByRole("navigation", { name: "أقسام الشركة" })[0]);
-const phoneBar = () => within(screen.getAllByRole("navigation", { name: "أقسام الشركة" })[1]);
+const rail = () => within(screen.getAllByRole("navigation", { name: "أقسام الشركة" })[0]!);
+const phoneBar = () => within(screen.getAllByRole("navigation", { name: "أقسام الشركة" })[1]!);
 /** The panel beside the rail: the chosen department's pages only. */
 const panel = (dept: string) => within(screen.getByRole("navigation", { name: dept }));
 const open = async (dept: string) => {
@@ -172,7 +172,7 @@ describe("menu: departments on a rail, their pages beside it", () => {
 
   it("the account menu holds the name and sign-out", async () => {
     await renderShell("/workspace", ["workspace.view"]);
-    fireEvent.click(screen.getAllByRole("button", { name: "حسابي" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: "حسابي" })[0]!);
     expect(await screen.findByText("تسجيل الخروج")).toBeTruthy();
     expect(screen.getByText("مؤشراتي")).toBeTruthy();
   });

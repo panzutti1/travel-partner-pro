@@ -32,7 +32,13 @@ export function usePayment(
   currency: string,
 ) {
   const hotels = [
-    ...new Set(lines.flatMap((l) => (l.type === "hotel" && l.hotelId ? [l.hotelId] : []))),
+    ...new Set(
+      lines.flatMap((l) =>
+        (l.type === "hotel" || (l.type === "external_hotel" && l.channel === "direct")) && l.hotelId
+          ? [l.hotelId]
+          : [],
+      ),
+    ),
   ];
   const parties = [...new Set(lines.map(lineSupplier).filter(Boolean))];
   const terms = useQuery(termsQuery(hotels, parties));

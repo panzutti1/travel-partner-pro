@@ -277,9 +277,12 @@ function StayRateDialog({
   const rooms = useHotelRooms(hotel, row?.rooms);
   const editing = Boolean(row) && !copy;
   const [supplier, setSupplier] = useState(
-    row?.supplier_party_id && row.supplier_party_id !== hotel.supplier_party_id
-      ? row.supplier_party_id
-      : HOTEL_ITSELF,
+    row
+      ? row.supplier_party_id && row.supplier_party_id !== hotel.supplier_party_id
+        ? row.supplier_party_id
+        : HOTEL_ITSELF
+      : // a new season starts from how the hotel is bought: its intermediary, else the hotel itself
+        (hotel.intermediary_party_id ?? HOTEL_ITSELF),
   );
   const [meal, setMeal] = useState(row?.meal_plan ?? "");
   const [currency, setCurrency] = useState(row?.currency ?? hotel.default_currency ?? "EGP");
@@ -421,9 +424,13 @@ function StayRateDialog({
           value={supplier}
           disabled={editing}
           onChange={(e) => setSupplier(e.target.value)}
-          hint="الافتراضي: الفندق نفسه. اختر وكالة فقط لو بنشتري عن طريق وسيط (DR)."
+          hint={
+            hotel.intermediary_party_id
+              ? "الفندق ده متسجل «عن طريق وسيط» — الافتراضي الشركة الوسيط."
+              : "الفندق ده متسجل «مباشر» — الافتراضي الفندق نفسه."
+          }
         >
-          <option value={HOTEL_ITSELF}>الفندق نفسه — {hotel.name}</option>
+          <option value={HOTEL_ITSELF}>مباشر: الفندق نفسه — {hotel.name}</option>
           {(suppliers.data ?? [])
             .filter((s) => s.id !== hotel.supplier_party_id)
             .map((s) => (

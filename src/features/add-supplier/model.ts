@@ -3,10 +3,15 @@
 import type { SupplierService } from "@/features/hotel-bookings/api";
 import { scheduleText, termsText, type TermsForm } from "@/features/payments/model";
 
-export type SupplierKind = "hotel" | "transport" | "flight" | "visa" | "umrah" | "hajj" | "other";
+export type SupplierKind =
+  "hotel" | "agent" | "transport" | "flight" | "visa" | "umrah" | "hajj" | "other";
 
 export const KIND_INFO: Record<SupplierKind, { label: string; hint: string }> = {
   hotel: { label: "فندق", hint: "فندق بنحجز فيه غرف — بعد الحفظ تضيف الغرف والأسعار" },
+  agent: {
+    label: "وسيط فنادق",
+    hint: "شركة ماسكة فنادق وبنحجز عن طريقها — الحساب على الشركة",
+  },
   transport: { label: "نقل", hint: "أتوبيسات، ليموزين، توصيل مطار" },
   flight: { label: "طيران", hint: "شركة طيران أو وكيل تذاكر" },
   visa: { label: "تأشيرات", hint: "مكتب بيطلع تأشيرات لدول معينة" },
@@ -16,6 +21,7 @@ export const KIND_INFO: Record<SupplierKind, { label: string; hint: string }> = 
 };
 export const KIND_ORDER: SupplierKind[] = [
   "hotel",
+  "agent",
   "transport",
   "flight",
   "visa",
@@ -29,6 +35,9 @@ export type Draft = {
   phone: string;
   email: string;
   // hotel
+  /** «مباشر» or «وسيط» (then via = the company) */
+  channel: "direct" | "intermediary";
+  via: string;
   destination_id: string;
   stars: string;
   contracted: boolean;
@@ -47,6 +56,8 @@ export const emptyDraft = (): Draft => ({
   name: "",
   phone: "",
   email: "",
+  channel: "direct",
+  via: "",
   destination_id: "",
   stars: "",
   contracted: false,
@@ -77,7 +88,8 @@ export function dataProblem(
   if (d.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim()))
     return "البريد الإلكتروني مش مظبوط";
   // a hotel's tax number, registration and papers are optional (owner's decision)
-  if (kind === "hotel") return null;
+  if (kind === "hotel")
+    return d.channel === "intermediary" && !d.via ? "اختار الشركة الوسيط" : null;
   if (d.phone.replace(/\D/g, "").length < 7) return "اكتب رقم تليفون الشركة";
   if (kind === "transport" && (!d.from.trim() || !d.to.trim())) return "اكتب خط السير: من وإلى";
   if (kind === "visa" && splitList(d.countries).length === 0)
@@ -86,7 +98,10 @@ export function dataProblem(
 }
 
 /** The one service a new service supplier starts with (more can be added from «موردو الخدمات»). */
-export function serviceFor(kind: Exclude<SupplierKind, "hotel">, d: Draft): SupplierService {
+export function serviceFor(
+  kind: Exclude<SupplierKind, "hotel" | "agent">,
+  d: Draft,
+): SupplierService {
   const route = kind === "transport" || kind === "flight";
   return {
     kind,

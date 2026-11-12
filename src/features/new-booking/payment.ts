@@ -33,13 +33,16 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 /** The supplier whose terms apply to a line (hotels are looked up by hotel id). */
 export function lineSupplier(l: Line): string {
   if (l.type === "hotel") return "";
-  if (l.type === "external_hotel") return l.supplierId;
+  if (l.type === "external_hotel") return l.channel === "intermediary" ? l.supplierId : "";
   return l.source === "offer" ? (l.offer?.supplier ?? "") : l.supplierId;
 }
 
 export function lineTerms(l: Line, t: TermsLookup | undefined): PaymentTerms | null {
   if (!t) return null;
   if (l.type === "hotel") return l.hotelId ? (t.hotels[l.hotelId] ?? null) : null;
+  // outside hotel bought direct: the hotel's own terms (it may have them as a registered hotel)
+  if (l.type === "external_hotel" && l.channel === "direct")
+    return l.hotelId ? (t.hotels[l.hotelId] ?? null) : null;
   const s = lineSupplier(l);
   return s ? (t.parties[s] ?? null) : null;
 }

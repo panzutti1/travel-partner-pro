@@ -7,6 +7,7 @@ import {
   Bus,
   Check,
   FileCheck2,
+  Handshake,
   Landmark,
   MoreHorizontal,
   Plane,
@@ -29,6 +30,7 @@ import {
   checkHotelFile,
   currenciesQuery,
   findHotelDuplicates,
+  hotelSuppliersQuery,
   saveAccommodation,
   uploadHotelDocument,
   type HotelDocKind,
@@ -36,6 +38,8 @@ import {
 import { accommodationSchema, firstIssue, numberOrNull } from "@/features/master-data/validation";
 import { DestinationOptions } from "@/features/operations/hotel-components";
 import { saveServiceSupplier } from "@/features/hotel-bookings/api";
+import { saveHotelAgent } from "@/features/new-booking/api";
+import { ChannelPick } from "@/features/hotels/ChannelPick";
 import { saveTerms, termsQuery } from "@/features/payments/api";
 import { CustomerTermsFields, ScheduleEditor } from "@/features/payments/TermsEditor";
 import { termsInput, termsProblem, toTermsForm, type TermsForm } from "@/features/payments/model";
@@ -70,6 +74,7 @@ export const Route = createFileRoute("/_authenticated/add-supplier")({
 
 const ICONS: Record<SupplierKind, LucideIcon> = {
   hotel: Building2,
+  agent: Handshake,
   transport: Bus,
   flight: Plane,
   visa: Stamp,
@@ -98,6 +103,12 @@ function AddSupplierPage() {
   const navigate = useNavigate();
   const lookup = useQuery({ ...termsQuery([], []), enabled: canTerms });
   const currencies = useQuery({ ...currenciesQuery, enabled: kind === "hotel" });
+  // intermediary companies («وسيط فنادق») a hotel can be bought through
+  const agents = useQuery({
+    ...hotelSuppliersQuery,
+    enabled: kind === "hotel" && allows("suppliers.view"),
+    select: (rows) => rows.filter((r) => r.supplier_types?.includes("agency")),
+  });
 
   if (kinds.length === 0) return <NoAccess what="إضافة الموردين" />;
 
@@ -153,6 +164,7 @@ function AddSupplierPage() {
           email: d.email,
           contract_mode: d.contracted ? "contracted" : "on_request",
           supplier_party_id: null,
+          intermediary_party_id: d.channel === "intermediary" ? d.via || null : null,
           default_currency: d.currency,
           rules: "",
           notes: d.notes,
@@ -177,6 +189,14 @@ function AddSupplierPage() {
         if (failed.length)
           toast.error(`الفندق اتسجل بس متعرفش أرفع: ${failed.join("، ")}. ارفعها من صفحة الفندق.`);
         target = { accommodation_id: id };
+      } else if (kind === "agent") {
+        const party = await saveHotelAgent({
+          name: d.name.trim(),
+          phone: d.phone.trim(),
+          email: d.email.trim(),
+          notes: d.notes.trim(),
+        });
+        target = { party_id: party };
       } else {
         const party = await saveServiceSupplier({
           party: null,
@@ -203,8 +223,10 @@ function AddSupplierPage() {
       void qc.invalidateQueries({ queryKey: accommodationKeys.all });
       void qc.invalidateQueries({ queryKey: ["hb", "service-suppliers"] });
       void qc.invalidateQueries({ queryKey: ["pay", "terms"] });
+      void qc.invalidateQueries({ queryKey: ["new-booking", "sources"] });
       if ("accommodation_id" in target)
         void navigate({ to: "/hotel", search: { id: target.accommodation_id } });
+      else if (kind === "agent") void navigate({ to: "/parties" });
       else void navigate({ to: "/service-suppliers" });
     } catch (e) {
       setError(e instanceof Error ? e.message : "تعذر الحفظ");
@@ -402,7 +424,35 @@ function AddSupplierPage() {
                 className="sm:col-span-2"
               />
             )}
-            {!hotel && (
+            {hotel && (
+              <div className="space-y-3 sm:col-span-2">
+                <ChannelPick
+                  label="بنتعاقد مع الفندق إزاي؟"
+                  value={d.channel}
+                  onChange={(channel) => set({ channel })}
+                />
+                {d.channel === "intermediary" && (
+                  <SelectField
+                    label="الشركة الوسيط"
+                    value={d.via}
+                    onChange={(e) => set({ via: e.target.value })}
+                    hint={
+                      agents.data?.length
+                        ? "أسعار التكلفة والحساب هيبقوا على الشركة دي"
+                        : "مفيش شركات وسيط مسجلة لسه — سجّلها الأول من «وسيط فنادق»"
+                    }
+                  >
+                    <option value="">اختار الشركة…</option>
+                    {(agents.data ?? []).map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </SelectField>
+                )}
+              </div>
+            )}
+            {!hotel && kind !== "agent" && (
               <label className="flex items-center gap-2 text-sm sm:col-span-2">
                 <input
                   type="checkbox"

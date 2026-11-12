@@ -15,7 +15,7 @@ import { emptyPay } from "@/features/new-booking/payment";
 import { keysAbove, nextKey, type Line } from "@/features/new-booking/model";
 
 const draft = (p: Partial<BookingDraft> = {}): BookingDraft => ({
-  v: 1,
+  v: 2,
   savedAt: Date.now(),
   phone: "",
   customer: null,
@@ -54,7 +54,7 @@ describe("new booking draft", () => {
   it("drops broken, old or foreign drafts", () => {
     const now = Date.now();
     expect(parseDraft("{nope")).toBeNull();
-    expect(parseDraft(JSON.stringify({ ...draft(), v: 2 }))).toBeNull();
+    expect(parseDraft(JSON.stringify({ ...draft(), v: 1 }))).toBeNull();
     expect(parseDraft(JSON.stringify(draft({ savedAt: now - DRAFT_TTL - 1 })), now)).toBeNull();
     localStorage.setItem(draftKey("u1"), JSON.stringify(draft({ savedAt: now - DRAFT_TTL - 1 })));
     expect(loadDraft("u1")).toBeNull();

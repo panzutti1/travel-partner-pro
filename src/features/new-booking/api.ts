@@ -205,3 +205,36 @@ export async function createUnified(payload: Json): Promise<UnifiedResult> {
   if (r.error) fail(r.error, "تعذر إنشاء الحجز.");
   return r.data as unknown as UnifiedResult;
 }
+
+/** Registered hotels («مباشر») and intermediary companies («وسيط») for an outside hotel line. */
+export type BookingSources = {
+  hotels: { id: string; name: string; city: string; address: string; contracted: boolean }[];
+  companies: { id: string; name: string; phone: string }[];
+};
+export const bookingSourcesQuery = queryOptions({
+  queryKey: ["new-booking", "sources"],
+  queryFn: async (): Promise<BookingSources> => {
+    const r = await supabase.rpc("hotel_booking_sources");
+    if (r.error) fail(r.error, "تعذر تحميل الفنادق والشركات.");
+    const d = (r.data ?? {}) as unknown as Partial<BookingSources>;
+    return { hotels: d.hotels ?? [], companies: d.companies ?? [] };
+  },
+  staleTime: 60_000,
+});
+
+/** «وسيط فنادق»: a company we buy hotel rooms through (contracting only). */
+export async function saveHotelAgent(args: {
+  name: string;
+  phone: string;
+  email?: string;
+  notes?: string;
+}) {
+  const r = await supabase.rpc("hotel_agent_save", {
+    _name: args.name,
+    _phone: args.phone,
+    _email: args.email ?? "",
+    _notes: args.notes ?? "",
+  });
+  if (r.error) fail(r.error, "تعذر حفظ الشركة.");
+  return r.data as unknown as string;
+}

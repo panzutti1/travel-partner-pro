@@ -51,19 +51,29 @@ export type HotelLine = {
   quoted: { total: number | null; min: number | null; ready: boolean };
 };
 
+/** One room type in an outside hotel: how many, and the price of one room for one night. */
+export type ExtRoom = { key: number; room: string; qty: number; cost: string; sell: string };
+
+/**
+ * A hotel we are not contracted with («خارجي»). «مباشر» = bought from the hotel itself (a registered
+ * hotel → its own supplier account); «وسيط» = bought through a company. The accounts follow that choice.
+ */
 export type ExternalHotelLine = {
   key: number;
   type: "external_hotel";
+  channel: "direct" | "intermediary";
+  /** registered hotel (direct) */
+  hotelId: string;
   hotelName: string;
   city: string;
+  address: string;
   checkIn: string;
   checkOut: string;
   meal: string;
-  roomsText: string;
+  rooms: ExtRoom[];
+  /** the intermediary company */
   supplierId: string;
   currency: string;
-  cost: string;
-  sell: string;
   pax: number[] | null;
 };
 
@@ -193,6 +203,49 @@ const num = (s: string) => {
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
 };
 
+/** Nights between two ISO dates (0 when the dates are missing or backwards). */
+export function extNights(checkIn: string, checkOut: string) {
+  if (!checkIn || !checkOut) return 0;
+  const d = (Date.parse(checkOut + "T00:00:00Z") - Date.parse(checkIn + "T00:00:00Z")) / 86_400_000;
+  return Number.isFinite(d) && d > 0 ? Math.round(d) : 0;
+}
+
+/**
+ * Outside hotel totals: each room type × count × nights, cost and sell. Same sums as
+ * ops_private.ext_hotel_rooms, which the server uses (the page only shows them).
+ */
+export function extTotals(l: Pick<ExternalHotelLine, "rooms" | "checkIn" | "checkOut">) {
+  const n = extNights(l.checkIn, l.checkOut);
+  let cost = 0;
+  let sell = 0;
+  let complete = l.rooms.length > 0;
+  const lines = l.rooms.map((r) => {
+    const c = num(r.cost);
+    const v = num(r.sell);
+    if (!r.room.trim() || !(r.qty > 0) || c === null || v === null || v <= 0) complete = false;
+    const lc = Math.round((c ?? 0) * r.qty * n * 100) / 100;
+    const ls = Math.round((v ?? 0) * r.qty * n * 100) / 100;
+    cost += lc;
+    sell += ls;
+    return { key: r.key, cost: lc, sell: ls };
+  });
+  return {
+    nights: n,
+    cost: Math.round(cost * 100) / 100,
+    sell: Math.round(sell * 100) / 100,
+    profit: Math.round((sell - cost) * 100) / 100,
+    lines,
+    complete: complete && n > 0,
+  };
+}
+
+/** «2 دبل + 1 تربل» */
+export const extRoomsText = (rooms: readonly ExtRoom[]) =>
+  rooms
+    .filter((r) => r.room.trim() && r.qty > 0)
+    .map((r) => `${r.qty} ${r.room.trim()}`)
+    .join(" + ");
+
 /** Outside transport: totals from the seat prices (agreed seat price, or the company's price). */
 export function transportTotals(l: ServiceLine) {
   const d = l.details;
@@ -287,7 +340,10 @@ export function lineTotal(
     const typed = num(l.sold);
     return { amount: typed ?? l.quoted.total, currency: l.currency };
   }
-  if (l.type === "external_hotel") return { amount: num(l.sell), currency: l.currency };
+  if (l.type === "external_hotel") {
+    const t = extTotals(l);
+    return { amount: t.complete ? t.sell : null, currency: l.currency };
+  }
   const persons = (l.pax ?? pax.map((p) => p.key)).length;
   const typed = num(l.sell);
   if (typed !== null) return { amount: typed, currency: l.offer?.currency ?? l.currency };
@@ -355,13 +411,20 @@ export function firstProblem(
         return "سعر الفندق أقل من الحد الأدنى للبيع";
       if (!pax.some((p) => p.type === "adult" && l.assign[p.key])) return "سكّن مسافر بالغ في غرفة";
     } else if (l.type === "external_hotel") {
+      if (l.channel === "direct" && !l.hotelId) return "اختار الفندق اللي هنحجز منه مباشر";
+      if (l.channel === "intermediary" && !l.supplierId) return "اختار الشركة الوسيط";
       if (l.hotelName.trim().length < 2) return "اكتب اسم الفندق الخارجي";
       if (!(l.checkOut > l.checkIn)) return "تاريخ المغادرة لازم يكون بعد الوصول";
-      if (!l.supplierId) return "اختار الجهة اللي هتحجز منها الفندق الخارجي";
-      if (num(l.cost) === null) return "اكتب تكلفة الفندق الخارجي";
-      const s = num(l.sell);
-      if (s === null || s <= 0) return "اكتب سعر بيع الفندق الخارجي";
-      if (s < (num(l.cost) ?? 0)) return "سعر البيع أقل من التكلفة";
+      if (l.rooms.length === 0) return "ضيف نوع غرفة في الفندق الخارجي";
+      for (const r of l.rooms) {
+        const w = r.room.trim() || "الغرفة";
+        if (!r.room.trim()) return "اختار نوع الغرفة في الفندق الخارجي";
+        if (!(r.qty > 0)) return `اكتب عدد غرف «${w}»`;
+        if (num(r.cost) === null) return `اكتب تكلفة الليلة لغرفة «${w}»`;
+        const v = num(r.sell);
+        if (v === null || v <= 0) return `اكتب سعر بيع الليلة لغرفة «${w}»`;
+        if (v < (num(r.cost) ?? 0)) return `سعر بيع «${w}» أقل من التكلفة`;
+      }
     } else {
       if (!l.date) return `حدد تاريخ ${t}`;
       if (l.pax && l.pax.length === 0) return `اختار المسافرين في ${t}`;
@@ -474,18 +537,29 @@ export function buildPayload(args: {
       };
     }
     if (l.type === "external_hotel") {
+      const t = extTotals(l);
       return {
         type: "external_hotel",
-        supplier_id: l.supplierId,
+        channel: l.channel,
+        hotel_id: l.channel === "direct" ? l.hotelId : "",
+        supplier_id: l.channel === "intermediary" ? l.supplierId : "",
         hotel_name: l.hotelName.trim(),
         city: l.city.trim(),
+        address: l.address.trim(),
         check_in: l.checkIn,
         check_out: l.checkOut,
         meal_plan: l.meal,
-        rooms_text: l.roomsText.trim(),
+        rooms_text: extRoomsText(l.rooms),
+        room_lines: l.rooms.map((r) => ({
+          room: r.room.trim(),
+          qty: r.qty,
+          cost_night: num(r.cost),
+          sell_night: num(r.sell),
+        })),
         currency: l.currency,
-        cost: num(l.cost),
-        sell: num(l.sell),
+        // the server works these out again from room_lines
+        cost: t.cost,
+        sell: t.sell,
         passengers: idx(l.pax),
       };
     }

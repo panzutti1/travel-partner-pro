@@ -3,6 +3,9 @@ import {
   autoAssign,
   buildPayload,
   childAges,
+  extNights,
+  extRoomsText,
+  extTotals,
   firstProblem,
   keepAssign,
   lineTotal,
@@ -11,6 +14,7 @@ import {
   transportTotals,
   routeStops,
   syncExternal,
+  type ExternalHotelLine,
   type HotelLine,
   type Pax,
   type RoomPick,
@@ -519,5 +523,95 @@ describe("another company's umrah program (خارجي)", () => {
       seatNames: [""],
     });
     expect(firstProblem(customer, pax, [noName])).toMatch(/اسم كل فرد/);
+  });
+});
+
+// ---------------------------------------------------------------- outside hotel: direct / intermediary
+
+const ext = (p: Partial<ExternalHotelLine> = {}): ExternalHotelLine => ({
+  key: 9,
+  type: "external_hotel",
+  channel: "direct",
+  hotelId: "h-sea",
+  hotelName: "Sea Breeze",
+  city: "الغردقة",
+  address: "طريق الجونة",
+  checkIn: "2026-12-10",
+  checkOut: "2026-12-13",
+  meal: "AI",
+  rooms: [
+    { key: 1, room: "دبل", qty: 2, cost: "700", sell: "1000" },
+    { key: 2, room: "تربل", qty: 1, cost: "900", sell: "1300" },
+  ],
+  supplierId: "",
+  currency: "EGP",
+  pax: null,
+  ...p,
+});
+
+describe("outside hotel — rooms priced per night", () => {
+  it("counts nights from the dates", () => {
+    expect(extNights("2026-12-10", "2026-12-13")).toBe(3);
+    expect(extNights("2026-12-13", "2026-12-10")).toBe(0);
+    expect(extNights("", "2026-12-10")).toBe(0);
+  });
+  it("totals = rooms × count × nights (same as the server)", () => {
+    const t = extTotals(ext());
+    expect(t).toMatchObject({ nights: 3, cost: 6900, sell: 9900, profit: 3000, complete: true });
+    expect(t.lines.map((l) => l.sell)).toEqual([6000, 3900]);
+    expect(lineTotal(ext(), [])).toEqual({ amount: 9900, currency: "EGP" });
+    expect(extRoomsText(ext().rooms)).toBe("2 دبل + 1 تربل");
+  });
+  it("an unfinished room keeps the total unknown", () => {
+    const l = ext({ rooms: [{ key: 1, room: "دبل", qty: 1, cost: "700", sell: "" }] });
+    expect(extTotals(l).complete).toBe(false);
+    expect(lineTotal(l, []).amount).toBeNull();
+  });
+  it("asks for the hotel (direct) or the company (intermediary), then each room's prices", () => {
+    const c = { mode: "existing" as const, id: "c1", name: "شركة", phone: "01001112233" };
+    const pax = [newPax({ name: "أحمد", phone: "" })];
+    const p = (l: ExternalHotelLine) => firstProblem(c, pax, [l]);
+    expect(p(ext({ hotelId: "" }))).toMatch("مباشر");
+    expect(p(ext({ channel: "intermediary", hotelId: "" }))).toMatch("الشركة الوسيط");
+    expect(p(ext({ rooms: [{ key: 1, room: "دبل", qty: 1, cost: "", sell: "1000" }] }))).toMatch(
+      "تكلفة الليلة",
+    );
+    expect(p(ext({ rooms: [{ key: 1, room: "دبل", qty: 1, cost: "900", sell: "800" }] }))).toMatch(
+      "أقل من التكلفة",
+    );
+    expect(p(ext())).toBeNull();
+  });
+  it("sends the channel, the hotel or the company, and the room lines", () => {
+    const base = {
+      key: "k",
+      currency: "EGP",
+      notes: "",
+      customer: { mode: "existing" as const, id: "c1", name: "شركة", phone: "01001112233" },
+      pax: [newPax({ name: "أحمد", phone: "" })],
+    };
+    const direct = (
+      buildPayload({ ...base, lines: [ext()] }) as { lines: Record<string, unknown>[] }
+    ).lines[0]!;
+    expect(direct).toMatchObject({
+      type: "external_hotel",
+      channel: "direct",
+      hotel_id: "h-sea",
+      supplier_id: "",
+      address: "طريق الجونة",
+      rooms_text: "2 دبل + 1 تربل",
+      cost: 6900,
+      sell: 9900,
+    });
+    expect(direct["room_lines"]).toEqual([
+      { room: "دبل", qty: 2, cost_night: 700, sell_night: 1000 },
+      { room: "تربل", qty: 1, cost_night: 900, sell_night: 1300 },
+    ]);
+    const via = (
+      buildPayload({
+        ...base,
+        lines: [ext({ channel: "intermediary", hotelId: "h-sea", supplierId: "dmc" })],
+      }) as { lines: Record<string, unknown>[] }
+    ).lines[0]!;
+    expect(via).toMatchObject({ channel: "intermediary", hotel_id: "", supplier_id: "dmc" });
   });
 });

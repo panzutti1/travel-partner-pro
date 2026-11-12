@@ -6579,6 +6579,8 @@ export type Database = {
       }
       reservation_stay_costs: {
         Row: {
+          addons: Json
+          addons_cost: number
           cancel_fee_cost: number
           child_cost_total: number
           child_cost_unit: number
@@ -6598,6 +6600,8 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          addons?: Json
+          addons_cost?: number
           cancel_fee_cost?: number
           child_cost_total?: number
           child_cost_unit?: number
@@ -6617,6 +6621,8 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          addons?: Json
+          addons_cost?: number
           cancel_fee_cost?: number
           child_cost_total?: number
           child_cost_unit?: number
@@ -6758,6 +6764,8 @@ export type Database = {
       reservation_stays: {
         Row: {
           accommodation_id: string
+          addons: Json
+          addons_sell: number
           adjustment_reason: string
           cancel_fee: number
           cancel_reason: string
@@ -6793,6 +6801,8 @@ export type Database = {
         }
         Insert: {
           accommodation_id: string
+          addons?: Json
+          addons_sell?: number
           adjustment_reason?: string
           cancel_fee?: number
           cancel_reason?: string
@@ -6828,6 +6838,8 @@ export type Database = {
         }
         Update: {
           accommodation_id?: string
+          addons?: Json
+          addons_sell?: number
           adjustment_reason?: string
           cancel_fee?: number
           cancel_reason?: string

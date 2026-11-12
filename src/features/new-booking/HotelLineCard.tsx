@@ -1,8 +1,22 @@
 // Hotel in «حجز جديد»: a contracted hotel (catalog prices, rooms, passengers in rooms, children by age)
 // or an external hotel (typed cost and sell, booked through a supplier).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Images, MapPin, Minus, Plus, Search, Wand2, X } from "lucide-react";
+import {
+  Building2,
+  Check,
+  Copy,
+  Handshake,
+  Images,
+  MapPin,
+  Minus,
+  Phone,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Wand2,
+  X,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +39,15 @@ import {
 import { HotelCover, Stars } from "@/features/hotel-bookings/HotelCatalog";
 import { HotelDetailsDialog } from "@/features/hotels/HotelDetails";
 import { ChannelPick } from "@/features/hotels/ChannelPick";
+import {
+  NO_FILTERS,
+  activeFilters,
+  channelsById,
+  cityCounts,
+  filterHotels,
+  type HotelChannel,
+  type HotelFilters,
+} from "./hotel-search";
 import {
   autoAssign,
   childAges,
@@ -169,92 +192,313 @@ function Dates({
 }
 
 // ------------------------------------------------------------------ contracted hotel
+/** «مباشر» / «عن طريق وسيط: <company>» with the company's contact and phone. */
+export function ChannelBadge({
+  ch,
+  full = false,
+}: {
+  ch: HotelChannel | undefined;
+  full?: boolean;
+}) {
+  const [copied, setCopied] = useState(false);
+  if (!ch) return null;
+  if (ch.channel === "direct")
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+        <Building2 className="size-3" /> مباشر مع الفندق
+      </span>
+    );
+  const a = ch.agent;
+  if (!full)
+    return (
+      <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-amber-500/14 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-200">
+        <Handshake className="size-3 shrink-0" />
+        <span className="truncate">وسيط{a ? `: ${a.name}` : ""}</span>
+      </span>
+    );
+  const copy = async () => {
+    if (!a?.phone) return;
+    try {
+      await navigator.clipboard.writeText(a.phone);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* clipboard blocked: the number is still on screen */
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-amber-500/30 bg-amber-500/8 px-3 py-2 text-sm">
+      <span className="inline-flex items-center gap-1.5 font-medium text-amber-800 dark:text-amber-200">
+        <Handshake className="size-4" /> عن طريق وسيط
+      </span>
+      <span className="font-semibold">{a?.name ?? "شركة مش محددة"}</span>
+      {a?.contact && <span className="text-muted-foreground">المسؤول: {a.contact}</span>}
+      {a?.phone ? (
+        <span className="inline-flex items-center gap-1">
+          <a
+            href={`tel:${a.phone}`}
+            dir="ltr"
+            className="inline-flex items-center gap-1 tabular-nums text-primary hover:underline"
+          >
+            <Phone className="size-3.5" /> {a.phone}
+          </a>
+          <button
+            type="button"
+            onClick={copy}
+            aria-label="انسخ الرقم"
+            className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+          </button>
+        </span>
+      ) : (
+        <span className="text-xs text-muted-foreground">مفيش رقم متسجل للشركة</span>
+      )}
+    </div>
+  );
+}
+
+function Chip({
+  on,
+  onClick,
+  children,
+}: {
+  on: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cn(
+        "shrink-0 rounded-full border px-3 py-1 text-xs transition-colors",
+        on ? "border-primary bg-primary text-primary-foreground" : "bg-card/60 hover:bg-muted",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+const PAGE = 12;
+
 function HotelSearch({ onPick }: { onPick: (h: CatalogHotel) => void }) {
   const catalog = useQuery(catalogQuery);
-  const [q, setQ] = useState("");
+  const sources = useQuery(bookingSourcesQuery);
+  const channels = useMemo(() => channelsById(sources.data), [sources.data]);
+  const [f, setF] = useState<HotelFilters>(NO_FILTERS);
+  const [more, setMore] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
   const [info, setInfo] = useState<CatalogHotel | null>(null);
-  const list = useMemo(() => {
-    const k = q.trim().toLowerCase();
-    return (catalog.data ?? [])
-      .filter(
-        (h) =>
-          !k ||
-          h.name.toLowerCase().includes(k) ||
-          (h.destination ?? "").toLowerCase().includes(k) ||
-          (h.governorate ?? "").toLowerCase().includes(k),
-      )
-      .sort((a, b) => (a.from_price ?? 1e12) - (b.from_price ?? 1e12))
-      .slice(0, 8);
-  }, [catalog.data, q]);
+  const set = (p: Partial<HotelFilters>) => {
+    setF((o) => ({ ...o, ...p }));
+    setMore(false);
+  };
+  const all = useMemo(
+    () =>
+      (catalog.data ?? []).map((h) => ({
+        ...h,
+        meals: [...new Set(offersOf(h).map((o) => o.meal_plan))],
+      })),
+    [catalog.data],
+  );
+  const cities = useMemo(() => cityCounts(all), [all]);
+  const meals = useMemo(() => [...new Set(all.flatMap((h) => h.meals))].sort(), [all]);
+  const found = useMemo(() => filterHotels(all, f, channels), [all, f, channels]);
+  const list = more ? found : found.slice(0, PAGE);
+  const nFilters = activeFilters(f);
   return (
-    <div>
-      <label className="relative block">
-        <span className="sr-only">ابحث عن فندق</span>
-        <Search className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          autoFocus
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="اسم الفندق أو المدينة (الغردقة، شرم…)"
-          className="h-10 pe-9"
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && list[0]) {
-              e.preventDefault();
-              onPick(list[0]);
-            }
-          }}
-        />
-      </label>
+    <div className="space-y-3">
+      <div className="flex gap-2">
+        <label className="relative block flex-1">
+          <span className="sr-only">ابحث عن فندق</span>
+          <Search className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            autoFocus
+            value={f.q}
+            onChange={(e) => set({ q: e.target.value })}
+            placeholder="اسم الفندق أو المدينة أو الشركة الوسيط"
+            className="h-10 pe-9"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && found[0]) {
+                e.preventDefault();
+                onPick(found[0]);
+              }
+            }}
+          />
+        </label>
+        <Button
+          type="button"
+          variant={showFilters || nFilters ? "secondary" : "outline"}
+          className="h-10 shrink-0"
+          aria-expanded={showFilters}
+          onClick={() => setShowFilters((v) => !v)}
+        >
+          <SlidersHorizontal className="size-4" /> فلاتر{nFilters ? ` (${nFilters})` : ""}
+        </Button>
+      </div>
+
+      {cities.length > 1 && (
+        <div
+          className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1"
+          role="group"
+          aria-label="المدينة"
+        >
+          <Chip on={!f.city} onClick={() => set({ city: "" })}>
+            كل المدن
+          </Chip>
+          {cities.map(([c, n]) => (
+            <Chip key={c} on={f.city === c} onClick={() => set({ city: f.city === c ? "" : c })}>
+              {c} <span className="opacity-70">{n}</span>
+            </Chip>
+          ))}
+        </div>
+      )}
+
+      {showFilters && (
+        <div className="grid gap-3 rounded-xl border bg-muted/30 p-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-muted-foreground">بنحجز إزاي</p>
+            <div className="flex flex-wrap gap-1.5">
+              <Chip on={!f.channel} onClick={() => set({ channel: "" })}>
+                الكل
+              </Chip>
+              <Chip on={f.channel === "direct"} onClick={() => set({ channel: "direct" })}>
+                مباشر مع الفندق
+              </Chip>
+              <Chip
+                on={f.channel === "intermediary"}
+                onClick={() => set({ channel: "intermediary" })}
+              >
+                عن طريق وسيط
+              </Chip>
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-muted-foreground">النجوم</p>
+            <div className="flex flex-wrap gap-1.5">
+              <Chip on={!f.stars} onClick={() => set({ stars: 0 })}>
+                الكل
+              </Chip>
+              {[5, 4, 3].map((n) => (
+                <Chip key={n} on={f.stars === n} onClick={() => set({ stars: n })}>
+                  {n} نجوم
+                </Chip>
+              ))}
+            </div>
+          </div>
+          {meals.length > 1 && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground">الوجبات</p>
+              <div className="flex flex-wrap gap-1.5">
+                <Chip on={!f.meal} onClick={() => set({ meal: "" })}>
+                  الكل
+                </Chip>
+                {meals.map((m) => (
+                  <Chip key={m || "none"} on={f.meal === m} onClick={() => set({ meal: m })}>
+                    {mealLabel(m)}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-muted-foreground">الترتيب</p>
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  ["cheap", "الأرخص"],
+                  ["dear", "الأغلى"],
+                  ["stars", "النجوم"],
+                  ["name", "الاسم"],
+                ] as const
+              ).map(([k, l]) => (
+                <Chip key={k} on={f.sort === k} onClick={() => set({ sort: k })}>
+                  {l}
+                </Chip>
+              ))}
+            </div>
+          </div>
+          {nFilters > 0 && (
+            <button
+              type="button"
+              onClick={() => set({ ...NO_FILTERS, q: f.q, sort: f.sort })}
+              className="justify-self-start text-xs text-primary hover:underline"
+            >
+              امسح الفلاتر
+            </button>
+          )}
+        </div>
+      )}
+
       {!catalog.data ? (
         <Loading label="جارٍ تحميل الفنادق" />
       ) : (
-        <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 [&>li]:min-w-0">
-          {list.map((h) => (
-            <li key={h.id} className="relative">
-              <button
-                type="button"
-                onClick={() => onPick(h)}
-                className="group flex w-full flex-col overflow-hidden rounded-xl border bg-card/60 text-start transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
-              >
-                <HotelCover path={h.cover_path} name={h.name} className="h-32 w-full" />
-                <span className="flex flex-1 flex-col gap-1 p-3 pb-9">
-                  <span className="flex items-start justify-between gap-2">
-                    <span className="truncate text-sm font-semibold">{h.name}</span>
-                    <Stars n={h.stars} className="shrink-0 [&_svg]:size-3" />
+        <>
+          <p className="text-xs text-muted-foreground" aria-live="polite">
+            {found.length} فندق{f.city ? ` في ${f.city}` : ""}
+          </p>
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 [&>li]:min-w-0">
+            {list.map((h) => (
+              <li key={h.id} className="relative">
+                <button
+                  type="button"
+                  onClick={() => onPick(h)}
+                  className="group flex w-full flex-col overflow-hidden rounded-xl border bg-card/60 text-start transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
+                >
+                  <HotelCover path={h.cover_path} name={h.name} className="h-32 w-full" />
+                  <span className="flex flex-1 flex-col gap-1 p-3 pb-9">
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="truncate text-sm font-semibold">{h.name}</span>
+                      <Stars n={h.stars} className="shrink-0 [&_svg]:size-3" />
+                    </span>
+                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <MapPin className="size-3" />
+                      <span className="truncate">{h.destination ?? h.governorate ?? ""}</span>
+                    </span>
+                    <span className="mt-0.5 min-w-0">
+                      <ChannelBadge ch={channels.get(h.id)} />
+                    </span>
+                    <span className="mt-1 text-xs">
+                      {h.from_price !== null ? (
+                        <>
+                          <span className="text-muted-foreground">من </span>
+                          <span className="text-sm font-semibold tabular-nums text-primary">
+                            {formatMoney(h.from_price, h.from_currency ?? "EGP")}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground">بدون سعر</span>
+                      )}
+                    </span>
                   </span>
-                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <MapPin className="size-3" />
-                    <span className="truncate">{h.destination ?? h.governorate ?? ""}</span>
-                  </span>
-                  <span className="mt-1 text-xs">
-                    {h.from_price !== null ? (
-                      <>
-                        <span className="text-muted-foreground">من </span>
-                        <span className="text-sm font-semibold tabular-nums text-primary">
-                          {formatMoney(h.from_price, h.from_currency ?? "EGP")}
-                        </span>
-                      </>
-                    ) : (
-                      <span className="text-muted-foreground">بدون سعر</span>
-                    )}
-                  </span>
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setInfo(h)}
-                className="absolute bottom-2.5 start-3 inline-flex items-center gap-1 text-xs text-primary hover:underline"
-              >
-                <Images className="size-3.5" /> صور وتفاصيل
-              </button>
-            </li>
-          ))}
-          {list.length === 0 && (
-            <li className="col-span-full py-4 text-center text-sm text-muted-foreground">
-              مفيش فندق متعاقد بالاسم ده — جرّب «خارجي» فوق.
-            </li>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInfo(h)}
+                  className="absolute bottom-2.5 start-3 inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                >
+                  <Images className="size-3.5" /> صور وتفاصيل
+                </button>
+              </li>
+            ))}
+            {found.length === 0 && (
+              <li className="col-span-full py-4 text-center text-sm text-muted-foreground">
+                مفيش فندق متعاقد بالبحث ده{nFilters ? " — جرّب تمسح الفلاتر" : ""}، أو اختار «خارجي»
+                فوق.
+              </li>
+            )}
+          </ul>
+          {found.length > PAGE && (
+            <div className="text-center">
+              <Button type="button" variant="ghost" size="sm" onClick={() => setMore((v) => !v)}>
+                {more ? "أقل" : `اعرض الكل (${found.length})`}
+              </Button>
+            </div>
           )}
-        </ul>
+        </>
       )}
       {info && (
         <HotelDetailsDialog
@@ -289,6 +533,8 @@ function ContractedHotel({
   onChange: (l: HotelLine) => void;
 }) {
   const catalog = useQuery(catalogQuery);
+  const sources = useQuery(bookingSourcesQuery);
+  const channels = useMemo(() => channelsById(sources.data), [sources.data]);
   const roomTypes = useQuery(roomTypesQuery);
   const hotel = catalog.data?.find((h) => h.id === line.hotelId) ?? null;
   const [info, setInfo] = useState(false);
@@ -461,6 +707,7 @@ function ContractedHotel({
         </Button>
       </div>
       {info && <HotelDetailsDialog hotelId={hotel.id} onClose={() => setInfo(false)} />}
+      <ChannelBadge ch={channels.get(hotel.id)} full />
 
       <div className="grid gap-3 sm:grid-cols-[1fr_6rem_1fr_1fr_1fr]">
         <Dates checkIn={line.checkIn} checkOut={line.checkOut} onChange={(d) => set(d)} />

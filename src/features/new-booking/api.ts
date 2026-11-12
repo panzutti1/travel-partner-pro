@@ -208,7 +208,16 @@ export async function createUnified(payload: Json): Promise<UnifiedResult> {
 
 /** Registered hotels («مباشر») and intermediary companies («وسيط») for an outside hotel line. */
 export type BookingSources = {
-  hotels: { id: string; name: string; city: string; address: string; contracted: boolean }[];
+  hotels: {
+    id: string;
+    name: string;
+    city: string;
+    address: string;
+    contracted: boolean;
+    /** how we buy it; an intermediary comes with the company's name, contact and phone */
+    channel?: "direct" | "intermediary";
+    agent?: { id: string; name: string; contact: string; phone: string } | null;
+  }[];
   companies: { id: string; name: string; phone: string }[];
 };
 export const bookingSourcesQuery = queryOptions({

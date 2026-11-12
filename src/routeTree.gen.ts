@@ -43,6 +43,7 @@ import { Route as AuthenticatedCashAccountsRouteImport } from './routes/_authent
 import { Route as AuthenticatedCashBalancesRouteImport } from './routes/_authenticated/cash-balances'
 import { Route as AuthenticatedCashForecastRouteImport } from './routes/_authenticated/cash-forecast'
 import { Route as AuthenticatedChartOfAccountsRouteImport } from './routes/_authenticated/chart-of-accounts'
+import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
 import { Route as AuthenticatedCollectionsRouteImport } from './routes/_authenticated/collections'
 import { Route as AuthenticatedCompanyRouteImport } from './routes/_authenticated/company'
 import { Route as AuthenticatedCompanyExpensesRouteImport } from './routes/_authenticated/company-expenses'
@@ -53,17 +54,16 @@ import { Route as AuthenticatedFixedAssetsRouteImport } from './routes/_authenti
 import { Route as AuthenticatedHotelRouteImport } from './routes/_authenticated/hotel'
 import { Route as AuthenticatedHotelBookingsRouteImport } from './routes/_authenticated/hotel-bookings'
 import { Route as AuthenticatedHotelSearchRouteImport } from './routes/_authenticated/hotel-search'
+import { Route as AuthenticatedHrRouteImport } from './routes/_authenticated/hr'
+import { Route as AuthenticatedInHouseRouteImport } from './routes/_authenticated/in-house'
+import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated/inbox'
 import { Route as AuthenticatedIncomeStatementRouteImport } from './routes/_authenticated/income-statement'
 import { Route as AuthenticatedJournalRouteImport } from './routes/_authenticated/journal'
 import { Route as AuthenticatedKpisRouteImport } from './routes/_authenticated/kpis'
-import { Route as AuthenticatedInHouseRouteImport } from './routes/_authenticated/in-house'
-import { Route as AuthenticatedNoShowRouteImport } from './routes/_authenticated/no-show'
-import { Route as AuthenticatedHrRouteImport } from './routes/_authenticated/hr'
-import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated/inbox'
-import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
 import { Route as AuthenticatedManifestRouteImport } from './routes/_authenticated/manifest'
 import { Route as AuthenticatedMyCommissionsRouteImport } from './routes/_authenticated/my-commissions'
 import { Route as AuthenticatedNewBookingRouteImport } from './routes/_authenticated/new-booking'
+import { Route as AuthenticatedNoShowRouteImport } from './routes/_authenticated/no-show'
 import { Route as AuthenticatedOtherIncomeRouteImport } from './routes/_authenticated/other-income'
 import { Route as AuthenticatedPartiesRouteImport } from './routes/_authenticated/parties'
 import { Route as AuthenticatedPayablesRouteImport } from './routes/_authenticated/payables'
@@ -278,6 +278,11 @@ const AuthenticatedChartOfAccountsRoute =
     path: '/chart-of-accounts',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedChatRoute = AuthenticatedChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedCollectionsRoute =
   AuthenticatedCollectionsRouteImport.update({
     id: '/collections',
@@ -336,6 +341,21 @@ const AuthenticatedHotelSearchRoute =
     path: '/hotel-search',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedHrRoute = AuthenticatedHrRouteImport.update({
+  id: '/hr',
+  path: '/hr',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedInHouseRoute = AuthenticatedInHouseRouteImport.update({
+  id: '/in-house',
+  path: '/in-house',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedInboxRoute = AuthenticatedInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedIncomeStatementRoute =
   AuthenticatedIncomeStatementRouteImport.update({
     id: '/income-statement',
@@ -352,31 +372,6 @@ const AuthenticatedKpisRoute = AuthenticatedKpisRouteImport.update({
   path: '/kpis',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedInHouseRoute = AuthenticatedInHouseRouteImport.update({
-  id: '/in-house',
-  path: '/in-house',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedNoShowRoute = AuthenticatedNoShowRouteImport.update({
-  id: '/no-show',
-  path: '/no-show',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedHrRoute = AuthenticatedHrRouteImport.update({
-  id: '/hr',
-  path: '/hr',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedInboxRoute = AuthenticatedInboxRouteImport.update({
-  id: '/inbox',
-  path: '/inbox',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedChatRoute = AuthenticatedChatRouteImport.update({
-  id: '/chat',
-  path: '/chat',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedManifestRoute = AuthenticatedManifestRouteImport.update({
   id: '/manifest',
   path: '/manifest',
@@ -391,6 +386,11 @@ const AuthenticatedMyCommissionsRoute =
 const AuthenticatedNewBookingRoute = AuthenticatedNewBookingRouteImport.update({
   id: '/new-booking',
   path: '/new-booking',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedNoShowRoute = AuthenticatedNoShowRouteImport.update({
+  id: '/no-show',
+  path: '/no-show',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedOtherIncomeRoute =
@@ -611,6 +611,7 @@ export interface FileRoutesByFullPath {
   '/cash-balances': typeof AuthenticatedCashBalancesRoute
   '/cash-forecast': typeof AuthenticatedCashForecastRoute
   '/chart-of-accounts': typeof AuthenticatedChartOfAccountsRoute
+  '/chat': typeof AuthenticatedChatRoute
   '/collections': typeof AuthenticatedCollectionsRoute
   '/company': typeof AuthenticatedCompanyRoute
   '/company-expenses': typeof AuthenticatedCompanyExpensesRoute
@@ -621,17 +622,16 @@ export interface FileRoutesByFullPath {
   '/hotel': typeof AuthenticatedHotelRoute
   '/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/hotel-search': typeof AuthenticatedHotelSearchRoute
+  '/hr': typeof AuthenticatedHrRoute
+  '/in-house': typeof AuthenticatedInHouseRoute
+  '/inbox': typeof AuthenticatedInboxRoute
   '/income-statement': typeof AuthenticatedIncomeStatementRoute
   '/journal': typeof AuthenticatedJournalRoute
   '/kpis': typeof AuthenticatedKpisRoute
-  '/in-house': typeof AuthenticatedInHouseRoute
-  '/no-show': typeof AuthenticatedNoShowRoute
-  '/hr': typeof AuthenticatedHrRoute
-  '/inbox': typeof AuthenticatedInboxRoute
-  '/chat': typeof AuthenticatedChatRoute
   '/manifest': typeof AuthenticatedManifestRoute
   '/my-commissions': typeof AuthenticatedMyCommissionsRoute
   '/new-booking': typeof AuthenticatedNewBookingRoute
+  '/no-show': typeof AuthenticatedNoShowRoute
   '/other-income': typeof AuthenticatedOtherIncomeRoute
   '/parties': typeof AuthenticatedPartiesRoute
   '/payables': typeof AuthenticatedPayablesRoute
@@ -700,6 +700,7 @@ export interface FileRoutesByTo {
   '/cash-balances': typeof AuthenticatedCashBalancesRoute
   '/cash-forecast': typeof AuthenticatedCashForecastRoute
   '/chart-of-accounts': typeof AuthenticatedChartOfAccountsRoute
+  '/chat': typeof AuthenticatedChatRoute
   '/collections': typeof AuthenticatedCollectionsRoute
   '/company': typeof AuthenticatedCompanyRoute
   '/company-expenses': typeof AuthenticatedCompanyExpensesRoute
@@ -710,17 +711,16 @@ export interface FileRoutesByTo {
   '/hotel': typeof AuthenticatedHotelRoute
   '/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/hotel-search': typeof AuthenticatedHotelSearchRoute
+  '/hr': typeof AuthenticatedHrRoute
+  '/in-house': typeof AuthenticatedInHouseRoute
+  '/inbox': typeof AuthenticatedInboxRoute
   '/income-statement': typeof AuthenticatedIncomeStatementRoute
   '/journal': typeof AuthenticatedJournalRoute
   '/kpis': typeof AuthenticatedKpisRoute
-  '/in-house': typeof AuthenticatedInHouseRoute
-  '/no-show': typeof AuthenticatedNoShowRoute
-  '/hr': typeof AuthenticatedHrRoute
-  '/inbox': typeof AuthenticatedInboxRoute
-  '/chat': typeof AuthenticatedChatRoute
   '/manifest': typeof AuthenticatedManifestRoute
   '/my-commissions': typeof AuthenticatedMyCommissionsRoute
   '/new-booking': typeof AuthenticatedNewBookingRoute
+  '/no-show': typeof AuthenticatedNoShowRoute
   '/other-income': typeof AuthenticatedOtherIncomeRoute
   '/parties': typeof AuthenticatedPartiesRoute
   '/payables': typeof AuthenticatedPayablesRoute
@@ -792,6 +792,7 @@ export interface FileRoutesById {
   '/_authenticated/cash-balances': typeof AuthenticatedCashBalancesRoute
   '/_authenticated/cash-forecast': typeof AuthenticatedCashForecastRoute
   '/_authenticated/chart-of-accounts': typeof AuthenticatedChartOfAccountsRoute
+  '/_authenticated/chat': typeof AuthenticatedChatRoute
   '/_authenticated/collections': typeof AuthenticatedCollectionsRoute
   '/_authenticated/company': typeof AuthenticatedCompanyRoute
   '/_authenticated/company-expenses': typeof AuthenticatedCompanyExpensesRoute
@@ -802,17 +803,16 @@ export interface FileRoutesById {
   '/_authenticated/hotel': typeof AuthenticatedHotelRoute
   '/_authenticated/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/_authenticated/hotel-search': typeof AuthenticatedHotelSearchRoute
+  '/_authenticated/hr': typeof AuthenticatedHrRoute
+  '/_authenticated/in-house': typeof AuthenticatedInHouseRoute
+  '/_authenticated/inbox': typeof AuthenticatedInboxRoute
   '/_authenticated/income-statement': typeof AuthenticatedIncomeStatementRoute
   '/_authenticated/journal': typeof AuthenticatedJournalRoute
   '/_authenticated/kpis': typeof AuthenticatedKpisRoute
-  '/_authenticated/in-house': typeof AuthenticatedInHouseRoute
-  '/_authenticated/no-show': typeof AuthenticatedNoShowRoute
-  '/_authenticated/hr': typeof AuthenticatedHrRoute
-  '/_authenticated/inbox': typeof AuthenticatedInboxRoute
-  '/_authenticated/chat': typeof AuthenticatedChatRoute
   '/_authenticated/manifest': typeof AuthenticatedManifestRoute
   '/_authenticated/my-commissions': typeof AuthenticatedMyCommissionsRoute
   '/_authenticated/new-booking': typeof AuthenticatedNewBookingRoute
+  '/_authenticated/no-show': typeof AuthenticatedNoShowRoute
   '/_authenticated/other-income': typeof AuthenticatedOtherIncomeRoute
   '/_authenticated/parties': typeof AuthenticatedPartiesRoute
   '/_authenticated/payables': typeof AuthenticatedPayablesRoute
@@ -883,6 +883,7 @@ export interface FileRouteTypes {
     | '/cash-balances'
     | '/cash-forecast'
     | '/chart-of-accounts'
+    | '/chat'
     | '/collections'
     | '/company'
     | '/company-expenses'
@@ -893,17 +894,16 @@ export interface FileRouteTypes {
     | '/hotel'
     | '/hotel-bookings'
     | '/hotel-search'
+    | '/hr'
+    | '/in-house'
+    | '/inbox'
     | '/income-statement'
     | '/journal'
     | '/kpis'
-    | '/in-house'
-    | '/no-show'
-    | '/hr'
-    | '/inbox'
-    | '/chat'
     | '/manifest'
     | '/my-commissions'
     | '/new-booking'
+    | '/no-show'
     | '/other-income'
     | '/parties'
     | '/payables'
@@ -972,6 +972,7 @@ export interface FileRouteTypes {
     | '/cash-balances'
     | '/cash-forecast'
     | '/chart-of-accounts'
+    | '/chat'
     | '/collections'
     | '/company'
     | '/company-expenses'
@@ -982,17 +983,16 @@ export interface FileRouteTypes {
     | '/hotel'
     | '/hotel-bookings'
     | '/hotel-search'
+    | '/hr'
+    | '/in-house'
+    | '/inbox'
     | '/income-statement'
     | '/journal'
     | '/kpis'
-    | '/in-house'
-    | '/no-show'
-    | '/hr'
-    | '/inbox'
-    | '/chat'
     | '/manifest'
     | '/my-commissions'
     | '/new-booking'
+    | '/no-show'
     | '/other-income'
     | '/parties'
     | '/payables'
@@ -1063,6 +1063,7 @@ export interface FileRouteTypes {
     | '/_authenticated/cash-balances'
     | '/_authenticated/cash-forecast'
     | '/_authenticated/chart-of-accounts'
+    | '/_authenticated/chat'
     | '/_authenticated/collections'
     | '/_authenticated/company'
     | '/_authenticated/company-expenses'
@@ -1073,17 +1074,16 @@ export interface FileRouteTypes {
     | '/_authenticated/hotel'
     | '/_authenticated/hotel-bookings'
     | '/_authenticated/hotel-search'
+    | '/_authenticated/hr'
+    | '/_authenticated/in-house'
+    | '/_authenticated/inbox'
     | '/_authenticated/income-statement'
     | '/_authenticated/journal'
     | '/_authenticated/kpis'
-    | '/_authenticated/in-house'
-    | '/_authenticated/no-show'
-    | '/_authenticated/hr'
-    | '/_authenticated/inbox'
-    | '/_authenticated/chat'
     | '/_authenticated/manifest'
     | '/_authenticated/my-commissions'
     | '/_authenticated/new-booking'
+    | '/_authenticated/no-show'
     | '/_authenticated/other-income'
     | '/_authenticated/parties'
     | '/_authenticated/payables'
@@ -1370,6 +1370,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedChartOfAccountsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/chat': {
+      id: '/_authenticated/chat'
+      path: '/chat'
+      fullPath: '/chat'
+      preLoaderRoute: typeof AuthenticatedChatRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/collections': {
       id: '/_authenticated/collections'
       path: '/collections'
@@ -1440,6 +1447,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHotelSearchRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/hr': {
+      id: '/_authenticated/hr'
+      path: '/hr'
+      fullPath: '/hr'
+      preLoaderRoute: typeof AuthenticatedHrRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/in-house': {
+      id: '/_authenticated/in-house'
+      path: '/in-house'
+      fullPath: '/in-house'
+      preLoaderRoute: typeof AuthenticatedInHouseRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/inbox': {
+      id: '/_authenticated/inbox'
+      path: '/inbox'
+      fullPath: '/inbox'
+      preLoaderRoute: typeof AuthenticatedInboxRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/income-statement': {
       id: '/_authenticated/income-statement'
       path: '/income-statement'
@@ -1461,41 +1489,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedKpisRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/in-house': {
-      id: '/_authenticated/in-house'
-      path: '/in-house'
-      fullPath: '/in-house'
-      preLoaderRoute: typeof AuthenticatedInHouseRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/no-show': {
-      id: '/_authenticated/no-show'
-      path: '/no-show'
-      fullPath: '/no-show'
-      preLoaderRoute: typeof AuthenticatedNoShowRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/hr': {
-      id: '/_authenticated/hr'
-      path: '/hr'
-      fullPath: '/hr'
-      preLoaderRoute: typeof AuthenticatedHrRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/inbox': {
-      id: '/_authenticated/inbox'
-      path: '/inbox'
-      fullPath: '/inbox'
-      preLoaderRoute: typeof AuthenticatedInboxRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/chat': {
-      id: '/_authenticated/chat'
-      path: '/chat'
-      fullPath: '/chat'
-      preLoaderRoute: typeof AuthenticatedChatRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/manifest': {
       id: '/_authenticated/manifest'
       path: '/manifest'
@@ -1515,6 +1508,13 @@ declare module '@tanstack/react-router' {
       path: '/new-booking'
       fullPath: '/new-booking'
       preLoaderRoute: typeof AuthenticatedNewBookingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/no-show': {
+      id: '/_authenticated/no-show'
+      path: '/no-show'
+      fullPath: '/no-show'
+      preLoaderRoute: typeof AuthenticatedNoShowRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/other-income': {
@@ -1775,6 +1775,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCashBalancesRoute: typeof AuthenticatedCashBalancesRoute
   AuthenticatedCashForecastRoute: typeof AuthenticatedCashForecastRoute
   AuthenticatedChartOfAccountsRoute: typeof AuthenticatedChartOfAccountsRoute
+  AuthenticatedChatRoute: typeof AuthenticatedChatRoute
   AuthenticatedCollectionsRoute: typeof AuthenticatedCollectionsRoute
   AuthenticatedCompanyRoute: typeof AuthenticatedCompanyRoute
   AuthenticatedCompanyExpensesRoute: typeof AuthenticatedCompanyExpensesRoute
@@ -1785,17 +1786,16 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHotelRoute: typeof AuthenticatedHotelRoute
   AuthenticatedHotelBookingsRoute: typeof AuthenticatedHotelBookingsRoute
   AuthenticatedHotelSearchRoute: typeof AuthenticatedHotelSearchRoute
+  AuthenticatedHrRoute: typeof AuthenticatedHrRoute
+  AuthenticatedInHouseRoute: typeof AuthenticatedInHouseRoute
+  AuthenticatedInboxRoute: typeof AuthenticatedInboxRoute
   AuthenticatedIncomeStatementRoute: typeof AuthenticatedIncomeStatementRoute
   AuthenticatedJournalRoute: typeof AuthenticatedJournalRoute
   AuthenticatedKpisRoute: typeof AuthenticatedKpisRoute
-  AuthenticatedInHouseRoute: typeof AuthenticatedInHouseRoute
-  AuthenticatedNoShowRoute: typeof AuthenticatedNoShowRoute
-  AuthenticatedHrRoute: typeof AuthenticatedHrRoute
-  AuthenticatedInboxRoute: typeof AuthenticatedInboxRoute
-  AuthenticatedChatRoute: typeof AuthenticatedChatRoute
   AuthenticatedManifestRoute: typeof AuthenticatedManifestRoute
   AuthenticatedMyCommissionsRoute: typeof AuthenticatedMyCommissionsRoute
   AuthenticatedNewBookingRoute: typeof AuthenticatedNewBookingRoute
+  AuthenticatedNoShowRoute: typeof AuthenticatedNoShowRoute
   AuthenticatedOtherIncomeRoute: typeof AuthenticatedOtherIncomeRoute
   AuthenticatedPartiesRoute: typeof AuthenticatedPartiesRoute
   AuthenticatedPayablesRoute: typeof AuthenticatedPayablesRoute
@@ -1837,6 +1837,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCashBalancesRoute: AuthenticatedCashBalancesRoute,
   AuthenticatedCashForecastRoute: AuthenticatedCashForecastRoute,
   AuthenticatedChartOfAccountsRoute: AuthenticatedChartOfAccountsRoute,
+  AuthenticatedChatRoute: AuthenticatedChatRoute,
   AuthenticatedCollectionsRoute: AuthenticatedCollectionsRoute,
   AuthenticatedCompanyRoute: AuthenticatedCompanyRoute,
   AuthenticatedCompanyExpensesRoute: AuthenticatedCompanyExpensesRoute,
@@ -1847,17 +1848,16 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHotelRoute: AuthenticatedHotelRoute,
   AuthenticatedHotelBookingsRoute: AuthenticatedHotelBookingsRoute,
   AuthenticatedHotelSearchRoute: AuthenticatedHotelSearchRoute,
+  AuthenticatedHrRoute: AuthenticatedHrRoute,
+  AuthenticatedInHouseRoute: AuthenticatedInHouseRoute,
+  AuthenticatedInboxRoute: AuthenticatedInboxRoute,
   AuthenticatedIncomeStatementRoute: AuthenticatedIncomeStatementRoute,
   AuthenticatedJournalRoute: AuthenticatedJournalRoute,
   AuthenticatedKpisRoute: AuthenticatedKpisRoute,
-  AuthenticatedInHouseRoute: AuthenticatedInHouseRoute,
-  AuthenticatedNoShowRoute: AuthenticatedNoShowRoute,
-  AuthenticatedHrRoute: AuthenticatedHrRoute,
-  AuthenticatedInboxRoute: AuthenticatedInboxRoute,
-  AuthenticatedChatRoute: AuthenticatedChatRoute,
   AuthenticatedManifestRoute: AuthenticatedManifestRoute,
   AuthenticatedMyCommissionsRoute: AuthenticatedMyCommissionsRoute,
   AuthenticatedNewBookingRoute: AuthenticatedNewBookingRoute,
+  AuthenticatedNoShowRoute: AuthenticatedNoShowRoute,
   AuthenticatedOtherIncomeRoute: AuthenticatedOtherIncomeRoute,
   AuthenticatedPartiesRoute: AuthenticatedPartiesRoute,
   AuthenticatedPayablesRoute: AuthenticatedPayablesRoute,

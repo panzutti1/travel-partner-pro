@@ -162,18 +162,17 @@ function Hero({
   );
 }
 
-/** Six stations on one river path; x of each station matches the grid column below it. */
+/** Five stations on one river path; x of each station matches the grid column below it. */
 function River({ stations, debt }: { stations: RiverStation[]; debt: string }) {
   const path =
     "M1180 70 C1080 20, 1000 120, 900 75 S700 25, 600 72 S400 125, 300 74 S120 30, 20 72";
   const pts = [
-    [1100, 47],
-    [900, 75],
-    [700, 45],
-    [500, 96],
-    [300, 74],
-    [100, 49],
-  ];
+    [1080, 40],
+    [840, 70],
+    [600, 72],
+    [360, 92],
+    [120, 46],
+  ].slice(0, stations.length);
   return (
     <section className="vx-card overflow-hidden p-5 pb-3">
       <header className="mb-1 flex flex-wrap items-center gap-2">
@@ -234,7 +233,7 @@ function River({ stations, debt }: { stations: RiverStation[]; debt: string }) {
           />
         ))}
       </svg>
-      <div className="-mt-1 grid grid-cols-3 gap-1 sm:grid-cols-6">
+      <div className="-mt-1 grid grid-cols-3 gap-1 sm:grid-cols-5">
         {stations.map((s) => (
           <Link
             key={s.key}

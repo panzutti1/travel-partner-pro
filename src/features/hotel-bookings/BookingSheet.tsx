@@ -207,6 +207,10 @@ export function downloadCsv(rows: readonly SheetRow[], name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+const STAGE_COL: { key: SortKey | null; label: string; num?: boolean } = {
+  key: null,
+  label: "المرحلة",
+};
 const COLS: { key: SortKey | null; label: string; num?: boolean }[] = [
   { key: "ref", label: "رقم الحجز" },
   { key: "customer", label: "العميل" },
@@ -243,12 +247,29 @@ function Money({ list, k }: { list: SheetRow["money"]; k: "due" | "paid" | "outs
   );
 }
 
+/** A colour per stage, so a mixed sheet reads at a glance. */
+export const STAGE_TONE: Record<string, string> = {
+  awaiting: "bg-muted text-foreground",
+  hotel: "bg-amber-500/15 text-amber-800 dark:text-amber-200",
+  collect: "bg-bad/12 text-bad",
+  confirmed: "bg-good/15 text-good",
+  checkin: "bg-sky-500/15 text-sky-800 dark:text-sky-200",
+  refund: "bg-warn/20 text-warn",
+  done: "bg-primary/10 text-primary",
+};
+
 export function BookingSheet({
   rows,
   onOpen,
+  showStage = false,
+  selected,
 }: {
   rows: readonly SheetRow[];
   onOpen: (id: string) => void;
+  /** a «المرحلة» column (the sheet mixes stages) */
+  showStage?: boolean;
+  /** the booking open in the side panel */
+  selected?: string | undefined;
 }) {
   const [sort, setSort] = useState<Sort>({ key: "start", dir: 1 });
   const sorted = useMemo(() => sortRows(rows, sort), [rows, sort]);
@@ -279,7 +300,7 @@ export function BookingSheet({
         <thead className="sticky top-0 z-10 bg-muted text-xs text-muted-foreground">
           <tr>
             <th className="w-10 border-b border-e px-2 py-2 text-center font-normal">#</th>
-            {COLS.map((c) => (
+            {(showStage ? [COLS[0]!, STAGE_COL, ...COLS.slice(1)] : COLS).map((c) => (
               <th
                 key={c.label}
                 scope="col"
@@ -308,6 +329,8 @@ export function BookingSheet({
             const many = g.members.length > 1;
             const out = g.money.reduce((a, m) => a + m.outstanding, 0);
             const confs = g.members.map((m) => m.confirmation_no).filter(Boolean);
+            const tab = tabOf(g.section);
+            const isOpen = g.members.some((m) => m.reservation_id === selected);
             return (
               <tr
                 key={g.key}
@@ -319,7 +342,11 @@ export function BookingSheet({
                     onOpen(r.reservation_id);
                   }
                 }}
-                className="cursor-pointer border-b align-top even:bg-muted/25 hover:bg-primary/5 focus-visible:bg-primary/10 focus-visible:outline-none"
+                aria-selected={isOpen || undefined}
+                className={cn(
+                  "cursor-pointer border-b align-top even:bg-muted/25 hover:bg-primary/5 focus-visible:bg-primary/10 focus-visible:outline-none",
+                  isOpen && "!bg-primary/10 shadow-[inset_-3px_0_0_var(--primary)]",
+                )}
               >
                 <td className="border-e px-2 py-2 text-center text-xs tabular-nums text-muted-foreground">
                   {i + 1}
@@ -334,6 +361,20 @@ export function BookingSheet({
                     </span>
                   )}
                 </td>
+                {showStage && (
+                  <td className="whitespace-nowrap border-e px-3 py-2">
+                    {tab !== "cancelled" && (
+                      <span
+                        className={cn(
+                          "inline-block rounded-full px-2 py-0.5 text-xs font-medium",
+                          STAGE_TONE[tab],
+                        )}
+                      >
+                        {PROCESS[tab].label}
+                      </span>
+                    )}
+                  </td>
+                )}
                 <td className="max-w-48 border-e px-3 py-2">
                   <p className="truncate font-medium">
                     <bdi>{r.customer_name}</bdi>
@@ -353,7 +394,7 @@ export function BookingSheet({
                   <ul className="space-y-0.5">
                     {g.members.map((m) => {
                       const t = typeOf(m);
-                      const tab = tabOf(m.section);
+                      const mTab = tabOf(m.section);
                       return (
                         <li key={m.reservation_id}>
                           <button
@@ -383,7 +424,7 @@ export function BookingSheet({
                                 {m.subtitle ? ` · ${m.subtitle}` : ""}
                               </span>
                             </span>
-                            {many && tab !== "cancelled" && (
+                            {many && mTab !== "cancelled" && (
                               <span
                                 className={cn(
                                   "shrink-0 rounded px-1.5 py-0.5 text-[11px]",
@@ -392,7 +433,7 @@ export function BookingSheet({
                                     : "bg-muted text-muted-foreground",
                                 )}
                               >
-                                {PROCESS[tab].label}
+                                {PROCESS[mTab].label}
                               </span>
                             )}
                           </button>
@@ -476,7 +517,7 @@ export function BookingSheet({
           {Object.entries(totals).map(([c, t]) => (
             <tr key={c} className="border-t">
               <td className="border-e px-2 py-2" />
-              <td colSpan={4} className="border-e px-3 py-2">
+              <td colSpan={showStage ? 5 : 4} className="border-e px-3 py-2">
                 الإجمالي ({t.n} حجز · {c})
               </td>
               <td className="whitespace-nowrap border-e px-3 py-2 text-end tabular-nums">

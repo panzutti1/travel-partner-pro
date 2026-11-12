@@ -225,6 +225,14 @@ export function groupCounts(rows: readonly SheetRow[]): Record<SectionKey, numbe
   return c;
 }
 
+/** What the bookings page shows: «الشغالة» = every live booking not finished yet, or one stage. */
+export type BookingView = "open" | SectionKey;
+export function inView(g: Pick<SheetRow, "section">, view: BookingView): boolean {
+  const t = tabOf(g.section);
+  if (t === "cancelled") return false;
+  return view === "open" ? t !== "done" : t === view;
+}
+
 const cell = (v: unknown) => {
   const s = v === null || v === undefined ? "" : String(v);
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;

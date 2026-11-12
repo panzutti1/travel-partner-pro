@@ -78,9 +78,9 @@ describe("menu: departments on a rail, their pages beside it", () => {
   it("sales and bookings are two departments; the page's department opens by itself", async () => {
     await renderShell("/booking-stages", ["workspace.view", "hotel_bookings.manage"]);
     const bookings = panel("الحجوزات");
-    expect(current(bookings.getByText("حجز مبدئي"))).toBe("page");
-    expect(bookings.getByText("مستني المورد")).toBeTruthy();
-    expect(bookings.getByText("مكتملة")).toBeTruthy();
+    // the stages live on one sheet now: one menu item, no item per stage
+    expect(current(bookings.getByText("كل الحجوزات"))).toBe("page");
+    expect(bookings.queryByText("مستني المورد")).toBeNull();
     expect(bookings.getByText("كشف الوصول")).toBeTruthy();
     expect(bookings.getByText("الإقامة الحالية")).toBeTruthy();
     expect(bookings.queryByText("إنشاء حجز")).toBeNull();
@@ -88,7 +88,7 @@ describe("menu: departments on a rail, their pages beside it", () => {
     expect(sales.getByText("إنشاء حجز")).toBeTruthy();
     expect(sales.getByText("إنشاء عروض")).toBeTruthy();
     expect(sales.getByText("أرصدة العملاء")).toBeTruthy();
-    expect(sales.queryByText("حجز مبدئي")).toBeNull();
+    expect(sales.queryByText("كل الحجوزات")).toBeNull();
     expect(rail().queryByRole("button", { name: "الحسابات والمالية" })).toBeNull();
     expect(screen.queryByText("تحصيل الحجوزات")).toBeNull();
   });
@@ -167,7 +167,7 @@ describe("menu: departments on a rail, their pages beside it", () => {
     fireEvent.click(phoneBar().getByRole("button", { name: "الحجوزات" }));
     const sheet = within(await screen.findByRole("dialog"));
     expect(sheet.getByText("كشف الوصول")).toBeTruthy();
-    expect(sheet.getByText("حجز مبدئي")).toBeTruthy();
+    expect(sheet.getByText("كل الحجوزات")).toBeTruthy();
   });
 
   it("the account menu holds the name and sign-out", async () => {

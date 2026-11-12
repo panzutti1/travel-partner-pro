@@ -134,3 +134,15 @@ describe("booking sheet", () => {
     expect(csv).toContain("R2,تأشيرات,أحمد");
   });
 });
+
+describe("one bookings sheet: «الشغالة» and stage views", () => {
+  it("open = every live booking not finished; a stage = only it; cancelled never", async () => {
+    const { inView } = await import("@/features/hotel-bookings/sheet");
+    expect(inView({ section: "awaiting" }, "open")).toBe(true);
+    expect(inView({ section: "refund" }, "open")).toBe(true);
+    expect(inView({ section: "done" }, "open")).toBe(false);
+    expect(inView({ section: "cancelled" }, "open")).toBe(false);
+    expect(inView({ section: "done" }, "done")).toBe(true);
+    expect(inView({ section: "hotel" }, "collect")).toBe(false);
+  });
+});

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AVATAR_ACCEPT, kpiKeys, removeAvatar, uploadAvatar } from "@/features/kpis/api";
 import { boardQuery } from "@/features/hotel-bookings/api";
-import { PROCESS, tabOf, type SectionKey } from "@/features/hotel-bookings/model";
+import { tabOf, type SectionKey } from "@/features/hotel-bookings/model";
 import { groupBoard } from "@/features/hotel-bookings/sheet";
 import {
   LayoutDashboard,
@@ -26,6 +26,7 @@ import {
   BadgePercent,
   BedDouble,
   BadgeCheck,
+  TableProperties,
   Briefcase,
   WalletCards,
   Plane,
@@ -42,12 +43,7 @@ import {
   Settings,
   PanelLeftClose,
   PanelLeftOpen,
-  FilePen,
   FileText,
-  Hourglass,
-  DoorOpen,
-  Undo2,
-  CircleCheckBig,
   ClipboardList,
   UserX,
   NotebookPen,
@@ -184,52 +180,8 @@ const groups: readonly NavGroup[] = [
     items: [
       {
         to: "/booking-stages",
-        stage: "awaiting",
-        section: "مراحل الحجز",
-        label: PROCESS.awaiting.label,
-        icon: FilePen,
-        permissions: ["hotel_bookings.manage"],
-      },
-      {
-        to: "/booking-stages",
-        stage: "hotel",
-        label: PROCESS.hotel.label,
-        icon: Hourglass,
-        permissions: ["hotel_bookings.manage"],
-      },
-      {
-        to: "/booking-stages",
-        stage: "collect",
-        label: PROCESS.collect.label,
-        icon: HandCoins,
-        permissions: ["hotel_bookings.manage"],
-      },
-      {
-        to: "/booking-stages",
-        stage: "confirmed",
-        label: PROCESS.confirmed.label,
-        icon: BadgeCheck,
-        permissions: ["hotel_bookings.manage"],
-      },
-      {
-        to: "/booking-stages",
-        stage: "checkin",
-        label: PROCESS.checkin.label,
-        icon: DoorOpen,
-        permissions: ["hotel_bookings.manage"],
-      },
-      {
-        to: "/booking-stages",
-        stage: "refund",
-        label: PROCESS.refund.label,
-        icon: Undo2,
-        permissions: ["hotel_bookings.manage"],
-      },
-      {
-        to: "/booking-stages",
-        stage: "done",
-        label: PROCESS.done.label,
-        icon: CircleCheckBig,
+        label: "كل الحجوزات",
+        icon: TableProperties,
         permissions: ["hotel_bookings.manage"],
       },
       {

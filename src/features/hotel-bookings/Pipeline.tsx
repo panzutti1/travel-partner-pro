@@ -29,6 +29,9 @@ import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { getLang } from "@/lib/i18n";
 import { ErrorBox, Loading, SelectField, TextField } from "@/components/app/ui";
 import { FormError, useDebounced } from "@/features/master-data/components";
 import { ActionDialog } from "@/features/operations/components";
@@ -94,7 +97,9 @@ import {
   filterRows,
   groupBoard,
   groupCounts,
+  inView,
   typeLabel,
+  type BookingView,
   type SheetFilters,
 } from "./sheet";
 import { DocsBlock } from "@/features/booking-docs/DocsBlock";
@@ -126,12 +131,15 @@ export function PipelineList({
   onOpen,
   search,
   onSearch,
+  selected,
 }: {
   kind?: BookingKind | "all";
-  tab: SectionKey;
+  /** one stage, or «open» = every booking not finished yet (stage shown as a column) */
+  tab: BookingView;
   onOpen: (id: string) => void;
   search: string;
   onSearch: (v: string) => void;
+  selected?: string | undefined;
 }) {
   const q = useDebounced(search, 300).trim();
   const board = useBoard(kind, q);
@@ -141,7 +149,7 @@ export function PipelineList({
   const all = full.data ?? [];
   const hits = new Set((board.data ?? []).map((r) => r.reservation_id));
   const groups = groupBoard(all).filter((g) => g.members.some((m) => hits.has(m.reservation_id)));
-  const inTab = groups.filter((g) => tabOf(g.section) === tab);
+  const inTab = groups.filter((g) => inView(g, tab));
   const rows = filterRows(inTab, filters);
   return (
     <div className="space-y-3">
@@ -162,9 +170,11 @@ export function PipelineList({
         shown={rows.length}
         onDownload={() => downloadCsv(rows, `bookings-${tab}-${todayCairo()}.csv`)}
       />
-      <p className="text-sm text-muted-foreground">
-        {kind === "all" ? PROCESS[tab].hint : sectionHint(tab, kind)}
-      </p>
+      {tab !== "open" && (
+        <p className="text-sm text-muted-foreground">
+          {kind === "all" ? PROCESS[tab].hint : sectionHint(tab, kind)}
+        </p>
+      )}
       {board.error ? (
         <ErrorBox error={board.error} />
       ) : !board.data || !full.data ? (
@@ -176,7 +186,7 @@ export function PipelineList({
             : "لا توجد حجوزات في هذا القسم."}
         </p>
       ) : (
-        <BookingSheet rows={rows} onOpen={onOpen} />
+        <BookingSheet rows={rows} onOpen={onOpen} showStage={tab === "open"} selected={selected} />
       )}
     </div>
   );
@@ -410,6 +420,47 @@ export function BookingPage({
   return <BookingBody b={d.data} onClose={onBack} page {...(onOpen ? { onSwitch: onOpen } : {})} />;
 }
 
+/** The booking file in a side panel beside the sheet: the list stays where it was. */
+export function BookingPanel({
+  id,
+  onClose,
+  onOpen,
+}: {
+  id: string | null;
+  onClose: () => void;
+  onOpen?: (id: string) => void;
+}) {
+  const d = useQuery({ ...detailQuery(id ?? ""), enabled: Boolean(id) });
+  return (
+    <Sheet open={Boolean(id)} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent
+        side="left"
+        className="flex w-full flex-col gap-0 p-0 sm:max-w-none md:w-[min(56rem,92vw)]"
+      >
+        {d.error ? (
+          <div className="p-6">
+            <SheetTitle className="sr-only">الحجز</SheetTitle>
+            <ErrorBox error={d.error} />
+          </div>
+        ) : !d.data ? (
+          <div className="p-6">
+            <SheetTitle className="sr-only">الحجز</SheetTitle>
+            <SheetDescription className="sr-only">جارٍ التحميل</SheetDescription>
+            <Loading label="جارٍ تحميل الحجز" />
+          </div>
+        ) : (
+          <BookingBody
+            b={d.data}
+            onClose={onClose}
+            panel
+            {...(onOpen ? { onSwitch: onOpen } : {})}
+          />
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
 /** The booking banner: the hotel's cover, or the destination picture for a service. */
 function bannerImage(b: BookingDetail) {
   if (b.kind !== "service")
@@ -500,12 +551,15 @@ function BookingBody({
   b,
   onClose,
   page = false,
+  panel = false,
   onSwitch,
 }: {
   b: BookingDetail;
   onClose: () => void;
   /** full page (from «مراحل الحجز») instead of the dialog */
   page?: boolean;
+  /** side panel beside the bookings sheet («الحجوزات») */
+  panel?: boolean;
   onSwitch?: (id: string) => void;
 }) {
   const { allows } = useAuth();
@@ -753,6 +807,185 @@ function BookingBody({
     </>
   );
 
+  if (panel) {
+    const many = b.group && b.group.members.length > 1;
+    const docs = readDocs(b.docs);
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <header className="space-y-3 border-b bg-card/95 p-4 sm:p-5">
+          {/* the panel's close button sits at the physical right: keep clear of it */}
+          <div className="flex items-start gap-3 pe-0 ltr:pe-8 rtl:ps-8">
+            {service ? (
+              <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                <Briefcase className="size-6" />
+              </span>
+            ) : (
+              <HotelCover
+                path={b.hotel.cover_path}
+                name={b.hotel.name}
+                className="size-14 shrink-0 rounded-xl"
+              />
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="flex flex-wrap items-center gap-2 text-xs">
+                <span dir="ltr" className="font-semibold text-primary">
+                  {b.ref}
+                </span>
+                <span className="rounded-full bg-[var(--gold)]/20 px-2 py-0.5 font-medium">
+                  {STAGE_LABEL[b.stage] ?? b.stage}
+                </span>
+                {b.hotel_confirmation_no && (
+                  <span className="rounded-full bg-muted px-2 py-0.5">
+                    تأكيد <span dir="ltr">{b.hotel_confirmation_no}</span>
+                  </span>
+                )}
+              </p>
+              <SheetTitle className="mt-1 truncate text-lg font-bold sm:text-xl">
+                <bdi>{service ? (b.service?.title ?? b.hotel.name) : b.hotel.name}</bdi>
+              </SheetTitle>
+              <SheetDescription className="text-sm text-muted-foreground">
+                {subtitle}
+              </SheetDescription>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <span className="inline-flex items-center gap-1.5">
+              <User className="size-4 text-muted-foreground" />
+              <bdi className="font-medium">{b.customer.name}</bdi>
+              {b.customer.mode === "credit" && (
+                <span className="rounded-full bg-primary/10 px-1.5 text-xs text-primary">
+                  كريديت
+                </span>
+              )}
+            </span>
+            {b.customer.phone && (
+              <a
+                href={`tel:${b.customer.phone}`}
+                dir="ltr"
+                className="inline-flex items-center gap-1 tabular-nums text-primary hover:underline"
+              >
+                <Phone className="size-3.5" /> {b.customer.phone}
+              </a>
+            )}
+            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+              {service ? <Briefcase className="size-4" /> : <HotelIcon className="size-4" />}
+              {partyLine}
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+              المسؤول: <OwnerAssign b={b} onDone={refresh} />
+            </span>
+          </div>
+          {many && (
+            <nav aria-label="خدمات الحجز" className="flex gap-1.5 overflow-x-auto pb-0.5">
+              {b.group!.members.map((m) => {
+                const on = m.reservation_id === b.reservation_id;
+                const k = m.kind === "hotel" ? "hotel" : (m.service_kind ?? "other");
+                return (
+                  <button
+                    key={m.reservation_id}
+                    type="button"
+                    aria-current={on ? "page" : undefined}
+                    disabled={on || !onSwitch}
+                    onClick={() => onSwitch?.(m.reservation_id)}
+                    className={cn(
+                      "inline-flex max-w-60 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors",
+                      on ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+                    )}
+                  >
+                    {k === "hotel" ? (
+                      <HotelIcon className="size-3.5 shrink-0" />
+                    ) : (
+                      <Briefcase className="size-3.5 shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {typeLabel(k)}: <bdi>{m.title ?? m.ref}</bdi>
+                    </span>
+                  </button>
+                );
+              })}
+            </nav>
+          )}
+          <MoneyLine due={b.due} paid={b.paid} outstanding={b.outstanding} currency={b.currency} />
+          <DocumentsBar b={b} onOpen={setDoc} />
+        </header>
+
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+          <Tabs
+            defaultValue="booking"
+            dir={getLang() === "ar" ? "rtl" : "ltr"}
+            className="space-y-3"
+          >
+            <TabsList className="sticky top-0 z-10 grid h-auto w-full grid-cols-4">
+              <TabsTrigger value="booking">الحجز</TabsTrigger>
+              <TabsTrigger value="money">
+                الفلوس
+                {b.outstanding > 0 && <span className="ms-1 size-1.5 rounded-full bg-bad" />}
+              </TabsTrigger>
+              <TabsTrigger value="docs">المستندات</TabsTrigger>
+              <TabsTrigger value="log">المتابعة</TabsTrigger>
+            </TabsList>
+            <TabsContent value="booking" className="mt-0 space-y-4">
+              {b.stage !== "cancelled" && (
+                <div className="overflow-x-auto rounded-lg border px-2 py-3">
+                  <Stepper stage={b.stage} settled={b.outstanding === 0} kind={b.kind} />
+                </div>
+              )}
+              {money}
+              {actions}
+              <BookedBlock b={b} />
+              {editor}
+              {b.customer.mode === "credit" && <CreditPanel b={b} />}
+              {many && <GroupMoney b={b} onSwitch={onSwitch} />}
+            </TabsContent>
+            <TabsContent value="money" className="mt-0 space-y-4">
+              {paymentParts}
+            </TabsContent>
+            <TabsContent value="docs" className="mt-0 space-y-4">
+              {docs ? (
+                <DocsBlock
+                  id={b.reservation_id}
+                  docs={docs}
+                  serviceKind={b.kind === "service" ? (b.service?.kind ?? null) : "hotel"}
+                  canEdit={canPay && b.stage !== "cancelled"}
+                  onDone={refresh}
+                  onSend={
+                    canManage && (b.stage === "awaiting" || b.stage === "hotel_confirmation")
+                      ? () => setPack(true)
+                      : undefined
+                  }
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">مفيش مستندات مطلوبة للحجز ده.</p>
+              )}
+            </TabsContent>
+            <TabsContent value="log" className="mt-0 space-y-4">
+              <BookingThread reservationId={b.reservation_id} />
+              <section className="rounded-lg border">
+                <h3 className="flex items-center gap-2 border-b bg-muted/40 px-4 py-2.5 font-semibold">
+                  <Clock className="size-4" /> سجل الحجز ({b.events.length})
+                </h3>
+                <ol className="space-y-2 p-4 text-sm">
+                  {b.events.map((e, i) => (
+                    <li key={i} className="flex flex-wrap justify-between gap-2">
+                      <span>
+                        {EVENT_TEXT[e.event] ?? e.event}
+                        {e.reason && <span className="text-muted-foreground"> — {e.reason}</span>}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {e.by ?? "النظام"} · {dateTimeAr(e.at)}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            </TabsContent>
+          </Tabs>
+        </div>
+        {modals}
+      </div>
+    );
+  }
+
   if (page)
     return (
       <div className="space-y-4">
@@ -920,7 +1153,9 @@ function BookingBody({
                 )}
                 <div className="flex justify-between gap-2">
                   <dt className="text-muted-foreground">المسؤول</dt>
-                  <dd><OwnerAssign b={b} onDone={refresh} /></dd>
+                  <dd>
+                    <OwnerAssign b={b} onDone={refresh} />
+                  </dd>
                 </div>
               </dl>
               {b.group && b.group.members.length > 1 && <GroupMoney b={b} onSwitch={onSwitch} />}

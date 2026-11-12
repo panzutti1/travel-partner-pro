@@ -51,7 +51,7 @@ function Kpi({
   icon: typeof BedDouble;
   label: string;
   value: number;
-  hint?: string;
+  hint?: string | undefined;
   tone: string;
   alert?: boolean;
 }) {

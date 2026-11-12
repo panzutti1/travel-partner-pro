@@ -1,8 +1,8 @@
-// «الدفع» in «حجز جديد»: per service, what the hotel/supplier terms allow (minimum before sending,
-// the rest on arrival in our cashbox, part at the hotel); then what the customer pays now —
-// from his balance, by bank transfer and/or cash in a cashbox.
+// «الدفع» in «إنشاء حجز»: «الدفع مش دلوقتي» (the date the customer pays) or «العميل هيدفع دلوقتي»
+// (any amount from his balance, by bank transfer and/or cash; the rest's way and date). How and when
+// we pay the hotel / supplier isn't shown here — that's finance's schedule.
 import { useQuery } from "@tanstack/react-query";
-import { Banknote, Building2, Landmark, PiggyBank, Wallet } from "lucide-react";
+import { Banknote, CalendarClock, Landmark, PiggyBank, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/app/ui";
@@ -11,15 +11,16 @@ import { accountsQuery, methodsQuery } from "@/features/hotel-bookings/api";
 import { quoteQuery } from "@/features/fx/api";
 import { toBooking } from "@/features/fx/model";
 import { balanceQuery, termsQuery } from "@/features/payments/api";
-import { scheduleText, termsText } from "@/features/payments/model";
-import { lineTitle, type Line, type Pax } from "./model";
+import { addDays, todayIso } from "@/features/operations/model";
+import { type Line, type Pax } from "./model";
 import {
   linePays,
   lineSupplier,
   paySummary,
-  type LinePay,
+  restWays,
   type PayFx,
   type PayState,
+  type RestWay,
 } from "./payment";
 import { Label } from "./trip-parts";
 
@@ -57,7 +58,7 @@ export function usePayment(
     cash: cCur === currency ? 1 : (cq.data ?? 0),
   };
   const available = customerId ? (balance.data?.[currency] ?? 0) : 0;
-  const rows = linePays(lines, pax, pay, terms.data);
+  const rows = linePays(lines, pax, terms.data);
   return {
     rows,
     available,
@@ -101,92 +102,7 @@ function Amount({
   );
 }
 
-function LineParts({
-  line,
-  row,
-  pay,
-  onPay,
-}: {
-  line: Line;
-  row: LinePay;
-  pay: PayState;
-  onPay: (p: PayState) => void;
-}) {
-  const t = row.terms;
-  const part = pay.parts[line.key] ?? { arrival: "", hotel: "" };
-  const setPart = (p: Partial<typeof part>) =>
-    onPay({ ...pay, parts: { ...pay.parts, [line.key]: { ...part, ...p } } });
-  const total = row.total;
-  const arrivalOk = Boolean(t?.arrival_account_id);
-  const hotelOk = Boolean(t && t.hotel_pay !== "none");
-  const word = line.type === "hotel" || line.type === "external_hotel" ? "الفندق" : "المورد";
-  const later = t && total !== null ? Math.round(total * (100 - t.min_prepay_pct)) / 100 : 0;
-  return (
-    <li className="space-y-2 px-3 py-2.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="font-medium">{lineTitle(line)}</span>
-        <span className="tabular-nums">
-          {total !== null ? formatMoney(total, row.currency) : "—"}
-        </span>
-      </div>
-      <p className="text-xs text-muted-foreground">
-        {t ? termsText(t) || "مفيش شروط خاصة" : "مفيش شروط دفع — أي دفعة تكفي عشان يتبعت"}
-      </p>
-      {t && t.supplier_schedule.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          إحنا بندفع لـ{word}: {scheduleText(t.supplier_schedule)}
-        </p>
-      )}
-      {(arrivalOk || hotelOk) && total !== null && (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {arrivalOk && (
-            <Amount
-              label={`عند الوصول (${t!.arrival_account_name ?? "الخزنة"})`}
-              value={part.arrival}
-              max={later}
-              onChange={(v) => setPart({ arrival: v })}
-              hint={`لحد ${formatMoney(Math.max(0, later - row.hotel), row.currency)}`}
-            />
-          )}
-          {hotelOk && (
-            <Amount
-              label={`يدفعه في ${word}`}
-              value={part.hotel}
-              onChange={(v) => setPart({ hotel: v })}
-              hint={`لحد ${formatMoney(Math.min(Math.round(total * t!.hotel_max_pct) / 100, later - row.arrival), row.currency)} — من حق ${word}`}
-            />
-          )}
-          {arrivalOk && (
-            <button
-              type="button"
-              className="self-center justify-self-start rounded-full border px-3 py-1 text-xs hover:bg-muted"
-              onClick={() =>
-                setPart({
-                  arrival: String(Math.max(0, Math.round((later - row.hotel) * 100) / 100)),
-                })
-              }
-            >
-              الباقي كله عند الوصول
-            </button>
-          )}
-        </div>
-      )}
-      {row.problem ? (
-        <p className="text-xs text-bad">{row.problem}</p>
-      ) : (
-        row.beforeSend > 0 && (
-          <p className="text-xs">
-            قبل الإرسال لازم يوصلنا{" "}
-            <b className="tabular-nums">{formatMoney(row.beforeSend, row.currency)}</b>
-            {t && t.min_prepay_pct > 0 ? ` (${t.min_prepay_pct}% مقدم)` : ""}
-          </p>
-        )
-      )}
-    </li>
-  );
-}
-
-/** «الدفع بعدين» (default) or «العميل هيدفع دلوقتي». */
+/** «الدفع مش دلوقتي» (default) or «العميل هيدفع دلوقتي». */
 function ModeSwitch({ now, onNow }: { now: boolean; onNow: (v: boolean) => void }) {
   const opt = (v: boolean, title: string, hint: string) => (
     <button
@@ -205,30 +121,83 @@ function ModeSwitch({ now, onNow }: { now: boolean; onNow: (v: boolean) => void 
   );
   return (
     <div role="radiogroup" aria-label="الدفع" className="grid gap-2 sm:grid-cols-2">
-      {opt(false, "حجز مبدئي — الدفع بعدين", "تحدد الدفع من ملف الحجز قبل ما يتبعت")}
-      {opt(true, "العميل هيدفع دلوقتي", "رصيد، تحويل، كاش، أو جزء عند الوصول / في الفندق")}
+      {opt(false, "الدفع مش دلوقتي", "تحدد العميل هيدفع إمتى")}
+      {opt(true, "العميل هيدفع دلوقتي", "أي مبلغ — من رصيده، تحويل أو كاش")}
+    </div>
+  );
+}
+
+/** A date with quick picks (tomorrow, a week, the day before / on the trip). */
+function DueDate({
+  label,
+  value,
+  onChange,
+  start,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  start: string;
+}) {
+  const today = todayIso();
+  const picks = [
+    ["بكره", addDays(today, 1)],
+    ["بعد أسبوع", addDays(today, 7)],
+    ...(start > today
+      ? [
+          ["قبل السفر بيوم", addDays(start, -1)],
+          ["يوم السفر", start],
+        ]
+      : []),
+  ].filter(([, d], i, all) => d! >= today && all.findIndex((x) => x[1] === d) === i);
+  return (
+    <div className="space-y-1.5">
+      <label className="block max-w-56">
+        <Label>{label}</Label>
+        <Input
+          aria-label={label}
+          type="date"
+          dir="ltr"
+          min={today}
+          className="h-9"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </label>
+      <div className="flex flex-wrap gap-1.5">
+        {picks.map(([k, d]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => onChange(d!)}
+            className={cn(
+              "rounded-full border px-2.5 py-0.5 text-xs hover:bg-muted",
+              value === d && "border-primary bg-primary/5 text-primary",
+            )}
+          >
+            {k}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
 
 export function PaymentSection({
-  lines,
   pay,
   onPay,
-  now: payNow,
-  onNow,
   state,
   currency,
   customerName,
+  start,
 }: {
-  lines: readonly Line[];
   pay: PayState;
   onPay: (p: PayState) => void;
-  now: boolean;
-  onNow: (v: boolean) => void;
   state: ReturnType<typeof usePayment>;
   currency: string;
   customerName: string;
+  /** first day of the trip (date picks) */
+  start: string;
 }) {
   const accounts = useQuery(accountsQuery);
   const methods = useQuery(methodsQuery);
@@ -243,9 +212,17 @@ export function PaymentSection({
     (m) => m.kind !== "cash" && m.kind !== "hotel_direct" && m.kind !== "other",
   );
   const s = state.summary;
-  const setT = (p: Partial<PayState["transfer"]>) =>
-    onPay({ ...pay, transfer: { ...pay.transfer, ...p } });
-  const setC = (p: Partial<PayState["cash"]>) => onPay({ ...pay, cash: { ...pay.cash, ...p } });
+  const money = (n: number) => formatMoney(n, currency);
+  const set = (p: Partial<PayState>) => onPay({ ...pay, ...p });
+  const setT = (p: Partial<PayState["transfer"]>) => set({ transfer: { ...pay.transfer, ...p } });
+  const setC = (p: Partial<PayState["cash"]>) => set({ cash: { ...pay.cash, ...p } });
+  const ways = restWays(state.rows, currency);
+  const pickWay = (w: RestWay) =>
+    // on arrival / at the hotel: the date is the trip's first day unless one was picked
+    set({
+      restWay: w,
+      dueDate: (w === "arrival" || w === "hotel") && !pay.dueDate ? start : pay.dueDate,
+    });
 
   return (
     <section className="rounded-xl border bg-card shadow-sm" aria-label="الدفع">
@@ -254,74 +231,50 @@ export function PaymentSection({
           <Banknote className="size-4" />
         </span>
         <h3 className="font-semibold">الدفع</h3>
-        <span className="ms-auto text-xs text-muted-foreground">
-          الإجمالي {formatMoney(s.total, currency)}
-        </span>
+        <span className="ms-auto text-xs text-muted-foreground">الإجمالي {money(s.total)}</span>
       </header>
 
       <div className="space-y-4 p-4">
-        <ModeSwitch now={payNow} onNow={onNow} />
-        {!payNow ? (
-          <div className="space-y-2">
-            <ul className="divide-y rounded-lg border text-sm">
-              {lines.map((l, i) => {
-                const r = state.rows[i]!;
-                return (
-                  <li
-                    key={l.key}
-                    className="flex flex-wrap items-baseline justify-between gap-x-3 px-3 py-2"
-                  >
-                    <span className="font-medium">{lineTitle(l)}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {r.terms ? termsText(r.terms) || "مفيش شروط خاصة" : "أي دفعة تكفي عشان يتبعت"}
-                      {r.terms && r.terms.supplier_schedule.length > 0 && (
-                        <span className="block">
-                          إحنا بندفع: {scheduleText(r.terms.supplier_schedule)}
-                        </span>
-                      )}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+        <ModeSwitch now={pay.now} onNow={(now) => set({ now })} />
+        {!pay.now ? (
+          <div className="space-y-2 rounded-lg border p-3">
+            <p className="flex items-center gap-2 text-sm font-medium">
+              <CalendarClock className="size-4 text-primary" />
+              {customerName || "العميل"} هيدفع {money(s.total)} إمتى؟
+            </p>
+            <DueDate
+              label="تاريخ الدفع"
+              value={pay.dueDate}
+              onChange={(v) => set({ dueDate: v })}
+              start={start}
+            />
             <p className="text-xs text-muted-foreground">
-              الحجز هيتسجل في «حجز مبدئي». تقدر تبعت للعميل فاوتشر مبدئي وعرض السعر، وبعدين من ملف
-              الحجز تسجل الدفع وتخصم من رصيده وتحدد اللي يتدفع عند الوصول أو في الفندق — ولما الدفع
-              يكمل الحجز يتبعت للمورد.
+              الحجز هيتبعت للفندق / المورد على طول، والتاريخ ده بيظهر في ملف الحجز والتحصيل.
             </p>
           </div>
         ) : (
           <>
-            <ul className="divide-y rounded-lg border">
-              {lines.map((l, i) => (
-                <LineParts key={l.key} line={l} row={state.rows[i]!} pay={pay} onPay={onPay} />
-              ))}
-            </ul>
-
             <div className="space-y-3">
-              <p className="text-sm font-semibold">العميل هيدفع دلوقتي</p>
-
               {state.available > 0 && (
                 <div className="grid items-end gap-2 rounded-lg border border-good/40 bg-good/5 p-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
                   <p className="flex items-center gap-2 text-sm">
                     <PiggyBank className="size-4 text-good" />
                     رصيد {customerName || "العميل"}:{" "}
-                    <b className="tabular-nums">{formatMoney(state.available, currency)}</b>
+                    <b className="tabular-nums">{money(state.available)}</b>
                   </p>
                   <Amount
                     label="خصم من الرصيد"
                     value={pay.balance}
                     max={state.available}
-                    onChange={(v) => onPay({ ...pay, balance: v })}
+                    onChange={(v) => set({ balance: v })}
                   />
                   <button
                     type="button"
                     className="h-9 rounded-md border px-3 text-sm hover:bg-muted"
                     onClick={() =>
-                      onPay({
-                        ...pay,
+                      set({
                         balance: String(
-                          Math.min(state.available, Math.max(0, s.toUs - s.transfer - s.cash)),
+                          Math.min(state.available, Math.max(0, s.total - s.transfer - s.cash)),
                         ),
                       })
                     }
@@ -433,38 +386,61 @@ export function PaymentSection({
               </div>
             </div>
 
-            <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-              {[
-                ["دلوقتي", s.now, "text-primary"],
-                // paying more now lowers what is left for arrival
-                ["عند الوصول", Math.max(0, s.arrival - Math.max(0, s.now - s.toUs)), ""],
-                ["في الفندق / المورد", s.hotel, ""],
-                ["باقي لينا بعدين", Math.max(0, Math.round((s.toUs - s.now) * 100) / 100), ""],
-              ].map(([k, v, c]) => (
-                <div key={k as string} className="rounded-lg bg-muted/60 px-3 py-2">
-                  <dt className="text-xs text-muted-foreground">{k}</dt>
-                  <dd className={cn("font-semibold tabular-nums", c as string)}>
-                    {formatMoney(v as number, currency)}
-                  </dd>
-                </div>
-              ))}
+            <dl className="grid grid-cols-2 gap-2 text-sm">
+              <div className="rounded-lg bg-muted/60 px-3 py-2">
+                <dt className="text-xs text-muted-foreground">مدفوع دلوقتي</dt>
+                <dd className="font-semibold tabular-nums text-primary">{money(s.now)}</dd>
+              </div>
+              <div className="rounded-lg bg-muted/60 px-3 py-2">
+                <dt className="text-xs text-muted-foreground">الباقي</dt>
+                <dd className={cn("font-semibold tabular-nums", s.rest > 0 && "text-warn")}>
+                  {money(s.rest)}
+                </dd>
+              </div>
             </dl>
-            {s.short > 0 || (s.needsAny && s.now <= 0) ? (
-              <p className="flex items-start gap-1.5 rounded-md bg-warn/10 px-3 py-2 text-xs">
-                <Building2 className="mt-0.5 size-3.5 shrink-0" />
-                {s.short > 0
-                  ? `ناقص ${formatMoney(s.short, currency)} عشان الحجز يتبعت.`
-                  : "لسه مفيش دفعة عشان الحجز يتبعت."}{" "}
-                تقدر تحجز دلوقتي والحجز هيستنى في «حجز مبدئي» لحد ما الدفع يكمل ويتأكد.
-              </p>
-            ) : (
-              s.now > 0 && (
-                <p className="text-xs text-good">
-                  {s.transfer > 0
-                    ? "المقدم كامل — بعد ما الحسابات تأكد التحويل الحجز يقدر يتبعت."
-                    : "المقدم كامل — الحجز يقدر يتبعت."}
-                </p>
-              )
+
+            {s.rest > 0 && (
+              <div className="space-y-3 rounded-lg border p-3">
+                <p className="text-sm font-medium">الباقي ({money(s.rest)}) هيتدفع إزاي؟</p>
+                <div
+                  role="radiogroup"
+                  aria-label="الباقي هيتدفع إزاي"
+                  className="grid gap-2 sm:grid-cols-4"
+                >
+                  {ways.map((w) => (
+                    <button
+                      key={w.key}
+                      type="button"
+                      role="radio"
+                      aria-checked={pay.restWay === w.key}
+                      onClick={() => pickWay(w.key)}
+                      className={cn(
+                        "rounded-lg border px-3 py-2 text-start transition-colors",
+                        pay.restWay === w.key
+                          ? "border-primary bg-primary/5 ring-1 ring-primary"
+                          : "hover:bg-muted",
+                      )}
+                    >
+                      <span className="block text-sm font-medium">{w.label}</span>
+                      <span className="block text-[11px] text-muted-foreground">{w.hint}</span>
+                    </button>
+                  ))}
+                </div>
+                {(pay.restWay === "arrival" || pay.restWay === "hotel") && s.later > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    {pay.restWay === "arrival" ? "عند الوصول" : "في الفندق"}{" "}
+                    <b className="tabular-nums">{money(s.arrival + s.hotel)}</b> — والباقي{" "}
+                    <b className="tabular-nums">{money(s.later)}</b> لينا (الخدمة مش بتسمح بأكتر من
+                    كده).
+                  </p>
+                )}
+                <DueDate
+                  label="تاريخ دفع الباقي"
+                  value={pay.dueDate}
+                  onChange={(v) => set({ dueDate: v })}
+                  start={start}
+                />
+              </div>
             )}
           </>
         )}

@@ -1,7 +1,8 @@
 // «حجز جديد» — everything on one page: customer by phone, passengers, then tap the services
 // (hotel, transport, flight, visa, hajj, umrah) and «احجز». One call books every line.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { catalogQuery } from "@/features/hotel-bookings/api";
 import { Link } from "@tanstack/react-router";
 import {
   Baby,
@@ -51,7 +52,15 @@ import { ServiceLineCard, emptyService } from "./ServiceLineCard";
 import { NB_ICON, NB_TONE } from "./shared";
 import { GroupDocDialog } from "@/features/documents/GroupDocDialog";
 import { PaymentSection, usePayment } from "./PaymentSection";
-import { emptyPay, payPayload, payProblem, type PayState } from "./payment";
+import {
+  emptyPay,
+  payPayload,
+  payProblem,
+  restorePay,
+  restWayLabel,
+  type PayState,
+} from "./payment";
+import { lineFacts, shortDay } from "./facts";
 
 export function NewBookingPage() {
   const qc = useQueryClient();
@@ -71,10 +80,12 @@ export function NewBookingPage() {
   const [pax, setPax] = useState<Pax[]>(() => restored?.pax ?? [newPax()]);
   const [lines, setLines] = useState<Line[]>(restored?.lines ?? []);
   const [notes, setNotes] = useState(restored?.notes ?? "");
-  const [pay, setPay] = useState<PayState>(() => restored?.pay ?? emptyPay());
-  // «حجز مبدئي — الدفع بعدين» by default; payment details only when the customer pays now
-  const [payNow, setPayNow] = useState(restored?.payNow ?? false);
-  const usedPay = payNow ? pay : emptyPay();
+  // «الدفع مش دلوقتي» (a date) by default; «العميل هيدفع دلوقتي» = any amount + the rest's way and date
+  const [pay, setPay] = useState<PayState>(() =>
+    restorePay(
+      restored ? { ...restored.pay, now: restored.pay?.now ?? restored.payNow } : undefined,
+    ),
+  );
   const [key, setKey] = useState(() => restored?.key ?? newKey());
   const [error, setError] = useState("");
   const [done, setDone] = useState<UnifiedResult | null>(null);
@@ -93,7 +104,7 @@ export function NewBookingPage() {
     lines,
     notes,
     pay,
-    payNow,
+    payNow: pay.now,
     key,
   };
   const flush = useRef(() => {});
@@ -106,7 +117,7 @@ export function NewBookingPage() {
   useEffect(() => {
     const t = window.setTimeout(() => flush.current(), 400);
     return () => window.clearTimeout(t);
-  }, [phone, customer, ckind, newName, pax, lines, notes, pay, payNow, key, done]);
+  }, [phone, customer, ckind, newName, pax, lines, notes, pay, key, done]);
   useEffect(() => {
     // leaving the tab or the page: save right away, not after the pause
     const now = () => flush.current();
@@ -159,6 +170,16 @@ export function NewBookingPage() {
     const h = lines.find((l) => l.type === "hotel" || l.type === "external_hotel");
     return h && "checkIn" in h ? h.checkIn : addDays(todayIso(), 1);
   }, [lines]);
+  /** the trip's first day (payment date picks) */
+  const tripStart = useMemo(() => {
+    const ds = lines
+      .map((l) => ("checkIn" in l ? l.checkIn : l.date))
+      .filter((d) => d && d >= todayIso())
+      .sort();
+    return ds[0] ?? "";
+  }, [lines]);
+  const catalog = useQuery({ ...catalogQuery, enabled: lines.some((l) => l.type === "hotel") });
+  const hotelName = (id: string) => catalog.data?.find((h) => h.id === id)?.name ?? "";
   const addLine = (k: NbKind) => {
     const key = nextKey();
     setLines((l) => [...l, k === "hotel" ? emptyHotel(key) : emptyService(key, k, firstDate)]);
@@ -171,10 +192,10 @@ export function NewBookingPage() {
   const sum = totals(lines, pax);
   const currency = lines.map((l) => lineTotal(l, pax).currency)[0] ?? "EGP";
   const customerId = customer?.mode === "existing" ? customer.id : null;
-  const payment = usePayment(lines, pax, usedPay, customerId, currency);
+  const payment = usePayment(lines, pax, pay, customerId, currency);
   const problem =
     firstProblem(effective, pax, lines) ??
-    payProblem(payment.rows, usedPay, currency, payment.available, payment.fx);
+    payProblem(payment.rows, pay, currency, payment.available, payment.fx, todayIso());
   const book = useMutation({
     mutationFn: () => {
       if (problem) throw new Error(problem);
@@ -186,7 +207,14 @@ export function NewBookingPage() {
           customer: effective!,
           pax,
           lines,
-          pay: payPayload(payment.rows, usedPay, currency, payment.cashMethod),
+          pay: payPayload(
+            payment.rows,
+            pay,
+            currency,
+            payment.available,
+            payment.fx,
+            payment.cashMethod,
+          ),
         }),
       );
     },
@@ -210,7 +238,6 @@ export function NewBookingPage() {
     setLines([]);
     setNotes("");
     setPay(emptyPay());
-    setPayNow(false);
     setKey(newKey());
     setDone(null);
     setError("");
@@ -452,11 +479,9 @@ export function NewBookingPage() {
         {lines.length > 0 && (
           <div id="nb-pay" className="scroll-mt-24">
             <PaymentSection
-              lines={lines}
               pay={pay}
               onPay={setPay}
-              now={payNow}
-              onNow={setPayNow}
+              start={tripStart}
               state={payment}
               currency={currency}
               customerName={customer?.mode === "existing" ? customer.name : newName}
@@ -491,12 +516,25 @@ export function NewBookingPage() {
             <ul className="divide-y rounded-lg border text-sm">
               {lines.map((l) => {
                 const t = lineTotal(l, pax);
+                const f = lineFacts(l, pax, l.type === "hotel" ? hotelName(l.hotelId) : "");
                 return (
-                  <li key={l.key} className="flex items-center justify-between gap-2 px-3 py-2">
-                    <span>{lineTitle(l)}</span>
-                    <span className="tabular-nums">
-                      {t.amount !== null ? formatMoney(t.amount, t.currency) : "—"}
-                    </span>
+                  <li key={l.key} className="space-y-1 px-3 py-2.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="min-w-0">
+                        <span className="me-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] text-primary">
+                          {f.kind}
+                        </span>
+                        <b className="font-medium">{f.title}</b>
+                      </span>
+                      <span className="shrink-0 font-semibold tabular-nums">
+                        {t.amount !== null ? formatMoney(t.amount, t.currency) : "—"}
+                      </span>
+                    </div>
+                    {f.rows.map((r) => (
+                      <p key={r} className="text-xs leading-relaxed text-muted-foreground">
+                        {r}
+                      </p>
+                    ))}
                   </li>
                 );
               })}
@@ -514,11 +552,31 @@ export function NewBookingPage() {
               ))
             )}
           </div>
-          {payment.summary.now > 0 && (
-            <p className="flex justify-between rounded-lg border px-3 py-2 text-sm">
-              <span className="text-muted-foreground">مدفوع دلوقتي</span>
-              <b className="tabular-nums">{formatMoney(payment.summary.now, currency)}</b>
-            </p>
+          {lines.length > 0 && (
+            <dl className="space-y-1 rounded-lg border px-3 py-2 text-sm">
+              {payment.summary.now > 0 && (
+                <div className="flex justify-between gap-2">
+                  <dt className="text-muted-foreground">مدفوع دلوقتي</dt>
+                  <dd className="font-semibold tabular-nums">
+                    {formatMoney(payment.summary.now, currency)}
+                  </dd>
+                </div>
+              )}
+              {payment.summary.needsDate && (
+                <div className="flex justify-between gap-2">
+                  <dt className="text-muted-foreground">
+                    {pay.now ? "الباقي" : "هيدفع"}
+                    {pay.now && pay.restWay ? ` (${restWayLabel(pay.restWay)})` : ""}
+                  </dt>
+                  <dd className="text-end">
+                    <b className="tabular-nums">{formatMoney(payment.summary.rest, currency)}</b>
+                    <span className="block text-xs text-muted-foreground">
+                      {pay.dueDate ? shortDay(pay.dueDate) : "لسه مفيش تاريخ"}
+                    </span>
+                  </dd>
+                </div>
+              )}
+            </dl>
           )}
           <TextAreaField
             label="ملاحظات (اختياري)"
@@ -538,7 +596,7 @@ export function NewBookingPage() {
             {book.isPending ? "جارٍ الحجز…" : "احجز"}
           </Button>
           <p className="text-center text-[11px] text-muted-foreground">
-            Ctrl + Enter · كل خدمة بتبقى حجز في «حجز مبدئي»
+            Ctrl + Enter · كل خدمة بتتبعت للفندق / المورد على طول
           </p>
         </div>
       </aside>

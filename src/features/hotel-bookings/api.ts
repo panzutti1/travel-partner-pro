@@ -334,6 +334,8 @@ export type BookingDetail = {
   /** «لم يسكن»: the hotel / supplier said the guest did not arrive (a flag; finance decides) */
   no_show_at?: string | null;
   no_show_note?: string;
+  /** when / how the customer pays what is still owed («إنشاء حجز»; changed with setCustomerDue) */
+  customer_due?: { date: string | null; way: string } | null;
   rooms: DetailRoom[];
   /** priced children of the stay (selling prices) */
   children?: { count: number; sell_total: number; lines: ChildLine[] };
@@ -486,6 +488,15 @@ export async function setConfirmation(id: string, confirmationNo: string) {
     _confirmation_no: confirmationNo,
   });
   if (r.error) fail(r.error, "تعذر حفظ رقم التأكيد.");
+}
+/** The date the customer pays what is left, and how (transfer / cash / arrival / hotel / ''). */
+export async function setCustomerDue(id: string, date: string | null, way: string) {
+  const r = await supabase.rpc("booking_set_customer_due", {
+    _reservation: id,
+    _date: date as string,
+    _way: way,
+  });
+  if (r.error) fail(r.error, "تعذر حفظ ميعاد الدفع.");
 }
 export async function cancelBooking(id: string, reason: string) {
   const r = await supabase.rpc("hotel_booking_cancel", { _reservation: id, _reason: reason });

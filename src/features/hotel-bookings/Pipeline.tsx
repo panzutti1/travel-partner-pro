@@ -92,6 +92,7 @@ import {
   type ServiceKindKey,
 } from "./model";
 import { BalanceUse, PlanBlock } from "@/features/payments/PlanBlock";
+import { CustomerDue } from "./CustomerDue";
 import { BookingSheet, SheetFilterBar, downloadCsv } from "./BookingSheet";
 import {
   emptyFilters,
@@ -684,6 +685,17 @@ function BookingBody({
   );
   const paymentParts = (
     <>
+      {b.stage !== "cancelled" && (
+        <CustomerDue
+          key={`${b.customer_due?.date ?? ""}|${b.customer_due?.way ?? ""}`}
+          id={b.reservation_id}
+          due={b.customer_due}
+          outstanding={b.outstanding}
+          currency={b.currency}
+          canEdit={canPay}
+          onDone={refresh}
+        />
+      )}
       {readPlan(b.payment_plan) && (
         <PlanBlock
           id={b.reservation_id}

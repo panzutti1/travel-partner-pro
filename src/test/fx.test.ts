@@ -77,16 +77,15 @@ describe("paying a dollar booking in pounds («حجز جديد»)", () => {
       key: 1,
       total: 100,
       currency: "USD",
-      hotel: 0,
-      arrival: 0,
-      beforeSend: 0,
       terms: null,
-      problem: null,
-    } as unknown as LinePay,
+      arrivalOk: false,
+      hotelCap: 0,
+    },
   ];
   it("counts the pounds at the day's rate", () => {
     const pay = {
       ...emptyPay(),
+      now: true,
       transfer: { amount: "2500", account: "a", method: "m", ref: "1" },
     };
     const s = paySummary(rows, pay, "USD", 0, { transfer: 50, cash: 1 });
@@ -96,11 +95,16 @@ describe("paying a dollar booking in pounds («حجز جديد»)", () => {
   it("refuses more than the booking in pounds, and a missing rate", () => {
     const pay = {
       ...emptyPay(),
+      now: true,
       transfer: { amount: "5100", account: "a", method: "m", ref: "1" },
     };
-    expect(payProblem(rows, pay, "USD", 0, { transfer: 50, cash: 1 })).toMatch(/أكبر من المطلوب/);
+    expect(payProblem(rows, pay, "USD", 0, { transfer: 50, cash: 1 })).toMatch(/أكبر من سعر الحجز/);
     expect(payProblem(rows, pay, "USD", 0, { transfer: 0, cash: 1 })).toMatch(/سعر صرف/);
-    const ok = { ...emptyPay(), transfer: { amount: "5000", account: "a", method: "m", ref: "1" } };
+    const ok = {
+      ...emptyPay(),
+      now: true,
+      transfer: { amount: "5000", account: "a", method: "m", ref: "1" },
+    };
     expect(payProblem(rows, ok, "USD", 0, { transfer: 50, cash: 1 })).toBeNull();
   });
 });

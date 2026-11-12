@@ -1,26 +1,56 @@
-// «الدفع» in «حجز جديد» — pure helpers. Per line: the part left for arrival (our cashbox) and the
-// part paid at the hotel, as the hotel's / supplier's payment terms allow. For the whole booking:
-// the customer's balance, a bank transfer and cash paid now (the server splits them over the lines:
-// each line's minimum first).
+// «الدفع» in «إنشاء حجز» — pure helpers (owner's decision 2026-11-12). The booking team only says
+// what the customer pays us and when; how and when WE pay the hotel / supplier is finance's business.
+//  * «الدفع مش دلوقتي»: nothing now, the date the customer will pay.
+//  * «العميل هيدفع دلوقتي»: any amount (no minimum) from his balance, a bank transfer and/or cash;
+//    if part is left, how the rest is paid (transfer / cash / on arrival / at the hotel) and its date.
+// On arrival / at the hotel become each line's plan parts (only where the terms allow them); the server
+// splits the payments over the lines (what is due to us first) and keeps the date and way.
 import type { Json } from "@/integrations/supabase/types";
 import type { PaymentTerms, TermsLookup } from "@/features/payments/api";
-import { dueBeforeSend, planProblem } from "@/features/payments/model";
 import { lineTotal, type Line, type Pax } from "./model";
 
+export type RestWay = "" | "transfer" | "cash" | "arrival" | "hotel";
+export const REST_WAYS: { key: Exclude<RestWay, "">; label: string; hint: string }[] = [
+  { key: "transfer", label: "تحويل بنكي", hint: "يحوّل الباقي لحسابنا" },
+  { key: "cash", label: "كاش في خزنتنا", hint: "يدفع الباقي كاش في المكتب" },
+  { key: "arrival", label: "عند الوصول", hint: "في خزنة الوصول بتاعتنا" },
+  { key: "hotel", label: "في الفندق", hint: "يدفعه للفندق مباشرة" },
+];
+export const restWayLabel = (w: string) => REST_WAYS.find((x) => x.key === w)?.label ?? "";
+
 export type PayState = {
-  /** per line key: amounts typed for arrival and the hotel */
-  parts: Record<number, { arrival: string; hotel: string }>;
+  /** «العميل هيدفع دلوقتي» (false = «الدفع مش دلوقتي») */
+  now: boolean;
   balance: string;
   transfer: { amount: string; account: string; method: string; ref: string };
   cash: { amount: string; account: string; receiver: string };
+  /** when the customer pays (nothing now) or pays the rest (part now) */
+  dueDate: string;
+  /** how the rest is paid (part now) */
+  restWay: RestWay;
 };
 
 export const emptyPay = (): PayState => ({
-  parts: {},
+  now: false,
   balance: "",
   transfer: { amount: "", account: "", method: "", ref: "" },
   cash: { amount: "", account: "", receiver: "" },
+  dueDate: "",
+  restWay: "",
 });
+
+/** A draft saved before the new fields keeps working. */
+export const restorePay = (p: Partial<PayState> | undefined): PayState => {
+  const e = emptyPay();
+  return {
+    ...e,
+    ...p,
+    transfer: { ...e.transfer, ...p?.transfer },
+    cash: { ...e.cash, ...p?.cash },
+    dueDate: typeof p?.dueDate === "string" ? p.dueDate : "",
+    restWay: REST_WAYS.some((w) => w.key === p?.restWay) ? (p!.restWay as RestWay) : "",
+  };
+};
 
 const num = (s: string | undefined) => {
   const v = (s ?? "").trim().replace(/,/g, "");
@@ -52,43 +82,45 @@ export type LinePay = {
   total: number | null;
   currency: string;
   terms: PaymentTerms | null;
-  arrival: number;
-  hotel: number;
-  /** must reach us before the booking is sent */
-  beforeSend: number;
-  problem: string | null;
+  /** the rest may be collected on arrival in our cashbox */
+  arrivalOk: boolean;
+  /** most the customer may pay at the hotel (the hotel's %; the server also keeps it ≤ the hotel's due) */
+  hotelCap: number;
 };
 
 export function linePays(
   lines: readonly Line[],
   pax: readonly Pax[],
-  pay: PayState,
   t: TermsLookup | undefined,
 ): LinePay[] {
   return lines.map((l) => {
     const total = lineTotal(l, pax);
     const terms = lineTerms(l, t);
-    const arrival = num(pay.parts[l.key]?.arrival);
-    const hotel = num(pay.parts[l.key]?.hotel);
-    const bad = Number.isNaN(arrival) || Number.isNaN(hotel);
+    const amount = total.amount;
     return {
       key: l.key,
-      total: total.amount,
+      total: amount,
       currency: total.currency,
       terms,
-      arrival: bad ? 0 : arrival,
-      hotel: bad ? 0 : hotel,
-      // no terms: any confirmed payment is enough to send (the server's rule)
-      beforeSend:
-        total.amount === null || !terms
-          ? 0
-          : dueBeforeSend(terms, total.amount, arrival || 0, hotel || 0),
-      problem: bad ? "اكتب المبلغ أرقام بس" : planProblem(terms, total.amount, arrival, hotel),
+      arrivalOk: Boolean(terms?.arrival_account_id) && (amount ?? 0) > 0,
+      hotelCap:
+        terms && terms.hotel_pay !== "none" && amount !== null
+          ? r2((amount * terms.hotel_max_pct) / 100)
+          : 0,
     };
   });
 }
 
-/** Money paid now in the booking's main currency, and what is still due to us. */
+/** Ways the rest can be paid for these lines (arrival / hotel only where some line allows it). */
+export function restWays(rows: readonly LinePay[], currency: string) {
+  const mine = rows.filter((r) => r.currency === currency);
+  return REST_WAYS.filter(
+    (w) =>
+      (w.key !== "arrival" || mine.some((r) => r.arrivalOk)) &&
+      (w.key !== "hotel" || mine.some((r) => r.hotelCap > 0)),
+  );
+}
+
 /** Units of the payment account's currency for one unit of the booking's currency (1 = same currency). */
 export type PayFx = { transfer: number; cash: number };
 const SAME: PayFx = { transfer: 1, cash: 1 };
@@ -102,30 +134,45 @@ export function paySummary(
 ) {
   const mine = rows.filter((r) => r.currency === currency && r.total !== null);
   const total = r2(mine.reduce((a, r) => a + (r.total ?? 0), 0));
-  const hotel = r2(mine.reduce((a, r) => a + r.hotel, 0));
-  const arrival = r2(mine.reduce((a, r) => a + r.arrival, 0));
-  const beforeSend = r2(mine.reduce((a, r) => a + r.beforeSend, 0));
-  const balance = Math.min(Math.max(0, num(pay.balance) || 0), available);
+  /** lines in another currency are owed too (they need the date) */
+  const other = rows.some((r) => r.currency !== currency && (r.total ?? 0) > 0);
+  const on = pay.now;
+  const balance = on ? Math.min(Math.max(0, num(pay.balance) || 0), available) : 0;
   // money typed in another currency counts at the day's rate (the server converts it the same way)
-  const transfer = r2(Math.max(0, num(pay.transfer.amount) || 0) / (fx.transfer || 1));
-  const cash = r2(Math.max(0, num(pay.cash.amount) || 0) / (fx.cash || 1));
+  const transfer = on ? r2(Math.max(0, num(pay.transfer.amount) || 0) / (fx.transfer || 1)) : 0;
+  const cash = on ? r2(Math.max(0, num(pay.cash.amount) || 0) / (fx.cash || 1)) : 0;
   const now = r2(balance + transfer + cash);
-  /** a line with no payment terms waits for any payment before it is sent */
-  const needsAny = mine.some((r) => !r.terms && (r.total ?? 0) > 0);
+  const rest = r2(Math.max(0, total - now));
+  // the rest on arrival / at the hotel: spread over the lines that allow it, in order
+  const parts: Record<number, { arrival: number; hotel: number }> = {};
+  let left = on && (pay.restWay === "arrival" || pay.restWay === "hotel") ? rest : 0;
+  for (const r of mine) {
+    const cap = pay.restWay === "arrival" ? (r.arrivalOk ? (r.total ?? 0) : 0) : r.hotelCap;
+    const take = r2(Math.min(left, cap));
+    if (take > 0) {
+      parts[r.key] =
+        pay.restWay === "arrival" ? { arrival: take, hotel: 0 } : { arrival: 0, hotel: take };
+      left = r2(left - take);
+    }
+  }
+  const arrival = r2(Object.values(parts).reduce((a, p) => a + p.arrival, 0));
+  const hotel = r2(Object.values(parts).reduce((a, p) => a + p.hotel, 0));
   return {
     total,
-    hotel,
-    arrival,
-    /** paid to us before / after sending (not on arrival, not at the hotel) */
-    toUs: r2(total - hotel - arrival),
-    beforeSend,
     balance,
     transfer,
     cash,
     now,
-    /** still short of the minimum before sending (the booking waits) */
-    short: r2(Math.max(0, beforeSend - now)),
-    needsAny,
+    /** still owed after what is paid now */
+    rest,
+    arrival,
+    hotel,
+    /** owed to us later (by transfer / cash, or what arrival / the hotel can't take) */
+    later: r2(rest - arrival - hotel),
+    parts,
+    other,
+    /** a date is needed: something is still owed */
+    needsDate: rest > 0 || other,
   };
 }
 
@@ -135,12 +182,20 @@ export function payProblem(
   currency: string,
   available: number,
   fx: PayFx = SAME,
+  today = "",
 ): string | null {
-  const bad = rows.find((r) => r.problem);
-  if (bad) return `الدفع: ${bad.problem}`;
+  const s = paySummary(rows, pay, currency, available, fx);
+  const dateProblem = (what: string) => {
+    if (!s.needsDate) return null;
+    if (!pay.dueDate) return `الدفع: حدد ${what}`;
+    if (today && pay.dueDate < today) return "الدفع: التاريخ لازم يكون النهارده أو بعده";
+    return null;
+  };
+  if (!pay.now) return dateProblem("العميل هيدفع إمتى");
   const nums = [pay.balance, pay.transfer.amount, pay.cash.amount].map(num);
   if (nums.some((x) => Number.isNaN(x) || x < 0)) return "الدفع: اكتب المبالغ أرقام موجبة";
   if (num(pay.balance) > available) return "الدفع: المبلغ أكبر من رصيد العميل";
+  if (s.now <= 0) return "الدفع: اكتب المبلغ اللي العميل دفعه (أي مبلغ)";
   if (num(pay.transfer.amount) > 0) {
     if (!pay.transfer.account) return "الدفع: اختار الحساب اللي اتحول عليه";
     if (!pay.transfer.method) return "الدفع: اختار طريقة التحويل";
@@ -151,11 +206,12 @@ export function payProblem(
     if (pay.cash.receiver.trim().length < 2) return "الدفع: اكتب اسم مستلم الكاش";
   }
   if (!(fx.transfer > 0) || !(fx.cash > 0)) return "الدفع: مفيش سعر صرف للعملة دي — اسأل الحسابات";
-  const s = paySummary(rows, pay, currency, available, fx);
-  // what we may take now: everything except the hotel's part
   const slack = fx.transfer === 1 && fx.cash === 1 ? 0.001 : 0.05;
-  if (s.now > r2(s.total - s.hotel) + slack) return "الدفع: المدفوع دلوقتي أكبر من المطلوب لينا";
-  return null;
+  if (s.now > s.total + slack) return "الدفع: المدفوع أكبر من سعر الحجز";
+  if (s.rest > 0 && !pay.restWay) return "الدفع: اختار الباقي هيتدفع إزاي";
+  if (s.rest > 0 && !restWays(rows, currency).some((w) => w.key === pay.restWay))
+    return "الدفع: الطريقة دي مش متاحة للخدمات دي — اختار غيرها";
+  return dateProblem("تاريخ دفع الباقي");
 }
 
 /** The payload parts for public.unified_booking_create. */
@@ -163,11 +219,13 @@ export function payPayload(
   rows: readonly LinePay[],
   pay: PayState,
   currency: string,
+  available: number,
+  fx: PayFx,
   cashMethod: string,
 ): { lines: Record<number, { arrival: number; hotel: number }>; group: Json } {
-  const lines = Object.fromEntries(
-    rows.map((r) => [r.key, { arrival: r.arrival, hotel: r.hotel }]),
-  );
+  const s = paySummary(rows, pay, currency, available, fx);
+  const due = s.needsDate ? pay.dueDate : "";
+  if (!pay.now) return { lines: {}, group: { payments: [], due_date: due, rest_way: "" } };
   const payments: Json[] = [];
   if (num(pay.transfer.amount) > 0)
     payments.push({
@@ -184,10 +242,12 @@ export function payPayload(
       receiver: pay.cash.receiver.trim(),
     });
   return {
-    lines,
+    lines: s.parts,
     group: {
       ...(num(pay.balance) > 0 ? { use_balance: { [currency]: num(pay.balance) } } : {}),
       payments,
+      due_date: due,
+      rest_way: s.rest > 0 ? pay.restWay : "",
     },
   };
 }

@@ -16,6 +16,8 @@ import {
   payPayload,
   payProblem,
   paySummary,
+  restorePay,
+  restWays,
 } from "@/features/new-booking/payment";
 import { buildPayload, newPax, type ServiceLine } from "@/features/new-booking/model";
 
@@ -80,17 +82,19 @@ describe("«الدفع» in new booking", () => {
   const lookup: TermsLookup = { hotels: {}, parties: { s1: terms }, cashboxes: [] };
   const pax = [newPax({ name: "منى", phone: "01001112233" })];
 
-  it("splits the booking: now, on arrival, at the supplier", () => {
+  it("any amount now; the rest on arrival on a date", () => {
     const pay = {
       ...emptyPay(),
-      parts: { 7: { arrival: "900", hotel: "700" } },
-      transfer: { amount: "400", account: "bank", method: "m", ref: "TRX1" },
+      now: true,
+      transfer: { amount: "100", account: "bank", method: "m", ref: "TRX1" },
+      restWay: "arrival" as const,
+      dueDate: "2027-01-01",
     };
-    const rows = linePays([line], pax, pay, lookup);
-    expect(rows[0]).toMatchObject({ total: 2000, arrival: 900, hotel: 700, beforeSend: 400 });
+    const rows = linePays([line], pax, lookup);
+    expect(rows[0]).toMatchObject({ total: 2000, arrivalOk: true, hotelCap: 1000 });
     const s = paySummary(rows, pay, "EGP", 0);
-    expect(s).toMatchObject({ now: 400, short: 0, toUs: 400 });
-    expect(payProblem(rows, pay, "EGP", 0)).toBeNull();
+    expect(s).toMatchObject({ now: 100, rest: 1900, arrival: 1900, hotel: 0, later: 0 });
+    expect(payProblem(rows, pay, "EGP", 0, undefined, "2026-11-12")).toBeNull();
     const p = buildPayload({
       key: "k",
       currency: "EGP",
@@ -98,48 +102,94 @@ describe("«الدفع» in new booking", () => {
       customer: { mode: "existing", id: "c1", name: "منى", phone: "01001112233" },
       pax,
       lines: [line],
-      pay: payPayload(rows, pay, "EGP", "cash"),
+      pay: payPayload(rows, pay, "EGP", 0, { transfer: 1, cash: 1 }, "cash"),
     }) as Record<string, unknown>;
     expect((p["lines"] as Record<string, unknown>[])[0]!["payment"]).toEqual({
-      arrival: 900,
-      hotel: 700,
+      arrival: 1900,
+      hotel: 0,
     });
     expect(p["payment"]).toEqual({
-      payments: [{ account_id: "bank", method_id: "m", amount: 400, transfer_ref: "TRX1" }],
+      payments: [{ account_id: "bank", method_id: "m", amount: 100, transfer_ref: "TRX1" }],
+      due_date: "2027-01-01",
+      rest_way: "arrival",
+    });
+  });
+
+  it("at the hotel only up to the hotel's %, the rest stays ours", () => {
+    const pay = {
+      ...emptyPay(),
+      now: true,
+      cash: { amount: "500", account: "box", receiver: "أحمد" },
+      restWay: "hotel" as const,
+      dueDate: "2027-01-01",
+    };
+    const s = paySummary(linePays([line], pax, lookup), pay, "EGP", 0);
+    expect(s).toMatchObject({ rest: 1500, hotel: 1000, later: 500 });
+  });
+
+  it("pay later: only a date", () => {
+    const rows = linePays([line], pax, lookup);
+    const later = { ...emptyPay(), transfer: { amount: "100", account: "", method: "", ref: "" } };
+    expect(payProblem(rows, later, "EGP", 0)).toMatch(/هيدفع إمتى/);
+    const dated = { ...later, dueDate: "2026-11-01" };
+    expect(payProblem(rows, dated, "EGP", 0, undefined, "2026-11-12")).toMatch(/النهارده/);
+    const ok = { ...later, dueDate: "2026-11-20" };
+    expect(payProblem(rows, ok, "EGP", 0, undefined, "2026-11-12")).toBeNull();
+    expect(payPayload(rows, ok, "EGP", 0, { transfer: 1, cash: 1 }, "cash")).toEqual({
+      lines: {},
+      group: { payments: [], due_date: "2026-11-20", rest_way: "" },
     });
   });
 
   it("checks the payment before booking", () => {
-    const base = { ...emptyPay(), parts: { 7: { arrival: "1000", hotel: "700" } } };
-    expect(payProblem(linePays([line], pax, base, lookup), base, "EGP", 0)).toMatch(/20%/);
+    const rows = linePays([line], pax, lookup);
+    const nothing = { ...emptyPay(), now: true };
+    expect(payProblem(rows, nothing, "EGP", 0)).toMatch(/أي مبلغ/);
     const noRef = {
       ...emptyPay(),
+      now: true,
       transfer: { amount: "100", account: "bank", method: "m", ref: "" },
     };
-    expect(payProblem(linePays([line], pax, noRef, lookup), noRef, "EGP", 0)).toMatch(
-      /رقم التحويل/,
-    );
-    const tooMuch = { ...emptyPay(), balance: "500" };
-    expect(payProblem(linePays([line], pax, tooMuch, lookup), tooMuch, "EGP", 300)).toMatch(
-      /رصيد العميل/,
-    );
+    expect(payProblem(rows, noRef, "EGP", 0)).toMatch(/رقم التحويل/);
+    const tooMuch = { ...emptyPay(), now: true, balance: "500" };
+    expect(payProblem(rows, tooMuch, "EGP", 300)).toMatch(/رصيد العميل/);
     const cash = {
       ...emptyPay(),
-      parts: { 7: { arrival: "0", hotel: "700" } },
+      now: true,
       cash: { amount: "1400", account: "box", receiver: "" },
     };
-    expect(payProblem(linePays([line], pax, cash, lookup), cash, "EGP", 0)).toMatch(/مستلم/);
-    const over = { ...cash, cash: { ...cash.cash, amount: "1500", receiver: "أحمد" } };
-    expect(payProblem(linePays([line], pax, over, lookup), over, "EGP", 0)).toMatch(
-      /أكبر من المطلوب/,
-    );
+    expect(payProblem(rows, cash, "EGP", 0)).toMatch(/مستلم/);
+    const named = { ...cash, cash: { ...cash.cash, receiver: "أحمد" } };
+    expect(payProblem(rows, named, "EGP", 0)).toMatch(/إزاي/);
+    const way = { ...named, restWay: "transfer" as const };
+    expect(payProblem(rows, way, "EGP", 0)).toMatch(/تاريخ دفع الباقي/);
+    const over = { ...named, cash: { ...named.cash, amount: "2500" } };
+    expect(payProblem(rows, over, "EGP", 0)).toMatch(/أكبر من سعر الحجز/);
+    const full = { ...named, cash: { ...named.cash, amount: "2000" } };
+    expect(payProblem(rows, full, "EGP", 0)).toBeNull();
   });
 
-  it("no terms: nothing fixed before sending, but any payment is needed", () => {
+  it("arrival / hotel offered only where the terms allow", () => {
     const none: TermsLookup = { hotels: {}, parties: {}, cashboxes: [] };
-    const rows = linePays([line], pax, emptyPay(), none);
-    expect(rows[0]).toMatchObject({ beforeSend: 0, terms: null });
-    expect(paySummary(rows, emptyPay(), "EGP", 0)).toMatchObject({ needsAny: true, now: 0 });
+    expect(restWays(linePays([line], pax, none), "EGP").map((w) => w.key)).toEqual([
+      "transfer",
+      "cash",
+    ]);
+    expect(restWays(linePays([line], pax, lookup), "EGP").map((w) => w.key)).toEqual([
+      "transfer",
+      "cash",
+      "arrival",
+      "hotel",
+    ]);
+  });
+
+  it("an old draft keeps working", () => {
+    expect(restorePay({ balance: "5" } as never)).toMatchObject({
+      now: false,
+      balance: "5",
+      dueDate: "",
+      restWay: "",
+    });
   });
 });
 

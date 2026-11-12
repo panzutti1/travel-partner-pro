@@ -13,6 +13,7 @@ import {
   Hotel as HotelIcon,
   KeyRound,
   Landmark,
+  MessagesSquare,
   Minus,
   Phone,
   Plus,
@@ -20,7 +21,9 @@ import {
   Send,
   Undo2,
   User,
+  Users,
   Wallet,
+  FileText,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -32,7 +35,11 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getLang } from "@/lib/i18n";
-import { ErrorBox, Loading, SelectField, TextField } from "@/components/app/ui";
+import { ErrorBox, Loading, PageHeader, SelectField, TextField } from "@/components/app/ui";
+import { StepNav } from "@/components/app/StepNav";
+import { NB_ICON, NB_TONE } from "@/features/new-booking/shared";
+import { restWayLabel } from "@/features/new-booking/payment";
+import { shortDay } from "@/features/new-booking/facts";
 import { FormError, useDebounced } from "@/features/master-data/components";
 import { ActionDialog } from "@/features/operations/components";
 import { MEAL_PLANS, dateAr, dateTimeAr, formatMoney } from "@/features/operations/model";
@@ -572,6 +579,42 @@ function BookedBlock({ b }: { b: BookingDetail }) {
   );
 }
 
+/** One part of the booking file, shaped like the cards of «إنشاء حجز». */
+function FileCard({
+  id,
+  icon,
+  title,
+  note,
+  children,
+}: {
+  id: string;
+  icon: ReactNode;
+  title: string;
+  note?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      id={id}
+      aria-label={title}
+      className="vx-card scroll-mt-24 space-y-3 rounded-2xl border bg-card p-5 shadow-sm"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
+          {icon}
+        </span>
+        <h2 className="font-semibold">{title}</h2>
+        {note && <span className="text-xs text-muted-foreground">{note}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+// the same service tiles as «إنشاء حجز»
+const FILE_ICON = NB_ICON as Record<string, typeof Briefcase>;
+const FILE_TONE = NB_TONE as Record<string, string>;
+
 function BookingBody({
   b,
   onClose,
@@ -1007,130 +1050,287 @@ function BookingBody({
     );
   }
 
-  if (page)
+  if (page) {
+    // same look as «إنشاء حجز»: numbered steps on top, one card per part, the summary beside it —
+    // plus what comes after booking (stage and next step, papers, follow-up)
+    const travellers = service
+      ? (b.service?.guest_names ?? []).filter(Boolean)
+      : b.rooms.flatMap((r) => r.guest_names.filter(Boolean));
+    const people = service ? (b.service?.persons ?? travellers.length) : travellers.length;
+    const after = ["confirmed", "checked_in"].includes(b.stage);
+    const members = b.group?.members ?? [];
     return (
       <div className="space-y-4">
-        <button
-          type="button"
-          onClick={onClose}
-          className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
-        >
-          → رجوع للقايمة
-        </button>
-        <section
-          className="relative isolate flex min-h-52 flex-col justify-end overflow-hidden rounded-[1.6rem] border bg-[oklch(0.2_0.04_210)] bg-cover bg-center text-white shadow-[var(--shadow)] sm:min-h-60"
-          style={{ backgroundImage: `url(${bannerImage(b)})` }}
-        >
-          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[oklch(0.12_0.03_212/0.95)] via-[oklch(0.12_0.03_212/0.45)] to-[oklch(0.12_0.03_212/0.1)]" />
-          <div className="flex flex-wrap items-end justify-between gap-3 p-5 sm:p-6">
-            <div className="min-w-0">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[oklch(0.83_0.12_75/0.22)] px-3 py-0.5 text-sm text-[oklch(0.88_0.11_80)] backdrop-blur">
-                {STAGE_LABEL[b.stage] ?? b.stage} · <span dir="ltr">{b.ref}</span>
-              </span>
-              <h1 className="mt-1.5 text-balance font-display text-[clamp(1.5rem,3vw,2.25rem)] font-bold leading-tight">
-                <bdi>{service ? (b.service?.title ?? b.hotel.name) : b.hotel.name}</bdi>
-              </h1>
-              <p className="mt-0.5 text-sm text-white/80">
-                <bdi>{b.customer.name}</bdi> · {subtitle}
-              </p>
-            </div>
-          </div>
-        </section>
-        {b.stage !== "cancelled" && (
-          <section className="vx-card overflow-x-auto px-3 py-4 sm:px-5">
-            <Stepper stage={b.stage} settled={b.outstanding === 0} kind={b.kind} />
-          </section>
-        )}
-
-        {b.group && b.group.members.length > 1 && (
-          <nav
-            aria-label="خدمات الحجز"
-            className="flex gap-2 overflow-x-auto rounded-xl border bg-card p-1.5"
-          >
-            {b.group.members.map((m) => {
-              const on = m.reservation_id === b.reservation_id;
-              const k = m.kind === "hotel" ? "hotel" : (m.service_kind ?? "other");
-              return (
-                <button
-                  key={m.reservation_id}
-                  type="button"
-                  aria-current={on ? "page" : undefined}
-                  disabled={on || !onSwitch}
-                  onClick={() => onSwitch?.(m.reservation_id)}
-                  className={cn(
-                    "flex min-w-48 shrink-0 items-start gap-2 rounded-lg px-3 py-2 text-start text-sm transition-colors",
-                    on ? "bg-primary text-primary-foreground" : "hover:bg-muted",
-                  )}
-                >
-                  {k === "hotel" ? (
-                    <HotelIcon className="mt-0.5 size-4 shrink-0" />
-                  ) : (
-                    <Briefcase className="mt-0.5 size-4 shrink-0" />
-                  )}
-                  <span className="min-w-0">
-                    <span className="block max-w-56 truncate font-medium">
-                      {typeLabel(k)}: <bdi>{m.title ?? m.ref}</bdi>
-                    </span>
-                    <span
-                      className={cn("block text-xs", on ? "opacity-80" : "text-muted-foreground")}
-                    >
-                      <span dir="ltr">{m.ref}</span>
-                      {m.stage ? ` · ${STAGE_LABEL[m.stage] ?? m.stage}` : ""}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </nav>
-        )}
-
+        <PageHeader
+          title={`حجز ${b.ref}`}
+          description={`${b.customer.name} · ${service ? (b.service?.title ?? b.hotel.name) : b.hotel.name} · ${STAGE_LABEL[b.stage] ?? b.stage}`}
+          actions={
+            <Button variant="outline" onClick={onClose}>
+              → رجوع للحجوزات
+            </Button>
+          }
+        />
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <StepNav
+            className="lg:col-span-2"
+            label="أجزاء الحجز"
+            steps={[
+              { id: "bf-stage", label: "المرحلة", done: b.stage === "checked_in" },
+              { id: "bf-service", label: "الخدمة", done: true },
+              { id: "bf-customer", label: "العميل", done: true },
+              { id: "bf-pax", label: "المسافرين", done: b.names_complete },
+              { id: "bf-pay", label: "الدفع", done: b.outstanding <= 0 },
+              { id: "bf-docs", label: "المستندات", done: after },
+              { id: "bf-follow", label: "المتابعة", done: b.stage === "checked_in" },
+            ]}
+          />
           <div className="min-w-0 space-y-4">
-            <BookedBlock b={b} />
-            {actions}
-            {b.customer.mode === "credit" && <CreditPanel b={b} />}
-            {money}
-            {editor}
-            {readDocs(b.docs) && (
-              <DocsBlock
-                id={b.reservation_id}
-                docs={readDocs(b.docs)!}
-                serviceKind={b.kind === "service" ? (b.service?.kind ?? null) : "hotel"}
-                canEdit={canPay && b.stage !== "cancelled"}
-                onDone={refresh}
-                onSend={
-                  canManage && (b.stage === "awaiting" || b.stage === "hotel_confirmation")
-                    ? () => setPack(true)
-                    : undefined
-                }
-              />
-            )}
-            {paymentParts}
-            <details className="rounded-lg border">
-              <summary className="cursor-pointer select-none px-4 py-2.5 font-semibold">
-                <Clock className="me-2 inline size-4" />
-                سجل الحجز ({b.events.length})
-              </summary>
-              <ol className="space-y-2 border-t p-4 text-sm">
-                {b.events.map((e, i) => (
-                  <li key={i} className="flex flex-wrap justify-between gap-2">
-                    <span>
-                      {EVENT_TEXT[e.event] ?? e.event}
-                      {e.reason && <span className="text-muted-foreground"> — {e.reason}</span>}
+            <FileCard
+              id="bf-stage"
+              icon={<BadgeCheck className="size-4" />}
+              title="مرحلة الحجز"
+              note={STAGE_LABEL[b.stage] ?? b.stage}
+            >
+              {b.stage !== "cancelled" && (
+                <div className="overflow-x-auto pb-1">
+                  <Stepper stage={b.stage} settled={b.outstanding === 0} kind={b.kind} />
+                </div>
+              )}
+              {actions}
+              {b.customer.mode === "credit" && <CreditPanel b={b} />}
+              {money}
+            </FileCard>
+
+            <FileCard
+              id="bf-service"
+              icon={service ? <Briefcase className="size-4" /> : <HotelIcon className="size-4" />}
+              title={members.length > 1 ? `الخدمات (${members.length})` : "الخدمة"}
+              note={service ? kindLabel(b.service?.kind ?? "other") : "فندق"}
+            >
+              {members.length > 1 && (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {members.map((m) => {
+                    const on = m.reservation_id === b.reservation_id;
+                    const k = (
+                      m.kind === "hotel" ? "hotel" : (m.service_kind ?? "other")
+                    ) as string;
+                    const Icon = FILE_ICON[k] ?? Briefcase;
+                    return (
+                      <button
+                        key={m.reservation_id}
+                        type="button"
+                        aria-current={on ? "page" : undefined}
+                        disabled={on || !onSwitch}
+                        onClick={() => onSwitch?.(m.reservation_id)}
+                        className={cn(
+                          "flex items-start gap-2 rounded-xl border p-3 text-start text-sm transition-all",
+                          on
+                            ? "border-primary bg-primary/5 ring-1 ring-primary"
+                            : "hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "grid size-9 shrink-0 place-items-center rounded-xl",
+                            FILE_TONE[k] ?? "bg-muted",
+                          )}
+                        >
+                          <Icon className="size-4" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium">
+                            <bdi>{m.title ?? m.ref}</bdi>
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {typeLabel(k)} · {m.stage ? (STAGE_LABEL[m.stage] ?? m.stage) : ""}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <BookedBlock b={b} />
+              {editor}
+            </FileCard>
+
+            <FileCard
+              id="bf-customer"
+              icon={<User className="size-4" />}
+              title="العميل"
+              note={b.customer.mode === "credit" ? "كريديت" : "كاش"}
+            >
+              <dl className="grid gap-3 text-sm sm:grid-cols-3">
+                <div>
+                  <dt className="text-xs text-muted-foreground">الاسم</dt>
+                  <dd className="font-medium">
+                    <bdi>{b.customer.name}</bdi>{" "}
+                    <span dir="ltr" className="text-xs text-muted-foreground">
+                      {b.customer.code}
                     </span>
-                    <span className="text-xs text-muted-foreground">
-                      {e.by ?? "النظام"} · {dateTimeAr(e.at)}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            </details>
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">التليفون</dt>
+                  <dd dir="ltr" className="text-end tabular-nums sm:text-start">
+                    {b.customer.phone ? (
+                      <a href={`tel:${b.customer.phone}`} className="text-primary hover:underline">
+                        {b.customer.phone}
+                      </a>
+                    ) : (
+                      "—"
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">المسؤول عن الحجز</dt>
+                  <dd>
+                    <OwnerAssign b={b} onDone={refresh} />
+                  </dd>
+                </div>
+              </dl>
+              <p className="text-xs text-muted-foreground">
+                اتعمل {dateTimeAr(b.created_at)} بواسطة {b.created_by_name ?? "—"} · {partyLine}
+              </p>
+            </FileCard>
+
+            <FileCard
+              id="bf-pax"
+              icon={<Users className="size-4" />}
+              title="المسافرين"
+              note={people ? `${people} ${service ? "فرد" : "اسم"}` : ""}
+            >
+              {travellers.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  لسه مفيش أسماء — اكتبها من {service ? "الخدمة" : "الغرف"} فوق.
+                </p>
+              ) : service ? (
+                <ol className="grid gap-1.5 text-sm sm:grid-cols-2">
+                  {travellers.map((n, i) => (
+                    <li
+                      key={i}
+                      className="flex items-center gap-2 rounded-lg bg-muted/40 px-3 py-1.5"
+                    >
+                      <span className="w-5 text-center text-xs text-muted-foreground tabular-nums">
+                        {i + 1}
+                      </span>
+                      <bdi>{n}</bdi>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <ul className="space-y-1.5 text-sm">
+                  {b.rooms.flatMap((r) =>
+                    Array.from({ length: r.qty }, (_, i) => (
+                      <li
+                        key={`${r.room_type_id}-${i}`}
+                        className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/40 px-3 py-1.5"
+                      >
+                        <span className="rounded bg-primary/10 px-1.5 text-xs text-primary">
+                          {r.name} {i + 1}
+                        </span>
+                        <bdi className={cn(!r.guest_names[i] && "text-muted-foreground")}>
+                          {r.guest_names[i] || "من غير اسم"}
+                        </bdi>
+                        {r.guest_phones?.[i] && (
+                          <span dir="ltr" className="text-xs text-muted-foreground">
+                            {r.guest_phones[i]}
+                          </span>
+                        )}
+                        {(r.child_ages?.[i]?.length ?? 0) > 0 && (
+                          <span className="text-xs text-muted-foreground">
+                            + أطفال ({r.child_ages![i]!.join("، ")} سنة)
+                          </span>
+                        )}
+                      </li>
+                    )),
+                  )}
+                </ul>
+              )}
+            </FileCard>
+
+            <FileCard
+              id="bf-pay"
+              icon={<Wallet className="size-4" />}
+              title="الدفع"
+              note={
+                b.outstanding > 0
+                  ? `متبقي ${formatMoney(b.outstanding, b.currency)}`
+                  : b.outstanding < 0
+                    ? "فيه زيادة للعميل"
+                    : "خالص"
+              }
+            >
+              {paymentParts}
+            </FileCard>
+
+            <FileCard
+              id="bf-docs"
+              icon={<FileText className="size-4" />}
+              title="المستندات"
+              note="عرض سعر · فاتورة · فاوتشر · ورق العميل"
+            >
+              <DocumentsBar b={b} onOpen={setDoc} />
+              {readDocs(b.docs) && (
+                <DocsBlock
+                  id={b.reservation_id}
+                  docs={readDocs(b.docs)!}
+                  serviceKind={b.kind === "service" ? (b.service?.kind ?? null) : "hotel"}
+                  canEdit={canPay && b.stage !== "cancelled"}
+                  onDone={refresh}
+                  onSend={
+                    canManage && (b.stage === "awaiting" || b.stage === "hotel_confirmation")
+                      ? () => setPack(true)
+                      : undefined
+                  }
+                />
+              )}
+            </FileCard>
+
+            <FileCard
+              id="bf-follow"
+              icon={<MessagesSquare className="size-4" />}
+              title="المتابعة"
+              note={`${b.events.length} حركة`}
+            >
+              <BookingThread reservationId={b.reservation_id} />
+              <details className="rounded-lg border">
+                <summary className="cursor-pointer select-none px-4 py-2.5 font-semibold">
+                  <Clock className="me-2 inline size-4" />
+                  سجل الحجز ({b.events.length})
+                </summary>
+                <ol className="space-y-2 border-t p-4 text-sm">
+                  {b.events.map((e, i) => (
+                    <li key={i} className="flex flex-wrap justify-between gap-2">
+                      <span>
+                        {EVENT_TEXT[e.event] ?? e.event}
+                        {e.reason && <span className="text-muted-foreground"> — {e.reason}</span>}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {e.by ?? "النظام"} · {dateTimeAr(e.at)}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            </FileCard>
           </div>
 
           <aside className="lg:sticky lg:top-4 lg:self-start">
-            <div className="space-y-3 rounded-xl border bg-card p-4 shadow-sm">
-              <h2 className="font-semibold">ملخص الحجز</h2>
+            <div className="vx-card space-y-3 rounded-2xl border bg-card p-5 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-lg font-semibold">ملخص الحجز</h2>
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
+                  {STAGE_LABEL[b.stage] ?? b.stage}
+                </span>
+              </div>
               <dl className="space-y-1.5 text-sm">
+                <div className="flex justify-between gap-2">
+                  <dt className="text-muted-foreground">رقم الحجز</dt>
+                  <dd dir="ltr" className="font-medium">
+                    {b.ref}
+                  </dd>
+                </div>
                 <div className="flex justify-between gap-2">
                   <dt className="text-muted-foreground">العميل</dt>
                   <dd className="truncate font-medium">
@@ -1143,28 +1343,8 @@ function BookingBody({
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-muted-foreground">التليفون</dt>
-                  <dd dir="ltr" className="tabular-nums">
-                    {b.customer.phone ?? "—"}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-muted-foreground">{service ? "المورد" : "الفندق"}</dt>
-                  <dd className="truncate text-end">
-                    {service ? (b.service?.supplier?.name ?? "—") : b.hotel.name}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-muted-foreground">تليفونه</dt>
-                  <dd>
-                    <a
-                      href={`tel:${b.hotel.phone}`}
-                      dir="ltr"
-                      className="text-primary hover:underline"
-                    >
-                      {b.hotel.phone || "—"}
-                    </a>
-                  </dd>
+                  <dt className="text-muted-foreground">المسافرين</dt>
+                  <dd className="tabular-nums">{people || "—"}</dd>
                 </div>
                 {b.hotel_confirmation_no && (
                   <div className="flex justify-between gap-2">
@@ -1172,48 +1352,80 @@ function BookingBody({
                     <dd dir="ltr">{b.hotel_confirmation_no}</dd>
                   </div>
                 )}
-                <div className="flex justify-between gap-2">
-                  <dt className="text-muted-foreground">المسؤول</dt>
-                  <dd>
-                    <OwnerAssign b={b} onDone={refresh} />
-                  </dd>
-                </div>
               </dl>
-              {b.group && b.group.members.length > 1 && <GroupMoney b={b} onSwitch={onSwitch} />}
-              <div className="rounded-lg bg-muted/60 px-3 py-2">
-                <p className="text-xs text-muted-foreground">
-                  {b.group && b.group.members.length > 1 ? "إجمالي الخدمة دي" : "الإجمالي"}
-                </p>
-                <p className="text-2xl font-bold tabular-nums">{formatMoney(b.due, b.currency)}</p>
+              <div className="space-y-1 rounded-lg border px-3 py-2.5 text-sm">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="min-w-0">
+                    <span className="me-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] text-primary">
+                      {service ? kindLabel(b.service?.kind ?? "other") : "فندق"}
+                    </span>
+                    <b className="font-medium">
+                      <bdi>{service ? (b.service?.title ?? b.hotel.name) : b.hotel.name}</bdi>
+                    </b>
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums">
+                    {formatMoney(b.due, b.currency)}
+                  </span>
+                </div>
+                <p className="text-xs leading-relaxed text-muted-foreground">{subtitle}</p>
               </div>
-              <dl className="grid grid-cols-2 gap-2 text-sm">
-                <div className="rounded-lg bg-good/10 px-3 py-2">
-                  <dt className="text-xs text-muted-foreground">المدفوع</dt>
-                  <dd className="font-semibold tabular-nums text-good">
-                    {formatMoney(b.paid, b.currency)}
-                  </dd>
-                </div>
-                <div
-                  className={cn(
-                    "rounded-lg px-3 py-2",
-                    b.outstanding > 0
-                      ? "bg-bad/10"
-                      : b.outstanding < 0
-                        ? "bg-warn/15"
-                        : "bg-muted/60",
-                  )}
-                >
-                  <dt className="text-xs text-muted-foreground">
-                    {b.outstanding < 0 ? "زيادة للعميل" : "المتبقي"}
-                  </dt>
-                  <dd className={cn("font-semibold tabular-nums", b.outstanding > 0 && "text-bad")}>
-                    {formatMoney(Math.abs(b.outstanding), b.currency)}
-                  </dd>
-                </div>
-              </dl>
-              <DocumentsBar b={b} onOpen={setDoc} />
+              {members.length > 1 && <GroupMoney b={b} onSwitch={onSwitch} />}
+              {members.length <= 1 && (
+                <>
+                  <div className="rounded-lg bg-muted/60 px-3 py-2">
+                    <p className="text-xs text-muted-foreground">الإجمالي</p>
+                    <p className="text-2xl font-bold tabular-nums">
+                      {formatMoney(b.due, b.currency)}
+                    </p>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-2 text-sm">
+                    <div className="rounded-lg bg-good/10 px-3 py-2">
+                      <dt className="text-xs text-muted-foreground">المدفوع</dt>
+                      <dd className="font-semibold tabular-nums text-good">
+                        {formatMoney(b.paid, b.currency)}
+                      </dd>
+                    </div>
+                    <div
+                      className={cn(
+                        "rounded-lg px-3 py-2",
+                        b.outstanding > 0
+                          ? "bg-bad/10"
+                          : b.outstanding < 0
+                            ? "bg-warn/15"
+                            : "bg-muted/60",
+                      )}
+                    >
+                      <dt className="text-xs text-muted-foreground">
+                        {b.outstanding < 0 ? "زيادة للعميل" : "المتبقي"}
+                      </dt>
+                      <dd
+                        className={cn(
+                          "font-semibold tabular-nums",
+                          b.outstanding > 0 && "text-bad",
+                        )}
+                      >
+                        {formatMoney(Math.abs(b.outstanding), b.currency)}
+                      </dd>
+                    </div>
+                  </dl>
+                </>
+              )}
+              {b.outstanding > 0 && b.stage !== "cancelled" && (
+                <p className="flex justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
+                  <span className="text-muted-foreground">
+                    هيدفع{b.customer_due?.way ? ` (${restWayLabel(b.customer_due.way)})` : ""}
+                  </span>
+                  <b
+                    className={cn(
+                      b.customer_due?.date && b.customer_due.date < b.today && "text-bad",
+                    )}
+                  >
+                    {b.customer_due?.date ? shortDay(b.customer_due.date) : "مفيش ميعاد"}
+                  </b>
+                </p>
+              )}
               <Button variant="outline" className="w-full" onClick={onClose}>
-                رجوع للقايمة
+                رجوع للحجوزات
               </Button>
             </div>
           </aside>
@@ -1221,6 +1433,7 @@ function BookingBody({
         {modals}
       </div>
     );
+  }
 
   return (
     <>

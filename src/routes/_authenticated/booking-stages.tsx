@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { CirclePlus, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { PageHeader } from "@/components/app/ui";
 import { NoAccess } from "@/features/master-data/components";
 import {
-  BookingPanel,
+  BookingPage,
   PipelineList,
   sectionCounts,
   useBoard,
@@ -23,8 +23,8 @@ type SearchParams = { tab?: BookingView; open?: string; offers?: "1" };
 const VIEWS: BookingView[] = ["open", ...SECTION_ORDER.filter((k) => k !== "awaiting")];
 
 // «الحجوزات»: every booking (hotels and services) on one sheet. «الشغالة» shows every booking not
-// finished yet with its stage as a column; a stage chip narrows it. A row opens the booking in a
-// side panel beside the sheet (details, edits, money, papers, follow-up).
+// finished yet with its stage as a column; a stage chip narrows it. A row opens the booking file as its
+// own page (`?open=`), shaped like «إنشاء حجز» plus what comes after booking (owner's decision 2026-11-12).
 export const Route = createFileRoute("/_authenticated/booking-stages")({
   validateSearch: (s: Record<string, unknown>): SearchParams => ({
     ...(typeof s["tab"] === "string" && (VIEWS as string[]).includes(s["tab"])
@@ -57,6 +57,9 @@ function BookingsPage() {
   const groups = groupBoard(board.data ?? []);
   const countOf = (v: BookingView) =>
     board.data ? groups.filter((g) => inView(g, v)).length : null;
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [params.open]);
   if (!canSee) return <NoAccess what="الحجوزات" />;
   const offersOpen = params.offers === "1";
   const setOffersOpen = (v: boolean) =>
@@ -77,11 +80,20 @@ function BookingsPage() {
       },
     });
 
+  if (params.open)
+    return (
+      <BookingPage
+        key={params.open}
+        id={params.open}
+        onBack={() => go({ open: undefined })}
+        onOpen={(id) => go({ open: id })}
+      />
+    );
   return (
     <>
       <PageHeader
         title="الحجوزات"
-        description="كل الحجوزات في شيت واحد — اضغط على أي حجز تفتح تفاصيله وتعدّل فيه من غير ما تسيب الصفحة."
+        description="كل الحجوزات في شيت واحد — اضغط على أي حجز يفتح ملفه في صفحة لوحده."
         actions={
           canManage ? (
             <div className="flex flex-wrap gap-2">
@@ -146,11 +158,6 @@ function BookingsPage() {
         onSearch={setSearch}
         onOpen={(id) => go({ open: id })}
         selected={params.open}
-      />
-      <BookingPanel
-        id={params.open ?? null}
-        onClose={() => go({ open: undefined })}
-        onOpen={(id) => go({ open: id })}
       />
       <Dialog open={offersOpen} onOpenChange={setOffersOpen}>
         <DialogContent className="h-[96vh] max-h-[96vh] w-[98vw] max-w-[98vw] overflow-y-auto sm:max-w-[98vw]">

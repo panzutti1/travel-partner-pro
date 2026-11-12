@@ -229,7 +229,7 @@ function Ticketed({
           ) : (
             <>
               <span className="text-[13px] font-bold" style={{ color: AMBER }}>
-                مبدئي
+                تحت التأكيد
               </span>
               <span className="text-[11px] text-[#5E6B65]">في انتظار التأكيد</span>
             </>
@@ -322,7 +322,9 @@ export function TripVoucherSheet({
           className="rotate-[-6deg] rounded-[10px] border-[2.5px] px-4 py-1.5 text-center"
           style={{ borderColor: allOk ? brand : AMBER, color: allOk ? brand : AMBER }}
         >
-          <div className="text-[20px] font-extrabold leading-tight">{allOk ? "مؤكد" : "مبدئي"}</div>
+          <div className="text-[20px] font-extrabold leading-tight">
+            {allOk ? "مؤكد" : "تحت التأكيد"}
+          </div>
           <div className="text-[10px]">{allOk ? "كل الخدمات اتأكدت" : "فيه خدمات لسه بتتأكد"}</div>
         </div>
       </div>

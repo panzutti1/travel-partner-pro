@@ -77,7 +77,7 @@ export const mealText = (m: string) =>
 // ------------------------------------------------------------------ status
 export type Status = "awaiting" | "sent" | "coming" | "today" | "late" | "in" | "no_show";
 export const STATUS_LABEL: Record<Status, string> = {
-  awaiting: "حجز مبدئي",
+  awaiting: "لسه ماتبعتش للمورد",
   sent: "مستني تأكيد المورد",
   coming: "مؤكد — جاي",
   today: "وصوله النهارده",
@@ -327,14 +327,23 @@ export function manifestFileName(provider: string, from: string, to: string) {
 }
 
 // ------------------------------------------------------------------ the short sheet for the hotel
-export const HOTEL_HEAD = ["الوصول", "المغادرة", "نوع الغرفة", "عدد الغرف", "اسم المستلم", "يدفع عندكم"] as const;
+export const HOTEL_HEAD = [
+  "الوصول",
+  "المغادرة",
+  "نوع الغرفة",
+  "عدد الغرف",
+  "اسم المستلم",
+  "يدفع عندكم",
+] as const;
 
 const uniq = (xs: readonly string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))];
 
 /** What the hotel needs and nothing else: dates, room type, how many, who receives, what is paid there. */
 export function hotelLines(r: ManifestRow): string[][] {
   const pay =
-    r.at_hotel > 0 && !r.at_hotel_recorded ? `${r.at_hotel.toLocaleString("en-US")} ${r.currency}` : "";
+    r.at_hotel > 0 && !r.at_hotel_recorded
+      ? `${r.at_hotel.toLocaleString("en-US")} ${r.currency}`
+      : "";
   const make = (room: string, qty: number, names: string[], first: boolean) => [
     r.start,
     r.end,
@@ -351,14 +360,41 @@ export function hotelLines(r: ManifestRow): string[][] {
     });
   }
   const g = guestLines(r)[0];
-  return [make(g?.room || typeLabel(r.service_kind, r.external), guestCount(r) || 1, uniq(clean(r.names)), true)];
+  return [
+    make(
+      g?.room || typeLabel(r.service_kind, r.external),
+      guestCount(r) || 1,
+      uniq(clean(r.names)),
+      true,
+    ),
+  ];
 }
 
 // ------------------------------------------------------------------ the full sheet for us
 export const INTERNAL_HEAD = [
-  "الفندق / المورد", "رقم الحجز", "رقم التأكيد", "الحالة", "العميل", "تليفون العميل", "الوصول", "المغادرة",
-  "الليالي", "الوجبات", "نوع الغرفة", "عدد الغرف", "أسماء النزلاء", "أطفال", "ملاحظات",
-  "العملة", "إجمالي الحجز", "المدفوع", "المتبقي", "يدفع في الفندق", "كاش عند الوصول", "الخزنة", "اتعمل بواسطة",
+  "الفندق / المورد",
+  "رقم الحجز",
+  "رقم التأكيد",
+  "الحالة",
+  "العميل",
+  "تليفون العميل",
+  "الوصول",
+  "المغادرة",
+  "الليالي",
+  "الوجبات",
+  "نوع الغرفة",
+  "عدد الغرف",
+  "أسماء النزلاء",
+  "أطفال",
+  "ملاحظات",
+  "العملة",
+  "إجمالي الحجز",
+  "المدفوع",
+  "المتبقي",
+  "يدفع في الفندق",
+  "كاش عند الوصول",
+  "الخزنة",
+  "اتعمل بواسطة",
 ] as const;
 
 /** Cash still to be collected on arrival, into the arrival box. */
@@ -378,12 +414,28 @@ export function internalLines(r: ManifestRow, today: string): (string | number)[
   const entries = Object.entries(rooms);
   const cash = cashOnArrival(r);
   return entries.map(([room, e], i) => [
-    r.provider ?? "—", r.ref, r.confirmation_no, STATUS_LABEL[statusOf(r, today)], r.customer, r.customer_phone ?? "",
-    r.start, r.end, r.nights, r.meal_plan ? mealText(r.meal_plan) : "", room,
-    r.kind === "hotel" ? e.qty : guestCount(r) || e.qty, e.names.join("، "), e.kids.join("، "),
+    r.provider ?? "—",
+    r.ref,
+    r.confirmation_no,
+    STATUS_LABEL[statusOf(r, today)],
+    r.customer,
+    r.customer_phone ?? "",
+    r.start,
+    r.end,
+    r.nights,
+    r.meal_plan ? mealText(r.meal_plan) : "",
+    room,
+    r.kind === "hotel" ? e.qty : guestCount(r) || e.qty,
+    e.names.join("، "),
+    e.kids.join("، "),
     i === 0 ? [r.notes, ...lines.map((g) => g.note)].filter(Boolean).join(" · ") : "",
-    r.currency, i === 0 ? r.due : "", i === 0 ? r.paid : "", i === 0 ? r.outstanding : "",
-    i === 0 && r.at_hotel > 0 ? r.at_hotel : "", i === 0 && cash > 0 ? cash : "", i === 0 && cash > 0 ? (r.arrival_account ?? "الخزنة") : "",
+    r.currency,
+    i === 0 ? r.due : "",
+    i === 0 ? r.paid : "",
+    i === 0 ? r.outstanding : "",
+    i === 0 && r.at_hotel > 0 ? r.at_hotel : "",
+    i === 0 && cash > 0 ? cash : "",
+    i === 0 && cash > 0 ? (r.arrival_account ?? "الخزنة") : "",
     i === 0 ? (r.created_by_name ?? "") : "",
   ]);
 }

@@ -107,7 +107,7 @@ function ForecastPage() {
             checked={tentative}
             onChange={(e) => setTentative(e.target.checked)}
           />
-          احسب الحجوزات المبدئية
+          احسب الحجوزات اللي لسه ماتأكدتش
         </label>
       </div>
       {data.error ? (
@@ -281,7 +281,7 @@ function Items({ items }: { items: ForecastItem[] }) {
             )}
             {x.tentative && (
               <span className="ms-1 rounded bg-amber-500/15 px-1 text-xs text-amber-800">
-                مبدئي
+                تحت التأكيد
               </span>
             )}
           </span>

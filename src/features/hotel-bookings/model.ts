@@ -15,8 +15,8 @@ export type SectionKey = keyof typeof SECTIONS;
 /** The booking process as one list for every kind (hotels and services), under «إنشاء حجز». */
 export const PROCESS: Record<SectionKey, { label: string; hint: string }> = {
   awaiting: {
-    label: "حجز مبدئي",
-    hint: "خد بيانات العملاء والمستندات المطلوبة وسجّل المقدم، وبعدين ابعت الملف للمورد. تقدر تبعت للعميل فاوتشر مبدئي.",
+    label: "لسه ماتبعتش للمورد",
+    hint: "الحجز بيتبعت للفندق أو المورد على طول مع إنشائه — لو حجز فضل هنا ابعته من ملفه.",
   },
   hotel: {
     label: "مستني المورد",
@@ -51,12 +51,16 @@ export function tabOf(section: string): SectionKey | "cancelled" {
 }
 
 export const STAGE_LABEL: Record<string, string> = {
-  awaiting: "حجز مبدئي",
+  awaiting: "لسه ماتبعتش للمورد",
   hotel_confirmation: "تأكيد من الفندق",
   confirmed: "مؤكد من الفندق",
   checked_in: "تم التسكين",
   cancelled: "ملغى",
 };
+
+/** Old log notes written before «حجز مبدئي» was removed read in today's words. */
+export const eventNote = (r: string | null | undefined) =>
+  (r ?? "").replace("حجز مباشر — من غير حجز مبدئي", "اتبعت للمورد مع إنشاء الحجز");
 
 export const EVENT_TEXT: Record<string, string> = {
   no_show: "لم يسكن (بلاغ من الفندق / المورد)",

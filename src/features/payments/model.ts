@@ -83,7 +83,7 @@ export const SUP_WHEN: {
   label: string;
   days: "none" | "after" | "before" | "day";
 }[] = [
-  { key: "sent", label: "عند الإرسال (الحجز المبدئي)", days: "after" },
+  { key: "sent", label: "عند الإرسال للمورد", days: "after" },
   { key: "confirmed", label: "عند تأكيده للحجز", days: "after" },
   { key: "before", label: "قبل الوصول", days: "before" },
   { key: "on", label: "يوم الوصول", days: "none" },

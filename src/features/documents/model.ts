@@ -365,7 +365,7 @@ export function voucherMessage(list: readonly BookingDetail[], company: string):
   );
   return [
     `أهلاً ${b.customer.name}،`,
-    `مرفق فاوتشر رحلتك (${list.map((x) => x.ref).join("، ")})${ok ? "" : " — مبدئي لحد ما كل الخدمات تتأكد"}.`,
+    `مرفق فاوتشر رحلتك (${list.map((x) => x.ref).join("، ")})${ok ? "" : " — لسه بنستنى تأكيد كل الخدمات"}.`,
     ...list.map((x) => `• ${bookingHeadline(x)}`),
     `— ${company}`,
   ].join("\n");

@@ -81,6 +81,7 @@ import { GroupDocDialog } from "@/features/documents/GroupDocDialog";
 import { DocumentsBar, ReceiptButton } from "@/features/documents/DocumentsBar";
 import {
   EVENT_TEXT,
+  eventNote,
   SECTION_ORDER,
   SERVICE_FIELDS,
   SERVICE_KINDS,
@@ -1033,7 +1034,9 @@ function BookingBody({
                     <li key={i} className="flex flex-wrap justify-between gap-2">
                       <span>
                         {EVENT_TEXT[e.event] ?? e.event}
-                        {e.reason && <span className="text-muted-foreground"> — {e.reason}</span>}
+                        {eventNote(e.reason) && (
+                          <span className="text-muted-foreground"> — {eventNote(e.reason)}</span>
+                        )}
                       </span>
                       <span className="text-xs text-muted-foreground">
                         {e.by ?? "النظام"} · {dateTimeAr(e.at)}
@@ -1304,7 +1307,9 @@ function BookingBody({
                     <li key={i} className="flex flex-wrap justify-between gap-2">
                       <span>
                         {EVENT_TEXT[e.event] ?? e.event}
-                        {e.reason && <span className="text-muted-foreground"> — {e.reason}</span>}
+                        {eventNote(e.reason) && (
+                          <span className="text-muted-foreground"> — {eventNote(e.reason)}</span>
+                        )}
                       </span>
                       <span className="text-xs text-muted-foreground">
                         {e.by ?? "النظام"} · {dateTimeAr(e.at)}
@@ -1515,7 +1520,9 @@ function BookingBody({
               <li key={i} className="flex flex-wrap justify-between gap-2">
                 <span>
                   {EVENT_TEXT[e.event] ?? e.event}
-                  {e.reason && <span className="text-muted-foreground"> — {e.reason}</span>}
+                  {eventNote(e.reason) && (
+                    <span className="text-muted-foreground"> — {eventNote(e.reason)}</span>
+                  )}
                 </span>
                 <span className="text-xs text-muted-foreground">
                   {e.by ?? "النظام"} · {dateTimeAr(e.at)}
@@ -1580,7 +1587,7 @@ function StageActions({
     const ready = namesOk && !b.payment_block;
     return (
       <div className="rounded-lg border-2 border-primary/30 bg-primary/5 p-4">
-        <p className="mb-1 font-semibold">حجز مبدئي</p>
+        <p className="mb-1 font-semibold">لسه ماتبعتش للمورد</p>
         <p className="mb-3 text-sm text-muted-foreground">
           {credit
             ? `عميل كريديت: يُخصم المبلغ من رصيده ثم حده الائتماني تلقائيًا ويُرسل الحجز ${w.toParty}. لو تجاوز الحد يحتاج موافقة الحسابات.`

@@ -670,7 +670,7 @@ function Done({
       <div className="mt-5 flex flex-wrap justify-center gap-2">
         <Button type="button" variant="outline" onClick={() => setDoc("voucher")}>
           <Ticket className="size-4" />
-          {result.bookings.length > 1 ? "فاوتشر مبدئي للرحلة" : "فاوتشر مبدئي"}
+          {result.bookings.length > 1 ? "فاوتشر الرحلة" : "الفاوتشر"}
         </Button>
         <Button type="button" variant="outline" onClick={() => setDoc("quote")}>
           <FileText className="size-4" />

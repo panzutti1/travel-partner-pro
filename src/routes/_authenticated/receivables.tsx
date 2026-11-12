@@ -231,7 +231,7 @@ function ReceivablesPage() {
             checked={noTentative}
             onChange={(e) => setNoTentative(e.target.checked)}
           />
-          من غير الحجوزات المبدئية
+          من غير الحجوزات اللي لسه ماتأكدتش
         </label>
       </div>
       {rows.error ? (
@@ -287,7 +287,7 @@ function ReceivablesPage() {
                         <span className="text-xs text-muted-foreground">
                           {c.bookings.length} حجز{c.payment_mode === "credit" ? " · كريديت" : ""}
                           {c.tentative > 0
-                            ? ` · منهم مبدئي ${c.tentative.toLocaleString("en-EG")}`
+                            ? ` · منهم تحت التأكيد ${c.tentative.toLocaleString("en-EG")}`
                             : ""}
                         </span>
                       </td>
@@ -397,7 +397,7 @@ function Detail({ c }: { c: CustomerDebt }) {
                     </Link>{" "}
                     · {b.title}
                     {b.status === "pending_confirmation" && (
-                      <span className="ms-1 text-xs text-amber-700">مبدئي</span>
+                      <span className="ms-1 text-xs text-amber-700">تحت التأكيد</span>
                     )}
                   </td>
                   <td

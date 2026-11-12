@@ -57,18 +57,38 @@ export type DocLine = {
 };
 
 /** Priced lines of a quote / invoice (selling prices only — never costs). */
+/** «إضافات وخصومات» as invoice lines: each extra, then the customer's discount (negative). */
+export function addonLines(b: Pick<BookingDetail, "addons">): DocLine[] {
+  const a = b.addons;
+  if (!a) return [];
+  const out: DocLine[] = (a.extras ?? []).map((e) => ({
+    description: `إضافة — ${e.name}`,
+    detail: "",
+    qty: 1,
+    unit: Number(e.sell),
+    total: Number(e.sell),
+  }));
+  const d = Number(a.customer_discount ?? 0);
+  if (d > 0) out.push({ description: "خصم", detail: "", qty: 1, unit: -d, total: -d });
+  return out;
+}
+
 export function docLines(b: BookingDetail): DocLine[] {
+  const extra = addonLines(b);
   if (b.kind === "service" && b.service) {
     const s = b.service;
     const qty = Math.max(1, s.persons || 1);
+    // the service line itself = what is due without its extras / discount
+    const base = Math.round((Number(b.due) - extra.reduce((t, l) => t + l.total, 0)) * 100) / 100;
     return [
       {
         description: `${serviceKindText(s.kind)} — ${s.title}`,
         detail: serviceSummary(s.kind, s.details),
         qty,
-        unit: Math.round((Number(b.due) / qty) * 100) / 100,
-        total: Number(b.due),
+        unit: Math.round((base / qty) * 100) / 100,
+        total: base,
       },
+      ...extra,
     ];
   }
   const stay = `${b.nights} ${b.nights === 1 ? "ليلة" : "ليالي"} · ${mealText(b.meal_plan)}`;
@@ -94,7 +114,7 @@ export function docLines(b: BookingDetail): DocLine[] {
     unit: Math.round((g.total / g.ages.length) * 100) / 100,
     total: Math.round(g.total * 100) / 100,
   }));
-  return [...rooms, ...kids];
+  return [...rooms, ...kids, ...extra];
 }
 
 /** Children of one room type, room by room: «غرفة 1: طفلين (سن 9 و4)». */

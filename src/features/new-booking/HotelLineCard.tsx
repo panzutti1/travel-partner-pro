@@ -49,6 +49,7 @@ import {
   type HotelFilters,
 } from "./hotel-search";
 import {
+  addonsTotals,
   autoAssign,
   childAges,
   extTotals,
@@ -62,6 +63,7 @@ import {
   type RoomPick,
 } from "./model";
 import { LineCard, PaxChips, Toggle } from "./shared";
+import { AddonsBox } from "./AddonsBox";
 
 const mealLabel = (m: string) =>
   MEAL_PLANS[(m in MEAL_PLANS ? m : "") as keyof typeof MEAL_PLANS] || m || "بدون وجبات";
@@ -898,6 +900,13 @@ function ContractedHotel({
           />
         </div>
       )}
+      {picked.length > 0 && (
+        <AddonsBox
+          value={line.addons}
+          onChange={(a) => set({ addons: a })}
+          currency={line.currency}
+        />
+      )}
     </>
   );
 }
@@ -941,6 +950,9 @@ function ExternalHotel({
   const setRoom = (k: number, p: Partial<ExtRoom>) =>
     set({ rooms: line.rooms.map((r) => (r.key === k ? { ...r, ...p } : r)) });
   const t = extTotals(line);
+  const at = addonsTotals(line.addons);
+  const cost = Math.round((t.cost + at.costDelta) * 100) / 100;
+  const sell = Math.round((t.sell + at.sellDelta) * 100) / 100;
   const hotels = sources.data?.hotels ?? [];
   const companies = sources.data?.companies ?? [];
   const roomNames = (roomTypes.data ?? []).filter((r) => r.is_active).map((r) => r.name_ar);
@@ -1167,19 +1179,27 @@ function ExternalHotel({
         </div>
       </Field>
 
+      <AddonsBox
+        value={line.addons}
+        onChange={(a) => set({ addons: a })}
+        currency={line.currency}
+      />
+
       <div className="grid grid-cols-3 gap-2 rounded-xl border bg-card p-3 text-center text-sm">
         <div>
           <p className="text-xs text-muted-foreground">التكلفة</p>
-          <p className="font-semibold tabular-nums">{money(t.cost)}</p>
+          <p className="font-semibold tabular-nums">{money(cost)}</p>
         </div>
         <div>
           <p className="text-xs text-muted-foreground">البيع</p>
-          <p className="font-semibold tabular-nums">{money(t.sell)}</p>
+          <p className="font-semibold tabular-nums">{money(sell)}</p>
         </div>
         <div>
           <p className="text-xs text-muted-foreground">المكسب</p>
-          <p className={cn("font-semibold tabular-nums", t.profit < 0 ? "text-bad" : "text-good")}>
-            {money(t.profit)}
+          <p
+            className={cn("font-semibold tabular-nums", sell - cost < 0 ? "text-bad" : "text-good")}
+          >
+            {money(Math.round((sell - cost) * 100) / 100)}
           </p>
         </div>
       </div>

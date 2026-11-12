@@ -615,3 +615,63 @@ describe("outside hotel — rooms priced per night", () => {
     expect(via).toMatchObject({ channel: "intermediary", hotel_id: "", supplier_id: "dmc" });
   });
 });
+
+// ---------------------------------------------------------------- «إضافات وخصومات»
+describe("hotel extras and discounts", () => {
+  const addons = {
+    extras: [{ key: 1, name: "عشاء رأس السنة", cost: "800", sell: "1200" }],
+    customerDiscount: "500",
+    supplierDiscount: "300",
+  };
+  it("extras add to both sides; each discount lowers its own side only", async () => {
+    const { addonsTotals } = await import("@/features/new-booking/model");
+    expect(addonsTotals(addons)).toMatchObject({
+      extrasCost: 800,
+      extrasSell: 1200,
+      sellDelta: 700,
+      costDelta: 500,
+      any: true,
+    });
+    expect(addonsTotals(undefined).any).toBe(false);
+  });
+  it("the outside hotel's total and payload carry them; the server gets names and numbers", async () => {
+    const { lineTotal, buildPayload } = await import("@/features/new-booking/model");
+    const l = ext({ addons });
+    expect(lineTotal(l, []).amount).toBe(9900 + 700);
+    const p = buildPayload({
+      key: "k",
+      currency: "EGP",
+      notes: "",
+      customer: { mode: "existing", id: "c", name: "x", phone: "" },
+      pax: [{ key: 1, name: "Ali", phone: "", type: "adult", age: "" }],
+      lines: [l],
+    }) as { lines: { addons: unknown }[] };
+    expect(p.lines[0]!.addons).toEqual({
+      extras: [{ name: "عشاء رأس السنة", cost: 800, sell: 1200 }],
+      customer_discount: 500,
+      supplier_discount: 300,
+    });
+  });
+  it("problems: an extra without a name, selling below cost after discounts", async () => {
+    const { addonsProblem, firstProblem } = await import("@/features/new-booking/model");
+    expect(
+      addonsProblem({ ...addons, extras: [{ key: 2, name: "", cost: "5", sell: "9" }] }),
+    ).toMatch(/اسم كل إضافة/);
+    const pax = [{ key: 1, name: "Ali Hassan", phone: "", type: "adult" as const, age: "" }];
+    const customer = { mode: "existing" as const, id: "c", name: "x", phone: "" };
+    expect(
+      firstProblem(customer, pax, [
+        ext({ addons: { extras: [], customerDiscount: "4000", supplierDiscount: "" } }),
+      ]),
+    ).toMatch(/أقل من التكلفة/);
+  });
+  it("invoice: extras as lines, the discount as a negative line, the service line keeps the rest", async () => {
+    const { addonLines } = await import("@/features/documents/model");
+    expect(
+      addonLines({ addons: { extras: [{ name: "ترانسفير", sell: 250 }], customer_discount: 150 } }),
+    ).toEqual([
+      { description: "إضافة — ترانسفير", detail: "", qty: 1, unit: 250, total: 250 },
+      { description: "خصم", detail: "", qty: 1, unit: -150, total: -150 },
+    ]);
+  });
+});

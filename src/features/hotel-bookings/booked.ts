@@ -45,6 +45,13 @@ export function bookedDetails(b: BookingDetail): Booked {
     if (v) facts.push(ltr ? { label, value: v, ltr } : { label, value: v });
   };
 
+  const addons = () => {
+    const x = b.addons;
+    if (!x) return;
+    push("الإضافات", (x.extras ?? []).map((e) => e.name).join("، "));
+    push("خصم للعميل", Number(x.customer_discount) > 0 ? String(x.customer_discount) : "");
+  };
+
   if (b.kind === "hotel" || !b.service) {
     push("الفندق", b.hotel.name);
     push("العنوان", b.hotel.address);
@@ -66,6 +73,7 @@ export function bookedDetails(b: BookingDetail): Booked {
       (a, r) => a + Math.max(0, r.qty - r.guest_names.filter((n) => n.trim()).length),
       0,
     );
+    addons();
     return { facts, rooms, names: [], empty };
   }
 
@@ -94,5 +102,6 @@ export function bookedDetails(b: BookingDetail): Booked {
   push("تليفون المورد", s.supplier?.phone, true);
   push("رقم التأكيد", b.hotel_confirmation_no, true);
   const names = s.guest_names.map((n) => n.trim()).filter(Boolean);
+  addons();
   return { facts, rooms: [], names, empty: Math.max(0, s.persons - names.length) };
 }

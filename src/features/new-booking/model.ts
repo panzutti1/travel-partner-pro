@@ -49,7 +49,22 @@ export type HotelLine = {
   sold: string;
   /** list total and minimum from the quote (rooms + children), for the summary and checks */
   quoted: { total: number | null; min: number | null; ready: boolean };
+  /** «إضافات وخصومات» (missing in older drafts) */
+  addons?: Addons;
 };
+
+/** An extra the hotel gives that we don't list: what it costs us and what we sell it for. */
+export type HotelExtra = { key: number; name: string; cost: string; sell: string };
+/**
+ * «إضافات وخصومات» on a hotel line: extras, a discount we give the customer (lowers what the
+ * customer owes) and a discount the hotel gives us (lowers what we owe it; the customer doesn't see it).
+ */
+export type Addons = { extras: HotelExtra[]; customerDiscount: string; supplierDiscount: string };
+export const emptyAddons = (): Addons => ({
+  extras: [],
+  customerDiscount: "",
+  supplierDiscount: "",
+});
 
 /** One room type in an outside hotel: how many, and the price of one room for one night. */
 export type ExtRoom = { key: number; room: string; qty: number; cost: string; sell: string };
@@ -75,6 +90,8 @@ export type ExternalHotelLine = {
   supplierId: string;
   currency: string;
   pax: number[] | null;
+  /** «إضافات وخصومات» (missing in older drafts) */
+  addons?: Addons;
 };
 
 export type ServiceLine = {
@@ -331,18 +348,75 @@ export function syncExternal(next: ServiceLine): ServiceLine {
   };
 }
 
+/** What the extras and discounts add to a hotel line (same sums as ops_private.ub_addons). */
+export function addonsTotals(a: Addons | undefined) {
+  const r2 = (x: number) => Math.round(x * 100) / 100;
+  const list = (a?.extras ?? []).filter((e) => e.name.trim() || e.cost.trim() || e.sell.trim());
+  const extrasCost = r2(list.reduce((t, e) => t + (num(e.cost) ?? 0), 0));
+  const extrasSell = r2(list.reduce((t, e) => t + (num(e.sell) ?? 0), 0));
+  const customerDiscount = num(a?.customerDiscount ?? "") ?? 0;
+  const supplierDiscount = num(a?.supplierDiscount ?? "") ?? 0;
+  return {
+    count: list.length,
+    extrasCost,
+    extrasSell,
+    customerDiscount,
+    supplierDiscount,
+    sellDelta: r2(extrasSell - customerDiscount),
+    costDelta: r2(extrasCost - supplierDiscount),
+    any: list.length > 0 || customerDiscount > 0 || supplierDiscount > 0,
+  };
+}
+
+/** The first thing wrong in the extras / discounts, or null. */
+export function addonsProblem(a: Addons | undefined): string | null {
+  for (const e of a?.extras ?? []) {
+    if (!e.name.trim() && !e.cost.trim() && !e.sell.trim()) continue;
+    if (!e.name.trim()) return "اكتب اسم كل إضافة";
+    const c = num(e.cost);
+    const v = num(e.sell);
+    if (c === null || c < 0) return `اكتب تكلفة «${e.name.trim()}» (صفر لو ببلاش)`;
+    if (v === null || v < 0) return `اكتب سعر بيع «${e.name.trim()}» (صفر لو ببلاش)`;
+  }
+  const cd = a?.customerDiscount.trim() ? num(a.customerDiscount) : 0;
+  const sd = a?.supplierDiscount.trim() ? num(a.supplierDiscount) : 0;
+  if (cd === null || cd < 0) return "خصم العميل لازم يبقى رقم";
+  if (sd === null || sd < 0) return "خصم الفندق لازم يبقى رقم";
+  return null;
+}
+
+export function addonsPayload(a: Addons | undefined) {
+  const t = addonsTotals(a);
+  if (!t.any) return undefined;
+  return {
+    extras: (a?.extras ?? [])
+      .filter((e) => e.name.trim())
+      .map((e) => ({ name: e.name.trim(), cost: num(e.cost) ?? 0, sell: num(e.sell) ?? 0 })),
+    customer_discount: t.customerDiscount,
+    supplier_discount: t.supplierDiscount,
+  };
+}
+
 /** Selling total of a line (null while unknown) and its currency. */
 export function lineTotal(
   l: Line,
   pax: readonly Pax[],
 ): { amount: number | null; currency: string } {
   if (l.type === "hotel") {
-    const typed = num(l.sold);
-    return { amount: typed ?? l.quoted.total, currency: l.currency };
+    const base = num(l.sold) ?? l.quoted.total;
+    const add = addonsTotals(l.addons).sellDelta;
+    return {
+      amount: base === null ? null : Math.round((base + add) * 100) / 100,
+      currency: l.currency,
+    };
   }
   if (l.type === "external_hotel") {
     const t = extTotals(l);
-    return { amount: t.complete ? t.sell : null, currency: l.currency };
+    const add = addonsTotals(l.addons).sellDelta;
+    return {
+      amount: t.complete ? Math.round((t.sell + add) * 100) / 100 : null,
+      currency: l.currency,
+    };
   }
   const persons = (l.pax ?? pax.map((p) => p.key)).length;
   const typed = num(l.sell);
@@ -410,6 +484,10 @@ export function firstProblem(
       if (sold !== null && l.quoted.min !== null && sold < l.quoted.min)
         return "سعر الفندق أقل من الحد الأدنى للبيع";
       if (!pax.some((p) => p.type === "adult" && l.assign[p.key])) return "سكّن مسافر بالغ في غرفة";
+      const ap = addonsProblem(l.addons);
+      if (ap) return ap;
+      const base = num(l.sold) ?? l.quoted.total ?? 0;
+      if (base + addonsTotals(l.addons).sellDelta < 0) return "خصم العميل أكبر من سعر الفندق";
     } else if (l.type === "external_hotel") {
       if (l.channel === "direct" && !l.hotelId) return "اختار الفندق اللي هنحجز منه مباشر";
       if (l.channel === "intermediary" && !l.supplierId) return "اختار الشركة الوسيط";
@@ -425,6 +503,14 @@ export function firstProblem(
         if (v === null || v <= 0) return `اكتب سعر بيع الليلة لغرفة «${w}»`;
         if (v < (num(r.cost) ?? 0)) return `سعر بيع «${w}» أقل من التكلفة`;
       }
+      const ap = addonsProblem(l.addons);
+      if (ap) return ap;
+      const et = extTotals(l);
+      const at = addonsTotals(l.addons);
+      if (et.sell + at.sellDelta <= 0) return "خصم العميل أكبر من سعر الفندق";
+      if (et.cost + at.costDelta < 0) return "خصم الفندق أكبر من التكلفة";
+      if (et.sell + at.sellDelta < et.cost + at.costDelta)
+        return "بعد الإضافات والخصومات سعر البيع أقل من التكلفة";
     } else {
       if (!l.date) return `حدد تاريخ ${t}`;
       if (l.pax && l.pax.length === 0) return `اختار المسافرين في ${t}`;
@@ -523,6 +609,7 @@ export function buildPayload(args: {
         meal_plan: l.meal,
         currency: l.currency,
         sell_total: num(l.sold),
+        addons: addonsPayload(l.addons),
         rooms: l.rooms
           .filter((r) => r.qty > 0)
           .map((r) => ({
@@ -557,9 +644,10 @@ export function buildPayload(args: {
           sell_night: num(r.sell),
         })),
         currency: l.currency,
-        // the server works these out again from room_lines
+        // the server works these out again from room_lines and addons
         cost: t.cost,
         sell: t.sell,
+        addons: addonsPayload(l.addons),
         passengers: idx(l.pax),
       };
     }

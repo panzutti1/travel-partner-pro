@@ -40,3 +40,18 @@ describe("«متابعة الحجز»", () => {
     expect(memberHotelId(outside)).toBe("h9");
   });
 });
+
+describe("«سجّل دفعة» on the booking page", () => {
+  it("any amount up to what is owed, any time", async () => {
+    const { collectProblem, emptyPay } = await import("@/features/new-booking/payment");
+    const cash = (amount: string) => ({
+      ...emptyPay(),
+      now: true,
+      cash: { amount, account: "box", receiver: "أحمد" },
+    });
+    expect(collectProblem(cash("100"), 5000, "EGP", 0)).toBeNull();
+    expect(collectProblem(cash("5000"), 5000, "EGP", 0)).toBeNull();
+    expect(collectProblem(cash("6000"), 5000, "EGP", 0)).toMatch(/أكبر من الباقي/);
+    expect(collectProblem(cash(""), 5000, "EGP", 0)).toMatch(/أي مبلغ/);
+  });
+});

@@ -199,23 +199,9 @@ export function PaymentSection({
   /** first day of the trip (date picks) */
   start: string;
 }) {
-  const accounts = useQuery(accountsQuery);
-  const methods = useQuery(methodsQuery);
-  // the booking's currency first; accounts in other currencies take the money at today's rate
-  const all = [...(accounts.data ?? [])].sort(
-    (a, b) => Number(b.currency === currency) - Number(a.currency === currency),
-  );
-  const banks = all.filter((a) => a.kind !== "cashbox");
-  const boxes = all.filter((a) => a.kind === "cashbox");
-  const otherCur = (c: string) => (c !== currency ? ` (${c})` : "");
-  const transferMethods = (methods.data ?? []).filter(
-    (m) => m.kind !== "cash" && m.kind !== "hotel_direct" && m.kind !== "other",
-  );
   const s = state.summary;
   const money = (n: number) => formatMoney(n, currency);
   const set = (p: Partial<PayState>) => onPay({ ...pay, ...p });
-  const setT = (p: Partial<PayState["transfer"]>) => set({ transfer: { ...pay.transfer, ...p } });
-  const setC = (p: Partial<PayState["cash"]>) => set({ cash: { ...pay.cash, ...p } });
   const ways = restWays(state.rows, currency);
   const pickWay = (w: RestWay) =>
     // on arrival / at the hotel: the date is the trip's first day unless one was picked
@@ -254,137 +240,14 @@ export function PaymentSection({
           </div>
         ) : (
           <>
-            <div className="space-y-3">
-              {state.available > 0 && (
-                <div className="grid items-end gap-2 rounded-lg border border-good/40 bg-good/5 p-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
-                  <p className="flex items-center gap-2 text-sm">
-                    <PiggyBank className="size-4 text-good" />
-                    رصيد {customerName || "العميل"}:{" "}
-                    <b className="tabular-nums">{money(state.available)}</b>
-                  </p>
-                  <Amount
-                    label="خصم من الرصيد"
-                    value={pay.balance}
-                    max={state.available}
-                    onChange={(v) => set({ balance: v })}
-                  />
-                  <button
-                    type="button"
-                    className="h-9 rounded-md border px-3 text-sm hover:bg-muted"
-                    onClick={() =>
-                      set({
-                        balance: String(
-                          Math.min(state.available, Math.max(0, s.total - s.transfer - s.cash)),
-                        ),
-                      })
-                    }
-                  >
-                    استخدم الرصيد
-                  </button>
-                </div>
-              )}
-
-              <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-4">
-                <p className="flex items-center gap-2 text-sm font-medium sm:col-span-4">
-                  <Landmark className="size-4 text-primary" /> تحويل بنكي / محفظة
-                </p>
-                <Amount
-                  label={`مبلغ التحويل${otherCur(state.curs.transfer)}`}
-                  value={pay.transfer.amount}
-                  onChange={(v) => setT({ amount: v })}
-                  hint={fxHint(
-                    pay.transfer.amount,
-                    state.curs.transfer,
-                    state.fx.transfer,
-                    currency,
-                  )}
-                />
-                <label className="block min-w-0">
-                  <Label>اتحول على</Label>
-                  <NativeSelect
-                    aria-label="حساب التحويل"
-                    className="h-9"
-                    value={pay.transfer.account}
-                    onChange={(e) => setT({ account: e.target.value })}
-                  >
-                    <option value="">اختار الحساب</option>
-                    {banks.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                        {a.account_number ? ` ${a.account_number}` : ""}
-                        {otherCur(a.currency)}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </label>
-                <label className="block min-w-0">
-                  <Label>الطريقة</Label>
-                  <NativeSelect
-                    aria-label="طريقة التحويل"
-                    className="h-9"
-                    value={pay.transfer.method}
-                    onChange={(e) => setT({ method: e.target.value })}
-                  >
-                    <option value="">اختار</option>
-                    {transferMethods.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name_ar}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </label>
-                <label className="block min-w-0">
-                  <Label>رقم التحويل</Label>
-                  <Input
-                    aria-label="رقم التحويل"
-                    dir="ltr"
-                    maxLength={80}
-                    className="h-9"
-                    value={pay.transfer.ref}
-                    onChange={(e) => setT({ ref: e.target.value })}
-                  />
-                </label>
-              </div>
-
-              <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-4">
-                <p className="flex items-center gap-2 text-sm font-medium sm:col-span-4">
-                  <Wallet className="size-4 text-primary" /> كاش في خزنتنا
-                </p>
-                <Amount
-                  label={`مبلغ الكاش${otherCur(state.curs.cash)}`}
-                  value={pay.cash.amount}
-                  onChange={(v) => setC({ amount: v })}
-                  hint={fxHint(pay.cash.amount, state.curs.cash, state.fx.cash, currency)}
-                />
-                <label className="block min-w-0">
-                  <Label>الخزنة</Label>
-                  <NativeSelect
-                    aria-label="خزنة الكاش"
-                    className="h-9"
-                    value={pay.cash.account}
-                    onChange={(e) => setC({ account: e.target.value })}
-                  >
-                    <option value="">اختار الخزنة</option>
-                    {boxes.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                        {otherCur(a.currency)}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </label>
-                <label className="block min-w-0 sm:col-span-2">
-                  <Label>اسم اللي استلم</Label>
-                  <Input
-                    aria-label="مستلم الكاش"
-                    maxLength={120}
-                    className="h-9"
-                    value={pay.cash.receiver}
-                    onChange={(e) => setC({ receiver: e.target.value })}
-                  />
-                </label>
-              </div>
-            </div>
+            <PayNowFields
+              pay={pay}
+              onPay={onPay}
+              state={state}
+              currency={currency}
+              customerName={customerName}
+              total={s.total}
+            />
 
             <dl className="grid grid-cols-2 gap-2 text-sm">
               <div className="rounded-lg bg-muted/60 px-3 py-2">
@@ -446,6 +309,169 @@ export function PaymentSection({
         )}
       </div>
     </section>
+  );
+}
+
+/** Balance / bank transfer / cash typed now — «إنشاء حجز» and «سجّل دفعة» on the booking page. */
+export function PayNowFields({
+  pay,
+  onPay,
+  state,
+  currency,
+  customerName,
+  total,
+}: {
+  pay: PayState;
+  onPay: (p: PayState) => void;
+  state: Pick<ReturnType<typeof usePayment>, "available" | "curs" | "fx">;
+  currency: string;
+  customerName: string;
+  /** what may be paid at most (the «استخدم الرصيد» fill) */
+  total: number;
+}) {
+  const accounts = useQuery(accountsQuery);
+  const methods = useQuery(methodsQuery);
+  const all = [...(accounts.data ?? [])].sort(
+    (a, b) => Number(b.currency === currency) - Number(a.currency === currency),
+  );
+  const banks = all.filter((a) => a.kind !== "cashbox");
+  const boxes = all.filter((a) => a.kind === "cashbox");
+  const otherCur = (c: string) => (c !== currency ? ` (${c})` : "");
+  const transferMethods = (methods.data ?? []).filter(
+    (m) => m.kind !== "cash" && m.kind !== "hotel_direct" && m.kind !== "other",
+  );
+  const money = (n: number) => formatMoney(n, currency);
+  const set = (p: Partial<PayState>) => onPay({ ...pay, ...p });
+  const setT = (p: Partial<PayState["transfer"]>) => set({ transfer: { ...pay.transfer, ...p } });
+  const setC = (p: Partial<PayState["cash"]>) => set({ cash: { ...pay.cash, ...p } });
+  const s = paySummary([], pay, currency, state.available, state.fx);
+  return (
+    <div className="space-y-3">
+      {state.available > 0 && (
+        <div className="grid items-end gap-2 rounded-lg border border-good/40 bg-good/5 p-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
+          <p className="flex items-center gap-2 text-sm">
+            <PiggyBank className="size-4 text-good" />
+            رصيد {customerName || "العميل"}:{" "}
+            <b className="tabular-nums">{money(state.available)}</b>
+          </p>
+          <Amount
+            label="خصم من الرصيد"
+            value={pay.balance}
+            max={state.available}
+            onChange={(v) => set({ balance: v })}
+          />
+          <button
+            type="button"
+            className="h-9 rounded-md border px-3 text-sm hover:bg-muted"
+            onClick={() =>
+              set({
+                balance: String(
+                  Math.min(state.available, Math.max(0, total - s.transfer - s.cash)),
+                ),
+              })
+            }
+          >
+            استخدم الرصيد
+          </button>
+        </div>
+      )}
+
+      <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-4">
+        <p className="flex items-center gap-2 text-sm font-medium sm:col-span-4">
+          <Landmark className="size-4 text-primary" /> تحويل بنكي / محفظة
+        </p>
+        <Amount
+          label={`مبلغ التحويل${otherCur(state.curs.transfer)}`}
+          value={pay.transfer.amount}
+          onChange={(v) => setT({ amount: v })}
+          hint={fxHint(pay.transfer.amount, state.curs.transfer, state.fx.transfer, currency)}
+        />
+        <label className="block min-w-0">
+          <Label>اتحول على</Label>
+          <NativeSelect
+            aria-label="حساب التحويل"
+            className="h-9"
+            value={pay.transfer.account}
+            onChange={(e) => setT({ account: e.target.value })}
+          >
+            <option value="">اختار الحساب</option>
+            {banks.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+                {a.account_number ? ` ${a.account_number}` : ""}
+                {otherCur(a.currency)}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+        <label className="block min-w-0">
+          <Label>الطريقة</Label>
+          <NativeSelect
+            aria-label="طريقة التحويل"
+            className="h-9"
+            value={pay.transfer.method}
+            onChange={(e) => setT({ method: e.target.value })}
+          >
+            <option value="">اختار</option>
+            {transferMethods.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name_ar}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+        <label className="block min-w-0">
+          <Label>رقم التحويل</Label>
+          <Input
+            aria-label="رقم التحويل"
+            dir="ltr"
+            maxLength={80}
+            className="h-9"
+            value={pay.transfer.ref}
+            onChange={(e) => setT({ ref: e.target.value })}
+          />
+        </label>
+      </div>
+
+      <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-4">
+        <p className="flex items-center gap-2 text-sm font-medium sm:col-span-4">
+          <Wallet className="size-4 text-primary" /> كاش في خزنتنا
+        </p>
+        <Amount
+          label={`مبلغ الكاش${otherCur(state.curs.cash)}`}
+          value={pay.cash.amount}
+          onChange={(v) => setC({ amount: v })}
+          hint={fxHint(pay.cash.amount, state.curs.cash, state.fx.cash, currency)}
+        />
+        <label className="block min-w-0">
+          <Label>الخزنة</Label>
+          <NativeSelect
+            aria-label="خزنة الكاش"
+            className="h-9"
+            value={pay.cash.account}
+            onChange={(e) => setC({ account: e.target.value })}
+          >
+            <option value="">اختار الخزنة</option>
+            {boxes.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+                {otherCur(a.currency)}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+        <label className="block min-w-0 sm:col-span-2">
+          <Label>اسم اللي استلم</Label>
+          <Input
+            aria-label="مستلم الكاش"
+            maxLength={120}
+            className="h-9"
+            value={pay.cash.receiver}
+            onChange={(e) => setC({ receiver: e.target.value })}
+          />
+        </label>
+      </div>
+    </div>
   );
 }
 

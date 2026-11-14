@@ -1121,6 +1121,38 @@ export type Database = {
           },
         ]
       }
+      booking_group_adds: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          group_id: string
+          idem_key: string
+          result: Json
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          group_id: string
+          idem_key: string
+          result?: Json
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          group_id?: string
+          idem_key?: string
+          result?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_group_adds_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "booking_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       booking_groups: {
         Row: {
           created_at: string
@@ -1161,6 +1193,38 @@ export type Database = {
             columns: ["customer_party_id"]
             isOneToOne: false
             referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      booking_pay_keys: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          idem_key: string
+          reservation_id: string
+          result: Json
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          idem_key: string
+          reservation_id: string
+          result?: Json
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          idem_key?: string
+          reservation_id?: string
+          result?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_pay_keys_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
             referencedColumns: ["id"]
           },
         ]
@@ -8957,6 +9021,10 @@ export type Database = {
           group_id: string
           reservation_id: string
         }[]
+      }
+      booking_group_pay: {
+        Args: { _key: string; _payment: Json; _reservation: string }
+        Returns: Json
       }
       booking_manifest: {
         Args: { _from?: string; _to?: string }

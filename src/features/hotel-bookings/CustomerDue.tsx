@@ -20,7 +20,10 @@ export function CustomerDue({
   currency,
   canEdit,
   onDone,
+  ids,
 }: {
+  /** every service of the booking gets the same date (the booking page) */
+  ids?: readonly string[];
   id: string;
   due: { date: string | null; way: string } | null | undefined;
   outstanding: number;
@@ -38,7 +41,7 @@ export function CustomerDue({
   const save = async () => {
     setBusy(true);
     try {
-      await setCustomerDue(id, date || null, way);
+      for (const x of ids?.length ? ids : [id]) await setCustomerDue(x, date || null, way);
       toast.success("اتحفظ ميعاد الدفع");
       setEdit(false);
       onDone();

@@ -1,0 +1,170 @@
+// «الدفع» on the booking's page: while anything is still owed the form is always there, so the team
+// records what the customer pays at any time — before or after the payment date — for the whole booking
+// (public.booking_group_pay spreads it over the services, earliest first). The payment date sits beside it.
+import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Banknote, CheckCircle2 } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { FormError } from "@/features/master-data/components";
+import { formatMoney } from "@/features/operations/model";
+import { newKey } from "@/features/finance/model";
+import { hbKeys, type BookingDetail } from "@/features/hotel-bookings/api";
+import { CustomerDue } from "@/features/hotel-bookings/CustomerDue";
+import { useAuth } from "@/lib/auth";
+import { groupPay } from "./api";
+import { PayNowFields, usePayment } from "./PaymentSection";
+import { collectProblem, emptyPay, payPayload, paySummary, type PayState } from "./payment";
+
+export function FollowPay({
+  anchor,
+  members,
+}: {
+  anchor: BookingDetail;
+  members: readonly BookingDetail[];
+}) {
+  const { allows } = useAuth();
+  const qc = useQueryClient();
+  const canPay = allows("hotel_bookings.manage") || allows("receipts.create");
+  const live = members.filter((m) => m.stage !== "cancelled");
+  const owedBy: Record<string, number> = {};
+  for (const m of live) owedBy[m.currency] = (owedBy[m.currency] ?? 0) + Math.max(0, m.outstanding);
+  // the currency still owed first (a booking is almost always one currency)
+  const currency = Object.entries(owedBy).sort((a, b) => b[1] - a[1])[0]?.[0] ?? anchor.currency;
+  const owed = Math.round((owedBy[currency] ?? 0) * 100) / 100;
+  const [pay, setPay] = useState<PayState>(() => ({ ...emptyPay(), now: true }));
+  const [key, setKey] = useState(newKey);
+  const [error, setError] = useState("");
+  const state = usePayment([], [], pay, anchor.customer.id, currency);
+  const s = paySummary([], pay, currency, state.available, state.fx);
+  const problem = collectProblem(pay, owed, currency, state.available, state.fx);
+  const save = useMutation({
+    mutationFn: () => {
+      if (problem) throw new Error(problem);
+      const { group } = payPayload([], pay, currency, state.available, state.fx, state.cashMethod);
+      return groupPay(key, anchor.reservation_id, group);
+    },
+    onSuccess: () => {
+      toast.success("اتسجلت الدفعة على الحجز");
+      setPay({ ...emptyPay(), now: true });
+      setKey(newKey());
+      setError("");
+      void qc.invalidateQueries({ queryKey: hbKeys.all });
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : "تعذر تسجيل الدفعة"),
+  });
+  const ids = live.filter((m) => m.outstanding > 0).map((m) => m.reservation_id);
+
+  return (
+    <section
+      id="nb-collect"
+      aria-label="الدفع"
+      className="vx-card scroll-mt-24 space-y-4 rounded-2xl border bg-card p-5 shadow-sm"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
+          <Banknote className="size-4" />
+        </span>
+        <h2 className="font-semibold">الدفع</h2>
+        {owed > 0 ? (
+          <span className="rounded-full bg-bad/10 px-2 py-0.5 text-xs font-semibold text-bad tabular-nums">
+            باقي {formatMoney(owed, currency)}
+          </span>
+        ) : (
+          <span className="rounded-full bg-good/15 px-2 py-0.5 text-xs font-semibold text-good">
+            الحجز خالص
+          </span>
+        )}
+        {Object.entries(owedBy)
+          .filter(([c, v]) => c !== currency && v > 0)
+          .map(([c, v]) => (
+            <span key={c} className="text-xs text-muted-foreground tabular-nums">
+              + {formatMoney(v, c)}
+            </span>
+          ))}
+      </div>
+
+      {owed <= 0 ? (
+        <p className="flex items-center gap-2 rounded-lg border border-good/30 bg-good/5 px-4 py-3 text-sm">
+          <CheckCircle2 className="size-4 text-good" />
+          العميل دفع كل اللي عليه — الإيصالات في «التفاصيل والتعديل» ← الفلوس لكل خدمة.
+        </p>
+      ) : (
+        <>
+          <CustomerDue
+            id={anchor.reservation_id}
+            ids={ids}
+            due={
+              live.find((m) => m.outstanding > 0 && m.customer_due?.date)?.customer_due ??
+              anchor.customer_due
+            }
+            outstanding={owed}
+            currency={currency}
+            canEdit={canPay}
+            onDone={() => void qc.invalidateQueries({ queryKey: hbKeys.all })}
+          />
+          {canPay && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium">
+                  العميل دفع؟ سجّلها دلوقتي — حتى لو قبل ميعادها
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    setPay({
+                      ...pay,
+                      cash: { ...pay.cash, amount: "" },
+                      balance: "",
+                      transfer: { ...pay.transfer, amount: String(owed) },
+                    })
+                  }
+                >
+                  الباقي كله ({formatMoney(owed, currency)})
+                </Button>
+              </div>
+              <PayNowFields
+                pay={pay}
+                onPay={setPay}
+                state={state}
+                currency={currency}
+                customerName={anchor.customer.name}
+                total={owed}
+              />
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  disabled={save.isPending || Boolean(problem)}
+                  onClick={() => {
+                    setError("");
+                    save.mutate();
+                  }}
+                >
+                  <Banknote className="size-4" />
+                  {save.isPending
+                    ? "جارٍ التسجيل…"
+                    : `سجّل الدفعة${s.now > 0 ? ` ${formatMoney(s.now, currency)}` : ""}`}
+                </Button>
+                {s.now > 0 && s.now < owed && (
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    هيفضل {formatMoney(owed - s.now, currency)}
+                  </span>
+                )}
+                {problem && s.now > 0 && (
+                  <span className="text-xs text-muted-foreground">⟵ {problem}</span>
+                )}
+              </div>
+              <FormError message={error} />
+              <p className="text-xs text-muted-foreground">
+                الدفعة بتتوزع على خدمات الحجز (الأقرب ميعادًا الأول). التحويل بيستنى تأكيد الحسابات،
+                والإيصال بيطلع من «التفاصيل والتعديل» ← الفلوس.
+              </p>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

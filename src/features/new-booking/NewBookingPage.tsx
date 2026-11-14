@@ -68,6 +68,7 @@ import { lineFacts, shortDay } from "./facts";
 import { STAGE_LABEL } from "@/features/hotel-bookings/model";
 import type { BookingDetail } from "@/features/hotel-bookings/api";
 import { BookingThread } from "@/features/chat/BookingThread";
+import { FollowPay } from "./FollowPay";
 import {
   FollowServiceCard,
   STAGE_CHIP,
@@ -339,7 +340,7 @@ export function NewBookingPage({ follow }: { follow?: FollowBooking } = {}) {
           { id: "nb-customer", label: "العميل", done: customer?.mode === "existing" },
           { id: "nb-pax", label: "المسافرين", done: pax.every((p) => p.name.trim() !== "") },
           {
-            id: lines.length > 0 ? "nb-pay" : "nb-services",
+            id: lines.length > 0 ? "nb-pay" : fb ? "nb-collect" : "nb-services",
             label: "الدفع",
             done: fb
               ? lines.length === 0 && live.every((m) => m.outstanding <= 0)
@@ -438,6 +439,9 @@ export function NewBookingPage({ follow }: { follow?: FollowBooking } = {}) {
             })}
           </div>
         </section>
+
+        {/* the booking's page: paying is always right here while money is owed */}
+        {fb && <FollowPay anchor={fb} members={live} />}
 
         {/* customer */}
         {fb ? (
@@ -873,6 +877,19 @@ function FollowSummary({ members }: { members: readonly BookingDetail[] }) {
           </dl>
         </div>
       ))}
+      {Object.values(by).some((x) => x.out > 0) && (
+        <Button
+          type="button"
+          className="w-full"
+          onClick={() =>
+            document
+              .getElementById("nb-collect")
+              ?.scrollIntoView({ behavior: "smooth", block: "start" })
+          }
+        >
+          سجّل دفعة
+        </Button>
+      )}
       {due?.date && (
         <p className="flex justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
           <span className="text-muted-foreground">

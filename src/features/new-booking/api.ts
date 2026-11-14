@@ -206,6 +206,17 @@ export async function createUnified(payload: Json): Promise<UnifiedResult> {
   return r.data as unknown as UnifiedResult;
 }
 
+/** «سجّل دفعة» on the booking page: spread over the booking's live services (earliest first). */
+export async function groupPay(key: string, reservation: string, payment: Json) {
+  const r = await supabase.rpc("booking_group_pay", {
+    _key: key,
+    _reservation: reservation,
+    _payment: payment,
+  });
+  if (r.error) fail(r.error, "تعذر تسجيل الدفعة.");
+  return r.data;
+}
+
 /** Registered hotels («مباشر») and intermediary companies («وسيط») for an outside hotel line. */
 export type BookingSources = {
   hotels: {

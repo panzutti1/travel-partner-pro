@@ -251,3 +251,26 @@ export function payPayload(
     },
   };
 }
+
+/** «سجّل دفعة» on the booking page: any amount up to what is still owed, any time. */
+export function collectProblem(
+  pay: PayState,
+  owed: number,
+  currency: string,
+  available: number,
+  fx: PayFx = SAME,
+): string | null {
+  const p = { ...pay, now: true, restWay: "transfer" as const, dueDate: "9999-12-31" };
+  const row: LinePay = {
+    key: 0,
+    total: owed,
+    currency,
+    terms: null,
+    arrivalOk: false,
+    hotelCap: 0,
+  };
+  const err = payProblem([row], p, currency, available, fx);
+  return err === "الدفع: المدفوع أكبر من سعر الحجز"
+    ? "الدفع: المبلغ أكبر من الباقي على الحجز"
+    : err;
+}

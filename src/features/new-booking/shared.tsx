@@ -49,7 +49,10 @@ export function LineCard({
 }) {
   const Icon = NB_ICON[kind];
   return (
-    <section className="vx-card overflow-hidden rounded-2xl border bg-card shadow-sm" aria-label={title}>
+    <section
+      className="vx-card overflow-hidden rounded-2xl border bg-card shadow-sm"
+      aria-label={title}
+    >
       <header className="flex flex-wrap items-center gap-3 border-b bg-muted/30 px-5 py-3">
         <span className={cn("grid size-10 place-items-center rounded-xl", NB_TONE[kind])}>
           <Icon className="size-5" />

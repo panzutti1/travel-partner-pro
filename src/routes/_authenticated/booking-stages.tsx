@@ -8,12 +8,8 @@ import { OfferStudio } from "@/features/offers/OfferStudio";
 import { useAuth } from "@/lib/auth";
 import { PageHeader } from "@/components/app/ui";
 import { NoAccess } from "@/features/master-data/components";
-import {
-  BookingPage,
-  PipelineList,
-  sectionCounts,
-  useBoard,
-} from "@/features/hotel-bookings/Pipeline";
+import { BookingFollowPage } from "@/features/new-booking/BookingFollow";
+import { PipelineList, sectionCounts, useBoard } from "@/features/hotel-bookings/Pipeline";
 import { PROCESS, SECTION_ORDER } from "@/features/hotel-bookings/model";
 import { STAGE_TONE } from "@/features/hotel-bookings/BookingSheet";
 import { groupBoard, inView, type BookingView } from "@/features/hotel-bookings/sheet";
@@ -24,7 +20,8 @@ const VIEWS: BookingView[] = ["open", ...SECTION_ORDER.filter((k) => k !== "awai
 
 // «الحجوزات»: every booking (hotels and services) on one sheet. «الشغالة» shows every booking not
 // finished yet with its stage as a column; a stage chip narrows it. A row opens the booking file as its
-// own page (`?open=`), shaped like «إنشاء حجز» plus what comes after booking (owner's decision 2026-11-12).
+// own page (`?open=`): «إنشاء حجز» itself on the saved booking, plus what comes after booking — the
+// services as cards, «تم التأكيد من المورد», hotel photos, add another hotel / service (2026-11-14).
 export const Route = createFileRoute("/_authenticated/booking-stages")({
   validateSearch: (s: Record<string, unknown>): SearchParams => ({
     ...(typeof s["tab"] === "string" && (VIEWS as string[]).includes(s["tab"])
@@ -82,11 +79,10 @@ function BookingsPage() {
 
   if (params.open)
     return (
-      <BookingPage
+      <BookingFollowPage
         key={params.open}
         id={params.open}
         onBack={() => go({ open: undefined })}
-        onOpen={(id) => go({ open: id })}
       />
     );
   return (

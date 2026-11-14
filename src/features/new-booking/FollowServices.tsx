@@ -1,0 +1,272 @@
+// «متابعة الحجز» — the booking's own page is «إنشاء حجز» itself (owner's decision 2026-11-14): the same
+// steps, cards and summary, with the booked services on top as cards (photos and details of the hotel
+// at every stage, «تم التأكيد من المورد» with an optional number, the service's tabs) and the same tiles
+// to add another hotel or service to the booking.
+import { useState } from "react";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, ChevronDown, Images, Phone } from "lucide-react";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { formatMoney } from "@/features/operations/model";
+import {
+  coverUrl,
+  detailQuery,
+  hbKeys,
+  hotelConfirm,
+  setConfirmation,
+  type BookingDetail,
+} from "@/features/hotel-bookings/api";
+import { STAGE_LABEL } from "@/features/hotel-bookings/model";
+import { bookedDetails } from "@/features/hotel-bookings/booked";
+import { BookingInline } from "@/features/hotel-bookings/Pipeline";
+import { HotelDetailsDialog } from "@/features/hotels/HotelDetails";
+import { NB_LABEL, newPax, type Pax } from "./model";
+import { NB_ICON, NB_TONE } from "./shared";
+
+const kindLabel = (k: string) =>
+  k === "other" ? "خدمة" : ((NB_LABEL as Record<string, string>)[k] ?? "خدمة");
+
+export const STAGE_CHIP: Record<string, string> = {
+  awaiting: "bg-muted text-foreground",
+  hotel_confirmation: "bg-amber-500/15 text-amber-800 dark:text-amber-200",
+  confirmed: "bg-good/15 text-good",
+  checked_in: "bg-sky-500/15 text-sky-800 dark:text-sky-200",
+  cancelled: "bg-bad/12 text-bad",
+};
+
+/** The service kind as a tile key («إنشاء حجز» tiles). */
+export const memberKind = (d: BookingDetail) =>
+  d.kind === "hotel" ? "hotel" : (d.service?.kind ?? "other");
+
+/** A registered hotel behind the service (contracted, or an outside hotel bought direct). */
+export const memberHotelId = (d: BookingDetail) =>
+  d.kind === "hotel"
+    ? d.hotel.id
+    : d.service?.kind === "hotel"
+      ? d.service.details["hotel_id"] || ""
+      : "";
+
+export const memberTitle = (d: BookingDetail) =>
+  d.kind === "hotel" ? (d.hotel?.name ?? "") : (d.service?.title ?? d.hotel?.name ?? "");
+
+/** Every service of the booking (the group), loaded in full. */
+export function useBookingMembers(anchor: BookingDetail) {
+  const ids = anchor.group?.members.map((m) => m.reservation_id) ?? [anchor.reservation_id];
+  const qs = useQueries({ queries: ids.map((id) => detailQuery(id)) });
+  return {
+    members: qs.map((q, i) => (ids[i] === anchor.reservation_id ? (q.data ?? anchor) : q.data)),
+    loading: qs.some((q) => q.isLoading),
+  };
+}
+
+/** The booking's travellers as passengers for a new service (names of rooms and seats, once each). */
+export function travellersOf(members: readonly (BookingDetail | undefined)[]): Pax[] {
+  const seen = new Set<string>();
+  const out: Pax[] = [];
+  const add = (name: string, phone = "") => {
+    const n = name.trim();
+    if (n.length < 2 || seen.has(n)) return;
+    seen.add(n);
+    out.push(newPax({ name: n, phone }));
+  };
+  for (const d of members) {
+    if (!d) continue;
+    if (d.kind === "hotel")
+      d.rooms.forEach((r) =>
+        r.guest_names.forEach((g, i) =>
+          g.split(" + ").forEach((n, j) => add(n, j === 0 ? (r.guest_phones?.[i] ?? "") : "")),
+        ),
+      );
+    else (d.service?.guest_names ?? []).forEach((n) => add(n));
+  }
+  return out.length ? out : [newPax()];
+}
+
+export function FollowServiceCard({
+  d,
+  open,
+  onToggle,
+}: {
+  d: BookingDetail;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const { allows } = useAuth();
+  const qc = useQueryClient();
+  const canManage = allows("hotel_bookings.manage");
+  const [photos, setPhotos] = useState(false);
+  const [no, setNo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const k = memberKind(d);
+  const Icon = NB_ICON[k as keyof typeof NB_ICON] ?? NB_ICON.hotel;
+  const hotelId = memberHotelId(d);
+  const cover = d.kind === "hotel" ? coverUrl(d.hotel?.cover_path) : null;
+  const booked = bookedDetails(d);
+  const waiting = d.stage === "hotel_confirmation" || d.stage === "awaiting";
+  const missingNo = d.stage === "confirmed" && !d.hotel_confirmation_no;
+  const confirm = async () => {
+    setBusy(true);
+    try {
+      if (waiting) await hotelConfirm(d.reservation_id, no.trim());
+      else await setConfirmation(d.reservation_id, no.trim());
+      toast.success(waiting ? "تم التأكيد من المورد" : "اتحفظ رقم التأكيد");
+      setNo("");
+      void qc.invalidateQueries({ queryKey: hbKeys.all });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "تعذر التأكيد");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const supplier =
+    d.kind === "hotel"
+      ? { name: d.hotel?.name ?? "", phone: d.hotel?.phone ?? "" }
+      : { name: d.service?.supplier?.name ?? "", phone: d.service?.supplier?.phone ?? "" };
+
+  return (
+    <article
+      className={cn(
+        "overflow-hidden rounded-2xl border bg-card shadow-sm transition-shadow",
+        open && "ring-1 ring-primary/40",
+        d.stage === "cancelled" && "opacity-70",
+      )}
+      aria-label={memberTitle(d)}
+    >
+      <div className="flex gap-3 p-4">
+        {cover ? (
+          <button
+            type="button"
+            onClick={() => hotelId && setPhotos(true)}
+            className="relative size-20 shrink-0 overflow-hidden rounded-xl sm:size-24"
+            aria-label="صور وتفاصيل الفندق"
+          >
+            <img src={cover} alt="" className="size-full object-cover" />
+            <span className="absolute inset-x-0 bottom-0 bg-black/45 py-0.5 text-center text-[10px] text-white">
+              صور
+            </span>
+          </button>
+        ) : (
+          <span
+            className={cn(
+              "grid size-14 shrink-0 place-items-center rounded-2xl",
+              NB_TONE[k as keyof typeof NB_TONE] ?? "bg-muted",
+            )}
+          >
+            <Icon className="size-6" />
+          </span>
+        )}
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="rounded bg-primary/10 px-1.5 py-0.5 text-primary">{kindLabel(k)}</span>
+            <span dir="ltr" className="font-semibold text-muted-foreground">
+              {d.ref}
+            </span>
+            <span className={cn("rounded-full px-2 py-0.5 font-medium", STAGE_CHIP[d.stage])}>
+              {STAGE_LABEL[d.stage] ?? d.stage}
+            </span>
+            {d.hotel_confirmation_no && (
+              <span className="rounded-full bg-muted px-2 py-0.5">
+                تأكيد <span dir="ltr">{d.hotel_confirmation_no}</span>
+              </span>
+            )}
+          </div>
+          <h3 className="truncate text-base font-semibold">
+            <bdi>{memberTitle(d)}</bdi>
+          </h3>
+          <dl className="grid gap-x-4 gap-y-0.5 text-xs sm:grid-cols-2">
+            {booked.facts
+              .filter((f) => f.label !== "الفندق")
+              .slice(0, 6)
+              .map((f) => (
+                <div key={f.label} className="flex gap-1.5">
+                  <dt className="text-muted-foreground">{f.label}:</dt>
+                  <dd className="min-w-0 truncate" dir={f.ltr ? "ltr" : undefined}>
+                    {f.value}
+                  </dd>
+                </div>
+              ))}
+          </dl>
+          {booked.rooms.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {booked.rooms.map((r) => r.label).join(" + ")}
+            </p>
+          )}
+        </div>
+        <div className="shrink-0 text-end">
+          <p className="font-bold tabular-nums">{formatMoney(d.due, d.currency)}</p>
+          {d.outstanding > 0 ? (
+            <p className="text-xs text-bad tabular-nums">
+              باقي {formatMoney(d.outstanding, d.currency)}
+            </p>
+          ) : (
+            <p className="text-xs text-good">خالص</p>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 border-t bg-muted/25 px-4 py-2.5">
+        {hotelId && (
+          <Button type="button" size="sm" variant="outline" onClick={() => setPhotos(true)}>
+            <Images className="size-4" /> صور وتفاصيل الفندق
+          </Button>
+        )}
+        {supplier.phone && (
+          <a
+            href={`tel:${supplier.phone}`}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs hover:bg-muted"
+          >
+            <Phone className="size-3.5" />
+            <span dir="ltr" className="tabular-nums">
+              {supplier.phone}
+            </span>
+          </a>
+        )}
+        {canManage && (waiting || missingNo) && (
+          <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+            <Input
+              aria-label="رقم التأكيد"
+              placeholder="رقم التأكيد (اختياري)"
+              dir="ltr"
+              maxLength={80}
+              className="h-8 w-44"
+              value={no}
+              onChange={(e) => setNo(e.target.value)}
+            />
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy || (missingNo && !no.trim())}
+              onClick={() => void confirm()}
+            >
+              <CheckCircle2 className="size-4" />
+              {waiting ? "تم التأكيد من المورد" : "احفظ الرقم"}
+            </Button>
+          </div>
+        )}
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className={cn(!(canManage && (waiting || missingNo)) && "ms-auto")}
+          aria-expanded={open}
+          onClick={onToggle}
+        >
+          التفاصيل والتعديل
+          <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
+        </Button>
+      </div>
+
+      {open && (
+        <div className="border-t p-4">
+          <BookingInline id={d.reservation_id} />
+        </div>
+      )}
+      {photos && hotelId && (
+        <HotelDetailsDialog hotelId={hotelId} onClose={() => setPhotos(false)} />
+      )}
+    </article>
+  );
+}

@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { queryOptions, useSuspenseQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { Plus, KeyRound, UserCog, Power } from "lucide-react";
 import { toast } from "sonner";
@@ -37,10 +36,10 @@ function Accounts() {
   const { data } = useSuspenseQuery(options);
   const { session, allows } = useAuth();
   const qc = useQueryClient();
-  const create = useServerFn(createAccount);
-  const reset = useServerFn(resetAccountPassword);
-  const roles = useServerFn(setAccountRoles);
-  const active = useServerFn(setAccountActive);
+  const create = createAccount;
+  const reset = resetAccountPassword;
+  const roles = setAccountRoles;
+  const active = setAccountActive;
   const [dialog, setDialog] = useState<{
     type: "new" | "reset" | "roles" | "active";
     user?: Account;

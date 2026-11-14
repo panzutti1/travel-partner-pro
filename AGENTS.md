@@ -20,6 +20,11 @@
 - Load the admin client only within an authenticated, permission-checked server handler; secrets must not enter browser code or audit records.
 - Explicitly appointed CEO access uses audited role assignments and concrete grants; the database approval exception is scoped to the verified account UUID plus both leadership roles, never to a browser value or email-only match, to prevent unintended elevation.
 
+## Hosting on the company's own server (cPanel / CWP, owner's decision 2026-11-14)
+
+- `VX_SPA=1 vite build` makes plain files (`.output/public`: `_shell.html` + `assets`, no source maps); the default build (Lovable) is unchanged. `.github/workflows/deploy-cpanel.yml` builds that on every push to main and uploads it by FTP (secrets `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD`, optional `FTP_DIR`; skipped while unset) with `deploy/htaccess` (every path → `_shell.html`, https, cache rules).
+- No app server: staff-account admin moved off TanStack server functions. `features/access/access.functions.ts` runs reads / roles / activation as the signed-in user, and `create` / `reset_password` call the Edge Function `access-admin` (`supabase/functions/access-admin`, the only holder of the service key; checks `access_can` and writes `access_log_admin` as the caller). Don't add new `createServerFn` code — put privileged work in an Edge Function or an `ops_private` RPC.
+
 ## Phase 2 architecture (master data)
 
 - New master-data tables live beside the quarantined legacy ones; never reuse `clients`/`hotels`/`bank_accounts` for new work.

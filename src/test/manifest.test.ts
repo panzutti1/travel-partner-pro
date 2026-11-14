@@ -10,6 +10,8 @@ import {
   statusOf,
   supplierLines,
   hotelLines,
+  internalLines,
+  restWayText,
   cashOnArrival,
   type ManifestRow,
 } from "@/features/manifest/model";
@@ -135,11 +137,37 @@ describe("manifest", () => {
     expect(lines[1]![10]).toBe("");
     expect(lines.flat().join(" ")).not.toContain("20000");
   });
-  it("the short hotel sheet: dates, room type, count, receiver, pay at hotel — no prices", () => {
+  it("the hotel sheet: one row per booking in the owner's order, no prices but what is paid there", () => {
     const lines = hotelLines(base);
-    expect(lines[0]).toHaveLength(6);
-    expect(lines[0]![5]).toBe("3,000 EGP");
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toHaveLength(8);
+    const [name, start, end, nights, rooms, types, pay] = lines[0]!;
+    expect([start, end, nights]).toEqual([base.start, base.end, String(base.nights)]);
+    expect(name).toBeTruthy();
+    expect(Number(rooms)).toBeGreaterThan(0);
+    expect(types).toMatch(/\d /);
+    expect(pay).toBe("3,000 EGP");
     expect(lines.flat().join(" ")).not.toContain("20000");
+  });
+  it("the internal sheet: guest, customer kind, paid / unpaid and how the rest comes", () => {
+    const r = {
+      ...base,
+      customer_individual: false,
+      paid: 5000,
+      outstanding: 15000,
+      at_hotel: 3000,
+      pay_way: "transfer",
+    };
+    const [line] = internalLines(r);
+    expect(line).toHaveLength(12);
+    expect(line![1]).toBe("شركة");
+    expect(line![2]).toBe(base.customer);
+    expect(line![8]).toBe("5,000 EGP");
+    expect(line![9]).toBe("15,000 EGP");
+    expect(line![10]).toBe("في الفندق 3,000 EGP + تحويل بنكي 12,000 EGP");
+    expect(restWayText({ ...r, outstanding: 0 })).toBe("خالص");
+    expect(restWayText({ ...r, at_hotel: 0, pay_way: "" })).toBe("لسه ماتحددش");
+    expect(internalLines({ ...r, customer_individual: true })[0]![1]).toBe("فرد");
   });
   it("cash on arrival is capped by what is still due", () => {
     expect(cashOnArrival({ ...base, on_arrival: 500, outstanding: 300 })).toBe(300);

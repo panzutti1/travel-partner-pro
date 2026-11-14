@@ -45,6 +45,11 @@ export type ManifestRow = {
   customer: string;
   customer_phone: string | null;
   customer_mode: string;
+  /** the customer is a person (else a company / organisation) */
+  customer_individual?: boolean | null;
+  /** how the customer pays what is left (transfer | cash | arrival | hotel | '') and when */
+  pay_way?: string | null;
+  pay_date?: string | null;
   currency: string;
   due: number;
   paid: number;
@@ -326,116 +331,138 @@ export function manifestFileName(provider: string, from: string, to: string) {
   return `كشف وصول - ${name} - ${from}${to !== from ? ` الى ${to}` : ""}`;
 }
 
-// ------------------------------------------------------------------ the short sheet for the hotel
+// ------------------------------------------------------------------ one booking, one row (owner, 2026-11-14)
+const money = (n: number, cur: string) =>
+  `${n.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${cur}`;
+
+/** Who checks in: the name the rooms are under — one name when every room carries it, else every name;
+ *  nobody named yet → the customer. */
+export function guestName(r: ManifestRow): string {
+  const names =
+    r.kind === "hotel" && Array.isArray(r.rooms)
+      ? r.rooms.flatMap((rm) => clean(rm.guest_names))
+      : clean(r.names);
+  const all = uniq(names);
+  return all.length ? all.join("، ") : r.customer;
+}
+
+/** How many rooms (hotel) or people / seats (service). */
+export const roomsCount = (r: ManifestRow) =>
+  r.kind === "hotel" && Array.isArray(r.rooms)
+    ? r.rooms.reduce((a, rm) => a + Math.max(0, rm.qty), 0)
+    : guestCount(r) || 1;
+
+/** «2 دبل + 1 تربل», an outside hotel's typed rooms, or the service. */
+export function roomTypes(r: ManifestRow): string {
+  if (r.kind === "hotel" && Array.isArray(r.rooms) && r.rooms.length)
+    return r.rooms.map((rm) => `${rm.qty} ${rm.name}`).join(" + ");
+  if (typeof r.rooms === "string" && r.rooms.trim()) return r.rooms.trim();
+  return typeLabel(r.service_kind, r.external);
+}
+
+/** Every note of the booking and its rooms. */
+export const allNotes = (r: ManifestRow) =>
+  uniq([r.notes, ...guestLines(r).map((g) => g.note)]).join(" · ");
+
+/** Still to be paid at the hotel (not recorded yet). */
+export const atHotelLeft = (r: ManifestRow) =>
+  r.at_hotel > 0 && !r.at_hotel_recorded ? Math.min(r.at_hotel, Math.max(0, r.outstanding)) : 0;
+
+const WAY: Record<string, string> = {
+  transfer: "تحويل بنكي",
+  cash: "كاش في خزنتنا",
+  arrival: "خزنة الوصول",
+  hotel: "في الفندق",
+};
+
+/** How what is left gets paid: at the hotel, into a named cashbox on arrival, by bank / cash later. */
+export function restWayText(r: ManifestRow): string {
+  if (r.outstanding <= 0) return "خالص";
+  const hotel = atHotelLeft(r);
+  const box = Math.min(cashOnArrival(r), Math.max(0, r.outstanding - hotel));
+  const later = Math.max(0, Math.round((r.outstanding - hotel - box) * 100) / 100);
+  const parts: [string, number][] = [];
+  if (hotel > 0) parts.push(["في الفندق", hotel]);
+  if (box > 0) parts.push([`خزنة ${r.arrival_account ?? "الوصول"}`, box]);
+  if (later > 0) {
+    const w = r.pay_way ?? "";
+    parts.push([
+      w === "arrival" ? `خزنة ${r.arrival_account ?? "الوصول"}` : WAY[w] || "لسه ماتحددش",
+      later,
+    ]);
+  }
+  return parts.length === 1
+    ? parts[0]![0]
+    : parts.map(([w, v]) => `${w} ${money(v, r.currency)}`).join(" + ");
+}
+
+// ------------------------------------------------------------------ the sheet for the hotel
 export const HOTEL_HEAD = [
-  "الوصول",
-  "المغادرة",
-  "نوع الغرفة",
+  "اسم العميل",
+  "تاريخ الوصول",
+  "تاريخ المغادرة",
+  "عدد الليالي",
   "عدد الغرف",
-  "اسم المستلم",
-  "يدفع عندكم",
+  "نوع الغرف",
+  "تحصيل عند الوصول",
+  "ملاحظات",
 ] as const;
 
 const uniq = (xs: readonly string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))];
 
-/** What the hotel needs and nothing else: dates, room type, how many, who receives, what is paid there. */
+/** What the hotel needs and nothing else — one row per booking, no prices but what the guest pays there. */
 export function hotelLines(r: ManifestRow): string[][] {
-  const pay =
-    r.at_hotel > 0 && !r.at_hotel_recorded
-      ? `${r.at_hotel.toLocaleString("en-US")} ${r.currency}`
-      : "";
-  const make = (room: string, qty: number, names: string[], first: boolean) => [
-    r.start,
-    r.end,
-    room,
-    String(qty),
-    (names.length ? names : [r.customer]).join("، "),
-    first ? pay : "",
-  ];
-  if (r.kind === "hotel" && Array.isArray(r.rooms) && r.rooms.length) {
-    const all = uniq(r.rooms.flatMap((rm) => clean(rm.guest_names)));
-    return r.rooms.map((rm, i) => {
-      const own = uniq(clean(rm.guest_names));
-      return make(rm.name, rm.qty, own.length ? own : all.slice(0, 1), i === 0);
-    });
-  }
-  const g = guestLines(r)[0];
+  const pay = atHotelLeft(r);
   return [
-    make(
-      g?.room || typeLabel(r.service_kind, r.external),
-      guestCount(r) || 1,
-      uniq(clean(r.names)),
-      true,
-    ),
+    [
+      guestName(r),
+      r.start,
+      r.end,
+      String(r.nights),
+      String(roomsCount(r)),
+      roomTypes(r),
+      pay > 0 ? money(pay, r.currency) : "",
+      allNotes(r),
+    ],
   ];
 }
 
-// ------------------------------------------------------------------ the full sheet for us
+// ------------------------------------------------------------------ the sheet for us
 export const INTERNAL_HEAD = [
-  "الفندق / المورد",
-  "رقم الحجز",
-  "رقم التأكيد",
-  "الحالة",
-  "العميل",
-  "تليفون العميل",
-  "الوصول",
-  "المغادرة",
-  "الليالي",
-  "الوجبات",
-  "نوع الغرفة",
+  "اسم العميل",
+  "نوع العميل",
+  "الشركة / العميل",
+  "تاريخ الوصول",
+  "تاريخ المغادرة",
+  "عدد الليالي",
   "عدد الغرف",
-  "أسماء النزلاء",
-  "أطفال",
+  "نوع الغرف",
+  "إجمالي المدفوع",
+  "إجمالي غير مدفوع",
+  "تحصيل الباقي",
   "ملاحظات",
-  "العملة",
-  "إجمالي الحجز",
-  "المدفوع",
-  "المتبقي",
-  "يدفع في الفندق",
-  "كاش عند الوصول",
-  "الخزنة",
-  "اتعمل بواسطة",
 ] as const;
 
 /** Cash still to be collected on arrival, into the arrival box. */
 export const cashOnArrival = (r: ManifestRow) =>
   r.on_arrival > 0 && r.outstanding > 0 ? Math.min(r.on_arrival, r.outstanding) : 0;
 
-export function internalLines(r: ManifestRow, today: string): (string | number)[][] {
-  const lines = guestLines(r);
-  const rooms: Record<string, { qty: number; names: string[]; kids: string[] }> = {};
-  for (const g of lines) {
-    const k = g.room || typeLabel(r.service_kind, r.external);
-    const e = (rooms[k] ??= { qty: 0, names: [], kids: [] });
-    e.qty += 1;
-    if (g.names) e.names.push(g.names);
-    if (g.kids) e.kids.push(g.kids);
-  }
-  const entries = Object.entries(rooms);
-  const cash = cashOnArrival(r);
-  return entries.map(([room, e], i) => [
-    r.provider ?? "—",
-    r.ref,
-    r.confirmation_no,
-    STATUS_LABEL[statusOf(r, today)],
-    r.customer,
-    r.customer_phone ?? "",
-    r.start,
-    r.end,
-    r.nights,
-    r.meal_plan ? mealText(r.meal_plan) : "",
-    room,
-    r.kind === "hotel" ? e.qty : guestCount(r) || e.qty,
-    e.names.join("، "),
-    e.kids.join("، "),
-    i === 0 ? [r.notes, ...lines.map((g) => g.note)].filter(Boolean).join(" · ") : "",
-    r.currency,
-    i === 0 ? r.due : "",
-    i === 0 ? r.paid : "",
-    i === 0 ? r.outstanding : "",
-    i === 0 && r.at_hotel > 0 ? r.at_hotel : "",
-    i === 0 && cash > 0 ? cash : "",
-    i === 0 && cash > 0 ? (r.arrival_account ?? "الخزنة") : "",
-    i === 0 ? (r.created_by_name ?? "") : "",
-  ]);
+/** One row per booking: guest, customer kind and name, stay, rooms, paid / unpaid and how the rest comes. */
+export function internalLines(r: ManifestRow): (string | number)[][] {
+  return [
+    [
+      guestName(r),
+      r.customer_individual ? "فرد" : "شركة",
+      r.customer,
+      r.start,
+      r.end,
+      r.nights,
+      roomsCount(r),
+      roomTypes(r),
+      money(r.paid, r.currency),
+      money(Math.max(0, r.outstanding), r.currency),
+      restWayText(r),
+      allNotes(r),
+    ],
+  ];
 }

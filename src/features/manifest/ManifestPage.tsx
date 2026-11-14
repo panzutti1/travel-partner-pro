@@ -127,7 +127,7 @@ export function ManifestPage() {
         downloadBlob(await manifestXlsx(groups, company, from, to), `${fileBase}.xlsx`);
       } else if (kind === "internal") {
         downloadBlob(
-          await internalXlsx(rows, company, from, to, today),
+          await internalXlsx(rows, company, from, to),
           `${fileBase.replace("كشف وصول", "كشف داخلي")}.xlsx`,
         );
       } else {

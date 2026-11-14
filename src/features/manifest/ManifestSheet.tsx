@@ -3,7 +3,7 @@
 // pays at the hotel.
 import { logoUrl, type Company } from "@/features/company/api";
 import { dateAr } from "@/features/operations/model";
-import { HOTEL_HEAD, hotelLines, typeLabel, type ProviderGroup } from "./model";
+import { HOTEL_HEAD, atHotelLeft, hotelLines, typeLabel, type ProviderGroup } from "./model";
 
 const INK = "#18231F";
 
@@ -57,7 +57,12 @@ export function ManifestSheet({
 
       {groups.map((g) => {
         const rows = g.rows.flatMap((r) => hotelLines(r).map((x, i) => ({ r, x, i })));
-        const total = Object.entries(g.atHotel);
+        const left: Record<string, number> = {};
+        for (const r of g.rows) {
+          const v = atHotelLeft(r);
+          if (v > 0) left[r.currency] = (left[r.currency] ?? 0) + v;
+        }
+        const total = Object.entries(left);
         return (
           <section key={g.key} className="mt-6 break-inside-avoid">
             <div className="mb-2 flex items-baseline justify-between">
@@ -89,21 +94,29 @@ export function ManifestSheet({
               <tbody>
                 {rows.map(({ r, x }, i) => (
                   <tr key={`${r.reservation_id}-${i}`} className={i % 2 ? "bg-[#F4F6F5]" : ""}>
-                    <td className="whitespace-nowrap px-2 py-1.5 align-top tabular-nums">{dateAr(x[0] ?? "")}</td>
-                    <td className="whitespace-nowrap px-2 py-1.5 align-top tabular-nums">{dateAr(x[1] ?? "")}</td>
-                    <td className="px-2 py-1.5 align-top">{x[2]}</td>
-                    <td className="px-2 py-1.5 align-top tabular-nums">{x[3]}</td>
                     <td className="px-2 py-1.5 align-top font-semibold">
-                      <bdi>{x[4] || "—"}</bdi>
+                      <bdi>{x[0] || "—"}</bdi>
                     </td>
-                    <td className="whitespace-nowrap px-2 py-1.5 align-top font-bold text-[#A8661B] tabular-nums">{x[5]}</td>
+                    <td className="whitespace-nowrap px-2 py-1.5 align-top tabular-nums">
+                      {dateAr(x[1] ?? "")}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-1.5 align-top tabular-nums">
+                      {dateAr(x[2] ?? "")}
+                    </td>
+                    <td className="px-2 py-1.5 text-center align-top tabular-nums">{x[3]}</td>
+                    <td className="px-2 py-1.5 text-center align-top tabular-nums">{x[4]}</td>
+                    <td className="px-2 py-1.5 align-top">{x[5]}</td>
+                    <td className="whitespace-nowrap px-2 py-1.5 align-top font-bold text-[#A8661B] tabular-nums">
+                      {x[6]}
+                    </td>
+                    <td className="px-2 py-1.5 align-top text-[11px]">{x[7]}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {total.length > 0 && (
               <div className="mt-1.5 text-end text-[12px] font-bold">
-                إجمالي يدفع عندكم:{" "}
+                إجمالي التحصيل عند الوصول:{" "}
                 <span className="text-[#A8661B] tabular-nums">
                   {total.map(([c, v]) => `${v.toLocaleString("en-US")} ${c}`).join(" + ")}
                 </span>

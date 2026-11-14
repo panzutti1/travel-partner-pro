@@ -103,7 +103,7 @@ function BookingsPage() {
           ) : null
         }
       />
-      <nav className="mb-4 flex gap-1.5 overflow-x-auto pb-1" aria-label="مراحل الحجز">
+      <nav className="mb-4 flex flex-wrap gap-1.5 pb-1" aria-label="مراحل الحجز">
         {VIEWS.map((v) => {
           const active = v === tab;
           const count = v === "open" ? countOf("open") : v === "done" ? countOf("done") : counts[v];

@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/app/ui";
-import { dateAr, dateTimeAr } from "@/features/operations/model";
+import { dateAr } from "@/features/operations/model";
 import type { BoardRow } from "./api";
 import { PROCESS, tabOf } from "./model";
 import {
@@ -208,18 +208,13 @@ export function downloadCsv(rows: readonly SheetRow[], name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const STAGE_COL: { key: SortKey | null; label: string; num?: boolean } = {
-  key: null,
-  label: "المرحلة",
-};
 const COLS: { key: SortKey | null; label: string; num?: boolean }[] = [
   { key: "ref", label: "رقم الحجز" },
   { key: "customer", label: "العميل" },
   { key: "type", label: "الخدمات" },
   { key: "start", label: "التاريخ" },
-  { key: "due", label: "الإجمالي", num: true },
-  { key: "paid", label: "المدفوع", num: true },
-  { key: "outstanding", label: "المتبقي", num: true },
+  // one money column (total, paid, left) so the whole sheet fits without scrolling sideways
+  { key: "outstanding", label: "الفلوس", num: true },
   { key: null, label: "الحالة" },
   { key: "created", label: "المسؤول" },
 ];
@@ -233,19 +228,6 @@ function memberDetail(m: BoardRow): string {
     return [rooms, `${m.nights} ليالي`].filter(Boolean).join(" · ");
   }
   return `${m.rooms_count} فرد`;
-}
-
-function Money({ list, k }: { list: SheetRow["money"]; k: "due" | "paid" | "outstanding" }) {
-  return (
-    <>
-      {list.map((m) => (
-        <span key={m.currency} className="block">
-          {k === "outstanding" && m.outstanding < 0 ? `+${num(-m.outstanding)}` : num(m[k])}
-          {k === "due" && <span className="ms-1 text-xs text-muted-foreground">{m.currency}</span>}
-        </span>
-      ))}
-    </>
-  );
 }
 
 /** A colour per stage, so a mixed sheet reads at a glance. */
@@ -300,11 +282,11 @@ export function BookingSheet({
   };
   return (
     <div className="overflow-x-auto rounded-xl border bg-card">
-      <table className="w-full min-w-[1180px] border-collapse text-sm">
+      <table className="w-full border-collapse text-sm">
         <thead className="sticky top-0 z-10 bg-muted text-xs text-muted-foreground">
           <tr>
             <th className="w-10 border-b border-e px-2 py-2 text-center font-normal">#</th>
-            {(showStage ? [COLS[0]!, STAGE_COL, ...COLS.slice(1)] : COLS).map((c) => (
+            {COLS.map((c) => (
               <th
                 key={c.label}
                 scope="col"
@@ -316,7 +298,7 @@ export function BookingSheet({
                     : undefined
                 }
                 className={cn(
-                  "whitespace-nowrap border-b border-e px-3 py-2 text-start font-medium last:border-e-0",
+                  "whitespace-nowrap border-b border-e px-2 py-2 text-start font-medium last:border-e-0",
                   c.num && "text-end",
                 )}
               >
@@ -355,31 +337,27 @@ export function BookingSheet({
                 <td className="border-e px-2 py-2 text-center text-xs tabular-nums text-muted-foreground">
                   {i + 1}
                 </td>
-                <td className="whitespace-nowrap border-e px-3 py-2">
+                <td className="whitespace-nowrap border-e px-2 py-2">
                   <span dir="ltr" className="font-semibold text-primary">
                     {r.ref}
                   </span>
+                  {showStage && tab !== "cancelled" && (
+                    <span
+                      className={cn(
+                        "mt-1 block w-fit rounded-full px-2 py-0.5 text-[11px] font-medium",
+                        STAGE_TONE[tab],
+                      )}
+                    >
+                      {PROCESS[tab].label}
+                    </span>
+                  )}
                   {many && (
                     <span className="block text-xs text-muted-foreground">
                       {g.members.length} خدمات
                     </span>
                   )}
                 </td>
-                {showStage && (
-                  <td className="whitespace-nowrap border-e px-3 py-2">
-                    {tab !== "cancelled" && (
-                      <span
-                        className={cn(
-                          "inline-block rounded-full px-2 py-0.5 text-xs font-medium",
-                          STAGE_TONE[tab],
-                        )}
-                      >
-                        {PROCESS[tab].label}
-                      </span>
-                    )}
-                  </td>
-                )}
-                <td className="max-w-48 border-e px-3 py-2">
+                <td className="max-w-40 border-e px-2 py-2">
                   <p className="truncate font-medium">
                     <bdi>{r.customer_name}</bdi>
                     {r.customer_mode === "credit" && (
@@ -394,7 +372,7 @@ export function BookingSheet({
                     </p>
                   )}
                 </td>
-                <td className="min-w-80 border-e px-1.5 py-1">
+                <td className="min-w-40 border-e px-1 py-1">
                   <ul className="space-y-0.5">
                     {g.members.map((m) => {
                       const t = typeOf(m);
@@ -446,28 +424,35 @@ export function BookingSheet({
                     })}
                   </ul>
                 </td>
-                <td className="whitespace-nowrap border-e px-3 py-2 tabular-nums">
+                <td className="whitespace-nowrap border-e px-2 py-2 tabular-nums">
                   {dateAr(g.start)}
                   {g.end && g.end !== g.start && (
                     <span className="block text-xs text-muted-foreground">← {dateAr(g.end)}</span>
                   )}
                 </td>
-                <td className="whitespace-nowrap border-e px-3 py-2 text-end tabular-nums">
-                  <Money list={g.money} k="due" />
+                <td className="whitespace-nowrap border-e px-2 py-2 text-end tabular-nums">
+                  {g.money.map((m) => (
+                    <span key={m.currency} className="block">
+                      <span className="font-semibold">{num(m.due)}</span>
+                      <span className="ms-1 text-[11px] text-muted-foreground">{m.currency}</span>
+                      <span className="block text-[11px] text-good">مدفوع {num(m.paid)}</span>
+                      {m.outstanding !== 0 && (
+                        <span
+                          className={cn(
+                            "block text-[11px] font-semibold",
+                            m.outstanding > 0 ? "text-bad" : "text-warn",
+                          )}
+                        >
+                          {m.outstanding > 0
+                            ? `باقي ${num(m.outstanding)}`
+                            : `زيادة ${num(-m.outstanding)}`}
+                        </span>
+                      )}
+                    </span>
+                  ))}
                 </td>
-                <td className="whitespace-nowrap border-e px-3 py-2 text-end tabular-nums text-good">
-                  <Money list={g.money} k="paid" />
-                </td>
-                <td
-                  className={cn(
-                    "whitespace-nowrap border-e px-3 py-2 text-end font-semibold tabular-nums",
-                    out > 0 ? "text-bad" : out < 0 ? "text-warn" : "",
-                  )}
-                >
-                  <Money list={g.money} k="outstanding" />
-                </td>
-                <td className="min-w-40 border-e px-3 py-2">
-                  <div className="flex flex-wrap gap-1 whitespace-nowrap text-[11px]">
+                <td className="w-32 border-e px-2 py-2">
+                  <div className="flex flex-wrap gap-1 text-[11px]">
                     <span
                       className={cn(
                         "rounded px-1.5 py-0.5",
@@ -526,9 +511,11 @@ export function BookingSheet({
                         </button>
                       ))}
                 </td>
-                <td className="whitespace-nowrap px-3 py-2 text-xs">
-                  {r.created_by_name ?? "—"}
-                  <span className="block text-muted-foreground">{dateTimeAr(r.created_at)}</span>
+                <td className="whitespace-nowrap px-2 py-2 text-xs">
+                  {(r.created_by_name ?? "—").split(" ")[0]}
+                  <span className="block text-[11px] text-muted-foreground">
+                    {dateAr(r.created_at.slice(0, 10))}
+                  </span>
                 </td>
               </tr>
             );
@@ -538,15 +525,13 @@ export function BookingSheet({
           {Object.entries(totals).map(([c, t]) => (
             <tr key={c} className="border-t">
               <td className="border-e px-2 py-2" />
-              <td colSpan={showStage ? 5 : 4} className="border-e px-3 py-2">
+              <td colSpan={4} className="border-e px-2 py-2">
                 الإجمالي ({t.n} حجز · {c})
               </td>
-              <td className="whitespace-nowrap border-e px-3 py-2 text-end tabular-nums">
+              <td className="whitespace-nowrap border-e px-2 py-2 text-end tabular-nums">
                 {num(t.due)}
-              </td>
-              <td className="border-e px-3 py-2 text-end tabular-nums text-good">{num(t.paid)}</td>
-              <td className="border-e px-3 py-2 text-end tabular-nums text-bad">
-                {num(t.outstanding)}
+                <span className="block text-[11px] text-good">مدفوع {num(t.paid)}</span>
+                <span className="block text-[11px] text-bad">باقي {num(t.outstanding)}</span>
               </td>
               <td colSpan={2} />
             </tr>

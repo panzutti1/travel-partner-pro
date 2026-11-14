@@ -1,7 +1,9 @@
-# Builds Valley X as plain files and uploads them to the company's own host (cPanel / CWP) by FTP
-# on every push to main (owner, 2026-11-14). Only the built, minified files leave GitHub — never the
-# source. Repository secrets (set by the owner, never in the code): FTP_SERVER, FTP_USERNAME,
-# FTP_PASSWORD; optional FTP_DIR (the folder of system.alocation.com.eg on the FTP account, default ./).
+# Builds Valley X as plain files and sends them to the company's own host (cPanel / CWP) on every
+# push to main (owner, 2026-11-14). Only the built, minified files leave GitHub — never the source.
+# The host's firewall blocks FTP data connections, so the zip goes over HTTPS to deploy/receiver.php
+# (installed once on the server as _vx_deploy.php). No secret: the request carries this workflow's
+# GitHub OIDC token (audience valleyx-deploy), which the receiver checks against GitHub's public keys
+# (repository panzutti1/travel-partner-pro, ref main).
 name: Deploy to cPanel
 
 on:
@@ -13,12 +15,14 @@ concurrency:
   group: deploy-cpanel
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      HAS_FTP: ${{ secrets.FTP_SERVER != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,13 +41,14 @@ jobs:
           mv .output/public/_shell.html .output/public/index.html
           rm -f .output/public/_headers
           find .output/public -name "*.map" -delete
-          ls -la .output/public
-      - name: Upload by FTP
-        if: env.HAS_FTP == 'true'
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          local-dir: ./.output/public/
-          server-dir: ${{ secrets.FTP_DIR || './' }}
+          cd .output/public && zip -qr ../../site.zip . && cd ../..
+          ls -la site.zip
+      - name: Send to system.alocation.com.eg
+        run: |
+          TOKEN=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=valleyx-deploy" | jq -r .value)
+          curl -sS --fail-with-body --max-time 300 -X POST \
+            -H "X-Deploy-Jwt: $TOKEN" -H "Content-Type: application/zip" \
+            --data-binary @site.zip https://system.alocation.com.eg/_vx_deploy.php
+      - name: Check the site
+        run: curl -sSf https://system.alocation.com.eg/ | grep -qi '<html' && echo "site is up"

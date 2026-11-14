@@ -34,6 +34,7 @@ jobs:
       - name: Prepare the folder
         run: |
           cp deploy/htaccess .output/public/.htaccess
+          mv .output/public/_shell.html .output/public/index.html
           rm -f .output/public/_headers
           find .output/public -name "*.map" -delete
           ls -la .output/public

@@ -10,7 +10,10 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json" },
+  });
 const fail = (message: string, status = 400) => json({ error: message }, status);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,7 +34,9 @@ Deno.serve(async (req) => {
   });
   const me = await user.auth.getUser(token);
   if (me.error || !me.data.user) return fail("سجّل الدخول الأول.", 401);
-  const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+  const admin = createClient(url, service, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 
   let body: Record<string, unknown>;
   try {
@@ -48,7 +53,13 @@ Deno.serve(async (req) => {
     const email = String(body.email ?? "").trim();
     const fullName = String(body.fullName ?? "").trim();
     const password = String(body.password ?? "");
-    if (!EMAIL.test(email) || fullName.length < 1 || fullName.length > 120 || password.length < 12 || password.length > 128)
+    if (
+      !EMAIL.test(email) ||
+      fullName.length < 1 ||
+      fullName.length > 120 ||
+      password.length < 12 ||
+      password.length > 128
+    )
       return fail("بيانات الحساب غير مكتملة (كلمة المرور 12 حرف على الأقل).");
     if (!(await can("users.create"))) return fail("ليس لديك صلاحية إنشاء حساب.", 403);
     const r = await admin.auth.admin.createUser({
@@ -57,10 +68,25 @@ Deno.serve(async (req) => {
       email_confirm: true,
       user_metadata: { full_name: fullName },
     });
-    if (r.error || !r.data.user) return fail("تعذر إنشاء الحساب. تحقق من البريد الإلكتروني أو سياسة كلمة المرور.");
-    const audit = await user.rpc("access_log_admin", { _action: "account_created", _user: r.data.user.id });
+    if (r.error || !r.data.user) {
+      console.error("create", r.error?.status, r.error?.code, r.error?.message);
+      const code = r.error?.code ?? "";
+      return fail(
+        code === "email_exists" || code === "user_already_exists"
+          ? "الإيميل ده عليه حساب بالفعل."
+          : code === "weak_password"
+            ? "كلمة المرور ضعيفة أو متسربة قبل كده — جرّب كلمة أطول فيها حروف وأرقام."
+            : "تعذر إنشاء الحساب. تحقق من البريد الإلكتروني.",
+      );
+    }
+    const audit = await user.rpc("access_log_admin", {
+      _action: "account_created",
+      _user: r.data.user.id,
+    });
     if (audit.error)
-      return fail("تم إنشاء الحساب ولكن تعذر تسجيل الإجراء. راجع سجل المستخدمين قبل إعادة المحاولة.");
+      return fail(
+        "تم إنشاء الحساب ولكن تعذر تسجيل الإجراء. راجع سجل المستخدمين قبل إعادة المحاولة.",
+      );
     return json({ id: r.data.user.id });
   }
 
@@ -75,7 +101,15 @@ Deno.serve(async (req) => {
     const audit = await user.rpc("access_log_admin", { _action: "password_reset", _user: userId });
     if (audit.error) return fail("تعذر تسجيل طلب إعادة التعيين. لم يتم تغيير كلمة المرور.");
     const r = await admin.auth.admin.updateUserById(userId, { password });
-    if (r.error) return fail("تعذر تغيير كلمة المرور. تحقق من سياسة كلمة المرور.");
+    if (r.error) {
+      console.error("reset_password", r.error.status, r.error.code, r.error.message);
+      const weak = r.error.code === "weak_password" || /password/i.test(r.error.message);
+      return fail(
+        weak
+          ? "كلمة المرور ضعيفة أو متسربة قبل كده — جرّب كلمة أطول فيها حروف وأرقام."
+          : "تعذر تغيير كلمة المرور بسبب مشكلة في حساب الموظف نفسه، مش في الكلمة.",
+      );
+    }
     return json({ success: true });
   }
 

@@ -7,8 +7,11 @@ BEGIN;
 SELECT setseed(0.42);
 
 -- ---------------------------------------------------------------- employees
-INSERT INTO auth.users(instance_id,id,aud,role,email,raw_user_meta_data,created_at,updated_at)
-SELECT '00000000-0000-0000-0000-000000000000', id::uuid, 'authenticated', 'authenticated', email, jsonb_build_object('full_name', name), now(), now()
+-- token columns must be '' (not NULL) or Supabase Auth can't load the user (password reset fails)
+INSERT INTO auth.users(instance_id,id,aud,role,email,raw_user_meta_data,created_at,updated_at,
+  confirmation_token,recovery_token,email_change_token_new,email_change)
+SELECT '00000000-0000-0000-0000-000000000000', id::uuid, 'authenticated', 'authenticated', email, jsonb_build_object('full_name', name), now(), now(),
+  '', '', '', ''
 FROM (VALUES
   ('de000000-0000-4000-8000-000000000001','sara.demo@demo.valleyx.invalid','سارة محمود'),
   ('de000000-0000-4000-8000-000000000002','karim.demo@demo.valleyx.invalid','كريم عادل'),

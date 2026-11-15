@@ -1,0 +1,211 @@
+// Editing a booked hotel with the «إنشاء حجز» card (owner, 2026-11-15): the booking turned back
+// into a card line + travellers, and the card turned back into what the server needs.
+import type { BookingDetail } from "@/features/hotel-bookings/api";
+import {
+  addonsPayload,
+  childAges,
+  emptyAddons,
+  newPax,
+  nextKey,
+  slotId,
+  type Addons,
+  type ExternalHotelLine,
+  type HotelLine,
+  type Pax,
+  type RoomPick,
+} from "./model";
+
+type TypeInfo = { id: string; name: string; code: string; occupancy: number };
+
+/** The booking's rooms as card rooms: every room type the hotel sells, with the booked quantities. */
+export function roomsFromDetail(d: BookingDetail, types: readonly TypeInfo[]): RoomPick[] {
+  const qty = new Map(d.rooms.map((r) => [r.room_type_id, r.qty]));
+  const out: RoomPick[] = types.map((t) => ({ ...t, qty: qty.get(t.id) ?? 0 }));
+  for (const r of d.rooms)
+    if (!out.some((x) => x.id === r.room_type_id))
+      out.push({ id: r.room_type_id, name: r.name, code: r.code, occupancy: 2, qty: r.qty });
+  return out;
+}
+
+/** Travellers from the rooms (receivers split on « + », children by age) and where each sits. */
+export function paxFromDetail(d: BookingDetail): { pax: Pax[]; assign: Record<number, string> } {
+  const pax: Pax[] = [];
+  const assign: Record<number, string> = {};
+  if (d.kind === "hotel") {
+    for (const r of d.rooms)
+      for (let i = 0; i < r.qty; i++) {
+        const slot = slotId(r.room_type_id, i + 1);
+        (r.guest_names[i] ?? "")
+          .split(" + ")
+          .map((n) => n.trim())
+          .filter((n) => n.length > 0)
+          .forEach((name, j) => {
+            const p = newPax({ name, phone: j === 0 ? (r.guest_phones?.[i] ?? "") : "" });
+            pax.push(p);
+            assign[p.key] = slot;
+          });
+        for (const age of r.child_ages?.[i] ?? []) {
+          const p = newPax({ name: "طفل", type: "child", age: String(age) });
+          pax.push(p);
+          assign[p.key] = slot;
+        }
+      }
+  } else {
+    for (const n of d.service?.guest_names ?? [])
+      if (n.trim()) pax.push(newPax({ name: n.trim() }));
+  }
+  if (pax.length === 0) pax.push(newPax());
+  return { pax, assign };
+}
+
+/** The booking's extras / discount as the card shows them (selling side only: costs stay hidden). */
+export function addonsFromDetail(d: BookingDetail): Addons {
+  const a = d.addons;
+  if (!a) return emptyAddons();
+  return {
+    extras: a.extras.map((e) => ({ key: nextKey(), name: e.name, cost: "", sell: String(e.sell) })),
+    customerDiscount: a.customer_discount ? String(a.customer_discount) : "",
+    supplierDiscount: "",
+  };
+}
+
+const str = (v: unknown) => (v == null ? "" : String(v));
+
+/** A booked hotel (contracted or outside) as the card's line. */
+export function lineFromDetail(
+  d: BookingDetail,
+  types: readonly TypeInfo[],
+  assign: Record<number, string>,
+): HotelLine | ExternalHotelLine {
+  if (d.kind === "hotel")
+    return {
+      key: nextKey(),
+      type: "hotel",
+      hotelId: d.hotel.id,
+      checkIn: d.check_in,
+      checkOut: d.check_out,
+      meal: d.meal_plan ?? "",
+      currency: d.currency,
+      rooms: roomsFromDetail(d, types),
+      assign,
+      sold: "",
+      quoted: { total: null, min: null, ready: false },
+      addons: addonsFromDetail(d),
+    };
+  const det = (d.service?.details ?? {}) as Record<string, unknown>;
+  const lines = Array.isArray(det["room_lines"])
+    ? (det["room_lines"] as Record<string, unknown>[])
+    : [];
+  return {
+    key: nextKey(),
+    type: "external_hotel",
+    channel: det["channel"] === "direct" ? "direct" : "intermediary",
+    hotelId: str(det["hotel_id"]),
+    hotelName: str(det["hotel_name"]),
+    city: str(det["city"]),
+    address: str(det["address"]),
+    checkIn: str(det["check_in"]) || d.check_in,
+    checkOut: str(det["check_out"]) || d.check_out,
+    meal: str(det["meal_plan"]),
+    rooms: lines.length
+      ? lines.map((x) => ({
+          key: nextKey(),
+          room: str(x["room"]),
+          qty: Number(x["qty"]) || 1,
+          cost: str(x["cost_night"]),
+          sell: str(x["sell_night"]),
+        }))
+      : [{ key: nextKey(), room: str(det["rooms"]), qty: 1, cost: "", sell: "" }],
+    supplierId: d.service?.supplier.id ?? "",
+    currency: d.currency,
+    pax: null,
+    addons: addonsFromDetail(d),
+  };
+}
+
+/** Is the edited line another hotel (or another way of buying it)? Then it's cancel + book. */
+export function isSwitch(d: BookingDetail, l: HotelLine | ExternalHotelLine) {
+  if (d.kind === "hotel") return l.type !== "hotel" || l.hotelId !== d.hotel.id;
+  if (l.type !== "external_hotel") return true;
+  const det = (d.service?.details ?? {}) as Record<string, unknown>;
+  const ch = det["channel"] === "direct" ? "direct" : "intermediary";
+  if (l.channel !== ch || l.currency !== d.currency) return true;
+  return ch === "direct"
+    ? l.hotelId !== str(det["hotel_id"])
+    : l.supplierId !== (d.service?.supplier.id ?? "");
+}
+
+/** Receivers of each room (adults joined with « + ») from where the travellers sit. */
+export function roomNames(l: HotelLine, pax: readonly Pax[], typeId: string, qty: number) {
+  return Array.from({ length: qty }, (_, n) =>
+    pax
+      .filter((p) => p.type === "adult" && l.assign[p.key] === slotId(typeId, n + 1))
+      .map((p) => p.name.trim())
+      .filter(Boolean)
+      .join(" + "),
+  );
+}
+
+const num = (s: string) => {
+  const v = s.trim().replace(/,/g, "");
+  if (!v) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
+};
+
+/** What `hotel_booking_amend` gets. Extras are sent only when the agent changed them. */
+export function amendPayload(l: HotelLine, pax: readonly Pax[], addonsTouched: boolean) {
+  return {
+    check_in: l.checkIn,
+    check_out: l.checkOut,
+    meal_plan: l.meal,
+    sell_total: num(l.sold),
+    rooms: l.rooms
+      .filter((r) => r.qty > 0)
+      .map((r) => ({
+        room_type_id: r.id,
+        qty: r.qty,
+        guest_names: roomNames(l, pax, r.id, r.qty),
+        children: childAges(l, pax, r.id, r.qty),
+      })),
+    ...(addonsTouched ? { addons: addonsPayload(l.addons) ?? { extras: [] } } : {}),
+  };
+}
+
+/** What `hotel_booking_amend_external` gets. */
+export function amendExternalPayload(l: ExternalHotelLine, addonsTouched: boolean) {
+  return {
+    check_in: l.checkIn,
+    check_out: l.checkOut,
+    meal_plan: l.meal,
+    room_lines: l.rooms.map((r) => ({
+      room: r.room.trim(),
+      qty: r.qty,
+      cost_night: num(r.cost),
+      sell_night: num(r.sell),
+    })),
+    ...(addonsTouched ? { addons: addonsPayload(l.addons) ?? { extras: [] } } : {}),
+  };
+}
+
+/** Does the change touch what the hotel sees (dates, meal, rooms)? A confirmed booking then waits for the hotel again. */
+export function hotelFacing(d: BookingDetail, l: HotelLine | ExternalHotelLine) {
+  if (l.checkIn !== d.check_in || l.checkOut !== d.check_out) return true;
+  if (l.type === "hotel") {
+    if ((l.meal || "") !== (d.meal_plan || "")) return true;
+    const was = new Map(d.rooms.map((r) => [r.room_type_id, r.qty]));
+    const now = l.rooms.filter((r) => r.qty > 0);
+    return now.length !== was.size || now.some((r) => was.get(r.id) !== r.qty);
+  }
+  const det = (d.service?.details ?? {}) as Record<string, unknown>;
+  if ((l.meal || "") !== str(det["meal_plan"])) return true;
+  const old = Array.isArray(det["room_lines"])
+    ? (det["room_lines"] as Record<string, unknown>[])
+    : [];
+  return (
+    old.length !== l.rooms.length ||
+    old.some(
+      (x, i) => str(x["room"]) !== l.rooms[i]!.room.trim() || Number(x["qty"]) !== l.rooms[i]!.qty,
+    )
+  );
+}

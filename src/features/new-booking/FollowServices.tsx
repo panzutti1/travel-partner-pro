@@ -4,7 +4,8 @@
 // to add another hotel or service to the booking.
 import { useState } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, ChevronDown, Images, Phone } from "lucide-react";
+import { CheckCircle2, ChevronDown, Images, Pencil, Phone } from "lucide-react";
+import { HotelAmendDialog, canAmendHotel } from "./HotelAmend";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
@@ -98,6 +99,7 @@ export function FollowServiceCard({
   const qc = useQueryClient();
   const canManage = allows("hotel_bookings.manage");
   const [photos, setPhotos] = useState(false);
+  const [amending, setAmending] = useState(false);
   const [no, setNo] = useState("");
   const [busy, setBusy] = useState(false);
   const k = memberKind(d);
@@ -246,11 +248,22 @@ export function FollowServiceCard({
             </Button>
           </div>
         )}
+        {canManage && canAmendHotel(d) && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className={cn(!(waiting || missingNo) && "ms-auto")}
+            onClick={() => setAmending(true)}
+          >
+            <Pencil className="size-4" /> عدّل الفندق
+          </Button>
+        )}
         <Button
           type="button"
           size="sm"
           variant="ghost"
-          className={cn(!(canManage && (waiting || missingNo)) && "ms-auto")}
+          className={cn(!(canManage && (waiting || missingNo || canAmendHotel(d))) && "ms-auto")}
           aria-expanded={open}
           onClick={onToggle}
         >
@@ -267,6 +280,7 @@ export function FollowServiceCard({
       {photos && hotelId && (
         <HotelDetailsDialog hotelId={hotelId} onClose={() => setPhotos(false)} />
       )}
+      {amending && <HotelAmendDialog d={d} onClose={() => setAmending(false)} />}
     </article>
   );
 }

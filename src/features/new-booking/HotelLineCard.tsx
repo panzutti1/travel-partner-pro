@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Field, Loading, NativeSelect, SelectField, TextField } from "@/components/app/ui";
 import { roomTypesQuery } from "@/features/master-data/api";
 import { useAuth } from "@/lib/auth";
-import { bookingSourcesQuery } from "./api";
+import { amendQuote, bookingSourcesQuery } from "./api";
 import { currenciesListQuery } from "@/features/finance/api";
 import { MEAL_PLANS, addDays, formatMoney, nights, todayIso } from "@/features/operations/model";
 import { roomSummary } from "@/features/operations/api";
@@ -68,15 +68,19 @@ import { AddonsBox } from "./AddonsBox";
 const mealLabel = (m: string) =>
   MEAL_PLANS[(m in MEAL_PLANS ? m : "") as keyof typeof MEAL_PLANS] || m || "بدون وجبات";
 
+/** Editing a booked hotel: nights already booked keep their agreed price (server quote). */
+export type AmendCtx = { reservationId: string; hotelId: string; currency: string };
+
 type Props = {
   line: HotelLine | ExternalHotelLine;
   pax: readonly Pax[];
   customerId: string | null;
   onChange: (l: HotelLine | ExternalHotelLine) => void;
-  onRemove: () => void;
+  onRemove?: (() => void) | undefined;
+  amend?: AmendCtx | undefined;
 };
 
-export function HotelLineCard({ line, pax, customerId, onChange, onRemove }: Props) {
+export function HotelLineCard({ line, pax, customerId, onChange, onRemove, amend }: Props) {
   const toggle = (
     <Toggle
       label="نوع الفندق"
@@ -108,7 +112,13 @@ export function HotelLineCard({ line, pax, customerId, onChange, onRemove }: Pro
       onRemove={onRemove}
     >
       {line.type === "hotel" ? (
-        <ContractedHotel line={line} pax={pax} customerId={customerId} onChange={onChange} />
+        <ContractedHotel
+          line={line}
+          pax={pax}
+          customerId={customerId}
+          onChange={onChange}
+          amend={amend && amend.hotelId === line.hotelId ? amend : undefined}
+        />
       ) : (
         <ExternalHotel line={line} pax={pax} onChange={onChange} />
       )}
@@ -528,11 +538,13 @@ function ContractedHotel({
   pax,
   customerId,
   onChange,
+  amend,
 }: {
   line: HotelLine;
   pax: readonly Pax[];
   customerId: string | null;
   onChange: (l: HotelLine) => void;
+  amend?: AmendCtx | undefined;
 }) {
   const catalog = useQuery(catalogQuery);
   const sources = useQuery(bookingSourcesQuery);
@@ -540,7 +552,7 @@ function ContractedHotel({
   const roomTypes = useQuery(roomTypesQuery);
   const hotel = catalog.data?.find((h) => h.id === line.hotelId) ?? null;
   const [info, setInfo] = useState(false);
-  const [manual, setManual] = useState(false);
+  const [manual, setManual] = useState(Boolean(amend));
   const set = (p: Partial<HotelLine>) => onChange({ ...line, ...p });
 
   const pick = (h: CatalogHotel) => {
@@ -629,7 +641,55 @@ function ContractedHotel({
     enabled: valid && kidRooms.length > 0,
   });
 
+  // editing a booked stay: the server prices it (old nights at their agreed price, new ones today)
+  const amendRooms = line.rooms
+    .filter((r) => r.qty > 0)
+    .map((r) => ({ room_type_id: r.id, qty: r.qty }));
+  const amendQ = useQuery({
+    queryKey: [
+      "hb",
+      "amend-quote",
+      amend?.reservationId ?? "",
+      line.checkIn,
+      line.checkOut,
+      line.meal,
+      JSON.stringify(amendRooms),
+    ],
+    queryFn: () =>
+      amendQuote(amend!.reservationId, {
+        check_in: line.checkIn,
+        check_out: line.checkOut,
+        meal_plan: line.meal,
+        rooms: amendRooms,
+      }),
+    enabled: Boolean(amend) && valid && amendRooms.length > 0,
+  });
   const priced = line.rooms.map((r) => {
+    const a = amend && r.qty > 0 ? amendQ.data?.rooms[r.code] : undefined;
+    if (amend && r.qty > 0 && !amendQ.data) {
+      const av0 = quote.data?.availability[r.code];
+      return {
+        ...r,
+        total: null,
+        min: null,
+        avg: null,
+        kept: 0,
+        available: av0?.tracked ? av0.available : null,
+        stopSale: Boolean(av0?.stop_sale),
+      };
+    }
+    if (a) {
+      const av1 = quote.data?.availability[r.code];
+      return {
+        ...r,
+        total: a.complete ? a.total : null,
+        min: a.complete ? a.min_total : null,
+        avg: a.complete && a.total !== null ? a.total / Math.max(1, n) : null,
+        kept: a.kept_nights,
+        available: av1?.tracked ? av1.available : null,
+        stopSale: Boolean(av1?.stop_sale),
+      };
+    }
     const s = roomSummary(quote.data?.sell, r.code);
     const av = quote.data?.availability[r.code];
     return {
@@ -637,11 +697,15 @@ function ContractedHotel({
       total: s?.complete ? (s.total ?? null) : null,
       min: s?.complete ? (s.min_total ?? s.total ?? null) : null,
       avg: s?.complete ? (s.avg ?? null) : null,
+      kept: 0,
       available: av?.tracked ? av.available : null,
       stopSale: Boolean(av?.stop_sale),
     };
   });
-  const ready = Boolean(quote.data) && (kidRooms.length === 0 || Boolean(kidQuote.data));
+  const ready =
+    Boolean(quote.data) &&
+    (kidRooms.length === 0 || Boolean(kidQuote.data)) &&
+    (!amend || amendRooms.length === 0 || Boolean(amendQ.data));
   const roomsOk = picked.length > 0 && priced.every((r) => r.qty === 0 || r.total !== null);
   const kidsOk = kidRooms.length === 0 || kidQuote.data?.complete !== false;
   const kidsTotal = kidRooms.length ? (kidQuote.data?.total ?? 0) : 0;
@@ -728,7 +792,7 @@ function ContractedHotel({
         <SelectField
           label="العملة"
           value={line.currency}
-          disabled={currencies.length <= 1}
+          disabled={currencies.length <= 1 || Boolean(amend)}
           onChange={(e) => {
             const m = offers.filter((o) => o.currency === e.target.value).map((o) => o.meal_plan);
             set({
@@ -777,6 +841,7 @@ function ContractedHotel({
                       <span className="font-semibold">{formatMoney(r.total, line.currency)}</span>
                       <span className="block text-xs text-muted-foreground">
                         للغرفة · {n} ليالٍ
+                        {r.kept > 0 && ` · ${r.kept} بسعرها القديم`}
                       </span>
                     </>
                   ) : (

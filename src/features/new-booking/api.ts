@@ -287,3 +287,71 @@ export async function addCustomer(
   if (r.error) fail(r.error, "تعذر تسجيل العميل.");
   return r.data as unknown as FoundCustomer;
 }
+
+// ------------------------------------------------------------------ editing a booked hotel
+/** Price of a changed stay: nights already booked keep their agreed price, new ones today's. */
+export type AmendQuote = {
+  check_in: string;
+  check_out: string;
+  nights: number;
+  meal_plan: string;
+  currency: string;
+  rooms: Record<
+    string,
+    {
+      complete: boolean;
+      total: number | null;
+      min_total: number | null;
+      kept_nights: number;
+      nights: { date: string; price: number | null; kept: boolean }[];
+    }
+  >;
+};
+export type AmendResult = {
+  changed: boolean;
+  due: number;
+  stage: string;
+  back_to_customer?: number;
+  currency?: string;
+};
+const rpc = supabase.rpc.bind(supabase) as unknown as (
+  fn: string,
+  args: Record<string, unknown>,
+) => Promise<{ data: unknown; error: DbErr }>;
+
+export async function amendQuote(
+  reservation: string,
+  p: Record<string, unknown>,
+): Promise<AmendQuote> {
+  const r = await rpc("hotel_booking_amend_quote", { _reservation: reservation, _p: p });
+  if (r.error) fail(r.error, "تعذر حساب السعر.");
+  return r.data as AmendQuote;
+}
+export async function amendHotel(reservation: string, p: Record<string, unknown>, reason: string) {
+  const r = await rpc("hotel_booking_amend", { _reservation: reservation, _p: p, _reason: reason });
+  if (r.error) fail(r.error, "تعذر حفظ التعديل.");
+  return r.data as AmendResult;
+}
+export async function amendExternalHotel(
+  reservation: string,
+  line: Record<string, unknown>,
+  reason: string,
+) {
+  const r = await rpc("hotel_booking_amend_external", {
+    _reservation: reservation,
+    _line: line,
+    _reason: reason,
+  });
+  if (r.error) fail(r.error, "تعذر حفظ التعديل.");
+  return r.data as AmendResult;
+}
+/** Another hotel: the old one is cancelled with no fees and the new one booked in the same booking. */
+export async function switchHotel(reservation: string, reason: string, payload: Json) {
+  const r = await rpc("hotel_booking_switch", {
+    _reservation: reservation,
+    _reason: reason,
+    _payload: payload,
+  });
+  if (r.error) fail(r.error, "تعذر تغيير الفندق.");
+  return r.data as UnifiedResult & { moved: number; currency: string };
+}

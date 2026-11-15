@@ -44,7 +44,8 @@ export function LineCard({
   kind: NbKind;
   title: string;
   aside?: ReactNode;
-  onRemove: () => void;
+  /** left out: no remove button (editing a booked service) */
+  onRemove?: (() => void) | undefined;
   children: ReactNode;
 }) {
   const Icon = NB_ICON[kind];
@@ -60,16 +61,18 @@ export function LineCard({
         <h3 className="font-display text-base font-semibold">{title}</h3>
         <div className="ms-auto flex items-center gap-2">
           {aside}
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="size-8 text-muted-foreground hover:text-bad"
-            aria-label={`شيل ${title}`}
-            onClick={onRemove}
-          >
-            <Trash2 className="size-4" />
-          </Button>
+          {onRemove && (
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-8 text-muted-foreground hover:text-bad"
+              aria-label={`شيل ${title}`}
+              onClick={onRemove}
+            >
+              <Trash2 className="size-4" />
+            </Button>
+          )}
         </div>
       </header>
       <div className="space-y-4 p-5">{children}</div>

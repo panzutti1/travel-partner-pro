@@ -15,6 +15,7 @@ import {
   Hotel as HotelIcon,
   LoaderCircle,
   MessageCircle,
+  Pencil,
   Phone,
   Plane,
   Search,
@@ -35,6 +36,7 @@ import { downloadBlob, nodeToPdf, shareOnWhatsApp } from "@/features/documents/p
 import { manifestKeys, manifestQuery, setNoShow } from "./api";
 import { internalXlsx, manifestXlsx } from "./excel";
 import { ManifestSheet } from "./ManifestSheet";
+import { HotelAmendById } from "@/features/new-booking/HotelAmend";
 import {
   STATUS_LABEL,
   byProvider,
@@ -98,6 +100,7 @@ export function ManifestPage() {
   const [to, setTo] = useState(addDays(today, 7));
   const [f, setF] = useState<ManifestFilters>(emptyFilters);
   const [act, setAct] = useState<{ kind: "in" | "no" | "undo"; row: ManifestRow } | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState<"" | "xlsx" | "internal" | "pdf" | "wa">("");
   const [sheet, setSheet] = useState<HTMLDivElement | null>(null);
 
@@ -554,6 +557,18 @@ export function ManifestPage() {
                                 <UserX className="size-3.5" /> لم يسكن
                               </Button>
                             )}
+                            {(r.kind === "hotel" || r.service_kind === "hotel") &&
+                              ["awaiting", "hotel_confirmation", "confirmed"].includes(r.stage) && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7"
+                                  onClick={() => setEditing(r.reservation_id)}
+                                >
+                                  <Pencil className="size-3.5" /> تعديل الفندق
+                                </Button>
+                              )}
                             {r.no_show_at && r.stage !== "checked_in" && (
                               <Button
                                 type="button"
@@ -576,6 +591,8 @@ export function ManifestPage() {
           </table>
         </div>
       )}
+
+      {editing && <HotelAmendById reservationId={editing} onClose={() => setEditing(null)} />}
 
       {/* the page that becomes the PDF (off-screen) */}
       <OffscreenStage width={794}>

@@ -116,6 +116,35 @@ describe("new booking: checks and payload", () => {
     expect(firstProblem(customer, p3, [hotel(p3, [dbl(2)]), flight()])).toBeNull();
   });
 
+  it("travellers are optional: empty rows are skipped and not sent", () => {
+    const h = hotel([], [dbl(1)]);
+    expect(firstProblem(customer, [], [h])).toBeNull();
+    const blank = [newPax()];
+    expect(firstProblem(customer, blank, [h])).toBeNull();
+    const pax = family();
+    const mixed = [...pax, newPax()];
+    const p = buildPayload({
+      key: "k",
+      currency: "EGP",
+      notes: "",
+      customer,
+      pax: mixed,
+      lines: [hotel(pax, [dbl(2)])],
+    }) as { passengers: unknown[] };
+    expect(p.passengers).toHaveLength(pax.length);
+    const none = buildPayload({
+      key: "k",
+      currency: "EGP",
+      notes: "",
+      customer,
+      pax: blank,
+      lines: [h],
+    }) as {
+      passengers: unknown[];
+    };
+    expect(none.passengers).toEqual([]);
+  });
+
   it("totals: offer per person, agreed hotel price wins", () => {
     const pax = family();
     expect(lineTotal(flight(), pax).amount).toBe(36000);

@@ -463,10 +463,11 @@ export function firstProblem(
     if (!phoneOk(customer.phone)) return "اكتب رقم تليفون العميل";
     if (customer.name.trim().length < 2) return "اكتب اسم العميل";
   }
-  if (pax.length === 0) return "أضف مسافر واحد على الأقل";
+  // travellers are optional (owner, 2026-11-15): rows left without a name are simply not sent
   for (const [i, p] of pax.entries()) {
+    if (!p.name.trim()) continue;
     const who = p.name.trim() || `المسافر ${i + 1}`;
-    if (p.name.trim().length < 2) return `اكتب اسم المسافر ${i + 1}`;
+    if (p.name.trim().length < 2) return `اكتب اسم المسافر ${i + 1} كامل (أو سيبه فاضي)`;
     if (p.phone.trim() && !phoneOk(p.phone)) return `تليفون ${who} مش مظبوط (أو سيبه فاضي)`;
     if (p.type === "child") {
       const a = Number(p.age);
@@ -485,7 +486,9 @@ export function firstProblem(
       const sold = num(l.sold);
       if (sold !== null && l.quoted.min !== null && sold < l.quoted.min)
         return "سعر الفندق أقل من الحد الأدنى للبيع";
-      if (!pax.some((p) => p.type === "adult" && l.assign[p.key])) return "سكّن مسافر بالغ في غرفة";
+      const adults = pax.filter((p) => p.type === "adult" && p.name.trim());
+      if (adults.length > 0 && !adults.some((p) => l.assign[p.key]))
+        return "سكّن مسافر بالغ في غرفة";
       const ap = addonsProblem(l.addons);
       if (ap) return ap;
       const base = num(l.sold) ?? l.quoted.total ?? 0;
@@ -598,9 +601,11 @@ export function buildPayload(args: {
   /** payment plan per line (by key) and the payments made now */
   pay?: { lines: Record<number, { arrival: number; hotel: number }>; group: Json } | undefined;
 }): Json {
-  const index = new Map(args.pax.map((p, i) => [p.key, i]));
+  // only travellers with a name are sent (the list is optional)
+  const named = args.pax.filter((p) => p.name.trim());
+  const index = new Map(named.map((p, i) => [p.key, i]));
   const idx = (keys: readonly number[] | null) =>
-    (keys ?? args.pax.map((p) => p.key)).map((k) => index.get(k)).filter((i) => i !== undefined);
+    (keys ?? named.map((p) => p.key)).map((k) => index.get(k)).filter((i) => i !== undefined);
   const lines = args.lines.map((l) => {
     if (l.type === "hotel") {
       return {
@@ -618,7 +623,7 @@ export function buildPayload(args: {
             room_type_id: r.id,
             qty: r.qty,
             guests: Array.from({ length: r.qty }, (_, n) =>
-              args.pax
+              named
                 .filter((p) => l.assign[p.key] === slotId(r.id, n + 1))
                 .map((p) => index.get(p.key)!),
             ),
@@ -670,7 +675,7 @@ export function buildPayload(args: {
                 program: l.programPick,
                 seat_names: l.seatNames.map((n) => n.trim()),
                 passengers: idx(
-                  args.pax
+                  named
                     .filter((p) => l.seatNames!.some((n) => n.trim() && n.trim() === p.name.trim()))
                     .map((p) => p.key),
                 ),
@@ -692,7 +697,7 @@ export function buildPayload(args: {
                 seat_names: l.seatNames.map((n) => n.trim()),
                 // passengers sitting on a seat (by name), so they stay linked to this booking
                 passengers: idx(
-                  args.pax
+                  named
                     .filter((p) => l.seatNames!.some((n) => n.trim() && n.trim() === p.name.trim()))
                     .map((p) => p.key),
                 ),
@@ -708,7 +713,7 @@ export function buildPayload(args: {
     ...(c.mode === "existing"
       ? { customer_id: c.id }
       : { new_customer: { name: c.name.trim(), phone: c.phone.trim(), kind: c.kind } }),
-    passengers: args.pax.map((p) => ({
+    passengers: named.map((p) => ({
       name: p.name.trim(),
       phone: p.phone.trim(),
       type: p.type,

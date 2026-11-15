@@ -1,7 +1,7 @@
 -- Day trips («رحلات اليوم», owner 2026-11-15). ROLLBACK-ONLY. Needs the «(تجربة)» data.
 -- Contracting saves a trip program (options per adult / child / infant or per booking, run days, seats
 -- per day); the booking team books it from «إنشاء حجز»: priced on the server, a full day is refused
--- unless the user may approve reservations, names optional; an outside trip books as a service.
+-- unless the user has daytrips.overbook (GM, admin, reservations manager), names optional; an outside trip books as a service.
 INSERT INTO auth.users(instance_id,id,aud,role,email,raw_user_meta_data,created_at,updated_at,
   confirmation_token,recovery_token,email_change_token_new,email_change) VALUES
  ('00000000-0000-0000-0000-000000000000','d4444444-4444-4444-8444-444444444441','authenticated','authenticated','dt.buyer@test.invalid','{"full_name":"Trip Buyer"}',now(),now(),'','','',''),

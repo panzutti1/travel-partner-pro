@@ -4,7 +4,7 @@ import type { SupplierService } from "@/features/hotel-bookings/api";
 import { scheduleText, termsText, type TermsForm } from "@/features/payments/model";
 
 export type SupplierKind =
-  "hotel" | "agent" | "transport" | "flight" | "visa" | "umrah" | "hajj" | "other";
+  "hotel" | "agent" | "transport" | "flight" | "visa" | "umrah" | "hajj" | "daytrip" | "other";
 
 export const KIND_INFO: Record<SupplierKind, { label: string; hint: string }> = {
   hotel: { label: "فندق", hint: "فندق بنحجز فيه غرف — بعد الحفظ تضيف الغرف والأسعار" },
@@ -17,7 +17,8 @@ export const KIND_INFO: Record<SupplierKind, { label: string; hint: string }> = 
   visa: { label: "تأشيرات", hint: "مكتب بيطلع تأشيرات لدول معينة" },
   umrah: { label: "عمرة", hint: "شركة بتنفذ برامج العمرة" },
   hajj: { label: "حج", hint: "شركة بتنفذ برامج الحج" },
-  other: { label: "أي حاجة تانية", hint: "رحلات، مرشد، تذاكر، أي مورد خدمة" },
+  daytrip: { label: "رحلات اليوم", hint: "يخوت، سفاري، غطس، داي يوز، جولات — اكتب أنواع الرحلات" },
+  other: { label: "أي حاجة تانية", hint: "مرشد، تذاكر، أي مورد خدمة" },
 };
 export const KIND_ORDER: SupplierKind[] = [
   "hotel",
@@ -27,6 +28,7 @@ export const KIND_ORDER: SupplierKind[] = [
   "visa",
   "umrah",
   "hajj",
+  "daytrip",
   "other",
 ];
 

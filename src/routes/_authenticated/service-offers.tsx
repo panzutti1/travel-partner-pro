@@ -1,4 +1,4 @@
-// «العروض والباقات» — priced offers for flights, visas, hajj, umrah and transport. Contracting/pricing
+// «العروض والباقات» — priced offers for flights, visas, hajj, umrah, transport and day trips. Contracting/pricing
 // (rates.manage or sell_prices.manage) edit them; the booking team sees prices (not costs) and books
 // them from «حجز جديد».
 import { useState } from "react";
@@ -37,6 +37,8 @@ import {
   programPayload,
   type ProgramForm,
 } from "@/features/new-booking/ProgramEditor";
+import { TripEditor } from "@/features/new-booking/DayTrip";
+import { tripForm, tripFormProblem, tripPayload, type TripForm } from "@/features/new-booking/trip";
 
 export const Route = createFileRoute("/_authenticated/service-offers")({
   head: () => ({
@@ -246,10 +248,37 @@ function OfferDialog({
   const [prog, setProg] = useState<ProgramForm>(() =>
     programForm(offer?.program ?? null, offer?.program_cost ?? null),
   );
+  const [trip, setTrip] = useState<TripForm>(() =>
+    tripForm(offer?.trip ?? null, offer?.trip_cost ?? null),
+  );
   const isProgram = f.kind === "umrah" || f.kind === "hajj";
+  const isTrip = f.kind === "daytrip";
   const set = (p: Partial<typeof f>) => setF((s) => ({ ...s, ...p }));
   const save = useMutation({
     mutationFn: () => {
+      if (isTrip) {
+        if (f.title.trim().length < 2) throw new Error("اكتب اسم الرحلة");
+        if (!f.supplier_id) throw new Error("اختار الشركة اللي بتنفذ الرحلة");
+        const p = tripFormProblem(trip);
+        if (p) throw new Error(p);
+        return saveOffer({
+          id: offer?.id ?? null,
+          kind: f.kind,
+          title: f.title.trim(),
+          supplier_id: f.supplier_id,
+          currency: f.currency,
+          pricing: "person",
+          sell: 1,
+          min_sell: null,
+          cost: 0,
+          valid_from: f.valid_from || null,
+          valid_to: f.valid_to || null,
+          details: {},
+          notes: f.notes.trim(),
+          is_active: f.is_active,
+          ...tripPayload(trip),
+        });
+      }
       if (isProgram) {
         if (f.title.trim().length < 2) throw new Error("اكتب اسم البرنامج");
         if (!f.supplier_id) throw new Error("اختار المورد");
@@ -365,7 +394,24 @@ function OfferDialog({
                 </option>
               ))}
             </SelectField>
-            {isProgram ? (
+            {isTrip ? (
+              <>
+                <TextField
+                  label="شغالة من (اختياري)"
+                  type="date"
+                  dir="ltr"
+                  value={f.valid_from}
+                  onChange={(e) => set({ valid_from: e.target.value })}
+                />
+                <TextField
+                  label="لحد (اختياري)"
+                  type="date"
+                  dir="ltr"
+                  value={f.valid_to}
+                  onChange={(e) => set({ valid_to: e.target.value })}
+                />
+              </>
+            ) : isProgram ? (
               <>
                 <TextField
                   label="تاريخ الرحلة"
@@ -436,7 +482,9 @@ function OfferDialog({
               </>
             )}
           </div>
-          {isProgram ? (
+          {isTrip ? (
+            <TripEditor f={trip} onChange={setTrip} />
+          ) : isProgram ? (
             <ProgramEditor f={prog} onChange={setProg} />
           ) : (
             <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">

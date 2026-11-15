@@ -192,6 +192,7 @@ export const SERVICE_KINDS = {
   umrah: "عمرة",
   visa: "تأشيرات",
   transport: "نقل",
+  daytrip: "رحلات اليوم",
   hotel: "فندق خارجي",
   other: "خدمات أخرى",
 } as const;
@@ -202,6 +203,7 @@ export const SERVICE_KIND_ORDER: ServiceKindKey[] = [
   "umrah",
   "visa",
   "transport",
+  "daytrip",
   "other",
 ];
 
@@ -249,6 +251,13 @@ export const SERVICE_FIELDS: Record<ServiceKindKey, ServiceField[]> = {
     { key: "vehicle", label: "نوع المركبة" },
     { key: "trip", label: "ذهاب / ذهاب وعودة" },
   ],
+  daytrip: [
+    { key: "trip", label: "الرحلة" },
+    { key: "destination", label: "المكان" },
+    { key: "start_time", label: "المعاد", type: "time", ltr: true },
+    { key: "pax", label: "الأفراد" },
+    { key: "pickup", label: "مكان التجمع" },
+  ],
   hotel: [
     { key: "hotel_name", label: "الفندق" },
     { key: "city", label: "المدينة" },
@@ -272,6 +281,8 @@ export function serviceSummary(
       .join(" · ");
   if (kind === "visa") return [x["country"], x["visa_type"]].filter(Boolean).join(" · ");
   if (kind === "hajj" || kind === "umrah") return x["program"] ?? "";
+  if (kind === "daytrip")
+    return [x["trip"], x["option"], x["pax"], x["pickup"]].filter(Boolean).join(" · ");
   if (kind === "hotel") return [x["hotel_name"], x["city"], x["rooms"]].filter(Boolean).join(" · ");
   return x["description"] ?? "";
 }

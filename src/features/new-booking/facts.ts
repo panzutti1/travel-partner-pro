@@ -1,6 +1,7 @@
 // «ملخص الحجز» in «إنشاء حجز»: every service in a few plain lines (hotel name, dates and nights, meal,
 // rooms; flight route, dates, airline / flight no., tickets; …) so the agent reads the whole booking
 // before pressing «احجز». Selling side only.
+import { tripPickText } from "./trip";
 import { MEAL_PLANS } from "@/features/operations/model";
 import {
   addonsTotals,
@@ -113,6 +114,20 @@ export function lineFacts(l: Line, pax: readonly Pax[], hotelName = ""): LineFac
           d["ready_date"] ? `جاهزة ${shortDay(d["ready_date"])}` : "",
         ]),
         count(seats, "تأشيرة", "تأشيرات"),
+      ].filter(Boolean),
+    };
+  }
+  if (l.kind === "daytrip") {
+    const pk = l.tripPick;
+    const opt = l.offer?.trip?.options[pk?.option ?? 0]?.name ?? d["option"];
+    const pickup = pk?.pickup || d["pickup"];
+    return {
+      kind,
+      title: l.source === "offer" ? l.title.trim() || kind : (d["trip"] ?? "").trim() || kind,
+      rows: [
+        join([l.date ? shortDay(l.date) : "", opt]),
+        pk ? tripPickText(pk) : (d["pax"] ?? ""),
+        pickup ? `التجمع: ${pickup}` : "",
       ].filter(Boolean),
     };
   }

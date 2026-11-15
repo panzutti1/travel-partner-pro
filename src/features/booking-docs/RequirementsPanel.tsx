@@ -15,6 +15,7 @@ const KINDS: [ReqKind, string][] = [
   ["hajj", "حج"],
   ["hotel", "فنادق"],
   ["transport", "نقل"],
+  ["daytrip", "رحلات اليوم"],
   ["other", "خدمات أخرى"],
 ];
 

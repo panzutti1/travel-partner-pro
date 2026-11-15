@@ -1,5 +1,5 @@
 // «حجز جديد» — everything on one page: customer by phone, passengers, then tap the services
-// (hotel, transport, flight, visa, hajj, umrah) and «احجز». One call books every line.
+// (hotel, transport, flight, visa, hajj & umrah — one tile —, day trips) and «احجز». One call books every line.
 // The same page is the booking's own page («متابعة الحجز», `follow`): the booked services sit on top as
 // cards (./FollowServices), the customer is the booking's, and the same tiles add another hotel or
 // service to the booking (`into` in the payload — owner's decision 2026-11-14).
@@ -34,8 +34,10 @@ import { hbKeys } from "@/features/hotel-bookings/api";
 import { createUnified, type CustomerKind, type FoundCustomer, type UnifiedResult } from "./api";
 import { CustomerSection, kindOf } from "./CustomerSection";
 import {
-  NB_KINDS,
-  NB_LABEL,
+  NB_TILES,
+  NB_TILE_LABEL,
+  onTile,
+  tileKind,
   buildPayload,
   firstProblem,
   lineTitle,
@@ -413,22 +415,25 @@ export function NewBookingPage({ follow }: { follow?: FollowBooking } = {}) {
             {fb ? "ضيف خدمة على الحجز" : lines.length ? "ضيف خدمة تانية" : "اختار الخدمة"}
           </p>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-            {NB_KINDS.map((k) => {
-              const Icon = NB_ICON[k];
-              const count = lines.filter((l) =>
-                l.type === "service" ? l.kind === k : k === "hotel",
-              ).length;
+            {NB_TILES.map((k) => {
+              const Icon = NB_ICON[tileKind(k)];
+              const count = lines.filter((l) => onTile(k, l)).length;
               return (
                 <button
                   key={k}
                   type="button"
-                  onClick={() => addLine(k)}
+                  onClick={() => addLine(tileKind(k))}
                   className="group relative flex flex-col items-center gap-2 rounded-xl border p-4 text-sm font-medium transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
                 >
-                  <span className={cn("grid size-12 place-items-center rounded-2xl", NB_TONE[k])}>
+                  <span
+                    className={cn(
+                      "grid size-12 place-items-center rounded-2xl",
+                      NB_TONE[tileKind(k)],
+                    )}
+                  >
                     <Icon className="size-6" />
                   </span>
-                  {NB_LABEL[k]}
+                  {NB_TILE_LABEL[k]}
                   {count > 0 && (
                     <span className="absolute end-1.5 top-1.5 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] text-primary-foreground tabular-nums">
                       {count}

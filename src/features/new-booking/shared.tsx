@@ -7,6 +7,7 @@ import {
   Landmark,
   MoonStar,
   Plane,
+  Sailboat,
   Stamp,
   Trash2,
   type LucideIcon,
@@ -22,6 +23,7 @@ export const NB_ICON: Record<NbKind, LucideIcon> = {
   visa: Stamp,
   hajj: Landmark,
   umrah: MoonStar,
+  daytrip: Sailboat,
 };
 
 export const NB_TONE: Record<NbKind, string> = {
@@ -31,6 +33,7 @@ export const NB_TONE: Record<NbKind, string> = {
   visa: "bg-violet-500/12 text-violet-700 dark:text-violet-300",
   hajj: "bg-stone-500/14 text-stone-700 dark:text-stone-300",
   umrah: "bg-teal-500/12 text-teal-700 dark:text-teal-300",
+  daytrip: "bg-cyan-500/12 text-cyan-700 dark:text-cyan-300",
 };
 
 /** Frame of one service in the booking. */

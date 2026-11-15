@@ -135,6 +135,7 @@ export const SERVICE_KINDS: { key: string; label: string }[] = [
   { key: "hajj", label: "حج" },
   { key: "transport", label: "نقل" },
   { key: "transfer", label: "انتقالات" },
+  { key: "daytrip", label: "رحلات اليوم" },
   { key: "other", label: "خدمات أخرى" },
 ];
 export const kindLabel = (k: string) => SERVICE_KINDS.find((x) => x.key === k)?.label ?? k;

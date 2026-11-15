@@ -10,6 +10,7 @@ import {
   Handshake,
   Landmark,
   MoreHorizontal,
+  Sailboat,
   Plane,
   Stamp,
   Wallet,
@@ -80,6 +81,7 @@ const ICONS: Record<SupplierKind, LucideIcon> = {
   visa: Stamp,
   umrah: Landmark,
   hajj: Landmark,
+  daytrip: Sailboat,
   other: MoreHorizontal,
 };
 const STEPS = ["النوع", "البيانات", "الدفع", "مراجعة"] as const;

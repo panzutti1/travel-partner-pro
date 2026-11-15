@@ -9377,6 +9377,7 @@ export type Database = {
         Args: { _limit?: number; _mode: string; _party: string }
         Returns: undefined
       }
+      daytrip_seats: { Args: { _date: string; _offer: string }; Returns: Json }
       decide_date_change: {
         Args: { _approve: boolean; _note: string; _request: string }
         Returns: undefined

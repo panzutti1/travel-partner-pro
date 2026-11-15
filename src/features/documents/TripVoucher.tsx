@@ -2,7 +2,7 @@
 // set large, the trip as a dated route with one ticket per service (its stub carries the
 // confirmation), a QR, and a passport-style machine-readable strip at the foot.
 import { useEffect, useState } from "react";
-import { BedDouble, Bus, Landmark, MoonStar, Plane, Stamp, Ticket } from "lucide-react";
+import { BedDouble, Bus, Landmark, MoonStar, Plane, Sailboat, Stamp, Ticket } from "lucide-react";
 import { logoUrl, type Company } from "@/features/company/api";
 import type { BookingDetail } from "@/features/hotel-bookings/api";
 import { SERVICE_KINDS } from "@/features/hotel-bookings/model";
@@ -42,6 +42,7 @@ const ICON = {
   visa: Stamp,
   umrah: MoonStar,
   hajj: Landmark,
+  daytrip: Sailboat,
 } as const;
 const kindLabel = (k: string) =>
   k === "hotel" ? "إقامة" : (SERVICE_KINDS[k as keyof typeof SERVICE_KINDS] ?? "خدمة");

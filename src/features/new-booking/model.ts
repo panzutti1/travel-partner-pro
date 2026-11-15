@@ -15,12 +15,32 @@ import {
   type ProgramForm,
   type ProgramPick,
 } from "./program";
+import {
+  emptyTripPick,
+  formTrip,
+  tripCost,
+  tripPersons,
+  tripPickText,
+  tripTotal,
+  type Trip,
+  type TripForm,
+  type TripPick,
+} from "./trip";
 
 export type PaxType = "adult" | "child";
 export type Pax = { key: number; name: string; phone: string; type: PaxType; age: string };
 
-export type ServiceKindNB = "flight" | "visa" | "hajj" | "umrah" | "transport" | "other";
-export const NB_KINDS = ["hotel", "transport", "flight", "visa", "hajj", "umrah"] as const;
+export type ServiceKindNB =
+  "flight" | "visa" | "hajj" | "umrah" | "transport" | "daytrip" | "other";
+export const NB_KINDS = [
+  "hotel",
+  "transport",
+  "flight",
+  "visa",
+  "hajj",
+  "umrah",
+  "daytrip",
+] as const;
 export type NbKind = (typeof NB_KINDS)[number];
 export const NB_LABEL: Record<NbKind, string> = {
   hotel: "فندق",
@@ -29,7 +49,27 @@ export const NB_LABEL: Record<NbKind, string> = {
   visa: "تأشيرة",
   hajj: "حج",
   umrah: "عمرة",
+  daytrip: "رحلة يوم",
 };
+/** The tiles of «اختار الخدمة»: hajj and umrah share one tile (picked inside the card). */
+export const NB_TILES = ["hotel", "transport", "flight", "visa", "pilgrim", "daytrip"] as const;
+export type NbTile = (typeof NB_TILES)[number];
+export const NB_TILE_LABEL: Record<NbTile, string> = {
+  hotel: "فندق",
+  transport: "نقل",
+  flight: "طيران",
+  visa: "تأشيرة",
+  pilgrim: "حج وعمرة",
+  daytrip: "رحلات اليوم",
+};
+/** The kind a tile adds, and whether a line counts on that tile. */
+export const tileKind = (t: NbTile): NbKind => (t === "pilgrim" ? "umrah" : t);
+export const onTile = (t: NbTile, l: Line) =>
+  l.type === "service"
+    ? t === "pilgrim"
+      ? l.kind === "umrah" || l.kind === "hajj"
+      : l.kind === t
+    : t === "hotel";
 
 /** One room type picked at a contracted hotel. */
 export type RoomPick = { id: string; name: string; code: string; occupancy: number; qty: number };
@@ -139,11 +179,17 @@ export type ServiceLine = {
     program?: Program | null;
     /** the offer's supplier (its payment terms apply) */
     supplier?: string;
+    /** day trip: priced by option and adults / children / infants */
+    trip?: Trip | null;
   } | null;
   /** program bookings: the hotel option and people per room type */
   programPick?: ProgramPick | undefined;
   /** another company's umrah/hajj program, typed like ours (priced from it on the page) */
   extProgram?: ProgramForm | undefined;
+  /** day trips: the option, people and pickup point */
+  tripPick?: TripPick | undefined;
+  /** another company's day trip, typed like ours (priced from it on the page) */
+  extTrip?: TripForm | undefined;
 };
 
 export type Line = HotelLine | ExternalHotelLine | ServiceLine;
@@ -326,35 +372,39 @@ export function transportTotals(l: ServiceLine) {
   const route = [d["from"], d["to"]].filter((x) => x && x.trim()).join(" ← ");
   const flight = l.kind === "flight";
   const title =
-    l.kind === "umrah" || l.kind === "hajj"
-      ? [
-          `${l.kind === "umrah" ? "عمرة" : "حج"} ${(d["program"] ?? "").trim()}`.trim(),
-          (d["room"] ?? "").trim(),
-          seats > 0 ? `${seats} ${seats === 1 ? "فرد" : "أفراد"}` : "",
-        ]
+    l.kind === "daytrip"
+      ? [(d["trip"] ?? "").trim() || "رحلة", (d["option"] ?? "").trim(), (d["pax"] ?? "").trim()]
           .filter(Boolean)
           .join(" · ")
-      : l.kind === "visa"
+      : l.kind === "umrah" || l.kind === "hajj"
         ? [
-            `تأشيرة ${(d["country"] ?? "").trim()}`.trim(),
-            (d["visa_type"] ?? "").trim(),
-            (d["entries"] ?? "").trim(),
-            seats > 0 ? `${seats} ${seats === 1 ? "تأشيرة" : "تأشيرات"}` : "",
+            `${l.kind === "umrah" ? "عمرة" : "حج"} ${(d["program"] ?? "").trim()}`.trim(),
+            (d["room"] ?? "").trim(),
+            seats > 0 ? `${seats} ${seats === 1 ? "فرد" : "أفراد"}` : "",
           ]
             .filter(Boolean)
             .join(" · ")
-        : [
-            `${flight ? "طيران" : "نقل"} ${route}`.trim(),
-            round ? "ذهاب وعودة" : "ذهاب",
-            seats > 0
-              ? flight
-                ? `${seats} ${seats === 1 ? "تذكرة" : "تذاكر"}`
-                : `${seats} كرسي`
-              : "",
-            flight ? (d["airline"] ?? "").trim() : "",
-          ]
-            .filter(Boolean)
-            .join(" · ");
+        : l.kind === "visa"
+          ? [
+              `تأشيرة ${(d["country"] ?? "").trim()}`.trim(),
+              (d["visa_type"] ?? "").trim(),
+              (d["entries"] ?? "").trim(),
+              seats > 0 ? `${seats} ${seats === 1 ? "تأشيرة" : "تأشيرات"}` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : [
+              `${flight ? "طيران" : "نقل"} ${route}`.trim(),
+              round ? "ذهاب وعودة" : "ذهاب",
+              seats > 0
+                ? flight
+                  ? `${seats} ${seats === 1 ? "تذكرة" : "تذاكر"}`
+                  : `${seats} كرسي`
+                : "",
+              flight ? (d["airline"] ?? "").trim() : "",
+            ]
+              .filter(Boolean)
+              .join(" · ");
   return {
     cost: costN === null ? "" : String(costN),
     sell: sellN === null ? "" : String(sellN),
@@ -367,6 +417,45 @@ export function transportTotals(l: ServiceLine) {
 
 /** Recomputes an outside program line from what was typed: totals, title and the details kept on
     the booking (option, hotels, rooms, route…). */
+/** Recomputes another company's day trip from what was typed: totals, title and details. */
+export function syncTrip(next: ServiceLine): ServiceLine {
+  const f = next.extTrip;
+  if (!f) return next;
+  const { trip, cost } = formTrip(f);
+  const raw = next.tripPick ?? emptyTripPick();
+  const pk = raw.option < trip.options.length ? raw : { ...raw, option: 0 };
+  const opt = trip.options[pk.option];
+  const total = tripTotal(trip, pk);
+  const c = tripCost(trip, cost, pk);
+  const agreed = num(next.details["agreed_sell"] ?? "");
+  const sell = tripPersons(pk) > 0 ? (agreed ?? total) : null;
+  const pickup = trip.pickups.find((p) => p.name === pk.pickup);
+  const details: Record<string, string> = {
+    ...next.details,
+    option: opt?.name ?? "",
+    pax: tripPickText(pk),
+    adults: String(pk.adults),
+    children: String(pk.children),
+    infants: String(pk.infants),
+    pickup: pickup?.name ?? "",
+    pickup_time: pickup?.time ?? "",
+    category: trip.category,
+    destination: trip.destination,
+    start_time: trip.start_time,
+    end_time: trip.end_time,
+    meeting_point: trip.meeting_point,
+    includes: trip.includes.join("، "),
+    excludes: trip.excludes.join("، "),
+  };
+  const withD: ServiceLine = { ...next, extTrip: f, details, tripPick: pk, pax: null };
+  return {
+    ...withD,
+    cost: c === null ? "" : String(c),
+    sell: sell === null ? "" : String(sell),
+    title: transportTotals(withD).title,
+  };
+}
+
 export function syncExternal(next: ServiceLine): ServiceLine {
   const f = next.extProgram;
   if (!f) return next;
@@ -472,6 +561,8 @@ export function lineTotal(
   const persons = (l.pax ?? pax.map((p) => p.key)).length;
   const typed = num(l.sell);
   if (typed !== null) return { amount: typed, currency: l.offer?.currency ?? l.currency };
+  if (l.source === "offer" && l.offerId && l.offer?.trip && l.tripPick)
+    return { amount: tripTotal(l.offer.trip, l.tripPick), currency: l.offer.currency };
   if (l.source === "offer" && l.offerId && l.offer?.program && l.programPick)
     return { amount: pickTotal(l.offer.program, l.programPick), currency: l.offer.currency };
   if (l.source === "offer" && l.offerId && l.offer)
@@ -576,6 +667,20 @@ export function firstProblem(
       if (!l.date) return `حدد تاريخ ${t}`;
       if (l.pax && l.pax.length === 0) return `اختار المسافرين في ${t}`;
       if (l.source === "offer" && !l.offerId) return `اختار عرض ${t} أو «خارجي»`;
+      if (l.source === "offer" && l.offer?.trip) {
+        const pk = l.tripPick;
+        if (!pk || tripPersons(pk) === 0) return `اختار عدد الأفراد في ${t}`;
+        if (tripTotal(l.offer.trip, pk) === null) return `الاختيار ده مالوش سعر لكل الأفراد (${t})`;
+      }
+      if (l.source === "manual" && l.kind === "daytrip" && l.extTrip) {
+        const pk = l.tripPick;
+        if (!l.supplierId) return `اختار شركة ${t}`;
+        if ((l.details["trip"] ?? "").trim().length < 2) return `اكتب اسم ${t}`;
+        if (!pk || tripPersons(pk) === 0) return `اختار عدد الأفراد في ${t}`;
+        if (num(l.sell) === null) return `اكتب سعر البيع (${t})`;
+        if (num(l.cost) === null) return `اكتب سعر الشركة (${t})`;
+        if (num(l.sell)! < num(l.cost)!) return `سعر البيع أقل من سعر الشركة (${t})`;
+      }
       if (l.source === "offer" && l.offer?.program) {
         const pk = l.programPick;
         const persons = pk ? pickPersons(pk) : 0;
@@ -722,17 +827,31 @@ export function buildPayload(args: {
           service_date: l.date,
           sell: num(l.sell),
           details: clean,
-          ...(l.programPick && l.seatNames
+          ...(l.tripPick
             ? {
-                program: l.programPick,
-                seat_names: l.seatNames.map((n) => n.trim()),
+                trip: l.tripPick,
+                seat_names: (l.seatNames ?? []).map((n) => n.trim()),
                 passengers: idx(
                   named
-                    .filter((p) => l.seatNames!.some((n) => n.trim() && n.trim() === p.name.trim()))
+                    .filter((p) =>
+                      (l.seatNames ?? []).some((n) => n.trim() && n.trim() === p.name.trim()),
+                    )
                     .map((p) => p.key),
                 ),
               }
-            : { passengers: idx(l.pax) }),
+            : l.programPick && l.seatNames
+              ? {
+                  program: l.programPick,
+                  seat_names: l.seatNames.map((n) => n.trim()),
+                  passengers: idx(
+                    named
+                      .filter((p) =>
+                        l.seatNames!.some((n) => n.trim() && n.trim() === p.name.trim()),
+                      )
+                      .map((p) => p.key),
+                  ),
+                }
+              : { passengers: idx(l.pax) }),
         }
       : {
           type: "service",

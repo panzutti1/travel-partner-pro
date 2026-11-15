@@ -593,6 +593,7 @@ export const KIND_LABEL: Record<string, string> = {
   visa: "تأشيرة",
   umrah: "عمرة",
   hajj: "حج",
+  daytrip: "رحلة يوم",
   service: "خدمة",
   other: "خدمة",
 };

@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { dbErrorMessage } from "@/features/master-data/model";
 import { readProgram, type Program, type ProgramCost } from "./program";
+import { readTrip, readTripCost, type Trip, type TripCost } from "./trip";
 
 type DbErr = { code?: string; message?: string } | null;
 function fail(error: DbErr, fallback: string): never {
@@ -13,7 +14,7 @@ function fail(error: DbErr, fallback: string): never {
 }
 const nullable = <T>(v: T | null): T => v as T;
 
-export type OfferKind = "flight" | "hajj" | "umrah" | "visa" | "transport" | "other";
+export type OfferKind = "flight" | "hajj" | "umrah" | "visa" | "transport" | "daytrip" | "other";
 export type Offer = {
   id: string;
   kind: OfferKind;
@@ -36,6 +37,10 @@ export type Offer = {
   program: Program | null;
   /** program costs, only for people who may see costs */
   program_cost: ProgramCost | null;
+  /** day trip program; null for other kinds */
+  trip: Trip | null;
+  /** day trip costs, only for people who may see costs */
+  trip_cost: TripCost | null;
 };
 
 export const OFFER_KINDS: Record<OfferKind, string> = {
@@ -44,6 +49,7 @@ export const OFFER_KINDS: Record<OfferKind, string> = {
   hajj: "حج",
   umrah: "عمرة",
   transport: "نقل",
+  daytrip: "رحلات اليوم",
   other: "أخرى",
 };
 export const OFFER_KIND_ORDER: OfferKind[] = [
@@ -52,6 +58,7 @@ export const OFFER_KIND_ORDER: OfferKind[] = [
   "hajj",
   "umrah",
   "transport",
+  "daytrip",
   "other",
 ];
 
@@ -88,6 +95,10 @@ export const OFFER_FIELDS: Record<OfferKind, { key: string; label: string; ltr?:
     { key: "vehicle", label: "نوع العربية" },
     { key: "seats", label: "عدد الكراسي", ltr: true },
   ],
+  daytrip: [
+    { key: "destination", label: "المكان" },
+    { key: "start_time", label: "المعاد", ltr: true },
+  ],
   other: [{ key: "description", label: "الوصف" }],
 };
 
@@ -114,12 +125,29 @@ const toOffer = (o: Record<string, unknown>): Offer => ({
   notes: String(o["notes"] ?? ""),
   is_active: o["is_active"] !== false,
   supplier_phone: String(o["supplier_phone"] ?? ""),
-  program: readProgram(o["program"]),
+  program: o["kind"] === "daytrip" ? null : readProgram(o["program"]),
   program_cost:
-    o["program_cost"] && typeof o["program_cost"] === "object"
+    o["kind"] !== "daytrip" && o["program_cost"] && typeof o["program_cost"] === "object"
       ? (o["program_cost"] as ProgramCost)
       : null,
+  trip: o["kind"] === "daytrip" ? readTrip(o["program"]) : null,
+  trip_cost: o["kind"] === "daytrip" ? readTripCost(o["program_cost"]) : null,
 });
+
+/** Seats of a day trip on a day: {capacity, taken, left} (capacity null = open). */
+export function daytripSeatsQuery(offer: string, date: string) {
+  return queryOptions({
+    queryKey: ["nb", "trip-seats", offer, date] as const,
+    queryFn: async () => {
+      const r = await supabase.rpc("daytrip_seats", { _offer: offer, _date: date });
+      if (r.error) fail(r.error, "تعذر تحميل الأماكن.");
+      const d = (r.data ?? {}) as Record<string, unknown>;
+      const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+      return { capacity: num(d["capacity"]), taken: Number(d["taken"] ?? 0), left: num(d["left"]) };
+    },
+    staleTime: 15_000,
+  });
+}
 
 export function offersQuery(f: { kind: OfferKind | ""; on: string; all?: boolean; q?: string }) {
   return queryOptions({
@@ -163,8 +191,9 @@ export type OfferInput = {
   details: Record<string, string>;
   notes: string;
   is_active: boolean;
-  program?: Program;
-  program_cost?: ProgramCost;
+  /** umrah/hajj program, or a day trip (`Trip`) for kind daytrip */
+  program?: Program | Trip;
+  program_cost?: ProgramCost | TripCost;
 };
 
 export async function saveOffer(o: OfferInput): Promise<string> {

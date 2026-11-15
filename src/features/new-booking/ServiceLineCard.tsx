@@ -1,4 +1,4 @@
-// Transport, flights, visas, hajj and umrah in «حجز جديد»: pick an offer from the catalog (price ready),
+// Transport, flights, visas, hajj / umrah and day trips in «حجز جديد»: pick an offer from the catalog (price ready),
 // or book an outside service priced by phone (supplier + cost + sell).
 import { useQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
@@ -17,6 +17,8 @@ import { VisaBooking } from "./VisaBooking";
 import { PilgrimageExternal, ProgramBooking } from "./Pilgrimage";
 import { programForm } from "./ProgramEditor";
 import { emptyPick } from "./program";
+import { TripBooking, TripExternal } from "./DayTrip";
+import { emptyTripPick, tripForm } from "./trip";
 
 export const emptyService = (
   key: number,
@@ -59,7 +61,8 @@ export function ServiceLineCard({
   const view = line.source;
   const offers = useQuery({
     ...offersQuery({ kind: line.kind, on: line.date }),
-    enabled: view === "offer" && line.kind !== "umrah" && line.kind !== "hajj",
+    enabled:
+      view === "offer" && line.kind !== "umrah" && line.kind !== "hajj" && line.kind !== "daytrip",
   });
   const persons = (line.pax ?? pax.map((p) => p.key)).length;
   const label = NB_LABEL[line.kind as NbKind] ?? "خدمة";
@@ -67,18 +70,36 @@ export function ServiceLineCard({
   const flight = line.kind === "flight" && view === "manual";
   const visa = line.kind === "visa" && view === "manual";
   const pilgrimage = line.kind === "umrah" || line.kind === "hajj";
+  const daytrip = line.kind === "daytrip";
+  /** «حج وعمرة» is one tile: switching keeps the source and starts the program over */
+  const setPilgrimKind = (k: "umrah" | "hajj") =>
+    k !== line.kind &&
+    set({
+      kind: k,
+      offerId: "",
+      offer: null,
+      supplierId: "",
+      title: "",
+      cost: "",
+      sell: "",
+      details: {},
+      pax: null,
+      programPick: view === "manual" ? emptyPick() : undefined,
+      extProgram: view === "manual" ? programForm(null, null) : undefined,
+      seatNames: view === "manual" ? [] : undefined,
+    });
 
   return (
     <LineCard
       kind={line.kind as NbKind}
-      title={label}
+      title={pilgrimage ? "حج وعمرة" : daytrip ? "رحلات اليوم" : label}
       onRemove={onRemove}
       aside={
         <Toggle
           label={`مصدر ${label}`}
           value={view}
           options={[
-            ["offer", pilgrimage ? "برامجنا" : "من العروض"],
+            ["offer", pilgrimage ? "برامجنا" : daytrip ? "رحلاتنا" : "من العروض"],
             ["manual", "خارجي"],
           ]}
           onChange={(v) =>
@@ -91,47 +112,90 @@ export function ServiceLineCard({
               cost: "",
               sell: "",
               // outside transport/flight/visa: one seat/ticket per passenger to start with
-              ...(v === "manual" && pilgrimage
+              ...(v === "manual" && daytrip
                 ? {
-                    // another company's program, typed in the same shape as ours
+                    // another company's trip, typed in the same shape as ours
                     pax: null,
                     seatNames: [],
                     details: {},
-                    programPick: emptyPick(),
-                    extProgram: programForm(null, null),
+                    tripPick: emptyTripPick(),
+                    extTrip: tripForm(null, null),
                   }
-                : v === "manual" &&
-                    (line.kind === "transport" || line.kind === "flight" || line.kind === "visa")
+                : v === "manual" && pilgrimage
                   ? {
+                      // another company's program, typed in the same shape as ours
                       pax: null,
-                      seatNames: pax.map((p) => p.name),
-                      details:
-                        line.kind === "flight"
-                          ? { trip: "one_way", class: "سياحية" }
-                          : line.kind === "visa"
-                            ? {
-                                visa_type: "سياحية",
-                                entries: "سفرة واحدة",
-                                processing: "عادي",
-                                papers: "صورة الباسبور|صورة شخصية خلفية بيضاء",
-                              }
-                            : { trip: "one_way" },
-                      programPick: undefined,
-                      extProgram: undefined,
-                    }
-                  : {
-                      pax: null,
-                      seatNames: undefined,
+                      seatNames: [],
                       details: {},
-                      programPick: undefined,
-                      extProgram: undefined,
-                    }),
+                      programPick: emptyPick(),
+                      extProgram: programForm(null, null),
+                    }
+                  : v === "manual" &&
+                      (line.kind === "transport" || line.kind === "flight" || line.kind === "visa")
+                    ? {
+                        pax: null,
+                        seatNames: pax.map((p) => p.name),
+                        details:
+                          line.kind === "flight"
+                            ? { trip: "one_way", class: "سياحية" }
+                            : line.kind === "visa"
+                              ? {
+                                  visa_type: "سياحية",
+                                  entries: "سفرة واحدة",
+                                  processing: "عادي",
+                                  papers: "صورة الباسبور|صورة شخصية خلفية بيضاء",
+                                }
+                              : { trip: "one_way" },
+                        programPick: undefined,
+                        extProgram: undefined,
+                      }
+                    : {
+                        pax: null,
+                        seatNames: undefined,
+                        details: {},
+                        programPick: undefined,
+                        extProgram: undefined,
+                        tripPick: undefined,
+                        extTrip: undefined,
+                      }),
             })
           }
         />
       }
     >
-      {pilgrimage && view === "offer" ? (
+      {pilgrimage && (
+        <div
+          role="radiogroup"
+          aria-label="حج ولا عمرة"
+          className="inline-flex rounded-xl border bg-muted/40 p-1"
+        >
+          {(
+            [
+              ["umrah", "عمرة"],
+              ["hajj", "حج"],
+            ] as const
+          ).map(([k, l]) => (
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={line.kind === k}
+              onClick={() => setPilgrimKind(k)}
+              className={cn(
+                "rounded-lg px-5 py-1.5 text-sm font-medium transition-colors",
+                line.kind === k ? "bg-background shadow-sm" : "text-muted-foreground",
+              )}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+      )}
+      {daytrip && view === "offer" ? (
+        <TripBooking line={line} pax={pax} onChange={onChange} />
+      ) : daytrip ? (
+        <TripExternal line={line} pax={pax} onChange={onChange} />
+      ) : pilgrimage && view === "offer" ? (
         <ProgramBooking line={line} pax={pax} onChange={onChange} />
       ) : pilgrimage ? (
         <PilgrimageExternal line={line} pax={pax} onChange={onChange} />
@@ -189,7 +253,7 @@ export function ServiceLineCard({
         </>
       )}
 
-      {view === "offer" && line.offer && !line.offer.program && (
+      {view === "offer" && line.offer && !line.offer.program && !line.offer.trip && (
         <div className="grid items-end gap-3 sm:grid-cols-3">
           <div className="rounded-md bg-muted/60 px-3 py-2">
             <p className="text-xs text-muted-foreground">

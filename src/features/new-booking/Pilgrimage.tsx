@@ -58,7 +58,7 @@ const dateAr = (d: string | null | undefined) =>
     : "";
 
 /** Names follow the head count: keep typed names, fill new places from the passengers. */
-function fitNames(names: readonly string[], count: number, pax: readonly Pax[]) {
+export function fitNames(names: readonly string[], count: number, pax: readonly Pax[]) {
   const next = names.slice(0, count);
   while (next.length < count) {
     const free = pax.find((p) => p.name.trim() && !next.includes(p.name));
@@ -67,7 +67,7 @@ function fitNames(names: readonly string[], count: number, pax: readonly Pax[]) 
   return next;
 }
 
-function Counter({
+export function Counter({
   label,
   hint,
   value,
@@ -113,7 +113,7 @@ function Counter({
   );
 }
 
-function Names({
+export function Names({
   names,
   pax,
   listId,
@@ -468,7 +468,15 @@ function PickSteps({
 }
 
 /** «45,600 ج» — whole pounds, the way flyers show prices. */
-function Price({ v, currency, className }: { v: number; currency: string; className?: string }) {
+export function Price({
+  v,
+  currency,
+  className,
+}: {
+  v: number;
+  currency: string;
+  className?: string;
+}) {
   return (
     <span className={cn("whitespace-nowrap tabular-nums", className)}>
       {new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(v)}

@@ -11,7 +11,8 @@ function fail(error: DbErr, fallback: string): never {
   throw new Error(/[؀-ۿ]/.test(msg) ? msg : dbErrorMessage(error, fallback));
 }
 
-export type ReqKind = "hotel" | "flight" | "visa" | "transport" | "umrah" | "hajj" | "other";
+export type ReqKind =
+  "hotel" | "flight" | "visa" | "transport" | "umrah" | "hajj" | "daytrip" | "other";
 export type Requirement = {
   id: string;
   kind: ReqKind;

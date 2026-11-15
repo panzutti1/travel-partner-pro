@@ -453,13 +453,25 @@ function tourBlocks(
           </div>
           <Grid cols={4}>
             <Field k={label("serviceDate", lang)} v={dateText(l.start, lang)} />
-            <Field k={label("startTime", lang)} v={str(x.start_time) || detail(l, "time")} />
+            <Field
+              k={label("startTime", lang)}
+              v={
+                str(x.start_time) ||
+                detail(l, "pickup_time") ||
+                detail(l, "start_time") ||
+                detail(l, "time")
+              }
+            />
             <Field k={label("duration", lang)} v={str(x.duration) || detail(l, "duration")} />
             <Field
               k={label("participants", lang)}
               v={num(l.service?.persons ?? (l.adults + l.children || null))}
             />
-            <Field wide k={label("meetingPoint", lang)} v={str(x.meeting_point)} />
+            <Field
+              wide
+              k={label("meetingPoint", lang)}
+              v={str(x.meeting_point) || detail(l, "pickup") || detail(l, "meeting_point")}
+            />
             <Field
               wide
               k={label("operator", lang)}
@@ -471,9 +483,13 @@ function tourBlocks(
           </Grid>
           <Para
             k={label("included", lang)}
-            v={str(x.included) || l.included.join(lang === "ar" ? "، " : ", ")}
+            v={
+              str(x.included) ||
+              l.included.join(lang === "ar" ? "، " : ", ") ||
+              detail(l, "includes")
+            }
           />
-          <Para k={label("excluded", lang)} v={str(x.excluded)} />
+          <Para k={label("excluded", lang)} v={str(x.excluded) || detail(l, "excludes")} />
           <Names names={names} lang={lang} />
           {!many && <Para k={label("instructions", lang)} v={str(x.instructions)} />}
         </div>

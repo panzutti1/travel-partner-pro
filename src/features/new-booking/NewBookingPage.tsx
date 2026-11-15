@@ -3,6 +3,7 @@
 // The same page is the booking's own page («متابعة الحجز», `follow`): the booked services sit on top as
 // cards (./FollowServices), the customer is the booking's, and the same tiles add another hotel or
 // service to the booking (`into` in the payload — owner's decision 2026-11-14).
+import { OwnerAssign } from "@/features/hotel-bookings/OwnerAssign";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { catalogQuery } from "@/features/hotel-bookings/api";
@@ -323,7 +324,12 @@ export function NewBookingPage({ follow }: { follow?: FollowBooking } = {}) {
               <bdi>{fb.customer.name}</bdi> ·{" "}
               {live.length === 1 ? "خدمة واحدة" : `${live.length} خدمات`} · اتعمل{" "}
               {shortDay(fb.created_at.slice(0, 10))}
-              {fb.created_by_name ? ` بواسطة ${fb.created_by_name}` : ""}
+              {(fb.creator_name ?? fb.created_by_name)
+                ? ` بواسطة ${fb.creator_name ?? fb.created_by_name}`
+                : ""}
+            </p>
+            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+              المسؤول: <OwnerAssign b={fb} />
             </p>
           </div>
           <Button type="button" variant="outline" onClick={follow?.onBack}>

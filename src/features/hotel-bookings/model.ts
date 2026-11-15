@@ -65,6 +65,9 @@ export const eventNote = (r: string | null | undefined) =>
 export const EVENT_TEXT: Record<string, string> = {
   no_show: "لم يسكن (بلاغ من الفندق / المورد)",
   no_show_cleared: "اتشالت علامة «لم يسكن»",
+  helper_added: "اتضاف موظف يتابع الحجز",
+  helper_removed: "اتشال موظف من متابعة الحجز",
+  reassigned: "اتنقل الحجز لموظف تاني",
   created: "إنشاء الحجز",
   hotel_booking_created: "إنشاء حجز الفندق",
   submitted: "إرسال الحجز",

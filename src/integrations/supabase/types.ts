@@ -10628,6 +10628,10 @@ export type Database = {
         Args: { _note?: string; _reservation: string; _to: string }
         Returns: number
       }
+      reservation_assign_all: {
+        Args: { _dry?: boolean; _from: string; _note?: string; _to: string }
+        Returns: Json
+      }
       reservation_assignees: { Args: never; Returns: Json }
       reservation_create: {
         Args: {
@@ -10642,6 +10646,10 @@ export type Database = {
         }
         Returns: Json
       }
+      reservation_helper_set: {
+        Args: { _on: boolean; _reservation: string; _user: string }
+        Returns: number
+      }
       reservation_line_status: {
         Args: {
           _cancel_fee?: number
@@ -10654,6 +10662,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      reservation_owners: { Args: never; Returns: Json }
       reservation_remove_draft_line: {
         Args: { _kind: string; _line: string }
         Returns: undefined

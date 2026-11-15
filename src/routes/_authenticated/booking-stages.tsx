@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { OfferStudio } from "@/features/offers/OfferStudio";
 import { useAuth } from "@/lib/auth";
 import { PageHeader } from "@/components/app/ui";
+import { AssignAllButton } from "@/features/hotel-bookings/AssignAllDialog";
 import { NoAccess } from "@/features/master-data/components";
 import { BookingFollowPage } from "@/features/new-booking/BookingFollow";
 import { PipelineList, sectionCounts, useBoard } from "@/features/hotel-bookings/Pipeline";
@@ -93,6 +94,7 @@ function BookingsPage() {
         actions={
           canManage ? (
             <div className="flex flex-wrap gap-2">
+              <AssignAllButton />
               <Button type="button" variant="outline" onClick={() => setOffersOpen(true)}>
                 <FileText className="size-4" /> إنشاء عروض
               </Button>

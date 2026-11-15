@@ -283,6 +283,9 @@ export type BookingDetail = {
   owner_id?: string | null;
   creator_name?: string | null;
   can_assign?: boolean;
+  owner_name?: string | null;
+  /** extra employees who see and follow the booking (commission stays with its maker) */
+  helpers?: { id: string; name: string | null }[];
   customer: {
     id: string;
     name: string;
@@ -788,3 +791,38 @@ export async function assignBooking(
   if (r.error) fail(r.error, "تعذر نقل الحجز.");
   return r.data as number;
 }
+
+/** Adds / removes an extra employee on the booking (and the rest of its group). */
+export async function setBookingHelper(reservation: string, user: string, on: boolean) {
+  const r = await supabase.rpc("reservation_helper_set", {
+    _reservation: reservation,
+    _user: user,
+    _on: on,
+  });
+  if (r.error) fail(r.error, on ? "تعذر إضافة الموظف." : "تعذر شيل الموظف.");
+  return r.data as number;
+}
+
+/** Moves every live booking of one employee to another; `dry` only counts. */
+export async function assignAll(from: string, to: string | null, note: string, dry: boolean) {
+  const r = await supabase.rpc("reservation_assign_all", {
+    _from: from,
+    _to: to as string,
+    _note: note,
+    _dry: dry,
+  });
+  if (r.error) fail(r.error, "تعذر نقل الحجوزات.");
+  const d = (r.data ?? {}) as { count?: number; bookings?: number };
+  return { count: Number(d.count ?? 0), bookings: Number(d.bookings ?? d.count ?? 0) };
+}
+
+export type BookingOwner = Assignee & { active: boolean; bookings: number };
+/** Employees who still own live bookings (also deactivated ones), for «نقل حجوزات موظف». */
+export const ownersQuery = queryOptions({
+  queryKey: ["hb", "owners"] as const,
+  queryFn: async (): Promise<BookingOwner[]> => {
+    const r = await supabase.rpc("reservation_owners");
+    if (r.error) fail(r.error, "تعذر تحميل الموظفين.");
+    return (r.data ?? []) as unknown as BookingOwner[];
+  },
+});

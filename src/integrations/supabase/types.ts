@@ -14,6 +14,54 @@ export type Database = {
   }
   public: {
     Tables: {
+      voucher_settings: {
+        Row: {
+          default_lang: string
+          emergency_phone: string
+          id: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          default_lang?: string
+          emergency_phone?: string
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          default_lang?: string
+          emergency_phone?: string
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      voucher_terms: {
+        Row: {
+          kind: string
+          lang: string
+          terms: Json
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          kind: string
+          lang: string
+          terms?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          kind?: string
+          lang?: string
+          terms?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       access_approval_limits: {
         Row: {
           created_at: string
@@ -8833,6 +8881,59 @@ export type Database = {
       }
     }
     Functions: {
+      voucher_cancel: {
+        Args: { _reason: string; _voucher: string }
+        Returns: Json
+      }
+      voucher_get: {
+        Args: { _voucher: string }
+        Returns: Json
+      }
+      voucher_issue: {
+        Args: {
+          _extras?: Json
+          _kind?: string
+          _lang?: string
+          _reservation: string
+          _terms?: Json
+          _whole_trip?: boolean
+        }
+        Returns: Json
+      }
+      voucher_list: {
+        Args: { _reservation: string }
+        Returns: Json
+      }
+      voucher_log: {
+        Args: { _event: string; _voucher: string }
+        Returns: undefined
+      }
+      voucher_preview: {
+        Args: {
+          _kind?: string
+          _lang?: string
+          _reservation: string
+          _terms?: Json
+          _whole_trip?: boolean
+        }
+        Returns: Json
+      }
+      voucher_search: {
+        Args: { _from?: string; _q?: string; _status?: string; _to?: string }
+        Returns: Json
+      }
+      voucher_settings_save: {
+        Args: { _default_lang: string; _emergency_phone: string }
+        Returns: undefined
+      }
+      voucher_terms_save: {
+        Args: { _kind: string; _lang: string; _terms: Json }
+        Returns: Json
+      }
+      voucher_verify: {
+        Args: { _token: string }
+        Returns: Json
+      }
       _audit: {
         Args: { _action: string; _details?: Json; _entity: string; _id: string }
         Returns: undefined

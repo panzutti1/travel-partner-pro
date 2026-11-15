@@ -5,8 +5,25 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { ErrorBox } from "@/components/app/ui";
 import { detailQuery, type BookingDetail } from "@/features/hotel-bookings/api";
 import { DocumentDialog } from "./DocumentDialog";
+import { VoucherDialog } from "@/features/vouchers/VoucherDialog";
 
-export function GroupDocDialog({
+export function GroupDocDialog(props: {
+  ids: readonly string[];
+  kind: "quote" | "invoice" | "voucher";
+  onClose: () => void;
+}) {
+  if (props.kind === "voucher" && props.ids[0])
+    return (
+      <VoucherDialog
+        reservationId={props.ids[0]}
+        whole={props.ids.length > 1}
+        onClose={props.onClose}
+      />
+    );
+  return <GroupPaperDialog {...props} />;
+}
+
+function GroupPaperDialog({
   ids,
   kind,
   onClose,

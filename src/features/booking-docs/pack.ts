@@ -26,11 +26,11 @@ async function toJpeg(blob: Blob): Promise<Uint8Array> {
 export type PackResult = { blob: Blob; skipped: string[] };
 
 export async function buildPack(
-  sheet: HTMLElement,
+  sheet: HTMLElement | Blob,
   files: readonly DocFile[],
 ): Promise<PackResult> {
   const { PDFDocument } = await import("pdf-lib");
-  const head = await nodeToPdf(sheet);
+  const head = sheet instanceof Blob ? sheet : await nodeToPdf(sheet);
   const out = await PDFDocument.load(await head.arrayBuffer());
   const skipped: string[] = [];
   for (const f of files) {

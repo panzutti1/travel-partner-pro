@@ -13,6 +13,6 @@ export default defineConfig({
     server: { entry: "server" },
     // VX_SPA=1 builds plain files for a normal web host (cPanel): one HTML shell + assets, no app
     // server (owner, 2026-11-14). The default build (Lovable) is unchanged.
-    ...(process.env.VX_SPA === "1" ? { spa: { enabled: true } } : {}),
+    ...(process.env["VX_SPA"] === "1" ? { spa: { enabled: true } } : {}),
   },
 });

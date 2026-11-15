@@ -8,6 +8,7 @@ import { tabOf, type SectionKey } from "@/features/hotel-bookings/model";
 import { groupBoard } from "@/features/hotel-bookings/sheet";
 import {
   LayoutDashboard,
+  Ticket,
   Users,
   ShieldCheck,
   LogOut,
@@ -182,6 +183,12 @@ const groups: readonly NavGroup[] = [
         to: "/booking-stages",
         label: "كل الحجوزات",
         icon: TableProperties,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/travel-vouchers",
+        label: "الفاوتشرات",
+        icon: Ticket,
         permissions: ["hotel_bookings.manage"],
       },
       {
@@ -461,6 +468,12 @@ const groups: readonly NavGroup[] = [
         to: "/company",
         label: "إعدادات الشركة",
         icon: Building2,
+        permissions: ["settings.edit", "settings.view"],
+      },
+      {
+        to: "/voucher-settings",
+        label: "إعدادات الفاوتشر",
+        icon: Ticket,
         permissions: ["settings.edit", "settings.view"],
       },
       { to: "/accounts", label: "المستخدمون والأدوار", icon: Users, permissions: ["users.view"] },

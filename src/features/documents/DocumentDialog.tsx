@@ -16,6 +16,7 @@ import type { BookingDetail, DetailPayment } from "@/features/hotel-bookings/api
 import { useCompany } from "@/features/company/api";
 import { DocSheet, GroupInvoiceSheet, shortDate } from "./Sheets";
 import { TripVoucherSheet } from "./TripVoucher";
+import { VoucherDialog } from "@/features/vouchers/VoucherDialog";
 import { readDocs } from "@/features/booking-docs/api";
 import { buildPack, nameFile } from "@/features/booking-docs/pack";
 import {
@@ -40,7 +41,25 @@ export type DocRequest = {
 
 const SHEET_W = 794;
 
-export function DocumentDialog({
+/** The voucher has its own issued, versioned document now; everything else stays here. */
+export function DocumentDialog(props: {
+  b: BookingDetail;
+  doc: DocRequest;
+  group?: readonly BookingDetail[] | undefined;
+  onClose: () => void;
+}) {
+  if (props.doc.kind === "voucher")
+    return (
+      <VoucherDialog
+        reservationId={props.b.reservation_id}
+        whole={!!props.group && props.group.length > 1}
+        onClose={props.onClose}
+      />
+    );
+  return <PaperDialog {...props} />;
+}
+
+function PaperDialog({
   b,
   doc,
   group,

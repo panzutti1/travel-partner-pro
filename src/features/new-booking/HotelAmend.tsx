@@ -95,7 +95,27 @@ export function HotelAmendDialog({ d, onClose }: { d: BookingDetail; onClose: ()
   );
 }
 
-function Editor({ d, onClose }: { d: BookingDetail; onClose: () => void }) {
+/**
+ * The same editor inside the booking itself (the booking's «التفاصيل والتعديل», the booking page):
+ * the card shows the booking as it is; the save bar shows up once something changes.
+ */
+export function HotelAmendInline({ d }: { d: BookingDetail }) {
+  const catalog = useQuery(catalogQuery);
+  if (d.kind === "hotel" && !catalog.data)
+    return catalog.error ? <ErrorBox error={catalog.error} /> : <Loading label="بنحمّل الفندق" />;
+  // a fresh editor after every save (the booking reloads with new events)
+  return <Editor key={`${d.reservation_id}-${d.events.length}-${d.stage}`} d={d} inline />;
+}
+
+function Editor({
+  d,
+  onClose,
+  inline = false,
+}: {
+  d: BookingDetail;
+  onClose?: () => void;
+  inline?: boolean;
+}) {
   const qc = useQueryClient();
   const catalog = useQuery(catalogQuery).data;
   const start = useMemo(() => {
@@ -103,7 +123,12 @@ function Editor({ d, onClose }: { d: BookingDetail; onClose: () => void }) {
     const types = h ? roomTypesOf(h) : [];
     const { pax, assign } = paxFromDetail(d);
     const line = lineFromDetail(d, types, assign);
-    return { pax, line, addons: JSON.stringify(line.addons ?? null) };
+    return {
+      pax,
+      line,
+      addons: JSON.stringify(line.addons ?? null),
+      sig: payloadSig(line, pax, false),
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d.reservation_id]);
   const [line, setLine] = useState<HotelLine | ExternalHotelLine>(start.line);
@@ -116,6 +141,7 @@ function Editor({ d, onClose }: { d: BookingDetail; onClose: () => void }) {
   const addonsTouched = JSON.stringify(line.addons ?? null) !== start.addons;
   const newTotal = lineTotal(line, pax);
   const needReason = d.stage !== "awaiting";
+  const dirty = switching || addonsTouched || payloadSig(line, pax, false) !== start.sig;
   const customer = {
     mode: "existing" as const,
     id: d.customer.id,
@@ -185,7 +211,7 @@ function Editor({ d, onClose }: { d: BookingDetail; onClose: () => void }) {
       await qc.invalidateQueries({ queryKey: hbKeys.all });
       await qc.invalidateQueries({ queryKey: voucherKeys.all });
       void qc.invalidateQueries({ queryKey: manifestKeys.all });
-      onClose();
+      onClose?.();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذر حفظ التعديل");
     } finally {
@@ -193,76 +219,112 @@ function Editor({ d, onClose }: { d: BookingDetail; onClose: () => void }) {
     }
   }
 
-  return (
+  const body = (
     <>
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
-        <Travellers pax={pax} onChange={setPax} />
-        <HotelLineCard
-          line={line}
-          pax={pax}
-          customerId={d.customer.id}
-          onChange={setLine}
-          amend={
-            d.kind === "hotel"
-              ? { reservationId: d.reservation_id, hotelId: d.hotel.id, currency: d.currency }
-              : undefined
-          }
-        />
+      <Travellers pax={pax} onChange={setPax} />
+      <HotelLineCard
+        line={line}
+        pax={pax}
+        customerId={d.customer.id}
+        onChange={setLine}
+        amend={
+          d.kind === "hotel"
+            ? { reservationId: d.reservation_id, hotelId: d.hotel.id, currency: d.currency }
+            : undefined
+        }
+      />
+    </>
+  );
+  const bar = (
+    <div
+      className={
+        inline
+          ? "space-y-3 rounded-xl border border-primary/40 bg-primary/5 p-3"
+          : "space-y-3 border-t bg-muted/30 px-4 py-3 sm:px-5"
+      }
+    >
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
+        <span>
+          قبل: <b className="tabular-nums">{formatMoney(d.due, d.currency)}</b>
+        </span>
+        <span>
+          بعد:{" "}
+          <b className="tabular-nums">
+            {newTotal.amount === null ? "—" : formatMoney(newTotal.amount, newTotal.currency)}
+          </b>
+        </span>
+        {d.paid > 0 && (
+          <span className="text-muted-foreground">
+            مدفوع {formatMoney(d.paid, d.currency)} — لو السعر الجديد أقل، الزيادة بترجع لرصيد
+            العميل
+          </span>
+        )}
       </div>
-      <div className="space-y-3 border-t bg-muted/30 px-4 py-3 sm:px-5">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
-          <span>
-            قبل: <b className="tabular-nums">{formatMoney(d.due, d.currency)}</b>
-          </span>
-          <span>
-            بعد:{" "}
-            <b className="tabular-nums">
-              {newTotal.amount === null ? "—" : formatMoney(newTotal.amount, newTotal.currency)}
-            </b>
-          </span>
-          {d.paid > 0 && (
-            <span className="text-muted-foreground">
-              مدفوع {formatMoney(d.paid, d.currency)} — لو السعر الجديد أقل، الزيادة بترجع لرصيد
-              العميل
-            </span>
-          )}
-        </div>
-        {switching ? (
+      {switching ? (
+        <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          ده فندق تاني: الفندق القديم هيتلغي من غير رسوم، والجديد هيتحجز في نفس الحجز ويتبعت للمورد،
+          والفلوس المدفوعة تتنقل عليه.
+        </p>
+      ) : (
+        facing &&
+        d.stage === "confirmed" && (
           <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-            ده فندق تاني: الفندق القديم هيتلغي من غير رسوم، والجديد هيتحجز في نفس الحجز ويتبعت
-            للمورد، والفلوس المدفوعة تتنقل عليه.
+            الحجز متأكد — بعد التعديل هيرجع «مستني المورد» لحد ما الفندق يأكد التعديل، والفاوتشر
+            يبقى «تحت التأكيد».
           </p>
-        ) : (
-          facing &&
-          d.stage === "confirmed" && (
-            <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-              الحجز متأكد — بعد التعديل هيرجع «مستني المورد» لحد ما الفندق يأكد التعديل، والفاوتشر
-              يبقى «تحت التأكيد».
-            </p>
-          )
-        )}
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="min-w-[220px] flex-1 text-sm">
-            سبب التعديل {needReason ? "" : "(اختياري)"}
-            <Input
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="مثلًا: العميل مد ليلة"
-            />
-          </label>
-          <Button onClick={save} disabled={busy}>
-            {busy ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
-            {switching ? "غيّر الفندق" : "احفظ التعديل"}
-          </Button>
-          <Button variant="outline" onClick={onClose}>
-            <X className="size-4" /> رجوع
-          </Button>
-        </div>
-        {problem && <p className="text-xs text-bad">{problem}</p>}
+        )
+      )}
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="min-w-[220px] flex-1 text-sm">
+          سبب التعديل {needReason ? "" : "(اختياري)"}
+          <Input
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="مثلًا: العميل مد ليلة"
+          />
+        </label>
+        <Button onClick={save} disabled={busy}>
+          {busy ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
+          {switching ? "غيّر الفندق" : "احفظ التعديل"}
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => {
+            if (onClose) onClose();
+            else {
+              setLine(start.line);
+              setPax(start.pax);
+              setReason("");
+            }
+          }}
+        >
+          <X className="size-4" /> {onClose ? "رجوع" : "الغي التعديل"}
+        </Button>
       </div>
+      {problem && <p className="text-xs text-bad">{problem}</p>}
+    </div>
+  );
+  if (inline)
+    return (
+      <div className="space-y-4">
+        {body}
+        {dirty && bar}
+      </div>
+    );
+  return (
+    <>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">{body}</div>
+      {bar}
     </>
+  );
+}
+
+/** What would be sent (to tell whether the agent changed anything). */
+function payloadSig(l: HotelLine | ExternalHotelLine, pax: readonly Pax[], addons: boolean) {
+  return JSON.stringify(
+    l.type === "hotel" ? amendPayload(l, pax, addons) : amendExternalPayload(l, addons),
   );
 }
 

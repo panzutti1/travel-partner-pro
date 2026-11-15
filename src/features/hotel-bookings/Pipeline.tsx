@@ -74,6 +74,7 @@ import { BookingThread } from "@/features/chat/BookingThread";
 import { PLACES, placeOf } from "@/features/home/model";
 import { bookedDetails } from "./booked";
 import { RoomingListPanel } from "./RoomingList";
+import { HotelAmendInline } from "@/features/new-booking/HotelAmend";
 import { ChildrenPicker, readyAges, type KidAges } from "./ChildrenPicker";
 import { roomTypesQuery } from "@/features/master-data/api";
 import { DocumentDialog, type DocRequest } from "@/features/documents/DocumentDialog";
@@ -680,6 +681,16 @@ function BookingBody({
       )}
     </>
   );
+  // a hotel that can still change shows the «إنشاء حجز» card itself, editable in place (owner, 2026-11-15)
+  // (the old dialog used by the finance pages keeps its own blocks)
+  const hotelEdit =
+    (page || panel || inline) && editable && (b.kind === "hotel" || b.service?.kind === "hotel");
+  const hotelCard = (
+    <div className="space-y-3">
+      <HotelAmendInline d={b} />
+      {b.kind === "hotel" && <RoomingListPanel b={b} canImport={editable} onSaved={refresh} />}
+    </div>
+  );
   const editor = service ? (
     <ServiceEditor b={b} editable={editable} onSaved={refresh} />
   ) : (
@@ -905,8 +916,14 @@ function BookingBody({
         )}
         {money}
         {actions}
-        <BookedBlock b={b} />
-        {editor}
+        {hotelEdit ? (
+          hotelCard
+        ) : (
+          <>
+            <BookedBlock b={b} />
+            {editor}
+          </>
+        )}
         {b.customer.mode === "credit" && <CreditPanel b={b} />}
         {many && <GroupMoney b={b} onSwitch={onSwitch} />}
       </TabsContent>
@@ -1170,8 +1187,14 @@ function BookingBody({
                   })}
                 </div>
               )}
-              <BookedBlock b={b} />
-              {editor}
+              {hotelEdit ? (
+                hotelCard
+              ) : (
+                <>
+                  <BookedBlock b={b} />
+                  {editor}
+                </>
+              )}
             </FileCard>
 
             <FileCard
@@ -1504,11 +1527,11 @@ function BookingBody({
         <MoneyLine due={b.due} paid={b.paid} outstanding={b.outstanding} currency={b.currency} />
         {b.customer.mode === "credit" && <CreditPanel b={b} />}
         <DocumentsBar b={b} onOpen={setDoc} />
-        <BookedBlock b={b} />
+        {hotelEdit ? hotelCard : <BookedBlock b={b} />}
 
-        {b.stage === "awaiting" && editor}
+        {!hotelEdit && b.stage === "awaiting" && editor}
         {actions}
-        {b.stage !== "awaiting" && editor}
+        {!hotelEdit && b.stage !== "awaiting" && editor}
         {money}
         {readDocs(b.docs) && (
           <DocsBlock

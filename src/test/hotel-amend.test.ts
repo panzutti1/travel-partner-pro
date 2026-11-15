@@ -40,6 +40,7 @@ const contracted = {
       total: 0,
       guest_names: ["Ahmed + Mona", "Omar"],
       guest_phones: ["0100"],
+      guest_notes: ["", ""],
       child_ages: [[6], []],
     },
   ],
@@ -98,9 +99,22 @@ describe("a booked hotel in the «إنشاء حجز» card", () => {
     const p = amendPayload({ ...l, checkOut: "2026-12-14", sold: "21000" }, pax, false);
     expect(p).toMatchObject({ check_in: "2026-12-10", check_out: "2026-12-14", sell_total: 21000 });
     expect(p.rooms).toEqual([
-      { room_type_id: "t-dbl", qty: 2, guest_names: ["Ahmed + Mona", "Omar"], children: [[6], []] },
+      {
+        room_type_id: "t-dbl",
+        qty: 2,
+        guest_names: ["Ahmed + Mona", "Omar"],
+        guest_phones: ["0100", ""],
+        guest_notes: ["", ""],
+        children: [[6], []],
+      },
     ]);
     expect("addons" in p).toBe(false);
+    const noted = amendPayload(
+      { ...l, roomNotes: { ...l.roomNotes, "t-dbl#2": "سرير إضافي" } },
+      pax,
+      false,
+    );
+    expect(noted.rooms[0]!.guest_notes).toEqual(["", "سرير إضافي"]);
     expect("addons" in amendPayload(l, pax, true)).toBe(true);
   });
 

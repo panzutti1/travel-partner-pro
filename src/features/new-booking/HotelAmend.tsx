@@ -345,7 +345,7 @@ function Travellers({ pax, onChange }: { pax: Pax[]; onChange: (p: Pax[]) => voi
           <Plus className="size-4" /> مسافر
         </Button>
       </div>
-      <ul className="grid gap-2 sm:grid-cols-2">
+      <ul className="grid gap-2 lg:grid-cols-2">
         {pax.map((p, i) => (
           <li key={p.key} className="flex items-center gap-2">
             <Input
@@ -354,6 +354,17 @@ function Travellers({ pax, onChange }: { pax: Pax[]; onChange: (p: Pax[]) => voi
               placeholder={`مسافر ${i + 1}`}
               onChange={(e) => set(p.key, { name: e.target.value })}
             />
+            {p.type === "adult" && (
+              <Input
+                aria-label={`تليفون المسافر ${i + 1}`}
+                className="w-36"
+                dir="ltr"
+                inputMode="tel"
+                placeholder="تليفون (اختياري)"
+                value={p.phone}
+                onChange={(e) => set(p.key, { phone: e.target.value })}
+              />
+            )}
             <select
               aria-label="بالغ أو طفل"
               className="h-9 rounded-md border bg-background px-2 text-sm"

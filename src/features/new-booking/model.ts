@@ -51,6 +51,8 @@ export type HotelLine = {
   quoted: { total: number | null; min: number | null; ready: boolean };
   /** «إضافات وخصومات» (missing in older drafts) */
   addons?: Addons;
+  /** notes per room slot for the hotel (only when editing a booked hotel) */
+  roomNotes?: Record<string, string>;
 };
 
 /** An extra the hotel gives that we don't list: what it costs us and what we sell it for. */

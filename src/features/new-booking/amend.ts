@@ -91,6 +91,14 @@ export function lineFromDetail(
       sold: "",
       quoted: { total: null, min: null, ready: false },
       addons: addonsFromDetail(d),
+      roomNotes: Object.fromEntries(
+        d.rooms.flatMap((r) =>
+          Array.from({ length: r.qty }, (_, i) => [
+            slotId(r.room_type_id, i + 1),
+            r.guest_notes?.[i] ?? "",
+          ]),
+        ),
+      ),
     };
   const det = (d.service?.details ?? {}) as Record<string, unknown>;
   const lines = Array.isArray(det["room_lines"])
@@ -135,6 +143,22 @@ export function isSwitch(d: BookingDetail, l: HotelLine | ExternalHotelLine) {
     : l.supplierId !== (d.service?.supplier.id ?? "");
 }
 
+/** The receiver's phone of each room: the first adult in it who has one. */
+export function roomPhones(l: HotelLine, pax: readonly Pax[], typeId: string, qty: number) {
+  return Array.from({ length: qty }, (_, n) =>
+    (
+      pax.find(
+        (p) => p.type === "adult" && l.assign[p.key] === slotId(typeId, n + 1) && p.phone.trim(),
+      )?.phone ?? ""
+    ).trim(),
+  );
+}
+
+/** Notes for the hotel on each room. */
+export function roomNotesOf(l: HotelLine, typeId: string, qty: number) {
+  return Array.from({ length: qty }, (_, n) => (l.roomNotes?.[slotId(typeId, n + 1)] ?? "").trim());
+}
+
 /** Receivers of each room (adults joined with « + ») from where the travellers sit. */
 export function roomNames(l: HotelLine, pax: readonly Pax[], typeId: string, qty: number) {
   return Array.from({ length: qty }, (_, n) =>
@@ -166,6 +190,8 @@ export function amendPayload(l: HotelLine, pax: readonly Pax[], addonsTouched: b
         room_type_id: r.id,
         qty: r.qty,
         guest_names: roomNames(l, pax, r.id, r.qty),
+        guest_phones: roomPhones(l, pax, r.id, r.qty),
+        guest_notes: roomNotesOf(l, r.id, r.qty),
         children: childAges(l, pax, r.id, r.qty),
       })),
     ...(addonsTouched ? { addons: addonsPayload(l.addons) ?? { extras: [] } } : {}),

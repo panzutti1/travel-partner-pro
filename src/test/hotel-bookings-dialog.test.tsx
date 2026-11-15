@@ -162,13 +162,12 @@ describe("hotel booking dialog", () => {
     expect(screen.getByText("غير موجود في الكشف")).toBeTruthy();
   });
 
-  it("awaiting: asks for receiver names and a payment before sending to the hotel", async () => {
+  it("awaiting: the «إنشاء حجز» hotel card to edit, and a payment before sending to the hotel", async () => {
     detail = base;
     perms = ["hotel_bookings.manage"];
     show();
-    expect(await screen.findByText("أسماء مستلمي كل الغرف")).toBeTruthy();
     expect(await screen.findByText("تسجيل الدفع والإرسال للفندق")).toBeTruthy();
-    expect(screen.getAllByPlaceholderText(/اسم مستلم الغرفة/).length).toBe(2);
+    expect(await screen.findByText("المسافرين")).toBeTruthy();
     expect(screen.getByText("إلغاء الحجز")).toBeTruthy();
   });
 

@@ -922,6 +922,29 @@ function ContractedHotel({
               </label>
             ))}
           </div>
+          {line.roomNotes && (
+            <div className="mt-3 border-t pt-3">
+              <p className="mb-2 text-sm font-medium">ملاحظات للفندق على كل غرفة</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {slots.map((s, k) => (
+                  <label key={s.slot} className="flex items-center gap-2 text-sm">
+                    <span className="w-28 shrink-0 truncate text-muted-foreground">
+                      غرفة {k + 1} — {s.name}
+                    </span>
+                    <Input
+                      className="h-8"
+                      aria-label={`ملاحظة غرفة ${k + 1}`}
+                      placeholder="مثلًا: سرير إضافي، دور عالي"
+                      value={line.roomNotes?.[s.slot] ?? ""}
+                      onChange={(e) =>
+                        set({ roomNotes: { ...line.roomNotes, [s.slot]: e.target.value } })
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
           {kidRooms.length > 0 && kidQuote.data && (
             <p
               className={cn(

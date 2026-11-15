@@ -682,9 +682,7 @@ function BookingBody({
     </>
   );
   // a hotel that can still change shows the «إنشاء حجز» card itself, editable in place (owner, 2026-11-15)
-  // (the old dialog used by the finance pages keeps its own blocks)
-  const hotelEdit =
-    (page || panel || inline) && editable && (b.kind === "hotel" || b.service?.kind === "hotel");
+  const hotelEdit = editable && (b.kind === "hotel" || b.service?.kind === "hotel");
   const hotelCard = (
     <div className="space-y-3">
       <HotelAmendInline d={b} />

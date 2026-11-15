@@ -69,7 +69,20 @@ export const emptyAddons = (): Addons => ({
 });
 
 /** One room type in an outside hotel: how many, and the price of one room for one night. */
-export type ExtRoom = { key: number; room: string; qty: number; cost: string; sell: string };
+export type ExtRoom = {
+  key: number;
+  room: string;
+  qty: number;
+  /** a weekday night */
+  cost: string;
+  sell: string;
+  /** a weekend night ("" / missing = same as a weekday night) */
+  costWeekend?: string;
+  sellWeekend?: string;
+};
+
+/** Weekend nights by default: Thursday and Friday nights (ISO 1=Mon … 7=Sun). */
+export const EXT_WEEKEND: readonly number[] = [4, 5];
 
 /**
  * A hotel we are not contracted with («خارجي»). «مباشر» = bought from the hotel itself (a registered
@@ -94,6 +107,8 @@ export type ExternalHotelLine = {
   pax: number[] | null;
   /** «إضافات وخصومات» (missing in older drafts) */
   addons?: Addons;
+  /** which week days are weekend nights (ISO 1..7; missing = EXT_WEEKEND) */
+  weekendDays?: number[];
 };
 
 export type ServiceLine = {
@@ -229,32 +244,66 @@ export function extNights(checkIn: string, checkOut: string) {
   return Number.isFinite(d) && d > 0 ? Math.round(d) : 0;
 }
 
+/** Weekend nights between two dates (the night of a day counts by that day). */
+export function extWeekendNights(checkIn: string, checkOut: string, days: readonly number[]) {
+  const n = extNights(checkIn, checkOut);
+  let wk = 0;
+  for (let i = 0; i < n; i++) {
+    const d = new Date(Date.parse(checkIn + "T00:00:00Z") + i * 86_400_000).getUTCDay();
+    if (days.includes(d === 0 ? 7 : d)) wk++;
+  }
+  return wk;
+}
+
 /**
- * Outside hotel totals: each room type × count × nights, cost and sell. Same sums as
- * ops_private.ext_hotel_rooms, which the server uses (the page only shows them).
+ * Outside hotel totals: each room type × count × (weekday nights × weekday price + weekend nights ×
+ * weekend price), cost and sell. Same sums as ops_private.ext_hotel_rooms_dates, which the server uses
+ * (the page only shows them).
  */
-export function extTotals(l: Pick<ExternalHotelLine, "rooms" | "checkIn" | "checkOut">) {
+export function extTotals(
+  l: Pick<ExternalHotelLine, "rooms" | "checkIn" | "checkOut"> & {
+    weekendDays?: number[] | undefined;
+  },
+) {
   const n = extNights(l.checkIn, l.checkOut);
+  const wk = extWeekendNights(l.checkIn, l.checkOut, l.weekendDays ?? EXT_WEEKEND);
   let cost = 0;
   let sell = 0;
   let complete = l.rooms.length > 0;
   const lines = l.rooms.map((r) => {
     const c = num(r.cost);
     const v = num(r.sell);
+    const cw = num(r.costWeekend ?? "") ?? c;
+    const vw = num(r.sellWeekend ?? "") ?? v;
     if (!r.room.trim() || !(r.qty > 0) || c === null || v === null || v <= 0) complete = false;
-    const lc = Math.round((c ?? 0) * r.qty * n * 100) / 100;
-    const ls = Math.round((v ?? 0) * r.qty * n * 100) / 100;
+    const lc = Math.round(((c ?? 0) * (n - wk) + (cw ?? 0) * wk) * r.qty * 100) / 100;
+    const ls = Math.round(((v ?? 0) * (n - wk) + (vw ?? 0) * wk) * r.qty * 100) / 100;
     cost += lc;
     sell += ls;
     return { key: r.key, cost: lc, sell: ls };
   });
   return {
     nights: n,
+    weekendNights: wk,
     cost: Math.round(cost * 100) / 100,
     sell: Math.round(sell * 100) / 100,
     profit: Math.round((sell - cost) * 100) / 100,
     lines,
     complete: complete && n > 0,
+  };
+}
+
+/** One outside room as the server takes it (weekend prices only when typed). */
+export function extRoomLine(r: ExtRoom) {
+  const cw = num(r.costWeekend ?? "");
+  const sw = num(r.sellWeekend ?? "");
+  return {
+    room: r.room.trim(),
+    qty: r.qty,
+    cost_night: num(r.cost),
+    sell_night: num(r.sell),
+    ...(cw !== null ? { cost_weekend: cw } : {}),
+    ...(sw !== null ? { sell_weekend: sw } : {}),
   };
 }
 
@@ -507,6 +556,13 @@ export function firstProblem(
         const v = num(r.sell);
         if (v === null || v <= 0) return `اكتب سعر بيع الليلة لغرفة «${w}»`;
         if (v < (num(r.cost) ?? 0)) return `سعر بيع «${w}» أقل من التكلفة`;
+        const vw = num(r.sellWeekend ?? "");
+        if ((r.sellWeekend ?? "").trim() && (vw === null || vw <= 0))
+          return `سعر بيع ليلة الويك إند لغرفة «${w}» مش مظبوط`;
+        if ((r.costWeekend ?? "").trim() && num(r.costWeekend ?? "") === null)
+          return `تكلفة ليلة الويك إند لغرفة «${w}» مش مظبوطة`;
+        if ((vw ?? v) < (num(r.costWeekend ?? "") ?? num(r.cost) ?? 0))
+          return `سعر بيع ليلة الويك إند في «${w}» أقل من التكلفة`;
       }
       const ap = addonsProblem(l.addons);
       if (ap) return ap;
@@ -644,12 +700,8 @@ export function buildPayload(args: {
         check_out: l.checkOut,
         meal_plan: l.meal,
         rooms_text: extRoomsText(l.rooms),
-        room_lines: l.rooms.map((r) => ({
-          room: r.room.trim(),
-          qty: r.qty,
-          cost_night: num(r.cost),
-          sell_night: num(r.sell),
-        })),
+        room_lines: l.rooms.map((r) => extRoomLine(r)),
+        weekend_days: l.weekendDays ?? EXT_WEEKEND,
         currency: l.currency,
         // the server works these out again from room_lines and addons
         cost: t.cost,

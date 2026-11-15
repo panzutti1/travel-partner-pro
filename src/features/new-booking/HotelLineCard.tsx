@@ -52,6 +52,7 @@ import {
   addonsTotals,
   autoAssign,
   childAges,
+  EXT_WEEKEND,
   extTotals,
   keepAssign,
   nextKey,
@@ -1000,6 +1001,16 @@ function ContractedHotel({
 }
 
 // ------------------------------------------------------------------ external hotel
+/** Week days for the weekend picker (ISO number, Saturday first as in Egypt). */
+const WEEK_DAYS: [number, string][] = [
+  [6, "السبت"],
+  [7, "الحد"],
+  [1, "الاتنين"],
+  [2, "التلات"],
+  [3, "الأربع"],
+  [4, "الخميس"],
+  [5, "الجمعة"],
+];
 /** A new outside hotel line (kept dates / meal / currency when switching from a contracted one). */
 export const emptyExternal = (
   key: number,
@@ -1016,6 +1027,7 @@ export const emptyExternal = (
   checkOut: from?.checkOut || addDays(todayIso(), 3),
   meal: from?.meal || "BB",
   rooms: [{ key: nextKey(), room: "", qty: 1, cost: "", sell: "" }],
+  weekendDays: [...EXT_WEEKEND],
   supplierId: "",
   currency: from?.currency || "EGP",
   pax: null,
@@ -1169,6 +1181,44 @@ function ExternalHotel({
         </p>
       )}
 
+      <div className="space-y-1.5 rounded-xl border p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-medium">أيام الويك إند في الفندق ده</p>
+          <p className="text-xs text-muted-foreground">
+            {t.nights
+              ? `${t.nights} ليالي: ${t.nights - t.weekendNights} عادي + ${t.weekendNights} ويك إند`
+              : "حدد الوصول والمغادرة"}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="أيام الويك إند">
+          {WEEK_DAYS.map(([d, name]) => {
+            const on = (line.weekendDays ?? EXT_WEEKEND).includes(d);
+            return (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={on}
+                onClick={() => {
+                  const cur = line.weekendDays ?? [...EXT_WEEKEND];
+                  set({ weekendDays: on ? cur.filter((x) => x !== d) : [...cur, d].sort() });
+                }}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-sm",
+                  on
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "text-muted-foreground",
+                )}
+              >
+                {name}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          ليلة اليوم المختار تتحسب بسعر الويك إند. لو الويك إند بنفس السعر سيب خاناته فاضية.
+        </p>
+      </div>
+
       <Field label={`الغرف — السعر لليلة الواحدة${t.nights ? ` × ${t.nights} ليالي` : ""}`}>
         <div className="space-y-2">
           {line.rooms.map((r, i) => {
@@ -1176,7 +1226,7 @@ function ExternalHotel({
             return (
               <div
                 key={r.key}
-                className="grid items-end gap-2 rounded-xl border bg-muted/30 p-2.5 sm:grid-cols-[1.4fr_auto_1fr_1fr_auto_auto]"
+                className="grid grid-cols-2 items-end gap-2 rounded-xl border bg-muted/30 p-2.5 sm:grid-cols-4 xl:grid-cols-[1.4fr_auto_1fr_1fr_1fr_1fr_auto_auto]"
               >
                 <TextField
                   label="نوع الغرفة"
@@ -1212,7 +1262,7 @@ function ExternalHotel({
                   </div>
                 </Field>
                 <TextField
-                  label="تكلفة الليلة"
+                  label="تكلفة ليلة عادي"
                   type="number"
                   dir="ltr"
                   min={0}
@@ -1221,13 +1271,33 @@ function ExternalHotel({
                   onChange={(e) => setRoom(r.key, { cost: e.target.value })}
                 />
                 <TextField
-                  label="بيع الليلة"
+                  label="بيع ليلة عادي"
                   type="number"
                   dir="ltr"
                   min={0}
                   step="0.01"
                   value={r.sell}
                   onChange={(e) => setRoom(r.key, { sell: e.target.value })}
+                />
+                <TextField
+                  label="تكلفة ويك إند"
+                  type="number"
+                  dir="ltr"
+                  min={0}
+                  step="0.01"
+                  placeholder={r.cost || "نفس العادي"}
+                  value={r.costWeekend ?? ""}
+                  onChange={(e) => setRoom(r.key, { costWeekend: e.target.value })}
+                />
+                <TextField
+                  label="بيع ويك إند"
+                  type="number"
+                  dir="ltr"
+                  min={0}
+                  step="0.01"
+                  placeholder={r.sell || "نفس العادي"}
+                  value={r.sellWeekend ?? ""}
+                  onChange={(e) => setRoom(r.key, { sellWeekend: e.target.value })}
                 />
                 <div className="pb-2 text-end text-xs leading-tight">
                   <span className="block text-muted-foreground">إجمالي البيع</span>

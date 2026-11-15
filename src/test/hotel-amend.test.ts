@@ -150,6 +150,7 @@ describe("a booked hotel in the «إنشاء حجز» card", () => {
       check_out: "2026-12-13",
       meal_plan: "AI",
       room_lines: [{ room: "دبل", qty: 1, cost_night: 700, sell_night: 1000 }],
+      weekend_days: [4, 5],
     });
   });
 });

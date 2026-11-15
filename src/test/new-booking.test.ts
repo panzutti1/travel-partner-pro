@@ -7,6 +7,7 @@ import {
   extRoomsText,
   extTotals,
   firstProblem,
+  extRoomLine,
   keepAssign,
   lineTotal,
   newPax,
@@ -143,6 +144,50 @@ describe("new booking: checks and payload", () => {
       passengers: unknown[];
     };
     expect(none.passengers).toEqual([]);
+  });
+
+  it("outside hotel: weekday and weekend nights priced apart", () => {
+    const rooms = [
+      {
+        key: 1,
+        room: "دبل",
+        qty: 2,
+        cost: "700",
+        sell: "1000",
+        costWeekend: "900",
+        sellWeekend: "1300",
+      },
+    ];
+    // Thu 10 → Sun 13 Dec 2026: Thu + Fri nights are weekend, Sat is not
+    const t = extTotals({
+      rooms,
+      checkIn: "2026-12-10",
+      checkOut: "2026-12-13",
+      weekendDays: [4, 5],
+    });
+    expect(t).toMatchObject({
+      nights: 3,
+      weekendNights: 2,
+      sell: 7200,
+      cost: 5000,
+      complete: true,
+    });
+    // no weekend price typed = the weekday price
+    const same = extTotals({
+      rooms: [{ ...rooms[0]!, costWeekend: "", sellWeekend: "" }],
+      checkIn: "2026-12-10",
+      checkOut: "2026-12-13",
+    });
+    expect(same).toMatchObject({ sell: 6000, cost: 4200 });
+    expect(extRoomLine(rooms[0]!)).toEqual({
+      room: "دبل",
+      qty: 2,
+      cost_night: 700,
+      sell_night: 1000,
+      cost_weekend: 900,
+      sell_weekend: 1300,
+    });
+    expect(extRoomLine({ ...rooms[0]!, sellWeekend: "" })).not.toHaveProperty("sell_weekend");
   });
 
   it("totals: offer per person, agreed hotel price wins", () => {

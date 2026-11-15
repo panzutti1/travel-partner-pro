@@ -5,6 +5,8 @@ import {
   addonsPayload,
   childAges,
   emptyAddons,
+  EXT_WEEKEND,
+  extRoomLine,
   newPax,
   nextKey,
   slotId,
@@ -122,11 +124,16 @@ export function lineFromDetail(
           qty: Number(x["qty"]) || 1,
           cost: str(x["cost_night"]),
           sell: str(x["sell_night"]),
+          costWeekend: str(x["cost_weekend"]),
+          sellWeekend: str(x["sell_weekend"]),
         }))
       : [{ key: nextKey(), room: str(det["rooms"]), qty: 1, cost: "", sell: "" }],
     supplierId: d.service?.supplier.id ?? "",
     currency: d.currency,
     pax: null,
+    weekendDays: Array.isArray(det["weekend_days"])
+      ? (det["weekend_days"] as number[])
+      : [...EXT_WEEKEND],
     addons: addonsFromDetail(d),
   };
 }
@@ -204,12 +211,8 @@ export function amendExternalPayload(l: ExternalHotelLine, addonsTouched: boolea
     check_in: l.checkIn,
     check_out: l.checkOut,
     meal_plan: l.meal,
-    room_lines: l.rooms.map((r) => ({
-      room: r.room.trim(),
-      qty: r.qty,
-      cost_night: num(r.cost),
-      sell_night: num(r.sell),
-    })),
+    room_lines: l.rooms.map((r) => extRoomLine(r)),
+    weekend_days: l.weekendDays ?? [...EXT_WEEKEND],
     ...(addonsTouched ? { addons: addonsPayload(l.addons) ?? { extras: [] } } : {}),
   };
 }

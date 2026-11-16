@@ -45,6 +45,7 @@ import {
 } from "./model";
 import { SupplierAvatar, TAG_TONE } from "./SuppliersPage";
 import { InsuranceBlock } from "./SupplierMoney";
+import { StatementView } from "@/features/statements/StatementView";
 
 const copy = (v: string) => {
   void navigator.clipboard
@@ -424,7 +425,70 @@ function Bookings({ p }: { p: Profile }) {
   );
 }
 
-function MoneyTab({ p }: { p: Profile }) {
+/** «كشف الحساب» right on the profile: as a supplier and, when he is a customer too, as a customer. */
+function StatementTab({ p }: { p: Profile }) {
+  const sides: ["supplier" | "customer", string][] = [];
+  if (p.can.money) sides.push(["supplier", "كمورد"]);
+  if (p.party.is_customer) sides.push(["customer", "كعميل"]);
+  const [side, setSide] = useState<"supplier" | "customer">(sides[0]?.[0] ?? "supplier");
+  const currencies = Array.from(
+    new Set(
+      [
+        ...(p.balances?.[side] ?? []).map((b) => b.currency),
+        ...(side === "supplier" ? p.stats.money.map((m) => m.currency) : []),
+        ...(side === "supplier" ? (p.insurance ?? []).map((i) => i.currency) : []),
+        p.party.default_currency ?? "EGP",
+      ].filter(Boolean),
+    ),
+  );
+  const [currency, setCurrency] = useState(currencies[0] ?? "EGP");
+  const cur = currencies.includes(currency) ? currency : (currencies[0] ?? "EGP");
+  if (sides.length === 0)
+    return <p className="text-sm text-muted-foreground">كشف الحساب للحسابات بس.</p>;
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2 print:hidden">
+        {sides.length > 1 &&
+          sides.map(([k, v]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setSide(k)}
+              className={cn(
+                "rounded-full border px-3 py-1 text-sm",
+                side === k ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+              )}
+            >
+              {v}
+            </button>
+          ))}
+        {currencies.length > 1 &&
+          currencies.map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setCurrency(c)}
+              className={cn(
+                "rounded-full border px-3 py-1 text-sm tabular-nums",
+                cur === c ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+              )}
+            >
+              {c}
+            </button>
+          ))}
+      </div>
+      <StatementView
+        key={`${side}-${cur}`}
+        party={p.party.id}
+        side={side}
+        currency={cur}
+        embedded
+      />
+    </div>
+  );
+}
+
+function MoneyTab({ p, onStatement }: { p: Profile; onStatement: () => void }) {
   return (
     <div className="space-y-4">
       {p.can.money && <InsuranceBlock p={p} />}
@@ -433,10 +497,8 @@ function MoneyTab({ p }: { p: Profile }) {
           title="الرصيد"
           icon={<Wallet className="size-4" />}
           actions={
-            <Button asChild size="sm" variant="outline">
-              <Link to="/balances" search={{ side: "supplier", party: p.party.id } as never}>
-                كشف الحساب كامل
-              </Link>
+            <Button size="sm" variant="outline" onClick={onStatement}>
+              كشف الحساب
             </Button>
           }
         >
@@ -701,11 +763,14 @@ export function SupplierProfilePage({ id }: { id: string }) {
 
   return (
     <div className="space-y-4">
-      <Link to="/suppliers" className="inline-flex items-center gap-1 text-sm text-primary">
+      <Link
+        to="/suppliers"
+        className="inline-flex items-center gap-1 text-sm text-primary print:hidden"
+      >
         <ArrowRight className="size-4 ltr:rotate-180" /> كل الموردين
       </Link>
 
-      <header className="vx-card flex flex-wrap items-center gap-4 rounded-2xl border bg-card p-5 shadow-sm">
+      <header className="vx-card flex flex-wrap items-center gap-4 rounded-2xl border bg-card p-5 shadow-sm print:hidden">
         <SupplierAvatar
           name={p.party.name}
           cover={p.hotels.find((h) => h.cover_path)?.cover_path}
@@ -758,7 +823,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
         </div>
       </header>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7 print:hidden">
         <Tile label="حجوزات" value={p.stats.total} hint={`${p.stats.cancelled} ملغية`} />
         <Tile label="شغالة دلوقتي" value={p.stats.live} hint={`${p.stats.in_house} في الإقامة`} />
         <Tile label="جاية" value={p.stats.upcoming} />
@@ -790,10 +855,13 @@ export function SupplierProfilePage({ id }: { id: string }) {
       </div>
 
       <Tabs value={tab} onValueChange={setTab} dir={getLang() === "ar" ? "rtl" : "ltr"}>
-        <TabsList className="flex-wrap">
+        <TabsList className="flex-wrap print:hidden">
           <TabsTrigger value="overview">نظرة عامة</TabsTrigger>
           <TabsTrigger value="bookings">الحجوزات ({p.stats.total})</TabsTrigger>
           {(p.can.money || p.can.balances) && <TabsTrigger value="money">الفلوس</TabsTrigger>}
+          {p.can.balances && (p.can.money || p.party.is_customer) && (
+            <TabsTrigger value="statement">كشف الحساب</TabsTrigger>
+          )}
           <TabsTrigger value="data">البيانات والتواصل</TabsTrigger>
         </TabsList>
         <TabsContent value="overview" className="mt-4">
@@ -803,7 +871,10 @@ export function SupplierProfilePage({ id }: { id: string }) {
           <Bookings p={p} />
         </TabsContent>
         <TabsContent value="money" className="mt-4">
-          <MoneyTab p={p} />
+          <MoneyTab p={p} onStatement={() => setTab("statement")} />
+        </TabsContent>
+        <TabsContent value="statement" className="mt-4">
+          <StatementTab p={p} />
         </TabsContent>
         <TabsContent value="data" className="mt-4">
           <DataTab p={p} />

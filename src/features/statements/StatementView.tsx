@@ -54,11 +54,14 @@ export function StatementView({
   side,
   currency,
   onClose,
+  embedded,
 }: {
   party: string;
   side: PartyKind;
   currency: string;
   onClose?: () => void;
+  /** inside another page (the supplier profile): no top margin, no scrolling to it */
+  embedded?: boolean;
 }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -69,8 +72,8 @@ export function StatementView({
   const ledger = useQuery(statementQuery({ party, side, currency, from, to }));
   const today = todayCairo();
   useEffect(() => {
-    ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [party, currency]);
+    if (!embedded) ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [party, currency, embedded]);
 
   const d = detail.data;
   const t = useMemo(() => (d ? totals(d) : null), [d]);
@@ -102,7 +105,10 @@ export function StatementView({
   return (
     <section
       ref={ref}
-      className="vx-card mt-6 scroll-mt-20 overflow-hidden print:mt-0 print:border-0 print:shadow-none"
+      className={cn(
+        "vx-card scroll-mt-20 overflow-hidden print:mt-0 print:border-0 print:shadow-none",
+        !embedded && "mt-6",
+      )}
     >
       <header className="flex flex-wrap items-start justify-between gap-4 border-b bg-gradient-to-l from-lime/25 to-transparent px-5 py-4">
         <div className="min-w-0">

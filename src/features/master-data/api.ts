@@ -271,7 +271,7 @@ export const accommodationsQuery = queryOptions({
     const r = await supabase
       .from("accommodations")
       .select(
-        "*, destination:destinations(name,governorate_id), supplier:parties(code,name), room_types:accommodation_room_types(id,is_active,room_type_id,room_type:room_types(code,name_ar,sort_order))",
+        "*, destination:destinations(name,governorate_id), supplier:parties!accommodations_supplier_party_id_fkey(code,name), room_types:accommodation_room_types(id,is_active,room_type_id,room_type:room_types(code,name_ar,sort_order))",
       )
       .order("name")
       .limit(2000);

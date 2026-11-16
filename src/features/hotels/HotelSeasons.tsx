@@ -45,6 +45,7 @@ import {
 } from "@/features/operations/hotel-components";
 import { Badge, NumberField } from "@/features/operations/components";
 import { ChildBandsEditor } from "@/features/operations/ChildBandsEditor";
+import { childPolicyQuery } from "./HotelChildPolicy";
 import {
   bandsJson,
   bandsToRows,
@@ -275,6 +276,8 @@ function StayRateDialog({
   });
   const currencies = useQuery(currenciesQuery);
   const rooms = useHotelRooms(hotel, row?.rooms);
+  const policy = useQuery(childPolicyQuery(hotel.id));
+  const hasPolicy = Boolean(policy.data?.policy);
   const editing = Boolean(row) && !copy;
   const [supplier, setSupplier] = useState(
     row
@@ -517,11 +520,17 @@ function StayRateDialog({
               onChildChange={(v) => setPeriod(p.key, { child: v })}
               currency={currency}
             />
-            <ChildBandsEditor
-              rows={p.bands}
-              onChange={(v) => setPeriod(p.key, { bands: v })}
-              currency={currency}
-            />
+            {hasPolicy ? (
+              <p className="rounded-md bg-sky-500/10 px-3 py-2 text-xs text-sky-800 dark:text-sky-200">
+                أسعار الأطفال بتتحسب من «سياسة الأطفال» بتاعة الفندق (تحت) — مش من الموسم.
+              </p>
+            ) : (
+              <ChildBandsEditor
+                rows={p.bands}
+                onChange={(v) => setPeriod(p.key, { bands: v })}
+                currency={currency}
+              />
+            )}
           </section>
         ))
       )}

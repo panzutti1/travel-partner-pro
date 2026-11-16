@@ -16,6 +16,12 @@ import {
   type ProgramPick,
 } from "./program";
 import {
+  extChildren,
+  formPolicy,
+  policyProblem,
+  type PolicyForm,
+} from "@/features/hotels/child-policy";
+import {
   emptyTripPick,
   formTrip,
   tripCost,
@@ -119,6 +125,8 @@ export type ExtRoom = {
   /** a weekend night ("" / missing = same as a weekday night) */
   costWeekend?: string;
   sellWeekend?: string;
+  /** children's ages, one list per room of this type (room 1, room 2…) */
+  children?: number[][];
 };
 
 /** Weekend nights by default: Thursday and Friday nights (ISO 1=Mon … 7=Sun). */
@@ -149,6 +157,8 @@ export type ExternalHotelLine = {
   addons?: Addons;
   /** which week days are weekend nights (ISO 1..7; missing = EXT_WEEKEND) */
   weekendDays?: number[];
+  /** the company's child policy, typed by the agent (needed when a room has children) */
+  childPolicy?: PolicyForm;
 };
 
 export type ServiceLine = {
@@ -309,6 +319,7 @@ export function extWeekendNights(checkIn: string, checkOut: string, days: readon
 export function extTotals(
   l: Pick<ExternalHotelLine, "rooms" | "checkIn" | "checkOut"> & {
     weekendDays?: number[] | undefined;
+    childPolicy?: PolicyForm | undefined;
   },
 ) {
   const n = extNights(l.checkIn, l.checkOut);
@@ -328,6 +339,22 @@ export function extTotals(
     sell += ls;
     return { key: r.key, cost: lc, sell: ls };
   });
+  // children by the typed policy (same sums as ops_private.ext_hotel_children)
+  const kids = extChildren(
+    l.childPolicy ? formPolicy(l.childPolicy) : null,
+    l.rooms.map((r) => ({
+      room: r.room.trim(),
+      cost: num(r.cost),
+      sell: num(r.sell),
+      costWeekend: num(r.costWeekend ?? ""),
+      sellWeekend: num(r.sellWeekend ?? ""),
+      children: (r.children ?? []).slice(0, r.qty),
+    })),
+    n,
+    wk,
+  );
+  cost += kids.cost;
+  sell += kids.sell;
   return {
     nights: n,
     weekendNights: wk,
@@ -335,8 +362,23 @@ export function extTotals(
     sell: Math.round(sell * 100) / 100,
     profit: Math.round((sell - cost) * 100) / 100,
     lines,
-    complete: complete && n > 0,
+    kids,
+    complete: complete && n > 0 && !kids.problem,
   };
+}
+
+/** Children's ages per room unit as the server takes them (trailing empty rooms dropped). */
+export function extChildrenPayload(r: Pick<ExtRoom, "children" | "qty">) {
+  const units = (r.children ?? []).slice(0, r.qty).map((u) => u.filter((a) => Number.isFinite(a)));
+  while (units.length > 0 && units[units.length - 1]!.length === 0) units.pop();
+  return units;
+}
+
+/** The typed child policy for the server (null = none). */
+export function extPolicyPayload(f: PolicyForm | undefined) {
+  if (!f) return null;
+  const p = formPolicy(f);
+  return p ? { max_age: p.max_age, order: p.order, rules: p.rules } : null;
 }
 
 /** One outside room as the server takes it (weekend prices only when typed). */
@@ -350,6 +392,7 @@ export function extRoomLine(r: ExtRoom) {
     sell_night: num(r.sell),
     ...(cw !== null ? { cost_weekend: cw } : {}),
     ...(sw !== null ? { sell_weekend: sw } : {}),
+    ...(extChildrenPayload(r).length ? { children: extChildrenPayload(r) } : {}),
   };
 }
 
@@ -655,6 +698,15 @@ export function firstProblem(
         if ((vw ?? v) < (num(r.costWeekend ?? "") ?? num(r.cost) ?? 0))
           return `سعر بيع ليلة الويك إند في «${w}» أقل من التكلفة`;
       }
+      const anyKids = l.rooms.some((r) => extChildrenPayload(r).some((u) => u.length > 0));
+      if (anyKids) {
+        if (!l.childPolicy || l.childPolicy.rules.length === 0)
+          return `اكتب سياسة الأطفال اللي الشركة قالتها (${t})`;
+        const pp = policyProblem(l.childPolicy);
+        if (pp) return `سياسة الأطفال: ${pp}`;
+        const kp = extTotals(l).kids.problem;
+        if (kp) return kp;
+      }
       const ap = addonsProblem(l.addons);
       if (ap) return ap;
       const et = extTotals(l);
@@ -807,6 +859,9 @@ export function buildPayload(args: {
         rooms_text: extRoomsText(l.rooms),
         room_lines: l.rooms.map((r) => extRoomLine(r)),
         weekend_days: l.weekendDays ?? EXT_WEEKEND,
+        ...(extPolicyPayload(l.childPolicy)
+          ? { child_policy: extPolicyPayload(l.childPolicy) }
+          : {}),
         currency: l.currency,
         // the server works these out again from room_lines and addons
         cost: t.cost,

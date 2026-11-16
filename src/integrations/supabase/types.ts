@@ -8881,6 +8881,8 @@ export type Database = {
       }
     }
     Functions: {
+      hotel_child_policy: { Args: { _hotel: string }; Returns: Json }
+      hotel_child_policy_save: { Args: { _hotel: string; _policy: Json }; Returns: Json }
       voucher_cancel: {
         Args: { _reason: string; _voucher: string }
         Returns: Json

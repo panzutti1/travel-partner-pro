@@ -17,6 +17,7 @@ import { HotelDocumentsPanel, MissingDocumentsBanner } from "@/features/hotels/H
 import { PayoutAccountsPanel } from "@/features/hotels/PayoutAccounts";
 import { ensureHotelSupplier } from "@/features/operations/api";
 import { HotelCalendar } from "@/features/hotels/HotelCalendar";
+import { HotelChildPolicy } from "@/features/hotels/HotelChildPolicy";
 import { HotelProfileEditor } from "@/features/hotels/HotelProfileEditor";
 import { HotelDetailsDialog } from "@/features/hotels/HotelDetails";
 import { TermsEditor } from "@/features/payments/TermsEditor";
@@ -161,6 +162,15 @@ function HotelPage() {
               )}
             </SectionCard>
           )}
+          <SectionCard title="سياسة الأطفال">
+            <HotelChildPolicy
+              hotelId={h.id}
+              canEdit={
+                allows("hotels.manage") || allows("rates.manage") || allows("sell_prices.manage")
+              }
+              showCost={canSeeCost}
+            />
+          </SectionCard>
           <SectionCard title="المطلوب من العميل (زيادة لهذا الفندق)">
             <RequirementsEditor
               scope={{ kind: "hotel", accommodation_id: h.id }}

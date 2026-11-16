@@ -106,6 +106,11 @@ export type ChildQuoteLine = {
   complete: boolean;
   sell: number | null;
   min: number | null;
+  /** hotel child policy: ok | not_child | no_rule (+ why), the rule's words and the price a night */
+  status?: "ok" | "not_child" | "no_rule";
+  why?: string | null;
+  rule?: string | null;
+  nightly?: number | null;
 };
 export type ChildQuote = {
   lines: ChildQuoteLine[];

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Baby,
   Building2,
   Check,
   Copy,
@@ -32,6 +33,7 @@ import {
   hbKeys,
   offersOf,
   quoteChildren,
+  type ChildQuote,
   quoteHotel,
   roomTypesOf,
   type CatalogHotel,
@@ -65,6 +67,9 @@ import {
 } from "./model";
 import { LineCard, PaxChips, Toggle } from "./shared";
 import { AddonsBox } from "./AddonsBox";
+import { ChildPolicyEditor } from "@/features/hotels/ChildPolicyEditor";
+import { childPolicyQuery } from "@/features/hotels/HotelChildPolicy";
+import { emptyPolicyForm, policyForm, type PolicyForm } from "@/features/hotels/child-policy";
 
 const mealLabel = (m: string) =>
   MEAL_PLANS[(m in MEAL_PLANS ? m : "") as keyof typeof MEAL_PLANS] || m || "بدون وجبات";
@@ -947,16 +952,12 @@ function ContractedHotel({
             </div>
           )}
           {kidRooms.length > 0 && kidQuote.data && (
-            <p
-              className={cn(
-                "mt-2 text-xs",
-                kidQuote.data.complete ? "text-muted-foreground" : "text-bad",
-              )}
-            >
-              {kidQuote.data.complete
-                ? `الأطفال: ${kidQuote.data.total === 0 ? "مجانًا" : formatMoney(kidQuote.data.total, line.currency)} — داخلين في الإجمالي`
-                : "فيه طفل سنه مالوش سعر في الفندق ده"}
-            </p>
+            <ChildBreakdown
+              q={kidQuote.data}
+              currency={line.currency}
+              nights={n}
+              roomName={(id) => line.rooms.find((r) => r.id === id)?.name ?? ""}
+            />
           )}
         </div>
       )}
@@ -1314,6 +1315,7 @@ function ExternalHotel({
                 >
                   <X className="size-4" />
                 </Button>
+                <ExtKids room={r} onChange={(children) => setRoom(r.key, { children })} />
               </div>
             );
           })}
@@ -1336,6 +1338,8 @@ function ExternalHotel({
           </Button>
         </div>
       </Field>
+
+      <ExtChildPolicy line={line} onChange={(childPolicy) => set({ childPolicy })} kids={t.kids} />
 
       <AddonsBox
         value={line.addons}
@@ -1366,5 +1370,215 @@ function ExternalHotel({
         <PaxChips pax={pax} value={line.pax} onChange={(v) => set({ pax: v })} />
       </Field>
     </>
+  );
+}
+
+/** Each child of the rooms: the hotel's rule, price a night and for the stay (or why it can't be priced). */
+function ChildBreakdown({
+  q,
+  currency,
+  nights,
+  roomName,
+}: {
+  q: ChildQuote;
+  currency: string;
+  nights: number;
+  roomName: (id: string) => string;
+}) {
+  const perNight = q.lines.reduce((s, l) => s + (l.nightly ?? 0), 0);
+  return (
+    <div className="mt-2 space-y-1 rounded-lg border bg-muted/30 p-2.5 text-xs">
+      <p className="font-semibold">الأطفال</p>
+      <ul className="space-y-0.5">
+        {q.lines.map((l, i) => (
+          <li key={i} className="flex flex-wrap items-baseline gap-x-2">
+            <span className="text-muted-foreground">
+              {roomName(l.room_type_id)} {l.room_no} — طفل {l.child_no} ({l.age} سنين):
+            </span>
+            {l.status && l.status !== "ok" ? (
+              <span className="font-medium text-bad">{l.why}</span>
+            ) : !l.complete ? (
+              <span className="font-medium text-bad">مالوش سعر في الفندق ده</span>
+            ) : (
+              <>
+                <b className="tabular-nums">
+                  {l.nightly === 0 || l.sell === 0
+                    ? "مجانًا"
+                    : l.nightly != null
+                      ? `${formatMoney(l.nightly, currency)} / ليلة`
+                      : formatMoney(l.sell ?? 0, currency)}
+                </b>
+                {l.rule && <span className="text-muted-foreground">({l.rule})</span>}
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      {q.complete && (
+        <p className="border-t pt-1 font-medium tabular-nums">
+          {q.total === 0
+            ? "الأطفال مجانًا"
+            : `الأطفال: ${perNight > 0 ? `${formatMoney(perNight, currency)} / ليلة — ` : ""}${formatMoney(q.total, currency)} لـ ${nights} ليالي`}{" "}
+          — داخلين في الإجمالي
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Children in the rooms of one outside room line: a room number + age per child. */
+function ExtKids({ room, onChange }: { room: ExtRoom; onChange: (c: number[][]) => void }) {
+  const units = room.children ?? [];
+  const flat = units.flatMap((u, ui) => u.map((age, ai) => ({ ui, ai, age })));
+  const rebuild = (items: { ui: number; age: number }[]) => {
+    const out: number[][] = [];
+    for (const it of items) {
+      while (out.length <= it.ui) out.push([]);
+      out[it.ui]!.push(it.age);
+    }
+    onChange(out);
+  };
+  const items = flat.map((x) => ({ ui: x.ui, age: x.age }));
+  return (
+    <div className="col-span-full flex flex-wrap items-center gap-1.5 border-t pt-2 text-xs">
+      <span className="text-muted-foreground">أطفال:</span>
+      {flat.map((x, i) => (
+        <span
+          key={`${x.ui}-${x.ai}`}
+          className="inline-flex items-center gap-1 rounded-full border bg-background py-0.5 ps-2 pe-1"
+        >
+          {room.qty > 1 && (
+            <select
+              aria-label={`غرفة الطفل ${i + 1}`}
+              className="bg-transparent text-xs"
+              value={x.ui}
+              onChange={(e) =>
+                rebuild(
+                  items.map((it, j) => (j === i ? { ...it, ui: Number(e.target.value) } : it)),
+                )
+              }
+            >
+              {Array.from({ length: Math.min(room.qty, 50) }, (_, k) => (
+                <option key={k} value={k}>
+                  غرفة {k + 1}
+                </option>
+              ))}
+            </select>
+          )}
+          <input
+            aria-label={`سن الطفل ${i + 1}`}
+            type="number"
+            dir="ltr"
+            min={0}
+            max={17}
+            step="0.5"
+            className="w-12 bg-transparent text-center tabular-nums outline-none"
+            value={Number.isFinite(x.age) ? x.age : ""}
+            onChange={(e) =>
+              rebuild(items.map((it, j) => (j === i ? { ...it, age: Number(e.target.value) } : it)))
+            }
+          />
+          <span className="text-muted-foreground">سنة</span>
+          <button
+            type="button"
+            aria-label={`شيل الطفل ${i + 1}`}
+            className="grid size-4 place-items-center rounded-full text-muted-foreground hover:text-bad"
+            onClick={() => rebuild(items.filter((_, j) => j !== i))}
+          >
+            <X className="size-3" />
+          </button>
+        </span>
+      ))}
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        className="h-6 px-2 text-xs"
+        onClick={() => {
+          // next child goes to the first room with the fewest children
+          const counts = Array.from({ length: room.qty }, (_, k) => units[k]?.length ?? 0);
+          const ui = counts.indexOf(Math.min(...counts));
+          rebuild([...items, { ui: Math.max(0, ui), age: 5 }]);
+        }}
+      >
+        <Plus className="size-3" /> طفل
+      </Button>
+    </div>
+  );
+}
+
+/** The company's child policy for an outside hotel + what it gives for the children typed. */
+function ExtChildPolicy({
+  line,
+  onChange,
+  kids,
+}: {
+  line: ExternalHotelLine;
+  onChange: (f: PolicyForm) => void;
+  kids: ReturnType<typeof extTotals>["kids"];
+}) {
+  const anyKids = line.rooms.some((r) => (r.children ?? []).some((u) => u.length > 0));
+  const [open, setOpen] = useState(Boolean(line.childPolicy?.rules.length) || anyKids);
+  const own = useQuery({
+    ...childPolicyQuery(line.hotelId),
+    enabled: line.channel === "direct" && Boolean(line.hotelId),
+  });
+  if (!open && !anyKids)
+    return (
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        className="w-fit"
+        onClick={() => setOpen(true)}
+      >
+        <Baby className="size-4" /> سياسة الأطفال
+      </Button>
+    );
+  const f = line.childPolicy ?? emptyPolicyForm();
+  return (
+    <div className="space-y-3 rounded-xl border p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-1.5 text-sm font-semibold">
+          <Baby className="size-4 text-primary" /> سياسة الأطفال
+          <span className="text-xs font-normal text-muted-foreground">
+            (زي ما الشركة / الفندق قال)
+          </span>
+        </p>
+        {own.data?.policy && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => onChange(policyForm(own.data!.policy, own.data!.order))}
+          >
+            هات سياسة الفندق المتسجلة
+          </Button>
+        )}
+      </div>
+      <ChildPolicyEditor
+        f={f}
+        onChange={onChange}
+        showOrder
+        showCost
+        compact
+        currency={line.currency}
+      />
+      {kids.count > 0 && (
+        <ul className="space-y-0.5 rounded-lg bg-muted/40 p-2 text-xs">
+          {kids.lines.map((k, i) => (
+            <li key={i}>
+              {k.room} {k.room_no} — {k.age} سنين:{" "}
+              <b>{k.sell === 0 ? "مجانًا" : formatMoney(k.sell, line.currency)}</b>{" "}
+              <span className="text-muted-foreground">({k.label})</span>
+            </li>
+          ))}
+          <li className="border-t pt-1 font-medium">
+            الأطفال: {formatMoney(kids.sell, line.currency)} بيع — داخلين في الإجمالي
+          </li>
+        </ul>
+      )}
+      {kids.problem && <p className="text-xs font-medium text-bad">{kids.problem}</p>}
+    </div>
   );
 }

@@ -1,11 +1,13 @@
 // Editing a booked hotel with the «إنشاء حجز» card (owner, 2026-11-15): the booking turned back
 // into a card line + travellers, and the card turned back into what the server needs.
 import type { BookingDetail } from "@/features/hotel-bookings/api";
+import { policyForm, readPolicy } from "@/features/hotels/child-policy";
 import {
   addonsPayload,
   childAges,
   emptyAddons,
   EXT_WEEKEND,
+  extPolicyPayload,
   extRoomLine,
   newPax,
   nextKey,
@@ -126,6 +128,13 @@ export function lineFromDetail(
           sell: str(x["sell_night"]),
           costWeekend: str(x["cost_weekend"]),
           sellWeekend: str(x["sell_weekend"]),
+          ...(Array.isArray(x["children"])
+            ? {
+                children: (x["children"] as unknown[]).map((u) =>
+                  Array.isArray(u) ? u.map((a) => Number(a)) : [],
+                ),
+              }
+            : {}),
         }))
       : [{ key: nextKey(), room: str(det["rooms"]), qty: 1, cost: "", sell: "" }],
     supplierId: d.service?.supplier.id ?? "",
@@ -135,6 +144,9 @@ export function lineFromDetail(
       ? (det["weekend_days"] as number[])
       : [...EXT_WEEKEND],
     addons: addonsFromDetail(d),
+    ...(readPolicy(det["child_policy"])
+      ? { childPolicy: policyForm(readPolicy(det["child_policy"])) }
+      : {}),
   };
 }
 
@@ -213,6 +225,7 @@ export function amendExternalPayload(l: ExternalHotelLine, addonsTouched: boolea
     meal_plan: l.meal,
     room_lines: l.rooms.map((r) => extRoomLine(r)),
     weekend_days: l.weekendDays ?? [...EXT_WEEKEND],
+    ...(extPolicyPayload(l.childPolicy) ? { child_policy: extPolicyPayload(l.childPolicy) } : {}),
     ...(addonsTouched ? { addons: addonsPayload(l.addons) ?? { extras: [] } } : {}),
   };
 }

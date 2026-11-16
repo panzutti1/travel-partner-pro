@@ -6,6 +6,7 @@ import {
   Baby,
   Building2,
   Check,
+  ChevronDown,
   Copy,
   Handshake,
   Images,
@@ -58,14 +59,16 @@ import {
   extTotals,
   keepAssign,
   nextKey,
+  phoneOk,
   roomSlots,
   type ExtRoom,
   type ExternalHotelLine,
   type HotelLine,
   type Pax,
+  type RoomInfo,
   type RoomPick,
 } from "./model";
-import { LineCard, PaxChips, Toggle } from "./shared";
+import { LineCard, PaxChips, SupplierConfirmBox, Toggle } from "./shared";
 import { AddonsBox } from "./AddonsBox";
 import { ChildPolicyEditor } from "@/features/hotels/ChildPolicyEditor";
 import { childPolicyQuery } from "@/features/hotels/HotelChildPolicy";
@@ -127,6 +130,14 @@ export function HotelLineCard({ line, pax, customerId, onChange, onRemove, amend
         />
       ) : (
         <ExternalHotel line={line} pax={pax} onChange={onChange} />
+      )}
+      {/* while booking only (editing a booked hotel has no remove button and its own confirmation) */}
+      {onRemove && (
+        <SupplierConfirmBox
+          who={line.type === "hotel" ? "الفندق" : "المورد"}
+          value={line}
+          onChange={(c) => onChange({ ...line, ...c })}
+        />
       )}
     </LineCard>
   );
@@ -928,6 +939,14 @@ function ContractedHotel({
               </label>
             ))}
           </div>
+          {!line.roomNotes && (
+            <RoomingFields
+              line={line}
+              pax={pax}
+              slots={slots}
+              onChange={(roomInfo) => set({ roomInfo })}
+            />
+          )}
           {line.roomNotes && (
             <div className="mt-3 border-t pt-3">
               <p className="mb-2 text-sm font-medium">ملاحظات للفندق على كل غرفة</p>
@@ -998,6 +1017,101 @@ function ContractedHotel({
         />
       )}
     </>
+  );
+}
+
+// ------------------------------------------------------------------ rooming while booking
+/**
+ * «التسكين» typed while booking (optional): per room the name the room is under, a phone and a note
+ * for the hotel. Empty = taken from the people placed in the room (the receiver in room 1).
+ */
+function RoomingFields({
+  line,
+  pax,
+  slots,
+  onChange,
+}: {
+  line: HotelLine;
+  pax: readonly Pax[];
+  slots: ReturnType<typeof roomSlots>;
+  onChange: (v: Record<string, RoomInfo>) => void;
+}) {
+  const info = line.roomInfo ?? {};
+  const [open, setOpen] = useState(() => Object.keys(info).length > 0);
+  const auto = (slot: string) => {
+    const inRoom = pax.filter((p) => line.assign[p.key] === slot);
+    const names = inRoom
+      .filter((p) => p.type === "adult" && p.name.trim())
+      .map((p) => p.name.trim());
+    const phone = inRoom.find((p) => p.type === "adult" && p.phone.trim())?.phone.trim() ?? "";
+    const kids = inRoom.filter((p) => p.type === "child").length;
+    return { name: names.join(" + "), phone, kids, people: inRoom.length };
+  };
+  const put = (slot: string, patch: Partial<RoomInfo>) => {
+    const cur = info[slot] ?? { name: "", phone: "", notes: "" };
+    onChange({ ...info, [slot]: { ...cur, ...patch } });
+  };
+  return (
+    <div className="mt-3 border-t pt-3">
+      <button
+        type="button"
+        className="flex items-center gap-1 text-sm font-medium text-primary"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
+        اسم وتليفون وملاحظة لكل غرفة (اختياري)
+      </button>
+      {open && (
+        <ol className="mt-2 space-y-2" aria-label="التسكين لكل غرفة">
+          {slots.map((s, k) => {
+            const a = auto(s.slot);
+            const x = info[s.slot];
+            return (
+              <li
+                key={s.slot}
+                className="grid gap-2 rounded-lg border p-2 sm:grid-cols-[7rem_minmax(0,1fr)_10rem_minmax(0,1fr)] sm:items-center"
+              >
+                <span className="text-sm">
+                  غرفة {k + 1}
+                  <span className="block text-xs text-muted-foreground">
+                    {s.name}
+                    {a.people ? ` · ${a.people} فرد` : ""}
+                    {a.kids ? ` (${a.kids} طفل)` : ""}
+                  </span>
+                </span>
+                <Input
+                  className="h-9"
+                  aria-label={`اسم الغرفة ${k + 1}`}
+                  placeholder={a.name || "الاسم اللي الغرفة باسمه"}
+                  maxLength={120}
+                  value={x?.name ?? ""}
+                  onChange={(e) => put(s.slot, { name: e.target.value })}
+                />
+                <Input
+                  className={cn("h-9 tabular-nums", x?.phone && !phoneOk(x.phone) && "border-bad")}
+                  aria-label={`تليفون الغرفة ${k + 1}`}
+                  placeholder={a.phone || "التليفون"}
+                  dir="ltr"
+                  inputMode="tel"
+                  maxLength={40}
+                  value={x?.phone ?? ""}
+                  onChange={(e) => put(s.slot, { phone: e.target.value })}
+                />
+                <Input
+                  className="h-9"
+                  aria-label={`ملاحظة الغرفة ${k + 1}`}
+                  placeholder="ملاحظة للفندق (سرير إضافي، دور عالي…)"
+                  maxLength={300}
+                  value={x?.notes ?? ""}
+                  onChange={(e) => put(s.slot, { notes: e.target.value })}
+                />
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </div>
   );
 }
 

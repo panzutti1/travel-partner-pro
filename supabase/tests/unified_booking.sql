@@ -68,7 +68,7 @@ SELECT pg_temp.ok('05 sales sees the offer price but not its cost',
 DO $$ DECLARE t date := ops_private.hb_today(); p jsonb; res jsonb; e text; key uuid := gen_random_uuid(); hb uuid; fl uuid; ex uuid;
 BEGIN
   p := jsonb_build_object(
-    'idem_key', key, 'currency', 'EGP', 'notes', '',
+    'idem_key', key, 'currency', 'EGP', 'notes', '', 'payment', jsonb_build_object('due_date', t + 2),
     'new_customer', jsonb_build_object('name', 'UB سارة حسن', 'phone', '0100 111 2233', 'kind', 'individual'),
     'passengers', jsonb_build_array(
        jsonb_build_object('name', 'UB سارة حسن', 'phone', '01001112233', 'type', 'adult'),
@@ -140,7 +140,7 @@ BEGIN
   PERFORM pg_temp.ok('16 phone lookup finds the customer',
     (SELECT bool_or(c->>'name' = 'UB سارة حسن') FROM jsonb_array_elements(public.customer_by_phone('01001112233')) c));
 
-  res := public.unified_booking_create(jsonb_build_object('idem_key', gen_random_uuid(), 'currency', 'EGP',
+  res := public.unified_booking_create(jsonb_build_object('idem_key', gen_random_uuid(), 'currency', 'EGP', 'payment', jsonb_build_object('due_date', t + 2),
     'customer_id', (current_setting('t.res')::jsonb)->>'customer_id',
     'passengers', jsonb_build_array(jsonb_build_object('name', 'UB سارة حسن', 'phone', '01001112233', 'type', 'adult')),
     'lines', jsonb_build_array(jsonb_build_object('type', 'service', 'kind', 'transport', 'supplier_id', current_setting('t.air'),
@@ -151,7 +151,7 @@ BEGIN
        FROM pg_temp.q(format('SELECT persons, guest_names FROM public.reservation_extras WHERE reservation_id = %L', res->'bookings'->0->>'id')) x));
 
   -- a company customer, a traveller with another name and no phone, seats without names
-  res := public.unified_booking_create(jsonb_build_object('idem_key', gen_random_uuid(), 'currency', 'EGP',
+  res := public.unified_booking_create(jsonb_build_object('idem_key', gen_random_uuid(), 'currency', 'EGP', 'payment', jsonb_build_object('due_date', t + 2),
     'customer_id', current_setting('t.co'),
     'passengers', jsonb_build_array(jsonb_build_object('name', 'UB مسافر الشركة', 'phone', '', 'type', 'adult')),
     'lines', jsonb_build_array(jsonb_build_object('type', 'service', 'kind', 'transport', 'supplier_id', current_setting('t.air'),

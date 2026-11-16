@@ -303,7 +303,11 @@ export type BookingDetail = {
   /** why an awaiting booking cannot go to the hotel/supplier yet (credit customers: over the limit) */
   payment_block: string | null;
   /** «إضافات وخصومات» (selling side only): extras and the customer's discount */
-  addons?: { extras: { name: string; sell: number }[]; customer_discount: number } | null;
+  addons?: {
+    extras: { name: string; sell: number }[];
+    customer_discount: number;
+    customer_discount_reason?: string;
+  } | null;
   service: ServiceInfo | null;
   hotel: { id: string; name: string; phone: string; address: string; cover_path: string };
   check_in: string;

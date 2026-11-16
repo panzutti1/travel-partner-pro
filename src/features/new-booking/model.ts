@@ -1,4 +1,5 @@
-// «حجز جديد» — one page: customer, passengers (name + phone each), and any mix of services.
+// «حجز جديد» — one page: customer, the service receiver («مستلم الخدمة») with the people with him,
+// and any mix of services.
 // Pure helpers (state → payload, room assignment, checks). The server re-checks everything in
 // public.unified_booking_create and books each line through the existing pipeline.
 import type { Json } from "@/integrations/supabase/types";
@@ -34,7 +35,14 @@ import {
 } from "./trip";
 
 export type PaxType = "adult" | "child";
+/**
+ * One person on the booking. The first one is the service receiver («مستلم الخدمة»); the others are
+ * the people with him — their names are optional (a child needs an age).
+ */
 export type Pax = { key: number; name: string; phone: string; type: PaxType; age: string };
+
+/** Confirmed by the supplier while booking: the line is saved confirmed (the number is optional). */
+export type SupplierConfirm = { supplierConfirmed?: boolean; confirmationNo?: string };
 
 export type ServiceKindNB =
   "flight" | "visa" | "hajj" | "umrah" | "transport" | "daytrip" | "other";
@@ -99,7 +107,11 @@ export type HotelLine = {
   addons?: Addons;
   /** notes per room slot for the hotel (only when editing a booked hotel) */
   roomNotes?: Record<string, string>;
-};
+  /** the optional rooming typed while booking, per room slot: guest name / phone / note for the hotel */
+  roomInfo?: Record<string, RoomInfo>;
+} & SupplierConfirm;
+
+export type RoomInfo = { name: string; phone: string; notes: string };
 
 /** An extra the hotel gives that we don't list: what it costs us and what we sell it for. */
 export type HotelExtra = { key: number; name: string; cost: string; sell: string };
@@ -107,7 +119,14 @@ export type HotelExtra = { key: number; name: string; cost: string; sell: string
  * «إضافات وخصومات» on a hotel line: extras, a discount we give the customer (lowers what the
  * customer owes) and a discount the hotel gives us (lowers what we owe it; the customer doesn't see it).
  */
-export type Addons = { extras: HotelExtra[]; customerDiscount: string; supplierDiscount: string };
+export type Addons = {
+  extras: HotelExtra[];
+  customerDiscount: string;
+  supplierDiscount: string;
+  /** why each discount was given (optional) */
+  customerDiscountReason?: string;
+  supplierDiscountReason?: string;
+};
 export const emptyAddons = (): Addons => ({
   extras: [],
   customerDiscount: "",
@@ -159,7 +178,7 @@ export type ExternalHotelLine = {
   weekendDays?: number[];
   /** the company's child policy, typed by the agent (needed when a room has children) */
   childPolicy?: PolicyForm;
-};
+} & SupplierConfirm;
 
 export type ServiceLine = {
   key: number;
@@ -200,7 +219,7 @@ export type ServiceLine = {
   tripPick?: TripPick | undefined;
   /** another company's day trip, typed like ours (priced from it on the page) */
   extTrip?: TripForm | undefined;
-};
+} & SupplierConfirm;
 
 export type Line = HotelLine | ExternalHotelLine | ServiceLine;
 
@@ -226,6 +245,34 @@ export const newPax = (p: Partial<Pax> = {}): Pax => ({
   age: "",
   ...p,
 });
+
+/**
+ * «مستلم الخدمة» and the people with him: keep the receiver (first) and set how many adults and
+ * children are with him. Typed people stay; extra rows are dropped from the end, unnamed first.
+ */
+export function partySize(pax: readonly Pax[], adultsWith: number, children: number): Pax[] {
+  const [first, ...rest] = pax.length ? pax : [newPax()];
+  const fit = (list: Pax[], n: number, type: PaxType) => {
+    const out = [...list];
+    while (out.length > n) {
+      const i = out.map((p) => !p.name.trim()).lastIndexOf(true);
+      out.splice(i >= 0 ? i : out.length - 1, 1);
+    }
+    while (out.length < n) out.push(newPax({ type }));
+    return out;
+  };
+  const a = fit(
+    rest.filter((p) => p.type === "adult"),
+    Math.max(0, Math.min(99, adultsWith)),
+    "adult",
+  );
+  const c = fit(
+    rest.filter((p) => p.type === "child"),
+    Math.max(0, Math.min(30, children)),
+    "child",
+  );
+  return [{ ...first!, type: "adult" }, ...a, ...c];
+}
 
 export const slotId = (typeId: string, n: number) => `${typeId}#${n}`;
 
@@ -577,6 +624,12 @@ export function addonsPayload(a: Addons | undefined) {
       .map((e) => ({ name: e.name.trim(), cost: num(e.cost) ?? 0, sell: num(e.sell) ?? 0 })),
     customer_discount: t.customerDiscount,
     supplier_discount: t.supplierDiscount,
+    ...(t.customerDiscount > 0 && a?.customerDiscountReason?.trim()
+      ? { customer_discount_reason: a.customerDiscountReason.trim() }
+      : {}),
+    ...(t.supplierDiscount > 0 && a?.supplierDiscountReason?.trim()
+      ? { supplier_discount_reason: a.supplierDiscountReason.trim() }
+      : {}),
   };
 }
 
@@ -646,11 +699,15 @@ export function firstProblem(
     if (!phoneOk(customer.phone)) return "اكتب رقم تليفون العميل";
     if (customer.name.trim().length < 2) return "اكتب اسم العميل";
   }
-  // travellers are optional (owner, 2026-11-15): rows left without a name are simply not sent
+  // names are optional (owner, 2026-11-16): the receiver and the people with him are counted
+  // even without names; a child always needs an age (hotels price children by age)
+  let kid = 0;
   for (const [i, p] of pax.entries()) {
-    if (!p.name.trim()) continue;
-    const who = p.name.trim() || `المسافر ${i + 1}`;
-    if (p.name.trim().length < 2) return `اكتب اسم المسافر ${i + 1} كامل (أو سيبه فاضي)`;
+    if (p.type === "child") kid++;
+    const who =
+      p.name.trim() ||
+      (p.type === "child" ? `الطفل ${kid}` : i === 0 ? "مستلم الخدمة" : `الفرد ${i + 1}`);
+    if (p.name.trim() && p.name.trim().length < 2) return `اكتب اسم ${who} كامل (أو سيبه فاضي)`;
     if (p.phone.trim() && !phoneOk(p.phone)) return `تليفون ${who} مش مظبوط (أو سيبه فاضي)`;
     if (p.type === "child") {
       const a = Number(p.age);
@@ -669,9 +726,12 @@ export function firstProblem(
       const sold = num(l.sold);
       if (sold !== null && l.quoted.min !== null && sold < l.quoted.min)
         return "سعر الفندق أقل من الحد الأدنى للبيع";
-      const adults = pax.filter((p) => p.type === "adult" && p.name.trim());
-      if (adults.length > 0 && !adults.some((p) => l.assign[p.key]))
-        return "سكّن مسافر بالغ في غرفة";
+      const adults = pax.filter((p) => p.type === "adult");
+      if (adults.length > 0 && !adults.some((p) => l.assign[p.key])) return "سكّن فرد بالغ في غرفة";
+      for (const [i, s] of roomSlots(l.rooms).entries()) {
+        const ph = l.roomInfo?.[s.slot]?.phone.trim() ?? "";
+        if (ph && !phoneOk(ph)) return `تليفون الغرفة ${i + 1} مش مظبوط (أو سيبه فاضي)`;
+      }
       const ap = addonsProblem(l.addons);
       if (ap) return ap;
       const base = num(l.sold) ?? l.quoted.total ?? 0;
@@ -814,8 +874,8 @@ export function buildPayload(args: {
   /** payment plan per line (by key) and the payments made now */
   pay?: { lines: Record<number, { arrival: number; hotel: number }>; group: Json } | undefined;
 }): Json {
-  // only travellers with a name are sent (the list is optional)
-  const named = args.pax.filter((p) => p.name.trim());
+  // everybody is sent, named or not: the head count and children's ages count (owner 2026-11-16)
+  const named = args.pax;
   const index = new Map(named.map((p, i) => [p.key, i]));
   const idx = (keys: readonly number[] | null) =>
     (keys ?? named.map((p) => p.key)).map((k) => index.get(k)).filter((i) => i !== undefined);
@@ -840,6 +900,18 @@ export function buildPayload(args: {
                 .filter((p) => l.assign[p.key] === slotId(r.id, n + 1))
                 .map((p) => index.get(p.key)!),
             ),
+            ...(l.roomInfo
+              ? {
+                  info: Array.from({ length: r.qty }, (_, n) => {
+                    const x = l.roomInfo?.[slotId(r.id, n + 1)];
+                    return {
+                      name: x?.name.trim() ?? "",
+                      phone: x?.phone.trim() ?? "",
+                      notes: x?.notes.trim() ?? "",
+                    };
+                  }),
+                }
+              : {}),
           })),
       };
     }
@@ -945,9 +1017,18 @@ export function buildPayload(args: {
       type: p.type,
       ...(p.type === "child" ? { age: Number(p.age) } : {}),
     })),
+    ...(args.pax[0]?.name.trim()
+      ? { receiver: { name: args.pax[0].name.trim(), phone: args.pax[0].phone.trim() } }
+      : {}),
     lines: lines.map((x, i) => {
-      const part = args.pay?.lines[args.lines[i]!.key];
-      return part && (part.arrival > 0 || part.hotel > 0) ? { ...x, payment: part } : x;
+      const src = args.lines[i]!;
+      const part = args.pay?.lines[src.key];
+      const no = src.confirmationNo?.trim() ?? "";
+      const y =
+        src.supplierConfirmed || no
+          ? { ...x, supplier_confirmed: true, ...(no ? { confirmation_no: no } : {}) }
+          : x;
+      return part && (part.arrival > 0 || part.hotel > 0) ? { ...y, payment: part } : y;
     }),
     ...(args.pay ? { payment: args.pay.group } : {}),
   } as unknown as Json;

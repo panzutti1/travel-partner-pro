@@ -157,5 +157,19 @@ describe("voucher pages", () => {
     expect(screen.queryAllByText("Amended")).toHaveLength(0);
     expect(screen.getAllByText("Egyptian").length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toMatch(/EGP|price|paid/i);
+    // the receiver is the customer himself: no separate client line
+    expect(screen.getAllByText("Service receiver").length).toBeGreaterThan(0);
+    expect(screen.queryAllByText("Client")).toHaveLength(0);
+  });
+
+  it("shows the company next to the service receiver", () => {
+    const company = {
+      ...voucher,
+      data: { ...line, customer: { name: "Delta Tours", phone: "", individual: false } },
+    };
+    render(<VoucherSheet voucher={company} company={DEFAULT_COMPANY} emergency="" />);
+    expect(screen.getAllByText("Client").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Delta Tours").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Ahmed Samir").length).toBeGreaterThan(0);
   });
 });

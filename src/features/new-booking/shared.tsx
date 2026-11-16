@@ -4,6 +4,7 @@ import {
   BedDouble,
   Bus,
   Check,
+  BadgeCheck,
   Landmark,
   MoonStar,
   Plane,
@@ -14,7 +15,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import type { NbKind, Pax } from "./model";
+import type { NbKind, Pax, SupplierConfirm } from "./model";
+import { Input } from "@/components/ui/input";
 
 export const NB_ICON: Record<NbKind, LucideIcon> = {
   hotel: BedDouble,
@@ -171,3 +173,61 @@ export function PaxChips({
 
 export const moneyInput =
   "text-end tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none";
+
+/**
+ * «اتأكد من المورد» while booking: ticked (or a confirmation number typed) = the line is saved
+ * confirmed by the supplier right away; the number is optional (owner 2026-11-16).
+ */
+export function SupplierConfirmBox({
+  value,
+  onChange,
+  who = "المورد",
+}: {
+  value: SupplierConfirm;
+  onChange: (v: SupplierConfirm) => void;
+  who?: string;
+}) {
+  const on = Boolean(value.supplierConfirmed || value.confirmationNo?.trim());
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2.5",
+        on ? "border-emerald-500/40 bg-emerald-500/8" : "border-dashed",
+      )}
+    >
+      <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+        <input
+          type="checkbox"
+          className="size-4 accent-emerald-600"
+          checked={on}
+          onChange={(e) =>
+            onChange(
+              e.target.checked
+                ? { supplierConfirmed: true, confirmationNo: value.confirmationNo ?? "" }
+                : { supplierConfirmed: false, confirmationNo: "" },
+            )
+          }
+        />
+        <BadgeCheck className={cn("size-4", on ? "text-emerald-600" : "text-muted-foreground")} />
+        اتأكد من {who}
+      </label>
+      <Input
+        aria-label="رقم تأكيد الحجز من المورد"
+        placeholder="رقم التأكيد (اختياري)"
+        dir="ltr"
+        maxLength={80}
+        className="h-9 w-48 tabular-nums"
+        value={value.confirmationNo ?? ""}
+        onChange={(e) =>
+          onChange({
+            supplierConfirmed: value.supplierConfirmed || e.target.value.trim() !== "",
+            confirmationNo: e.target.value,
+          })
+        }
+      />
+      <span className="text-xs text-muted-foreground">
+        {on ? "هيتسجل مؤكد من المورد على طول" : "لو مش متأكد سيبه — يفضل «مستني المورد»"}
+      </span>
+    </div>
+  );
+}

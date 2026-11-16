@@ -50,6 +50,7 @@ export function bookedDetails(b: BookingDetail): Booked {
     if (!x) return;
     push("الإضافات", (x.extras ?? []).map((e) => e.name).join("، "));
     push("خصم للعميل", Number(x.customer_discount) > 0 ? String(x.customer_discount) : "");
+    if (Number(x.customer_discount) > 0) push("سبب الخصم", x.customer_discount_reason ?? "");
   };
 
   if (b.kind === "hotel" || !b.service) {

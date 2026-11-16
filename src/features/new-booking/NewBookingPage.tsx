@@ -9,23 +9,18 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { catalogQuery } from "@/features/hotel-bookings/api";
 import { Link } from "@tanstack/react-router";
 import {
-  Baby,
   CheckCircle2,
   ExternalLink,
   FileText,
   History,
   RotateCcw,
   Ticket,
-  Plus,
   Search,
-  Trash2,
   UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/app/ui";
 import { FormError, TextAreaField } from "@/features/master-data/components";
 import { addDays, formatMoney, todayIso } from "@/features/operations/model";
 import { newKey } from "@/features/finance/model";
@@ -45,7 +40,6 @@ import {
   lineTotal,
   newPax,
   nextKey,
-  phoneOk,
   totals,
   type CustomerState,
   type Line,
@@ -54,6 +48,7 @@ import {
   keysAbove,
 } from "./model";
 import { HotelLineCard, emptyHotel } from "./HotelLineCard";
+import { ReceiverSection } from "./ReceiverSection";
 import { ServiceLineCard, emptyService } from "./ServiceLineCard";
 import { NB_ICON, NB_TONE } from "./shared";
 import { StepNav as Stepper } from "@/components/app/StepNav";
@@ -200,20 +195,6 @@ export function NewBookingPage({ follow }: { follow?: FollowBooking } = {}) {
     setNewName("");
   };
 
-  // ---------------------------------------------------------------- passengers
-  const setP = (k: number, p: Partial<Pax>) => {
-    paxTouched.current = true;
-    setPax((l) => l.map((x) => (x.key === k ? { ...x, ...p } : x)));
-  };
-  const addPax = (type: Pax["type"]) => {
-    paxTouched.current = true;
-    return setPax((l) => {
-      const adultPhone = l.find((x) => x.type === "adult" && phoneOk(x.phone))?.phone ?? "";
-      return [...l, newPax({ type, phone: type === "child" ? adultPhone : "" })];
-    });
-  };
-  const removePax = (k: number) => setPax((l) => (l.length > 1 ? l.filter((x) => x.key !== k) : l));
-
   // ---------------------------------------------------------------- services
   const firstDate = useMemo(() => {
     const h = lines.find((l) => l.type === "hotel" || l.type === "external_hotel");
@@ -346,7 +327,7 @@ export function NewBookingPage({ follow }: { follow?: FollowBooking } = {}) {
             done: fb ? live.length > 0 : lines.length > 0,
           },
           { id: "nb-customer", label: "العميل", done: customer?.mode === "existing" },
-          { id: "nb-pax", label: "المسافرين", done: pax.every((p) => p.name.trim() !== "") },
+          { id: "nb-pax", label: "مستلم الخدمة", done: (pax[0]?.name.trim() ?? "") !== "" },
           {
             id: lines.length > 0 ? "nb-pay" : fb ? "nb-collect" : "nb-services",
             label: "الدفع",
@@ -514,112 +495,14 @@ export function NewBookingPage({ follow }: { follow?: FollowBooking } = {}) {
           />
         )}
 
-        {/* passengers */}
-        <section
-          id="nb-pax"
-          className="vx-card scroll-mt-24 rounded-2xl border bg-card p-5 shadow-sm"
-          aria-label="المسافرين"
-        >
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
-              <UserPlus className="size-4" />
-            </span>
-            <h2 className="font-semibold">المسافرين</h2>
-            <span className="text-xs text-muted-foreground">
-              {pax.filter((p) => p.type === "adult").length} بالغ
-              {pax.some((p) => p.type === "child")
-                ? ` · ${pax.filter((p) => p.type === "child").length} طفل`
-                : ""}
-            </span>
-            <div className="ms-auto flex gap-1.5">
-              <Button type="button" size="sm" variant="outline" onClick={() => addPax("adult")}>
-                <Plus className="size-4" /> بالغ
-              </Button>
-              <Button type="button" size="sm" variant="outline" onClick={() => addPax("child")}>
-                <Baby className="size-4" /> طفل
-              </Button>
-            </div>
-          </div>
-          <ol className="space-y-2">
-            {pax.map((p, i) => (
-              <li
-                key={p.key}
-                className="grid grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1fr)_2rem] items-center gap-2 max-sm:rounded-lg max-sm:border max-sm:p-2 sm:grid-cols-[1.5rem_minmax(0,1fr)_12rem_7rem_4.5rem_2rem]"
-              >
-                <span className="text-center text-xs text-muted-foreground tabular-nums max-sm:row-start-1">
-                  {i + 1}
-                </span>
-                <Input
-                  aria-label={`اسم المسافر ${i + 1}`}
-                  placeholder="الاسم زي الباسبور"
-                  maxLength={120}
-                  className="h-9 max-sm:col-span-2 max-sm:row-start-1"
-                  value={p.name}
-                  onChange={(e) => setP(p.key, { name: e.target.value })}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      if (i === pax.length - 1) addPax("adult");
-                    }
-                  }}
-                />
-                <Input
-                  aria-label={`تليفون المسافر ${i + 1}`}
-                  placeholder="التليفون (اختياري)"
-                  dir="ltr"
-                  inputMode="tel"
-                  maxLength={40}
-                  className={cn(
-                    "h-9 tabular-nums max-sm:col-start-2 max-sm:row-start-2",
-                    p.phone && !phoneOk(p.phone) && "border-bad",
-                  )}
-                  value={p.phone}
-                  onChange={(e) => setP(p.key, { phone: e.target.value })}
-                />
-                <NativeSelect
-                  aria-label={`نوع المسافر ${i + 1}`}
-                  className="h-9 max-sm:col-start-3 max-sm:row-start-2"
-                  value={p.type}
-                  onChange={(e) => setP(p.key, { type: e.target.value as Pax["type"] })}
-                >
-                  <option value="adult">بالغ</option>
-                  <option value="child">طفل</option>
-                </NativeSelect>
-                {p.type === "child" ? (
-                  <Input
-                    aria-label={`سن الطفل ${i + 1}`}
-                    placeholder="السن"
-                    type="number"
-                    min={0}
-                    max={17}
-                    dir="ltr"
-                    className="h-9 tabular-nums max-sm:col-start-3 max-sm:row-start-3"
-                    value={p.age}
-                    onChange={(e) => setP(p.key, { age: e.target.value })}
-                  />
-                ) : (
-                  <span className="max-sm:hidden" />
-                )}
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="size-8 text-muted-foreground hover:text-bad max-sm:col-start-4 max-sm:row-start-1"
-                  aria-label={`شيل المسافر ${i + 1}`}
-                  disabled={pax.length === 1}
-                  onClick={() => removePax(p.key)}
-                >
-                  <Trash2 className="size-4" />
-                </Button>
-              </li>
-            ))}
-          </ol>
-          <p className="mt-2 text-xs text-muted-foreground">
-            {fb
-              ? "دول مسافرين الحجز — أي خدمة تضيفها بتاخد أسماءها من هنا، وتقدر تضيف مسافر جديد."
-              : "المسافرين اختياري — ممكن تسيبهم فاضيين وتكملهم بعدين. مش بيتسجلوا عملاء، العميل هو اللي فوق بس. التليفون اختياري. Enter في آخر اسم يضيف مسافر."}
-          </p>
-        </section>
+        <ReceiverSection
+          pax={pax}
+          following={Boolean(fb)}
+          onPax={(next) => {
+            paxTouched.current = true;
+            setPax(next);
+          }}
+        />
 
         {lines.map((l) =>
           l.type === "service" ? (
@@ -692,8 +575,17 @@ export function NewBookingPage({ follow }: { follow?: FollowBooking } = {}) {
               </dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">المسافرين</dt>
-              <dd className="tabular-nums">{pax.length}</dd>
+              <dt className="text-muted-foreground">مستلم الخدمة</dt>
+              <dd className="truncate font-medium">{pax[0]?.name.trim() || "—"}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-muted-foreground">الأفراد</dt>
+              <dd className="tabular-nums">
+                {pax.filter((p) => p.type === "adult").length} بالغ
+                {pax.some((p) => p.type === "child")
+                  ? ` · ${pax.filter((p) => p.type === "child").length} طفل`
+                  : ""}
+              </dd>
             </div>
           </dl>
           {fb && lines.length > 0 && (

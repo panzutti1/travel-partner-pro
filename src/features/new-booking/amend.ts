@@ -70,6 +70,7 @@ export function addonsFromDetail(d: BookingDetail): Addons {
     extras: a.extras.map((e) => ({ key: nextKey(), name: e.name, cost: "", sell: String(e.sell) })),
     customerDiscount: a.customer_discount ? String(a.customer_discount) : "",
     supplierDiscount: "",
+    customerDiscountReason: a.customer_discount_reason ?? "",
   };
 }
 

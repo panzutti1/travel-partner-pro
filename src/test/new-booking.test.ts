@@ -11,6 +11,7 @@ import {
   keepAssign,
   lineTotal,
   newPax,
+  partySize,
   totals,
   transportTotals,
   routeStops,
@@ -117,33 +118,88 @@ describe("new booking: checks and payload", () => {
     expect(firstProblem(customer, p3, [hotel(p3, [dbl(2)]), flight()])).toBeNull();
   });
 
-  it("travellers are optional: empty rows are skipped and not sent", () => {
-    const h = hotel([], [dbl(1)]);
-    expect(firstProblem(customer, [], [h])).toBeNull();
-    const blank = [newPax()];
-    expect(firstProblem(customer, blank, [h])).toBeNull();
-    const pax = family();
-    const mixed = [...pax, newPax()];
+  it("service receiver: names optional, everybody counted, children need an age", () => {
+    // a receiver and two people with him, one child — nobody but the receiver named
+    const party = partySize([newPax({ name: "أحمد المستلم", phone: "01001112223" })], 2, 1);
+    expect(party.map((p) => p.type)).toEqual(["adult", "adult", "adult", "child"]);
+    const h = hotel(party, [dbl(2)]);
+    expect(firstProblem(customer, party, [h])).toBe("اكتب سن الطفل 1");
+    party[3]!.age = "5";
+    expect(firstProblem(customer, party, [h])).toBeNull();
     const p = buildPayload({
       key: "k",
       currency: "EGP",
       notes: "",
       customer,
-      pax: mixed,
-      lines: [hotel(pax, [dbl(2)])],
-    }) as { passengers: unknown[] };
-    expect(p.passengers).toHaveLength(pax.length);
+      pax: party,
+      lines: [h],
+    }) as {
+      passengers: { name: string; type: string; age?: number }[];
+      receiver: { name: string; phone: string };
+    };
+    expect(p.passengers).toHaveLength(4);
+    expect(p.passengers[1]!.name).toBe("");
+    expect(p.passengers[3]).toMatchObject({ name: "", type: "child", age: 5 });
+    expect(p.receiver).toEqual({ name: "أحمد المستلم", phone: "01001112223" });
+    // fewer people: unnamed rows go first, typed names stay
+    party[2]!.name = "كريم";
+    const less = partySize(party, 1, 0);
+    expect(less.map((x) => x.name)).toEqual(["أحمد المستلم", "كريم"]);
+    // a blank receiver is still one person; no receiver name = no receiver in the payload
+    const blank = [newPax()];
     const none = buildPayload({
       key: "k",
       currency: "EGP",
       notes: "",
       customer,
       pax: blank,
-      lines: [h],
-    }) as {
-      passengers: unknown[];
+      lines: [hotel(blank, [dbl(1)])],
+    }) as { passengers: unknown[]; receiver?: unknown };
+    expect(none.passengers).toHaveLength(1);
+    expect(none.receiver).toBeUndefined();
+  });
+
+  it("rooming per room, supplier confirmation and discount reasons go in the payload", () => {
+    const pax = family();
+    const h: HotelLine = {
+      ...hotel(pax, [dbl(2)]),
+      supplierConfirmed: true,
+      roomInfo: { "dbl#2": { name: "منى علي", phone: "0100 777 8899", notes: "دور عالي" } },
+      addons: {
+        extras: [],
+        customerDiscount: "100",
+        supplierDiscount: "0",
+        customerDiscountReason: " عميل دايم ",
+        supplierDiscountReason: "مش هيتبعت",
+      },
     };
-    expect(none.passengers).toEqual([]);
+    const f = flight({ confirmationNo: " PNR1 " });
+    const p = buildPayload({
+      key: "k",
+      currency: "EGP",
+      notes: "",
+      customer,
+      pax,
+      lines: [h, f],
+    }) as {
+      lines: {
+        supplier_confirmed?: boolean;
+        confirmation_no?: string;
+        rooms?: { info: unknown[] }[];
+        addons?: Record<string, unknown>;
+      }[];
+    };
+    expect(p.lines[0]!.supplier_confirmed).toBe(true);
+    expect(p.lines[0]!.confirmation_no).toBeUndefined();
+    expect(p.lines[0]!.rooms![0]!.info).toEqual([
+      { name: "", phone: "", notes: "" },
+      { name: "منى علي", phone: "0100 777 8899", notes: "دور عالي" },
+    ]);
+    expect(p.lines[0]!.addons).toMatchObject({ customer_discount_reason: "عميل دايم" });
+    expect(p.lines[0]!.addons).not.toHaveProperty("supplier_discount_reason");
+    expect(p.lines[1]).toMatchObject({ supplier_confirmed: true, confirmation_no: "PNR1" });
+    const bad: HotelLine = { ...h, roomInfo: { "dbl#1": { name: "", phone: "12", notes: "" } } };
+    expect(firstProblem(customer, pax, [bad])).toBe("تليفون الغرفة 1 مش مظبوط (أو سيبه فاضي)");
   });
 
   it("outside hotel: weekday and weekend nights priced apart", () => {

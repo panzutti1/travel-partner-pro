@@ -135,6 +135,26 @@ export function AddonsBox({
                 onChange={(ev) => set({ supplierDiscount: ev.target.value })}
                 hint="بيقل من اللي علينا للفندق بس — سعر العميل زي ما هو"
               />
+              {t.customerDiscount > 0 && (
+                <TextField
+                  label="سبب خصم العميل"
+                  maxLength={300}
+                  placeholder="مثلًا: عميل دايم، عرض الموسم"
+                  value={a.customerDiscountReason ?? ""}
+                  onChange={(ev) => set({ customerDiscountReason: ev.target.value })}
+                  className="sm:col-start-1"
+                />
+              )}
+              {t.supplierDiscount > 0 && (
+                <TextField
+                  label="سبب خصم الفندق"
+                  maxLength={300}
+                  placeholder="مثلًا: عرض من الفندق، تعويض"
+                  value={a.supplierDiscountReason ?? ""}
+                  onChange={(ev) => set({ supplierDiscountReason: ev.target.value })}
+                  className="sm:col-start-2"
+                />
+              )}
             </div>
           </div>
 

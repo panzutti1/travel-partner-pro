@@ -715,6 +715,9 @@ function GuestBlock({ v, lang, brand }: { v: Voucher; lang: Lang; brand: string 
   const lead = v.lead_guest || lines[0]?.lead_guest || "";
   const phone = v.extras.show_phone ? (lines[0]?.customer.phone ?? "") : "";
   const names = allNames(lines);
+  // the customer (a company or a person) shows too when it isn't the receiver himself
+  const client = (lines[0]?.customer.name ?? "").trim();
+  const showClient = client !== "" && client !== lead.trim();
   return (
     <div>
       <SectionTitle brand={brand}>{label("guestInfo", lang)}</SectionTitle>
@@ -724,6 +727,7 @@ function GuestBlock({ v, lang, brand }: { v: Voucher; lang: Lang; brand: string 
           k={label("leadGuest", lang)}
           v={<bdi className="text-[15px]">{lead || "—"}</bdi>}
         />
+        {showClient ? <Field wide k={label("client", lang)} v={<bdi>{client}</bdi>} /> : null}
         <Field k={label("nationality", lang)} v={str(v.extras.nationality)} />
         <Field k={label("totalGuests", lang)} v={num(t.total || names.length || null)} />
         <Field k={label("adults", lang)} v={num(t.adults || null)} />

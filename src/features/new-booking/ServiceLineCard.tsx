@@ -10,7 +10,7 @@ import { serviceSuppliersQuery } from "@/features/hotel-bookings/api";
 import { SERVICE_FIELDS } from "@/features/hotel-bookings/model";
 import { offersQuery, type Offer } from "./api";
 import { NB_LABEL, type NbKind, type Pax, type ServiceLine } from "./model";
-import { LineCard, PaxChips, Toggle } from "./shared";
+import { LineCard, PaxChips, SupplierConfirmBox, Toggle } from "./shared";
 import { TransportBooking } from "./TransportBooking";
 import { FlightBooking } from "./FlightBooking";
 import { VisaBooking } from "./VisaBooking";
@@ -293,6 +293,7 @@ export function ServiceLineCard({
           />
         </div>
       )}
+      <SupplierConfirmBox value={line} onChange={(c) => set(c)} />
     </LineCard>
   );
 }

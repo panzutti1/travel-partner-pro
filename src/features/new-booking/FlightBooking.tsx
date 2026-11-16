@@ -1,6 +1,7 @@
 // Outside flight in «حجز جديد», made for the phone call like transport: route → the ticketing
 // companies (cards with a call button) → one way / round trip → flight details → ticket prices →
 // a passport name per ticket.
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -293,7 +294,9 @@ export function FlightBooking({
                         <Plane className="size-4" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="font-semibold leading-snug">{c.name}</p>
+                        <p className="font-semibold leading-snug">
+                          <SupplierLink id={c.party_id} name={c.name} newTab />
+                        </p>
                         {c.email && (
                           <p
                             dir="ltr"

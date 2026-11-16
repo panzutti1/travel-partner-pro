@@ -4,6 +4,7 @@
 //  • PilgrimageExternal — another company's program: call them, type their program in the same
 //    shape (hotel options, price and company price per room); it then shows as the same card and is
 //    booked with the same steps, priced on the page and sent as an outside service with the names.
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -823,7 +824,9 @@ export function PilgrimageExternal({
                         <MoonStar className="size-4" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="font-semibold leading-snug">{c.name}</p>
+                        <p className="font-semibold leading-snug">
+                          <SupplierLink id={c.party_id} name={c.name} newTab />
+                        </p>
                         {what.length > 0 && (
                           <p className="text-xs text-muted-foreground">{what.join(" · ")}</p>
                         )}

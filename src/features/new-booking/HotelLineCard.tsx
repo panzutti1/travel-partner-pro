@@ -1,5 +1,6 @@
 // Hotel in «حجز جديد»: a contracted hotel (catalog prices, rooms, passengers in rooms, children by age)
 // or an external hotel (typed cost and sell, booked through a supplier).
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -281,7 +282,9 @@ export function ChannelBadge({
       <span className="inline-flex items-center gap-1.5 font-medium text-amber-800 dark:text-amber-200">
         <Handshake className="size-4" /> عن طريق وسيط
       </span>
-      <span className="font-semibold">{a?.name ?? "شركة مش محددة"}</span>
+      <span className="font-semibold">
+        {a ? <SupplierLink id={a.id} name={a.name} newTab /> : "شركة مش محددة"}
+      </span>
       {a?.contact && <span className="text-muted-foreground">المسؤول: {a.contact}</span>}
       {a?.phone ? (
         <span className="inline-flex items-center gap-1">

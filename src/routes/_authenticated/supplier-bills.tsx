@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react";
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Plus, Search } from "lucide-react";
@@ -130,7 +131,9 @@ function BillsPage() {
               <tbody>
                 {missing.data.map((l) => (
                   <tr key={l.line_id} className="border-t">
-                    <td className="px-3 py-2">{l.supplier_name}</td>
+                    <td className="px-3 py-2">
+                      <SupplierLink id={l.supplier_id} name={l.supplier_name} />
+                    </td>
                     <td className="px-3 py-2">
                       <Link
                         to="/booking-stages"
@@ -223,7 +226,7 @@ function BillsPage() {
                         />
                       </td>
                       <td className="px-3 py-2">
-                        {b.supplier_name}
+                        <SupplierLink id={b.supplier_party_id} name={b.supplier_name} />
                         <span dir="ltr" className="block text-xs text-muted-foreground">
                           {b.ref}
                         </span>

@@ -1,4 +1,5 @@
 // Booking pipeline: انتظار التأكيد → تأكيد من الفندق → حجز مؤكد تحصيل / حجز مؤكد → تسكين → (مطلوب رد)
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -2106,7 +2107,7 @@ function ServiceEditor({
             <div className="flex gap-2">
               <dt className="text-muted-foreground">المورد:</dt>
               <dd>
-                {sv.supplier?.name}
+                <SupplierLink id={sv.supplier?.id} name={sv.supplier?.name} />
                 {sv.supplier?.phone && (
                   <a href={`tel:${sv.supplier?.phone}`} dir="ltr" className="ms-2 text-primary">
                     {sv.supplier?.phone}

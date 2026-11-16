@@ -1,5 +1,6 @@
 // «العروض والباقات» — priced offers («داخلي» services). Added from «إضافة خدمة»; this list stays for
 // viewing and editing (it left the menu, owner 2026-11-16). The booking team sees prices, not costs.
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -129,7 +130,9 @@ function ServiceOffersPage() {
                     </p>
                   </td>
                   <td className="px-3 py-2">{OFFER_KINDS[o.kind]}</td>
-                  <td className="px-3 py-2">{o.supplier_name}</td>
+                  <td className="px-3 py-2">
+                    <SupplierLink id={o.supplier_id} name={o.supplier_name} />
+                  </td>
                   <td className="px-3 py-2 text-end tabular-nums">
                     {formatMoney(o.sell, o.currency)}
                     <span className="block text-[11px] text-muted-foreground">

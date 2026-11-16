@@ -1,5 +1,6 @@
 // Outside transport in «حجز جديد», made for the phone call: route → the companies that run it
 // (cards with a call button) → one way / round trip → seat prices → who sits where → pickup points.
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -203,7 +204,9 @@ export function TransportBooking({
                           <Bus className="size-4" />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="font-semibold leading-snug">{c.name}</p>
+                          <p className="font-semibold leading-snug">
+                            <SupplierLink id={c.party_id} name={c.name} newTab />
+                          </p>
                           {c.email && (
                             <p
                               dir="ltr"

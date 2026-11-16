@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, LayoutGrid, MapPin, Plus, Table2 } from "lucide-react";
@@ -53,59 +54,59 @@ function Accommodations() {
     [list.data, mode, governorate, destination, status],
   );
   const filters = (
-            <>
-              <NativeSelect
-                aria-label="التعاقد"
-                className="w-auto"
-                value={mode}
-                onChange={(e) => setMode(e.target.value)}
-              >
-                <option value="">كل الفنادق</option>
-                {Object.entries(CONTRACT_MODES).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </NativeSelect>
-              <NativeSelect
-                aria-label="المحافظة"
-                className="w-auto"
-                value={governorate}
-                onChange={(e) => {
-                  setGovernorate(e.target.value);
-                  setDestination("");
-                }}
-              >
-                <option value="">كل المحافظات</option>
-                {governorates.data?.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </NativeSelect>
-              <NativeSelect
-                aria-label="المدينة"
-                className="w-auto"
-                value={destination}
-                onChange={(e) => setDestination(e.target.value)}
-              >
-                <option value="">كل المدن</option>
-                <DestinationOptions selected={destination} />
-              </NativeSelect>
-              <NativeSelect
-                aria-label="الحالة"
-                className="w-auto"
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-              >
-                <option value="all">كل الحالات</option>
-                {Object.entries(RECORD_STATUS).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </NativeSelect>
-            </>
+    <>
+      <NativeSelect
+        aria-label="التعاقد"
+        className="w-auto"
+        value={mode}
+        onChange={(e) => setMode(e.target.value)}
+      >
+        <option value="">كل الفنادق</option>
+        {Object.entries(CONTRACT_MODES).map(([k, v]) => (
+          <option key={k} value={k}>
+            {v}
+          </option>
+        ))}
+      </NativeSelect>
+      <NativeSelect
+        aria-label="المحافظة"
+        className="w-auto"
+        value={governorate}
+        onChange={(e) => {
+          setGovernorate(e.target.value);
+          setDestination("");
+        }}
+      >
+        <option value="">كل المحافظات</option>
+        {governorates.data?.map((g) => (
+          <option key={g.id} value={g.id}>
+            {g.name}
+          </option>
+        ))}
+      </NativeSelect>
+      <NativeSelect
+        aria-label="المدينة"
+        className="w-auto"
+        value={destination}
+        onChange={(e) => setDestination(e.target.value)}
+      >
+        <option value="">كل المدن</option>
+        <DestinationOptions selected={destination} />
+      </NativeSelect>
+      <NativeSelect
+        aria-label="الحالة"
+        className="w-auto"
+        value={status}
+        onChange={(e) => setStatus(e.target.value)}
+      >
+        <option value="all">كل الحالات</option>
+        {Object.entries(RECORD_STATUS).map(([k, v]) => (
+          <option key={k} value={k}>
+            {v}
+          </option>
+        ))}
+      </NativeSelect>
+    </>
   );
   const shown = rows.filter((h) =>
     `${h.code} ${h.name} ${nameKey(h.name)} ${h.destination?.name ?? ""}`
@@ -169,7 +170,9 @@ function Accommodations() {
                       <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
                         <MapPin className="size-3.5" />
                         {h.destination?.name ?? "—"}
-                        {h.stars ? <span className="ms-auto text-gold">{"★".repeat(h.stars)}</span> : null}
+                        {h.stars ? (
+                          <span className="ms-auto text-gold">{"★".repeat(h.stars)}</span>
+                        ) : null}
                       </p>
                       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                         <span dir="ltr">{h.code}</span>
@@ -244,9 +247,9 @@ function Accommodations() {
               header: "حساب المورد",
               cell: (h) =>
                 h.supplier ? (
-                  <span>
+                  <SupplierLink id={h.supplier_party_id}>
                     <span dir="ltr">{h.supplier.code}</span> {h.supplier.name}
-                  </span>
+                  </SupplierLink>
                 ) : h.supplier_party_id ? (
                   "مقيد"
                 ) : (
@@ -298,7 +301,11 @@ function ViewToggle({
   onView: (v: "cards" | "table") => void;
 }) {
   return (
-    <div className="inline-flex rounded-lg border bg-card p-0.5" role="group" aria-label="طريقة العرض">
+    <div
+      className="inline-flex rounded-lg border bg-card p-0.5"
+      role="group"
+      aria-label="طريقة العرض"
+    >
       {(
         [
           ["cards", "كروت", LayoutGrid],
@@ -312,7 +319,9 @@ function ViewToggle({
           onClick={() => onView(k)}
           className={cn(
             "inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors",
-            view === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+            view === k
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground hover:text-foreground",
           )}
         >
           <Icon className="size-3.5" />

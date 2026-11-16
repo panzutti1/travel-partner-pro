@@ -2,6 +2,7 @@
 // steps, cards and summary, with the booked services on top as cards (photos and details of the hotel
 // at every stage, «تم التأكيد من المورد» with an optional number, the service's tabs) and the same tiles
 // to add another hotel or service to the booking.
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { useState } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ChevronDown, Images, Pencil, Phone } from "lucide-react";
@@ -214,6 +215,15 @@ export function FollowServiceCard({
           <Button type="button" size="sm" variant="outline" onClick={() => setPhotos(true)}>
             <Images className="size-4" /> صور وتفاصيل الفندق
           </Button>
+        )}
+        {d.kind !== "hotel" && d.service?.supplier?.id && (
+          <SupplierLink
+            id={d.service.supplier.id}
+            newTab
+            className="inline-flex h-8 items-center rounded-md border px-2.5 text-xs hover:bg-muted"
+          >
+            المورد: {d.service.supplier.name}
+          </SupplierLink>
         )}
         {supplier.phone && (
           <a

@@ -1,6 +1,7 @@
 // Outside visa in «حجز جديد», made for the phone call like transport and flights: country → the
 // visa companies that do it (cards with a call button) → visa type, entries, stay and processing →
 // prices per visa → a passport name per applicant → papers to collect.
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useQuery } from "@tanstack/react-query";
 import { Check, FileCheck2, Globe2, Minus, Phone, Plus, Search, Stamp } from "lucide-react";
@@ -213,7 +214,9 @@ export function VisaBooking({
                           <Stamp className="size-4" />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="font-semibold leading-snug">{c.name}</p>
+                          <p className="font-semibold leading-snug">
+                            <SupplierLink id={c.party_id} name={c.name} newTab />
+                          </p>
                           {c.email && (
                             <p
                               dir="ltr"

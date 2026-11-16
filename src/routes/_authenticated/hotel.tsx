@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Images, MapPin, Pencil, Star } from "lucide-react";
@@ -214,11 +215,16 @@ function HotelPage() {
                 ["التعاقد", label(CONTRACT_MODES, h.contract_mode)],
                 [
                   "حساب المورد",
-                  h.supplier
-                    ? `${h.supplier.code} ${h.supplier.name}`
-                    : h.supplier_party_id
-                      ? "مقيد"
-                      : "—",
+                  h.supplier ? (
+                    <SupplierLink
+                      id={h.supplier_party_id}
+                      name={`${h.supplier.code} ${h.supplier.name}`}
+                    />
+                  ) : h.supplier_party_id ? (
+                    "مقيد"
+                  ) : (
+                    "—"
+                  ),
                 ],
                 [
                   "مدة الدفع للفندق",

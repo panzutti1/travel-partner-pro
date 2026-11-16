@@ -1,5 +1,6 @@
 // Transfer requests: the request card (full detail + actions), GM approval, paying, refunds and the
 // new-request form — shared by «طلبات التحويل» and «التحويلات».
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -176,8 +177,19 @@ export function RequestCard({
             >
               {t.booking_ref}
             </Link>
-            · {t.booking_title} · المورد <b>{t.party_name}</b>
+            · {t.booking_title} · المورد{" "}
+            <b>
+              <SupplierLink id={t.party_id} name={t.party_name} />
+            </b>
             {t.booking_stage === "cancelled" && <span className="text-bad">(الحجز ملغى)</span>}
+          </Row>
+        )}
+        {String(t.purpose) === "supplier_insurance" && t.party_id && (
+          <Row icon={<FileText className="size-3.5" />}>
+            تأمين للمورد{" "}
+            <b>
+              <SupplierLink id={t.party_id} name={t.party_name} />
+            </b>
           </Row>
         )}
         <Row icon={<Banknote className="size-3.5" />}>

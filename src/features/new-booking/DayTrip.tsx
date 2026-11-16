@@ -6,6 +6,7 @@
 //    children / infants → pickup point → names (optional). Priced again on the server.
 //  • TripExternal — another company's trip: company cards (with the trip types they run) → the
 //    trip typed in the same editor with «سعر الشركة» → the same steps; booked as an outside service.
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -1041,7 +1042,9 @@ export function TripExternal({
                         <Sailboat className="size-4" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="font-semibold leading-snug">{c.name}</p>
+                        <p className="font-semibold leading-snug">
+                          <SupplierLink id={c.party_id} name={c.name} newTab />
+                        </p>
                         {what.length > 0 && (
                           <p className="text-xs text-muted-foreground">{what.join(" · ")}</p>
                         )}

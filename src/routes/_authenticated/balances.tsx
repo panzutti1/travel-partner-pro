@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
@@ -105,18 +106,25 @@ function Balances() {
                 key: "name",
                 header: isCustomer ? "العميل" : "المورد",
                 cell: (r) => (
-                  <button
-                    type="button"
-                    className="text-start font-medium text-primary hover:underline"
-                    onClick={() =>
-                      void navigate({ search: { side, party: r.party_id, currency: r.currency } })
-                    }
-                  >
-                    {r.name}
-                    <span dir="ltr" className="block text-xs text-muted-foreground">
-                      {r.code}
-                    </span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="text-start font-medium text-primary hover:underline"
+                      onClick={() =>
+                        void navigate({ search: { side, party: r.party_id, currency: r.currency } })
+                      }
+                    >
+                      {r.name}
+                      <span dir="ltr" className="block text-xs text-muted-foreground">
+                        {r.code}
+                      </span>
+                    </button>
+                    {!isCustomer && (
+                      <SupplierLink id={r.party_id} className="block text-xs text-muted-foreground">
+                        صفحة المورد
+                      </SupplierLink>
+                    )}
+                  </>
                 ),
               },
               { key: "cur", header: "العملة", cell: (r) => r.currency },

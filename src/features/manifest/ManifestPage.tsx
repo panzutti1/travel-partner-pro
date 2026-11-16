@@ -1,10 +1,11 @@
 // «كشف الوصول»: every booking that isn't cancelled by hotel / company and date, as a sheet grouped by
 // hotel or company. Search by anything, export Excel / PDF for the hotel (no selling prices), send it
 // on WhatsApp, and mark «تأكيد التسكين» or «لم يسكن» from the arrival day.
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { OffscreenStage } from "@/components/app/OffscreenStage";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
   Briefcase,
@@ -392,7 +393,20 @@ export function ManifestPage() {
                   <td colSpan={8} className="px-3 py-2">
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                       <span className="flex items-center gap-2 font-semibold">
-                        <TypeIcon t={g.type} /> {g.provider}
+                        <TypeIcon t={g.type} />{" "}
+                        {g.rows[0]?.kind === "hotel" && g.rows[0].provider_id ? (
+                          <Link
+                            to="/hotel"
+                            search={{ id: g.rows[0].provider_id }}
+                            className="underline-offset-2 hover:text-primary hover:underline"
+                          >
+                            {g.provider}
+                          </Link>
+                        ) : g.rows[0]?.kind === "service" && !g.rows[0].external ? (
+                          <SupplierLink id={g.rows[0].provider_id} name={g.provider} />
+                        ) : (
+                          g.provider
+                        )}
                       </span>
                       <span className="text-xs text-muted-foreground">
                         {g.rows.length} حجز · {g.rooms}{" "}

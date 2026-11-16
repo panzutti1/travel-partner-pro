@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
+  Building2,
   Bus,
   Check,
   Landmark,
@@ -19,7 +20,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { PageHeader, TextField } from "@/components/app/ui";
+import { PageHeader, SelectField, TextField } from "@/components/app/ui";
 import { FormError, NoAccess, TextAreaField } from "@/features/master-data/components";
 import { dbErrorMessage } from "@/features/master-data/model";
 import {
@@ -29,6 +30,17 @@ import {
   type OfferKind,
 } from "@/features/new-booking/api";
 import { StopsEditor } from "@/features/hotel-bookings/StopsEditor";
+import { DestinationOptions } from "@/features/operations/hotel-components";
+import { ChannelPick } from "@/features/hotels/ChannelPick";
+import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
+import {
+  accommodationKeys,
+  currenciesQuery,
+  findHotelDuplicates,
+  hotelSuppliersQuery,
+  saveAccommodation,
+} from "@/features/master-data/api";
+import { accommodationSchema, firstIssue, numberOrNull } from "@/features/master-data/validation";
 import { SchedulesEditor } from "@/features/hotel-bookings/SchedulesEditor";
 import { OfferForm, SupplierPick } from "@/features/services/OfferForm";
 import {
@@ -44,11 +56,12 @@ import {
 
 // «إضافة خدمة» (owner 2026-11-16): the one place to add a service — the kind, «داخلي» (fixed prices
 // with us → an offer) or «خارجي» (no prices → registered on one supplier), its data and the supplier.
-type Search = { kind?: OfferKind; mode?: Mode };
+type Kind = OfferKind | "hotel";
+type Search = { kind?: Kind; mode?: Mode };
 export const Route = createFileRoute("/_authenticated/add-service")({
   validateSearch: (s: Record<string, unknown>): Search => ({
-    ...(typeof s["kind"] === "string" && s["kind"] in OFFER_KINDS
-      ? { kind: s["kind"] as OfferKind }
+    ...(typeof s["kind"] === "string" && (s["kind"] in OFFER_KINDS || s["kind"] === "hotel")
+      ? { kind: s["kind"] as Kind }
       : {}),
     ...(s["mode"] === "internal" || s["mode"] === "external" ? { mode: s["mode"] as Mode } : {}),
   }),
@@ -61,7 +74,8 @@ export const Route = createFileRoute("/_authenticated/add-service")({
   component: AddServicePage,
 });
 
-const ICON: Record<OfferKind, LucideIcon> = {
+const ICON: Record<Kind, LucideIcon> = {
+  hotel: Building2,
   transport: Bus,
   flight: Plane,
   visa: Stamp,
@@ -70,7 +84,8 @@ const ICON: Record<OfferKind, LucideIcon> = {
   daytrip: Sailboat,
   other: MoreHorizontal,
 };
-const HINT: Record<OfferKind, string> = {
+const HINT: Record<Kind, string> = {
+  hotel: "متعاقد بأسعاره، أو خارجي بنسأل عليه الفندق أو الشركة",
   transport: "أتوبيس، ليموزين، مطار — بخط سير",
   flight: "تذاكر على خط",
   visa: "لدول معينة",
@@ -78,6 +93,12 @@ const HINT: Record<OfferKind, string> = {
   hajj: "برامج حج",
   daytrip: "يخت، سفاري، غطس، جولات",
   other: "مرشد، تذاكر، أي خدمة",
+};
+const LABEL = (k: Kind) => (k === "hotel" ? "فندق" : OFFER_KINDS[k]);
+const HOTEL_MODE: Record<Mode, string> = {
+  internal: "متعاقد بأسعار ثابتة — بعد الحفظ تكمّل الغرف والمواسم والأسعار في صفحة الفندق",
+  external:
+    "من غير أسعار عندنا — بنسأل الفندق أو الشركة الوسيط كل مرة، وبيظهر في «فندق خارجي» وقت الحجز",
 };
 const ORDER: OfferKind[] = [
   "transport",
@@ -95,13 +116,20 @@ function AddServicePage() {
   const s = Route.useSearch();
   const canInternal = useQuery(offerCanEditQuery).data === true;
   const canExternal = allows("suppliers.create") || allows("suppliers.edit");
-  const [kind, setKind] = useState<OfferKind | null>(s.kind ?? null);
+  const canHotel = allows("hotels.manage");
+  const [kind, setKind] = useState<Kind | null>(s.kind ?? null);
   const [mode, setMode] = useState<Mode | null>(s.mode ?? null);
   const [step, setStep] = useState(s.kind ? (s.mode ? 2 : 1) : 0);
-  const [done, setDone] = useState<{ supplier: string; mode: Mode } | null>(null);
+  const [done, setDone] = useState<{ supplier: string; mode: Mode; hotel?: string } | null>(null);
   const [round, setRound] = useState(0);
 
-  if (!canInternal && !canExternal && !allows("rates.manage") && !allows("sell_prices.manage"))
+  if (
+    !canInternal &&
+    !canExternal &&
+    !canHotel &&
+    !allows("rates.manage") &&
+    !allows("sell_prices.manage")
+  )
     return <NoAccess what="إضافة الخدمات" />;
 
   const again = () => {
@@ -119,12 +147,21 @@ function AddServicePage() {
         <div className="vx-card space-y-3 p-5 text-sm">
           <p className="flex items-center gap-2 font-medium">
             <Check className="size-5 text-good" />
-            {done.mode === "internal"
-              ? "العرض اتسجل بأسعاره، وفريق الحجز هيلاقيه في «عروضنا» وقت الحجز."
-              : "الخدمة اتسجلت على المورد، وفريق الحجز هيلاقيه في «خارجي» ويكلمه على السعر."}
+            {done.hotel
+              ? "الفندق اتسجل خارجي (بالطلب)، وفريق الحجز هيلاقيه في «فندق خارجي» وقت الحجز."
+              : done.mode === "internal"
+                ? "العرض اتسجل بأسعاره، وفريق الحجز هيلاقيه في «عروضنا» وقت الحجز."
+                : "الخدمة اتسجلت على المورد، وفريق الحجز هيلاقيه في «خارجي» ويكلمه على السعر."}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button onClick={again}>ضيف خدمة تانية</Button>
+            {done.hotel && (
+              <Button asChild variant="outline">
+                <Link to="/hotel" search={{ id: done.hotel }}>
+                  افتح صفحة الفندق
+                </Link>
+              </Button>
+            )}
             {done.supplier && (
               <Button asChild variant="outline">
                 <Link to="/suppliers" search={{ id: done.supplier }}>
@@ -163,7 +200,7 @@ function AddServicePage() {
               <span className="tabular-nums">{i + 1}</span>
             )}
             {i === 0 && kind && i < step
-              ? OFFER_KINDS[kind]
+              ? LABEL(kind)
               : i === 1 && mode && i < step
                 ? mode === "internal"
                   ? "داخلي"
@@ -175,7 +212,7 @@ function AddServicePage() {
 
       {step === 0 && (
         <div className="grid gap-3 sm:grid-cols-2">
-          {ORDER.map((k) => {
+          {([...(canHotel ? (["hotel"] as const) : []), ...ORDER] as Kind[]).map((k) => {
             const Icon = ICON[k];
             return (
               <button
@@ -191,7 +228,7 @@ function AddServicePage() {
                   <Icon className="size-5" />
                 </span>
                 <span>
-                  <span className="block font-semibold">{OFFER_KINDS[k]}</span>
+                  <span className="block font-semibold">{LABEL(k)}</span>
                   <span className="block text-sm text-muted-foreground">{HINT[k]}</span>
                 </span>
               </button>
@@ -203,7 +240,8 @@ function AddServicePage() {
       {step === 1 && kind && (
         <div className="grid gap-3 sm:grid-cols-2">
           {(["internal", "external"] as const).map((m) => {
-            const allowed = m === "internal" ? canInternal : canExternal;
+            const allowed =
+              kind === "hotel" ? canHotel : m === "internal" ? canInternal : canExternal;
             const Icon = m === "internal" ? Tags : PhoneCall;
             return (
               <button
@@ -224,12 +262,16 @@ function AddServicePage() {
                 </span>
                 <span>
                   <span className="block font-semibold">{MODE_INFO[m].label}</span>
-                  <span className="block text-sm text-muted-foreground">{MODE_INFO[m].hint}</span>
+                  <span className="block text-sm text-muted-foreground">
+                    {kind === "hotel" ? HOTEL_MODE[m] : MODE_INFO[m].hint}
+                  </span>
                   {!allowed && (
                     <span className="mt-1 block text-xs text-bad">
-                      {m === "internal"
-                        ? "الأسعار للتعاقدات والتسعير بس"
-                        : "تسجيل الموردين للتعاقدات بس"}
+                      {kind === "hotel"
+                        ? "الفنادق للتعاقدات بس"
+                        : m === "internal"
+                          ? "الأسعار للتعاقدات والتسعير بس"
+                          : "تسجيل الموردين للتعاقدات بس"}
                     </span>
                   )}
                 </span>
@@ -239,7 +281,15 @@ function AddServicePage() {
         </div>
       )}
 
-      {step === 2 && kind && mode === "internal" && (
+      {step === 2 && kind === "hotel" && mode && (
+        <HotelForm
+          contracted={mode === "internal"}
+          onSaved={(id) => setDone({ supplier: "", mode: "external", hotel: id })}
+          onBack={() => setStep(1)}
+        />
+      )}
+
+      {step === 2 && kind && kind !== "hotel" && mode === "internal" && (
         <div className="vx-card p-4">
           <OfferForm
             offer={null}
@@ -251,7 +301,7 @@ function AddServicePage() {
         </div>
       )}
 
-      {step === 2 && kind && mode === "external" && (
+      {step === 2 && kind && kind !== "hotel" && mode === "external" && (
         <ExternalForm
           kind={kind}
           onSaved={(supplier) => setDone({ supplier, mode: "external" })}
@@ -388,6 +438,197 @@ function ExternalForm({
         </Button>
         <Button type="submit" disabled={save.isPending}>
           <Check className="size-4" /> {save.isPending ? "جارٍ الحفظ…" : "حفظ الخدمة"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** «فندق»: registered here; contracted → its page for rooms and prices, external → on request. */
+function HotelForm({
+  contracted,
+  onSaved,
+  onBack,
+}: {
+  contracted: boolean;
+  onSaved: (id: string) => void;
+  onBack: () => void;
+}) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const currencies = useQuery(currenciesQuery);
+  const agents = useQuery({
+    ...hotelSuppliersQuery,
+    select: (rows) => rows.filter((r) => r.supplier_types?.includes("agency")),
+  });
+  const [h, setH] = useState({
+    name: "",
+    destination_id: "",
+    stars: "",
+    phone: "",
+    email: "",
+    currency: "EGP",
+    channel: "direct" as "direct" | "intermediary",
+    via: "",
+    notes: "",
+  });
+  const [error, setError] = useState("");
+  const set = (p: Partial<typeof h>) => setH((x) => ({ ...x, ...p }));
+  const save = useMutation({
+    mutationFn: async () => {
+      if (h.name.trim().length < 2) throw new Error("اكتب اسم الفندق");
+      if (h.channel === "intermediary" && !h.via) throw new Error("اختار الشركة الوسيط (أو ضيفها)");
+      const dups = await findHotelDuplicates({
+        name: h.name.trim(),
+        tax: "",
+        cr: "",
+        exclude: null,
+      }).catch(() => []);
+      const same = dups.find((x) => x.match === "name");
+      if (same) throw new Error(`الفندق ده متسجل قبل كده: ${same.name} (${same.code})`);
+      const parsed = accommodationSchema.safeParse({
+        name: h.name,
+        destination_id: h.destination_id || null,
+        address: "",
+        stars: numberOrNull(h.stars),
+        phone: h.phone,
+        email: h.email,
+        contract_mode: contracted ? "contracted" : "on_request",
+        supplier_party_id: null,
+        intermediary_party_id: h.channel === "intermediary" ? h.via || null : null,
+        default_currency: h.currency,
+        rules: "",
+        notes: h.notes,
+        status: "active",
+        weekend_days: [4, 5],
+        child_order: "oldest_first",
+        tax_id: "",
+        commercial_registration: "",
+      });
+      if (!parsed.success) throw new Error(firstIssue(parsed.error));
+      return saveAccommodation(parsed.data);
+    },
+    onSuccess: (id) => {
+      toast.success("اتضاف الفندق");
+      void qc.invalidateQueries({ queryKey: accommodationKeys.all });
+      void qc.invalidateQueries({ queryKey: ["new-booking", "sources"] });
+      void qc.invalidateQueries({ queryKey: ["suppliers"] });
+      if (contracted) void navigate({ to: "/hotel", search: { id } });
+      else onSaved(id);
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : "تعذر الحفظ"),
+  });
+  return (
+    <form
+      className="vx-card space-y-4 p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setError("");
+        save.mutate();
+      }}
+    >
+      <h2 className="font-semibold">فندق — {contracted ? "متعاقد" : "خارجي"}</h2>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <TextField
+          label="اسم الفندق"
+          value={h.name}
+          onChange={(e) => set({ name: e.target.value })}
+          maxLength={200}
+          required
+          className="sm:col-span-2"
+        />
+        <SelectField
+          label="المدينة"
+          value={h.destination_id}
+          onChange={(e) => set({ destination_id: e.target.value })}
+        >
+          <option value="">مش محددة</option>
+          <DestinationOptions selected={h.destination_id} />
+        </SelectField>
+        <SelectField
+          label="النجوم"
+          value={h.stars}
+          onChange={(e) => set({ stars: e.target.value })}
+        >
+          <option value="">مش محدد</option>
+          {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+            <option key={n} value={String(n)}>
+              {n}
+            </option>
+          ))}
+        </SelectField>
+        <TextField
+          label="تليفون الفندق (اختياري)"
+          dir="ltr"
+          inputMode="tel"
+          value={h.phone}
+          onChange={(e) => set({ phone: e.target.value })}
+          maxLength={40}
+        />
+        <TextField
+          label="البريد الإلكتروني (اختياري)"
+          dir="ltr"
+          type="email"
+          value={h.email}
+          onChange={(e) => set({ email: e.target.value })}
+          maxLength={200}
+        />
+        <SelectField
+          label="عملة التعامل"
+          value={h.currency}
+          onChange={(e) => set({ currency: e.target.value })}
+        >
+          {(currencies.data ?? [{ code: "EGP", name_ar: "جنيه مصري", is_active: true }])
+            .filter((c) => c.is_active || c.code === h.currency)
+            .map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.code} — {c.name_ar}
+              </option>
+            ))}
+        </SelectField>
+      </div>
+      <ChannelPick
+        label="بنحجزه إزاي؟"
+        value={h.channel}
+        onChange={(channel) => set({ channel })}
+      />
+      {h.channel === "intermediary" && (
+        <div className="space-y-2">
+          <SelectField
+            label="الشركة الوسيط"
+            value={h.via}
+            onChange={(e) => set({ via: e.target.value })}
+            hint="الحساب والتكلفة بيبقوا على الشركة دي"
+          >
+            <option value="">اختار الشركة…</option>
+            {(agents.data ?? []).map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </SelectField>
+          <QuickAddCompany offer="agent" onAdded={(via) => set({ via })} />
+        </div>
+      )}
+      <TextAreaField
+        label="ملاحظات (اختياري)"
+        rows={2}
+        maxLength={2000}
+        value={h.notes}
+        onChange={(e) => set({ notes: e.target.value })}
+      />
+      {contracted && (
+        <p className="rounded-md bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
+          بعد الحفظ هتروح لصفحة الفندق تضيف الغرف والمواسم والأسعار وشروط الدفع.
+        </p>
+      )}
+      <FormError message={error} />
+      <div className="flex flex-wrap justify-between gap-2">
+        <Button type="button" variant="outline" disabled={save.isPending} onClick={onBack}>
+          <ArrowRight className="size-4" /> رجوع
+        </Button>
+        <Button type="submit" disabled={save.isPending}>
+          <Check className="size-4" /> {save.isPending ? "جارٍ الحفظ…" : "حفظ الفندق"}
         </Button>
       </div>
     </form>

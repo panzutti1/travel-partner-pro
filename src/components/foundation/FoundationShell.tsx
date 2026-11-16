@@ -265,7 +265,13 @@ const groups: readonly NavGroup[] = [
         to: "/add-service",
         label: "إضافة خدمة",
         icon: PackagePlus,
-        permissions: ["rates.manage", "sell_prices.manage", "suppliers.create", "suppliers.edit"],
+        permissions: [
+          "rates.manage",
+          "sell_prices.manage",
+          "suppliers.create",
+          "suppliers.edit",
+          "hotels.manage",
+        ],
         also: ["/service-offers", "/service-suppliers"],
       },
       {

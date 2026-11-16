@@ -33,6 +33,9 @@ import { coverUrl } from "@/features/hotel-bookings/api";
 import { dateAr, formatMoney, todayIso } from "@/features/operations/model";
 import { scheduleText } from "@/features/payments/model";
 import { supplierKeys, supplierProfileQuery } from "./api";
+import { CompanyDialog } from "./CompanyForm";
+import { CONFIRM_VIA, companyFromProfile, confirmText } from "./company";
+import { PayoutAccountsPanel } from "@/features/hotels/PayoutAccounts";
 import { NewRequestDialog } from "@/features/transfer-requests/components";
 import {
   KIND_LABEL,
@@ -639,6 +642,24 @@ function DataTab({ p }: { p: Profile }) {
           <Row k="الرقم الضريبي" v={x.tax_id} ltr />
           <Row k="السجل التجاري" v={x.commercial_registration} ltr />
           <Row k="العملة" v={x.default_currency ?? ""} />
+          <Row
+            k="التعامل"
+            v={
+              x.deal_mode === "contracted"
+                ? "متعاقدين معاه"
+                : x.deal_mode === "external"
+                  ? "خارجي — بنسأل على السعر كل مرة"
+                  : ""
+            }
+          />
+          <Row
+            k="التأكيد"
+            v={
+              x.confirm_via || x.confirm_hours != null
+                ? `${CONFIRM_VIA.find(([k]) => k === x.confirm_via)?.[1] ?? ""}${x.confirm_hours != null ? ` — في حدود ${x.confirm_hours} ساعة` : ""}`
+                : ""
+            }
+          />
           <Row k="ميعاد الدفع الافتراضي" v={`قبل الوصول بـ${x.payment_due_days ?? 3} أيام`} />
           {x.is_customer && (
             <Row
@@ -717,7 +738,12 @@ function DataTab({ p }: { p: Profile }) {
           )}
         </Block>
         <Block title="حسابات التحويل له" icon={<Wallet className="size-4" />}>
-          {p.payout_accounts.length === 0 ? (
+          {p.can.edit ? (
+            <PayoutAccountsPanel
+              partyId={p.party.id}
+              defaultCurrency={p.party.default_currency ?? "EGP"}
+            />
+          ) : p.payout_accounts.length === 0 ? (
             <p className="text-sm text-muted-foreground">مفيش حساب تحويل متسجل.</p>
           ) : (
             <ul className="space-y-2">
@@ -764,6 +790,7 @@ function DataTab({ p }: { p: Profile }) {
 export function SupplierProfilePage({ id }: { id: string }) {
   const q = useQuery(supplierProfileQuery(id));
   const [tab, setTab] = useState("overview");
+  const [editing, setEditing] = useState(false);
   if (q.isLoading) return <Loading label="بنحمّل صفحة المورد" />;
   if (q.error) return <ErrorBox error={q.error} />;
   const p = q.data!;
@@ -773,8 +800,15 @@ export function SupplierProfilePage({ id }: { id: string }) {
     services: p.services.map((s) => s.kind),
     is_customer: p.party.is_customer,
   });
-  const contracted =
-    p.hotels.some((h) => h.contract_mode === "contracted") || p.offers.some((o) => o.active);
+  const contracted = p.party.deal_mode
+    ? p.party.deal_mode === "contracted"
+    : p.hotels.some((h) => h.contract_mode === "contracted") || p.offers.some((o) => o.active);
+  // a hotel's own supplier record is edited from the hotel page, not as a company
+  const company =
+    p.services.length > 0 ||
+    p.party.types.includes("agency") ||
+    p.hotels.every((h) => h.role !== "owner");
+  const confirm = confirmText(p.party.confirm_via, p.party.confirm_hours);
   const phone =
     p.contacts.find((c) => c.phone)?.phone ?? p.hotels.find((h) => h.phone)?.phone ?? "";
   const money = p.stats.money;
@@ -812,6 +846,9 @@ export function SupplierProfilePage({ id }: { id: string }) {
             >
               {contracted ? "متعاقد معاه" : "خارجي"}
             </span>
+            {confirm && (
+              <span className="rounded-full bg-muted px-2 py-0.5 text-xs">{confirm}</span>
+            )}
             {tags.map((t) => (
               <span key={t} className={cn("rounded-full px-2 py-0.5 text-xs", TAG_TONE[t])}>
                 {TAG_LABEL[t]}
@@ -833,11 +870,9 @@ export function SupplierProfilePage({ id }: { id: string }) {
               </a>
             </Button>
           )}
-          {p.services.length > 0 && p.can.edit && (
-            <Button asChild variant="outline">
-              <Link to="/service-suppliers">
-                <Plane className="size-4" /> خدماته
-              </Link>
+          {company && p.can.edit && (
+            <Button variant="outline" onClick={() => setEditing(true)}>
+              <Plane className="size-4" /> عدّل البيانات والخدمات
             </Button>
           )}
         </div>
@@ -900,6 +935,14 @@ export function SupplierProfilePage({ id }: { id: string }) {
           <DataTab p={p} />
         </TabsContent>
       </Tabs>
+      {editing && (
+        <CompanyDialog
+          party={p.party.id}
+          initial={companyFromProfile(p)}
+          title={`تعديل ${p.party.name}`}
+          onClose={() => setEditing(false)}
+        />
+      )}
     </div>
   );
 }

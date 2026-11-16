@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import {
+  companyFromProfile,
+  companyPayload,
+  companyProblem,
+  confirmText,
+  emptyCompany,
+  offers,
+  toggleOffer,
+} from "@/features/suppliers/company";
+import type { SupplierProfile } from "@/features/suppliers/model";
+
+const named = (p = emptyCompany()) => ({ ...p, name: "شركة النيل", phone: "01011112222" });
+
+describe("supplier company form", () => {
+  it("starts with the service of the «خارجي» step ticked, on «خارجي»", () => {
+    const d = emptyCompany("transport", { from: "جدة", to: "مكة" });
+    expect(d.deal).toBe("external");
+    expect(d.services).toHaveLength(1);
+    expect(d.services[0]).toMatchObject({ kind: "transport", from: "جدة", to: "مكة" });
+    expect(emptyCompany("agent").agent).toBe(true);
+    expect(emptyCompany("agent").services).toHaveLength(0);
+  });
+
+  it("toggles offers on and off", () => {
+    let d = toggleOffer(named(), "visa", true);
+    d = toggleOffer(d, "agent", true);
+    expect([...offers(d)].sort()).toEqual(["agent", "visa"]);
+    d = toggleOffer(d, "visa", false);
+    expect(d.services).toHaveLength(0);
+  });
+
+  it("checks what's missing", () => {
+    expect(companyProblem(emptyCompany("other"))).toMatch("اسم");
+    expect(companyProblem(named())).toMatch("بتقدم إيه");
+    expect(companyProblem(named(emptyCompany("transport")))).toMatch("من وإلى");
+    expect(companyProblem(named(emptyCompany("visa")))).toMatch("دولة");
+    expect(companyProblem({ ...named(emptyCompany("agent")), confirmHours: "1000" })).toMatch(
+      "720",
+    );
+    expect(companyProblem({ ...named(emptyCompany("agent")), contactPhone: "12" })).toMatch(
+      "المسؤول",
+    );
+    expect(companyProblem(named(emptyCompany("daytrip")))).toBeNull();
+  });
+
+  it("builds the payload, keeping a service's id", () => {
+    const d = named(emptyCompany("visa", { id: "s1", countries: "السعودية، تركيا" }));
+    const p = companyPayload({ ...d, confirmVia: "whatsapp", confirmHours: "6.4" });
+    expect(p.services[0]).toMatchObject({
+      id: "s1",
+      kind: "visa",
+      countries: ["السعودية", "تركيا"],
+    });
+    expect(p.confirm_hours).toBe("6");
+    expect(p.deal_mode).toBe("external");
+    expect(companyPayload(named(emptyCompany("other"))).services[0]).not.toHaveProperty("id");
+  });
+
+  it("reads a profile back into the form", () => {
+    const prof = {
+      party: {
+        name: "شركة",
+        types: ["agency"],
+        is_customer: true,
+        notes: "",
+        default_currency: "SAR",
+        deal_mode: "contracted",
+        confirm_via: "email",
+        confirm_hours: 12,
+      },
+      contacts: [
+        { name: "", phone: "0101", email: "a@b.co", is_primary: true, department: "", notes: "" },
+        { name: "سامي", phone: "0102", email: "", is_primary: false, department: "", notes: "" },
+      ],
+      services: [
+        {
+          id: "t1",
+          kind: "transport",
+          title: "",
+          countries: null,
+          from: "جدة",
+          to: "مكة",
+          notes: "",
+          stops: [],
+          schedules: [],
+        },
+      ],
+    } as unknown as SupplierProfile;
+    const d = companyFromProfile(prof);
+    expect(d).toMatchObject({
+      agent: true,
+      phone: "0101",
+      contactName: "سامي",
+      deal: "contracted",
+      currency: "SAR",
+      confirmHours: "12",
+    });
+    expect(d.services[0]).toMatchObject({ id: "t1", from: "جدة" });
+    expect(confirmText("whatsapp", 6)).toBe("بيأكد بواتساب في حدود 6 ساعة");
+  });
+});

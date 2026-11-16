@@ -4,6 +4,7 @@
 //  • PilgrimageExternal — another company's program: call them, type their program in the same
 //    shape (hotel options, price and company price per room); it then shows as the same card and is
 //    booked with the same steps, priced on the page and sent as an outside service with the names.
+import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -788,6 +789,11 @@ export function PilgrimageExternal({
         title={`شركات ${word} — اتصل وخد البرنامج والسعر`}
         done={Boolean(line.supplierId)}
       >
+        <QuickAddCompany
+          offer={line.kind === "hajj" ? "hajj" : "umrah"}
+          onAdded={(id) => update({ supplierId: id })}
+          className="mb-2"
+        />
         {!companies.data ? (
           <Loading label="بندوّر على الشركات" />
         ) : companies.data.length === 0 ? (

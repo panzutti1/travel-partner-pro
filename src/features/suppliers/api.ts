@@ -36,3 +36,21 @@ export function supplierProfileQuery(id: string) {
     },
   });
 }
+
+/** «شركة»: one company with what it offers (hotel intermediary and / or services). Returns the party id. */
+export async function saveCompany(party: string | null, payload: Record<string, unknown>) {
+  const r = await supabase.rpc("supplier_company_save", {
+    _party: party as string,
+    _p: payload as never,
+  });
+  if (r.error) fail(r.error, "تعذر حفظ الشركة.");
+  return r.data as string;
+}
+
+/** Every list a new / edited company can show up in. */
+export const companyQueryKeys = [
+  supplierKeys.all,
+  ["hb", "service-suppliers"],
+  ["new-booking", "sources"],
+  ["md"],
+] as const;

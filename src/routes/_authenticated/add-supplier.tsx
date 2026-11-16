@@ -38,20 +38,27 @@ import {
 } from "@/features/master-data/api";
 import { accommodationSchema, firstIssue, numberOrNull } from "@/features/master-data/validation";
 import { DestinationOptions } from "@/features/operations/hotel-components";
-import { saveServiceSupplier } from "@/features/hotel-bookings/api";
 import { uploadPartyDocument } from "@/features/suppliers/SupplierDocs";
-import { saveHotelAgent } from "@/features/new-booking/api";
+import { saveCompany } from "@/features/suppliers/api";
+import { CompanyFields } from "@/features/suppliers/CompanyForm";
+import { PayoutAccountsPanel } from "@/features/hotels/PayoutAccounts";
+import {
+  OFFERS,
+  companyPayload,
+  companyProblem,
+  emptyCompany,
+  type CompanyDraft,
+  type Offer,
+} from "@/features/suppliers/company";
 import { ChannelPick } from "@/features/hotels/ChannelPick";
 import { saveTerms, termsQuery } from "@/features/payments/api";
 import { CustomerTermsFields, ScheduleEditor } from "@/features/payments/TermsEditor";
 import { termsInput, termsProblem, toTermsForm, type TermsForm } from "@/features/payments/model";
 import {
   KIND_INFO,
-  KIND_ORDER,
   dataProblem,
   emptyDraft,
   reviewLines,
-  serviceFor,
   termsChosen,
   type Draft,
   type SupplierKind,
@@ -74,17 +81,18 @@ export const Route = createFileRoute("/_authenticated/add-supplier")({
   component: AddSupplierPage,
 });
 
-const ICONS: Record<SupplierKind, LucideIcon> = {
-  hotel: Building2,
-  agent: Handshake,
-  transport: Bus,
-  flight: Plane,
-  visa: Stamp,
-  umrah: Landmark,
-  hajj: Landmark,
-  daytrip: Sailboat,
-  other: MoreHorizontal,
-};
+// Two kinds (owner 2026-11-16): a hotel, or a company that can give us many things at once.
+type Kind = "hotel" | "company";
+const CHOICES: { k: Kind; label: string; hint: string; icon: LucideIcon }[] = [
+  { k: "hotel", label: KIND_INFO.hotel.label, hint: KIND_INFO.hotel.hint, icon: Building2 },
+  {
+    k: "company",
+    label: "شركة",
+    hint: "وسيط فنادق، نقل، طيران، تأشيرات، عمرة وحج، رحلات… الشركة الواحدة ممكن تقدم أكتر من حاجة",
+    icon: Handshake,
+  },
+];
+const SMALL_ICONS: LucideIcon[] = [Bus, Plane, Stamp, Landmark, Sailboat, MoreHorizontal];
 const STEPS = ["النوع", "البيانات", "الدفع", "مراجعة"] as const;
 
 function AddSupplierPage() {
@@ -93,11 +101,16 @@ function AddSupplierPage() {
   const canHotel = allows("hotels.manage");
   const canService = allows("suppliers.create");
   const canTerms = allows("hotels.manage") || allows("rates.manage") || allows("suppliers.edit");
-  const kinds = KIND_ORDER.filter((k) => (k === "hotel" ? canHotel : canService));
-  const start = s.type && kinds.includes(s.type) ? s.type : null;
-  const [kind, setKind] = useState<SupplierKind | null>(start);
+  const kinds = CHOICES.filter((c) => (c.k === "hotel" ? canHotel : canService)).map((c) => c.k);
+  const asked: Kind | null = s.type ? (s.type === "hotel" ? "hotel" : "company") : null;
+  const start = asked && kinds.includes(asked) ? asked : null;
+  const [kind, setKind] = useState<Kind | null>(start);
   const [step, setStep] = useState(start ? 1 : 0);
   const [d, setD] = useState<Draft>(emptyDraft);
+  const [co, setCo] = useState<CompanyDraft>(() =>
+    emptyCompany(s.type && s.type !== "hotel" ? (s.type as Offer) : undefined),
+  );
+  const [savedParty, setSavedParty] = useState<string | null>(null);
   const [files, setFiles] = useState<Partial<Record<HotelDocKind, File>>>({});
   const [terms, setTerms] = useState<TermsForm>(() => toTermsForm(null));
   const [error, setError] = useState("");
@@ -125,7 +138,9 @@ function AddSupplierPage() {
   const next = async () => {
     setError("");
     if (step === 1 && kind) {
-      const bad = dataProblem(kind, d, docs, REQUIRED_HOTEL_DOCS.length);
+      const bad = hotel
+        ? dataProblem("hotel", d, docs, REQUIRED_HOTEL_DOCS.length)
+        : companyProblem(co);
       if (bad) return setError(bad);
       for (const k of REQUIRED_HOTEL_DOCS) {
         if (!files[k]) continue; // papers are optional
@@ -192,24 +207,8 @@ function AddSupplierPage() {
         if (failed.length)
           toast.error(`الفندق اتسجل بس متعرفش أرفع: ${failed.join("، ")}. ارفعها من صفحة الفندق.`);
         target = { accommodation_id: id };
-      } else if (kind === "agent") {
-        const party = await saveHotelAgent({
-          name: d.name.trim(),
-          phone: d.phone.trim(),
-          email: d.email.trim(),
-          notes: d.notes.trim(),
-        });
-        target = { party_id: party };
       } else {
-        const party = await saveServiceSupplier({
-          party: null,
-          name: d.name.trim(),
-          phone: d.phone.trim(),
-          email: d.email.trim(),
-          isCustomer: d.also_customer,
-          services: [serviceFor(kind, d)],
-          notes: d.notes.trim(),
-        });
+        const party = await saveCompany(null, companyPayload(co));
         target = { party_id: party };
       }
       if ("party_id" in target) {
@@ -242,15 +241,37 @@ function AddSupplierPage() {
       void qc.invalidateQueries({ queryKey: ["hb", "service-suppliers"] });
       void qc.invalidateQueries({ queryKey: ["pay", "terms"] });
       void qc.invalidateQueries({ queryKey: ["new-booking", "sources"] });
+      void qc.invalidateQueries({ queryKey: ["suppliers"] });
       if ("accommodation_id" in target)
         void navigate({ to: "/hotel", search: { id: target.accommodation_id } });
-      else void navigate({ to: "/suppliers", search: { id: target.party_id } });
+      else setSavedParty(target.party_id); // add transfer accounts, then open the supplier page
     } catch (e) {
       setError(e instanceof Error ? e.message : "تعذر الحفظ");
     } finally {
       setBusy(false);
     }
   };
+
+  if (savedParty)
+    return (
+      <div className="mx-auto max-w-3xl space-y-4">
+        <PageHeader
+          title={`اتضافت ${co.name.trim()}`}
+          description="ضيف حساب التحويل بتاعها (بنك، إنستاباي، محفظة) لو عارفه — أو كمّل وضيفه بعدين."
+        />
+        <div className="vx-card p-4">
+          <PayoutAccountsPanel partyId={savedParty} defaultCurrency={co.currency} />
+        </div>
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            onClick={() => void navigate({ to: "/suppliers", search: { id: savedParty } })}
+          >
+            افتح صفحة الشركة
+          </Button>
+        </div>
+      </div>
+    );
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -286,8 +307,7 @@ function AddSupplierPage() {
 
       {step === 0 && (
         <div className="grid gap-3 sm:grid-cols-2">
-          {kinds.map((k) => {
-            const Icon = ICONS[k];
+          {CHOICES.filter((c) => kinds.includes(c.k)).map(({ k, label, hint, icon: Icon }) => {
             return (
               <button
                 key={k}
@@ -299,15 +319,22 @@ function AddSupplierPage() {
                 }}
                 className={cn(
                   "vx-card flex items-start gap-3 p-4 text-start transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-primary",
-                  k === "hotel" && "sm:col-span-2",
+                  k === "company" && "sm:row-span-1",
                 )}
               >
                 <span className="rounded-lg bg-primary/10 p-2 text-primary">
                   <Icon className="size-5" />
                 </span>
                 <span>
-                  <span className="block font-semibold">{KIND_INFO[k].label}</span>
-                  <span className="block text-sm text-muted-foreground">{KIND_INFO[k].hint}</span>
+                  <span className="block font-semibold">{label}</span>
+                  <span className="block text-sm text-muted-foreground">{hint}</span>
+                  {k === "company" && (
+                    <span className="mt-2 flex gap-1.5 text-muted-foreground">
+                      {SMALL_ICONS.map((I, i) => (
+                        <I key={i} className="size-4" />
+                      ))}
+                    </span>
+                  )}
                 </span>
               </button>
             );
@@ -318,176 +345,141 @@ function AddSupplierPage() {
       {step === 1 && kind && (
         <div className="vx-card space-y-4 p-4">
           <h2 className="flex items-center gap-2 font-semibold">
-            {(() => {
-              const Icon = ICONS[kind];
-              return <Icon className="size-4 text-primary" />;
-            })()}
-            {KIND_INFO[kind].label}
+            {hotel ? (
+              <Building2 className="size-4 text-primary" />
+            ) : (
+              <Handshake className="size-4 text-primary" />
+            )}
+            {hotel ? "فندق" : "شركة"}
           </h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <TextField
-              label={hotel ? "اسم الفندق" : "اسم الشركة"}
-              value={d.name}
-              onChange={(e) => set({ name: e.target.value })}
-              maxLength={200}
-              autoFocus
-              required
-              className="sm:col-span-2"
-            />
-            <TextField
-              label={hotel ? "التليفون (اختياري)" : "التليفون"}
-              dir="ltr"
-              inputMode="tel"
-              value={d.phone}
-              onChange={(e) => set({ phone: e.target.value })}
-              maxLength={40}
-              required={!hotel}
-            />
-            <TextField
-              label="البريد الإلكتروني (اختياري)"
-              dir="ltr"
-              type="email"
-              value={d.email}
-              onChange={(e) => set({ email: e.target.value })}
-              maxLength={200}
-            />
-            {hotel && (
-              <>
-                <SelectField
-                  label="المدينة"
-                  value={d.destination_id}
-                  onChange={(e) => set({ destination_id: e.target.value })}
-                >
-                  <option value="">مش محددة</option>
-                  <DestinationOptions selected={d.destination_id} />
-                </SelectField>
-                <SelectField
-                  label="النجوم"
-                  value={d.stars}
-                  onChange={(e) => set({ stars: e.target.value })}
-                >
-                  <option value="">مش محدد</option>
-                  {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-                    <option key={n} value={String(n)}>
-                      {n}
-                    </option>
-                  ))}
-                </SelectField>
-                <TextField
-                  label="الرقم الضريبي"
-                  dir="ltr"
-                  value={d.tax_id}
-                  onChange={(e) => set({ tax_id: e.target.value })}
-                  maxLength={40}
-                  hint="اختياري"
-                />
-                <TextField
-                  label="رقم السجل التجاري"
-                  dir="ltr"
-                  value={d.cr}
-                  onChange={(e) => set({ cr: e.target.value })}
-                  maxLength={40}
-                  hint="اختياري"
-                />
-                <SelectField
-                  label="عملة التعامل"
-                  value={d.currency}
-                  onChange={(e) => set({ currency: e.target.value })}
-                >
-                  {(currencies.data ?? [{ code: "EGP", name_ar: "جنيه مصري", is_active: true }])
-                    .filter((c) => c.is_active || c.code === d.currency)
-                    .map((c) => (
-                      <option key={c.code} value={c.code}>
-                        {c.code} — {c.name_ar}
-                      </option>
-                    ))}
-                </SelectField>
-                <label className="flex items-center gap-2 self-end pb-2 text-sm">
-                  <input
-                    type="checkbox"
-                    className="size-4 accent-[var(--primary)]"
-                    checked={d.contracted}
-                    onChange={(e) => set({ contracted: e.target.checked })}
-                  />
-                  عندنا عقد بأسعار ثابتة (مش بالطلب)
-                </label>
-              </>
-            )}
-            {(kind === "transport" || kind === "flight") && (
-              <>
-                <TextField
-                  label={kind === "flight" ? "من (اختياري)" : "من"}
-                  value={d.from}
-                  onChange={(e) => set({ from: e.target.value })}
-                  placeholder="القاهرة"
-                  required={kind === "transport"}
-                />
-                <TextField
-                  label={kind === "flight" ? "إلى (اختياري)" : "إلى"}
-                  value={d.to}
-                  onChange={(e) => set({ to: e.target.value })}
-                  placeholder="الغردقة"
-                  required={kind === "transport"}
-                />
-              </>
-            )}
-            {kind === "visa" && (
+          {!hotel && <CompanyFields d={co} set={setCo} />}
+          {hotel && (
+            <div className="grid gap-3 sm:grid-cols-2">
               <TextField
-                label="الدول (افصل بفاصلة)"
-                value={d.countries}
-                onChange={(e) => set({ countries: e.target.value })}
-                placeholder="السعودية، الإمارات، تركيا"
+                label={hotel ? "اسم الفندق" : "اسم الشركة"}
+                value={d.name}
+                onChange={(e) => set({ name: e.target.value })}
+                maxLength={200}
+                autoFocus
                 required
                 className="sm:col-span-2"
               />
-            )}
-            {hotel && (
-              <div className="space-y-3 sm:col-span-2">
-                <ChannelPick
-                  label="بنتعاقد مع الفندق إزاي؟"
-                  value={d.channel}
-                  onChange={(channel) => set({ channel })}
-                />
-                {d.channel === "intermediary" && (
+              <TextField
+                label={hotel ? "التليفون (اختياري)" : "التليفون"}
+                dir="ltr"
+                inputMode="tel"
+                value={d.phone}
+                onChange={(e) => set({ phone: e.target.value })}
+                maxLength={40}
+                required={!hotel}
+              />
+              <TextField
+                label="البريد الإلكتروني (اختياري)"
+                dir="ltr"
+                type="email"
+                value={d.email}
+                onChange={(e) => set({ email: e.target.value })}
+                maxLength={200}
+              />
+              {hotel && (
+                <>
                   <SelectField
-                    label="الشركة الوسيط"
-                    value={d.via}
-                    onChange={(e) => set({ via: e.target.value })}
-                    hint={
-                      agents.data?.length
-                        ? "أسعار التكلفة والحساب هيبقوا على الشركة دي"
-                        : "مفيش شركات وسيط مسجلة لسه — سجّلها الأول من «وسيط فنادق»"
-                    }
+                    label="المدينة"
+                    value={d.destination_id}
+                    onChange={(e) => set({ destination_id: e.target.value })}
                   >
-                    <option value="">اختار الشركة…</option>
-                    {(agents.data ?? []).map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
+                    <option value="">مش محددة</option>
+                    <DestinationOptions selected={d.destination_id} />
+                  </SelectField>
+                  <SelectField
+                    label="النجوم"
+                    value={d.stars}
+                    onChange={(e) => set({ stars: e.target.value })}
+                  >
+                    <option value="">مش محدد</option>
+                    {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                      <option key={n} value={String(n)}>
+                        {n}
                       </option>
                     ))}
                   </SelectField>
-                )}
-              </div>
-            )}
-            {!hotel && kind !== "agent" && (
-              <label className="flex items-center gap-2 text-sm sm:col-span-2">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-[var(--primary)]"
-                  checked={d.also_customer}
-                  onChange={(e) => set({ also_customer: e.target.checked })}
-                />
-                الشركة دي كمان بتحجز عندنا (عميل)
-              </label>
-            )}
-            <TextField
-              label="ملاحظات (اختياري)"
-              value={d.notes}
-              onChange={(e) => set({ notes: e.target.value })}
-              maxLength={2000}
-              className="sm:col-span-2"
-            />
-          </div>
+                  <TextField
+                    label="الرقم الضريبي"
+                    dir="ltr"
+                    value={d.tax_id}
+                    onChange={(e) => set({ tax_id: e.target.value })}
+                    maxLength={40}
+                    hint="اختياري"
+                  />
+                  <TextField
+                    label="رقم السجل التجاري"
+                    dir="ltr"
+                    value={d.cr}
+                    onChange={(e) => set({ cr: e.target.value })}
+                    maxLength={40}
+                    hint="اختياري"
+                  />
+                  <SelectField
+                    label="عملة التعامل"
+                    value={d.currency}
+                    onChange={(e) => set({ currency: e.target.value })}
+                  >
+                    {(currencies.data ?? [{ code: "EGP", name_ar: "جنيه مصري", is_active: true }])
+                      .filter((c) => c.is_active || c.code === d.currency)
+                      .map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.code} — {c.name_ar}
+                        </option>
+                      ))}
+                  </SelectField>
+                  <label className="flex items-center gap-2 self-end pb-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-[var(--primary)]"
+                      checked={d.contracted}
+                      onChange={(e) => set({ contracted: e.target.checked })}
+                    />
+                    عندنا عقد بأسعار ثابتة (مش بالطلب)
+                  </label>
+                </>
+              )}
+              {hotel && (
+                <div className="space-y-3 sm:col-span-2">
+                  <ChannelPick
+                    label="بنتعاقد مع الفندق إزاي؟"
+                    value={d.channel}
+                    onChange={(channel) => set({ channel })}
+                  />
+                  {d.channel === "intermediary" && (
+                    <SelectField
+                      label="الشركة الوسيط"
+                      value={d.via}
+                      onChange={(e) => set({ via: e.target.value })}
+                      hint={
+                        agents.data?.length
+                          ? "أسعار التكلفة والحساب هيبقوا على الشركة دي"
+                          : "مفيش شركات وسيط مسجلة لسه — سجّلها الأول من «وسيط فنادق»"
+                      }
+                    >
+                      <option value="">اختار الشركة…</option>
+                      {(agents.data ?? []).map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name}
+                        </option>
+                      ))}
+                    </SelectField>
+                  )}
+                </div>
+              )}
+              <TextField
+                label="ملاحظات (اختياري)"
+                value={d.notes}
+                onChange={(e) => set({ notes: e.target.value })}
+                maxLength={2000}
+                className="sm:col-span-2"
+              />
+            </div>
+          )}
           <fieldset className="space-y-2 rounded-lg border p-3">
             <legend className="flex items-center gap-1.5 px-1 text-sm font-medium">
               <FileCheck2 className="size-4 text-primary" />{" "}
@@ -556,6 +548,7 @@ function AddSupplierPage() {
         <Review
           kind={kind}
           d={d}
+          co={co}
           terms={terms}
           boxName={boxes.find((b) => b.id === terms.box)?.name}
         />
@@ -596,27 +589,57 @@ function AddSupplierPage() {
 function Review({
   kind,
   d,
+  co,
   terms,
   boxName,
 }: {
-  kind: SupplierKind;
+  kind: Kind;
   d: Draft;
+  co: CompanyDraft;
   terms: TermsForm;
   boxName: string | undefined;
 }) {
-  const r = reviewLines(kind, d, terms, boxName);
+  const hotel = kind === "hotel";
+  const r = reviewLines(
+    hotel ? "hotel" : ("other" satisfies SupplierKind),
+    hotel ? d : { ...d, name: co.name },
+    terms,
+    boxName,
+  );
+  const gives = OFFERS.filter(([o]) =>
+    o === "agent" ? co.agent : co.services.some((x) => x.kind === o),
+  )
+    .map(([, label]) => label)
+    .join("، ");
   return (
     <div className="vx-card space-y-3 p-4">
-      <h2 className="font-semibold">{r.who}</h2>
+      <h2 className="font-semibold">{hotel ? r.who : `شركة: ${co.name.trim()}`}</h2>
       <ul className="space-y-1.5 text-sm">
+        {!hotel && (
+          <>
+            <li>بتقدم: {gives}</li>
+            <li>
+              {co.deal === "contracted"
+                ? "متعاقدين معاها"
+                : "خارجي — مفيش أسعار عندنا، بنسأل كل مرة"}
+              {" · "}العملة {co.currency}
+            </li>
+            {co.contactName || co.contactPhone ? (
+              <li>
+                المسؤول: {co.contactName} <span dir="ltr">{co.contactPhone}</span>
+              </li>
+            ) : null}
+          </>
+        )}
         <li>{r.pay}</li>
         <li>{r.customer}</li>
       </ul>
       <p className="rounded-md bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
-        بعد الحفظ، أي حجز مع {kind === "hotel" ? "الفندق ده" : "المورد ده"} بياخد الأقساط دي
-        بتواريخها لوحده: بتظهر للحسابات في «مستحقات الدفع» و«توقع السيولة»، والتحويل نفسه بيتطلب
-        ويتعتمد زي العادي.
-        {kind === "hotel" && " وبعدها هتروح لصفحة الفندق تضيف الغرف والأسعار."}
+        بعد الحفظ، أي حجز مع {hotel ? "الفندق ده" : "الشركة دي"} بياخد الأقساط دي بتواريخها لوحده:
+        بتظهر للحسابات في «مستحقات الدفع» و«توقع السيولة»، والتحويل نفسه بيتطلب ويتعتمد زي العادي.
+        {hotel
+          ? " وبعدها هتروح لصفحة الفندق تضيف الغرف والأسعار."
+          : " وبعدها تقدر تضيف حسابات التحويل بتاعتها."}
       </p>
     </div>
   );

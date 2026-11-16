@@ -6,6 +6,7 @@
 //    children / infants → pickup point → names (optional). Priced again on the server.
 //  • TripExternal — another company's trip: company cards (with the trip types they run) → the
 //    trip typed in the same editor with «سعر الشركة» → the same steps; booked as an outside service.
+import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -1006,6 +1007,11 @@ export function TripExternal({
   return (
     <div className="space-y-5">
       <Step n={1} title="شركات الرحلات — اتصل وخد البرنامج والسعر" done={Boolean(line.supplierId)}>
+        <QuickAddCompany
+          offer="daytrip"
+          onAdded={(id) => update({ supplierId: id })}
+          className="mb-2"
+        />
         {!companies.data ? (
           <Loading label="بندوّر على الشركات" />
         ) : companies.data.length === 0 ? (

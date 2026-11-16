@@ -1,5 +1,6 @@
 // Outside transport in «حجز جديد», made for the phone call: route → the companies that run it
 // (cards with a call button) → one way / round trip → seat prices → who sits where → pickup points.
+import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -160,6 +161,12 @@ export function TransportBooking({
       </Step>
 
       <Step n={2} title="شركات النقل — اتصل وخد السعر واختار" done={Boolean(line.supplierId)}>
+        <QuickAddCompany
+          offer="transport"
+          preset={{ from: d["from"] ?? "", to: d["to"] ?? "" }}
+          onAdded={(id) => update({ supplierId: id })}
+          className="mb-2"
+        />
         {!route.data ? (
           <Loading label="بندوّر على الشركات" />
         ) : companies.length === 0 ? (

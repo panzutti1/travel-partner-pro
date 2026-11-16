@@ -30,6 +30,7 @@ export type SupplierRow = {
   hotels: SupplierHotel[];
   services: string[];
   offers: number;
+  deal_mode?: "contracted" | "external" | null;
   contracted: boolean;
   bookings: number;
   live: number;
@@ -86,6 +87,9 @@ export type SupplierProfile = {
     notes: string;
     default_currency: string | null;
     payment_mode: string;
+    deal_mode?: "contracted" | "external" | null;
+    confirm_via?: string;
+    confirm_hours?: number | null;
     credit_limit: number | null;
     payment_due_days: number | null;
     created_at: string;
@@ -114,6 +118,7 @@ export type SupplierProfile = {
   }[];
   hotels: SupplierHotel[];
   services: {
+    id?: string;
     kind: string;
     title: string;
     countries: string[] | null;

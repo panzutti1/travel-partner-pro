@@ -1,6 +1,7 @@
 // Outside visa in «حجز جديد», made for the phone call like transport and flights: country → the
 // visa companies that do it (cards with a call button) → visa type, entries, stay and processing →
 // prices per visa → a passport name per applicant → papers to collect.
+import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useQuery } from "@tanstack/react-query";
 import { Check, FileCheck2, Globe2, Minus, Phone, Plus, Search, Stamp } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -167,6 +168,12 @@ export function VisaBooking({
       </Step>
 
       <Step n={2} title="شركات التأشيرات — اتصل وخد السعر واختار" done={Boolean(line.supplierId)}>
+        <QuickAddCompany
+          offer="visa"
+          preset={{ countries: d["country"]?.trim() ?? "" }}
+          onAdded={(id) => update({ supplierId: id })}
+          className="mb-2"
+        />
         {!byCountry.data ? (
           <Loading label="بندوّر على الشركات" />
         ) : companies.length === 0 ? (

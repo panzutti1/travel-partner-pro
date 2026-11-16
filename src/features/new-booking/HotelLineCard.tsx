@@ -1,5 +1,6 @@
 // Hotel in «حجز جديد»: a contracted hotel (catalog prices, rooms, passengers in rooms, children by age)
 // or an external hotel (typed cost and sell, booked through a supplier).
+import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -1497,6 +1498,11 @@ function ExternalHotel({
                 </option>
               ))}
             </SelectField>
+            <QuickAddCompany
+              offer="agent"
+              onAdded={(id) => set({ supplierId: id })}
+              className="self-start"
+            />
             <TextField
               label="اسم الفندق"
               value={line.hotelName}

@@ -1,6 +1,7 @@
 // Outside flight in «حجز جديد», made for the phone call like transport: route → the ticketing
 // companies (cards with a call button) → one way / round trip → flight details → ticket prices →
 // a passport name per ticket.
+import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
@@ -253,6 +254,12 @@ export function FlightBooking({
         title="شركات الطيران والحجز — اتصل وخد السعر واختار"
         done={Boolean(line.supplierId)}
       >
+        <QuickAddCompany
+          offer="flight"
+          preset={{ from: d["from"] ?? "", to: d["to"] ?? "" }}
+          onAdded={(id) => update({ supplierId: id })}
+          className="mb-2"
+        />
         {!companies.data ? (
           <Loading label="بندوّر على الشركات" />
         ) : companies.data.length === 0 ? (

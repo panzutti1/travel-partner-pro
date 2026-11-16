@@ -12,6 +12,7 @@ import {
   lineTotal,
   newPax,
   partySize,
+  roomingDraft,
   totals,
   transportTotals,
   routeStops,
@@ -200,6 +201,39 @@ describe("new booking: checks and payload", () => {
     expect(p.lines[1]).toMatchObject({ supplier_confirmed: true, confirmation_no: "PNR1" });
     const bad: HotelLine = { ...h, roomInfo: { "dbl#1": { name: "", phone: "12", notes: "" } } };
     expect(firstProblem(customer, pax, [bad])).toBe("تليفون الغرفة 1 مش مظبوط (أو سيبه فاضي)");
+  });
+
+  it("one name for every room, and the customer's rooming sheet before booking", async () => {
+    const pax = [
+      newPax({ name: "أحمد المستلم", phone: "01001112223" }),
+      newPax({ type: "adult" }),
+      newPax({ type: "child", age: "6" }),
+    ];
+    const h: HotelLine = {
+      ...hotel(pax, [dbl(2)]),
+      roomMode: "one",
+      oneRoom: { name: "", phone: "" },
+      kidsRooms: true,
+    };
+    const p = buildPayload({ key: "k", currency: "EGP", notes: "", customer, pax, lines: [h] }) as {
+      lines: { rooms: { info: { name: string; phone: string }[] }[] }[];
+    };
+    // blank = the receiver, on every room
+    expect(p.lines[0]!.rooms[0]!.info.map((x) => x.name)).toEqual(["أحمد المستلم", "أحمد المستلم"]);
+    expect(firstProblem(customer, pax, [{ ...h, oneRoom: { name: "", phone: "12" } }])).toBe(
+      "تليفون اسم الغرف مش مظبوط (أو سيبه فاضي)",
+    );
+
+    const draft = roomingDraft(h, pax, "Moaz Resort", "شركة النيل");
+    expect(draft.rooms[0]).toMatchObject({ qty: 2, guest_names: ["أحمد المستلم", "أحمد المستلم"] });
+    expect(draft.rooms[0]!.child_ages.flat()).toEqual([6]);
+    const { buildCustomerSheet, readRoomingSheet } =
+      await import("@/features/hotel-bookings/rooming-excel");
+    const wb = await buildCustomerSheet(draft as never);
+    const read = await readRoomingSheet((await wb.xlsx.writeBuffer()) as ArrayBuffer);
+    // no booking yet: the sheet uploads on the booking page later (same room keys)
+    expect(read.reservationId).toBeNull();
+    expect(read.rows[0]).toMatchObject({ key: "dbl#1", name: "أحمد المستلم" });
   });
 
   it("outside hotel: weekday and weekend nights priced apart", () => {

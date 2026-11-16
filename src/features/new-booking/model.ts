@@ -109,6 +109,11 @@ export type HotelLine = {
   roomNotes?: Record<string, string>;
   /** the optional rooming typed while booking, per room slot: guest name / phone / note for the hotel */
   roomInfo?: Record<string, RoomInfo>;
+  /** «كل الغرف باسم واحد»: every room under one name (blank = the service receiver) */
+  roomMode?: "each" | "one";
+  oneRoom?: { name: string; phone: string };
+  /** one name: «في غرف فيها أطفال؟» answered yes */
+  kidsRooms?: boolean;
 } & SupplierConfirm;
 
 export type RoomInfo = { name: string; phone: string; notes: string };
@@ -309,6 +314,72 @@ export function autoAssign(
     out[p.key] = slots[i]!.slot;
   }
   return out;
+}
+
+/**
+ * «شيت التسكين» before the booking exists: the same rooms as a booking file, so the customer's Excel
+ * sheet can be sent now and uploaded on the booking page later (rows are keyed by room type + number).
+ */
+export function roomingDraft(
+  l: HotelLine,
+  pax: readonly Pax[],
+  hotelName: string,
+  customerName: string,
+) {
+  const n = extNights(l.checkIn, l.checkOut);
+  const one = l.roomMode === "one";
+  const rooms = l.rooms
+    .filter((r) => r.qty > 0)
+    .map((r) => {
+      const rows = Array.from({ length: r.qty }, (_, i) => {
+        const slot = slotId(r.id, i + 1);
+        const inRoom = pax.filter((p) => l.assign[p.key] === slot);
+        const x = l.roomInfo?.[slot];
+        const autoName = inRoom
+          .filter((p) => p.type === "adult" && p.name.trim())
+          .map((p) => p.name.trim())
+          .join(" + ");
+        const autoPhone =
+          inRoom.find((p) => p.type === "adult" && p.phone.trim())?.phone.trim() ?? "";
+        return {
+          name: one
+            ? l.oneRoom?.name.trim() || pax[0]?.name.trim() || ""
+            : x?.name.trim() || autoName,
+          phone: one
+            ? l.oneRoom?.phone.trim() || pax[0]?.phone.trim() || ""
+            : x?.phone.trim() || autoPhone,
+          notes: x?.notes.trim() ?? "",
+          kids: inRoom
+            .filter((p) => p.type === "child" && p.age.trim() !== "")
+            .map((p) => Number(p.age)),
+        };
+      });
+      return {
+        room_type_id: r.id,
+        code: r.code,
+        name: r.name,
+        qty: r.qty,
+        unit_total: 0,
+        per_night: 0,
+        total: 0,
+        guest_names: rows.map((x) => x.name),
+        guest_phones: rows.map((x) => x.phone),
+        guest_notes: rows.map((x) => x.notes),
+        child_ages: rows.map((x) => x.kids),
+      };
+    });
+  return {
+    reservation_id: "",
+    ref: "حجز جديد",
+    customer: { name: customerName },
+    hotel: { name: hotelName },
+    check_in: l.checkIn,
+    check_out: l.checkOut,
+    nights: n,
+    meal_plan: l.meal,
+    hotel_confirmation_no: "",
+    rooms,
+  };
 }
 
 /** Drop assignments to rooms that no longer exist. */
@@ -728,7 +799,10 @@ export function firstProblem(
         return "سعر الفندق أقل من الحد الأدنى للبيع";
       const adults = pax.filter((p) => p.type === "adult");
       if (adults.length > 0 && !adults.some((p) => l.assign[p.key])) return "سكّن فرد بالغ في غرفة";
+      const oneph = l.roomMode === "one" ? (l.oneRoom?.phone.trim() ?? "") : "";
+      if (oneph && !phoneOk(oneph)) return "تليفون اسم الغرف مش مظبوط (أو سيبه فاضي)";
       for (const [i, s] of roomSlots(l.rooms).entries()) {
+        if (l.roomMode === "one") break;
         const ph = l.roomInfo?.[s.slot]?.phone.trim() ?? "";
         if (ph && !phoneOk(ph)) return `تليفون الغرفة ${i + 1} مش مظبوط (أو سيبه فاضي)`;
       }
@@ -900,13 +974,18 @@ export function buildPayload(args: {
                 .filter((p) => l.assign[p.key] === slotId(r.id, n + 1))
                 .map((p) => index.get(p.key)!),
             ),
-            ...(l.roomInfo
+            ...(l.roomInfo || l.roomMode === "one"
               ? {
                   info: Array.from({ length: r.qty }, (_, n) => {
                     const x = l.roomInfo?.[slotId(r.id, n + 1)];
+                    const one = l.roomMode === "one";
                     return {
-                      name: x?.name.trim() ?? "",
-                      phone: x?.phone.trim() ?? "",
+                      name: one
+                        ? l.oneRoom?.name.trim() || args.pax[0]?.name.trim() || ""
+                        : (x?.name.trim() ?? ""),
+                      phone: one
+                        ? l.oneRoom?.phone.trim() || args.pax[0]?.phone.trim() || ""
+                        : (x?.phone.trim() ?? ""),
                       notes: x?.notes.trim() ?? "",
                     };
                   }),

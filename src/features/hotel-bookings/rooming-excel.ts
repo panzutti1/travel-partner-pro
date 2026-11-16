@@ -192,8 +192,8 @@ export async function buildCustomerSheet(b: BookingDetail): Promise<Workbook> {
   return wb;
 }
 
-export async function downloadCustomerSheet(b: BookingDetail) {
-  await download(await buildCustomerSheet(b), `Rooming-List-${safe(b.ref)}.xlsx`);
+export async function downloadCustomerSheet(b: BookingDetail, file?: string) {
+  await download(await buildCustomerSheet(b), file ?? `Rooming-List-${safe(b.ref)}.xlsx`);
 }
 
 /** The list for the hotel: booking facts and every room with its receiver. */

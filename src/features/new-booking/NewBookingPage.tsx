@@ -523,6 +523,7 @@ export function NewBookingPage({ follow }: { follow?: FollowBooking } = {}) {
                 paxTouched.current = true;
                 setPax(f);
               }}
+              customerName={customer?.mode === "existing" ? customer.name : newName}
               onChange={setLine}
               onRemove={() => removeLine(l.key)}
             />

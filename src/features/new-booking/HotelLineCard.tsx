@@ -8,8 +8,10 @@ import {
   Check,
   ChevronDown,
   Copy,
+  Download,
   Handshake,
   Images,
+  Loader2,
   MapPin,
   Minus,
   Phone,
@@ -19,6 +21,7 @@ import {
   Wand2,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,6 +64,7 @@ import {
   newPax,
   nextKey,
   phoneOk,
+  roomingDraft,
   roomSlots,
   type ExtRoom,
   type ExternalHotelLine,
@@ -90,9 +94,20 @@ type Props = {
   amend?: AmendCtx | undefined;
   /** change the people (children added / removed room by room in «شيت التسكين») */
   onPax?: ((f: (list: Pax[]) => Pax[]) => void) | undefined;
+  /** for the rooming sheet sent to the customer before booking */
+  customerName?: string | undefined;
 };
 
-export function HotelLineCard({ line, pax, customerId, onChange, onRemove, amend, onPax }: Props) {
+export function HotelLineCard({
+  line,
+  pax,
+  customerId,
+  onChange,
+  onRemove,
+  amend,
+  onPax,
+  customerName,
+}: Props) {
   const toggle = (
     <Toggle
       label="نوع الفندق"
@@ -131,6 +146,7 @@ export function HotelLineCard({ line, pax, customerId, onChange, onRemove, amend
           onChange={onChange}
           amend={amend && amend.hotelId === line.hotelId ? amend : undefined}
           onPax={onPax}
+          customerName={customerName}
         />
       ) : (
         <ExternalHotel line={line} pax={pax} onChange={onChange} />
@@ -561,6 +577,7 @@ function ContractedHotel({
   onChange,
   amend,
   onPax,
+  customerName,
 }: {
   line: HotelLine;
   pax: readonly Pax[];
@@ -568,6 +585,7 @@ function ContractedHotel({
   onChange: (l: HotelLine) => void;
   amend?: AmendCtx | undefined;
   onPax?: ((f: (list: Pax[]) => Pax[]) => void) | undefined;
+  customerName?: string | undefined;
 }) {
   const catalog = useQuery(catalogQuery);
   const [byPerson, setByPerson] = useState(false);
@@ -927,6 +945,9 @@ function ContractedHotel({
               line={line}
               pax={pax}
               slots={slots}
+              hotelName={hotel?.name ?? ""}
+              customerName={customerName ?? ""}
+              onLine={set}
               onChange={(roomInfo) => set({ roomInfo })}
               onKids={
                 onPax
@@ -1077,25 +1098,101 @@ function ContractedHotel({
 // ------------------------------------------------------------------ rooming while booking
 type KidChange = { add?: true; remove?: number; age?: [number, string] };
 
+/** The children of one room: − / + and an age box each. */
+function RoomKids({
+  slot,
+  k,
+  kids,
+  onKids,
+}: {
+  slot: string;
+  k: number;
+  kids: readonly Pax[];
+  onKids?: ((slot: string, change: KidChange) => void) | undefined;
+}) {
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <span className="flex items-center gap-1">
+        <Baby className="size-4 text-muted-foreground" />
+        <span className="text-sm">أطفال</span>
+        {onKids ? (
+          <>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-7"
+              aria-label={`شيل طفل من غرفة ${k + 1}`}
+              disabled={kids.length === 0}
+              onClick={() => onKids(slot, { remove: kids[kids.length - 1]!.key })}
+            >
+              <Minus className="size-3.5" />
+            </Button>
+            <span className="w-5 text-center font-semibold tabular-nums">{kids.length}</span>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-7"
+              aria-label={`ضيف طفل في غرفة ${k + 1}`}
+              disabled={kids.length >= 6}
+              onClick={() => onKids(slot, { add: true })}
+            >
+              <Plus className="size-3.5" />
+            </Button>
+          </>
+        ) : (
+          <span className="ms-1 font-semibold tabular-nums">{kids.length}</span>
+        )}
+      </span>
+      {kids.map((c, j) => (
+        <label key={c.key} className="flex items-center gap-1 text-xs text-muted-foreground">
+          سن طفل {j + 1}
+          <Input
+            className={cn("h-8 w-16 tabular-nums", c.age.trim() === "" && "border-warn")}
+            aria-label={`سن طفل ${j + 1} في غرفة ${k + 1}`}
+            type="number"
+            min={0}
+            max={17}
+            dir="ltr"
+            value={c.age}
+            disabled={!onKids}
+            onChange={(e) => onKids?.(slot, { age: [c.key, e.target.value] })}
+          />
+        </label>
+      ))}
+    </div>
+  );
+}
+
 /**
- * «شيت التسكين» while booking (optional): one row per room — the name the room is under, a phone,
- * the children in the room with their ages (priced by age: extra money shows in the price) and a note
- * for the hotel. Empty name / phone = taken from the people placed in the room (the receiver in room 1).
+ * «شيت التسكين» while booking (optional): every room under its own name («كل غرفة باسم») or all of
+ * them under one name («كل الغرف باسم واحد» → «في غرف فيها أطفال؟»), the children of each room with
+ * their ages (priced by age: extra money shows in the price) and a note for the hotel. The same rooms
+ * download as the customer's Excel sheet, to be uploaded on the booking page once it is booked.
  */
 function RoomingFields({
   line,
   pax,
   slots,
+  hotelName,
+  customerName,
+  onLine,
   onChange,
   onKids,
 }: {
   line: HotelLine;
   pax: readonly Pax[];
   slots: ReturnType<typeof roomSlots>;
+  hotelName: string;
+  customerName: string;
+  onLine: (p: Partial<HotelLine>) => void;
   onChange: (v: Record<string, RoomInfo>) => void;
   onKids?: ((slot: string, change: KidChange) => void) | undefined;
 }) {
   const info = line.roomInfo ?? {};
+  const one = line.roomMode === "one";
+  const [busy, setBusy] = useState(false);
   const auto = (slot: string) => {
     const inRoom = pax.filter((p) => line.assign[p.key] === slot);
     const names = inRoom
@@ -1113,110 +1210,169 @@ function RoomingFields({
     const cur = info[slot] ?? { name: "", phone: "", notes: "" };
     onChange({ ...info, [slot]: { ...cur, ...patch } });
   };
+  const anyKids = slots.some((s) => auto(s.slot).kids.length > 0);
+  const askKids = one && (line.kidsRooms || anyKids);
+  const oneRoom = line.oneRoom ?? { name: "", phone: "" };
+
+  const download = async () => {
+    setBusy(true);
+    try {
+      const x = await import("@/features/hotel-bookings/rooming-excel");
+      const draft = roomingDraft(line, pax, hotelName, customerName);
+      await x.downloadCustomerSheet(
+        draft as unknown as Parameters<typeof x.downloadCustomerSheet>[0],
+        `Rooming-List-${(hotelName || "hotel").replace(/[^\w.-]+/g, "-")}-${line.checkIn}.xlsx`,
+      );
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "تعذر تجهيز الشيت");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <ol className="space-y-2" aria-label="شيت التسكين">
-      {slots.map((s, k) => {
-        const a = auto(s.slot);
-        const x = info[s.slot];
-        return (
-          <li key={s.slot} className="space-y-2 rounded-lg border bg-card p-2">
-            <div className="grid gap-2 sm:grid-cols-[7rem_minmax(0,1fr)_10rem] sm:items-center">
-              <span className="text-sm font-medium">
-                غرفة {k + 1}
-                <span className="block text-xs font-normal text-muted-foreground">
-                  {s.name}
-                  {a.adults ? ` · ${a.adults} بالغ` : ""}
-                </span>
-              </span>
-              <Input
-                className="h-9"
-                aria-label={`اسم الغرفة ${k + 1}`}
-                placeholder={a.name || "الاسم اللي الغرفة باسمه"}
-                maxLength={120}
-                value={x?.name ?? ""}
-                onChange={(e) => put(s.slot, { name: e.target.value })}
-              />
-              <Input
-                className={cn("h-9 tabular-nums", x?.phone && !phoneOk(x.phone) && "border-bad")}
-                aria-label={`تليفون الغرفة ${k + 1}`}
-                placeholder={a.phone || "التليفون"}
-                dir="ltr"
-                inputMode="tel"
-                maxLength={40}
-                value={x?.phone ?? ""}
-                onChange={(e) => put(s.slot, { phone: e.target.value })}
-              />
-            </div>
-            <div className="grid gap-2 sm:grid-cols-[7rem_minmax(0,1fr)] sm:items-center">
-              <div className="flex items-center gap-1">
-                <Baby className="size-4 text-muted-foreground" />
-                <span className="text-sm">أطفال</span>
-                {onKids ? (
-                  <span className="ms-auto flex items-center">
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="size-7"
-                      aria-label={`شيل طفل من غرفة ${k + 1}`}
-                      disabled={a.kids.length === 0}
-                      onClick={() => onKids(s.slot, { remove: a.kids[a.kids.length - 1]!.key })}
-                    >
-                      <Minus className="size-3.5" />
-                    </Button>
-                    <span className="w-5 text-center font-semibold tabular-nums">
-                      {a.kids.length}
-                    </span>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="size-7"
-                      aria-label={`ضيف طفل في غرفة ${k + 1}`}
-                      disabled={a.kids.length >= 6}
-                      onClick={() => onKids(s.slot, { add: true })}
-                    >
-                      <Plus className="size-3.5" />
-                    </Button>
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Toggle
+          label="أسماء الغرف"
+          value={one ? "one" : "each"}
+          options={[
+            ["each", "كل غرفة باسم"],
+            ["one", "كل الغرف باسم واحد"],
+          ]}
+          onChange={(v) => onLine({ roomMode: v })}
+        />
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="ms-auto"
+          disabled={busy || slots.length === 0 || !hotelName}
+          onClick={() => void download()}
+        >
+          {busy ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
+          نزّل شيت التسكين للعميل
+        </Button>
+      </div>
+
+      {one ? (
+        <div className="space-y-2 rounded-lg border bg-card p-2">
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
+            <Input
+              className="h-9"
+              aria-label="الاسم اللي كل الغرف باسمه"
+              placeholder={pax[0]?.name.trim() || "الاسم اللي كل الغرف باسمه"}
+              maxLength={120}
+              value={oneRoom.name}
+              onChange={(e) => onLine({ oneRoom: { ...oneRoom, name: e.target.value } })}
+            />
+            <Input
+              className={cn(
+                "h-9 tabular-nums",
+                oneRoom.phone && !phoneOk(oneRoom.phone) && "border-bad",
+              )}
+              aria-label="تليفون اسم الغرف"
+              placeholder={pax[0]?.phone.trim() || "التليفون"}
+              dir="ltr"
+              inputMode="tel"
+              maxLength={40}
+              value={oneRoom.phone}
+              onChange={(e) => onLine({ oneRoom: { ...oneRoom, phone: e.target.value } })}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span>في غرف فيها أطفال؟</span>
+            <Toggle
+              label="في غرف فيها أطفال؟"
+              value={askKids ? "yes" : "no"}
+              options={[
+                ["no", "لأ"],
+                ["yes", "أيوه"],
+              ]}
+              onChange={(v) => {
+                if (v === "no" && anyKids) {
+                  toast.error("شيل الأطفال من الغرف الأول (−)");
+                  return;
+                }
+                onLine({ kidsRooms: v === "yes" });
+              }}
+            />
+          </div>
+          {askKids && (
+            <ol className="space-y-1.5" aria-label="الغرف اللي فيها أطفال">
+              {slots.map((s, k) => (
+                <li
+                  key={s.slot}
+                  className="grid gap-2 border-t pt-1.5 sm:grid-cols-[7rem_minmax(0,1fr)] sm:items-center"
+                >
+                  <span className="text-sm">
+                    غرفة {k + 1}
+                    <span className="ms-1 text-xs text-muted-foreground">{s.name}</span>
                   </span>
-                ) : (
-                  <span className="ms-auto font-semibold tabular-nums">{a.kids.length}</span>
-                )}
-              </div>
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                {a.kids.map((c, j) => (
-                  <label
-                    key={c.key}
-                    className="flex items-center gap-1 text-xs text-muted-foreground"
-                  >
-                    سن طفل {j + 1}
-                    <Input
-                      className={cn("h-8 w-16 tabular-nums", c.age.trim() === "" && "border-warn")}
-                      aria-label={`سن طفل ${j + 1} في غرفة ${k + 1}`}
-                      type="number"
-                      min={0}
-                      max={17}
-                      dir="ltr"
-                      value={c.age}
-                      disabled={!onKids}
-                      onChange={(e) => onKids?.(s.slot, { age: [c.key, e.target.value] })}
-                    />
-                  </label>
-                ))}
-                <Input
-                  className="h-8 min-w-40 flex-1"
-                  aria-label={`ملاحظة الغرفة ${k + 1}`}
-                  placeholder="ملاحظة للفندق (سرير إضافي، دور عالي…)"
-                  maxLength={300}
-                  value={x?.notes ?? ""}
-                  onChange={(e) => put(s.slot, { notes: e.target.value })}
-                />
-              </div>
-            </div>
-          </li>
-        );
-      })}
-    </ol>
+                  <RoomKids slot={s.slot} k={k} kids={auto(s.slot).kids} onKids={onKids} />
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      ) : (
+        <ol className="space-y-2" aria-label="شيت التسكين">
+          {slots.map((s, k) => {
+            const a = auto(s.slot);
+            const x = info[s.slot];
+            return (
+              <li key={s.slot} className="space-y-2 rounded-lg border bg-card p-2">
+                <div className="grid gap-2 sm:grid-cols-[7rem_minmax(0,1fr)_10rem] sm:items-center">
+                  <span className="text-sm font-medium">
+                    غرفة {k + 1}
+                    <span className="block text-xs font-normal text-muted-foreground">
+                      {s.name}
+                      {a.adults ? ` · ${a.adults} بالغ` : ""}
+                    </span>
+                  </span>
+                  <Input
+                    className="h-9"
+                    aria-label={`اسم الغرفة ${k + 1}`}
+                    placeholder={a.name || "الاسم اللي الغرفة باسمه"}
+                    maxLength={120}
+                    value={x?.name ?? ""}
+                    onChange={(e) => put(s.slot, { name: e.target.value })}
+                  />
+                  <Input
+                    className={cn(
+                      "h-9 tabular-nums",
+                      x?.phone && !phoneOk(x.phone) && "border-bad",
+                    )}
+                    aria-label={`تليفون الغرفة ${k + 1}`}
+                    placeholder={a.phone || "التليفون"}
+                    dir="ltr"
+                    inputMode="tel"
+                    maxLength={40}
+                    value={x?.phone ?? ""}
+                    onChange={(e) => put(s.slot, { phone: e.target.value })}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <RoomKids slot={s.slot} k={k} kids={a.kids} onKids={onKids} />
+                  <Input
+                    className="h-8 min-w-40 flex-1"
+                    aria-label={`ملاحظة الغرفة ${k + 1}`}
+                    placeholder="ملاحظة للفندق (سرير إضافي، دور عالي…)"
+                    maxLength={300}
+                    value={x?.notes ?? ""}
+                    onChange={(e) => put(s.slot, { notes: e.target.value })}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      <p className="text-xs text-muted-foreground">
+        الشيت اللي بيتنزل بتبعته للعميل يملاه، وبعد الحجز ترفعه من صفحة الحجز («رفع الشيت بعد ما
+        يتملي»).
+      </p>
+    </div>
   );
 }
 

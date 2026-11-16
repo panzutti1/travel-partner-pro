@@ -10863,6 +10863,8 @@ export type Database = {
         }
         Returns: string
       }
+      supplier_directory: { Args: never; Returns: Json }
+      supplier_profile: { Args: { _party: string }; Returns: Json }
       service_suppliers: {
         Args: {
           _country?: string

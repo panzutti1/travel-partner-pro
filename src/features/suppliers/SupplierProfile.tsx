@@ -1,0 +1,797 @@
+// A supplier's full profile («الموردين» → a card): who they are, how to reach and pay them, what they
+// give us (hotels, services, offers, terms, requirements), every booking with them and the money.
+// Costs, payables and balances only show to the people allowed to see them (server decides).
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import {
+  ArrowRight,
+  BedDouble,
+  BookOpen,
+  Building2,
+  CalendarDays,
+  Copy,
+  CreditCard,
+  FileText,
+  Hotel,
+  Mail,
+  MapPin,
+  Phone,
+  Plane,
+  Star,
+  Wallet,
+} from "lucide-react";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { getLang } from "@/lib/i18n";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Empty, ErrorBox, Loading } from "@/components/app/ui";
+import { CONTACT_DEPARTMENTS } from "@/features/master-data/model";
+import { STAGE_LABEL } from "@/features/hotel-bookings/model";
+import { coverUrl } from "@/features/hotel-bookings/api";
+import { dateAr, formatMoney, todayIso } from "@/features/operations/model";
+import { scheduleText } from "@/features/payments/model";
+import { supplierProfileQuery } from "./api";
+import {
+  KIND_LABEL,
+  TAG_LABEL,
+  filterBookings,
+  supplierTags,
+  type BookFilter,
+  type SupplierProfile as Profile,
+} from "./model";
+import { SupplierAvatar, TAG_TONE } from "./SuppliersPage";
+
+const copy = (v: string) => {
+  void navigator.clipboard
+    ?.writeText(v)
+    .then(() => toast.success("اتنسخ"))
+    .catch(() => toast.error("مقدرتش أنسخ"));
+};
+const moneyList = (m: { currency: string; v: number | null }[]) =>
+  m
+    .filter((x) => x.v !== null)
+    .map((x) => formatMoney(Number(x.v), x.currency))
+    .join(" + ") || "—";
+const HOTEL_PAY: Record<string, string> = {
+  none: "العميل مش بيدفع في الفندق",
+  part: "العميل ممكن يدفع جزء في الفندق",
+  full: "العميل ممكن يدفع كله في الفندق",
+};
+
+function Tile({
+  label,
+  value,
+  hint,
+  tone,
+}: {
+  label: string;
+  value: React.ReactNode;
+  hint?: string;
+  tone?: "good" | "bad" | undefined;
+}) {
+  return (
+    <div className="vx-card rounded-xl border bg-card px-4 py-3">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p
+        className={cn(
+          "mt-1 font-display text-lg font-semibold tabular-nums",
+          tone === "good" && "text-good",
+          tone === "bad" && "text-bad",
+        )}
+      >
+        {value}
+      </p>
+      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+function Block({
+  title,
+  icon,
+  children,
+  actions,
+}: {
+  title: string;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+  actions?: React.ReactNode;
+}) {
+  return (
+    <section className="vx-card rounded-2xl border bg-card p-4 shadow-sm">
+      <header className="mb-3 flex flex-wrap items-center gap-2">
+        <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
+          {icon}
+        </span>
+        <h2 className="font-semibold">{title}</h2>
+        <div className="ms-auto flex flex-wrap gap-2">{actions}</div>
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function Row({ k, v, ltr }: { k: string; v: React.ReactNode; ltr?: boolean }) {
+  if (v === "" || v === null || v === undefined) return null;
+  return (
+    <div className="flex justify-between gap-3 border-b py-1.5 text-sm last:border-0">
+      <dt className="text-muted-foreground">{k}</dt>
+      <dd className="text-end font-medium" dir={ltr ? "ltr" : undefined}>
+        {v}
+      </dd>
+    </div>
+  );
+}
+
+function Overview({ p }: { p: Profile }) {
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Block title="اللي بيقدمه لنا" icon={<BedDouble className="size-4" />}>
+        {p.hotels.length === 0 && p.services.length === 0 && p.offers.length === 0 ? (
+          <p className="text-sm text-muted-foreground">مفيش فنادق أو خدمات متسجلة عليه لسه.</p>
+        ) : (
+          <div className="space-y-3">
+            {p.hotels.map((h) => (
+              <div key={h.id} className="flex items-center gap-3 rounded-xl border p-2">
+                {coverUrl(h.cover_path) ? (
+                  <img
+                    src={coverUrl(h.cover_path)!}
+                    alt=""
+                    className="size-14 shrink-0 rounded-lg object-cover"
+                  />
+                ) : (
+                  <span className="grid size-14 shrink-0 place-items-center rounded-lg bg-muted">
+                    <Hotel className="size-5 text-muted-foreground" />
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{h.name}</p>
+                  <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                    {h.city && (
+                      <span className="flex items-center gap-0.5">
+                        <MapPin className="size-3" /> {h.city}
+                      </span>
+                    )}
+                    {h.stars ? (
+                      <span className="flex items-center gap-0.5">
+                        {h.stars} <Star className="size-3" />
+                      </span>
+                    ) : null}
+                    <span>{h.contract_mode === "contracted" ? "متعاقد" : "عند الطلب"}</span>
+                    <span>
+                      {h.role === "owner"
+                        ? h.agent
+                          ? `بنشتري عن طريق ${h.agent}`
+                          : "بنشتري منه مباشر"
+                        : "هو الوسيط بتاعه"}
+                    </span>
+                    {h.status === "inactive" && <span className="text-bad">موقوف</span>}
+                  </p>
+                </div>
+                <Button asChild size="sm" variant="ghost">
+                  <Link to="/hotel" search={{ id: h.id }}>
+                    فتح الفندق
+                  </Link>
+                </Button>
+              </div>
+            ))}
+            {p.services.map((s, i) => (
+              <div key={i} className="rounded-xl border p-2 text-sm">
+                <p className="font-medium">
+                  <span className="me-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] text-primary">
+                    {KIND_LABEL[s.kind] ?? s.kind}
+                  </span>
+                  {s.title}
+                </p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {[
+                    s.from || s.to ? `${s.from} ← ${s.to}` : "",
+                    s.countries?.length ? `الدول: ${s.countries.join("، ")}` : "",
+                    s.stops.length ? `${s.stops.length} نقطة تجمع` : "",
+                    s.schedules.length ? `${s.schedules.length} رحلة ثابتة` : "",
+                    s.notes,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </div>
+            ))}
+            {p.offers.length > 0 && (
+              <div>
+                <p className="mb-1 text-sm font-medium">عروضه في الكتالوج</p>
+                <ul className="divide-y rounded-xl border text-sm">
+                  {p.offers.map((o) => (
+                    <li key={o.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                      <span className="rounded bg-muted px-1.5 py-0.5 text-[11px]">
+                        {KIND_LABEL[o.kind] ?? o.kind}
+                      </span>
+                      <span
+                        className={cn("min-w-0 flex-1", !o.active && "line-through opacity-60")}
+                      >
+                        {o.title}
+                      </span>
+                      <span className="tabular-nums">
+                        {formatMoney(o.sell, o.currency)}
+                        {o.pricing === "person" ? " / فرد" : ""}
+                      </span>
+                      {o.cost !== null && (
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          تكلفة {formatMoney(o.cost, o.currency)}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </Block>
+
+      <div className="space-y-4">
+        <Block title="شروط التعامل والدفع" icon={<CreditCard className="size-4" />}>
+          {p.terms ? (
+            <dl>
+              <Row
+                k="بندفعله إمتى"
+                v={
+                  scheduleText(p.terms.schedule) ||
+                  `قبل الوصول بـ${p.party.payment_due_days ?? 3} أيام`
+                }
+              />
+              <Row k="الدفع في الفندق" v={HOTEL_PAY[p.terms.hotel_pay] ?? ""} />
+              <Row k="خزنة تحصيل الوصول" v={p.terms.arrival_account ?? ""} />
+              <Row k="ملاحظات" v={p.terms.notes} />
+            </dl>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              مفيش شروط دفع متسجلة عليه — بندفعله قبل الوصول بـ{p.party.payment_due_days ?? 3} أيام.
+            </p>
+          )}
+        </Block>
+        <Block title="الحجوزات بالأرقام" icon={<CalendarDays className="size-4" />}>
+          <div className="flex flex-wrap gap-1.5 text-xs">
+            {Object.entries(p.stats.by_kind).map(([k, n]) => (
+              <span key={k} className="rounded-full border px-2 py-0.5">
+                {KIND_LABEL[k] ?? k} <b className="tabular-nums">{n}</b>
+              </span>
+            ))}
+          </div>
+          {p.stats.by_year.length > 0 && (
+            <div className="mt-3 space-y-1">
+              {p.stats.by_year.map((y) => {
+                const max = Math.max(...p.stats.by_year.map((x) => x.bookings));
+                return (
+                  <div key={y.year} className="flex items-center gap-2 text-xs">
+                    <span className="w-10 tabular-nums">{y.year}</span>
+                    <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                      <span
+                        className="block h-full rounded-full bg-primary"
+                        style={{ width: `${(y.bookings / max) * 100}%` }}
+                      />
+                    </span>
+                    <span className="w-8 text-end tabular-nums">{y.bookings}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <dl className="mt-3">
+            <Row k="أول حجز" v={p.stats.first ? dateAr(p.stats.first) : ""} />
+            <Row k="آخر حجز" v={p.stats.last ? dateAr(p.stats.last) : ""} />
+            <Row k="ليالي غرف" v={p.stats.nights ? String(p.stats.nights) : ""} />
+            <Row k="اتلغى" v={p.stats.cancelled ? String(p.stats.cancelled) : ""} />
+          </dl>
+        </Block>
+        {p.requirements.length > 0 && (
+          <Block title="بيطلب من العميل" icon={<FileText className="size-4" />}>
+            <ul className="space-y-1 text-sm">
+              {p.requirements.map((q, i) => (
+                <li key={i}>
+                  • {q.label}
+                  <span className="text-xs text-muted-foreground">
+                    {" "}
+                    ({KIND_LABEL[q.kind] ?? q.kind} · {q.per === "person" ? "لكل فرد" : "للحجز"}
+                    {q.required ? "" : " · اختياري"})
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Block>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const BOOK_FILTERS: [BookFilter, string][] = [
+  ["all", "الكل"],
+  ["live", "شغالة"],
+  ["upcoming", "جاية"],
+  ["done", "خلصت"],
+  ["cancelled", "ملغية"],
+];
+
+function Bookings({ p }: { p: Profile }) {
+  const [f, setF] = useState<BookFilter>("all");
+  const list = useMemo(() => filterBookings(p.bookings, f, todayIso()), [p.bookings, f]);
+  return (
+    <Block title={`الحجوزات معاه (${p.stats.total})`} icon={<BookOpen className="size-4" />}>
+      <div className="mb-3 flex flex-wrap gap-1.5">
+        {BOOK_FILTERS.map(([k, v]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setF(k)}
+            className={cn(
+              "rounded-full border px-3 py-1 text-xs",
+              f === k ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+            )}
+          >
+            {v}{" "}
+            <span className="tabular-nums opacity-70">
+              {filterBookings(p.bookings, k, todayIso()).length}
+            </span>
+          </button>
+        ))}
+      </div>
+      {list.length === 0 ? (
+        <Empty title="مفيش حجوزات هنا" />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-xs text-muted-foreground">
+              <tr className="border-b">
+                <th className="px-2 py-2 text-start font-medium">الحجز</th>
+                <th className="px-2 py-2 text-start font-medium">الخدمة</th>
+                <th className="px-2 py-2 text-start font-medium">العميل</th>
+                <th className="px-2 py-2 text-start font-medium">التاريخ</th>
+                <th className="px-2 py-2 text-start font-medium">المرحلة</th>
+                <th className="px-2 py-2 text-end font-medium">البيع</th>
+                {p.can.money && <th className="px-2 py-2 text-end font-medium">التكلفة / اتدفع</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((b) => (
+                <tr
+                  key={`${b.reservation_id}-${b.kind}`}
+                  className="border-b last:border-0 hover:bg-muted/40"
+                >
+                  <td className="px-2 py-2">
+                    <Link
+                      to="/booking-stages"
+                      search={{ open: b.reservation_id } as never}
+                      className="font-medium text-primary hover:underline"
+                      dir="ltr"
+                    >
+                      {b.ref}
+                    </Link>
+                  </td>
+                  <td className="px-2 py-2">
+                    <span className="me-1 rounded bg-muted px-1 py-0.5 text-[10px]">
+                      {KIND_LABEL[b.kind] ?? b.kind}
+                    </span>
+                    {b.title}
+                  </td>
+                  <td className="px-2 py-2">
+                    {b.customer}
+                    {b.guest && b.guest !== b.customer && (
+                      <span className="block text-xs text-muted-foreground">{b.guest}</span>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap px-2 py-2 tabular-nums">
+                    {b.start ? dateAr(b.start) : "—"}
+                    {b.end && (
+                      <span className="block text-xs text-muted-foreground">← {dateAr(b.end)}</span>
+                    )}
+                  </td>
+                  <td className="px-2 py-2">
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-0.5 text-xs",
+                        b.cancelled ? "bg-bad/10 text-bad" : "bg-muted",
+                      )}
+                    >
+                      {b.cancelled ? "ملغى" : (STAGE_LABEL[b.stage] ?? b.stage)}
+                    </span>
+                  </td>
+                  <td className="whitespace-nowrap px-2 py-2 text-end tabular-nums">
+                    {formatMoney(b.sell, b.currency)}
+                  </td>
+                  {p.can.money && (
+                    <td className="whitespace-nowrap px-2 py-2 text-end tabular-nums">
+                      {formatMoney(Number(b.cost ?? 0), b.currency)}
+                      <span className="block text-xs text-muted-foreground">
+                        اتدفع {formatMoney(Number(b.paid ?? 0), b.currency)}
+                      </span>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {p.bookings.length >= 200 && (
+            <p className="mt-2 text-xs text-muted-foreground">بيظهر آخر 200 حجز بس.</p>
+          )}
+        </div>
+      )}
+    </Block>
+  );
+}
+
+function MoneyTab({ p }: { p: Profile }) {
+  return (
+    <div className="space-y-4">
+      {p.balances && (
+        <Block
+          title="الرصيد"
+          icon={<Wallet className="size-4" />}
+          actions={
+            <Button asChild size="sm" variant="outline">
+              <Link to="/balances" search={{ side: "supplier", party: p.party.id } as never}>
+                كشف الحساب كامل
+              </Link>
+            </Button>
+          }
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            {p.balances.supplier.map((s) => (
+              <div key={`s-${s.currency}`} className="rounded-xl border p-3 text-sm">
+                <p className="mb-1 text-xs text-muted-foreground">كمورد ({s.currency})</p>
+                <dl>
+                  <Row k="عليه لينا تكلفة" v={formatMoney(Number(s.owed), s.currency)} />
+                  <Row k="دفعناله" v={formatMoney(Number(s.paid), s.currency)} />
+                  <Row
+                    k="الباقي علينا"
+                    v={
+                      <span className="text-bad">
+                        {formatMoney(Number(s.remaining), s.currency)}
+                      </span>
+                    }
+                  />
+                </dl>
+              </div>
+            ))}
+            {p.balances.customer.map((c) => (
+              <div key={`c-${c.currency}`} className="rounded-xl border p-3 text-sm">
+                <p className="mb-1 text-xs text-muted-foreground">كعميل ({c.currency})</p>
+                <dl>
+                  <Row k="حجوزاته" v={formatMoney(Number(c.charged), c.currency)} />
+                  <Row k="دفع" v={formatMoney(Number(c.received), c.currency)} />
+                  <Row
+                    k="الباقي عليه"
+                    v={
+                      <span className="text-good">
+                        {formatMoney(Number(c.remaining), c.currency)}
+                      </span>
+                    }
+                  />
+                </dl>
+              </div>
+            ))}
+            {p.balances.supplier.length + p.balances.customer.length === 0 && (
+              <p className="text-sm text-muted-foreground">مفيش حركة فلوس معاه لسه.</p>
+            )}
+          </div>
+        </Block>
+      )}
+      {p.payables && (
+        <Block
+          title={`مستحق ندفعه (${p.payables.length})`}
+          icon={<CreditCard className="size-4" />}
+        >
+          {p.payables.length === 0 ? (
+            <p className="text-sm text-muted-foreground">مفيش حاجة مستحقة عليه دلوقتي.</p>
+          ) : (
+            <ul className="divide-y rounded-xl border text-sm">
+              {p.payables.map((x) => (
+                <li key={x.reservation_id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                  <Link
+                    to="/booking-stages"
+                    search={{ open: x.reservation_id } as never}
+                    className="font-medium text-primary"
+                    dir="ltr"
+                  >
+                    {x.ref}
+                  </Link>
+                  <span className="min-w-0 flex-1 truncate">
+                    {x.title} · {x.customer}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {x.due_date ? `ميعاده ${dateAr(x.due_date)}` : ""}
+                  </span>
+                  <span className="font-semibold tabular-nums">
+                    {formatMoney(x.remaining, x.currency)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Block>
+      )}
+      {p.bills && p.bills.length > 0 && (
+        <Block title="فواتيره" icon={<FileText className="size-4" />}>
+          <ul className="divide-y rounded-xl border text-sm">
+            {p.bills.map((b) => (
+              <li key={b.ref} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                <span dir="ltr">{b.ref}</span>
+                <span className="text-muted-foreground">رقم {b.invoice_no}</span>
+                <span className="text-xs text-muted-foreground">{dateAr(b.date)}</span>
+                <span className="ms-auto tabular-nums">{formatMoney(b.total, b.currency)}</span>
+                {b.status === "cancelled" && <span className="text-xs text-bad">ملغية</span>}
+              </li>
+            ))}
+          </ul>
+        </Block>
+      )}
+    </div>
+  );
+}
+
+function DataTab({ p }: { p: Profile }) {
+  const x = p.party;
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Block
+        title="البيانات"
+        icon={<Building2 className="size-4" />}
+        actions={
+          p.can.edit && (
+            <Button asChild size="sm" variant="outline">
+              <Link to="/parties">تعديل في العملاء والموردون</Link>
+            </Button>
+          )
+        }
+      >
+        <dl>
+          <Row k="الكود" v={x.code} ltr />
+          <Row k="الاسم القانوني" v={x.legal_name} />
+          <Row k="التصنيف" v={x.category ?? ""} />
+          <Row k="العنوان" v={x.address} />
+          <Row k="الرقم الضريبي" v={x.tax_id} ltr />
+          <Row k="السجل التجاري" v={x.commercial_registration} ltr />
+          <Row k="العملة" v={x.default_currency ?? ""} />
+          <Row k="ميعاد الدفع الافتراضي" v={`قبل الوصول بـ${x.payment_due_days ?? 3} أيام`} />
+          {x.is_customer && (
+            <Row
+              k="كعميل"
+              v={
+                x.payment_mode === "credit"
+                  ? `كريديت${x.credit_limit ? ` (حد ${formatMoney(x.credit_limit, x.default_currency ?? "EGP")})` : ""}`
+                  : "كاش"
+              }
+            />
+          )}
+          <Row k="الحالة" v={x.status === "active" ? "شغال" : "موقوف"} />
+          <Row
+            k="اتسجل"
+            v={`${dateAr(x.created_at.slice(0, 10))}${x.created_by ? ` — ${x.created_by}` : ""}`}
+          />
+          <Row k="آخر تعديل" v={dateAr(x.updated_at.slice(0, 10))} />
+        </dl>
+        {x.notes && (
+          <p className="mt-3 whitespace-pre-line rounded-lg bg-muted/50 p-2 text-sm">{x.notes}</p>
+        )}
+      </Block>
+      <div className="space-y-4">
+        <Block title="التواصل" icon={<Phone className="size-4" />}>
+          {p.contacts.length === 0 ? (
+            <p className="text-sm text-muted-foreground">مفيش حد تواصل متسجل.</p>
+          ) : (
+            <ul className="space-y-2">
+              {p.contacts.map((c, i) => (
+                <li key={i} className="rounded-xl border p-2 text-sm">
+                  <p className="font-medium">
+                    {c.name || "—"}
+                    <span className="ms-1.5 text-xs text-muted-foreground">
+                      {CONTACT_DEPARTMENTS[c.department as keyof typeof CONTACT_DEPARTMENTS] ??
+                        c.department}
+                      {c.is_primary ? " · الأساسي" : ""}
+                    </span>
+                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    {c.phone && (
+                      <>
+                        <a
+                          href={`tel:${c.phone}`}
+                          className="flex items-center gap-1 text-primary"
+                          dir="ltr"
+                        >
+                          <Phone className="size-3.5" /> {c.phone}
+                        </a>
+                        <button type="button" aria-label="انسخ الرقم" onClick={() => copy(c.phone)}>
+                          <Copy className="size-3.5 text-muted-foreground" />
+                        </button>
+                      </>
+                    )}
+                    {c.email && (
+                      <a
+                        href={`mailto:${c.email}`}
+                        className="flex items-center gap-1 text-primary"
+                        dir="ltr"
+                      >
+                        <Mail className="size-3.5" /> {c.email}
+                      </a>
+                    )}
+                  </div>
+                  {c.notes && <p className="mt-1 text-xs text-muted-foreground">{c.notes}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Block>
+        <Block title="حسابات التحويل له" icon={<Wallet className="size-4" />}>
+          {p.payout_accounts.length === 0 ? (
+            <p className="text-sm text-muted-foreground">مفيش حساب تحويل متسجل.</p>
+          ) : (
+            <ul className="space-y-2">
+              {p.payout_accounts.map((a, i) => (
+                <li key={i} className="rounded-xl border p-2 text-sm">
+                  <p className="font-medium">
+                    {a.label || a.bank || a.kind} · {a.currency}
+                    {a.is_default ? (
+                      <span className="ms-1 text-xs text-primary">الأساسي</span>
+                    ) : null}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {[a.holder, a.bank, a.branch].filter(Boolean).join(" · ")}
+                  </p>
+                  {a.account && (
+                    <p className="mt-0.5 flex items-center gap-2 tabular-nums" dir="ltr">
+                      {a.account}
+                      {p.can.accounts && (
+                        <button
+                          type="button"
+                          aria-label="انسخ الحساب"
+                          onClick={() => copy(a.account!)}
+                        >
+                          <Copy className="size-3.5 text-muted-foreground" />
+                        </button>
+                      )}
+                    </p>
+                  )}
+                  {a.swift && (
+                    <p className="text-xs text-muted-foreground" dir="ltr">
+                      SWIFT {a.swift}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Block>
+      </div>
+    </div>
+  );
+}
+
+export function SupplierProfilePage({ id }: { id: string }) {
+  const q = useQuery(supplierProfileQuery(id));
+  const [tab, setTab] = useState("overview");
+  if (q.isLoading) return <Loading label="بنحمّل صفحة المورد" />;
+  if (q.error) return <ErrorBox error={q.error} />;
+  const p = q.data!;
+  const tags = supplierTags({
+    types: p.party.types,
+    hotels: p.hotels,
+    services: p.services.map((s) => s.kind),
+    is_customer: p.party.is_customer,
+  });
+  const contracted =
+    p.hotels.some((h) => h.contract_mode === "contracted") || p.offers.some((o) => o.active);
+  const phone =
+    p.contacts.find((c) => c.phone)?.phone ?? p.hotels.find((h) => h.phone)?.phone ?? "";
+  const money = p.stats.money;
+  const owed = (p.payables ?? []).reduce<Record<string, number>>((m, x) => {
+    m[x.currency] = (m[x.currency] ?? 0) + Number(x.remaining);
+    return m;
+  }, {});
+
+  return (
+    <div className="space-y-4">
+      <Link to="/suppliers" className="inline-flex items-center gap-1 text-sm text-primary">
+        <ArrowRight className="size-4 ltr:rotate-180" /> كل الموردين
+      </Link>
+
+      <header className="vx-card flex flex-wrap items-center gap-4 rounded-2xl border bg-card p-5 shadow-sm">
+        <SupplierAvatar
+          name={p.party.name}
+          cover={p.hotels.find((h) => h.cover_path)?.cover_path}
+          className="size-20 text-2xl"
+        />
+        <div className="min-w-0 flex-1">
+          <h1 className="font-display text-2xl font-semibold">{p.party.name}</h1>
+          <p className="text-sm text-muted-foreground">
+            <span dir="ltr">{p.party.code}</span>
+            {p.party.legal_name ? ` · ${p.party.legal_name}` : ""}
+            {p.party.category ? ` · ${p.party.category}` : ""}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5 text-xs font-medium",
+                contracted ? "bg-primary text-primary-foreground" : "bg-muted",
+              )}
+            >
+              {contracted ? "متعاقد معاه" : "خارجي"}
+            </span>
+            {tags.map((t) => (
+              <span key={t} className={cn("rounded-full px-2 py-0.5 text-xs", TAG_TONE[t])}>
+                {TAG_LABEL[t]}
+              </span>
+            ))}
+            {p.party.status !== "active" && (
+              <span className="rounded-full bg-bad/10 px-2 py-0.5 text-xs text-bad">موقوف</span>
+            )}
+            {p.party.is_demo && (
+              <span className="rounded-full border px-2 py-0.5 text-xs">تجريبي</span>
+            )}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {phone && (
+            <Button asChild variant="outline">
+              <a href={`tel:${phone}`} dir="ltr">
+                <Phone className="size-4" /> {phone}
+              </a>
+            </Button>
+          )}
+          {p.services.length > 0 && p.can.edit && (
+            <Button asChild variant="outline">
+              <Link to="/service-suppliers">
+                <Plane className="size-4" /> خدماته
+              </Link>
+            </Button>
+          )}
+        </div>
+      </header>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
+        <Tile label="حجوزات" value={p.stats.total} hint={`${p.stats.cancelled} ملغية`} />
+        <Tile label="شغالة دلوقتي" value={p.stats.live} hint={`${p.stats.in_house} في الإقامة`} />
+        <Tile label="جاية" value={p.stats.upcoming} />
+        <Tile
+          label="اتباع بـ"
+          value={moneyList(money.map((m) => ({ currency: m.currency, v: m.sell })))}
+        />
+        {p.can.money && (
+          <>
+            <Tile
+              label="المكسب"
+              value={moneyList(money.map((m) => ({ currency: m.currency, v: m.profit })))}
+              tone="good"
+            />
+            <Tile
+              label="علينا له"
+              value={moneyList(Object.entries(owed).map(([c, v]) => ({ currency: c, v })))}
+              tone={Object.keys(owed).length ? "bad" : undefined}
+            />
+          </>
+        )}
+      </div>
+
+      <Tabs value={tab} onValueChange={setTab} dir={getLang() === "ar" ? "rtl" : "ltr"}>
+        <TabsList className="flex-wrap">
+          <TabsTrigger value="overview">نظرة عامة</TabsTrigger>
+          <TabsTrigger value="bookings">الحجوزات ({p.stats.total})</TabsTrigger>
+          {(p.can.money || p.can.balances) && <TabsTrigger value="money">الفلوس</TabsTrigger>}
+          <TabsTrigger value="data">البيانات والتواصل</TabsTrigger>
+        </TabsList>
+        <TabsContent value="overview" className="mt-4">
+          <Overview p={p} />
+        </TabsContent>
+        <TabsContent value="bookings" className="mt-4">
+          <Bookings p={p} />
+        </TabsContent>
+        <TabsContent value="money" className="mt-4">
+          <MoneyTab p={p} />
+        </TabsContent>
+        <TabsContent value="data" className="mt-4">
+          <DataTab p={p} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

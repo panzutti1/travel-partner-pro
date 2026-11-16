@@ -68,6 +68,7 @@ import {
   Camera,
   Loader2,
   Trash2,
+  Contact,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
@@ -249,6 +250,12 @@ const groups: readonly NavGroup[] = [
     icon: Hotel,
     tone: ["bg-sky-500/12 text-sky-700 dark:text-sky-300", "bg-sky-600 text-white"],
     items: [
+      {
+        to: "/suppliers",
+        label: "الموردين",
+        icon: Contact,
+        permissions: ["suppliers.view", "hotel_bookings.manage", "finance.view", "hotels.manage"],
+      },
       {
         to: "/add-supplier",
         label: "إضافة مورد",

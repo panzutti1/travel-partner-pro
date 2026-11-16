@@ -1,0 +1,333 @@
+// «الموردين»: types and pure helpers for the list (tags, filters, sorting) and the profile.
+import { fold } from "@/features/new-booking/hotel-search";
+import type { SupRule } from "@/features/payments/api";
+
+export type Money = Record<string, number>;
+export type SupplierHotel = {
+  id: string;
+  code?: string;
+  name: string;
+  city: string | null;
+  stars: number | null;
+  contract_mode: string;
+  cover_path: string | null;
+  role: "owner" | "agent";
+  status?: string;
+  phone?: string;
+  agent?: string | null;
+};
+export type SupplierRow = {
+  id: string;
+  code: string;
+  name: string;
+  category: string | null;
+  types: string[];
+  is_customer: boolean;
+  is_individual: boolean;
+  status: string;
+  is_demo: boolean;
+  contact: { name: string; phone: string } | null;
+  hotels: SupplierHotel[];
+  services: string[];
+  offers: number;
+  contracted: boolean;
+  bookings: number;
+  live: number;
+  last_date: string | null;
+  /** what we still owe per currency (null = no right to see costs) */
+  owed: Money | null;
+};
+
+export type SupplierBooking = {
+  reservation_id: string;
+  ref: string;
+  kind: string;
+  title: string | null;
+  customer: string | null;
+  guest: string;
+  start: string | null;
+  end: string | null;
+  stage: string;
+  cancelled: boolean;
+  currency: string;
+  sell: number;
+  cost: number | null;
+  paid: number | null;
+};
+
+export type SupplierProfile = {
+  can: {
+    money: boolean;
+    balances: boolean;
+    accounts: boolean;
+    edit: boolean;
+    hotels: boolean;
+    statements?: boolean;
+  };
+  party: {
+    id: string;
+    code: string;
+    name: string;
+    legal_name: string;
+    category: string | null;
+    types: string[];
+    is_supplier: boolean;
+    is_customer: boolean;
+    is_individual: boolean;
+    status: string;
+    is_demo: boolean;
+    tax_id: string;
+    commercial_registration: string;
+    address: string;
+    notes: string;
+    default_currency: string | null;
+    payment_mode: string;
+    credit_limit: number | null;
+    payment_due_days: number | null;
+    created_at: string;
+    updated_at: string;
+    created_by: string | null;
+  };
+  contacts: {
+    name: string;
+    department: string;
+    phone: string;
+    email: string;
+    is_primary: boolean;
+    notes: string;
+  }[];
+  payout_accounts: {
+    kind: string;
+    label: string;
+    holder: string | null;
+    bank: string | null;
+    branch: string | null;
+    currency: string;
+    is_default: boolean;
+    account: string | null;
+    iban: string | null;
+    swift: string | null;
+  }[];
+  hotels: SupplierHotel[];
+  services: {
+    kind: string;
+    title: string;
+    countries: string[] | null;
+    from: string;
+    to: string;
+    notes: string;
+    stops: unknown[];
+    schedules: unknown[];
+  }[];
+  offers: {
+    id: string;
+    kind: string;
+    title: string;
+    currency: string;
+    pricing: string;
+    sell: number;
+    from: string | null;
+    to: string | null;
+    active: boolean;
+    cost: number | null;
+  }[];
+  terms: {
+    hotel_pay: string;
+    hotel_max_pct: number | null;
+    min_prepay_pct: number | null;
+    schedule: SupRule[];
+    notes: string;
+    arrival_account: string | null;
+  } | null;
+  requirements: { kind: string; label: string; per: string; required: boolean }[];
+  stats: {
+    total: number;
+    cancelled: number;
+    live: number;
+    in_house: number;
+    upcoming: number;
+    first: string | null;
+    last: string | null;
+    nights: number;
+    by_kind: Record<string, number>;
+    by_year: { year: number; bookings: number }[];
+    money: { currency: string; sell: number; cost: number | null; profit: number | null }[];
+  };
+  bookings: SupplierBooking[];
+  balances: {
+    customer: {
+      currency: string;
+      charged: number;
+      received: number;
+      remaining: number;
+      net_balance: number;
+    }[];
+    supplier: {
+      currency: string;
+      owed: number;
+      paid: number;
+      remaining: number;
+      net_balance: number;
+    }[];
+  } | null;
+  payables:
+    | {
+        reservation_id: string;
+        ref: string;
+        title: string;
+        customer: string;
+        start: string | null;
+        currency: string;
+        cost: number;
+        paid: number;
+        requested: number;
+        remaining: number;
+        due_date: string | null;
+      }[]
+    | null;
+  bills:
+    | {
+        ref: string;
+        invoice_no: string;
+        date: string;
+        currency: string;
+        total: number;
+        status: string;
+      }[]
+    | null;
+};
+
+/** What a supplier gives us, in the owner's words. */
+export const KIND_LABEL: Record<string, string> = {
+  hotel: "فنادق",
+  agency: "وسيط فنادق",
+  transport: "نقل",
+  flight: "طيران",
+  visa: "تأشيرات",
+  umrah: "عمرة",
+  hajj: "حج",
+  daytrip: "رحلات اليوم",
+  other: "خدمات أخرى",
+};
+export const SERVICE_KINDS = ["transport", "flight", "visa", "umrah", "hajj", "daytrip", "other"];
+
+export type SupplierTag = "hotel_contracted" | "hotel_outside" | "agency" | "service" | "both";
+export const TAG_LABEL: Record<SupplierTag, string> = {
+  hotel_contracted: "فندق متعاقد",
+  hotel_outside: "فندق خارجي",
+  agency: "وسيط فنادق",
+  service: "شركة خدمات",
+  both: "مورد وعميل",
+};
+
+/** How we deal with the supplier: a contracted hotel / an outside one / an intermediary / services. */
+export function supplierTags(
+  r: Pick<SupplierRow, "types" | "hotels" | "services" | "is_customer">,
+) {
+  const tags: SupplierTag[] = [];
+  const own = r.hotels.filter((h) => h.role === "owner");
+  if (own.some((h) => h.contract_mode === "contracted")) tags.push("hotel_contracted");
+  else if (r.types.includes("hotel") || own.length > 0) tags.push("hotel_outside");
+  if (r.types.includes("agency") || r.hotels.some((h) => h.role === "agent")) tags.push("agency");
+  if (r.services.length > 0 || r.types.some((t) => SERVICE_KINDS.includes(t))) tags.push("service");
+  if (r.is_customer) tags.push("both");
+  return tags;
+}
+
+export type DirFilter = "all" | "contracted" | "outside" | "hotels" | "agency" | "service" | "both";
+export const DIR_FILTERS: [DirFilter, string][] = [
+  ["all", "الكل"],
+  ["contracted", "متعاقد معاه"],
+  ["outside", "خارجي"],
+  ["hotels", "فنادق"],
+  ["agency", "وسطاء"],
+  ["service", "شركات خدمات"],
+  ["both", "مورد وعميل"],
+];
+export type DirSort = "name" | "bookings" | "recent" | "owed";
+
+export function matchesFilter(r: SupplierRow, f: DirFilter) {
+  const t = supplierTags(r);
+  switch (f) {
+    case "all":
+      return true;
+    case "contracted":
+      return r.contracted;
+    case "outside":
+      return !r.contracted;
+    case "hotels":
+      return t.includes("hotel_contracted") || t.includes("hotel_outside");
+    case "agency":
+      return t.includes("agency");
+    case "service":
+      return t.includes("service");
+    case "both":
+      return r.is_customer;
+  }
+}
+
+/** Sum of what we owe in every currency (for sorting only). */
+export const owedTotal = (r: SupplierRow) =>
+  Object.values(r.owed ?? {}).reduce((s, v) => s + Number(v), 0);
+
+export function filterSuppliers(
+  rows: readonly SupplierRow[],
+  opt: { q: string; filter: DirFilter; sort: DirSort; demo: boolean },
+) {
+  const words = fold(opt.q).split(" ").filter(Boolean);
+  const out = rows.filter((r) => {
+    if (!opt.demo && r.is_demo) return false;
+    if (!matchesFilter(r, opt.filter)) return false;
+    if (words.length === 0) return true;
+    const hay = fold(
+      [
+        r.name,
+        r.code,
+        r.category ?? "",
+        r.contact?.name ?? "",
+        r.contact?.phone ?? "",
+        ...r.hotels.map((h) => `${h.name} ${h.city ?? ""}`),
+        ...r.services.map((k) => KIND_LABEL[k] ?? k),
+        ...supplierTags(r).map((t) => TAG_LABEL[t]),
+      ].join(" "),
+    );
+    return words.every((w) => hay.includes(w));
+  });
+  const by: Record<DirSort, (a: SupplierRow, b: SupplierRow) => number> = {
+    name: (a, b) => a.name.localeCompare(b.name, "ar"),
+    bookings: (a, b) => b.bookings - a.bookings || a.name.localeCompare(b.name, "ar"),
+    recent: (a, b) => (b.last_date ?? "").localeCompare(a.last_date ?? ""),
+    owed: (a, b) => owedTotal(b) - owedTotal(a),
+  };
+  return [...out].sort(by[opt.sort]);
+}
+
+/** Counts per filter chip (demo rows follow the switch). */
+export function filterCounts(rows: readonly SupplierRow[], demo: boolean) {
+  const shown = rows.filter((r) => demo || !r.is_demo);
+  return Object.fromEntries(
+    DIR_FILTERS.map(([k]) => [k, shown.filter((r) => matchesFilter(r, k)).length]),
+  ) as Record<DirFilter, number>;
+}
+
+/** Bookings tab filter. */
+export type BookFilter = "all" | "live" | "upcoming" | "done" | "cancelled";
+export function filterBookings(list: readonly SupplierBooking[], f: BookFilter, today: string) {
+  return list.filter((b) => {
+    if (f === "all") return true;
+    if (f === "cancelled") return b.cancelled;
+    if (b.cancelled) return false;
+    if (f === "live") return ["awaiting", "hotel_confirmation", "confirmed"].includes(b.stage);
+    if (f === "upcoming") return (b.start ?? "") >= today;
+    return b.stage === "checked_in" || (b.end ?? b.start ?? "") < today;
+  });
+}
+
+export const initials = (name: string) =>
+  name
+    .replace(/\(.*?\)/g, "")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0] ?? "")
+    .join("");

@@ -1,0 +1,127 @@
+import { describe, expect, it } from "vitest";
+import {
+  filterBookings,
+  filterCounts,
+  filterSuppliers,
+  initials,
+  supplierTags,
+  type SupplierBooking,
+  type SupplierRow,
+} from "@/features/suppliers/model";
+
+const row = (p: Partial<SupplierRow>): SupplierRow => ({
+  id: p.name ?? "x",
+  code: "SUP-1",
+  name: "x",
+  category: null,
+  types: [],
+  is_customer: false,
+  is_individual: false,
+  status: "active",
+  is_demo: false,
+  contact: null,
+  hotels: [],
+  services: [],
+  offers: 0,
+  contracted: false,
+  bookings: 0,
+  live: 0,
+  last_date: null,
+  owed: null,
+  ...p,
+});
+const hotel = (contract_mode: string, role: "owner" | "agent" = "owner") => ({
+  id: "h",
+  name: "فندق النيل",
+  city: "الغردقة",
+  stars: 5,
+  contract_mode,
+  cover_path: null,
+  role,
+});
+
+const rows = [
+  row({
+    name: "فندق النيل (مورد)",
+    hotels: [hotel("contracted")],
+    contracted: true,
+    bookings: 9,
+    types: ["hotel"],
+  }),
+  row({ name: "سيتي هوتيل", types: ["hotel"], hotels: [hotel("on_request")], bookings: 2 }),
+  row({
+    name: "ترافكو وسيط",
+    types: ["agency"],
+    hotels: [hotel("contracted", "agent")],
+    contracted: true,
+    owed: { EGP: 500 },
+  }),
+  row({
+    name: "سوبر جيت",
+    types: ["transport"],
+    services: ["transport"],
+    is_customer: true,
+    last_date: "2026-12-01",
+  }),
+  row({ name: "Demo Air", types: ["flight"], services: ["flight"], is_demo: true }),
+];
+
+describe("suppliers directory", () => {
+  it("tags how we deal with each supplier", () => {
+    expect(supplierTags(rows[0]!)).toEqual(["hotel_contracted"]);
+    expect(supplierTags(rows[1]!)).toEqual(["hotel_outside"]);
+    expect(supplierTags(rows[2]!)).toEqual(["agency"]);
+    expect(supplierTags(rows[3]!)).toEqual(["service", "both"]);
+  });
+
+  it("filters, searches Arabic loosely and sorts", () => {
+    const names = (f: Parameters<typeof filterSuppliers>[1]) =>
+      filterSuppliers(rows, f).map((r) => r.name);
+    const base = { q: "", filter: "all" as const, sort: "bookings" as const, demo: true };
+    expect(names({ ...base, filter: "contracted" })).toEqual(["فندق النيل (مورد)", "ترافكو وسيط"]);
+    expect(names({ ...base, filter: "outside", demo: false })).toEqual(["سيتي هوتيل", "سوبر جيت"]);
+    expect(names({ ...base, filter: "hotels" })).toHaveLength(2);
+    expect(names({ ...base, filter: "both" })).toEqual(["سوبر جيت"]);
+    // «الغردقه» finds the hotel city written «الغردقة»; words in any order
+    expect(names({ ...base, q: "الغردقه فندق" })).toContain("فندق النيل (مورد)");
+    expect(names({ ...base, q: "نقل" })).toEqual(["سوبر جيت"]);
+    expect(names({ ...base, sort: "owed" })[0]).toBe("ترافكو وسيط");
+    expect(names({ ...base, sort: "recent" })[0]).toBe("سوبر جيت");
+    expect(filterCounts(rows, false)).toMatchObject({
+      all: 4,
+      contracted: 2,
+      outside: 2,
+      service: 1,
+    });
+  });
+
+  it("bookings tab filters and initials", () => {
+    const b = (p: Partial<SupplierBooking>): SupplierBooking => ({
+      reservation_id: "r",
+      ref: "R1",
+      kind: "hotel",
+      title: "",
+      customer: "",
+      guest: "",
+      start: "2026-12-01",
+      end: "2026-12-03",
+      stage: "confirmed",
+      cancelled: false,
+      currency: "EGP",
+      sell: 1,
+      cost: null,
+      paid: null,
+      ...p,
+    });
+    const list = [
+      b({}),
+      b({ stage: "checked_in", start: "2026-10-01", end: "2026-10-03" }),
+      b({ cancelled: true, stage: "cancelled" }),
+    ];
+    expect(filterBookings(list, "live", "2026-11-16")).toHaveLength(1);
+    expect(filterBookings(list, "upcoming", "2026-11-16")).toHaveLength(1);
+    expect(filterBookings(list, "done", "2026-11-16")).toHaveLength(1);
+    expect(filterBookings(list, "cancelled", "2026-11-16")).toHaveLength(1);
+    expect(initials("فندق النيل (مورد)")).toBe("فا");
+  });
+});

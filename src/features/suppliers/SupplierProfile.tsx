@@ -46,6 +46,7 @@ import {
 } from "./model";
 import { SupplierAvatar, TAG_TONE } from "./SuppliersPage";
 import { InsuranceBlock } from "./SupplierMoney";
+import { PartyDocumentsPanel } from "./SupplierDocs";
 import { StatementView } from "@/features/statements/StatementView";
 
 const copy = (v: string) => {
@@ -661,6 +662,14 @@ function DataTab({ p }: { p: Profile }) {
         )}
       </Block>
       <div className="space-y-4">
+        <Block title="ورق المورد" icon={<FileText className="size-4" />}>
+          <PartyDocumentsPanel party={p.party.id} canUpload={Boolean(p.can.docs)} />
+          {p.hotels.some((h) => h.role === "owner") && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              ورق الفندق نفسه (السجل والبطاقة والعقد) بيترفع من صفحة الفندق.
+            </p>
+          )}
+        </Block>
         <Block title="التواصل" icon={<Phone className="size-4" />}>
           {p.contacts.length === 0 ? (
             <p className="text-sm text-muted-foreground">مفيش حد تواصل متسجل.</p>

@@ -39,6 +39,7 @@ import {
 import { accommodationSchema, firstIssue, numberOrNull } from "@/features/master-data/validation";
 import { DestinationOptions } from "@/features/operations/hotel-components";
 import { saveServiceSupplier } from "@/features/hotel-bookings/api";
+import { uploadPartyDocument } from "@/features/suppliers/SupplierDocs";
 import { saveHotelAgent } from "@/features/new-booking/api";
 import { ChannelPick } from "@/features/hotels/ChannelPick";
 import { saveTerms, termsQuery } from "@/features/payments/api";
@@ -126,7 +127,7 @@ function AddSupplierPage() {
     if (step === 1 && kind) {
       const bad = dataProblem(kind, d, docs, REQUIRED_HOTEL_DOCS.length);
       if (bad) return setError(bad);
-      for (const k of hotel ? REQUIRED_HOTEL_DOCS : []) {
+      for (const k of REQUIRED_HOTEL_DOCS) {
         if (!files[k]) continue; // papers are optional
         const fileBad = checkHotelFile(files[k]);
         if (fileBad) return setError(`${HOTEL_DOC_KINDS[k]}: ${fileBad}`);
@@ -211,6 +212,21 @@ function AddSupplierPage() {
         });
         target = { party_id: party };
       }
+      if ("party_id" in target) {
+        // the company's own papers (optional), kept on its supplier page
+        const failed: string[] = [];
+        for (const k of REQUIRED_HOTEL_DOCS) {
+          const file = files[k];
+          if (!file) continue;
+          try {
+            await uploadPartyDocument(target.party_id, k, file);
+          } catch {
+            failed.push(HOTEL_DOC_KINDS[k]);
+          }
+        }
+        if (failed.length)
+          toast.error(`المورد اتسجل بس متعرفش أرفع: ${failed.join("، ")}. ارفعها من صفحة المورد.`);
+      }
       if (canTerms && termsChosen(terms)) {
         try {
           await saveTerms({ ...target, ...termsInput(terms) });
@@ -228,8 +244,7 @@ function AddSupplierPage() {
       void qc.invalidateQueries({ queryKey: ["new-booking", "sources"] });
       if ("accommodation_id" in target)
         void navigate({ to: "/hotel", search: { id: target.accommodation_id } });
-      else if (kind === "agent") void navigate({ to: "/parties" });
-      else void navigate({ to: "/service-suppliers" });
+      else void navigate({ to: "/suppliers", search: { id: target.party_id } });
     } catch (e) {
       setError(e instanceof Error ? e.message : "تعذر الحفظ");
     } finally {
@@ -473,37 +488,37 @@ function AddSupplierPage() {
               className="sm:col-span-2"
             />
           </div>
-          {hotel && (
-            <fieldset className="space-y-2 rounded-lg border p-3">
-              <legend className="flex items-center gap-1.5 px-1 text-sm font-medium">
-                <FileCheck2 className="size-4 text-primary" /> مستندات الفندق (اختياري)
-              </legend>
-              {REQUIRED_HOTEL_DOCS.map((k) => (
-                <label key={k} className="grid items-center gap-2 text-sm sm:grid-cols-[10rem_1fr]">
-                  <span className="flex items-center gap-1.5">
-                    {files[k] && <Check className="size-4 text-good" />}
-                    {HOTEL_DOC_KINDS[k]}
-                  </span>
-                  <Input
-                    type="file"
-                    accept={HOTEL_DOC_ACCEPT}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      setFiles((x) => {
-                        const n = { ...x };
-                        if (file) n[k] = file;
-                        else delete n[k];
-                        return n;
-                      });
-                    }}
-                  />
-                </label>
-              ))}
-              <p className="text-xs text-muted-foreground">
-                PDF أو صورة، لحد 10 ميجا للملف. ممكن ترفعها بعدين من صفحة الفندق.
-              </p>
-            </fieldset>
-          )}
+          <fieldset className="space-y-2 rounded-lg border p-3">
+            <legend className="flex items-center gap-1.5 px-1 text-sm font-medium">
+              <FileCheck2 className="size-4 text-primary" />{" "}
+              {hotel ? "مستندات الفندق (اختياري)" : "ورق المورد (اختياري)"}
+            </legend>
+            {REQUIRED_HOTEL_DOCS.map((k) => (
+              <label key={k} className="grid items-center gap-2 text-sm sm:grid-cols-[10rem_1fr]">
+                <span className="flex items-center gap-1.5">
+                  {files[k] && <Check className="size-4 text-good" />}
+                  {hotel || k !== "contract" ? HOTEL_DOC_KINDS[k] : "العقد"}
+                </span>
+                <Input
+                  type="file"
+                  accept={HOTEL_DOC_ACCEPT}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    setFiles((x) => {
+                      const n = { ...x };
+                      if (file) n[k] = file;
+                      else delete n[k];
+                      return n;
+                    });
+                  }}
+                />
+              </label>
+            ))}
+            <p className="text-xs text-muted-foreground">
+              PDF أو صورة، لحد 10 ميجا للملف. مش لازم — ممكن ترفعها بعدين من صفحة{" "}
+              {hotel ? "الفندق" : "المورد"}.
+            </p>
+          </fieldset>
         </div>
       )}
 

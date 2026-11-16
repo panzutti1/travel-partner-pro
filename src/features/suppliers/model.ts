@@ -65,6 +65,8 @@ export type SupplierProfile = {
     statements?: boolean;
     /** record supplier money: deduct insurance / take it back (finance, GM) */
     pay?: boolean;
+    /** upload supplier papers */
+    docs?: boolean;
   };
   party: {
     id: string;

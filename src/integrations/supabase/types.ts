@@ -5222,6 +5222,76 @@ export type Database = {
           },
         ]
       }
+      party_documents: {
+        Row: {
+          party_id: string
+          created_at: string
+          created_by: string | null
+          file_name: string
+          id: string
+          kind: string
+          mime_type: string
+          notes: string
+          size_bytes: number
+          storage_path: string
+          updated_at: string
+          updated_by: string | null
+          valid_until: string | null
+        }
+        Insert: {
+          party_id: string
+          created_at?: string
+          created_by?: string | null
+          file_name: string
+          id?: string
+          kind: string
+          mime_type?: string
+          notes?: string
+          size_bytes?: number
+          storage_path: string
+          updated_at?: string
+          updated_by?: string | null
+          valid_until?: string | null
+        }
+        Update: {
+          party_id?: string
+          created_at?: string
+          created_by?: string | null
+          file_name?: string
+          id?: string
+          kind?: string
+          mime_type?: string
+          notes?: string
+          size_bytes?: number
+          storage_path?: string
+          updated_at?: string
+          updated_by?: string | null
+          valid_until?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "party_documents_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: false
+            referencedRelation: "parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "party_documents_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "party_documents_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       party_payout_accounts: {
         Row: {
           account_number: string

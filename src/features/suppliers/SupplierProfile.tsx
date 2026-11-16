@@ -37,11 +37,14 @@ import {
   KIND_LABEL,
   TAG_LABEL,
   filterBookings,
+  owedByUs,
+  owedToUs,
   supplierTags,
   type BookFilter,
   type SupplierProfile as Profile,
 } from "./model";
 import { SupplierAvatar, TAG_TONE } from "./SuppliersPage";
+import { InsuranceBlock } from "./SupplierMoney";
 
 const copy = (v: string) => {
   void navigator.clipboard
@@ -424,6 +427,7 @@ function Bookings({ p }: { p: Profile }) {
 function MoneyTab({ p }: { p: Profile }) {
   return (
     <div className="space-y-4">
+      {p.can.money && <InsuranceBlock p={p} />}
       {p.balances && (
         <Block
           title="الرصيد"
@@ -505,6 +509,14 @@ function MoneyTab({ p }: { p: Profile }) {
                   <span className="font-semibold tabular-nums">
                     {formatMoney(x.remaining, x.currency)}
                   </span>
+                  <Button asChild size="sm" variant="outline" className="h-7">
+                    <Link
+                      to="/transfer-requests"
+                      search={{ pay: x.ref, amount: Number(x.remaining) } as never}
+                    >
+                      اطلب تحويل
+                    </Link>
+                  </Button>
                 </li>
               ))}
             </ul>
@@ -684,10 +696,8 @@ export function SupplierProfilePage({ id }: { id: string }) {
   const phone =
     p.contacts.find((c) => c.phone)?.phone ?? p.hotels.find((h) => h.phone)?.phone ?? "";
   const money = p.stats.money;
-  const owed = (p.payables ?? []).reduce<Record<string, number>>((m, x) => {
-    m[x.currency] = (m[x.currency] ?? 0) + Number(x.remaining);
-    return m;
-  }, {});
+  const owed = owedByUs(p);
+  const ours = owedToUs(p);
 
   return (
     <div className="space-y-4">
@@ -748,7 +758,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
         </div>
       </header>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
         <Tile label="حجوزات" value={p.stats.total} hint={`${p.stats.cancelled} ملغية`} />
         <Tile label="شغالة دلوقتي" value={p.stats.live} hint={`${p.stats.in_house} في الإقامة`} />
         <Tile label="جاية" value={p.stats.upcoming} />
@@ -764,9 +774,16 @@ export function SupplierProfilePage({ id }: { id: string }) {
               tone="good"
             />
             <Tile
-              label="علينا له"
+              label="مستحق دفع علينا"
               value={moneyList(Object.entries(owed).map(([c, v]) => ({ currency: c, v })))}
+              hint="باقي حجوزات اتبعتتله"
               tone={Object.keys(owed).length ? "bad" : undefined}
+            />
+            <Tile
+              label="مستحق دفع لينا"
+              value={moneyList(Object.entries(ours).map(([c, v]) => ({ currency: c, v })))}
+              hint="تأمين + دفعناله زيادة + عليه كعميل"
+              tone={Object.keys(ours).length ? "good" : undefined}
             />
           </>
         )}

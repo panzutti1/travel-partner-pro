@@ -63,6 +63,8 @@ export type SupplierProfile = {
     edit: boolean;
     hotels: boolean;
     statements?: boolean;
+    /** record supplier money: deduct insurance / take it back (finance, GM) */
+    pay?: boolean;
   };
   party: {
     id: string;
@@ -183,6 +185,33 @@ export type SupplierProfile = {
         requested: number;
         remaining: number;
         due_date: string | null;
+      }[]
+    | null;
+  /** insurance / advance with the supplier per currency, and what he got above the cost of bookings */
+  insurance: { currency: string; balance: number; overpaid: number }[] | null;
+  requests:
+    | {
+        id: string;
+        ref: string;
+        purpose: string;
+        amount: number;
+        currency: string;
+        status: string;
+        created_at: string;
+        booking: string | null;
+      }[]
+    | null;
+  insurance_log:
+    | {
+        kind: "paid" | "used" | "back";
+        at: string;
+        date: string;
+        ref: string;
+        amount: number;
+        currency: string;
+        note: string;
+        account?: string;
+        by: string | null;
       }[]
     | null;
   bills:
@@ -331,3 +360,27 @@ export const initials = (name: string) =>
     .slice(0, 2)
     .map((w) => w[0] ?? "")
     .join("");
+
+/** «مستحق علينا» per currency: what is left to pay on the bookings sent to the supplier. */
+export function owedByUs(p: Pick<SupplierProfile, "payables">) {
+  const m: Record<string, number> = {};
+  for (const x of p.payables ?? []) m[x.currency] = (m[x.currency] ?? 0) + Number(x.remaining);
+  return m;
+}
+
+/**
+ * «مستحق لينا» per currency: insurance / advances still with the supplier, what he got above the
+ * bookings' cost, and — when he is a customer too — what he still owes us on his own bookings.
+ */
+export function owedToUs(p: Pick<SupplierProfile, "insurance" | "balances">) {
+  const m: Record<string, number> = {};
+  const add = (c: string, v: number) => {
+    if (v > 0) m[c] = Math.round(((m[c] ?? 0) + v) * 100) / 100;
+  };
+  for (const i of p.insurance ?? []) {
+    add(i.currency, Number(i.balance));
+    add(i.currency, Number(i.overpaid));
+  }
+  for (const c of p.balances?.customer ?? []) add(c.currency, Number(c.remaining));
+  return m;
+}

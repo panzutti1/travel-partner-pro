@@ -10864,6 +10864,10 @@ export type Database = {
         Returns: string
       }
       supplier_directory: { Args: never; Returns: Json }
+      supplier_insurance_apply: {
+        Args: { _currency: string; _items: Json; _key: string; _party: string; _reason: string }
+        Returns: Json
+      }
       supplier_profile: { Args: { _party: string }; Returns: Json }
       service_suppliers: {
         Args: {

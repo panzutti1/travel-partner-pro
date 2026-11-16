@@ -4,6 +4,8 @@ import {
   filterCounts,
   filterSuppliers,
   initials,
+  owedByUs,
+  owedToUs,
   supplierTags,
   type SupplierBooking,
   type SupplierRow,
@@ -123,5 +125,38 @@ describe("suppliers directory", () => {
     expect(filterBookings(list, "done", "2026-11-16")).toHaveLength(1);
     expect(filterBookings(list, "cancelled", "2026-11-16")).toHaveLength(1);
     expect(initials("فندق النيل (مورد)")).toBe("فا");
+  });
+
+  it("what we owe him and what is ours with him", () => {
+    const pay = (currency: string, remaining: number) => ({
+      reservation_id: "r",
+      ref: "R",
+      title: "",
+      customer: "",
+      start: null,
+      currency,
+      cost: 0,
+      paid: 0,
+      requested: 0,
+      remaining,
+      due_date: null,
+    });
+    expect(owedByUs({ payables: [pay("EGP", 100), pay("EGP", 50), pay("USD", 10)] })).toEqual({
+      EGP: 150,
+      USD: 10,
+    });
+    expect(
+      owedToUs({
+        insurance: [
+          { currency: "EGP", balance: 5000, overpaid: 200 },
+          { currency: "USD", balance: 0, overpaid: 0 },
+        ],
+        balances: {
+          customer: [{ currency: "EGP", charged: 0, received: 0, remaining: 300, net_balance: 0 }],
+          supplier: [],
+        },
+      }),
+    ).toEqual({ EGP: 5500 });
+    expect(owedToUs({ insurance: null, balances: null })).toEqual({});
   });
 });

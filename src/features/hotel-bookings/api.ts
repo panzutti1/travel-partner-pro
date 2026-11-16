@@ -414,6 +414,8 @@ export type RoomingImportLine = {
   names: string[];
   phones: string[];
   notes: string[];
+  /** children's ages per room, sent only when they changed */
+  children?: number[][];
 };
 export type RoomingImportResult = {
   filled: number;

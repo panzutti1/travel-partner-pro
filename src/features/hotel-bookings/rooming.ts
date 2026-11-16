@@ -1,5 +1,6 @@
 // Rooming list (شيت المستلمين): the booking team sends the customer a sheet with one row per room,
-// the customer fills receiver name / phone / notes, and the filled sheet is imported back.
+// the customer fills receiver name / phone / children (count + ages) / notes, and the filled sheet is
+// imported back. Works for any number of rooms; above GROUP_ROOMS it is only shown as a group.
 // This file holds the pure logic (rows, matching, preview); rooming-excel.ts reads/writes the .xlsx.
 import type { DetailRoom, RoomingImportLine } from "./api";
 
@@ -30,7 +31,41 @@ export type SheetRoom = {
   name: string;
   phone: string;
   notes: string;
+  /** children's ages in this room */
+  kids: number[];
 };
+
+const kidsOf = (r: DetailRoom, i: number) =>
+  (Array.isArray(r.child_ages?.[i]) ? r.child_ages![i]! : []).map(Number).filter(Number.isFinite);
+const sameKids = (a: readonly number[], b: readonly number[]) =>
+  a.length === b.length && [...a].sort().every((x, i) => x === [...b].sort()[i]);
+/** «5، 8» for the sheet and the preview */
+export const agesText = (a: readonly number[]) => a.join("، ");
+
+/**
+ * Children cells of one row: count + ages («5، 8» / «5,8» / «5 8»). Both blank = keep the booking's;
+ * a count of 0 = no children; ages without a count count themselves.
+ */
+export function readKids(count: string, ages: string): { kids: number[] | null; error?: string } {
+  const c = count.trim();
+  const list = ages
+    .trim()
+    .split(/[\s,،؛;/|+-]+/)
+    .filter(Boolean)
+    .map((x) => Number(x.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))));
+  if (!c && list.length === 0) return { kids: null };
+  if (list.some((a) => !Number.isFinite(a) || a < 0 || a > 17.99))
+    return { kids: null, error: "سن الطفل لازم يبقى من 0 لحد 17" };
+  const n = c ? Number(c.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))) : list.length;
+  if (!Number.isInteger(n) || n < 0 || n > 9) return { kids: null, error: "عدد الأطفال مش مظبوط" };
+  if (n !== list.length)
+    return {
+      kids: null,
+      error:
+        n > list.length ? `اكتب سن كل طفل (${n} أطفال)` : `عدد الأطفال ${n} وفيه ${list.length} سن`,
+    };
+  return { kids: list };
+}
 
 /** One row per booked room, in the booking's room-type order. */
 export function sheetRooms(rooms: readonly DetailRoom[]): SheetRoom[] {
@@ -46,6 +81,7 @@ export function sheetRooms(rooms: readonly DetailRoom[]): SheetRoom[] {
       name,
       phone: phones[i] ?? "",
       notes: notes[i] ?? "",
+      kids: kidsOf(r, i),
     }));
   });
 }
@@ -58,6 +94,9 @@ export type ParsedRow = {
   name: string;
   phone: string;
   notes: string;
+  /** «عدد الأطفال» and «سن الأطفال» cells (missing in older sheets) */
+  kidsCount?: string;
+  kidsAges?: string;
 };
 
 export type PlannedRoom = {
@@ -67,6 +106,7 @@ export type PlannedRoom = {
   name: string;
   phone: string;
   notes: string;
+  kids: number[];
   status: "new" | "changed" | "same" | "empty" | "added";
 };
 export type RoomingIssue = { row: number | null; level: "error" | "warn"; message: string };
@@ -77,6 +117,8 @@ export type RoomingPlan = {
   total: number;
   filled: number;
   changed: number;
+  /** rooms whose children changed (the children are priced again) */
+  kidsChanged: number;
   added: { type: string; count: number; value: number }[];
   addedValue: number;
   ok: boolean;
@@ -112,7 +154,8 @@ export function planImport(rooms: readonly DetailRoom[], rows: readonly ParsedRo
         names: pad(r.guest_names, r.qty),
         phones: pad(r.guest_phones, r.qty),
         notes: pad(r.guest_notes, r.qty),
-        extra: [] as { name: string; phone: string; notes: string }[],
+        kids: Array.from({ length: r.qty }, (_, i) => kidsOf(r, i)),
+        extra: [] as { name: string; phone: string; notes: string; kids: number[] }[],
       },
     ]),
   );
@@ -123,7 +166,12 @@ export function planImport(rooms: readonly DetailRoom[], rows: readonly ParsedRo
     const name = row.name.trim();
     const phone = row.phone.trim();
     const notes = row.notes.trim();
-    const blank = !name && !phone && !notes;
+    const kr = readKids(row.kidsCount ?? "", row.kidsAges ?? "");
+    if (kr.error) {
+      issues.push({ row: row.row, level: "error", message: `صف ${row.row}: ${kr.error}` });
+      continue;
+    }
+    const blank = !name && !phone && !notes && kr.kids === null;
     const k = row.key ? parseKey(row.key) : null;
     if (k) {
       const t = base.get(k.typeId);
@@ -137,7 +185,7 @@ export function planImport(rooms: readonly DetailRoom[], rows: readonly ParsedRo
       }
       used += 1;
       if (k.index >= t.room.qty) {
-        if (!blank && name) t.extra.push({ name, phone, notes });
+        if (!blank && name) t.extra.push({ name, phone, notes, kids: kr.kids ?? [] });
         continue;
       }
       const key = roomKey(k.typeId, k.index);
@@ -153,6 +201,7 @@ export function planImport(rooms: readonly DetailRoom[], rows: readonly ParsedRo
       if (name) t.names[k.index] = name;
       if (phone) t.phones[k.index] = phone;
       if (notes) t.notes[k.index] = notes;
+      if (kr.kids) t.kids[k.index] = kr.kids;
       continue;
     }
     if (blank) continue;
@@ -176,7 +225,7 @@ export function planImport(rooms: readonly DetailRoom[], rows: readonly ParsedRo
       });
       continue;
     }
-    base.get(r.room_type_id.toLowerCase())!.extra.push({ name, phone, notes });
+    base.get(r.room_type_id.toLowerCase())!.extra.push({ name, phone, notes, kids: kr.kids ?? [] });
   }
 
   if (used === 0 && issues.length === 0)
@@ -186,6 +235,7 @@ export function planImport(rooms: readonly DetailRoom[], rows: readonly ParsedRo
   const lines: RoomingImportLine[] = [];
   const added: RoomingPlan["added"] = [];
   let changed = 0;
+  let kidsChanged = 0;
   for (const t of base.values()) {
     const r = t.room;
     const before = {
@@ -193,9 +243,27 @@ export function planImport(rooms: readonly DetailRoom[], rows: readonly ParsedRo
       p: pad(r.guest_phones, r.qty),
       o: pad(r.guest_notes, r.qty),
     };
+    const max = r.max_children;
+    let typeKids = false;
+    [...t.kids, ...t.extra.map((x) => x.kids)].forEach((kids, i) => {
+      if (max !== undefined && kids.length > max)
+        issues.push({
+          row: null,
+          level: "error",
+          message: `${typeLabel(r)} ${i + 1}: ${kids.length} أطفال — الغرفة دي تاخد ${max} بس`,
+        });
+    });
     t.names.forEach((name, i) => {
+      const kidsDiff = !sameKids(t.kids[i] ?? [], kidsOf(r, i));
+      if (kidsDiff) {
+        kidsChanged += 1;
+        typeKids = true;
+      }
       const diff =
-        name !== before.n[i] || t.phones[i] !== before.p[i] || t.notes[i] !== before.o[i];
+        name !== before.n[i] ||
+        t.phones[i] !== before.p[i] ||
+        t.notes[i] !== before.o[i] ||
+        kidsDiff;
       const status: PlannedRoom["status"] = !name
         ? "empty"
         : !diff
@@ -211,9 +279,11 @@ export function planImport(rooms: readonly DetailRoom[], rows: readonly ParsedRo
         name,
         phone: t.phones[i] ?? "",
         notes: t.notes[i] ?? "",
+        kids: t.kids[i] ?? [],
         status,
       });
     });
+    if (t.extra.some((x) => x.kids.length)) typeKids = true;
     t.extra.forEach((x, j) =>
       planned.push({
         typeId: r.room_type_id,
@@ -234,6 +304,8 @@ export function planImport(rooms: readonly DetailRoom[], rows: readonly ParsedRo
       names: [...t.names, ...t.extra.map((x) => x.name)],
       phones: [...t.phones, ...t.extra.map((x) => x.phone)],
       notes: [...t.notes, ...t.extra.map((x) => x.notes)],
+      // sent only when they changed: the children are priced again (extra money for the customer)
+      ...(typeKids ? { children: [...t.kids, ...t.extra.map((x) => x.kids)] } : {}),
     });
   }
   const filled = planned.filter((p) => p.name).length;
@@ -247,6 +319,7 @@ export function planImport(rooms: readonly DetailRoom[], rows: readonly ParsedRo
     total: planned.length,
     filled,
     changed,
+    kidsChanged,
     added,
     addedValue: added.reduce((s, a) => s + a.value, 0),
     ok: !issues.some((i) => i.level === "error") && !nothing,

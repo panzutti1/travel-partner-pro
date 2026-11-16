@@ -2,7 +2,7 @@
 import type { Workbook, Worksheet, CellValue } from "exceljs";
 import { MEAL_PLANS, dateAr } from "@/features/operations/model";
 import type { BookingDetail } from "./api";
-import { sheetRooms, typeLabel, type ParsedRow } from "./rooming";
+import { agesText, sheetRooms, typeLabel, type ParsedRow } from "./rooming";
 
 const MARK = "valleyx-rooming-v1";
 const HEAD_ROW = 9;
@@ -18,6 +18,8 @@ const COLS = [
   { key: "no", header: "رقم الغرفة", width: 11 },
   { key: "name", header: "اسم المستلم", width: 34 },
   { key: "phone", header: "التليفون", width: 18 },
+  { key: "kids", header: "عدد الأطفال", width: 11 },
+  { key: "ages", header: "سن الأطفال", width: 16 },
   { key: "notes", header: "ملاحظات", width: 34 },
   { key: "key", header: "key", width: 4 },
 ] as const;
@@ -32,8 +34,11 @@ async function newBook(): Promise<Workbook> {
 
 const meal = (m: string) => MEAL_PLANS[(m in MEAL_PLANS ? m : "") as keyof typeof MEAL_PLANS] || m;
 
+/** Visible columns (the hidden room key comes after them). */
+const SHOWN = 8;
+
 function info(ws: Worksheet, b: BookingDetail, title: string, lines: [string, string][]) {
-  ws.mergeCells(1, 1, 1, 6);
+  ws.mergeCells(1, 1, 1, SHOWN);
   const t = ws.getCell(1, 1);
   t.value = title;
   t.font = { bold: true, size: 16, color: { argb: GREEN } };
@@ -44,7 +49,7 @@ function info(ws: Worksheet, b: BookingDetail, title: string, lines: [string, st
     ws.mergeCells(r, 1, r, 2);
     ws.getCell(r, 1).font = { bold: true, color: { argb: "FF56655A" } };
     ws.getCell(r, 3).value = v;
-    ws.mergeCells(r, 3, r, 6);
+    ws.mergeCells(r, 3, r, SHOWN);
     ws.getCell(r, 3).alignment = {
       horizontal: "right",
       vertical: "middle",
@@ -107,7 +112,10 @@ export async function buildCustomerSheet(b: BookingDetail): Promise<Workbook> {
     ["الوصول ← المغادرة", `${dateAr(b.check_in)} ← ${dateAr(b.check_out)} (${b.nights} ليالي)`],
     ["الوجبات", meal(b.meal_plan)],
     ["الغرف", b.rooms.map((r) => `${r.qty} ${typeLabel(r)}`).join(" + ")],
-    ["", "اكتب في الخانات الملونة بس: اسم المستلم، تليفونه، وأي ملاحظات (سرير إضافي، دور عالي…)."],
+    [
+      "",
+      "اكتب في الخانات الملونة بس: اسم المستلم، تليفونه، عدد الأطفال في الغرفة وسن كل طفل (مثلًا: 5، 8)، وأي ملاحظات. الأطفال بيتحسبوا بسنهم حسب سياسة الفندق.",
+    ],
     [
       "",
       "لو محتاج غرف زيادة: استخدم الصفوف الفاضية تحت واختار نوع الغرفة. الغرف الزيادة بنفس سعر الحجز.",
@@ -127,19 +135,31 @@ export async function buildCustomerSheet(b: BookingDetail): Promise<Workbook> {
     const r = rooms[i];
     const row = ws.getRow(HEAD_ROW + 1 + i);
     row.values = r
-      ? [i + 1, r.type, r.number, r.name, r.phone, r.notes, r.key]
-      : [i + 1, "", "زيادة", "", "", "", ""];
-    for (let c = 1; c <= 6; c++) {
+      ? [i + 1, r.type, r.number, r.name, r.phone, r.kids.length, agesText(r.kids), r.notes, r.key]
+      : [i + 1, "", "زيادة", "", "", "", "", "", ""];
+    for (let c = 1; c <= SHOWN; c++) {
       const cell = row.getCell(c);
       cell.border = boxed;
-      cell.alignment = { vertical: "middle", horizontal: c <= 3 ? "center" : "right" };
+      cell.alignment = {
+        vertical: "middle",
+        horizontal: c <= 3 || c === 6 || c === 7 ? "center" : "right",
+      };
       const editable = c >= 4 || (!r && c === 2);
       if (editable) {
         cell.protection = { locked: false };
         cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: LIME } };
       }
-      if (c === 5) cell.numFmt = "@";
+      if (c === 5 || c === 7) cell.numFmt = "@";
     }
+    row.getCell(6).dataValidation = {
+      type: "whole",
+      operator: "between",
+      allowBlank: true,
+      formulae: [0, 9],
+      showErrorMessage: true,
+      errorTitle: "عدد الأطفال",
+      error: "اكتب رقم من 0 لحد 9",
+    };
     if (!r) {
       row.getCell(2).dataValidation = {
         type: "list",
@@ -152,9 +172,9 @@ export async function buildCustomerSheet(b: BookingDetail): Promise<Workbook> {
       row.getCell(3).font = { color: { argb: "FF7A887D" } };
     }
   }
-  ws.getColumn(7).hidden = true;
+  ws.getColumn(SHOWN + 1).hidden = true;
   // the room key stays readable for the import but never shows or spills into the next column
-  ws.getColumn(7).eachCell((c) => {
+  ws.getColumn(SHOWN + 1).eachCell((c) => {
     c.numFmt = ";;;";
   });
 
@@ -189,7 +209,7 @@ export async function buildHotelSheet(b: BookingDetail): Promise<Workbook> {
       paperSize: 9,
     },
   });
-  ws.columns = [6, 22, 11, 34, 18, 34].map((width) => ({ width }));
+  ws.columns = [6, 22, 11, 34, 18, 11, 16, 34].map((width) => ({ width }));
   info(ws, b, `Rooming List — ${b.hotel.name}`, [
     ["رقم الحجز / Booking", b.ref],
     ["الوصول / Check-in", b.check_in],
@@ -204,12 +224,23 @@ export async function buildHotelSheet(b: BookingDetail): Promise<Workbook> {
     "رقم",
     "اسم المستلم / Guest",
     "التليفون / Phone",
+    "أطفال / Children",
+    "سن الأطفال / Ages",
     "ملاحظات / Notes",
   ]);
   sheetRooms(b.rooms).forEach((r, i) => {
     const row = ws.getRow(HEAD_ROW + 1 + i);
-    row.values = [i + 1, r.type, r.number, r.name || "—", r.phone, r.notes];
-    for (let c = 1; c <= 6; c++) {
+    row.values = [
+      i + 1,
+      r.type,
+      r.number,
+      r.name || "—",
+      r.phone,
+      r.kids.length || "",
+      agesText(r.kids),
+      r.notes,
+    ];
+    for (let c = 1; c <= SHOWN; c++) {
       row.getCell(c).border = boxed;
       row.getCell(c).alignment = { vertical: "middle", horizontal: c <= 3 ? "center" : "right" };
     }
@@ -252,7 +283,9 @@ export async function readRoomingSheet(data: ArrayBuffer): Promise<ReadSheet> {
   const sheets = wb.worksheets.filter((w) => w.name !== "vx");
   for (const ws of sheets) {
     let head = 0;
-    const col: Partial<Record<"name" | "type" | "phone" | "notes" | "key", number>> = {};
+    const col: Partial<
+      Record<"name" | "type" | "phone" | "notes" | "key" | "kids" | "ages", number>
+    > = {};
     ws.eachRow((row, n) => {
       if (head) return;
       row.eachCell((cell, c) => {
@@ -261,6 +294,8 @@ export async function readRoomingSheet(data: ArrayBuffer): Promise<ReadSheet> {
         else if (h.startsWith("نوع الغرفة")) col.type = c;
         else if (h.startsWith("التليفون")) col.phone = c;
         else if (h.startsWith("ملاحظات")) col.notes = c;
+        else if (h.startsWith("عدد الأطفال")) col.kids = c;
+        else if (h.startsWith("سن الأطفال")) col.ages = c;
         else if (h === "key") col.key = c;
       });
       if (col.name) head = n;
@@ -280,6 +315,8 @@ export async function readRoomingSheet(data: ArrayBuffer): Promise<ReadSheet> {
         name: get("name"),
         phone: get("phone"),
         notes: get("notes"),
+        kidsCount: get("kids"),
+        kidsAges: get("ages"),
       });
     }
     return { reservationId, ref, rows };

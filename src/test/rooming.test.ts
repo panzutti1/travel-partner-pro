@@ -4,6 +4,7 @@ import type { BookingDetail, DetailRoom } from "@/features/hotel-bookings/api";
 import {
   isGroup,
   planImport,
+  readKids,
   roomKey,
   sheetRooms,
   type ParsedRow,
@@ -50,6 +51,30 @@ const row = (n: number, p: Partial<ParsedRow>): ParsedRow => ({
 });
 
 describe("rooming list model", () => {
+  it("children cells: count + ages, blank keeps, mismatches are errors", () => {
+    expect(readKids("", "")).toEqual({ kids: null });
+    expect(readKids("0", "")).toEqual({ kids: [] });
+    expect(readKids("2", "5، 8")).toEqual({ kids: [5, 8] });
+    expect(readKids("", "٤ - 7")).toEqual({ kids: [4, 7] });
+    expect(readKids("2", "5").error).toBe("اكتب سن كل طفل (2 أطفال)");
+    expect(readKids("1", "20").error).toBe("سن الطفل لازم يبقى من 0 لحد 17");
+    const withKids = [{ ...room(DBL, "DBL", "دبل", 2), child_ages: [[6]], max_children: 2 }];
+    // same children → nothing sent; 3 children in a room for 2 → refused
+    const same = planImport(withKids, [
+      row(10, { key: roomKey(DBL, 0), name: "أحمد", kidsCount: "1", kidsAges: "6" }),
+    ]);
+    expect(same.kidsChanged).toBe(0);
+    expect(same.lines[0]!.children).toBeUndefined();
+    const many = planImport(withKids, [
+      row(10, { key: roomKey(DBL, 1), kidsCount: "3", kidsAges: "1 2 3" }),
+    ]);
+    expect(many.ok).toBe(false);
+    expect(many.issues[0]!.message).toContain("تاخد 2 بس");
+    // a small booking (2 rooms) uses the sheet too
+    expect(isGroup(withKids)).toBe(false);
+    expect(sheetRooms(withKids)[0]!.kids).toEqual([6]);
+  });
+
   it("40 rooms is a group, one row per room", () => {
     expect(isGroup(rooms)).toBe(true);
     expect(isGroup([room(DBL, "DBL", "دبل", 10)])).toBe(false);
@@ -122,12 +147,16 @@ describe("rooming list excel", () => {
     const wb = await buildCustomerSheet(booking);
     const ws = wb.getWorksheet("Rooming List")!;
     expect(ws.views[0]).toMatchObject({ rightToLeft: true });
-    expect(ws.getColumn(7).hidden).toBe(true);
+    expect(ws.getColumn(9).hidden).toBe(true);
+    expect(ws.getCell(9, 6).value).toBe("عدد الأطفال");
+    expect(ws.getCell(9, 7).value).toBe("سن الأطفال");
     // header on row 9, rooms from row 10; DBL 2 is row 11, first blank extra row is 10 + 40
     expect(ws.getCell(11, 4).protection).toEqual({ locked: false });
     expect(ws.getCell(11, 2).protection?.locked).not.toBe(false);
     ws.getCell(11, 4).value = "سارة علي";
     ws.getCell(11, 5).value = "01001234567";
+    ws.getCell(11, 6).value = 2;
+    ws.getCell(11, 7).value = "5، 9";
     ws.getCell(50, 2).value = "سنجل (SGL)";
     ws.getCell(50, 4).value = "غرفة زيادة";
     const buf = await wb.xlsx.writeBuffer();
@@ -141,6 +170,11 @@ describe("rooming list excel", () => {
     expect(dbl.names[1]).toBe("سارة علي");
     expect(dbl.phones[1]).toBe("01001234567");
     expect(plan.added).toEqual([{ type: "سنجل (SGL)", count: 1, value: 2000 }]);
+    // children typed in DBL 2 are sent (priced again); untouched room types send none
+    expect(plan.kidsChanged).toBe(1);
+    expect(dbl.children?.[1]).toEqual([5, 9]);
+    expect(dbl.children?.[0]).toEqual([]);
+    expect(plan.lines.find((l) => l.room_type_id === TRP)!.children).toBeUndefined();
   });
 
   it("the hotel list has every room", async () => {

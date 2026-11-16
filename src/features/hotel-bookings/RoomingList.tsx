@@ -18,7 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { FormError } from "@/features/master-data/components";
 import { formatMoney } from "@/features/operations/model";
 import { importRoomingList, type BookingDetail } from "./api";
-import { GROUP_ROOMS, isGroup, planImport, roomCount, type RoomingPlan } from "./rooming";
+import { agesText, isGroup, planImport, roomCount, type RoomingPlan } from "./rooming";
 
 const STATUS: Record<RoomingPlan["rooms"][number]["status"], { label: string; cls: string }> = {
   new: { label: "جديد", cls: "bg-lime/40 text-primary" },
@@ -91,7 +91,7 @@ export function RoomingListPanel({
           <p className="mt-0.5 text-xs text-muted-foreground">
             {group
               ? "نزّل الشيت وابعته للشركة تكتب مستلم كل غرفة، وارفعه هنا لما يرجع. الحجز يتبعت للفندق من غير ما يستنى الأسماء، والتسكين محتاجها."
-              : `للحجوزات الكبيرة (أكتر من ${GROUP_ROOMS} غرف): شيت Excel بغرفة في كل صف تملاه الشركة.`}
+              : "لأي عدد غرف: شيت Excel بغرفة في كل صف — اسم المستلم، تليفونه، عدد الأطفال وسن كل طفل، وملاحظات. ابعته للعميل أو املاه إنت وارفعه."}
           </p>
         </div>
         <span
@@ -216,6 +216,7 @@ function ImportPreview({
               {plan.filled} / {plan.total} غرفة ليها اسم
             </Chip>
             <Chip>{plan.changed} غرفة جديدة أو اتغيرت</Chip>
+            {plan.kidsChanged > 0 && <Chip strong>{plan.kidsChanged} غرفة اتغير أطفالها</Chip>}
             {plan.added.map((a) => (
               <Chip key={a.type} strong>
                 +{a.count} {a.type} · {formatMoney(a.value, b.currency)}
@@ -230,6 +231,11 @@ function ImportPreview({
             </p>
           )}
         </div>
+        {plan.kidsChanged > 0 && (
+          <p className="border-b px-5 py-2 text-xs text-muted-foreground">
+            الأطفال بيتحسبوا تاني بسنهم حسب سياسة الفندق — لو فيه زيادة بتتضاف على اللي على العميل.
+          </p>
+        )}
         {(errors.length > 0 || warns.length > 0) && (
           <ul className="max-h-32 space-y-1 overflow-y-auto border-b bg-muted/30 px-5 py-3 text-sm">
             {[...errors, ...warns].map((i, k) => (
@@ -253,6 +259,7 @@ function ImportPreview({
                 <th className="px-3 py-2 text-start font-medium">الغرفة</th>
                 <th className="px-3 py-2 text-start font-medium">المستلم</th>
                 <th className="px-3 py-2 text-start font-medium">التليفون</th>
+                <th className="px-3 py-2 text-start font-medium">الأطفال</th>
                 <th className="px-3 py-2 text-start font-medium">ملاحظات</th>
                 <th className="px-3 py-2" />
               </tr>
@@ -266,6 +273,9 @@ function ImportPreview({
                   <td className="px-3 py-1.5 font-medium">{r.name || "—"}</td>
                   <td dir="ltr" className="px-3 py-1.5 text-end tabular-nums">
                     {r.phone}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-1.5 tabular-nums">
+                    {r.kids.length ? `${r.kids.length} (${agesText(r.kids)})` : "—"}
                   </td>
                   <td className="px-3 py-1.5 text-muted-foreground">{r.notes}</td>
                   <td className="px-3 py-1.5 text-end">

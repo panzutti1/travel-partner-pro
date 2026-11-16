@@ -110,3 +110,8 @@ BEGIN
     AND (SELECT party_size FROM reservations WHERE id = f) = '{"adults": 3, "children": 1, "ages": [5]}'::jsonb);
 END $$;
 DO $$ BEGIN RAISE EXCEPTION 'R:%', current_setting('t.r'); END $$;
+
+-- Rooming sheet children (owner 2026-11-16), run on its own (ROLLBACK-ONLY), same setup as above:
+--   hotel_booking_rooming_import(rid, [{room_type_id, names, phones, notes, children: [[5],[]]}])
+--   → the child is priced (DBL 2 nights: due 4000 → 4700), child_ages [[5]], still 2 rooms;
+--   importing again without «children» keeps them. (Checked 2026-11-16: 3/3 PASS.)

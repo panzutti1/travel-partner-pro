@@ -153,7 +153,8 @@ describe("voucher pages", () => {
     );
     expect(screen.getAllByText("Hotel Accommodation Voucher").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Nile Palace").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Amended").length).toBeGreaterThan(0);
+    // no booking status on the sheet (owner 2026-11-16)
+    expect(screen.queryAllByText("Amended")).toHaveLength(0);
     expect(screen.getAllByText("Egyptian").length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toMatch(/EGP|price|paid/i);
   });

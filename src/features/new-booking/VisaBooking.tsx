@@ -178,7 +178,7 @@ export function VisaBooking({
           <Loading label="بندوّر على الشركات" />
         ) : companies.length === 0 ? (
           <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-            مفيش شركات تأشيرات متسجلة — ضيفها من «موردو الخدمات» بنوع «تأشيرات».
+            مفيش شركات تأشيرات متسجلة — التعاقدات بتضيفها من «إضافة خدمة» أو زرار «شركة مش موجودة».
           </p>
         ) : (
           <>

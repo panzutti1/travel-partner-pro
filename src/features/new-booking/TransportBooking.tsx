@@ -171,7 +171,7 @@ export function TransportBooking({
           <Loading label="بندوّر على الشركات" />
         ) : companies.length === 0 ? (
           <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-            مفيش شركات نقل متسجلة — ضيفها من «موردو الخدمات».
+            مفيش شركات نقل متسجلة — التعاقدات بتضيفها من «إضافة خدمة» أو زرار «شركة مش موجودة».
           </p>
         ) : (
           <>

@@ -264,7 +264,7 @@ export function FlightBooking({
           <Loading label="بندوّر على الشركات" />
         ) : companies.data.length === 0 ? (
           <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-            مفيش شركات طيران متسجلة — ضيفها من «موردو الخدمات» بنوع «طيران».
+            مفيش شركات طيران متسجلة — التعاقدات بتضيفها من «إضافة خدمة» أو زرار «شركة مش موجودة».
           </p>
         ) : (
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 [&>li]:min-w-0">

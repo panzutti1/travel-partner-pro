@@ -53,4 +53,5 @@ export const companyQueryKeys = [
   ["hb", "service-suppliers"],
   ["new-booking", "sources"],
   ["md"],
+  ["nb", "offer-suppliers"],
 ] as const;

@@ -1016,8 +1016,7 @@ export function TripExternal({
           <Loading label="بندوّر على الشركات" />
         ) : companies.data.length === 0 ? (
           <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-            مفيش شركات رحلات متسجلة — ضيفها من «إضافة مورد» (نوع «رحلات اليوم») واكتب أنواع الرحلات
-            اللي بتعملها.
+            مفيش شركات رحلات متسجلة — التعاقدات بتضيفها من «إضافة خدمة» أو زرار «شركة مش موجودة».
           </p>
         ) : (
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 [&>li]:min-w-0">

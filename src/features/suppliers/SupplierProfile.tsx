@@ -34,6 +34,9 @@ import { dateAr, formatMoney, todayIso } from "@/features/operations/model";
 import { scheduleText } from "@/features/payments/model";
 import { supplierKeys, supplierProfileQuery } from "./api";
 import { CompanyDialog } from "./CompanyForm";
+import { OfferDialog } from "@/features/services/OfferForm";
+import { offerCanEditQuery, offersQuery } from "@/features/new-booking/api";
+import { useAuth } from "@/lib/auth";
 import { CONFIRM_VIA, companyFromProfile, confirmText } from "./company";
 import { PayoutAccountsPanel } from "@/features/hotels/PayoutAccounts";
 import { NewRequestDialog } from "@/features/transfer-requests/components";
@@ -134,10 +137,33 @@ function Row({ k, v, ltr }: { k: string; v: React.ReactNode; ltr?: boolean }) {
   );
 }
 
+/** An offer from the supplier page, opened in the shared offer form (needs the full offer row). */
+function EditOffer({ id, onClose }: { id: string; onClose: () => void }) {
+  const q = useQuery(offersQuery({ kind: "", on: "", all: true, q: "" }));
+  const offer = q.data?.find((o) => o.id === id);
+  if (!offer) return null;
+  return <OfferDialog offer={offer} kind={offer.kind} onClose={onClose} />;
+}
+
 function Overview({ p }: { p: Profile }) {
+  const canOffers = useQuery(offerCanEditQuery).data === true;
+  const { allows } = useAuth();
+  const [offer, setOffer] = useState<string | null>(null);
+  const canAdd = canOffers || allows("suppliers.edit") || allows("suppliers.create");
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Block title="اللي بيقدمه لنا" icon={<BedDouble className="size-4" />}>
+      {offer && <EditOffer id={offer} onClose={() => setOffer(null)} />}
+      <Block
+        title="اللي بيقدمه لنا"
+        icon={<BedDouble className="size-4" />}
+        actions={
+          canAdd && (
+            <Button asChild size="sm" variant="outline">
+              <Link to="/add-service">ضيف خدمة</Link>
+            </Button>
+          )
+        }
+      >
         {p.hotels.length === 0 && p.services.length === 0 && p.offers.length === 0 ? (
           <p className="text-sm text-muted-foreground">مفيش فنادق أو خدمات متسجلة عليه لسه.</p>
         ) : (
@@ -192,6 +218,7 @@ function Overview({ p }: { p: Profile }) {
                   <span className="me-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] text-primary">
                     {KIND_LABEL[s.kind] ?? s.kind}
                   </span>
+                  <span className="me-1.5 rounded bg-muted px-1.5 py-0.5 text-[11px]">خارجي</span>
                   {s.title}
                 </p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
@@ -209,7 +236,7 @@ function Overview({ p }: { p: Profile }) {
             ))}
             {p.offers.length > 0 && (
               <div>
-                <p className="mb-1 text-sm font-medium">عروضه في الكتالوج</p>
+                <p className="mb-1 text-sm font-medium">داخلي — عروض بأسعارها عندنا</p>
                 <ul className="divide-y rounded-xl border text-sm">
                   {p.offers.map((o) => (
                     <li key={o.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
@@ -229,6 +256,11 @@ function Overview({ p }: { p: Profile }) {
                         <span className="text-xs text-muted-foreground tabular-nums">
                           تكلفة {formatMoney(o.cost, o.currency)}
                         </span>
+                      )}
+                      {canOffers && (
+                        <Button size="sm" variant="ghost" onClick={() => setOffer(o.id)}>
+                          تعديل
+                        </Button>
                       )}
                     </li>
                   ))}

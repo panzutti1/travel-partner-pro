@@ -615,7 +615,7 @@ function Letterhead({
   brand: string;
 }) {
   const logo = logoUrl(company.logo_path);
-  const st = STATUS[v.status];
+  // the voucher shows no booking status (owner, 2026-11-16) — only «ملغي» on a cancelled one
   const trade = lang === "en" ? company.name_en || company.name : company.name;
   const other = lang === "en" ? company.name : company.name_en;
   const contact = [
@@ -669,12 +669,6 @@ function Letterhead({
           </div>
           <div className="text-[20px] font-bold leading-tight" style={{ color: brand }}>
             {KIND_TITLE[v.kind][lang]}
-          </div>
-          <div
-            className="mt-1.5 inline-block rounded-[4px] border px-2.5 py-0.5 text-[12px] font-bold"
-            style={{ borderColor: st.tone, color: st.tone }}
-          >
-            {st[lang]}
           </div>
         </div>
       </div>
@@ -782,18 +776,6 @@ function termBlocks(v: Voucher, lang: Lang, brand: string, emergency: string): B
       ),
     }),
   );
-  if (v.status === "pending")
-    out.push({
-      key: "pending",
-      node: (
-        <div
-          className="rounded-[6px] border px-3 py-2 text-[11.5px] font-semibold"
-          style={{ borderColor: STATUS.pending.tone, color: STATUS.pending.tone }}
-        >
-          {label("pendingNote", lang)}
-        </div>
-      ),
-    });
   return out;
 }
 

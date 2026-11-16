@@ -802,11 +802,14 @@ export function NewRequestDialog({
   onClose,
   payFor,
   payAmount,
+  onSent,
 }: {
   onClose: () => void;
   payFor?: string | undefined;
   /** the instalment due now; capped at what is still owed */
   payAmount?: number | undefined;
+  /** opened from another page (the supplier profile): stay there instead of going to the requests */
+  onSent?: (() => void) | undefined;
 }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -898,7 +901,8 @@ export function NewRequestDialog({
     onSuccess: (r) => {
       toast.success(`تم إرسال الطلب ${r.ref} — بانتظار موافقة المدير العام`);
       void qc.invalidateQueries({ queryKey: trKeys.all });
-      void navigate({ to: "/transfer-requests", search: { tab: "mine" } });
+      if (onSent) onSent();
+      else void navigate({ to: "/transfer-requests", search: { tab: "mine" } });
       onClose();
     },
     onError: (e) => setError(e instanceof Error ? e.message : "تعذر إرسال الطلب"),

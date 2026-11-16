@@ -2,7 +2,7 @@
 // give us (hotels, services, offers, terms, requirements), every booking with them and the money.
 // Costs, payables and balances only show to the people allowed to see them (server decides).
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -32,7 +32,8 @@ import { STAGE_LABEL } from "@/features/hotel-bookings/model";
 import { coverUrl } from "@/features/hotel-bookings/api";
 import { dateAr, formatMoney, todayIso } from "@/features/operations/model";
 import { scheduleText } from "@/features/payments/model";
-import { supplierProfileQuery } from "./api";
+import { supplierKeys, supplierProfileQuery } from "./api";
+import { NewRequestDialog } from "@/features/transfer-requests/components";
 import {
   KIND_LABEL,
   TAG_LABEL,
@@ -489,8 +490,18 @@ function StatementTab({ p }: { p: Profile }) {
 }
 
 function MoneyTab({ p, onStatement }: { p: Profile; onStatement: () => void }) {
+  const qc = useQueryClient();
+  const [payFor, setPayFor] = useState<{ ref: string; amount: number } | null>(null);
   return (
     <div className="space-y-4">
+      {payFor && (
+        <NewRequestDialog
+          payFor={payFor.ref}
+          payAmount={payFor.amount}
+          onClose={() => setPayFor(null)}
+          onSent={() => void qc.invalidateQueries({ queryKey: supplierKeys.one(p.party.id) })}
+        />
+      )}
       {p.can.money && <InsuranceBlock p={p} />}
       {p.balances && (
         <Block
@@ -571,13 +582,13 @@ function MoneyTab({ p, onStatement }: { p: Profile; onStatement: () => void }) {
                   <span className="font-semibold tabular-nums">
                     {formatMoney(x.remaining, x.currency)}
                   </span>
-                  <Button asChild size="sm" variant="outline" className="h-7">
-                    <Link
-                      to="/transfer-requests"
-                      search={{ pay: x.ref, amount: Number(x.remaining) } as never}
-                    >
-                      اطلب تحويل
-                    </Link>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7"
+                    onClick={() => setPayFor({ ref: x.ref, amount: Number(x.remaining) })}
+                  >
+                    اطلب تحويل
                   </Button>
                 </li>
               ))}

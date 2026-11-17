@@ -10938,6 +10938,25 @@ export type Database = {
         Returns: string
       }
       supplier_directory: { Args: never; Returns: Json }
+      supplier_pool_apply: {
+        Args: { _currency: string; _items: Json; _key: string; _party: string; _pool: string; _reason: string }
+        Returns: Json
+      }
+      supplier_pool_back: {
+        Args: {
+          _account: string
+          _amount: number
+          _date: string
+          _key: string
+          _method: string
+          _party: string
+          _pool: string
+          _reason: string
+          _transfer_ref: string
+        }
+        Returns: Json
+      }
+      supplier_pools: { Args: { _parties: string[] }; Returns: Json }
       supplier_service_add: {
         Args: { _item: Json; _party: string }
         Returns: string

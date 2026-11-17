@@ -10,7 +10,8 @@ export type TransferRequest = Fns["transfer_requests_list"]["Returns"][number];
 export type SourceAccount = Fns["transfer_request_sources"]["Returns"][number];
 export type DepositBooking = Fns["transfer_request_bookings"]["Returns"][number];
 export type RequestScope = "mine" | "approval" | "urgent" | "refunds" | "all";
-export type Purpose = "customer_withdrawal" | "supplier_deposit" | "supplier_insurance" | "other";
+export type Purpose =
+  "customer_withdrawal" | "supplier_deposit" | "supplier_insurance" | "supplier_balance" | "other";
 export type Category = "mission" | "purchase" | "other";
 
 type DbErr = { code?: string; message?: string } | null;
@@ -62,6 +63,9 @@ export function depositBookingsQuery(q: string) {
 /** What a supplier-deposit request will carry: the reason the GM reads and the saved payout account. */
 export type DepositPreview = {
   reason: string;
+  supplier_id?: string;
+  /** our balance / insurance with that supplier — only for finance / GM (supplier_payments.create) */
+  pool?: { balance: number; insurance: number } | null;
   account: { holder: string; bank: string; label: string; currency: string; number: string } | null;
 };
 export function depositPreviewQuery(reservation: string | null, amount: number) {

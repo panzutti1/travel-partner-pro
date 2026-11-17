@@ -62,6 +62,9 @@ export function SupplierAvatar({
 function SupplierCard({ r }: { r: SupplierRow }) {
   const tags = supplierTags(r);
   const owed = Object.entries(r.owed ?? {}).filter(([, v]) => Number(v) > 0);
+  const ours = Object.entries(r.ours ?? {}).filter(
+    ([, v]) => Number(v.balance) > 0 || Number(v.insurance) > 0,
+  );
   return (
     <Link
       to="/suppliers"
@@ -138,6 +141,17 @@ function SupplierCard({ r }: { r: SupplierRow }) {
           </p>
         </div>
       </div>
+      {ours.length > 0 && (
+        <p className="rounded-lg bg-emerald-500/10 px-2 py-1 text-xs text-emerald-800 dark:text-emerald-200">
+          رصيدنا عنده:{" "}
+          {ours
+            .map(
+              ([c, v]) =>
+                `${formatMoney(Number(v.balance), c)}${Number(v.insurance) > 0 ? ` + تأمين ${formatMoney(Number(v.insurance), c)}` : ""}`,
+            )
+            .join(" · ")}
+        </p>
+      )}
       {r.contact?.phone ? (
         <p className="flex items-center gap-1 text-xs text-muted-foreground">
           <Phone className="size-3.5" />

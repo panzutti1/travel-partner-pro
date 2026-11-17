@@ -179,7 +179,9 @@ export async function buildStatementWorkbook(
           ? cust
             ? "حجز"
             : "تكلفة حجز"
-          : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type),
+          : r.entry_type === "pool_use"
+            ? "خصم من رصيدنا / التأمين"
+            : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type),
       r.description,
       Number(r.charge) || null,
       Number(r.payment) || null,

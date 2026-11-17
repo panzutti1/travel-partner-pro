@@ -644,7 +644,9 @@ function Ledger({
                     ? cust
                       ? "حجز"
                       : "تكلفة حجز"
-                    : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type)}
+                    : r.entry_type === "pool_use"
+                      ? "خصم من رصيدنا / التأمين"
+                      : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type)}
                 <p className="text-xs text-muted-foreground">{r.description}</p>
               </td>
               <td className="px-3 py-2 text-end tabular-nums">

@@ -160,3 +160,27 @@ describe("suppliers directory", () => {
     expect(owedToUs({ insurance: null, balances: null })).toEqual({});
   });
 });
+
+describe("supplier balance pools", () => {
+  it("spreads the balance over the oldest bookings, never above what is owed", async () => {
+    const { fillOldest } = await import("@/features/suppliers/pools");
+    const rows = [
+      { reservation_id: "a", remaining: 100 },
+      { reservation_id: "b", remaining: 300 },
+      { reservation_id: "c", remaining: 50 },
+    ];
+    expect(fillOldest(150, rows)).toEqual({ a: "100", b: "50" });
+    expect(fillOldest(1000, rows)).toEqual({ a: "100", b: "300", c: "50" });
+    expect(fillOldest(0, rows)).toEqual({});
+  });
+  it("«مستحق لينا» counts balance and insurance once", async () => {
+    const { owedToUs } = await import("@/features/suppliers/model");
+    expect(
+      owedToUs({
+        insurance: [{ currency: "EGP", balance: 7000, overpaid: 200 }],
+        pools: [{ currency: "EGP", balance: 5000, insurance: 2000 }],
+        balances: null,
+      }),
+    ).toEqual({ EGP: 7200 });
+  });
+});

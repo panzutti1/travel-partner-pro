@@ -51,7 +51,7 @@ import {
   type SupplierProfile as Profile,
 } from "./model";
 import { SupplierAvatar, TAG_TONE } from "./SuppliersPage";
-import { InsuranceBlock } from "./SupplierMoney";
+import { PoolsBlock } from "./SupplierMoney";
 import { PartyDocumentsPanel } from "./SupplierDocs";
 import { StatementView } from "@/features/statements/StatementView";
 
@@ -538,7 +538,7 @@ function MoneyTab({ p, onStatement }: { p: Profile; onStatement: () => void }) {
           onSent={() => void qc.invalidateQueries({ queryKey: supplierKeys.one(p.party.id) })}
         />
       )}
-      {p.can.money && <InsuranceBlock p={p} />}
+      {p.can.money && <PoolsBlock p={p} />}
       {p.balances && (
         <Block
           title="الرصيد"

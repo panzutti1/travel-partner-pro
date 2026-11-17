@@ -1,9 +1,20 @@
 // «مستحقات الدفع»: what we owe each hotel / service supplier, booking by booking, and by when.
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
+import { PoolApplyDialog } from "@/features/suppliers/SupplierMoney";
+import { supplierPoolsQuery } from "@/features/suppliers/pools";
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CalendarClock, Phone, Search, Send, Undo2 } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarClock,
+  HandCoins,
+  Phone,
+  Search,
+  Send,
+  Undo2,
+  Wallet,
+} from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
@@ -74,6 +85,19 @@ function PayablesPage() {
   const q = useDebounced(search, 200).trim().toLowerCase();
   const [open, setOpen] = useState<string | null>(null);
   const [fix, setFix] = useState<Payable | null>(null);
+  // «رصيدنا عند المورد» (owner 2026-11-17): finance / GM deduct it from what we owe — all, part or none
+  const canPool = allows("supplier_payments.create");
+  const pools = useQuery({
+    ...supplierPoolsQuery([...new Set((list.data ?? []).map((r) => r.supplier_id))]),
+    enabled: canSee && !!list.data,
+  });
+  const [usePool, setUsePool] = useState<{
+    supplier: string;
+    name: string;
+    currency: string;
+    rows: Payable[];
+    preset?: Record<string, string>;
+  } | null>(null);
   const today = todayCairo();
   const filter = params.due ?? "all";
 
@@ -247,6 +271,33 @@ function PayablesPage() {
                     <PaymentTermsField party={g.supplierId} days={g.terms} canEdit={canExecute} />
                     <span>{g.rows.length} حجز</span>
                   </p>
+                  {(() => {
+                    const bal = Number(pools.data?.[g.supplierId]?.[g.currency]?.balance ?? 0);
+                    if (bal <= 0) return null;
+                    return (
+                      <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2 py-0.5 text-emerald-800 dark:text-emerald-200">
+                          <Wallet className="size-3.5" /> رصيدنا عنده {formatMoney(bal, g.currency)}
+                        </span>
+                        {canPool && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              setUsePool({
+                                supplier: g.supplierId,
+                                name: g.name,
+                                currency: g.currency,
+                                rows: g.rows,
+                              })
+                            }
+                          >
+                            <HandCoins className="size-3.5" /> اخصم من الرصيد
+                          </Button>
+                        )}
+                      </p>
+                    );
+                  })()}
                 </div>
                 <div className="text-end">
                   <p className="text-xs text-muted-foreground">المستحق</p>
@@ -342,6 +393,34 @@ function PayablesPage() {
                             )}
                           </td>
                           <td className="px-4 py-2 text-end">
+                            {canPool &&
+                              open_ > 0.005 &&
+                              Number(pools.data?.[r.supplier_id]?.[r.currency]?.balance ?? 0) >
+                                0 && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="me-1"
+                                  onClick={() => {
+                                    const bal = Number(
+                                      pools.data?.[r.supplier_id]?.[r.currency]?.balance ?? 0,
+                                    );
+                                    setUsePool({
+                                      supplier: r.supplier_id,
+                                      name: g.name,
+                                      currency: r.currency,
+                                      rows: g.rows,
+                                      preset: {
+                                        [r.reservation_id]: String(
+                                          Math.round(Math.min(bal, open_) * 100) / 100,
+                                        ),
+                                      },
+                                    });
+                                  }}
+                                >
+                                  <HandCoins className="size-3.5" /> من الرصيد
+                                </Button>
+                              )}
                             {r.requested <= 0 && open_ > 0.005 ? (
                               <Button
                                 asChild
@@ -381,6 +460,25 @@ function PayablesPage() {
             </li>
           ))}
         </ul>
+      )}
+      {usePool && (
+        <PoolApplyDialog
+          party={{ id: usePool.supplier, name: usePool.name }}
+          currency={usePool.currency}
+          pool="balance"
+          available={Number(pools.data?.[usePool.supplier]?.[usePool.currency]?.balance ?? 0)}
+          rows={usePool.rows.map((x) => ({
+            reservation_id: x.reservation_id,
+            ref: x.ref,
+            title: x.title,
+            customer: x.customer_name,
+            due_date: x.due_date,
+            remaining: Math.max(Number(x.remaining) - Number(x.requested), 0),
+            currency: x.currency,
+          }))}
+          {...(usePool.preset ? { preset: usePool.preset } : {})}
+          onClose={() => setUsePool(null)}
+        />
       )}
       {open && <BookingDialog id={open} onClose={() => setOpen(null)} />}
       {fix && <DueDialog p={fix} onClose={() => setFix(null)} />}

@@ -1,5 +1,6 @@
 // Transfer requests: the request card (full detail + actions), GM approval, paying, refunds and the
 // new-request form — shared by «طلبات التحويل» and «التحويلات».
+import { applyPool } from "@/features/suppliers/pools";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -184,14 +185,15 @@ export function RequestCard({
             {t.booking_stage === "cancelled" && <span className="text-bad">(الحجز ملغى)</span>}
           </Row>
         )}
-        {String(t.purpose) === "supplier_insurance" && t.party_id && (
-          <Row icon={<FileText className="size-3.5" />}>
-            تأمين للمورد{" "}
-            <b>
-              <SupplierLink id={t.party_id} name={t.party_name} />
-            </b>
-          </Row>
-        )}
+        {(String(t.purpose) === "supplier_insurance" || String(t.purpose) === "supplier_balance") &&
+          t.party_id && (
+            <Row icon={<FileText className="size-3.5" />}>
+              {String(t.purpose) === "supplier_balance" ? "رصيد لينا عند المورد" : "تأمين للمورد"}{" "}
+              <b>
+                <SupplierLink id={t.party_id} name={t.party_name} />
+              </b>
+            </Row>
+          )}
         <Row icon={<Banknote className="size-3.5" />}>
           المستفيد: <b>{t.payee_name || "—"}</b>
           {t.payee_bank && <span>· {t.payee_bank}</span>}
@@ -842,6 +844,10 @@ export function NewRequestDialog({
   const [payeeBank, setPayeeBank] = useState("");
   const [payeeAccount, setPayeeAccount] = useState("");
   const [error, setError] = useState("");
+  // finance / GM: take part (or all) of it from our balance with the supplier (owner 2026-11-17)
+  const [fromBal, setFromBal] = useState("");
+  const [balReason, setBalReason] = useState("");
+  const [poolKey] = useState(newKey);
   const bq = useDebounced(bookingSearch, 300).trim();
   const bookings = useQuery({
     ...depositBookingsQuery(bq),
@@ -880,22 +886,41 @@ export function NewRequestDialog({
   const cashboxes = (sources.data ?? []).filter((a) => a.kind === "cashbox" && a.currency === cur);
   const acct = balance.data?.[0];
 
+  const poolBal = deposit ? Number(preview.data?.pool?.balance ?? 0) : 0;
+  const take = poolBal > 0 ? Math.max(parseAmount(fromBal) ?? 0, 0) : 0;
   const save = useMutation({
     mutationFn: async () => {
       const v = parseAmount(amount);
       if (v === null || v <= 0) throw new Error("اكتب المبلغ");
-      if (purpose !== "supplier_deposit" && !description.trim())
-        throw new Error("اكتب تفاصيل الطلب");
-      if (purpose === "customer_withdrawal" && !customer) throw new Error("اختر العميل");
-      if (purpose === "supplier_deposit" && !booking) throw new Error("اختر الحجز");
-      if (purpose === "other" && !category) throw new Error("اختر نوع الصرف");
-      if (purpose === "other" && !payeeName.trim()) throw new Error("اكتب اسم المستفيد");
-      if (sourceKind === "cashbox" && !cashboxId) throw new Error("اختر الخزينة");
-      if (sourceKind === "bank" && !useSaved && !payeeAccount.trim())
-        throw new Error("اكتب رقم حساب أو محفظة المستفيد");
+      const rest = Math.round((v - take) * 100) / 100;
+      if (rest > 0.005) {
+        if (purpose !== "supplier_deposit" && !description.trim())
+          throw new Error("اكتب تفاصيل الطلب");
+        if (purpose === "customer_withdrawal" && !customer) throw new Error("اختر العميل");
+        if (purpose === "supplier_deposit" && !booking) throw new Error("اختر الحجز");
+        if (purpose === "other" && !category) throw new Error("اختر نوع الصرف");
+        if (purpose === "other" && !payeeName.trim()) throw new Error("اكتب اسم المستفيد");
+        if (sourceKind === "cashbox" && !cashboxId) throw new Error("اختر الخزينة");
+        if (sourceKind === "bank" && !useSaved && !payeeAccount.trim())
+          throw new Error("اكتب رقم حساب أو محفظة المستفيد");
+      }
+      if (take > 0) {
+        if (take > v + 0.001) throw new Error("اللي هيتخصم من الرصيد أكبر من المبلغ");
+        if (take > poolBal + 0.001) throw new Error("المبلغ أكبر من رصيدنا عند المورد");
+        if (balReason.trim().length < 2) throw new Error("اكتب سبب الخصم من الرصيد");
+        await applyPool({
+          key: poolKey,
+          party: preview.data?.supplier_id ?? "",
+          currency: cur,
+          pool: "balance",
+          items: [{ reservation: booking!.reservation_id, amount: take }],
+          reason: balReason.trim(),
+        });
+        if (rest <= 0.005) return null;
+      }
       return createRequest({
         purpose,
-        amount: v,
+        amount: rest,
         description: description.trim(),
         sourceKind,
         sourceAccount: sourceKind === "cashbox" ? cashboxId : null,
@@ -911,6 +936,17 @@ export function NewRequestDialog({
       });
     },
     onSuccess: (r) => {
+      if (take > 0) {
+        toast.success(`اتخصم ${formatMoney(take, cur)} من رصيدنا عند المورد`);
+        void qc.invalidateQueries({ queryKey: ["fd"] });
+        void qc.invalidateQueries({ queryKey: ["suppliers"] });
+      }
+      if (!r) {
+        void qc.invalidateQueries({ queryKey: trKeys.all });
+        onSent?.();
+        onClose();
+        return;
+      }
       toast.success(`تم إرسال الطلب ${r.ref} — بانتظار موافقة المدير العام`);
       void qc.invalidateQueries({ queryKey: trKeys.all });
       if (onSent) onSent();
@@ -1080,6 +1116,55 @@ export function NewRequestDialog({
               ))}
             </SelectField>
           </div>
+          {deposit && poolBal > 0 && (
+            <div className="space-y-2 rounded-lg border border-emerald-500/40 bg-emerald-500/8 p-3 text-sm">
+              <p className="font-semibold">
+                رصيدنا عند المورد {formatMoney(poolBal, cur)} — تخصم منه؟
+              </p>
+              <div className="flex flex-wrap items-end gap-2">
+                <TextField
+                  label="اخصم من الرصيد"
+                  inputMode="decimal"
+                  dir="ltr"
+                  value={fromBal}
+                  onChange={(e) => setFromBal(e.target.value)}
+                  placeholder="0"
+                  className="w-36"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const v = parseAmount(amount) ?? booking?.remaining ?? 0;
+                    setFromBal(String(Math.round(Math.min(poolBal, v) * 100) / 100));
+                  }}
+                >
+                  أقصى حاجة
+                </Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setFromBal("")}>
+                  من غير خصم
+                </Button>
+              </div>
+              {take > 0 && (
+                <>
+                  <p className="text-muted-foreground">
+                    هيتخصم {formatMoney(take, cur)} من الرصيد (يفضل{" "}
+                    {formatMoney(Math.max(poolBal - take, 0), cur)})
+                    {(parseAmount(amount) ?? 0) - take > 0.005
+                      ? ` — والباقي ${formatMoney((parseAmount(amount) ?? 0) - take, cur)} يتطلب تحويل`
+                      : " — ومفيش طلب تحويل"}
+                  </p>
+                  <TextField
+                    label="سبب الخصم من الرصيد"
+                    value={balReason}
+                    onChange={(e) => setBalReason(e.target.value)}
+                    placeholder="مثلًا: من رصيد ديسمبر"
+                  />
+                </>
+              )}
+            </div>
+          )}
           {deposit && (
             <div className="rounded-lg border border-lime/70 bg-lime/20 p-3 text-sm">
               <p className="mb-1 flex items-center gap-1.5 font-semibold">

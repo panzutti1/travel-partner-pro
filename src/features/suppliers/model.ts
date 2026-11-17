@@ -37,6 +37,8 @@ export type SupplierRow = {
   last_date: string | null;
   /** what we still owe per currency (null = no right to see costs) */
   owed: Money | null;
+  /** our balance / insurance with him per currency (payables readers only) */
+  ours?: Record<string, { balance: number; insurance: number }> | null;
 };
 
 export type SupplierBooking = {
@@ -196,6 +198,8 @@ export type SupplierProfile = {
     | null;
   /** insurance / advance with the supplier per currency, and what he got above the cost of bookings */
   insurance: { currency: string; balance: number; overpaid: number }[] | null;
+  /** our money with him per currency, in two pools: balance (to spend) and insurance (guarantee) */
+  pools?: { currency: string; balance: number; insurance: number }[] | null;
   requests:
     | {
         id: string;
@@ -211,6 +215,7 @@ export type SupplierProfile = {
   insurance_log:
     | {
         kind: "paid" | "used" | "back";
+        pool?: "balance" | "insurance" | null;
         at: string;
         date: string;
         ref: string;
@@ -379,15 +384,18 @@ export function owedByUs(p: Pick<SupplierProfile, "payables">) {
  * «مستحق لينا» per currency: insurance / advances still with the supplier, what he got above the
  * bookings' cost, and — when he is a customer too — what he still owes us on his own bookings.
  */
-export function owedToUs(p: Pick<SupplierProfile, "insurance" | "balances">) {
+export function owedToUs(
+  p: Pick<SupplierProfile, "insurance" | "balances"> & { pools?: SupplierProfile["pools"] },
+) {
   const m: Record<string, number> = {};
   const add = (c: string, v: number) => {
     if (v > 0) m[c] = Math.round(((m[c] ?? 0) + v) * 100) / 100;
   };
   for (const i of p.insurance ?? []) {
-    add(i.currency, Number(i.balance));
+    if (!p.pools) add(i.currency, Number(i.balance));
     add(i.currency, Number(i.overpaid));
   }
+  for (const x of p.pools ?? []) add(x.currency, Number(x.balance) + Number(x.insurance));
   for (const c of p.balances?.customer ?? []) add(c.currency, Number(c.remaining));
   return m;
 }

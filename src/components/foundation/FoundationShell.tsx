@@ -70,6 +70,7 @@ import {
   Loader2,
   Trash2,
   Contact,
+  Crown,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
@@ -79,6 +80,7 @@ import { PunchBar } from "@/features/hr/PunchButton";
 import { NotificationBell } from "@/features/chat/NotificationBell";
 import { ChatBadge } from "@/features/chat/ChatBadge";
 import { ACCESS_ROLES } from "@/features/access/model";
+import { GM_DESK_PERMISSIONS, gmInboxQuery, inboxCount } from "@/features/gm/api";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Logo } from "@/components/brand/Logo";
@@ -133,6 +135,21 @@ const groups: readonly NavGroup[] = [
     icon: LayoutDashboard,
     tone: ["bg-primary/12 text-primary", "bg-primary text-primary-foreground"],
     items: [home, kpis],
+  },
+  {
+    key: "gm",
+    label: "مكتب المدير العام",
+    short: "المدير",
+    icon: Crown,
+    tone: ["bg-gold/15 text-gold", "bg-gold text-[oklch(0.25_0.05_60)]"],
+    items: [
+      {
+        to: "/gm-desk",
+        label: "محتاج موافقتك",
+        icon: Crown,
+        permissions: GM_DESK_PERMISSIONS,
+      },
+    ],
   },
   {
     key: "sales",
@@ -528,6 +545,10 @@ function readMini(): boolean {
 
 export function FoundationShell({ children }: { children: ReactNode }) {
   const { ready, profile, accessRoles, allows, error, reload, signOut } = useAuth();
+  const gmInbox = useQuery({
+    ...gmInboxQuery,
+    enabled: ready && GM_DESK_PERMISSIONS.some((p) => allows(p)),
+  });
   const { t, tr, lang } = useI18n();
   const [logoutError, setLogoutError] = useState("");
   const navigate = useNavigate();
@@ -616,6 +637,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
     else if (mini) toggleMini();
   };
   const groupActive = (g: NavGroup) => g.items.some((x) => matches(x, path, tab));
+  const gmCount = inboxCount(gmInbox.data);
   const railButton = (g: (typeof visibleGroups)[number], onPhone = false) => {
     const active = groupActive(g);
     const chosen = !onPhone && !mini && g.key === shownKey;
@@ -630,9 +652,17 @@ export function FoundationShell({ children }: { children: ReactNode }) {
         className={`group/rail flex shrink-0 flex-col items-center gap-1 rounded-2xl px-1 py-1 transition-colors ${onPhone ? "w-[4.1rem]" : "w-full"} ${chosen ? "bg-foreground/[0.06]" : "hover:bg-foreground/[0.04]"}`}
       >
         <span
-          className={`grid size-9 place-items-center rounded-xl transition-colors ${active ? g.tone[1] : g.tone[0]}`}
+          className={`relative grid size-9 place-items-center rounded-xl transition-colors ${active ? g.tone[1] : g.tone[0]}`}
         >
           <g.icon className="size-[1.1rem]" />
+          {g.key === "gm" && gmCount > 0 && (
+            <span
+              className="absolute -end-1.5 -top-1.5 min-w-[1.1rem] rounded-full bg-bad px-1 text-center text-[0.65rem] font-semibold leading-[1.1rem] text-white tabular-nums"
+              aria-label={`${gmCount} ${t("مستني موافقتك")}`}
+            >
+              {gmCount > 99 ? "99+" : gmCount}
+            </span>
+          )}
         </span>
         <span
           className={`max-w-full truncate text-[0.68rem] leading-tight ${active || chosen ? "font-semibold text-foreground" : "text-muted-foreground group-hover/rail:text-foreground"}`}

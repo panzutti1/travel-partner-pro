@@ -110,4 +110,10 @@ export const EN: Record<string, string> = {
   "المحاسبة والمالية": "Accounting & finance",
   "المشتريات وعلاقات الموردين": "Purchasing & supplier relations",
   "عرض فقط": "View only",
+  "مكتب المدير العام": "General manager's desk",
+  المدير: "GM",
+  "محتاج موافقتك": "Needs your approval",
+  "مستني موافقتك": "waiting for your approval",
+  "كل حاجة مستنية موافقتك في مكان واحد: وافق أو ارفض من هنا على طول.":
+    "Everything waiting for your approval in one place: approve or refuse right here.",
 };

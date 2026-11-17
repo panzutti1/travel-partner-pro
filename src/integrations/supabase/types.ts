@@ -10206,6 +10206,7 @@ export type Database = {
         Returns: undefined
       }
       hotel_profile: { Args: { _hotel: string }; Returns: Json }
+      gm_inbox: { Args: never; Returns: Json }
       hotel_profile_save: { Args: { _hotel: string; _p: Json }; Returns: Json }
       hotel_set_status: {
         Args: { _dry?: boolean; _hotel: string; _status: string }

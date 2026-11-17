@@ -13,6 +13,9 @@ import {
   type ProgramCost,
   type ProgramForm,
   type RoomKind,
+  type StayExtra,
+  webForm,
+  webPayload,
 } from "./program";
 import { Label } from "./trip-parts";
 
@@ -50,8 +53,10 @@ export function programForm(p: Program | null, c: ProgramCost | null): ProgramFo
       infant_price: "",
       infant_cost: "",
       options: [newOption()],
+      web: webForm(undefined),
     };
   return {
+    web: webForm(p.web),
     days: s(p.days || null),
     nights: s(p.nights || null),
     route: p.route,
@@ -72,6 +77,7 @@ export function programForm(p: Program | null, c: ProgramCost | null): ProgramFo
         nights: s(x.nights),
         hotel: x.hotel,
         note: x.note,
+        extra: cleanExtra(x),
       })),
       price: { double: s(o.prices.double), triple: s(o.prices.triple), quad: s(o.prices.quad) },
       cost: {
@@ -84,6 +90,16 @@ export function programForm(p: Program | null, c: ProgramCost | null): ProgramFo
 }
 
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
+
+function cleanExtra(e: StayExtra | undefined): StayExtra {
+  const o: StayExtra = {};
+  if (!e) return o;
+  if (e.stars && e.stars >= 1 && e.stars <= 7) o.stars = e.stars;
+  if (e.distance?.trim()) o.distance = e.distance.trim();
+  if (e.meals?.trim()) o.meals = e.meals.trim();
+  if (e.photo) o.photo = e.photo;
+  return o;
+}
 
 /** Form → payload; throws an Arabic message on the first problem. */
 export function programPayload(f: ProgramForm): { program: Program; program_cost: ProgramCost } {
@@ -119,11 +135,14 @@ export function programPayload(f: ProgramForm): { program: Program; program_cost
             nights: Number(x.nights) || 0,
             hotel: x.hotel.trim(),
             note: x.note.trim(),
+            ...cleanExtra(x.extra),
           })),
         prices,
       };
     }),
   };
+  const web = f.web ? webPayload(f.web) : undefined;
+  if (web) program.web = web;
   const program_cost: ProgramCost = {
     options: f.options.map((o, i) => {
       const out: Partial<Record<RoomKind, number>> = {};

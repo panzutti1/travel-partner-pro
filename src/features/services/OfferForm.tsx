@@ -27,6 +27,7 @@ import { TripEditor } from "@/features/new-booking/DayTrip";
 import { tripForm, tripFormProblem, tripPayload, type TripForm } from "@/features/new-booking/trip";
 import { serviceSuppliersQuery } from "@/features/hotel-bookings/api";
 import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
+import { ProgramWebEditor } from "./ProgramWebEditor";
 import type { Offer as CompanyOffer, SvcRow } from "@/features/suppliers/company";
 
 export const offerSuppliersQuery = queryOptions({
@@ -369,7 +370,10 @@ export function OfferForm({
       {isTrip ? (
         <TripEditor f={trip} onChange={setTrip} />
       ) : isProgram ? (
-        <ProgramEditor f={prog} onChange={setProg} />
+        <div className="space-y-3">
+          <ProgramEditor f={prog} onChange={setProg} />
+          <ProgramWebEditor f={prog} onChange={setProg} />
+        </div>
       ) : (
         <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">
           {OFFER_FIELDS[f.kind].map((x) => (

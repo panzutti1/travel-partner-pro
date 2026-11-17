@@ -7,13 +7,38 @@ export const ROOM_LABEL: Record<RoomKind, string> = {
   quad: "رباعي",
 };
 
-export type ProgramStay = { city: string; nights: number; hotel: string; note: string };
+export type ProgramStay = { city: string; nights: number; hotel: string; note: string } & StayExtra;
 export type ProgramOption = {
   name: string;
   stays: ProgramStay[];
   prices: Partial<Record<RoomKind, number>>;
 };
+/** What the B2B website shows about a program (owner 2026-11-17); all optional. */
+export type ProgramWeb = {
+  description?: string;
+  photos?: string[];
+  visa?: string;
+  supervisor?: string;
+  baggage?: string;
+  cancellation?: string;
+  book_by?: string;
+  excludes?: string[];
+  departures?: { date: string; seats: number | null; full: boolean }[];
+  itinerary?: { day: string; title: string; text: string }[];
+  flights?: {
+    leg: "go" | "back";
+    from: string;
+    to: string;
+    date: string;
+    time: string;
+    flight_no: string;
+  }[];
+};
+/** Extra facts about a hotel stay for the website. */
+export type StayExtra = { stars?: number; distance?: string; meals?: string; photo?: string };
+
 export type Program = {
+  web?: ProgramWeb;
   days: number;
   nights: number;
   route: string;
@@ -135,16 +160,119 @@ export function readProgram(v: unknown): Program | null {
               nights: n(s["nights"]) ?? 0,
               hotel: String(s["hotel"] ?? ""),
               note: String(s["note"] ?? ""),
+              ...stayExtra(s),
             }))
           : [],
         prices,
       };
     }),
+    ...(o["web"] && typeof o["web"] === "object" ? { web: o["web"] as ProgramWeb } : {}),
   };
+}
+
+function stayExtra(s: Record<string, unknown>): StayExtra {
+  const e: StayExtra = {};
+  if (typeof s["stars"] === "number") e.stars = s["stars"];
+  if (typeof s["distance"] === "string" && s["distance"]) e.distance = s["distance"];
+  if (typeof s["meals"] === "string" && s["meals"]) e.meals = s["meals"];
+  if (typeof s["photo"] === "string" && s["photo"]) e.photo = s["photo"];
+  return e;
+}
+
+/** «بيانات الموقع» while editing (strings). */
+export type WebForm = {
+  description: string;
+  photos: string[];
+  visa: string;
+  supervisor: string;
+  baggage: string;
+  cancellation: string;
+  book_by: string;
+  excludes: string;
+  departures: { date: string; seats: string; full: boolean }[];
+  itinerary: { day: string; title: string; text: string }[];
+  flights: {
+    leg: "go" | "back";
+    from: string;
+    to: string;
+    date: string;
+    time: string;
+    flight_no: string;
+  }[];
+};
+
+export const emptyWeb = (): WebForm => ({
+  description: "",
+  photos: [],
+  visa: "",
+  supervisor: "",
+  baggage: "",
+  cancellation: "",
+  book_by: "",
+  excludes: "",
+  departures: [],
+  itinerary: [],
+  flights: [],
+});
+
+export function webForm(w: ProgramWeb | undefined): WebForm {
+  if (!w) return emptyWeb();
+  return {
+    description: w.description ?? "",
+    photos: w.photos ?? [],
+    visa: w.visa ?? "",
+    supervisor: w.supervisor ?? "",
+    baggage: w.baggage ?? "",
+    cancellation: w.cancellation ?? "",
+    book_by: w.book_by ?? "",
+    excludes: (w.excludes ?? []).join("\n"),
+    departures: (w.departures ?? []).map((d) => ({
+      date: d.date,
+      seats: d.seats === null || d.seats === undefined ? "" : String(d.seats),
+      full: !!d.full,
+    })),
+    itinerary: w.itinerary ?? [],
+    flights: w.flights ?? [],
+  };
+}
+
+/** Form → program.web; empty parts are dropped (the server cleans again). */
+export function webPayload(f: WebForm): ProgramWeb | undefined {
+  const t = (v: string) => v.trim();
+  const w: ProgramWeb = {};
+  if (t(f.description)) w.description = t(f.description);
+  if (f.photos.length) w.photos = f.photos;
+  if (t(f.visa)) w.visa = t(f.visa);
+  if (t(f.supervisor)) w.supervisor = t(f.supervisor);
+  if (t(f.baggage)) w.baggage = t(f.baggage);
+  if (t(f.cancellation)) w.cancellation = t(f.cancellation);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(f.book_by)) w.book_by = f.book_by;
+  const ex = f.excludes.split("\n").map(t).filter(Boolean);
+  if (ex.length) w.excludes = ex;
+  const deps = f.departures
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.date))
+    .map((d) => ({
+      date: d.date,
+      seats: d.seats.trim() === "" ? null : Math.max(0, Math.round(Number(d.seats)) || 0),
+      full: d.full,
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (deps.length) w.departures = deps;
+  const days = f.itinerary
+    .filter((d) => t(d.title) || t(d.text))
+    .map((d) => ({ day: t(d.day), title: t(d.title), text: t(d.text) }));
+  if (days.length) w.itinerary = days;
+  const fl = f.flights
+    .filter((x) => t(x.from) || t(x.to))
+    .map((x) => ({ ...x, from: t(x.from), to: t(x.to), flight_no: t(x.flight_no) }));
+  if (fl.length) w.flights = fl;
+  return Object.keys(w).length ? w : undefined;
 }
 
 /** The program as typed in `ProgramEditor` (strings while editing). */
 export type ProgramForm = {
+  /** «بيانات الموقع» (only our own programs; another company's leaves it empty) */
+  web?: WebForm;
   days: string;
   nights: string;
   route: string;
@@ -160,7 +288,7 @@ export type ProgramForm = {
   options: {
     key: number;
     name: string;
-    stays: { city: string; nights: string; hotel: string; note: string }[];
+    stays: { city: string; nights: string; hotel: string; note: string; extra?: StayExtra }[];
     price: Record<RoomKind, string>;
     cost: Record<RoomKind, string>;
   }[];

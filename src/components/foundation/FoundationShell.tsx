@@ -80,7 +80,13 @@ import { PunchBar } from "@/features/hr/PunchButton";
 import { NotificationBell } from "@/features/chat/NotificationBell";
 import { ChatBadge } from "@/features/chat/ChatBadge";
 import { ACCESS_ROLES } from "@/features/access/model";
-import { GM_DESK_PERMISSIONS, gmInboxQuery, inboxCount } from "@/features/gm/api";
+import {
+  GM_DESK_PERMISSIONS,
+  gmInboxQuery,
+  inboxCount,
+  tabCount,
+  type DeskTab,
+} from "@/features/gm/api";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Logo } from "@/components/brand/Logo";
@@ -102,6 +108,8 @@ type NavItem = {
   offers?: boolean;
   /** small heading shown above this item inside its group (finance: فلوس داخلة / خارجة / …) */
   section?: string;
+  /** a department of «مكتب المدير العام»: /gm-desk?tab=… with its waiting count */
+  gmTab?: DeskTab;
 };
 type NavGroup = {
   key: string;
@@ -145,9 +153,38 @@ const groups: readonly NavGroup[] = [
     items: [
       {
         to: "/gm-desk",
-        label: "محتاج موافقتك",
+        label: "كل اللي مستنيك",
         icon: Crown,
         permissions: GM_DESK_PERMISSIONS,
+        gmTab: "",
+      },
+      {
+        to: "/gm-desk",
+        label: "طلبات التحويل",
+        icon: ArrowLeftRight,
+        permissions: GM_DESK_PERMISSIONS,
+        gmTab: "requests",
+      },
+      {
+        to: "/gm-desk",
+        label: "الحسابات",
+        icon: Landmark,
+        permissions: GM_DESK_PERMISSIONS,
+        gmTab: "finance",
+      },
+      {
+        to: "/gm-desk",
+        label: "الحجوزات",
+        icon: BedDouble,
+        permissions: GM_DESK_PERMISSIONS,
+        gmTab: "bookings",
+      },
+      {
+        to: "/gm-desk",
+        label: "الموظفين",
+        icon: Users,
+        permissions: GM_DESK_PERMISSIONS,
+        gmTab: "hr",
       },
     ],
   },
@@ -523,9 +560,11 @@ const groups: readonly NavGroup[] = [
 const matches = (item: NavItem, path: string, tab?: string) =>
   item.offers
     ? false
-    : item.stage
-      ? path === "/booking-stages" && (tab ?? "awaiting") === item.stage
-      : item.to === path || (item.also ?? []).includes(path);
+    : item.gmTab !== undefined
+      ? path === "/gm-desk" && (tab ?? "") === item.gmTab
+      : item.stage
+        ? path === "/booking-stages" && (tab ?? "awaiting") === item.stage
+        : item.to === path || (item.also ?? []).includes(path);
 
 /** Page title for the breadcrumb: group › item (› detail). */
 function locate(path: string, tab?: string) {
@@ -1070,13 +1109,16 @@ function NavLink({
   const tab = useRouterState({
     select: (s) => (s.location.search as { tab?: string } | undefined)?.tab,
   });
-  const count = useStageCount(item.stage);
+  const stageCount = useStageCount(item.stage);
+  const gmCount = useGmCount(item.gmTab);
+  const count = item.gmTab !== undefined ? gmCount : stageCount;
   const active = matches(item, path, tab);
   return (
     <Link
       to={item.to}
       {...(item.stage ? { search: { tab: item.stage } } : {})}
       {...(item.offers ? { search: { offers: "1" as const } } : {})}
+      {...(item.gmTab !== undefined ? { search: item.gmTab ? { tab: item.gmTab } : {} } : {})}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={
@@ -1094,7 +1136,7 @@ function NavLink({
       {count > 0 && (
         <span
           className={`rounded-full px-1.5 text-[0.7rem] font-medium tabular-nums ${
-            item.stage === "checkin" || item.stage === "refund"
+            item.stage === "checkin" || item.stage === "refund" || item.gmTab !== undefined
               ? "bg-bad/15 text-bad"
               : item.stage === "awaiting"
                 ? "bg-gold/20 text-gold"
@@ -1106,6 +1148,14 @@ function NavLink({
       )}
     </Link>
   );
+}
+
+/** How many things wait in a department of the GM's desk (shared, cached inbox query). */
+function useGmCount(tab: DeskTab | undefined): number {
+  const { allows } = useAuth();
+  const on = tab !== undefined && GM_DESK_PERMISSIONS.some((p) => allows(p));
+  const q = useQuery({ ...gmInboxQuery, enabled: on });
+  return on ? tabCount(q.data, tab) : 0;
 }
 
 /** How many bookings wait in a stage (shared, cached board query). */

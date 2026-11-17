@@ -34,6 +34,8 @@ export type InboxBill = {
   booking: string | null;
   reservation_id: string | null;
   status: "pending" | "disputed";
+  /** above the booking's cost: only the general manager may accept it */
+  gm_only: boolean;
   note: string | null;
   at: string;
 };
@@ -47,6 +49,8 @@ export type InboxLeave = {
   who: string;
   user_id: string;
   at: string;
+  /** the employee's direct manager when it is someone else (he may decide too) */
+  manager: string | null;
 };
 export type InboxAttendance = {
   id: string;
@@ -59,9 +63,43 @@ export type InboxAttendance = {
   out_at: string | null;
   out_reason: string | null;
   out_distance: number | null;
+  manager: string | null;
+};
+/** Money we were told arrived: a bank transfer (finance or the GM confirm) or cash into a cashbox. */
+export type InboxCheck = {
+  doc: string;
+  kind: "transfer" | "cashbox";
+  ref: string;
+  amount: number;
+  currency: string;
+  account: string | null;
+  method: string | null;
+  transfer_ref: string | null;
+  doc_date: string;
+  customer: string | null;
+  booking: string | null;
+  reservation_id: string | null;
+  by: string | null;
+  at: string;
+};
+/** A credit customer's booking over the limit, waiting before it goes to the supplier. */
+export type InboxCredit = {
+  reservation_id: string;
+  ref: string;
+  customer: string;
+  why: string | null;
+  title: string | null;
+  start: string | null;
+  currency: string;
+  due: number;
+  paid: number;
+  by: string | null;
+  at: string;
 };
 export type GmInbox = {
   transfers?: InboxTransfer[];
+  checks?: InboxCheck[];
+  credit?: InboxCredit[];
   bills?: InboxBill[];
   leaves?: InboxLeave[];
   attendance?: InboxAttendance[];
@@ -103,24 +141,34 @@ export const gmInboxQuery = queryOptions({
   refetchInterval: 120_000,
 });
 
-/** How many things wait for a decision (budgets / payroll / year close count as one each). */
-export function inboxCount(d: GmInbox | undefined): number {
+/** The desk's departments (panel items and `?tab=`); '' = everything. */
+export type DeskTab = "" | "requests" | "finance" | "bookings" | "hr";
+export const DESK_TABS: { tab: DeskTab; label: string }[] = [
+  { tab: "", label: "كل اللي مستنيك" },
+  { tab: "requests", label: "طلبات التحويل" },
+  { tab: "finance", label: "الحسابات" },
+  { tab: "bookings", label: "الحجوزات" },
+  { tab: "hr", label: "الموظفين" },
+];
+export const isDeskTab = (v: unknown): v is DeskTab =>
+  typeof v === "string" && DESK_TABS.some((x) => x.tab === v);
+
+/** How many things wait in a department ('' = all). Budgets / payroll / year close count one each. */
+export function tabCount(d: GmInbox | undefined, tab: DeskTab): number {
   if (!d) return 0;
-  return (
-    (d.transfers?.length ?? 0) +
-    (d.bills?.length ?? 0) +
-    (d.leaves?.length ?? 0) +
-    (d.attendance?.length ?? 0) +
-    (d.budgets?.length ?? 0) +
-    (d.payroll?.length ?? 0) +
-    (d.year_close?.length ?? 0)
-  );
+  const n = (a?: unknown[]) => a?.length ?? 0;
+  const parts: Record<Exclude<DeskTab, "">, number> = {
+    requests: n(d.transfers),
+    finance: n(d.checks) + n(d.bills) + n(d.budgets) + n(d.payroll) + n(d.year_close),
+    bookings: n(d.credit),
+    hr: n(d.leaves) + n(d.attendance),
+  };
+  return tab ? parts[tab] : Object.values(parts).reduce((a, b) => a + b, 0);
 }
 
-/** The rights that open «مكتب المدير العام» (any one is enough). */
-export const GM_DESK_PERMISSIONS = [
-  "transfer_requests.approve",
-  "budget.approve",
-  "payroll.approve",
-  "ledger.close_year",
-] as const;
+export function inboxCount(d: GmInbox | undefined): number {
+  return tabCount(d, "");
+}
+
+/** The desk is the general manager's (the only holder of transfer_requests.approve). */
+export const GM_DESK_PERMISSIONS = ["transfer_requests.approve"] as const;

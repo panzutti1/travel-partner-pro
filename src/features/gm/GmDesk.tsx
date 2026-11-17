@@ -9,8 +9,10 @@ import {
   BookCheck,
   CalendarClock,
   CalendarOff,
+  Banknote,
   Check,
   ChevronLeft,
+  CreditCard,
   FileWarning,
   Lock,
   PiggyBank,
@@ -27,15 +29,21 @@ import { decideRequest, trKeys } from "@/features/transfer-requests/api";
 import { purposeLabel } from "@/features/transfer-requests/model";
 import { decideBillLine, fcKeys } from "@/features/finance-controls/api";
 import { decideAttendance, decideLeave, hrKeys } from "@/features/hr/api";
+import { creditApprove, verifyTransfer } from "@/features/hotel-bookings/api";
+import { confirmCashbox } from "@/features/payments/api";
 import { LEAVE_LABEL, type LeaveKind } from "@/features/hr/model";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import {
+  DESK_TABS,
   gmInboxQuery,
   gmKeys,
-  inboxCount,
+  tabCount,
+  type DeskTab,
   type GmInbox,
   type InboxAttendance,
   type InboxBill,
+  type InboxCheck,
+  type InboxCredit,
   type InboxLeave,
   type InboxTransfer,
 } from "./api";
@@ -59,32 +67,54 @@ export function monthName(ym: string): string {
   return m && y ? `${MONTHS_AR[m - 1]} ${y}` : ym;
 }
 
-type SectionKey = "transfers" | "bills" | "leaves" | "attendance" | "money";
+type SectionKey = "transfers" | "checks" | "bills" | "money" | "credit" | "leaves" | "attendance";
 
-/** The parts of the page in order, with how many items each holds (only the parts this user may decide). */
-export function inboxSections(d: GmInbox): { key: SectionKey; label: string; count: number }[] {
-  const out: { key: SectionKey; label: string; count: number }[] = [];
-  if (d.transfers) out.push({ key: "transfers", label: "طلبات تحويل", count: d.transfers.length });
-  if (d.bills)
-    out.push({ key: "bills", label: "فواتير موردين أعلى من التكلفة", count: d.bills.length });
-  if (d.leaves) out.push({ key: "leaves", label: "إجازات", count: d.leaves.length });
-  if (d.attendance)
-    out.push({ key: "attendance", label: "حضور وانصراف", count: d.attendance.length });
-  const money = (d.budgets?.length ?? 0) + (d.payroll?.length ?? 0) + (d.year_close?.length ?? 0);
-  if (d.budgets || d.payroll || d.year_close)
-    out.push({ key: "money", label: "اعتمادات الحسابات", count: money });
-  return out;
+/** Which sections a department shows, in order (only the ones this user may decide come back from the server). */
+const TAB_SECTIONS: Record<Exclude<DeskTab, "">, SectionKey[]> = {
+  requests: ["transfers"],
+  finance: ["checks", "bills", "money"],
+  bookings: ["credit"],
+  hr: ["leaves", "attendance"],
+};
+
+export function sectionCount(d: GmInbox, k: SectionKey): number | null {
+  switch (k) {
+    case "money":
+      return d.budgets || d.payroll || d.year_close
+        ? (d.budgets?.length ?? 0) + (d.payroll?.length ?? 0) + (d.year_close?.length ?? 0)
+        : null;
+    default: {
+      const v = d[k];
+      return v ? v.length : null;
+    }
+  }
 }
 
-export function GmDeskPage() {
+/** The departments shown on a tab ('' = all of them) with their sections that this user may decide. */
+export function deskLayout(d: GmInbox, tab: DeskTab) {
+  const tabs = (tab ? [tab] : (["requests", "finance", "bookings", "hr"] as const)) as Exclude<
+    DeskTab,
+    ""
+  >[];
+  return tabs
+    .map((t) => ({
+      tab: t,
+      label: DESK_TABS.find((x) => x.tab === t)?.label ?? t,
+      count: tabCount(d, t),
+      sections: TAB_SECTIONS[t].filter((k) => sectionCount(d, k) !== null),
+    }))
+    .filter((x) => x.sections.length > 0);
+}
+
+export function GmDeskPage({ tab = "" }: { tab?: DeskTab }) {
   const q = useQuery(gmInboxQuery);
   const d = q.data;
-  const total = inboxCount(d);
+  const title = tab ? (DESK_TABS.find((x) => x.tab === tab)?.label ?? "") : "كل اللي مستنيك";
   return (
     <div className="space-y-6">
       <PageHeader
-        title="مكتب المدير العام"
-        description="كل حاجة مستنية موافقتك في مكان واحد: وافق أو ارفض من هنا على طول."
+        title={`مكتب المدير العام — ${title}`}
+        description="كل حاجة مستنية موافقتك، أو موافقتك أو موافقة حد تاني معاك: وافق أو ارفض من هنا على طول."
       />
       {q.error ? (
         <ErrorBox error={q.error} />
@@ -92,134 +122,192 @@ export function GmDeskPage() {
         <Loading label="بنجمع اللي مستنيك" />
       ) : (
         <>
-          <nav className="flex flex-wrap items-center gap-2" aria-label="أقسام المكتب">
-            <span className="me-2 text-sm text-muted-foreground">
-              {total === 0 ? "مفيش حاجة مستنياك دلوقتي." : `${total} حاجة مستنية قرارك`}
-            </span>
-            {inboxSections(d).map((s) => (
-              <a
-                key={s.key}
-                href={`#gm-${s.key}`}
-                className={
-                  s.count > 0
-                    ? "inline-flex items-center gap-1.5 rounded-full bg-gold/15 px-3 py-1 text-xs font-medium text-foreground ring-1 ring-gold/30 hover:bg-gold/25"
-                    : "inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground"
-                }
-              >
-                {s.label}
-                <span className="tabular-nums">{s.count}</span>
-              </a>
-            ))}
-          </nav>
-
-          {d.transfers && (
-            <Section
-              id="transfers"
-              icon={ArrowLeftRight}
-              title="طلبات تحويل مستنية موافقتك"
-              link={{ to: "/transfer-requests", search: { tab: "approval" }, label: "كل الطلبات" }}
-              empty="مفيش طلبات تحويل مستنية."
-              count={d.transfers.length}
-            >
-              {d.transfers.map((t) => (
-                <TransferCard key={t.id} t={t} />
+          <p className="text-sm text-muted-foreground">
+            {tabCount(d, tab) === 0
+              ? "مفيش حاجة مستنياك هنا دلوقتي."
+              : `${tabCount(d, tab)} حاجة مستنية قرار`}
+          </p>
+          {deskLayout(d, tab).map((dept) => (
+            <div key={dept.tab} className="space-y-6">
+              {!tab && (
+                <div className="flex items-center gap-3 border-b pb-2">
+                  <h2 className="font-display text-xl font-semibold">{dept.label}</h2>
+                  <span className="rounded-full bg-gold/20 px-2 text-xs font-medium tabular-nums">
+                    {dept.count}
+                  </span>
+                  <Link
+                    to="/gm-desk"
+                    search={{ tab: dept.tab } as never}
+                    className="ms-auto inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+                  >
+                    افتح {dept.label}
+                    <ChevronLeft className="size-4 ltr:rotate-180" />
+                  </Link>
+                </div>
+              )}
+              {dept.sections.map((k) => (
+                <DeskSection key={k} k={k} d={d} />
               ))}
-            </Section>
-          )}
-
-          {d.bills && (
-            <Section
-              id="bills"
-              icon={FileWarning}
-              title="فواتير موردين أعلى من التكلفة المتسجلة"
-              link={{ to: "/supplier-bills", search: { tab: "open" }, label: "فواتير الموردين" }}
-              empty="مفيش فواتير أعلى من التكلفة."
-              count={d.bills.length}
-            >
-              {d.bills.map((b) => (
-                <BillCard key={b.id} b={b} />
-              ))}
-            </Section>
-          )}
-
-          {d.leaves && (
-            <Section
-              id="leaves"
-              icon={CalendarOff}
-              title="طلبات إجازة"
-              link={{ to: "/hr", label: "الحضور والإجازات" }}
-              empty="مفيش طلبات إجازة."
-              count={d.leaves.length}
-            >
-              {d.leaves.map((l) => (
-                <LeaveCard key={l.id} l={l} />
-              ))}
-            </Section>
-          )}
-
-          {d.attendance && (
-            <Section
-              id="attendance"
-              icon={CalendarClock}
-              title="حضور وانصراف من بره المكان أو بعذر"
-              link={{ to: "/hr", label: "الحضور والإجازات" }}
-              empty="مفيش تسجيلات مستنية."
-              count={d.attendance.length}
-            >
-              {d.attendance.map((a) => (
-                <AttendanceCard key={a.id} a={a} />
-              ))}
-            </Section>
-          )}
-
-          {(d.budgets || d.payroll || d.year_close) && (
-            <Section
-              id="money"
-              icon={BookCheck}
-              title="اعتمادات الحسابات"
-              empty="مفيش موازنة ولا مرتبات ولا قفل سنة مستنيين اعتمادك."
-              count={
-                (d.budgets?.length ?? 0) + (d.payroll?.length ?? 0) + (d.year_close?.length ?? 0)
-              }
-            >
-              {d.budgets?.map((b) => (
-                <GoCard
-                  key={`b${b.year}`}
-                  icon={PiggyBank}
-                  title={`موازنة سنة ${b.year} مستنية اعتمادك`}
-                  text={`آخر تعديل ${dateTimeAr(b.at)}${b.notes ? ` — ${b.notes}` : ""}`}
-                  to="/budgets"
-                  search={{ year: b.year }}
-                  action="راجعها واعتمدها"
-                />
-              ))}
-              {d.payroll?.map((p) => (
-                <GoCard
-                  key={`p${p.month}`}
-                  icon={Wallet}
-                  title={`مرتبات ${monthName(p.month)} لسه مااتعتمدتش`}
-                  text="المرتبات والعمولات والسلف — بعد الاعتماد الحسابات تقدر تصرف."
-                  to="/payroll"
-                  search={{ tab: "month", month: p.month }}
-                  action="راجع المرتبات"
-                />
-              ))}
-              {d.year_close?.map((y) => (
-                <GoCard
-                  key={`y${y.year}`}
-                  icon={Lock}
-                  title={`سنة ${y.year} المالية لسه ماتقفلتش`}
-                  text="قفل السنة بيرحّل الأرباح ويقفل القيود على اللي فات."
-                  to="/year-close"
-                  search={{ year: y.year }}
-                  action="افتح قفل السنة"
-                />
-              ))}
-            </Section>
-          )}
+            </div>
+          ))}
         </>
       )}
     </div>
+  );
+}
+
+function DeskSection({ k, d }: { k: SectionKey; d: GmInbox }) {
+  const count = sectionCount(d, k) ?? 0;
+  switch (k) {
+    case "transfers":
+      return (
+        <Section
+          id={k}
+          icon={ArrowLeftRight}
+          title="طلبات تحويل مستنية موافقتك"
+          link={{ to: "/transfer-requests", search: { tab: "approval" }, label: "كل الطلبات" }}
+          empty="مفيش طلبات تحويل مستنية."
+          count={count}
+        >
+          {d.transfers?.map((t) => (
+            <TransferCard key={t.id} t={t} />
+          ))}
+        </Section>
+      );
+    case "checks":
+      return (
+        <Section
+          id={k}
+          icon={Banknote}
+          title="فلوس متسجلة إنها وصلت — اتأكد إنها وصلت فعلًا"
+          link={{ to: "/transfer-checks", label: "تأكيد التحويلات" }}
+          empty="مفيش تحويلات ولا تحصيلات مستنية تأكيد."
+          count={count}
+        >
+          {d.checks?.map((c) => (
+            <CheckCard key={c.doc} c={c} />
+          ))}
+        </Section>
+      );
+    case "bills":
+      return (
+        <Section
+          id={k}
+          icon={FileWarning}
+          title="فواتير موردين مستنية قرار"
+          link={{ to: "/supplier-bills", search: { tab: "open" }, label: "فواتير الموردين" }}
+          empty="مفيش فواتير موردين مستنية."
+          count={count}
+        >
+          {d.bills?.map((b) => (
+            <BillCard key={b.id} b={b} />
+          ))}
+        </Section>
+      );
+    case "money":
+      return (
+        <Section
+          id={k}
+          icon={BookCheck}
+          title="اعتمادات الموازنة والمرتبات وقفل السنة"
+          empty="مفيش موازنة ولا مرتبات ولا قفل سنة مستنيين اعتمادك."
+          count={count}
+        >
+          {d.budgets?.map((b) => (
+            <GoCard
+              key={`b${b.year}`}
+              icon={PiggyBank}
+              title={`موازنة سنة ${b.year} مستنية اعتمادك`}
+              text={`آخر تعديل ${dateTimeAr(b.at)}${b.notes ? ` — ${b.notes}` : ""}`}
+              to="/budgets"
+              search={{ year: b.year }}
+              action="راجعها واعتمدها"
+            />
+          ))}
+          {d.payroll?.map((p) => (
+            <GoCard
+              key={`p${p.month}`}
+              icon={Wallet}
+              title={`مرتبات ${monthName(p.month)} لسه مااتعتمدتش`}
+              text="المرتبات والعمولات والسلف — بعد الاعتماد الحسابات تقدر تصرف."
+              to="/payroll"
+              search={{ tab: "month", month: p.month }}
+              action="راجع المرتبات"
+            />
+          ))}
+          {d.year_close?.map((y) => (
+            <GoCard
+              key={`y${y.year}`}
+              icon={Lock}
+              title={`سنة ${y.year} المالية لسه ماتقفلتش`}
+              text="قفل السنة بيرحّل الأرباح ويقفل القيود على اللي فات."
+              to="/year-close"
+              search={{ year: y.year }}
+              action="افتح قفل السنة"
+            />
+          ))}
+        </Section>
+      );
+    case "credit":
+      return (
+        <Section
+          id={k}
+          icon={CreditCard}
+          title="حجوزات عملاء كريديت عدّت الحد"
+          link={{ to: "/customer-accounts", label: "أرصدة العملاء" }}
+          empty="مفيش حجوزات واقفة على الحد الائتماني."
+          count={count}
+        >
+          {d.credit?.map((c) => (
+            <CreditCard_ key={c.reservation_id} c={c} />
+          ))}
+        </Section>
+      );
+    case "leaves":
+      return (
+        <Section
+          id={k}
+          icon={CalendarOff}
+          title="طلبات إجازة"
+          link={{ to: "/hr", label: "الحضور والإجازات" }}
+          empty="مفيش طلبات إجازة."
+          count={count}
+        >
+          {d.leaves?.map((l) => (
+            <LeaveCard key={l.id} l={l} />
+          ))}
+        </Section>
+      );
+    case "attendance":
+      return (
+        <Section
+          id={k}
+          icon={CalendarClock}
+          title="حضور وانصراف من بره المكان أو بعذر"
+          link={{ to: "/hr", label: "الحضور والإجازات" }}
+          empty="مفيش تسجيلات مستنية."
+          count={count}
+        >
+          {d.attendance?.map((a) => (
+            <AttendanceCard key={a.id} a={a} />
+          ))}
+        </Section>
+      );
+  }
+}
+
+/** Who may decide this item: only you, or you and someone else. */
+function WhoCan({ also }: { also?: string | null }) {
+  return (
+    <span
+      className={
+        also
+          ? "inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[0.7rem] font-medium text-primary"
+          : "inline-flex rounded-full bg-gold/20 px-2 py-0.5 text-[0.7rem] font-medium"
+      }
+    >
+      {also ? `إنت أو ${also}` : "موافقتك إنت بس"}
+    </span>
   );
 }
 
@@ -302,8 +390,9 @@ function Decide({
   extraKeys,
 }: {
   yes: string;
-  no: string;
-  noteFor: "no" | "both";
+  /** leave out when the only answer is yes (e.g. credit approval) */
+  no?: string;
+  noteFor: "no" | "both" | "none";
   decide: (approve: boolean, note: string) => Promise<unknown>;
   extraKeys: readonly (readonly unknown[])[];
 }) {
@@ -312,7 +401,7 @@ function Decide({
   const [busy, setBusy] = useState<"" | "yes" | "no">("");
   const [error, setError] = useState("");
   const go = async (approve: boolean) => {
-    const needs = noteFor === "both" || !approve;
+    const needs = noteFor === "both" || (noteFor === "no" && !approve);
     if (needs && note.trim().length < 2) {
       setError(approve ? "اكتب السبب الأول." : "اكتب سبب الرفض الأول.");
       return;
@@ -337,7 +426,13 @@ function Decide({
       <Input
         value={note}
         onChange={(e) => setNote(e.target.value)}
-        placeholder={noteFor === "both" ? "السبب (لازم)" : "ملاحظة (لازم لو هترفض)"}
+        placeholder={
+          noteFor === "both"
+            ? "السبب (لازم)"
+            : noteFor === "none"
+              ? "ملاحظة (اختياري)"
+              : "ملاحظة (لازم لو هترفض)"
+        }
         aria-label="ملاحظة على القرار"
         maxLength={300}
       />
@@ -347,16 +442,18 @@ function Decide({
           <Check className="size-4" />
           {busy === "yes" ? "لحظة…" : yes}
         </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          className="text-bad hover:bg-bad/10 hover:text-bad"
-          onClick={() => void go(false)}
-          disabled={!!busy}
-        >
-          <X className="size-4" />
-          {busy === "no" ? "لحظة…" : no}
-        </Button>
+        {no && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="text-bad hover:bg-bad/10 hover:text-bad"
+            onClick={() => void go(false)}
+            disabled={!!busy}
+          >
+            <X className="size-4" />
+            {busy === "no" ? "لحظة…" : no}
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -426,13 +523,22 @@ function BillCard({ b }: { b: InboxBill }) {
             فاتورة <span dir="ltr">{b.invoice_no || b.bill}</span> ·{" "}
             <SupplierLink id={b.supplier_id}>{b.supplier ?? "—"}</SupplierLink>
           </p>
-          <p className="font-display text-xl font-semibold text-bad tabular-nums">
-            زيادة {money(b.over, b.currency)}
-          </p>
+          {b.gm_only ? (
+            <p className="font-display text-xl font-semibold text-bad tabular-nums">
+              زيادة {money(b.over, b.currency)}
+            </p>
+          ) : (
+            <p className="font-display text-xl font-semibold tabular-nums">
+              {money(b.billed, b.currency)}
+            </p>
+          )}
         </div>
-        {b.status === "disputed" && (
-          <span className="rounded-full bg-warn/15 px-2 py-0.5 text-xs">معترض عليها</span>
-        )}
+        <div className="flex flex-wrap items-center gap-1">
+          <WhoCan also={b.gm_only ? null : "الحسابات"} />
+          {b.status === "disputed" && (
+            <span className="rounded-full bg-warn/15 px-2 py-0.5 text-xs">معترض عليها</span>
+          )}
+        </div>
       </div>
       <Facts
         items={[
@@ -443,10 +549,12 @@ function BillCard({ b }: { b: InboxBill }) {
         ]}
       />
       <p className="text-xs text-muted-foreground">
-        لو قبلت، تكلفة الحجز تبقى زي الفاتورة والمستحق للمورد يزيد.
+        {b.gm_only
+          ? "لو قبلت، تكلفة الحجز تبقى زي الفاتورة والمستحق للمورد يزيد."
+          : "لو قبلت، تكلفة الحجز تتظبط على الفاتورة."}
       </p>
       <Decide
-        yes="اقبل الزيادة"
+        yes={b.gm_only ? "اقبل الزيادة" : "اقبل الفاتورة"}
         no="اعترض"
         noteFor="both"
         decide={(ok, note) => decideBillLine(b.id, ok ? "accept" : "dispute", note)}
@@ -461,7 +569,10 @@ function LeaveCard({ l }: { l: InboxLeave }) {
     <Card>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-semibold">{l.who}</p>
-        <p className="text-xs text-muted-foreground">اتطلبت {dateTimeAr(l.at)}</p>
+        <div className="space-y-1 text-end">
+          <WhoCan also={l.manager ? `مديره المباشر (${l.manager})` : null} />
+          <p className="text-xs text-muted-foreground">اتطلبت {dateTimeAr(l.at)}</p>
+        </div>
       </div>
       <Facts
         items={[
@@ -494,7 +605,10 @@ function AttendanceCard({ a }: { a: InboxAttendance }) {
     <Card>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-semibold">{a.who}</p>
-        <p className="text-xs text-muted-foreground">{dateAr(a.day)}</p>
+        <div className="space-y-1 text-end">
+          <WhoCan also={a.manager ? `مديره المباشر (${a.manager})` : null} />
+          <p className="text-xs text-muted-foreground">{dateAr(a.day)}</p>
+        </div>
       </div>
       <Facts
         items={[
@@ -508,6 +622,89 @@ function AttendanceCard({ a }: { a: InboxAttendance }) {
         noteFor="no"
         decide={(ok, note) => decideAttendance(a.id, ok, note)}
         extraKeys={[hrKeys.all]}
+      />
+    </Card>
+  );
+}
+
+function CheckCard({ c }: { c: InboxCheck }) {
+  const cashbox = c.kind === "cashbox";
+  return (
+    <Card>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <p className="text-xs text-muted-foreground">
+            <span dir="ltr">{c.ref}</span> · {cashbox ? "تحصيل في خزنة" : (c.method ?? "تحويل")}
+          </p>
+          <p className="font-display text-xl font-semibold tabular-nums">
+            {money(c.amount, c.currency)}
+          </p>
+        </div>
+        <div className="space-y-1 text-end">
+          <WhoCan also={cashbox ? "الحسابات أو أمين الخزنة" : "الحسابات"} />
+          <p className="text-xs text-muted-foreground">
+            {c.by ?? "—"} · {dateTimeAr(c.at)}
+          </p>
+        </div>
+      </div>
+      <Facts
+        items={[
+          ["من العميل", c.customer],
+          ["على حساب", c.account],
+          ["رقم التحويل", c.transfer_ref ? <span dir="ltr">{c.transfer_ref}</span> : null],
+          ["بتاريخ", dateAr(c.doc_date)],
+          ["الحجز", <BookingRef key="b" id={c.reservation_id} refNo={c.booking} />],
+        ]}
+      />
+      <p className="text-xs text-muted-foreground">
+        لو قلت «موصلتش» الإيصال بيتلغي والفلوس بترجع على العميل تاني.
+      </p>
+      <Decide
+        yes="الفلوس وصلت"
+        no="موصلتش"
+        noteFor="no"
+        decide={(ok, note) =>
+          cashbox ? confirmCashbox(c.doc, ok, note) : verifyTransfer(c.doc, ok, note)
+        }
+        extraKeys={[["hb"]]}
+      />
+    </Card>
+  );
+}
+
+function CreditCard_({ c }: { c: InboxCredit }) {
+  return (
+    <Card>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <p className="text-xs text-muted-foreground">
+            <BookingRef id={c.reservation_id} refNo={c.ref} /> · {c.title ?? "—"}
+          </p>
+          <p className="font-semibold">{c.customer}</p>
+        </div>
+        <div className="space-y-1 text-end">
+          <WhoCan also="الحسابات" />
+          <p className="text-xs text-muted-foreground">
+            {c.by ?? "—"} · {dateTimeAr(c.at)}
+          </p>
+        </div>
+      </div>
+      <Facts
+        items={[
+          ["قيمة الحجز", money(c.due, c.currency)],
+          ["اتدفع", money(c.paid, c.currency)],
+          ["البداية", dateAr(c.start)],
+          ["السبب", c.why],
+        ]}
+      />
+      <p className="text-xs text-muted-foreground">
+        لو وافقت، الحجز بيتبعت للفندق / المورد على طول.
+      </p>
+      <Decide
+        yes="وافق وابعته"
+        noteFor="none"
+        decide={(_ok, note) => creditApprove(c.reservation_id, note)}
+        extraKeys={[["hb"]]}
       />
     </Card>
   );

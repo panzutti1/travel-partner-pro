@@ -1,0 +1,52 @@
+# Builds the B2B site (web/) and sends it to corporate.alocation.com.eg — a separate subdomain;
+# the system site and its workflow are not touched. Same no-secret method as deploy-cpanel.yml, with its
+# own audience («location-b2b-deploy», checked by deploy/receiver-corporate.php installed there as
+# _lt_deploy.php), so neither receiver accepts the other's build.
+# Off until the subdomain exists and the receiver is installed: set the repository variable
+# CORPORATE_READY = true (Settings → Secrets and variables → Actions → Variables).
+name: Deploy B2B site
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", "src/features/hotels/profile.ts", ".github/workflows/deploy-corporate.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-corporate
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    if: vars.CORPORATE_READY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Build the site
+        run: bunx vite build --config web/vite.config.ts
+      - name: Prepare the folder
+        run: |
+          cp deploy/htaccess web/dist/.htaccess
+          find web/dist -name "*.map" -delete
+          cd web/dist && zip -qr ../../site.zip . && cd ../..
+          ls -la site.zip
+      - name: Send to corporate.alocation.com.eg
+        run: |
+          TOKEN=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=location-b2b-deploy" | jq -r .value)
+          curl -sS --fail-with-body --max-time 300 -X POST \
+            -H "X-Deploy-Jwt: $TOKEN" -H "Content-Type: application/zip" \
+            --data-binary @site.zip https://corporate.alocation.com.eg/_lt_deploy.php
+      - name: Check the site
+        run: curl -sSf https://corporate.alocation.com.eg/ | grep -qi '<html' && echo "site is up"

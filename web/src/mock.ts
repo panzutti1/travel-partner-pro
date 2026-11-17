@@ -1,0 +1,513 @@
+// Preview-only data (VITE_MOCK=1): captured from the system's demo hotels / programs / day trips through the
+// real web_* functions inside a rolled-back transaction (2026-11-17). Never part of the live build.
+import type { Catalog, HotelItem, OfferItem, Quote, SubmitResult } from "./api";
+
+const ROOMS = {
+  tbl: {
+    id: "4ee4426d-4f8f-450c-a524-bd99a9c700c1",
+    code: "TBL",
+    name: "تربل",
+    occupancy: 3,
+    max_children: 2,
+  },
+  dbl: {
+    id: "5e049137-3f7e-49cf-8bc2-5f3275cd0bbb",
+    code: "DBL",
+    name: "دبل",
+    occupancy: 2,
+    max_children: 2,
+  },
+  sgl: {
+    id: "e1eafb04-4bea-4ae6-b2ec-e87e51bebbd7",
+    code: "SGL",
+    name: "سنجل",
+    occupancy: 1,
+    max_children: 2,
+  },
+};
+const AMEN = [
+  "wifi",
+  "ac",
+  "parking",
+  "elevator",
+  "reception_24h",
+  "beach",
+  "sea_view",
+  "pool",
+  "kids_pool",
+  "aqua_park",
+  "diving",
+  "restaurant",
+  "buffet",
+  "cafe",
+  "bar",
+  "room_service",
+  "family_rooms",
+  "kids_club",
+  "animation",
+  "gym",
+  "spa",
+  "sauna",
+  "airport_shuttle",
+  "laundry",
+  "tv",
+  "minibar",
+  "safe",
+  "balcony",
+];
+
+const catalog: Catalog = {
+  hotels: [
+    {
+      slug: "steigenberger-aldau-demo",
+      featured: true,
+      name: "Steigenberger Aldau Demo",
+      city: "الغردقة",
+      stars: 5,
+      highlights: "شاطئ رملي خاص وشعاب مرجانية على بعد خطوات، وأكوا بارك للأطفال",
+      cover: "static:brand/hurghada.jpg",
+      from: { price: 2250, currency: "EGP", meal_plan: "BB" },
+    },
+    {
+      slug: "rixos-seagate-demo",
+      featured: true,
+      name: "Rixos Seagate Demo",
+      city: "شرم الشيخ",
+      stars: 5,
+      highlights: "إقامة شاملة على شاطئ خاص بخليج نبق مع مطاعم متنوعة وسبا",
+      cover: "static:brand/sharm.jpg",
+      from: { price: 2940, currency: "EGP", meal_plan: "BB" },
+    },
+    {
+      slug: "marriott-mena-house-demo",
+      featured: true,
+      name: "Marriott Mena House Demo",
+      city: "الجيزة",
+      stars: 5,
+      highlights: "إطلالة مباشرة على الأهرامات وحدائق تاريخية",
+      cover: "static:brand/giza.jpg",
+      from: { price: 3630, currency: "EGP", meal_plan: "BB" },
+    },
+    {
+      slug: "jaz-little-venice-demo",
+      featured: true,
+      name: "Jaz Little Venice Demo",
+      city: "العين السخنة",
+      stars: 5,
+      highlights: "قريب من القاهرة، تصميم مستوحى من فينيسيا وشاطئ خاص",
+      cover: "static:brand/sahel.jpg",
+      from: { price: 1820, currency: "EGP", meal_plan: "BB" },
+    },
+    {
+      slug: "siva-port-ghalib-demo",
+      featured: true,
+      name: "Siva Port Ghalib Demo",
+      city: "مرسى علم",
+      stars: 4,
+      highlights: "مناسب للغطس والسنوركلينج ويقع بجوار مارينا ميناء غالب",
+      cover: "static:brand/sinai.jpg",
+      from: { price: 1470, currency: "EGP", meal_plan: "BB" },
+    },
+    {
+      slug: "tolip-el-galala-demo",
+      featured: true,
+      name: "Tolip El Galala Demo",
+      city: "الجلالة",
+      stars: 4,
+      highlights: "إطلالة بانورامية على البحر من هضبة الجلالة وأجواء معتدلة",
+      cover: "static:brand/aswan.jpg",
+      from: { price: 1300, currency: "EGP", meal_plan: "BB" },
+    },
+  ],
+  offers: [
+    {
+      slug: "umrah-74e864",
+      featured: false,
+      kind: "umrah",
+      title: "عمرة 3 يناير (15 يوم)",
+      currency: "EGP",
+      valid_from: "2027-01-03",
+      valid_to: null,
+      pricing: "person",
+      description: "برنامج عمرة كامل بالطيران والفنادق والتأشيرة، بإشراف من القاهرة.",
+      cover: "static:brand/makkah.jpg",
+      days: 15,
+      nights: 14,
+      weekdays: null,
+      start_time: null,
+      destination: null,
+      from_price: 43260,
+    },
+    {
+      slug: "umrah-79c558",
+      featured: false,
+      kind: "umrah",
+      title: "عرض العمرة المثالي 10 أيام",
+      currency: "EGP",
+      valid_from: "2026-12-20",
+      valid_to: null,
+      pricing: "person",
+      description: "برنامج عمرة كامل بالطيران والفنادق والتأشيرة، بإشراف من القاهرة.",
+      cover: "static:day_makkah",
+      days: 10,
+      nights: 9,
+      weekdays: null,
+      start_time: null,
+      destination: null,
+      from_price: 38640,
+    },
+    {
+      slug: "trip-a6b235",
+      featured: false,
+      kind: "daytrip",
+      title: "جزيرة الجفتون باليخت — Demo",
+      currency: "EGP",
+      valid_from: null,
+      valid_to: null,
+      pricing: "person",
+      description: "رحلة يوم كاملة شاملة الانتقالات والغدا.",
+      cover: "static:day_yacht",
+      days: null,
+      nights: null,
+      weekdays: [],
+      start_time: "08:30",
+      destination: "الغردقة — جزيرة الجفتون",
+      from_price: 935,
+    },
+    {
+      slug: "trip-c46541",
+      featured: false,
+      kind: "daytrip",
+      title: "سفاري صحراء الغردقة بالبيتش باجي — Demo",
+      currency: "EGP",
+      valid_from: null,
+      valid_to: null,
+      pricing: "person",
+      description: "رحلة يوم كاملة شاملة الانتقالات والغدا.",
+      cover: "static:day_safari",
+      days: null,
+      nights: null,
+      weekdays: [1, 2, 3, 4, 6, 7],
+      start_time: "14:00",
+      destination: "صحراء الغردقة",
+      from_price: 715,
+    },
+    {
+      slug: "trip-dde586",
+      featured: false,
+      kind: "daytrip",
+      title: "داي يوز شاطئ مكادي — Demo",
+      currency: "EGP",
+      valid_from: null,
+      valid_to: null,
+      pricing: "person",
+      description: "رحلة يوم كاملة شاملة الانتقالات والغدا.",
+      cover: "static:day_beach",
+      days: null,
+      nights: null,
+      weekdays: [],
+      start_time: "09:00",
+      destination: "خليج مكادي",
+      from_price: 715,
+    },
+    {
+      slug: "trip-9c31d4",
+      featured: false,
+      kind: "daytrip",
+      title: "غطس رأس محمد — Demo",
+      currency: "EGP",
+      valid_from: null,
+      valid_to: null,
+      pricing: "person",
+      description: "رحلة يوم كاملة شاملة الانتقالات والغدا.",
+      cover: "static:day_lobby",
+      days: null,
+      nights: null,
+      weekdays: [1, 3, 5, 6],
+      start_time: "08:00",
+      destination: "شرم الشيخ — رأس محمد",
+      from_price: 858,
+    },
+  ],
+};
+
+const DESC: Record<string, [string, string, string, number, number]> = {
+  "steigenberger-aldau-demo": [
+    "منتجع شاطئي من فئة الخمس نجوم على خليج هادئ في الغردقة، يجمع بين الرمال الذهبية والشعاب المرجانية القريبة من الشاطئ. يضم حمامات سباحة متعددة وأكوا بارك للأطفال ومطاعم تقدم أكلات مصرية وعالمية بنظام البوفيه المفتوح، مع نادي أطفال وبرنامج ترفيه يومي. الغرف واسعة بإطلالة على البحر أو الحدائق، ومناسبة جدًا للعائلات والمجموعات.",
+    "منطقة الدهار، الغردقة، البحر الأحمر",
+    "14:00",
+    27.176,
+    33.842,
+  ],
+  "rixos-seagate-demo": [
+    "منتجع فاخر على خليج نبق في شرم الشيخ بنظام الإقامة الشاملة، يطل على البحر الأحمر بشاطئ رملي طويل وشعاب مرجانية ساحرة. يقدم مجموعة من المطاعم المتخصصة وحمامات السباحة الواسعة ونادي الأطفال وسبا متكامل، مع برنامج ترفيهي يومي وأنشطة مائية للغطس والسنوركلينج.",
+    "خليج نبق، شرم الشيخ، جنوب سيناء",
+    "14:00",
+    27.947,
+    34.359,
+  ],
+  "marriott-mena-house-demo": [
+    "فندق تاريخي فاخر بحدائق واسعة وإطلالة مباشرة على أهرامات الجيزة من الغرف والمطاعم وحمام السباحة. يجمع بين الطابع الملكي القديم وخدمات الفنادق الحديثة، ويضم مطاعم راقية وبارًا وسبا وجيمًا. مناسب لرحلات السياحة الثقافية والمؤتمرات والمناسبات الخاصة.",
+    "شارع الأهرام، الجيزة",
+    "15:00",
+    29.9886,
+    31.174,
+  ],
+};
+
+function hotel(slug: string): HotelItem | null {
+  const c = catalog.hotels.find((h) => h.slug === slug);
+  if (!c) return null;
+  const d = DESC[slug] ?? [
+    `${c.highlights ?? ""}. فندق مختار لعملاء الشركات، بسعر الشركات وتأكيد من فريق الحجوزات.`,
+    c.city ?? "",
+    "14:00",
+    27.2,
+    33.8,
+  ];
+  return {
+    kind: "hotel",
+    slug,
+    name: c.name,
+    stars: c.stars,
+    address: d[1],
+    city: c.city,
+    description: d[0],
+    highlights: c.highlights,
+    amenities: AMEN,
+    latitude: d[3],
+    longitude: d[4],
+    map_url: null,
+    check_in_time: d[2],
+    check_out_time: "12:00",
+    cover: c.cover,
+    photos: [
+      { path: "static:lobby", caption: null, room_type_id: null },
+      { path: "static:nile", caption: null, room_type_id: null },
+    ],
+    rooms: [ROOMS.dbl, ROOMS.tbl, ROOMS.sgl],
+    seasons: [{ meal_plan: "BB", currency: "EGP", from: "2026-04-11", to: "2027-02-25" }],
+    from: c.from,
+  };
+}
+
+/** Night prices per hotel (captured: dbl / tbl / sgl B2B per night). */
+const NIGHT: Record<string, [number, number, number]> = {
+  "steigenberger-aldau-demo": [2810, 3660, 2250],
+  "rixos-seagate-demo": [3680, 4780, 2940],
+  "marriott-mena-house-demo": [4540, 5900, 3630],
+};
+
+function quote(slug: string, ci: string, co: string): Quote {
+  const c = catalog.hotels.find((h) => h.slug === slug);
+  const base = c?.from?.price ?? 2000;
+  const [d, t, s] = NIGHT[slug] ?? [Math.round(base * 1.25), Math.round(base * 1.63), base];
+  const n = Math.max(1, Math.round((Date.parse(co) - Date.parse(ci)) / 864e5));
+  const room = (r: typeof ROOMS.dbl, p: number) => ({
+    room_type_id: r.id,
+    name: r.name,
+    occupancy: r.occupancy,
+    max_children: r.max_children,
+    on_request: false,
+    total: p * n,
+    per_night: p,
+  });
+  return {
+    nights: n,
+    options: [
+      {
+        meal_plan: "BB",
+        currency: "EGP",
+        rooms: [room(ROOMS.dbl, d), room(ROOMS.tbl, t), room(ROOMS.sgl, s)],
+      },
+    ],
+  };
+}
+
+const umrah = (slug: string, title: string, days: number, cover: string): OfferItem => ({
+  kind: "umrah",
+  slug,
+  title,
+  currency: "EGP",
+  pricing: "person",
+  valid_from: "2027-01-03",
+  valid_to: null,
+  details: {},
+  program: {
+    days,
+    nights: days - 1,
+    route: "القاهرة ← جدة ← المدينة ← القاهرة",
+    airline: "مصر للطيران",
+    includes: ["تذكرة طيران", "إقامة فندقية", "نقل", "مزارات", "إشراف", "تأشيرة + باركود", "هدايا"],
+    papers: [
+      "جواز سفر صالح لمدة لا تقل عن 6 أشهر من تاريخ السفر",
+      "صورة خلفية بيضاء",
+      "تصريح السفر لمن هو في سن التجنيد والطلب",
+    ],
+    child_age: "2 – 11.9",
+    options: [
+      {
+        name: "اقتصادي بالباص",
+        stays: [
+          { city: "مكة المكرمة", nights: 11, hotel: "منازل العين - أجياد", note: "بالباص" },
+          {
+            city: "المدينة المنورة",
+            nights: 3,
+            hotel: "وادي السفراء أو ما يماثله",
+            note: "خارج المركزية",
+          },
+        ],
+      },
+      {
+        name: "اقتصادي — المدينة مركزية",
+        stays: [
+          { city: "مكة المكرمة", nights: 11, hotel: "منازل العين - أجياد" },
+          { city: "المدينة المنورة", nights: 3, hotel: "المختارة الغربي أو ما يماثله" },
+        ],
+      },
+      {
+        name: "مشي بدون باص",
+        stays: [
+          {
+            city: "مكة المكرمة",
+            nights: 11,
+            hotel: "أنوار الضيافة - منطقة الغزة",
+            note: "مشي بدون باص",
+          },
+          { city: "المدينة المنورة", nights: 3, hotel: "المختارة الغربي أو ما يماثله" },
+        ],
+      },
+    ],
+  },
+  web: {
+    description: "برنامج عمرة كامل بالطيران والفنادق والتأشيرة، بإشراف من القاهرة.",
+    photos: [cover, "static:day_makkah"],
+    visa: "تأشيرة عمرة + باركود",
+    supervisor: "مشرف من القاهرة",
+    departures: [
+      { date: "2027-01-01", seats: 18 },
+      { date: "2027-01-16", seats: 6 },
+      { date: "2026-12-17", full: true },
+    ],
+    itinerary: [
+      {
+        day: 1,
+        title: "السفر من القاهرة لجدة",
+        text: "التجمع في مطار القاهرة قبل الرحلة بـ 4 ساعات.",
+      },
+      { day: 2, title: "أداء العمرة", text: "مع المشرف بعد الوصول للفندق." },
+    ],
+    flights: [
+      { leg: "go", from: "القاهرة", to: "جدة", time: "04:30", flight_no: "MS 643" },
+      { leg: "back", from: "المدينة", to: "القاهرة", time: "18:10", flight_no: "MS 676" },
+    ],
+    cancellation:
+      "الإلغاء قبل الطيران بـ 21 يوم برسوم 2000 ج للفرد، بعد كده حسب شروط الطيران والفنادق.",
+  },
+  prices: {
+    child: 29400,
+    infant: 17850,
+    options: [
+      { quad: 43260, double: 53550, triple: 46725 },
+      { quad: 45360, double: 57750, triple: 49350 },
+      { quad: 46305, double: 58800, triple: 50400 },
+    ],
+  },
+  from_price: 43260,
+});
+
+const trip = (slug: string): OfferItem | null => {
+  const c = catalog.offers.find((o) => o.slug === slug);
+  if (!c) return null;
+  const yacht = slug === "trip-a6b235";
+  return {
+    kind: "daytrip",
+    slug,
+    title: c.title,
+    currency: "EGP",
+    pricing: "person",
+    valid_from: null,
+    valid_to: null,
+    details: {},
+    program: {
+      days: c.weekdays ?? [],
+      destination: c.destination ?? "",
+      start_time: c.start_time ?? "",
+      end_time: yacht ? "16:00" : "20:00",
+      meeting_point: yacht ? "مارينا الغردقة" : "",
+      child_age: "6 – 11",
+      includes: yacht
+        ? ["غدا", "مشروبات", "سنوركل", "جاكيت نجاة"]
+        : ["نقل من الفندق", "عشا بدوي", "مشروبات", "عرض فلكلور"],
+      excludes: yacht ? ["رسوم المارينا 50 جنيه", "التصوير"] : ["تصوير بالدرون"],
+      pickups: yacht
+        ? [
+            { name: "فندق الشيراتون", time: "07:45" },
+            { name: "ميدان الدهار", time: "08:00" },
+          ]
+        : [
+            { name: "فنادق السهل حشيش", time: "13:15" },
+            { name: "فنادق الممشى السياحي", time: "13:40" },
+          ],
+      options: yacht
+        ? [
+            { name: "بدون نقل", per: "person" },
+            { name: "شامل النقل من الفندق", per: "person" },
+            { name: "يخت خاص (لحد 12 فرد)", per: "booking" },
+          ]
+        : [
+            { name: "باجي لفردين", per: "person" },
+            { name: "باجي لفرد واحد", per: "person" },
+          ],
+    },
+    web: {
+      description: c.description ?? "",
+      photos: [c.cover ?? "static:day_yacht"],
+      bring: "مايوه، فوطة، كريم شمس، كاش للمصاريف الشخصية",
+      cancellation: "إلغاء مجاني قبل 24 ساعة",
+      itinerary: [
+        { title: "التجمع والانطلاق", text: "من الفندق أو المرسى" },
+        {
+          title: "الرحلة",
+          text: yacht ? "سنوركل وسباحة وغدا على المركب" : "قيادة الباجي في الصحرا وعشا بدوي",
+        },
+      ],
+    },
+    prices: yacht
+      ? {
+          options: [
+            { adult: 935, child: 440, infant: 0 },
+            { adult: 1155, child: 572, infant: 0 },
+            { group: 14850 },
+          ],
+        }
+      : {
+          options: [
+            { adult: 715, child: 352, infant: 0 },
+            { adult: 990, infant: 0 },
+          ],
+        },
+    from_price: c.from_price,
+  };
+};
+
+const wait = <T>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 150));
+let n = 41;
+export const mock = {
+  getCatalog: () => wait(catalog),
+  getItem: (kind: string, slug: string) =>
+    wait(
+      kind === "hotel"
+        ? hotel(slug)
+        : slug.startsWith("umrah")
+          ? umrah(
+              slug,
+              catalog.offers.find((o) => o.slug === slug)?.title ?? "",
+              slug === "umrah-79c558" ? 10 : 15,
+              "static:brand/makkah.jpg",
+            )
+          : trip(slug),
+    ),
+  getHotelQuote: (slug: string, ci: string, co: string) => wait(quote(slug, ci, co)),
+  submitRequest: (): Promise<SubmitResult> => wait({ ref: `WR-26-000${n++}`, quoted: {} }),
+};

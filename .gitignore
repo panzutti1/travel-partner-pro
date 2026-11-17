@@ -33,3 +33,4 @@ dist-ssr
 
 # local visual preview harness (mocked auth/data)
 .preview/
+web/dist

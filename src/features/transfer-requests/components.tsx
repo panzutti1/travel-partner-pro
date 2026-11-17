@@ -52,6 +52,9 @@ import {
   decideRequest,
   depositBookingsQuery,
   depositPreviewQuery,
+  trSupplierPreviewQuery,
+  trSuppliersQuery,
+  type PickSupplier,
   executeRequest,
   receiptUrl,
   recordRefund,
@@ -834,6 +837,9 @@ export function NewRequestDialog({
   const [department, setDepartment] = useState("");
   const [customer, setCustomer] = useState<PickedCustomer | null>(null);
   const [booking, setBooking] = useState<DepositBooking | null>(null);
+  // «رصيد عند مورد» (owner 2026-11-17): any employee asks for a top-up for a supplier
+  const [supplier, setSupplier] = useState<PickSupplier | null>(null);
+  const [supplierSearch, setSupplierSearch] = useState("");
   const [bookingSearch, setBookingSearch] = useState(payFor ?? "");
   const [currency, setCurrency] = useState("EGP");
   const [amount, setAmount] = useState("");
@@ -870,7 +876,13 @@ export function NewRequestDialog({
     ...customerAccountsQuery("", customer?.id ?? null),
     enabled: purpose === "customer_withdrawal" && !!customer,
   });
+  const sq = useDebounced(supplierSearch, 300).trim();
+  const suppliers = useQuery({ ...trSuppliersQuery(sq), enabled: purpose === "supplier_balance" });
   const cur = purpose === "supplier_deposit" ? (booking?.currency ?? "EGP") : currency;
+  const balanceFor = purpose === "supplier_balance" && !!supplier;
+  const supPreview = useQuery({
+    ...trSupplierPreviewQuery(balanceFor ? (supplier?.id ?? null) : null, cur),
+  });
   // supplier deposit: the reason and the hotel's saved account come from the server
   const deposit = purpose === "supplier_deposit" && !!booking;
   const amountDebounced = useDebounced(amount, 400);
@@ -880,7 +892,11 @@ export function NewRequestDialog({
       parseAmount(amountDebounced) ?? 0,
     ),
   });
-  const saved = deposit ? (preview.data?.account ?? null) : null;
+  const saved = deposit
+    ? (preview.data?.account ?? null)
+    : balanceFor
+      ? (supPreview.data?.account ?? null)
+      : null;
   const [manualPayee, setManualPayee] = useState(false);
   const useSaved = !!saved && !manualPayee;
   const cashboxes = (sources.data ?? []).filter((a) => a.kind === "cashbox" && a.currency === cur);
@@ -894,8 +910,9 @@ export function NewRequestDialog({
       if (v === null || v <= 0) throw new Error("اكتب المبلغ");
       const rest = Math.round((v - take) * 100) / 100;
       if (rest > 0.005) {
-        if (purpose !== "supplier_deposit" && !description.trim())
+        if (purpose !== "supplier_deposit" && purpose !== "supplier_balance" && !description.trim())
           throw new Error("اكتب تفاصيل الطلب");
+        if (purpose === "supplier_balance" && !supplier) throw new Error("اختار المورد");
         if (purpose === "customer_withdrawal" && !customer) throw new Error("اختر العميل");
         if (purpose === "supplier_deposit" && !booking) throw new Error("اختر الحجز");
         if (purpose === "other" && !category) throw new Error("اختر نوع الصرف");
@@ -926,7 +943,12 @@ export function NewRequestDialog({
         sourceAccount: sourceKind === "cashbox" ? cashboxId : null,
         category: purpose === "other" ? category : "",
         department,
-        party: purpose === "customer_withdrawal" ? (customer?.id ?? null) : null,
+        party:
+          purpose === "customer_withdrawal"
+            ? (customer?.id ?? null)
+            : purpose === "supplier_balance"
+              ? (supplier?.id ?? null)
+              : null,
         reservation: purpose === "supplier_deposit" ? (booking?.reservation_id ?? null) : null,
         currency: cur,
         // the saved account is filled in on the server
@@ -971,7 +993,7 @@ export function NewRequestDialog({
             save.mutate();
           }}
         >
-          <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="سبب التحويل">
+          <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="سبب التحويل">
             {PURPOSE_ORDER.map((p) => (
               <button
                 key={p}
@@ -1060,6 +1082,66 @@ export function NewRequestDialog({
                   )}
                 </>
               )}
+            </div>
+          )}
+
+          {purpose === "supplier_balance" && (
+            <div className="space-y-2 rounded-lg border p-3">
+              {supplier ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <p>
+                    المورد: <b>{supplier.name}</b>{" "}
+                    <span dir="ltr" className="text-xs text-muted-foreground">
+                      {supplier.code}
+                    </span>
+                  </p>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setSupplier(null)}>
+                    تغيير
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <Input
+                    aria-label="ابحث عن المورد"
+                    value={supplierSearch}
+                    onChange={(e) => setSupplierSearch(e.target.value)}
+                    placeholder="ابحث باسم المورد أو الفندق أو الكود"
+                  />
+                  {suppliers.error ? (
+                    <ErrorBox error={suppliers.error} />
+                  ) : (
+                    <ul className="max-h-56 divide-y overflow-y-auto text-sm">
+                      {(suppliers.data ?? []).map((x) => (
+                        <li key={x.id}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSupplier(x);
+                              setCurrency(x.currency);
+                              if (!payeeName) setPayeeName(x.name);
+                            }}
+                            className="flex w-full items-center justify-between gap-2 px-2 py-2 text-start hover:bg-muted"
+                          >
+                            <span className="font-medium">{x.name}</span>
+                            <span dir="ltr" className="text-xs text-muted-foreground">
+                              {x.code} · {x.currency}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                      {suppliers.data?.length === 0 && (
+                        <li className="py-3 text-center text-muted-foreground">
+                          مفيش مورد بالاسم ده
+                        </li>
+                      )}
+                    </ul>
+                  )}
+                </>
+              )}
+              <p className="text-xs text-muted-foreground">
+                المبلغ بيفضل رصيد لينا عند المورد، والحسابات والمدير العام بيخصموا منه اللي علينا
+                على حجوزاتنا معاه.
+              </p>
             </div>
           )}
 
@@ -1174,11 +1256,15 @@ export function NewRequestDialog({
             </div>
           )}
           <TextAreaField
-            label={deposit ? "ملاحظة إضافية (اختياري)" : "تفاصيل الطلب / السبب"}
+            label={
+              deposit || purpose === "supplier_balance"
+                ? "ملاحظة إضافية (اختياري)"
+                : "تفاصيل الطلب / السبب"
+            }
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             maxLength={1000}
-            required={purpose !== "supplier_deposit"}
+            required={purpose !== "supplier_deposit" && purpose !== "supplier_balance"}
             placeholder={deposit ? "مثلًا: الفندق طالب الجدية قبل يوم الخميس" : undefined}
           />
 
@@ -1226,7 +1312,7 @@ export function NewRequestDialog({
             <section className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="flex items-center gap-1.5 font-semibold">
-                  <Landmark className="size-4" /> هيتحول على حساب الفندق المحفوظ
+                  <Landmark className="size-4" /> هيتحول على الحساب المحفوظ للفندق / المورد
                 </p>
                 <Button
                   type="button"
@@ -1279,6 +1365,11 @@ export function NewRequestDialog({
                   الفندق/المورد عشان المرة الجاية يتملي لوحده.
                 </p>
               )}
+              {balanceFor && !saved && supPreview.data && (
+                <p className="rounded-md bg-warn/10 p-2 text-xs">
+                  مفيش حساب تحويل محفوظ للمورد ده بالعملة دي — اكتبه هنا.
+                </p>
+              )}
               <div className="grid gap-3 sm:grid-cols-3">
                 <TextField
                   label="اسم المستفيد"
@@ -1289,7 +1380,9 @@ export function NewRequestDialog({
                       ? (customer?.name ?? "")
                       : purpose === "supplier_deposit"
                         ? (booking?.supplier_name ?? "")
-                        : ""
+                        : purpose === "supplier_balance"
+                          ? (supplier?.name ?? "")
+                          : ""
                   }
                   maxLength={200}
                 />

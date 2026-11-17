@@ -221,3 +221,33 @@ export async function recordRefund(a: {
   if (r.error) fail(r.error, "تعذر تسجيل الاسترداد.");
   return r.data as unknown as { id: string; ref: string };
 }
+
+/** Suppliers any employee may pick for a balance request (names only). */
+export type PickSupplier = { id: string; name: string; code: string; currency: string };
+export function trSuppliersQuery(q: string) {
+  return queryOptions({
+    queryKey: ["tr", "suppliers", q] as const,
+    queryFn: async () => {
+      const r = await supabase.rpc("transfer_request_suppliers", { _q: q });
+      if (r.error) fail(r.error, "تعذر تحميل الموردين.");
+      return (r.data ?? []) as PickSupplier[];
+    },
+    staleTime: 30_000,
+  });
+}
+
+/** The saved account a balance request for this supplier goes to (masked for employees). */
+export function trSupplierPreviewQuery(party: string | null, currency: string) {
+  return queryOptions({
+    queryKey: ["tr", "supplier-preview", party, currency] as const,
+    queryFn: async () => {
+      const r = await supabase.rpc("transfer_request_supplier_preview", {
+        _party: party as string,
+        _currency: currency,
+      });
+      if (r.error) fail(r.error, "تعذر تحميل حساب المورد.");
+      return r.data as unknown as Pick<DepositPreview, "account">;
+    },
+    enabled: !!party,
+  });
+}

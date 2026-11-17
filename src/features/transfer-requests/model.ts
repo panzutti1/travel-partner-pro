@@ -16,14 +16,19 @@ export const PURPOSES: Record<Purpose, { label: string; hint: string }> = {
   },
   supplier_balance: {
     label: "رصيد عند مورد",
-    hint: "فلوس نحوّلها للمورد رصيد لينا عنده، ونخصم منها اللي علينا على حجوزاتنا معاه — بيتطلب من صفحة المورد.",
+    hint: "فلوس نحوّلها للمورد رصيد لينا عنده، ونخصم منها اللي علينا على حجوزاتنا معاه.",
   },
   other: {
     label: "سبب آخر",
     hint: "مأمورية، شراء مستلزمات أو أي مصروف آخر.",
   },
 };
-export const PURPOSE_ORDER: Purpose[] = ["customer_withdrawal", "supplier_deposit", "other"];
+export const PURPOSE_ORDER: Purpose[] = [
+  "customer_withdrawal",
+  "supplier_deposit",
+  "supplier_balance",
+  "other",
+];
 
 export const CATEGORIES: Record<Category, string> = {
   mission: "مأمورية",

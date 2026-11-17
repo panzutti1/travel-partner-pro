@@ -2,8 +2,7 @@
 # the system site and its workflow are not touched. Same no-secret method as deploy-cpanel.yml, with its
 # own audience («location-b2b-deploy», checked by deploy/receiver-corporate.php installed there as
 # _lt_deploy.php), so neither receiver accepts the other's build.
-# Off until the subdomain exists and the receiver is installed: set the repository variable
-# CORPORATE_READY = true (Settings → Secrets and variables → Actions → Variables).
+# The subdomain and its receiver were set up on 2026-11-17 (CWP: public_html/corporate.alocation.com.eg).
 name: Deploy B2B site
 
 on:
@@ -22,7 +21,6 @@ permissions:
 
 jobs:
   deploy:
-    if: vars.CORPORATE_READY == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

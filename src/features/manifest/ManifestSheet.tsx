@@ -106,10 +106,12 @@ export function ManifestSheet({
                     <td className="px-2 py-1.5 text-center align-top tabular-nums">{x[3]}</td>
                     <td className="px-2 py-1.5 text-center align-top tabular-nums">{x[4]}</td>
                     <td className="px-2 py-1.5 align-top">{x[5]}</td>
+                    <td className="px-2 py-1.5 text-center align-top tabular-nums">{x[6]}</td>
+                    <td className="px-2 py-1.5 align-top tabular-nums">{x[7]}</td>
                     <td className="whitespace-nowrap px-2 py-1.5 align-top font-bold text-[#A8661B] tabular-nums">
-                      {x[6]}
+                      {x[8]}
                     </td>
-                    <td className="px-2 py-1.5 align-top text-[11px]">{x[7]}</td>
+                    <td className="px-2 py-1.5 align-top text-[11px]">{x[9]}</td>
                   </tr>
                 ))}
               </tbody>

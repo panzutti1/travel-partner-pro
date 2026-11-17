@@ -11,6 +11,9 @@ import {
   supplierLines,
   hotelLines,
   internalLines,
+  kidsAges,
+  kidsCount,
+  kidsText,
   restWayText,
   cashOnArrival,
   type ManifestRow,
@@ -140,8 +143,8 @@ describe("manifest", () => {
   it("the hotel sheet: one row per booking in the owner's order, no prices but what is paid there", () => {
     const lines = hotelLines(base);
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toHaveLength(8);
-    const [name, start, end, nights, rooms, types, pay] = lines[0]!;
+    expect(lines[0]).toHaveLength(10);
+    const [name, start, end, nights, rooms, types, , , pay] = lines[0]!;
     expect([start, end, nights]).toEqual([base.start, base.end, String(base.nights)]);
     expect(name).toBeTruthy();
     expect(Number(rooms)).toBeGreaterThan(0);
@@ -159,12 +162,12 @@ describe("manifest", () => {
       pay_way: "transfer",
     };
     const [line] = internalLines(r);
-    expect(line).toHaveLength(12);
+    expect(line).toHaveLength(14);
     expect(line![1]).toBe("شركة");
     expect(line![2]).toBe(base.customer);
-    expect(line![8]).toBe("5,000 EGP");
-    expect(line![9]).toBe("15,000 EGP");
-    expect(line![10]).toBe("في الفندق 3,000 EGP + تحويل بنكي 12,000 EGP");
+    expect(line![10]).toBe("5,000 EGP");
+    expect(line![11]).toBe("15,000 EGP");
+    expect(line![12]).toBe("في الفندق 3,000 EGP + تحويل بنكي 12,000 EGP");
     expect(restWayText({ ...r, outstanding: 0 })).toBe("خالص");
     expect(restWayText({ ...r, at_hotel: 0, pay_way: "" })).toBe("لسه ماتحددش");
     expect(internalLines({ ...r, customer_individual: true })[0]![1]).toBe("فرد");
@@ -172,5 +175,24 @@ describe("manifest", () => {
   it("cash on arrival is capped by what is still due", () => {
     expect(cashOnArrival({ ...base, on_arrival: 500, outstanding: 300 })).toBe(300);
     expect(cashOnArrival({ ...base, on_arrival: 500, outstanding: 0 })).toBe(0);
+  });
+  it("children: count and ages for every kind of booking", () => {
+    const hotel = {
+      ...base,
+      kids: null,
+      rooms: [{ name: "دبل", qty: 2, child_ages: [[5, 8], [1]] }],
+    } as ManifestRow;
+    expect(kidsCount(hotel)).toBe(3);
+    expect(kidsAges(hotel)).toBe("5، 8، رضيع");
+    expect(kidsText(hotel)).toBe("3 أطفال (5، 8، رضيع)");
+    const trip = {
+      ...base,
+      kind: "service",
+      rooms: null,
+      kids: { count: 3, ages: [7] },
+    } as ManifestRow;
+    expect(kidsAges(trip)).toBe("7 (+2 من غير سن)");
+    expect(hotelLines(trip)[0]!.slice(6, 8)).toEqual(["3", "7 (+2 من غير سن)"]);
+    expect(kidsText({ ...base, kids: { count: 0, ages: [] } })).toBe("");
   });
 });

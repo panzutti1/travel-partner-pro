@@ -63,10 +63,10 @@ export async function manifestXlsx(
           c.alignment = { vertical: "top", wrapText: true };
           c.border = { bottom: { style: "hair", color: { argb: "FFCCD3D0" } } };
         });
-        if (line[6]) row.getCell(7).font = { bold: true, color: { argb: "FFA8661B" } };
+        if (line[8]) row.getCell(9).font = { bold: true, color: { argb: "FFA8661B" } };
       }
     }
-    const widths = [34, 13, 13, 10, 10, 24, 18, 32];
+    const widths = [34, 13, 13, 10, 10, 24, 10, 16, 18, 32];
     widths.forEach((w, i) => (ws.getColumn(i + 1).width = w));
     const left: Record<string, number> = {};
     for (const r of g.rows) {
@@ -143,18 +143,18 @@ export async function internalXlsx(
           c.alignment = { vertical: "top", wrapText: true };
           c.border = { bottom: { style: "hair", color: { argb: "FFCCD3D0" } } };
         });
-        if (r.outstanding > 0) row.getCell(10).font = { bold: true, color: { argb: "FFB42318" } };
+        if (r.outstanding > 0) row.getCell(12).font = { bold: true, color: { argb: "FFB42318" } };
       }
       paid[r.currency] = (paid[r.currency] ?? 0) + r.paid;
       if (r.outstanding > 0) owed[r.currency] = (owed[r.currency] ?? 0) + r.outstanding;
     }
-    [30, 10, 26, 13, 13, 10, 10, 22, 16, 16, 30, 30].forEach(
+    [30, 10, 26, 13, 13, 10, 10, 22, 10, 16, 16, 16, 30, 30].forEach(
       (w, i) => (ws.getColumn(i + 1).width = w),
     );
     const t = ws.getRow(n + 1);
-    t.getCell(8).value = "الإجمالي";
-    t.getCell(9).value = sum(paid);
-    t.getCell(10).value = sum(owed);
+    t.getCell(10).value = "الإجمالي";
+    t.getCell(11).value = sum(paid);
+    t.getCell(12).value = sum(owed);
     t.font = { bold: true };
   }
   if (!wb.worksheets.length) wb.addWorksheet("كشف داخلي");

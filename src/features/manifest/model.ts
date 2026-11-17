@@ -58,6 +58,8 @@ export type ManifestRow = {
   at_hotel_recorded: boolean;
   on_arrival: number;
   arrival_account: string | null;
+  /** children of the booking (owner 2026-11-17): count and the ages known (`ops_private.manifest_kids`) */
+  kids?: { count: number; ages: number[] } | null;
   checked_in_at: string | null;
   no_show_at: string | null;
   no_show_note: string;
@@ -396,6 +398,41 @@ export function restWayText(r: ManifestRow): string {
     : parts.map(([w, v]) => `${w} ${money(v, r.currency)}`).join(" + ");
 }
 
+// ------------------------------------------------------------------ children (owner 2026-11-17)
+/** How many children the booking has: the server's count, else the ages in the rooms. */
+export function kidsCount(r: ManifestRow): number {
+  if (r.kids) return Math.max(r.kids.count, r.kids.ages.length);
+  if (r.kind === "hotel" && Array.isArray(r.rooms))
+    return r.rooms.reduce(
+      (n, rm) => n + (rm.child_ages ?? []).reduce((m, a) => m + a.length, 0),
+      0,
+    );
+  return 0;
+}
+
+const ageWord = (a: number) => (a < 2 ? "رضيع" : String(Math.round(a * 10) / 10));
+
+/** «5، 8، رضيع» — the ages known; «+1 من غير سن» when some ages are missing. */
+export function kidsAges(r: ManifestRow): string {
+  const ages =
+    r.kids?.ages ??
+    (r.kind === "hotel" && Array.isArray(r.rooms)
+      ? r.rooms.flatMap((rm) => (rm.child_ages ?? []).flat().filter((a): a is number => a !== null))
+      : []);
+  const n = kidsCount(r);
+  const known = ages.map(ageWord).join("، ");
+  const missing = n - ages.length;
+  return missing > 0 && ages.length ? `${known} (+${missing} من غير سن)` : known;
+}
+
+/** One phrase for the screen: «2 أطفال (5، 8)». */
+export function kidsText(r: ManifestRow): string {
+  const n = kidsCount(r);
+  if (!n) return "";
+  const ages = kidsAges(r);
+  return `${n === 1 ? "طفل" : n === 2 ? "طفلين" : `${n} أطفال`}${ages ? ` (${ages})` : ""}`;
+}
+
 // ------------------------------------------------------------------ the sheet for the hotel
 export const HOTEL_HEAD = [
   "اسم العميل",
@@ -404,6 +441,8 @@ export const HOTEL_HEAD = [
   "عدد الليالي",
   "عدد الغرف",
   "نوع الغرف",
+  "عدد الأطفال",
+  "سن الأطفال",
   "تحصيل عند الوصول",
   "ملاحظات",
 ] as const;
@@ -421,6 +460,8 @@ export function hotelLines(r: ManifestRow): string[][] {
       String(r.nights),
       String(roomsCount(r)),
       roomTypes(r),
+      kidsCount(r) ? String(kidsCount(r)) : "",
+      kidsAges(r),
       pay > 0 ? money(pay, r.currency) : "",
       allNotes(r),
     ],
@@ -437,6 +478,8 @@ export const INTERNAL_HEAD = [
   "عدد الليالي",
   "عدد الغرف",
   "نوع الغرف",
+  "عدد الأطفال",
+  "سن الأطفال",
   "إجمالي المدفوع",
   "إجمالي غير مدفوع",
   "تحصيل الباقي",
@@ -459,6 +502,8 @@ export function internalLines(r: ManifestRow): (string | number)[][] {
       r.nights,
       roomsCount(r),
       roomTypes(r),
+      kidsCount(r) || "",
+      kidsAges(r),
       money(r.paid, r.currency),
       money(Math.max(0, r.outstanding), r.currency),
       restWayText(r),

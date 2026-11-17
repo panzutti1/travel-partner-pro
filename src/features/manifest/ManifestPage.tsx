@@ -55,6 +55,7 @@ import {
   type ManifestFilters,
   type ManifestRow,
   type Status,
+  kidsText,
 } from "./model";
 
 const addDays = (d: string, n: number) => {
@@ -487,6 +488,11 @@ export function ManifestPage() {
                             </li>
                           ))}
                         </ul>
+                        {kidsText(r) && (
+                          <span className="mt-1 inline-block rounded-full bg-amber-500/14 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-200">
+                            {kidsText(r)}
+                          </span>
+                        )}
                       </td>
                       <td className="min-w-44 max-w-64 border-e px-3 py-2 text-xs">
                         {detailText(r)}

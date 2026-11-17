@@ -4,7 +4,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { dbErrorMessage } from "@/features/master-data/model";
-import { readProgram, type Program, type ProgramCost } from "./program";
+import { readProgram, type Program, type ProgramCost, type ProgramWeb } from "./program";
 import { readTrip, readTripCost, type Trip, type TripCost } from "./trip";
 
 type DbErr = { code?: string; message?: string } | null;
@@ -41,6 +41,8 @@ export type Offer = {
   trip: Trip | null;
   /** day trip costs, only for people who may see costs */
   trip_cost: TripCost | null;
+  /** website data (description, photos, …) for kinds other than umrah / hajj */
+  web: ProgramWeb;
 };
 
 export const OFFER_KINDS: Record<OfferKind, string> = {
@@ -132,6 +134,10 @@ const toOffer = (o: Record<string, unknown>): Offer => ({
       : null,
   trip: o["kind"] === "daytrip" ? readTrip(o["program"]) : null,
   trip_cost: o["kind"] === "daytrip" ? readTripCost(o["program_cost"]) : null,
+  web:
+    o["web"] && typeof o["web"] === "object" && !Array.isArray(o["web"])
+      ? (o["web"] as ProgramWeb)
+      : {},
 });
 
 /** Seats of a day trip on a day: {capacity, taken, left} (capacity null = open). */
@@ -194,6 +200,8 @@ export type OfferInput = {
   /** umrah/hajj program, or a day trip (`Trip`) for kind daytrip */
   program?: Program | Trip;
   program_cost?: ProgramCost | TripCost;
+  /** website data for kinds other than umrah / hajj (umrah / hajj keep it in `program.web`) */
+  web?: ProgramWeb;
 };
 
 export async function saveOffer(o: OfferInput): Promise<string> {

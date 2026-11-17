@@ -33,6 +33,11 @@ export type ProgramWeb = {
     time: string;
     flight_no: string;
   }[];
+  /** other offers only (service_offers.web): what's included, what to bring, vehicle, duration */
+  includes?: string[];
+  bring?: string;
+  vehicle?: string;
+  duration?: string;
 };
 /** Extra facts about a hotel stay for the website. */
 export type StayExtra = { stars?: number; distance?: string; meals?: string; photo?: string };
@@ -199,6 +204,10 @@ export type WebForm = {
     time: string;
     flight_no: string;
   }[];
+  includes: string;
+  bring: string;
+  vehicle: string;
+  duration: string;
 };
 
 export const emptyWeb = (): WebForm => ({
@@ -213,6 +222,10 @@ export const emptyWeb = (): WebForm => ({
   departures: [],
   itinerary: [],
   flights: [],
+  includes: "",
+  bring: "",
+  vehicle: "",
+  duration: "",
 });
 
 export function webForm(w: ProgramWeb | undefined): WebForm {
@@ -233,6 +246,10 @@ export function webForm(w: ProgramWeb | undefined): WebForm {
     })),
     itinerary: w.itinerary ?? [],
     flights: w.flights ?? [],
+    includes: (w.includes ?? []).join("\n"),
+    bring: w.bring ?? "",
+    vehicle: w.vehicle ?? "",
+    duration: w.duration ?? "",
   };
 }
 
@@ -266,6 +283,11 @@ export function webPayload(f: WebForm): ProgramWeb | undefined {
     .filter((x) => t(x.from) || t(x.to))
     .map((x) => ({ ...x, from: t(x.from), to: t(x.to), flight_no: t(x.flight_no) }));
   if (fl.length) w.flights = fl;
+  const inc = f.includes.split("\n").map(t).filter(Boolean);
+  if (inc.length) w.includes = inc;
+  if (t(f.bring)) w.bring = t(f.bring);
+  if (t(f.vehicle)) w.vehicle = t(f.vehicle);
+  if (t(f.duration)) w.duration = t(f.duration);
   return Object.keys(w).length ? w : undefined;
 }
 

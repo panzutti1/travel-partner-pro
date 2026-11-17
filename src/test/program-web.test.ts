@@ -52,3 +52,17 @@ describe("program web data (B2B website)", () => {
     expect(back.options[0]!.stays[0]!.extra).toMatchObject({ stars: 3, distance: "600 م" });
   });
 });
+
+describe("offer web data (transport / visa / day trips …)", () => {
+  it("keeps the offer-only fields and round-trips them", () => {
+    const w = webPayload({
+      ...emptyWeb(),
+      vehicle: " باص 50 راكب ",
+      duration: "",
+      bring: "باسبور",
+      includes: "مياه\n\nواي فاي",
+    });
+    expect(w).toEqual({ vehicle: "باص 50 راكب", bring: "باسبور", includes: ["مياه", "واي فاي"] });
+    expect(webPayload(webForm(w))).toEqual(w);
+  });
+});

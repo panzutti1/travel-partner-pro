@@ -27,7 +27,8 @@ import { TripEditor } from "@/features/new-booking/DayTrip";
 import { tripForm, tripFormProblem, tripPayload, type TripForm } from "@/features/new-booking/trip";
 import { serviceSuppliersQuery } from "@/features/hotel-bookings/api";
 import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
-import { ProgramWebEditor } from "./ProgramWebEditor";
+import { ProgramWebEditor, WebFields, type WebKind } from "./ProgramWebEditor";
+import { webForm, webPayload, type WebForm } from "@/features/new-booking/program";
 import type { Offer as CompanyOffer, SvcRow } from "@/features/suppliers/company";
 
 export const offerSuppliersQuery = queryOptions({
@@ -147,6 +148,7 @@ export function OfferForm({
   const [trip, setTrip] = useState<TripForm>(() =>
     tripForm(offer?.trip ?? null, offer?.trip_cost ?? null),
   );
+  const [web, setWeb] = useState<WebForm>(() => webForm(offer?.web));
   const isProgram = f.kind === "umrah" || f.kind === "hajj";
   const isTrip = f.kind === "daytrip";
   const set = (p: Partial<typeof f>) => setF((s) => ({ ...s, ...p }));
@@ -172,6 +174,7 @@ export function OfferForm({
           details: {},
           notes: f.notes.trim(),
           is_active: f.is_active,
+          web: webPayload(web) ?? {},
           ...tripPayload(trip),
         });
       }
@@ -222,6 +225,7 @@ export function OfferForm({
         ),
         notes: f.notes.trim(),
         is_active: f.is_active,
+        web: webPayload(web) ?? {},
       });
     },
     onSuccess: () => {
@@ -368,7 +372,10 @@ export function OfferForm({
         )}
       </div>
       {isTrip ? (
-        <TripEditor f={trip} onChange={setTrip} />
+        <div className="space-y-3">
+          <TripEditor f={trip} onChange={setTrip} />
+          <WebFields w={web} onChange={setWeb} kind="daytrip" />
+        </div>
       ) : isProgram ? (
         <div className="space-y-3">
           <ProgramEditor f={prog} onChange={setProg} />
@@ -387,6 +394,7 @@ export function OfferForm({
           ))}
         </div>
       )}
+      {!isTrip && !isProgram && <WebFields w={web} onChange={setWeb} kind={f.kind as WebKind} />}
       <TextAreaField
         label="ملاحظات"
         rows={2}

@@ -28,6 +28,7 @@ import { useAuth } from "@/lib/auth";
 import { clearDraft, hasContent, loadDraft, maxKey, saveDraft, type BookingDraft } from "./draft";
 import { hbKeys } from "@/features/hotel-bookings/api";
 import { createUnified, type CustomerKind, type FoundCustomer, type UnifiedResult } from "./api";
+import { requestAct, webKeys } from "@/features/website/api";
 import { CustomerSection, kindOf } from "./CustomerSection";
 import {
   NB_TILES,
@@ -77,11 +78,23 @@ import {
 
 export type FollowBooking = { anchor: BookingDetail; onBack: () => void };
 
-export function NewBookingPage({ follow }: { follow?: FollowBooking } = {}) {
+/** A request from the B2B site turned into a booking here («طلبات الموقع» → «حوّله لحجز»). */
+export type WebStart = {
+  id: string;
+  ref: string;
+  company: string;
+  phone: string;
+  pax: Pax[];
+  line: Line | null;
+  notes: string;
+  summary: string;
+};
+
+export function NewBookingPage({ follow, web }: { follow?: FollowBooking; web?: WebStart } = {}) {
   const qc = useQueryClient();
   const me = useAuth().profile?.id ?? "";
-  // the booking's own page keeps no draft (the booking is saved already)
-  const uid = follow ? "" : me;
+  // the booking's own page keeps no draft (the booking is saved already); nor does a site request
+  const uid = follow || web ? "" : me;
   const fb = follow?.anchor;
   const { members, loading: membersLoading } = useBookingMembers(
     fb ?? ({ reservation_id: "", group: { members: [] } } as unknown as BookingDetail),
@@ -94,7 +107,7 @@ export function NewBookingPage({ follow }: { follow?: FollowBooking } = {}) {
     if (d) keysAbove(maxKey(d));
     return d;
   });
-  const [phone, setPhone] = useState(restored?.phone ?? "");
+  const [phone, setPhone] = useState(web?.phone ?? restored?.phone ?? "");
   const [customer, setCustomer] = useState<CustomerState | null>(() =>
     fb
       ? {
@@ -106,11 +119,13 @@ export function NewBookingPage({ follow }: { follow?: FollowBooking } = {}) {
       : (restored?.customer ?? null),
   );
   // the customer's kind is picked first; the typed name / phone search that kind (./CustomerSection)
-  const [ckind, setCkind] = useState<CustomerKind | null>(restored?.ckind ?? null);
-  const [newName, setNewName] = useState(restored?.newName ?? "");
+  const [ckind, setCkind] = useState<CustomerKind | null>(
+    web ? "company" : (restored?.ckind ?? null),
+  );
+  const [newName, setNewName] = useState(web?.company ?? restored?.newName ?? "");
   const mode = "phone" as const;
   const [pax, setPax] = useState<Pax[]>(() =>
-    fb ? travellersOf([fb]) : (restored?.pax ?? [newPax()]),
+    fb ? travellersOf([fb]) : web ? web.pax : (restored?.pax ?? [newPax()]),
   );
   // the booking's page: every service's travellers once they load (until something is typed)
   const paxTouched = useRef(false);
@@ -118,8 +133,10 @@ export function NewBookingPage({ follow }: { follow?: FollowBooking } = {}) {
     if (fb && !membersLoading && !paxTouched.current) setPax(travellersOf(members));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fb?.reservation_id, membersLoading]);
-  const [lines, setLines] = useState<Line[]>(restored?.lines ?? []);
-  const [notes, setNotes] = useState(restored?.notes ?? "");
+  const [lines, setLines] = useState<Line[]>(
+    web ? (web.line ? [web.line] : []) : (restored?.lines ?? []),
+  );
+  const [notes, setNotes] = useState(web?.notes ?? restored?.notes ?? "");
   // «الدفع مش دلوقتي» (a date) by default; «العميل هيدفع دلوقتي» = any amount + the rest's way and date
   const [pay, setPay] = useState<PayState>(() =>
     restorePay(
@@ -259,6 +276,16 @@ export function NewBookingPage({ follow }: { follow?: FollowBooking } = {}) {
         return;
       }
       toast.success(`تم الحجز: ${r.bookings.map((b) => b.ref).join("، ")}`);
+      if (web && r.bookings[0]) {
+        // link the site request to the booking just made (it leaves «طلبات الموقع» open list)
+        requestAct(web.id, "convert", "", r.bookings[0].id)
+          .then(() => void qc.invalidateQueries({ queryKey: webKeys.all }))
+          .catch((e: unknown) =>
+            toast.error(
+              `الحجز اتعمل بس الطلب ${web.ref} ماتربطش: ${e instanceof Error ? e.message : ""}`,
+            ),
+          );
+      }
       setDone(r);
     },
     onError: (e) => setError(e instanceof Error ? e.message : "تعذر إنشاء الحجز"),
@@ -295,6 +322,19 @@ export function NewBookingPage({ follow }: { follow?: FollowBooking } = {}) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      {web && (
+        <div className="rounded-xl border border-gold/50 bg-gold/10 p-3 text-sm lg:col-span-2">
+          <p className="font-semibold">
+            بتحوّل طلب الموقع <span dir="ltr">{web.ref}</span> — <bdi>{web.company}</bdi>
+          </p>
+          <p className="text-muted-foreground">
+            {web.summary}
+            {web.line
+              ? " · الفندق والتواريخ والغرف اتعبّوا من الطلب؛ راجع السعر والأطفال قبل الحجز."
+              : " · ضيف الخدمة من «اختار الخدمة» تحت. العميل والمستلم اتعبّوا من الطلب."}
+          </p>
+        </div>
+      )}
       {fb && (
         <div className="flex flex-wrap items-end justify-between gap-3 lg:col-span-2">
           <div className="min-w-0">

@@ -10959,6 +10959,23 @@ export type Database = {
         Returns: Json
       }
       supplier_pools: { Args: { _parties: string[] }; Returns: Json }
+      web_admin_list: { Args: never; Returns: Json }
+      web_catalog: { Args: never; Returns: Json }
+      web_hotel_quote: {
+        Args: { _check_in: string; _check_out: string; _slug: string }
+        Returns: Json
+      }
+      web_item: { Args: { _kind: string; _slug: string }; Returns: Json }
+      web_listing_set: { Args: { _id: string; _kind: string; _p: Json }; Returns: string }
+      web_offer_price_save: { Args: { _offer: string; _prices: Json }; Returns: number }
+      web_rate_rooms_get: { Args: { _rate: string }; Returns: Json }
+      web_rate_rooms_save: { Args: { _items: Json; _rate: string }; Returns: undefined }
+      web_request_act: {
+        Args: { _action: string; _id: string; _note?: string; _reservation?: string }
+        Returns: undefined
+      }
+      web_request_submit: { Args: { _r: Json }; Returns: Json }
+      web_requests_list: { Args: { _status?: string }; Returns: Json }
       supplier_service_add: {
         Args: { _item: Json; _party: string }
         Returns: string

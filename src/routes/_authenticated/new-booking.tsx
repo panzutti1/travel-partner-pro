@@ -1,10 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
-import { PageHeader } from "@/components/app/ui";
+import { Loading, PageHeader } from "@/components/app/ui";
 import { NoAccess } from "@/features/master-data/components";
-import { NewBookingPage } from "@/features/new-booking/NewBookingPage";
+import { NewBookingPage, type WebStart } from "@/features/new-booking/NewBookingPage";
+import { newPax, nextKey } from "@/features/new-booking/model";
+import { emptyHotel } from "@/features/new-booking/HotelLineCard";
+import { roomTypesQuery } from "@/features/master-data/api";
+import { webRequestsQuery } from "@/features/website/api";
+import { requestPrefill, requestSummary } from "@/features/website/model";
+
+// ?web=<request id>: a booking request from the B2B site («طلبات الموقع» → «حوّله لحجز»).
+type Search = { web?: string };
 
 export const Route = createFileRoute("/_authenticated/new-booking")({
+  validateSearch: (s: Record<string, unknown>): Search =>
+    typeof s["web"] === "string" && s["web"] ? { web: s["web"] } : {},
   head: () => ({
     meta: [
       { title: "حجز جديد — Valley X" },
@@ -19,6 +30,7 @@ export const Route = createFileRoute("/_authenticated/new-booking")({
 
 function NewBookingRoute() {
   const { allows } = useAuth();
+  const { web } = Route.useSearch();
   if (!allows("hotel_bookings.manage")) return <NoAccess what="حجز جديد" />;
   return (
     <>
@@ -26,7 +38,36 @@ function NewBookingRoute() {
         title="حجز جديد"
         description="اختار الخدمة ← العميل ← المسافرين ← احجز. كل خدمة بتنزل حجز في المتابعة والحسابات."
       />
-      <NewBookingPage />
+      {web ? <FromWebRequest id={web} /> : <NewBookingPage />}
     </>
   );
+}
+
+function FromWebRequest({ id }: { id: string }) {
+  const reqs = useQuery(webRequestsQuery(""));
+  const types = useQuery(roomTypesQuery);
+  if (reqs.isLoading || types.isLoading) return <Loading label="جارٍ تحميل الطلب" />;
+  const r = reqs.data?.rows.find((x) => x.id === id);
+  if (!r) return <NewBookingPage />;
+  const p = requestPrefill(
+    r,
+    (types.data ?? []).map((t) => ({
+      id: t.id,
+      name: t.name_ar,
+      code: t.code,
+      occupancy: t.base_occupancy,
+    })),
+    { pax: newPax, hotel: emptyHotel, key: nextKey },
+  );
+  const start: WebStart = {
+    id: r.id,
+    ref: r.ref,
+    company: r.company_name,
+    phone: r.phone,
+    pax: p.pax,
+    line: p.line,
+    notes: p.notes,
+    summary: [r.item_title, requestSummary(r)].filter(Boolean).join(" · "),
+  };
+  return <NewBookingPage key={r.id} web={start} />;
 }

@@ -36,6 +36,8 @@ import {
   Gauge,
   CirclePlus,
   PackagePlus,
+  Globe,
+  MonitorSmartphone,
   Search,
   PanelsTopLeft,
   HandCoins,
@@ -151,6 +153,12 @@ const groups: readonly NavGroup[] = [
         label: "إنشاء عروض",
         icon: FileText,
         permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/web-requests",
+        label: "طلبات الموقع",
+        icon: Globe,
+        permissions: ["web_requests.manage"],
       },
       {
         to: "/customer-accounts",
@@ -273,6 +281,12 @@ const groups: readonly NavGroup[] = [
           "hotels.manage",
         ],
         also: ["/service-offers", "/service-suppliers"],
+      },
+      {
+        to: "/website",
+        label: "إدارة الموقع",
+        icon: MonitorSmartphone,
+        permissions: ["website.manage", "sell_prices.manage"],
       },
       {
         to: "/accommodations",

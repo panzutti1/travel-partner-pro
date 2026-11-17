@@ -28,6 +28,7 @@ import {
   saveAccommodationRoomType,
   type AccommodationListRow,
 } from "@/features/master-data/api";
+import { HOTEL_STATUS } from "./HotelStatusActions";
 import {
   CONTRACT_MODES,
   RECORD_STATUS,
@@ -360,9 +361,12 @@ export function AccommodationDialog({
               if (isKey(RECORD_STATUS, e.target.value)) set("status", e.target.value);
             }}
           >
-            {Object.entries(RECORD_STATUS).map(([k, v]) => (
+            {(row.status === "archived"
+              ? (["active", "inactive", "archived"] as const)
+              : (["active", "inactive"] as const)
+            ).map((k) => (
               <option key={k} value={k}>
-                {v}
+                {HOTEL_STATUS[k]}
               </option>
             ))}
           </SelectField>

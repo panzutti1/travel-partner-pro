@@ -9,7 +9,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dl, ErrorBox, Loading } from "@/components/app/ui";
 import { accommodationsQuery, governoratesQuery } from "@/features/master-data/api";
 import { CONTRACT_MODES, label } from "@/features/master-data/model";
-import { RecordStatusBadge } from "@/features/master-data/components";
 import { todayIso, weekendText } from "@/features/operations/model";
 import { SectionCard } from "@/features/operations/components";
 import { AccommodationDialog, RoomTypesPanel } from "@/features/hotels/HotelForms";
@@ -21,6 +20,7 @@ import { HotelCalendar } from "@/features/hotels/HotelCalendar";
 import { HotelChildPolicy } from "@/features/hotels/HotelChildPolicy";
 import { HotelProfileEditor } from "@/features/hotels/HotelProfileEditor";
 import { HotelDetailsDialog } from "@/features/hotels/HotelDetails";
+import { HotelStatusActions, HotelStatusBadge } from "@/features/hotels/HotelStatusActions";
 import { TermsEditor } from "@/features/payments/TermsEditor";
 import { RequirementsEditor } from "@/features/booking-docs/RequirementsEditor";
 import { PaymentTermsField } from "@/features/finance-desk/components";
@@ -68,7 +68,8 @@ function HotelPage() {
   if (hotels.error) return <ErrorBox error={hotels.error} />;
   if (!hotels.data) return <Loading label="جارٍ تحميل الفندق" />;
   const h = hotels.data.find((x) => x.id === search.id);
-  if (!h) return <p className="py-10 text-muted-foreground">الفندق غير موجود.</p>;
+  if (!h || (h.status === "archived" && !allows("hotels.delete")))
+    return <p className="py-10 text-muted-foreground">الفندق غير موجود.</p>;
   const tab = search.tab ?? "info";
   const canManage = allows("hotels.manage");
   const canSeeCost = allows("supplier_costs.view");
@@ -95,7 +96,7 @@ function HotelPage() {
                 ))}
               </span>
             ) : null}
-            <RecordStatusBadge status={h.status} />
+            <HotelStatusBadge status={h.status} />
           </div>
           <p className="mt-1 flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
             <span dir="ltr">{h.code}</span>
@@ -119,8 +120,16 @@ function HotelPage() {
               تعديل بيانات الفندق
             </Button>
           )}
+          <HotelStatusActions hotel={h} status={h.status} afterDelete />
         </div>
       </header>
+      {h.status !== "active" && (
+        <p className="rounded-md border border-warn/40 bg-warn/10 p-3 text-sm">
+          {h.status === "archived"
+            ? "الفندق ده محذوف: مش ظاهر لأي حد غير المدير العام، ولا بيظهر في الحجز ولا على الموقع. الحجوزات القديمة عليه زي ما هي."
+            : "الفندق ده مخفي: مش بيظهر في «إنشاء حجز» ولا البحث ولا على الموقع. صفحته وأسعاره زي ما هي."}
+        </p>
+      )}
       {showing && <HotelDetailsDialog hotelId={h.id} onClose={() => setShowing(false)} />}
 
       <Tabs

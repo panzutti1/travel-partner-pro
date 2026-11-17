@@ -10207,6 +10207,10 @@ export type Database = {
       }
       hotel_profile: { Args: { _hotel: string }; Returns: Json }
       hotel_profile_save: { Args: { _hotel: string; _p: Json }; Returns: Json }
+      hotel_set_status: {
+        Args: { _dry?: boolean; _hotel: string; _status: string }
+        Returns: Json
+      }
       hr_attendance_decide: {
         Args: { _approve: boolean; _id: string; _note?: string }
         Returns: undefined

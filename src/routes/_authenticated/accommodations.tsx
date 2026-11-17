@@ -10,8 +10,13 @@ import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { DataTable, ErrorBox, Loading, NativeSelect, PageHeader } from "@/components/app/ui";
 import { accommodationsQuery, governoratesQuery } from "@/features/master-data/api";
-import { CONTRACT_MODES, RECORD_STATUS, label, nameKey } from "@/features/master-data/model";
-import { RecordStatusBadge } from "@/features/master-data/components";
+import { CONTRACT_MODES, label, nameKey } from "@/features/master-data/model";
+import {
+  HOTEL_STATUS,
+  HotelStatusActions,
+  HotelStatusBadge,
+  visibleHotelStatuses,
+} from "@/features/hotels/HotelStatusActions";
 import { DestinationOptions } from "@/features/operations/hotel-components";
 import { weekendText } from "@/features/operations/model";
 
@@ -32,6 +37,7 @@ export const Route = createFileRoute("/_authenticated/accommodations")({
 function Accommodations() {
   const { allows } = useAuth();
   const canManage = allows("hotels.manage");
+  const statuses = visibleHotelStatuses(allows("hotels.delete"));
   const list = useQuery(accommodationsQuery);
   const governorates = useQuery(governoratesQuery);
   const [mode, setMode] = useState("");
@@ -49,7 +55,7 @@ function Accommodations() {
           (!mode || h.contract_mode === mode) &&
           (!governorate || h.destination?.governorate_id === governorate) &&
           (!destination || h.destination_id === destination) &&
-          (status === "all" || h.status === status),
+          (status === "all" ? h.status !== "archived" : h.status === status),
       ),
     [list.data, mode, governorate, destination, status],
   );
@@ -99,10 +105,10 @@ function Accommodations() {
         value={status}
         onChange={(e) => setStatus(e.target.value)}
       >
-        <option value="all">كل الحالات</option>
-        {Object.entries(RECORD_STATUS).map(([k, v]) => (
+        <option value="all">الظاهرة والمخفية</option>
+        {statuses.map((k) => (
           <option key={k} value={k}>
-            {v}
+            {k === "archived" ? "المحذوفة" : HOTEL_STATUS[k]}
           </option>
         ))}
       </NativeSelect>
@@ -153,7 +159,10 @@ function Accommodations() {
           ) : (
             <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {shown.map((h) => (
-                <li key={h.id}>
+                <li key={h.id} className="relative">
+                  <div className="absolute start-2 top-2 z-10 flex gap-1 [&_button]:bg-card/90 [&_button]:backdrop-blur">
+                    <HotelStatusActions hotel={h} status={h.status} size="icon" />
+                  </div>
                   <Link
                     to="/hotel"
                     search={{ id: h.id }}
@@ -165,7 +174,7 @@ function Accommodations() {
                         <h3 className="font-display text-base font-semibold leading-snug">
                           {h.name}
                         </h3>
-                        <RecordStatusBadge status={h.status} />
+                        <HotelStatusBadge status={h.status} />
                       </div>
                       <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
                         <MapPin className="size-3.5" />
@@ -274,16 +283,19 @@ function Accommodations() {
             {
               key: "status",
               header: "الحالة",
-              cell: (h) => <RecordStatusBadge status={h.status} />,
+              cell: (h) => <HotelStatusBadge status={h.status} />,
             },
             {
               key: "actions",
               header: "",
               cell: (h) => (
-                <Button variant="ghost" size="sm" onClick={() => open(h.id)}>
-                  فتح
-                  <ChevronLeft className="size-4" />
-                </Button>
+                <div className="flex items-center justify-end gap-1">
+                  <HotelStatusActions hotel={h} status={h.status} size="icon" />
+                  <Button variant="ghost" size="sm" onClick={() => open(h.id)}>
+                    فتح
+                    <ChevronLeft className="size-4" />
+                  </Button>
+                </div>
               ),
             },
           ]}

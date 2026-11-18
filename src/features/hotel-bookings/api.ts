@@ -186,7 +186,20 @@ export function boardQuery(kind: BookingKind | "all", q: string) {
       });
       if (g.error) fail(g.error, "تعذر تحميل الحجوزات.");
       const of = new Map((g.data ?? []).map((x) => [x.reservation_id, x.group_id] as const));
-      return rows.map((x) => ({ ...x, group_id: of.get(x.reservation_id) ?? null }));
+      // sold under the minimum / cost and waiting for the GM (or refused): their own section
+      const h = await supabase.rpc("price_holds");
+      const held = new Map(
+        (Array.isArray(h.data) ? (h.data as { reservation_id: string; status: string }[]) : []).map(
+          (x) => [x.reservation_id, x.status] as const,
+        ),
+      );
+      return rows.map((x) => ({
+        ...x,
+        group_id: of.get(x.reservation_id) ?? null,
+        ...(held.has(x.reservation_id) && x.section !== "cancelled"
+          ? { section: "price", price_hold: held.get(x.reservation_id) }
+          : {}),
+      }));
     },
     placeholderData: (prev) => prev,
   });
@@ -550,6 +563,54 @@ export const installmentsQuery = (id: string) =>
     },
     staleTime: 0,
   });
+/** Selling under the minimum / cost: the booking's latest request to the GM (null = none). */
+export type PriceApproval = {
+  id: string;
+  reservation_id: string;
+  status: "pending" | "approved" | "rejected" | "cleared";
+  hold: "" | "pending" | "rejected";
+  reason: string;
+  issues: string;
+  note: string;
+  at: string;
+  decided_at: string | null;
+  by: string | null;
+  decided_by: string | null;
+  ref: string;
+  customer: string | null;
+  title: string | null;
+  start: string | null;
+  now: { currency: string; sell: number | null; min: number | null; cost?: number | null };
+  snapshot: { currency: string; sell: number | null; min: number | null; cost?: number | null };
+  can_decide?: boolean;
+};
+export const priceApprovalQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["hb", "price-approval", id],
+    queryFn: async () => {
+      const r = await supabase.rpc("price_approval_get", { _reservation: id });
+      if (r.error) fail(r.error, "تعذر تحميل موافقة السعر.");
+      const d = r.data as unknown as PriceApproval | null;
+      return d && typeof d === "object" && "id" in d ? d : null;
+    },
+  });
+export async function priceDecide(id: string, approve: boolean, note: string) {
+  const r = await supabase.rpc("price_approval_decide", {
+    _id: id,
+    _approve: approve,
+    _note: note,
+  });
+  if (r.error) fail(r.error, "تعذر حفظ القرار.");
+  return r.data as unknown as { status: string; sent: boolean };
+}
+export async function priceRequestAgain(reservation: string, reason: string) {
+  const r = await supabase.rpc("price_approval_request", {
+    _reservation: reservation,
+    _reason: reason,
+  });
+  if (r.error) fail(r.error, "تعذر إرسال الطلب.");
+}
+
 /** Replaces the unpaid instalments (paid ones stay); logged on the booking. */
 export async function setInstallments(
   id: string,

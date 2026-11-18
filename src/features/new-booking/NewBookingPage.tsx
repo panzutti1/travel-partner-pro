@@ -37,6 +37,7 @@ import {
   tileKind,
   buildPayload,
   firstProblem,
+  belowIssues,
   lineTitle,
   lineTotal,
   newPax,
@@ -100,7 +101,12 @@ export function NewBookingPage({
   forCustomer,
 }: { follow?: FollowBooking; web?: WebStart; forCustomer?: CustomerStart } = {}) {
   const qc = useQueryClient();
-  const me = useAuth().profile?.id ?? "";
+  const auth = useAuth();
+  const me = auth.profile?.id ?? "";
+  // selling under the minimum / cost (owner 2026-11-18): the GM sells directly; anyone else books with a
+  // reason and the service waits for the GM's approval before it goes to the hotel / supplier
+  const canApprovePrice = auth.allows("discounts.approve");
+  const [belowReason, setBelowReason] = useState("");
   // the booking's own page keeps no draft (the booking is saved already); nor does a site request
   // or a booking started from the customer page
   const uid = follow || web || forCustomer ? "" : me;
@@ -264,8 +270,14 @@ export function NewBookingPage({
   const currency = lines.map((l) => lineTotal(l, pax).currency)[0] ?? "EGP";
   const customerId = customer?.mode === "existing" ? customer.id : null;
   const payment = usePayment(lines, pax, pay, customerId, currency);
+  const below = belowIssues(lines, pax);
+  const needReason =
+    !canApprovePrice && (below.length > 0 || /محتاج موافقة المدير العام/.test(error));
   const problem =
-    firstProblem(effective, pax, lines) ??
+    firstProblem(effective, pax, lines, { allowBelow: true }) ??
+    (needReason && belowReason.trim().length < 3
+      ? "السعر أقل من الحد الأدنى أو التكلفة — اكتب السبب للمدير العام"
+      : null) ??
     payProblem(payment.rows, pay, currency, payment.available, payment.fx, todayIso());
   const book = useMutation({
     mutationFn: () => {
@@ -286,10 +298,17 @@ export function NewBookingPage({
           payment.cashMethod,
         ),
       }) as Record<string, unknown>;
+      if (needReason) payload["below_reason"] = belowReason.trim();
       return createUnified((fb ? { ...payload, into: fb.reservation_id } : payload) as never);
     },
     onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: hbKeys.all });
+      setBelowReason("");
+      if (r.held?.length)
+        toast.warning(
+          "الحجز اتعمل ومستني موافقة المدير العام على السعر — هيتبعت للمورد أول ما يوافق",
+          { duration: 8000 },
+        );
       if (fb) {
         // added to the booking: stay on its page, the new services show up on top
         toast.success(`اتضاف على الحجز: ${r.bookings.map((b) => b.ref).join("، ")}`);
@@ -326,6 +345,7 @@ export function NewBookingPage({
     setPax([newPax()]);
     setLines([]);
     setNotes("");
+    setBelowReason("");
     setPay(emptyPay());
     setKey(newKey());
     setDone(null);
@@ -738,6 +758,14 @@ export function NewBookingPage({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
+              {(below.length > 0 || needReason) && (
+                <BelowPriceBox
+                  issues={below}
+                  approver={canApprovePrice}
+                  reason={belowReason}
+                  onReason={setBelowReason}
+                />
+              )}
               <FormError message={error} />
               {problem && !error && <p className="text-xs text-muted-foreground">⟵ {problem}</p>}
               <Button
@@ -983,6 +1011,54 @@ function Done({
           kind={doc}
           onClose={() => setDoc(null)}
         />
+      )}
+    </div>
+  );
+}
+
+/** Under the minimum / under cost: the reason the general manager reads before approving. */
+function BelowPriceBox({
+  issues,
+  approver,
+  reason,
+  onReason,
+}: {
+  issues: string[];
+  approver: boolean;
+  reason: string;
+  onReason: (v: string) => void;
+}) {
+  return (
+    <div
+      className="space-y-2 rounded-lg border border-warn/50 bg-warn/10 p-3"
+      aria-label="سعر أقل من الحد الأدنى"
+    >
+      <p className="text-sm font-semibold text-warn">السعر أقل من الحد الأدنى أو من التكلفة</p>
+      {issues.length > 0 && (
+        <ul className="list-disc ps-5 text-xs text-muted-foreground">
+          {issues.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+      )}
+      {approver ? (
+        <p className="text-xs text-muted-foreground">
+          إنت عندك صلاحية الموافقة — الحجز هيتعمل ويتبعت للمورد على طول.
+        </p>
+      ) : (
+        <>
+          <TextAreaField
+            label="سبب البيع بالسعر ده (للمدير العام)"
+            rows={2}
+            maxLength={500}
+            value={reason}
+            onChange={(e) => onReason(e.target.value)}
+          />
+          <p className="text-[11px] text-muted-foreground">
+            الحجز هيتعمل عادي ويتسجل دفعه، بس مش هيتبعت للفندق / المورد غير لما المدير العام يوافق.
+            لو رفض هيرجعلك تعدّل السعر.
+          </p>
+        </>
       )}
     </div>
   );

@@ -24,6 +24,7 @@ import {
 import { STAGE_LABEL } from "@/features/hotel-bookings/model";
 import { bookedDetails } from "@/features/hotel-bookings/booked";
 import { BookingInline } from "@/features/hotel-bookings/Pipeline";
+import { PriceApprovalBanner } from "@/features/hotel-bookings/PriceApproval";
 import { HotelDetailsDialog } from "@/features/hotels/HotelDetails";
 import { NB_LABEL, newPax, type Pax } from "./model";
 import { NB_ICON, NB_TONE } from "./shared";
@@ -138,6 +139,11 @@ export function FollowServiceCard({
       )}
       aria-label={memberTitle(d)}
     >
+      {d.stage === "awaiting" && (
+        <div className="px-4 pt-4">
+          <PriceApprovalBanner reservation={d.reservation_id} />
+        </div>
+      )}
       <div className="flex gap-3 p-4">
         {cover ? (
           <button

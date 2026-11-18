@@ -7,6 +7,7 @@ import {
   extRoomsText,
   extTotals,
   firstProblem,
+  belowIssues,
   extRoomLine,
   keepAssign,
   lineTotal,
@@ -116,6 +117,14 @@ describe("new booking: checks and payload", () => {
     expect(firstProblem(customer, ok, [flight()])).toBe("اكتب سن ليلى");
     const p3 = family();
     expect(firstProblem(customer, p3, [flight({ sell: "20000" })])).toMatch(/الحد الأدنى/);
+    // under the minimum may be booked with a reason (held for the GM): not a problem then
+    expect(
+      firstProblem(customer, p3, [flight({ sell: "20000" })], { allowBelow: true }),
+    ).toBeNull();
+    expect(belowIssues([flight({ sell: "20000" })], p3)).toEqual([
+      expect.stringMatching(/الحد الأدنى للعرض/),
+    ]);
+    expect(belowIssues([flight()], p3)).toEqual([]);
     expect(firstProblem(customer, p3, [hotel(p3, [dbl(2)]), flight()])).toBeNull();
   });
 

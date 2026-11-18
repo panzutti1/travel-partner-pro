@@ -9245,6 +9245,22 @@ export type Database = {
           supplier_paid: number
         }[]
       }
+      price_holds: {
+        Args: never
+        Returns: Json
+      }
+      price_approval_get: {
+        Args: { _reservation: string }
+        Returns: Json
+      }
+      price_approval_decide: {
+        Args: { _approve: boolean; _id: string; _note?: string }
+        Returns: Json
+      }
+      price_approval_request: {
+        Args: { _reason: string; _reservation: string }
+        Returns: string
+      }
       customer_directory: {
         Args: never
         Returns: Json

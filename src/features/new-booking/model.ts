@@ -764,6 +764,7 @@ export function firstProblem(
   customer: CustomerState | null,
   pax: readonly Pax[],
   lines: readonly Line[],
+  opts: { allowBelow?: boolean } = {},
 ): string | null {
   if (!customer) return "اختار العميل (شركة أو فرد) أو سجّله";
   if (customer.mode === "new") {
@@ -794,9 +795,6 @@ export function firstProblem(
       if (!l.rooms.some((r) => r.qty > 0)) return "اختار الغرف";
       if (!l.quoted.ready) return "لسه بنحسب سعر الفندق…";
       if (l.quoted.total === null) return "في غرفة أو طفل مالوش سعر في الفترة دي";
-      const sold = num(l.sold);
-      if (sold !== null && l.quoted.min !== null && sold < l.quoted.min)
-        return "سعر الفندق أقل من الحد الأدنى للبيع";
       const adults = pax.filter((p) => p.type === "adult");
       if (adults.length > 0 && !adults.some((p) => l.assign[p.key])) return "سكّن فرد بالغ في غرفة";
       const oneph = l.roomMode === "one" ? (l.oneRoom?.phone.trim() ?? "") : "";
@@ -823,14 +821,11 @@ export function firstProblem(
         if (num(r.cost) === null) return `اكتب تكلفة الليلة لغرفة «${w}»`;
         const v = num(r.sell);
         if (v === null || v <= 0) return `اكتب سعر بيع الليلة لغرفة «${w}»`;
-        if (v < (num(r.cost) ?? 0)) return `سعر بيع «${w}» أقل من التكلفة`;
         const vw = num(r.sellWeekend ?? "");
         if ((r.sellWeekend ?? "").trim() && (vw === null || vw <= 0))
           return `سعر بيع ليلة الويك إند لغرفة «${w}» مش مظبوط`;
         if ((r.costWeekend ?? "").trim() && num(r.costWeekend ?? "") === null)
           return `تكلفة ليلة الويك إند لغرفة «${w}» مش مظبوطة`;
-        if ((vw ?? v) < (num(r.costWeekend ?? "") ?? num(r.cost) ?? 0))
-          return `سعر بيع ليلة الويك إند في «${w}» أقل من التكلفة`;
       }
       const anyKids = l.rooms.some((r) => extChildrenPayload(r).some((u) => u.length > 0));
       if (anyKids) {
@@ -847,8 +842,6 @@ export function firstProblem(
       const at = addonsTotals(l.addons);
       if (et.sell + at.sellDelta <= 0) return "خصم العميل أكبر من سعر الفندق";
       if (et.cost + at.costDelta < 0) return "خصم الفندق أكبر من التكلفة";
-      if (et.sell + at.sellDelta < et.cost + at.costDelta)
-        return "بعد الإضافات والخصومات سعر البيع أقل من التكلفة";
     } else {
       if (!l.date) return `حدد تاريخ ${t}`;
       if (l.pax && l.pax.length === 0) return `اختار المسافرين في ${t}`;
@@ -865,7 +858,6 @@ export function firstProblem(
         if (!pk || tripPersons(pk) === 0) return `اختار عدد الأفراد في ${t}`;
         if (num(l.sell) === null) return `اكتب سعر البيع (${t})`;
         if (num(l.cost) === null) return `اكتب سعر الشركة (${t})`;
-        if (num(l.sell)! < num(l.cost)!) return `سعر البيع أقل من سعر الشركة (${t})`;
       }
       if (l.source === "offer" && l.offer?.program) {
         const pk = l.programPick;
@@ -926,16 +918,57 @@ export function firstProblem(
         if (num(l.cost) === null) return `اكتب تكلفة ${t}`;
         const s = num(l.sell);
         if (s === null || s <= 0) return `اكتب سعر بيع ${t}`;
-        if (s < (num(l.cost) ?? 0)) return `سعر بيع ${t} أقل من التكلفة`;
-      } else if (l.offer && num(l.sell) !== null && l.offer.min !== null) {
-        const persons = (l.pax ?? pax.map((p) => p.key)).length;
-        const min = l.offer.min * (l.offer.pricing === "person" ? persons : 1);
-        if ((num(l.sell) ?? 0) < min) return `سعر ${t} أقل من الحد الأدنى للعرض`;
       }
+    }
+    if (!opts.allowBelow) {
+      const below = linePriceIssues(l, pax)[0];
+      if (below) return below;
     }
   }
   return null;
 }
+
+/** Prices under the minimum / under cost on a line (owner 2026-11-18: allowed with a reason — the
+    booking is then held until the general manager approves; `ops_private.below_gate`). */
+export function linePriceIssues(l: Line, pax: readonly Pax[]): string[] {
+  const out: string[] = [];
+  const t = lineTitle(l);
+  if (l.type === "hotel") {
+    const sold = num(l.sold);
+    if (sold !== null && l.quoted.min !== null && sold < l.quoted.min)
+      out.push("سعر الفندق أقل من الحد الأدنى للبيع");
+  } else if (l.type === "external_hotel") {
+    for (const r of l.rooms) {
+      const w = r.room.trim() || "الغرفة";
+      const v = num(r.sell);
+      if (v !== null && v < (num(r.cost) ?? 0)) out.push(`سعر بيع «${w}» أقل من التكلفة`);
+      const vw = num(r.sellWeekend ?? "");
+      if (v !== null && (vw ?? v) < (num(r.costWeekend ?? "") ?? num(r.cost) ?? 0))
+        out.push(`سعر بيع ليلة الويك إند في «${w}» أقل من التكلفة`);
+    }
+    const et = extTotals(l);
+    const at = addonsTotals(l.addons);
+    if (out.length === 0 && et.sell + at.sellDelta < et.cost + at.costDelta)
+      out.push("بعد الإضافات والخصومات سعر البيع أقل من التكلفة");
+  } else {
+    if (l.source === "manual" && l.kind === "daytrip" && l.extTrip) {
+      if (num(l.sell) !== null && num(l.cost) !== null && num(l.sell)! < num(l.cost)!)
+        out.push(`سعر البيع أقل من سعر الشركة (${t})`);
+    } else if (l.source === "manual") {
+      const s = num(l.sell);
+      if (s !== null && s < (num(l.cost) ?? 0)) out.push(`سعر بيع ${t} أقل من التكلفة`);
+    } else if (l.offer && num(l.sell) !== null && l.offer.min !== null) {
+      const persons = (l.pax ?? pax.map((p) => p.key)).length;
+      const min = l.offer.min * (l.offer.pricing === "person" ? persons : 1);
+      if ((num(l.sell) ?? 0) < min) out.push(`سعر ${t} أقل من الحد الأدنى للعرض`);
+    }
+  }
+  return out;
+}
+
+/** Every under-price issue of the booking. */
+export const belowIssues = (lines: readonly Line[], pax: readonly Pax[]) =>
+  lines.flatMap((l) => linePriceIssues(l, pax));
 
 /** The payload of public.unified_booking_create (passengers by index). */
 export function buildPayload(args: {

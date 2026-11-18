@@ -2,6 +2,10 @@
 
 /** Sections of the booking pipeline as returned by hotel_booking_board.section. */
 export const SECTIONS = {
+  price: {
+    label: "مستني موافقة المدير",
+    hint: "اتباع بأقل من الحد الأدنى أو التكلفة — مستني موافقة المدير العام قبل ما يتبعت للمورد",
+  },
   awaiting: { label: "انتظار التأكيد", hint: "أكمل أسماء المستلمين وسجّل الدفع ثم أرسل للفندق" },
   hotel: { label: "تأكيد من الفندق", hint: "بانتظار رقم تأكيد الفندق" },
   collect: { label: "مطلوب تحصيل", hint: "مؤكد والعميل لسه عليه فلوس" },
@@ -14,6 +18,10 @@ export type SectionKey = keyof typeof SECTIONS;
 
 /** The booking process as one list for every kind (hotels and services), under «إنشاء حجز». */
 export const PROCESS: Record<SectionKey, { label: string; hint: string }> = {
+  price: {
+    label: "مستني موافقة المدير",
+    hint: "اتباع بأقل من الحد الأدنى أو من التكلفة — مش هيتبعت للمورد غير لما المدير العام يوافق. لو رفض عدّل السعر أو اطلب الموافقة تاني.",
+  },
   awaiting: {
     label: "لسه ماتبعتش للمورد",
     hint: "الحجز بيتبعت للفندق أو المورد على طول مع إنشائه — لو حجز فضل هنا ابعته من ملفه.",
@@ -35,6 +43,7 @@ export const PROCESS: Record<SectionKey, { label: string; hint: string }> = {
   done: { label: "مكتملة", hint: "اتنفذت واتدفعت بالكامل — لا تعديل." },
 };
 export const SECTION_ORDER: SectionKey[] = [
+  "price",
   "awaiting",
   "hotel",
   "collect",

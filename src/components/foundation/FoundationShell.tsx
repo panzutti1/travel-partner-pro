@@ -7,6 +7,7 @@ import { boardQuery } from "@/features/hotel-bookings/api";
 import { tabOf, type SectionKey } from "@/features/hotel-bookings/model";
 import { groupBoard } from "@/features/hotel-bookings/sheet";
 import {
+  ShieldAlert,
   LayoutDashboard,
   Ticket,
   Users,
@@ -243,6 +244,13 @@ const groups: readonly NavGroup[] = [
         to: "/booking-stages",
         label: "كل الحجوزات",
         icon: TableProperties,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/booking-stages",
+        stage: "price",
+        label: "مستني موافقة المدير",
+        icon: ShieldAlert,
         permissions: ["hotel_bookings.manage"],
       },
       {
@@ -1206,7 +1214,10 @@ function NavLink({
       {count > 0 && (
         <span
           className={`rounded-full px-1.5 text-[0.7rem] font-medium tabular-nums ${
-            item.stage === "checkin" || item.stage === "refund" || item.gmTab !== undefined
+            item.stage === "checkin" ||
+            item.stage === "refund" ||
+            item.stage === "price" ||
+            item.gmTab !== undefined
               ? "bg-bad/15 text-bad"
               : item.stage === "awaiting"
                 ? "bg-gold/20 text-gold"

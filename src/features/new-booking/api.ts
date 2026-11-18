@@ -228,6 +228,8 @@ export type UnifiedResult = {
   group_id: string;
   customer_id: string;
   replayed?: boolean;
+  /** services held for the GM's approval of the price (sold under the minimum / cost) */
+  held?: string[];
   bookings: {
     id: string;
     ref: string;

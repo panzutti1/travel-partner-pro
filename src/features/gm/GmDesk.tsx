@@ -6,6 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlarmClock,
+  ShieldAlert,
   ArrowLeftRight,
   BookCheck,
   CalendarClock,
@@ -28,6 +29,8 @@ import { money } from "@/lib/format";
 import { dateAr, dateTimeAr, formatMoney } from "@/features/operations/model";
 import { shortDay } from "@/features/new-booking/facts";
 import { lateDays } from "@/features/hotel-bookings/LateInstallments";
+import { PriceDecide, PriceFacts } from "@/features/hotel-bookings/PriceApproval";
+import type { PriceApproval } from "@/features/hotel-bookings/api";
 import { decideRequest, trKeys } from "@/features/transfer-requests/api";
 import { purposeLabel } from "@/features/transfer-requests/model";
 import { decideBillLine, fcKeys } from "@/features/finance-controls/api";
@@ -71,13 +74,21 @@ export function monthName(ym: string): string {
 }
 
 type SectionKey =
-  "transfers" | "checks" | "bills" | "money" | "credit" | "late_pay" | "leaves" | "attendance";
+  | "transfers"
+  | "checks"
+  | "bills"
+  | "money"
+  | "prices"
+  | "credit"
+  | "late_pay"
+  | "leaves"
+  | "attendance";
 
 /** Which sections a department shows, in order (only the ones this user may decide come back from the server). */
 const TAB_SECTIONS: Record<Exclude<DeskTab, "">, SectionKey[]> = {
   requests: ["transfers"],
   finance: ["checks", "bills", "money"],
-  bookings: ["credit", "late_pay"],
+  bookings: ["prices", "credit", "late_pay"],
   hr: ["leaves", "attendance"],
 };
 
@@ -264,6 +275,21 @@ function DeskSection({ k, d }: { k: SectionKey; d: GmInbox }) {
         >
           {d.credit?.map((c) => (
             <CreditCard_ key={c.reservation_id} c={c} />
+          ))}
+        </Section>
+      );
+    case "prices":
+      return (
+        <Section
+          id={k}
+          icon={ShieldAlert}
+          title="بيع بأقل من الحد الأدنى أو التكلفة"
+          link={{ to: "/booking-stages", label: "مستني موافقة المدير" }}
+          empty="مفيش حجوزات مستنية موافقتك على السعر."
+          count={count}
+        >
+          {d.prices?.map((p) => (
+            <PriceCard key={p.id} p={p} />
           ))}
         </Section>
       );
@@ -695,6 +721,38 @@ function CheckCard({ c }: { c: InboxCheck }) {
         }
         extraKeys={[["hb"]]}
       />
+    </Card>
+  );
+}
+
+function PriceCard({ p }: { p: PriceApproval }) {
+  return (
+    <Card>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <p className="text-xs text-muted-foreground">
+            <BookingRef id={p.reservation_id} refNo={p.ref} /> · {p.title ?? "—"}
+            {p.start ? ` · ${dateAr(p.start)}` : ""}
+          </p>
+          <p className="font-semibold">{p.customer ?? "—"}</p>
+        </div>
+        <div className="space-y-1 text-end">
+          <WhoCan />
+          <p className="text-xs text-muted-foreground">
+            {p.by ?? "—"} · {dateTimeAr(p.at)}
+          </p>
+        </div>
+      </div>
+      {p.issues && <p className="text-xs text-warn">{p.issues}</p>}
+      <PriceFacts p={p} />
+      <p className="text-sm">
+        <span className="text-muted-foreground">سبب الموظف: </span>
+        {p.reason}
+      </p>
+      <p className="text-xs text-muted-foreground">
+        لو وافقت الحجز بيتبعت للفندق / المورد على طول؛ لو رفضت بيرجع للموظف يعدّل السعر.
+      </p>
+      <PriceDecide p={p} />
     </Card>
   );
 }

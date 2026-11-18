@@ -128,4 +128,5 @@ export const EN: Record<string, string> = {
   "إضافة مورد": "Add a supplier",
   "كل العملاء": "All customers",
   "سجل العملاء والجهات": "Customer & party records",
+  "مستني موافقة المدير": "Waiting for GM approval",
 };

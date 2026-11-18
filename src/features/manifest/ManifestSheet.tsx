@@ -12,8 +12,8 @@ const MUTED = "#5E6B65";
 const GOLD = "#A8661B";
 
 /** How much of a page each piece takes, in table rows. */
-const FIRST_PAGE = 27;
-const NEXT_PAGE = 33;
+const FIRST_PAGE = 34;
+const NEXT_PAGE = 40;
 const GROUP_HEAD = 3;
 const TOTAL_LINE = 1.5;
 
@@ -239,7 +239,7 @@ function Group({
         <tbody>
           {rows.map(({ x, zebra }, k) => (
             <tr key={k} style={zebra ? { background: "#F4F6F5" } : undefined}>
-              <td className="max-w-[170px] px-1.5 py-1 font-semibold">
+              <td className="min-w-[130px] max-w-[180px] px-1.5 py-1 font-semibold">
                 <div className="line-clamp-2">
                   <bdi>{x[0] || "—"}</bdi>
                 </div>

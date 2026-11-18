@@ -290,14 +290,16 @@ export type OfferPriceForm = {
 
 const s = (v: unknown) => (v === null || v === undefined || v === "" ? "" : String(v));
 
+/** The B2B form of an offer. With no B2B price saved yet it starts from the selling prices
+    (owner 2026-11-18: «يتملى لوحده من سعر البيع») — nothing is saved until «احفظ». */
 export function offerPriceForm(o: Offer, prices: Record<string, unknown> | null): OfferPriceForm {
-  const p = (prices ?? {}) as {
+  const shape = offerPriceShape(o.kind);
+  const p = (prices && Object.keys(prices).length ? prices : offerSellPrices(o)) as {
     price?: number;
     child?: number;
     infant?: number;
     options?: Record<string, number>[];
   };
-  const shape = offerPriceShape(o.kind);
   const opts =
     shape === "program"
       ? (o.program?.options ?? []).map((x) => ({ name: x.name, group: false }))
@@ -313,6 +315,30 @@ export function offerPriceForm(o: Offer, prices: Record<string, unknown> | null)
       return { ...x, values: Object.fromEntries(Object.entries(v).map(([k, n]) => [k, s(n)])) };
     }),
   };
+}
+
+/** The offer's own selling prices in the B2B shape (the starting point of a new B2B price). */
+export function offerSellPrices(o: Offer): Record<string, unknown> {
+  const shape = offerPriceShape(o.kind);
+  const clean = (r: Record<string, number | null | undefined>) =>
+    Object.fromEntries(Object.entries(r).filter(([, v]) => typeof v === "number"));
+  if (shape === "program")
+    return {
+      options: (o.program?.options ?? []).map((x) => clean({ ...(x.prices ?? {}) })),
+      ...(o.program?.child_price != null ? { child: o.program.child_price } : {}),
+      ...(o.program?.infant_price != null ? { infant: o.program.infant_price } : {}),
+    };
+  if (shape === "trip")
+    return {
+      options: (o.trip?.options ?? []).map((x) =>
+        clean(
+          x.per === "booking"
+            ? { group: x.prices?.group }
+            : { adult: x.prices?.adult, child: x.prices?.child, infant: x.prices?.infant },
+        ),
+      ),
+    };
+  return o.sell != null ? { price: o.sell } : {};
 }
 
 export const PROGRAM_KEYS = [

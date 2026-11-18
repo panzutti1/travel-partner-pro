@@ -114,8 +114,16 @@ function SeasonRooms({ rate, canEdit }: { rate: string; canEdit: boolean }) {
         q.data.rooms.map((r) => [
           r.room_type_id,
           {
-            wd: r.b2b_weekday === null ? "" : String(r.b2b_weekday),
-            we: r.b2b_weekend === null ? "" : String(r.b2b_weekend),
+            // no B2B price yet → start from the selling price (saved only with «احفظ»)
+            ...(r.b2b_weekday === null && r.b2b_weekend === null
+              ? {
+                  wd: r.sell_weekday === null ? "" : String(r.sell_weekday),
+                  we: r.sell_weekend === null ? "" : String(r.sell_weekend),
+                }
+              : {
+                  wd: r.b2b_weekday === null ? "" : String(r.b2b_weekday),
+                  we: r.b2b_weekend === null ? "" : String(r.b2b_weekend),
+                }),
           },
         ]),
       ),
@@ -199,6 +207,9 @@ function SeasonRooms({ rate, canEdit }: { rate: string; canEdit: boolean }) {
       <p className="text-xs text-muted-foreground">
         الأسعار بالـ {q.data.currency} لليلة. سعر B2B مينفعش يبقى أقل من التكلفة في أي ليلة من
         الموسم.
+        {canEdit &&
+          q.data.rooms.some((r) => r.b2b_weekday === null && r.b2b_weekend === null) &&
+          " الغرف اللي مالهاش سعر B2B اتملت من سعر البيع — غيّرها لو عايز واضغط احفظ عشان تتسجل."}
       </p>
       <FormError message={error} />
       {canEdit && (
@@ -343,6 +354,11 @@ export function OfferB2BForm({
       <p className="text-xs text-muted-foreground">
         الأسعار بالـ {offer.currency}. فاضي = مش معروض على الموقع.
       </p>
+      {canEdit && !(cur.data?.prices && Object.keys(cur.data.prices).length) && (
+        <p className="text-xs text-muted-foreground">
+          اتملت من سعر البيع — غيّرها لو عايز واضغط احفظ عشان تتسجل.
+        </p>
+      )}
       <FormError message={error} />
       {!ro && (
         <div className="flex justify-end">

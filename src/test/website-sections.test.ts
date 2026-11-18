@@ -17,3 +17,42 @@ describe("website department sections", () => {
     expect(isWebSection("x")).toBe(false);
   });
 });
+
+describe("B2B starts from the selling price", () => {
+  it("an offer with no B2B price is filled from its own prices", async () => {
+    const { offerPriceForm, offerSellPrices } = await import("@/features/website/model");
+    const plain = { kind: "transport", sell: 450 } as never;
+    expect(offerPriceForm(plain, null).price).toBe("450");
+    expect(offerPriceForm(plain, { price: 400 }).price).toBe("400");
+    const prog = {
+      kind: "umrah",
+      sell: 0,
+      program: {
+        options: [{ name: "5*", prices: { double: 30000, triple: 27000 } }],
+        child_price: 15000,
+        infant_price: null,
+      },
+    } as never;
+    expect(offerSellPrices(prog)).toEqual({
+      options: [{ double: 30000, triple: 27000 }],
+      child: 15000,
+    });
+    const f = offerPriceForm(prog, {});
+    expect(f.options[0]!.values).toEqual({ double: "30000", triple: "27000" });
+    expect(f.child).toBe("15000");
+    const trip = {
+      kind: "daytrip",
+      sell: 0,
+      trip: {
+        options: [
+          { name: "يخت", per: "booking", prices: { group: 9000 } },
+          { name: "عادي", per: "person", prices: { adult: 800, child: 400 } },
+        ],
+      },
+    } as never;
+    expect(offerPriceForm(trip, null).options.map((o) => o.values)).toEqual([
+      { group: "9000" },
+      { adult: "800", child: "400" },
+    ]);
+  });
+});

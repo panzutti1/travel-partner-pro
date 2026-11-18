@@ -46,6 +46,7 @@ import {
   filterBookings,
   owedByUs,
   owedToUs,
+  poolTotals,
   supplierTags,
   type BookFilter,
   type SupplierProfile as Profile,
@@ -846,6 +847,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
   const money = p.stats.money;
   const owed = owedByUs(p);
   const ours = owedToUs(p);
+  const pools = poolTotals(p);
 
   return (
     <div className="space-y-4">
@@ -910,7 +912,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
         </div>
       </header>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7 print:hidden">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5 print:hidden">
         <Tile label="حجوزات" value={p.stats.total} hint={`${p.stats.cancelled} ملغية`} />
         <Tile label="شغالة دلوقتي" value={p.stats.live} hint={`${p.stats.in_house} في الإقامة`} />
         <Tile label="جاية" value={p.stats.upcoming} />
@@ -936,6 +938,20 @@ export function SupplierProfilePage({ id }: { id: string }) {
               value={moneyList(Object.entries(ours).map(([c, v]) => ({ currency: c, v })))}
               hint="تأمين + دفعناله زيادة + عليه كعميل"
               tone={Object.keys(ours).length ? "good" : undefined}
+            />
+            <Tile
+              label="رصيدنا عنده"
+              value={moneyList(Object.entries(pools.balance).map(([c, v]) => ({ currency: c, v })))}
+              hint="بيتخصم من حجوزاتنا عنده"
+              tone={Object.keys(pools.balance).length ? "good" : undefined}
+            />
+            <Tile
+              label="تأميننا عنده"
+              value={moneyList(
+                Object.entries(pools.insurance).map(([c, v]) => ({ currency: c, v })),
+              )}
+              hint="ضمان — مابيتخصمش غير لما تختار"
+              tone={Object.keys(pools.insurance).length ? "good" : undefined}
             />
           </>
         )}

@@ -184,3 +184,18 @@ describe("supplier balance pools", () => {
     ).toEqual({ EGP: 7200 });
   });
 });
+
+describe("our balance and insurance with a supplier (tiles)", () => {
+  it("splits the pools per currency and drops zeros", async () => {
+    const { poolTotals } = await import("@/features/suppliers/model");
+    expect(
+      poolTotals({
+        pools: [
+          { currency: "EGP", balance: 5000, insurance: 20000 },
+          { currency: "USD", balance: 0, insurance: 300 },
+        ],
+      }),
+    ).toEqual({ balance: { EGP: 5000 }, insurance: { EGP: 20000, USD: 300 } });
+    expect(poolTotals({ pools: null })).toEqual({ balance: {}, insurance: {} });
+  });
+});

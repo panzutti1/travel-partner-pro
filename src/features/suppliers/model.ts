@@ -384,6 +384,17 @@ export function owedByUs(p: Pick<SupplierProfile, "payables">) {
  * «مستحق لينا» per currency: insurance / advances still with the supplier, what he got above the
  * bookings' cost, and — when he is a customer too — what he still owes us on his own bookings.
  */
+/** Our money held by the supplier, per currency: «رصيد» (spent on bookings) and «تأمين» (guarantee). */
+export function poolTotals(p: { pools?: SupplierProfile["pools"] }) {
+  const balance: Record<string, number> = {};
+  const insurance: Record<string, number> = {};
+  for (const x of p.pools ?? []) {
+    if (Number(x.balance) > 0) balance[x.currency] = Number(x.balance);
+    if (Number(x.insurance) > 0) insurance[x.currency] = Number(x.insurance);
+  }
+  return { balance, insurance };
+}
+
 export function owedToUs(
   p: Pick<SupplierProfile, "insurance" | "balances"> & { pools?: SupplierProfile["pools"] },
 ) {

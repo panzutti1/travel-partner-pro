@@ -67,6 +67,23 @@ BEGIN
   PERFORM pg_temp.ok('13 every step is logged', (SELECT count(*) FROM reservation_events WHERE reservation_id = rid
     AND event IN ('price_approval_requested', 'price_rejected', 'price_approved')) = 4);
 END $$;
+SELECT set_config('request.jwt.claim.sub', 'bb05656c-e8fd-46cb-ad56-10e4164d2dc2', true);
+DO $$ DECLARE base jsonb; res jsonb; e text; t date := ops_private.hb_today(); rid uuid;
+BEGIN
+  base := jsonb_build_object('currency', 'EGP', 'notes', '', 'customer_id', current_setting('t.c'),
+    'passengers', jsonb_build_array(jsonb_build_object('name', 'GM أحمد', 'phone', '', 'type', 'adult')),
+    'lines', jsonb_build_array(jsonb_build_object('type', 'external_hotel', 'channel', 'intermediary', 'hotel_id', '', 'hotel_name', 'GM Lagoon',
+      'supplier_id', current_setting('t.a'), 'city', 'الغردقة', 'address', '', 'check_in', t + 20, 'check_out', t + 22,
+      'meal_plan', 'AI', 'currency', 'EGP',
+      'room_lines', jsonb_build_array(jsonb_build_object('room', 'دبل', 'qty', 1, 'cost_night', 700, 'sell_night', 600)))),
+    'payment', jsonb_build_object('due_date', t + 5));
+  e := pg_temp.err(format('SELECT public.unified_booking_create(%L::jsonb)', base || jsonb_build_object('idem_key', gen_random_uuid())));
+  PERFORM pg_temp.ok('15 the GM too needs a reason', e LIKE '%محتاج موافقة المدير العام%', e);
+  res := public.unified_booking_create(base || jsonb_build_object('idem_key', gen_random_uuid(), 'below_reason', 'تجربة المدير'));
+  rid := (res->'bookings'->0->>'id')::uuid;
+  PERFORM pg_temp.ok('16 the GM''s own booking is held and on his desk', jsonb_array_length(res->'held') = 1
+    AND EXISTS (SELECT 1 FROM jsonb_array_elements(public.gm_inbox()->'prices') p WHERE (p->>'reservation_id')::uuid = rid));
+END $$;
 RESET ROLE;
 SELECT pg_temp.ok('14 requests are never deleted',
   pg_temp.err(format('DELETE FROM price_approvals WHERE reservation_id = %L', current_setting('t.rid'))) LIKE '%مابتتمسحش%');

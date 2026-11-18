@@ -103,9 +103,8 @@ export function NewBookingPage({
   const qc = useQueryClient();
   const auth = useAuth();
   const me = auth.profile?.id ?? "";
-  // selling under the minimum / cost (owner 2026-11-18): the GM sells directly; anyone else books with a
-  // reason and the service waits for the GM's approval before it goes to the hotel / supplier
-  const canApprovePrice = auth.allows("discounts.approve");
+  // selling under the minimum / cost (owner 2026-11-18): everybody — the GM too — books with a reason
+  // and the service waits for the GM's approval (from his desk) before it goes to the hotel / supplier
   const [belowReason, setBelowReason] = useState("");
   // the booking's own page keeps no draft (the booking is saved already); nor does a site request
   // or a booking started from the customer page
@@ -271,8 +270,7 @@ export function NewBookingPage({
   const customerId = customer?.mode === "existing" ? customer.id : null;
   const payment = usePayment(lines, pax, pay, customerId, currency);
   const below = belowIssues(lines, pax);
-  const needReason =
-    !canApprovePrice && (below.length > 0 || /محتاج موافقة المدير العام/.test(error));
+  const needReason = below.length > 0 || /محتاج موافقة المدير العام/.test(error);
   const problem =
     firstProblem(effective, pax, lines, { allowBelow: true }) ??
     (needReason && belowReason.trim().length < 3
@@ -759,12 +757,7 @@ export function NewBookingPage({
                 onChange={(e) => setNotes(e.target.value)}
               />
               {(below.length > 0 || needReason) && (
-                <BelowPriceBox
-                  issues={below}
-                  approver={canApprovePrice}
-                  reason={belowReason}
-                  onReason={setBelowReason}
-                />
+                <BelowPriceBox issues={below} reason={belowReason} onReason={setBelowReason} />
               )}
               <FormError message={error} />
               {problem && !error && <p className="text-xs text-muted-foreground">⟵ {problem}</p>}
@@ -1019,12 +1012,10 @@ function Done({
 /** Under the minimum / under cost: the reason the general manager reads before approving. */
 function BelowPriceBox({
   issues,
-  approver,
   reason,
   onReason,
 }: {
   issues: string[];
-  approver: boolean;
   reason: string;
   onReason: (v: string) => void;
 }) {
@@ -1041,25 +1032,17 @@ function BelowPriceBox({
           ))}
         </ul>
       )}
-      {approver ? (
-        <p className="text-xs text-muted-foreground">
-          إنت عندك صلاحية الموافقة — الحجز هيتعمل ويتبعت للمورد على طول.
-        </p>
-      ) : (
-        <>
-          <TextAreaField
-            label="سبب البيع بالسعر ده (للمدير العام)"
-            rows={2}
-            maxLength={500}
-            value={reason}
-            onChange={(e) => onReason(e.target.value)}
-          />
-          <p className="text-[11px] text-muted-foreground">
-            الحجز هيتعمل عادي ويتسجل دفعه، بس مش هيتبعت للفندق / المورد غير لما المدير العام يوافق.
-            لو رفض هيرجعلك تعدّل السعر.
-          </p>
-        </>
-      )}
+      <TextAreaField
+        label="سبب البيع بالسعر ده (للمدير العام)"
+        rows={2}
+        maxLength={500}
+        value={reason}
+        onChange={(e) => onReason(e.target.value)}
+      />
+      <p className="text-[11px] text-muted-foreground">
+        الحجز هيتعمل عادي ويتسجل دفعه، بس مش هيتبعت للفندق / المورد غير لما المدير العام يوافق من
+        مكتبه. لو رفض هيرجعلك تعدّل السعر.
+      </p>
     </div>
   );
 }

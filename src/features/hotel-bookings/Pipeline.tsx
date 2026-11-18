@@ -45,6 +45,7 @@ import { FormError, useDebounced } from "@/features/master-data/components";
 import { ActionDialog } from "@/features/operations/components";
 import { MEAL_PLANS, dateAr, dateTimeAr, formatMoney } from "@/features/operations/model";
 import { newKey, parseAmount, todayCairo } from "@/features/finance/model";
+import { parseFee } from "@/features/cancellations/model";
 import {
   coverUrl,
   accountsQuery,
@@ -1880,15 +1881,15 @@ function CancelDialog({
   const [cfee, setCfee] = useState("0");
   const [sfee, setSfee] = useState("0");
   const [error, setError] = useState("");
-  const c = parseAmount(cfee) ?? 0;
-  const s = parseAmount(sfee) ?? 0;
+  const c = parseFee(cfee) ?? 0;
+  const s = parseFee(sfee) ?? 0;
   const back = Math.max(0, b.paid - c);
   const owes = Math.max(0, c - b.paid);
   const cost = b.service?.cost ?? null;
   const go = useMutation({
     mutationFn: () => {
       if (!reason.trim()) throw new Error("اكتب سبب الإلغاء");
-      if (parseAmount(cfee) === null || parseAmount(sfee) === null)
+      if (parseFee(cfee) === null || parseFee(sfee) === null)
         throw new Error("اكتب المبالغ بالأرقام (صفر لو مفيش)");
       return cancelSettle({
         id: b.reservation_id,
@@ -1900,8 +1901,8 @@ function CancelDialog({
     onSuccess: (r) => {
       toast.success(
         r.back_to_customer > 0
-          ? `اتلغى الحجز — ${formatMoney(r.back_to_customer, r.currency)} رجعوا لرصيد العميل`
-          : "اتلغى الحجز",
+          ? `اتلغى الحجز — ${formatMoney(r.back_to_customer, r.currency)} رجعوا لرصيد العميل، والحسابات هتقرر في «الإلغاء»`
+          : "اتلغى الحجز — الفلوس مستنية قرار الحسابات في «الإلغاء»",
       );
       onDone();
       onClose();
@@ -1913,8 +1914,8 @@ function CancelDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogTitle>إلغاء الحجز {b.ref}</DialogTitle>
         <DialogDescription>
-          حدد هنعمل إيه في الفلوس: العميل هيدفع كام غرامة، و{w.party} هياخد كام. ده اللي هيتسجل في
-          كشف حساب العميل و{w.party}.
+          الحجز هيتلغي على طول. اقترح العميل هيدفع كام غرامة و{w.party} هياخد كام — الحسابات أو
+          المدير العام بيراجعوا ويقرروا فلوس العميل في «الإلغاء».
         </DialogDescription>
         <form
           className="space-y-3"
@@ -1962,7 +1963,7 @@ function CancelDialog({
             {back > 0 && (
               <li>
                 يرجع للعميل <b className="tabular-nums">{formatMoney(back, b.currency)}</b> — بيتسجل
-                رصيد ليه، والحسابات ترجّعه أو يتخصم من حجز جاي.
+                رصيد ليه لحد ما الحسابات تقرر: يفضل رصيد ولا يترجعله.
               </li>
             )}
             {owes > 0 && (

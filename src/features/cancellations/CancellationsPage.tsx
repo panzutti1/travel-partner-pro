@@ -1,0 +1,67 @@
+// «الإلغاء» in the finance menu: cancelled bookings waiting for their money decision, and the ones done.
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth";
+import { ErrorBox, Loading, PageHeader } from "@/components/app/ui";
+import { NoAccess } from "@/features/master-data/components";
+import { cancellationsQuery } from "./api";
+import { CancellationCard } from "./CancellationCard";
+
+export const CANCEL_PERMISSIONS = [
+  "receipts.create",
+  "transfer_requests.approve",
+  "finance.view",
+] as const;
+
+export function CancellationsPage({ tab }: { tab: "pending" | "done" }) {
+  const { allows } = useAuth();
+  const can = CANCEL_PERMISSIONS.some((p) => allows(p));
+  const pending = useQuery({ ...cancellationsQuery("pending"), enabled: can });
+  const done = useQuery({ ...cancellationsQuery("done"), enabled: can && tab === "done" });
+  if (!can) return <NoAccess what="الإلغاء" />;
+  const q = tab === "done" ? done : pending;
+  const tabs = [
+    { key: "pending" as const, label: "مستني قرار", count: pending.data?.length },
+    { key: "done" as const, label: "اتقفلت", count: undefined },
+  ];
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="الإلغاء"
+        description="الحجز بيتلغي على طول من فريق الحجز، والفلوس بتستنى هنا: عدّل الغرامة واللي هياخده المورد لو محتاج، وقرر فلوس العميل تفضل رصيد ولا تترجعله، وبعدين «تمام»."
+      />
+      <nav className="flex flex-wrap gap-2">
+        {tabs.map((t) => (
+          <Link
+            key={t.key}
+            to="/cancellations"
+            search={t.key === "pending" ? {} : { tab: t.key }}
+            className={cn(
+              "rounded-full border px-3 py-1 text-sm",
+              tab === t.key ? "border-primary bg-primary/10 font-medium" : "hover:bg-muted/50",
+            )}
+          >
+            {t.label}
+            {t.count ? <span className="ms-1 tabular-nums">({t.count})</span> : null}
+          </Link>
+        ))}
+      </nav>
+      {q.error ? (
+        <ErrorBox error={q.error} />
+      ) : !q.data ? (
+        <Loading label="بنجيب الإلغاءات" />
+      ) : q.data.length === 0 ? (
+        <p className="rounded-xl border border-dashed px-4 py-6 text-sm text-muted-foreground">
+          {tab === "pending" ? "مفيش إلغاءات مستنية قرار." : "لسه مفيش إلغاءات اتقفلت."}
+        </p>
+      ) : (
+        <div className="grid gap-3 xl:grid-cols-2">
+          {q.data.map((c) => (
+            <CancellationCard key={c.reservation_id} c={c} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

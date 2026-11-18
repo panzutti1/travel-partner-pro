@@ -6,6 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlarmClock,
+  Ban,
   ShieldAlert,
   ArrowLeftRight,
   BookCheck,
@@ -39,6 +40,7 @@ import { creditApprove, verifyTransfer } from "@/features/hotel-bookings/api";
 import { confirmCashbox } from "@/features/payments/api";
 import { LEAVE_LABEL, type LeaveKind } from "@/features/hr/model";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
+import { CancellationCard } from "@/features/cancellations/CancellationCard";
 import {
   DESK_TABS,
   gmInboxQuery,
@@ -79,6 +81,7 @@ type SectionKey =
   | "bills"
   | "money"
   | "prices"
+  | "cancels"
   | "credit"
   | "late_pay"
   | "leaves"
@@ -89,6 +92,7 @@ const TAB_SECTIONS: Record<Exclude<DeskTab, "">, SectionKey[]> = {
   requests: ["transfers"],
   finance: ["checks", "bills", "money"],
   bookings: ["prices", "credit", "late_pay"],
+  cancels: ["cancels"],
   hr: ["leaves", "attendance"],
 };
 
@@ -107,10 +111,9 @@ export function sectionCount(d: GmInbox, k: SectionKey): number | null {
 
 /** The departments shown on a tab ('' = all of them) with their sections that this user may decide. */
 export function deskLayout(d: GmInbox, tab: DeskTab) {
-  const tabs = (tab ? [tab] : (["requests", "finance", "bookings", "hr"] as const)) as Exclude<
-    DeskTab,
-    ""
-  >[];
+  const tabs = (
+    tab ? [tab] : (["requests", "finance", "bookings", "cancels", "hr"] as const)
+  ) as Exclude<DeskTab, "">[];
   return tabs
     .map((t) => ({
       tab: t,
@@ -290,6 +293,24 @@ function DeskSection({ k, d }: { k: SectionKey; d: GmInbox }) {
         >
           {d.prices?.map((p) => (
             <PriceCard key={p.id} p={p} />
+          ))}
+        </Section>
+      );
+    case "cancels":
+      return (
+        <Section
+          id={k}
+          icon={Ban}
+          title="حجوزات اتلغت — فلوسها مستنية قرار"
+          link={{ to: "/cancellations", label: "صفحة الإلغاء" }}
+          empty="مفيش إلغاءات مستنية قرار."
+          count={count}
+        >
+          <div className="lg:col-span-2">
+            <WhoCan also="الحسابات" />
+          </div>
+          {d.cancels?.map((c) => (
+            <CancellationCard key={c.reservation_id} c={c} />
           ))}
         </Section>
       );

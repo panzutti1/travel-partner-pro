@@ -9269,6 +9269,25 @@ export type Database = {
         Args: { _party: string }
         Returns: Json
       }
+      cancellations_list: {
+        Args: { _status?: string }
+        Returns: Json
+      }
+      cancellation_decide: {
+        Args: {
+          _reservation: string
+          _customer_fee: number
+          _supplier_fee: number
+          _way: string
+          _refund?: Json
+          _note?: string
+        }
+        Returns: Json
+      }
+      cancellation_payee: {
+        Args: { _reservation: string }
+        Returns: Json
+      }
       booking_installments: {
         Args: { _reservation: string }
         Returns: Json

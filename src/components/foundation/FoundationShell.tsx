@@ -28,6 +28,7 @@ import {
   BadgePercent,
   BedDouble,
   BadgeCheck,
+  Ban,
   TableProperties,
   Briefcase,
   WalletCards,
@@ -195,6 +196,13 @@ const groups: readonly NavGroup[] = [
         icon: BedDouble,
         permissions: GM_DESK_PERMISSIONS,
         gmTab: "bookings",
+      },
+      {
+        to: "/gm-desk",
+        label: "الإلغاء",
+        icon: Ban,
+        permissions: GM_DESK_PERMISSIONS,
+        gmTab: "cancels",
       },
       {
         to: "/gm-desk",
@@ -482,6 +490,12 @@ const groups: readonly NavGroup[] = [
         icon: CalendarClock,
         permissions: ["finance.view", "transfer_requests.execute", "transfer_requests.approve"],
         section: "فلوس خارجة",
+      },
+      {
+        to: "/cancellations",
+        label: "الإلغاء",
+        icon: Ban,
+        permissions: ["receipts.create", "transfer_requests.approve", "finance.view"],
       },
       {
         to: "/transfers",

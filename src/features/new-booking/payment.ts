@@ -3,6 +3,8 @@
 //  * «الدفع مش دلوقتي»: nothing now, the date the customer will pay.
 //  * «العميل هيدفع دلوقتي»: any amount (no minimum) from his balance, a bank transfer and/or cash;
 //    if part is left, how the rest is paid (transfer / cash / on arrival / at the hotel) and its date.
+//  * Either way, what is left may be «على كذا دفعة» (owner 2026-11-18): instalments, each with its own
+//    date, amount and way; they must add up to what is left (`ops_private.ub_customer_due`).
 // On arrival / at the hotel become each line's plan parts (only where the terms allow them); the server
 // splits the payments over the lines (what is due to us first) and keeps the date and way.
 import type { Json } from "@/integrations/supabase/types";
@@ -26,9 +28,15 @@ export type PayState = {
   cash: { amount: string; account: string; receiver: string };
   /** when the customer pays (nothing now) or pays the rest (part now) */
   dueDate: string;
-  /** how the rest is paid (part now) */
+  /** how the rest is paid (part now) or how he pays later (nothing now; optional) */
   restWay: RestWay;
+  /** «على كذا دفعة» instead of one date */
+  split: boolean;
+  installments: Installment[];
 };
+
+export type PayWay = Exclude<RestWay, "">;
+export type Installment = { key: number; date: string; amount: string; way: PayWay };
 
 export const emptyPay = (): PayState => ({
   now: false,
@@ -37,6 +45,8 @@ export const emptyPay = (): PayState => ({
   cash: { amount: "", account: "", receiver: "" },
   dueDate: "",
   restWay: "",
+  split: false,
+  installments: [],
 });
 
 /** A draft saved before the new fields keeps working. */
@@ -49,8 +59,81 @@ export const restorePay = (p: Partial<PayState> | undefined): PayState => {
     cash: { ...e.cash, ...p?.cash },
     dueDate: typeof p?.dueDate === "string" ? p.dueDate : "",
     restWay: REST_WAYS.some((w) => w.key === p?.restWay) ? (p!.restWay as RestWay) : "",
+    split: p?.split === true,
+    installments: Array.isArray(p?.installments)
+      ? p!.installments
+          .filter((x) => x && REST_WAYS.some((w) => w.key === x.way))
+          .map((x, i) => ({
+            key: typeof x.key === "number" ? x.key : i + 1,
+            date: typeof x.date === "string" ? x.date : "",
+            amount: typeof x.amount === "string" ? x.amount : String(x.amount ?? ""),
+            way: x.way,
+          }))
+      : [],
   };
 };
+
+const addDays = (d: string, n: number) => {
+  const t = new Date(`${d}T00:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
+};
+
+/** «قسّم بالتساوي»: n equal instalments (cents on the last) from today up to the day before the trip
+    (or a month apart with no trip date), keeping the ways already picked. */
+export function splitEvenly(
+  total: number,
+  n: number,
+  today: string,
+  start: string,
+  prev: readonly Installment[] = [],
+  way: PayWay = "transfer",
+): Installment[] {
+  const count = Math.max(2, Math.min(24, Math.floor(n)));
+  const each = Math.floor((total / count) * 100) / 100;
+  const end = start && start > today ? addDays(start, -1) : "";
+  const span = end
+    ? Math.round((Date.parse(end) - Date.parse(today)) / 86_400_000)
+    : 30 * (count - 1);
+  return Array.from({ length: count }, (_, i) => ({
+    key: i + 1,
+    date: addDays(today, Math.round((span * i) / (count - 1))),
+    amount: String(i === count - 1 ? r2(total - each * (count - 1)) : each),
+    way: prev[i]?.way ?? prev[prev.length - 1]?.way ?? way,
+  }));
+}
+
+/** Sums of the typed instalments by way. */
+export function installmentSums(rows: readonly Installment[]) {
+  const by = { transfer: 0, cash: 0, arrival: 0, hotel: 0 } as Record<PayWay, number>;
+  for (const r of rows) by[r.way] = r2(by[r.way] + (num(r.amount) || 0));
+  return { ...by, total: r2(by.transfer + by.cash + by.arrival + by.hotel) };
+}
+
+/** A problem in a schedule that must add up to `total` (null = fine). Used at booking and on the
+    booking page. */
+export function installmentsProblem(
+  rows: readonly Installment[],
+  total: number,
+  today: string,
+  ways: readonly PayWay[] = ["transfer", "cash", "arrival", "hotel"],
+): string | null {
+  if (rows.length < 2) return "الدفعات: لازم دفعتين أو أكتر (أو اختار دفعة واحدة)";
+  if (rows.length > 24) return "الدفعات: أكتر حاجة 24 دفعة";
+  for (const [i, r] of rows.entries()) {
+    const a = num(r.amount);
+    if (!r.date) return `الدفعة ${i + 1}: حدد التاريخ`;
+    if (today && r.date < today) return `الدفعة ${i + 1}: التاريخ لازم يكون النهارده أو بعده`;
+    if (Number.isNaN(a) || a <= 0) return `الدفعة ${i + 1}: اكتب المبلغ`;
+    if (!ways.includes(r.way)) return `الدفعة ${i + 1}: الطريقة دي مش متاحة للخدمات دي`;
+  }
+  const sum = installmentSums(rows).total;
+  if (Math.abs(sum - total) > 0.01)
+    return sum < total
+      ? `الدفعات: فاضل ${r2(total - sum)} مش متقسم`
+      : `الدفعات: مجموعها أكبر من الباقي بـ ${r2(sum - total)}`;
+  return null;
+}
 
 const num = (s: string | undefined) => {
   const v = (s ?? "").trim().replace(/,/g, "");
@@ -143,17 +226,19 @@ export function paySummary(
   const cash = on ? r2(Math.max(0, num(pay.cash.amount) || 0) / (fx.cash || 1)) : 0;
   const now = r2(balance + transfer + cash);
   const rest = r2(Math.max(0, total - now));
-  // the rest on arrival / at the hotel: spread over the lines that allow it, in order
+  // what goes on arrival / at the hotel: the picked way for the whole rest, or the instalments' parts
+  const split = pay.split && !other;
+  const sums = installmentSums(pay.installments);
+  let wantArrival = split ? sums.arrival : pay.restWay === "arrival" ? rest : 0;
+  let wantHotel = split ? sums.hotel : pay.restWay === "hotel" ? rest : 0;
+  // spread over the lines that allow it, in order (arrival first, then the hotel's share)
   const parts: Record<number, { arrival: number; hotel: number }> = {};
-  let left = on && (pay.restWay === "arrival" || pay.restWay === "hotel") ? rest : 0;
   for (const r of mine) {
-    const cap = pay.restWay === "arrival" ? (r.arrivalOk ? (r.total ?? 0) : 0) : r.hotelCap;
-    const take = r2(Math.min(left, cap));
-    if (take > 0) {
-      parts[r.key] =
-        pay.restWay === "arrival" ? { arrival: take, hotel: 0 } : { arrival: 0, hotel: take };
-      left = r2(left - take);
-    }
+    const a = r2(Math.min(wantArrival, r.arrivalOk ? (r.total ?? 0) : 0));
+    const h = r2(Math.min(wantHotel, r.hotelCap, (r.total ?? 0) - a));
+    if (a > 0 || h > 0) parts[r.key] = { arrival: Math.max(0, a), hotel: Math.max(0, h) };
+    wantArrival = r2(wantArrival - Math.max(0, a));
+    wantHotel = r2(wantHotel - Math.max(0, h));
   }
   const arrival = r2(Object.values(parts).reduce((a, p) => a + p.arrival, 0));
   const hotel = r2(Object.values(parts).reduce((a, p) => a + p.hotel, 0));
@@ -171,6 +256,10 @@ export function paySummary(
     later: r2(rest - arrival - hotel),
     parts,
     other,
+    /** «على كذا دفعة» in force (one currency only) */
+    split,
+    /** instalments on arrival / at the hotel that no line can take */
+    overflow: split ? r2(sums.arrival - arrival + (sums.hotel - hotel)) : 0,
     /** a date is needed: something is still owed */
     needsDate: rest > 0 || other,
   };
@@ -191,7 +280,23 @@ export function payProblem(
     if (today && pay.dueDate < today) return "الدفع: التاريخ لازم يكون النهارده أو بعده";
     return null;
   };
-  if (!pay.now) return dateProblem("العميل هيدفع إمتى");
+  const splitProblem = () => {
+    const err = installmentsProblem(
+      pay.installments,
+      s.rest,
+      today,
+      restWays(rows, currency).map((w) => w.key),
+    );
+    if (err) return err;
+    if (s.overflow > 0.01) return "الدفعات: عند الوصول / في الفندق أكبر من المسموح للخدمات دي";
+    return null;
+  };
+  if (!pay.now) {
+    if (s.split && s.rest > 0) return splitProblem();
+    if (pay.restWay && !restWays(rows, currency).some((w) => w.key === pay.restWay))
+      return "الدفع: الطريقة دي مش متاحة للخدمات دي — اختار غيرها";
+    return dateProblem("العميل هيدفع إمتى");
+  }
   const nums = [pay.balance, pay.transfer.amount, pay.cash.amount].map(num);
   if (nums.some((x) => Number.isNaN(x) || x < 0)) return "الدفع: اكتب المبالغ أرقام موجبة";
   if (num(pay.balance) > available) return "الدفع: المبلغ أكبر من رصيد العميل";
@@ -208,6 +313,7 @@ export function payProblem(
   if (!(fx.transfer > 0) || !(fx.cash > 0)) return "الدفع: مفيش سعر صرف للعملة دي — اسأل الحسابات";
   const slack = fx.transfer === 1 && fx.cash === 1 ? 0.001 : 0.05;
   if (s.now > s.total + slack) return "الدفع: المدفوع أكبر من سعر الحجز";
+  if (s.split && s.rest > 0) return splitProblem();
   if (s.rest > 0 && !pay.restWay) return "الدفع: اختار الباقي هيتدفع إزاي";
   if (s.rest > 0 && !restWays(rows, currency).some((w) => w.key === pay.restWay))
     return "الدفع: الطريقة دي مش متاحة للخدمات دي — اختار غيرها";
@@ -224,8 +330,17 @@ export function payPayload(
   cashMethod: string,
 ): { lines: Record<number, { arrival: number; hotel: number }>; group: Json } {
   const s = paySummary(rows, pay, currency, available, fx);
-  const due = s.needsDate ? pay.dueDate : "";
-  if (!pay.now) return { lines: {}, group: { payments: [], due_date: due, rest_way: "" } };
+  const split = s.split && s.rest > 0;
+  const due = s.needsDate && !split ? pay.dueDate : "";
+  const installments: Json[] = split
+    ? pay.installments.map((r) => ({ date: r.date, amount: num(r.amount), way: r.way }))
+    : [];
+  const sched = split ? { installments } : {};
+  if (!pay.now)
+    return {
+      lines: s.parts,
+      group: { payments: [], due_date: due, rest_way: split ? "" : pay.restWay, ...sched },
+    };
   const payments: Json[] = [];
   if (num(pay.transfer.amount) > 0)
     payments.push({
@@ -247,7 +362,8 @@ export function payPayload(
       ...(num(pay.balance) > 0 ? { use_balance: { [currency]: num(pay.balance) } } : {}),
       payments,
       due_date: due,
-      rest_way: s.rest > 0 ? pay.restWay : "",
+      rest_way: s.rest > 0 && !split ? pay.restWay : "",
+      ...sched,
     },
   };
 }
@@ -260,7 +376,13 @@ export function collectProblem(
   available: number,
   fx: PayFx = SAME,
 ): string | null {
-  const p = { ...pay, now: true, restWay: "transfer" as const, dueDate: "9999-12-31" };
+  const p = {
+    ...pay,
+    now: true,
+    restWay: "transfer" as const,
+    dueDate: "9999-12-31",
+    split: false,
+  };
   const row: LinePay = {
     key: 0,
     total: owed,

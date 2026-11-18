@@ -513,6 +513,77 @@ export async function setCustomerDue(id: string, date: string | null, way: strin
   });
   if (r.error) fail(r.error, "تعذر حفظ ميعاد الدفع.");
 }
+/** «على كذا دفعة»: the customer's instalments (public.booking_installments; null = one date). */
+export type InstallmentRow = {
+  id: string;
+  seq: number;
+  date: string;
+  amount: number;
+  way: "transfer" | "cash" | "arrival" | "hotel";
+  note: string;
+  paid: number;
+  left: number;
+  status: "paid" | "partial" | "due" | "late";
+};
+export type Installments = {
+  anchor: string;
+  currency: string;
+  reservations: string[];
+  total: number;
+  paid: number;
+  left: number;
+  owed: number;
+  items: InstallmentRow[];
+  next: { date: string; way: string; left: number } | null;
+  late_count: number;
+  late_amount: number;
+  can_edit?: boolean;
+};
+export const installmentsQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["hb", "installments", id],
+    queryFn: async () => {
+      const r = await supabase.rpc("booking_installments", { _reservation: id });
+      if (r.error) fail(r.error, "تعذر تحميل جدول الدفعات.");
+      const d = r.data as unknown as Installments | null;
+      return d && Array.isArray(d.items) ? d : null;
+    },
+    staleTime: 0,
+  });
+/** Replaces the unpaid instalments (paid ones stay); logged on the booking. */
+export async function setInstallments(
+  id: string,
+  items: { date: string; amount: number; way: string }[],
+  note: string,
+) {
+  const r = await supabase.rpc("booking_set_customer_installments", {
+    _reservation: id,
+    _items: items as unknown as Json,
+    _note: note,
+  });
+  if (r.error) fail(r.error, "تعذر حفظ جدول الدفعات.");
+}
+export type LateInstallment = {
+  reservation_id: string;
+  ref: string;
+  customer: string | null;
+  currency: string;
+  late_count: number;
+  late_amount: number;
+  first_date: string;
+  way: string;
+  days: number;
+  left: number;
+};
+export const lateInstallmentsQuery = () =>
+  queryOptions({
+    queryKey: ["hb", "installments-late"],
+    queryFn: async () => {
+      const r = await supabase.rpc("installments_late");
+      if (r.error) fail(r.error, "تعذر تحميل الدفعات المتأخرة.");
+      return Array.isArray(r.data) ? (r.data as unknown as LateInstallment[]) : [];
+    },
+  });
 export async function cancelBooking(id: string, reason: string) {
   const r = await supabase.rpc("hotel_booking_cancel", { _reservation: id, _reason: reason });
   if (r.error) fail(r.error, "تعذر إلغاء الحجز.");

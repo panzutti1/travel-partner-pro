@@ -12,6 +12,8 @@ import { NoAccess, useDebounced } from "@/features/master-data/components";
 import { dateAr, formatMoney } from "@/features/operations/model";
 import { todayCairo } from "@/features/finance/model";
 import { BookingDialog } from "@/features/hotel-bookings/Pipeline";
+import { lateInstallmentsQuery } from "@/features/hotel-bookings/api";
+import { LateInstallmentsList } from "@/features/hotel-bookings/LateInstallments";
 import { allBookingsQuery } from "@/features/finance-desk/api";
 import { MoneyLines } from "@/features/finance-desk/components";
 import {
@@ -47,6 +49,7 @@ function CollectionsPage() {
   const [kind, setKind] = useState<Kind>("all");
   const [open, setOpen] = useState<string | null>(null);
   const list = useQuery({ ...allBookingsQuery(q), enabled: can });
+  const lateInst = useQuery({ ...lateInstallmentsQuery(), enabled: can });
   const tab = params.tab ?? "due";
   const today = todayCairo();
   const base = useMemo(
@@ -146,6 +149,8 @@ function CollectionsPage() {
         </span>
         <MoneyLines totals={totals} className="text-xl font-bold" empty="مفيش" />
       </div>
+
+      {tab !== "refund" && <LateInstallmentsList rows={lateInst.data ?? []} onOpen={setOpen} />}
 
       {list.error ? (
         <ErrorBox error={list.error} />

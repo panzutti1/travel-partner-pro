@@ -9245,6 +9245,18 @@ export type Database = {
           supplier_paid: number
         }[]
       }
+      booking_installments: {
+        Args: { _reservation: string }
+        Returns: Json
+      }
+      booking_set_customer_installments: {
+        Args: { _items: Json; _note?: string; _reservation: string }
+        Returns: Json
+      }
+      installments_late: {
+        Args: never
+        Returns: Json
+      }
       booking_set_customer_due: {
         Args: { _date: string; _reservation: string; _way: string }
         Returns: undefined

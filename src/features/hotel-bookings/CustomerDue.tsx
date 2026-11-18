@@ -1,7 +1,10 @@
 // «العميل هيدفع إمتى» in the booking file: the date (and way) the customer pays what is still owed,
 // set in «إنشاء حجز» and changed here by the booking team or finance (public.booking_set_customer_due).
+// «على كذا دفعة» (owner 2026-11-18): when the booking has instalments they are listed here with what is
+// paid and «فات ميعادها» (a warning only), edited with public.booking_set_customer_installments (logged).
 import { useState } from "react";
-import { CalendarClock } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { CalendarClock, CheckCircle2, Split } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -9,9 +12,162 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/app/ui";
 import { formatMoney } from "@/features/operations/model";
 import { todayCairo } from "@/features/finance/model";
-import { REST_WAYS, restWayLabel } from "@/features/new-booking/payment";
+import {
+  REST_WAYS,
+  installmentsProblem,
+  restWayLabel,
+  splitEvenly,
+  type Installment,
+} from "@/features/new-booking/payment";
+import { InstallmentsEditor } from "@/features/new-booking/Installments";
 import { shortDay } from "@/features/new-booking/facts";
-import { setCustomerDue } from "./api";
+import { installmentsQuery, setCustomerDue, setInstallments, type Installments } from "./api";
+
+const STATUS: Record<string, { label: string; cls: string }> = {
+  paid: { label: "اتدفعت", cls: "bg-good/10 text-good" },
+  partial: { label: "اتدفع جزء", cls: "bg-warn/10 text-warn" },
+  due: { label: "لسه", cls: "bg-muted text-muted-foreground" },
+  late: { label: "فات ميعادها", cls: "bg-bad/10 text-bad font-semibold" },
+};
+
+/** The schedule as rows to edit: what is left of every unpaid instalment. */
+export const rowsToEdit = (s: Installments): Installment[] =>
+  s.items
+    .filter((r) => r.left > 0)
+    .map((r, i) => ({ key: i + 1, date: r.date, amount: String(r.left), way: r.way }));
+
+function Schedule({
+  id,
+  sched,
+  outstanding,
+  currency,
+  canEdit,
+  start,
+  onDone,
+  onOneDate,
+}: {
+  id: string;
+  sched: Installments | null;
+  outstanding: number;
+  currency: string;
+  canEdit: boolean;
+  start?: string | undefined;
+  onDone: () => void;
+  onOneDate: () => void;
+}) {
+  const today = todayCairo();
+  const left = sched ? sched.left : outstanding;
+  const [rows, setRows] = useState<Installment[]>(() =>
+    sched ? rowsToEdit(sched) : splitEvenly(outstanding, 2, today, start ?? ""),
+  );
+  const [edit, setEdit] = useState(!sched);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const qc = useQueryClient();
+  const err = installmentsProblem(rows, left, today);
+  const save = async () => {
+    setBusy(true);
+    try {
+      await setInstallments(
+        id,
+        rows.map((r) => ({ date: r.date, amount: Number(r.amount.replace(/,/g, "")), way: r.way })),
+        note,
+      );
+      toast.success("اتحفظ جدول الدفعات");
+      await qc.invalidateQueries({ queryKey: ["hb", "installments"] });
+      setEdit(false);
+      onDone();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "تعذر الحفظ");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-2">
+      {sched && (
+        <ol className="divide-y rounded-lg border bg-background" aria-label="دفعات العميل">
+          {sched.items.map((r, i) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+              <span className="grid size-6 place-items-center rounded-full bg-muted text-xs font-semibold">
+                {i + 1}
+              </span>
+              <span className={cn("tabular-nums", r.status === "late" && "text-bad")}>
+                {shortDay(r.date)}
+              </span>
+              <b className="tabular-nums">{formatMoney(r.amount, sched.currency)}</b>
+              <span className="text-muted-foreground">{restWayLabel(r.way)}</span>
+              {r.status === "partial" && (
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  فاضل {formatMoney(r.left, sched.currency)}
+                </span>
+              )}
+              <span
+                className={cn("ms-auto rounded-full px-2 py-0.5 text-xs", STATUS[r.status]?.cls)}
+              >
+                {r.status === "paid" && <CheckCircle2 className="me-1 inline size-3" />}
+                {STATUS[r.status]?.label}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {canEdit && !edit && sched && left > 0 && (
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" className="h-8" onClick={() => setEdit(true)}>
+            عدّل الدفعات
+          </Button>
+          <Button size="sm" variant="ghost" className="h-8" onClick={onOneDate}>
+            رجّعها دفعة واحدة
+          </Button>
+        </div>
+      )}
+      {canEdit && edit && (
+        <div className="space-y-2 rounded-lg border bg-background p-3">
+          <p className="text-xs text-muted-foreground">
+            {sched?.items.some((r) => r.status === "paid")
+              ? "الدفعات اللي اتدفعت بتفضل زي ما هي — قسّم الباقي:"
+              : "قسّم اللي على العميل:"}
+          </p>
+          <InstallmentsEditor
+            rows={rows}
+            onRows={setRows}
+            total={left}
+            currency={currency}
+            today={today}
+            start={start}
+          />
+          <Input
+            aria-label="سبب التعديل"
+            placeholder="سبب التعديل (اختياري)"
+            className="h-9"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+          {err && <p className="text-xs text-warn">{err}</p>}
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              className="h-8"
+              disabled={busy || Boolean(err)}
+              onClick={() => void save()}
+            >
+              احفظ الدفعات
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8"
+              onClick={() => (sched ? setEdit(false) : onOneDate())}
+            >
+              إلغاء
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function CustomerDue({
   id,
@@ -21,7 +177,10 @@ export function CustomerDue({
   canEdit,
   onDone,
   ids,
+  start,
 }: {
+  /** the trip's first day (spreading instalments) */
+  start?: string | undefined;
   /** every service of the booking gets the same date (the booking page) */
   ids?: readonly string[];
   id: string;
@@ -35,15 +194,21 @@ export function CustomerDue({
   const [date, setDate] = useState(due?.date ?? "");
   const [way, setWay] = useState(due?.way ?? "");
   const [busy, setBusy] = useState(false);
-  if (outstanding <= 0 && !due?.date) return null;
+  const [splitting, setSplitting] = useState(false);
+  const qc = useQueryClient();
+  const sched = useQuery(installmentsQuery(id)).data ?? null;
+  if (outstanding <= 0 && !due?.date && !sched) return null;
   const today = todayCairo();
-  const late = Boolean(due?.date && due.date < today && outstanding > 0);
+  const late = sched
+    ? sched.late_count > 0
+    : Boolean(due?.date && due.date < today && outstanding > 0);
   const save = async () => {
     setBusy(true);
     try {
       for (const x of ids?.length ? ids : [id]) await setCustomerDue(x, date || null, way);
       toast.success("اتحفظ ميعاد الدفع");
       setEdit(false);
+      await qc.invalidateQueries({ queryKey: ["hb", "installments"] });
       onDone();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذر الحفظ");
@@ -62,17 +227,61 @@ export function CustomerDue({
         <CalendarClock className={cn("size-4", late ? "text-bad" : "text-primary")} />
         <span className="font-medium">العميل هيدفع</span>
         {outstanding > 0 && <b className="tabular-nums">{formatMoney(outstanding, currency)}</b>}
-        <span>
-          {due?.date ? `يوم ${shortDay(due.date)}` : "— مفيش ميعاد متحدد"}
-          {due?.way ? ` · ${restWayLabel(due.way)}` : ""}
-        </span>
-        {late && <span className="font-semibold text-bad">فات ميعاده</span>}
-        {canEdit && !edit && (
-          <Button size="sm" variant="outline" className="ms-auto h-7" onClick={() => setEdit(true)}>
-            غيّر
-          </Button>
+        {sched ? (
+          <span>
+            على {sched.items.length} دفعات
+            {sched.next ? ` · الجاية ${shortDay(sched.next.date)}` : " · كلها اتدفعت"}
+          </span>
+        ) : (
+          <span>
+            {due?.date ? `يوم ${shortDay(due.date)}` : "— مفيش ميعاد متحدد"}
+            {due?.way ? ` · ${restWayLabel(due.way)}` : ""}
+          </span>
+        )}
+        {late && (
+          <span className="font-semibold text-bad">
+            {sched
+              ? `${sched.late_count === 1 ? "دفعة" : `${sched.late_count} دفعات`} فات ميعادها (${formatMoney(sched.late_amount, sched.currency)})`
+              : "فات ميعاده"}
+          </span>
+        )}
+        {canEdit && !edit && !sched && !splitting && (
+          <div className="ms-auto flex gap-1.5">
+            {outstanding > 0 && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7"
+                onClick={() => setSplitting(true)}
+              >
+                <Split className="size-3.5" /> قسّمها على دفعات
+              </Button>
+            )}
+            <Button size="sm" variant="outline" className="h-7" onClick={() => setEdit(true)}>
+              غيّر
+            </Button>
+          </div>
         )}
       </div>
+      {(sched || splitting) && !edit && (
+        <Schedule
+          key={sched ? sched.items.map((r) => `${r.id}:${r.left}`).join("|") : "new"}
+          id={id}
+          sched={sched}
+          outstanding={outstanding}
+          currency={currency}
+          canEdit={canEdit && (sched?.can_edit ?? true)}
+          start={start}
+          onDone={() => {
+            setSplitting(false);
+            onDone();
+          }}
+          onOneDate={() => {
+            setSplitting(false);
+            setEdit(Boolean(sched));
+          }}
+        />
+      )}
       {edit && (
         <div className="flex flex-wrap items-end gap-2">
           <Input
@@ -98,7 +307,7 @@ export function CustomerDue({
             ))}
           </NativeSelect>
           <Button size="sm" className="h-9" disabled={busy} onClick={() => void save()}>
-            احفظ
+            {sched ? "احفظ دفعة واحدة" : "احفظ"}
           </Button>
           <Button size="sm" variant="ghost" className="h-9" onClick={() => setEdit(false)}>
             إلغاء

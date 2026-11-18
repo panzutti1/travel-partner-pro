@@ -18,11 +18,13 @@ import {
   lineSupplier,
   paySummary,
   restWays,
+  splitEvenly,
   type PayFx,
   type PayState,
   type RestWay,
 } from "./payment";
 import { Label } from "./trip-parts";
+import { InstallmentsEditor, OneOrMany } from "./Installments";
 
 /** Everything the page needs to check and send the payment. */
 export function usePayment(
@@ -209,6 +211,17 @@ export function PaymentSection({
       restWay: w,
       dueDate: (w === "arrival" || w === "hotel") && !pay.dueDate ? start : pay.dueDate,
     });
+  const today = todayIso();
+  // instalments are in one currency (a booking with lines in two currencies keeps one date)
+  const canSplit = !s.other && s.rest > 0;
+  const onSplit = (split: boolean) =>
+    set({
+      split,
+      installments:
+        split && pay.installments.length < 2
+          ? splitEvenly(s.rest, 2, today, start, [], ways[0]?.key ?? "transfer")
+          : pay.installments,
+    });
 
   return (
     <section className="rounded-xl border bg-card shadow-sm" aria-label="الدفع">
@@ -223,19 +236,35 @@ export function PaymentSection({
       <div className="space-y-4 p-4">
         <ModeSwitch now={pay.now} onNow={(now) => set({ now })} />
         {!pay.now ? (
-          <div className="space-y-2 rounded-lg border p-3">
+          <div className="space-y-3 rounded-lg border p-3">
             <p className="flex items-center gap-2 text-sm font-medium">
               <CalendarClock className="size-4 text-primary" />
-              {customerName || "العميل"} هيدفع {money(s.total)} إمتى؟
+              {customerName || "العميل"} هيدفع {money(s.total)} إمتى وإزاي؟
             </p>
-            <DueDate
-              label="تاريخ الدفع"
-              value={pay.dueDate}
-              onChange={(v) => set({ dueDate: v })}
-              start={start}
-            />
+            {canSplit && <OneOrMany split={pay.split} onSplit={onSplit} />}
+            {s.split ? (
+              <InstallmentsEditor
+                rows={pay.installments}
+                onRows={(installments) => set({ installments })}
+                total={s.rest}
+                currency={currency}
+                ways={ways.map((w) => w.key)}
+                today={today}
+                start={start}
+              />
+            ) : (
+              <>
+                <WayPick ways={ways} value={pay.restWay} onPick={pickWay} optional />
+                <DueDate
+                  label="تاريخ الدفع"
+                  value={pay.dueDate}
+                  onChange={(v) => set({ dueDate: v })}
+                  start={start}
+                />
+              </>
+            )}
             <p className="text-xs text-muted-foreground">
-              الحجز هيتبعت للفندق / المورد على طول، والتاريخ ده بيظهر في ملف الحجز والتحصيل.
+              الحجز هيتبعت للفندق / المورد على طول، والمواعيد دي بتظهر في ملف الحجز والتحصيل.
             </p>
           </div>
         ) : (
@@ -265,50 +294,77 @@ export function PaymentSection({
             {s.rest > 0 && (
               <div className="space-y-3 rounded-lg border p-3">
                 <p className="text-sm font-medium">الباقي ({money(s.rest)}) هيتدفع إزاي؟</p>
-                <div
-                  role="radiogroup"
-                  aria-label="الباقي هيتدفع إزاي"
-                  className="grid gap-2 sm:grid-cols-4"
-                >
-                  {ways.map((w) => (
-                    <button
-                      key={w.key}
-                      type="button"
-                      role="radio"
-                      aria-checked={pay.restWay === w.key}
-                      onClick={() => pickWay(w.key)}
-                      className={cn(
-                        "rounded-lg border px-3 py-2 text-start transition-colors",
-                        pay.restWay === w.key
-                          ? "border-primary bg-primary/5 ring-1 ring-primary"
-                          : "hover:bg-muted",
-                      )}
-                    >
-                      <span className="block text-sm font-medium">{w.label}</span>
-                      <span className="block text-[11px] text-muted-foreground">{w.hint}</span>
-                    </button>
-                  ))}
-                </div>
-                {(pay.restWay === "arrival" || pay.restWay === "hotel") && s.later > 0 && (
-                  <p className="text-xs text-muted-foreground">
-                    {pay.restWay === "arrival" ? "عند الوصول" : "في الفندق"}{" "}
-                    <b className="tabular-nums">{money(s.arrival + s.hotel)}</b> — والباقي{" "}
-                    <b className="tabular-nums">{money(s.later)}</b> لينا (الخدمة مش بتسمح بأكتر من
-                    كده).
-                  </p>
+                {canSplit && <OneOrMany split={pay.split} onSplit={onSplit} />}
+                {s.split ? (
+                  <InstallmentsEditor
+                    rows={pay.installments}
+                    onRows={(installments) => set({ installments })}
+                    total={s.rest}
+                    currency={currency}
+                    ways={ways.map((w) => w.key)}
+                    today={today}
+                    start={start}
+                  />
+                ) : (
+                  <>
+                    <WayPick ways={ways} value={pay.restWay} onPick={pickWay} />
+                    {(pay.restWay === "arrival" || pay.restWay === "hotel") && s.later > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        {pay.restWay === "arrival" ? "عند الوصول" : "في الفندق"}{" "}
+                        <b className="tabular-nums">{money(s.arrival + s.hotel)}</b> — والباقي{" "}
+                        <b className="tabular-nums">{money(s.later)}</b> لينا (الخدمة مش بتسمح بأكتر
+                        من كده).
+                      </p>
+                    )}
+                    <DueDate
+                      label="تاريخ دفع الباقي"
+                      value={pay.dueDate}
+                      onChange={(v) => set({ dueDate: v })}
+                      start={start}
+                    />
+                  </>
                 )}
-                <DueDate
-                  label="تاريخ دفع الباقي"
-                  value={pay.dueDate}
-                  onChange={(v) => set({ dueDate: v })}
-                  start={start}
-                />
               </div>
             )}
           </>
         )}
       </div>
     </section>
+  );
+}
+
+/** How the customer pays (later / the rest): transfer, cash, on arrival, at the hotel. */
+function WayPick({
+  ways,
+  value,
+  onPick,
+  optional = false,
+}: {
+  ways: ReturnType<typeof restWays>;
+  value: RestWay;
+  onPick: (w: RestWay) => void;
+  /** nothing now: the way may stay unsaid (tap again to clear) */
+  optional?: boolean;
+}) {
+  return (
+    <div role="radiogroup" aria-label="هيدفع إزاي" className="grid gap-2 sm:grid-cols-4">
+      {ways.map((w) => (
+        <button
+          key={w.key}
+          type="button"
+          role="radio"
+          aria-checked={value === w.key}
+          onClick={() => onPick(optional && value === w.key ? "" : w.key)}
+          className={cn(
+            "rounded-lg border px-3 py-2 text-start transition-colors",
+            value === w.key ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted",
+          )}
+        >
+          <span className="block text-sm font-medium">{w.label}</span>
+          <span className="block text-[11px] text-muted-foreground">{w.hint}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 

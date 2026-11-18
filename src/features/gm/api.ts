@@ -1,6 +1,7 @@
 // «مكتب المدير العام»: one read of everything waiting for the general manager (public.gm_inbox). Each part comes
 // back only for whoever holds the right that decides it; decisions go through the existing RPCs.
 import { queryOptions } from "@tanstack/react-query";
+import type { LateInstallment } from "@/features/hotel-bookings/api";
 import { supabase } from "@/integrations/supabase/client";
 import { dbErrorMessage } from "@/features/master-data/model";
 
@@ -106,6 +107,8 @@ export type GmInbox = {
   budgets?: { year: number; at: string; notes: string }[];
   payroll?: { month: string }[];
   year_close?: { year: number }[];
+  /** customer instalments past their date (a warning — nothing to decide) */
+  late_pay?: LateInstallment[];
 };
 
 export const gmKeys = { inbox: ["gm", "inbox"] as const };
@@ -160,7 +163,7 @@ export function tabCount(d: GmInbox | undefined, tab: DeskTab): number {
   const parts: Record<Exclude<DeskTab, "">, number> = {
     requests: n(d.transfers),
     finance: n(d.checks) + n(d.bills) + n(d.budgets) + n(d.payroll) + n(d.year_close),
-    bookings: n(d.credit),
+    bookings: n(d.credit) + n(d.late_pay),
     hr: n(d.leaves) + n(d.attendance),
   };
   return tab ? parts[tab] : Object.values(parts).reduce((a, b) => a + b, 0);

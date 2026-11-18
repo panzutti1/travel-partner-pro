@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlarmClock,
   ArrowLeftRight,
   BookCheck,
   CalendarClock,
@@ -24,7 +25,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorBox, Loading, PageHeader } from "@/components/app/ui";
 import { money } from "@/lib/format";
-import { dateAr, dateTimeAr } from "@/features/operations/model";
+import { dateAr, dateTimeAr, formatMoney } from "@/features/operations/model";
+import { shortDay } from "@/features/new-booking/facts";
+import { lateDays } from "@/features/hotel-bookings/LateInstallments";
 import { decideRequest, trKeys } from "@/features/transfer-requests/api";
 import { purposeLabel } from "@/features/transfer-requests/model";
 import { decideBillLine, fcKeys } from "@/features/finance-controls/api";
@@ -67,13 +70,14 @@ export function monthName(ym: string): string {
   return m && y ? `${MONTHS_AR[m - 1]} ${y}` : ym;
 }
 
-type SectionKey = "transfers" | "checks" | "bills" | "money" | "credit" | "leaves" | "attendance";
+type SectionKey =
+  "transfers" | "checks" | "bills" | "money" | "credit" | "late_pay" | "leaves" | "attendance";
 
 /** Which sections a department shows, in order (only the ones this user may decide come back from the server). */
 const TAB_SECTIONS: Record<Exclude<DeskTab, "">, SectionKey[]> = {
   requests: ["transfers"],
   finance: ["checks", "bills", "money"],
-  bookings: ["credit"],
+  bookings: ["credit", "late_pay"],
   hr: ["leaves", "attendance"],
 };
 
@@ -260,6 +264,29 @@ function DeskSection({ k, d }: { k: SectionKey; d: GmInbox }) {
         >
           {d.credit?.map((c) => (
             <CreditCard_ key={c.reservation_id} c={c} />
+          ))}
+        </Section>
+      );
+    case "late_pay":
+      return (
+        <Section
+          id={k}
+          icon={AlarmClock}
+          title="دفعات عملاء فات ميعادها"
+          link={{ to: "/collections", label: "تحصيل الحجوزات" }}
+          empty="مفيش دفعات عملاء متأخرة."
+          count={count}
+        >
+          {d.late_pay?.map((r) => (
+            <GoCard
+              key={r.reservation_id}
+              icon={AlarmClock}
+              title={`${r.customer ?? "عميل"} — ${formatMoney(Number(r.late_amount), r.currency)} فات ميعادها`}
+              text={`${r.ref} · ${r.late_count === 1 ? "دفعة" : `${r.late_count} دفعات`} ميعادها ${shortDay(r.first_date)} (${lateDays(Number(r.days))}) · تنبيه بس، الحجز ماشي`}
+              to="/booking-stages"
+              search={{ open: r.reservation_id }}
+              action="افتح الحجز"
+            />
           ))}
         </Section>
       );

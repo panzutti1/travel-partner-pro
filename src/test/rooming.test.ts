@@ -6,6 +6,7 @@ import {
   planImport,
   readKids,
   roomKey,
+  roomingView,
   sheetRooms,
   type ParsedRow,
 } from "@/features/hotel-bookings/rooming";
@@ -189,5 +190,62 @@ describe("rooming list excel", () => {
     wb.addWorksheet("x").getCell("A1").value = "hello";
     const buf = await wb.xlsx.writeBuffer();
     await expect(readRoomingSheet(buf as ArrayBuffer)).rejects.toThrow("اسم المستلم");
+  });
+});
+
+describe("outside hotel rooming (owner 2026-11-18)", () => {
+  const X1 = "3e3b1d54-7ace-8ea1-d9fe-006cdb531327";
+  const ext: DetailRoom = { ...room(X1, "", "دبل", 3), unit_total: 0, external: true };
+  const svc = {
+    kind: "service",
+    ref: "R26-1",
+    reservation_id: "r1",
+    check_in: "2026-11-22",
+    check_out: "2026-11-22",
+    nights: 0,
+    meal_plan: "",
+    hotel: { id: null, name: "فندق X — الغردقة", phone: "", address: "", cover_path: "" },
+    rooms: [],
+    ext_rooms: [ext],
+    service: {
+      kind: "hotel",
+      details: {
+        hotel_name: "فندق X",
+        check_in: "2026-11-22",
+        check_out: "2026-11-25",
+        nights: 3,
+        meal_plan: "AI",
+      },
+    },
+  } as unknown as BookingDetail;
+
+  it("an outside hotel is seen with its room lines, dates and name; a flight has no sheet", () => {
+    const v = roomingView(svc)!;
+    expect(v.rooms).toHaveLength(1);
+    expect([v.check_in, v.check_out, v.nights, v.meal_plan, v.hotel.name]).toEqual([
+      "2026-11-22",
+      "2026-11-25",
+      3,
+      "AI",
+      "فندق X",
+    ]);
+    expect(sheetRooms(v.rooms)[0]!.type).toBe("دبل");
+    expect(
+      roomingView({ ...svc, service: { ...svc.service!, kind: "flight" } } as BookingDetail),
+    ).toBeNull();
+  });
+
+  it("names land on the room lines; extra rooms and children are refused", () => {
+    const ok = planImport([ext], [row(5, { key: roomKey(X1, 0), name: "أحمد", phone: "010" })]);
+    expect(ok.ok).toBe(true);
+    expect(ok.lines[0]).toMatchObject({ room_type_id: X1, names: ["أحمد", "", ""] });
+    const more = planImport([ext], [row(5, { key: roomKey(X1, 3), name: "زيادة" })]);
+    expect(more.ok).toBe(false);
+    expect(more.issues.map((i) => i.message).join()).toContain("عدّل الفندق");
+    const kids = planImport(
+      [ext],
+      [row(5, { key: roomKey(X1, 0), kidsCount: "1", kidsAges: "5" })],
+    );
+    expect(kids.ok).toBe(false);
   });
 });

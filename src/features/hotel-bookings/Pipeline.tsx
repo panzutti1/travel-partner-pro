@@ -76,6 +76,7 @@ import { BookingThread } from "@/features/chat/BookingThread";
 import { PLACES, placeOf } from "@/features/home/model";
 import { bookedDetails } from "./booked";
 import { RoomingListPanel } from "./RoomingList";
+import { roomingView } from "./rooming";
 import { HotelAmendInline } from "@/features/new-booking/HotelAmend";
 import { ChildrenPicker, readyAges, type KidAges } from "./ChildrenPicker";
 import { roomTypesQuery } from "@/features/master-data/api";
@@ -688,11 +689,18 @@ function BookingBody({
   const hotelCard = (
     <div className="space-y-3">
       <HotelAmendInline d={b} />
-      {b.kind === "hotel" && <RoomingListPanel b={b} canImport={editable} onSaved={refresh} />}
+      {roomingView(b) && (
+        <RoomingListPanel b={roomingView(b)!} canImport={editable} onSaved={refresh} />
+      )}
     </div>
   );
   const editor = service ? (
-    <ServiceEditor b={b} editable={editable} onSaved={refresh} />
+    <>
+      {!hotelEdit && b.stage !== "cancelled" && roomingView(b) && (
+        <RoomingListPanel b={roomingView(b)!} canImport={false} onSaved={refresh} />
+      )}
+      <ServiceEditor b={b} editable={editable} onSaved={refresh} />
+    </>
   ) : (
     <RoomsEditor b={b} editable={editable} onSaved={refresh} />
   );

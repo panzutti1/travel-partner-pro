@@ -220,6 +220,8 @@ export type DetailRoom = {
   /** children's ages per room (room 1, room 2…) */
   child_ages?: number[][];
   max_children?: number;
+  /** a room line of an outside hotel (no room type in our catalog; children change from «عدّل الفندق») */
+  external?: boolean;
 };
 export type ChildLine = {
   room_code: string;
@@ -363,6 +365,8 @@ export type BookingDetail = {
   /** when / how the customer pays what is still owed («إنشاء حجز»; changed with setCustomerDue) */
   customer_due?: { date: string | null; way: string } | null;
   rooms: DetailRoom[];
+  /** an outside hotel's room lines with their receivers (rooming sheet), null otherwise */
+  ext_rooms?: DetailRoom[] | null;
   /** priced children of the stay (selling prices) */
   children?: { count: number; sell_total: number; lines: ChildLine[] };
   payments: DetailPayment[];

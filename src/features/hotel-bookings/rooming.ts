@@ -2,7 +2,7 @@
 // the customer fills receiver name / phone / children (count + ages) / notes, and the filled sheet is
 // imported back. Works for any number of rooms; above GROUP_ROOMS it is only shown as a group.
 // This file holds the pure logic (rows, matching, preview); rooming-excel.ts reads/writes the .xlsx.
-import type { DetailRoom, RoomingImportLine } from "./api";
+import type { BookingDetail, DetailRoom, RoomingImportLine } from "./api";
 
 /** More rooms than this is a group: the sheet is suggested and names may come after sending. */
 export const GROUP_ROOMS = 10;
@@ -18,7 +18,35 @@ export function parseKey(key: string): { typeId: string; index: number } | null 
   return m?.[1] && m[2] ? { typeId: m[1].toLowerCase(), index: Number(m[2]) - 1 } : null;
 }
 
-export const typeLabel = (r: { name: string; code: string }) => `${r.name} (${r.code})`;
+export const typeLabel = (r: { name: string; code: string }) =>
+  r.code && r.code !== r.name ? `${r.name} (${r.code})` : r.name;
+
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+/**
+ * The booking as the rooming sheet sees it: a contracted hotel as it is; an outside hotel (owner 2026-11-18)
+ * with its room lines as rooms and its own dates / meal / hotel name. Null when there are no rooms to name.
+ */
+export function roomingView(b: BookingDetail): BookingDetail | null {
+  if (b.kind === "hotel") return b;
+  const rooms = b.ext_rooms;
+  if (b.service?.kind !== "hotel" || !rooms?.length) return null;
+  const d = (b.service.details ?? {}) as Record<string, unknown>;
+  const ci = str(d["check_in"]) || b.check_in;
+  const co = str(d["check_out"]) || b.check_out;
+  const nights =
+    Number(d["nights"]) || Math.max(0, Math.round((Date.parse(co) - Date.parse(ci)) / 86400000));
+  return {
+    ...b,
+    rooms,
+    is_group: isGroup(rooms),
+    check_in: ci,
+    check_out: co,
+    nights,
+    meal_plan: str(d["meal_plan"]) || b.meal_plan,
+    hotel: { ...b.hotel, name: str(d["hotel_name"]) || b.hotel.name },
+  };
+}
 
 const pad = (a: readonly string[] | undefined, n: number) =>
   Array.from({ length: n }, (_, i) => (a?.[i] ?? "").trim());
@@ -284,6 +312,20 @@ export function planImport(rooms: readonly DetailRoom[], rows: readonly ParsedRo
       });
     });
     if (t.extra.some((x) => x.kids.length)) typeKids = true;
+    if (r.external) {
+      if (typeKids)
+        issues.push({
+          row: null,
+          level: "error",
+          message: `${typeLabel(r)}: أطفال الفندق الخارجي بيتغيروا من «عدّل الفندق» (عشان السعر) — سيب خانات الأطفال زي ما هي`,
+        });
+      if (t.extra.length)
+        issues.push({
+          row: null,
+          level: "error",
+          message: `${typeLabel(r)}: في الشيت ${t.extra.length} غرفة زيادة — زوّد الغرف من «عدّل الفندق» الأول`,
+        });
+    }
     t.extra.forEach((x, j) =>
       planned.push({
         typeId: r.room_type_id,

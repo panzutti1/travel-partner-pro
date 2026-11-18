@@ -116,13 +116,20 @@ export const canNoShow = (r: ManifestRow, today: string) =>
 // ------------------------------------------------------------------ guests and details
 export type GuestLine = { room: string; names: string; phone: string; kids: string; note: string };
 
+/** The rooms of a hotel line — contracted, or an outside hotel with room lines (owner 2026-11-18). */
+export const roomList = (
+  r: Pick<ManifestRow, "kind" | "external" | "rooms">,
+): ManifestRoom[] | null =>
+  Array.isArray(r.rooms) && (r.kind === "hotel" || r.external) ? r.rooms : null;
+
 const clean = (xs: readonly (string | null | undefined)[] | null | undefined) =>
   (xs ?? []).map((x) => (x ?? "").trim());
 
 /** One line per room (hotel) or one line with every traveller (service). */
 export function guestLines(r: ManifestRow): GuestLine[] {
-  if (r.kind === "hotel" && Array.isArray(r.rooms)) {
-    return r.rooms.flatMap((rm) => {
+  const list = roomList(r);
+  if (list) {
+    return list.flatMap((rm) => {
       const names = clean(rm.guest_names);
       const phones = clean(rm.guest_phones);
       const notes = clean(rm.guest_notes);
@@ -152,8 +159,8 @@ export function guestLines(r: ManifestRow): GuestLine[] {
 }
 
 export const guestCount = (r: ManifestRow) =>
-  r.kind === "hotel" && Array.isArray(r.rooms)
-    ? r.rooms.reduce((a, x) => a + x.qty, 0)
+  roomList(r)
+    ? roomList(r)!.reduce((a, x) => a + x.qty, 0)
     : (r.persons ?? clean(r.names).filter(Boolean).length);
 
 const s = (v: unknown) =>
@@ -340,24 +347,21 @@ const money = (n: number, cur: string) =>
 /** Who checks in: the name the rooms are under — one name when every room carries it, else every name;
  *  nobody named yet → the customer. */
 export function guestName(r: ManifestRow): string {
-  const names =
-    r.kind === "hotel" && Array.isArray(r.rooms)
-      ? r.rooms.flatMap((rm) => clean(rm.guest_names))
-      : clean(r.names);
+  const names = roomList(r) ? roomList(r)!.flatMap((rm) => clean(rm.guest_names)) : clean(r.names);
   const all = uniq(names);
   return all.length ? all.join("، ") : r.customer;
 }
 
 /** How many rooms (hotel) or people / seats (service). */
 export const roomsCount = (r: ManifestRow) =>
-  r.kind === "hotel" && Array.isArray(r.rooms)
-    ? r.rooms.reduce((a, rm) => a + Math.max(0, rm.qty), 0)
-    : guestCount(r) || 1;
+  roomList(r) ? roomList(r)!.reduce((a, rm) => a + Math.max(0, rm.qty), 0) : guestCount(r) || 1;
 
 /** «2 دبل + 1 تربل», an outside hotel's typed rooms, or the service. */
 export function roomTypes(r: ManifestRow): string {
-  if (r.kind === "hotel" && Array.isArray(r.rooms) && r.rooms.length)
-    return r.rooms.map((rm) => `${rm.qty} ${rm.name}`).join(" + ");
+  if (roomList(r)?.length)
+    return roomList(r)!
+      .map((rm) => `${rm.qty} ${rm.name}`)
+      .join(" + ");
   if (typeof r.rooms === "string" && r.rooms.trim()) return r.rooms.trim();
   return typeLabel(r.service_kind, r.external);
 }
@@ -402,8 +406,8 @@ export function restWayText(r: ManifestRow): string {
 /** How many children the booking has: the server's count, else the ages in the rooms. */
 export function kidsCount(r: ManifestRow): number {
   if (r.kids) return Math.max(r.kids.count, r.kids.ages.length);
-  if (r.kind === "hotel" && Array.isArray(r.rooms))
-    return r.rooms.reduce(
+  if (roomList(r))
+    return roomList(r)!.reduce(
       (n, rm) => n + (rm.child_ages ?? []).reduce((m, a) => m + a.length, 0),
       0,
     );
@@ -416,8 +420,10 @@ const ageWord = (a: number) => (a < 2 ? "رضيع" : String(Math.round(a * 10) /
 export function kidsAges(r: ManifestRow): string {
   const ages =
     r.kids?.ages ??
-    (r.kind === "hotel" && Array.isArray(r.rooms)
-      ? r.rooms.flatMap((rm) => (rm.child_ages ?? []).flat().filter((a): a is number => a !== null))
+    (roomList(r)
+      ? roomList(r)!.flatMap((rm) =>
+          (rm.child_ages ?? []).flat().filter((a): a is number => a !== null),
+        )
       : []);
   const n = kidsCount(r);
   const known = ages.map(ageWord).join("، ");

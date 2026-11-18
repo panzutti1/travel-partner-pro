@@ -135,24 +135,24 @@ describe("menu: departments on a rail, their pages beside it", () => {
     expect((await open("الحسابات والمالية")).getByText("تسعير البيع")).toBeTruthy();
   });
 
-  it("«موردين وعملاء»: suppliers, services and customers in one department", async () => {
+  it("«موردين وعملاء»: suppliers and customers; services stay in contracting", async () => {
     await renderShell("/suppliers", [
       "workspace.view",
       "suppliers.view",
+      "suppliers.create",
       "customers.view",
       "hotel_bookings.manage",
       "rates.manage",
     ]);
     const p = panel("موردين وعملاء");
     expect(current(p.getByText("كل الموردين"))).toBe("page");
-    for (const x of [
-      "خدمات الموردين",
-      "العروض والباقات",
-      "كل العملاء والجهات",
-      "أرصدة العملاء والائتمان",
-    ])
+    for (const x of ["إضافة مورد", "كل العملاء والجهات", "أرصدة العملاء والائتمان"])
       expect(p.getByText(x)).toBeTruthy();
-    expect((await open("التعاقدات")).queryByText("كل الموردين")).toBeNull();
+    expect(p.queryByText("العروض والباقات")).toBeNull();
+    const c = await open("التعاقدات");
+    for (const x of ["إضافة مورد", "خدمات الموردين", "العروض والباقات", "إضافة خدمة", "الفنادق"])
+      expect(c.getByText(x)).toBeTruthy();
+    expect(c.queryByText("كل الموردين")).toBeNull();
   });
 
   it("company settings: admin and the general manager, not sales", async () => {

@@ -332,12 +332,46 @@ const groups: readonly NavGroup[] = [
     tone: ["bg-indigo-500/12 text-indigo-700 dark:text-indigo-300", "bg-indigo-600 text-white"],
     items: [
       {
-        section: "الموردين والخدمات",
+        section: "الموردين",
         to: "/suppliers",
         label: "كل الموردين",
         icon: Contact,
         permissions: ["suppliers.view", "hotel_bookings.manage", "finance.view", "hotels.manage"],
       },
+      {
+        to: "/add-supplier",
+        label: "إضافة مورد",
+        icon: UserPlus,
+        permissions: ["hotels.manage", "suppliers.create"],
+      },
+      {
+        section: "العملاء",
+        to: "/parties",
+        label: "كل العملاء والجهات",
+        icon: Building2,
+        permissions: ["customers.view", "suppliers.view"],
+      },
+      {
+        to: "/customer-accounts",
+        label: "أرصدة العملاء والائتمان",
+        icon: WalletCards,
+        permissions: ["hotel_bookings.manage", "receipts.create", "finance.view"],
+      },
+      {
+        to: "/balances",
+        label: "كشوف الحساب",
+        icon: Scale,
+        permissions: ["statements.view", "finance.view"],
+      },
+    ],
+  },
+  {
+    key: "contracting",
+    label: "التعاقدات",
+    short: "التعاقدات",
+    icon: Hotel,
+    tone: ["bg-sky-500/12 text-sky-700 dark:text-sky-300", "bg-sky-600 text-white"],
+    items: [
       {
         to: "/add-supplier",
         label: "إضافة مورد",
@@ -368,34 +402,6 @@ const groups: readonly NavGroup[] = [
           "hotels.manage",
         ],
       },
-      {
-        section: "العملاء",
-        to: "/parties",
-        label: "كل العملاء والجهات",
-        icon: Building2,
-        permissions: ["customers.view", "suppliers.view"],
-      },
-      {
-        to: "/customer-accounts",
-        label: "أرصدة العملاء والائتمان",
-        icon: WalletCards,
-        permissions: ["hotel_bookings.manage", "receipts.create", "finance.view"],
-      },
-      {
-        to: "/balances",
-        label: "كشوف الحساب",
-        icon: Scale,
-        permissions: ["statements.view", "finance.view"],
-      },
-    ],
-  },
-  {
-    key: "contracting",
-    label: "التعاقدات",
-    short: "التعاقدات",
-    icon: Hotel,
-    tone: ["bg-sky-500/12 text-sky-700 dark:text-sky-300", "bg-sky-600 text-white"],
-    items: [
       {
         to: "/accommodations",
         label: "الفنادق",

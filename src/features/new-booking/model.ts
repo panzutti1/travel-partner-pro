@@ -937,6 +937,18 @@ export function linePriceIssues(l: Line, pax: readonly Pax[]): string[] {
     const sold = num(l.sold);
     if (sold !== null && l.quoted.min !== null && sold < l.quoted.min)
       out.push("سعر الفندق أقل من الحد الأدنى للبيع");
+    else {
+      // a customer discount under the minimum needs the GM too (owner 2026-11-18); extras count at their price
+      const at = addonsTotals(l.addons);
+      const base = sold ?? l.quoted.total;
+      if (
+        at.customerDiscount > 0 &&
+        base !== null &&
+        l.quoted.min !== null &&
+        base + at.sellDelta < l.quoted.min + at.extrasSell - 0.001
+      )
+        out.push("بعد خصم العميل سعر الفندق أقل من الحد الأدنى للبيع");
+    }
   } else if (l.type === "external_hotel") {
     for (const r of l.rooms) {
       const w = r.room.trim() || "الغرفة";

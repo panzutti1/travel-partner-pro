@@ -19,6 +19,7 @@ import {
   routeStops,
   syncExternal,
   type ExternalHotelLine,
+  type HotelExtra,
   type HotelLine,
   type Pax,
   type RoomPick,
@@ -126,6 +127,22 @@ describe("new booking: checks and payload", () => {
     ]);
     expect(belowIssues([flight()], p3)).toEqual([]);
     expect(firstProblem(customer, p3, [hotel(p3, [dbl(2)]), flight()])).toBeNull();
+  });
+
+  it("a customer discount under the hotel's minimum needs the GM (owner 2026-11-18)", () => {
+    const p = family();
+    const h = (customerDiscount: string, extras: HotelExtra[] = []): HotelLine => ({
+      ...hotel(p, [dbl(2)]),
+      addons: { extras, customerDiscount, supplierDiscount: "" },
+    });
+    // list 4700, minimum 4200
+    expect(belowIssues([h("500")], p)).toEqual([]);
+    expect(belowIssues([h("600")], p)).toEqual([expect.stringMatching(/بعد خصم العميل/)]);
+    // an extra counts at its price: 4700 + 300 − 600 = 4400 < 4200 + 300
+    expect(
+      belowIssues([h("600", [{ key: 1, name: "عشاء", cost: "100", sell: "300" }])], p),
+    ).toHaveLength(1);
+    expect(firstProblem(customer, p, [h("600")], { allowBelow: true })).toBeNull();
   });
 
   it("service receiver: names optional, everybody counted, children need an age", () => {

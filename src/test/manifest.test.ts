@@ -19,6 +19,7 @@ import {
   type ManifestRow,
   type ManifestRoom,
 } from "@/features/manifest/model";
+import { manifestPages } from "@/features/manifest/ManifestSheet";
 
 const base: ManifestRow = {
   reservation_id: "r1",
@@ -221,5 +222,23 @@ describe("manifest", () => {
     expect(kidsAges(trip)).toBe("7 (+2 من غير سن)");
     expect(hotelLines(trip)[0]!.slice(6, 8)).toEqual(["3", "7 (+2 من غير سن)"]);
     expect(kidsText({ ...base, kids: { count: 0, ages: [] } })).toBe("");
+  });
+});
+
+describe("manifest PDF pages (owner 2026-11-18)", () => {
+  it("a 46-room rooming list goes on several pages, each run under its group head", () => {
+    const names = Array.from({ length: 46 }, (_, i) => `ضيف ${i + 1}`);
+    const big = {
+      ...base,
+      rooms: [
+        { ...(base.rooms as ManifestRoom[])[0]!, qty: 46, guest_names: names, child_ages: [] },
+      ],
+    };
+    const pages = manifestPages(byProvider([big]));
+    expect(pages.length).toBe(2);
+    const rows = pages.flat().filter((p) => p.kind === "row");
+    expect(rows).toHaveLength(46);
+    expect(pages[1]![0]).toMatchObject({ kind: "head", more: true });
+    expect(pages.every((pg) => pg[0]!.kind === "head")).toBe(true);
   });
 });

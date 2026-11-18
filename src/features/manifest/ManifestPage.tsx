@@ -33,7 +33,7 @@ import { dateAr, formatMoney } from "@/features/operations/model";
 import { todayCairo } from "@/features/finance/model";
 import { useCompany } from "@/features/company/api";
 import { checkIn, hbKeys } from "@/features/hotel-bookings/api";
-import { downloadBlob, nodeToPdf, shareOnWhatsApp } from "@/features/documents/pdf";
+import { downloadBlob, shareOnWhatsApp } from "@/features/documents/pdf";
 import { manifestKeys, manifestQuery, setNoShow } from "./api";
 import { internalXlsx, manifestXlsx } from "./excel";
 import { ManifestSheet } from "./ManifestSheet";
@@ -137,7 +137,10 @@ export function ManifestPage() {
         );
       } else {
         if (!sheet) throw new Error("الكشف لسه بيتجهز");
-        const blob = await nodeToPdf(sheet);
+        // one A4 image per laid-out page, so no row is cut between two pages
+        const pages = Array.from(sheet.querySelectorAll<HTMLElement>("[data-pdf-page]"));
+        const { pagesToPdf } = await import("@/features/vouchers/pdf");
+        const blob = await pagesToPdf(pages);
         if (kind === "pdf") downloadBlob(blob, `${fileBase}.pdf`);
         else {
           const msg = `أهلاً ${one?.provider ?? ""}، ده كشف الوصول ${from === to ? `يوم ${from}` : `من ${from} إلى ${to}`} (${rows.length} حجز). برجاء التأكيد.\n— ${company.name}`;
@@ -332,7 +335,7 @@ export function ManifestPage() {
               ) : (
                 <FileText className="size-4" />
               )}
-              PDF
+              PDF للفندق
             </Button>
             <Button
               type="button"

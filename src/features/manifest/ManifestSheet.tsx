@@ -1,30 +1,42 @@
-// The manifest sent to a hotel / company as PDF: A4 pages (794×1123), right-to-left, company letterhead, one
-// section per hotel or company, one row per booking or per room (rooming lists). Rows are laid out page by page
-// (owner 2026-11-18): no row is cut between two pages, every page repeats the table head and carries «صفحة x من
-// y»; the PDF is one image per page (`[data-pdf-page]` → `pagesToPdf`). No selling prices — only what the
-// guest pays at the hotel.
+// The manifest sent to a hotel / company as PDF (owner's design 2026-11-18, «Hotel operations document»):
+// A4 pages (794×1123), right-to-left; page 1 = letterhead (eyebrow, big «كشف وصول», period, company block with
+// logo / initial), later pages = a slim running head; one section per hotel or company with the rooms count
+// chip, a dark table head and zebra rows, the amount to collect at the hotel in amber; a framed total per hotel
+// and the closing note on the last page; «صفحة x من y» on every page. Rows are laid out page by page
+// (`manifestPages`): no row is cut, a continued section repeats its head («تابع»). The PDF is one image per page
+// (`[data-pdf-page]` → `pagesToPdf`). Inline styles only, so the picture never depends on the app's CSS.
+// No selling prices — only what the guest pays at the hotel.
+import type { CSSProperties, ReactNode } from "react";
 import { logoUrl, type Company } from "@/features/company/api";
 import { dateAr } from "@/features/operations/model";
 import { HOTEL_HEAD, atHotelLeft, hotelLines, typeLabel, type ProviderGroup } from "./model";
 
-const INK = "#18231F";
-const MUTED = "#5E6B65";
-const GOLD = "#A8661B";
+const INK = "#0F172A";
+const MUTED = "#64748B";
+const SOFT = "#94A3B8";
+const LINE = "#E2E8F0";
+const ZEBRA = "#F3F5F7";
+const GOLD = "#B07A2A";
+const MONEY = "#8A4B12";
+const MONEY_BG = "#FBF2E7";
+const FONT = "'Readex Pro', 'Readex Pro Variable', sans-serif";
 
-/** How much of a page each piece takes, in table rows. */
-const FIRST_PAGE = 34;
+/** How much of a page each piece takes, in table rows (a row is 24px). */
+const FIRST_PAGE = 36;
 const NEXT_PAGE = 40;
-const GROUP_HEAD = 3;
-const TOTAL_LINE = 1.5;
+const GROUP_HEAD = 4;
+const TOTAL_BOX = 3;
+const CLOSING = 3;
 
 /** A row whose name, rooms or notes wrap takes two lines (the cells stop at two lines). */
 const rowSize = (x: readonly string[]) =>
-  (x[0] ?? "").length > 24 || (x[5] ?? "").length > 14 || (x[9] ?? "").length > 22 ? 2 : 1;
+  (x[0] ?? "").length > 26 || (x[5] ?? "").length > 16 || (x[9] ?? "").length > 24 ? 2 : 1;
 
 type Piece =
   | { kind: "head"; g: ProviderGroup; more: boolean }
-  | { kind: "row"; g: ProviderGroup; x: string[]; zebra: boolean }
-  | { kind: "total"; g: ProviderGroup; text: string };
+  | { kind: "row"; g: ProviderGroup; x: string[] }
+  | { kind: "total"; g: ProviderGroup; text: string }
+  | { kind: "closing" };
 
 function groupTotal(g: ProviderGroup): string {
   const left: Record<string, number> = {};
@@ -33,7 +45,7 @@ function groupTotal(g: ProviderGroup): string {
     if (v > 0) left[r.currency] = (left[r.currency] ?? 0) + v;
   }
   return Object.entries(left)
-    .map(([c, v]) => `${v.toLocaleString("en-US")} ${c}`)
+    .map(([c, v]) => `${c} ${v.toLocaleString("en-US")}`)
     .join(" + ");
 }
 
@@ -41,34 +53,42 @@ function groupTotal(g: ProviderGroup): string {
 export function manifestPages(groups: readonly ProviderGroup[]): Piece[][] {
   const pages: Piece[][] = [[]];
   let room = FIRST_PAGE;
+  const newPage = () => {
+    pages.push([]);
+    room = NEXT_PAGE;
+  };
   const put = (p: Piece, size: number) => {
-    if (size > room && pages[pages.length - 1]!.length > 0) {
-      pages.push([]);
-      room = NEXT_PAGE;
-    }
+    if (size > room && pages[pages.length - 1]!.length > 0) newPage();
     pages[pages.length - 1]!.push(p);
     room -= size;
   };
   for (const g of groups) {
     const rows = g.rows.flatMap((r) => hotelLines(r));
     // keep the head with at least one row
-    if (room < GROUP_HEAD + 1 && pages[pages.length - 1]!.length > 0) {
-      pages.push([]);
-      room = NEXT_PAGE;
-    }
+    if (room < GROUP_HEAD + 1 && pages[pages.length - 1]!.length > 0) newPage();
     put({ kind: "head", g, more: false }, GROUP_HEAD);
-    rows.forEach((x, i) => {
+    for (const x of rows) {
       if (room < rowSize(x)) {
-        pages.push([{ kind: "head", g, more: true }]);
-        room = NEXT_PAGE - GROUP_HEAD;
+        newPage();
+        put({ kind: "head", g, more: true }, GROUP_HEAD);
       }
-      put({ kind: "row", g, x, zebra: i % 2 === 1 }, rowSize(x));
-    });
+      put({ kind: "row", g, x }, rowSize(x));
+    }
     const total = groupTotal(g);
-    if (total) put({ kind: "total", g, text: total }, TOTAL_LINE);
+    if (total) put({ kind: "total", g, text: total }, TOTAL_BOX);
   }
+  put({ kind: "closing" }, CLOSING);
   return pages;
 }
+
+const eyebrow: CSSProperties = {
+  fontSize: 8.5,
+  letterSpacing: "0.22em",
+  color: SOFT,
+  fontWeight: 500,
+  direction: "ltr",
+  textTransform: "uppercase",
+};
 
 export function ManifestSheet({
   groups,
@@ -81,85 +101,156 @@ export function ManifestSheet({
   from: string;
   to: string;
 }) {
-  const brand = company.brand_color || "#1F4A33";
+  const brand = company.brand_color || INK;
   const logo = logoUrl(company.logo_path);
   const contact = company.whatsapp || company.phone;
   const pages = manifestPages(groups);
   const period = from === to ? dateAr(from) : `من ${dateAr(from)} إلى ${dateAr(to)}`;
+  const latin = (company.name_en || "").trim();
+  const sub = [latin, (company.tagline || "").trim()].filter(Boolean).join(" · ");
+  const initial = (latin || company.name || "L").trim().charAt(0).toUpperCase();
 
   return (
-    <div className="space-y-4">
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       {pages.map((pieces, p) => (
         <div
           key={p}
           data-pdf-page
           dir="rtl"
-          className="vx-paper relative flex flex-col overflow-hidden bg-white px-10 py-9"
-          style={{ width: 794, height: 1123, color: INK }}
+          className="vx-paper"
+          style={{
+            width: 794,
+            height: 1123,
+            background: "#FFFFFF",
+            position: "relative",
+            padding: "38px 40px 64px",
+            overflow: "hidden",
+            boxSizing: "border-box",
+            fontFamily: FONT,
+            color: INK,
+          }}
         >
           {p === 0 ? (
-            <div
-              className="flex items-center justify-between border-b-[3px] pb-4"
-              style={{ borderColor: brand }}
-            >
-              <div className="flex items-center gap-3">
-                {logo && (
-                  <img
-                    src={logo}
-                    alt=""
-                    className="size-11 rounded-lg object-contain"
-                    crossOrigin="anonymous"
-                  />
-                )}
+            <header>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "flex-start",
+                }}
+              >
                 <div>
-                  <div className="text-[17px] font-bold">{company.name}</div>
-                  {contact && (
-                    <div className="text-[11px]" style={{ color: MUTED }} dir="ltr">
-                      {contact}
-                    </div>
-                  )}
+                  <div style={eyebrow}>Hotel operations document</div>
+                  <div
+                    style={{
+                      fontSize: 34,
+                      fontWeight: 800,
+                      lineHeight: 1.15,
+                      marginTop: 6,
+                      color: brand,
+                    }}
+                  >
+                    كشف وصول
+                  </div>
+                  <div style={{ fontSize: 12.5, color: MUTED, marginTop: 6 }}>{period}</div>
+                </div>
+                <div style={{ display: "flex", alignItems: "flex-start", gap: 14 }}>
+                  <div style={{ textAlign: "start" }}>
+                    <div style={{ fontSize: 19, fontWeight: 700 }}>{company.name}</div>
+                    {sub && (
+                      <div style={{ ...eyebrow, fontSize: 7.5, marginTop: 6, maxWidth: 170 }}>
+                        {sub}
+                      </div>
+                    )}
+                    {contact && (
+                      <div style={{ fontSize: 10.5, color: MUTED, marginTop: 8, direction: "ltr" }}>
+                        {contact}
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+                    {logo ? (
+                      <img
+                        src={logo}
+                        alt=""
+                        crossOrigin="anonymous"
+                        style={{
+                          width: 46,
+                          height: 46,
+                          borderRadius: 12,
+                          objectFit: "contain",
+                          background: "#fff",
+                        }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          width: 46,
+                          height: 46,
+                          borderRadius: 12,
+                          background: brand,
+                          color: "#fff",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontSize: 22,
+                          fontWeight: 800,
+                        }}
+                      >
+                        {initial}
+                      </div>
+                    )}
+                    <div style={{ color: GOLD, fontSize: 10, marginTop: 4 }}>✦</div>
+                  </div>
                 </div>
               </div>
-              <div className="text-end">
-                <div className="text-[22px] font-extrabold" style={{ color: brand }}>
-                  كشف وصول
-                </div>
-                <div className="text-[12px]" style={{ color: MUTED }}>
-                  {period}
-                </div>
+              <div style={{ display: "flex", marginTop: 18, height: 3 }}>
+                <div style={{ flex: 1, background: brand }} />
+                <div style={{ width: 64, background: GOLD }} />
               </div>
-            </div>
+            </header>
           ) : (
-            <div
-              className="flex items-baseline justify-between border-b pb-2 text-[12px]"
-              style={{ borderColor: brand, color: MUTED }}
+            <header
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "baseline",
+                paddingBottom: 12,
+                borderBottom: `1px solid ${LINE}`,
+              }}
             >
-              <span className="font-bold" style={{ color: INK }}>
-                {company.name} — كشف وصول
-              </span>
-              <span>{period}</span>
-            </div>
+              <div style={{ fontSize: 13 }}>
+                <b style={{ fontWeight: 700 }}>{company.name}</b>
+                <span style={{ color: MUTED }}> · كشف وصول</span>
+              </div>
+              <div style={{ fontSize: 10.5, color: MUTED }}>{period}</div>
+            </header>
           )}
 
-          <div className="flex-1">
-            <Pieces pieces={pieces} brand={brand} />
-          </div>
+          <Pieces pieces={pieces} brand={brand} />
 
-          <div
-            className="mt-3 flex items-baseline justify-between border-t pt-2 text-[10.5px]"
-            style={{ color: MUTED }}
+          <footer
+            style={{
+              position: "absolute",
+              left: 40,
+              right: 40,
+              bottom: 24,
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "baseline",
+              borderTop: `1px solid ${LINE}`,
+              paddingTop: 10,
+              fontSize: 9.5,
+              color: MUTED,
+            }}
           >
-            <span>
-              {p === pages.length - 1
-                ? "برجاء مراجعة الكشف وإبلاغنا بأي ملاحظة، وإبلاغنا فورًا لو حد من الضيوف ما وصلش."
-                : contact
-                  ? `للتواصل ${contact}`
-                  : ""}
+            <span style={{ direction: "ltr", letterSpacing: "0.04em" }}>
+              {[latin.toUpperCase(), contact].filter(Boolean).join(" · ")}
             </span>
-            <span className="tabular-nums">
+            <span style={{ fontWeight: 700, color: INK }}>
               صفحة {p + 1} من {pages.length}
             </span>
-          </div>
+          </footer>
         </div>
       ))}
     </div>
@@ -168,35 +259,63 @@ export function ManifestSheet({
 
 /** One page's pieces: every run of rows of a group becomes a table under its head. */
 function Pieces({ pieces, brand }: { pieces: Piece[]; brand: string }) {
-  const out: React.ReactNode[] = [];
+  const out: ReactNode[] = [];
   let i = 0;
   while (i < pieces.length) {
     const p = pieces[i]!;
     if (p.kind === "head") {
-      const rows: Extract<Piece, { kind: "row" }>[] = [];
+      const rows: string[][] = [];
       let j = i + 1;
-      while (j < pieces.length && pieces[j]!.kind === "row" && pieces[j]!.g === p.g) {
-        rows.push(pieces[j] as Extract<Piece, { kind: "row" }>);
-        j++;
-      }
+      for (let q = pieces[j]; q && q.kind === "row" && q.g === p.g; q = pieces[++j]) rows.push(q.x);
       out.push(<Group key={`h${i}`} g={p.g} more={p.more} rows={rows} brand={brand} />);
       i = j;
-    } else if (p.kind === "total") {
+      continue;
+    }
+    if (p.kind === "total") {
       out.push(
-        <div key={`t${i}`} className="mt-1.5 text-end text-[12px] font-bold">
-          إجمالي التحصيل عند الوصول:{" "}
-          <span className="tabular-nums" style={{ color: GOLD }}>
+        <div
+          key={`t${i}`}
+          style={{
+            marginTop: 16,
+            padding: "14px 18px",
+            borderRadius: 10,
+            border: "1px solid #EBD9BE",
+            borderInlineStart: `4px solid ${GOLD}`,
+            background: "#FBF7F0",
+            display: "flex",
+            alignItems: "baseline",
+            gap: 18,
+          }}
+        >
+          <span style={{ fontSize: 13, fontWeight: 700 }}>إجمالي التحصيل عند الوصول</span>
+          <span style={{ fontSize: 16, fontWeight: 800, color: MONEY, direction: "ltr" }}>
             {p.text}
           </span>
         </div>,
       );
-      i++;
-    } else {
-      i++;
+    } else if (p.kind === "closing") {
+      out.push(
+        <div
+          key={`c${i}`}
+          style={{
+            marginTop: 16,
+            padding: "14px 18px",
+            borderRadius: 10,
+            background: ZEBRA,
+            fontSize: 10.5,
+            color: "#475569",
+          }}
+        >
+          برجاء مراجعة الكشف وإبلاغنا بأي ملاحظة، وإبلاغنا فورًا لو حد من الضيوف ما وصلش.
+        </div>,
+      );
     }
+    i++;
   }
   return <>{out}</>;
 }
+
+const COLS = [17, 11.5, 11.5, 6, 6, 10.5, 7, 7.5, 11, 12];
 
 function Group({
   g,
@@ -206,61 +325,123 @@ function Group({
 }: {
   g: ProviderGroup;
   more: boolean;
-  rows: Extract<Piece, { kind: "row" }>[];
+  rows: string[][];
   brand: string;
 }) {
+  const hotel = g.type.startsWith("hotel");
+  const cell: CSSProperties = {
+    padding: "0 6px",
+    height: 24,
+    fontSize: 10.5,
+    textAlign: "center",
+    verticalAlign: "middle",
+    borderBottom: `1px solid ${LINE}`,
+  };
+  const dash = <span style={{ color: SOFT }}>—</span>;
+  const clamp: CSSProperties = {
+    display: "-webkit-box",
+    WebkitLineClamp: 2,
+    WebkitBoxOrient: "vertical",
+    overflow: "hidden",
+    lineHeight: 1.3,
+  };
   return (
-    <section className="mt-5">
-      <div className="mb-2 flex items-baseline justify-between">
-        <div className="text-[16px] font-bold">
-          {g.provider}{" "}
-          <span className="text-[12px] font-normal" style={{ color: MUTED }}>
-            (
-            {typeLabel(g.type === "hotel_external" ? "hotel" : g.type, g.type === "hotel_external")}
-            ){more ? " — تابع" : ""}
-          </span>
-        </div>
-        {!more && (
-          <div className="text-[12px]" style={{ color: MUTED }}>
-            {g.rows.length} حجز · {g.rooms} {g.type.startsWith("hotel") ? "غرفة" : "فرد"}
+    <section style={{ marginTop: more ? 20 : 24 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
+        <div>
+          <div style={eyebrow}>{more ? "Hotel / continued" : "Hotel / arrival list"}</div>
+          <div style={{ fontSize: 17, fontWeight: 700, marginTop: 6 }}>
+            {g.provider}{" "}
+            <span style={{ fontSize: 11.5, fontWeight: 400, color: MUTED }}>
+              (
+              {typeLabel(
+                g.type === "hotel_external" ? "hotel" : g.type,
+                g.type === "hotel_external",
+              )}
+              ){more ? " — تابع" : ""}
+            </span>
           </div>
-        )}
+        </div>
+        <div
+          style={{
+            background: ZEBRA,
+            borderRadius: 10,
+            padding: "8px 16px",
+            fontSize: 11,
+            color: MUTED,
+          }}
+        >
+          <b style={{ fontSize: 15, fontWeight: 800, color: INK }}>{g.rooms}</b>{" "}
+          {hotel ? "غرفة" : "فرد"}
+        </div>
       </div>
-      <table className="w-full border-collapse text-[12px] leading-snug">
+      <table
+        style={{
+          width: "100%",
+          borderCollapse: "collapse",
+          tableLayout: "fixed",
+          marginTop: 12,
+          direction: "rtl",
+        }}
+      >
+        <colgroup>
+          {COLS.map((w, k) => (
+            <col key={k} style={{ width: `${w}%` }} />
+          ))}
+        </colgroup>
         <thead>
           <tr style={{ background: brand, color: "#fff" }}>
-            {HOTEL_HEAD.map((h) => (
-              <th key={h} className="px-1.5 py-1.5 text-start text-[11px] font-semibold">
+            {HOTEL_HEAD.map((h, k) => (
+              <th
+                key={h}
+                style={{
+                  padding: "8px 6px",
+                  fontSize: 9.5,
+                  fontWeight: 600,
+                  lineHeight: 1.25,
+                  textAlign: k === 0 ? "start" : "center",
+                }}
+              >
                 {h}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ x, zebra }, k) => (
-            <tr key={k} style={zebra ? { background: "#F4F6F5" } : undefined}>
-              <td className="min-w-[130px] max-w-[180px] px-1.5 py-1 font-semibold">
-                <div className="line-clamp-2">
+          {rows.map((x, k) => (
+            <tr key={k} style={k % 2 ? { background: ZEBRA } : undefined}>
+              <td style={{ ...cell, textAlign: "start", fontWeight: 600, fontSize: 11 }}>
+                <div style={clamp}>
                   <bdi>{x[0] || "—"}</bdi>
                 </div>
               </td>
-              <td className="whitespace-nowrap px-1.5 py-1 tabular-nums">{dateAr(x[1] ?? "")}</td>
-              <td className="whitespace-nowrap px-1.5 py-1 tabular-nums">{dateAr(x[2] ?? "")}</td>
-              <td className="px-1.5 py-1 text-center tabular-nums">{x[3]}</td>
-              <td className="px-1.5 py-1 text-center tabular-nums">{x[4]}</td>
-              <td className="max-w-[110px] px-1.5 py-1">
-                <div className="line-clamp-2">{x[5]}</div>
+              <td style={{ ...cell, whiteSpace: "nowrap" }}>{dateAr(x[1] ?? "")}</td>
+              <td style={{ ...cell, whiteSpace: "nowrap" }}>{dateAr(x[2] ?? "")}</td>
+              <td style={cell}>{x[3] || dash}</td>
+              <td style={cell}>{x[4] || dash}</td>
+              <td style={cell}>
+                <div style={clamp}>{x[5] || dash}</div>
               </td>
-              <td className="px-1.5 py-1 text-center tabular-nums">{x[6]}</td>
-              <td className="px-1.5 py-1 tabular-nums">{x[7]}</td>
+              <td style={cell}>{x[6] || dash}</td>
+              <td style={cell}>{x[7] || dash}</td>
               <td
-                className="whitespace-nowrap px-1.5 py-1 font-bold tabular-nums"
-                style={{ color: GOLD }}
+                style={
+                  x[8]
+                    ? {
+                        ...cell,
+                        color: MONEY,
+                        fontWeight: 700,
+                        background: MONEY_BG,
+                        direction: "ltr",
+                        whiteSpace: "nowrap",
+                      }
+                    : cell
+                }
               >
-                {x[8]}
+                {x[8] || dash}
               </td>
-              <td className="max-w-[140px] px-1.5 py-1 text-[11px]">
-                <div className="line-clamp-2">{x[9]}</div>
+              <td style={{ ...cell, fontSize: 9.5, color: MUTED }}>
+                <div style={clamp}>{x[9] || dash}</div>
               </td>
             </tr>
           ))}

@@ -395,7 +395,7 @@ export function ManifestPage() {
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                       <span className="flex items-center gap-2 font-semibold">
                         <TypeIcon t={g.type} />{" "}
-                        {g.rows[0]?.kind === "hotel" && g.rows[0].provider_id ? (
+                        {g.type === "hotel" && g.rows[0]?.provider_id ? (
                           <Link
                             to="/hotel"
                             search={{ id: g.rows[0].provider_id }}

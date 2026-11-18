@@ -17,6 +17,7 @@ import {
   restWayText,
   cashOnArrival,
   type ManifestRow,
+  type ManifestRoom,
 } from "@/features/manifest/model";
 
 const base: ManifestRow = {
@@ -141,16 +142,42 @@ describe("manifest", () => {
     expect(lines.flat().join(" ")).not.toContain("20000");
   });
   it("the hotel sheet: one row per booking in the owner's order, no prices but what is paid there", () => {
-    const lines = hotelLines(base);
+    const one = {
+      ...base,
+      rooms: (base.rooms as ManifestRoom[]).map((rm) => ({
+        ...rm,
+        guest_names: (rm.guest_names ?? []).map(() => "أحمد سمير"),
+      })),
+    };
+    const lines = hotelLines(one);
     expect(lines).toHaveLength(1);
     expect(lines[0]).toHaveLength(10);
     const [name, start, end, nights, rooms, types, , , pay] = lines[0]!;
     expect([start, end, nights]).toEqual([base.start, base.end, String(base.nights)]);
-    expect(name).toBeTruthy();
+    expect(name).toBe("أحمد سمير");
     expect(Number(rooms)).toBeGreaterThan(0);
     expect(types).toMatch(/\d /);
     expect(pay).toBe("3,000 EGP");
     expect(lines.flat().join(" ")).not.toContain("20000");
+  });
+  it("rooms under different names: one row per room, the money on the first (owner 2026-11-18)", () => {
+    const lines = hotelLines(base);
+    const total = (base.rooms as ManifestRoom[]).reduce((a, rm) => a + rm.qty, 0);
+    expect(lines).toHaveLength(total);
+    expect(lines.map((l) => l[0]).slice(0, 2)).toEqual(["أحمد سمير", "منى علي"]);
+    expect(lines.every((l) => l[4] === "1")).toBe(true);
+    expect(lines[0]![8]).toBe("3,000 EGP");
+    expect(lines.slice(1).every((l) => l[8] === "")).toBe(true);
+    // an outside hotel with a filled rooming sheet reads the same way
+    const ext = { ...base, kind: "service" as const, external: true };
+    expect(hotelLines(ext)).toHaveLength(total);
+    expect(hotelLines({ ...ext, external: false, rooms: "2 دبل" })).toHaveLength(1);
+  });
+  it("the same hotel booked contracted and outside is one hotel", () => {
+    const ext = { ...base, kind: "service" as const, external: true, reservation_id: "x2" };
+    const g = byProvider([ext, base]);
+    expect(g).toHaveLength(1);
+    expect(g[0]!.type).toBe("hotel");
   });
   it("the internal sheet: guest, customer kind, paid / unpaid and how the rest comes", () => {
     const r = {

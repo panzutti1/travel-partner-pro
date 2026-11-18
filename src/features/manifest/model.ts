@@ -295,6 +295,9 @@ export function byProvider(rows: readonly ManifestRow[]): ProviderGroup[] {
         atHotel: {},
       } satisfies ProviderGroup);
     g.rows.push(r);
+    // the same hotel booked contracted and outside is one hotel (owner 2026-11-18)
+    if (r.kind === "hotel" && g.type === "hotel_external") g.type = "hotel";
+    if (!g.phone && r.provider_phone) g.phone = r.provider_phone;
     g.rooms += guestCount(r);
     if (r.at_hotel > 0) g.atHotel[r.currency] = (g.atHotel[r.currency] ?? 0) + r.at_hotel;
     m.set(k, g);
@@ -455,9 +458,40 @@ export const HOTEL_HEAD = [
 
 const uniq = (xs: readonly string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))];
 
-/** What the hotel needs and nothing else — one row per booking, no prices but what the guest pays there. */
+/**
+ * What the hotel needs and nothing else, no prices but what the guest pays there. One row per booking; when its
+ * rooms are under different names (a group's rooming list) one row per room instead (owner 2026-11-18), the
+ * booking's notes and the money to collect on its first row.
+ */
 export function hotelLines(r: ManifestRow): string[][] {
   const pay = atHotelLeft(r);
+  const payText = pay > 0 ? money(pay, r.currency) : "";
+  const list = roomList(r);
+  const names = list ? uniq(list.flatMap((rm) => clean(rm.guest_names))) : [];
+  if (list && names.length > 1) {
+    const rows: string[][] = [];
+    for (const rm of list) {
+      const nm = clean(rm.guest_names);
+      const nt = clean(rm.guest_notes);
+      for (let i = 0; i < Math.max(1, rm.qty); i++) {
+        const ages = (rm.child_ages?.[i] ?? []).filter((a): a is number => a !== null);
+        const first = rows.length === 0;
+        rows.push([
+          nm[i] || r.customer,
+          r.start,
+          r.end,
+          String(r.nights),
+          "1",
+          rm.name,
+          ages.length ? String(ages.length) : "",
+          ages.map(ageWord).join("، "),
+          first ? payText : "",
+          uniq([first ? r.notes : "", nt[i] ?? ""]).join(" · "),
+        ]);
+      }
+    }
+    return rows;
+  }
   return [
     [
       guestName(r),
@@ -468,7 +502,7 @@ export function hotelLines(r: ManifestRow): string[][] {
       roomTypes(r),
       kidsCount(r) ? String(kidsCount(r)) : "",
       kidsAges(r),
-      pay > 0 ? money(pay, r.currency) : "",
+      payText,
       allNotes(r),
     ],
   ];

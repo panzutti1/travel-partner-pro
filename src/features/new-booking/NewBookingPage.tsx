@@ -187,7 +187,6 @@ export function NewBookingPage({ follow, web }: { follow?: FollowBooking; web?: 
       document.removeEventListener("visibilitychange", hidden);
     };
   }, []);
-  const linesEnd = useRef<HTMLDivElement>(null);
 
   // ---------------------------------------------------------------- customer
   // only a registered customer books: a new one is registered from the customer section first
@@ -230,7 +229,15 @@ export function NewBookingPage({ follow, web }: { follow?: FollowBooking; web?: 
   const addLine = (k: NbKind) => {
     const key = nextKey();
     setLines((l) => [...l, k === "hotel" ? emptyHotel(key) : emptyService(key, k, firstDate)]);
-    setTimeout(() => linesEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" }), 50);
+    // Show the new service card's top (owner 2026-11-18: it used to jump to the bottom of the page,
+    // past the payment section).
+    setTimeout(
+      () =>
+        document
+          .getElementById(`nb-line-${key}`)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      50,
+    );
   };
   const setLine = (l: Line) => setLines((all) => all.map((x) => (x.key === l.key ? l : x)));
   const removeLine = (k: number) => setLines((all) => all.filter((x) => x.key !== k));
@@ -544,31 +551,31 @@ export function NewBookingPage({ follow, web }: { follow?: FollowBooking; web?: 
           }}
         />
 
-        {lines.map((l) =>
-          l.type === "service" ? (
-            <ServiceLineCard
-              key={l.key}
-              line={l}
-              pax={pax}
-              onChange={setLine}
-              onRemove={() => removeLine(l.key)}
-            />
-          ) : (
-            <HotelLineCard
-              key={l.key}
-              line={l}
-              pax={pax}
-              customerId={customerId}
-              onPax={(f) => {
-                paxTouched.current = true;
-                setPax(f);
-              }}
-              customerName={customer?.mode === "existing" ? customer.name : newName}
-              onChange={setLine}
-              onRemove={() => removeLine(l.key)}
-            />
-          ),
-        )}
+        {lines.map((l) => (
+          <div key={l.key} id={`nb-line-${l.key}`} className="scroll-mt-24">
+            {l.type === "service" ? (
+              <ServiceLineCard
+                line={l}
+                pax={pax}
+                onChange={setLine}
+                onRemove={() => removeLine(l.key)}
+              />
+            ) : (
+              <HotelLineCard
+                line={l}
+                pax={pax}
+                customerId={customerId}
+                onPax={(f) => {
+                  paxTouched.current = true;
+                  setPax(f);
+                }}
+                customerName={customer?.mode === "existing" ? customer.name : newName}
+                onChange={setLine}
+                onRemove={() => removeLine(l.key)}
+              />
+            )}
+          </div>
+        ))}
         {lines.length > 0 && (
           <div id="nb-pay" className="scroll-mt-24">
             <PaymentSection
@@ -581,7 +588,6 @@ export function NewBookingPage({ follow, web }: { follow?: FollowBooking; web?: 
             />
           </div>
         )}
-        <div ref={linesEnd} />
         {fb && (
           <section
             id="nb-follow"

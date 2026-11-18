@@ -369,7 +369,13 @@ function HotelSearch({ onPick }: { onPick: (h: CatalogHotel) => void }) {
           <span className="sr-only">ابحث عن فندق</span>
           <Search className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            autoFocus
+            ref={(el) => {
+              // focus without scrolling the page down to the search box
+              if (el && !el.dataset["focused"]) {
+                el.dataset["focused"] = "1";
+                el.focus({ preventScroll: true });
+              }
+            }}
             value={f.q}
             onChange={(e) => set({ q: e.target.value })}
             placeholder="اسم الفندق أو المدينة أو الشركة الوسيط"

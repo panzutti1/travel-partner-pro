@@ -1,9 +1,9 @@
 // «الموردين»: every supplier in one place — contracted or outside, hotels, intermediaries, service
-// companies, and those who are customers too. A card opens the supplier's full profile.
+// companies, and those who are customers too. Shown as a sheet (owner 2026-11-18); a row opens the profile.
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { BedDouble, CalendarClock, Phone, Search, UserPlus } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { BedDouble, Search, UserPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -59,113 +59,161 @@ export function SupplierAvatar({
   );
 }
 
-function SupplierCard({ r }: { r: SupplierRow }) {
-  const tags = supplierTags(r);
-  const owed = Object.entries(r.owed ?? {}).filter(([, v]) => Number(v) > 0);
-  const ours = Object.entries(r.ours ?? {}).filter(
-    ([, v]) => Number(v.balance) > 0 || Number(v.insurance) > 0,
-  );
+const moneyText = (m: [string, number][]) =>
+  m.length ? m.map(([c, v]) => formatMoney(v, c)).join(" + ") : "—";
+
+/** The directory as a sheet (owner 2026-11-18): one row per supplier; a row opens the profile. */
+function SupplierSheet({ rows }: { rows: SupplierRow[] }) {
+  const navigate = useNavigate();
+  const costs = rows.some((r) => r.owed !== null);
+  const pools = rows.some((r) => r.ours != null);
+  const open = (id: string) =>
+    void navigate({ to: "/suppliers" as never, search: { id } as never });
   return (
-    <Link
-      to="/suppliers"
-      search={{ id: r.id }}
-      className="vx-card group flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm transition-colors hover:border-primary/50"
-    >
-      <div className="flex items-start gap-3">
-        <SupplierAvatar
-          name={r.name}
-          cover={r.hotels.find((h) => h.cover_path)?.cover_path}
-          className="size-12 shrink-0 text-base"
-        />
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold group-hover:text-primary">{r.name}</p>
-          <p className="text-xs text-muted-foreground">
-            <span dir="ltr">{r.code}</span>
-            {r.category ? ` · ${r.category}` : ""}
-            {r.status !== "active" ? " · موقوف" : ""}
-            {r.is_demo ? " · تجريبي" : ""}
-          </p>
-        </div>
-        <span
-          className={cn(
-            "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium",
-            r.contracted ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
-          )}
-        >
-          {r.contracted ? "متعاقد" : "خارجي"}
-        </span>
-      </div>
-      <div className="flex flex-wrap gap-1">
-        {tags.map((t) => (
-          <span key={t} className={cn("rounded-md px-1.5 py-0.5 text-[11px]", TAG_TONE[t])}>
-            {TAG_LABEL[t]}
-          </span>
-        ))}
-        {r.services
-          .filter((k) => k !== "hotel")
-          .map((k) => (
-            <span key={k} className="rounded-md border px-1.5 py-0.5 text-[11px]">
-              {KIND_LABEL[k] ?? k}
-            </span>
-          ))}
-      </div>
-      {r.hotels.length > 0 && (
-        <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
-          <BedDouble className="size-3.5 shrink-0" />
-          {r.hotels
-            .slice(0, 3)
-            .map((h) => h.name)
-            .join("، ")}
-          {r.hotels.length > 3 ? ` +${r.hotels.length - 3}` : ""}
-        </p>
-      )}
-      <div className="mt-auto grid grid-cols-3 gap-2 border-t pt-3 text-center text-xs">
-        <div>
-          <p className="text-muted-foreground">حجوزات</p>
-          <p className="text-sm font-semibold tabular-nums">{r.bookings}</p>
-        </div>
-        <div>
-          <p className="text-muted-foreground">شغالة</p>
-          <p className="text-sm font-semibold tabular-nums">{r.live}</p>
-        </div>
-        <div>
-          <p className="text-muted-foreground">{r.owed ? "علينا" : "آخر حجز"}</p>
-          <p className="truncate text-sm font-semibold tabular-nums">
-            {r.owed
-              ? owed.length
-                ? owed.map(([c, v]) => formatMoney(Number(v), c)).join(" + ")
-                : "—"
-              : r.last_date
-                ? dateAr(r.last_date)
-                : "—"}
-          </p>
-        </div>
-      </div>
-      {ours.length > 0 && (
-        <p className="rounded-lg bg-emerald-500/10 px-2 py-1 text-xs text-emerald-800 dark:text-emerald-200">
-          رصيدنا عنده:{" "}
-          {ours
-            .map(
-              ([c, v]) =>
-                `${formatMoney(Number(v.balance), c)}${Number(v.insurance) > 0 ? ` + تأمين ${formatMoney(Number(v.insurance), c)}` : ""}`,
-            )
-            .join(" · ")}
-        </p>
-      )}
-      {r.contact?.phone ? (
-        <p className="flex items-center gap-1 text-xs text-muted-foreground">
-          <Phone className="size-3.5" />
-          {r.contact.name ? `${r.contact.name} · ` : ""}
-          <span dir="ltr" className="tabular-nums">
-            {r.contact.phone}
-          </span>
-        </p>
-      ) : r.last_date && r.owed ? (
-        <p className="flex items-center gap-1 text-xs text-muted-foreground">
-          <CalendarClock className="size-3.5" /> آخر حجز {dateAr(r.last_date)}
-        </p>
-      ) : null}
-    </Link>
+    <div className="overflow-x-auto rounded-2xl border bg-card shadow-sm">
+      <table className="w-full min-w-[56rem] text-sm">
+        <thead className="sticky top-0 bg-muted/60 text-xs text-muted-foreground">
+          <tr>
+            <th className="p-2.5 text-start font-medium">المورد</th>
+            <th className="p-2.5 text-start font-medium">بيقدّم</th>
+            <th className="p-2.5 text-start font-medium">التعامل</th>
+            <th className="p-2.5 text-start font-medium">التواصل</th>
+            <th className="p-2.5 text-center font-medium">حجوزات</th>
+            <th className="p-2.5 text-center font-medium">شغالة</th>
+            <th className="p-2.5 text-start font-medium">آخر حجز</th>
+            {costs && <th className="p-2.5 text-start font-medium">علينا</th>}
+            {pools && <th className="p-2.5 text-start font-medium">رصيدنا / تأميننا عنده</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const tags = supplierTags(r);
+            const owed = Object.entries(r.owed ?? {})
+              .map(([c, v]) => [c, Number(v)] as [string, number])
+              .filter(([, v]) => v > 0);
+            const bal = Object.entries(r.ours ?? {})
+              .map(([c, v]) => [c, Number(v.balance)] as [string, number])
+              .filter(([, v]) => v > 0);
+            const ins = Object.entries(r.ours ?? {})
+              .map(([c, v]) => [c, Number(v.insurance)] as [string, number])
+              .filter(([, v]) => v > 0);
+            return (
+              <tr
+                key={r.id}
+                role="link"
+                tabIndex={0}
+                aria-label={`افتح ${r.name}`}
+                onClick={() => open(r.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    open(r.id);
+                  }
+                }}
+                className="cursor-pointer border-t transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+              >
+                <td className="p-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <SupplierAvatar
+                      name={r.name}
+                      cover={r.hotels.find((h) => h.cover_path)?.cover_path}
+                      className="size-9 shrink-0 text-xs"
+                    />
+                    <div className="min-w-0">
+                      <p className="max-w-64 truncate font-semibold">{r.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        <span dir="ltr">{r.code}</span>
+                        {r.status !== "active" ? " · موقوف" : ""}
+                        {r.is_demo ? " · تجريبي" : ""}
+                      </p>
+                    </div>
+                  </div>
+                </td>
+                <td className="p-2.5">
+                  <div className="flex max-w-72 flex-wrap gap-1">
+                    {tags.map((t) => (
+                      <span
+                        key={t}
+                        className={cn("rounded-md px-1.5 py-0.5 text-[11px]", TAG_TONE[t])}
+                      >
+                        {TAG_LABEL[t]}
+                      </span>
+                    ))}
+                    {r.services
+                      .filter((k) => k !== "hotel")
+                      .map((k) => (
+                        <span key={k} className="rounded-md border px-1.5 py-0.5 text-[11px]">
+                          {KIND_LABEL[k] ?? k}
+                        </span>
+                      ))}
+                  </div>
+                  {r.hotels.length > 1 && (
+                    <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+                      <BedDouble className="size-3" /> {r.hotels.length} فنادق
+                    </p>
+                  )}
+                </td>
+                <td className="p-2.5">
+                  <span
+                    className={cn(
+                      "rounded-full px-2 py-0.5 text-[11px] font-medium",
+                      r.contracted
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {r.contracted ? "متعاقد" : "خارجي"}
+                  </span>
+                </td>
+                <td className="p-2.5 text-xs">
+                  {r.contact?.phone ? (
+                    <>
+                      {r.contact.name && <p className="truncate">{r.contact.name}</p>}
+                      <p className="text-muted-foreground">
+                        <span dir="ltr" className="tabular-nums">
+                          {r.contact.phone}
+                        </span>
+                      </p>
+                    </>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
+                </td>
+                <td className="p-2.5 text-center font-semibold tabular-nums">{r.bookings}</td>
+                <td className="p-2.5 text-center tabular-nums">{r.live}</td>
+                <td className="p-2.5 text-xs whitespace-nowrap">
+                  {r.last_date ? dateAr(r.last_date) : "—"}
+                </td>
+                {costs && (
+                  <td
+                    className={cn(
+                      "p-2.5 whitespace-nowrap tabular-nums",
+                      owed.length ? "font-semibold text-bad" : "text-muted-foreground",
+                    )}
+                  >
+                    {r.owed === null ? "" : moneyText(owed)}
+                  </td>
+                )}
+                {pools && (
+                  <td className="p-2.5 text-xs whitespace-nowrap tabular-nums">
+                    {bal.length || ins.length ? (
+                      <>
+                        {bal.length > 0 && <p className="text-good">رصيد {moneyText(bal)}</p>}
+                        {ins.length > 0 && (
+                          <p className="text-muted-foreground">تأمين {moneyText(ins)}</p>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -257,11 +305,7 @@ export function SuppliersPage() {
       {shown.length === 0 ? (
         <Empty title="مفيش موردين بالبحث ده">جرّب كلمة تانية أو اختار «الكل».</Empty>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {shown.map((r) => (
-            <SupplierCard key={r.id} r={r} />
-          ))}
-        </div>
+        <SupplierSheet rows={shown} />
       )}
     </div>
   );

@@ -4,6 +4,7 @@ import { useAuth } from "@/lib/auth";
 import { Loading, PageHeader } from "@/components/app/ui";
 import { NoAccess } from "@/features/master-data/components";
 import { NewBookingPage, type WebStart } from "@/features/new-booking/NewBookingPage";
+import { customerProfileQuery } from "@/features/customers/api";
 import { newPax, nextKey } from "@/features/new-booking/model";
 import { emptyHotel } from "@/features/new-booking/HotelLineCard";
 import { roomTypesQuery } from "@/features/master-data/api";
@@ -11,11 +12,16 @@ import { webRequestsQuery } from "@/features/website/api";
 import { requestPrefill, requestSummary } from "@/features/website/model";
 
 // ?web=<request id>: a booking request from the B2B site («طلبات الموقع» → «حوّله لحجز»).
-type Search = { web?: string };
+// ?customer=<party id>: «حجز جديد ليه» from the customer page (the customer is picked already).
+type Search = { web?: string; customer?: string };
 
 export const Route = createFileRoute("/_authenticated/new-booking")({
   validateSearch: (s: Record<string, unknown>): Search =>
-    typeof s["web"] === "string" && s["web"] ? { web: s["web"] } : {},
+    typeof s["web"] === "string" && s["web"]
+      ? { web: s["web"] }
+      : typeof s["customer"] === "string" && s["customer"]
+        ? { customer: s["customer"] }
+        : {},
   head: () => ({
     meta: [
       { title: "حجز جديد — Valley X" },
@@ -30,7 +36,7 @@ export const Route = createFileRoute("/_authenticated/new-booking")({
 
 function NewBookingRoute() {
   const { allows } = useAuth();
-  const { web } = Route.useSearch();
+  const { web, customer } = Route.useSearch();
   if (!allows("hotel_bookings.manage")) return <NoAccess what="حجز جديد" />;
   return (
     <>
@@ -38,7 +44,13 @@ function NewBookingRoute() {
         title="حجز جديد"
         description="اختار الخدمة ← العميل ← المسافرين ← احجز. كل خدمة بتنزل حجز في المتابعة والحسابات."
       />
-      {web ? <FromWebRequest id={web} /> : <NewBookingPage />}
+      {web ? (
+        <FromWebRequest id={web} />
+      ) : customer ? (
+        <ForCustomer id={customer} />
+      ) : (
+        <NewBookingPage />
+      )}
     </>
   );
 }
@@ -70,4 +82,18 @@ function FromWebRequest({ id }: { id: string }) {
     summary: [r.item_title, requestSummary(r)].filter(Boolean).join(" · "),
   };
   return <NewBookingPage key={r.id} web={start} />;
+}
+
+function ForCustomer({ id }: { id: string }) {
+  const q = useQuery(customerProfileQuery(id));
+  if (q.isLoading) return <Loading label="جارٍ تحميل العميل" />;
+  const p = q.data?.party;
+  if (!p) return <NewBookingPage />;
+  const phone = q.data?.contacts.find((c) => c.phone)?.phone ?? "";
+  return (
+    <NewBookingPage
+      key={p.id}
+      forCustomer={{ id: p.id, name: p.name, phone, individual: p.is_individual }}
+    />
+  );
 }

@@ -820,7 +820,10 @@ export function NewRequestDialog({
   payFor,
   payAmount,
   onSent,
+  withdrawFor,
 }: {
+  /** the customer page: a withdrawal from this customer's balance */
+  withdrawFor?: PickedCustomer | undefined;
   onClose: () => void;
   payFor?: string | undefined;
   /** the instalment due now; capped at what is still owed */
@@ -832,10 +835,12 @@ export function NewRequestDialog({
   const navigate = useNavigate();
   const sources = useQuery(sourcesQuery);
   const currencies = useQuery(currenciesListQuery);
-  const [purpose, setPurpose] = useState<Purpose>(payFor ? "supplier_deposit" : "other");
+  const [purpose, setPurpose] = useState<Purpose>(
+    payFor ? "supplier_deposit" : withdrawFor ? "customer_withdrawal" : "other",
+  );
   const [category, setCategory] = useState<Category | "">("");
   const [department, setDepartment] = useState("");
-  const [customer, setCustomer] = useState<PickedCustomer | null>(null);
+  const [customer, setCustomer] = useState<PickedCustomer | null>(withdrawFor ?? null);
   const [booking, setBooking] = useState<DepositBooking | null>(null);
   // «رصيد عند مورد» (owner 2026-11-17): any employee asks for a top-up for a supplier
   const [supplier, setSupplier] = useState<PickSupplier | null>(null);

@@ -37,7 +37,7 @@ export const partyDocsQuery = (party: string) => ({
       .select("id,kind,storage_path,file_name,size_bytes,created_at")
       .eq("party_id", party)
       .order("created_at", { ascending: false });
-    if (r.error) throw new Error("تعذر تحميل ورق المورد.");
+    if (r.error) throw new Error("تعذر تحميل الورق.");
     return r.data as PartyDoc[];
   },
 });

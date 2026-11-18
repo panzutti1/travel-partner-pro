@@ -75,6 +75,7 @@ import {
   travellersOf,
   useBookingMembers,
 } from "./FollowServices";
+import { CustomerLink } from "@/features/customers/CustomerLink";
 
 export type FollowBooking = { anchor: BookingDetail; onBack: () => void };
 
@@ -90,11 +91,19 @@ export type WebStart = {
   summary: string;
 };
 
-export function NewBookingPage({ follow, web }: { follow?: FollowBooking; web?: WebStart } = {}) {
+/** «حجز جديد ليه» from the customer page: the customer is picked already. */
+export type CustomerStart = { id: string; name: string; phone: string; individual: boolean };
+
+export function NewBookingPage({
+  follow,
+  web,
+  forCustomer,
+}: { follow?: FollowBooking; web?: WebStart; forCustomer?: CustomerStart } = {}) {
   const qc = useQueryClient();
   const me = useAuth().profile?.id ?? "";
   // the booking's own page keeps no draft (the booking is saved already); nor does a site request
-  const uid = follow || web ? "" : me;
+  // or a booking started from the customer page
+  const uid = follow || web || forCustomer ? "" : me;
   const fb = follow?.anchor;
   const { members, loading: membersLoading } = useBookingMembers(
     fb ?? ({ reservation_id: "", group: { members: [] } } as unknown as BookingDetail),
@@ -116,11 +125,19 @@ export function NewBookingPage({ follow, web }: { follow?: FollowBooking; web?: 
           name: fb.customer.name,
           phone: fb.customer.phone ?? "",
         }
-      : (restored?.customer ?? null),
+      : forCustomer
+        ? { mode: "existing", id: forCustomer.id, name: forCustomer.name, phone: forCustomer.phone }
+        : (restored?.customer ?? null),
   );
   // the customer's kind is picked first; the typed name / phone search that kind (./CustomerSection)
   const [ckind, setCkind] = useState<CustomerKind | null>(
-    web ? "company" : (restored?.ckind ?? null),
+    web
+      ? "company"
+      : forCustomer
+        ? forCustomer.individual
+          ? "individual"
+          : "company"
+        : (restored?.ckind ?? null),
   );
   const [newName, setNewName] = useState(web?.company ?? restored?.newName ?? "");
   const mode = "phone" as const;
@@ -505,7 +522,9 @@ export function NewBookingPage({ follow, web }: { follow?: FollowBooking; web?: 
             </div>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border bg-muted/30 px-4 py-3">
               <span className="text-base font-semibold">
-                <bdi>{fb.customer.name}</bdi>{" "}
+                <bdi>
+                  <CustomerLink id={fb.customer.id} name={fb.customer.name} newTab />
+                </bdi>{" "}
                 <span dir="ltr" className="text-xs font-normal text-muted-foreground">
                   {fb.customer.code}
                 </span>

@@ -126,4 +126,6 @@ export const EN: Record<string, string> = {
   "كشوف الحساب": "Statements",
   "إضافة خدمة": "Add a service",
   "إضافة مورد": "Add a supplier",
+  "كل العملاء": "All customers",
+  "سجل العملاء والجهات": "Customer & party records",
 };

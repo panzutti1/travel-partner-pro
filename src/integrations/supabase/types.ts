@@ -9245,6 +9245,14 @@ export type Database = {
           supplier_paid: number
         }[]
       }
+      customer_directory: {
+        Args: never
+        Returns: Json
+      }
+      customer_profile: {
+        Args: { _party: string }
+        Returns: Json
+      }
       booking_installments: {
         Args: { _reservation: string }
         Returns: Json

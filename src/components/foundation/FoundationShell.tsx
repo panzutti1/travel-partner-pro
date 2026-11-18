@@ -346,8 +346,15 @@ const groups: readonly NavGroup[] = [
       },
       {
         section: "العملاء",
+        to: "/customers",
+        label: "كل العملاء",
+        icon: Users,
+        permissions: ["customers.view", "hotel_bookings.manage", "receipts.create", "finance.view"],
+        also: ["/customer"],
+      },
+      {
         to: "/parties",
-        label: "كل العملاء والجهات",
+        label: "سجل العملاء والجهات",
         icon: Building2,
         permissions: ["customers.view", "suppliers.view"],
       },

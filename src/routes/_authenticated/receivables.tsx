@@ -33,6 +33,7 @@ import {
   type BucketKey,
   type CustomerDebt,
 } from "@/features/receivables/model";
+import { CustomerLink } from "@/features/customers/CustomerLink";
 
 // «متابعة التحصيل»: who owes us, how late (aging), reminders on WhatsApp and promises to pay.
 export const Route = createFileRoute("/_authenticated/receivables")({
@@ -280,7 +281,7 @@ function ReceivablesPage() {
                         </button>
                       </td>
                       <td className="px-3 py-2">
-                        <span className="font-medium">{c.name}</span>
+                        <CustomerLink id={c.customer_id} name={c.name} className="font-medium" />
                         <span className="block text-xs text-muted-foreground" dir="ltr">
                           {c.phone ?? "—"}
                         </span>

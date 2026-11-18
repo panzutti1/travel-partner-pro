@@ -1,4 +1,4 @@
-// B2B price dialogs of «إدارة الموقع»: a hotel's general sell seasons (per room: weekday + weekend B2B
+// B2B prices («أسعار الموقع» in the pricing section, owner 2026-11-18): a hotel's general sell seasons (per room: weekday + weekend B2B
 // beside the sell and cost prices) and an offer (same shape as its own prices). The server refuses any
 // B2B price below cost.
 import { useEffect, useState } from "react";
@@ -53,48 +53,52 @@ export function HotelB2BDialog({
   onOpenChange: (v: boolean) => void;
   canEdit: boolean;
 }) {
-  const seasons = useQuery({
-    ...hotelSeasonsQuery(hotel?.id ?? ""),
-    enabled: open && Boolean(hotel),
-  });
-  const [rate, setRate] = useState("");
-  useEffect(() => {
-    if (open) setRate(seasons.data?.[0]?.id ?? "");
-  }, [open, seasons.data]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogTitle>أسعار B2B — {hotel?.name}</DialogTitle>
-        <DialogDescription>
-          سعر الليلة للشركات لكل غرفة في كل موسم بيع. الويك إند اختياري (فاضي = نفس سعر الليلة
-          العادية). الليالي الخاصة بتظهر على الموقع «السعر عند الطلب».
-        </DialogDescription>
-        {seasons.isLoading ? (
-          <p className="text-sm text-muted-foreground">جارٍ التحميل…</p>
-        ) : !seasons.data?.length ? (
-          <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-            مفيش مواسم بيع شغالة للفندق ده. اعمل موسم البيع الأول من «أسعار البيع».
-          </p>
-        ) : (
-          <>
-            <div className="flex flex-wrap gap-2">
-              {seasons.data.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setRate(s.id)}
-                  className={`rounded-full border px-3 py-1 text-xs ${rate === s.id ? "border-primary bg-primary/10 font-semibold" : ""}`}
-                >
-                  {date(s.valid_from)} ← {date(s.valid_to)} ·{" "}
-                  {MEAL_PLANS[(s.meal_plan ?? "") as MealPlan] ?? s.meal_plan} · {s.currency}
-                </button>
-              ))}
-            </div>
-            {rate && <SeasonRooms key={rate} rate={rate} canEdit={canEdit} />}
-          </>
-        )}
+        <DialogDescription>{HOTEL_B2B_HINT}</DialogDescription>
+        {open && hotel && <HotelB2BPanel hotelId={hotel.id} canEdit={canEdit} />}
       </DialogContent>
     </Dialog>
+  );
+}
+
+export const HOTEL_B2B_HINT =
+  "سعر الليلة للشركات لكل غرفة في كل موسم بيع. الويك إند اختياري (فاضي = نفس سعر الليلة العادية). الليالي الخاصة بتظهر على الموقع «السعر عند الطلب».";
+
+/** A hotel's general sell seasons with the B2B price per room (used in the dialog and inline on «أسعار الموقع»). */
+export function HotelB2BPanel({ hotelId, canEdit }: { hotelId: string; canEdit: boolean }) {
+  const seasons = useQuery(hotelSeasonsQuery(hotelId));
+  const [rate, setRate] = useState("");
+  useEffect(() => {
+    setRate((r) => r || seasons.data?.[0]?.id || "");
+  }, [seasons.data]);
+  if (seasons.isLoading) return <p className="text-sm text-muted-foreground">جارٍ التحميل…</p>;
+  if (!seasons.data?.length)
+    return (
+      <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+        مفيش مواسم بيع شغالة للفندق ده. اعمل موسم البيع الأول من «تسعير البيع»، وبعدها اكتب سعر B2B
+        هنا.
+      </p>
+    );
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        {seasons.data.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => setRate(s.id)}
+            className={`rounded-full border px-3 py-1 text-xs ${rate === s.id ? "border-primary bg-primary/10 font-semibold" : ""}`}
+          >
+            {date(s.valid_from)} ← {date(s.valid_to)} ·{" "}
+            {MEAL_PLANS[(s.meal_plan ?? "") as MealPlan] ?? s.meal_plan} · {s.currency}
+          </button>
+        ))}
+      </div>
+      {rate && <SeasonRooms key={rate} rate={rate} canEdit={canEdit} />}
+    </div>
   );
 }
 
@@ -250,7 +254,7 @@ export function OfferB2BDialog({
   );
 }
 
-function OfferB2BForm({
+export function OfferB2BForm({
   offer,
   canEdit,
   onDone,

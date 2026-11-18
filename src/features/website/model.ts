@@ -146,6 +146,22 @@ export const OFFER_KIND_LABEL: Record<string, string> = {
   other: "خدمة",
 };
 
+/** «الموقع» department (owner 2026-11-18): its own rail section, one page per kind of thing on the site. */
+export type WebSection = "hotels" | "pilgrimage" | "daytrip" | "transport" | "other";
+export const WEB_SECTIONS: { key: WebSection; label: string; kinds: string[] }[] = [
+  { key: "hotels", label: "الفنادق", kinds: [] },
+  { key: "pilgrimage", label: "العمرة والحج", kinds: ["umrah", "hajj"] },
+  { key: "daytrip", label: "رحلات اليوم", kinds: ["daytrip"] },
+  { key: "transport", label: "النقل", kinds: ["transport"] },
+  { key: "other", label: "طيران وتأشيرات وخدمات", kinds: ["flight", "visa", "other"] },
+];
+export const isWebSection = (v: unknown): v is WebSection =>
+  typeof v === "string" && WEB_SECTIONS.some((x) => x.key === v);
+/** The site section an offer kind belongs to (unknown kinds go to «other»). */
+export function webSectionOf(kind: string): WebSection {
+  return WEB_SECTIONS.find((x) => x.kinds.includes(kind))?.key ?? "other";
+}
+
 /** A typed slug the way the database keeps it (lowercase letters, digits, single dashes). */
 export function cleanSlug(s: string): string {
   return s

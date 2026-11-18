@@ -71,6 +71,11 @@ import {
   Trash2,
   Contact,
   Crown,
+  Sun,
+  Bus,
+  Plane,
+  Inbox,
+  type LucideIcon,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
@@ -80,6 +85,7 @@ import { PunchBar } from "@/features/hr/PunchButton";
 import { NotificationBell } from "@/features/chat/NotificationBell";
 import { ChatBadge } from "@/features/chat/ChatBadge";
 import { ACCESS_ROLES } from "@/features/access/model";
+import { WEB_SECTIONS, type WebSection } from "@/features/website/model";
 import {
   GM_DESK_PERMISSIONS,
   gmInboxQuery,
@@ -110,6 +116,8 @@ type NavItem = {
   section?: string;
   /** a department of «مكتب المدير العام»: /gm-desk?tab=… with its waiting count */
   gmTab?: DeskTab;
+  /** a page of the «الموقع» department: /website?tab=… */
+  webTab?: WebSection;
 };
 type NavGroup = {
   key: string;
@@ -133,6 +141,14 @@ const kpis: NavItem = {
   label: "مؤشرات الأداء",
   icon: Gauge,
   permissions: ["workspace.view"],
+};
+
+const WEB_ICON: Record<WebSection, LucideIcon> = {
+  hotels: Hotel,
+  pilgrimage: Landmark,
+  daytrip: Sun,
+  transport: Bus,
+  other: Plane,
 };
 
 const groups: readonly NavGroup[] = [
@@ -207,12 +223,6 @@ const groups: readonly NavGroup[] = [
         label: "إنشاء عروض",
         icon: FileText,
         permissions: ["hotel_bookings.manage"],
-      },
-      {
-        to: "/web-requests",
-        label: "طلبات الموقع",
-        icon: Globe,
-        permissions: ["web_requests.manage"],
       },
       {
         to: "/customer-accounts",
@@ -305,6 +315,28 @@ const groups: readonly NavGroup[] = [
     ],
   },
   {
+    key: "web",
+    label: "الموقع",
+    short: "الموقع",
+    icon: Globe,
+    tone: ["bg-sky-500/12 text-sky-700 dark:text-sky-300", "bg-sky-600 text-white"],
+    items: [
+      ...WEB_SECTIONS.map((w): NavItem => ({
+        to: "/website",
+        label: w.label,
+        icon: WEB_ICON[w.key],
+        permissions: ["website.manage", "sell_prices.manage"],
+        webTab: w.key,
+      })),
+      {
+        to: "/web-requests",
+        label: "طلبات الموقع",
+        icon: Inbox,
+        permissions: ["web_requests.manage"],
+      },
+    ],
+  },
+  {
     key: "contracting",
     label: "التعاقدات",
     short: "التعاقدات",
@@ -335,12 +367,6 @@ const groups: readonly NavGroup[] = [
           "hotels.manage",
         ],
         also: ["/service-offers", "/service-suppliers"],
-      },
-      {
-        to: "/website",
-        label: "إدارة الموقع",
-        icon: MonitorSmartphone,
-        permissions: ["website.manage", "sell_prices.manage"],
       },
       {
         to: "/accommodations",
@@ -562,9 +588,11 @@ const matches = (item: NavItem, path: string, tab?: string) =>
     ? false
     : item.gmTab !== undefined
       ? path === "/gm-desk" && (tab ?? "") === item.gmTab
-      : item.stage
-        ? path === "/booking-stages" && (tab ?? "awaiting") === item.stage
-        : item.to === path || (item.also ?? []).includes(path);
+      : item.webTab !== undefined
+        ? path === "/website" && (tab ?? "hotels") === item.webTab
+        : item.stage
+          ? path === "/booking-stages" && (tab ?? "awaiting") === item.stage
+          : item.to === path || (item.also ?? []).includes(path);
 
 /** Page title for the breadcrumb: group › item (› detail). */
 function locate(path: string, tab?: string) {
@@ -1119,6 +1147,7 @@ function NavLink({
       {...(item.stage ? { search: { tab: item.stage } } : {})}
       {...(item.offers ? { search: { offers: "1" as const } } : {})}
       {...(item.gmTab !== undefined ? { search: item.gmTab ? { tab: item.gmTab } : {} } : {})}
+      {...(item.webTab !== undefined ? { search: { tab: item.webTab } } : {})}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={

@@ -49,6 +49,7 @@ import {
 } from "./program";
 import { ProgramEditor, programForm } from "./ProgramEditor";
 import { Label, Step } from "./trip-parts";
+import { CountInput } from "@/components/app/CountInput";
 
 const dateAr = (d: string | null | undefined) =>
   d
@@ -98,14 +99,20 @@ export function Counter({
         >
           <Minus className="size-4" />
         </Button>
-        <span className="w-8 text-center font-semibold tabular-nums">{value}</span>
+        <CountInput
+          value={value}
+          onChange={onChange}
+          label={label}
+          disabled={disabled}
+          className="h-8"
+        />
         <Button
           type="button"
           size="icon"
           variant="outline"
           className="size-8"
           aria-label={`${label} زيادة`}
-          disabled={disabled || value >= 99}
+          disabled={disabled}
           onClick={() => onChange(value + 1)}
         >
           <Plus className="size-4" />

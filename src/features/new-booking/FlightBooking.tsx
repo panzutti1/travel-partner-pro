@@ -34,6 +34,7 @@ import {
   type ServiceLine,
 } from "./model";
 import { Label, Money, Step } from "./trip-parts";
+import { CountInput } from "@/components/app/CountInput";
 
 type D = Record<string, string>;
 
@@ -180,7 +181,7 @@ export function FlightBooking({
   const t = transportTotals(line);
   const round = d["trip"] === "round";
   const setCount = (n: number) => {
-    const k = Math.max(1, Math.min(99, n));
+    const k = Math.max(1, n);
     const next = tickets.slice(0, k);
     while (next.length < k) {
       const free = pax.find((p) => p.name.trim() && !next.includes(p.name));
@@ -540,16 +541,19 @@ export function FlightBooking({
                   >
                     <Minus className="size-4" />
                   </Button>
-                  <span className="w-8 text-center font-semibold tabular-nums">
-                    {tickets.length}
-                  </span>
+                  <CountInput
+                    value={tickets.length}
+                    onChange={setCount}
+                    min={1}
+                    label="عدد التذاكر"
+                    className="h-9"
+                  />
                   <Button
                     type="button"
                     size="icon"
                     variant="outline"
                     className="size-9"
                     aria-label="تذكرة زيادة"
-                    disabled={tickets.length >= 99}
                     onClick={() => setCount(tickets.length + 1)}
                   >
                     <Plus className="size-4" />

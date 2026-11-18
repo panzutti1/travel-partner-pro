@@ -27,6 +27,7 @@ import { serviceSuppliersQuery, servicesOf } from "@/features/hotel-bookings/api
 import { routeServes, routeStops, transportTotals, type Pax, type ServiceLine } from "./model";
 import type { TransportStop } from "@/features/hotel-bookings/api";
 import { Label, Money, Step } from "./trip-parts";
+import { CountInput } from "@/components/app/CountInput";
 
 type D = Record<string, string>;
 
@@ -108,7 +109,7 @@ export function TransportBooking({
   // ------------------------------------------------ 3. seats
   const t = transportTotals(line);
   const setSeatCount = (n: number) => {
-    const k = Math.max(1, Math.min(99, n));
+    const k = Math.max(1, n);
     const next = seats.slice(0, k);
     // a new seat takes the next passenger not seated yet, else stays blank for any name
     while (next.length < k) {
@@ -370,14 +371,19 @@ export function TransportBooking({
                   >
                     <Minus className="size-4" />
                   </Button>
-                  <span className="w-8 text-center font-semibold tabular-nums">{seats.length}</span>
+                  <CountInput
+                    value={seats.length}
+                    onChange={setSeatCount}
+                    min={1}
+                    label="عدد الكراسي"
+                    className="h-9"
+                  />
                   <Button
                     type="button"
                     size="icon"
                     variant="outline"
                     className="size-9"
                     aria-label="كرسي زيادة"
-                    disabled={seats.length >= 99}
                     onClick={() => setSeatCount(seats.length + 1)}
                   >
                     <Plus className="size-4" />

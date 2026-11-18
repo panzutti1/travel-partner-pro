@@ -80,6 +80,7 @@ import { AddonsBox } from "./AddonsBox";
 import { ChildPolicyEditor } from "@/features/hotels/ChildPolicyEditor";
 import { childPolicyQuery } from "@/features/hotels/HotelChildPolicy";
 import { emptyPolicyForm, policyForm, type PolicyForm } from "@/features/hotels/child-policy";
+import { CountInput } from "@/components/app/CountInput";
 
 const mealLabel = (m: string) =>
   MEAL_PLANS[(m in MEAL_PLANS ? m : "") as keyof typeof MEAL_PLANS] || m || "بدون وجبات";
@@ -823,9 +824,7 @@ function ContractedHotel({
   const maxKids = (id: string) => roomTypes.data?.find((t) => t.id === id)?.max_children ?? 2;
   const setQty = (id: string, qty: number) =>
     set({
-      rooms: line.rooms.map((r) =>
-        r.id === id ? { ...r, qty: Math.max(0, Math.min(50, qty)) } : r,
-      ),
+      rooms: line.rooms.map((r) => (r.id === id ? { ...r, qty: Math.max(0, qty) } : r)),
     });
 
   return (
@@ -950,9 +949,12 @@ function ContractedHotel({
                   >
                     <Minus className="size-3.5" />
                   </Button>
-                  <span className="w-6 text-center text-sm font-semibold tabular-nums">
-                    {r.qty}
-                  </span>
+                  <CountInput
+                    value={r.qty}
+                    onChange={(n) => setQty(r.id, n)}
+                    label={`عدد غرف ${r.name}`}
+                    disabled={r.total === null || r.stopSale}
+                  />
                   <Button
                     type="button"
                     size="icon"
@@ -1677,14 +1679,20 @@ function ExternalHotel({
                     >
                       <Minus className="size-4" />
                     </Button>
-                    <span className="w-7 text-center font-semibold tabular-nums">{r.qty}</span>
+                    <CountInput
+                      value={r.qty}
+                      onChange={(n) => setRoom(r.key, { qty: n })}
+                      min={1}
+                      label="عدد الغرف"
+                      className="h-9"
+                    />
                     <Button
                       type="button"
                       size="icon"
                       variant="outline"
                       className="size-9"
                       aria-label="أكتر"
-                      onClick={() => setRoom(r.key, { qty: Math.min(200, r.qty + 1) })}
+                      onClick={() => setRoom(r.key, { qty: r.qty + 1 })}
                     >
                       <Plus className="size-4" />
                     </Button>

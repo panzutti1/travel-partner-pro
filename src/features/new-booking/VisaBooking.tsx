@@ -14,6 +14,7 @@ import { formatMoney, todayIso } from "@/features/operations/model";
 import { serviceSuppliersQuery, servicesOf } from "@/features/hotel-bookings/api";
 import { transportTotals, type Pax, type ServiceLine } from "./model";
 import { Label, Money, Step } from "./trip-parts";
+import { CountInput } from "@/components/app/CountInput";
 
 type D = Record<string, string>;
 
@@ -136,7 +137,7 @@ export function VisaBooking({
   const t = transportTotals(line);
   const papers = (d["papers"] ?? "").split("|").filter(Boolean);
   const setCount = (n: number) => {
-    const k = Math.max(1, Math.min(99, n));
+    const k = Math.max(1, n);
     const next = people.slice(0, k);
     while (next.length < k) {
       const free = pax.find((p) => p.name.trim() && !next.includes(p.name));
@@ -356,16 +357,19 @@ export function VisaBooking({
                   >
                     <Minus className="size-4" />
                   </Button>
-                  <span className="w-8 text-center font-semibold tabular-nums">
-                    {people.length}
-                  </span>
+                  <CountInput
+                    value={people.length}
+                    onChange={setCount}
+                    min={1}
+                    label="عدد التأشيرات"
+                    className="h-9"
+                  />
                   <Button
                     type="button"
                     size="icon"
                     variant="outline"
                     className="size-9"
                     aria-label="تأشيرة زيادة"
-                    disabled={people.length >= 99}
                     onClick={() => setCount(people.length + 1)}
                   >
                     <Plus className="size-4" />

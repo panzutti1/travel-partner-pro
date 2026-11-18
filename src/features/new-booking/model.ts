@@ -268,12 +268,12 @@ export function partySize(pax: readonly Pax[], adultsWith: number, children: num
   };
   const a = fit(
     rest.filter((p) => p.type === "adult"),
-    Math.max(0, Math.min(99, adultsWith)),
+    Math.max(0, adultsWith),
     "adult",
   );
   const c = fit(
     rest.filter((p) => p.type === "child"),
-    Math.max(0, Math.min(30, children)),
+    Math.max(0, children),
     "child",
   );
   return [{ ...first!, type: "adult" }, ...a, ...c];

@@ -6,19 +6,18 @@ import { Baby, ChevronDown, Minus, Plus, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CountInput } from "@/components/app/CountInput";
 import { partySize, phoneOk, type Pax } from "./model";
 
 function Counter({
   label,
   value,
   onChange,
-  max,
   icon,
 }: {
   label: string;
   value: number;
   onChange: (n: number) => void;
-  max: number;
   icon: React.ReactNode;
 }) {
   return (
@@ -37,16 +36,13 @@ function Counter({
         >
           <Minus className="size-3.5" />
         </Button>
-        <span className="w-6 text-center font-semibold tabular-nums" aria-live="polite">
-          {value}
-        </span>
+        <CountInput value={value} onChange={onChange} label={label} />
         <Button
           type="button"
           size="icon"
           variant="ghost"
           className="size-7"
           aria-label={`أكتر — ${label}`}
-          disabled={value >= max}
           onClick={() => onChange(value + 1)}
         >
           <Plus className="size-3.5" />
@@ -119,14 +115,12 @@ export function ReceiverSection({
           label="معاه كام فرد بالغ"
           icon={<Plus className="size-4" />}
           value={adults.length}
-          max={99}
           onChange={(n) => onPax(partySize(pax, n, kids.length))}
         />
         <Counter
           label="أطفال"
           icon={<Baby className="size-4" />}
           value={kids.length}
-          max={30}
           onChange={(n) => onPax(partySize(pax, adults.length, n))}
         />
       </div>

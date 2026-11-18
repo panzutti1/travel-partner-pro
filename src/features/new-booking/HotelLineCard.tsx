@@ -493,57 +493,88 @@ function HotelSearch({ onPick }: { onPick: (h: CatalogHotel) => void }) {
           <p className="text-xs text-muted-foreground" aria-live="polite">
             {found.length} فندق{f.city ? ` في ${f.city}` : ""}
           </p>
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 [&>li]:min-w-0">
-            {list.map((h) => (
-              <li key={h.id} className="relative">
-                <button
-                  type="button"
-                  onClick={() => onPick(h)}
-                  className="group flex w-full flex-col overflow-hidden rounded-xl border bg-card/60 text-start transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
-                >
-                  <HotelCover path={h.cover_path} name={h.name} className="h-32 w-full" />
-                  <span className="flex flex-1 flex-col gap-1 p-3 pb-9">
-                    <span className="flex items-start justify-between gap-2">
-                      <span className="truncate text-sm font-semibold">{h.name}</span>
+          {/* Owner 2026-11-18: hotels as a sheet (no big photos); a row opens the photos and details,
+              «اختار» picks it straight away. */}
+          {found.length === 0 ? (
+            <p className="rounded-xl border border-dashed py-4 text-center text-sm text-muted-foreground">
+              مفيش فندق متعاقد بالبحث ده{nFilters ? " — جرّب تمسح الفلاتر" : ""}، أو اختار «خارجي»
+              فوق.
+            </p>
+          ) : (
+            <div className="overflow-hidden rounded-xl border">
+              <div className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)_auto] gap-3 border-b bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground md:grid">
+                <span>الفندق</span>
+                <span>المدينة</span>
+                <span>بنحجز إزاي</span>
+                <span>يبدأ من</span>
+                <span className="w-[11.5rem]" />
+              </div>
+              <ul className="divide-y">
+                {list.map((h) => (
+                  <li
+                    key={h.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setInfo(h)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setInfo(h);
+                      }
+                    }}
+                    aria-label={`صور وتفاصيل ${h.name}`}
+                    className="grid cursor-pointer grid-cols-1 gap-x-3 gap-y-1 px-3 py-2.5 text-sm transition-colors hover:bg-primary/5 focus-visible:bg-primary/5 focus-visible:outline-none md:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)_auto] md:items-center"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="truncate font-semibold">{h.name}</span>
                       <Stars n={h.stars} className="shrink-0 [&_svg]:size-3" />
                     </span>
-                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                      <MapPin className="size-3" />
-                      <span className="truncate">{h.destination ?? h.governorate ?? ""}</span>
+                    <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+                      <MapPin className="size-3 shrink-0" />
+                      <span className="truncate">{h.destination ?? h.governorate ?? "—"}</span>
                     </span>
-                    <span className="mt-0.5 min-w-0">
+                    <span className="min-w-0" onClick={(e) => e.stopPropagation()}>
                       <ChannelBadge ch={channels.get(h.id)} />
                     </span>
-                    <span className="mt-1 text-xs">
+                    <span className="text-xs">
                       {h.from_price !== null ? (
-                        <>
-                          <span className="text-muted-foreground">من </span>
-                          <span className="text-sm font-semibold tabular-nums text-primary">
-                            {formatMoney(h.from_price, h.from_currency ?? "EGP")}
-                          </span>
-                        </>
+                        <span className="font-semibold tabular-nums text-primary">
+                          {formatMoney(h.from_price, h.from_currency ?? "EGP")}
+                        </span>
                       ) : (
                         <span className="text-muted-foreground">بدون سعر</span>
                       )}
                     </span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInfo(h)}
-                  className="absolute bottom-2.5 start-3 inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                >
-                  <Images className="size-3.5" /> صور وتفاصيل
-                </button>
-              </li>
-            ))}
-            {found.length === 0 && (
-              <li className="col-span-full py-4 text-center text-sm text-muted-foreground">
-                مفيش فندق متعاقد بالبحث ده{nFilters ? " — جرّب تمسح الفلاتر" : ""}، أو اختار «خارجي»
-                فوق.
-              </li>
-            )}
-          </ul>
+                    <span className="flex items-center gap-1.5 md:justify-end">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 px-2 text-xs text-primary"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setInfo(h);
+                        }}
+                      >
+                        <Images className="size-3.5" /> صور وتفاصيل
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="h-8 px-3 text-xs"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onPick(h);
+                        }}
+                      >
+                        <Check className="size-3.5" /> اختار
+                      </Button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {found.length > PAGE && (
             <div className="text-center">
               <Button type="button" variant="ghost" size="sm" onClick={() => setMore((v) => !v)}>
@@ -794,18 +825,25 @@ function ContractedHotel({
   return (
     <>
       <div className="flex items-center gap-3 rounded-lg bg-muted/40 p-2">
-        <HotelCover
-          path={hotel.cover_path}
-          name={hotel.name}
-          className="size-12 shrink-0 rounded-md"
-        />
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">{hotel.name}</p>
-          <p className="flex items-center gap-1 text-xs text-muted-foreground">
-            <MapPin className="size-3" /> {hotel.destination ?? hotel.governorate ?? ""}
-            <Stars n={hotel.stars} className="ms-1 [&_svg]:size-2.5" />
-          </p>
-        </div>
+        <button
+          type="button"
+          onClick={() => setInfo(true)}
+          title="صور وتفاصيل الفندق"
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-start hover:opacity-90"
+        >
+          <HotelCover
+            path={hotel.cover_path}
+            name={hotel.name}
+            className="size-12 shrink-0 rounded-md"
+          />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium">{hotel.name}</span>
+            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+              <MapPin className="size-3" /> {hotel.destination ?? hotel.governorate ?? ""}
+              <Stars n={hotel.stars} className="ms-1 [&_svg]:size-2.5" />
+            </span>
+          </span>
+        </button>
         <Button type="button" size="sm" variant="ghost" onClick={() => setInfo(true)}>
           <Images className="size-4" /> صور وتفاصيل
         </Button>

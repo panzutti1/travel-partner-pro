@@ -116,4 +116,14 @@ export const EN: Record<string, string> = {
   "مستني موافقتك": "waiting for your approval",
   "كل حاجة مستنية موافقتك في مكان واحد: وافق أو ارفض من هنا على طول.":
     "Everything waiting for your approval in one place: approve or refuse right here.",
+  "موردين وعملاء": "Suppliers & customers",
+  "الموردين والخدمات": "Suppliers & services",
+  "كل الموردين": "All suppliers",
+  "خدمات الموردين": "Supplier services",
+  "كل العملاء والجهات": "All customers & parties",
+  العملاء: "Customers",
+  "العروض والباقات": "Offers & packages",
+  "كشوف الحساب": "Statements",
+  "إضافة خدمة": "Add a service",
+  "إضافة مورد": "Add a supplier",
 };

@@ -225,18 +225,6 @@ const groups: readonly NavGroup[] = [
         permissions: ["hotel_bookings.manage"],
       },
       {
-        to: "/customer-accounts",
-        label: "أرصدة العملاء",
-        icon: WalletCards,
-        permissions: ["hotel_bookings.manage"],
-      },
-      {
-        to: "/parties",
-        label: "العملاء والموردون",
-        icon: Building2,
-        permissions: ["customers.view", "suppliers.view"],
-      },
-      {
         to: "/my-commissions",
         label: "عمولاتي",
         icon: BadgePercent,
@@ -337,15 +325,16 @@ const groups: readonly NavGroup[] = [
     ],
   },
   {
-    key: "contracting",
-    label: "التعاقدات",
-    short: "التعاقدات",
-    icon: Hotel,
-    tone: ["bg-sky-500/12 text-sky-700 dark:text-sky-300", "bg-sky-600 text-white"],
+    key: "partners",
+    label: "موردين وعملاء",
+    short: "موردين وعملاء",
+    icon: Contact,
+    tone: ["bg-indigo-500/12 text-indigo-700 dark:text-indigo-300", "bg-indigo-600 text-white"],
     items: [
       {
+        section: "الموردين والخدمات",
         to: "/suppliers",
-        label: "الموردين",
+        label: "كل الموردين",
         icon: Contact,
         permissions: ["suppliers.view", "hotel_bookings.manage", "finance.view", "hotels.manage"],
       },
@@ -354,6 +343,18 @@ const groups: readonly NavGroup[] = [
         label: "إضافة مورد",
         icon: UserPlus,
         permissions: ["hotels.manage", "suppliers.create"],
+      },
+      {
+        to: "/service-suppliers",
+        label: "خدمات الموردين",
+        icon: Briefcase,
+        permissions: ["suppliers.view", "hotel_bookings.manage"],
+      },
+      {
+        to: "/service-offers",
+        label: "العروض والباقات",
+        icon: Ticket,
+        permissions: ["hotel_bookings.manage", "rates.manage", "sell_prices.manage"],
       },
       {
         to: "/add-service",
@@ -366,8 +367,35 @@ const groups: readonly NavGroup[] = [
           "suppliers.edit",
           "hotels.manage",
         ],
-        also: ["/service-offers", "/service-suppliers"],
       },
+      {
+        section: "العملاء",
+        to: "/parties",
+        label: "كل العملاء والجهات",
+        icon: Building2,
+        permissions: ["customers.view", "suppliers.view"],
+      },
+      {
+        to: "/customer-accounts",
+        label: "أرصدة العملاء والائتمان",
+        icon: WalletCards,
+        permissions: ["hotel_bookings.manage", "receipts.create", "finance.view"],
+      },
+      {
+        to: "/balances",
+        label: "كشوف الحساب",
+        icon: Scale,
+        permissions: ["statements.view", "finance.view"],
+      },
+    ],
+  },
+  {
+    key: "contracting",
+    label: "التعاقدات",
+    short: "التعاقدات",
+    icon: Hotel,
+    tone: ["bg-sky-500/12 text-sky-700 dark:text-sky-300", "bg-sky-600 text-white"],
+    items: [
       {
         to: "/accommodations",
         label: "الفنادق",
@@ -732,7 +760,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
           )}
         </span>
         <span
-          className={`max-w-full truncate text-[0.68rem] leading-tight ${active || chosen ? "font-semibold text-foreground" : "text-muted-foreground group-hover/rail:text-foreground"}`}
+          className={`line-clamp-2 max-w-full text-center text-[0.68rem] leading-tight ${active || chosen ? "font-semibold text-foreground" : "text-muted-foreground group-hover/rail:text-foreground"}`}
         >
           {t(g.short)}
         </span>

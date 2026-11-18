@@ -69,8 +69,8 @@ describe("menu: departments on a rail, their pages beside it", () => {
     expect(rail().queryByRole("button", { name: "الحجوزات" })).toBeNull();
     expect(rail().queryByRole("button", { name: "الحسابات والمالية" })).toBeNull();
     const sales = await open("المبيعات");
-    expect(sales.getByText("العملاء والموردون")).toBeTruthy();
     expect(sales.queryByText("إنشاء حجز")).toBeNull();
+    expect((await open("موردين وعملاء")).getByText("كل العملاء والجهات")).toBeTruthy();
     expect(screen.queryByText("تسعير البيع")).toBeNull();
     expect(screen.queryByText("حجز فنادق")).toBeNull();
   });
@@ -87,7 +87,7 @@ describe("menu: departments on a rail, their pages beside it", () => {
     const sales = await open("المبيعات");
     expect(sales.getByText("إنشاء حجز")).toBeTruthy();
     expect(sales.getByText("إنشاء عروض")).toBeTruthy();
-    expect(sales.getByText("أرصدة العملاء")).toBeTruthy();
+    expect(sales.queryByText("أرصدة العملاء والائتمان")).toBeNull();
     expect(sales.queryByText("كل الحجوزات")).toBeNull();
     expect(rail().queryByRole("button", { name: "الحسابات والمالية" })).toBeNull();
     expect(screen.queryByText("تحصيل الحجوزات")).toBeNull();
@@ -133,6 +133,26 @@ describe("menu: departments on a rail, their pages beside it", () => {
     ]);
     expect(current(panel("التعاقدات").getByText("الفنادق"))).toBe("page");
     expect((await open("الحسابات والمالية")).getByText("تسعير البيع")).toBeTruthy();
+  });
+
+  it("«موردين وعملاء»: suppliers, services and customers in one department", async () => {
+    await renderShell("/suppliers", [
+      "workspace.view",
+      "suppliers.view",
+      "customers.view",
+      "hotel_bookings.manage",
+      "rates.manage",
+    ]);
+    const p = panel("موردين وعملاء");
+    expect(current(p.getByText("كل الموردين"))).toBe("page");
+    for (const x of [
+      "خدمات الموردين",
+      "العروض والباقات",
+      "كل العملاء والجهات",
+      "أرصدة العملاء والائتمان",
+    ])
+      expect(p.getByText(x)).toBeTruthy();
+    expect((await open("التعاقدات")).queryByText("كل الموردين")).toBeNull();
   });
 
   it("company settings: admin and the general manager, not sales", async () => {

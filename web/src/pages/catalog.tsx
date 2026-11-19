@@ -7,7 +7,7 @@ import {
   type CatalogHotel,
   type CatalogOffer,
 } from "../api";
-import { Crumbs, Link, Loading, Stars, navigate, useLang } from "../app";
+import { Crumbs, EMAIL, Link, Loading, PHONE, Stars, navigate, useLang } from "../app";
 import {
   GROUPS,
   img,
@@ -103,154 +103,304 @@ export function OfferCard({ o }: { o: CatalogOffer }) {
   );
 }
 
-export function HomePage() {
+type Scene = { pic: string; ar: string; en: string; tagAr: string; tagEn: string; to: string };
+const SCENES: Scene[] = [
+  { pic: "giza.jpg", ar: "الأهرامات", en: "The Pyramids", tagAr: "الجيزة · رحلات اليوم", tagEn: "Giza · Day trips", to: "/offers/trips" },
+  { pic: "hurghada.jpg", ar: "البحر الأحمر", en: "The Red Sea", tagAr: "الغردقة · فنادق ومنتجعات", tagEn: "Hurghada · Resorts", to: "/hotels" },
+  { pic: "makkah.jpg", ar: "مكة المكرمة", en: "Makkah", tagAr: "حج وعمرة", tagEn: "Hajj & Umrah", to: "/offers/pilgrimage" },
+  { pic: "nile.jpg", ar: "نيل الأقصر", en: "Luxor's Nile", tagAr: "الأقصر · نقل وخدمات", tagEn: "Luxor · Transport", to: "/offers/transport" },
+  { pic: "sahel.jpg", ar: "الساحل", en: "North Coast", tagAr: "الساحل الشمالي · منتجعات", tagEn: "North Coast · Resorts", to: "/hotels" },
+];
+const SCENE_MS = 6500;
+
+/** Adds `is-in` to `.lx-rise` blocks as they scroll into view (once). */
+function useReveal(dep: unknown) {
+  useEffect(() => {
+    const els = [...document.querySelectorAll<HTMLElement>(".lx-rise:not(.is-in)")];
+    if (!("IntersectionObserver" in window)) {
+      els.forEach((e) => e.classList.add("is-in"));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (es) =>
+        es.forEach((e) => {
+          if (e.isIntersecting) {
+            e.target.classList.add("is-in");
+            io.unobserve(e.target);
+          }
+        }),
+      { rootMargin: "0px 0px -8% 0px" },
+    );
+    els.forEach((e) => io.observe(e));
+    return () => io.disconnect();
+  }, [dep]);
+}
+
+function Arrow() {
+  return (
+    <svg className="lx-arrow" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path d="M19 12H5m6-6-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Hero() {
   const { t } = useLang();
-  const { data, error } = useCatalog();
   const today = todayCairo();
   const [q, setQ] = useState("");
   const [ci, setCi] = useState(addDays(today, 14));
   const [co, setCo] = useState(addDays(today, 17));
+  const [i, setI] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const still =
+    typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  useEffect(() => {
+    if (paused || still) return;
+    const id = window.setTimeout(() => setI((n) => (n + 1) % SCENES.length), SCENE_MS);
+    return () => window.clearTimeout(id);
+  }, [i, paused, still]);
   const search = (e: FormEvent) => {
     e.preventDefault();
-    const p = new URLSearchParams({ q, in: ci, out: co });
-    navigate(`/hotels?${p}`);
+    navigate(`/hotels?${new URLSearchParams({ q, in: ci, out: co })}`);
   };
+  const s = SCENES[i]!;
+  return (
+    <section className="lx-hero" aria-label={t("الواجهة", "Intro")}>
+      <div className="lx-hero-bg" aria-hidden="true">
+        {SCENES.map((sc, n) => (
+          <img key={sc.pic} src={img(sc.pic)} alt="" className={n === i ? "on" : ""} />
+        ))}
+      </div>
+      <div className="lx-hero-shade" aria-hidden="true" />
+      <div className="lt-wrap lx-hero-in">
+        <div className="lx-hero-copy">
+          <p className="lx-pill lx-in" style={{ ["--d" as string]: "0ms" }}>
+            <span className="lx-dot" />
+            {t("بوابة الحجز للشركات ووكالات السفر", "The booking portal for companies & travel agencies")}
+          </p>
+          <h1 className="lt-h lx-hero-h">
+            <span className="lx-in" style={{ ["--d" as string]: "120ms" }}>
+              {t("كل سفر شركتك", "All your company travel")}
+            </span>
+            <span className="lx-in lx-sun-t" style={{ ["--d" as string]: "240ms" }}>
+              {t("بسعر الشركات.", "at company rates.")}
+            </span>
+          </h1>
+          <p className="lx-hero-lead lx-in" style={{ ["--d" as string]: "380ms" }}>
+            {t(
+              "فنادق ومنتجعات، رحلات اليوم، حج وعمرة ونقل — في مكان واحد. اختار الخدمة، ابعت طلب الحجز، وفريق حجوزاتنا بيأكدلك التوفر ويكلمك.",
+              "Hotels and resorts, day trips, Hajj, Umrah and transport — in one place. Pick the service, send a request, and our reservations team confirms availability and calls you.",
+            )}
+          </p>
+          <div className="lx-hero-ctas lx-in" style={{ ["--d" as string]: "500ms" }}>
+            <Link to="/hotels" className="lt-btn lx-btn-sun lx-btn-lg">
+              {t("شوف أسعار الشركات", "See company rates")} <Arrow />
+            </Link>
+            <a className="lt-btn lx-btn-glass lx-btn-lg" href={`https://wa.me/2${PHONE}`} target="_blank" rel="noreferrer">
+              {t("واتساب فريق الحجوزات", "WhatsApp reservations")}
+            </a>
+          </div>
+        </div>
+
+        <div
+          className="lx-strip lx-in"
+          style={{ ["--d" as string]: "620ms" }}
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          role="tablist"
+          aria-label={t("وجهات", "Destinations")}
+        >
+          {SCENES.map((sc, n) => (
+            <button
+              key={sc.pic}
+              type="button"
+              role="tab"
+              aria-selected={n === i}
+              className={`lx-arch-card ${n === i ? "on" : ""}`}
+              onClick={() => setI(n)}
+            >
+              <img src={img(sc.pic)} alt="" />
+              <span className="lx-arch-n">0{n + 1}</span>
+              <span className="lx-arch-name lt-h">{t(sc.ar, sc.en)}</span>
+              {n === i && !still && (
+                <span className={`lx-arch-bar ${paused ? "paused" : ""}`} style={{ ["--ms" as string]: `${SCENE_MS}ms` }} />
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="lt-wrap lx-hero-foot">
+        <div className="lx-now" aria-live="polite">
+          <span className="lx-now-n">0{i + 1}<small>/0{SCENES.length}</small></span>
+          <span>
+            <span className="lt-h lx-now-t">{t(s.ar, s.en)}</span>
+            <Link to={s.to} className="lx-now-l">
+              {t(s.tagAr, s.tagEn)} <Arrow />
+            </Link>
+          </span>
+        </div>
+        <form className="lx-search" onSubmit={search} role="search">
+          <label className="lx-sf lx-sf-grow">
+            <span>{t("رايح فين؟", "Where to?")}</span>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("الغردقة، السخنة، اسم الفندق…", "Hurghada, Sokhna, hotel name…")} />
+          </label>
+          <label className="lx-sf">
+            <span>{t("الوصول", "Check-in")}</span>
+            <input type="date" value={ci} min={today} onChange={(e) => setCi(e.target.value)} />
+          </label>
+          <label className="lx-sf">
+            <span>{t("المغادرة", "Check-out")}</span>
+            <input type="date" value={co} min={addDays(ci, 1)} onChange={(e) => setCo(e.target.value)} />
+          </label>
+          <button className="lt-btn lx-btn-sun lx-search-go" type="submit">
+            {t("ابحث", "Search")}
+          </button>
+        </form>
+      </div>
+    </section>
+  );
+}
+
+const SERVICES: { to: string; pic: string; ar: string; en: string; subAr: string; subEn: string }[] = [
+  { to: "/hotels", pic: "sahel.jpg", ar: "فنادق ومنتجعات", en: "Hotels & resorts", subAr: "البحر الأحمر، الساحل، السخنة، القاهرة", subEn: "Red Sea, North Coast, Sokhna, Cairo" },
+  { to: "/offers/trips", pic: "day_yacht.jpg", ar: "رحلات اليوم", en: "Day trips", subAr: "يخوت، سفاري، غطس، داي يوز", subEn: "Yachts, safari, diving, day use" },
+  { to: "/offers/pilgrimage", pic: "day_makkah.jpg", ar: "حج وعمرة", en: "Hajj & Umrah", subAr: "برامج بالفنادق والطيران والتأشيرة", subEn: "Programs with hotels, flights and visa" },
+  { to: "/offers/transport", pic: "nile.jpg", ar: "النقل والخدمات", en: "Transport & services", subAr: "أتوبيسات، ليموزين، طيران، تأشيرات", subEn: "Coaches, limousine, flights, visas" },
+];
+
+export function HomePage() {
+  const { t } = useLang();
+  const { data, error } = useCatalog();
+  useReveal(data);
   const cities = useMemo(() => {
     const m = new Map<string, number>();
     for (const h of data?.hotels ?? []) if (h.city) m.set(h.city, (m.get(h.city) ?? 0) + 1);
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }, [data]);
-  const hotels = (data?.hotels ?? []).slice(0, 6);
+  const hotels = (data?.hotels ?? []).slice(0, 8);
   const offers = (g: Group) =>
-    (data?.offers ?? [])
-      .filter((o) => (GROUPS[g] as readonly string[]).includes(o.kind))
-      .slice(0, 3);
+    (data?.offers ?? []).filter((o) => (GROUPS[g] as readonly string[]).includes(o.kind)).slice(0, 3);
+  const words = [
+    t("فنادق ومنتجعات", "Hotels & resorts"),
+    t("رحلات اليوم", "Day trips"),
+    t("حج وعمرة", "Hajj & Umrah"),
+    t("ليموزين وأتوبيسات", "Limousine & coaches"),
+    t("طيران", "Flights"),
+    t("تأشيرات", "Visas"),
+    t("سعر شركات", "Company rates"),
+  ];
   return (
     <>
-      <section className="lt-hero">
-        <div className="lt-wrap lt-hero-in">
-          <div className="lt-hero-t">
-            <p className="lt-eyebrow">
-              {t(
-                "سعر شركات لكل خدمة · طلب حجز في دقيقة",
-                "Company rates on every service · a request in a minute",
-              )}
-            </p>
-            <h1 className="lt-h lt-hero-h">
-              {t(
-                "كل خدماتنا السياحية لشركتك، في مكان واحد وبسعر الشركات",
-                "All our travel services for your company, in one place at company rates",
-              )}
-            </h1>
-            <p className="lt-lead">
-              {t(
-                "فنادق ومنتجعات، رحلات اليوم، حج وعمرة ونقل. اختار الخدمة، ابعت طلب الحجز، وفريق حجوزاتنا بيأكدلك التوفر ويكلمك.",
-                "Hotels and resorts, day trips, Hajj, Umrah and transport. Pick the service, send a booking request, and our reservations team confirms availability and calls you.",
-              )}
-            </p>
-            <form className="lt-search" onSubmit={search} role="search">
-              <label className="lt-field lt-grow">
-                <span>{t("الوجهة أو اسم الفندق", "Destination or hotel")}</span>
-                <input
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  placeholder={t("الغردقة، شرم…", "Hurghada, Sharm…")}
-                />
-              </label>
-              <label className="lt-field">
-                <span>{t("الوصول", "Check-in")}</span>
-                <input type="date" value={ci} min={today} onChange={(e) => setCi(e.target.value)} />
-              </label>
-              <label className="lt-field">
-                <span>{t("المغادرة", "Check-out")}</span>
-                <input
-                  type="date"
-                  value={co}
-                  min={addDays(ci, 1)}
-                  onChange={(e) => setCo(e.target.value)}
-                />
-              </label>
-              <button className="lt-btn lt-sun" type="submit">
-                {t("ابحث", "Search")}
-              </button>
-            </form>
-          </div>
-          <div className="lt-hero-art" aria-hidden="true">
-            <div className="lt-arch">
-              <img src={img("hurghada.jpg")} alt="" />
-            </div>
-            <div className="lt-arch lt-arch-sm">
-              <img src={img("makkah.jpg")} alt="" />
-            </div>
-          </div>
+      <Hero />
+
+      <div className="lx-ticker" aria-hidden="true">
+        <div className="lx-ticker-in">
+          {[0, 1].map((k) => (
+            <span key={k}>
+              {words.map((w) => (
+                <span key={w}>
+                  {w}
+                  <i>✦</i>
+                </span>
+              ))}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <section className="lt-wrap lx-sec">
+        <div className="lx-sec-head lx-rise">
+          <p className="lx-kicker">{t("الخدمات", "Services")}</p>
+          <h2 className="lt-h lx-sec-t">
+            {t("أربع أبواب،", "Four doors,")} <span className="lx-sun-t">{t("وفريق واحد.", "one team.")}</span>
+          </h2>
+        </div>
+        <div className="lx-doors">
+          {SERVICES.map((sv, n) => (
+            <Link key={sv.to} to={sv.to} className="lx-door lx-rise" >
+              <span className="lx-door-pic">
+                <img src={img(sv.pic)} alt="" loading="lazy" />
+              </span>
+              <span className="lx-door-n">0{n + 1}</span>
+              <span className="lt-h lx-door-t">{t(sv.ar, sv.en)}</span>
+              <span className="lx-door-s">{t(sv.subAr, sv.subEn)}</span>
+              <span className="lx-door-go">
+                {t("ادخل", "Enter")} <Arrow />
+              </span>
+            </Link>
+          ))}
         </div>
       </section>
 
-      <section className="lt-wrap lt-sec">
-        <h2 className="lt-h lt-sec-t">{t("بنقدم لشركتك إيه", "What we offer your company")}</h2>
-        <div className="lt-tiles">
-          <Link to="/hotels" className="lt-tile">
-            <img src={img("sahel.jpg")} alt="" />
-            <span className="lt-h">{t("فنادق ومنتجعات", "Hotels & resorts")}</span>
-            <small>
-              {t("البحر الأحمر، الساحل، السخنة، القاهرة", "Red Sea, North Coast, Sokhna, Cairo")}
-            </small>
-          </Link>
-          <Link to="/offers/trips" className="lt-tile">
-            <img src={img("day_yacht.jpg")} alt="" />
-            <span className="lt-h">{t("رحلات اليوم", "Day trips")}</span>
-            <small>{t("يخوت، سفاري، غطس، داي يوز", "Yachts, safari, diving, day use")}</small>
-          </Link>
-          <Link to="/offers/pilgrimage" className="lt-tile">
-            <img src={img("makkah.jpg")} alt="" />
-            <span className="lt-h">{t("حج وعمرة", "Hajj & Umrah")}</span>
-            <small>
-              {t("برامج بالفنادق والطيران والتأشيرة", "Programs with hotels, flights and visa")}
-            </small>
-          </Link>
-          <Link to="/offers/transport" className="lt-tile">
-            <img src={img("nile.jpg")} alt="" />
-            <span className="lt-h">{t("النقل والخدمات", "Transport & services")}</span>
-            <small>
-              {t("أتوبيسات، ليموزين، طيران، تأشيرات", "Coaches, limousine, flights, visas")}
-            </small>
-          </Link>
+      <section className="lx-why">
+        <div className="lt-wrap lx-why-in">
+          <div className="lx-rise">
+            <p className="lx-kicker">{t("ليه الشركات بتحجز معانا", "Why companies book with us")}</p>
+            <h2 className="lt-h lx-why-t">
+              {t("مش موقع حجز.", "Not a booking site.")}
+              <br />
+              <span className="lx-sun-t">{t("فريق حجوزات شغّال لشركتك.", "A reservations team working for your company.")}</span>
+            </h2>
+          </div>
+          <ol className="lx-why-list">
+            {[
+              [t("سعر شركات منفصل", "Separate company rates"), t("أسعار B2B متسعّرة للشركات والوكالات، مش سعر الأفراد.", "B2B prices set for companies and agencies — not the walk-in rate.")],
+              [t("طلب في دقيقة", "A request in a minute"), t("اختار الخدمة والتواريخ، وابعت طلبك ببيانات شركتك.", "Pick the service and dates, send it with your company details.")],
+              [t("تأكيد من بني آدم", "Confirmed by a person"), t("فريق حجوزاتنا يراجع التوفر مع الفندق أو المورد ويكلمك.", "Our team checks availability with the hotel or supplier and calls you.")],
+              [t("كل الخدمات في مكان واحد", "Everything in one place"), t("فندق ونقل وطيران وتأشيرة في نفس الطلب، ومع نفس الفريق.", "Hotel, transport, flights and visa in one request, with one team.")],
+            ].map(([h, p], n) => (
+              <li key={n} className="lx-rise">
+                <span className="lx-why-n">0{n + 1}</span>
+                <span>
+                  <strong className="lt-h">{h}</strong>
+                  <span>{p}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
 
       {error && <p className="lt-wrap lt-err">{error}</p>}
       {!data && !error && <Loading />}
-      {data && cities.length > 0 && (
-        <section className="lt-wrap lt-sec">
-          <h2 className="lt-h lt-sec-t">{t("وجهات بنشتغل فيها", "Destinations we cover")}</h2>
-          <div className="lt-chips">
-            {cities.map(([c, n]) => (
-              <Link key={c} to={`/hotels?city=${encodeURIComponent(c)}`} className="lt-chip">
-                {c} <span className="lt-muted">{n}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
+
       {hotels.length > 0 && (
-        <section className="lt-wrap lt-sec">
-          <div className="lt-sec-head">
-            <h2 className="lt-h lt-sec-t">{t("فنادق مختارة", "Selected hotels")}</h2>
-            <Link to="/hotels">{t("كل الفنادق", "All hotels")}</Link>
+        <section className="lx-sec lx-rail-sec">
+          <div className="lt-wrap lx-sec-head lx-split lx-rise">
+            <div>
+              <p className="lx-kicker">{t("فنادق مختارة", "Selected hotels")}</p>
+              <h2 className="lt-h lx-sec-t">{t("إقامات بسعر الشركات", "Stays at company rates")}</h2>
+            </div>
+            <Link to="/hotels" className="lx-more">
+              {t("كل الفنادق", "All hotels")} <Arrow />
+            </Link>
           </div>
-          <div className="lt-cards">
+          {cities.length > 0 && (
+            <div className="lt-wrap lx-cities lx-rise">
+              {cities.map(([c, n]) => (
+                <Link key={c} to={`/hotels?city=${encodeURIComponent(c)}`} className="lx-city">
+                  {c} <small>{n}</small>
+                </Link>
+              ))}
+            </div>
+          )}
+          <div className="lx-rail">
             {hotels.map((h) => (
               <HotelCard key={h.slug} h={h} />
             ))}
           </div>
         </section>
       )}
+
       {(["pilgrimage", "trips", "transport"] as Group[]).map((g) =>
         offers(g).length ? (
-          <section key={g} className="lt-wrap lt-sec">
-            <div className="lt-sec-head">
-              <h2 className="lt-h lt-sec-t">{groupTitle(g, t)}</h2>
-              <Link to={`/offers/${g}`}>{t("الكل", "See all")}</Link>
+          <section key={g} className="lt-wrap lx-sec">
+            <div className="lx-sec-head lx-split lx-rise">
+              <h2 className="lt-h lx-sec-t">{groupTitle(g, t)}</h2>
+              <Link to={`/offers/${g}`} className="lx-more">
+                {t("الكل", "See all")} <Arrow />
+              </Link>
             </div>
             <div className="lt-cards">
               {offers(g).map((o) => (
@@ -260,27 +410,41 @@ export function HomePage() {
           </section>
         ) : null,
       )}
-      <section className="lt-band">
-        <div className="lt-wrap lt-band-in">
-          <div>
-            <h2 className="lt-h">{t("إزاي الحجز بيمشي", "How booking works")}</h2>
-            <ol className="lt-steps lt-steps-row">
-              <li>
-                {t("اختار الخدمة وشوف سعر الشركات", "Pick a service and see the company rate")}
-              </li>
-              <li>
-                {t(
-                  "ابعت طلب الحجز ببيانات شركتك",
-                  "Send a booking request with your company details",
-                )}
-              </li>
-              <li>
-                {t(
-                  "فريق الحجوزات يأكد التوفر ويكلمك",
-                  "Our team confirms availability and calls you",
-                )}
-              </li>
-            </ol>
+
+      <section className="lt-wrap lx-sec">
+        <div className="lx-sec-head lx-rise">
+          <p className="lx-kicker">{t("إزاي الحجز بيمشي", "How booking works")}</p>
+          <h2 className="lt-h lx-sec-t">{t("تلات محطات وتوصل.", "Three stops, and you're there.")}</h2>
+        </div>
+        <ol className="lx-route">
+          {[
+            [t("اختار الخدمة", "Pick the service"), t("شوف سعر الشركات للفندق أو الرحلة أو البرنامج.", "See the company rate for the hotel, trip or program.")],
+            [t("ابعت الطلب", "Send the request"), t("بيانات شركتك والتواريخ وعدد الأفراد — من غير دفع أونلاين.", "Your company details, dates and people — no online payment.")],
+            [t("فريقنا يأكد", "We confirm"), t("بنأكد التوفر ونكلمك، ويوصلك رقم الطلب فورًا.", "We confirm availability and call you; you get a request number right away.")],
+          ].map(([h, p], n) => (
+            <li key={n} className="lx-rise" style={{ ["--d" as string]: `${n * 120}ms` }}>
+              <span className="lx-route-dot">{n + 1}</span>
+              <strong className="lt-h">{h}</strong>
+              <span>{p}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="lt-wrap lx-cta-wrap">
+        <div className="lx-cta lx-rise">
+          <img src={img("aswan.jpg")} alt="" loading="lazy" />
+          <div className="lx-cta-in">
+            <h2 className="lt-h">{t("عندك سفرية لفريقك؟", "Planning a trip for your team?")}</h2>
+            <p>{t("مؤتمر، تحفيز موظفين، عمرة جماعية أو إقامة عمل — ابعتلنا التفاصيل ونرجعلك بعرض.", "A conference, incentive trip, group Umrah or business stay — send the details and we'll come back with an offer.")}</p>
+            <div className="lx-hero-ctas">
+              <a className="lt-btn lx-btn-sun lx-btn-lg" href={`https://wa.me/2${PHONE}`} target="_blank" rel="noreferrer">
+                {t("واتساب", "WhatsApp")} <Arrow />
+              </a>
+              <a className="lt-btn lx-btn-glass lx-btn-lg" href={`mailto:${EMAIL}`}>
+                {EMAIL}
+              </a>
+            </div>
           </div>
         </div>
       </section>

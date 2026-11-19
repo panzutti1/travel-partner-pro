@@ -4,6 +4,7 @@
 // cards (./FollowServices), the customer is the booking's, and the same tiles add another hotel or
 // service to the booking (`into` in the payload — owner's decision 2026-11-14).
 import { CashReceiptsButton } from "@/features/cash-receipts/CashReceiptsButton";
+import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
 import { OwnerAssign } from "@/features/hotel-bookings/OwnerAssign";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -933,6 +934,7 @@ function FollowDocs({ ids, onBack }: { ids: readonly string[]; onBack: () => voi
         </Button>
       </div>
       <CashReceiptsButton ids={ids} className="w-full" />
+      <CollectionRequestButton scope={{ kind: "bookings", ids }} className="w-full" />
       <Button type="button" variant="ghost" className="w-full" onClick={onBack}>
         رجوع للحجوزات
       </Button>

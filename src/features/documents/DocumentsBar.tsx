@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import type { BookingDetail, DetailPayment } from "@/features/hotel-bookings/api";
 import type { DocRequest } from "./DocumentDialog";
 import { CashReceiptsButton } from "@/features/cash-receipts/CashReceiptsButton";
+import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
 
 export function DocumentsBar({ b, onOpen }: { b: BookingDetail; onOpen: (d: DocRequest) => void }) {
   const confirmed = ["confirmed", "checked_in"].includes(b.stage) && !!b.hotel_confirmation_no;
@@ -25,6 +26,7 @@ export function DocumentsBar({ b, onOpen }: { b: BookingDetail; onOpen: (d: DocR
         <FileText className="size-4" /> فاتورة
       </Button>
       <CashReceiptsButton ids={[b.reservation_id]} />
+      <CollectionRequestButton scope={{ kind: "bookings", ids: [b.reservation_id] }} />
       {b.group && b.group.members.length > 1 && (
         <>
           <span className="mx-1 h-5 w-px bg-border" />

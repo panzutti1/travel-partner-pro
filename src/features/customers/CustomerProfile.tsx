@@ -42,6 +42,7 @@ import { SupplierAvatar } from "@/features/suppliers/SuppliersPage";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { NewRequestDialog } from "@/features/transfer-requests/components";
 import { PartyDiscounts } from "@/features/discounts/PartyDiscounts";
+import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
 import { discountsQuery } from "@/features/discounts/api";
 import { netProfit } from "@/features/discounts/model";
 import { CreditDialog, DepositDialog, NettingDialog } from "./AccountDialogs";
@@ -267,6 +268,9 @@ export function CustomerProfilePage({
           <Button variant="outline" onClick={() => setDialog("withdraw")}>
             <HandCoins className="size-4" /> طلب سحب من رصيده
           </Button>
+        )}
+        {p.can.collect && owes.length > 0 && (
+          <CollectionRequestButton scope={{ kind: "customer", party: p.party.id }} size="default" />
         )}
         {p.can.collect && owes.length > 0 && phone && (
           <Button variant="outline" onClick={() => void remind()}>

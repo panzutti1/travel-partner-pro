@@ -9309,6 +9309,10 @@ export type Database = {
         Args: { _from?: string; _to?: string; _reservations?: string[] }
         Returns: Json
       }
+      collection_request: {
+        Args: { _party?: string; _side?: string; _reservations?: string[] }
+        Returns: Json
+      }
       booking_installments: {
         Args: { _reservation: string }
         Returns: Json

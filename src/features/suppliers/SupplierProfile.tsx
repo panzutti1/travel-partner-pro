@@ -56,6 +56,7 @@ import { PoolsBlock } from "./SupplierMoney";
 import { PartyDocumentsPanel } from "./SupplierDocs";
 import { StatementView } from "@/features/statements/StatementView";
 import { PartyDiscounts } from "@/features/discounts/PartyDiscounts";
+import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
 import { discountsQuery } from "@/features/discounts/api";
 import { netProfit } from "@/features/discounts/model";
 
@@ -541,6 +542,11 @@ function MoneyTab({ p, onStatement }: { p: Profile; onStatement: () => void }) {
           onClose={() => setPayFor(null)}
           onSent={() => void qc.invalidateQueries({ queryKey: supplierKeys.one(p.party.id) })}
         />
+      )}
+      {p.can.money && (
+        <div className="flex justify-end">
+          <CollectionRequestButton scope={{ kind: "supplier", party: p.party.id }} />
+        </div>
       )}
       {p.can.money && <PartyDiscounts party={p.party.id} side="supplier" />}
       {p.can.money && <PoolsBlock p={p} />}

@@ -44,7 +44,9 @@ import {
   lineTotal,
   newPax,
   nextKey,
+  periodGroup,
   sameHotelLine,
+  sharedPeriod,
   totals,
   type CustomerState,
   type Line,
@@ -53,7 +55,6 @@ import {
   keysAbove,
 } from "./model";
 import { HotelLineCard, emptyHotel, nextPeriod } from "./HotelLineCard";
-import { DraftGroupRooming } from "./DraftGroupRooming";
 import { ReceiverSection } from "./ReceiverSection";
 import { ServiceLineCard, emptyService } from "./ServiceLineCard";
 import { NB_ICON, NB_TONE } from "./shared";
@@ -267,13 +268,17 @@ export function NewBookingPage({
       50,
     );
   };
+  // «فترة تانية لنفس الفندق» (owner 2026-11-19): a period lives inside its hotel card (`periodOf`)
   const addPeriod = (from: Line) => {
     if (from.type === "service") return;
+    const main = from.periodOf ?? from.key;
     const key = nextKey();
     setLines((all) => {
-      const i = all.findIndex((x) => x.key === from.key);
+      const group = periodGroup(all, main);
+      const last = group[group.length - 1] ?? from;
+      const i = all.findIndex((x) => x.key === last.key);
       const out = [...all];
-      out.splice(i + 1, 0, nextPeriod(from, key));
+      out.splice(i + 1, 0, { ...nextPeriod(group[0] ?? from, key), periodOf: main });
       return out;
     });
     setTimeout(
@@ -284,28 +289,52 @@ export function NewBookingPage({
       50,
     );
   };
-  // one confirmation for every period of the same hotel (owner 2026-11-19: «تأكيد الفندق يكون واحد للفترتين»)
+  // the card's hotel, meal, currency and confirmation hold for every period; another hotel drops them
   const setHotelLine = (n: Line) =>
     setLines((all) => {
       const prev = all.find((x) => x.key === n.key);
+      if (n.type === "service") return all.map((x) => (x.key === n.key ? n : x));
+      if (n.periodOf !== undefined) {
+        const main = all.find((x) => x.key === n.periodOf);
+        const fixed = main && main.type !== "service" ? sharedPeriod(main, n) : n;
+        return all.map((x) => (x.key === n.key ? fixed : x));
+      }
+      const switched =
+        !prev ||
+        prev.type !== n.type ||
+        ("hotelId" in prev && prev.hotelId !== n.hotelId && Boolean(prev.hotelId));
       const moved =
         prev &&
         (prev.supplierConfirmed !== n.supplierConfirmed ||
           prev.confirmationNo !== n.confirmationNo);
-      return all.map((x) =>
-        x.key === n.key
-          ? n
-          : moved && sameHotelLine(n, x)
+      return all
+        .filter((x) => !(switched && x.type !== "service" && x.periodOf === n.key))
+        .map((x) => {
+          if (x.key === n.key) return n;
+          if (x.type !== "service" && x.periodOf === n.key) return sharedPeriod(n, x);
+          return moved && sameHotelLine(n, x)
             ? ({
                 ...x,
                 supplierConfirmed: n.supplierConfirmed,
                 confirmationNo: n.confirmationNo,
               } as Line)
-            : x,
-      );
+            : x;
+        });
+    });
+  // the card and its periods replaced at once (the sheet read back)
+  const setGroup = (main: number, next: Line[]) =>
+    setLines((all) => {
+      const old = new Set(periodGroup(all, main).map((l) => l.key));
+      const at = all.findIndex((x) => x.key === main);
+      const rest = all.filter((x) => !old.has(x.key));
+      const before = rest.filter((x) => all.indexOf(x) < at);
+      return [...before, ...next, ...rest.filter((x) => all.indexOf(x) > at)];
     });
   const setLine = (l: Line) => setLines((all) => all.map((x) => (x.key === l.key ? l : x)));
-  const removeLine = (k: number) => setLines((all) => all.filter((x) => x.key !== k));
+  const removeLine = (k: number) =>
+    setLines((all) =>
+      all.filter((x) => x.key !== k && !(x.type !== "service" && x.periodOf === k)),
+    );
 
   // ---------------------------------------------------------------- book
   const sum = totals(lines, pax);
@@ -637,39 +666,41 @@ export function NewBookingPage({
           }}
         />
 
-        <DraftGroupRooming
-          lines={lines}
-          pax={pax}
-          hotelName={hotelName}
-          customerName={customer?.mode === "existing" ? customer.name : newName}
-          onLines={setLines}
-        />
-        {lines.map((l) => (
-          <div key={l.key} id={`nb-line-${l.key}`} className="scroll-mt-24">
-            {l.type === "service" ? (
-              <ServiceLineCard
-                line={l}
-                pax={pax}
-                onChange={setLine}
-                onRemove={() => removeLine(l.key)}
-              />
-            ) : (
-              <HotelLineCard
-                line={l}
-                pax={pax}
-                customerId={customerId}
-                onPax={(f) => {
-                  paxTouched.current = true;
-                  setPax(f);
-                }}
-                customerName={customer?.mode === "existing" ? customer.name : newName}
-                onChange={setHotelLine}
-                onRemove={() => removeLine(l.key)}
-                onAddPeriod={() => addPeriod(l)}
-              />
-            )}
-          </div>
-        ))}
+        {lines.map((l) =>
+          // a period is shown inside its hotel card
+          l.type !== "service" &&
+          l.periodOf !== undefined &&
+          lines.some((x) => x.key === l.periodOf) ? null : (
+            <div key={l.key} id={`nb-line-${l.key}`} className="scroll-mt-24">
+              {l.type === "service" ? (
+                <ServiceLineCard
+                  line={l}
+                  pax={pax}
+                  onChange={setLine}
+                  onRemove={() => removeLine(l.key)}
+                />
+              ) : (
+                <HotelLineCard
+                  line={l}
+                  pax={pax}
+                  customerId={customerId}
+                  onPax={(f) => {
+                    paxTouched.current = true;
+                    setPax(f);
+                  }}
+                  customerName={customer?.mode === "existing" ? customer.name : newName}
+                  onChange={setHotelLine}
+                  onRemove={() => removeLine(l.key)}
+                  onAddPeriod={() => addPeriod(l)}
+                  periods={periodGroup(lines, l.key).slice(1)}
+                  onPeriodChange={setHotelLine}
+                  onPeriodRemove={removeLine}
+                  onGroup={(next) => setGroup(l.key, next)}
+                />
+              )}
+            </div>
+          ),
+        )}
         {lines.length > 0 && (
           <div id="nb-pay" className="scroll-mt-24">
             <PaymentSection

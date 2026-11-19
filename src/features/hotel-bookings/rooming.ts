@@ -125,7 +125,31 @@ export type ParsedRow = {
   /** «عدد الأطفال» and «سن الأطفال» cells (missing in older sheets) */
   kidsCount?: string;
   kidsAges?: string;
+  /** «الدخول» / «الخروج» of the room on the whole-booking sheet (yyyy-mm-dd; "" = not typed) */
+  checkIn?: string;
+  checkOut?: string;
 };
+
+/** A date typed in the sheet: 2026-12-03, 3/12/2026, 3-12-2026, ٣/١٢/٢٠٢٦ → yyyy-mm-dd ("" if not a date). */
+export function readSheetDate(raw: string): string {
+  const s = raw
+    .trim()
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/\s+/g, "");
+  if (!s) return "";
+  let y = 0;
+  let m = 0;
+  let d = 0;
+  let x = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(s);
+  if (x) [y, m, d] = [Number(x[1]), Number(x[2]), Number(x[3])];
+  else if ((x = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/.exec(s))) {
+    [d, m, y] = [Number(x[1]), Number(x[2]), Number(x[3])];
+    if (y < 100) y += 2000;
+  } else return "";
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return "";
+  return dt.toISOString().slice(0, 10);
+}
 
 export type PlannedRoom = {
   typeId: string;
@@ -473,4 +497,32 @@ export function samePeriodsWaiting(
       ["awaiting", "hotel_confirmation"].includes(m!.stage) &&
       hotelSourceKey(m!) === k,
   );
+}
+
+// ------------------------------------------------------------------ dates changed in the sheet
+export type SheetDates =
+  | { kind: "none" }
+  /** every room of the period got the same new dates: the period's dates change */
+  | { kind: "period"; checkIn: string; checkOut: string }
+  /** only some rooms: they can't move by themselves after booking */
+  | { kind: "partial"; rooms: string[] };
+
+/** What the «الدخول / الخروج» cells of one booked period say (rows already split to that period). */
+export function sheetDates(view: BookingDetail, rows: readonly ParsedRow[]): SheetDates {
+  const rooms = sheetRooms(view.rooms);
+  const byKey = new Map(rows.map((r) => [r.key.trim().toLowerCase(), r]));
+  const pairs = rooms.map((x) => {
+    const r = byKey.get(x.key.toLowerCase());
+    const a = r?.checkIn || view.check_in;
+    const b = r?.checkOut || view.check_out;
+    return { room: `${x.type} ${x.number}`, a, b };
+  });
+  const changed = pairs.filter((p) => p.a !== view.check_in || p.b !== view.check_out);
+  if (!changed.length) return { kind: "none" };
+  const first = changed[0]!;
+  if (changed.length === pairs.length && changed.every((p) => p.a === first.a && p.b === first.b)) {
+    const n = Math.round((Date.parse(first.b) - Date.parse(first.a)) / 86400000);
+    if (n >= 1 && n <= 60) return { kind: "period", checkIn: first.a, checkOut: first.b };
+  }
+  return { kind: "partial", rooms: changed.map((p) => p.room) };
 }

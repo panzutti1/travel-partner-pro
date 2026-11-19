@@ -32,7 +32,15 @@ import { roomTypesQuery } from "@/features/master-data/api";
 import { useAuth } from "@/lib/auth";
 import { amendQuote, bookingSourcesQuery } from "./api";
 import { currenciesListQuery } from "@/features/finance/api";
-import { MEAL_PLANS, addDays, formatMoney, nights, todayIso } from "@/features/operations/model";
+import {
+  MEAL_PLANS,
+  addDays,
+  dateAr,
+  formatMoney,
+  nights,
+  todayIso,
+} from "@/features/operations/model";
+import { DraftGroupRooming } from "./DraftGroupRooming";
 import { roomSummary } from "@/features/operations/api";
 import {
   catalogQuery,
@@ -101,6 +109,12 @@ type Props = {
   onPax?: ((f: (list: Pax[]) => Pax[]) => void) | undefined;
   /** for the rooming sheet sent to the customer before booking */
   customerName?: string | undefined;
+  /** the card's other periods (same hotel, other dates), shown inside the card (owner 2026-11-19) */
+  periods?: readonly (HotelLine | ExternalHotelLine)[] | undefined;
+  onPeriodChange?: ((l: HotelLine | ExternalHotelLine) => void) | undefined;
+  onPeriodRemove?: ((key: number) => void) | undefined;
+  /** the card and its periods replaced at once (the whole-booking sheet read back) */
+  onGroup?: ((lines: (HotelLine | ExternalHotelLine)[]) => void) | undefined;
 };
 
 export function HotelLineCard({
@@ -113,6 +127,10 @@ export function HotelLineCard({
   amend,
   onPax,
   customerName,
+  periods = [],
+  onPeriodChange,
+  onPeriodRemove,
+  onGroup,
 }: Props) {
   const toggle = (
     <Toggle
@@ -137,6 +155,63 @@ export function HotelLineCard({
       }}
     />
   );
+  const grouped = periods.length > 0;
+  const named = Boolean(line.hotelId || (line.type === "external_hotel" && line.hotelName.trim()));
+  // periods sit inside the card, before the extras / discounts (one set for every period)
+  const extra = (
+    <>
+      {periods.map((p, i) => (
+        <section
+          key={p.key}
+          id={`nb-line-${p.key}`}
+          aria-label={`الفترة ${i + 2}`}
+          className="scroll-mt-24 space-y-3 rounded-xl border-2 border-dashed border-primary/30 p-3"
+        >
+          {p.type === "hotel" ? (
+            <ContractedHotel
+              line={p}
+              pax={pax}
+              customerId={customerId}
+              onChange={(n) => onPeriodChange?.(n)}
+              onPax={onPax}
+              customerName={customerName}
+              part="period"
+              periodNo={i + 2}
+              onRemovePeriod={onPeriodRemove ? () => onPeriodRemove(p.key) : undefined}
+            />
+          ) : (
+            <ExternalHotel
+              line={p}
+              pax={pax}
+              onChange={(n) => onPeriodChange?.(n)}
+              part="period"
+              periodNo={i + 2}
+              onRemovePeriod={onPeriodRemove ? () => onPeriodRemove(p.key) : undefined}
+            />
+          )}
+        </section>
+      ))}
+      {onAddPeriod && named && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-sm">
+          <span className="min-w-0 flex-1 text-muted-foreground">
+            غرف تانية في نفس الفندق بتواريخ مختلفة؟ ضيف فترة هنا — شيت التسكين واحد، والإضافات
+            والخصومات وتأكيد الفندق مرة واحدة للفترات كلها.
+          </span>
+          <Button type="button" size="sm" variant="outline" onClick={onAddPeriod}>
+            <Plus className="size-4" /> ضيف فترة تانية لنفس الفندق
+          </Button>
+        </div>
+      )}
+      {onGroup && named && !amend && (
+        <DraftGroupRooming
+          group={[line, ...periods]}
+          pax={pax}
+          customerName={customerName ?? ""}
+          onGroup={onGroup}
+        />
+      )}
+    </>
+  );
   return (
     <LineCard
       kind="hotel"
@@ -153,22 +228,18 @@ export function HotelLineCard({
           amend={amend && amend.hotelId === line.hotelId ? amend : undefined}
           onPax={onPax}
           customerName={customerName}
+          periodNo={grouped ? 1 : undefined}
+          extra={extra}
         />
       ) : (
-        <ExternalHotel line={line} pax={pax} onChange={onChange} />
+        <ExternalHotel
+          line={line}
+          pax={pax}
+          onChange={onChange}
+          periodNo={grouped ? 1 : undefined}
+          extra={extra}
+        />
       )}
-      {onAddPeriod &&
-        (line.hotelId || (line.type === "external_hotel" && line.hotelName.trim())) && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-sm">
-            <span className="min-w-0 flex-1 text-muted-foreground">
-              غرف تانية في نفس الفندق بتواريخ مختلفة؟ ضيفها فترة تانية في نفس الحجز — وشيت المستلمين
-              بيطلع واحد للحجز كله، وتأكيد الفندق مرة واحدة للفترات كلها.
-            </span>
-            <Button type="button" size="sm" variant="outline" onClick={onAddPeriod}>
-              <Plus className="size-4" /> ضيف فترة تانية لنفس الفندق
-            </Button>
-          </div>
-        )}
       {/* while booking only (editing a booked hotel has no remove button and its own confirmation) */}
       {onRemove && (
         <SupplierConfirmBox
@@ -674,6 +745,10 @@ function ContractedHotel({
   amend,
   onPax,
   customerName,
+  part = "card",
+  periodNo,
+  extra,
+  onRemovePeriod,
 }: {
   line: HotelLine;
   pax: readonly Pax[];
@@ -682,6 +757,13 @@ function ContractedHotel({
   amend?: AmendCtx | undefined;
   onPax?: ((f: (list: Pax[]) => Pax[]) => void) | undefined;
   customerName?: string | undefined;
+  /** "period": another period of the card above — its dates, rooms, rooming and price only */
+  part?: "card" | "period";
+  /** «الفترة n» when the card has more than one period */
+  periodNo?: number | undefined;
+  /** shown before the extras / discounts (the card's other periods) */
+  extra?: ReactNode;
+  onRemovePeriod?: (() => void) | undefined;
 }) {
   const catalog = useQuery(catalogQuery);
   const [byPerson, setByPerson] = useState(false);
@@ -867,7 +949,8 @@ function ContractedHotel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q.total, q.min, q.ready]);
 
-  if (!hotel) return <HotelSearch onPick={pick} />;
+  if (!hotel)
+    return part === "period" ? <Loading label="جارٍ التحميل" /> : <HotelSearch onPick={pick} />;
 
   const offers = offersOf(hotel);
   const currencies = [...new Set(offers.map((o) => o.currency))];
@@ -883,71 +966,94 @@ function ContractedHotel({
 
   return (
     <>
-      <div className="flex items-center gap-3 rounded-lg bg-muted/40 p-2">
-        <button
-          type="button"
-          onClick={() => setInfo(true)}
-          title="صور وتفاصيل الفندق"
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-start hover:opacity-90"
-        >
-          <HotelCover
-            path={hotel.cover_path}
-            name={hotel.name}
-            className="size-12 shrink-0 rounded-md"
-          />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate font-medium">{hotel.name}</span>
-            <span className="flex items-center gap-1 text-xs text-muted-foreground">
-              <MapPin className="size-3" /> {hotel.destination ?? hotel.governorate ?? ""}
-              <Stars n={hotel.stars} className="ms-1 [&_svg]:size-2.5" />
-            </span>
-          </span>
-        </button>
-        <Button type="button" size="sm" variant="ghost" onClick={() => setInfo(true)}>
-          <Images className="size-4" /> صور وتفاصيل
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={() => set({ hotelId: "", rooms: [], assign: {} })}
-        >
-          <X className="size-4" /> غيّر
-        </Button>
-      </div>
-      {info && <HotelDetailsDialog hotelId={hotel.id} onClose={() => setInfo(false)} />}
-      <ChannelBadge ch={channels.get(hotel.id)} full />
+      {part === "card" && (
+        <>
+          <div className="flex items-center gap-3 rounded-lg bg-muted/40 p-2">
+            <button
+              type="button"
+              onClick={() => setInfo(true)}
+              title="صور وتفاصيل الفندق"
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-start hover:opacity-90"
+            >
+              <HotelCover
+                path={hotel.cover_path}
+                name={hotel.name}
+                className="size-12 shrink-0 rounded-md"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{hotel.name}</span>
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <MapPin className="size-3" /> {hotel.destination ?? hotel.governorate ?? ""}
+                  <Stars n={hotel.stars} className="ms-1 [&_svg]:size-2.5" />
+                </span>
+              </span>
+            </button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setInfo(true)}>
+              <Images className="size-4" /> صور وتفاصيل
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => set({ hotelId: "", rooms: [], assign: {} })}
+            >
+              <X className="size-4" /> غيّر
+            </Button>
+          </div>
+          {info && <HotelDetailsDialog hotelId={hotel.id} onClose={() => setInfo(false)} />}
+          <ChannelBadge ch={channels.get(hotel.id)} full />
+        </>
+      )}
 
-      <div className="grid gap-3 sm:grid-cols-[1fr_6rem_1fr_1fr_1fr]">
+      {periodNo !== undefined && (
+        <PeriodHead
+          n={periodNo}
+          checkIn={line.checkIn}
+          checkOut={line.checkOut}
+          onRemove={onRemovePeriod}
+        />
+      )}
+      <div
+        className={cn(
+          "grid gap-3",
+          part === "card" ? "sm:grid-cols-[1fr_6rem_1fr_1fr_1fr]" : "sm:grid-cols-[1fr_6rem_1fr]",
+        )}
+      >
         <Dates checkIn={line.checkIn} checkOut={line.checkOut} onChange={(d) => set(d)} />
-        <SelectField
-          label="الوجبات"
-          value={line.meal}
-          onChange={(e) => set({ meal: e.target.value })}
-        >
-          {meals.length === 0 && <option value="">لا يوجد سعر</option>}
-          {meals.map((m) => (
-            <option key={m || "none"} value={m}>
-              {mealLabel(m)}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          label="العملة"
-          value={line.currency}
-          disabled={currencies.length <= 1 || Boolean(amend)}
-          onChange={(e) => {
-            const m = offers.filter((o) => o.currency === e.target.value).map((o) => o.meal_plan);
-            set({
-              currency: e.target.value,
-              meal: m.includes(line.meal) ? line.meal : (m[0] ?? ""),
-            });
-          }}
-        >
-          {currencies.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </SelectField>
+        {part === "card" && (
+          <>
+            <SelectField
+              label="الوجبات"
+              value={line.meal}
+              onChange={(e) => set({ meal: e.target.value })}
+            >
+              {meals.length === 0 && <option value="">لا يوجد سعر</option>}
+              {meals.map((m) => (
+                <option key={m || "none"} value={m}>
+                  {mealLabel(m)}
+                </option>
+              ))}
+            </SelectField>
+            <SelectField
+              label="العملة"
+              value={line.currency}
+              disabled={currencies.length <= 1 || Boolean(amend)}
+              onChange={(e) => {
+                const m = offers
+                  .filter((o) => o.currency === e.target.value)
+                  .map((o) => o.meal_plan);
+                set({
+                  currency: e.target.value,
+                  meal: m.includes(line.meal) ? line.meal : (m[0] ?? ""),
+                });
+              }}
+            >
+              {currencies.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </SelectField>
+          </>
+        )}
       </div>
 
       <div className="overflow-hidden rounded-lg border">
@@ -1049,6 +1155,7 @@ function ContractedHotel({
               line={line}
               pax={pax}
               slots={slots}
+              when={periodNo !== undefined ? stayText(line.checkIn, line.checkOut) : undefined}
               hotelName={hotel?.name ?? ""}
               customerName={customerName ?? ""}
               onLine={set}
@@ -1188,7 +1295,8 @@ function ContractedHotel({
           />
         </div>
       )}
-      {picked.length > 0 && (
+      {extra}
+      {part === "card" && picked.length > 0 && (
         <AddonsBox
           value={line.addons}
           onChange={(a) => set({ addons: a })}
@@ -1196,6 +1304,46 @@ function ContractedHotel({
         />
       )}
     </>
+  );
+}
+
+/** «3 ديسمبر ← 6 ديسمبر · 3 ليالي» */
+const stayText = (a: string, b: string) => {
+  const n = nights(a, b);
+  return `${dateAr(a)} ← ${dateAr(b)}${n > 0 ? ` · ${n} ${n === 1 ? "ليلة" : "ليالي"}` : ""}`;
+};
+
+function PeriodHead({
+  n,
+  checkIn,
+  checkOut,
+  onRemove,
+}: {
+  n: number;
+  checkIn: string;
+  checkOut: string;
+  onRemove?: (() => void) | undefined;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold text-primary-foreground">
+        الفترة {n}
+      </span>
+      <span className="text-sm tabular-nums text-muted-foreground">
+        {stayText(checkIn, checkOut)}
+      </span>
+      {onRemove && (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="ms-auto h-7 text-muted-foreground"
+          onClick={onRemove}
+        >
+          <X className="size-3.5" /> شيل الفترة
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -1284,10 +1432,16 @@ function RoomingFields({
   onLine,
   onChange,
   onKids,
+  when,
+  sheet = false,
 }: {
   line: HotelLine;
   pax: readonly Pax[];
   slots: ReturnType<typeof roomSlots>;
+  /** the period's dates, shown beside every room (a card with more than one period) */
+  when?: string | undefined;
+  /** its own sheet button (the card's «شيت التسكين» covers every period now) */
+  sheet?: boolean;
   hotelName: string;
   customerName: string;
   onLine: (p: Partial<HotelLine>) => void;
@@ -1346,17 +1500,19 @@ function RoomingFields({
           ]}
           onChange={(v) => onLine({ roomMode: v })}
         />
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="ms-auto"
-          disabled={busy || slots.length === 0 || !hotelName}
-          onClick={() => void download()}
-        >
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
-          نزّل شيت التسكين للعميل
-        </Button>
+        {sheet && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="ms-auto"
+            disabled={busy || slots.length === 0 || !hotelName}
+            onClick={() => void download()}
+          >
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
+            نزّل شيت التسكين للعميل
+          </Button>
+        )}
       </div>
 
       {one ? (
@@ -1412,6 +1568,9 @@ function RoomingFields({
                   <span className="text-sm">
                     غرفة {k + 1}
                     <span className="ms-1 text-xs text-muted-foreground">{s.name}</span>
+                    {when && (
+                      <span className="block text-[11px] tabular-nums text-primary">{when}</span>
+                    )}
                   </span>
                   <RoomKids slot={s.slot} k={k} kids={auto(s.slot).kids} onKids={onKids} />
                 </li>
@@ -1433,6 +1592,11 @@ function RoomingFields({
                       {s.name}
                       {a.adults ? ` · ${a.adults} بالغ` : ""}
                     </span>
+                    {when && (
+                      <span className="block text-[11px] font-normal tabular-nums text-primary">
+                        {when}
+                      </span>
+                    )}
                   </span>
                   <Input
                     className="h-9"
@@ -1517,10 +1681,19 @@ function ExternalHotel({
   line,
   pax,
   onChange,
+  part = "card",
+  periodNo,
+  extra,
+  onRemovePeriod,
 }: {
   line: ExternalHotelLine;
   pax: readonly Pax[];
   onChange: (l: ExternalHotelLine) => void;
+  /** "period": another period of the card above — its dates and rooms only */
+  part?: "card" | "period";
+  periodNo?: number | undefined;
+  extra?: ReactNode;
+  onRemovePeriod?: (() => void) | undefined;
 }) {
   const { allows } = useAuth();
   const sources = useQuery(bookingSourcesQuery);
@@ -1538,171 +1711,191 @@ function ExternalHotel({
   const roomNames = (roomTypes.data ?? []).filter((r) => r.is_active).map((r) => r.name_ar);
   const canRegister = allows("suppliers.create") || allows("hotels.manage");
   const money = (n: number) => formatMoney(n, line.currency);
+  const isCard = part === "card";
   return (
     <>
-      <p className="rounded-md bg-sky-500/10 px-3 py-2 text-xs text-sky-800 dark:text-sky-200">
-        فندق مش متعاقدين معاه (قطاعي): اختار بنحجز منه مباشر ولا عن طريق شركة، واكتب سعر الليلة لكل
-        غرفة. السيستم بيحسب الإجمالي، والحساب بيروح للفندق أو للشركة.
-      </p>
-      <ChannelPick
-        label="بنحجز إزاي؟"
-        value={line.channel}
-        onChange={(v) =>
-          set(
-            v === "direct"
-              ? { channel: "direct", supplierId: "" }
-              : { channel: "intermediary", hotelId: "" },
-          )
-        }
-      />
-      <div className="grid gap-3 sm:grid-cols-4">
-        {line.channel === "direct" ? (
-          <SelectField
-            label="الفندق"
-            value={line.hotelId}
-            className="sm:col-span-2"
-            hint={sources.isLoading ? "جارٍ التحميل…" : "الحساب بيروح لحساب الفندق ده كمورد"}
-            onChange={(e) => {
-              const h = hotels.find((x) => x.id === e.target.value);
-              set({
-                hotelId: e.target.value,
-                hotelName: h?.name ?? "",
-                city: h?.city || line.city,
-                address: h?.address || line.address,
-              });
-            }}
-          >
-            <option value="">اختار الفندق…</option>
-            {hotels.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name}
-                {h.city ? ` — ${h.city}` : ""}
-              </option>
-            ))}
-          </SelectField>
-        ) : (
-          <>
+      {isCard && (
+        <>
+          <p className="rounded-md bg-sky-500/10 px-3 py-2 text-xs text-sky-800 dark:text-sky-200">
+            فندق مش متعاقدين معاه (قطاعي): اختار بنحجز منه مباشر ولا عن طريق شركة، واكتب سعر الليلة
+            لكل غرفة. السيستم بيحسب الإجمالي، والحساب بيروح للفندق أو للشركة.
+          </p>
+          <ChannelPick
+            label="بنحجز إزاي؟"
+            value={line.channel}
+            onChange={(v) =>
+              set(
+                v === "direct"
+                  ? { channel: "direct", supplierId: "" }
+                  : { channel: "intermediary", hotelId: "" },
+              )
+            }
+          />
+          <div className="grid gap-3 sm:grid-cols-4">
+            {line.channel === "direct" ? (
+              <SelectField
+                label="الفندق"
+                value={line.hotelId}
+                className="sm:col-span-2"
+                hint={sources.isLoading ? "جارٍ التحميل…" : "الحساب بيروح لحساب الفندق ده كمورد"}
+                onChange={(e) => {
+                  const h = hotels.find((x) => x.id === e.target.value);
+                  set({
+                    hotelId: e.target.value,
+                    hotelName: h?.name ?? "",
+                    city: h?.city || line.city,
+                    address: h?.address || line.address,
+                  });
+                }}
+              >
+                <option value="">اختار الفندق…</option>
+                {hotels.map((h) => (
+                  <option key={h.id} value={h.id}>
+                    {h.name}
+                    {h.city ? ` — ${h.city}` : ""}
+                  </option>
+                ))}
+              </SelectField>
+            ) : (
+              <>
+                <SelectField
+                  label="الشركة الوسيط"
+                  value={line.supplierId}
+                  hint={
+                    sources.isLoading
+                      ? "جارٍ التحميل…"
+                      : companies.length
+                        ? "الحساب بيروح لحساب الشركة دي"
+                        : "مفيش شركات وسيط مسجلة لسه"
+                  }
+                  onChange={(e) => set({ supplierId: e.target.value })}
+                >
+                  <option value="">اختار الشركة…</option>
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </SelectField>
+                <QuickAddCompany
+                  offer="agent"
+                  onAdded={(id) => set({ supplierId: id })}
+                  className="self-start"
+                />
+                <TextField
+                  label="اسم الفندق"
+                  value={line.hotelName}
+                  maxLength={150}
+                  onChange={(e) => set({ hotelName: e.target.value })}
+                />
+              </>
+            )}
+            <TextField
+              label="المدينة"
+              value={line.city}
+              maxLength={80}
+              onChange={(e) => set({ city: e.target.value })}
+            />
+            <TextField
+              label="المكان / العنوان"
+              placeholder="مثلًا: طريق الجونة، جنب المارينا"
+              value={line.address}
+              maxLength={300}
+              onChange={(e) => set({ address: e.target.value })}
+            />
+            {periodNo === undefined && (
+              <Dates checkIn={line.checkIn} checkOut={line.checkOut} onChange={(d) => set(d)} />
+            )}
             <SelectField
-              label="الشركة الوسيط"
-              value={line.supplierId}
-              hint={
-                sources.isLoading
-                  ? "جارٍ التحميل…"
-                  : companies.length
-                    ? "الحساب بيروح لحساب الشركة دي"
-                    : "مفيش شركات وسيط مسجلة لسه"
-              }
-              onChange={(e) => set({ supplierId: e.target.value })}
+              label="الوجبات"
+              value={line.meal}
+              onChange={(e) => set({ meal: e.target.value })}
             >
-              <option value="">اختار الشركة…</option>
-              {companies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
+              {(Object.keys(MEAL_PLANS) as (keyof typeof MEAL_PLANS)[]).map((m) => (
+                <option key={m || "none"} value={m}>
+                  {mealLabel(m)}
                 </option>
               ))}
             </SelectField>
-            <QuickAddCompany
-              offer="agent"
-              onAdded={(id) => set({ supplierId: id })}
-              className="self-start"
-            />
-            <TextField
-              label="اسم الفندق"
-              value={line.hotelName}
-              maxLength={150}
-              onChange={(e) => set({ hotelName: e.target.value })}
-            />
-          </>
-        )}
-        <TextField
-          label="المدينة"
-          value={line.city}
-          maxLength={80}
-          onChange={(e) => set({ city: e.target.value })}
-        />
-        <TextField
-          label="المكان / العنوان"
-          placeholder="مثلًا: طريق الجونة، جنب المارينا"
-          value={line.address}
-          maxLength={300}
-          onChange={(e) => set({ address: e.target.value })}
-        />
-        <Dates checkIn={line.checkIn} checkOut={line.checkOut} onChange={(d) => set(d)} />
-        <SelectField
-          label="الوجبات"
-          value={line.meal}
-          onChange={(e) => set({ meal: e.target.value })}
-        >
-          {(Object.keys(MEAL_PLANS) as (keyof typeof MEAL_PLANS)[]).map((m) => (
-            <option key={m || "none"} value={m}>
-              {mealLabel(m)}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          label="العملة"
-          value={line.currency}
-          onChange={(e) => set({ currency: e.target.value })}
-        >
-          {(currencies.data ?? [{ code: "EGP", name_ar: "" }]).map((c) => (
-            <option key={c.code} value={c.code}>
-              {c.code}
-            </option>
-          ))}
-        </SelectField>
-      </div>
-      {canRegister && (
-        <p className="text-xs text-muted-foreground">
-          مش لاقي {line.channel === "direct" ? "الفندق" : "الشركة"}؟{" "}
-          <a
-            href={`/add-supplier?type=${line.channel === "direct" ? "hotel" : "agent"}`}
-            target="_blank"
-            rel="noreferrer"
-            className="font-medium text-primary underline-offset-2 hover:underline"
-          >
-            سجّل{line.channel === "direct" ? " الفندق" : " الشركة"} في تبويب جديد
-          </a>{" "}
-          وارجع اختاره.
-        </p>
-      )}
-
-      <div className="space-y-1.5 rounded-xl border p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-medium">أيام الويك إند في الفندق ده</p>
-          <p className="text-xs text-muted-foreground">
-            {t.nights
-              ? `${t.nights} ليالي: ${t.nights - t.weekendNights} عادي + ${t.weekendNights} ويك إند`
-              : "حدد الوصول والمغادرة"}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="أيام الويك إند">
-          {WEEK_DAYS.map(([d, name]) => {
-            const on = (line.weekendDays ?? EXT_WEEKEND).includes(d);
-            return (
-              <button
-                key={d}
-                type="button"
-                aria-pressed={on}
-                onClick={() => {
-                  const cur = line.weekendDays ?? [...EXT_WEEKEND];
-                  set({ weekendDays: on ? cur.filter((x) => x !== d) : [...cur, d].sort() });
-                }}
-                className={cn(
-                  "rounded-full border px-3 py-1 text-sm",
-                  on
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "text-muted-foreground",
-                )}
+            <SelectField
+              label="العملة"
+              value={line.currency}
+              onChange={(e) => set({ currency: e.target.value })}
+            >
+              {(currencies.data ?? [{ code: "EGP", name_ar: "" }]).map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+          {canRegister && (
+            <p className="text-xs text-muted-foreground">
+              مش لاقي {line.channel === "direct" ? "الفندق" : "الشركة"}؟{" "}
+              <a
+                href={`/add-supplier?type=${line.channel === "direct" ? "hotel" : "agent"}`}
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium text-primary underline-offset-2 hover:underline"
               >
-                {name}
-              </button>
-            );
-          })}
-        </div>
-        <p className="text-xs text-muted-foreground">
-          ليلة اليوم المختار تتحسب بسعر الويك إند. لو الويك إند بنفس السعر سيب خاناته فاضية.
-        </p>
-      </div>
+                سجّل{line.channel === "direct" ? " الفندق" : " الشركة"} في تبويب جديد
+              </a>{" "}
+              وارجع اختاره.
+            </p>
+          )}
+
+          <div className="space-y-1.5 rounded-xl border p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-medium">أيام الويك إند في الفندق ده</p>
+              <p className="text-xs text-muted-foreground">
+                {t.nights
+                  ? `${t.nights} ليالي: ${t.nights - t.weekendNights} عادي + ${t.weekendNights} ويك إند`
+                  : "حدد الوصول والمغادرة"}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="أيام الويك إند">
+              {WEEK_DAYS.map(([d, name]) => {
+                const on = (line.weekendDays ?? EXT_WEEKEND).includes(d);
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      const cur = line.weekendDays ?? [...EXT_WEEKEND];
+                      set({ weekendDays: on ? cur.filter((x) => x !== d) : [...cur, d].sort() });
+                    }}
+                    className={cn(
+                      "rounded-full border px-3 py-1 text-sm",
+                      on
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              ليلة اليوم المختار تتحسب بسعر الويك إند. لو الويك إند بنفس السعر سيب خاناته فاضية.
+            </p>
+          </div>
+        </>
+      )}
+      {periodNo !== undefined && (
+        <>
+          <PeriodHead
+            n={periodNo}
+            checkIn={line.checkIn}
+            checkOut={line.checkOut}
+            onRemove={onRemovePeriod}
+          />
+          <div className="grid gap-3 sm:grid-cols-[1fr_6rem_1fr]">
+            <Dates checkIn={line.checkIn} checkOut={line.checkOut} onChange={(d) => set(d)} />
+          </div>
+        </>
+      )}
 
       <Field label={`الغرف — السعر لليلة الواحدة${t.nights ? ` × ${t.nights} ليالي` : ""}`}>
         <div className="space-y-2">
@@ -1829,13 +2022,22 @@ function ExternalHotel({
         </div>
       </Field>
 
-      <ExtChildPolicy line={line} onChange={(childPolicy) => set({ childPolicy })} kids={t.kids} />
+      {isCard && (
+        <ExtChildPolicy
+          line={line}
+          onChange={(childPolicy) => set({ childPolicy })}
+          kids={t.kids}
+        />
+      )}
 
-      <AddonsBox
-        value={line.addons}
-        onChange={(a) => set({ addons: a })}
-        currency={line.currency}
-      />
+      {extra}
+      {isCard && (
+        <AddonsBox
+          value={line.addons}
+          onChange={(a) => set({ addons: a })}
+          currency={line.currency}
+        />
+      )}
 
       <div className="grid grid-cols-3 gap-2 rounded-xl border bg-card p-3 text-center text-sm">
         <div>
@@ -1856,9 +2058,11 @@ function ExternalHotel({
         </div>
       </div>
 
-      <Field label="مين نازل في الفندق">
-        <PaxChips pax={pax} value={line.pax} onChange={(v) => set({ pax: v })} />
-      </Field>
+      {isCard && (
+        <Field label="مين نازل في الفندق">
+          <PaxChips pax={pax} value={line.pax} onChange={(v) => set({ pax: v })} />
+        </Field>
+      )}
     </>
   );
 }

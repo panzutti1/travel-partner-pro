@@ -114,6 +114,8 @@ export type HotelLine = {
   oneRoom?: { name: string; phone: string };
   /** one name: «في غرف فيها أطفال؟» answered yes */
   kidsRooms?: boolean;
+  /** «فترة تانية لنفس الفندق»: the key of the hotel card this period belongs to (shown inside it) */
+  periodOf?: number;
 } & SupplierConfirm;
 
 export type RoomInfo = { name: string; phone: string; notes: string };
@@ -183,6 +185,8 @@ export type ExternalHotelLine = {
   weekendDays?: number[];
   /** the company's child policy, typed by the agent (needed when a room has children) */
   childPolicy?: PolicyForm;
+  /** «فترة تانية لنفس الفندق»: the key of the hotel card this period belongs to (shown inside it) */
+  periodOf?: number;
 } & SupplierConfirm;
 
 export type ServiceLine = {
@@ -441,41 +445,241 @@ export function draftGroupViews(
  * The whole-booking sheet read back in «إنشاء حجز»: names / phones / notes go into each contracted hotel's
  * rooming (`roomInfo`); an outside hotel keeps its names for the booking page (same sheet, after booking).
  */
+type HotelPeriod = HotelLine | ExternalHotelLine;
+type SheetRow = {
+  key: string;
+  name: string;
+  phone: string;
+  notes: string;
+  checkIn?: string;
+  checkOut?: string;
+};
+
+/** The periods of one hotel card: the card itself first, then its periods in date order. */
+export function periodGroup(lines: readonly Line[], main: number): HotelPeriod[] {
+  const m = lines.find((l) => l.key === main);
+  if (!m || m.type === "service") return [];
+  return [
+    m,
+    ...lines
+      .filter((l): l is HotelPeriod => l.type !== "service" && l.periodOf === main)
+      .sort((a, b) => a.checkIn.localeCompare(b.checkIn)),
+  ];
+}
+
+const confirmOf = (l: SupplierConfirm): SupplierConfirm => ({
+  ...(l.supplierConfirmed !== undefined ? { supplierConfirmed: l.supplierConfirmed } : {}),
+  ...(l.confirmationNo !== undefined ? { confirmationNo: l.confirmationNo } : {}),
+});
+
+/** The line without its extras / discounts (a period: they are the card's). */
+function noAddons<T extends HotelPeriod>(l: T): T {
+  const { addons: _a, ...rest } = l;
+  return rest as T;
+}
+
+/** What a period shares with its card (hotel, how it is bought, meal, currency, confirmation). */
+export function sharedPeriod(main: HotelPeriod, p: HotelPeriod): HotelPeriod {
+  const c = confirmOf(main);
+  if (main.type === "hotel" && p.type === "hotel")
+    return { ...p, ...c, hotelId: main.hotelId, meal: main.meal, currency: main.currency };
+  if (main.type === "external_hotel" && p.type === "external_hotel")
+    return {
+      ...p,
+      ...c,
+      channel: main.channel,
+      hotelId: main.hotelId,
+      hotelName: main.hotelName,
+      city: main.city,
+      address: main.address,
+      supplierId: main.supplierId,
+      meal: main.meal,
+      currency: main.currency,
+      ...(main.weekendDays ? { weekendDays: main.weekendDays } : {}),
+      ...(main.childPolicy ? { childPolicy: main.childPolicy } : {}),
+    };
+  return p;
+}
+
+const validStay = (a: string, b: string) => {
+  const n = extNights(a, b);
+  return n >= 1 && n <= 60;
+};
+
+/**
+ * The whole-booking sheet read back in «إنشاء حجز» (owner 2026-11-19: «23adel date aw ay 7aga w system
+ * yafhmhaa w ya3del al 7agz»): names / phones / notes go into each contracted room, and a room whose dates
+ * were changed moves to the period with those dates — a new period when there is none, and a period left
+ * with no rooms goes away. Children stay with their room; an agreed price of a changed period is cleared.
+ */
 export function applyDraftSheet(
-  lines: readonly Line[],
-  byLine: ReadonlyMap<
-    string,
-    readonly { key: string; name: string; phone: string; notes: string }[]
-  >,
-): { lines: Line[]; filled: number; outside: number } {
+  group: readonly HotelPeriod[],
+  byLine: ReadonlyMap<string, readonly SheetRow[]>,
+): { lines: HotelPeriod[]; filled: number; outside: number; moved: number; issues: string[] } {
+  const issues: string[] = [];
   let filled = 0;
   let outside = 0;
-  const next = lines.map((l) => {
-    const rows = byLine.get(`L${l.key}`);
-    if (!rows) return l;
-    if (l.type === "external_hotel") {
-      outside += rows.filter((r) => r.name.trim()).length;
-      return l;
-    }
-    if (l.type !== "hotel") return l;
-    const slots = new Set(roomSlots(l.rooms).map((x) => x.slot));
-    const info = { ...(l.roomInfo ?? {}) };
-    let any = false;
-    for (const r of rows) {
-      const slot = r.key.trim().toLowerCase();
-      if (!slots.has(slot) || !(r.name.trim() || r.phone.trim() || r.notes.trim())) continue;
-      const cur = info[slot] ?? { name: "", phone: "", notes: "" };
-      info[slot] = {
-        name: r.name.trim() || cur.name,
-        phone: r.phone.trim() || cur.phone,
-        notes: r.notes.trim() || cur.notes,
+  let moved = 0;
+  type Unit = {
+    src: HotelPeriod;
+    typeId: string;
+    ext: number;
+    info: RoomInfo | undefined;
+    kids: number[] | undefined;
+    in: string;
+    out: string;
+  };
+  const units: Unit[] = [];
+  for (const l of group) {
+    const rows = new Map(
+      (byLine.get(`L${l.key}`) ?? []).map((r) => [r.key.trim().toLowerCase(), r]),
+    );
+    const take = (key: string, base: Omit<Unit, "in" | "out">) => {
+      const r = rows.get(key.toLowerCase());
+      let ci = l.checkIn;
+      let co = l.checkOut;
+      if (r && (r.checkIn || r.checkOut)) {
+        const a = r.checkIn || l.checkIn;
+        const b = r.checkOut || l.checkOut;
+        if (validStay(a, b)) [ci, co] = [a, b];
+        else issues.push(`تواريخ غلط في صف «${r.name || key}» — فضلت ${l.checkIn} ← ${l.checkOut}`);
+      }
+      if (ci !== l.checkIn || co !== l.checkOut) moved++;
+      let info = base.info;
+      if (r && (r.name.trim() || r.phone.trim() || r.notes.trim())) {
+        if (l.type === "external_hotel") outside += r.name.trim() ? 1 : 0;
+        else {
+          const cur = info ?? { name: "", phone: "", notes: "" };
+          info = {
+            name: r.name.trim() || cur.name,
+            phone: r.phone.trim() || cur.phone,
+            notes: r.notes.trim() || cur.notes,
+          };
+          if (r.name.trim()) filled++;
+        }
+      }
+      units.push({ ...base, info, in: ci, out: co });
+    };
+    if (l.type === "hotel")
+      for (const x of roomSlots(l.rooms))
+        take(x.slot, {
+          src: l,
+          typeId: x.typeId,
+          ext: -1,
+          info: l.roomInfo?.[x.slot],
+          kids: undefined,
+        });
+    else
+      l.rooms.forEach((r, i) => {
+        if (!r.room.trim()) return;
+        for (let n = 1; n <= r.qty; n++)
+          take(`x${i}#${n}`, {
+            src: l,
+            typeId: "",
+            ext: i,
+            info: undefined,
+            kids: r.children?.[n - 1],
+          });
+      });
+  }
+  if (!units.length) return { lines: [...group], filled, outside, moved, issues };
+
+  // one period per pair of dates, earliest first
+  const buckets = new Map<string, Unit[]>();
+  for (const u of [...units].sort((a, b) => a.in.localeCompare(b.in) || a.out.localeCompare(b.out)))
+    buckets.set(`${u.in}|${u.out}`, [...(buckets.get(`${u.in}|${u.out}`) ?? []), u]);
+  const main = group[0]!;
+  const used = new Set<number>();
+  const out: HotelPeriod[] = [];
+  for (const [when, list] of buckets) {
+    const [ci, co] = when.split("|") as [string, string];
+    const same =
+      group.find((l) => !used.has(l.key) && l.checkIn === ci && l.checkOut === co) ??
+      group.find(
+        (l) =>
+          !used.has(l.key) &&
+          l.key === list[0]!.src.key &&
+          !buckets.has(`${l.checkIn}|${l.checkOut}`),
+      );
+    const src = list[0]!.src;
+    const base: HotelPeriod =
+      same ??
+      (src.type === "hotel"
+        ? { ...noAddons(src), key: nextKey(), roomInfo: {} }
+        : { ...noAddons(src), key: nextKey() });
+    used.add(base.key);
+    let next: HotelPeriod;
+    if (base.type === "hotel") {
+      const types = new Map(base.rooms.map((r) => [r.id, { ...r, qty: 0 }]));
+      const info: Record<string, RoomInfo> = {};
+      for (const u of list) {
+        const src = u.src.type === "hotel" ? u.src.rooms.find((r) => r.id === u.typeId) : undefined;
+        const t = types.get(u.typeId) ?? (src ? { ...src, qty: 0 } : undefined);
+        if (!t) continue;
+        t.qty += 1;
+        types.set(u.typeId, t);
+        if (u.info) info[slotId(u.typeId, t.qty)] = u.info;
+      }
+      const rooms = [...types.values()];
+      const changed =
+        base.checkIn !== ci ||
+        base.checkOut !== co ||
+        rooms.map((r) => `${r.id}:${r.qty}`).join() !==
+          base.rooms.map((r) => `${r.id}:${r.qty}`).join();
+      next = {
+        ...base,
+        checkIn: ci,
+        checkOut: co,
+        rooms,
+        roomInfo: info,
+        assign: keepAssign(base.assign, rooms),
+        ...(changed ? { sold: "", quoted: { total: null, min: null, ready: false } } : {}),
       };
-      if (r.name.trim()) filled++;
-      any = true;
+    } else {
+      const rooms: ExtRoom[] = [];
+      const seen = new Map<string, ExtRoom>();
+      for (const u of list) {
+        if (u.src.type !== "external_hotel") continue;
+        const r = u.src.rooms[u.ext];
+        if (!r) continue;
+        const id = `${u.src.key}:${u.ext}`;
+        const cur = seen.get(id);
+        if (cur) {
+          cur.qty += 1;
+          cur.children = [...(cur.children ?? []), u.kids ?? []];
+        } else {
+          const copy: ExtRoom = {
+            ...r,
+            key: u.src.key === base.key ? r.key : nextKey(),
+            qty: 1,
+            children: [u.kids ?? []],
+          };
+          seen.set(id, copy);
+          rooms.push(copy);
+        }
+      }
+      for (const r of rooms) if (!(r.children ?? []).some((c) => c.length)) delete r.children;
+      next = { ...base, checkIn: ci, checkOut: co, rooms };
     }
-    return any ? { ...l, roomInfo: info, roomMode: "each" as const } : l;
-  });
-  return { lines: next, filled, outside };
+    out.push(next);
+  }
+  // the card stays the card (its extras, discounts, confirmation); the rest are its periods
+  const cardIdx = Math.max(
+    0,
+    out.findIndex((l) => l.key === main.key),
+  );
+  const card = out[cardIdx]!;
+  const fixedCard: HotelPeriod = {
+    ...noAddons(card),
+    key: main.key,
+    ...(main.addons ? { addons: main.addons } : {}),
+    ...confirmOf(main),
+  };
+  delete fixedCard.periodOf;
+  const rest = out
+    .filter((_, i) => i !== cardIdx)
+    .map((l) => sharedPeriod(fixedCard, { ...noAddons(l), periodOf: main.key }));
+  return { lines: [fixedCard, ...rest], filled, outside, moved, issues };
 }
 
 /** Lines that are the same hotel bought the same way (one confirmation covers them all). */

@@ -7,6 +7,7 @@ import {
   groupKey,
   periodLabel,
   sheetRooms,
+  readSheetDate,
   typeLabel,
   type DraftPeriod,
   type ParsedRow,
@@ -311,7 +312,7 @@ export async function readRoomingSheet(data: ArrayBuffer): Promise<ReadSheet> {
   for (const ws of sheets) {
     let head = 0;
     const col: Partial<
-      Record<"name" | "type" | "phone" | "notes" | "key" | "kids" | "ages", number>
+      Record<"name" | "type" | "phone" | "notes" | "key" | "kids" | "ages" | "in" | "out", number>
     > = {};
     ws.eachRow((row, n) => {
       if (head) return;
@@ -323,6 +324,8 @@ export async function readRoomingSheet(data: ArrayBuffer): Promise<ReadSheet> {
         else if (h.startsWith("ملاحظات")) col.notes = c;
         else if (h.startsWith("عدد الأطفال")) col.kids = c;
         else if (h.startsWith("سن الأطفال")) col.ages = c;
+        else if (h.startsWith("الدخول")) col.in = c;
+        else if (h.startsWith("الخروج")) col.out = c;
         else if (h === "key") col.key = c;
       });
       if (col.name) head = n;
@@ -344,6 +347,9 @@ export async function readRoomingSheet(data: ArrayBuffer): Promise<ReadSheet> {
         notes: get("notes"),
         kidsCount: get("kids"),
         kidsAges: get("ages"),
+        ...(col.in
+          ? { checkIn: readSheetDate(get("in")), checkOut: readSheetDate(get("out")) }
+          : {}),
       });
     }
     return { reservationId, ref, group, periods, rows };
@@ -354,10 +360,11 @@ export async function readRoomingSheet(data: ArrayBuffer): Promise<ReadSheet> {
 // ------------------------------------------------------------------ one sheet for the whole booking
 const GROUP_COLS = [
   { header: "#", width: 6 },
-  { header: "الفترة", width: 30 },
   { header: "الفندق", width: 22 },
   { header: "نوع الغرفة", width: 20 },
   { header: "رقم الغرفة", width: 10 },
+  { header: "الدخول", width: 13 },
+  { header: "الخروج", width: 13 },
   { header: "اسم المستلم", width: 32 },
   { header: "التليفون", width: 17 },
   { header: "عدد الأطفال", width: 11 },
@@ -406,7 +413,7 @@ export async function buildGroupSheet(
     ),
     [
       "",
-      "اكتب في الخانات الملونة بس: اسم المستلم، تليفونه، عدد الأطفال في الغرفة وسن كل طفل (مثلًا: 5، 8)، وأي ملاحظات. كل صف غرفة بفترتها.",
+      "اكتب في الخانات الملونة: دخول وخروج كل غرفة (لو اتغيروا، بالشكل 2026-12-03)، اسم المستلم، تليفونه، عدد الأطفال وسن كل طفل (مثلًا: 5، 8)، وأي ملاحظات.",
     ],
   ];
   const head = Math.max(HEAD_ROW, 2 + lines.length);
@@ -438,16 +445,16 @@ export async function buildGroupSheet(
 
   let n = 0;
   views.forEach((v, pi) => {
-    const period = `${pi + 1}) ${dateAr(v.check_in)} ← ${dateAr(v.check_out)}`;
     for (const r of sheetRooms(v.rooms)) {
       n++;
       const row = ws.getRow(head + n);
       row.values = [
         n,
-        period,
         v.hotel.name,
         r.type,
         r.number,
+        v.check_in,
+        v.check_out,
         r.name,
         r.phone,
         r.kids.length,
@@ -460,18 +467,18 @@ export async function buildGroupSheet(
         cell.border = boxed;
         cell.alignment = {
           vertical: "middle",
-          horizontal: c <= 5 || c === 8 || c === 9 ? "center" : "right",
-          wrapText: c === 2,
+          horizontal: c <= 6 || c === 9 || c === 10 ? "center" : "right",
         };
-        if (c >= 6) {
+        // dates are typed too (owner 2026-11-19: «23adel date aw ay 7aga w system yafhmhaa»)
+        if (c >= 5) {
           cell.protection = { locked: false };
           cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: LIME } };
         } else if (pi % 2 === 1) {
           cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF4F7F2" } };
         }
-        if (c === 7 || c === 9) cell.numFmt = "@";
+        if (c === 5 || c === 6 || c === 8 || c === 10) cell.numFmt = "@";
       }
-      row.getCell(8).dataValidation = {
+      row.getCell(9).dataValidation = {
         type: "whole",
         operator: "between",
         allowBlank: true,

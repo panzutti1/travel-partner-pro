@@ -1,32 +1,42 @@
-// «شيت التسكين للحجز كله» while booking (owner 2026-11-19: «sheet wa7d le koll»): one sheet for every
-// hotel period of the booking, each room with its dates. The agent sets the dates, the customer fills the
-// names, and it comes back here (contracted hotels) or on the booking page after booking (every hotel).
+// «شيت التسكين» of a hotel card with its periods, while booking (owner 2026-11-19: «sheet wa7d le koll …
+// 23adel date aw ay 7aga w system yafhmhaa»): one sheet, every room with its own check-in / check-out.
+// Read back here: names fill the rooms, and a room whose dates were changed moves to (or makes) the
+// period with those dates.
 import { useRef, useState } from "react";
-import { CalendarRange, Download, Loader2, Upload } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { FileSpreadsheet, Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { dateAr } from "@/features/operations/model";
-import { periodLabel, splitGroupRows } from "@/features/hotel-bookings/rooming";
+import { splitGroupRows } from "@/features/hotel-bookings/rooming";
 import type { BookingDetail } from "@/features/hotel-bookings/api";
-import { applyDraftSheet, draftGroupViews, type Line, type Pax } from "./model";
+import { catalogQuery } from "@/features/hotel-bookings/api";
+import {
+  applyDraftSheet,
+  draftGroupViews,
+  type ExternalHotelLine,
+  type HotelLine,
+  type Pax,
+} from "./model";
+
+type Period = HotelLine | ExternalHotelLine;
 
 export function DraftGroupRooming({
-  lines,
+  group,
   pax,
-  hotelName,
   customerName,
-  onLines,
+  onGroup,
 }: {
-  lines: readonly Line[];
+  group: readonly Period[];
   pax: readonly Pax[];
-  hotelName: (id: string) => string;
   customerName: string;
-  onLines: (next: Line[]) => void;
+  onGroup: (lines: Period[]) => void;
 }) {
+  const catalog = useQuery(catalogQuery);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<"" | "sheet" | "read">("");
-  const views = draftGroupViews(lines, pax, hotelName, customerName) as unknown as BookingDetail[];
-  if (views.length < 2) return null;
+  const hotelName = (id: string) => catalog.data?.find((h) => h.id === id)?.name ?? "";
+  const views = draftGroupViews(group, pax, hotelName, customerName) as unknown as BookingDetail[];
+  if (views.length === 0) return null;
 
   const download = async () => {
     setBusy("sheet");
@@ -45,22 +55,23 @@ export function DraftGroupRooming({
     try {
       const { readRoomingSheet } = await import("@/features/hotel-bookings/rooming-excel");
       const sheet = await readRoomingSheet(await file.arrayBuffer());
-      if (!sheet.periods) throw new Error("ده مش شيت التسكين للحجز كله اللي نزل من هنا");
-      const byLine = splitGroupRows(sheet.rows);
-      const now = new Set(views.map((v) => v.reservation_id));
-      const gone = sheet.periods.filter((p) => !now.has(p.id));
-      const res = applyDraftSheet(lines, byLine);
-      onLines(res.lines);
+      if (!sheet.periods) throw new Error("ده مش شيت التسكين اللي نزل من كارت الفندق ده");
+      const mine = new Set(group.map((l) => `L${l.key}`));
+      if (!sheet.periods.some((p) => mine.has(p.id)))
+        throw new Error("الشيت ده بتاع فندق أو حجز تاني");
+      const res = applyDraftSheet(group, splitGroupRows(sheet.rows));
+      onGroup(res.lines);
+      for (const i of res.issues) toast.warning(i);
       toast.success(
         [
-          `اتملت أسماء ${res.filled} غرفة`,
+          res.filled ? `اتملت أسماء ${res.filled} غرفة` : "",
+          res.moved ? `${res.moved} غرفة اتغيرت تواريخها — راجع الفترات والسعر` : "",
           res.outside
             ? `أسماء الفندق الخارجي (${res.outside}) ارفعها بنفس الشيت من صفحة الحجز بعد الحجز`
             : "",
-          gone.length ? `فيه فترة اتشالت أو اتغيرت من ساعة ما الشيت نزل` : "",
         ]
           .filter(Boolean)
-          .join(" · "),
+          .join(" · ") || "مفيش حاجة اتغيرت",
       );
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذر قراية الشيت");
@@ -71,58 +82,51 @@ export function DraftGroupRooming({
   };
 
   return (
-    <div className="rounded-xl border border-lime/70 bg-lime/15 p-3">
-      <p className="flex items-center gap-2 font-semibold">
-        <CalendarRange className="size-4 text-primary" />
-        شيت التسكين للحجز كله — {views.length} فترات
-      </p>
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        حط التواريخ والغرف في كل فترة الأول، ونزّل شيت واحد للعميل فيه كل الغرف وكل صف بتاريخه. لما
-        يرجع ارفعه هنا أو من صفحة الحجز بعد الحجز.
-      </p>
-      <ul className="mt-1.5 space-y-0.5 text-xs">
-        {views.map((v, i) => (
-          <li key={v.reservation_id} className="tabular-nums">
-            <b>{i + 1})</b> {v.hotel.name} · {periodLabel(v, dateAr)} ·{" "}
-            {v.rooms.reduce((s, r) => s + r.qty, 0)} غرفة
-          </li>
-        ))}
-      </ul>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button type="button" size="sm" disabled={busy !== ""} onClick={() => void download()}>
-          {busy === "sheet" ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <Download className="size-4" />
-          )}
-          نزّل شيت واحد للعميل
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={busy !== ""}
-          onClick={() => input.current?.click()}
-        >
-          {busy === "read" ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <Upload className="size-4" />
-          )}
-          ارفع الشيت بعد ما يتملي
-        </Button>
-        <input
-          ref={input}
-          type="file"
-          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          className="hidden"
-          aria-label="شيت التسكين للحجز كله"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) void read(f);
-          }}
-        />
-      </div>
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-lime/70 bg-lime/15 px-3 py-2 text-sm">
+      <span className="min-w-0 flex-1 text-muted-foreground">
+        <b className="text-foreground">شيت التسكين{group.length > 1 ? " للفترات كلها" : ""}</b> — كل
+        غرفة بتاريخ دخولها وخروجها. العميل يكتب الأسماء ويغيّر أي تاريخ، ولما ترفعه السيستم يظبط
+        الفترات.
+      </span>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={busy !== ""}
+        onClick={() => void download()}
+      >
+        {busy === "sheet" ? (
+          <Loader2 className="size-4 animate-spin" />
+        ) : (
+          <FileSpreadsheet className="size-4" />
+        )}
+        نزّل الشيت للعميل
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={busy !== ""}
+        onClick={() => input.current?.click()}
+      >
+        {busy === "read" ? (
+          <Loader2 className="size-4 animate-spin" />
+        ) : (
+          <Upload className="size-4" />
+        )}
+        ارفعه بعد ما يتملي
+      </Button>
+      <input
+        ref={input}
+        type="file"
+        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        className="hidden"
+        aria-label="شيت التسكين"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void read(f);
+        }}
+      />
     </div>
   );
 }

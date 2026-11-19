@@ -13,7 +13,13 @@ import {
   translateDraftRows,
   type ParsedRow,
 } from "@/features/hotel-bookings/rooming";
-import { applyDraftSheet, draftGroupViews, sameHotelLine } from "@/features/new-booking/model";
+import {
+  applyDraftSheet,
+  draftGroupViews,
+  periodGroup,
+  sameHotelLine,
+} from "@/features/new-booking/model";
+import { readSheetDate, sheetDates } from "@/features/hotel-bookings/rooming";
 import { buildGroupSheet, readRoomingSheet } from "@/features/hotel-bookings/rooming-excel";
 import { groupLines } from "@/features/documents/model";
 import { emptyExternal, emptyHotel, nextPeriod } from "@/features/new-booking/HotelLineCard";
@@ -77,13 +83,14 @@ describe("one rooming sheet for every period", () => {
     const wb = await buildGroupSheet(groupViews([p1, p2]));
     const ws = wb.getWorksheet("Rooming List")!;
     const head =
-      [...Array(20).keys()].find((r) => ws.getCell(r + 1, 6).value === "اسم المستلم")! + 1;
-    expect(ws.getCell(head, 2).value).toBe("الفترة");
-    expect(String(ws.getCell(head + 1, 2).value)).toContain("1)");
-    expect(String(ws.getCell(head + 2, 2).value)).toContain("2)");
+      [...Array(20).keys()].find((r) => ws.getCell(r + 1, 7).value === "اسم المستلم")! + 1;
+    expect(ws.getCell(head, 5).value).toBe("الدخول");
+    expect(ws.getCell(head + 1, 5).value).toBe("2026-12-03");
+    expect(ws.getCell(head + 2, 5).value).toBe("2026-12-04");
+    expect(ws.getCell(head + 2, 5).protection).toEqual({ locked: false });
     expect(ws.getCell(head + 4, 1).value).toBeNull(); // 3 rooms, no extra rows
-    ws.getCell(head + 1, 6).value = "أحمد سمير";
-    ws.getCell(head + 2, 6).value = "منى علي";
+    ws.getCell(head + 1, 7).value = "أحمد سمير";
+    ws.getCell(head + 2, 7).value = "منى علي";
     const read = await readRoomingSheet((await wb.xlsx.writeBuffer()) as ArrayBuffer);
     expect(read.group).toEqual([A, B]);
     expect(read.reservationId).toBeNull();
@@ -184,9 +191,9 @@ describe("one sheet made in «إنشاء حجز» before booking", () => {
     const wb = await buildGroupSheet(views, true);
     const ws = wb.getWorksheet("Rooming List")!;
     const head =
-      [...Array(20).keys()].find((r) => ws.getCell(r + 1, 6).value === "اسم المستلم")! + 1;
-    ws.getCell(head + 2, 6).value = "منى علي"; // L6 room 1
-    ws.getCell(head + 4, 6).value = "كريم"; // outside hotel
+      [...Array(20).keys()].find((r) => ws.getCell(r + 1, 7).value === "اسم المستلم")! + 1;
+    ws.getCell(head + 2, 7).value = "منى علي"; // L6 room 1
+    ws.getCell(head + 4, 7).value = "كريم"; // outside hotel
     const read = await readRoomingSheet((await wb.xlsx.writeBuffer()) as ArrayBuffer);
     expect(read.periods!.map((p) => [p.id, p.check_in])).toEqual([
       ["L5", "2026-12-03"],
@@ -195,9 +202,10 @@ describe("one sheet made in «إنشاء حجز» before booking", () => {
     ]);
     const by = splitGroupRows(read.rows);
     const res = applyDraftSheet([l1, l2, ext], by);
+    expect(res.moved).toBe(0);
     expect(res.filled).toBe(1);
     expect(res.outside).toBe(1);
-    const got = res.lines[1]!;
+    const got = res.lines.find((l) => l.key === 6)!;
     expect(got.type === "hotel" && got.roomInfo?.[`${DBL}#1`]?.name).toBe("منى علي");
 
     // the same sheet after booking: periods found by hotel + dates; outside rooms by position
@@ -232,5 +240,85 @@ describe("one sheet made in «إنشاء حجز» before booking", () => {
     const waiting = { ...p2, stage: "hotel_confirmation" } as BookingDetail;
     expect(hotelSourceKey(p1)).toBe("h:h");
     expect(samePeriodsWaiting(p1, [p1, waiting, p2]).map((x) => x.ref)).toEqual(["R26-00701"]);
+  });
+});
+
+describe("dates typed in the sheet", () => {
+  const dbl = { id: DBL, name: "دبل", code: "DBL", occupancy: 2, qty: 2 };
+  const card = {
+    ...emptyHotel(10, "2026-12-03", "2026-12-06"),
+    hotelId: "h",
+    meal: "HB",
+    rooms: [dbl],
+    sold: "5000",
+  };
+  const row = (key: string, p: Partial<ParsedRow> = {}): ParsedRow => ({
+    row: 1,
+    key,
+    type: "",
+    name: "",
+    phone: "",
+    notes: "",
+    ...p,
+  });
+
+  it("reads the usual date spellings", () => {
+    expect(readSheetDate("2026-12-03")).toBe("2026-12-03");
+    expect(readSheetDate("4/12/2026")).toBe("2026-12-04");
+    expect(readSheetDate("٤-١٢-٢٠٢٦")).toBe("2026-12-04");
+    expect(readSheetDate("31/2/2026")).toBe("");
+  });
+
+  it("a room with other dates moves to a new period inside the same card", () => {
+    const by = new Map([
+      [
+        "L10",
+        [
+          row(`${DBL}#1`, { name: "أحمد" }),
+          row(`${DBL}#2`, { name: "منى", checkIn: "2026-12-04", checkOut: "2026-12-06" }),
+        ],
+      ],
+    ]);
+    const r = applyDraftSheet([card], by);
+    expect(r.moved).toBe(1);
+    expect(r.lines).toHaveLength(2);
+    const [a, b] = r.lines as (typeof card)[];
+    expect(a).toMatchObject({ key: 10, checkIn: "2026-12-03", sold: "" });
+    expect(a!.rooms[0]!.qty).toBe(1);
+    expect(a!.roomInfo?.[`${DBL}#1`]?.name).toBe("أحمد");
+    expect(b).toMatchObject({ periodOf: 10, checkIn: "2026-12-04", hotelId: "h", meal: "HB" });
+    expect(b!.rooms[0]!.qty).toBe(1);
+    expect(b!.roomInfo?.[`${DBL}#1`]?.name).toBe("منى");
+    expect(periodGroup(r.lines, 10).map((l) => l.checkIn)).toEqual(["2026-12-03", "2026-12-04"]);
+  });
+
+  it("every room of the card on new dates = the card's dates change; extras stay on the card", () => {
+    const withAddons = {
+      ...card,
+      addons: { extras: [], customerDiscount: "100", supplierDiscount: "" },
+    };
+    const by = new Map([
+      [
+        "L10",
+        [1, 2].map((n) => row(`${DBL}#${n}`, { checkIn: "2026-12-10", checkOut: "2026-12-12" })),
+      ],
+    ]);
+    const r = applyDraftSheet([withAddons as typeof card], by);
+    expect(r.lines).toHaveLength(1);
+    expect(r.lines[0]).toMatchObject({ key: 10, checkIn: "2026-12-10", checkOut: "2026-12-12" });
+    expect(r.lines[0]!.addons?.customerDiscount).toBe("100");
+  });
+
+  it("after booking: a whole period on new dates is an amendment, a single room is flagged", () => {
+    expect(sheetDates(p2, [row(`${DBL}#1`), row(`${DBL}#2`)])).toEqual({ kind: "none" });
+    const all = [1, 2].map((n) =>
+      row(`${DBL}#${n}`, { checkIn: "2026-12-05", checkOut: "2026-12-07" }),
+    );
+    expect(sheetDates(p2, all)).toEqual({
+      kind: "period",
+      checkIn: "2026-12-05",
+      checkOut: "2026-12-07",
+    });
+    expect(sheetDates(p2, [all[0]!, row(`${DBL}#2`)]).kind).toBe("partial");
   });
 });

@@ -26,14 +26,56 @@ import {
   periodLabel,
   planImport,
   roomCount,
+  sheetDates,
   splitGroupRows,
   translateDraftRows,
+  type SheetDates,
   type ParsedRow,
   type RoomingPlan,
 } from "./rooming";
 import { Chip, STATUS } from "./RoomingList";
 
 const OPEN = ["awaiting", "hotel_confirmation", "confirmed"];
+const REASON = "تغيير تواريخ من شيت التسكين";
+
+type Planned = { v: BookingDetail; plan: RoomingPlan; dates: SheetDates };
+
+/** The period's new dates as a hotel amendment (names / phones / notes of the sheet kept). */
+async function amendDates(v: BookingDetail, plan: RoomingPlan, ci: string, co: string) {
+  const { amendHotel, amendExternalHotel } = await import("@/features/new-booking/api");
+  const { lineFromDetail, amendExternalPayload } = await import("@/features/new-booking/amend");
+  if (v.kind === "hotel") {
+    const rooms = v.rooms.map((r) => {
+      const l = plan.lines.find((x) => x.room_type_id === r.room_type_id);
+      const qty = Math.max(r.qty, l?.names.length ?? 0);
+      const pad = <T,>(a: readonly T[] | undefined, e: T) =>
+        Array.from({ length: qty }, (_, i) => a?.[i] ?? e);
+      return {
+        room_type_id: r.room_type_id,
+        qty,
+        guest_names: pad(l?.names ?? r.guest_names, ""),
+        guest_phones: pad(l?.phones ?? r.guest_phones, ""),
+        guest_notes: pad(l?.notes ?? r.guest_notes, ""),
+        children: pad(l?.children ?? r.child_ages, [] as number[]),
+      };
+    });
+    await amendHotel(
+      v.reservation_id,
+      { check_in: ci, check_out: co, meal_plan: v.meal_plan, sell_total: null, rooms },
+      REASON,
+    );
+    return;
+  }
+  // outside hotel: names first (kept by the amendment), then the dates
+  await importRoomingList(v.reservation_id, plan.lines);
+  const line = lineFromDetail(v, [], {});
+  if (line.type !== "external_hotel") return;
+  await amendExternalHotel(
+    v.reservation_id,
+    amendExternalPayload({ ...line, checkIn: ci, checkOut: co }, false),
+    REASON,
+  );
+}
 
 export function GroupRoomingPanel({
   members,
@@ -45,8 +87,8 @@ export function GroupRoomingPanel({
   const qc = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<"" | "sheet" | "read">("");
-  const [plans, setPlans] = useState<{ v: BookingDetail; plan: RoomingPlan }[] | null>(null);
-  if (views.length < 2) return null;
+  const [plans, setPlans] = useState<Planned[] | null>(null);
+  if (views.length < 1) return null;
   const canImport = allows("hotel_bookings.manage") && views.some((v) => OPEN.includes(v.stage));
   const total = views.reduce((s, v) => s + roomCount(v.rooms), 0);
   const filled = views.reduce(
@@ -95,7 +137,10 @@ export function GroupRoomingPanel({
       setPlans(
         views
           .filter((v) => OPEN.includes(v.stage) && byPeriod.has(v.reservation_id))
-          .map((v) => ({ v, plan: planImport(v.rooms, byPeriod.get(v.reservation_id) ?? []) })),
+          .map((v) => {
+            const rows = byPeriod.get(v.reservation_id) ?? [];
+            return { v, plan: planImport(v.rooms, rows), dates: sheetDates(v, rows) };
+          }),
       );
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذر قراية الشيت");
@@ -111,11 +156,12 @@ export function GroupRoomingPanel({
         <div className="min-w-0">
           <p className="flex items-center gap-2 font-semibold">
             <CalendarRange className="size-4 text-primary" />
-            شيت المستلمين للحجز كله — {views.length} فترات
+            شيت المستلمين للحجز كله{views.length > 1 ? ` — ${views.length} فترات` : ""}
           </p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            شيت واحد فيه كل غرف الفترات، وكل صف عليه تاريخ دخوله وخروجه. ابعته للعميل، ولما يرجع
-            ارفعه هنا مرة واحدة وكل فترة تاخد أساميها.
+            شيت واحد فيه كل الغرف، وكل صف عليه تاريخ دخوله وخروجه. العميل يكتب الأسماء ويغيّر أي
+            تاريخ، ولما ترفعه هنا كل فترة تاخد أساميها — وفترة اتغيرت تواريخها كلها بتتعدّل في
+            الحجز.
           </p>
           <ul className="mt-1.5 space-y-0.5 text-xs">
             {views.map((v, i) => (
@@ -196,7 +242,7 @@ function GroupPreview({
   onClose,
   onSaved,
 }: {
-  plans: { v: BookingDetail; plan: RoomingPlan }[];
+  plans: Planned[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -208,7 +254,12 @@ function GroupPreview({
     setError("");
     let done = 0;
     try {
-      for (const { v, plan } of plans) {
+      for (const { v, plan, dates } of plans) {
+        if (dates.kind === "period") {
+          await amendDates(v, plan, dates.checkIn, dates.checkOut);
+          done++;
+          continue;
+        }
         if (plan.changed === 0 && plan.kidsChanged === 0 && plan.added.length === 0) continue;
         await importRoomingList(v.reservation_id, plan.lines);
         done++;
@@ -239,7 +290,7 @@ function GroupPreview({
           )}
         </div>
         <div className="max-h-[60vh] space-y-4 overflow-y-auto p-4">
-          {plans.map(({ v, plan }, i) => {
+          {plans.map(({ v, plan, dates }, i) => {
             const issues = [...plan.issues].sort((a) => (a.level === "error" ? -1 : 1));
             return (
               <section key={v.reservation_id} className="rounded-lg border">
@@ -262,6 +313,31 @@ function GroupPreview({
                     ))}
                   </span>
                 </div>
+                {dates.kind === "period" && (
+                  <p className="border-b bg-warn/10 px-3 py-2 text-xs">
+                    التواريخ هتتغير لـ{" "}
+                    <b className="tabular-nums">
+                      {periodLabel(
+                        {
+                          check_in: dates.checkIn,
+                          check_out: dates.checkOut,
+                          nights: Math.round(
+                            (Date.parse(dates.checkOut) - Date.parse(dates.checkIn)) / 86400000,
+                          ),
+                        },
+                        dateAr,
+                      )}
+                    </b>{" "}
+                    — الليالي اللي فضلت بسعرها والجديدة بسعر النهارده، ولو الحجز مؤكد بيرجع يستنى
+                    تأكيد الفندق. السبب: «{REASON}».
+                  </p>
+                )}
+                {dates.kind === "partial" && (
+                  <p className="border-b bg-bad/10 px-3 py-2 text-xs text-bad">
+                    تواريخ {dates.rooms.join("، ")} اتغيرت لوحدها — غرفة مش بتتنقل لوحدها بعد الحجز:
+                    غيّرها من «عدّل الفندق» أو ضيف فترة بالتواريخ دي. الأسماء هتتحفظ والتواريخ لأ.
+                  </p>
+                )}
                 {issues.length > 0 && (
                   <ul className="space-y-1 border-b px-3 py-2 text-xs">
                     {issues.map((x, k) => (

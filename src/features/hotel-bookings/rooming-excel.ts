@@ -565,7 +565,7 @@ export function parseCsv(src: string): string[][] {
   let row: string[] = [];
   let cell = "";
   let q = false;
-  const s = src.replace(/^﻿/, "");
+  const s = src.charCodeAt(0) === 0xfeff ? src.slice(1) : src;
   for (let i = 0; i < s.length; i++) {
     const ch = s[i]!;
     if (q) {

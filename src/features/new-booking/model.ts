@@ -453,7 +453,14 @@ type SheetRow = {
   notes: string;
   checkIn?: string;
   checkOut?: string;
+  /** another room type of the hotel for this room (label) */
+  retype?: string;
 };
+
+/** A room type of the hotel by its label (to change a room's type from the sheet). */
+export type TypeOf = (
+  label: string,
+) => { id: string; name: string; code: string; occupancy: number } | undefined;
 
 /** The periods of one hotel card: the card itself first, then its periods in date order. */
 export function periodGroup(lines: readonly Line[], main: number): HotelPeriod[] {
@@ -515,7 +522,16 @@ const validStay = (a: string, b: string) => {
 export function applyDraftSheet(
   group: readonly HotelPeriod[],
   byLine: ReadonlyMap<string, readonly SheetRow[]>,
-): { lines: HotelPeriod[]; filled: number; outside: number; moved: number; issues: string[] } {
+  typeOf: TypeOf = () => undefined,
+): {
+  lines: HotelPeriod[];
+  filled: number;
+  outside: number;
+  moved: number;
+  retyped: number;
+  issues: string[];
+} {
+  let retyped = 0;
   const issues: string[] = [];
   let filled = 0;
   let outside = 0;
@@ -528,6 +544,9 @@ export function applyDraftSheet(
     kids: number[] | undefined;
     in: string;
     out: string;
+    /** the room's new type: contracted = the hotel's room type, outside = its name */
+    pick?: RoomPick | undefined;
+    label?: string | undefined;
   };
   const units: Unit[] = [];
   for (const l of group) {
@@ -558,7 +577,28 @@ export function applyDraftSheet(
           if (r.name.trim()) filled++;
         }
       }
-      units.push({ ...base, info, in: ci, out: co });
+      let pick: RoomPick | undefined;
+      let label: string | undefined;
+      if (r?.retype) {
+        if (l.type === "hotel") {
+          const t = typeOf(r.retype);
+          if (t && t.id !== base.typeId) {
+            pick = { ...t, qty: 0 };
+            retyped++;
+          } else if (!t) issues.push(`نوع «${r.retype}» مش في الفندق — الغرفة فضلت زي ما هي`);
+        } else if (r.retype !== l.rooms[base.ext]?.room) {
+          label = r.retype;
+          retyped++;
+        }
+      }
+      units.push({
+        ...base,
+        ...(pick ? { typeId: pick.id, pick } : {}),
+        ...(label ? { label } : {}),
+        info,
+        in: ci,
+        out: co,
+      });
     };
     if (l.type === "hotel")
       for (const x of roomSlots(l.rooms))
@@ -582,7 +622,7 @@ export function applyDraftSheet(
           });
       });
   }
-  if (!units.length) return { lines: [...group], filled, outside, moved, issues };
+  if (!units.length) return { lines: [...group], filled, outside, moved, retyped, issues };
 
   // one period per pair of dates, earliest first
   const buckets = new Map<string, Unit[]>();
@@ -613,7 +653,9 @@ export function applyDraftSheet(
       const types = new Map(base.rooms.map((r) => [r.id, { ...r, qty: 0 }]));
       const info: Record<string, RoomInfo> = {};
       for (const u of list) {
-        const src = u.src.type === "hotel" ? u.src.rooms.find((r) => r.id === u.typeId) : undefined;
+        const src =
+          u.pick ??
+          (u.src.type === "hotel" ? u.src.rooms.find((r) => r.id === u.typeId) : undefined);
         const t = types.get(u.typeId) ?? (src ? { ...src, qty: 0 } : undefined);
         if (!t) continue;
         t.qty += 1;
@@ -642,18 +684,28 @@ export function applyDraftSheet(
         if (u.src.type !== "external_hotel") continue;
         const r = u.src.rooms[u.ext];
         if (!r) continue;
-        const id = `${u.src.key}:${u.ext}`;
+        const id = `${u.src.key}:${u.ext}:${u.label ?? ""}`;
         const cur = seen.get(id);
         if (cur) {
           cur.qty += 1;
           cur.children = [...(cur.children ?? []), u.kids ?? []];
         } else {
-          const copy: ExtRoom = {
-            ...r,
-            key: u.src.key === base.key ? r.key : nextKey(),
-            qty: 1,
-            children: [u.kids ?? []],
-          };
+          // another room type: its own line, prices to be typed by the agent
+          const copy: ExtRoom = u.label
+            ? {
+                key: nextKey(),
+                room: u.label,
+                qty: 1,
+                cost: "",
+                sell: "",
+                children: [u.kids ?? []],
+              }
+            : {
+                ...r,
+                key: u.src.key === base.key ? r.key : nextKey(),
+                qty: 1,
+                children: [u.kids ?? []],
+              };
           seen.set(id, copy);
           rooms.push(copy);
         }
@@ -679,7 +731,7 @@ export function applyDraftSheet(
   const rest = out
     .filter((_, i) => i !== cardIdx)
     .map((l) => sharedPeriod(fixedCard, { ...noAddons(l), periodOf: main.key }));
-  return { lines: [fixedCard, ...rest], filled, outside, moved, issues };
+  return { lines: [fixedCard, ...rest], filled, outside, moved, retyped, issues };
 }
 
 /** Lines that are the same hotel bought the same way (one confirmation covers them all). */

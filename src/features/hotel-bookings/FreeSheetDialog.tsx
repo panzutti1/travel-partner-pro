@@ -33,8 +33,8 @@ export function FreeSheetDialog({
   onClose,
 }: {
   table: string[][];
-  /** the booked room types (labels) the written values are matched to */
-  types: readonly string[];
+  /** room types (labels) the written values are matched to: the booked ones, then the hotel's others */
+  types: { booked: readonly string[]; other: readonly string[] };
   onDone: (rows: FreeRow[], typeMap: Record<string, string>) => void;
   onClose: () => void;
 }) {
@@ -61,7 +61,10 @@ export function FreeSheetDialog({
     });
   const values = map.type === undefined ? [] : columnValues(table, head, map.type);
   const typeMap = Object.fromEntries(
-    values.map((v) => [norm(v), said[norm(v)] ?? guessType(v, types)]),
+    values.map((v) => [
+      norm(v),
+      said[norm(v)] ?? (guessType(v, types.booked) || guessType(v, types.other)),
+    ]),
   );
   const rows = useMemo(() => freeRows(table, head, map), [table, head, map]);
 
@@ -144,6 +147,10 @@ export function FreeSheetDialog({
               <p className="text-sm font-medium">
                 أنواع الغرف المكتوبة في الشيت — كل واحدة قصدهم بيها إيه؟
               </p>
+              <p className="text-xs text-muted-foreground">
+                تقدر تختار أي نوع في الفندق. نوع مش محجوز = غرفة من المحجوز يتغير نوعها، والسعر
+                يتحسب تاني (هتشوفه في المراجعة قبل الحفظ).
+              </p>
               <div className="grid gap-2 sm:grid-cols-2">
                 {values.map((v) => (
                   <label key={v} className="flex items-center gap-2 text-sm">
@@ -156,11 +163,22 @@ export function FreeSheetDialog({
                       onChange={(e) => setSaid((m) => ({ ...m, [norm(v)]: e.target.value }))}
                     >
                       <option value="">مش عارف — أي غرفة فاضية</option>
-                      {types.map((t) => (
-                        <option key={t} value={t}>
-                          {t}
-                        </option>
-                      ))}
+                      <optgroup label="المحجوز">
+                        {types.booked.map((t) => (
+                          <option key={t} value={t}>
+                            {t}
+                          </option>
+                        ))}
+                      </optgroup>
+                      {types.other.length > 0 && (
+                        <optgroup label="أنواع تانية في الفندق (الغرفة يتغير نوعها)">
+                          {types.other.map((t) => (
+                            <option key={t} value={t}>
+                              {t}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
                     </NativeSelect>
                   </label>
                 ))}

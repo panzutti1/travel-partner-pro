@@ -26,6 +26,7 @@ import {
   periodLabel,
   planImport,
   roomCount,
+  retypedRooms,
   sheetDates,
   splitGroupRows,
   translateDraftRows,
@@ -35,49 +36,21 @@ import {
 } from "./rooming";
 import { Chip, STATUS } from "./RoomingList";
 import { FreeSheetDialog } from "./FreeSheetDialog";
-import { assignFreeRows, bookedTypes } from "./rooming-free";
+import { assignFreeRows, bookedTypes, freeTypes } from "./rooming-free";
+import { useHotelTypes } from "./hotel-types";
+import { REASON, amendDates } from "./rooming-amend";
 
 const OPEN = ["awaiting", "hotel_confirmation", "confirmed"];
-const REASON = "تغيير تواريخ من شيت التسكين";
 
-type Planned = { v: BookingDetail; plan: RoomingPlan; dates: SheetDates };
-
-/** The period's new dates as a hotel amendment (names / phones / notes of the sheet kept). */
-async function amendDates(v: BookingDetail, plan: RoomingPlan, ci: string, co: string) {
-  const { amendHotel, amendExternalHotel } = await import("@/features/new-booking/api");
-  const { lineFromDetail, amendExternalPayload } = await import("@/features/new-booking/amend");
-  if (v.kind === "hotel") {
-    const rooms = v.rooms.map((r) => {
-      const l = plan.lines.find((x) => x.room_type_id === r.room_type_id);
-      const qty = Math.max(r.qty, l?.names.length ?? 0);
-      const pad = <T,>(a: readonly T[] | undefined, e: T) =>
-        Array.from({ length: qty }, (_, i) => a?.[i] ?? e);
-      return {
-        room_type_id: r.room_type_id,
-        qty,
-        guest_names: pad(l?.names ?? r.guest_names, ""),
-        guest_phones: pad(l?.phones ?? r.guest_phones, ""),
-        guest_notes: pad(l?.notes ?? r.guest_notes, ""),
-        children: pad(l?.children ?? r.child_ages, [] as number[]),
-      };
-    });
-    await amendHotel(
-      v.reservation_id,
-      { check_in: ci, check_out: co, meal_plan: v.meal_plan, sell_total: null, rooms },
-      REASON,
-    );
-    return;
-  }
-  // outside hotel: names first (kept by the amendment), then the dates
-  await importRoomingList(v.reservation_id, plan.lines);
-  const line = lineFromDetail(v, [], {});
-  if (line.type !== "external_hotel") return;
-  await amendExternalHotel(
-    v.reservation_id,
-    amendExternalPayload({ ...line, checkIn: ci, checkOut: co }, false),
-    REASON,
-  );
-}
+type Planned = {
+  v: BookingDetail;
+  plan: RoomingPlan;
+  dates: SheetDates;
+  /** rooms the customer's sheet puts on another room type of the hotel */
+  retype: ReturnType<typeof retypedRooms>;
+  /** an outside hotel's rooms on another type: not changed from here */
+  outsideRetype: string[];
+};
 
 export function GroupRoomingPanel({
   members,
@@ -91,6 +64,11 @@ export function GroupRoomingPanel({
   const [busy, setBusy] = useState<"" | "sheet" | "read">("");
   const [plans, setPlans] = useState<Planned[] | null>(null);
   const [free, setFree] = useState<string[][] | null>(null);
+  const first = views[0];
+  const ht = useHotelTypes(
+    first?.kind === "hotel" ? first.hotel.id : "",
+    Boolean(first) && first?.kind !== "hotel",
+  );
   if (views.length < 1) return null;
   const show = (byPeriod: Map<string, ParsedRow[]>) =>
     setPlans(
@@ -98,7 +76,18 @@ export function GroupRoomingPanel({
         .filter((v) => OPEN.includes(v.stage) && byPeriod.has(v.reservation_id))
         .map((v) => {
           const rows = byPeriod.get(v.reservation_id) ?? [];
-          return { v, plan: planImport(v.rooms, rows), dates: sheetDates(v, rows) };
+          const plan = planImport(v.rooms, rows);
+          return {
+            v,
+            plan,
+            dates: sheetDates(v, rows),
+            retype:
+              v.kind === "hotel" ? retypedRooms(v, plan, rows, (l) => ht.byLabel(l)?.id) : null,
+            outsideRetype:
+              v.kind === "hotel"
+                ? []
+                : rows.filter((r) => r.retype).map((r) => `${r.type} ← ${r.retype}`),
+          };
         }),
     );
 
@@ -237,15 +226,18 @@ export function GroupRoomingPanel({
       {free && (
         <FreeSheetDialog
           table={free}
-          types={bookedTypes(
-            views.map((v) => ({
-              id: v.reservation_id,
-              hotel: v.hotel.name,
-              check_in: v.check_in,
-              check_out: v.check_out,
-              rooms: v.rooms,
-              grouped: true,
-            })),
+          types={freeTypes(
+            bookedTypes(
+              views.map((v) => ({
+                id: v.reservation_id,
+                hotel: v.hotel.name,
+                check_in: v.check_in,
+                check_out: v.check_out,
+                rooms: v.rooms,
+                grouped: true,
+              })),
+            ),
+            ht.labels,
           )}
           onClose={() => setFree(null)}
           onDone={(rows, typeMap) => {
@@ -298,9 +290,16 @@ function GroupPreview({
     setError("");
     let done = 0;
     try {
-      for (const { v, plan, dates } of plans) {
-        if (dates.kind === "period") {
-          await amendDates(v, plan, dates.checkIn, dates.checkOut);
+      for (const { v, plan, dates, retype } of plans) {
+        const moves = retype?.moves.length ? retype.rooms : undefined;
+        if (dates.kind === "period" || moves) {
+          await amendDates(
+            v,
+            plan,
+            dates.kind === "period" ? dates.checkIn : v.check_in,
+            dates.kind === "period" ? dates.checkOut : v.check_out,
+            moves,
+          );
           done++;
           continue;
         }
@@ -334,7 +333,7 @@ function GroupPreview({
           )}
         </div>
         <div className="max-h-[60vh] space-y-4 overflow-y-auto p-4">
-          {plans.map(({ v, plan, dates }, i) => {
+          {plans.map(({ v, plan, dates, retype, outsideRetype }, i) => {
             const issues = [...plan.issues].sort((a) => (a.level === "error" ? -1 : 1));
             return (
               <section key={v.reservation_id} className="rounded-lg border">
@@ -374,6 +373,20 @@ function GroupPreview({
                     </b>{" "}
                     — الليالي اللي فضلت بسعرها والجديدة بسعر النهارده، ولو الحجز مؤكد بيرجع يستنى
                     تأكيد الفندق. السبب: «{REASON}».
+                  </p>
+                )}
+                {retype && retype.moves.length > 0 && (
+                  <p className="border-b bg-warn/10 px-3 py-2 text-xs">
+                    نوع الغرف هيتغير:{" "}
+                    <b>{retype.moves.map((m) => `${m.from} ← ${m.to}`).join("، ")}</b> — الغرف
+                    الجديدة بسعر النهارده، ولو الحجز مؤكد بيرجع يستنى تأكيد الفندق.
+                  </p>
+                )}
+                {(outsideRetype.length > 0 || (retype?.unknown.length ?? 0) > 0) && (
+                  <p className="border-b bg-bad/10 px-3 py-2 text-xs text-bad">
+                    نوع غرفة مش هيتغير من هنا (
+                    {[...outsideRetype, ...(retype?.unknown ?? [])].join("، ")}) — غيّره من «عدّل
+                    الفندق».
                   </p>
                 )}
                 {dates.kind === "partial" && (

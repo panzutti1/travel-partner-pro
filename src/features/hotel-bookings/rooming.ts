@@ -128,6 +128,8 @@ export type ParsedRow = {
   /** «الدخول» / «الخروج» of the room on the whole-booking sheet (yyyy-mm-dd; "" = not typed) */
   checkIn?: string;
   checkOut?: string;
+  /** the customer's sheet put another room type of the hotel on this room (its label): the room changes type */
+  retype?: string;
 };
 
 /** A date typed in the sheet: 2026-12-03, 3/12/2026, 3-12-2026, ٣/١٢/٢٠٢٦ → yyyy-mm-dd ("" if not a date). */
@@ -525,4 +527,87 @@ export function sheetDates(view: BookingDetail, rows: readonly ParsedRow[]): She
     if (n >= 1 && n <= 60) return { kind: "period", checkIn: first.a, checkOut: first.b };
   }
   return { kind: "partial", rooms: changed.map((p) => p.room) };
+}
+
+// ------------------------------------------------------------------ a room changing type (customer's sheet)
+/**
+ * A booked contracted period whose sheet puts other room types on some rooms (owner 2026-11-19: «single …
+ * yegeb koll 25tyrat room al mwgoda fel hotel»): the rooms for `hotel_booking_amend` — each retyped room
+ * leaves its type (with its name, phone, note, children) and joins the new one. Null = nothing retyped.
+ */
+export function retypedRooms(
+  view: BookingDetail,
+  plan: RoomingPlan,
+  rows: readonly ParsedRow[],
+  idOf: (label: string) => string | undefined,
+): {
+  rooms: {
+    room_type_id: string;
+    qty: number;
+    guest_names: string[];
+    guest_phones: string[];
+    guest_notes: string[];
+    children: number[][];
+  }[];
+  moves: { from: string; to: string }[];
+  unknown: string[];
+} | null {
+  const moving = rows.filter((r) => r.retype && parseKey(r.key));
+  if (!moving.length) return null;
+  type Slot = { name: string; phone: string; note: string; kids: number[] };
+  const types = new Map<string, Slot[]>();
+  for (const r of view.rooms) {
+    const l = plan.lines.find((x) => x.room_type_id === r.room_type_id);
+    const qty = Math.max(r.qty, l?.names.length ?? 0);
+    types.set(
+      r.room_type_id,
+      Array.from({ length: qty }, (_, i) => ({
+        name: l?.names[i] ?? r.guest_names[i] ?? "",
+        phone: l?.phones[i] ?? r.guest_phones?.[i] ?? "",
+        note: l?.notes[i] ?? r.guest_notes?.[i] ?? "",
+        kids: l?.children?.[i] ?? r.child_ages?.[i] ?? [],
+      })),
+    );
+  }
+  const moves: { from: string; to: string }[] = [];
+  const unknown: string[] = [];
+  const gone = new Set<string>();
+  const added: [string, Slot][] = [];
+  for (const r of moving) {
+    const k = parseKey(r.key)!;
+    const to = idOf(r.retype!);
+    const from = view.rooms.find((x) => x.room_type_id.toLowerCase() === k.typeId);
+    if (!to || !from) {
+      unknown.push(r.retype!);
+      continue;
+    }
+    if (to.toLowerCase() === k.typeId) continue;
+    const slot = types.get(from.room_type_id)?.[k.index];
+    if (!slot) continue;
+    gone.add(`${from.room_type_id}#${k.index}`);
+    added.push([to, slot]);
+    moves.push({ from: `${typeLabel(from)} ${k.index + 1}`, to: r.retype! });
+  }
+  if (!moves.length) return unknown.length ? { rooms: [], moves, unknown } : null;
+  const out = new Map<string, Slot[]>();
+  for (const [id, slots] of types)
+    out.set(
+      id,
+      slots.filter((_, i) => !gone.has(`${id}#${i}`)),
+    );
+  for (const [id, slot] of added) out.set(id, [...(out.get(id) ?? []), slot]);
+  return {
+    rooms: [...out.entries()]
+      .filter(([, slots]) => slots.length > 0)
+      .map(([id, slots]) => ({
+        room_type_id: id,
+        qty: slots.length,
+        guest_names: slots.map((x) => x.name),
+        guest_phones: slots.map((x) => x.phone),
+        guest_notes: slots.map((x) => x.note),
+        children: slots.map((x) => x.kids),
+      })),
+    moves,
+    unknown,
+  };
 }

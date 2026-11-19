@@ -6,6 +6,7 @@ import {
   assignFreeRows,
   bookedTypes,
   columnValues,
+  freeTypes,
   guessType,
   findHeader,
   freeDate,
@@ -13,7 +14,10 @@ import {
   guessColumns,
 } from "@/features/hotel-bookings/rooming-free";
 import { parseCsv } from "@/features/hotel-bookings/rooming-excel";
-import { planImport, splitGroupRows } from "@/features/hotel-bookings/rooming";
+import { planImport, retypedRooms, splitGroupRows } from "@/features/hotel-bookings/rooming";
+import { applyDraftSheet } from "@/features/new-booking/model";
+import { emptyHotel } from "@/features/new-booking/HotelLineCard";
+import type { BookingDetail } from "@/features/hotel-bookings/api";
 
 const DBL = "11111111-1111-4111-8111-111111111111";
 const TRP = "33333333-3333-4333-8333-333333333333";
@@ -211,5 +215,98 @@ describe("what the written room types mean", () => {
     );
     expect(r.rows.map((x) => x.key)).toEqual([`${DBL}#1`, `${TRP}#1`]);
     expect(r.issues).toEqual([]);
+  });
+});
+
+describe("a room on another type of the hotel («single» while only doubles were booked)", () => {
+  const SGL = "22222222-2222-4222-8222-222222222222";
+  const blank = {
+    phone: "",
+    number: "",
+    checkIn: "",
+    checkOut: "",
+    hotel: "",
+    kids: "",
+    ages: "",
+    notes: "",
+  };
+  const p = {
+    id: "L10",
+    hotel: "Moaz Resort",
+    check_in: "2026-12-03",
+    check_out: "2026-12-06",
+    rooms: [room(DBL, "DBL", "دبل", 2)],
+    grouped: true,
+  };
+
+  it("the row takes a booked room and says its new type; the dialog lists the hotel's other types", () => {
+    expect(freeTypes(["دبل (DBL)"], ["سنجل (SGL)", "دبل (DBL)", "تربل (TRP)"])).toEqual({
+      booked: ["دبل (DBL)"],
+      other: ["سنجل (SGL)", "تربل (TRP)"],
+    });
+    const r = assignFreeRows(
+      [p],
+      [
+        { row: 2, name: "أحمد", type: "Double", ...blank },
+        { row: 3, name: "منى", type: "Single", ...blank },
+      ],
+      { double: "دبل (DBL)", single: "سنجل (SGL)" },
+    );
+    expect(r.rows.map((x) => [x.key, x.retype])).toEqual([
+      [`L10|${DBL}#1`, undefined],
+      [`L10|${DBL}#2`, "سنجل (SGL)"],
+    ]);
+  });
+
+  it("before booking: the card's rooms change (1 double + 1 single), the agreed price is cleared", () => {
+    const card = {
+      ...emptyHotel(10, "2026-12-03", "2026-12-06"),
+      hotelId: "h",
+      sold: "9000",
+      rooms: [
+        { id: SGL, name: "سنجل", code: "SGL", occupancy: 1, qty: 0 },
+        { id: DBL, name: "دبل", code: "DBL", occupancy: 2, qty: 2 },
+      ],
+    };
+    const by = new Map([
+      ["L10", [{ key: `${DBL}#2`, name: "منى", phone: "", notes: "", retype: "سنجل (SGL)" }]],
+    ]);
+    const res = applyDraftSheet([card], by, (l) =>
+      l === "سنجل (SGL)" ? { id: SGL, name: "سنجل", code: "SGL", occupancy: 1 } : undefined,
+    );
+    expect(res.retyped).toBe(1);
+    const l = res.lines[0] as typeof card;
+    expect(l.rooms.map((r) => [r.code, r.qty])).toEqual([
+      ["SGL", 1],
+      ["DBL", 1],
+    ]);
+    expect(l.sold).toBe("");
+    expect(l.roomInfo?.[`${SGL}#1`]?.name).toBe("منى");
+  });
+
+  it("after booking: an amendment with the room moved to the new type, its name with it", () => {
+    const v = {
+      reservation_id: "r",
+      kind: "hotel",
+      rooms: [{ ...room(DBL, "DBL", "دبل", 2), guest_names: ["أحمد", "منى"] }],
+    } as unknown as BookingDetail;
+    const rows = [
+      {
+        row: 3,
+        key: `${DBL}#2`,
+        type: "",
+        name: "منى",
+        phone: "",
+        notes: "",
+        retype: "سنجل (SGL)",
+      },
+    ];
+    const plan = planImport(v.rooms, rows);
+    const r = retypedRooms(v, plan, rows, (l) => (l === "سنجل (SGL)" ? SGL : undefined))!;
+    expect(r.moves).toEqual([{ from: "دبل (DBL) 2", to: "سنجل (SGL)" }]);
+    expect(r.rooms.map((x) => [x.room_type_id, x.qty, x.guest_names])).toEqual([
+      [DBL, 1, ["أحمد"]],
+      [SGL, 1, ["منى"]],
+    ]);
   });
 });

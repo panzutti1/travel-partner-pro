@@ -19,13 +19,16 @@ import { FormError } from "@/features/master-data/components";
 import { formatMoney } from "@/features/operations/model";
 import { importRoomingList, type BookingDetail } from "./api";
 import { FreeSheetDialog } from "./FreeSheetDialog";
-import { assignFreeRows, bookedTypes } from "./rooming-free";
+import { assignFreeRows, bookedTypes, freeTypes } from "./rooming-free";
+import { useHotelTypes } from "./hotel-types";
+import { amendDates } from "./rooming-amend";
 import {
   agesText,
   isGroup,
   planImport,
   roomCount,
   matchDraftPeriods,
+  retypedRooms,
   splitGroupRows,
   translateDraftRows,
   type RoomingPlan,
@@ -55,6 +58,8 @@ export function RoomingListPanel({
   const [busy, setBusy] = useState<"" | "customer" | "hotel" | "read">("");
   const [plan, setPlan] = useState<RoomingPlan | null>(null);
   const [free, setFree] = useState<string[][] | null>(null);
+  const [retype, setRetype] = useState<ReturnType<typeof retypedRooms>>(null);
+  const ht = useHotelTypes(b.kind === "hotel" ? b.hotel.id : "", b.kind !== "hotel");
   const total = roomCount(b.rooms);
   const filled = b.rooms.reduce(
     (s, r) => s + r.guest_names.slice(0, r.qty).filter((n) => n.trim()).length,
@@ -200,16 +205,19 @@ export function RoomingListPanel({
       {free && (
         <FreeSheetDialog
           table={free}
-          types={bookedTypes([
-            {
-              id: b.reservation_id,
-              hotel: b.hotel.name,
-              check_in: b.check_in,
-              check_out: b.check_out,
-              rooms: b.rooms,
-              grouped: false,
-            },
-          ])}
+          types={freeTypes(
+            bookedTypes([
+              {
+                id: b.reservation_id,
+                hotel: b.hotel.name,
+                check_in: b.check_in,
+                check_out: b.check_out,
+                rooms: b.rooms,
+                grouped: false,
+              },
+            ]),
+            ht.labels,
+          )}
           onClose={() => setFree(null)}
           onDone={(rows, typeMap) => {
             setFree(null);
@@ -228,7 +236,11 @@ export function RoomingListPanel({
               typeMap,
             );
             r.issues.forEach((i) => toast.warning(i));
-            setPlan(planImport(b.rooms, r.rows));
+            const p = planImport(b.rooms, r.rows);
+            if (b.kind === "hotel") setRetype(retypedRooms(b, p, r.rows, (l) => ht.byLabel(l)?.id));
+            else if (r.rows.some((x) => x.retype))
+              toast.warning("نوع غرفة الفندق الخارجي مش بيتغير من الشيت — غيّره من «عدّل الفندق»");
+            setPlan(p);
           }}
         />
       )}
@@ -236,7 +248,11 @@ export function RoomingListPanel({
         <ImportPreview
           b={b}
           plan={plan}
-          onClose={() => setPlan(null)}
+          retype={retype}
+          onClose={() => {
+            setPlan(null);
+            setRetype(null);
+          }}
           onSaved={() => {
             setPlan(null);
             onSaved();
@@ -250,17 +266,28 @@ export function RoomingListPanel({
 function ImportPreview({
   b,
   plan,
+  retype,
   onClose,
   onSaved,
 }: {
   b: BookingDetail;
   plan: RoomingPlan;
+  /** rooms the customer's sheet puts on another room type: saved as a hotel amendment */
+  retype?: ReturnType<typeof retypedRooms>;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const [error, setError] = useState("");
   const save = useMutation({
-    mutationFn: () => importRoomingList(b.reservation_id, plan.lines),
+    mutationFn: async () => {
+      if (retype?.moves.length) {
+        await amendDates(b, plan, b.check_in, b.check_out, retype.rooms);
+        return { filled: plan.filled, rooms: plan.total, added: {} } as Awaited<
+          ReturnType<typeof importRoomingList>
+        >;
+      }
+      return importRoomingList(b.reservation_id, plan.lines);
+    },
     onSuccess: (r) => {
       const extra = Object.values(r.added ?? {}).reduce((s, n) => s + n, 0);
       toast.success(
@@ -301,6 +328,12 @@ function ImportPreview({
             </p>
           )}
         </div>
+        {retype && retype.moves.length > 0 && (
+          <p className="border-b bg-warn/10 px-5 py-2 text-xs">
+            نوع الغرف هيتغير: <b>{retype.moves.map((m) => `${m.from} ← ${m.to}`).join("، ")}</b> —
+            الغرف الجديدة بسعر النهارده، ولو الحجز مؤكد بيرجع يستنى تأكيد الفندق.
+          </p>
+        )}
         {plan.kidsChanged > 0 && (
           <p className="border-b px-5 py-2 text-xs text-muted-foreground">
             الأطفال بيتحسبوا تاني بسنهم حسب سياسة الفندق — لو فيه زيادة بتتضاف على اللي على العميل.

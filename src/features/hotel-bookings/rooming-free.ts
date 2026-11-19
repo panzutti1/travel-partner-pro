@@ -260,7 +260,7 @@ export function assignFreeRows(
     if (!text.trim()) return undefined;
     const t = norm(text);
     const said = typeMap[t];
-    if (said) return p.rooms.find((r) => norm(typeLabel(r)) === norm(said));
+    if (said) return p.rooms.find((r) => r.qty > 0 && norm(typeLabel(r)) === norm(said));
     const exact = p.rooms.find(
       (r) => norm(typeLabel(r)) === t || norm(r.name) === t || (r.code && norm(r.code) === t),
     );
@@ -289,6 +289,21 @@ export function assignFreeRows(
         period = p;
         room = t;
         break;
+      }
+    }
+    // another room type of the hotel, not booked: the room changes type (owner 2026-11-19)
+    const other = typeMap[norm(row.type)];
+    let retype = "";
+    if (!room && other && !periods.some((x) => typeIn(x, row.type))) {
+      const p = pool[0];
+      const kind = kindOf(other);
+      const r =
+        p?.rooms.find((x) => freeIn(p, x) > 0 && kind && kindOf(`${x.name} ${x.code}`) === kind) ??
+        p?.rooms.find((x) => freeIn(p, x) > 0);
+      if (p && r) {
+        period = p;
+        room = r;
+        retype = other;
       }
     }
     if (!room) {
@@ -325,6 +340,7 @@ export function assignFreeRows(
       kidsCount: row.kids,
       kidsAges: row.ages,
       ...(row.checkIn || row.checkOut ? { checkIn: row.checkIn, checkOut: row.checkOut } : {}),
+      ...(retype ? { retype } : {}),
     });
   }
   return { rows: out, issues };
@@ -360,3 +376,9 @@ export function columnValues(table: readonly string[][], head: number, col: numb
   }
   return [...seen.values()];
 }
+
+/** The choices for a written room type: the booked types first, then the hotel's others. */
+export const freeTypes = (booked: readonly string[], all: readonly string[]) => ({
+  booked,
+  other: all.filter((l) => !booked.includes(l)),
+});

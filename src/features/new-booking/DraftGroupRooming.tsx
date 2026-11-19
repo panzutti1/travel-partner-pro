@@ -9,7 +9,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { splitGroupRows, type ParsedRow } from "@/features/hotel-bookings/rooming";
 import { FreeSheetDialog } from "@/features/hotel-bookings/FreeSheetDialog";
-import { assignFreeRows, bookedTypes } from "@/features/hotel-bookings/rooming-free";
+import { assignFreeRows, bookedTypes, freeTypes } from "@/features/hotel-bookings/rooming-free";
+import { useHotelTypes } from "@/features/hotel-bookings/hotel-types";
 import type { BookingDetail } from "@/features/hotel-bookings/api";
 import { catalogQuery } from "@/features/hotel-bookings/api";
 import {
@@ -37,6 +38,8 @@ export function DraftGroupRooming({
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<"" | "sheet" | "read">("");
   const [free, setFree] = useState<string[][] | null>(null);
+  const main = group[0];
+  const ht = useHotelTypes(main?.hotelId ?? "", main?.type === "external_hotel");
   const hotelName = (id: string) => catalog.data?.find((h) => h.id === id)?.name ?? "";
   const views = draftGroupViews(group, pax, hotelName, customerName) as unknown as BookingDetail[];
   if (views.length === 0) return null;
@@ -77,13 +80,14 @@ export function DraftGroupRooming({
     }
   };
   function apply(byLine: Map<string, ParsedRow[]>) {
-    const res = applyDraftSheet(group, byLine);
+    const res = applyDraftSheet(group, byLine, (l) => ht.byLabel(l));
     onGroup(res.lines);
     for (const i of res.issues) toast.warning(i);
     toast.success(
       [
         res.filled ? `اتملت أسماء ${res.filled} غرفة` : "",
         res.moved ? `${res.moved} غرفة اتغيرت تواريخها — راجع الفترات والسعر` : "",
+        res.retyped ? `${res.retyped} غرفة اتغير نوعها — راجع السعر` : "",
         res.outside
           ? `أسماء الفندق الخارجي (${res.outside}) ارفعها بنفس الشيت من صفحة الحجز بعد الحجز`
           : "",
@@ -131,15 +135,18 @@ export function DraftGroupRooming({
       {free && (
         <FreeSheetDialog
           table={free}
-          types={bookedTypes(
-            views.map((v) => ({
-              id: v.reservation_id,
-              hotel: v.hotel.name,
-              check_in: v.check_in,
-              check_out: v.check_out,
-              rooms: v.rooms,
-              grouped: true,
-            })),
+          types={freeTypes(
+            bookedTypes(
+              views.map((v) => ({
+                id: v.reservation_id,
+                hotel: v.hotel.name,
+                check_in: v.check_in,
+                check_out: v.check_out,
+                rooms: v.rooms,
+                grouped: true,
+              })),
+            ),
+            ht.labels,
           )}
           onClose={() => setFree(null)}
           onDone={(rows, typeMap) => {

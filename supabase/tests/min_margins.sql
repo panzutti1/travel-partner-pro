@@ -57,6 +57,13 @@ BEGIN
     AND (SELECT stage FROM hotel_bookings WHERE reservation_id = rid) = 'hotel_confirmation', res::text);
   PERFORM set_config('t.fine', rid::text, true);
 END $$;
+DO $$ DECLARE rid uuid := current_setting('t.fine')::uuid; t date := ops_private.hb_today(); e text; xl jsonb;
+BEGIN
+  xl := jsonb_build_object('type', 'external_hotel', 'check_in', t + 20, 'check_out', t + 22, 'meal_plan', 'AI',
+      'room_lines', jsonb_build_array(jsonb_build_object('room', 'دبل', 'qty', 1, 'cost_night', 700, 'sell_night', 750)));
+  e := pg_temp.err(format('SELECT public.hotel_booking_amend_external(%L, %L::jsonb, %L)', rid, xl, 'تجربة'));
+  PERFORM pg_temp.ok('15 changing it under the floor is refused for the employee', e LIKE '%الحد الأدنى للمكسب%', e);
+END $$;
 RESET ROLE;
 DO $$ DECLARE f jsonb; rid uuid := current_setting('t.held')::uuid;
 BEGIN
@@ -68,6 +75,8 @@ BEGIN
   PERFORM pg_temp.ok('07 hotel per person per night', (f->>'profit')::numeric = 600, f::text);
   f := ops_private.margin_floor('hotel', '{"nights":1}', 1, 'USD');
   PERFORM pg_temp.ok('08 dollars converted', (f->>'profit')::numeric = round(100 * ops_private.fx_cross('EGP', 'USD', ops_private.hb_today()), 2), f::text);
+  f := ops_private.margin_floor('hotel', '{"nights":2,"room_lines":[{"room":"دبل","qty":3}]}', 1, 'EGP');
+  PERFORM pg_temp.ok('16 at least one person per room', (f->>'profit')::numeric = 600, f::text);
   PERFORM pg_temp.ok('09 no rule → nothing', ops_private.margin_floor('flight', '{}', 2, 'EGP') IS NULL);
   PERFORM pg_temp.ok('12 the floor is kept and price_ok says no',
     (SELECT (details->'margin_floor'->>'floor')::numeric FROM reservation_extras WHERE reservation_id = rid) = 1600

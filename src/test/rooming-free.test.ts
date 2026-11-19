@@ -4,6 +4,9 @@ import { describe, expect, it } from "vitest";
 import type { DetailRoom } from "@/features/hotel-bookings/api";
 import {
   assignFreeRows,
+  bookedTypes,
+  columnValues,
+  guessType,
   findHeader,
   freeDate,
   freeRows,
@@ -158,5 +161,55 @@ describe("laying the rows on the booked rooms", () => {
     );
     expect(r.rows.map((x) => x.key)).toEqual([`${DBL}#1`]);
     expect(r.issues[0]).toContain("أكتر من الغرف");
+  });
+});
+
+describe("what the written room types mean", () => {
+  const p = {
+    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    hotel: "Moaz Resort",
+    check_in: "2026-12-03",
+    check_out: "2026-12-06",
+    rooms: [room(DBL, "DBL", "دبل", 1), room(TRP, "TRP", "تربل", 1)],
+    grouped: false,
+  };
+  const types = bookedTypes([p]);
+  const blank = {
+    phone: "",
+    number: "",
+    checkIn: "",
+    checkOut: "",
+    hotel: "",
+    kids: "",
+    ages: "",
+    notes: "",
+  };
+
+  it("lists the values of the column and guesses the known ones", () => {
+    expect(types).toEqual(["دبل (DBL)", "تربل (TRP)"]);
+    const t = [
+      ["الاسم", "النوع"],
+      ["أ", "فام"],
+      ["ب", "ثلاثي"],
+      ["ج", "فام"],
+      ["د", "DBL"],
+    ];
+    expect(columnValues(t, 0, 1)).toEqual(["فام", "ثلاثي", "DBL"]);
+    expect(guessType("ثلاثي", types)).toBe("تربل (TRP)");
+    expect(guessType("DBL", types)).toBe("دبل (DBL)");
+    expect(guessType("فام", types)).toBe("");
+  });
+
+  it("the agent's answer wins: «فام» = دبل", () => {
+    const r = assignFreeRows(
+      [p],
+      [
+        { row: 2, name: "أحمد", type: "فام", ...blank },
+        { row: 3, name: "منى", type: "ثلاثي", ...blank },
+      ],
+      { فام: "دبل (DBL)" },
+    );
+    expect(r.rows.map((x) => x.key)).toEqual([`${DBL}#1`, `${TRP}#1`]);
+    expect(r.issues).toEqual([]);
   });
 });

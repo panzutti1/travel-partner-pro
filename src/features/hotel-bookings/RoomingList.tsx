@@ -19,7 +19,7 @@ import { FormError } from "@/features/master-data/components";
 import { formatMoney } from "@/features/operations/model";
 import { importRoomingList, type BookingDetail } from "./api";
 import { FreeSheetDialog } from "./FreeSheetDialog";
-import { assignFreeRows } from "./rooming-free";
+import { assignFreeRows, bookedTypes } from "./rooming-free";
 import {
   agesText,
   isGroup,
@@ -200,8 +200,18 @@ export function RoomingListPanel({
       {free && (
         <FreeSheetDialog
           table={free}
+          types={bookedTypes([
+            {
+              id: b.reservation_id,
+              hotel: b.hotel.name,
+              check_in: b.check_in,
+              check_out: b.check_out,
+              rooms: b.rooms,
+              grouped: false,
+            },
+          ])}
           onClose={() => setFree(null)}
-          onDone={(rows) => {
+          onDone={(rows, typeMap) => {
             setFree(null);
             const r = assignFreeRows(
               [
@@ -215,6 +225,7 @@ export function RoomingListPanel({
                 },
               ],
               rows,
+              typeMap,
             );
             r.issues.forEach((i) => toast.warning(i));
             setPlan(planImport(b.rooms, r.rows));

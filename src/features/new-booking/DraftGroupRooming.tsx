@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { splitGroupRows, type ParsedRow } from "@/features/hotel-bookings/rooming";
 import { FreeSheetDialog } from "@/features/hotel-bookings/FreeSheetDialog";
-import { assignFreeRows } from "@/features/hotel-bookings/rooming-free";
+import { assignFreeRows, bookedTypes } from "@/features/hotel-bookings/rooming-free";
 import type { BookingDetail } from "@/features/hotel-bookings/api";
 import { catalogQuery } from "@/features/hotel-bookings/api";
 import {
@@ -131,8 +131,18 @@ export function DraftGroupRooming({
       {free && (
         <FreeSheetDialog
           table={free}
+          types={bookedTypes(
+            views.map((v) => ({
+              id: v.reservation_id,
+              hotel: v.hotel.name,
+              check_in: v.check_in,
+              check_out: v.check_out,
+              rooms: v.rooms,
+              grouped: true,
+            })),
+          )}
           onClose={() => setFree(null)}
-          onDone={(rows) => {
+          onDone={(rows, typeMap) => {
             setFree(null);
             const r = assignFreeRows(
               views.map((v) => ({
@@ -144,6 +154,7 @@ export function DraftGroupRooming({
                 grouped: true,
               })),
               rows,
+              typeMap,
             );
             r.issues.forEach((i) => toast.warning(i));
             apply(splitGroupRows(r.rows));

@@ -248,6 +248,8 @@ export type FreePeriod = {
 export function assignFreeRows(
   periods: readonly FreePeriod[],
   rows: readonly FreeRow[],
+  /** what the agent said each written room type means: written value (as `norm`) → booked room label */
+  typeMap: Readonly<Record<string, string>> = {},
 ): { rows: ParsedRow[]; issues: string[] } {
   const issues: string[] = [];
   const taken = new Map<string, number>(); // `${period}|${type}` → rooms used
@@ -257,6 +259,8 @@ export function assignFreeRows(
   const typeIn = (p: FreePeriod, text: string) => {
     if (!text.trim()) return undefined;
     const t = norm(text);
+    const said = typeMap[t];
+    if (said) return p.rooms.find((r) => norm(typeLabel(r)) === norm(said));
     const exact = p.rooms.find(
       (r) => norm(typeLabel(r)) === t || norm(r.name) === t || (r.code && norm(r.code) === t),
     );
@@ -324,4 +328,35 @@ export function assignFreeRows(
     });
   }
   return { rows: out, issues };
+}
+
+/** Every room type the booking has (labels), once. */
+export function bookedTypes(periods: readonly FreePeriod[]): string[] {
+  return [...new Set(periods.flatMap((p) => p.rooms.filter((r) => r.qty > 0).map(typeLabel)))];
+}
+
+/** The booked room type a written value most likely means («DBL», «Double», «دبل» → «دبل (DBL)»); "" = don't know. */
+export function guessType(value: string, labels: readonly string[]): string {
+  const t = norm(value);
+  if (!t) return "";
+  const exact = labels.find(
+    (l) =>
+      norm(l) === t ||
+      norm(l)
+        .split(/[ ()]+/)
+        .includes(t),
+  );
+  if (exact) return exact;
+  const k = kindOf(value);
+  return (k && labels.find((l) => kindOf(l) === k)) || "";
+}
+
+/** The different values written in one column (first 2000 rows under the header), in order. */
+export function columnValues(table: readonly string[][], head: number, col: number): string[] {
+  const seen = new Map<string, string>();
+  for (const r of table.slice(head + 1, head + 2001)) {
+    const v = (r[col] ?? "").trim();
+    if (v && !seen.has(norm(v))) seen.set(norm(v), v);
+  }
+  return [...seen.values()];
 }

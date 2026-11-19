@@ -35,7 +35,7 @@ import {
 } from "./rooming";
 import { Chip, STATUS } from "./RoomingList";
 import { FreeSheetDialog } from "./FreeSheetDialog";
-import { assignFreeRows } from "./rooming-free";
+import { assignFreeRows, bookedTypes } from "./rooming-free";
 
 const OPEN = ["awaiting", "hotel_confirmation", "confirmed"];
 const REASON = "تغيير تواريخ من شيت التسكين";
@@ -237,8 +237,18 @@ export function GroupRoomingPanel({
       {free && (
         <FreeSheetDialog
           table={free}
+          types={bookedTypes(
+            views.map((v) => ({
+              id: v.reservation_id,
+              hotel: v.hotel.name,
+              check_in: v.check_in,
+              check_out: v.check_out,
+              rooms: v.rooms,
+              grouped: true,
+            })),
+          )}
           onClose={() => setFree(null)}
-          onDone={(rows) => {
+          onDone={(rows, typeMap) => {
             setFree(null);
             const r = assignFreeRows(
               views.map((v) => ({
@@ -250,6 +260,7 @@ export function GroupRoomingPanel({
                 grouped: true,
               })),
               rows,
+              typeMap,
             );
             r.issues.forEach((i) => toast.warning(i));
             show(splitGroupRows(r.rows));

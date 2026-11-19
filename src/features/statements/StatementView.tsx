@@ -12,9 +12,9 @@ import {
   FileSpreadsheet,
   Loader2,
   Phone,
-  Printer,
   Users,
   X,
+  FileText,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -25,6 +25,7 @@ import { dateAr, formatMoney } from "@/features/operations/model";
 import { todayCairo } from "@/features/finance/model";
 import { DOC_KINDS } from "@/features/finance/model";
 import { statementQuery, type PartyKind, type StatementRow } from "@/features/finance/api";
+import { StatementPdfDialog } from "./StatementPdfDialog";
 import { statementDetailQuery, type StatementBooking, type StatementDetail } from "./api";
 import {
   CHECK_LABEL,
@@ -67,6 +68,7 @@ export function StatementView({
   const [to, setTo] = useState("");
   const [tab, setTab] = useState<Tab>("bookings");
   const [busy, setBusy] = useState(false);
+  const [paper, setPaper] = useState(false);
   const ref = useRef<HTMLElement>(null);
   const detail = useQuery(statementDetailQuery({ party, side, currency, from, to }));
   const ledger = useQuery(statementQuery({ party, side, currency, from, to }));
@@ -146,8 +148,12 @@ export function StatementView({
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <Button size="sm" onClick={() => setPaper(true)} disabled={!d || !ledger.data}>
+            <FileText className="size-4" /> كشف الحساب PDF
+          </Button>
           <Button
             size="sm"
+            variant="outline"
             onClick={() => void exportExcel()}
             disabled={!d || !ledger.data || busy}
           >
@@ -157,9 +163,6 @@ export function StatementView({
               <FileSpreadsheet className="size-4" />
             )}
             Excel
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => window.print()} disabled={!d}>
-            <Printer className="size-4" /> طباعة / PDF
           </Button>
           {onClose && (
             <Button
@@ -314,6 +317,14 @@ export function StatementView({
             )}
           </div>
         </>
+      )}
+      {paper && d && ledger.data && (
+        <StatementPdfDialog
+          d={d}
+          rows={ledger.data}
+          today={today}
+          onClose={() => setPaper(false)}
+        />
       )}
     </section>
   );

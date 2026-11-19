@@ -21,7 +21,25 @@ export type StayLine = {
   meal_plan: string;
   status: string;
   confirmation: string | null;
-  rooms: { type: string; code: string; qty: number; names: string[] | null }[];
+  rooms: {
+    type: string;
+    code: string;
+    qty: number;
+    names: string[] | null;
+    total?: number | null;
+  }[];
+  /** money (2026-11-19): selling side for a customer, cost side for a supplier */
+  cancelled?: boolean;
+  total?: number | null;
+  children?: number | null;
+  addons?: StatementAddons | null;
+  adjust?: number | null;
+};
+/** a line's extras / discount: `sell` (customer) or `cost` (supplier) per extra */
+export type StatementAddons = {
+  extras?: { name: string; sell?: number; cost?: number }[];
+  customer_discount?: number;
+  supplier_discount?: number;
 };
 export type ExtraLine = {
   kind: "extra";
@@ -32,7 +50,11 @@ export type ExtraLine = {
   names: string[] | null;
   status: string;
   confirmation: string | null;
-  details: Record<string, string> | null;
+  details: Record<string, unknown> | null;
+  cancelled?: boolean;
+  qty?: number | null;
+  unit?: number | null;
+  total?: number | null;
 };
 export type TransferLine = {
   kind: "transfer";
@@ -41,6 +63,8 @@ export type TransferLine = {
   seats: number;
   status: string;
   confirmation: string | null;
+  cancelled?: boolean;
+  total?: number | null;
 };
 export type StatementBooking = {
   id: string;
@@ -54,6 +78,8 @@ export type StatementBooking = {
   lines: (StayLine | ExtraLine | TransferLine)[];
   amount: number;
   paid: number;
+  customer_due_date?: string | null;
+  supplier_due_date?: string | null;
 };
 export type StatementMove = {
   id: string;

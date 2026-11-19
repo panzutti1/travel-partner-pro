@@ -38,6 +38,15 @@ export type ProgramWeb = {
   bring?: string;
   vehicle?: string;
   duration?: string;
+  /** day-trip page facts (owner 2026-11-19): type, place, map, video, card label, minimum age, what the trip has, questions */
+  tour_type?: string;
+  location?: string;
+  map_url?: string;
+  video_url?: string;
+  badge?: string;
+  min_age?: number;
+  features?: string[];
+  faq?: { q: string; a: string }[];
 };
 /** Extra facts about a hotel stay for the website. */
 export type StayExtra = { stars?: number; distance?: string; meals?: string; photo?: string };
@@ -208,6 +217,14 @@ export type WebForm = {
   bring: string;
   vehicle: string;
   duration: string;
+  tour_type: string;
+  location: string;
+  map_url: string;
+  video_url: string;
+  badge: string;
+  min_age: string;
+  features: string;
+  faq: { q: string; a: string }[];
 };
 
 export const emptyWeb = (): WebForm => ({
@@ -226,6 +243,14 @@ export const emptyWeb = (): WebForm => ({
   bring: "",
   vehicle: "",
   duration: "",
+  tour_type: "",
+  location: "",
+  map_url: "",
+  video_url: "",
+  badge: "",
+  min_age: "",
+  features: "",
+  faq: [],
 });
 
 export function webForm(w: ProgramWeb | undefined): WebForm {
@@ -250,6 +275,14 @@ export function webForm(w: ProgramWeb | undefined): WebForm {
     bring: w.bring ?? "",
     vehicle: w.vehicle ?? "",
     duration: w.duration ?? "",
+    tour_type: w.tour_type ?? "",
+    location: w.location ?? "",
+    map_url: w.map_url ?? "",
+    video_url: w.video_url ?? "",
+    badge: w.badge ?? "",
+    min_age: w.min_age === undefined ? "" : String(w.min_age),
+    features: (w.features ?? []).join("\n"),
+    faq: w.faq ?? [],
   };
 }
 
@@ -288,6 +321,16 @@ export function webPayload(f: WebForm): ProgramWeb | undefined {
   if (t(f.bring)) w.bring = t(f.bring);
   if (t(f.vehicle)) w.vehicle = t(f.vehicle);
   if (t(f.duration)) w.duration = t(f.duration);
+  if (t(f.tour_type)) w.tour_type = t(f.tour_type);
+  if (t(f.location)) w.location = t(f.location);
+  if (/^https:\/\//i.test(t(f.map_url))) w.map_url = t(f.map_url);
+  if (/^https:\/\//i.test(t(f.video_url))) w.video_url = t(f.video_url);
+  if (t(f.badge)) w.badge = t(f.badge);
+  if (/^\d{1,2}$/.test(t(f.min_age))) w.min_age = Number(t(f.min_age));
+  const feats = f.features.split("\n").map(t).filter(Boolean);
+  if (feats.length) w.features = feats;
+  const faq = f.faq.filter((x) => t(x.q)).map((x) => ({ q: t(x.q), a: t(x.a) }));
+  if (faq.length) w.faq = faq;
   return Object.keys(w).length ? w : undefined;
 }
 

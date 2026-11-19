@@ -73,6 +73,6 @@ describe("collection request", () => {
     expect(html).toContain("R26-00601");
     expect(html).toContain("متأخر");
     expect(html).toContain("رصيد لكم لدينا");
-    expect(html).toContain("تحويل تحت المراجعة");
+    expect(html).toContain("تحت المراجعة، لم يُحسب بعد");
   });
 });

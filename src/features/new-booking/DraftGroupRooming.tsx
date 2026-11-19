@@ -9,7 +9,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { splitGroupRows, type ParsedRow } from "@/features/hotel-bookings/rooming";
 import { FreeSheetDialog } from "@/features/hotel-bookings/FreeSheetDialog";
-import { assignFreeRows, bookedTypes, freeTypes } from "@/features/hotel-bookings/rooming-free";
+import {
+  assignFreeRows,
+  bookedTypes,
+  freeTypes,
+  type FreeExtra,
+} from "@/features/hotel-bookings/rooming-free";
 import { useHotelTypes } from "@/features/hotel-bookings/hotel-types";
 import type { BookingDetail } from "@/features/hotel-bookings/api";
 import { catalogQuery } from "@/features/hotel-bookings/api";
@@ -79,8 +84,8 @@ export function DraftGroupRooming({
       if (input.current) input.current.value = "";
     }
   };
-  function apply(byLine: Map<string, ParsedRow[]>) {
-    const res = applyDraftSheet(group, byLine, (l) => ht.byLabel(l));
+  function apply(byLine: Map<string, ParsedRow[]>, extra: FreeExtra[] = []) {
+    const res = applyDraftSheet(group, byLine, (l) => ht.byLabel(l), extra);
     onGroup(res.lines);
     for (const i of res.issues) toast.warning(i);
     toast.success(
@@ -88,6 +93,7 @@ export function DraftGroupRooming({
         res.filled ? `اتملت أسماء ${res.filled} غرفة` : "",
         res.moved ? `${res.moved} غرفة اتغيرت تواريخها — راجع الفترات والسعر` : "",
         res.retyped ? `${res.retyped} غرفة اتغير نوعها — راجع السعر` : "",
+        res.added ? `اتضاف ${res.added} غرفة كانت في الشيت ومش في الحجز — راجع السعر` : "",
         res.outside
           ? `أسماء الفندق الخارجي (${res.outside}) ارفعها بنفس الشيت من صفحة الحجز بعد الحجز`
           : "",
@@ -164,7 +170,7 @@ export function DraftGroupRooming({
               typeMap,
             );
             r.issues.forEach((i) => toast.warning(i));
-            apply(splitGroupRows(r.rows));
+            apply(splitGroupRows(r.rows), r.extra);
           }}
         />
       )}

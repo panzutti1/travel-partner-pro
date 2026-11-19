@@ -12,6 +12,8 @@ export async function amendDates(
   ci: string,
   co: string,
   retyped?: NonNullable<ReturnType<typeof retypedRooms>>["rooms"],
+  /** rooms of the sheet beyond the booked ones (contracted): added at today's price */
+  added: readonly { typeId: string; name: string; phone: string; notes: string }[] = [],
 ) {
   const { amendHotel, amendExternalHotel } = await import("@/features/new-booking/api");
   const { lineFromDetail, amendExternalPayload } = await import("@/features/new-booking/amend");
@@ -32,10 +34,31 @@ export async function amendDates(
             children: pad(l?.children ?? r.child_ages, [] as number[]),
           };
         });
+    const all = rooms.map((r) => ({ ...r }));
+    for (const a of added) {
+      const r = all.find((x) => x.room_type_id === a.typeId);
+      if (r) {
+        r.qty += 1;
+        r.guest_names = [...r.guest_names, a.name];
+        r.guest_phones = [...r.guest_phones, a.phone];
+        r.guest_notes = [...r.guest_notes, a.notes];
+        r.children = [...r.children, []];
+      } else
+        all.push({
+          room_type_id: a.typeId,
+          qty: 1,
+          guest_names: [a.name],
+          guest_phones: [a.phone],
+          guest_notes: [a.notes],
+          children: [[]],
+        });
+    }
     await amendHotel(
       v.reservation_id,
-      { check_in: ci, check_out: co, meal_plan: v.meal_plan, sell_total: null, rooms },
-      retyped?.length ? `${REASON} / نوع الغرف` : REASON,
+      { check_in: ci, check_out: co, meal_plan: v.meal_plan, sell_total: null, rooms: all },
+      [REASON, retyped?.length ? "نوع الغرف" : "", added.length ? "غرف زيادة" : ""]
+        .filter(Boolean)
+        .join(" / "),
     );
     return;
   }

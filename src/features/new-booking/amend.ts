@@ -279,3 +279,94 @@ export function hotelFacing(d: BookingDetail, l: HotelLine | ExternalHotelLine) 
     )
   );
 }
+
+const labelOf = (t: { name: string; code: string }) =>
+  t.code && t.code !== t.name ? `${t.name} (${t.code})` : t.name;
+
+/**
+ * Rooms of the customer's sheet that the booking doesn't have, on dates no booked period has (owner
+ * 2026-11-19: «baydfhaa lwa7do»): new hotel lines for «ضيف خدمة على الحجز» — same hotel and way of buying,
+ * one period per pair of dates, the sheet's names in the rooms. The agent checks the price and books them.
+ */
+export function linesFromSheet(
+  base: BookingDetail,
+  rooms: readonly {
+    checkIn: string;
+    checkOut: string;
+    label: string;
+    name: string;
+    phone: string;
+    notes: string;
+  }[],
+  types: readonly TypeInfo[],
+): (HotelLine | ExternalHotelLine)[] {
+  const byDates = new Map<string, typeof rooms>();
+  for (const r of rooms)
+    byDates.set(`${r.checkIn}|${r.checkOut}`, [
+      ...(byDates.get(`${r.checkIn}|${r.checkOut}`) ?? []),
+      r,
+    ]);
+  const out: (HotelLine | ExternalHotelLine)[] = [];
+  for (const [when, list] of [...byDates].sort(([a], [b]) => a.localeCompare(b))) {
+    const [checkIn, checkOut] = when.split("|") as [string, string];
+    const line = lineFromDetail(base, types, {});
+    const { addons: _a, ...rest } = line;
+    if (rest.type === "hotel") {
+      const { roomNotes: _n, ...l } = rest;
+      const picks: RoomPick[] = (
+        types.length
+          ? types
+          : base.rooms.map((r) => ({
+              id: r.room_type_id,
+              name: r.name,
+              code: r.code,
+              occupancy: 2,
+            }))
+      ).map((t) => ({ id: t.id, name: t.name, code: t.code, occupancy: t.occupancy, qty: 0 }));
+      const first = base.rooms.find((r) => r.qty > 0)?.room_type_id ?? picks[0]?.id;
+      const roomInfo: Record<string, { name: string; phone: string; notes: string }> = {};
+      for (const r of list) {
+        const p = picks.find((x) => labelOf(x) === r.label) ?? picks.find((x) => x.id === first);
+        if (!p) continue;
+        p.qty += 1;
+        roomInfo[slotId(p.id, p.qty)] = {
+          name: r.name.trim(),
+          phone: r.phone.trim(),
+          notes: r.notes.trim(),
+        };
+      }
+      out.push({
+        ...l,
+        key: nextKey(),
+        checkIn,
+        checkOut,
+        rooms: picks,
+        roomInfo,
+        roomMode: "each",
+        assign: {},
+        sold: "",
+        quoted: { total: null, min: null, ready: false },
+      });
+    } else {
+      const lines: ExternalHotelLine["rooms"] = [];
+      for (const r of list) {
+        const label = r.label.trim() || rest.rooms[0]?.room || "";
+        const have = lines.find((x) => x.room === label);
+        if (have) {
+          have.qty += 1;
+          continue;
+        }
+        const like = rest.rooms.find((x) => x.room.trim() === label);
+        lines.push(
+          like
+            ? { ...like, key: nextKey(), qty: 1, children: [] }
+            : { key: nextKey(), room: label, qty: 1, cost: "", sell: "" },
+        );
+      }
+      for (const x of lines) delete x.children;
+      out.push({ ...rest, key: nextKey(), checkIn, checkOut, rooms: lines, pax: null });
+    }
+  }
+  const main = out[0];
+  return main ? [main, ...out.slice(1).map((l) => ({ ...l, periodOf: main.key }))] : [];
+}

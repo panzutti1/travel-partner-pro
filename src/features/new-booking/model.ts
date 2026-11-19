@@ -523,15 +523,27 @@ export function applyDraftSheet(
   group: readonly HotelPeriod[],
   byLine: ReadonlyMap<string, readonly SheetRow[]>,
   typeOf: TypeOf = () => undefined,
+  /** rows beyond the card's rooms (the customer's sheet): rooms to add — `period` = «L<key>» or "" */
+  extra: readonly {
+    period: string;
+    label: string;
+    checkIn: string;
+    checkOut: string;
+    name: string;
+    phone: string;
+    notes: string;
+  }[] = [],
 ): {
   lines: HotelPeriod[];
   filled: number;
   outside: number;
   moved: number;
   retyped: number;
+  added: number;
   issues: string[];
 } {
   let retyped = 0;
+  let added = 0;
   const issues: string[] = [];
   let filled = 0;
   let outside = 0;
@@ -622,7 +634,44 @@ export function applyDraftSheet(
           });
       });
   }
-  if (!units.length) return { lines: [...group], filled, outside, moved, retyped, issues };
+  // rooms the sheet has beyond the card's (owner 2026-11-19: «lw system shaf … mash dayfa … baydfhaa»)
+  for (const x of extra) {
+    const src = group.find((l) => `L${l.key}` === x.period) ?? group[0];
+    if (!src) break;
+    const ok = validStay(x.checkIn, x.checkOut);
+    const ci = ok ? x.checkIn : src.checkIn;
+    const co = ok ? x.checkOut : src.checkOut;
+    const info = { name: x.name.trim(), phone: x.phone.trim(), notes: x.notes.trim() };
+    if (src.type === "hotel") {
+      const t = (x.label && typeOf(x.label)) || src.rooms.find((r) => r.qty > 0) || src.rooms[0];
+      if (!t) continue;
+      const pick: RoomPick = {
+        id: t.id,
+        name: t.name,
+        code: t.code,
+        occupancy: t.occupancy,
+        qty: 0,
+      };
+      units.push({ src, typeId: t.id, ext: -1, info, kids: undefined, in: ci, out: co, pick });
+      if (info.name) filled++;
+    } else {
+      const i = src.rooms.findIndex((r) => r.room.trim() === x.label.trim());
+      const label = i < 0 && x.label.trim() ? x.label.trim() : undefined;
+      units.push({
+        src,
+        typeId: "",
+        ext: i < 0 ? 0 : i,
+        info: undefined,
+        kids: undefined,
+        in: ci,
+        out: co,
+        ...(label ? { label } : {}),
+      });
+      if (info.name) outside++;
+    }
+    added++;
+  }
+  if (!units.length) return { lines: [...group], filled, outside, moved, retyped, added, issues };
 
   // one period per pair of dates, earliest first
   const buckets = new Map<string, Unit[]>();
@@ -731,7 +780,7 @@ export function applyDraftSheet(
   const rest = out
     .filter((_, i) => i !== cardIdx)
     .map((l) => sharedPeriod(fixedCard, { ...noAddons(l), periodOf: main.key }));
-  return { lines: [fixedCard, ...rest], filled, outside, moved, retyped, issues };
+  return { lines: [fixedCard, ...rest], filled, outside, moved, retyped, added, issues };
 }
 
 /** Lines that are the same hotel bought the same way (one confirmation covers them all). */

@@ -17,6 +17,7 @@ import { parseCsv } from "@/features/hotel-bookings/rooming-excel";
 import { planImport, retypedRooms, splitGroupRows } from "@/features/hotel-bookings/rooming";
 import { applyDraftSheet } from "@/features/new-booking/model";
 import { emptyHotel } from "@/features/new-booking/HotelLineCard";
+import { linesFromSheet } from "@/features/new-booking/amend";
 import type { BookingDetail } from "@/features/hotel-bookings/api";
 
 const DBL = "11111111-1111-4111-8111-111111111111";
@@ -124,13 +125,15 @@ describe("laying the rows on the booked rooms", () => {
     const by = splitGroupRows(r.rows);
     expect(by.get(p1.id)!.map((x) => x.key)).toEqual([`${DBL}#1`, `${TRP}#1`, `${DBL}#2`]);
     expect(by.get(p2.id)!.map((x) => x.name)).toEqual(["Mona"]);
-    expect(r.issues.join()).toContain("أكتر من الغرف"); // «Extra»: every room is taken
+    expect(r.extra.map((x) => [x.name, x.period, x.label])).toEqual([
+      ["Extra", p1.id, "دبل (DBL)"],
+    ]);
     const plan = planImport(p1.rooms, by.get(p1.id)!);
     expect(plan.ok).toBe(true);
     expect(plan.lines.find((l) => l.room_type_id === DBL)!.names).toEqual(["Ahmed + Sara", "Omar"]);
   });
 
-  it("rows beyond every booked room are only reported", () => {
+  it("rows beyond every booked room come back as rooms to add", () => {
     const one = { ...p1, rooms: [room(DBL, "DBL", "دبل", 1)], grouped: false };
     const r = assignFreeRows(
       [one],
@@ -164,7 +167,7 @@ describe("laying the rows on the booked rooms", () => {
       ],
     );
     expect(r.rows.map((x) => x.key)).toEqual([`${DBL}#1`]);
-    expect(r.issues[0]).toContain("أكتر من الغرف");
+    expect(r.extra.map((x) => [x.name, x.period, x.checkIn])).toEqual([["B", p1.id, "2026-12-03"]]);
   });
 });
 
@@ -308,5 +311,93 @@ describe("a room on another type of the hotel («single» while only doubles wer
       [DBL, 1, ["أحمد"]],
       [SGL, 1, ["منى"]],
     ]);
+  });
+});
+
+describe("rooms and periods the sheet has and the booking doesn't", () => {
+  const blank = { phone: "", number: "", hotel: "", kids: "", ages: "", notes: "" };
+  const one = {
+    id: "L10",
+    hotel: "Moaz Resort",
+    check_in: "2026-12-03",
+    check_out: "2026-12-06",
+    rooms: [room(DBL, "DBL", "دبل", 1)],
+    grouped: true,
+  };
+
+  it("before booking: an extra room joins its period, a room on new dates makes a new period", () => {
+    const r = assignFreeRows(
+      [one],
+      [
+        { row: 2, name: "أحمد", type: "", checkIn: "2026-12-03", checkOut: "2026-12-06", ...blank },
+        { row: 3, name: "منى", type: "", checkIn: "2026-12-03", checkOut: "2026-12-06", ...blank },
+        { row: 4, name: "كريم", type: "", checkIn: "2026-12-10", checkOut: "2026-12-12", ...blank },
+      ],
+    );
+    expect(r.extra.map((x) => [x.name, x.period])).toEqual([
+      ["منى", "L10"],
+      ["كريم", ""],
+    ]);
+    const card = {
+      ...emptyHotel(10, "2026-12-03", "2026-12-06"),
+      hotelId: "h",
+      rooms: [{ id: DBL, name: "دبل", code: "DBL", occupancy: 2, qty: 1 }],
+    };
+    const res = applyDraftSheet([card], splitGroupRows(r.rows), () => undefined, r.extra);
+    expect(res.added).toBe(2);
+    expect(res.lines.map((l) => [l.checkIn, (l as typeof card).rooms[0]!.qty, l.periodOf])).toEqual(
+      [
+        ["2026-12-03", 2, undefined],
+        ["2026-12-10", 1, 10],
+      ],
+    );
+    expect((res.lines[1] as typeof card).roomInfo?.[`${DBL}#1`]?.name).toBe("كريم");
+  });
+
+  it("after booking: rooms on new dates become new lines of the same hotel for «ضيف خدمة»", () => {
+    const base = {
+      reservation_id: "r",
+      kind: "hotel",
+      currency: "EGP",
+      meal_plan: "HB",
+      check_in: "2026-12-03",
+      check_out: "2026-12-06",
+      hotel: { id: "h", name: "Moaz Resort" },
+      rooms: [room(DBL, "DBL", "دبل", 1)],
+    } as unknown as BookingDetail;
+    const ls = linesFromSheet(
+      base,
+      [
+        {
+          checkIn: "2026-12-10",
+          checkOut: "2026-12-12",
+          label: "دبل (DBL)",
+          name: "كريم",
+          phone: "",
+          notes: "",
+        },
+        {
+          checkIn: "2026-12-10",
+          checkOut: "2026-12-12",
+          label: "",
+          name: "هالة",
+          phone: "",
+          notes: "",
+        },
+      ],
+      [{ id: DBL, name: "دبل", code: "DBL", occupancy: 2 }],
+    );
+    expect(ls).toHaveLength(1);
+    const l = ls[0]!;
+    expect(l).toMatchObject({
+      type: "hotel",
+      hotelId: "h",
+      meal: "HB",
+      checkIn: "2026-12-10",
+      sold: "",
+    });
+    expect(l.type === "hotel" && l.rooms[0]!.qty).toBe(2);
+    expect(l.type === "hotel" && l.roomInfo?.[`${DBL}#2`]?.name).toBe("هالة");
+    expect("roomNotes" in l).toBe(false);
   });
 });

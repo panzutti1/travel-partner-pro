@@ -236,6 +236,10 @@ export function RoomingListPanel({
               typeMap,
             );
             r.issues.forEach((i) => toast.warning(i));
+            if (r.extra.length)
+              toast.warning(
+                `فيه ${r.extra.length} غرفة في الشيت مش في الحجز — ارفعه من «شيت المستلمين للحجز كله» فوق عشان تتضاف`,
+              );
             const p = planImport(b.rooms, r.rows);
             if (b.kind === "hotel") setRetype(retypedRooms(b, p, r.rows, (l) => ht.byLabel(l)?.id));
             else if (r.rows.some((x) => x.retype))

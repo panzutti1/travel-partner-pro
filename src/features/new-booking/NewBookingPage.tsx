@@ -540,7 +540,21 @@ export function NewBookingPage({
                   {membersLoading ? "جارٍ التحميل…" : `(${live.length})`}
                 </span>
               </p>
-              <GroupRoomingPanel members={live} />
+              <GroupRoomingPanel
+                members={live}
+                onAddLines={(ls) => {
+                  setLines((all) => [...all, ...ls]);
+                  const k = ls[0]?.key;
+                  if (k !== undefined)
+                    setTimeout(
+                      () =>
+                        document
+                          .getElementById(`nb-line-${k}`)
+                          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                      80,
+                    );
+                }}
+              />
               {live.map((m) => (
                 <FollowServiceCard
                   key={m.reservation_id}

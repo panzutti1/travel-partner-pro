@@ -30,13 +30,15 @@ import {
   sheetDates,
   splitGroupRows,
   translateDraftRows,
+  typeLabel,
   type SheetDates,
   type ParsedRow,
   type RoomingPlan,
 } from "./rooming";
 import { Chip, STATUS } from "./RoomingList";
 import { FreeSheetDialog } from "./FreeSheetDialog";
-import { assignFreeRows, bookedTypes, freeTypes } from "./rooming-free";
+import { assignFreeRows, bookedTypes, freeTypes, type FreeExtra } from "./rooming-free";
+import type { ExternalHotelLine, HotelLine } from "@/features/new-booking/model";
 import { useHotelTypes } from "./hotel-types";
 import { REASON, amendDates } from "./rooming-amend";
 
@@ -50,12 +52,17 @@ type Planned = {
   retype: ReturnType<typeof retypedRooms>;
   /** an outside hotel's rooms on another type: not changed from here */
   outsideRetype: string[];
+  /** rooms of the sheet beyond the booked ones on this period's dates (contracted): added by amendment */
+  adds: { typeId: string; label: string; name: string; phone: string; notes: string }[];
 };
 
 export function GroupRoomingPanel({
   members,
+  onAddLines,
 }: {
   members: readonly (BookingDetail | undefined)[];
+  /** rooms on dates the booking doesn't have: new lines for «ضيف خدمة على الحجز» (booked by the agent) */
+  onAddLines?: ((lines: (HotelLine | ExternalHotelLine)[]) => void) | undefined;
 }) {
   const views = groupViews(members);
   const { allows } = useAuth();
@@ -63,6 +70,7 @@ export function GroupRoomingPanel({
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<"" | "sheet" | "read">("");
   const [plans, setPlans] = useState<Planned[] | null>(null);
+  const [fresh, setFresh] = useState<FreeExtra[]>([]);
   const [free, setFree] = useState<string[][] | null>(null);
   const first = views[0];
   const ht = useHotelTypes(
@@ -70,10 +78,33 @@ export function GroupRoomingPanel({
     Boolean(first) && first?.kind !== "hotel",
   );
   if (views.length < 1) return null;
-  const show = (byPeriod: Map<string, ParsedRow[]>) =>
+  const show = (byPeriod: Map<string, ParsedRow[]>, extra: FreeExtra[] = []) => {
+    const open = views.filter((v) => OPEN.includes(v.stage));
+    const addsOf = (v: BookingDetail) =>
+      v.kind !== "hotel"
+        ? []
+        : extra
+            .filter((x) => x.period === v.reservation_id)
+            .map((x) => ({
+              typeId:
+                ht.byLabel(x.label)?.id ??
+                v.rooms.find((r) => typeLabel(r) === x.label)?.room_type_id ??
+                v.rooms[0]!.room_type_id,
+              label: x.label || typeLabel(v.rooms[0]!),
+              name: x.name,
+              phone: x.phone,
+              notes: x.notes,
+            }));
+    // rooms on new dates, or beyond an outside hotel's rooms: new lines the agent books
+    setFresh(
+      extra.filter((x) => {
+        const v = open.find((o) => o.reservation_id === x.period);
+        return !v || v.kind !== "hotel";
+      }),
+    );
     setPlans(
-      views
-        .filter((v) => OPEN.includes(v.stage) && byPeriod.has(v.reservation_id))
+      open
+        .filter((v) => byPeriod.has(v.reservation_id) || addsOf(v).length > 0)
         .map((v) => {
           const rows = byPeriod.get(v.reservation_id) ?? [];
           const plan = planImport(v.rooms, rows);
@@ -87,9 +118,11 @@ export function GroupRoomingPanel({
               v.kind === "hotel"
                 ? []
                 : rows.filter((r) => r.retype).map((r) => `${r.type} ← ${r.retype}`),
+            adds: addsOf(v),
           };
         }),
     );
+  };
 
   const canImport = allows("hotel_bookings.manage") && views.some((v) => OPEN.includes(v.stage));
   const total = views.reduce((s, v) => s + roomCount(v.rooms), 0);
@@ -255,13 +288,23 @@ export function GroupRoomingPanel({
               typeMap,
             );
             r.issues.forEach((i) => toast.warning(i));
-            show(splitGroupRows(r.rows));
+            show(splitGroupRows(r.rows), r.extra);
           }}
         />
       )}
       {plans && (
         <GroupPreview
           plans={plans}
+          fresh={fresh}
+          onFresh={
+            onAddLines && fresh.length
+              ? async () => {
+                  const { linesFromSheet } = await import("@/features/new-booking/amend");
+                  const base = views[0]!;
+                  onAddLines(linesFromSheet(base, fresh, ht.list));
+                }
+              : undefined
+          }
           onClose={() => setPlans(null)}
           onSaved={() => {
             setPlans(null);
@@ -275,30 +318,35 @@ export function GroupRoomingPanel({
 
 function GroupPreview({
   plans,
+  fresh,
+  onFresh,
   onClose,
   onSaved,
 }: {
   plans: Planned[];
+  fresh: readonly FreeExtra[];
+  onFresh?: (() => Promise<void>) | undefined;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const ok = plans.length > 0 && plans.every((p) => p.plan.ok);
+  const ok = (plans.length > 0 || fresh.length > 0) && plans.every((p) => p.plan.ok);
   const save = async () => {
     setSaving(true);
     setError("");
     let done = 0;
     try {
-      for (const { v, plan, dates, retype } of plans) {
+      for (const { v, plan, dates, retype, adds } of plans) {
         const moves = retype?.moves.length ? retype.rooms : undefined;
-        if (dates.kind === "period" || moves) {
+        if (dates.kind === "period" || moves || adds.length) {
           await amendDates(
             v,
             plan,
             dates.kind === "period" ? dates.checkIn : v.check_in,
             dates.kind === "period" ? dates.checkOut : v.check_out,
             moves,
+            adds,
           );
           done++;
           continue;
@@ -307,7 +355,17 @@ function GroupPreview({
         await importRoomingList(v.reservation_id, plan.lines);
         done++;
       }
-      toast.success(done ? `اتحفظت الأسماء في ${done} فترة` : "مفيش حاجة اتغيرت");
+      if (onFresh) await onFresh();
+      toast.success(
+        [
+          done ? `اتحفظت الأسماء في ${done} فترة` : "",
+          onFresh
+            ? `اتضافت ${fresh.length} غرفة جديدة تحت «ضيف خدمة على الحجز» — راجع السعر واحجزها`
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" · ") || "مفيش حاجة اتغيرت",
+      );
       onSaved();
     } catch (e) {
       setError(
@@ -333,7 +391,24 @@ function GroupPreview({
           )}
         </div>
         <div className="max-h-[60vh] space-y-4 overflow-y-auto p-4">
-          {plans.map(({ v, plan, dates, retype, outsideRetype }, i) => {
+          {fresh.length > 0 && (
+            <section className="rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm">
+              <p className="font-semibold">{fresh.length} غرفة في الشيت مش في الحجز</p>
+              <ul className="mt-1 space-y-0.5 text-xs">
+                {fresh.map((x, k) => (
+                  <li key={k} className="tabular-nums">
+                    {x.name || "—"} · {x.label || "غرفة"} · {x.checkIn} ← {x.checkOut}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {onFresh
+                  ? "بعد الحفظ بتتضاف لوحدها تحت «ضيف خدمة على الحجز» بنفس الفندق وتواريخها والأسماء — تراجع سعرها وتدفع وتحجزها زي أي خدمة."
+                  : "ضيفها من «ضيف خدمة على الحجز»."}
+              </p>
+            </section>
+          )}
+          {plans.map(({ v, plan, dates, retype, outsideRetype, adds }, i) => {
             const issues = [...plan.issues].sort((a) => (a.level === "error" ? -1 : 1));
             return (
               <section key={v.reservation_id} className="rounded-lg border">
@@ -380,6 +455,13 @@ function GroupPreview({
                     نوع الغرف هيتغير:{" "}
                     <b>{retype.moves.map((m) => `${m.from} ← ${m.to}`).join("، ")}</b> — الغرف
                     الجديدة بسعر النهارده، ولو الحجز مؤكد بيرجع يستنى تأكيد الفندق.
+                  </p>
+                )}
+                {adds.length > 0 && (
+                  <p className="border-b bg-warn/10 px-3 py-2 text-xs">
+                    هيتضاف للفترة دي {adds.length} غرفة:{" "}
+                    <b>{adds.map((a) => `${a.label}${a.name ? ` (${a.name})` : ""}`).join("، ")}</b>{" "}
+                    — بسعر النهارده، ولو الحجز مؤكد بيرجع يستنى تأكيد الفندق.
                   </p>
                 )}
                 {(outsideRetype.length > 0 || (retype?.unknown.length ?? 0) > 0) && (

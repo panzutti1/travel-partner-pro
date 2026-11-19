@@ -234,6 +234,9 @@ const kindOf = (s: string) => {
   return "";
 };
 
+/** A row beyond the booked rooms: a room to add. `period` = the booked period of its dates ("" = new dates). */
+export type FreeExtra = FreeRow & { period: string; label: string };
+
 export type FreePeriod = {
   id: string;
   hotel: string;
@@ -250,7 +253,8 @@ export function assignFreeRows(
   rows: readonly FreeRow[],
   /** what the agent said each written room type means: written value (as `norm`) → booked room label */
   typeMap: Readonly<Record<string, string>> = {},
-): { rows: ParsedRow[]; issues: string[] } {
+): { rows: ParsedRow[]; issues: string[]; extra: FreeExtra[] } {
+  const extra: FreeExtra[] = [];
   const issues: string[] = [];
   const taken = new Map<string, number>(); // `${period}|${type}` → rooms used
   const out: ParsedRow[] = [];
@@ -268,7 +272,11 @@ export function assignFreeRows(
     const k = kindOf(text);
     return k ? p.rooms.find((r) => kindOf(`${r.name} ${r.code}`) === k) : undefined;
   };
-  for (const row of rows) {
+  const onBooked = (r: FreeRow) =>
+    !r.checkIn ||
+    periods.some((p) => p.check_in === r.checkIn && (!r.checkOut || r.checkOut === p.check_out));
+  const ordered = [...rows.filter(onBooked), ...rows.filter((r) => !onBooked(r))];
+  for (const row of ordered) {
     // the period: same dates (and hotel) first, then same hotel, then any with a free room
     const hotelOk = (p: FreePeriod) =>
       !row.hotel ||
@@ -322,9 +330,19 @@ export function assignFreeRows(
       }
     }
     if (!period || !room) {
-      issues.push(
-        `صف ${row.row}${row.name ? ` (${row.name})` : ""}: أكتر من الغرف المحجوزة — اتجاهل`,
-      );
+      // more rooms than booked: a room to add (to the period of its dates, or a new period)
+      const at = byDates[0] ?? (row.checkIn ? undefined : (periods.find(hotelOk) ?? periods[0]));
+      const said = typeMap[norm(row.type)];
+      extra.push({
+        ...row,
+        period: at?.id ?? "",
+        label:
+          said ||
+          (at && typeIn(at, row.type) ? typeLabel(typeIn(at, row.type)!) : "") ||
+          (row.type ? "" : at?.rooms[0] ? typeLabel(at.rooms[0]) : ""),
+        checkIn: row.checkIn || at?.check_in || periods[0]?.check_in || "",
+        checkOut: row.checkOut || at?.check_out || periods[0]?.check_out || "",
+      });
       continue;
     }
     const n = taken.get(`${period.id}|${room.room_type_id}`) ?? 0;
@@ -343,7 +361,7 @@ export function assignFreeRows(
       ...(retype ? { retype } : {}),
     });
   }
-  return { rows: out, issues };
+  return { rows: out, issues, extra };
 }
 
 /** Every room type the booking has (labels), once. */

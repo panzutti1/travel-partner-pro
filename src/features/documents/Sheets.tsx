@@ -5,6 +5,7 @@ import { formatMoney } from "@/features/operations/model";
 import type { BookingDetail, DetailPayment } from "@/features/hotel-bookings/api";
 import { logoUrl, type Company } from "@/features/company/api";
 import { TripVoucherSheet } from "./TripVoucher";
+import { InvoicePaper, type PaperPayment } from "./InvoicePaper";
 import {
   amountWords,
   DOC_TITLE,
@@ -362,6 +363,27 @@ export function VoucherSheet({ b, company }: { b: BookingDetail; company: Compan
 }
 
 // ------------------------------------------------------------------ quote / invoice
+const quoteNote = "الأسعار حسب التوفر وقت التأكيد، والحجز يتأكد بعد سداد الدفعة.";
+
+const paperCustomer = (b: BookingDetail): [string, ReactNode][] => [
+  ["اسم العميل", b.customer.name],
+  ["الكود", <Ltr key="c">{b.customer.code}</Ltr>],
+  ...(b.customer.phone
+    ? ([["التليفون", <Ltr key="p">{b.customer.phone}</Ltr>]] as [string, ReactNode][])
+    : []),
+];
+
+const paperPayments = (list: readonly BookingDetail[]): PaperPayment[] =>
+  list.flatMap((x) =>
+    confirmedPayments(x).map((p) => ({
+      ref: p.ref,
+      date: shortDate(p.date),
+      method: p.from_balance ? "من رصيد العميل" : (p.method ?? ""),
+      amount: Number(p.amount),
+      currency: p.currency,
+    })),
+  );
+
 export function InvoiceSheet({
   b,
   company,
@@ -371,158 +393,40 @@ export function InvoiceSheet({
   company: Company;
   kind: "quote" | "invoice";
 }) {
-  const brand = company.brand_color || "#1F4A33";
-  const lines = docLines(b);
-  const t = docTotals(b);
   const cur = b.currency;
-  const banks = company.bank_details.filter((x) => !x.currency || x.currency === cur);
-  const notes =
-    company.invoice_notes ||
-    (kind === "quote" ? "الأسعار حسب التوفر وقت التأكيد، والحجز يتأكد بعد سداد الدفعة." : "");
+  const t = docTotals(b);
+  const service = b.kind === "service" && b.service?.kind !== "hotel";
+  const hotelName = b.kind === "service" ? serviceName(b.service) || b.hotel.name : b.hotel.name;
+  const booking: [string, ReactNode][] = service
+    ? [
+        ["الخدمة", hotelName],
+        ["التاريخ", shortDate(b.check_in)],
+      ]
+    : [
+        ["الفندق", hotelName],
+        ["الدخول / الخروج", `${shortDate(b.check_in)} — ${shortDate(b.check_out)}`],
+        [
+          "المدة",
+          `${b.nights} ${b.nights === 1 ? "ليلة" : "ليالي"}${b.meal_plan ? ` · ${mealText(b.meal_plan)}` : ""}`,
+        ],
+      ];
   return (
-    <Sheet
+    <InvoicePaper
       company={company}
-      title={DOC_TITLE[kind]}
+      kind={kind}
       number={b.ref}
-      warning={b.stage === "cancelled" ? "ملغى" : null}
-      notes={notes}
-      meta={[
-        ["رقم الحجز", <Ltr key="r">{b.ref}</Ltr>],
-        ["تاريخ الإصدار", shortDate(b.today)],
-        ["العملة", cur],
-      ]}
-    >
-      <div className="grid grid-cols-2 gap-4">
-        <Box title="العميل">
-          <KV rows={customerRows(b)} />
-        </Box>
-        <Box title={b.kind === "service" ? "الخدمة" : "الإقامة"}>
-          <KV
-            rows={
-              b.kind === "service"
-                ? [
-                    [
-                      b.service?.kind === "hotel" ? "الفندق" : "الخدمة",
-                      serviceName(b.service) || b.hotel.name,
-                    ],
-                    ["التاريخ", shortDate(b.check_in)],
-                  ]
-                : [
-                    ["الفندق", b.hotel.name],
-                    ["الدخول", shortDate(b.check_in)],
-                    ["الخروج", shortDate(b.check_out)],
-                  ]
-            }
-          />
-        </Box>
-      </div>
-
-      <table className="w-full overflow-hidden rounded-xl text-[13.5px]">
-        <thead>
-          <tr style={{ background: brand, color: inkOn(brand) }} className="text-[12.5px]">
-            <th className="px-3 py-2.5 text-start font-semibold">البيان</th>
-            <th className="w-[70px] px-3 py-2.5 text-start font-semibold">العدد</th>
-            <th className="w-[150px] px-3 py-2.5 text-start font-semibold">السعر</th>
-            <th className="w-[160px] px-3 py-2.5 text-start font-semibold">الإجمالي</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map((l, i) => (
-            <tr key={i} className="border-b border-[#EEF1EE] align-top">
-              <td className="px-3 py-2.5">
-                <div className="font-semibold">{l.description}</div>
-                {l.detail && <div className="text-[12px] text-[#66746B]">{l.detail}</div>}
-              </td>
-              <td className="px-3 py-2.5">{l.qty}</td>
-              <td className="px-3 py-2.5" dir="ltr">
-                {formatMoney(l.unit, cur)}
-              </td>
-              <td className="px-3 py-2.5 font-semibold" dir="ltr">
-                {formatMoney(l.total, cur)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      <div className="flex items-start justify-between gap-6">
-        <div className="flex-1 text-[12.5px] text-[#4A5850]">
-          <div className="font-semibold text-[#1B2420]">
-            {amountWords(kind === "invoice" && t.paid > 0 ? t.remaining : t.total, cur)}
-          </div>
-          <div>{kind === "invoice" && t.paid > 0 ? "(المبلغ المتبقي)" : "(إجمالي الحجز)"}</div>
-        </div>
-        <dl className="w-[300px] space-y-1.5 text-[14px]">
-          <div className="flex justify-between">
-            <dt className="text-[#66746B]">الإجمالي</dt>
-            <dd dir="ltr" className="font-semibold">
-              {formatMoney(t.total, cur)}
-            </dd>
-          </div>
-          {kind === "invoice" && (
-            <div className="flex justify-between">
-              <dt className="text-[#66746B]">المدفوع</dt>
-              <dd dir="ltr">{formatMoney(t.paid, cur)}</dd>
-            </div>
-          )}
-          <div
-            className="flex justify-between rounded-lg px-3 py-2 text-[16px] font-bold"
-            style={{ background: `${brand}14`, color: brand }}
-          >
-            <dt>{kind === "invoice" ? (t.remaining > 0 ? "المتبقي" : "تم السداد") : "المطلوب"}</dt>
-            <dd dir="ltr">
-              {formatMoney(kind === "invoice" ? Math.max(t.remaining, 0) : t.total, cur)}
-            </dd>
-          </div>
-        </dl>
-      </div>
-
-      {kind === "invoice" && confirmedPayments(b).length > 0 && (
-        <Box title="المدفوعات">
-          <table className="w-full text-[13px]">
-            <tbody>
-              {confirmedPayments(b).map((p) => (
-                <tr key={p.ref + p.created_at} className="border-b border-[#EEF1EE] last:border-0">
-                  <td className="px-2 py-1.5">
-                    <span dir="ltr">{p.ref}</span>
-                  </td>
-                  <td className="px-2 py-1.5">{shortDate(p.date)}</td>
-                  <td className="px-2 py-1.5">{p.from_balance ? "من رصيد العميل" : p.method}</td>
-                  <td className="px-2 py-1.5 font-semibold" dir="ltr">
-                    {formatMoney(p.amount, p.currency)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Box>
-      )}
-
-      {banks.length > 0 && (kind === "quote" || t.remaining > 0) && (
-        <Box title="للتحويل البنكي">
-          <div className="grid grid-cols-2 gap-3">
-            {banks.map((x, i) => (
-              <div key={i} className="rounded-lg bg-[#F6F8F5] px-3 py-2 text-[13px]">
-                <div className="font-semibold">
-                  {[x.bank, x.currency].filter(Boolean).join(" · ")}
-                </div>
-                {x.holder && <div>باسم {x.holder}</div>}
-                {x.number && (
-                  <div>
-                    رقم الحساب <Ltr>{x.number}</Ltr>
-                  </div>
-                )}
-                {x.iban && (
-                  <div>
-                    IBAN <Ltr>{x.iban}</Ltr>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </Box>
-      )}
-    </Sheet>
+      date={shortDate(b.today)}
+      refs={b.ref}
+      customer={paperCustomer(b)}
+      bookingTitle="الحجز"
+      booking={booking}
+      lines={docLines(b).map((l) => ({ ...l, currency: cur }))}
+      totals={[{ currency: cur, ...t }]}
+      payments={paperPayments([b])}
+      banks={company.bank_details.filter((x) => !x.currency || x.currency === cur)}
+      notes={company.invoice_notes || (kind === "quote" ? quoteNote : "")}
+      warning={b.stage === "cancelled" ? "الحجز ده ملغى." : null}
+    />
   );
 }
 
@@ -537,159 +441,33 @@ export function GroupInvoiceSheet({
   kind: "quote" | "invoice";
 }) {
   const b = list[0]!;
-  const brand = company.brand_color || "#1F4A33";
-  const lines = groupLines(list);
   const totals = groupTotals(list);
-  const payments = list.flatMap((x) => confirmedPayments(x));
   const curs = new Set(totals.map((t) => t.currency));
-  const banks = company.bank_details.filter((x) => !x.currency || curs.has(x.currency));
-  const notes =
-    company.invoice_notes ||
-    (kind === "quote" ? "الأسعار حسب التوفر وقت التأكيد، والحجز يتأكد بعد سداد الدفعة." : "");
-  const owed = totals.some((t) => t.remaining > 0);
   return (
-    <Sheet
+    <InvoicePaper
       company={company}
-      title={DOC_TITLE[kind]}
+      kind={kind}
       number={groupRef(list)}
+      date={shortDate(b.today)}
+      refs={list.map((x) => x.ref).join(" · ")}
+      customer={paperCustomer(b)}
+      bookingTitle="الحجز"
+      booking={list.map(
+        (x) =>
+          [
+            bookingHeadline(x),
+            x.kind === "service" || x.check_in === x.check_out
+              ? shortDate(x.check_in)
+              : `${shortDate(x.check_in)} — ${shortDate(x.check_out)}`,
+          ] as [string, ReactNode],
+      )}
+      lines={groupLines(list)}
+      totals={totals}
+      payments={paperPayments(list)}
+      banks={company.bank_details.filter((x) => !x.currency || curs.has(x.currency))}
+      notes={company.invoice_notes || (kind === "quote" ? quoteNote : "")}
       warning={null}
-      notes={notes}
-      meta={[
-        ["أرقام الحجز", <Ltr key="r">{list.map((x) => x.ref).join(" · ")}</Ltr>],
-        ["تاريخ الإصدار", shortDate(b.today)],
-        ["العملة", [...curs].join(" + ")],
-      ]}
-    >
-      <div className="grid grid-cols-2 gap-4">
-        <Box title="العميل">
-          <KV rows={customerRows(b)} />
-        </Box>
-        <Box title="الحجز">
-          <ul className="space-y-1 text-[13px]">
-            {list.map((x) => (
-              <li key={x.reservation_id} className="flex justify-between gap-2">
-                <span className="font-semibold">{bookingHeadline(x)}</span>
-                <span className="text-[#66746B]">
-                  {x.kind === "service" || x.check_in === x.check_out
-                    ? shortDate(x.check_in)
-                    : `${shortDate(x.check_in)} ← ${shortDate(x.check_out)}`}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Box>
-      </div>
-
-      <table className="w-full overflow-hidden rounded-xl text-[13.5px]">
-        <thead>
-          <tr style={{ background: brand, color: inkOn(brand) }} className="text-[12.5px]">
-            <th className="px-3 py-2.5 text-start font-semibold">البيان</th>
-            <th className="w-[70px] px-3 py-2.5 text-start font-semibold">العدد</th>
-            <th className="w-[150px] px-3 py-2.5 text-start font-semibold">السعر</th>
-            <th className="w-[160px] px-3 py-2.5 text-start font-semibold">الإجمالي</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map((l, i) => (
-            <tr key={i} className="border-b border-[#EEF1EE] align-top">
-              <td className="px-3 py-2.5">
-                <div className="font-semibold">{l.description}</div>
-                {l.detail && <div className="text-[12px] text-[#66746B]">{l.detail}</div>}
-              </td>
-              <td className="px-3 py-2.5">{l.qty}</td>
-              <td className="px-3 py-2.5" dir="ltr">
-                {formatMoney(l.unit, l.currency)}
-              </td>
-              <td className="px-3 py-2.5 font-semibold" dir="ltr">
-                {formatMoney(l.total, l.currency)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      {totals.map((t) => (
-        <div key={t.currency} className="flex items-start justify-between gap-6">
-          <div className="flex-1 text-[12.5px] text-[#4A5850]">
-            <div className="font-semibold text-[#1B2420]">
-              {amountWords(kind === "invoice" && t.paid > 0 ? t.remaining : t.total, t.currency)}
-            </div>
-            <div>{kind === "invoice" && t.paid > 0 ? "(المبلغ المتبقي)" : "(إجمالي الحجز)"}</div>
-          </div>
-          <dl className="w-[300px] space-y-1.5 text-[14px]">
-            <div className="flex justify-between">
-              <dt className="text-[#66746B]">الإجمالي</dt>
-              <dd dir="ltr" className="font-semibold">
-                {formatMoney(t.total, t.currency)}
-              </dd>
-            </div>
-            {kind === "invoice" && (
-              <div className="flex justify-between">
-                <dt className="text-[#66746B]">المدفوع</dt>
-                <dd dir="ltr">{formatMoney(t.paid, t.currency)}</dd>
-              </div>
-            )}
-            <div
-              className="flex justify-between rounded-lg px-3 py-2 text-[16px] font-bold"
-              style={{ background: `${brand}14`, color: brand }}
-            >
-              <dt>
-                {kind === "invoice" ? (t.remaining > 0 ? "المتبقي" : "تم السداد") : "المطلوب"}
-              </dt>
-              <dd dir="ltr">
-                {formatMoney(kind === "invoice" ? Math.max(t.remaining, 0) : t.total, t.currency)}
-              </dd>
-            </div>
-          </dl>
-        </div>
-      ))}
-
-      {kind === "invoice" && payments.length > 0 && (
-        <Box title="المدفوعات">
-          <table className="w-full text-[13px]">
-            <tbody>
-              {payments.map((p) => (
-                <tr key={p.ref + p.created_at} className="border-b border-[#EEF1EE] last:border-0">
-                  <td className="px-2 py-1.5">
-                    <span dir="ltr">{p.ref}</span>
-                  </td>
-                  <td className="px-2 py-1.5">{shortDate(p.date)}</td>
-                  <td className="px-2 py-1.5">{p.from_balance ? "من رصيد العميل" : p.method}</td>
-                  <td className="px-2 py-1.5 font-semibold" dir="ltr">
-                    {formatMoney(p.amount, p.currency)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Box>
-      )}
-
-      {banks.length > 0 && (kind === "quote" || owed) && (
-        <Box title="للتحويل البنكي">
-          <div className="grid grid-cols-2 gap-3">
-            {banks.map((x, i) => (
-              <div key={i} className="rounded-lg bg-[#F6F8F5] px-3 py-2 text-[13px]">
-                <div className="font-semibold">
-                  {[x.bank, x.currency].filter(Boolean).join(" · ")}
-                </div>
-                {x.holder && <div>باسم {x.holder}</div>}
-                {x.number && (
-                  <div>
-                    رقم الحساب <Ltr>{x.number}</Ltr>
-                  </div>
-                )}
-                {x.iban && (
-                  <div>
-                    IBAN <Ltr>{x.iban}</Ltr>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </Box>
-      )}
-    </Sheet>
+    />
   );
 }
 

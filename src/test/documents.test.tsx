@@ -203,7 +203,8 @@ describe("document sheets", () => {
   it("invoice: lines, paid, remaining in words and the bank account", () => {
     wrap(<DocSheet kind="invoice" b={b} company={company} />);
     expect(screen.getByText("فاتورة")).toBeInTheDocument();
-    expect(screen.getByText("27,400.00 EGP")).toBeInTheDocument();
+    expect(screen.getByText("27,400")).toBeInTheDocument();
+    expect(screen.getByText("المتبقي")).toBeInTheDocument();
     expect(screen.getByText("فقط واحد وعشرون ألف ومائة جنيه مصري لا غير")).toBeInTheDocument();
     expect(screen.getByText("EG00")).toBeInTheDocument();
   });

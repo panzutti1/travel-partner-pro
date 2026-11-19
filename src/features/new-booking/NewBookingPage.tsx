@@ -3,6 +3,7 @@
 // The same page is the booking's own page («متابعة الحجز», `follow`): the booked services sit on top as
 // cards (./FollowServices), the customer is the booking's, and the same tiles add another hotel or
 // service to the booking (`into` in the payload — owner's decision 2026-11-14).
+import { CashReceiptsButton } from "@/features/cash-receipts/CashReceiptsButton";
 import { OwnerAssign } from "@/features/hotel-bookings/OwnerAssign";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -931,6 +932,7 @@ function FollowDocs({ ids, onBack }: { ids: readonly string[]; onBack: () => voi
           <FileText className="size-4" /> فاتورة
         </Button>
       </div>
+      <CashReceiptsButton ids={ids} className="w-full" />
       <Button type="button" variant="ghost" className="w-full" onClick={onBack}>
         رجوع للحجوزات
       </Button>

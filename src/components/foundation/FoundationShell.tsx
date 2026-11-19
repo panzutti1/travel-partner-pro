@@ -493,6 +493,12 @@ const groups: readonly NavGroup[] = [
         permissions: ["receipts.create", "finance.view"],
       },
       {
+        to: "/cash-receipts",
+        label: "إيصالات استلام نقدية",
+        icon: Receipt,
+        permissions: ["receipts.create", "finance.view"],
+      },
+      {
         to: "/other-income",
         label: "إيرادات أخرى",
         icon: HandCoins,

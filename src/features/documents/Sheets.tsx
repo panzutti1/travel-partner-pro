@@ -10,6 +10,7 @@ import {
   DOC_TITLE,
   bookingHeadline,
   confirmedPayments,
+  serviceName,
   docLines,
   groupLines,
   groupRef,
@@ -400,7 +401,10 @@ export function InvoiceSheet({
             rows={
               b.kind === "service"
                 ? [
-                    ["الخدمة", b.service?.title ?? b.hotel.name],
+                    [
+                      b.service?.kind === "hotel" ? "الفندق" : "الخدمة",
+                      serviceName(b.service) || b.hotel.name,
+                    ],
                     ["التاريخ", shortDate(b.check_in)],
                   ]
                 : [
@@ -418,7 +422,7 @@ export function InvoiceSheet({
           <tr style={{ background: brand, color: inkOn(brand) }} className="text-[12.5px]">
             <th className="px-3 py-2.5 text-start font-semibold">البيان</th>
             <th className="w-[70px] px-3 py-2.5 text-start font-semibold">العدد</th>
-            <th className="w-[150px] px-3 py-2.5 text-start font-semibold">سعر الوحدة</th>
+            <th className="w-[150px] px-3 py-2.5 text-start font-semibold">السعر</th>
             <th className="w-[160px] px-3 py-2.5 text-start font-semibold">الإجمالي</th>
           </tr>
         </thead>
@@ -581,7 +585,7 @@ export function GroupInvoiceSheet({
           <tr style={{ background: brand, color: inkOn(brand) }} className="text-[12.5px]">
             <th className="px-3 py-2.5 text-start font-semibold">البيان</th>
             <th className="w-[70px] px-3 py-2.5 text-start font-semibold">العدد</th>
-            <th className="w-[150px] px-3 py-2.5 text-start font-semibold">سعر الوحدة</th>
+            <th className="w-[150px] px-3 py-2.5 text-start font-semibold">السعر</th>
             <th className="w-[160px] px-3 py-2.5 text-start font-semibold">الإجمالي</th>
           </tr>
         </thead>
@@ -702,7 +706,7 @@ export function ReceiptSheet({
   const brand = company.brand_color || "#1F4A33";
   const what =
     b.kind === "service"
-      ? `${b.service?.title ?? b.hotel.name} بتاريخ ${shortDate(b.check_in)}`
+      ? `${serviceName(b.service) || b.hotel.name} بتاريخ ${shortDate(b.check_in)}`
       : `الإقامة في ${b.hotel.name} من ${shortDate(b.check_in)} إلى ${shortDate(b.check_out)}`;
   const pending = p.check === "pending";
   return (

@@ -19,13 +19,66 @@ export const mealText = (m: string) =>
 const serviceKindText = (k: string | null | undefined) =>
   k && k in SERVICE_KINDS ? SERVICE_KINDS[k as keyof typeof SERVICE_KINDS] : "خدمة";
 
+/**
+ * What the customer reads for a service: a hotel bought outside is just the hotel's name (owner 2026-11-19: never
+ * «فندق خارجي / داخلي» on customer papers), other services «نقل — …».
+ */
+export function serviceName(
+  s: { kind: string; title: string; details?: Record<string, string> | null } | null | undefined,
+) {
+  if (!s) return "";
+  if (s.kind === "hotel")
+    return (s.details?.["hotel_name"] ?? "").trim() || s.title.replace(/^فندق\s+/, "");
+  return `${serviceKindText(s.kind)} — ${s.title}`;
+}
+
+/** An outside hotel's rooms as priced lines: one line per room type at its price for the whole stay. */
+function outsideHotelLines(b: BookingDetail, base: number): DocLine[] | null {
+  const d = (b.service?.details ?? {}) as Record<string, unknown>;
+  const lines = Array.isArray(d["room_lines"])
+    ? (d["room_lines"] as Record<string, unknown>[])
+    : [];
+  if (!lines.length) return null;
+  const hotel = serviceName(b.service);
+  const nights = Number(d["nights"]) || b.nights || 1;
+  const wk = Math.min(nights, Number(d["weekend_nights"]) || 0);
+  const stay = `${nights} ${nights === 1 ? "ليلة" : "ليالي"}${d["meal_plan"] ? ` · ${mealText(String(d["meal_plan"]))}` : ""}`;
+  const out: DocLine[] = lines.map((x) => {
+    const qty = Math.max(1, Number(x["qty"]) || 1);
+    const night = Number(x["sell_night"]) || 0;
+    const weekend = Number(x["sell_weekend"]) || night;
+    const unit = Math.round(((nights - wk) * night + wk * weekend) * 100) / 100;
+    return {
+      description: `غرف ${String(x["room"] ?? "").trim()} — ${hotel}`,
+      detail: stay,
+      qty,
+      unit,
+      total: Math.round(unit * qty * 100) / 100,
+    };
+  });
+  const kids = Number(d["children_sell"]) || 0;
+  const kidCount = Number(d["children"]) || 0;
+  if (kids > 0)
+    out.push({
+      description: `أطفال — ${hotel}`,
+      detail: stay,
+      qty: Math.max(1, kidCount),
+      unit: Math.round((kids / Math.max(1, kidCount)) * 100) / 100,
+      total: kids,
+    });
+  const sum = out.reduce((t, l) => t + l.total, 0);
+  // the booked price was typed another way (old bookings): keep one line rather than show wrong numbers
+  return Math.abs(sum - base) < 0.5 ? out : null;
+}
+
 /** "دبل (DBL)" */
 export const roomLabel = (r: { name: string; code: string }) =>
   r.code && r.code !== r.name ? `${r.name} (${r.code})` : r.name;
 
 /** Voucher title: hotel or the kind of service. */
 export function voucherTitle(b: BookingDetail): string {
-  if (b.kind === "service") return `فاوتشر ${serviceKindText(b.service?.kind)}`;
+  if (b.kind === "service" && b.service?.kind !== "hotel")
+    return `فاوتشر ${serviceKindText(b.service?.kind)}`;
   return "فاوتشر حجز فندق";
 }
 
@@ -80,9 +133,23 @@ export function docLines(b: BookingDetail): DocLine[] {
     const qty = Math.max(1, s.persons || 1);
     // the service line itself = what is due without its extras / discount
     const base = Math.round((Number(b.due) - extra.reduce((t, l) => t + l.total, 0)) * 100) / 100;
+    if (s.kind === "hotel") {
+      const rooms = outsideHotelLines(b, base);
+      if (rooms) return [...rooms, ...extra];
+      return [
+        {
+          description: serviceName(s),
+          detail: serviceSummary(s.kind, s.details),
+          qty: 1,
+          unit: base,
+          total: base,
+        },
+        ...extra,
+      ];
+    }
     return [
       {
-        description: `${serviceKindText(s.kind)} — ${s.title}`,
+        description: serviceName(s),
         detail: serviceSummary(s.kind, s.details),
         qty,
         unit: Math.round((base / qty) * 100) / 100,
@@ -93,7 +160,7 @@ export function docLines(b: BookingDetail): DocLine[] {
   }
   const stay = `${b.nights} ${b.nights === 1 ? "ليلة" : "ليالي"} · ${mealText(b.meal_plan)}`;
   const rooms: DocLine[] = b.rooms.map((r) => ({
-    description: roomLabel(r),
+    description: `غرف ${r.name} — ${b.hotel.name}`,
     detail: stay,
     qty: r.qty,
     unit: Number(r.unit_total),
@@ -108,7 +175,7 @@ export function docLines(b: BookingDetail): DocLine[] {
     byRoom.set(c.room_code, g);
   }
   const kids: DocLine[] = [...byRoom.values()].map((g) => ({
-    description: `أطفال — ${g.name}`,
+    description: `أطفال في غرف ${g.name} — ${b.hotel.name}`,
     detail: `سن ${[...g.ages].sort((x, y) => y - x).join(" و")} · ${stay}`,
     qty: g.ages.length,
     unit: Math.round((g.total / g.ages.length) * 100) / 100,
@@ -277,7 +344,7 @@ export function docMessage(
   const hello = `أهلاً ${b.customer.name}،`;
   const where =
     b.kind === "service"
-      ? `${serviceKindText(b.service?.kind)} — ${b.service?.title ?? b.hotel.name} (${dateText(b.check_in)})`
+      ? `${serviceName(b.service) || b.hotel.name} (${dateText(b.check_in)})`
       : `${b.hotel.name} من ${dateText(b.check_in)} إلى ${dateText(b.check_out)}`;
   const t = docTotals(b);
   const lines: string[] = [hello];
@@ -310,7 +377,7 @@ export function docFileName(kind: DocKind, ref: string, extra = ""): string {
 /** One booking of a group in a line's detail: «Steigenberger Aldau · 2–5 نوفمبر» or «طيران». */
 export function bookingHeadline(b: BookingDetail): string {
   return b.kind === "service"
-    ? `${serviceKindText(b.service?.kind)} — ${b.service?.title ?? b.hotel.name}`
+    ? `${serviceName(b.service) || b.hotel.name}`
     : `فندق ${b.hotel.name}`;
 }
 
@@ -321,7 +388,7 @@ export function groupLines(list: readonly BookingDetail[]): GroupLine[] {
   return list.flatMap((b) =>
     docLines(b).map((l) => ({
       ...l,
-      description: b.kind === "service" ? l.description : `${b.hotel.name} — ${l.description}`,
+      description: l.description,
       currency: b.currency,
       ref: b.ref,
     })),

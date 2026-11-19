@@ -86,10 +86,49 @@ describe("WhatsApp", () => {
 });
 
 describe("document lines", () => {
+  it("outside hotel: the hotel's name and one line per room type at its stay price", () => {
+    const ext = {
+      ...b,
+      kind: "service",
+      due: 900000 + 6000,
+      addons: null,
+      service: {
+        ...(b.service ?? {}),
+        kind: "hotel",
+        title: "فندق رواية أكوا بارك — الغردقة",
+        persons: 1,
+        details: {
+          hotel_name: "رواية أكوا بارك",
+          nights: 3,
+          weekend_nights: 1,
+          meal_plan: "AI",
+          children: 2,
+          children_sell: 6000,
+          room_lines: [
+            { room: "دبل", qty: 20, sell_night: 7000, sell_weekend: 10000 },
+            { room: "تربل", qty: 14, sell_night: 10000 },
+          ],
+        },
+      },
+    } as unknown as BookingDetail;
+    const lines = docLines(ext);
+    expect(lines.map((l) => [l.description, l.qty, l.unit, l.total])).toEqual([
+      ["غرف دبل — رواية أكوا بارك", 20, 24000, 480000],
+      ["غرف تربل — رواية أكوا بارك", 14, 30000, 420000],
+      ["أطفال — رواية أكوا بارك", 2, 3000, 6000],
+    ]);
+    expect(lines.some((l) => /خارجي|داخلي/.test(l.description))).toBe(false);
+  });
+
   it("hotel: one priced line per room type, selling prices only", () => {
     const lines = docLines(b);
     expect(lines).toHaveLength(2);
-    expect(lines[0]).toMatchObject({ description: "دبل (DBL)", qty: 2, unit: 13700, total: 27400 });
+    expect(lines[0]).toMatchObject({
+      description: "غرف دبل — Steigenberger Aldau",
+      qty: 2,
+      unit: 13700,
+      total: 27400,
+    });
     expect(lines[0]?.detail).toBe("3 ليالي · نصف إقامة");
     expect(docTotals(b)).toEqual({ total: 41100, paid: 20000, remaining: 21100 });
     expect(receivers(b)).toEqual(["أحمد سمير", "منى علي", "عائلة حسن"]);

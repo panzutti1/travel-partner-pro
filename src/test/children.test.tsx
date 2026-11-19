@@ -119,7 +119,7 @@ describe("children in the booking", () => {
     };
     const lines = docLines(b);
     expect(lines.at(-1)).toEqual({
-      description: "أطفال — دبل",
+      description: "أطفال في غرف دبل — Steigenberger Aldau",
       detail: "سن 9 و5 و4 · 3 ليالي · نصف إقامة",
       qty: 3,
       unit: 566.67,

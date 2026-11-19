@@ -62,15 +62,42 @@ export function paxFromDetail(d: BookingDetail): { pax: Pax[]; assign: Record<nu
   return { pax, assign };
 }
 
-/** The booking's extras / discount as the card shows them (selling side only: costs stay hidden). */
+/** The booking's extras and both discounts as they were booked (the cost side comes with `addons_cost`,
+ *  sent to the booking team / cost viewers), so editing shows them and changes only what is typed. */
 export function addonsFromDetail(d: BookingDetail): Addons {
   const a = d.addons;
-  if (!a) return emptyAddons();
+  const c = d.addons_cost;
+  if (!a && !c) return emptyAddons();
+  const costs = c?.extras ?? [];
+  const used = new Set<number>();
+  const num = (v: unknown) => (v == null || Number(v) === 0 ? "" : String(Number(v)));
+  const costOf = (name: string, i: number) => {
+    // same position and name first, then the same name, then the same position
+    const pick =
+      [i, costs.findIndex((x, k) => !used.has(k) && x.name === name)].find(
+        (k) => k >= 0 && !used.has(k) && costs[k]?.name === name,
+      ) ?? (i < costs.length && !used.has(i) ? i : -1);
+    if (pick < 0) return "";
+    used.add(pick);
+    return String(Number(costs[pick]?.cost) || 0);
+  };
+  const extras = (a?.extras ?? []).map((e, i) => ({
+    key: nextKey(),
+    name: e.name,
+    cost: costOf(e.name, i),
+    sell: String(e.sell),
+  }));
+  // an extra with a cost only (given free to the customer)
+  costs.forEach((x, k) => {
+    if (!used.has(k))
+      extras.push({ key: nextKey(), name: x.name, cost: String(Number(x.cost) || 0), sell: "0" });
+  });
   return {
-    extras: a.extras.map((e) => ({ key: nextKey(), name: e.name, cost: "", sell: String(e.sell) })),
-    customerDiscount: a.customer_discount ? String(a.customer_discount) : "",
-    supplierDiscount: "",
-    customerDiscountReason: a.customer_discount_reason ?? "",
+    extras,
+    customerDiscount: num(a?.customer_discount),
+    supplierDiscount: num(c?.supplier_discount),
+    customerDiscountReason: a?.customer_discount_reason ?? "",
+    supplierDiscountReason: c?.supplier_discount_reason ?? "",
   };
 }
 

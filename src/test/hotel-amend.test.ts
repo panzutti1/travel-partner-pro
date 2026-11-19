@@ -90,6 +90,24 @@ describe("a booked hotel in the «إنشاء حجز» card", () => {
     expect(l.type).toBe("hotel");
     expect(l.rooms.map((r) => `${r.code}:${r.qty}`)).toEqual(["DBL:2", "TBL:0"]);
     expect(l.addons?.extras[0]).toMatchObject({ name: "عشاء", sell: "1200", cost: "" });
+    const withCost = lineFromDetail(
+      {
+        ...contracted,
+        addons_cost: {
+          extras: [{ name: "عشاء", cost: 900 }],
+          supplier_discount: 300,
+          supplier_discount_reason: "عرض الفندق",
+        },
+      },
+      [DBL, TBL],
+      assign,
+    );
+    expect(withCost.addons).toMatchObject({
+      customerDiscount: "500",
+      supplierDiscount: "300",
+      supplierDiscountReason: "عرض الفندق",
+    });
+    expect(withCost.addons?.extras[0]).toMatchObject({ name: "عشاء", sell: "1200", cost: "900" });
     expect(roomNames(l, pax, "t-dbl", 2)).toEqual(["Ahmed + Mona", "Omar"]);
   });
 

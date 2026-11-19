@@ -323,6 +323,12 @@ export type BookingDetail = {
     customer_discount: number;
     customer_discount_reason?: string;
   } | null;
+  /** the cost side of the same extras + the hotel's discount (booking team / cost viewers only) */
+  addons_cost?: {
+    extras?: { name: string; cost: number }[];
+    supplier_discount?: number;
+    supplier_discount_reason?: string;
+  } | null;
   service: ServiceInfo | null;
   hotel: { id: string; name: string; phone: string; address: string; cover_path: string };
   check_in: string;

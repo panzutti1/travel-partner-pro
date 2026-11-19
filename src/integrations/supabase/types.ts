@@ -9288,6 +9288,11 @@ export type Database = {
         Args: { _reservation: string }
         Returns: Json
       }
+      min_margins_get: { Args: never; Returns: Json }
+      min_margins_save: {
+        Args: { _items: Json }
+        Returns: Json
+      }
       booking_installments: {
         Args: { _reservation: string }
         Returns: Json

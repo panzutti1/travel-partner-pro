@@ -17,7 +17,7 @@ export function DetailHero({
   crumbs: [string, string | null][];
   meta?: ReactNode;
   title: string;
-  lead?: string | null;
+  lead?: string | null | undefined;
   price?: ReactNode;
   photos: string[];
   alt: string;

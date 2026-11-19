@@ -19,6 +19,7 @@ import { ensureHotelSupplier } from "@/features/operations/api";
 import { HotelCalendar } from "@/features/hotels/HotelCalendar";
 import { HotelChildPolicy } from "@/features/hotels/HotelChildPolicy";
 import { HotelProfileEditor } from "@/features/hotels/HotelProfileEditor";
+import { HotelWebExtraEditor } from "@/features/hotels/HotelWebExtra";
 import { HotelDetailsDialog } from "@/features/hotels/HotelDetails";
 import { HotelStatusActions, HotelStatusBadge } from "@/features/hotels/HotelStatusActions";
 import { TermsEditor } from "@/features/payments/TermsEditor";
@@ -156,6 +157,11 @@ function HotelPage() {
           {canManage && (
             <SectionCard title="صفحة الفندق للعرض (صور، وصف، مميزات، موقع)">
               <HotelProfileEditor hotelId={h.id} />
+            </SectionCard>
+          )}
+          {canManage && (
+            <SectionCard title="صفحة الفندق على موقع الشركات (زي بوكينج: الغرف، القواعد، المنطقة، الأسئلة)">
+              <HotelWebExtraEditor hotelId={h.id} />
             </SectionCard>
           )}
           <SectionCard title="أنواع الغرف">

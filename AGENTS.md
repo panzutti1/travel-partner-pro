@@ -19,6 +19,7 @@
 - Preserve legacy modules and records but deny legacy data/function access until their approved phase restores safe projections and permissions; old roles never authorize the new workspace.
 - Load the admin client only within an authenticated, permission-checked server handler; secrets must not enter browser code or audit records.
 - Explicitly appointed CEO access uses audited role assignments and concrete grants; the database approval exception is scoped to the verified account UUID plus both leadership roles, never to a browser value or email-only match, to prevent unintended elevation.
+- Two general managers since 2026-11-19 (owner: Moaz Wael and Atef El Beeh, migration `20261119203339_two_general_managers`): `access_private.access_can_approve`'s unlimited exception lists both account UUIDs, each still needing `system_administrator` + `general_manager`. Add another GM only by name and UUID in a migration, never by email.
 
 ## Hosting on the company's own server (cPanel / CWP, owner's decision 2026-11-14)
 

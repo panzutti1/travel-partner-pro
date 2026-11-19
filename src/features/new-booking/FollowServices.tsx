@@ -144,6 +144,7 @@ export function FollowServiceCard({
           <PriceApprovalBanner reservation={d.reservation_id} />
         </div>
       )}
+      <TransferAlerts d={d} />
       <div className="flex gap-3 p-4">
         {cover ? (
           <button
@@ -298,5 +299,42 @@ export function FollowServiceCard({
       )}
       {amending && <HotelAmendDialog d={d} onClose={() => setAmending(false)} />}
     </article>
+  );
+}
+
+/** Transfers finance marked «موصلتش» (and the ones still waiting), so the booking team knows at once. */
+function TransferAlerts({ d }: { d: BookingDetail }) {
+  const rejected = d.rejected_transfers ?? [];
+  const pending = (d.payments ?? []).filter((p) => p.check === "pending");
+  if (!rejected.length && !pending.length) return null;
+  return (
+    <div className="space-y-2 px-4 pt-4">
+      {rejected.length > 0 && (
+        <div className="space-y-1 rounded-lg border-2 border-bad/40 bg-bad/5 p-3 text-sm">
+          <p className="font-semibold text-bad">تحويل ما وصلش — الحسابات رفضته</p>
+          {rejected.map((t) => (
+            <p key={t.ref}>
+              {formatMoney(t.amount, t.currency)} · رقم التحويل{" "}
+              <span dir="ltr">{t.transfer_ref}</span>
+              {t.reason ? (
+                <>
+                  {" "}
+                  · السبب: <b>{t.reason}</b>
+                </>
+              ) : null}
+            </p>
+          ))}
+          <p className="text-xs text-muted-foreground">
+            اتشال من المدفوع ومن حساب العميل؛ كلم العميل وسجّل الدفع من جديد.
+          </p>
+        </div>
+      )}
+      {pending.length > 0 && (
+        <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-xs">
+          تحويل {pending.map((p) => formatMoney(p.amount, p.currency)).join(" + ")} مستني تأكيد
+          الحسابات — مش محسوب في حساب العميل ولا بيطلع عليه إيصال لسه.
+        </p>
+      )}
+    </div>
   );
 }

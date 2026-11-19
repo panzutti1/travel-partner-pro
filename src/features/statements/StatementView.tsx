@@ -232,7 +232,11 @@ export function StatementView({
             />
             <Figure
               label={cust ? "اتحول منه لينا" : "اتحول مننا له"}
-              hint={`${d.moves.filter((m) => m.direction === (cust ? "in" : "out")).length} حركة`}
+              hint={
+                t.pending > 0
+                  ? `ومستني تأكيد الحسابات ${formatMoney(t.pending, currency)} (مش محسوب)`
+                  : `${d.moves.filter((m) => m.direction === (cust ? "in" : "out")).length} حركة`
+              }
               value={formatMoney(cust ? t.moneyIn : t.moneyOut, currency)}
               icon={
                 cust ? <ArrowDownLeft className="size-4" /> : <ArrowUpRight className="size-4" />

@@ -129,9 +129,18 @@ function kidsLabel(ages: readonly number[]): string {
   return `${word} (سن ${[...ages].sort((x, y) => y - x).join(" و")})`;
 }
 
+/** Payments finance hasn't confirmed yet (a transfer still waiting): never shown as paid on customer documents. */
+export function unconfirmedPaid(b: BookingDetail) {
+  return (b.payments ?? [])
+    .filter((p) => p.check === "pending" && p.currency === b.currency)
+    .reduce((s, p) => s + Number(p.amount), 0);
+}
+export const confirmedPayments = (b: BookingDetail) =>
+  (b.payments ?? []).filter((p) => p.check !== "pending");
+
 export function docTotals(b: BookingDetail) {
   const total = Number(b.due);
-  const paid = Number(b.paid);
+  const paid = Math.round((Number(b.paid) - unconfirmedPaid(b)) * 100) / 100;
   return { total, paid, remaining: Math.round((total - paid) * 100) / 100 };
 }
 

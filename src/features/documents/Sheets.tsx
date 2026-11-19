@@ -9,6 +9,7 @@ import {
   amountWords,
   DOC_TITLE,
   bookingHeadline,
+  confirmedPayments,
   docLines,
   groupLines,
   groupRef,
@@ -472,11 +473,11 @@ export function InvoiceSheet({
         </dl>
       </div>
 
-      {kind === "invoice" && b.payments.length > 0 && (
+      {kind === "invoice" && confirmedPayments(b).length > 0 && (
         <Box title="المدفوعات">
           <table className="w-full text-[13px]">
             <tbody>
-              {b.payments.map((p) => (
+              {confirmedPayments(b).map((p) => (
                 <tr key={p.ref + p.created_at} className="border-b border-[#EEF1EE] last:border-0">
                   <td className="px-2 py-1.5">
                     <span dir="ltr">{p.ref}</span>
@@ -535,7 +536,7 @@ export function GroupInvoiceSheet({
   const brand = company.brand_color || "#1F4A33";
   const lines = groupLines(list);
   const totals = groupTotals(list);
-  const payments = list.flatMap((x) => x.payments);
+  const payments = list.flatMap((x) => confirmedPayments(x));
   const curs = new Set(totals.map((t) => t.currency));
   const banks = company.bank_details.filter((x) => !x.currency || curs.has(x.currency));
   const notes =

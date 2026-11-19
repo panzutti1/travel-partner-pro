@@ -43,10 +43,15 @@ export const CHECK_LABEL: Record<string, string> = {
 export function totals(d: StatementDetail) {
   const charged = d.bookings.reduce((s, b) => s + Number(b.amount), 0);
   const allocated = d.bookings.reduce((s, b) => s + Number(b.paid), 0);
-  const moneyIn = d.moves
+  // a customer's transfer counts only once finance confirmed it arrived
+  const counted = d.moves.filter((m) => !(d.side === "customer" && m.check === "pending"));
+  const pending = d.moves
+    .filter((m) => d.side === "customer" && m.check === "pending" && m.direction === "in")
+    .reduce((s, m) => s + Number(m.amount), 0);
+  const moneyIn = counted
     .filter((m) => m.direction === "in")
     .reduce((s, m) => s + Number(m.amount), 0);
-  const moneyOut = d.moves
+  const moneyOut = counted
     .filter((m) => m.direction === "out")
     .reduce((s, m) => s + Number(m.amount), 0);
   // customer: what they paid us is "in"; supplier: what we paid them is "out"
@@ -56,6 +61,7 @@ export function totals(d: StatementDetail) {
     allocated,
     moneyIn,
     moneyOut,
+    pending,
     paid,
     balance: charged - paid,
     bookings: d.bookings.length,

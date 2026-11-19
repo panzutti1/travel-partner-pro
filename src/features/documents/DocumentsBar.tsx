@@ -63,6 +63,13 @@ export function ReceiptButton({
   p: DetailPayment;
   onOpen: (d: DocRequest) => void;
 }) {
+  // no receipt for a transfer finance hasn't confirmed (it may never arrive)
+  if (p.check === "pending")
+    return (
+      <span className="text-xs text-muted-foreground">
+        الإيصال بعد ما الحسابات تأكد إن التحويل وصل
+      </span>
+    );
   return (
     <Button
       size="sm"

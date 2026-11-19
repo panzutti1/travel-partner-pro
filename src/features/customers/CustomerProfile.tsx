@@ -47,7 +47,7 @@ import { discountsQuery } from "@/features/discounts/api";
 import { netProfit } from "@/features/discounts/model";
 import { CreditDialog, DepositDialog, NettingDialog } from "./AccountDialogs";
 import { ContactDialog, PartyDialog } from "./PartyForms";
-import { customerKeys, customerProfileQuery } from "./api";
+import { customerKeys, customerProfileQuery, setCustomerKind } from "./api";
 import {
   ACT_FILTERS,
   BOOK_KIND,
@@ -60,6 +60,8 @@ import {
   type ActFilter,
   type CBookFilter,
   type CustomerProfile,
+  CUST_KIND_LABEL,
+  custKind,
 } from "./model";
 
 export type CustomerTab = "overview" | "bookings" | "money" | "statement" | "activity" | "data";
@@ -202,7 +204,7 @@ export function CustomerProfilePage({
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
-              {p.party.is_individual ? "فرد" : "شركة / جهة"}
+              {CUST_KIND_LABEL[custKind(p.party)]}
             </span>
             <span
               className={cn(
@@ -1038,6 +1040,42 @@ function ActivityTab({ p }: { p: CustomerProfile }) {
   );
 }
 
+/** «شركة» ⇄ «هيئة» on the customer's data (owner 2026-11-19); an individual stays «فرد». */
+function KindPick({ p }: { p: CustomerProfile }) {
+  const qc = useQueryClient();
+  const kind = custKind(p.party);
+  const save = useMutation({
+    mutationFn: (k: "company" | "authority") => setCustomerKind(p.party.id, k),
+    onSuccess: () => {
+      toast.success("اتغير نوع العميل");
+      void qc.invalidateQueries({ queryKey: customerKeys.one(p.party.id) });
+      void qc.invalidateQueries({ queryKey: customerKeys.list });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "تعذر تغيير النوع"),
+  });
+  if (kind === "individual" || !(p.can.edit || p.can.book)) return <>{CUST_KIND_LABEL[kind]}</>;
+  return (
+    <span className="inline-flex gap-1" role="radiogroup" aria-label="نوع العميل">
+      {(["company", "authority"] as const).map((k) => (
+        <button
+          key={k}
+          type="button"
+          role="radio"
+          aria-checked={kind === k}
+          disabled={save.isPending}
+          onClick={() => kind !== k && save.mutate(k)}
+          className={cn(
+            "rounded-full border px-2.5 py-0.5 text-xs",
+            kind === k ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+          )}
+        >
+          {CUST_KIND_LABEL[k]}
+        </button>
+      ))}
+    </span>
+  );
+}
+
 function DataTab({ p }: { p: CustomerProfile }) {
   const contacts = useQuery({ ...contactsQuery(p.party.id), enabled: p.can.edit });
   const [contact, setContact] = useState<null | {
@@ -1048,7 +1086,7 @@ function DataTab({ p }: { p: CustomerProfile }) {
     ["الاسم القانوني", p.party.legal_name || "—"],
     ["الكود", <span dir="ltr">{p.party.code}</span>],
     ["الفئة", p.party.category ?? "—"],
-    ["النوع", p.party.is_individual ? "فرد" : "شركة / جهة"],
+    ["النوع", <KindPick p={p} />],
     ["العملة", p.party.default_currency],
     ["التعامل", p.party.payment_mode === "credit" ? "كريديت" : "كاش"],
     ["السجل التجاري", p.party.commercial_registration || "—"],

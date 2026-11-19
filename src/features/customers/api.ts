@@ -25,6 +25,15 @@ export const customerDirectoryQuery = queryOptions({
   },
 });
 
+/** «شركة» ⇄ «هيئة» (an individual stays an individual). */
+export async function setCustomerKind(party: string, kind: "company" | "authority") {
+  const r = await supabase.rpc(
+    "customer_set_kind" as never,
+    { _party: party, _kind: kind } as never,
+  );
+  if (r.error) fail(r.error as DbErr, "تعذر تغيير نوع العميل.");
+}
+
 export function customerProfileQuery(id: string) {
   return queryOptions({
     queryKey: customerKeys.one(id),

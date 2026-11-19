@@ -5,11 +5,27 @@ import { EVENT_TEXT } from "@/features/hotel-bookings/model";
 
 export type Money = Record<string, number>;
 
+/** «شركة» / «هيئة» / «فرد» (owner 2026-11-19) */
+export type CustKind = "company" | "authority" | "individual";
+export const CUST_KIND_LABEL: Record<CustKind, string> = {
+  company: "شركة",
+  authority: "هيئة",
+  individual: "فرد",
+};
+/** The kind of a customer (older rows: individual or company). */
+export const custKind = (r: { is_individual: boolean; kind?: string | null }): CustKind =>
+  r.is_individual
+    ? "individual"
+    : r.kind === "authority" || r.kind === "company"
+      ? r.kind
+      : "company";
+
 export type CustomerRow = {
   id: string;
   code: string;
   name: string;
   is_individual: boolean;
+  kind?: CustKind;
   is_supplier: boolean;
   status: string;
   is_demo: boolean;
@@ -104,6 +120,7 @@ export type CustomerProfile = {
     legal_name: string;
     category: string | null;
     is_individual: boolean;
+    kind?: CustKind;
     is_supplier: boolean;
     status: string;
     is_demo: boolean;
@@ -224,10 +241,20 @@ export const BOOK_KIND: Record<string, string> = {
 };
 
 export type CustFilter =
-  "all" | "company" | "individual" | "credit" | "owes" | "late" | "balance" | "supplier" | "none";
+  | "all"
+  | "company"
+  | "authority"
+  | "individual"
+  | "credit"
+  | "owes"
+  | "late"
+  | "balance"
+  | "supplier"
+  | "none";
 export const CUST_FILTERS: [CustFilter, string][] = [
   ["all", "الكل"],
-  ["company", "شركات وجهات"],
+  ["company", "شركات"],
+  ["authority", "هيئات"],
   ["individual", "أفراد"],
   ["credit", "كريديت"],
   ["owes", "عليه فلوس"],
@@ -252,7 +279,9 @@ export function matchesCust(r: CustomerRow, f: CustFilter) {
     case "all":
       return true;
     case "company":
-      return !r.is_individual;
+      return custKind(r) === "company";
+    case "authority":
+      return custKind(r) === "authority";
     case "individual":
       return r.is_individual;
     case "credit":

@@ -101,7 +101,13 @@ export type WebStart = {
 };
 
 /** «حجز جديد ليه» from the customer page: the customer is picked already. */
-export type CustomerStart = { id: string; name: string; phone: string; individual: boolean };
+export type CustomerStart = {
+  id: string;
+  name: string;
+  phone: string;
+  individual: boolean;
+  kind?: CustomerKind;
+};
 
 export function NewBookingPage({
   follow,
@@ -149,7 +155,7 @@ export function NewBookingPage({
       : forCustomer
         ? forCustomer.individual
           ? "individual"
-          : "company"
+          : (forCustomer.kind ?? "company")
         : (restored?.ckind ?? null),
   );
   const [newName, setNewName] = useState(web?.company ?? restored?.newName ?? "");

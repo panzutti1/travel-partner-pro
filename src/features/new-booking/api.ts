@@ -299,13 +299,15 @@ export async function saveHotelAgent(args: {
 }
 
 // ------------------------------------------------------------------ customer: company or individual
-export type CustomerKind = "company" | "individual";
+/** «شركة» / «هيئة» / «فرد» (owner 2026-11-19; `parties.org_kind`, null = company) */
+export type CustomerKind = "company" | "authority" | "individual";
 export type FoundCustomer = {
   id: string;
   name: string;
   code: string;
   phone: string;
   is_individual: boolean;
+  kind?: CustomerKind;
   existed?: boolean;
 };
 

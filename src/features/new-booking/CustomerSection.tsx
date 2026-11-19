@@ -12,6 +12,7 @@ import {
   UserPlus,
   UserRound,
   X,
+  Landmark,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,9 +22,15 @@ import { addCustomer, findCustomers, type CustomerKind, type FoundCustomer } fro
 import { digits, phoneOk, type CustomerState } from "./model";
 
 export const KIND_LABEL: Record<CustomerKind, string> = {
-  company: "شركة / هيئة",
+  company: "شركة",
+  authority: "هيئة",
   individual: "فرد",
 };
+/** the words of the search / add form for a company or an authority */
+const ORG = {
+  company: { one: "الشركة", new: "شركة جديدة", none: "مفيش شركة بالاسم ده." },
+  authority: { one: "الهيئة", new: "هيئة جديدة", none: "مفيش هيئة بالاسم ده." },
+} as const;
 
 type Props = {
   kind: CustomerKind | null;
@@ -66,8 +73,8 @@ export function CustomerSection(p: Props) {
         <Picked {...p} customer={p.customer} />
       ) : !p.kind ? (
         <KindPick onKind={p.onKind} />
-      ) : p.kind === "company" ? (
-        <CompanyFind {...p} />
+      ) : p.kind !== "individual" ? (
+        <CompanyFind key={p.kind} {...p} org={p.kind} />
       ) : (
         <IndividualFind {...p} />
       )}
@@ -77,11 +84,12 @@ export function CustomerSection(p: Props) {
 
 function KindPick({ onKind }: { onKind: (k: CustomerKind) => void }) {
   const opts: { k: CustomerKind; hint: string; Icon: typeof Building2 }[] = [
-    { k: "company", hint: "شركة، بنك، جهة حكومية أو خاصة", Icon: Building2 },
+    { k: "company", hint: "شركة سياحة، بنك، شركة خاصة", Icon: Building2 },
+    { k: "authority", hint: "هيئة أو جهة حكومية، نقابة، جمعية، جامعة", Icon: Landmark },
     { k: "individual", hint: "شخص بيحجز لنفسه أو لعيلته", Icon: UserRound },
   ];
   return (
-    <div role="radiogroup" aria-label="نوع العميل" className="grid gap-2 sm:grid-cols-2">
+    <div role="radiogroup" aria-label="نوع العميل" className="grid gap-2 sm:grid-cols-3">
       {opts.map(({ k, hint, Icon }) => (
         <button
           key={k}
@@ -216,29 +224,37 @@ function PhoneInput({
   );
 }
 
-function CompanyFind({ name, onName, phone, onPhone, onPick }: Props) {
+function CompanyFind({
+  name,
+  onName,
+  phone,
+  onPhone,
+  onPick,
+  org,
+}: Props & { org: "company" | "authority" }) {
+  const w = ORG[org];
   const q = useDebounced(name, 250).trim();
   const found = useQuery({
-    queryKey: ["nb", "find", "company", q],
-    queryFn: () => findCustomers("company", q),
+    queryKey: ["nb", "find", org, q],
+    queryFn: () => findCustomers(org, q),
     enabled: q.length >= 2,
   });
   const [adding, setAdding] = useState(false);
-  const { add, error } = useAdd("company", onPick);
+  const { add, error } = useAdd(org, onPick);
   const list = found.data ?? [];
   const searched = q.length >= 2 && Boolean(found.data);
   return (
     <div className="space-y-3">
       {!adding && (
         <label className="relative block">
-          <span className="sr-only">اسم الشركة أو الهيئة</span>
+          <span className="sr-only">اسم {w.one}</span>
           <Search className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             autoFocus
             value={name}
             maxLength={200}
             onChange={(e) => onName(e.target.value)}
-            placeholder="ابحث باسم الشركة أو الهيئة أو الكود"
+            placeholder={`ابحث باسم ${w.one} أو الكود`}
             className="h-10 pe-9"
           />
         </label>
@@ -255,18 +271,18 @@ function CompanyFind({ name, onName, phone, onPhone, onPick }: Props) {
           }}
         >
           <p className="flex items-center gap-2 text-sm font-medium">
-            <Building2 className="size-4 text-primary" /> شركة / هيئة جديدة
+            <Building2 className="size-4 text-primary" /> {w.new}
           </p>
           <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)]">
             <Input
-              aria-label="اسم الشركة"
-              placeholder="اسم الشركة أو الهيئة"
+              aria-label={`اسم ${w.one}`}
+              placeholder={`اسم ${w.one}`}
               className="h-10"
               maxLength={200}
               value={name}
               onChange={(e) => onName(e.target.value)}
             />
-            <PhoneInput value={phone} onChange={onPhone} label="تليفون الشركة" />
+            <PhoneInput value={phone} onChange={onPhone} label={`تليفون ${w.one}`} />
           </div>
           <FormError message={error} />
           <div className="flex flex-wrap items-center gap-2">
@@ -280,7 +296,7 @@ function CompanyFind({ name, onName, phone, onPhone, onPick }: Props) {
               ) : (
                 <CheckCircle2 className="size-4" />
               )}
-              سجّل الشركة
+              سجّل {w.one}
             </Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => setAdding(false)}>
               رجوع للبحث
@@ -294,7 +310,7 @@ function CompanyFind({ name, onName, phone, onPhone, onPick }: Props) {
         (searched || q.length < 2) && (
           <div className="flex flex-wrap items-center gap-2 text-sm">
             {searched && list.length === 0 && (
-              <span className="text-muted-foreground">مفيش شركة بالاسم ده.</span>
+              <span className="text-muted-foreground">{w.none}</span>
             )}
             <Button
               type="button"
@@ -302,7 +318,7 @@ function CompanyFind({ name, onName, phone, onPhone, onPick }: Props) {
               variant={searched && list.length === 0 ? "default" : "outline"}
               onClick={() => setAdding(true)}
             >
-              <UserPlus className="size-4" /> أضف شركة / هيئة
+              <UserPlus className="size-4" /> أضف {w.new}
             </Button>
           </div>
         )
@@ -367,5 +383,5 @@ function IndividualFind({ name, onName, phone, onPhone, onPick }: Props) {
   );
 }
 
-export const kindOf = (c: { is_individual: boolean }): CustomerKind =>
-  c.is_individual ? "individual" : "company";
+export const kindOf = (c: { is_individual: boolean; kind?: CustomerKind }): CustomerKind =>
+  c.is_individual ? "individual" : (c.kind ?? "company");

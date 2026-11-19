@@ -93,7 +93,13 @@ function ForCustomer({ id }: { id: string }) {
   return (
     <NewBookingPage
       key={p.id}
-      forCustomer={{ id: p.id, name: p.name, phone, individual: p.is_individual }}
+      forCustomer={{
+        id: p.id,
+        name: p.name,
+        phone,
+        individual: p.is_individual,
+        ...(p.kind ? { kind: p.kind } : {}),
+      }}
     />
   );
 }

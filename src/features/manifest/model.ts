@@ -47,6 +47,8 @@ export type ManifestRow = {
   customer_mode: string;
   /** the customer is a person (else a company / organisation) */
   customer_individual?: boolean | null;
+  /** company | authority | individual (2026-11-19) */
+  customer_kind?: string | null;
   /** how the customer pays what is left (transfer | cash | arrival | hotel | '') and when */
   pay_way?: string | null;
   pay_date?: string | null;
@@ -535,7 +537,7 @@ export function internalLines(r: ManifestRow): (string | number)[][] {
   return [
     [
       guestName(r),
-      r.customer_individual ? "فرد" : "شركة",
+      r.customer_individual ? "فرد" : r.customer_kind === "authority" ? "هيئة" : "شركة",
       r.customer,
       r.start,
       r.end,

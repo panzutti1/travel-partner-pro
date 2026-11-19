@@ -21,6 +21,8 @@ import {
   type CustSort,
   type CustomerRow,
   type Money,
+  CUST_KIND_LABEL,
+  custKind,
 } from "./model";
 
 const moneyText = (m: Money | null | undefined) => {
@@ -81,12 +83,14 @@ function CustomerSheet({ rows }: { rows: CustomerRow[] }) {
                 <span
                   className={cn(
                     "rounded-md px-1.5 py-0.5",
-                    r.is_individual
+                    custKind(r) === "individual"
                       ? "bg-sky-500/12 text-sky-700 dark:text-sky-300"
-                      : "bg-violet-500/12 text-violet-700 dark:text-violet-300",
+                      : custKind(r) === "authority"
+                        ? "bg-amber-500/14 text-amber-800 dark:text-amber-200"
+                        : "bg-violet-500/12 text-violet-700 dark:text-violet-300",
                   )}
                 >
-                  {r.is_individual ? "فرد" : "شركة / جهة"}
+                  {CUST_KIND_LABEL[custKind(r)]}
                 </span>
                 {r.is_supplier && (
                   <span className="ms-1 rounded-md bg-rose-500/12 px-1.5 py-0.5 text-rose-700 dark:text-rose-300">

@@ -11,7 +11,7 @@ export type BookingDraft = {
   customer: CustomerState | null;
   mode: "phone" | "name" | "new";
   /** «شركة / هيئة» or «فرد», picked before searching (missing in older drafts) */
-  ckind?: "company" | "individual" | null;
+  ckind?: "company" | "authority" | "individual" | null;
   newName: string;
   pax: Pax[];
   lines: Line[];

@@ -7,6 +7,9 @@ import {
   filterCustomers,
   reminderText,
   waNumber,
+  CUST_KIND_LABEL,
+  custKind,
+  matchesCust,
   type CustomerBooking,
   type CustomerRow,
 } from "@/features/customers/model";
@@ -151,5 +154,17 @@ describe("customers sheet", () => {
     expect(reminderText("أحمد", [{ currency: "EGP", v: 500 }], (n, c) => `${n} ${c}`)).toContain(
       "500 EGP",
     );
+  });
+});
+
+describe("customer kinds: شركة / هيئة / فرد (owner 2026-11-19)", () => {
+  it("reads the kind (older rows = company) and filters by it", () => {
+    expect(custKind({ is_individual: true, kind: "authority" })).toBe("individual");
+    expect(custKind({ is_individual: false })).toBe("company");
+    expect(custKind({ is_individual: false, kind: "authority" })).toBe("authority");
+    const r = row({ is_individual: false, kind: "authority" });
+    expect(matchesCust(r, "authority")).toBe(true);
+    expect(matchesCust(r, "company")).toBe(false);
+    expect(CUST_KIND_LABEL[custKind(r)]).toBe("هيئة");
   });
 });

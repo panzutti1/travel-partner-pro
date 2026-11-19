@@ -1,6 +1,6 @@
 // Customer documents from a booking file: voucher, quote / invoice, payment receipt. Pure helpers:
 // the lines and totals of each document, Arabic amounts in words, and WhatsApp links/messages.
-import { MEAL_PLANS } from "@/features/operations/model";
+import { MEAL_PLANS, dateAr } from "@/features/operations/model";
 import type { BookingDetail, DetailPayment } from "@/features/hotel-bookings/api";
 import { SERVICE_FIELDS, SERVICE_KINDS, serviceSummary } from "@/features/hotel-bookings/model";
 
@@ -409,15 +409,28 @@ export function bookingHeadline(b: BookingDetail): string {
 export type GroupLine = DocLine & { currency: string; ref: string };
 
 /** Every priced line of every booking in the group, the booking named in the detail. */
+const isHotel = (b: BookingDetail) =>
+  b.kind === "hotel" || (b.kind === "service" && b.service?.kind === "hotel");
+
+/** «من 3 ديسمبر لـ 6 ديسمبر» — a hotel period on the invoice when the booking has more than one. */
+export function periodText(b: BookingDetail): string {
+  const s = stayOf(b);
+  return s.checkIn && s.checkOut ? `من ${dateAr(s.checkIn)} لـ ${dateAr(s.checkOut)}` : "";
+}
+
 export function groupLines(list: readonly BookingDetail[]): GroupLine[] {
-  return list.flatMap((b) =>
-    docLines(b).map((l) => ({
+  // several hotel periods in one booking (owner 2026-11-19): each hotel line carries its dates
+  const periods = list.filter(isHotel).length > 1;
+  return list.flatMap((b) => {
+    const when = periods && isHotel(b) ? periodText(b) : "";
+    return docLines(b).map((l) => ({
       ...l,
       description: l.description,
+      detail: when && l.total >= 0 ? [when, l.detail].filter(Boolean).join(" · ") : l.detail,
       currency: b.currency,
       ref: b.ref,
-    })),
-  );
+    }));
+  });
 }
 
 /** Totals per currency (a group may mix currencies). */

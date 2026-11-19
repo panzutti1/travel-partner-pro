@@ -51,7 +51,7 @@ import {
   type Pax,
   keysAbove,
 } from "./model";
-import { HotelLineCard, emptyHotel } from "./HotelLineCard";
+import { HotelLineCard, emptyHotel, nextPeriod } from "./HotelLineCard";
 import { ReceiverSection } from "./ReceiverSection";
 import { ServiceLineCard, emptyService } from "./ServiceLineCard";
 import { NB_ICON, NB_TONE } from "./shared";
@@ -70,6 +70,7 @@ import { lineFacts, shortDay } from "./facts";
 import { STAGE_LABEL } from "@/features/hotel-bookings/model";
 import type { BookingDetail } from "@/features/hotel-bookings/api";
 import { BookingThread } from "@/features/chat/BookingThread";
+import { GroupRoomingPanel } from "@/features/hotel-bookings/GroupRooming";
 import { FollowPay } from "./FollowPay";
 import {
   FollowServiceCard,
@@ -255,6 +256,23 @@ export function NewBookingPage({
     setLines((l) => [...l, k === "hotel" ? emptyHotel(key) : emptyService(key, k, firstDate)]);
     // Show the new service card's top (owner 2026-11-18: it used to jump to the bottom of the page,
     // past the payment section).
+    setTimeout(
+      () =>
+        document
+          .getElementById(`nb-line-${key}`)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      50,
+    );
+  };
+  const addPeriod = (from: Line) => {
+    if (from.type === "service") return;
+    const key = nextKey();
+    setLines((all) => {
+      const i = all.findIndex((x) => x.key === from.key);
+      const out = [...all];
+      out.splice(i + 1, 0, nextPeriod(from, key));
+      return out;
+    });
     setTimeout(
       () =>
         document
@@ -470,6 +488,7 @@ export function NewBookingPage({
                   {membersLoading ? "جارٍ التحميل…" : `(${live.length})`}
                 </span>
               </p>
+              <GroupRoomingPanel members={live} />
               {live.map((m) => (
                 <FollowServiceCard
                   key={m.reservation_id}
@@ -611,6 +630,7 @@ export function NewBookingPage({
                 customerName={customer?.mode === "existing" ? customer.name : newName}
                 onChange={setLine}
                 onRemove={() => removeLine(l.key)}
+                onAddPeriod={() => addPeriod(l)}
               />
             )}
           </div>

@@ -18,9 +18,19 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { FormError } from "@/features/master-data/components";
 import { formatMoney } from "@/features/operations/model";
 import { importRoomingList, type BookingDetail } from "./api";
-import { agesText, isGroup, planImport, roomCount, type RoomingPlan } from "./rooming";
+import {
+  agesText,
+  isGroup,
+  planImport,
+  roomCount,
+  splitGroupRows,
+  type RoomingPlan,
+} from "./rooming";
 
-const STATUS: Record<RoomingPlan["rooms"][number]["status"], { label: string; cls: string }> = {
+export const STATUS: Record<
+  RoomingPlan["rooms"][number]["status"],
+  { label: string; cls: string }
+> = {
   new: { label: "جديد", cls: "bg-lime/40 text-primary" },
   changed: { label: "اتغير", cls: "bg-warn/20 text-[oklch(0.45_0.12_65)]" },
   same: { label: "زي ما هو", cls: "bg-muted text-muted-foreground" },
@@ -66,6 +76,13 @@ export function RoomingListPanel({
       const sheet = await readRoomingSheet(await file.arrayBuffer());
       if (sheet.reservationId && sheet.reservationId !== b.reservation_id)
         throw new Error(`الشيت ده بتاع حجز ${sheet.ref ?? "تاني"}، مش ${b.ref}`);
+      // the whole-booking sheet (every period) also works here: only this period's rows are read
+      if (sheet.group) {
+        if (!sheet.group.includes(b.reservation_id))
+          throw new Error(`الشيت ده بتاع حجز تاني، مش ${b.ref}`);
+        setPlan(planImport(b.rooms, splitGroupRows(sheet.rows).get(b.reservation_id) ?? []));
+        return;
+      }
       setPlan(planImport(b.rooms, sheet.rows));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذر قراية الشيت");
@@ -307,7 +324,7 @@ function ImportPreview({
   );
 }
 
-function Chip({
+export function Chip({
   children,
   ok,
   strong,

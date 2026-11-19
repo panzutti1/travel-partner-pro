@@ -1,0 +1,309 @@
+// One rooming sheet for the whole booking (owner, 2026-11-19): when the same booking holds the hotel for
+// more than one period («فترة تانية»), the customer fills ONE sheet — every room of every period with its
+// dates on the row — and it is uploaded back here once; each period saves its own rooms.
+import { useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  AlertTriangle,
+  CalendarRange,
+  CheckCircle2,
+  Download,
+  Loader2,
+  Upload,
+} from "lucide-react";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { FormError } from "@/features/master-data/components";
+import { useAuth } from "@/lib/auth";
+import { dateAr, formatMoney } from "@/features/operations/model";
+import { hbKeys, importRoomingList, type BookingDetail } from "./api";
+import {
+  agesText,
+  groupViews,
+  periodLabel,
+  planImport,
+  roomCount,
+  splitGroupRows,
+  type RoomingPlan,
+} from "./rooming";
+import { Chip, STATUS } from "./RoomingList";
+
+const OPEN = ["awaiting", "hotel_confirmation", "confirmed"];
+
+export function GroupRoomingPanel({
+  members,
+}: {
+  members: readonly (BookingDetail | undefined)[];
+}) {
+  const views = groupViews(members);
+  const { allows } = useAuth();
+  const qc = useQueryClient();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState<"" | "sheet" | "read">("");
+  const [plans, setPlans] = useState<{ v: BookingDetail; plan: RoomingPlan }[] | null>(null);
+  if (views.length < 2) return null;
+  const canImport = allows("hotel_bookings.manage") && views.some((v) => OPEN.includes(v.stage));
+  const total = views.reduce((s, v) => s + roomCount(v.rooms), 0);
+  const filled = views.reduce(
+    (s, v) =>
+      s +
+      v.rooms.reduce((a, r) => a + r.guest_names.slice(0, r.qty).filter((n) => n.trim()).length, 0),
+    0,
+  );
+
+  const download = async () => {
+    setBusy("sheet");
+    try {
+      await (await import("./rooming-excel")).downloadGroupSheet(views);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "تعذر تجهيز الشيت");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const read = async (file: File) => {
+    setBusy("read");
+    try {
+      const { readRoomingSheet } = await import("./rooming-excel");
+      const sheet = await readRoomingSheet(await file.arrayBuffer());
+      if (!sheet.group)
+        throw new Error("ده شيت فترة واحدة — ارفعه من كارت الفترة بتاعته، أو نزّل شيت الحجز كله");
+      if (!views.some((v) => sheet.group!.includes(v.reservation_id)))
+        throw new Error("الشيت ده بتاع حجز تاني");
+      const byPeriod = splitGroupRows(sheet.rows);
+      setPlans(
+        views
+          .filter((v) => OPEN.includes(v.stage) && byPeriod.has(v.reservation_id))
+          .map((v) => ({ v, plan: planImport(v.rooms, byPeriod.get(v.reservation_id) ?? []) })),
+      );
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "تعذر قراية الشيت");
+    } finally {
+      setBusy("");
+      if (input.current) input.current.value = "";
+    }
+  };
+
+  return (
+    <div className="rounded-xl border border-lime/70 bg-lime/15 p-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 font-semibold">
+            <CalendarRange className="size-4 text-primary" />
+            شيت المستلمين للحجز كله — {views.length} فترات
+          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            شيت واحد فيه كل غرف الفترات، وكل صف عليه تاريخ دخوله وخروجه. ابعته للعميل، ولما يرجع
+            ارفعه هنا مرة واحدة وكل فترة تاخد أساميها.
+          </p>
+          <ul className="mt-1.5 space-y-0.5 text-xs">
+            {views.map((v, i) => (
+              <li key={v.reservation_id} className="tabular-nums">
+                <b>{i + 1})</b> {v.hotel.name} · {periodLabel(v, dateAr)} · {roomCount(v.rooms)}{" "}
+                غرفة{" "}
+                <span className="text-muted-foreground" dir="ltr">
+                  {v.ref}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <span
+          className={cn(
+            "shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums",
+            filled === total ? "bg-primary text-primary-foreground" : "bg-background",
+          )}
+        >
+          {filled} / {total} اسم
+        </span>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button type="button" size="sm" disabled={busy !== ""} onClick={download}>
+          {busy === "sheet" ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <Download className="size-4" />
+          )}
+          تنزيل شيت الحجز كله
+        </Button>
+        {canImport && (
+          <>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busy !== ""}
+              onClick={() => input.current?.click()}
+            >
+              {busy === "read" ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Upload className="size-4" />
+              )}
+              رفع الشيت بعد ما يتملي
+            </Button>
+            <input
+              ref={input}
+              type="file"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              className="hidden"
+              aria-label="ملف شيت المستلمين للحجز كله"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void read(f);
+              }}
+            />
+          </>
+        )}
+      </div>
+      {plans && (
+        <GroupPreview
+          plans={plans}
+          onClose={() => setPlans(null)}
+          onSaved={() => {
+            setPlans(null);
+            void qc.invalidateQueries({ queryKey: hbKeys.all });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function GroupPreview({
+  plans,
+  onClose,
+  onSaved,
+}: {
+  plans: { v: BookingDetail; plan: RoomingPlan }[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const ok = plans.length > 0 && plans.every((p) => p.plan.ok);
+  const save = async () => {
+    setSaving(true);
+    setError("");
+    let done = 0;
+    try {
+      for (const { v, plan } of plans) {
+        if (plan.changed === 0 && plan.kidsChanged === 0 && plan.added.length === 0) continue;
+        await importRoomingList(v.reservation_id, plan.lines);
+        done++;
+      }
+      toast.success(done ? `اتحفظت الأسماء في ${done} فترة` : "مفيش حاجة اتغيرت");
+      onSaved();
+    } catch (e) {
+      setError(
+        (e instanceof Error ? e.message : "تعذر الحفظ") +
+          (done ? ` — اتحفظ ${done} فترة قبل الغلطة` : ""),
+      );
+      if (done) onSaved();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && !saving && onClose()}>
+      <DialogContent className="max-h-[92vh] gap-0 overflow-hidden p-0 sm:max-w-3xl">
+        <div className="border-b p-5">
+          <DialogTitle>مراجعة شيت المستلمين — الحجز كله</DialogTitle>
+          <DialogDescription className="mt-1">
+            كل فترة بأساميها. مفيش حاجة اتغيرت لحد ما تضغط «حفظ».
+          </DialogDescription>
+          {plans.length === 0 && (
+            <p className="mt-2 text-sm text-bad">مفيش فترة مفتوحة للتعديل في الشيت ده.</p>
+          )}
+        </div>
+        <div className="max-h-[60vh] space-y-4 overflow-y-auto p-4">
+          {plans.map(({ v, plan }, i) => {
+            const issues = [...plan.issues].sort((a) => (a.level === "error" ? -1 : 1));
+            return (
+              <section key={v.reservation_id} className="rounded-lg border">
+                <div className="flex flex-wrap items-center gap-2 border-b bg-muted/30 px-3 py-2 text-sm">
+                  <b>
+                    الفترة {i + 1} — {v.hotel.name}
+                  </b>
+                  <span className="tabular-nums text-muted-foreground">
+                    {periodLabel(v, dateAr)}
+                  </span>
+                  <span className="ms-auto flex flex-wrap gap-1.5 text-xs">
+                    <Chip ok={plan.filled === plan.total}>
+                      {plan.filled} / {plan.total}
+                    </Chip>
+                    <Chip>{plan.changed} اتغير</Chip>
+                    {plan.added.map((a) => (
+                      <Chip key={a.type} strong>
+                        +{a.count} {a.type} · {formatMoney(a.value, v.currency)}
+                      </Chip>
+                    ))}
+                  </span>
+                </div>
+                {issues.length > 0 && (
+                  <ul className="space-y-1 border-b px-3 py-2 text-xs">
+                    {issues.map((x, k) => (
+                      <li
+                        key={k}
+                        className={cn(
+                          "flex items-start gap-1.5",
+                          x.level === "error" ? "text-bad" : "text-[oklch(0.45_0.12_65)]",
+                        )}
+                      >
+                        <AlertTriangle className="mt-0.5 size-3 shrink-0" />
+                        {x.message}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <table className="w-full text-sm">
+                  <tbody>
+                    {plan.rooms.map((r) => (
+                      <tr key={`${r.typeId}-${r.number}`} className="border-b last:border-0">
+                        <td className="whitespace-nowrap px-3 py-1.5 text-muted-foreground">
+                          {r.type} {r.number}
+                        </td>
+                        <td className="px-3 py-1.5 font-medium">{r.name || "—"}</td>
+                        <td dir="ltr" className="px-3 py-1.5 text-end tabular-nums">
+                          {r.phone}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-1.5 tabular-nums">
+                          {r.kids.length ? `${r.kids.length} (${agesText(r.kids)})` : ""}
+                        </td>
+                        <td className="px-3 py-1.5 text-end">
+                          <span
+                            className={cn("rounded-full px-2 py-0.5 text-xs", STATUS[r.status].cls)}
+                          >
+                            {STATUS[r.status].label}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-t p-4">
+          <Button onClick={save} disabled={!ok || saving}>
+            {saving ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <CheckCircle2 className="size-4" />
+            )}
+            حفظ في الحجز
+          </Button>
+          <Button variant="ghost" onClick={onClose} disabled={saving}>
+            إلغاء
+          </Button>
+          <FormError message={error} />
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

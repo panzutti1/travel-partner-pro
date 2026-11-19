@@ -94,6 +94,8 @@ type Props = {
   customerId: string | null;
   onChange: (l: HotelLine | ExternalHotelLine) => void;
   onRemove?: (() => void) | undefined;
+  /** «ضيف فترة تانية لنفس الفندق»: another line with the same hotel, other dates / rooms */
+  onAddPeriod?: (() => void) | undefined;
   amend?: AmendCtx | undefined;
   /** change the people (children added / removed room by room in «شيت التسكين») */
   onPax?: ((f: (list: Pax[]) => Pax[]) => void) | undefined;
@@ -107,6 +109,7 @@ export function HotelLineCard({
   customerId,
   onChange,
   onRemove,
+  onAddPeriod,
   amend,
   onPax,
   customerName,
@@ -154,6 +157,18 @@ export function HotelLineCard({
       ) : (
         <ExternalHotel line={line} pax={pax} onChange={onChange} />
       )}
+      {onAddPeriod &&
+        (line.hotelId || (line.type === "external_hotel" && line.hotelName.trim())) && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-sm">
+            <span className="min-w-0 flex-1 text-muted-foreground">
+              غرف تانية في نفس الفندق بتواريخ مختلفة؟ ضيفها فترة تانية في نفس الحجز — وشيت المستلمين
+              بيطلع واحد للحجز كله.
+            </span>
+            <Button type="button" size="sm" variant="outline" onClick={onAddPeriod}>
+              <Plus className="size-4" /> ضيف فترة تانية لنفس الفندق
+            </Button>
+          </div>
+        )}
       {/* while booking only (editing a booked hotel has no remove button and its own confirmation) */}
       {onRemove && (
         <SupplierConfirmBox
@@ -183,6 +198,45 @@ export const emptyHotel = (
   sold: "",
   quoted: { total: null, min: null, ready: false },
 });
+
+/**
+ * «فترة تانية لنفس الفندق» (owner 2026-11-19): a new line for the same hotel, bought the same way, same
+ * meal and currency; dates start as the first period's and the rooms as one of each type — the agent sets
+ * them. It is booked as its own service of the booking (own dates, nights, price and supplier confirmation).
+ */
+export function nextPeriod(
+  line: HotelLine | ExternalHotelLine,
+  key: number,
+): HotelLine | ExternalHotelLine {
+  if (line.type === "hotel")
+    return {
+      ...emptyHotel(key, line.checkIn, line.checkOut),
+      hotelId: line.hotelId,
+      meal: line.meal,
+      currency: line.currency,
+      rooms: line.rooms.map((r) => ({ ...r, qty: 1 })),
+    };
+  return {
+    ...emptyExternal(key, line),
+    channel: line.channel,
+    hotelId: line.hotelId,
+    hotelName: line.hotelName,
+    city: line.city,
+    address: line.address,
+    supplierId: line.supplierId,
+    weekendDays: line.weekendDays ? [...line.weekendDays] : [...EXT_WEEKEND],
+    ...(line.childPolicy ? { childPolicy: line.childPolicy } : {}),
+    rooms: line.rooms.map((r) => ({
+      key: nextKey(),
+      room: r.room,
+      qty: 1,
+      cost: r.cost,
+      sell: r.sell,
+      ...(r.costWeekend ? { costWeekend: r.costWeekend } : {}),
+      ...(r.sellWeekend ? { sellWeekend: r.sellWeekend } : {}),
+    })),
+  };
+}
 
 function Dates({
   checkIn,

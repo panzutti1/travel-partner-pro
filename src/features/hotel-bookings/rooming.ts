@@ -367,3 +367,38 @@ export function planImport(rooms: readonly DetailRoom[], rows: readonly ParsedRo
     ok: !issues.some((i) => i.level === "error") && !nothing,
   };
 }
+
+// ------------------------------------------------------------------ one sheet for the whole booking
+// A booking may hold the same hotel more than once with other dates («فترة تانية», owner 2026-11-19). The customer
+// gets ONE sheet: every room of every period, each row carrying its period and a hidden key «<reservation>|<type>#n».
+
+/** Every hotel period of the booking (contracted and outside), as the sheet sees them, in date order. */
+export function groupViews(members: readonly (BookingDetail | undefined)[]): BookingDetail[] {
+  return members
+    .filter((m): m is BookingDetail => Boolean(m) && m!.stage !== "cancelled")
+    .map(roomingView)
+    .filter((v): v is BookingDetail => Boolean(v) && v!.rooms.length > 0)
+    .sort((a, b) => a.check_in.localeCompare(b.check_in) || a.ref.localeCompare(b.ref));
+}
+
+export const groupKey = (reservationId: string, key: string) => `${reservationId}|${key}`;
+
+/** The rows of a whole-booking sheet, split by period (the key's reservation part removed). */
+export function splitGroupRows(rows: readonly ParsedRow[]): Map<string, ParsedRow[]> {
+  const out = new Map<string, ParsedRow[]>();
+  for (const r of rows) {
+    const m = /^([0-9a-f-]{36})\|(.+)$/i.exec(r.key.trim());
+    if (!m?.[1] || !m[2]) continue;
+    const id = m[1].toLowerCase();
+    out.set(id, [...(out.get(id) ?? []), { ...r, key: m[2] }]);
+  }
+  return out;
+}
+
+/** «3 ديسمبر ← 6 ديسمبر · 3 ليالي» for a period. */
+export function periodLabel(
+  v: Pick<BookingDetail, "check_in" | "check_out" | "nights">,
+  fmt: (d: string) => string,
+) {
+  return `${fmt(v.check_in)} ← ${fmt(v.check_out)} · ${v.nights} ${v.nights === 1 ? "ليلة" : "ليالي"}`;
+}

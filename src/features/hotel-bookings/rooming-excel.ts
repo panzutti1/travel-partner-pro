@@ -2,9 +2,10 @@
 import type { Workbook, Worksheet, CellValue } from "exceljs";
 import { MEAL_PLANS, dateAr } from "@/features/operations/model";
 import type { BookingDetail } from "./api";
-import { agesText, sheetRooms, typeLabel, type ParsedRow } from "./rooming";
+import { agesText, groupKey, periodLabel, sheetRooms, typeLabel, type ParsedRow } from "./rooming";
 
 const MARK = "valleyx-rooming-v1";
+const MARK_GROUP = "valleyx-rooming-group-v1";
 const HEAD_ROW = 9;
 /** Blank rows under the rooms for extra rooms the customer wants to add. */
 const EXTRA_ROWS = 20;
@@ -265,7 +266,13 @@ function text(v: CellValue): string {
   return "";
 }
 
-export type ReadSheet = { reservationId: string | null; ref: string | null; rows: ParsedRow[] };
+export type ReadSheet = {
+  reservationId: string | null;
+  ref: string | null;
+  /** a whole-booking sheet: the periods it was made for */
+  group: string[] | null;
+  rows: ParsedRow[];
+};
 
 /** Read the filled sheet; columns are found by their header so a re-arranged file still works. */
 export async function readRoomingSheet(data: ArrayBuffer): Promise<ReadSheet> {
@@ -278,6 +285,8 @@ export async function readRoomingSheet(data: ArrayBuffer): Promise<ReadSheet> {
   const meta = wb.getWorksheet("vx");
   const mark = meta ? text(meta.getCell("A1").value) : "";
   const reservationId = mark === MARK ? text(meta!.getCell("A2").value) || null : null;
+  const group =
+    mark === MARK_GROUP ? text(meta!.getCell("A2").value).split(",").filter(Boolean) : null;
   const ref = mark === MARK ? text(meta!.getCell("A3").value) || null : null;
 
   const sheets = wb.worksheets.filter((w) => w.name !== "vx");
@@ -319,7 +328,156 @@ export async function readRoomingSheet(data: ArrayBuffer): Promise<ReadSheet> {
         kidsAges: get("ages"),
       });
     }
-    return { reservationId, ref, rows };
+    return { reservationId, ref, group, rows };
   }
   throw new Error("مش لاقي عمود «اسم المستلم» في الشيت");
+}
+
+// ------------------------------------------------------------------ one sheet for the whole booking
+const GROUP_COLS = [
+  { header: "#", width: 6 },
+  { header: "الفترة", width: 30 },
+  { header: "الفندق", width: 22 },
+  { header: "نوع الغرفة", width: 20 },
+  { header: "رقم الغرفة", width: 10 },
+  { header: "اسم المستلم", width: 32 },
+  { header: "التليفون", width: 17 },
+  { header: "عدد الأطفال", width: 11 },
+  { header: "سن الأطفال", width: 15 },
+  { header: "ملاحظات", width: 30 },
+  { header: "key", width: 4 },
+] as const;
+const GROUP_SHOWN = GROUP_COLS.length - 1;
+
+/** Every room of every hotel period of the booking in one sheet, each row with its dates. */
+export async function buildGroupSheet(views: readonly BookingDetail[]): Promise<Workbook> {
+  const first = views[0]!;
+  const wb = await newBook();
+  const ws = wb.addWorksheet("Rooming List", {
+    views: [{ rightToLeft: true, state: "frozen", ySplit: HEAD_ROW }],
+    properties: { defaultRowHeight: 20 },
+    pageSetup: {
+      orientation: "landscape",
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      paperSize: 9,
+    },
+  });
+  ws.columns = GROUP_COLS.map((c) => ({ width: c.width }));
+  const hotels = [...new Set(views.map((v) => v.hotel.name))].join(" + ");
+  ws.mergeCells(1, 1, 1, GROUP_SHOWN);
+  ws.getCell(1, 1).value = `شيت المستلمين — ${hotels}`;
+  ws.getCell(1, 1).font = { bold: true, size: 16, color: { argb: GREEN } };
+  ws.getRow(1).height = 28;
+  const lines: [string, string][] = [
+    ["أرقام الحجز", views.map((v) => v.ref).join(" · ")],
+    ["العميل", first.customer.name],
+    ...views.map(
+      (v, i) =>
+        [
+          `الفترة ${i + 1}`,
+          `${v.hotel.name} · ${periodLabel(v, dateAr)} · ${meal(v.meal_plan)} · ${v.rooms.map((r) => `${r.qty} ${typeLabel(r)}`).join(" + ")}`,
+        ] as [string, string],
+    ),
+    [
+      "",
+      "اكتب في الخانات الملونة بس: اسم المستلم، تليفونه، عدد الأطفال في الغرفة وسن كل طفل (مثلًا: 5، 8)، وأي ملاحظات. كل صف غرفة بفترتها.",
+    ],
+  ];
+  const head = Math.max(HEAD_ROW, 2 + lines.length);
+  lines.forEach(([k, v], i) => {
+    const r = 2 + i;
+    ws.getCell(r, 1).value = k;
+    ws.mergeCells(r, 1, r, 2);
+    ws.getCell(r, 1).font = { bold: true, color: { argb: "FF56655A" } };
+    ws.getCell(r, 3).value = v;
+    ws.mergeCells(r, 3, r, GROUP_SHOWN);
+    ws.getCell(r, 3).alignment = {
+      horizontal: "right",
+      vertical: "middle",
+      wrapText: true,
+      readingOrder: "rtl",
+    };
+    if (!k) ws.getCell(r, 3).font = { color: { argb: "FF3C7A4E" } };
+  });
+  const hr = ws.getRow(head);
+  GROUP_COLS.forEach((c, i) => {
+    const cell = hr.getCell(i + 1);
+    cell.value = c.header;
+    cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GREEN } };
+    cell.alignment = { vertical: "middle", horizontal: "center" };
+  });
+  hr.height = 22;
+  if (head !== HEAD_ROW) ws.views = [{ rightToLeft: true, state: "frozen", ySplit: head }];
+
+  let n = 0;
+  views.forEach((v, pi) => {
+    const period = `${pi + 1}) ${dateAr(v.check_in)} ← ${dateAr(v.check_out)}`;
+    for (const r of sheetRooms(v.rooms)) {
+      n++;
+      const row = ws.getRow(head + n);
+      row.values = [
+        n,
+        period,
+        v.hotel.name,
+        r.type,
+        r.number,
+        r.name,
+        r.phone,
+        r.kids.length,
+        agesText(r.kids),
+        r.notes,
+        groupKey(v.reservation_id, r.key),
+      ];
+      for (let c = 1; c <= GROUP_SHOWN; c++) {
+        const cell = row.getCell(c);
+        cell.border = boxed;
+        cell.alignment = {
+          vertical: "middle",
+          horizontal: c <= 5 || c === 8 || c === 9 ? "center" : "right",
+          wrapText: c === 2,
+        };
+        if (c >= 6) {
+          cell.protection = { locked: false };
+          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: LIME } };
+        } else if (pi % 2 === 1) {
+          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF4F7F2" } };
+        }
+        if (c === 7 || c === 9) cell.numFmt = "@";
+      }
+      row.getCell(8).dataValidation = {
+        type: "whole",
+        operator: "between",
+        allowBlank: true,
+        formulae: [0, 9],
+        showErrorMessage: true,
+        errorTitle: "عدد الأطفال",
+        error: "اكتب رقم من 0 لحد 9",
+      };
+    }
+  });
+  ws.getColumn(GROUP_SHOWN + 1).hidden = true;
+  ws.getColumn(GROUP_SHOWN + 1).eachCell((c) => {
+    c.numFmt = ";;;";
+  });
+  const metaWs = wb.addWorksheet("vx", { state: "veryHidden" });
+  metaWs.getCell("A1").value = MARK_GROUP;
+  metaWs.getCell("A2").value = views.map((v) => v.reservation_id).join(",");
+  metaWs.getCell("A3").value = views.map((v) => v.ref).join(" · ");
+  await ws.protect("", {
+    selectLockedCells: true,
+    selectUnlockedCells: true,
+    formatColumns: true,
+    formatRows: true,
+  });
+  return wb;
+}
+
+export async function downloadGroupSheet(views: readonly BookingDetail[]) {
+  await download(
+    await buildGroupSheet(views),
+    `Rooming-List-${safe(views.map((v) => v.ref).join("+"))}.xlsx`,
+  );
 }

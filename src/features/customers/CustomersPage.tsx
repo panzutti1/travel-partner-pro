@@ -12,6 +12,7 @@ import { Empty, ErrorBox, Loading, NativeSelect, PageHeader } from "@/components
 import { dateAr, formatMoney } from "@/features/operations/model";
 import { SupplierAvatar } from "@/features/suppliers/SuppliersPage";
 import { customerDirectoryQuery } from "./api";
+import { CustomerCreateDialog } from "./CustomerCreateDialog";
 import {
   CUST_FILTERS,
   CUST_SORTS,
@@ -163,6 +164,8 @@ function CustomerSheet({ rows }: { rows: CustomerRow[] }) {
 
 export function CustomersPage() {
   const { allows } = useAuth();
+  const navigate = useNavigate();
+  const [creating, setCreating] = useState(false);
   const list = useQuery(customerDirectoryQuery);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<CustFilter>("all");
@@ -177,9 +180,18 @@ export function CustomersPage() {
   const counts = useMemo(() => custCounts(rows, demo), [rows, demo]);
   return (
     <div className="space-y-4">
+      {creating && (
+        <CustomerCreateDialog
+          onClose={() => setCreating(false)}
+          onSaved={(c) => {
+            setCreating(false);
+            void navigate({ to: "/customer" as never, search: { id: c.id } as never });
+          }}
+        />
+      )}
       <PageHeader
         title="العملاء"
-        description="كل عملائنا — شركات وأفراد: حجزوا إيه، عليهم كام، رصيدهم عندنا، والدفعات المتأخرة. دوس على أي عميل تفتح صفحته بكل تفاصيله وحركاته معانا."
+        description="كل عملائنا — شركات وهيئات وأفراد: حجزوا إيه، عليهم كام، رصيدهم عندنا، والدفعات المتأخرة. دوس على أي عميل تفتح صفحته بكل تفاصيله وحركاته معانا."
       />
       <div className="flex flex-wrap gap-2">
         <label className="relative min-w-60 flex-1">
@@ -204,10 +216,15 @@ export function CustomersPage() {
             </option>
           ))}
         </NativeSelect>
+        {(allows("customers.create") || allows("hotel_bookings.manage")) && (
+          <Button className="h-10" onClick={() => setCreating(true)}>
+            <UserPlus className="size-4" /> عميل جديد
+          </Button>
+        )}
         {allows("hotel_bookings.manage") && (
           <Button asChild variant="outline" className="h-10">
             <Link to={"/new-booking" as never}>
-              <UserPlus className="size-4" /> عميل جديد بحجز
+              <UserPlus className="size-4" /> حجز لعميل جديد
             </Link>
           </Button>
         )}

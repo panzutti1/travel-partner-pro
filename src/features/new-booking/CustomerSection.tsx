@@ -18,7 +18,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormError, useDebounced } from "@/features/master-data/components";
 import { CustomerCreditHint } from "@/features/hotel-bookings/CustomerCredit";
-import { addCustomer, findCustomers, type CustomerKind, type FoundCustomer } from "./api";
+import { createCustomer, findCustomers, type CustomerKind, type FoundCustomer } from "./api";
+import { CustomerExtraFields } from "@/features/customers/CustomerExtraFields";
+import {
+  EMPTY_EXTRA,
+  extraCount,
+  extraPayload,
+  extraProblem,
+  type CustomerExtra,
+} from "@/features/customers/create";
 import { digits, phoneOk, type CustomerState } from "./model";
 
 export const KIND_LABEL: Record<CustomerKind, string> = {
@@ -186,8 +194,11 @@ function Results({
 function useAdd(kind: CustomerKind, onPick: (c: FoundCustomer) => void) {
   const [error, setError] = useState("");
   const m = useMutation({
-    mutationFn: (v: { name: string; phone: string }) =>
-      addCustomer(kind, v.name.trim(), v.phone.trim()),
+    mutationFn: (v: { name: string; phone: string; extra: CustomerExtra }) => {
+      const bad = extraProblem(kind, v.extra);
+      if (bad) throw new Error(bad);
+      return createCustomer(kind, v.name.trim(), v.phone.trim(), extraPayload(kind, v.extra));
+    },
     onSuccess: (c) => {
       setError("");
       onPick(c);
@@ -240,6 +251,7 @@ function CompanyFind({
     enabled: q.length >= 2,
   });
   const [adding, setAdding] = useState(false);
+  const [extra, setExtra] = useState<CustomerExtra>(EMPTY_EXTRA);
   const { add, error } = useAdd(org, onPick);
   const list = found.data ?? [];
   const searched = q.length >= 2 && Boolean(found.data);
@@ -267,7 +279,7 @@ function CompanyFind({
           className="space-y-2 rounded-xl border border-dashed border-primary/40 bg-primary/5 p-3"
           onSubmit={(e) => {
             e.preventDefault();
-            add.mutate({ name, phone });
+            add.mutate({ name, phone, extra });
           }}
         >
           <p className="flex items-center gap-2 text-sm font-medium">
@@ -284,6 +296,7 @@ function CompanyFind({
             />
             <PhoneInput value={phone} onChange={onPhone} label={`تليفون ${w.one}`} />
           </div>
+          <MoreData kind={org} value={extra} onChange={setExtra} />
           <FormError message={error} />
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -301,9 +314,6 @@ function CompanyFind({
             <Button type="button" size="sm" variant="ghost" onClick={() => setAdding(false)}>
               رجوع للبحث
             </Button>
-            <span className="text-xs text-muted-foreground">
-              الاسم والتليفون بس دلوقتي — باقي البيانات تتكمل بعدين من «العملاء والموردون».
-            </span>
           </div>
         </form>
       ) : (
@@ -338,6 +348,7 @@ function IndividualFind({ name, onName, phone, onPhone, onPick }: Props) {
     enabled: q.length >= 2,
   });
   const { add, error } = useAdd("individual", onPick);
+  const [extra, setExtra] = useState<CustomerExtra>(EMPTY_EXTRA);
   const list = found.data ?? [];
   const ready = name.trim().length >= 2 && phoneOk(phone);
   return (
@@ -345,7 +356,7 @@ function IndividualFind({ name, onName, phone, onPhone, onPick }: Props) {
       className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (ready) add.mutate({ name, phone });
+        if (ready) add.mutate({ name, phone, extra });
       }}
     >
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)]">
@@ -360,6 +371,7 @@ function IndividualFind({ name, onName, phone, onPhone, onPick }: Props) {
         />
         <PhoneInput value={phone} onChange={onPhone} label="تليفون العميل" />
       </div>
+      <MoreData kind="individual" value={extra} onChange={setExtra} />
       {list.length > 0 && (
         <div className="space-y-1.5">
           <p className="text-xs text-muted-foreground">عملاء مسجلين قريبين من اللي كتبته:</p>
@@ -385,3 +397,42 @@ function IndividualFind({ name, onName, phone, onPhone, onPick }: Props) {
 
 export const kindOf = (c: { is_individual: boolean; kind?: CustomerKind }): CustomerKind =>
   c.is_individual ? "individual" : (c.kind ?? "company");
+
+/** «بيانات زيادة»: the customer's optional data (numbers, e-mail, address, contact person…), closed by default. */
+function MoreData({
+  kind,
+  value,
+  onChange,
+}: {
+  kind: CustomerKind;
+  value: CustomerExtra;
+  onChange: (v: CustomerExtra) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const n = extraCount(kind, value);
+  return (
+    <div className="rounded-lg border bg-card">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-start text-sm"
+      >
+        <span className="font-medium">
+          بيانات زيادة{" "}
+          <span className="text-xs font-normal text-muted-foreground">
+            {kind === "individual"
+              ? "(رقم تاني، إيميل، عنوان — اختياري)"
+              : "(المسؤول، رقم تاني، إيميل، عنوان، الضريبي والسجل — اختياري)"}
+          </span>
+        </span>
+        <span className="text-xs text-primary">{open ? "اقفل" : n ? `${n} متكتبين` : "افتح"}</span>
+      </button>
+      {open && (
+        <div className="border-t p-3">
+          <CustomerExtraFields kind={kind} value={value} onChange={onChange} />
+        </div>
+      )}
+    </div>
+  );
+}

@@ -318,6 +318,24 @@ export async function findCustomers(kind: CustomerKind, q: string): Promise<Foun
   return (r.data ?? []) as unknown as FoundCustomer[];
 }
 
+/** Registers a customer with its kind and the rest of its data (`public.customer_create`; an existing one
+ * only gets its empty fields filled). */
+export async function createCustomer(
+  kind: CustomerKind,
+  name: string,
+  phone: string,
+  extra: Record<string, string>,
+): Promise<FoundCustomer> {
+  const r = await supabase.rpc("customer_create", {
+    _kind: kind,
+    _name: name,
+    _phone: phone,
+    _extra: extra,
+  });
+  if (r.error) fail(r.error, "تعذر تسجيل العميل.");
+  return r.data as unknown as FoundCustomer;
+}
+
 /** Registers a company / organisation or an individual with a name and a phone, right away. */
 export async function addCustomer(
   kind: CustomerKind,

@@ -9317,6 +9317,10 @@ export type Database = {
         Args: { _kind: string; _party: string }
         Returns: Json
       }
+      customer_create: {
+        Args: { _extra: Json; _kind: string; _name: string; _phone: string }
+        Returns: Json
+      }
       booking_installments: {
         Args: { _reservation: string }
         Returns: Json

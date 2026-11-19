@@ -11,6 +11,7 @@ import {
   DOC_TITLE,
   bookingHeadline,
   confirmedPayments,
+  stayOf,
   serviceName,
   docLines,
   groupLines,
@@ -397,6 +398,7 @@ export function InvoiceSheet({
   const t = docTotals(b);
   const service = b.kind === "service" && b.service?.kind !== "hotel";
   const hotelName = b.kind === "service" ? serviceName(b.service) || b.hotel.name : b.hotel.name;
+  const st = stayOf(b);
   const booking: [string, ReactNode][] = service
     ? [
         ["الخدمة", hotelName],
@@ -404,10 +406,10 @@ export function InvoiceSheet({
       ]
     : [
         ["الفندق", hotelName],
-        ["الدخول / الخروج", `${shortDate(b.check_in)} — ${shortDate(b.check_out)}`],
+        ["الدخول / الخروج", `${shortDate(st.checkIn)} — ${shortDate(st.checkOut)}`],
         [
           "المدة",
-          `${b.nights} ${b.nights === 1 ? "ليلة" : "ليالي"}${b.meal_plan ? ` · ${mealText(b.meal_plan)}` : ""}`,
+          `${st.nights} ${st.nights === 1 ? "ليلة" : "ليالي"}${st.meal ? ` · ${mealText(st.meal)}` : ""}`,
         ],
       ];
   return (
@@ -452,15 +454,15 @@ export function GroupInvoiceSheet({
       refs={list.map((x) => x.ref).join(" · ")}
       customer={paperCustomer(b)}
       bookingTitle="الحجز"
-      booking={list.map(
-        (x) =>
-          [
-            bookingHeadline(x),
-            x.kind === "service" || x.check_in === x.check_out
-              ? shortDate(x.check_in)
-              : `${shortDate(x.check_in)} — ${shortDate(x.check_out)}`,
-          ] as [string, ReactNode],
-      )}
+      booking={list.map((x) => {
+        const st = stayOf(x);
+        return [
+          bookingHeadline(x),
+          st.checkIn === st.checkOut
+            ? shortDate(st.checkIn)
+            : `${shortDate(st.checkIn)} — ${shortDate(st.checkOut)} · ${st.nights} ${st.nights === 1 ? "ليلة" : "ليالي"}`,
+        ] as [string, ReactNode];
+      })}
       lines={groupLines(list)}
       totals={totals}
       payments={paperPayments(list)}

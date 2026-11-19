@@ -19,6 +19,7 @@ import {
   docTotals,
   numberWords,
   receivers,
+  stayOf,
   voucherWarning,
   waLink,
   waNumber,
@@ -118,6 +119,18 @@ describe("document lines", () => {
       ["أطفال — رواية أكوا بارك", 2, 3000, 6000],
     ]);
     expect(lines.some((l) => /خارجي|داخلي/.test(l.description))).toBe(false);
+    // the booking row of an outside hotel has one date and 0 nights: the paper reads the hotel's own stay
+    expect(
+      stayOf({
+        ...ext,
+        nights: 0,
+        check_out: ext.check_in,
+        service: {
+          ...ext.service!,
+          details: { ...ext.service!.details, check_in: "2026-11-22", check_out: "2026-11-25" },
+        },
+      } as BookingDetail),
+    ).toMatchObject({ checkIn: "2026-11-22", checkOut: "2026-11-25", nights: 3, meal: "AI" });
   });
 
   it("hotel: one priced line per room type, selling prices only", () => {

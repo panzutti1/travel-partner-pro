@@ -32,6 +32,31 @@ export function serviceName(
   return `${serviceKindText(s.kind)} — ${s.title}`;
 }
 
+/**
+ * The stay a document shows: a contracted hotel from the booking, an outside hotel from its own details (the
+ * booking row of an outside hotel has one date and no nights).
+ */
+export function stayOf(b: BookingDetail): {
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  meal: string;
+} {
+  if (b.kind === "service" && b.service?.kind === "hotel") {
+    const d = (b.service.details ?? {}) as Record<string, unknown>;
+    const ci = String(d["check_in"] ?? "") || b.check_in;
+    const co = String(d["check_out"] ?? "") || b.check_out;
+    const span = ci && co ? Math.round((Date.parse(co) - Date.parse(ci)) / 86_400_000) : 0;
+    return {
+      checkIn: ci,
+      checkOut: co,
+      nights: Number(d["nights"]) || Math.max(span, 0),
+      meal: String(d["meal_plan"] ?? ""),
+    };
+  }
+  return { checkIn: b.check_in, checkOut: b.check_out, nights: b.nights, meal: b.meal_plan ?? "" };
+}
+
 /** An outside hotel's rooms as priced lines: one line per room type at its price for the whole stay. */
 function outsideHotelLines(b: BookingDetail, base: number): DocLine[] | null {
   const d = (b.service?.details ?? {}) as Record<string, unknown>;
@@ -40,7 +65,7 @@ function outsideHotelLines(b: BookingDetail, base: number): DocLine[] | null {
     : [];
   if (!lines.length) return null;
   const hotel = serviceName(b.service);
-  const nights = Number(d["nights"]) || b.nights || 1;
+  const nights = stayOf(b).nights || 1;
   const wk = Math.min(nights, Number(d["weekend_nights"]) || 0);
   const stay = `${nights} ${nights === 1 ? "ليلة" : "ليالي"}${d["meal_plan"] ? ` · ${mealText(String(d["meal_plan"]))}` : ""}`;
   const out: DocLine[] = lines.map((x) => {

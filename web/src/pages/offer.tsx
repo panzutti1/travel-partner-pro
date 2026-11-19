@@ -20,6 +20,7 @@ import {
 } from "../lib";
 import { Field, RequestForm, Stepper } from "../request";
 import { groupTitle } from "./catalog";
+import { TripPage } from "./trips";
 
 export function OfferPage({ slug }: { slug: string }) {
   const { lang, t } = useLang();
@@ -39,6 +40,7 @@ export function OfferPage({ slug }: { slug: string }) {
   }, [o]);
   if (o === undefined) return <Loading />;
   if (o === null) return <NotFound />;
+  if (o.kind === "daytrip") return <TripPage o={o} />;
 
   const program = o.kind === "umrah" || o.kind === "hajj";
   const trip = o.kind === "daytrip";

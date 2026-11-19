@@ -36,6 +36,15 @@ export type CatalogOffer = {
   start_time: string | null;
   destination: string | null;
   from_price: number | null;
+  /** day trips (2026-11-19) */
+  end_time?: string | null;
+  capacity?: number | null;
+  location?: string | null;
+  tour_type?: string | null;
+  badge?: string | null;
+  min_age?: number | null;
+  photos?: number | null;
+  has_video?: boolean;
 };
 export type Catalog = { hotels: CatalogHotel[]; offers: CatalogOffer[] };
 
@@ -80,6 +89,14 @@ export type OfferWeb = {
   bring?: string;
   vehicle?: string;
   duration?: string;
+  tour_type?: string;
+  location?: string;
+  map_url?: string;
+  video_url?: string;
+  badge?: string;
+  min_age?: number;
+  features?: string[];
+  faq?: { q: string; a: string }[];
   departures?: { date: string; seats?: number | null; full?: boolean }[];
   itinerary?: { day?: number | null; title?: string; text?: string }[];
   flights?: {

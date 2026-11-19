@@ -173,6 +173,14 @@ const catalog: Catalog = {
       start_time: "08:30",
       destination: "الغردقة — جزيرة الجفتون",
       from_price: 935,
+      end_time: "16:00",
+      capacity: 40,
+      location: "جزيرة الجفتون — الغردقة",
+      tour_type: "بحر، غطس",
+      badge: "خصم 10%",
+      min_age: 4,
+      photos: 5,
+      has_video: true,
     },
     {
       slug: "trip-c46541",
@@ -191,6 +199,12 @@ const catalog: Catalog = {
       start_time: "14:00",
       destination: "صحراء الغردقة",
       from_price: 715,
+      end_time: "20:00",
+      location: "صحراء الغردقة",
+      tour_type: "مغامرة، سفاري",
+      badge: "الأكثر طلبًا",
+      min_age: 8,
+      photos: 4,
     },
     {
       slug: "trip-dde586",
@@ -209,6 +223,10 @@ const catalog: Catalog = {
       start_time: "09:00",
       destination: "خليج مكادي",
       from_price: 715,
+      end_time: "18:00",
+      location: "خليج مكادي — الغردقة",
+      tour_type: "بحر، عائلي",
+      photos: 3,
     },
     {
       slug: "trip-9c31d4",
@@ -227,6 +245,11 @@ const catalog: Catalog = {
       start_time: "08:00",
       destination: "شرم الشيخ — رأس محمد",
       from_price: 858,
+      end_time: "17:00",
+      location: "محمية رأس محمد — شرم الشيخ",
+      tour_type: "بحر، غطس",
+      min_age: 10,
+      photos: 4,
     },
   ],
 };
@@ -461,16 +484,37 @@ const trip = (slug: string): OfferItem | null => {
           ],
     },
     web: {
-      description: c.description ?? "",
-      photos: [c.cover ?? "static:day_yacht"],
+      description: yacht
+        ? "يوم كامل على يخت في البحر الأحمر لجزيرة الجفتون: سنوركل على الشعاب المرجانية، سباحة في المية الفيروزي، وغدا على المركب. مناسبة لفرق العمل والعائلات، ومعانا منقذ ومدرب طول الرحلة."
+        : (c.description ?? ""),
+      photos: [c.cover ?? "static:day_yacht", "static:day_beach", "static:sharm", "static:hurghada", "static:sahel"],
+      tour_type: c.tour_type ?? "",
+      location: c.location ?? "",
+      min_age: c.min_age ?? undefined,
+      badge: c.badge ?? undefined,
+      map_url: "https://maps.app.goo.gl/",
+      video_url: yacht ? "https://youtu.be/dQw4w9WgXcQ" : undefined,
+      features: yacht
+        ? ["سنوركل ومعدات", "غدا بحري", "منقذ ومدرب", "تواليت ودش على المركب", "تصوير تحت المية (اختياري)", "جاكيت نجاة لكل فرد"]
+        : ["باجي لكل فردين", "مرشد بدوي", "عشا بدوي", "عرض فلكلور", "مشاهدة النجوم"],
+      faq: [
+        { q: "الرحلة مناسبة للي مبيعرفش يعوم؟", a: "أيوة، فيه جاكيت نجاة ومنقذ، وتقدر تفضل على المركب." },
+        { q: "ينفع نحجز يخت خاص للشركة؟", a: "أيوة، اختار «يخت خاص» من الاختيارات أو اكتب عدد فريقك في الطلب." },
+        { q: "الأسعار شاملة الضرايب؟", a: "الأسعار المعروضة أسعار شركات نهائية، ماعدا رسوم المارينا لو مكتوبة في «مش شامل»." },
+      ],
       bring: "مايوه، فوطة، كريم شمس، كاش للمصاريف الشخصية",
       cancellation: "إلغاء مجاني قبل 24 ساعة",
       itinerary: [
-        { title: "التجمع والانطلاق", text: "من الفندق أو المرسى" },
+        { title: "التجمع والانطلاق", text: "الأتوبيس بيعدي على الفنادق، والتجمع في المرسى قبل الإبحار بربع ساعة." },
         {
-          title: "الرحلة",
-          text: yacht ? "سنوركل وسباحة وغدا على المركب" : "قيادة الباجي في الصحرا وعشا بدوي",
+          title: yacht ? "أول وقفة سنوركل" : "قيادة الباجي",
+          text: yacht ? "ساعة سنوركل على الشعاب المرجانية مع المدرب." : "ساعة ونص في الصحرا مع المرشد لحد القرية البدوية.",
         },
+        {
+          title: yacht ? "جزيرة الجفتون والغدا" : "القرية البدوية والعشا",
+          text: yacht ? "سباحة على شط الجزيرة وغدا بحري على المركب." : "شاي بدوي، عرض فلكلور، عشا ومشاهدة النجوم.",
+        },
+        { title: "الرجوع", text: "الرجوع للمرسى والتوصيل للفنادق." },
       ],
     },
     prices: yacht

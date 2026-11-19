@@ -2,7 +2,8 @@
 // (options, pickups) and single-price services (transport, flights, visas…). B2B prices only.
 import { useEffect, useState } from "react";
 import { SUPABASE_URL, getItem, type OfferItem } from "../api";
-import { Crumbs, Loading, NotFound, Stars, useLang } from "../app";
+import { Loading, NotFound, Stars, useLang } from "../app";
+import { DetailHero } from "../detail";
 import {
   weekdayName,
   emptyPick,
@@ -25,7 +26,6 @@ export function OfferPage({ slug }: { slug: string }) {
   const [o, setO] = useState<OfferItem | null | undefined>(undefined);
   const [pick, setPick] = useState<OfferPick>(emptyPick);
   const [date, setDate] = useState("");
-  const [photo, setPhoto] = useState(0);
   useEffect(() => {
     getItem<OfferItem>("offer", slug).then(setO, () => setO(null));
   }, [slug]);
@@ -66,59 +66,44 @@ export function OfferPage({ slug }: { slug: string }) {
     quad: ["رباعي", "Quad"],
   };
 
+  const fromPrice = o.from_price;
   return (
-    <div className="lt-wrap lt-sec">
-      <Crumbs
-        items={[
+    <>
+      <DetailHero
+        crumbs={[
           [t("الرئيسية", "Home"), "/"],
           [groupTitle(group, t), `/offers/${group}`],
           [o.title, null],
         ]}
+        meta={
+          <>
+            {[kindLabel(o.kind, lang), len ? `${len} ${t("يوم", "days")}` : "", p.airline, p.destination]
+              .filter(Boolean)
+              .map((x) => (
+                <span key={String(x)}>{x}</span>
+              ))}
+          </>
+        }
+        title={o.title}
+        lead={p.route}
+        alt={o.title}
+        photos={photos.length ? photos.map((ph) => photoUrl(SUPABASE_URL, "offer-photos", ph)) : [kindImage(o.kind)]}
+        price={
+          fromPrice !== null ? (
+            <>
+              <span>{t("سعر الشركات يبدأ من", "Company rate from")}</span>
+              <strong>{money(fromPrice, o.currency, lang)}</strong>
+              <span>{o.pricing === "booking" ? t("للحجز", "per booking") : t("للفرد", "per person")}</span>
+            </>
+          ) : null
+        }
+        cta={{ label: t("احجز مكانك", "Request seats"), target: "book" }}
       />
-      <p className="lt-card-meta">
-        {[
-          kindLabel(o.kind, lang),
-          len ? `${len} ${t("يوم", "days")}` : "",
-          p.airline,
-          p.destination,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
-      <h1 className="lt-h lt-page-t">{o.title}</h1>
-      {p.route && <p className="lt-lead">{p.route}</p>}
-
-      <div className="lt-gallery">
-        <img
-          className="lt-gallery-main"
-          src={
-            photos.length
-              ? photoUrl(SUPABASE_URL, "offer-photos", photos[photo])
-              : kindImage(o.kind)
-          }
-          alt={o.title}
-        />
-        {photos.length > 1 && (
-          <div className="lt-thumbs">
-            {photos.map((ph, i) => (
-              <button
-                key={ph}
-                type="button"
-                onClick={() => setPhoto(i)}
-                className={i === photo ? "on" : ""}
-                aria-label={`${t("صورة", "Photo")} ${i + 1}`}
-              >
-                <img src={photoUrl(SUPABASE_URL, "offer-photos", ph)} alt="" loading="lazy" />
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
+      <div className="lt-wrap lx-body">
       <div className="lt-split">
         <div className="lt-main">
           {w.description && (
-            <section>
+            <section className="lx-panel">
               <h2 className="lt-h lt-sub">{t("نظرة عامة", "Overview")}</h2>
               <p className="lt-pre">{w.description}</p>
             </section>
@@ -363,7 +348,7 @@ export function OfferPage({ slug }: { slug: string }) {
           )}
         </div>
 
-        <aside className="lt-aside">
+        <aside className="lt-aside" id="book">
           <RequestForm
             kind="offer"
             slug={o.slug}
@@ -482,7 +467,8 @@ export function OfferPage({ slug }: { slug: string }) {
           />
         </aside>
       </div>
-    </div>
+      </div>
+    </>
   );
 }
 

@@ -2105,3 +2105,795 @@ html[dir="rtl"] .lx-ticker-in {
     animation: none;
   }
 }
+
+/* ==================================================================
+   v2 inner pages — night band on top (arch gallery / section picture),
+   sand body with white panels, a booking card with a night header.
+   ================================================================== */
+.lx-why-n {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--sun);
+  margin-top: 10px;
+  flex: none;
+  padding: 0;
+}
+.lx-door-go {
+  color: #b4521a;
+}
+
+/* detail hero */
+.lx-dh {
+  position: relative;
+  background: var(--night);
+  color: #fff;
+  overflow: hidden;
+  padding-block: 36px 56px;
+}
+.lx-dh-glow {
+  position: absolute;
+  width: 760px;
+  height: 760px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(242 134 42 / 0.22), transparent 62%);
+  inset-inline-end: -220px;
+  bottom: -380px;
+  pointer-events: none;
+}
+.lx-dh-in {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 56px;
+  align-items: center;
+}
+.lx-dh .lt-crumbs,
+.lx-lh .lt-crumbs {
+  color: rgb(255 255 255 / 0.55);
+  margin-bottom: 28px;
+}
+.lx-dh .lt-crumbs a,
+.lx-lh .lt-crumbs a {
+  color: rgb(255 255 255 / 0.75);
+  text-decoration: none;
+}
+.lx-dh .lt-crumbs a:hover,
+.lx-lh .lt-crumbs a:hover {
+  color: var(--sun);
+}
+.lx-dh-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.lx-dh-meta > span {
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  font-size: 13.5px;
+  color: rgb(255 255 255 / 0.85);
+}
+.lx-dh-meta .lt-stars {
+  border-color: rgb(242 134 42 / 0.45);
+  color: var(--sun);
+  letter-spacing: 2px;
+}
+.lx-dh-t {
+  font-size: clamp(34px, 4.8vw, 68px);
+  line-height: 1.08;
+  margin: 0 0 16px;
+  font-weight: 700;
+  text-wrap: balance;
+}
+.lx-dh-lead {
+  color: rgb(255 255 255 / 0.75);
+  font-size: 18px;
+  max-width: 48ch;
+  margin: 0 0 28px;
+}
+.lx-dh-act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px 28px;
+}
+.lx-dh-price {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.lx-dh-price span {
+  font-size: 13px;
+  color: rgb(255 255 255 / 0.6);
+}
+.lx-dh-price strong {
+  font-family: Alexandria, sans-serif;
+  font-size: 34px;
+  color: var(--sun);
+}
+.lx-dh-art {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.lx-dh-arch {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 4.4;
+  padding: 0;
+  border: 0;
+  border-radius: 999px 999px 26px 26px;
+  overflow: hidden;
+  background: var(--night-2);
+  cursor: zoom-in;
+  box-shadow:
+    0 0 0 1px rgb(242 134 42 / 0.55),
+    0 0 0 10px rgb(255 255 255 / 0.04),
+    0 40px 80px -30px rgb(0 0 0 / 0.7);
+}
+.lx-dh-arch img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.7s ease;
+}
+.lx-dh-arch img.on {
+  opacity: 1;
+}
+.lx-dh-count {
+  position: absolute;
+  bottom: 16px;
+  inset-inline-start: 16px;
+  background: rgb(10 15 28 / 0.65);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #fff;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+.lx-dh-thumbs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  justify-content: center;
+}
+.lx-dh-thumbs button {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border-radius: 999px 999px 10px 10px;
+  overflow: hidden;
+  border: 2px solid transparent;
+  background: var(--night-2);
+  cursor: pointer;
+  opacity: 0.55;
+  transition:
+    opacity 0.25s,
+    border-color 0.25s;
+}
+.lx-dh-thumbs button:hover,
+.lx-dh-thumbs button.on {
+  opacity: 1;
+}
+.lx-dh-thumbs button.on {
+  border-color: var(--sun);
+}
+.lx-dh-thumbs img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.lx-dh-all {
+  color: #fff;
+  font-weight: 600;
+  opacity: 1 !important;
+}
+@media (max-width: 900px) {
+  .lx-dh {
+    padding-block: 20px 36px;
+  }
+  .lx-dh-in {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .lx-dh-art {
+    order: -1;
+  }
+  .lx-dh-arch {
+    aspect-ratio: 4 / 3.4;
+  }
+  .lx-dh .lt-crumbs {
+    margin-bottom: 14px;
+  }
+}
+
+/* full-screen viewer */
+.lx-view {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgb(6 9 18 / 0.96);
+  display: grid;
+  place-items: center;
+  padding: 64px 16px;
+  animation: lx-fade 0.25s ease;
+}
+.lx-view > img {
+  max-width: min(1400px, 100%);
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 14px;
+  animation: lx-fade 0.35s ease;
+}
+@keyframes lx-fade {
+  from {
+    opacity: 0;
+  }
+}
+.lx-view-x,
+.lx-view-nav {
+  position: absolute;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  background: rgb(255 255 255 / 0.06);
+  color: #fff;
+  border-radius: 50%;
+  width: 52px;
+  height: 52px;
+  font-size: 26px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.lx-view-x {
+  top: 16px;
+  inset-inline-end: 16px;
+  font-size: 18px;
+}
+.lx-view-nav {
+  top: 50%;
+  transform: translateY(-50%);
+}
+.lx-view-nav.prev {
+  left: 16px;
+}
+.lx-view-nav.next {
+  right: 16px;
+}
+.lx-view-x:hover,
+.lx-view-nav:hover {
+  background: var(--sun);
+  color: var(--night);
+  border-color: var(--sun);
+}
+.lx-view-n {
+  position: absolute;
+  bottom: 18px;
+  margin: 0;
+  color: rgb(255 255 255 / 0.7);
+  font-size: 14px;
+}
+
+/* section bar */
+.lx-secbar {
+  position: sticky;
+  top: 74px;
+  z-index: 10;
+  background: rgb(247 239 227 / 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+}
+.lx-secbar-in {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-block: 10px;
+}
+.lx-secbar a {
+  flex: none;
+  padding: 8px 16px;
+  border-radius: 999px;
+  color: var(--text-2);
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 14.5px;
+}
+.lx-secbar a:hover {
+  color: var(--night);
+  background: rgb(10 15 28 / 0.05);
+}
+.lx-secbar a.on {
+  background: var(--night);
+  color: #fff;
+}
+
+/* body: panels + booking card */
+.lx-body {
+  padding-top: 32px;
+}
+.lx-body .lt-main {
+  gap: 18px;
+}
+.lx-body .lt-main > section,
+.lx-body .lt-main > .lt-dl {
+  background: #fff;
+  border-radius: 26px;
+  padding: clamp(20px, 3vw, 32px);
+  border: 0;
+  scroll-margin-top: 140px;
+}
+.lx-body .lt-main > .lt-grid2 {
+  gap: 18px;
+  padding: 0 !important;
+  background: none !important;
+}
+.lx-body .lt-main > .lt-grid2 > div {
+  background: #fff;
+  border-radius: 26px;
+  padding: clamp(20px, 3vw, 32px);
+}
+.lx-body .lt-sub {
+  font-size: 24px;
+  font-weight: 700;
+  margin: 0 0 16px;
+}
+.lx-body .lt-pre {
+  color: var(--text-2);
+  font-size: 16px;
+  line-height: 1.85;
+  max-width: 72ch;
+}
+.lx-body .lt-dl {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 0;
+  padding: 0 !important;
+  overflow: hidden;
+}
+.lx-body .lt-dl > dt {
+  display: none;
+}
+/* each dt+dd pair reads as a tile: keep dt visible inside the policies panel instead */
+.lx-body section .lt-dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0;
+  background: none;
+  border: 0;
+  padding: 0 !important;
+}
+.lx-body section .lt-dl > dt {
+  display: block;
+  color: var(--muted);
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  padding-inline-end: 32px;
+}
+.lx-body section .lt-dl > dd {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 500;
+}
+.lx-body section .lt-dl > dt:last-of-type,
+.lx-body section .lt-dl > dd:last-of-type {
+  border-bottom: 0;
+}
+/* the offer's fact sheet (a bare dl in the main column) */
+.lx-body .lt-main > .lt-dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  padding: clamp(20px, 3vw, 32px) !important;
+}
+.lx-body .lt-main > .lt-dl > dt {
+  display: block;
+  color: var(--muted);
+  padding: 12px 0;
+  padding-inline-end: 32px;
+  border-bottom: 1px solid var(--line);
+}
+.lx-body .lt-main > .lt-dl > dd {
+  margin: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 500;
+}
+.lx-body .lt-main > .lt-dl > dt:last-of-type,
+.lx-body .lt-main > .lt-dl > dd:last-of-type {
+  border-bottom: 0;
+}
+
+/* dates bar in the rooms panel */
+.lx-datebar {
+  background: var(--sand);
+  border-radius: 20px;
+  padding: 8px;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.lx-datebar .lt-field {
+  border: 0;
+  border-radius: 14px;
+  background: #fff;
+}
+.lx-body .lt-field {
+  border-radius: 16px;
+}
+
+/* rooms: one list, rows divided — not a stack of boxes */
+.lx-body .lt-rooms {
+  gap: 0;
+  margin: 14px 0;
+}
+.lx-body .lt-room {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 18px 4px;
+  gap: 20px;
+}
+.lx-body .lt-room:first-child {
+  border-top: 1px solid var(--line);
+}
+.lx-body .lt-room .lt-h {
+  font-size: 19px;
+  font-weight: 700;
+}
+.lx-body .lt-room-p strong {
+  font-family: Alexandria, sans-serif;
+  font-size: 22px;
+}
+.lt-stepper {
+  border-color: var(--line);
+  background: #fff;
+}
+.lt-stepper button {
+  width: 40px;
+  height: 40px;
+  color: var(--night);
+}
+.lt-stepper button:not(:disabled):hover {
+  background: var(--sun);
+}
+
+/* amenities */
+.lx-body .lt-amen {
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+.lx-body .lt-amen li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--sand);
+  border-radius: 14px;
+  font-size: 14.5px;
+}
+.lx-body .lt-amen li::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sun);
+  flex: none;
+}
+
+/* offer options, departures, itinerary */
+.lx-body .lt-opts {
+  gap: 10px;
+}
+.lx-body .lt-opt {
+  border: 2px solid var(--line);
+  border-radius: 20px;
+  padding: 16px 18px;
+  background: #fff;
+  transition: border-color 0.2s;
+}
+.lx-body .lt-opt:hover {
+  border-color: rgb(242 134 42 / 0.5);
+}
+.lx-body .lt-opt.on {
+  border-color: var(--sun);
+  box-shadow: none;
+  background: rgb(242 134 42 / 0.06);
+}
+.lx-body .lt-opt .lt-h {
+  font-size: 18px;
+  font-weight: 700;
+}
+.lx-body .lt-itin {
+  border: 0;
+  counter-reset: d;
+}
+.lx-body .lt-itin li {
+  counter-increment: d;
+  padding: 0 0 22px;
+  padding-inline-start: 56px;
+  position: relative;
+}
+.lx-body .lt-itin li::before {
+  content: counter(d);
+  inset-inline-start: 0;
+  top: 0;
+  width: 38px;
+  height: 38px;
+  background: var(--night);
+  color: var(--sun);
+  display: grid;
+  place-items: center;
+  font-family: Alexandria, sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+}
+.lx-body .lt-itin li::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 18px;
+  top: 40px;
+  bottom: 2px;
+  border-inline-start: 2px dashed rgb(180 82 26 / 0.4);
+}
+.lx-body .lt-itin li:last-child::after {
+  display: none;
+}
+.lx-body .lt-itin .lt-h {
+  font-weight: 700;
+  font-size: 17px;
+  padding-top: 6px;
+}
+.lx-body .lt-list {
+  padding-inline-start: 22px;
+}
+.lx-body .lt-list li {
+  padding-block: 4px;
+}
+.lx-body .lt-chip {
+  padding: 8px 16px;
+}
+
+/* booking card */
+.lx-body .lt-aside {
+  top: 140px;
+}
+.lx-body .lt-form {
+  border: 0;
+  border-radius: 28px;
+  padding: 0 20px 20px;
+  gap: 12px;
+  overflow: hidden;
+  box-shadow: 0 30px 60px -36px rgb(10 15 28 / 0.45);
+}
+.lx-body .lt-form-sum {
+  margin: 0 -20px;
+  background: var(--night);
+  color: #fff;
+  padding: 22px 20px 20px;
+  border: 0;
+  gap: 10px;
+}
+.lx-body .lt-form-sum .lt-h {
+  font-size: 19px;
+  font-weight: 700;
+}
+.lx-body .lt-form-sum .lt-muted {
+  color: rgb(255 255 255 / 0.6);
+}
+.lx-body .lt-form-sum .lt-stepper {
+  background: transparent;
+  border-color: rgb(255 255 255 / 0.25);
+}
+.lx-body .lt-form-sum .lt-stepper button,
+.lx-body .lt-form-sum .lt-stepper span {
+  color: #fff;
+}
+.lx-body .lt-form-sum .lt-stepper button:not(:disabled):hover {
+  color: var(--night);
+}
+.lx-body .lt-form-sum .lt-field {
+  background: rgb(255 255 255 / 0.08);
+  border-color: rgb(255 255 255 / 0.15);
+}
+.lx-body .lt-form-sum .lt-field > span {
+  color: rgb(255 255 255 / 0.6);
+}
+.lx-body .lt-form-sum .lt-field input,
+.lx-body .lt-form-sum .lt-field select {
+  color: #fff;
+  color-scheme: dark;
+}
+.lx-body .lt-form-sum .lt-field select option {
+  color: var(--night);
+}
+.lx-body .lt-form-sum .lt-ages input {
+  background: rgb(255 255 255 / 0.08);
+  border-color: rgb(255 255 255 / 0.2);
+  color: #fff;
+}
+.lx-body .lt-total {
+  border-top: 1px dashed rgb(255 255 255 / 0.25);
+  padding-top: 12px;
+  margin-top: 4px;
+}
+.lx-body .lt-total strong {
+  font-family: Alexandria, sans-serif;
+  font-size: 26px;
+  color: var(--sun);
+}
+.lx-body .lt-form .lt-btn {
+  min-height: 54px;
+  font-size: 16px;
+}
+.lx-body .lt-err {
+  background: #fdecea;
+  border-radius: 14px;
+}
+
+/* list pages */
+.lx-lh {
+  position: relative;
+  background: var(--night);
+  color: #fff;
+  isolation: isolate;
+  padding-top: 28px;
+}
+.lx-lh-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.lx-lh::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(to top, rgb(10 15 28 / 0.95), rgb(10 15 28 / 0.35) 70%, rgb(10 15 28 / 0.6)),
+    linear-gradient(to left, rgb(10 15 28 / 0.7), transparent 70%);
+}
+html[dir="ltr"] .lx-lh::before {
+  background:
+    linear-gradient(to top, rgb(10 15 28 / 0.95), rgb(10 15 28 / 0.35) 70%, rgb(10 15 28 / 0.6)),
+    linear-gradient(to right, rgb(10 15 28 / 0.7), transparent 70%);
+}
+.lx-lh-in {
+  padding-block: clamp(40px, 7vw, 96px) 28px;
+}
+.lx-lh-t {
+  font-size: clamp(40px, 6.4vw, 92px);
+  line-height: 1.02;
+  margin: 0 0 14px;
+  font-weight: 700;
+}
+.lx-lh-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 0;
+  color: rgb(255 255 255 / 0.8);
+  font-size: 17px;
+  max-width: 70ch;
+}
+.lx-lh-count {
+  background: var(--sun);
+  color: var(--night);
+  border-radius: 999px;
+  padding: 2px 14px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.lx-lh-tools {
+  padding-bottom: 28px;
+}
+.lx-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 8px;
+  border-radius: 28px;
+  background: rgb(255 255 255 / 0.1);
+  border: 1px solid rgb(255 255 255 / 0.2);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.lx-stars {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.25);
+}
+.lx-stars button {
+  border: 0;
+  background: transparent;
+  color: rgb(255 255 255 / 0.75);
+  padding: 10px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.lx-stars button.on {
+  background: var(--sun);
+  color: var(--night);
+  font-weight: 700;
+}
+.lx-list {
+  padding-top: 28px;
+}
+.lx-cities-pick {
+  margin: 0 0 24px;
+}
+button.lx-city {
+  cursor: pointer;
+  font: inherit;
+}
+.lx-city.on {
+  background: var(--night);
+  color: #fff;
+  border-color: var(--night);
+}
+.lx-list .lt-cards {
+  gap: 22px;
+}
+@media (max-width: 760px) {
+  .lx-stars {
+    width: 100%;
+    overflow-x: auto;
+  }
+  .lx-filter .lx-sf {
+    flex-basis: 100%;
+  }
+}
+
+/* cards: arch-topped photo from the logo, star tag on the picture */
+.lt-card-img {
+  position: relative;
+  border-radius: 999px 999px 16px 16px;
+  aspect-ratio: 1 / 1;
+}
+.lx-rail .lt-card-img {
+  aspect-ratio: 4 / 4.2;
+}
+.lx-card-tag {
+  position: absolute;
+  bottom: 12px;
+  inset-inline-start: 12px;
+  background: rgb(10 15 28 / 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--sun);
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-weight: 700;
+  font-size: 13px;
+}
+.lt-card-b {
+  padding: 16px 18px 20px;
+}
+.lt-card .lt-price strong {
+  font-family: Alexandria, sans-serif;
+  font-size: 20px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lx-dh-arch img,
+  .lx-view,
+  .lx-view > img {
+    transition: none;
+    animation: none;
+  }
+}

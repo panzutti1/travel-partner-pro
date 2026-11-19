@@ -106,8 +106,8 @@ export function Layout({ children, path }: { children: ReactNode; path: string }
   const home = path === "/";
   const [solid, setSolid] = useState(!home);
   const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [path]);
   useEffect(() => {
-    setOpen(false);
     if (!home) {
       setSolid(true);
       return;

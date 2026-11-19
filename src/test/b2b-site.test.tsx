@@ -76,7 +76,7 @@ describe("site click-through (preview data)", () => {
     fireEvent.click(card);
     await screen.findByRole("heading", { name: "Steigenberger Aldau Demo" });
     // rooms priced for the default dates (3 nights)
-    await screen.findByText("الغرف والأسعار");
+    await screen.findByRole("heading", { name: "الغرف والأسعار" });
     await waitFor(() => expect(screen.getAllByRole("group", { name: /غرف دبل/ }).length).toBe(1));
     fireEvent.click(screen.getByRole("button", { name: "+ غرف دبل" }));
     await waitFor(() => expect(screen.getByText("الإجمالي التقريبي")).toBeTruthy());

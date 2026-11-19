@@ -1,5 +1,6 @@
 // Home, hotels list and offers lists — all from web_catalog() (published items only).
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { ListHero } from "../detail";
 import {
   SUPABASE_URL,
   getCatalog,
@@ -7,7 +8,7 @@ import {
   type CatalogHotel,
   type CatalogOffer,
 } from "../api";
-import { Crumbs, EMAIL, Link, Loading, PHONE, Stars, navigate, useLang } from "../app";
+import { EMAIL, Link, Loading, PHONE, navigate, useLang } from "../app";
 import {
   GROUPS,
   img,
@@ -42,11 +43,10 @@ export function HotelCard({ h }: { h: CatalogHotel }) {
     <Link to={`/hotels/${h.slug}`} className="lt-card">
       <div className="lt-card-img">
         <img src={photoUrl(SUPABASE_URL, "hotel-photos", h.cover)} alt="" loading="lazy" />
+        {h.stars ? <span className="lx-card-tag">{h.stars}★</span> : null}
       </div>
       <div className="lt-card-b">
-        <p className="lt-card-meta">
-          {h.city} <Stars n={h.stars} />
-        </p>
+        <p className="lt-card-meta">{h.city}</p>
         <p className="lt-h lt-card-t">{h.name}</p>
         {h.highlights && <p className="lt-muted lt-clamp">{h.highlights}</p>}
         <p className="lt-price">
@@ -311,23 +311,19 @@ export function HomePage() {
 
       <section className="lt-wrap lx-sec">
         <div className="lx-sec-head lx-rise">
-          <p className="lx-kicker">{t("الخدمات", "Services")}</p>
           <h2 className="lt-h lx-sec-t">
             {t("أربع أبواب،", "Four doors,")} <span className="lx-sun-t">{t("وفريق واحد.", "one team.")}</span>
           </h2>
         </div>
         <div className="lx-doors">
-          {SERVICES.map((sv, n) => (
+          {SERVICES.map((sv) => (
             <Link key={sv.to} to={sv.to} className="lx-door lx-rise" >
               <span className="lx-door-pic">
                 <img src={img(sv.pic)} alt="" loading="lazy" />
               </span>
-              <span className="lx-door-n">0{n + 1}</span>
               <span className="lt-h lx-door-t">{t(sv.ar, sv.en)}</span>
               <span className="lx-door-s">{t(sv.subAr, sv.subEn)}</span>
-              <span className="lx-door-go">
-                {t("ادخل", "Enter")} <Arrow />
-              </span>
+              <span className="lx-door-go">{t("شوف العروض", "See offers")}</span>
             </Link>
           ))}
         </div>
@@ -351,7 +347,7 @@ export function HomePage() {
               [t("كل الخدمات في مكان واحد", "Everything in one place"), t("فندق ونقل وطيران وتأشيرة في نفس الطلب، ومع نفس الفريق.", "Hotel, transport, flights and visa in one request, with one team.")],
             ].map(([h, p], n) => (
               <li key={n} className="lx-rise">
-                <span className="lx-why-n">0{n + 1}</span>
+                <span className="lx-why-n" aria-hidden="true" />
                 <span>
                   <strong className="lt-h">{h}</strong>
                   <span>{p}</span>
@@ -369,7 +365,6 @@ export function HomePage() {
         <section className="lx-sec lx-rail-sec">
           <div className="lt-wrap lx-sec-head lx-split lx-rise">
             <div>
-              <p className="lx-kicker">{t("فنادق مختارة", "Selected hotels")}</p>
               <h2 className="lt-h lx-sec-t">{t("إقامات بسعر الشركات", "Stays at company rates")}</h2>
             </div>
             <Link to="/hotels" className="lx-more">
@@ -413,7 +408,6 @@ export function HomePage() {
 
       <section className="lt-wrap lx-sec">
         <div className="lx-sec-head lx-rise">
-          <p className="lx-kicker">{t("إزاي الحجز بيمشي", "How booking works")}</p>
           <h2 className="lt-h lx-sec-t">{t("تلات محطات وتوصل.", "Three stops, and you're there.")}</h2>
         </div>
         <ol className="lx-route">
@@ -479,49 +473,53 @@ export function HotelsPage({ params }: { params: URLSearchParams }) {
       .every((w) => hay.includes(w));
   });
   return (
-    <div className="lt-wrap lt-sec">
-      <Crumbs
-        items={[
+    <>
+      <ListHero
+        pic="hurghada.jpg"
+        crumbs={[
           [t("الرئيسية", "Home"), "/"],
           [t("الفنادق", "Hotels"), null],
         ]}
-      />
-      <h1 className="lt-h lt-page-t">{t("الفنادق", "Hotels")}</h1>
-      <div className="lt-filters">
-        <label className="lt-field lt-grow">
-          <span>{t("دوّر", "Search")}</span>
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={t("اسم الفندق أو المدينة", "Hotel or city")}
-          />
-        </label>
-        <label className="lt-field">
-          <span>{t("النجوم", "Stars")}</span>
-          <select value={stars} onChange={(e) => setStars(Number(e.target.value))}>
-            <option value={0}>{t("الكل", "Any")}</option>
-            <option value={3}>3+</option>
-            <option value={4}>4+</option>
-            <option value={5}>5</option>
-          </select>
-        </label>
-      </div>
+        title={t("الفنادق والمنتجعات", "Hotels & resorts")}
+        line={t(
+          "كل الأسعار هنا أسعار شركات. اختار الفندق والتواريخ وابعت الطلب.",
+          "Every price here is a company rate. Pick a hotel and dates, then send a request.",
+        )}
+        count={data ? `${list.length} ${t("فندق", list.length === 1 ? "hotel" : "hotels")}` : null}
+      >
+        <div className="lx-filter">
+          <label className="lx-sf lx-sf-grow">
+            <span>{t("دوّر", "Search")}</span>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("اسم الفندق أو المدينة", "Hotel or city")} />
+          </label>
+          <div className="lx-stars" role="radiogroup" aria-label={t("النجوم", "Stars")}>
+            {[0, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                role="radio"
+                aria-checked={stars === n}
+                className={stars === n ? "on" : ""}
+                onClick={() => setStars(n)}
+              >
+                {n === 0
+                  ? t("كل النجوم", "Any stars")
+                  : n === 5
+                    ? t("5 نجوم", "5 stars")
+                    : t(`${n} نجوم وأكتر`, `${n} stars & up`)}
+              </button>
+            ))}
+          </div>
+        </div>
+      </ListHero>
+      <div className="lt-wrap lx-list">
       {cities.length > 1 && (
-        <div className="lt-chips">
-          <button
-            type="button"
-            className={`lt-chip ${city ? "" : "on"}`}
-            onClick={() => setCity("")}
-          >
+        <div className="lx-cities lx-cities-pick">
+          <button type="button" className={`lx-city ${city ? "" : "on"}`} onClick={() => setCity("")}>
             {t("كل المدن", "All cities")}
           </button>
           {cities.map((c) => (
-            <button
-              type="button"
-              key={c}
-              className={`lt-chip ${city === c ? "on" : ""}`}
-              onClick={() => setCity(c)}
-            >
+            <button type="button" key={c} className={`lx-city ${city === c ? "on" : ""}`} onClick={() => setCity(c)}>
               {c}
             </button>
           ))}
@@ -544,7 +542,8 @@ export function HotelsPage({ params }: { params: URLSearchParams }) {
           ))}
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -560,14 +559,18 @@ export function OffersPage({ group }: { group: Group }) {
     (GROUPS[group] as readonly string[]).includes(o.kind),
   );
   return (
-    <div className="lt-wrap lt-sec">
-      <Crumbs
-        items={[
+    <>
+      <ListHero
+        pic={GROUP_PIC[group]}
+        crumbs={[
           [t("الرئيسية", "Home"), "/"],
           [groupTitle(group, t), null],
         ]}
+        title={groupTitle(group, t)}
+        line={groupLine(group, t)}
+        count={data ? `${list.length} ${t("عرض", list.length === 1 ? "offer" : "offers")}` : null}
       />
-      <h1 className="lt-h lt-page-t">{groupTitle(group, t)}</h1>
+      <div className="lt-wrap lx-list">
       {error && <p className="lt-err">{error}</p>}
       {!data && !error ? (
         <Loading />
@@ -585,6 +588,20 @@ export function OffersPage({ group }: { group: Group }) {
           ))}
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 }
+
+const GROUP_PIC: Record<Group, string> = {
+  pilgrimage: "makkah.jpg",
+  trips: "day_yacht.jpg",
+  transport: "nile.jpg",
+};
+const groupLine = (g: Group, t: (a: string, e: string) => string) =>
+  g === "pilgrimage"
+    ? t("برامج عمرة وحج كاملة بالطيران والفنادق والتأشيرة، بسعر الشركات.", "Full Umrah and Hajj programs with flights, hotels and visa, at company rates.")
+    : g === "trips"
+      ? t("يخوت وسفاري وغطس وداي يوز — يوم كامل لفريقك من غير ما تشيل هم.", "Yachts, safari, diving and day use — a full day out for your team.")
+      : t("أتوبيسات وليموزين وطيران وتأشيرات لشغل شركتك.", "Coaches, limousines, flights and visas for your company's travel.")
+

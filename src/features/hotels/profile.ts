@@ -39,6 +39,8 @@ export type HotelProfile = {
   can_edit: boolean;
   photos: HotelPhoto[];
   rooms: HotelProfileRoom[];
+  /** the booking-site page on the B2B website (see web-extra.ts) */
+  web_extra: Record<string, unknown>;
 };
 
 export type AmenityGroup = { key: string; label: string; items: { key: string; label: string }[] };
@@ -298,6 +300,10 @@ export function readProfile(v: unknown): HotelProfile {
     check_in_time: String(o["check_in_time"] ?? ""),
     check_out_time: String(o["check_out_time"] ?? ""),
     can_edit: Boolean(o["can_edit"]),
+    web_extra:
+      o["web_extra"] && typeof o["web_extra"] === "object"
+        ? (o["web_extra"] as Record<string, unknown>)
+        : {},
     photos: Array.isArray(o["photos"]) ? (o["photos"] as HotelPhoto[]) : [],
     rooms: Array.isArray(o["rooms"])
       ? (o["rooms"] as HotelProfileRoom[]).map((r) => ({

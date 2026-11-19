@@ -36,6 +36,7 @@ export type ProfileInput = Partial<{
   map_url: string;
   check_in_time: string;
   check_out_time: string;
+  web_extra: Record<string, unknown>;
 }>;
 
 export async function saveProfile(id: string, p: ProfileInput): Promise<HotelProfile> {

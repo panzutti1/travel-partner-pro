@@ -44,7 +44,7 @@ describe("site click-through (preview data)", () => {
     vi.stubEnv("VITE_MOCK", "1");
     const app = await import("../../web/src/app");
     const { HomePage } = await import("../../web/src/pages/catalog");
-    const { HotelPage } = await import("../../web/src/pages/hotel");
+    const { BkHotelPage: HotelPage } = await import("../../web/src/pages/bk");
     const { OfferPage } = await import("../../web/src/pages/offer");
     App = function SiteApp() {
       const [path] = app.usePath();
@@ -75,13 +75,14 @@ describe("site click-through (preview data)", () => {
     expect(screen.getByText("عمرة 3 يناير (15 يوم)")).toBeTruthy();
     fireEvent.click(card);
     await screen.findByRole("heading", { name: "Steigenberger Aldau Demo" });
-    // rooms priced for the default dates (3 nights)
-    await screen.findByRole("heading", { name: "الغرف والأسعار" });
-    await waitFor(() => expect(screen.getAllByRole("group", { name: /غرف دبل/ }).length).toBe(1));
-    fireEvent.click(screen.getByRole("button", { name: "+ غرف دبل" }));
-    await waitFor(() => expect(screen.getByText("الإجمالي التقريبي")).toBeTruthy());
+    // booking-style availability table, priced for the default dates (3 nights)
+    await screen.findByRole("heading", { name: "الغرف المتاحة" });
+    const sel = (await screen.findAllByLabelText("عدد غرف دبل"))[0]!;
+    fireEvent.change(sel, { target: { value: "1" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "هحجز" })[0]!);
+    await screen.findByText("اكتب بياناتك");
+    expect(screen.getAllByText(/8,430|٨٬٤٣٠/).length).toBeGreaterThan(0);
     const form = screen.getByText("بيانات الشركة").closest("form")!;
-    expect(within(form).getAllByText(/8,430|٨٬٤٣٠/).length).toBe(2);
     fireEvent.change(within(form).getByLabelText("اسم الشركة *"), {
       target: { value: "شركة النيل" },
     });

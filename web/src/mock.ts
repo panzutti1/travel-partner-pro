@@ -1,6 +1,7 @@
 // Preview-only data (VITE_MOCK=1): captured from the system's demo hotels / programs / day trips through the
 // real web_* functions inside a rolled-back transaction (2026-11-17). Never part of the live build.
-import type { Catalog, HotelItem, OfferItem, Quote, SubmitResult } from "./api";
+import type {
+  CatalogHotel, Catalog, HotelItem, OfferItem, Quote, SubmitResult } from "./api";
 
 const ROOMS = {
   tbl: {
@@ -278,6 +279,66 @@ const DESC: Record<string, [string, string, string, number, number]> = {
   ],
 };
 
+const EXTRA: Record<string, Partial<CatalogHotel>> = {
+  "steigenberger-aldau-demo": { property_type: "resort", beach_note: "شاطئ خاص", center_distance: "5 كم من وسط البلد", location_note: "على البحر مباشرة", photos: 6 },
+  "rixos-seagate-demo": { property_type: "resort", beach_note: "شاطئ خاص", center_distance: "12 كم من خليج نعمة", location_note: "أكوا بارك كبير", photos: 6 },
+  "marriott-mena-house-demo": { property_type: "hotel", center_distance: "قدام الأهرامات", location_note: "إطلالة على الهرم", photos: 6 },
+};
+for (const h of catalog.hotels) {
+  const d = DESC[h.slug];
+  Object.assign(h, {
+    address: d?.[1] ?? h.city,
+    amenities: AMEN,
+    latitude: d?.[3] ?? 27.2,
+    longitude: d?.[4] ?? 33.8,
+    photos: 6,
+    ...(EXTRA[h.slug] ?? {}),
+  });
+}
+const WEB_EXTRA: NonNullable<HotelItem["web_extra"]> = {
+  property_type: "resort",
+  location_note: "على البحر مباشرة · 15 دقيقة من المطار",
+  beach_note: "شاطئ رملي خاص",
+  center_distance: "5 كم من وسط البلد",
+  popular: ["pool", "beach", "wifi", "aqua_park", "spa", "parking", "restaurant", "kids_club"],
+  stay_highlights: [
+    { title: "مثالي للمجموعات", text: "غرف عائلية وقاعات اجتماعات" },
+    { title: "فطار ممتاز", text: "بوفيه مفتوح مصري وعالمي" },
+    { title: "على البحر", text: "شاطئ رملي خاص وشعاب مرجانية" },
+  ],
+  nearby: [
+    { kind: "airport", name: "مطار الغردقة الدولي", distance: "12 كم" },
+    { kind: "beach", name: "شاطئ الفندق الخاص", distance: "50 م" },
+    { kind: "attraction", name: "الممشى السياحي", distance: "6 كم" },
+    { kind: "attraction", name: "مارينا الغردقة", distance: "7 كم" },
+    { kind: "food", name: "مطعم البحر (داخل الفندق)", distance: "0 م" },
+    { kind: "food", name: "مطاعم السقالة", distance: "8 كم" },
+    { kind: "transport", name: "موقف أتوبيسات جو باص", distance: "9 كم" },
+  ],
+  rules: {
+    cancellation: "الإلغاء مجاني لحد 7 أيام قبل الوصول. بعد كده بتتحسب أول ليلة.",
+    prepayment: "مفيش دفع أونلاين. فريق الحجوزات بيبعتلك طريقة الدفع بعد تأكيد التوفر.",
+    children: "الأطفال من كل الأعمار مرحب بيهم.",
+    age_restriction: "أقل سن للدخول 18 سنة (للي بيستلم الغرفة).",
+    pets: "not_allowed",
+    groups: "لحجز أكتر من 10 غرف بيطبق سياسة المجموعات — كلمنا.",
+    smoking: "التدخين ممنوع في الغرف.",
+    quiet_hours: "من 23:00 لـ 07:00",
+    cards: ["visa", "mastercard", "meeza", "cash", "transfer"],
+  },
+  fine_print: "لازم بطاقة شخصية أو باسبور لكل النزلاء وقت الدخول. المصريين المتزوجين لازم يقدموا قسيمة الجواز. الحمامات السباحة بتقفل الساعة 6 المغرب.",
+  faq: [
+    { q: "فيه واي فاي مجاني؟", a: "أيوة، الواي فاي مجاني في كل الفندق." },
+    { q: "الفندق على البحر؟", a: "أيوة، الفندق ليه شاطئ رملي خاص." },
+    { q: "ينفع نعمل مؤتمر في الفندق؟", a: "أيوة، فيه قاعات اجتماعات — اكتب التفاصيل في الطلب." },
+  ],
+  languages: ["العربي", "الإنجليزي", "الألماني"],
+  rooms: {
+    "5e049137-3f7e-49cf-8bc2-5f3275cd0bbb": { size_m2: 32, beds: "سرير كبير أو سريرين", view: "إطلالة على الحديقة", description: "غرفة واسعة فيها تكييف وميني بار وتراس بإطلالة على الحديقة وحمام خاص بدش.", facilities: ["تكييف", "ميني بار", "شاشة", "حمام خاص", "تراس", "خزنة"] },
+    "4ee4426d-4f8f-450c-a524-bd99a9c700c1": { size_m2: 42, beds: "سرير كبير + سرير فردي", view: "إطلالة على البحر", description: "غرفة لتلاتة أفراد بإطلالة على البحر وبلكونة.", facilities: ["تكييف", "بلكونة", "شاشة", "ميني بار", "حمام خاص"] },
+  },
+};
+
 function hotel(slug: string): HotelItem | null {
   const c = catalog.hotels.find((h) => h.slug === slug);
   if (!c) return null;
@@ -305,10 +366,26 @@ function hotel(slug: string): HotelItem | null {
     check_out_time: "12:00",
     cover: c.cover,
     photos: [
+      { path: c.cover ?? "static:lobby", caption: null, room_type_id: null },
       { path: "static:lobby", caption: null, room_type_id: null },
-      { path: "static:nile", caption: null, room_type_id: null },
+      { path: "static:day_beach", caption: null, room_type_id: null },
+      { path: "static:sahel", caption: null, room_type_id: null },
+      { path: "static:day_lobby", caption: null, room_type_id: ROOMS.dbl.id },
+      { path: "static:sharm", caption: null, room_type_id: null },
+      { path: "static:hurghada", caption: null, room_type_id: ROOMS.tbl.id },
+      { path: "static:aswan", caption: null, room_type_id: null },
+      { path: "static:sinai", caption: null, room_type_id: null },
     ],
     rooms: [ROOMS.dbl, ROOMS.tbl, ROOMS.sgl],
+    web_extra: WEB_EXTRA,
+    child_policy: {
+      max_age: 12,
+      rules: [
+        { child_no: 1, age_from: 0, age_to: 6, kind: "free" },
+        { child_no: 1, age_from: 6, age_to: 12, kind: "pct", pct: 50 },
+        { child_no: 2, age_from: 0, age_to: 12, kind: "pct", pct: 50 },
+      ],
+    },
     seasons: [{ meal_plan: "BB", currency: "EGP", from: "2026-04-11", to: "2027-02-25" }],
     from: c.from,
   };
@@ -342,6 +419,16 @@ function quote(slug: string, ci: string, co: string): Quote {
         meal_plan: "BB",
         currency: "EGP",
         rooms: [room(ROOMS.dbl, d), room(ROOMS.tbl, t), room(ROOMS.sgl, s)],
+      },
+      {
+        meal_plan: "HB",
+        currency: "EGP",
+        rooms: [room(ROOMS.dbl, Math.round(d * 1.22)), room(ROOMS.tbl, Math.round(t * 1.22))],
+      },
+      {
+        meal_plan: "AI",
+        currency: "EGP",
+        rooms: [room(ROOMS.dbl, Math.round(d * 1.55)), room(ROOMS.tbl, Math.round(t * 1.55)), room(ROOMS.sgl, Math.round(s * 1.5))],
       },
     ],
   };

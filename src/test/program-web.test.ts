@@ -66,3 +66,33 @@ describe("offer web data (transport / visa / day trips …)", () => {
     expect(webPayload(webForm(w))).toEqual(w);
   });
 });
+
+describe("day-trip page fields (2026-11-19)", () => {
+  it("keeps valid links, age, features and questions; drops bad ones", () => {
+    const w = webPayload({
+      ...emptyWeb(),
+      tour_type: " بحر، غطس ",
+      location: "الجفتون",
+      map_url: "http://not-https",
+      video_url: "https://youtu.be/abc123",
+      badge: "خصم 10%",
+      min_age: "8",
+      features: "سنوركل\n\nغدا",
+      faq: [
+        { q: "فيه أكل؟", a: "غدا" },
+        { q: " ", a: "x" },
+      ],
+    });
+    expect(w).toEqual({
+      tour_type: "بحر، غطس",
+      location: "الجفتون",
+      video_url: "https://youtu.be/abc123",
+      badge: "خصم 10%",
+      min_age: 8,
+      features: ["سنوركل", "غدا"],
+      faq: [{ q: "فيه أكل؟", a: "غدا" }],
+    });
+    expect(webForm(w).min_age).toBe("8");
+    expect(webForm(w).features).toBe("سنوركل\nغدا");
+  });
+});

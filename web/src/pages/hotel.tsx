@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { AMENITY_LABEL } from "../../../src/features/hotels/profile";
 import { SUPABASE_URL, getHotelQuote, getItem, type HotelItem, type Quote } from "../api";
-import { Crumbs, Loading, NotFound, Stars, useLang } from "../app";
+import { Loading, NotFound, Stars, useLang } from "../app";
+import { DetailHero, SectionBar } from "../detail";
 import { addDays, mealLabel, money, nightsBetween, photoUrl, shortDate, todayCairo } from "../lib";
 import { Field, RequestForm, Stepper } from "../request";
 
@@ -23,7 +24,6 @@ export function HotelPage({ slug, params }: { slug: string; params: URLSearchPar
   const [qty, setQty] = useState<Record<string, number>>({});
   const [adults, setAdults] = useState(2);
   const [kids, setKids] = useState<number[]>([]);
-  const [photo, setPhoto] = useState(0);
 
   useEffect(() => {
     getItem<HotelItem>("hotel", slug).then(setH, () => setH(null));
@@ -67,67 +67,58 @@ export function HotelPage({ slug, params }: { slug: string; params: URLSearchPar
         ? t("اكتب سن كل طفل", "Enter each child's age")
         : "";
 
+  const secs: [string, string][] = [
+    ...(h.description ? [["about", t("عن الفندق", "About")] as [string, string]] : []),
+    ["rooms", t("الغرف والأسعار", "Rooms & rates")],
+    ...(h.amenities.length ? [["amenities", t("المميزات", "Amenities")] as [string, string]] : []),
+    ["policies", t("السياسات", "Policies")],
+    ...((h.latitude !== null && h.longitude !== null) || h.map_url
+      ? [["where", t("الموقع", "Location")] as [string, string]]
+      : []),
+  ];
   return (
-    <div className="lt-wrap lt-sec">
-      <Crumbs
-        items={[
+    <>
+      <DetailHero
+        crumbs={[
           [t("الرئيسية", "Home"), "/"],
           [t("الفنادق", "Hotels"), "/hotels"],
           [h.name, null],
         ]}
+        meta={
+          <>
+            <span>{h.city}</span>
+            <Stars n={h.stars} />
+          </>
+        }
+        title={h.name}
+        lead={h.highlights}
+        alt={h.name}
+        photos={photos.map((p) => photoUrl(SUPABASE_URL, "hotel-photos", p))}
+        price={
+          h.from ? (
+            <>
+              <span>{t("سعر الشركات يبدأ من", "Company rate from")}</span>
+              <strong>{money(h.from.price, h.from.currency, lang)}</strong>
+              <span>{t("للغرفة في الليلة", "per room / night")}</span>
+            </>
+          ) : null
+        }
+        cta={{ label: t("اختار الغرف", "Choose rooms"), target: "rooms" }}
       />
-      <div className="lt-title-row">
-        <div>
-          <p className="lt-card-meta">
-            {h.city} <Stars n={h.stars} />
-          </p>
-          <h1 className="lt-h lt-page-t">{h.name}</h1>
-          {h.highlights && <p className="lt-lead">{h.highlights}</p>}
-        </div>
-        {h.from && (
-          <p className="lt-price lt-price-lg">
-            <span className="lt-muted">{t("من", "From")}</span>{" "}
-            <strong>{money(h.from.price, h.from.currency, lang)}</strong>
-            <span className="lt-muted"> {t("للّيلة", "/ night")}</span>
-          </p>
-        )}
-      </div>
-
-      <div className="lt-gallery">
-        <img
-          className="lt-gallery-main"
-          src={photoUrl(SUPABASE_URL, "hotel-photos", photos[photo])}
-          alt={h.name}
-        />
-        {photos.length > 1 && (
-          <div className="lt-thumbs">
-            {photos.slice(0, 12).map((p, i) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setPhoto(i)}
-                aria-label={`${t("صورة", "Photo")} ${i + 1}`}
-                className={i === photo ? "on" : ""}
-              >
-                <img src={photoUrl(SUPABASE_URL, "hotel-photos", p)} alt="" loading="lazy" />
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
+      <SectionBar items={secs} />
+      <div className="lt-wrap lx-body">
       <div className="lt-split">
         <div className="lt-main">
           {h.description && (
-            <section>
+            <section id="about" className="lx-panel">
               <h2 className="lt-h lt-sub">{t("عن الفندق", "About the hotel")}</h2>
               <p className="lt-pre">{h.description}</p>
             </section>
           )}
 
-          <section id="rooms">
+          <section id="rooms" className="lx-panel">
             <h2 className="lt-h lt-sub">{t("الغرف والأسعار", "Rooms and rates")}</h2>
-            <div className="lt-row lt-wrap-row">
+            <div className="lt-row lt-wrap-row lx-datebar">
               <Field label={t("الوصول", "Check-in")}>
                 <input
                   type="date"
@@ -217,7 +208,7 @@ export function HotelPage({ slug, params }: { slug: string; params: URLSearchPar
           </section>
 
           {h.amenities.length > 0 && (
-            <section>
+            <section id="amenities" className="lx-panel">
               <h2 className="lt-h lt-sub">{t("المميزات", "Amenities")}</h2>
               <ul className="lt-amen">
                 {h.amenities
@@ -229,7 +220,7 @@ export function HotelPage({ slug, params }: { slug: string; params: URLSearchPar
             </section>
           )}
 
-          <section>
+          <section id="policies" className="lx-panel">
             <h2 className="lt-h lt-sub">{t("السياسات", "Policies")}</h2>
             <dl className="lt-dl">
               {h.check_in_time && (
@@ -254,7 +245,7 @@ export function HotelPage({ slug, params }: { slug: string; params: URLSearchPar
           </section>
 
           {(h.latitude !== null && h.longitude !== null) || h.map_url ? (
-            <section>
+            <section id="where" className="lx-panel">
               <h2 className="lt-h lt-sub">{t("الموقع", "Location")}</h2>
               {h.address && <p>{h.address}</p>}
               <a
@@ -377,6 +368,7 @@ export function HotelPage({ slug, params }: { slug: string; params: URLSearchPar
           />
         </aside>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

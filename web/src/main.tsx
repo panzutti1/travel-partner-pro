@@ -4,6 +4,7 @@ import { LangProvider, Layout, NotFound, usePath } from "./app";
 import { HomePage, HotelsPage, OffersPage } from "./pages/catalog";
 import { HotelPage } from "./pages/hotel";
 import { OfferPage } from "./pages/offer";
+import { TripsPage } from "./pages/trips";
 import { GROUPS, type Group } from "./lib";
 import "./styles.css";
 
@@ -15,6 +16,7 @@ function Router() {
   else if (path === "/hotels") page = <HotelsPage params={params} />;
   else if ((m = path.match(/^\/hotels\/([a-z0-9-]+)$/)))
     page = <HotelPage key={m[1]} slug={m[1]!} params={params} />;
+  else if (path === "/offers/trips") page = <TripsPage />;
   else if ((m = path.match(/^\/offers\/(\w+)$/)) && m[1]! in GROUPS)
     page = <OffersPage key={m[1]} group={m[1] as Group} />;
   else if ((m = path.match(/^\/offer\/([a-z0-9-]+)$/)))

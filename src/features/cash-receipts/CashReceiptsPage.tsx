@@ -142,7 +142,7 @@ export function CashReceiptsPage() {
                   </td>
                   <td className="px-3 py-2 text-xs">{r.account}</td>
                   <td className="px-3 py-2 text-xs">
-                    {r.by ?? "—"}
+                    {r.receiver ?? r.by ?? "—"}
                     {r.check === "pending" && (
                       <div className="text-amber-600">مستني تأكيد أمين الخزنة</div>
                     )}

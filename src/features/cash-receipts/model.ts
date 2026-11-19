@@ -10,6 +10,8 @@ export type CashReceipt = {
   account: string;
   method: string;
   payer: string;
+  /** who received the cash at our side (typed with the payment), else the employee who recorded it */
+  receiver: string | null;
   customer: { id: string; name: string; code: string; phone: string | null } | null;
   by: string | null;
   notes: string;
@@ -32,6 +34,7 @@ export function readReceipts(raw: unknown): CashReceipt[] {
       account: String(x["account"] ?? ""),
       method: String(x["method"] ?? ""),
       payer: String(x["payer"] ?? ""),
+      receiver: typeof x["receiver"] === "string" && x["receiver"] ? x["receiver"] : null,
       customer: c
         ? {
             id: String(c["id"]),

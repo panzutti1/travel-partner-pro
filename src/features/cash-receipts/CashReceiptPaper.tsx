@@ -184,7 +184,7 @@ export function CashReceiptPaper({ r, company }: { r: CashReceipt; company: Comp
         </div>
         <div className="detail">
           <span className="detail-label">استلمه</span>
-          <span className="detail-value">{r.by ?? "—"}</span>
+          <span className="detail-value">{r.receiver ?? r.by ?? "—"}</span>
         </div>
         <div className="detail">
           <span className="detail-label">رقم الحجز</span>

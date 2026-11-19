@@ -30,8 +30,8 @@ export const MARGIN_PERMISSIONS = [
 function example(r: MarginRule, amount: number) {
   if (amount <= 0) return "مفيش حد — أي مكسب ينفع";
   const x = { amount, unit: r.unit };
-  if (r.unit === "person_night")
-    return `مثال: 2 فرد × 3 ليالي = مكسب ${formatMoney(requiredProfit(x, 2, 3), "EGP")} على الأقل`;
+  if (r.unit === "room_night")
+    return `مثال: 2 غرفة × 3 ليالي = مكسب ${formatMoney(requiredProfit(x, 2, 3), "EGP")} على الأقل`;
   if (r.unit === "person")
     return `مثال: 3 أفراد = مكسب ${formatMoney(requiredProfit(x, 3, 1), "EGP")} على الأقل`;
   return `كل حجز مكسبه ${formatMoney(amount, "EGP")} على الأقل`;

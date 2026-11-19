@@ -15,7 +15,7 @@ DO $$ DECLARE e text; g jsonb;
 BEGIN
   g := public.min_margins_get();
   PERFORM pg_temp.ok('01 sales read the rules, can''t edit', jsonb_array_length(g->'items') = 8 AND NOT (g->>'can_edit')::boolean
-    AND g->'items'->0->>'unit' = 'person_night', g::text);
+    AND g->'items'->0->>'unit' = 'room_night', g::text);
   e := pg_temp.err($q$SELECT public.min_margins_save('[{"kind":"hotel","amount":100}]')$q$);
   PERFORM pg_temp.ok('02 sales can''t save', e LIKE '%المدير العام%', e);
 END $$;
@@ -24,7 +24,7 @@ DO $$ DECLARE g jsonb; e text;
 BEGIN
   e := pg_temp.err($q$SELECT public.min_margins_save('[{"kind":"hotel","amount":-5}]')$q$);
   PERFORM pg_temp.ok('03 negative refused', e LIKE '%بالسالب%', e);
-  g := public.min_margins_save('[{"kind":"hotel","amount":100},{"kind":"visa","amount":50},{"kind":"other","amount":300}]');
+  g := public.min_margins_save('[{"kind":"hotel","amount":100},{"kind":"visa","amount":50},{"kind":"other","amount":300},{"kind":"flight","amount":0}]');
   PERFORM pg_temp.ok('04 the GM saves', (g->>'can_edit')::boolean
     AND (SELECT amount FROM jsonb_to_recordset(g->'items') x(kind text, amount numeric) WHERE kind = 'hotel') = 100, g::text);
 END $$;
@@ -35,7 +35,7 @@ BEGIN
   base := jsonb_build_object('currency', 'EGP', 'notes', '', 'customer_id', current_setting('t.c'),
     'passengers', jsonb_build_array(jsonb_build_object('name', 'MM أحمد', 'phone', '', 'type', 'adult')),
     'payment', jsonb_build_object('due_date', t + 5));
-  -- 1 person × 2 nights × 100 = 200 profit needed; cost 1400
+  -- 1 room × 2 nights × 100 = 200 profit needed; cost 1400
   xl := jsonb_build_object('type', 'external_hotel', 'channel', 'intermediary', 'hotel_id', '', 'hotel_name', 'MM Lagoon',
       'supplier_id', current_setting('t.a'), 'city', 'الغردقة', 'address', '', 'check_in', t + 20, 'check_out', t + 22,
       'meal_plan', 'AI', 'currency', 'EGP',
@@ -72,11 +72,13 @@ BEGIN
   f := ops_private.margin_floor('other', '{}', 3, 'EGP');
   PERFORM pg_temp.ok('06 other per booking', (f->>'profit')::numeric = 300, f::text);
   f := ops_private.margin_floor('hotel', '{"nights":3}', 2, 'EGP');
-  PERFORM pg_temp.ok('07 hotel per person per night', (f->>'profit')::numeric = 600, f::text);
+  PERFORM pg_temp.ok('07 hotel per room per night (no rooms typed = 1 room)', (f->>'profit')::numeric = 300, f::text);
+  f := ops_private.margin_floor('hotel', '{"nights":2,"room_lines":[{"room":"دبل","qty":1}]}', 4, 'EGP');
+  PERFORM pg_temp.ok('17 people don''t count for a hotel: 1 room × 2 nights', (f->>'profit')::numeric = 200 AND f->>'unit' = 'room_night', f::text);
   f := ops_private.margin_floor('hotel', '{"nights":1}', 1, 'USD');
   PERFORM pg_temp.ok('08 dollars converted', (f->>'profit')::numeric = round(100 * ops_private.fx_cross('EGP', 'USD', ops_private.hb_today()), 2), f::text);
   f := ops_private.margin_floor('hotel', '{"nights":2,"room_lines":[{"room":"دبل","qty":3}]}', 1, 'EGP');
-  PERFORM pg_temp.ok('16 at least one person per room', (f->>'profit')::numeric = 600, f::text);
+  PERFORM pg_temp.ok('16 3 rooms × 2 nights', (f->>'profit')::numeric = 600, f::text);
   PERFORM pg_temp.ok('09 no rule → nothing', ops_private.margin_floor('flight', '{}', 2, 'EGP') IS NULL);
   PERFORM pg_temp.ok('12 the floor is kept and price_ok says no',
     (SELECT (details->'margin_floor'->>'floor')::numeric FROM reservation_extras WHERE reservation_id = rid) = 1600

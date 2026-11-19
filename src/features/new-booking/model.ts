@@ -1352,7 +1352,7 @@ export type MarginAmounts = Readonly<Record<string, number>>;
 
 /**
  * The page's mirror of `ops_private.margin_gate` (owner 2026-11-19: the warning must follow the price as it is
- * typed): outside hotel = per person per night (people = the line's travellers, at least one per room),
+ * typed): outside hotel = per room per night,
  * flight / transport / visa / programs / day trips = per person (tickets / seats when named), other = per
  * booking. Pounds only — another currency is left to the server.
  */
@@ -1374,12 +1374,13 @@ export function marginIssue(l: Line, pax: readonly Pax[], margins: MarginAmounts
     const a = addonsTotals(l.addons);
     cost = t.cost + a.costDelta;
     sell = t.sell + a.sellDelta;
+    // per ROOM per night (owner 2026-11-19); `persons` holds the rooms here
     persons = Math.max(
-      persons,
+      1,
       l.rooms.reduce((x, r) => x + Math.max(0, r.qty), 0),
     );
     nights = Math.max(1, extNights(l.checkIn, l.checkOut));
-    unit = "للفرد في الليلة";
+    unit = "للغرفة في الليلة";
   } else {
     cost = num(l.cost);
     sell = num(l.sell);
@@ -1398,7 +1399,7 @@ export function marginIssue(l: Line, pax: readonly Pax[], margins: MarginAmounts
       ? "للحجز"
       : unit === "للفرد"
         ? `للفرد × ${persons} فرد`
-        : `للفرد في الليلة × ${persons} فرد × ${nights} ليلة`;
+        : `للغرفة في الليلة × ${persons} غرفة × ${nights} ليلة`;
   return `المكسب في ${lineTitle(l)} (${profit} ج) أقل من الحد الأدنى للمكسب (${need} ج — ${amount} ج ${how}): زوّد البيع ${Math.ceil(need - profit)} ج أو اطلب موافقة المدير العام`;
 }
 

@@ -10,7 +10,7 @@ export const MARGIN_KINDS = [
   "other",
 ] as const;
 export type MarginKind = (typeof MARGIN_KINDS)[number];
-export type MarginUnit = "person_night" | "person" | "booking";
+export type MarginUnit = "room_night" | "person" | "booking";
 
 export const MARGIN_LABEL: Record<MarginKind, string> = {
   hotel: "فنادق خارجي",
@@ -23,13 +23,13 @@ export const MARGIN_LABEL: Record<MarginKind, string> = {
   other: "خدمات تانية",
 };
 export const UNIT_LABEL: Record<MarginUnit, string> = {
-  person_night: "للفرد في الليلة",
+  room_night: "للغرفة في الليلة",
   person: "للفرد",
   booking: "للحجز",
 };
 
 export function marginUnit(kind: MarginKind): MarginUnit {
-  return kind === "hotel" ? "person_night" : kind === "other" ? "booking" : "person";
+  return kind === "hotel" ? "room_night" : kind === "other" ? "booking" : "person";
 }
 
 export type MarginRule = {

@@ -11,11 +11,11 @@ import {
 
 describe("minimum profit on outside services", () => {
   it("counts hotels per person per night, others per person, other per booking", () => {
-    expect(marginUnit("hotel")).toBe("person_night");
+    expect(marginUnit("hotel")).toBe("room_night");
     expect(marginUnit("flight")).toBe("person");
     expect(marginUnit("transport")).toBe("person");
     expect(marginUnit("other")).toBe("booking");
-    expect(requiredProfit({ amount: 100, unit: "person_night" }, 2, 3)).toBe(600);
+    expect(requiredProfit({ amount: 100, unit: "room_night" }, 2, 3)).toBe(600);
     expect(requiredProfit({ amount: 50, unit: "person" }, 3, 9)).toBe(150);
     expect(requiredProfit({ amount: 300, unit: "booking" }, 5, 5)).toBe(300);
   });
@@ -31,7 +31,7 @@ describe("minimum profit on outside services", () => {
   it("fills every kind and sends only what changed", () => {
     const r = readRules({ can_edit: true, items: [{ kind: "hotel", amount: "100" }] });
     expect(r.items).toHaveLength(8);
-    expect(r.items[0]).toMatchObject({ kind: "hotel", amount: 100, unit: "person_night" });
+    expect(r.items[0]).toMatchObject({ kind: "hotel", amount: 100, unit: "room_night" });
     expect(changedItems(r.items, { hotel: "100", visa: "50" })).toEqual([
       { kind: "visa", amount: 50 },
     ]);
@@ -47,8 +47,11 @@ describe("the page checks the minimum profit as the price is typed (owner 2026-1
   };
   const pax = [newPax({ name: "أحمد" })];
 
-  it("outside hotel: per person per night, at least one person a room", () => {
-    // profit 2 rooms × 2 nights × 50 = 200; need 100 × 2 people × 2 nights = 400
+  it("outside hotel: per room per night (people don't count)", () => {
+    // profit 2 rooms × 2 nights × 50 = 200; need 100 × 2 rooms × 2 nights = 400, whatever the people
+    expect(
+      marginIssue(ext, [...pax, newPax({ name: "منى" }), newPax({ name: "سارة" })], { hotel: 100 }),
+    ).toContain("400");
     const m = marginIssue(ext, pax, { hotel: 100 });
     expect(m).toContain("400");
     expect(m).toContain("زوّد البيع 200");

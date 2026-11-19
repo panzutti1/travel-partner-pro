@@ -168,7 +168,14 @@ function Hero() {
     <section className="lx-hero" aria-label={t("الواجهة", "Intro")}>
       <div className="lx-hero-bg" aria-hidden="true">
         {SCENES.map((sc, n) => (
-          <img key={sc.pic} src={img(sc.pic)} alt="" className={n === i ? "on" : ""} />
+          <img
+            key={sc.pic}
+            src={img(sc.pic)}
+            alt=""
+            className={n === i ? "on" : ""}
+            decoding="async"
+            {...(n === 0 ? { fetchPriority: "high" as const } : {})}
+          />
         ))}
       </div>
       <div className="lx-hero-shade" aria-hidden="true" />

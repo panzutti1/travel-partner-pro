@@ -130,6 +130,8 @@ export type ParsedRow = {
   checkOut?: string;
   /** the customer's sheet put another room type of the hotel on this room (its label): the room changes type */
   retype?: string;
+  /** the customer's own sheet is the whole list: a blank cell clears the room (ours: blank = keep) */
+  replace?: boolean;
 };
 
 /** A date typed in the sheet: 2026-12-03, 3/12/2026, 3-12-2026, ٣/١٢/٢٠٢٦ → yyyy-mm-dd ("" if not a date). */
@@ -252,9 +254,9 @@ export function planImport(rooms: readonly DetailRoom[], rows: readonly ParsedRo
         continue;
       }
       seen.add(key);
-      if (name) t.names[k.index] = name;
-      if (phone) t.phones[k.index] = phone;
-      if (notes) t.notes[k.index] = notes;
+      if (name || row.replace) t.names[k.index] = name;
+      if (phone || row.replace) t.phones[k.index] = phone;
+      if (notes || row.replace) t.notes[k.index] = notes;
       if (kr.kids) t.kids[k.index] = kr.kids;
       continue;
     }

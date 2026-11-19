@@ -401,3 +401,48 @@ describe("rooms and periods the sheet has and the booking doesn't", () => {
     expect("roomNotes" in l).toBe(false);
   });
 });
+
+describe("a customer's doctors list (owner 2026-11-19, R26-00662)", () => {
+  it("two name columns make one room; booked rooms nobody is in are cleared", () => {
+    const t = [
+      [
+        "no.",
+        "Doctor name",
+        "اسم المستلم",
+        "Doctor name",
+        "English Name",
+        "Check in",
+        "Check out",
+        "single/double",
+        "bed",
+      ],
+      [
+        "1",
+        "منال",
+        "Manal Osman",
+        "سلوى",
+        "Salwa Asim",
+        "2026-11-26",
+        "2026-11-30",
+        "double",
+        "2 bed",
+      ],
+      ["2", "نزار", "NIZAR OSMAN", "", "", "2026-11-26", "2026-11-30", "single", ""],
+    ];
+    const g = guessColumns(t[0]!);
+    expect(g).toMatchObject({ type: 7, checkIn: 5, checkOut: 6, name: 1, name2: 2 });
+    const rows = freeRows(t, 0, { ...g, name: 2, name2: 4 });
+    expect(rows.map((r) => r.name)).toEqual(["Manal Osman + Salwa Asim", "NIZAR OSMAN"]);
+    const p = {
+      id: "r",
+      hotel: "Rewaya",
+      check_in: "2026-11-26",
+      check_out: "2026-11-30",
+      rooms: [{ ...room(DBL, "DBL", "دبل", 3), guest_names: ["old 1", "old 2", "old 3"] }],
+      grouped: false,
+    };
+    const r = assignFreeRows([p], rows, { double: "دبل (DBL)" });
+    const plan = planImport(p.rooms, r.rows);
+    expect(plan.lines[0]!.names).toEqual(["Manal Osman + Salwa Asim", "NIZAR OSMAN", ""]);
+  });
+});

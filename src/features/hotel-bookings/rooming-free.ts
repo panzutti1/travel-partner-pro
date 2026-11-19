@@ -9,6 +9,7 @@ import { groupKey, norm, readSheetDate, roomKey, typeLabel, type ParsedRow } fro
 
 export const FREE_FIELDS = [
   ["name", "اسم المستلم"],
+  ["name2", "اسم تاني في الغرفة"],
   ["phone", "التليفون"],
   ["type", "نوع الغرفة"],
   ["number", "رقم الغرفة"],
@@ -45,7 +46,22 @@ const SYNONYMS: [FreeField, string[]][] = [
     ],
   ],
   ["number", ["رقم الغرفه", "رقم غرفه", "room no", "room number", "room #", "room num"]],
-  ["type", ["نوع", "الغرفه", "غرفه", "room type", "room", "type", "category"]],
+  [
+    "type",
+    [
+      "نوع",
+      "الغرفه",
+      "غرفه",
+      "room type",
+      "room",
+      "type",
+      "category",
+      "single",
+      "double",
+      "sgl",
+      "dbl",
+    ],
+  ],
   ["checkIn", ["دخول", "وصول", "check in", "checkin", "check-in", "arrival", "from", "من"]],
   [
     "checkOut",
@@ -78,6 +94,15 @@ export function guessColumns(headers: readonly string[]): FreeMap {
         used.add(c);
       }
     }
+  // a second name column (two people in the room)
+  const names = SYNONYMS.find(([f]) => f === "name")![1];
+  for (let c = 0; c < headers.length && out.name !== undefined && out.name2 === undefined; c++) {
+    const h = norm(headers[c] ?? "")
+      .replace(/[_.:()]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!used.has(c) && h && names.some((w) => hit(h, norm(w)))) out.name2 = c;
+  }
   return out;
 }
 
@@ -183,7 +208,8 @@ export function freeRows(table: readonly string[][], head: number, map: FreeMap)
   const out: FreeRow[] = [];
   for (let i = head + 1; i < table.length; i++) {
     const r = table[i] ?? [];
-    const name = get(r, "name");
+    // two people in one room in two columns (owner 2026-11-19, a doctors' list): «أحمد + منى»
+    const name = [get(r, "name"), get(r, "name2")].filter(Boolean).join(" + ");
     if (!r.some((x) => x.trim())) continue;
     const nights = Number(
       get(r, "nights").replace(/[٠-٩]/g, (x) => String("٠١٢٣٤٥٦٧٨٩".indexOf(x))),
@@ -359,8 +385,24 @@ export function assignFreeRows(
       kidsAges: row.ages,
       ...(row.checkIn || row.checkOut ? { checkIn: row.checkIn, checkOut: row.checkOut } : {}),
       ...(retype ? { retype } : {}),
+      replace: true,
     });
   }
+  // the customer's list is the whole list: a booked room nobody is in gets cleared (no old names left over)
+  for (const p of periods)
+    for (const r of p.rooms)
+      for (let n = taken.get(`${p.id}|${r.room_type_id}`) ?? 0; n < r.qty; n++) {
+        const key = roomKey(r.room_type_id, n);
+        out.push({
+          row: 0,
+          key: p.grouped ? groupKey(p.id, key) : key,
+          type: typeLabel(r),
+          name: "",
+          phone: "",
+          notes: "",
+          replace: true,
+        });
+      }
   return { rows: out, issues, extra };
 }
 

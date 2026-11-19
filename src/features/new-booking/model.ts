@@ -382,6 +382,118 @@ export function roomingDraft(
   };
 }
 
+/**
+ * One rooming sheet for every hotel of the booking, made before booking (owner 2026-11-19: «sheet wa7d le
+ * koll»): one period per hotel line, keyed «L<line key>», with its dates. Contracted rooms keep their
+ * type ids; an outside hotel's rooms are «x<index>» (no ids yet — the booking page maps them).
+ */
+export function draftGroupViews(
+  lines: readonly Line[],
+  pax: readonly Pax[],
+  hotelName: (id: string) => string,
+  customerName: string,
+) {
+  const out = [];
+  for (const l of lines) {
+    if (l.type === "hotel") {
+      if (!l.hotelId || !l.rooms.some((r) => r.qty > 0)) continue;
+      out.push({
+        ...roomingDraft(l, pax, hotelName(l.hotelId), customerName),
+        reservation_id: `L${l.key}`,
+        ref: "",
+        kind: "hotel",
+        stage: "awaiting",
+      });
+    } else if (l.type === "external_hotel") {
+      const name = l.hotelName.trim() || (l.hotelId ? hotelName(l.hotelId) : "");
+      const rooms = l.rooms.filter((r) => r.room.trim() && r.qty > 0);
+      if (!name || !rooms.length) continue;
+      out.push({
+        reservation_id: `L${l.key}`,
+        ref: "",
+        kind: "hotel",
+        stage: "awaiting",
+        customer: { name: customerName },
+        hotel: { name },
+        check_in: l.checkIn,
+        check_out: l.checkOut,
+        nights: extNights(l.checkIn, l.checkOut),
+        meal_plan: l.meal,
+        hotel_confirmation_no: "",
+        rooms: l.rooms.map((r, i) => ({
+          room_type_id: `x${i}`,
+          code: "",
+          name: r.room.trim(),
+          qty: r.room.trim() ? r.qty : 0,
+          unit_total: 0,
+          per_night: 0,
+          total: 0,
+          guest_names: [],
+          child_ages: r.children ?? [],
+        })),
+      });
+    }
+  }
+  return out.sort((a, b) => a.check_in.localeCompare(b.check_in));
+}
+
+/**
+ * The whole-booking sheet read back in «إنشاء حجز»: names / phones / notes go into each contracted hotel's
+ * rooming (`roomInfo`); an outside hotel keeps its names for the booking page (same sheet, after booking).
+ */
+export function applyDraftSheet(
+  lines: readonly Line[],
+  byLine: ReadonlyMap<
+    string,
+    readonly { key: string; name: string; phone: string; notes: string }[]
+  >,
+): { lines: Line[]; filled: number; outside: number } {
+  let filled = 0;
+  let outside = 0;
+  const next = lines.map((l) => {
+    const rows = byLine.get(`L${l.key}`);
+    if (!rows) return l;
+    if (l.type === "external_hotel") {
+      outside += rows.filter((r) => r.name.trim()).length;
+      return l;
+    }
+    if (l.type !== "hotel") return l;
+    const slots = new Set(roomSlots(l.rooms).map((x) => x.slot));
+    const info = { ...(l.roomInfo ?? {}) };
+    let any = false;
+    for (const r of rows) {
+      const slot = r.key.trim().toLowerCase();
+      if (!slots.has(slot) || !(r.name.trim() || r.phone.trim() || r.notes.trim())) continue;
+      const cur = info[slot] ?? { name: "", phone: "", notes: "" };
+      info[slot] = {
+        name: r.name.trim() || cur.name,
+        phone: r.phone.trim() || cur.phone,
+        notes: r.notes.trim() || cur.notes,
+      };
+      if (r.name.trim()) filled++;
+      any = true;
+    }
+    return any ? { ...l, roomInfo: info, roomMode: "each" as const } : l;
+  });
+  return { lines: next, filled, outside };
+}
+
+/** Lines that are the same hotel bought the same way (one confirmation covers them all). */
+export function sameHotelLine(a: Line, b: Line): boolean {
+  if (a.key === b.key) return false;
+  if (a.type === "hotel" && b.type === "hotel") return !!a.hotelId && a.hotelId === b.hotelId;
+  if (a.type === "external_hotel" && b.type === "external_hotel") {
+    if (a.channel !== b.channel) return false;
+    if (a.channel === "direct") return !!a.hotelId && a.hotelId === b.hotelId;
+    return (
+      !!a.supplierId &&
+      a.supplierId === b.supplierId &&
+      a.hotelName.trim().toLowerCase() === b.hotelName.trim().toLowerCase()
+    );
+  }
+  return false;
+}
+
 /** Drop assignments to rooms that no longer exist. */
 export function keepAssign(assign: Record<number, string>, rooms: readonly RoomPick[]) {
   const ok = new Set(roomSlots(rooms).map((s) => s.slot));

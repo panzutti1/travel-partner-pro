@@ -44,6 +44,7 @@ import {
   lineTotal,
   newPax,
   nextKey,
+  sameHotelLine,
   totals,
   type CustomerState,
   type Line,
@@ -52,6 +53,7 @@ import {
   keysAbove,
 } from "./model";
 import { HotelLineCard, emptyHotel, nextPeriod } from "./HotelLineCard";
+import { DraftGroupRooming } from "./DraftGroupRooming";
 import { ReceiverSection } from "./ReceiverSection";
 import { ServiceLineCard, emptyService } from "./ServiceLineCard";
 import { NB_ICON, NB_TONE } from "./shared";
@@ -71,6 +73,7 @@ import { STAGE_LABEL } from "@/features/hotel-bookings/model";
 import type { BookingDetail } from "@/features/hotel-bookings/api";
 import { BookingThread } from "@/features/chat/BookingThread";
 import { GroupRoomingPanel } from "@/features/hotel-bookings/GroupRooming";
+import { samePeriodsWaiting } from "@/features/hotel-bookings/rooming";
 import { FollowPay } from "./FollowPay";
 import {
   FollowServiceCard,
@@ -281,6 +284,26 @@ export function NewBookingPage({
       50,
     );
   };
+  // one confirmation for every period of the same hotel (owner 2026-11-19: «تأكيد الفندق يكون واحد للفترتين»)
+  const setHotelLine = (n: Line) =>
+    setLines((all) => {
+      const prev = all.find((x) => x.key === n.key);
+      const moved =
+        prev &&
+        (prev.supplierConfirmed !== n.supplierConfirmed ||
+          prev.confirmationNo !== n.confirmationNo);
+      return all.map((x) =>
+        x.key === n.key
+          ? n
+          : moved && sameHotelLine(n, x)
+            ? ({
+                ...x,
+                supplierConfirmed: n.supplierConfirmed,
+                confirmationNo: n.confirmationNo,
+              } as Line)
+            : x,
+      );
+    });
   const setLine = (l: Line) => setLines((all) => all.map((x) => (x.key === l.key ? l : x)));
   const removeLine = (k: number) => setLines((all) => all.filter((x) => x.key !== k));
 
@@ -493,6 +516,11 @@ export function NewBookingPage({
                 <FollowServiceCard
                   key={m.reservation_id}
                   d={m}
+                  siblings={
+                    ["awaiting", "hotel_confirmation"].includes(m.stage)
+                      ? samePeriodsWaiting(m, live)
+                      : []
+                  }
                   open={openMember === m.reservation_id}
                   onToggle={() =>
                     setOpenMember((o) => (o === m.reservation_id ? null : m.reservation_id))
@@ -609,6 +637,13 @@ export function NewBookingPage({
           }}
         />
 
+        <DraftGroupRooming
+          lines={lines}
+          pax={pax}
+          hotelName={hotelName}
+          customerName={customer?.mode === "existing" ? customer.name : newName}
+          onLines={setLines}
+        />
         {lines.map((l) => (
           <div key={l.key} id={`nb-line-${l.key}`} className="scroll-mt-24">
             {l.type === "service" ? (
@@ -628,7 +663,7 @@ export function NewBookingPage({
                   setPax(f);
                 }}
                 customerName={customer?.mode === "existing" ? customer.name : newName}
-                onChange={setLine}
+                onChange={setHotelLine}
                 onRemove={() => removeLine(l.key)}
                 onAddPeriod={() => addPeriod(l)}
               />

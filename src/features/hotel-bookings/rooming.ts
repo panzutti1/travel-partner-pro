@@ -387,9 +387,9 @@ export const groupKey = (reservationId: string, key: string) => `${reservationId
 export function splitGroupRows(rows: readonly ParsedRow[]): Map<string, ParsedRow[]> {
   const out = new Map<string, ParsedRow[]>();
   for (const r of rows) {
-    const m = /^([0-9a-f-]{36})\|(.+)$/i.exec(r.key.trim());
+    const m = /^([0-9a-f-]{36}|L\d+)\|(.+)$/i.exec(r.key.trim());
     if (!m?.[1] || !m[2]) continue;
-    const id = m[1].toLowerCase();
+    const id = m[1].startsWith("L") ? m[1] : m[1].toLowerCase();
     out.set(id, [...(out.get(id) ?? []), { ...r, key: m[2] }]);
   }
   return out;
@@ -401,4 +401,76 @@ export function periodLabel(
   fmt: (d: string) => string,
 ) {
   return `${fmt(v.check_in)} ← ${fmt(v.check_out)} · ${v.nights} ${v.nights === 1 ? "ليلة" : "ليالي"}`;
+}
+
+// ------------------------------------------------------------------ the sheet made in «إنشاء حجز»
+// Before the booking exists the whole-booking sheet carries one period per hotel line («L<line key>») with
+// its hotel and dates; uploaded on the booking page each period finds its booked service by hotel + dates.
+
+export type DraftPeriod = { id: string; hotel: string; check_in: string; check_out: string };
+
+const fold = (s: string) => norm(s);
+
+/** Booked periods for the periods of a sheet made before booking (same hotel name and dates, each once). */
+export function matchDraftPeriods(
+  periods: readonly DraftPeriod[],
+  views: readonly BookingDetail[],
+): Map<string, BookingDetail> {
+  const out = new Map<string, BookingDetail>();
+  const used = new Set<string>();
+  for (const p of periods) {
+    const v = views.find(
+      (x) =>
+        !used.has(x.reservation_id) &&
+        fold(x.hotel.name) === fold(p.hotel) &&
+        x.check_in === p.check_in &&
+        x.check_out === p.check_out,
+    );
+    if (!v) continue;
+    used.add(v.reservation_id);
+    out.set(p.id, v);
+  }
+  return out;
+}
+
+/**
+ * An outside hotel's rooms had no ids before booking: the draft keys them «x<line index>#n». Point them at
+ * the booked room of that index (or of the same room label).
+ */
+export function translateDraftRows(rows: readonly ParsedRow[], view: BookingDetail): ParsedRow[] {
+  return rows.map((r) => {
+    const m = /^x(\d+)#(\d{1,3})$/.exec(r.key.trim());
+    if (!m) return r;
+    const byLabel = view.rooms.find((x) => fold(typeLabel(x)) === fold(r.type));
+    const room = view.rooms[Number(m[1])] ?? byLabel;
+    return { ...r, key: room ? roomKey(room.room_type_id, Number(m[2]) - 1) : "" };
+  });
+}
+
+// ------------------------------------------------------------------ one confirmation for every period
+/** Who confirms this hotel stay: the hotel itself (contracted or outside bought direct) or the company. */
+export function hotelSourceKey(d: BookingDetail): string | null {
+  if (d.kind === "hotel") return d.hotel?.id ? `h:${d.hotel.id}` : null;
+  if (d.service?.kind !== "hotel") return null;
+  const det = (d.service.details ?? {}) as Record<string, unknown>;
+  const hid = typeof det["hotel_id"] === "string" ? det["hotel_id"] : "";
+  if (det["channel"] !== "intermediary" && hid) return `h:${hid}`;
+  const name = typeof det["hotel_name"] === "string" ? det["hotel_name"] : (d.service.title ?? "");
+  return `s:${d.service.supplier?.id ?? ""}|${fold(name)}`;
+}
+
+/** The other periods of the same hotel in the booking still waiting for the hotel / company. */
+export function samePeriodsWaiting(
+  d: BookingDetail,
+  members: readonly (BookingDetail | undefined)[],
+): BookingDetail[] {
+  const k = hotelSourceKey(d);
+  if (!k) return [];
+  return members.filter(
+    (m): m is BookingDetail =>
+      Boolean(m) &&
+      m!.reservation_id !== d.reservation_id &&
+      ["awaiting", "hotel_confirmation"].includes(m!.stage) &&
+      hotelSourceKey(m!) === k,
+  );
 }

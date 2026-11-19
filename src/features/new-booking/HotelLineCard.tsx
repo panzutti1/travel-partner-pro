@@ -162,7 +162,7 @@ export function HotelLineCard({
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-sm">
             <span className="min-w-0 flex-1 text-muted-foreground">
               غرف تانية في نفس الفندق بتواريخ مختلفة؟ ضيفها فترة تانية في نفس الحجز — وشيت المستلمين
-              بيطلع واحد للحجز كله.
+              بيطلع واحد للحجز كله، وتأكيد الفندق مرة واحدة للفترات كلها.
             </span>
             <Button type="button" size="sm" variant="outline" onClick={onAddPeriod}>
               <Plus className="size-4" /> ضيف فترة تانية لنفس الفندق

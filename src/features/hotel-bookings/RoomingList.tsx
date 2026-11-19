@@ -23,7 +23,9 @@ import {
   isGroup,
   planImport,
   roomCount,
+  matchDraftPeriods,
   splitGroupRows,
+  translateDraftRows,
   type RoomingPlan,
 } from "./rooming";
 
@@ -77,6 +79,14 @@ export function RoomingListPanel({
       if (sheet.reservationId && sheet.reservationId !== b.reservation_id)
         throw new Error(`الشيت ده بتاع حجز ${sheet.ref ?? "تاني"}، مش ${b.ref}`);
       // the whole-booking sheet (every period) also works here: only this period's rows are read
+      if (sheet.periods) {
+        const [id, v] = [...matchDraftPeriods(sheet.periods, [b])][0] ?? [];
+        if (!id || !v) throw new Error(`الشيت مفيهوش فترة ${b.hotel.name} بتواريخ ${b.ref}`);
+        setPlan(
+          planImport(b.rooms, translateDraftRows(splitGroupRows(sheet.rows).get(id) ?? [], v)),
+        );
+        return;
+      }
       if (sheet.group) {
         if (!sheet.group.includes(b.reservation_id))
           throw new Error(`الشيت ده بتاع حجز تاني، مش ${b.ref}`);

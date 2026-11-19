@@ -5,10 +5,15 @@ import type { BookingDetail, DetailRoom } from "@/features/hotel-bookings/api";
 import {
   groupKey,
   groupViews,
+  hotelSourceKey,
+  matchDraftPeriods,
   planImport,
+  samePeriodsWaiting,
   splitGroupRows,
+  translateDraftRows,
   type ParsedRow,
 } from "@/features/hotel-bookings/rooming";
+import { applyDraftSheet, draftGroupViews, sameHotelLine } from "@/features/new-booking/model";
 import { buildGroupSheet, readRoomingSheet } from "@/features/hotel-bookings/rooming-excel";
 import { groupLines } from "@/features/documents/model";
 import { emptyExternal, emptyHotel, nextPeriod } from "@/features/new-booking/HotelLineCard";
@@ -144,5 +149,88 @@ describe("invoice of a booking with two periods", () => {
     expect(two[0]!.detail).toMatch(/^من .+ لـ .+ · 3 ليالي/);
     expect(two[1]!.detail).toMatch(/^من .+ · 2 ليالي/);
     expect(groupLines([p1])[0]!.detail).toMatch(/^3 ليالي/);
+  });
+});
+
+describe("one sheet made in «إنشاء حجز» before booking", () => {
+  const dbl = { id: DBL, name: "دبل", code: "DBL", occupancy: 2, qty: 1 };
+  const l1 = {
+    ...emptyHotel(5, "2026-12-03", "2026-12-06"),
+    hotelId: "h",
+    meal: "HB",
+    rooms: [dbl],
+  };
+  const l2 = {
+    ...emptyHotel(6, "2026-12-04", "2026-12-06"),
+    hotelId: "h",
+    meal: "HB",
+    rooms: [{ ...dbl, qty: 2 }],
+  };
+  const ext = {
+    ...emptyExternal(7, { checkIn: "2026-12-06", checkOut: "2026-12-08" }),
+    hotelName: "Sea View",
+    rooms: [{ key: 1, room: "تربل", qty: 1, cost: "1", sell: "2" }],
+  };
+  const name = () => "Moaz Resort";
+
+  it("one period per hotel line with its dates; reads back into each contracted line", async () => {
+    const views = draftGroupViews(
+      [l2, ext, l1],
+      [],
+      name,
+      "شركة النيل",
+    ) as unknown as BookingDetail[];
+    expect(views.map((v) => v.reservation_id)).toEqual(["L5", "L6", "L7"]);
+    const wb = await buildGroupSheet(views, true);
+    const ws = wb.getWorksheet("Rooming List")!;
+    const head =
+      [...Array(20).keys()].find((r) => ws.getCell(r + 1, 6).value === "اسم المستلم")! + 1;
+    ws.getCell(head + 2, 6).value = "منى علي"; // L6 room 1
+    ws.getCell(head + 4, 6).value = "كريم"; // outside hotel
+    const read = await readRoomingSheet((await wb.xlsx.writeBuffer()) as ArrayBuffer);
+    expect(read.periods!.map((p) => [p.id, p.check_in])).toEqual([
+      ["L5", "2026-12-03"],
+      ["L6", "2026-12-04"],
+      ["L7", "2026-12-06"],
+    ]);
+    const by = splitGroupRows(read.rows);
+    const res = applyDraftSheet([l1, l2, ext], by);
+    expect(res.filled).toBe(1);
+    expect(res.outside).toBe(1);
+    const got = res.lines[1]!;
+    expect(got.type === "hotel" && got.roomInfo?.[`${DBL}#1`]?.name).toBe("منى علي");
+
+    // the same sheet after booking: periods found by hotel + dates; outside rooms by position
+    const ext1 = {
+      ...period(
+        "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        "R26-00702",
+        "2026-12-06",
+        "2026-12-08",
+        2,
+        1,
+      ),
+      hotel: { id: "", name: "Sea View" },
+      rooms: [
+        {
+          ...room(1),
+          room_type_id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+          name: "تربل",
+          code: "",
+        },
+      ],
+    } as unknown as BookingDetail;
+    const match = matchDraftPeriods(read.periods!, [p1, p2, ext1]);
+    expect(match.get("L6")!.reservation_id).toBe(B);
+    const rows = translateDraftRows(by.get("L7")!, ext1);
+    expect(planImport(ext1.rooms, rows).lines[0]!.names).toEqual(["كريم"]);
+  });
+
+  it("one supplier confirmation covers every period of the same hotel", () => {
+    expect(sameHotelLine(l1, l2)).toBe(true);
+    expect(sameHotelLine(l1, ext)).toBe(false);
+    const waiting = { ...p2, stage: "hotel_confirmation" } as BookingDetail;
+    expect(hotelSourceKey(p1)).toBe("h:h");
+    expect(samePeriodsWaiting(p1, [p1, waiting, p2]).map((x) => x.ref)).toEqual(["R26-00701"]);
   });
 });

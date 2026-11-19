@@ -22,10 +22,13 @@ import { hbKeys, importRoomingList, type BookingDetail } from "./api";
 import {
   agesText,
   groupViews,
+  matchDraftPeriods,
   periodLabel,
   planImport,
   roomCount,
   splitGroupRows,
+  translateDraftRows,
+  type ParsedRow,
   type RoomingPlan,
 } from "./rooming";
 import { Chip, STATUS } from "./RoomingList";
@@ -71,9 +74,24 @@ export function GroupRoomingPanel({
       const sheet = await readRoomingSheet(await file.arrayBuffer());
       if (!sheet.group)
         throw new Error("ده شيت فترة واحدة — ارفعه من كارت الفترة بتاعته، أو نزّل شيت الحجز كله");
-      if (!views.some((v) => sheet.group!.includes(v.reservation_id)))
+      let byPeriod = splitGroupRows(sheet.rows);
+      if (sheet.periods) {
+        // made in «إنشاء حجز» before booking: each period finds its booked service by hotel + dates
+        const match = matchDraftPeriods(sheet.periods, views);
+        const out = new Map<string, ParsedRow[]>();
+        for (const [id, rows] of byPeriod) {
+          const v = match.get(id);
+          if (v) out.set(v.reservation_id, translateDraftRows(rows, v));
+        }
+        const lost = sheet.periods.filter((p) => !match.has(p.id));
+        if (match.size === 0) throw new Error("تواريخ الشيت مش زي تواريخ فترات الحجز ده");
+        if (lost.length)
+          toast.warning(
+            `فترة مش لاقيينها في الحجز (اتغيرت تواريخها؟): ${lost.map((p) => `${p.hotel} ${dateAr(p.check_in)}`).join("، ")}`,
+          );
+        byPeriod = out;
+      } else if (!views.some((v) => sheet.group!.includes(v.reservation_id)))
         throw new Error("الشيت ده بتاع حجز تاني");
-      const byPeriod = splitGroupRows(sheet.rows);
       setPlans(
         views
           .filter((v) => OPEN.includes(v.stage) && byPeriod.has(v.reservation_id))

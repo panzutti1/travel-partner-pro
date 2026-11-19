@@ -92,10 +92,13 @@ export function FollowServiceCard({
   d,
   open,
   onToggle,
+  siblings = [],
 }: {
   d: BookingDetail;
   open: boolean;
   onToggle: () => void;
+  /** other periods of the same hotel still waiting: one «تم التأكيد» confirms them all (owner 2026-11-19) */
+  siblings?: readonly BookingDetail[];
 }) {
   const { allows } = useAuth();
   const qc = useQueryClient();
@@ -114,9 +117,17 @@ export function FollowServiceCard({
   const confirm = async () => {
     setBusy(true);
     try {
-      if (waiting) await hotelConfirm(d.reservation_id, no.trim());
-      else await setConfirmation(d.reservation_id, no.trim());
-      toast.success(waiting ? "تم التأكيد من المورد" : "اتحفظ رقم التأكيد");
+      if (waiting) {
+        await hotelConfirm(d.reservation_id, no.trim());
+        for (const x of siblings) await hotelConfirm(x.reservation_id, no.trim());
+      } else await setConfirmation(d.reservation_id, no.trim());
+      toast.success(
+        waiting
+          ? siblings.length
+            ? `تم التأكيد من المورد — ${siblings.length + 1} فترات`
+            : "تم التأكيد من المورد"
+          : "اتحفظ رقم التأكيد",
+      );
       setNo("");
       void qc.invalidateQueries({ queryKey: hbKeys.all });
     } catch (e) {
@@ -261,7 +272,11 @@ export function FollowServiceCard({
               onClick={() => void confirm()}
             >
               <CheckCircle2 className="size-4" />
-              {waiting ? "تم التأكيد من المورد" : "احفظ الرقم"}
+              {waiting
+                ? siblings.length
+                  ? `تم التأكيد من المورد (${siblings.length + 1} فترات)`
+                  : "تم التأكيد من المورد"
+                : "احفظ الرقم"}
             </Button>
           </div>
         )}

@@ -2,7 +2,15 @@
 import type { Workbook, Worksheet, CellValue } from "exceljs";
 import { MEAL_PLANS, dateAr } from "@/features/operations/model";
 import type { BookingDetail } from "./api";
-import { agesText, groupKey, periodLabel, sheetRooms, typeLabel, type ParsedRow } from "./rooming";
+import {
+  agesText,
+  groupKey,
+  periodLabel,
+  sheetRooms,
+  typeLabel,
+  type DraftPeriod,
+  type ParsedRow,
+} from "./rooming";
 
 const MARK = "valleyx-rooming-v1";
 const MARK_GROUP = "valleyx-rooming-group-v1";
@@ -271,6 +279,8 @@ export type ReadSheet = {
   ref: string | null;
   /** a whole-booking sheet: the periods it was made for */
   group: string[] | null;
+  /** a whole-booking sheet made before booking: each period's hotel and dates */
+  periods: DraftPeriod[] | null;
   rows: ParsedRow[];
 };
 
@@ -288,6 +298,14 @@ export async function readRoomingSheet(data: ArrayBuffer): Promise<ReadSheet> {
   const group =
     mark === MARK_GROUP ? text(meta!.getCell("A2").value).split(",").filter(Boolean) : null;
   const ref = mark === MARK ? text(meta!.getCell("A3").value) || null : null;
+  let periods: DraftPeriod[] | null = null;
+  if (mark === MARK_GROUP && text(meta!.getCell("A4").value)) {
+    try {
+      periods = JSON.parse(text(meta!.getCell("A4").value)) as DraftPeriod[];
+    } catch {
+      periods = null;
+    }
+  }
 
   const sheets = wb.worksheets.filter((w) => w.name !== "vx");
   for (const ws of sheets) {
@@ -328,7 +346,7 @@ export async function readRoomingSheet(data: ArrayBuffer): Promise<ReadSheet> {
         kidsAges: get("ages"),
       });
     }
-    return { reservationId, ref, group, rows };
+    return { reservationId, ref, group, periods, rows };
   }
   throw new Error("مش لاقي عمود «اسم المستلم» في الشيت");
 }
@@ -350,7 +368,11 @@ const GROUP_COLS = [
 const GROUP_SHOWN = GROUP_COLS.length - 1;
 
 /** Every room of every hotel period of the booking in one sheet, each row with its dates. */
-export async function buildGroupSheet(views: readonly BookingDetail[]): Promise<Workbook> {
+export async function buildGroupSheet(
+  views: readonly BookingDetail[],
+  /** made in «إنشاء حجز» (before the booking exists): no booking numbers yet */
+  draft = false,
+): Promise<Workbook> {
   const first = views[0]!;
   const wb = await newBook();
   const ws = wb.addWorksheet("Rooming List", {
@@ -371,7 +393,9 @@ export async function buildGroupSheet(views: readonly BookingDetail[]): Promise<
   ws.getCell(1, 1).font = { bold: true, size: 16, color: { argb: GREEN } };
   ws.getRow(1).height = 28;
   const lines: [string, string][] = [
-    ["أرقام الحجز", views.map((v) => v.ref).join(" · ")],
+    ...(draft
+      ? []
+      : ([["أرقام الحجز", views.map((v) => v.ref).join(" · ")]] as [string, string][])),
     ["العميل", first.customer.name],
     ...views.map(
       (v, i) =>
@@ -466,6 +490,15 @@ export async function buildGroupSheet(views: readonly BookingDetail[]): Promise<
   metaWs.getCell("A1").value = MARK_GROUP;
   metaWs.getCell("A2").value = views.map((v) => v.reservation_id).join(",");
   metaWs.getCell("A3").value = views.map((v) => v.ref).join(" · ");
+  if (draft)
+    metaWs.getCell("A4").value = JSON.stringify(
+      views.map((v) => ({
+        id: v.reservation_id,
+        hotel: v.hotel.name,
+        check_in: v.check_in,
+        check_out: v.check_out,
+      })),
+    );
   await ws.protect("", {
     selectLockedCells: true,
     selectUnlockedCells: true,
@@ -475,9 +508,9 @@ export async function buildGroupSheet(views: readonly BookingDetail[]): Promise<
   return wb;
 }
 
-export async function downloadGroupSheet(views: readonly BookingDetail[]) {
-  await download(
-    await buildGroupSheet(views),
-    `Rooming-List-${safe(views.map((v) => v.ref).join("+"))}.xlsx`,
-  );
+export async function downloadGroupSheet(views: readonly BookingDetail[], draft = false) {
+  const name = draft
+    ? `${views[0]!.hotel.name}-${views[0]!.check_in}`
+    : views.map((v) => v.ref).join("+");
+  await download(await buildGroupSheet(views, draft), `Rooming-List-${safe(name)}.xlsx`);
 }

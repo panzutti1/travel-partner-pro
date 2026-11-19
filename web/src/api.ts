@@ -18,6 +18,50 @@ export type CatalogHotel = {
   highlights: string | null;
   cover: string | null;
   from: Money;
+  /** booking-style list (2026-11-19) */
+  address?: string | null;
+  amenities?: string[];
+  latitude?: number | null;
+  longitude?: number | null;
+  property_type?: string | null;
+  location_note?: string | null;
+  beach_note?: string | null;
+  center_distance?: string | null;
+  photos?: number | null;
+};
+export type HotelWebExtra = {
+  property_type?: string;
+  location_note?: string;
+  beach_note?: string;
+  center_distance?: string;
+  popular?: string[];
+  stay_highlights?: { title: string; text: string }[];
+  nearby?: { kind: string; name: string; distance: string }[];
+  rules?: {
+    cancellation?: string;
+    prepayment?: string;
+    children?: string;
+    age_restriction?: string;
+    pets?: "allowed" | "not_allowed" | "on_request";
+    pets_note?: string;
+    groups?: string;
+    smoking?: string;
+    parties?: string;
+    quiet_hours?: string;
+    cards?: string[];
+  };
+  fine_print?: string;
+  faq?: { q: string; a: string }[];
+  languages?: string[];
+  rooms?: Record<
+    string,
+    { size_m2?: number; beds?: string; view?: string; smoking?: boolean; description?: string; facilities?: string[] }
+  >;
+};
+export type ChildPolicy = {
+  max_age?: number;
+  order?: string;
+  rules?: { child_no: number; age_from: number; age_to: number; kind: string; pct?: number; active?: boolean }[];
 };
 export type CatalogOffer = {
   slug: string;
@@ -36,6 +80,15 @@ export type CatalogOffer = {
   start_time: string | null;
   destination: string | null;
   from_price: number | null;
+  /** day trips (2026-11-19) */
+  end_time?: string | null;
+  capacity?: number | null;
+  location?: string | null;
+  tour_type?: string | null;
+  badge?: string | null;
+  min_age?: number | null;
+  photos?: number | null;
+  has_video?: boolean;
 };
 export type Catalog = { hotels: CatalogHotel[]; offers: CatalogOffer[] };
 
@@ -65,6 +118,9 @@ export type HotelItem = {
   }[];
   seasons: { meal_plan: string; currency: string; from: string; to: string }[];
   from: Money;
+  web_extra?: HotelWebExtra;
+  rules_text?: string | null;
+  child_policy?: ChildPolicy;
 };
 
 export type OfferWeb = {
@@ -80,6 +136,14 @@ export type OfferWeb = {
   bring?: string;
   vehicle?: string;
   duration?: string;
+  tour_type?: string;
+  location?: string;
+  map_url?: string;
+  video_url?: string;
+  badge?: string;
+  min_age?: number;
+  features?: string[];
+  faq?: { q: string; a: string }[];
   departures?: { date: string; seats?: number | null; full?: boolean }[];
   itinerary?: { day?: number | null; title?: string; text?: string }[];
   flights?: {

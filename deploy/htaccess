@@ -19,4 +19,7 @@ DirectoryIndex index.html
   <If "%{REQUEST_URI} =~ m#^/assets/#">
     Header set Cache-Control "public, max-age=31536000, immutable"
   </If>
+  <If "%{REQUEST_URI} =~ m#^/(img|brand|demo)/#">
+    Header set Cache-Control "public, max-age=604800"
+  </If>
 </IfModule>

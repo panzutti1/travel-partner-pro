@@ -103,6 +103,20 @@ export const EMAIL = "reservation@alocation.com.eg";
 
 export function Layout({ children, path }: { children: ReactNode; path: string }) {
   const { lang, setLang, t } = useLang();
+  const home = path === "/";
+  const [solid, setSolid] = useState(!home);
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [path]);
+  useEffect(() => {
+    if (!home) {
+      setSolid(true);
+      return;
+    }
+    const on = () => setSolid(window.scrollY > 40);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, [home]);
   const nav: [string, string, string][] = [
     ["/", "الرئيسية", "Home"],
     ["/hotels", "الفنادق", "Hotels"],
@@ -115,45 +129,20 @@ export function Layout({ children, path }: { children: ReactNode; path: string }
       ? path === "/"
       : path.startsWith(to) || (to === "/hotels" && path.startsWith("/hotel"));
   return (
-    <div className="lt-page">
+    <div className={`lt-page ${home ? "lx-home" : "lx-inner"}`}>
       <a className="lt-skip" href="#main">
         {t("انتقل للمحتوى", "Skip to content")}
       </a>
-      <div className="lt-util">
-        <div className="lt-wrap lt-util-in">
-          <span>
-            {t(
-              "بوابة الحجز للشركات ووكالات السفر",
-              "Booking portal for companies and travel agencies",
-            )}
-          </span>
-          <span className="lt-util-r">
-            <span dir="ltr">{PHONE}</span>
-            <span dir="ltr" className="lt-hide-sm">
-              {EMAIL}
-            </span>
-            <button
-              type="button"
-              className="lt-lang"
-              onClick={() => setLang(lang === "ar" ? "en" : "ar")}
-            >
-              {lang === "ar" ? "English" : "عربي"}
-            </button>
-          </span>
-        </div>
-      </div>
-      <header className="lt-head">
-        <div className="lt-wrap lt-head-in">
-          <Link to="/" className="lt-brand">
-            <img src={img("logo.png")} alt="" width={52} height={52} />
-            <span className="lt-brand-t">
-              <span className="lt-h lt-brand-name">{t("لوكيشن ترافيل", "Location Travel")}</span>
-              <span className="lt-brand-sub">
-                {t("Location Travel · للشركات", "For companies · B2B")}
-              </span>
+      <header className={`lx-head ${solid ? "is-solid" : ""} ${open ? "is-open" : ""}`}>
+        <div className="lt-wrap lx-head-in">
+          <Link to="/" className="lx-brand">
+            <img src={img("logo.png")} alt="" width={46} height={46} />
+            <span className="lx-brand-t">
+              <span className="lt-h lx-brand-name">{t("لوكيشن ترافيل", "Location Travel")}</span>
+              <span className="lx-brand-sub">{t("بوابة الشركات · B2B", "Corporate portal · B2B")}</span>
             </span>
           </Link>
-          <nav className="lt-nav" aria-label={t("أقسام الموقع", "Site sections")}>
+          <nav className="lx-nav" aria-label={t("أقسام الموقع", "Site sections")}>
             {nav.map(([to, ar, en]) => (
               <Link
                 key={to}
@@ -165,41 +154,82 @@ export function Layout({ children, path }: { children: ReactNode; path: string }
               </Link>
             ))}
           </nav>
-          <a
-            className="lt-btn lt-ink lt-hide-sm"
-            href={`https://wa.me/2${PHONE}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {t("كلّم فريق الشركات", "Talk to our B2B team")}
-          </a>
+          <div className="lx-head-end">
+            <button
+              type="button"
+              className="lx-lang"
+              onClick={() => setLang(lang === "ar" ? "en" : "ar")}
+            >
+              {lang === "ar" ? "EN" : "ع"}
+            </button>
+            <a
+              className="lt-btn lx-btn-sun lx-hide-sm"
+              href={`https://wa.me/2${PHONE}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t("كلّم فريق الشركات", "Talk to our B2B team")}
+            </a>
+            <button
+              type="button"
+              className="lx-burger"
+              aria-expanded={open}
+              aria-label={t("القايمة", "Menu")}
+              onClick={() => setOpen(!open)}
+            >
+              <span />
+              <span />
+            </button>
+          </div>
         </div>
       </header>
       <main id="main">{children}</main>
-      <footer className="lt-foot">
-        <div className="lt-wrap lt-foot-in">
-          <div>
-            <p className="lt-h lt-foot-name">{t("لوكيشن ترافيل", "Location Travel")}</p>
-            <p className="lt-muted-d">corporate.alocation.com.eg</p>
+      <footer className="lx-foot">
+        <div className="lt-wrap">
+          <div className="lx-foot-top">
+            <p className="lt-h lx-foot-big">
+              {t("سفر شركتك", "Your company's travel,")}
+              <br />
+              <em>{t("علينا.", "handled.")}</em>
+            </p>
+            <a className="lt-btn lx-btn-sun" href={`https://wa.me/2${PHONE}`} target="_blank" rel="noreferrer">
+              {t("ابدأ على واتساب", "Start on WhatsApp")}
+            </a>
           </div>
-          <div className="lt-foot-links">
-            {nav.slice(1).map(([to, ar, en]) => (
-              <Link key={to} to={to}>
-                {t(ar, en)}
-              </Link>
-            ))}
+          <div className="lx-foot-grid">
+            <div className="lx-foot-brand">
+              <img src={img("logo.png")} alt="" width={56} height={56} />
+              <p className="lt-h">{t("لوكيشن ترافيل", "Location Travel")}</p>
+              <p className="lx-dim">corporate.alocation.com.eg</p>
+            </div>
+            <div>
+              <p className="lx-foot-h">{t("الخدمات", "Services")}</p>
+              {nav.slice(1).map(([to, ar, en]) => (
+                <Link key={to} to={to}>
+                  {t(ar, en)}
+                </Link>
+              ))}
+            </div>
+            <div>
+              <p className="lx-foot-h">{t("فريق الحجوزات", "Reservations team")}</p>
+              <a href={`tel:${PHONE}`} dir="ltr">
+                {PHONE}
+              </a>
+              <a href={`mailto:${EMAIL}`} dir="ltr">
+                {EMAIL}
+              </a>
+              <a href={`https://wa.me/2${PHONE}`} target="_blank" rel="noreferrer">
+                WhatsApp
+              </a>
+            </div>
           </div>
-          <div className="lt-foot-c">
-            <span dir="ltr">{PHONE}</span>
-            <span dir="ltr">{EMAIL}</span>
+          <div className="lx-foot-note">
+            © {new Date().getFullYear()}{" "}
+            {t(
+              "لوكيشن ترافيل. الطلب مش تأكيد حجز — التأكيد بيوصلك من فريق الحجوزات.",
+              "Location Travel. A request is not a confirmed booking — our reservations team confirms it.",
+            )}
           </div>
-        </div>
-        <div className="lt-wrap lt-foot-note">
-          © {new Date().getFullYear()}{" "}
-          {t(
-            "لوكيشن ترافيل. الطلب مش تأكيد حجز — التأكيد بيوصلك من فريق الحجوزات.",
-            "Location Travel. A request is not a confirmed booking — our reservations team confirms it.",
-          )}
         </div>
       </footer>
     </div>

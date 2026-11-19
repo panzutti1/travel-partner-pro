@@ -82,7 +82,7 @@ function PhotoPick({
 export type WebKind = "program" | "daytrip" | "transport" | "flight" | "visa" | "other";
 const PARTS: Record<WebKind, string[]> = {
   program: ["facts", "departures", "itinerary", "flights", "excludes", "cancellation"],
-  daytrip: ["itinerary", "bring", "cancellation"],
+  daytrip: ["tour", "itinerary", "includes", "excludes", "bring", "faq", "cancellation"],
   transport: ["vehicle", "baggage", "includes", "excludes", "cancellation"],
   flight: ["baggage", "flights", "includes", "excludes", "cancellation"],
   visa: ["duration", "includes", "excludes", "cancellation"],
@@ -167,6 +167,79 @@ export function WebFields({
             </ul>
           )}
         </div>
+
+        {has("tour") && (
+          <div className="space-y-3 rounded-md bg-muted/40 p-3">
+            <p className="text-sm font-medium">صفحة الرحلة على الموقع</p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="text-xs">
+                نوع الرحلة
+                <Input
+                  className={small}
+                  value={w.tour_type}
+                  onChange={(e) => set({ tour_type: e.target.value })}
+                  placeholder="بحر، غطس، عائلي"
+                />
+              </label>
+              <label className="text-xs">
+                المكان
+                <Input
+                  className={small}
+                  value={w.location}
+                  onChange={(e) => set({ location: e.target.value })}
+                  placeholder="جزيرة الجفتون — الغردقة"
+                />
+              </label>
+              <label className="text-xs">
+                أقل سن
+                <Input
+                  className={small}
+                  inputMode="numeric"
+                  value={w.min_age}
+                  onChange={(e) => set({ min_age: e.target.value.replace(/\D/g, "").slice(0, 2) })}
+                  placeholder="مثلًا 6"
+                />
+              </label>
+              <label className="text-xs">
+                كلمة على الكارت
+                <Input
+                  className={small}
+                  maxLength={30}
+                  value={w.badge}
+                  onChange={(e) => set({ badge: e.target.value })}
+                  placeholder="خصم 10% أو الأكثر طلبًا"
+                />
+              </label>
+              <label className="text-xs">
+                لينك الخريطة (جوجل ماب)
+                <Input
+                  className={small}
+                  dir="ltr"
+                  value={w.map_url}
+                  onChange={(e) => set({ map_url: e.target.value })}
+                  placeholder="https://maps.app.goo.gl/…"
+                />
+              </label>
+              <label className="text-xs">
+                لينك فيديو (يوتيوب)
+                <Input
+                  className={small}
+                  dir="ltr"
+                  value={w.video_url}
+                  onChange={(e) => set({ video_url: e.target.value })}
+                  placeholder="https://youtu.be/…"
+                />
+              </label>
+            </div>
+            <TextAreaField
+              label="مميزات الرحلة (سطر لكل حاجة)"
+              rows={3}
+              value={w.features}
+              onChange={(e) => set({ features: e.target.value })}
+              placeholder={"غطس سنوركل\nغدا على اليخت\nمنقذ ومدرب"}
+            />
+          </div>
+        )}
 
         {(has("facts") || has("vehicle") || has("baggage") || has("duration")) && (
           <div className="grid gap-3 sm:grid-cols-4">
@@ -521,6 +594,50 @@ export function WebFields({
               onChange={(e) => set({ excludes: e.target.value })}
               placeholder={"الهدي والأضحية\nالمصاريف الشخصية"}
             />
+          )}
+          {has("faq") && (
+            <div className="space-y-2 sm:col-span-2">
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-medium">أسئلة متكررة</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => set({ faq: [...w.faq, { q: "", a: "" }].slice(0, 15) })}
+                >
+                  <Plus className="h-3.5 w-3.5" /> سؤال
+                </Button>
+              </div>
+              {w.faq.map((f, i) => (
+                <div key={i} className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
+                  <Input
+                    className={small}
+                    value={f.q}
+                    placeholder="السؤال"
+                    onChange={(e) =>
+                      set({ faq: w.faq.map((x, j) => (j === i ? { ...x, q: e.target.value } : x)) })
+                    }
+                  />
+                  <Input
+                    className={small}
+                    value={f.a}
+                    placeholder="الإجابة"
+                    onChange={(e) =>
+                      set({ faq: w.faq.map((x, j) => (j === i ? { ...x, a: e.target.value } : x)) })
+                    }
+                  />
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    aria-label="شيل السؤال"
+                    onClick={() => set({ faq: w.faq.filter((_, j) => j !== i) })}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+            </div>
           )}
           <TextAreaField
             label="سياسة الإلغاء"

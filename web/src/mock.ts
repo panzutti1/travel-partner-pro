@@ -1,6 +1,7 @@
 // Preview-only data (VITE_MOCK=1): captured from the system's demo hotels / programs / day trips through the
 // real web_* functions inside a rolled-back transaction (2026-11-17). Never part of the live build.
-import type { Catalog, HotelItem, OfferItem, Quote, SubmitResult } from "./api";
+import type {
+  CatalogHotel, Catalog, HotelItem, OfferItem, Quote, SubmitResult } from "./api";
 
 const ROOMS = {
   tbl: {
@@ -173,6 +174,14 @@ const catalog: Catalog = {
       start_time: "08:30",
       destination: "الغردقة — جزيرة الجفتون",
       from_price: 935,
+      end_time: "16:00",
+      capacity: 40,
+      location: "جزيرة الجفتون — الغردقة",
+      tour_type: "بحر، غطس",
+      badge: "خصم 10%",
+      min_age: 4,
+      photos: 5,
+      has_video: true,
     },
     {
       slug: "trip-c46541",
@@ -191,6 +200,12 @@ const catalog: Catalog = {
       start_time: "14:00",
       destination: "صحراء الغردقة",
       from_price: 715,
+      end_time: "20:00",
+      location: "صحراء الغردقة",
+      tour_type: "مغامرة، سفاري",
+      badge: "الأكثر طلبًا",
+      min_age: 8,
+      photos: 4,
     },
     {
       slug: "trip-dde586",
@@ -209,6 +224,10 @@ const catalog: Catalog = {
       start_time: "09:00",
       destination: "خليج مكادي",
       from_price: 715,
+      end_time: "18:00",
+      location: "خليج مكادي — الغردقة",
+      tour_type: "بحر، عائلي",
+      photos: 3,
     },
     {
       slug: "trip-9c31d4",
@@ -227,6 +246,11 @@ const catalog: Catalog = {
       start_time: "08:00",
       destination: "شرم الشيخ — رأس محمد",
       from_price: 858,
+      end_time: "17:00",
+      location: "محمية رأس محمد — شرم الشيخ",
+      tour_type: "بحر، غطس",
+      min_age: 10,
+      photos: 4,
     },
   ],
 };
@@ -253,6 +277,66 @@ const DESC: Record<string, [string, string, string, number, number]> = {
     29.9886,
     31.174,
   ],
+};
+
+const EXTRA: Record<string, Partial<CatalogHotel>> = {
+  "steigenberger-aldau-demo": { property_type: "resort", beach_note: "شاطئ خاص", center_distance: "5 كم من وسط البلد", location_note: "على البحر مباشرة", photos: 6 },
+  "rixos-seagate-demo": { property_type: "resort", beach_note: "شاطئ خاص", center_distance: "12 كم من خليج نعمة", location_note: "أكوا بارك كبير", photos: 6 },
+  "marriott-mena-house-demo": { property_type: "hotel", center_distance: "قدام الأهرامات", location_note: "إطلالة على الهرم", photos: 6 },
+};
+for (const h of catalog.hotels) {
+  const d = DESC[h.slug];
+  Object.assign(h, {
+    address: d?.[1] ?? h.city,
+    amenities: AMEN,
+    latitude: d?.[3] ?? 27.2,
+    longitude: d?.[4] ?? 33.8,
+    photos: 6,
+    ...(EXTRA[h.slug] ?? {}),
+  });
+}
+const WEB_EXTRA: NonNullable<HotelItem["web_extra"]> = {
+  property_type: "resort",
+  location_note: "على البحر مباشرة · 15 دقيقة من المطار",
+  beach_note: "شاطئ رملي خاص",
+  center_distance: "5 كم من وسط البلد",
+  popular: ["pool", "beach", "wifi", "aqua_park", "spa", "parking", "restaurant", "kids_club"],
+  stay_highlights: [
+    { title: "مثالي للمجموعات", text: "غرف عائلية وقاعات اجتماعات" },
+    { title: "فطار ممتاز", text: "بوفيه مفتوح مصري وعالمي" },
+    { title: "على البحر", text: "شاطئ رملي خاص وشعاب مرجانية" },
+  ],
+  nearby: [
+    { kind: "airport", name: "مطار الغردقة الدولي", distance: "12 كم" },
+    { kind: "beach", name: "شاطئ الفندق الخاص", distance: "50 م" },
+    { kind: "attraction", name: "الممشى السياحي", distance: "6 كم" },
+    { kind: "attraction", name: "مارينا الغردقة", distance: "7 كم" },
+    { kind: "food", name: "مطعم البحر (داخل الفندق)", distance: "0 م" },
+    { kind: "food", name: "مطاعم السقالة", distance: "8 كم" },
+    { kind: "transport", name: "موقف أتوبيسات جو باص", distance: "9 كم" },
+  ],
+  rules: {
+    cancellation: "الإلغاء مجاني لحد 7 أيام قبل الوصول. بعد كده بتتحسب أول ليلة.",
+    prepayment: "مفيش دفع أونلاين. فريق الحجوزات بيبعتلك طريقة الدفع بعد تأكيد التوفر.",
+    children: "الأطفال من كل الأعمار مرحب بيهم.",
+    age_restriction: "أقل سن للدخول 18 سنة (للي بيستلم الغرفة).",
+    pets: "not_allowed",
+    groups: "لحجز أكتر من 10 غرف بيطبق سياسة المجموعات — كلمنا.",
+    smoking: "التدخين ممنوع في الغرف.",
+    quiet_hours: "من 23:00 لـ 07:00",
+    cards: ["visa", "mastercard", "meeza", "cash", "transfer"],
+  },
+  fine_print: "لازم بطاقة شخصية أو باسبور لكل النزلاء وقت الدخول. المصريين المتزوجين لازم يقدموا قسيمة الجواز. الحمامات السباحة بتقفل الساعة 6 المغرب.",
+  faq: [
+    { q: "فيه واي فاي مجاني؟", a: "أيوة، الواي فاي مجاني في كل الفندق." },
+    { q: "الفندق على البحر؟", a: "أيوة، الفندق ليه شاطئ رملي خاص." },
+    { q: "ينفع نعمل مؤتمر في الفندق؟", a: "أيوة، فيه قاعات اجتماعات — اكتب التفاصيل في الطلب." },
+  ],
+  languages: ["العربي", "الإنجليزي", "الألماني"],
+  rooms: {
+    "5e049137-3f7e-49cf-8bc2-5f3275cd0bbb": { size_m2: 32, beds: "سرير كبير أو سريرين", view: "إطلالة على الحديقة", description: "غرفة واسعة فيها تكييف وميني بار وتراس بإطلالة على الحديقة وحمام خاص بدش.", facilities: ["تكييف", "ميني بار", "شاشة", "حمام خاص", "تراس", "خزنة"] },
+    "4ee4426d-4f8f-450c-a524-bd99a9c700c1": { size_m2: 42, beds: "سرير كبير + سرير فردي", view: "إطلالة على البحر", description: "غرفة لتلاتة أفراد بإطلالة على البحر وبلكونة.", facilities: ["تكييف", "بلكونة", "شاشة", "ميني بار", "حمام خاص"] },
+  },
 };
 
 function hotel(slug: string): HotelItem | null {
@@ -282,10 +366,26 @@ function hotel(slug: string): HotelItem | null {
     check_out_time: "12:00",
     cover: c.cover,
     photos: [
+      { path: c.cover ?? "static:lobby", caption: null, room_type_id: null },
       { path: "static:lobby", caption: null, room_type_id: null },
-      { path: "static:nile", caption: null, room_type_id: null },
+      { path: "static:day_beach", caption: null, room_type_id: null },
+      { path: "static:sahel", caption: null, room_type_id: null },
+      { path: "static:day_lobby", caption: null, room_type_id: ROOMS.dbl.id },
+      { path: "static:sharm", caption: null, room_type_id: null },
+      { path: "static:hurghada", caption: null, room_type_id: ROOMS.tbl.id },
+      { path: "static:aswan", caption: null, room_type_id: null },
+      { path: "static:sinai", caption: null, room_type_id: null },
     ],
     rooms: [ROOMS.dbl, ROOMS.tbl, ROOMS.sgl],
+    web_extra: WEB_EXTRA,
+    child_policy: {
+      max_age: 12,
+      rules: [
+        { child_no: 1, age_from: 0, age_to: 6, kind: "free" },
+        { child_no: 1, age_from: 6, age_to: 12, kind: "pct", pct: 50 },
+        { child_no: 2, age_from: 0, age_to: 12, kind: "pct", pct: 50 },
+      ],
+    },
     seasons: [{ meal_plan: "BB", currency: "EGP", from: "2026-04-11", to: "2027-02-25" }],
     from: c.from,
   };
@@ -319,6 +419,16 @@ function quote(slug: string, ci: string, co: string): Quote {
         meal_plan: "BB",
         currency: "EGP",
         rooms: [room(ROOMS.dbl, d), room(ROOMS.tbl, t), room(ROOMS.sgl, s)],
+      },
+      {
+        meal_plan: "HB",
+        currency: "EGP",
+        rooms: [room(ROOMS.dbl, Math.round(d * 1.22)), room(ROOMS.tbl, Math.round(t * 1.22))],
+      },
+      {
+        meal_plan: "AI",
+        currency: "EGP",
+        rooms: [room(ROOMS.dbl, Math.round(d * 1.55)), room(ROOMS.tbl, Math.round(t * 1.55)), room(ROOMS.sgl, Math.round(s * 1.5))],
       },
     ],
   };
@@ -461,16 +571,37 @@ const trip = (slug: string): OfferItem | null => {
           ],
     },
     web: {
-      description: c.description ?? "",
-      photos: [c.cover ?? "static:day_yacht"],
+      description: yacht
+        ? "يوم كامل على يخت في البحر الأحمر لجزيرة الجفتون: سنوركل على الشعاب المرجانية، سباحة في المية الفيروزي، وغدا على المركب. مناسبة لفرق العمل والعائلات، ومعانا منقذ ومدرب طول الرحلة."
+        : (c.description ?? ""),
+      photos: [c.cover ?? "static:day_yacht", "static:day_beach", "static:sharm", "static:hurghada", "static:sahel"],
+      tour_type: c.tour_type ?? "",
+      location: c.location ?? "",
+      min_age: c.min_age ?? undefined,
+      badge: c.badge ?? undefined,
+      map_url: "https://maps.app.goo.gl/",
+      video_url: yacht ? "https://youtu.be/dQw4w9WgXcQ" : undefined,
+      features: yacht
+        ? ["سنوركل ومعدات", "غدا بحري", "منقذ ومدرب", "تواليت ودش على المركب", "تصوير تحت المية (اختياري)", "جاكيت نجاة لكل فرد"]
+        : ["باجي لكل فردين", "مرشد بدوي", "عشا بدوي", "عرض فلكلور", "مشاهدة النجوم"],
+      faq: [
+        { q: "الرحلة مناسبة للي مبيعرفش يعوم؟", a: "أيوة، فيه جاكيت نجاة ومنقذ، وتقدر تفضل على المركب." },
+        { q: "ينفع نحجز يخت خاص للشركة؟", a: "أيوة، اختار «يخت خاص» من الاختيارات أو اكتب عدد فريقك في الطلب." },
+        { q: "الأسعار شاملة الضرايب؟", a: "الأسعار المعروضة أسعار شركات نهائية، ماعدا رسوم المارينا لو مكتوبة في «مش شامل»." },
+      ],
       bring: "مايوه، فوطة، كريم شمس، كاش للمصاريف الشخصية",
       cancellation: "إلغاء مجاني قبل 24 ساعة",
       itinerary: [
-        { title: "التجمع والانطلاق", text: "من الفندق أو المرسى" },
+        { title: "التجمع والانطلاق", text: "الأتوبيس بيعدي على الفنادق، والتجمع في المرسى قبل الإبحار بربع ساعة." },
         {
-          title: "الرحلة",
-          text: yacht ? "سنوركل وسباحة وغدا على المركب" : "قيادة الباجي في الصحرا وعشا بدوي",
+          title: yacht ? "أول وقفة سنوركل" : "قيادة الباجي",
+          text: yacht ? "ساعة سنوركل على الشعاب المرجانية مع المدرب." : "ساعة ونص في الصحرا مع المرشد لحد القرية البدوية.",
         },
+        {
+          title: yacht ? "جزيرة الجفتون والغدا" : "القرية البدوية والعشا",
+          text: yacht ? "سباحة على شط الجزيرة وغدا بحري على المركب." : "شاي بدوي، عرض فلكلور، عشا ومشاهدة النجوم.",
+        },
+        { title: "الرجوع", text: "الرجوع للمرسى والتوصيل للفنادق." },
       ],
     },
     prices: yacht

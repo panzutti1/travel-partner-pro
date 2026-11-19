@@ -18,6 +18,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { FormError } from "@/features/master-data/components";
 import { formatMoney } from "@/features/operations/model";
 import { importRoomingList, type BookingDetail } from "./api";
+import { FreeSheetDialog } from "./FreeSheetDialog";
+import { assignFreeRows } from "./rooming-free";
 import {
   agesText,
   isGroup,
@@ -52,6 +54,7 @@ export function RoomingListPanel({
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<"" | "customer" | "hotel" | "read">("");
   const [plan, setPlan] = useState<RoomingPlan | null>(null);
+  const [free, setFree] = useState<string[][] | null>(null);
   const total = roomCount(b.rooms);
   const filled = b.rooms.reduce(
     (s, r) => s + r.guest_names.slice(0, r.qty).filter((n) => n.trim()).length,
@@ -74,7 +77,12 @@ export function RoomingListPanel({
   const read = async (file: File) => {
     setBusy("read");
     try {
-      const { readRoomingSheet } = await import("./rooming-excel");
+      const { readRoomingSheet, readTable } = await import("./rooming-excel");
+      const t = await readTable(file);
+      if (!t.ours) {
+        setFree(t.table); // the customer's own sheet: which column is which first
+        return;
+      }
       const sheet = await readRoomingSheet(await file.arrayBuffer());
       if (sheet.reservationId && sheet.reservationId !== b.reservation_id)
         throw new Error(`الشيت ده بتاع حجز ${sheet.ref ?? "تاني"}، مش ${b.ref}`);
@@ -164,7 +172,7 @@ export function RoomingListPanel({
             <input
               ref={input}
               type="file"
-              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className="hidden"
               aria-label="ملف شيت المستلمين"
               onChange={(e) => {
@@ -189,6 +197,30 @@ export function RoomingListPanel({
           شيت للفندق
         </Button>
       </div>
+      {free && (
+        <FreeSheetDialog
+          table={free}
+          onClose={() => setFree(null)}
+          onDone={(rows) => {
+            setFree(null);
+            const r = assignFreeRows(
+              [
+                {
+                  id: b.reservation_id,
+                  hotel: b.hotel.name,
+                  check_in: b.check_in,
+                  check_out: b.check_out,
+                  rooms: b.rooms,
+                  grouped: false,
+                },
+              ],
+              rows,
+            );
+            r.issues.forEach((i) => toast.warning(i));
+            setPlan(planImport(b.rooms, r.rows));
+          }}
+        />
+      )}
       {plan && (
         <ImportPreview
           b={b}

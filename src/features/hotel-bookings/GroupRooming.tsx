@@ -34,6 +34,8 @@ import {
   type RoomingPlan,
 } from "./rooming";
 import { Chip, STATUS } from "./RoomingList";
+import { FreeSheetDialog } from "./FreeSheetDialog";
+import { assignFreeRows } from "./rooming-free";
 
 const OPEN = ["awaiting", "hotel_confirmation", "confirmed"];
 const REASON = "تغيير تواريخ من شيت التسكين";
@@ -88,7 +90,18 @@ export function GroupRoomingPanel({
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<"" | "sheet" | "read">("");
   const [plans, setPlans] = useState<Planned[] | null>(null);
+  const [free, setFree] = useState<string[][] | null>(null);
   if (views.length < 1) return null;
+  const show = (byPeriod: Map<string, ParsedRow[]>) =>
+    setPlans(
+      views
+        .filter((v) => OPEN.includes(v.stage) && byPeriod.has(v.reservation_id))
+        .map((v) => {
+          const rows = byPeriod.get(v.reservation_id) ?? [];
+          return { v, plan: planImport(v.rooms, rows), dates: sheetDates(v, rows) };
+        }),
+    );
+
   const canImport = allows("hotel_bookings.manage") && views.some((v) => OPEN.includes(v.stage));
   const total = views.reduce((s, v) => s + roomCount(v.rooms), 0);
   const filled = views.reduce(
@@ -112,7 +125,12 @@ export function GroupRoomingPanel({
   const read = async (file: File) => {
     setBusy("read");
     try {
-      const { readRoomingSheet } = await import("./rooming-excel");
+      const { readRoomingSheet, readTable } = await import("./rooming-excel");
+      const t = await readTable(file);
+      if (!t.ours) {
+        setFree(t.table); // the customer's own sheet: which column is which first
+        return;
+      }
       const sheet = await readRoomingSheet(await file.arrayBuffer());
       if (!sheet.group)
         throw new Error("ده شيت فترة واحدة — ارفعه من كارت الفترة بتاعته، أو نزّل شيت الحجز كله");
@@ -134,14 +152,7 @@ export function GroupRoomingPanel({
         byPeriod = out;
       } else if (!views.some((v) => sheet.group!.includes(v.reservation_id)))
         throw new Error("الشيت ده بتاع حجز تاني");
-      setPlans(
-        views
-          .filter((v) => OPEN.includes(v.stage) && byPeriod.has(v.reservation_id))
-          .map((v) => {
-            const rows = byPeriod.get(v.reservation_id) ?? [];
-            return { v, plan: planImport(v.rooms, rows), dates: sheetDates(v, rows) };
-          }),
-      );
+      show(byPeriod);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذر قراية الشيت");
     } finally {
@@ -212,7 +223,7 @@ export function GroupRoomingPanel({
             <input
               ref={input}
               type="file"
-              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className="hidden"
               aria-label="ملف شيت المستلمين للحجز كله"
               onChange={(e) => {
@@ -223,6 +234,28 @@ export function GroupRoomingPanel({
           </>
         )}
       </div>
+      {free && (
+        <FreeSheetDialog
+          table={free}
+          onClose={() => setFree(null)}
+          onDone={(rows) => {
+            setFree(null);
+            const r = assignFreeRows(
+              views.map((v) => ({
+                id: v.reservation_id,
+                hotel: v.hotel.name,
+                check_in: v.check_in,
+                check_out: v.check_out,
+                rooms: v.rooms,
+                grouped: true,
+              })),
+              rows,
+            );
+            r.issues.forEach((i) => toast.warning(i));
+            show(splitGroupRows(r.rows));
+          }}
+        />
+      )}
       {plans && (
         <GroupPreview
           plans={plans}

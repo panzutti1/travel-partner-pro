@@ -176,7 +176,7 @@ export type RoomingPlan = {
   ok: boolean;
 };
 
-const norm = (s: string) =>
+export const norm = (s: string) =>
   s
     .replace(/[ً-ْـ]/g, "")
     .replace(/[أإآ]/g, "ا")

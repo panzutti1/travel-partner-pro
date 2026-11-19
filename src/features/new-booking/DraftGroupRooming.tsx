@@ -7,7 +7,9 @@ import { useQuery } from "@tanstack/react-query";
 import { FileSpreadsheet, Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { splitGroupRows } from "@/features/hotel-bookings/rooming";
+import { splitGroupRows, type ParsedRow } from "@/features/hotel-bookings/rooming";
+import { FreeSheetDialog } from "@/features/hotel-bookings/FreeSheetDialog";
+import { assignFreeRows } from "@/features/hotel-bookings/rooming-free";
 import type { BookingDetail } from "@/features/hotel-bookings/api";
 import { catalogQuery } from "@/features/hotel-bookings/api";
 import {
@@ -34,6 +36,7 @@ export function DraftGroupRooming({
   const catalog = useQuery(catalogQuery);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<"" | "sheet" | "read">("");
+  const [free, setFree] = useState<string[][] | null>(null);
   const hotelName = (id: string) => catalog.data?.find((h) => h.id === id)?.name ?? "";
   const views = draftGroupViews(group, pax, hotelName, customerName) as unknown as BookingDetail[];
   if (views.length === 0) return null;
@@ -53,26 +56,19 @@ export function DraftGroupRooming({
   const read = async (file: File) => {
     setBusy("read");
     try {
-      const { readRoomingSheet } = await import("@/features/hotel-bookings/rooming-excel");
+      const { readRoomingSheet, readTable } =
+        await import("@/features/hotel-bookings/rooming-excel");
+      const t = await readTable(file);
+      if (!t.ours) {
+        setFree(t.table); // the customer's own sheet: which column is which first
+        return;
+      }
       const sheet = await readRoomingSheet(await file.arrayBuffer());
       if (!sheet.periods) throw new Error("ده مش شيت التسكين اللي نزل من كارت الفندق ده");
       const mine = new Set(group.map((l) => `L${l.key}`));
       if (!sheet.periods.some((p) => mine.has(p.id)))
         throw new Error("الشيت ده بتاع فندق أو حجز تاني");
-      const res = applyDraftSheet(group, splitGroupRows(sheet.rows));
-      onGroup(res.lines);
-      for (const i of res.issues) toast.warning(i);
-      toast.success(
-        [
-          res.filled ? `اتملت أسماء ${res.filled} غرفة` : "",
-          res.moved ? `${res.moved} غرفة اتغيرت تواريخها — راجع الفترات والسعر` : "",
-          res.outside
-            ? `أسماء الفندق الخارجي (${res.outside}) ارفعها بنفس الشيت من صفحة الحجز بعد الحجز`
-            : "",
-        ]
-          .filter(Boolean)
-          .join(" · ") || "مفيش حاجة اتغيرت",
-      );
+      apply(splitGroupRows(sheet.rows));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذر قراية الشيت");
     } finally {
@@ -80,6 +76,22 @@ export function DraftGroupRooming({
       if (input.current) input.current.value = "";
     }
   };
+  function apply(byLine: Map<string, ParsedRow[]>) {
+    const res = applyDraftSheet(group, byLine);
+    onGroup(res.lines);
+    for (const i of res.issues) toast.warning(i);
+    toast.success(
+      [
+        res.filled ? `اتملت أسماء ${res.filled} غرفة` : "",
+        res.moved ? `${res.moved} غرفة اتغيرت تواريخها — راجع الفترات والسعر` : "",
+        res.outside
+          ? `أسماء الفندق الخارجي (${res.outside}) ارفعها بنفس الشيت من صفحة الحجز بعد الحجز`
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" · ") || "مفيش حاجة اتغيرت",
+    );
+  }
 
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-lg border border-lime/70 bg-lime/15 px-3 py-2 text-sm">
@@ -116,10 +128,32 @@ export function DraftGroupRooming({
         )}
         ارفعه بعد ما يتملي
       </Button>
+      {free && (
+        <FreeSheetDialog
+          table={free}
+          onClose={() => setFree(null)}
+          onDone={(rows) => {
+            setFree(null);
+            const r = assignFreeRows(
+              views.map((v) => ({
+                id: v.reservation_id,
+                hotel: v.hotel.name,
+                check_in: v.check_in,
+                check_out: v.check_out,
+                rooms: v.rooms,
+                grouped: true,
+              })),
+              rows,
+            );
+            r.issues.forEach((i) => toast.warning(i));
+            apply(splitGroupRows(r.rows));
+          }}
+        />
+      )}
       <input
         ref={input}
         type="file"
-        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         className="hidden"
         aria-label="شيت التسكين"
         onChange={(e) => {

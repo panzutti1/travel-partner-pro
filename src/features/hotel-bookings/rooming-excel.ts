@@ -521,3 +521,74 @@ export async function downloadGroupSheet(views: readonly BookingDetail[], draft 
     : views.map((v) => v.ref).join("+");
   await download(await buildGroupSheet(views, draft), `Rooming-List-${safe(name)}.xlsx`);
 }
+
+// ------------------------------------------------------------------ any sheet (the customer's own)
+/** Is it our sheet (hidden «vx» mark)? If not, its biggest worksheet as plain text cells. */
+export async function readTable(file: File): Promise<{ ours: boolean; table: string[][] }> {
+  if (/\.csv$/i.test(file.name)) return { ours: false, table: parseCsv(await file.text()) };
+  const wb = await newBook();
+  try {
+    await wb.xlsx.load(await file.arrayBuffer());
+  } catch {
+    throw new Error("الملف مش Excel (.xlsx) أو CSV — لو .xls احفظه من Excel بصيغة .xlsx");
+  }
+  const meta = wb.getWorksheet("vx");
+  const mark = meta ? text(meta.getCell("A1").value) : "";
+  if (mark === MARK || mark === MARK_GROUP) return { ours: true, table: [] };
+  let best: string[][] = [];
+  for (const ws of wb.worksheets) {
+    if (ws.state && ws.state !== "visible") continue;
+    const rows: string[][] = [];
+    ws.eachRow({ includeEmpty: true }, (row, n) => {
+      if (n > 2000) return;
+      const cells: string[] = [];
+      row.eachCell({ includeEmpty: true }, (cell, c) => {
+        cells[c - 1] = text(cell.value).trim();
+      });
+      rows[n - 1] = Array.from(cells, (x) => x ?? "");
+    });
+    const table = Array.from(rows, (r) => r ?? []);
+    if (table.filter((r) => r.some(Boolean)).length > best.filter((r) => r.some(Boolean)).length)
+      best = table;
+  }
+  if (!best.length) throw new Error("الملف فاضي");
+  return { ours: false, table: best };
+}
+
+/** A small CSV reader (quotes, commas or semicolons). */
+export function parseCsv(src: string): string[][] {
+  const sep =
+    (src.split("\n")[0] ?? "").split(";").length > (src.split("\n")[0] ?? "").split(",").length
+      ? ";"
+      : ",";
+  const out: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let q = false;
+  const s = src.replace(/^﻿/, "");
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i]!;
+    if (q) {
+      if (ch === '"' && s[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') q = false;
+      else cell += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === sep) {
+      row.push(cell.trim());
+      cell = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && s[i + 1] === "\n") i++;
+      row.push(cell.trim());
+      out.push(row);
+      row = [];
+      cell = "";
+    } else cell += ch;
+  }
+  if (cell || row.length) {
+    row.push(cell.trim());
+    out.push(row);
+  }
+  return out;
+}

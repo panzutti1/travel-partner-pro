@@ -41,6 +41,9 @@ import { PartyDocumentsPanel } from "@/features/suppliers/SupplierDocs";
 import { SupplierAvatar } from "@/features/suppliers/SuppliersPage";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { NewRequestDialog } from "@/features/transfer-requests/components";
+import { PartyDiscounts } from "@/features/discounts/PartyDiscounts";
+import { discountsQuery } from "@/features/discounts/api";
+import { netProfit } from "@/features/discounts/model";
 import { CreditDialog, DepositDialog, NettingDialog } from "./AccountDialogs";
 import { ContactDialog, PartyDialog } from "./PartyForms";
 import { customerKeys, customerProfileQuery } from "./api";
@@ -141,6 +144,7 @@ export function CustomerProfilePage({
 }) {
   const q = useQuery(customerProfileQuery(id));
   const acct = useQuery({ ...customerAccountsQuery("", id), enabled: Boolean(id) });
+  const disc = useQuery({ ...discountsQuery(id), enabled: Boolean(id), retry: false });
   const [dialog, setDialog] = useState<
     null | "deposit" | "credit" | "netting" | "withdraw" | "promise" | "note" | "edit"
   >(null);
@@ -339,8 +343,9 @@ export function CustomerProfilePage({
         )}
         {p.can.money && (
           <Tile
-            label="المكسب منه"
-            value={moneyList(money.map((m) => ({ currency: m.currency, v: m.profit })))}
+            label="صافي المكسب منه"
+            value={moneyList(netProfit(money, disc.data, "customer"))}
+            hint="البيع − تكلفة الموردين − خصومات المدير العام"
             tone="good"
           />
         )}
@@ -761,6 +766,7 @@ const CHECK: Record<string, string> = {
 function MoneyTab({ p }: { p: CustomerProfile }) {
   return (
     <div className="space-y-4">
+      <PartyDiscounts party={p.party.id} side="customer" />
       {p.installments.length > 0 && (
         <Block title="دفعاته المقسّطة" icon={<AlarmClock className="size-4 text-primary" />}>
           <div className="space-y-3">

@@ -55,6 +55,9 @@ import { SupplierAvatar, TAG_TONE } from "./SuppliersPage";
 import { PoolsBlock } from "./SupplierMoney";
 import { PartyDocumentsPanel } from "./SupplierDocs";
 import { StatementView } from "@/features/statements/StatementView";
+import { PartyDiscounts } from "@/features/discounts/PartyDiscounts";
+import { discountsQuery } from "@/features/discounts/api";
+import { netProfit } from "@/features/discounts/model";
 
 const copy = (v: string) => {
   void navigator.clipboard
@@ -539,6 +542,7 @@ function MoneyTab({ p, onStatement }: { p: Profile; onStatement: () => void }) {
           onSent={() => void qc.invalidateQueries({ queryKey: supplierKeys.one(p.party.id) })}
         />
       )}
+      {p.can.money && <PartyDiscounts party={p.party.id} side="supplier" />}
       {p.can.money && <PoolsBlock p={p} />}
       {p.balances && (
         <Block
@@ -824,6 +828,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
   const q = useQuery(supplierProfileQuery(id));
   const [tab, setTab] = useState("overview");
   const [editing, setEditing] = useState(false);
+  const disc = useQuery({ ...discountsQuery(id), enabled: Boolean(id), retry: false });
   if (q.isLoading) return <Loading label="بنحمّل صفحة المورد" />;
   if (q.error) return <ErrorBox error={q.error} />;
   const p = q.data!;
@@ -923,8 +928,9 @@ export function SupplierProfilePage({ id }: { id: string }) {
         {p.can.money && (
           <>
             <Tile
-              label="المكسب"
-              value={moneyList(money.map((m) => ({ currency: m.currency, v: m.profit })))}
+              label="صافي المكسب"
+              value={moneyList(netProfit(money, disc.data, "supplier"))}
+              hint="البيع − التكلفة + خصومات المدير العام منه"
               tone="good"
             />
             <Tile

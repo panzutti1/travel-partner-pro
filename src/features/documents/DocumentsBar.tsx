@@ -64,6 +64,8 @@ export function ReceiptButton({
   onOpen: (d: DocRequest) => void;
 }) {
   // no receipt for a transfer finance hasn't confirmed (it may never arrive)
+  if (p.method === "خصم من المدير العام")
+    return <span className="text-xs text-muted-foreground">خصم من المدير العام</span>;
   if (p.check === "pending")
     return (
       <span className="text-xs text-muted-foreground">

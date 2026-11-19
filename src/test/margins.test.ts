@@ -1,3 +1,5 @@
+import { belowIssues, marginIssue, newPax } from "@/features/new-booking/model";
+import { emptyExternal } from "@/features/new-booking/HotelLineCard";
 import { describe, expect, it } from "vitest";
 import {
   changedItems,
@@ -34,5 +36,31 @@ describe("minimum profit on outside services", () => {
       { kind: "visa", amount: 50 },
     ]);
     expect(() => changedItems(r.items, { visa: "x" })).toThrow(/تأشيرات/);
+  });
+});
+
+describe("the page checks the minimum profit as the price is typed (owner 2026-11-19)", () => {
+  const ext = {
+    ...emptyExternal(1, { checkIn: "2026-12-03", checkOut: "2026-12-05", currency: "EGP" }),
+    hotelName: "Sea View",
+    rooms: [{ key: 2, room: "دبل", qty: 2, cost: "1000", sell: "1050" }],
+  };
+  const pax = [newPax({ name: "أحمد" })];
+
+  it("outside hotel: per person per night, at least one person a room", () => {
+    // profit 2 rooms × 2 nights × 50 = 200; need 100 × 2 people × 2 nights = 400
+    const m = marginIssue(ext, pax, { hotel: 100 });
+    expect(m).toContain("400");
+    expect(m).toContain("زوّد البيع 200");
+    expect(belowIssues([ext], pax, { hotel: 100 })).toHaveLength(1);
+    // the price raised enough: nothing left to approve
+    const ok = { ...ext, rooms: [{ ...ext.rooms[0]!, sell: "1100" }] };
+    expect(marginIssue(ok, pax, { hotel: 100 })).toBeNull();
+    expect(belowIssues([ok], pax, { hotel: 100 })).toEqual([]);
+  });
+
+  it("no rule, another currency or an offer: nothing on the page", () => {
+    expect(marginIssue(ext, pax, {})).toBeNull();
+    expect(marginIssue({ ...ext, currency: "USD" }, pax, { hotel: 100 })).toBeNull();
   });
 });

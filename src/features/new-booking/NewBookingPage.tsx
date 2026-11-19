@@ -73,6 +73,7 @@ import { lineFacts, shortDay } from "./facts";
 import { STAGE_LABEL } from "@/features/hotel-bookings/model";
 import type { BookingDetail } from "@/features/hotel-bookings/api";
 import { BookingThread } from "@/features/chat/BookingThread";
+import { marginsQuery } from "@/features/margins/api";
 import { GroupRoomingPanel } from "@/features/hotel-bookings/GroupRooming";
 import { samePeriodsWaiting } from "@/features/hotel-bookings/rooming";
 import { FollowPay } from "./FollowPay";
@@ -174,6 +175,7 @@ export function NewBookingPage({
   );
   const [key, setKey] = useState(() => restored?.key ?? newKey());
   const [error, setError] = useState("");
+  const sentSig = useRef("");
   const [done, setDone] = useState<UnifiedResult | null>(null);
 
   // ---------------------------------------------------------------- keep a draft
@@ -341,8 +343,17 @@ export function NewBookingPage({
   const currency = lines.map((l) => lineTotal(l, pax).currency)[0] ?? "EGP";
   const customerId = customer?.mode === "existing" ? customer.id : null;
   const payment = usePayment(lines, pax, pay, customerId, currency);
-  const below = belowIssues(lines, pax);
-  const needReason = below.length > 0 || /محتاج موافقة المدير العام/.test(error);
+  // the GM's minimum profit on outside services, checked as the price is typed (owner 2026-11-19)
+  const marginRules = useQuery(marginsQuery());
+  const margins = useMemo(
+    () => Object.fromEntries((marginRules.data?.items ?? []).map((i) => [i.kind, i.amount])),
+    [marginRules.data],
+  );
+  const below = belowIssues(lines, pax, margins);
+  // a server refusal is about what was sent: once the agent changes the price / lines it no longer holds
+  // (owner 2026-11-19: «23del 2s3ar yafdal ma3la2»)
+  const stale = error !== "" && sentSig.current !== JSON.stringify([lines, pax]);
+  const needReason = below.length > 0 || (!stale && /محتاج موافقة المدير العام/.test(error));
   const problem =
     firstProblem(effective, pax, lines, { allowBelow: true }) ??
     (needReason && belowReason.trim().length < 3
@@ -401,7 +412,10 @@ export function NewBookingPage({
       }
       setDone(r);
     },
-    onError: (e) => setError(e instanceof Error ? e.message : "تعذر إنشاء الحجز"),
+    onError: (e) => {
+      sentSig.current = JSON.stringify([lines, pax]);
+      setError(e instanceof Error ? e.message : "تعذر إنشاء الحجز");
+    },
   });
   const submit = () => {
     setError("");
@@ -861,8 +875,10 @@ export function NewBookingPage({
               {(below.length > 0 || needReason) && (
                 <BelowPriceBox issues={below} reason={belowReason} onReason={setBelowReason} />
               )}
-              <FormError message={error} />
-              {problem && !error && <p className="text-xs text-muted-foreground">⟵ {problem}</p>}
+              <FormError message={stale ? "" : error} />
+              {problem && (!error || stale) && (
+                <p className="text-xs text-muted-foreground">⟵ {problem}</p>
+              )}
               <Button
                 type="button"
                 className="h-11 w-full text-base"

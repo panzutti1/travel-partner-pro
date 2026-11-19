@@ -1347,7 +1347,66 @@ export function firstProblem(
 
 /** Prices under the minimum / under cost on a line (owner 2026-11-18: allowed with a reason — the
     booking is then held until the general manager approves; `ops_private.below_gate`). */
-export function linePriceIssues(l: Line, pax: readonly Pax[]): string[] {
+/** The GM's minimum profit per outside kind, in pounds (`min_margins`); 0 / missing = none. */
+export type MarginAmounts = Readonly<Record<string, number>>;
+
+/**
+ * The page's mirror of `ops_private.margin_gate` (owner 2026-11-19: the warning must follow the price as it is
+ * typed): outside hotel = per person per night (people = the line's travellers, at least one per room),
+ * flight / transport / visa / programs / day trips = per person (tickets / seats when named), other = per
+ * booking. Pounds only — another currency is left to the server.
+ */
+export function marginIssue(l: Line, pax: readonly Pax[], margins: MarginAmounts): string | null {
+  if (l.type === "hotel") return null;
+  if (l.type === "service" && (l.source !== "manual" || l.offerId)) return null;
+  if (l.currency !== "EGP") return null;
+  const kind = l.type === "external_hotel" ? "hotel" : l.kind;
+  const amount = margins[kind] ?? 0;
+  if (amount <= 0) return null;
+  let cost: number | null;
+  let sell: number | null;
+  let persons = Math.max(1, (l.pax ?? pax.map((p) => p.key)).length);
+  let nights = 1;
+  let unit = "للفرد";
+  if (l.type === "external_hotel") {
+    const t = extTotals(l);
+    if (!t.complete) return null;
+    const a = addonsTotals(l.addons);
+    cost = t.cost + a.costDelta;
+    sell = t.sell + a.sellDelta;
+    persons = Math.max(
+      persons,
+      l.rooms.reduce((x, r) => x + Math.max(0, r.qty), 0),
+    );
+    nights = Math.max(1, extNights(l.checkIn, l.checkOut));
+    unit = "للفرد في الليلة";
+  } else {
+    cost = num(l.cost);
+    sell = num(l.sell);
+    if (l.seatNames?.length) persons = l.seatNames.length;
+    if (kind === "other") {
+      persons = 1;
+      unit = "للحجز";
+    }
+  }
+  if (cost === null || sell === null) return null;
+  const need = Math.round(amount * persons * nights * 100) / 100;
+  const profit = Math.round((sell - cost) * 100) / 100;
+  if (profit >= need) return null;
+  const how =
+    unit === "للحجز"
+      ? "للحجز"
+      : unit === "للفرد"
+        ? `للفرد × ${persons} فرد`
+        : `للفرد في الليلة × ${persons} فرد × ${nights} ليلة`;
+  return `المكسب في ${lineTitle(l)} (${profit} ج) أقل من الحد الأدنى للمكسب (${need} ج — ${amount} ج ${how}): زوّد البيع ${Math.ceil(need - profit)} ج أو اطلب موافقة المدير العام`;
+}
+
+export function linePriceIssues(
+  l: Line,
+  pax: readonly Pax[],
+  margins: MarginAmounts = {},
+): string[] {
   const out: string[] = [];
   const t = lineTitle(l);
   if (l.type === "hotel") {
@@ -1392,12 +1451,17 @@ export function linePriceIssues(l: Line, pax: readonly Pax[]): string[] {
       if ((num(l.sell) ?? 0) < min) out.push(`سعر ${t} أقل من الحد الأدنى للعرض`);
     }
   }
+  const m = out.length ? null : marginIssue(l, pax, margins);
+  if (m) out.push(m);
   return out;
 }
 
 /** Every under-price issue of the booking. */
-export const belowIssues = (lines: readonly Line[], pax: readonly Pax[]) =>
-  lines.flatMap((l) => linePriceIssues(l, pax));
+export const belowIssues = (
+  lines: readonly Line[],
+  pax: readonly Pax[],
+  margins: MarginAmounts = {},
+) => lines.flatMap((l) => linePriceIssues(l, pax, margins));
 
 /** The payload of public.unified_booking_create (passengers by index). */
 export function buildPayload(args: {

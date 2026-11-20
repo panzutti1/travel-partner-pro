@@ -66,6 +66,9 @@ describe("statement excel", () => {
     ]);
     expect(b.getRow(9).getCell(1).value).toBe("الإجمالي");
     expect(b.getRow(9).getCell(12).value).toBe(74100);
+    expect(b.getRow(4).getCell(15).value).toBe("طريقة الدفع");
+    expect(b.getRow(5).getCell(15).value).toBe("تحويل بنكي");
+    expect(b.getRow(4).getCell(17).value).toBe("ميعاد سداد الباقي");
     const m = wb.getWorksheet("التحويلات")!;
     const mh = (m.getRow(4).values as unknown[]).join("|");
     expect(mh).not.toMatch(/حالة|على حجوزات|سجله|الاتجاه/);

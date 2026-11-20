@@ -2,9 +2,16 @@
 // «فندق خارجي / داخلي», no confirmation number. ONE ROW PER ROOM (a 40-room booking = 40 rows, each with its
 // receiver), the booking's price split over its rooms, its payments split the same way, and how every payment
 // came in (bank / cash / at the hotel / discount) plus what is still expected and when.
-import type { ExtraLine, StatementBooking, StatementDetail, StayLine, TransferLine } from "./api";
+import type {
+  ExtraLine,
+  StatementBooking,
+  StatementDetail,
+  StatementMove,
+  StayLine,
+  TransferLine,
+} from "./api";
 import { meal, serviceKind } from "./model";
-import { bookingPays, counts, isDiscount, payText, priceLines } from "./paper";
+import { counts, isDiscount, priceLines } from "./paper";
 
 /** The words of the customer's statement — one place to change them. */
 export const WORDS = {
@@ -52,7 +59,15 @@ export type CustRow = {
   paid: number;
   remaining: number;
 };
-export type CustBooking = { ref: string; rows: CustRow[]; pay: string[] };
+/** one payment of a booking, as the customer reads it: the way, the day, the amount */
+export type CustPay = { way: string; date: string; amount: number; refund: boolean };
+export type CustBooking = {
+  ref: string;
+  rows: CustRow[];
+  pays: CustPay[];
+  /** when what is left is due ('' when nothing is left) */
+  due: string;
+};
 
 /** Splits `total` over `weights` (proportionally, cents), the last part taking the rounding. */
 export function split(total: number, weights: number[]): number[] {
@@ -238,27 +253,49 @@ export function customerBookings(d: StatementDetail): CustBooking[] {
       r.paid = paid[i] ?? 0;
       r.remaining = r2(r.total - r.paid);
     });
-    return { ref: b.ref, rows, pay: payLines(b, d) };
+    const left = r2(num(b.amount) - num(b.paid));
+    return {
+      ref: b.ref,
+      rows,
+      pays: bookingWays(b, d),
+      due: left > 0.005 ? (b.customer_due_date ?? "") : "",
+    };
   });
 }
 
-const fmt = (n: number) =>
-  n.toLocaleString("en", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+/** How a payment came, in a few words (owner 2026-11-20: «الوسيلة والتاريخ بس»). */
+export function shortWay(m: StatementMove, hotel: boolean): string {
+  if (isDiscount(m)) return "خصم على الحساب";
+  if (m.method === "مقاصة (عميل/مورد)") return "مقاصة";
+  if (m.kind === "direct_payment" || m.method_kind === "hotel_direct")
+    return hotel ? "في الفندق" : "عند المورد";
+  const refund = m.direction === "out" ? "مسترد — " : "";
+  const k = m.method_kind ?? "";
+  if (k === "cash") return `${refund}كاش في خزنة الشركة`;
+  if (k === "bank_transfer") return `${refund}تحويل بنكي`;
+  if (k === "bank_deposit") return `${refund}إيداع بنكي`;
+  if (k === "card") return `${refund}بطاقة`;
+  return `${refund}${m.method || "تحويل"}`;
+}
 
-/** «20/11/2026 · تحويل بنكي — CIB · مرجع 123: 30,000» per payment the finance team confirmed (a transfer still being checked is not shown — owner 2026-11-20), then what is left. */
-export function payLines(b: StatementBooking, d: StatementDetail): string[] {
-  const out = bookingPays(b, d).map(
-    (p) => `${dmy(p.date)} · ${p.refund ? "مرتجع — " : ""}${p.text}: ${fmt(p.amount)}`,
+/** The payments of one booking (confirmed money only), oldest first. */
+export function bookingWays(b: StatementBooking, d: StatementDetail): CustPay[] {
+  const hotel = b.lines.some(
+    (l) => l.kind === "stay" || (l.kind === "extra" && l.service_kind === "hotel"),
   );
-  const left = r2(num(b.amount) - num(b.paid));
-  if (left > 0.005) {
-    const due = b.customer_due_date ? ` — ميعاده ${dmy(b.customer_due_date)}` : "";
-    out.push(
-      `${out.length || num(b.paid) > 0 ? "الباقي" : "لسه ما اتدفعش — المطلوب"} ${fmt(left)}${due}`,
-    );
-  } else if (!out.length) out.push("—");
-  else out.push("خالص");
-  return out;
+  const out: CustPay[] = [];
+  for (const m of d.moves) {
+    if (!counts(m, "customer")) continue;
+    const a = m.bookings.find((x) => x.ref === b.ref);
+    if (!a || !num(a.amount)) continue;
+    out.push({
+      way: shortWay(m, hotel),
+      date: m.date,
+      amount: num(a.amount),
+      refund: m.direction === "out",
+    });
+  }
+  return out.sort((x, y) => x.date.localeCompare(y.date));
 }
 
 /** The statement's period: the typed dates, else the first booking / payment up to today. */

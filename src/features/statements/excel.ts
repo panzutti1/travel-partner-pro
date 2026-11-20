@@ -433,7 +433,18 @@ function customerWorkbook(
     last.getCell(c).font = { bold: true, size: 13 };
   }
 
-  // ---- bookings: one row per room
+  // ---- bookings: one row per room; how it was paid = the way + the day (+ the amount when paid in parts)
+  const MAX_PAYS = 6;
+  const groups = Math.min(MAX_PAYS, Math.max(1, ...books.map((x) => x.pays.length)));
+  const payHead =
+    groups === 1
+      ? ["طريقة الدفع", "تاريخ الدفع"]
+      : Array.from({ length: groups }, (_, k) => [
+          `طريقة الدفعة ${k + 1}`,
+          `تاريخ الدفعة ${k + 1}`,
+          `مبلغ الدفعة ${k + 1}`,
+        ]).flat();
+  const per = groups === 1 ? 2 : 3;
   const H = [
     "م",
     "رقم الحجز",
@@ -449,9 +460,29 @@ function customerWorkbook(
     "الإجمالي",
     "المدفوع",
     "المتبقي",
-    "المدفوع تم إزاي",
+    ...payHead,
+    "ميعاد سداد الباقي",
   ];
-  const b = sheet(wb, "الحجوزات", [6, 13, 30, 13, 30, 13, 13, 12, 9, 9, 14, 15, 15, 15, 52]);
+  const PAY0 = 15;
+  const DUE = H.length;
+  const b = sheet(wb, "الحجوزات", [
+    6,
+    13,
+    30,
+    13,
+    30,
+    13,
+    13,
+    12,
+    9,
+    9,
+    14,
+    15,
+    15,
+    15,
+    ...Array.from({ length: groups }, () => (per === 2 ? [20, 13] : [20, 13, 14])).flat(),
+    15,
+  ]);
   head(b, "الحجوزات", H.length);
   header(b, 4, H);
   let row = 5;
@@ -477,7 +508,6 @@ function customerWorkbook(
         r.total,
         r.paid,
         r.remaining,
-        null,
       ];
       for (let c = 1; c <= H.length; c++) {
         const cell = x.getCell(c);
@@ -488,21 +518,33 @@ function customerWorkbook(
           wrapText: true,
         };
         if (bi % 2) cell.fill = fill(BAND);
-        if (c === 6 || c === 7) cell.numFmt = "dd/mm/yyyy";
+        if (c === 6 || c === 7 || c === DUE) cell.numFmt = "dd/mm/yyyy";
         if (c >= 12 && c <= 14) cell.numFmt = MONEY;
+        if (c >= PAY0 && c < DUE) {
+          const k = (c - PAY0) % per;
+          if (k === 1) cell.numFmt = "dd/mm/yyyy";
+          if (k === 2) cell.numFmt = MONEY;
+        }
       }
       row += 1;
     }
-    // the booking number and how it was paid once for all its rows
-    const pay = b.getCell(start, 15);
-    pay.value = bk.pay.join("\n");
-    if (row - 1 > start) {
-      b.mergeCells(start, 2, row - 1, 2);
-      b.mergeCells(start, 15, row - 1, 15);
-    } else b.getRow(start).height = Math.max(18, 15 * bk.pay.length);
+    // the payments and the due date once for all the booking's rows
+    const shown = bk.pays.slice(0, groups);
+    shown.forEach((p, k) => {
+      const c = PAY0 + k * per;
+      b.getCell(start, c).value =
+        k === groups - 1 && bk.pays.length > groups
+          ? `${p.way} (+${bk.pays.length - groups} دفعات تانية في صفحة التحويلات)`
+          : p.way;
+      b.getCell(start, c + 1).value = day(p.date);
+      if (per === 3) b.getCell(start, c + 2).value = p.refund ? -p.amount : p.amount;
+    });
+    if (!shown.length) b.getCell(start, PAY0).value = "لسه ما اتدفعش";
+    b.getCell(start, DUE).value = bk.due ? day(bk.due) : null;
+    const merge = [2, ...Array.from({ length: DUE - PAY0 + 1 }, (_, k) => PAY0 + k)];
+    if (row - 1 > start) for (const c of merge) b.mergeCells(start, c, row - 1, c);
     b.getCell(start, 2).alignment = { vertical: "middle", horizontal: "center" };
     b.getCell(start, 2).font = { bold: true };
-    pay.alignment = { vertical: "top", horizontal: "right", wrapText: true };
   });
   const sum = (k: "total" | "paid" | "remaining") =>
     books.reduce((x, bk) => x + bk.rows.reduce((y, r) => y + r[k], 0), 0);

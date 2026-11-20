@@ -5,7 +5,8 @@ import {
   customerFileName,
   customerMoney,
   dmy,
-  payLines,
+  bookingWays,
+  shortWay,
   period,
   split,
 } from "@/features/statements/customer-sheet";
@@ -90,9 +91,18 @@ describe("customer Excel statement", () => {
     });
   });
 
-  it("how it was paid, then what is left and when", () => {
-    expect(payLines(d.bookings[0]!, d)).toEqual(["الباقي 7,900 — ميعاده 19/11/2026"]);
-    expect(payLines(d.bookings[1]!, d)[0]).toMatch(/^لسه ما اتدفعش — المطلوب 24,300/);
+  it("how it was paid: the way and the day only", () => {
+    expect(bookingWays(detail.bookings[0]!, detail)).toEqual([
+      { way: "تحويل بنكي", date: "2026-10-25", amount: 20000, refund: false },
+    ]);
+    const m = detail.moves[0]!;
+    expect(shortWay({ ...m, method_kind: "cash" }, true)).toBe("كاش في خزنة الشركة");
+    expect(shortWay({ ...m, kind: "direct_payment" }, true)).toBe("في الفندق");
+    expect(shortWay({ ...m, kind: "direct_payment" }, false)).toBe("عند المورد");
+    expect(shortWay({ ...m, method: "خصم من المدير العام" }, true)).toBe("خصم على الحساب");
+    expect(shortWay({ ...m, direction: "out" }, true)).toBe("مسترد — تحويل بنكي");
+    const [a] = customerBookings(d);
+    expect(a!.due).toBe("2026-11-19");
   });
 
   it("split keeps cents and the total", () => {

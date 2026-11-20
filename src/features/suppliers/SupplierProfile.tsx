@@ -58,7 +58,8 @@ import { StatementView } from "@/features/statements/StatementView";
 import { PartyDiscounts } from "@/features/discounts/PartyDiscounts";
 import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
 import { discountsQuery } from "@/features/discounts/api";
-import { netProfit } from "@/features/discounts/model";
+import { discountTotals, netProfit } from "@/features/discounts/model";
+import { nextStart, volumeQuery } from "@/features/customers/summary";
 
 const copy = (v: string) => {
   void navigator.clipboard
@@ -77,6 +78,16 @@ const HOTEL_PAY: Record<string, string> = {
   full: "العميل ممكن يدفع كله في الفندق",
 };
 
+/** a labelled row of tiles (الحجوزات / الفلوس) */
+function TileRow({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section aria-label={title}>
+      <p className="mb-1.5 text-xs font-semibold text-muted-foreground">{title}</p>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">{children}</div>
+    </section>
+  );
+}
+
 function Tile({
   label,
   value,
@@ -85,7 +96,7 @@ function Tile({
 }: {
   label: string;
   value: React.ReactNode;
-  hint?: string;
+  hint?: string | undefined;
   tone?: "good" | "bad" | undefined;
 }) {
   return (
@@ -835,6 +846,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
   const [tab, setTab] = useState("overview");
   const [editing, setEditing] = useState(false);
   const disc = useQuery({ ...discountsQuery(id), enabled: Boolean(id), retry: false });
+  const vol = useQuery({ ...volumeQuery(id, "supplier"), enabled: Boolean(id), retry: false });
   if (q.isLoading) return <Loading label="بنحمّل صفحة المورد" />;
   if (q.error) return <ErrorBox error={q.error} />;
   const p = q.data!;
@@ -859,6 +871,17 @@ export function SupplierProfilePage({ id }: { id: string }) {
   const owed = owedByUs(p);
   const ours = owedToUs(p);
   const pools = poolTotals(p);
+  const today = todayIso();
+  const next = nextStart(p.bookings, today);
+  const late: Record<string, number> = {};
+  let lateN = 0;
+  for (const x of p.payables ?? [])
+    if (Number(x.remaining) > 0 && x.due_date && x.due_date < today) {
+      late[x.currency] = (late[x.currency] ?? 0) + Number(x.remaining);
+      lateN += 1;
+    }
+  const paidHim = (p.balances?.supplier ?? []).map((b) => ({ currency: b.currency, v: b.paid }));
+  const discounts = discountTotals(disc.data, "supplier");
 
   return (
     <div className="space-y-4">
@@ -923,50 +946,102 @@ export function SupplierProfilePage({ id }: { id: string }) {
         </div>
       </header>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5 print:hidden">
-        <Tile label="حجوزات" value={p.stats.total} hint={`${p.stats.cancelled} ملغية`} />
-        <Tile label="شغالة دلوقتي" value={p.stats.live} hint={`${p.stats.in_house} في الإقامة`} />
-        <Tile label="جاية" value={p.stats.upcoming} />
-        <Tile
-          label="اتباع بـ"
-          value={moneyList(money.map((m) => ({ currency: m.currency, v: m.sell })))}
-        />
-        {p.can.money && (
-          <>
+      <div className="space-y-3 print:hidden">
+        <TileRow title="الحجوزات">
+          <Tile label="حجوزات" value={p.stats.total} hint={`${p.stats.cancelled} ملغية`} />
+          <Tile label="شغالة دلوقتي" value={p.stats.live} hint={`${p.stats.in_house} في الإقامة`} />
+          <Tile
+            label="جاية"
+            value={p.stats.upcoming}
+            hint={next ? `أقرب وصول ${dateAr(next)}` : "مفيش وصول جاي"}
+          />
+          <Tile
+            label="غرف"
+            value={vol.data ? vol.data.rooms : "…"}
+            hint={vol.data ? `${vol.data.room_nights} ليلة غرفة` : undefined}
+          />
+          {vol.data && vol.data.persons > 0 && (
             <Tile
-              label="صافي المكسب"
-              value={moneyList(netProfit(money, disc.data, "supplier"))}
-              hint="البيع − التكلفة + خصومات المدير العام منه"
+              label="أفراد في الخدمات"
+              value={vol.data.persons}
+              hint="طيران · نقل · تأشيرات · برامج"
+            />
+          )}
+          <Tile
+            label="بنتعامل معاه من"
+            value={p.stats.first ? dateAr(p.stats.first) : "—"}
+            hint={p.stats.last ? `آخر حجز ${dateAr(p.stats.last)}` : undefined}
+          />
+        </TileRow>
+        <TileRow title="الفلوس">
+          <Tile
+            label="اتباع بـ"
+            value={moneyList(money.map((m) => ({ currency: m.currency, v: m.sell })))}
+            hint="بيعنا لعملائنا على خدماته"
+          />
+          {p.can.money && (
+            <>
+              <Tile
+                label="التكلفة"
+                value={moneyList(money.map((m) => ({ currency: m.currency, v: m.cost })))}
+                hint="اللي علينا ليه على الحجوزات"
+              />
+              <Tile
+                label="صافي المكسب"
+                value={moneyList(netProfit(money, disc.data, "supplier"))}
+                hint="البيع − التكلفة + خصومات المدير العام منه"
+                tone="good"
+              />
+              <Tile
+                label="مستحق دفع علينا"
+                value={moneyList(Object.entries(owed).map(([c, v]) => ({ currency: c, v })))}
+                hint={
+                  lateN
+                    ? `منها ${moneyList(Object.entries(late).map(([c, v]) => ({ currency: c, v })))} فات ميعادها (${lateN} حجز)`
+                    : "باقي حجوزات اتبعتتله"
+                }
+                tone={Object.keys(owed).length ? "bad" : undefined}
+              />
+            </>
+          )}
+          {paidHim.some((x) => Number(x.v) > 0) && (
+            <Tile label="اتدفعله" value={moneyList(paidHim)} tone="good" />
+          )}
+          {p.can.money && (
+            <>
+              <Tile
+                label="مستحق دفع لينا"
+                value={moneyList(Object.entries(ours).map(([c, v]) => ({ currency: c, v })))}
+                hint="تأمين + دفعناله زيادة + عليه كعميل"
+                tone={Object.keys(ours).length ? "good" : undefined}
+              />
+              <Tile
+                label="رصيدنا عنده"
+                value={moneyList(
+                  Object.entries(pools.balance).map(([c, v]) => ({ currency: c, v })),
+                )}
+                hint="بيتخصم من حجوزاتنا عنده"
+                tone={Object.keys(pools.balance).length ? "good" : undefined}
+              />
+              <Tile
+                label="تأميننا عنده"
+                value={moneyList(
+                  Object.entries(pools.insurance).map(([c, v]) => ({ currency: c, v })),
+                )}
+                hint="ضمان — مابيتخصمش غير لما تختار"
+                tone={Object.keys(pools.insurance).length ? "good" : undefined}
+              />
+            </>
+          )}
+          {Object.keys(discounts).length > 0 && (
+            <Tile
+              label="خصومات منه"
+              value={moneyList(Object.entries(discounts).map(([c, v]) => ({ currency: c, v })))}
+              hint="خصم المدير العام على حسابنا عنده"
               tone="good"
             />
-            <Tile
-              label="مستحق دفع علينا"
-              value={moneyList(Object.entries(owed).map(([c, v]) => ({ currency: c, v })))}
-              hint="باقي حجوزات اتبعتتله"
-              tone={Object.keys(owed).length ? "bad" : undefined}
-            />
-            <Tile
-              label="مستحق دفع لينا"
-              value={moneyList(Object.entries(ours).map(([c, v]) => ({ currency: c, v })))}
-              hint="تأمين + دفعناله زيادة + عليه كعميل"
-              tone={Object.keys(ours).length ? "good" : undefined}
-            />
-            <Tile
-              label="رصيدنا عنده"
-              value={moneyList(Object.entries(pools.balance).map(([c, v]) => ({ currency: c, v })))}
-              hint="بيتخصم من حجوزاتنا عنده"
-              tone={Object.keys(pools.balance).length ? "good" : undefined}
-            />
-            <Tile
-              label="تأميننا عنده"
-              value={moneyList(
-                Object.entries(pools.insurance).map(([c, v]) => ({ currency: c, v })),
-              )}
-              hint="ضمان — مابيتخصمش غير لما تختار"
-              tone={Object.keys(pools.insurance).length ? "good" : undefined}
-            />
-          </>
-        )}
+          )}
+        </TileRow>
       </div>
 
       <Tabs value={tab} onValueChange={setTab} dir={getLang() === "ar" ? "rtl" : "ltr"}>

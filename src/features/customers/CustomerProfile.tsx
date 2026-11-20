@@ -44,7 +44,8 @@ import { NewRequestDialog } from "@/features/transfer-requests/components";
 import { PartyDiscounts } from "@/features/discounts/PartyDiscounts";
 import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
 import { discountsQuery } from "@/features/discounts/api";
-import { netProfit } from "@/features/discounts/model";
+import { discountTotals, netProfit } from "@/features/discounts/model";
+import { asList, customerSummary, volumeQuery } from "./summary";
 import { CreditDialog, DepositDialog, NettingDialog } from "./AccountDialogs";
 import { ContactDialog, PartyDialog } from "./PartyForms";
 import { customerKeys, customerProfileQuery, setCustomerKind } from "./api";
@@ -88,7 +89,7 @@ function Tile({
 }: {
   label: string;
   value: ReactNode;
-  hint?: string;
+  hint?: string | undefined;
   tone?: "good" | "bad" | undefined;
 }) {
   return (
@@ -105,6 +106,16 @@ function Tile({
       </p>
       {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
     </div>
+  );
+}
+
+/** a labelled row of tiles (الحجوزات / الفلوس) */
+function TileRow({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section aria-label={title}>
+      <p className="mb-1.5 text-xs font-semibold text-muted-foreground">{title}</p>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">{children}</div>
+    </section>
   );
 }
 
@@ -148,6 +159,7 @@ export function CustomerProfilePage({
   const q = useQuery(customerProfileQuery(id));
   const acct = useQuery({ ...customerAccountsQuery("", id), enabled: Boolean(id) });
   const disc = useQuery({ ...discountsQuery(id), enabled: Boolean(id), retry: false });
+  const vol = useQuery({ ...volumeQuery(id, "customer"), enabled: Boolean(id), retry: false });
   const [dialog, setDialog] = useState<
     null | "deposit" | "credit" | "netting" | "withdraw" | "promise" | "note" | "edit"
   >(null);
@@ -162,6 +174,8 @@ export function CustomerProfilePage({
     .filter((m) => Number(m.owes) > 0)
     .map((m) => ({ currency: m.currency, v: Number(m.owes) }));
   const late = p.installments.reduce((s, i) => s + Number(i.late_count), 0);
+  const sum = customerSummary(p, todayCairo());
+  const discounts = discountTotals(disc.data, "customer");
   const refresh = () => void qc.invalidateQueries({ queryKey: customerKeys.one(id) });
 
   const remind = async () => {
@@ -306,62 +320,115 @@ export function CustomerProfilePage({
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5 print:hidden">
-        <Tile
-          label="حجوزات"
-          value={p.stats.total}
-          hint={`${p.stats.trips} رحلة · ${p.stats.cancelled} ملغية`}
-        />
-        <Tile label="شغالة دلوقتي" value={p.stats.live} hint={`${p.stats.in_house} في الإقامة`} />
-        <Tile label="جاية" value={p.stats.upcoming} />
-        <Tile
-          label="اتباعله بـ"
-          value={moneyList(money.map((m) => ({ currency: m.currency, v: m.sold })))}
-        />
-        <Tile
-          label="دفع"
-          value={moneyList(money.map((m) => ({ currency: m.currency, v: m.paid })))}
-          tone="good"
-        />
-        <Tile
-          label="عليه لينا"
-          value={moneyList(owes)}
-          hint={late > 0 ? "فيه دفعات فات ميعادها" : "باقي حجوزاته"}
-          tone={owes.length ? "bad" : undefined}
-        />
-        <Tile
-          label="رصيده عندنا"
-          value={moneyList(p.balances.map((b) => ({ currency: b.currency, v: b.balance })))}
-          hint={
-            p.credit && Number(p.credit.pending_deposits) > 0
-              ? `+ ${formatMoney(Number(p.credit.pending_deposits), p.credit.currency)} مستني تأكيد`
-              : "بيتخصم من حجوزاته الجاية"
-          }
-          tone={p.balances.length ? "good" : undefined}
-        />
-        {p.party.payment_mode === "credit" && p.credit && (
+      <div className="space-y-3 print:hidden">
+        <TileRow title="الحجوزات">
           <Tile
-            label="الكريديت"
-            value={`${formatMoney(Number(p.credit.used), p.credit.currency)} من ${formatMoney(Number(p.credit.limit), p.credit.currency)}`}
-            hint={`فاضل ${formatMoney(Number(p.credit.headroom), p.credit.currency)}`}
-            tone={Number(p.credit.headroom) < 0 ? "bad" : undefined}
+            label="حجوزات"
+            value={p.stats.total}
+            hint={`${p.stats.trips} رحلة · ${p.stats.cancelled} ملغية`}
           />
-        )}
-        {p.can.money && (
+          <Tile label="شغالة دلوقتي" value={p.stats.live} hint={`${p.stats.in_house} في الإقامة`} />
           <Tile
-            label="صافي المكسب منه"
-            value={moneyList(netProfit(money, disc.data, "customer"))}
-            hint="البيع − تكلفة الموردين − خصومات المدير العام"
+            label="جاية"
+            value={p.stats.upcoming}
+            hint={sum.next ? `أقرب وصول ${dateAr(sum.next)}` : "مفيش وصول جاي"}
+          />
+          <Tile
+            label="غرف"
+            value={vol.data ? vol.data.rooms : "…"}
+            hint={vol.data ? `${vol.data.room_nights} ليلة غرفة` : undefined}
+          />
+          {vol.data && vol.data.persons > 0 && (
+            <Tile
+              label="أفراد في الخدمات"
+              value={vol.data.persons}
+              hint="طيران · نقل · تأشيرات · برامج"
+            />
+          )}
+          <Tile
+            label="عميل من"
+            value={p.stats.first_booked ? dateAr(p.stats.first_booked) : "—"}
+            hint={p.stats.last ? `آخر رحلة ${dateAr(p.stats.last)}` : undefined}
+          />
+        </TileRow>
+        <TileRow title="الفلوس">
+          <Tile
+            label="اتباعله بـ"
+            value={moneyList(money.map((m) => ({ currency: m.currency, v: m.sold })))}
+            hint={
+              Object.keys(sum.average).length
+                ? `متوسط الحجز ${moneyList(asList(sum.average))}`
+                : undefined
+            }
+          />
+          <Tile
+            label="دفع"
+            value={moneyList(money.map((m) => ({ currency: m.currency, v: m.paid })))}
+            hint={
+              Object.keys(sum.pending).length
+                ? `+ ${moneyList(asList(sum.pending))} تحويلات مستنية تأكيد`
+                : undefined
+            }
             tone="good"
           />
-        )}
-        {money.some((m) => Number(m.over) > 0) && (
           <Tile
-            label="دافع زيادة"
-            value={moneyList(money.map((m) => ({ currency: m.currency, v: m.over })))}
-            hint="على حجوزات اتلغت أو اتعدلت"
+            label="عليه لينا"
+            value={moneyList(owes)}
+            hint={
+              Object.keys(sum.overdue).length
+                ? `منها ${moneyList(asList(sum.overdue))} فات ميعادها (${sum.overdueCount} حجز)`
+                : late > 0
+                  ? "فيه دفعات فات ميعادها"
+                  : "باقي حجوزاته"
+            }
+            tone={owes.length ? "bad" : undefined}
           />
-        )}
+          <Tile
+            label="رصيده عندنا"
+            value={moneyList(p.balances.map((b) => ({ currency: b.currency, v: b.balance })))}
+            hint={
+              p.credit && Number(p.credit.pending_deposits) > 0
+                ? `+ ${formatMoney(Number(p.credit.pending_deposits), p.credit.currency)} مستني تأكيد`
+                : "بيتخصم من حجوزاته الجاية"
+            }
+            tone={p.balances.length ? "good" : undefined}
+          />
+          {p.party.payment_mode === "credit" && p.credit ? (
+            <Tile
+              label="الكريديت"
+              value={`${formatMoney(Number(p.credit.used), p.credit.currency)} من ${formatMoney(Number(p.credit.limit), p.credit.currency)}`}
+              hint={`فاضل ${formatMoney(Number(p.credit.headroom), p.credit.currency)}`}
+              tone={Number(p.credit.headroom) < 0 ? "bad" : undefined}
+            />
+          ) : (
+            <Tile label="طريقة التعامل" value="كاش" hint="من غير حد كريديت" />
+          )}
+          {Object.keys(sum.refunded).length > 0 && (
+            <Tile label="اترجعله" value={moneyList(asList(sum.refunded))} hint="مرتجعات اتحولتله" />
+          )}
+          {Object.keys(discounts).length > 0 && (
+            <Tile
+              label="خصومات المدير العام"
+              value={moneyList(asList(discounts))}
+              hint="على حسابه"
+            />
+          )}
+          {money.some((m) => Number(m.over) > 0) && (
+            <Tile
+              label="دافع زيادة"
+              value={moneyList(money.map((m) => ({ currency: m.currency, v: m.over })))}
+              hint="على حجوزات اتلغت أو اتعدلت"
+            />
+          )}
+          {p.can.money && (
+            <Tile
+              label="صافي المكسب منه"
+              value={moneyList(netProfit(money, disc.data, "customer"))}
+              hint="البيع − تكلفة الموردين − خصومات المدير العام"
+              tone="good"
+            />
+          )}
+        </TileRow>
       </div>
 
       <Tabs

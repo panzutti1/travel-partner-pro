@@ -3,6 +3,7 @@
 // The same page is the booking's own page («متابعة الحجز», `follow`): the booked services sit on top as
 // cards (./FollowServices), the customer is the booking's, and the same tiles add another hotel or
 // service to the booking (`into` in the payload — owner's decision 2026-11-14).
+import { EmptyArt } from "@/features/customers/ProfileArt";
 import { CashReceiptsButton } from "@/features/cash-receipts/CashReceiptsButton";
 import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
 import { OwnerAssign } from "@/features/hotel-bookings/OwnerAssign";
@@ -766,9 +767,12 @@ export function NewBookingPage({
           </section>
         )}
         {!fb && lines.length === 0 && (
-          <p className="flex items-center justify-center gap-2 rounded-xl border border-dashed py-8 text-sm text-muted-foreground">
-            <Search className="size-4" /> اختار خدمة من فوق عشان تبدأ
-          </p>
+          <div className="rounded-xl border border-dashed py-6 text-sm text-muted-foreground">
+            <EmptyArt name="booking-luggage-passport" />
+            <p className="flex items-center justify-center gap-2">
+              <Search className="size-4" /> اختار خدمة من فوق عشان تبدأ
+            </p>
+          </div>
         )}
       </div>
 

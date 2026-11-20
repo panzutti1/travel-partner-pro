@@ -41,7 +41,7 @@ function NewBookingRoute() {
   if (!allows("hotel_bookings.manage")) return <NoAccess what="حجز جديد" />;
   return (
     <>
-      <SectionBanner name="bookings-resort-pool" />
+      <SectionBanner name="booking-banner-wing" />
       <PageHeader
         title="حجز جديد"
         description="اختار الخدمة ← العميل ← المسافرين ← احجز. كل خدمة بتنزل حجز في المتابعة والحسابات."

@@ -27,7 +27,6 @@ import { Empty, ErrorBox, Loading, NativeSelect, PageHeader } from "@/components
 import { dateAr, formatMoney } from "@/features/operations/model";
 import { SupplierAvatar } from "@/features/suppliers/SuppliersPage";
 import { customerDirectoryQuery } from "./api";
-import { SectionBanner } from "./ProfileArt";
 import { CustomerCreateDialog } from "./CustomerCreateDialog";
 import {
   CUST_FILTERS,
@@ -66,18 +65,18 @@ function CustomerSheet({ rows }: { rows: CustomerRow[] }) {
   return (
     <div className="vx-card overflow-x-auto rounded-2xl border border-primary/15 bg-card shadow-sm">
       <table className="w-full min-w-[60rem] text-sm">
-        <thead className="sticky top-0 bg-muted/70 text-xs text-muted-foreground backdrop-blur">
+        <thead className="sticky top-0 border-b border-primary/20 bg-primary/8 text-xs text-muted-foreground backdrop-blur">
           <tr>
-            <th className="px-3 py-3 text-start font-semibold">العميل</th>
-            <th className="px-3 py-3 text-start font-semibold">النوع</th>
-            <th className="px-3 py-3 text-start font-semibold">التعامل</th>
-            <th className="px-3 py-3 text-start font-semibold">التواصل</th>
-            <th className="px-3 py-3 text-center font-semibold">حجوزات</th>
-            <th className="px-3 py-3 text-center font-semibold">شغالة</th>
-            <th className="px-3 py-3 text-start font-semibold">آخر حجز</th>
-            <th className="px-3 py-3 text-start font-semibold">اتباعله بـ</th>
-            <th className="px-3 py-3 text-start font-semibold">عليه لينا</th>
-            <th className="px-3 py-3 text-start font-semibold">رصيده عندنا</th>
+            <th className="px-3 py-2.5 text-start font-semibold">العميل</th>
+            <th className="px-3 py-2.5 text-start font-semibold">النوع</th>
+            <th className="px-3 py-2.5 text-start font-semibold">التعامل</th>
+            <th className="px-3 py-2.5 text-start font-semibold">التواصل</th>
+            <th className="px-3 py-2.5 text-center font-semibold">حجوزات</th>
+            <th className="px-3 py-2.5 text-center font-semibold">شغالة</th>
+            <th className="px-3 py-2.5 text-start font-semibold">آخر حجز</th>
+            <th className="px-3 py-2.5 text-start font-semibold">اتباعله بـ</th>
+            <th className="px-3 py-2.5 text-start font-semibold">عليه لينا</th>
+            <th className="px-3 py-2.5 text-start font-semibold">رصيده عندنا</th>
           </tr>
         </thead>
         <tbody>
@@ -94,14 +93,16 @@ function CustomerSheet({ rows }: { rows: CustomerRow[] }) {
                   open(r.id);
                 }
               }}
-              className="cursor-pointer border-t border-border/60 transition-colors even:bg-muted/15 hover:bg-primary/8 focus-visible:bg-primary/8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+              className="cursor-pointer border-t border-border/60 transition-colors even:bg-muted/10 hover:bg-primary/10 hover:shadow-[inset_3px_0_0_var(--primary)] focus-visible:bg-primary/8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
             >
-              <td className="px-3 py-3">
+              <td className="px-3 py-2">
                 <div className="flex items-center gap-2.5">
                   <SupplierAvatar name={r.name} cover={null} className="size-9 shrink-0 text-xs" />
                   <div className="min-w-0">
-                    <p className="max-w-64 truncate font-semibold">{r.name}</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="max-w-64 truncate text-[15px] font-bold leading-tight">
+                      {r.name}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       <span dir="ltr">{r.code}</span>
                       {r.status !== "active" ? " · موقوف" : ""}
                       {r.is_demo ? " · تجريبي" : ""}
@@ -109,10 +110,10 @@ function CustomerSheet({ rows }: { rows: CustomerRow[] }) {
                   </div>
                 </div>
               </td>
-              <td className="px-3 py-3 text-xs">
+              <td className="px-3 py-2 text-xs">
                 <span
                   className={cn(
-                    "rounded-md px-1.5 py-0.5",
+                    "rounded-full border border-current/25 px-2 py-0.5 font-medium",
                     custKind(r) === "individual"
                       ? "bg-sky-500/12 text-sky-700 dark:text-sky-300"
                       : custKind(r) === "authority"
@@ -123,12 +124,12 @@ function CustomerSheet({ rows }: { rows: CustomerRow[] }) {
                   {CUST_KIND_LABEL[custKind(r)]}
                 </span>
                 {r.is_supplier && (
-                  <span className="ms-1 rounded-md bg-rose-500/12 px-1.5 py-0.5 text-rose-700 dark:text-rose-300">
+                  <span className="ms-1 rounded-full border border-current/25 bg-rose-500/12 px-2 py-0.5 font-medium text-rose-700 dark:text-rose-300">
                     مورد كمان
                   </span>
                 )}
               </td>
-              <td className="px-3 py-3 text-xs whitespace-nowrap">
+              <td className="px-3 py-2 text-xs whitespace-nowrap">
                 {r.payment_mode === "credit" ? (
                   <span className="rounded-full bg-primary px-2 py-0.5 font-medium text-primary-foreground">
                     كريديت {formatMoney(Number(r.credit_limit), r.currency)}
@@ -137,7 +138,7 @@ function CustomerSheet({ rows }: { rows: CustomerRow[] }) {
                   <span className="rounded-full bg-muted px-2 py-0.5">كاش</span>
                 )}
               </td>
-              <td className="px-3 py-3 text-xs">
+              <td className="px-3 py-2 text-xs">
                 {r.contact?.phone ? (
                   <>
                     {r.contact.name && r.contact.name !== r.name && (
@@ -153,15 +154,15 @@ function CustomerSheet({ rows }: { rows: CustomerRow[] }) {
                   <span className="text-muted-foreground">—</span>
                 )}
               </td>
-              <td className="px-3 py-3 text-center font-semibold tabular-nums">{r.bookings}</td>
-              <td className="px-3 py-3 text-center tabular-nums">{r.live}</td>
-              <td className="px-3 py-3 text-xs whitespace-nowrap">
+              <td className="px-3 py-2.5 text-center font-semibold tabular-nums">{r.bookings}</td>
+              <td className="px-3 py-2 text-center tabular-nums">{r.live}</td>
+              <td className="px-3 py-2 text-xs whitespace-nowrap">
                 {r.last_booked ? dateAr(r.last_booked.slice(0, 10)) : "—"}
               </td>
-              <td className="px-3 py-3 text-xs whitespace-nowrap tabular-nums">
+              <td className="px-3 py-2 text-xs whitespace-nowrap tabular-nums">
                 {moneyText(r.sold)}
               </td>
-              <td className="px-3 py-3 whitespace-nowrap tabular-nums">
+              <td className="px-3 py-2 whitespace-nowrap tabular-nums">
                 <span
                   className={cn(
                     Object.keys(r.owes ?? {}).length
@@ -178,7 +179,7 @@ function CustomerSheet({ rows }: { rows: CustomerRow[] }) {
                   </p>
                 )}
               </td>
-              <td className="px-3 py-3 whitespace-nowrap tabular-nums">
+              <td className="px-3 py-2 whitespace-nowrap tabular-nums">
                 {Number(r.balance) > 0 ? (
                   <span className="text-good">{formatMoney(Number(r.balance), r.currency)}</span>
                 ) : (
@@ -210,7 +211,7 @@ export function CustomersPage() {
   );
   const counts = useMemo(() => custCounts(rows, demo), [rows, demo]);
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       {creating && (
         <CustomerCreateDialog
           onClose={() => setCreating(false)}
@@ -220,12 +221,28 @@ export function CustomersPage() {
           }}
         />
       )}
-      <SectionBanner name="customers-banner" className="lg:h-28" focus="50% 30%" />
-      <PageHeader
-        title="العملاء"
-        description="كل عملائنا — شركات وهيئات وأفراد: حجزوا إيه، عليهم كام، رصيدهم عندنا، والدفعات المتأخرة. دوس على أي عميل تفتح صفحته بكل تفاصيله وحركاته معانا."
-      />
-      <div className="vx-card flex flex-wrap gap-2 rounded-2xl border border-primary/15 bg-card p-2.5">
+      <div className="relative overflow-hidden rounded-2xl border border-primary/15 px-5 py-3">
+        <img
+          src="/customer-profile/customers-banner.webp"
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+          draggable={false}
+          onError={(e) => (e.currentTarget.style.display = "none")}
+          className="pointer-events-none absolute inset-0 size-full select-none object-cover object-[0%_40%]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-l from-background via-background/85 to-background/10"
+        />
+        <div className="relative">
+          <PageHeader
+            title="العملاء"
+            description="كل عملائنا — شركات وهيئات وأفراد: حجزوا إيه، عليهم كام، رصيدهم عندنا، والدفعات المتأخرة. دوس على أي عميل تفتح صفحته بكل تفاصيله وحركاته معانا."
+          />
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
         <label className="relative min-w-60 flex-1">
           <span className="sr-only">بحث</span>
           <Search className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

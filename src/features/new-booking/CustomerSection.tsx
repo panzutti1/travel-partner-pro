@@ -59,7 +59,7 @@ export function CustomerSection(p: Props) {
   return (
     <section
       id="nb-customer"
-      className="vx-card scroll-mt-24 rounded-2xl border bg-card p-5 shadow-sm"
+      className="vx-card scroll-mt-24 rounded-2xl border border-primary/15 bg-card p-5 shadow-sm"
       aria-label="العميل"
     >
       <div className="mb-3 flex items-center gap-2">
@@ -105,7 +105,7 @@ function KindPick({ onKind }: { onKind: (k: CustomerKind) => void }) {
           role="radio"
           aria-checked={false}
           onClick={() => onKind(k)}
-          className="flex items-center gap-3 rounded-xl border p-4 text-start transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
+          className="flex items-center gap-3 rounded-xl border bg-muted/20 p-4 text-start transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:bg-primary/5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary"
         >
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
             <Icon className="size-5" />

@@ -3,7 +3,9 @@ import type { Workbook, Worksheet } from "exceljs";
 import type { StatementRow } from "@/features/finance/api";
 import { DOC_KINDS } from "@/features/finance/model";
 import type { StatementDetail } from "./api";
-import { CHECK_LABEL, bookingRows, moveLabel, safeFile, totals } from "./model";
+import { CHECK_LABEL, bookingRows, moveLabel, totals } from "./model";
+import { WORDS, customerBookings, customerFileName, dmy, period } from "./customer-sheet";
+import { isDiscount, counts } from "./paper";
 
 const GREEN = "FF1F4A33";
 const LIME = "FFF1F9D2";
@@ -93,13 +95,15 @@ function totalRow(
 export async function buildStatementWorkbook(
   d: StatementDetail,
   ledger: StatementRow[],
+  company = "",
 ): Promise<Workbook> {
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Valley X";
+  wb.creator = company || "Valley X";
   wb.created = new Date();
+  if (d.side === "customer") return customerWorkbook(wb, d, ledger, company);
   const t = totals(d);
-  const cust = d.side === "customer";
+  const cust = (d.side as string) === "customer"; // supplier path (customers return above)
   const closing = ledger.length ? Number(ledger[ledger.length - 1]?.balance ?? 0) : t.balance;
 
   // ---- summary
@@ -273,7 +277,27 @@ export async function buildStatementWorkbook(
     bh.length,
   );
 
-  // ---- money
+  moneySheet(wb, d, t);
+  return wb;
+}
+
+export async function downloadStatement(d: StatementDetail, ledger: StatementRow[], company = "") {
+  const wb = await buildStatementWorkbook(d, ledger, company);
+  const buf = await wb.xlsx.writeBuffer();
+  const url = URL.createObjectURL(
+    new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+  );
+  const a = document.createElement("a");
+  a.href = url;
+  // «<customer name> - كشف حساب Statement - من … إلى ….xlsx» (owner 2026-11-20)
+  a.download = customerFileName(d, d.generated_at.slice(0, 10), "xlsx");
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function moneySheet(wb: Workbook, d: StatementDetail, t: ReturnType<typeof totals>) {
   const m = sheet(wb, "التحويلات", [13, 14, 24, 12, 16, 18, 22, 22, 20, 30, 18, 30]);
   const mh = [
     "التاريخ",
@@ -317,23 +341,174 @@ export async function buildStatementWorkbook(
     { 5: t.moneyIn - t.moneyOut },
     mh.length,
   );
-  return wb;
 }
 
-export async function downloadStatement(d: StatementDetail, ledger: StatementRow[]) {
-  const wb = await buildStatementWorkbook(d, ledger);
-  const buf = await wb.xlsx.writeBuffer();
-  const url = URL.createObjectURL(
-    new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+/** «2026-11-20» → a date cell value (UTC midnight), '' → null */
+const day = (iso: string) =>
+  /^\d{4}-\d{2}-\d{2}/.test(iso) ? new Date(`${iso.slice(0, 10)}T00:00:00Z`) : null;
+const fill = (argb: string) => ({
+  type: "pattern" as const,
+  pattern: "solid" as const,
+  fgColor: { argb },
+});
+
+/** The customer's statement (owner 2026-11-20): «الملخص», «الحجوزات» (a row per room), «التحويلات». */
+function customerWorkbook(
+  wb: Workbook,
+  d: StatementDetail,
+  ledger: StatementRow[],
+  company: string,
+): Workbook {
+  const today = d.generated_at.slice(0, 10);
+  const p = period(d, today);
+  const t = totals(d);
+  const books = customerBookings(d);
+  const opening = Number(ledger.find((r) => r.entry_type === "opening")?.balance ?? 0);
+  const closing = ledger.length ? Number(ledger[ledger.length - 1]?.balance ?? 0) : t.balance;
+  const discounts = d.moves
+    .filter((m) => counts(m, "customer") && isDiscount(m) && m.direction === "in")
+    .reduce((x, m) => x + Number(m.amount), 0);
+  const rooms = books.reduce(
+    (x, b) =>
+      x + b.rows.reduce((y, r) => y + (r.rooms && !r.service.includes("ملغي") ? r.rooms : 0), 0),
+    0,
   );
-  const a = document.createElement("a");
-  a.href = url;
-  // ASCII file name: browsers drop non-Latin names on blob downloads
-  a.download = safeFile(
-    `Statement-${d.party.code || "party"}-${d.currency}-${d.generated_at.slice(0, 10)}.xlsx`,
+  const head = (ws: Worksheet, text: string, cols: number) => {
+    ws.mergeCells(1, 1, 1, cols);
+    ws.getCell(1, 1).value = `${text} — ${d.party.name}`;
+    ws.getCell(1, 1).font = { bold: true, size: 15, color: { argb: GREEN } };
+    ws.mergeCells(2, 1, 2, cols);
+    ws.getCell(2, 1).value = [
+      `${WORDS.period}: من ${dmy(p.from)} إلى ${dmy(p.to)}`,
+      `تاريخ الإصدار: ${dmy(today)}`,
+      `العملة: ${d.currency}`,
+      company,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    ws.getCell(2, 1).font = { color: { argb: "FF56655A" } };
+    ws.getRow(1).height = 26;
+  };
+
+  // ---- summary
+  const s = sheet(wb, "الملخص", [44, 40]);
+  head(s, WORDS.title, 2);
+  const facts: [string, string | number, boolean][] = [
+    [WORDS.customer, d.party.name, false],
+    [WORDS.code, d.party.code, false],
+    [WORDS.phone, d.party.phone ?? "—", false],
+    [WORDS.period, `من ${dmy(p.from)} إلى ${dmy(p.to)}`, false],
+    [WORDS.bookings, t.bookings, false],
+    [WORDS.rooms, rooms, false],
+    ...(Math.abs(opening) > 0.005
+      ? ([[WORDS.opening, opening, true]] as [string, number, boolean][])
+      : []),
+    [WORDS.charged, t.charged, true],
+    [WORDS.paid, t.moneyIn - discounts, true],
+    ...(discounts ? ([[WORDS.discounts, discounts, true]] as [string, number, boolean][]) : []),
+    [WORDS.refunded, t.moneyOut, true],
+    ...(t.pending ? ([[WORDS.pending, t.pending, true]] as [string, number, boolean][]) : []),
+    [closing >= -0.005 ? WORDS.owe : WORDS.credit, Math.abs(closing), true],
+  ];
+  facts.forEach(([k, v, money], i) => {
+    const r = s.getRow(4 + i);
+    r.getCell(1).value = k;
+    r.getCell(2).value = v;
+    r.getCell(1).font = { bold: true, color: { argb: "FF56655A" } };
+    for (const c of [1, 2]) {
+      r.getCell(c).border = boxed;
+      r.getCell(c).alignment = { horizontal: "right" };
+    }
+    if (money) r.getCell(2).numFmt = MONEY;
+  });
+  const last = s.getRow(4 + facts.length - 1);
+  for (const c of [1, 2]) {
+    last.getCell(c).fill = fill(LIME);
+    last.getCell(c).font = { bold: true, size: 13 };
+  }
+
+  // ---- bookings: one row per room
+  const H = [
+    "م",
+    "رقم الحجز",
+    "اسم مستلم الخدمة",
+    "الخدمة",
+    "الفندق / الخدمة",
+    "تاريخ الدخول",
+    "تاريخ الخروج",
+    "نوع الغرفة",
+    "عدد الغرف",
+    "عدد الليالي",
+    "الوجبات",
+    "الإجمالي",
+    "المدفوع",
+    "المتبقي",
+    "المدفوع تم إزاي",
+  ];
+  const b = sheet(wb, "الحجوزات", [6, 13, 30, 13, 30, 13, 13, 12, 9, 9, 14, 15, 15, 15, 52]);
+  head(b, "الحجوزات", H.length);
+  header(b, 4, H);
+  let row = 5;
+  let n = 0;
+  const BAND = "FFF6F8F4";
+  books.forEach((bk, bi) => {
+    const start = row;
+    for (const r of bk.rows) {
+      n += 1;
+      const x = b.getRow(row);
+      x.values = [
+        n,
+        bk.ref,
+        r.name || (r.extra ? "" : "—"),
+        r.service,
+        r.title,
+        day(r.checkIn),
+        day(r.checkOut),
+        r.roomType,
+        r.rooms,
+        r.nights,
+        r.meal,
+        r.total,
+        r.paid,
+        r.remaining,
+        null,
+      ];
+      for (let c = 1; c <= H.length; c++) {
+        const cell = x.getCell(c);
+        cell.border = boxed;
+        cell.alignment = {
+          vertical: "top",
+          horizontal: c <= 2 || (c >= 9 && c <= 10) ? "center" : "right",
+          wrapText: true,
+        };
+        if (bi % 2) cell.fill = fill(BAND);
+        if (c === 6 || c === 7) cell.numFmt = "dd/mm/yyyy";
+        if (c >= 12 && c <= 14) cell.numFmt = MONEY;
+      }
+      row += 1;
+    }
+    // the booking number and how it was paid once for all its rows
+    const pay = b.getCell(start, 15);
+    pay.value = bk.pay.join("\n");
+    if (row - 1 > start) {
+      b.mergeCells(start, 2, row - 1, 2);
+      b.mergeCells(start, 15, row - 1, 15);
+    } else b.getRow(start).height = Math.max(18, 15 * bk.pay.length);
+    b.getCell(start, 2).alignment = { vertical: "middle", horizontal: "center" };
+    b.getCell(start, 2).font = { bold: true };
+    pay.alignment = { vertical: "top", horizontal: "right", wrapText: true };
+  });
+  const sum = (k: "total" | "paid" | "remaining") =>
+    books.reduce((x, bk) => x + bk.rows.reduce((y, r) => y + r[k], 0), 0);
+  totalRow(
+    b,
+    row,
+    "الإجمالي",
+    { 12: sum("total"), 13: sum("paid"), 14: sum("remaining") },
+    H.length,
   );
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  b.getCell(row, 9).value = rooms;
+
+  moneySheet(wb, d, t);
+  return wb;
 }

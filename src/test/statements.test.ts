@@ -43,25 +43,31 @@ describe("statement model", () => {
 });
 
 describe("statement excel", () => {
-  it("has the four sheets with totals", async () => {
-    const wb = await buildStatementWorkbook(detail, ledger);
-    expect(wb.worksheets.map((w) => w.name)).toEqual([
-      "الملخص",
-      "كشف الحساب",
-      "الحجوزات",
-      "التحويلات",
-    ]);
+  it("customer: summary, a row per room, money — no stage / confirmation / ledger sheet", async () => {
+    const wb = await buildStatementWorkbook(detail, ledger, "Valley X");
+    expect(wb.worksheets.map((w) => w.name)).toEqual(["الملخص", "الحجوزات", "التحويلات"]);
     const s = wb.getWorksheet("الملخص")!;
-    const last = s.getRow(4 + 11 - 1);
-    expect(last.getCell(1).value).toBe("الرصيد: مستحق على العميل");
+    const labels = s.getColumn(1).values.filter(Boolean);
+    expect(labels).not.toContain("نوع التعامل");
+    expect(labels).not.toContain("الحد الائتماني");
+    expect(labels).toContain("إجمالي قيمة الحجوزات");
+    const last = s.getRow(s.rowCount);
+    expect(last.getCell(1).value).toBe("الرصيد المستحق على العميل");
     expect(last.getCell(2).value).toBe(50100);
     const b = wb.getWorksheet("الحجوزات")!;
-    expect(b.getRow(5).getCell(11).value).toBe("أحمد سمير، منى علي");
-    expect(b.getRow(8).getCell(1).value).toBe("الإجمالي");
-    expect(b.getRow(8).getCell(13).value).toBe(74100);
+    expect(b.getRow(4).getCell(3).value).toBe("اسم مستلم الخدمة");
+    const head = (b.getRow(4).values as unknown[]).join("|");
+    expect(head).not.toMatch(/الحالة|رقم التأكيد/);
+    // 2 DBL + 1 TRP = three rows, each with its receiver
+    expect([5, 6, 7].map((r) => b.getRow(r).getCell(3).value)).toEqual([
+      "أحمد سمير",
+      "منى علي",
+      "عائلة حسن",
+    ]);
+    expect(b.getRow(9).getCell(1).value).toBe("الإجمالي");
+    expect(b.getRow(9).getCell(12).value).toBe(74100);
     const m = wb.getWorksheet("التحويلات")!;
     expect(m.getRow(5).getCell(8).value).toBe("FT2630155872");
-    expect(m.getRow(5).getCell(10).value).toBe("R26-00102 (20,000)");
     expect(m.views[0]).toMatchObject({ rightToLeft: true });
   });
 });

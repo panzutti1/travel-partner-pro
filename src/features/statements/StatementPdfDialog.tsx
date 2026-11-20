@@ -11,7 +11,8 @@ import { waNumber } from "@/features/documents/model";
 import type { StatementRow } from "@/features/finance/api";
 import type { StatementDetail } from "./api";
 import { StatementPaper } from "./StatementPaper";
-import { paperModel, statementFileName } from "./paper";
+import { paperModel } from "./paper";
+import { customerFileName } from "./customer-sheet";
 
 const W = 794;
 
@@ -29,7 +30,7 @@ export function StatementPdfDialog({
   const company = useCompany();
   const cust = d.side === "customer";
   const number = paperModel(d, rows, today).number;
-  const fileName = statementFileName(d.party.code, today);
+  const fileName = customerFileName(d, today, "pdf");
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
   const [sheet, setSheet] = useState<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(0.7);

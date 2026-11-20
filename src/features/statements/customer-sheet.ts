@@ -1,0 +1,289 @@
+// The customer's Excel statement (owner 2026-11-20): what goes to the customer, so no stage, no
+// «فندق خارجي / داخلي», no confirmation number. ONE ROW PER ROOM (a 40-room booking = 40 rows, each with its
+// receiver), the booking's price split over its rooms, its payments split the same way, and how every payment
+// came in (bank / cash / at the hotel / discount) plus what is still expected and when.
+import type { ExtraLine, StatementBooking, StatementDetail, StayLine, TransferLine } from "./api";
+import { meal, serviceKind } from "./model";
+import { bookingPays, payText, priceLines } from "./paper";
+
+/** The words of the customer's statement — one place to change them. */
+export const WORDS = {
+  title: "كشف حساب",
+  customer: "العميل",
+  code: "الكود",
+  phone: "التليفون",
+  period: "الفترة",
+  bookings: "عدد الحجوزات",
+  rooms: "عدد الغرف",
+  opening: "الرصيد الافتتاحي (قبل الفترة)",
+  charged: "إجمالي قيمة الحجوزات",
+  paid: "إجمالي المبالغ المسددة",
+  discounts: "خصومات على الحساب",
+  refunded: "إجمالي المبالغ المستردة",
+  pending: "تحويلات تحت المراجعة (لسه ما اتحسبتش)",
+  owe: "الرصيد المستحق على العميل",
+  credit: "رصيد العميل لدينا",
+} as const;
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const num = (v: unknown) => (v === null || v === undefined || v === "" ? 0 : Number(v) || 0);
+const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+const clean = (a: readonly (string | null | undefined)[] | null | undefined) =>
+  (a ?? []).map((x) => (x ?? "").trim());
+
+/** «20/11/2026» */
+export function dmy(iso: string | null | undefined, sep = "/"): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? "");
+  return m ? `${m[3]}${sep}${m[2]}${sep}${m[1]}` : "";
+}
+
+export type CustRow = {
+  /** an extra / discount / children line of a hotel (not a room) */
+  extra?: boolean;
+  name: string;
+  service: string;
+  title: string;
+  checkIn: string;
+  checkOut: string;
+  roomType: string;
+  rooms: number | null;
+  nights: number | null;
+  meal: string;
+  total: number;
+  paid: number;
+  remaining: number;
+};
+export type CustBooking = { ref: string; rows: CustRow[]; pay: string[] };
+
+/** Splits `total` over `weights` (proportionally, cents), the last part taking the rounding. */
+export function split(total: number, weights: number[]): number[] {
+  const w = weights.map((x) => Math.max(0, x));
+  const sum = w.reduce((s, x) => s + x, 0);
+  if (!weights.length) return [];
+  const parts = w.map((x) => (sum ? r2((total * x) / sum) : 0));
+  if (!sum) parts[0] = r2(total);
+  const diff = r2(total - parts.reduce((s, x) => s + x, 0));
+  const last = sum ? w.map((x) => x > 0).lastIndexOf(true) : 0;
+  parts[last] = r2(parts[last]! + diff);
+  return parts;
+}
+
+type Base = Omit<CustRow, "paid" | "remaining" | "total" | "name" | "roomType" | "rooms">;
+
+/** The rows of one booking line: a row per room, then its extras / discount / children. */
+function lineRows(l: StayLine | ExtraLine | TransferLine, lead: string): CustRow[] {
+  const prices = priceLines(l, "customer");
+  const total = r2(num(l.total));
+  const unit = (b: Base, name: string, type: string, price: number): CustRow => ({
+    ...b,
+    name,
+    roomType: type,
+    rooms: 1,
+    total: price,
+    paid: 0,
+    remaining: 0,
+  });
+  const extraRow = (b: Base, desc: string, price: number): CustRow => ({
+    ...b,
+    extra: true,
+    service: "إضافة / خصم",
+    title: desc,
+    name: "",
+    roomType: "",
+    rooms: null,
+    nights: null,
+    meal: "",
+    total: price,
+    paid: 0,
+    remaining: 0,
+  });
+
+  if (l.kind === "stay" || (l.kind === "extra" && l.service_kind === "hotel")) {
+    const d = (l.kind === "extra" ? (l.details ?? {}) : {}) as Record<string, unknown>;
+    const city = str(d["city"]);
+    const base: Base = {
+      service: l.cancelled ? "فندق — ملغي" : "فندق",
+      title:
+        l.kind === "stay"
+          ? l.title
+          : `${str(d["hotel_name"]) || l.title}${city && !(str(d["hotel_name"]) || l.title).includes(city) ? ` — ${city}` : ""}`,
+      checkIn: l.kind === "stay" ? l.check_in : str(d["check_in"]) || l.date,
+      checkOut: l.kind === "stay" ? l.check_out : str(d["check_out"]),
+      nights: l.kind === "stay" ? l.nights : num(d["nights"]) || null,
+      meal: meal(l.kind === "stay" ? l.meal_plan : str(d["meal_plan"])),
+    };
+    // room units with their price
+    const units: { type: string; name: string; price: number }[] = [];
+    if (l.kind === "stay") {
+      for (const r of l.rooms) {
+        if (r.qty <= 0) continue;
+        const names = clean(r.names);
+        const parts = split(num(r.total), Array<number>(r.qty).fill(1));
+        for (let i = 0; i < r.qty; i++)
+          units.push({ type: r.type, name: names[i] ?? "", price: parts[i] ?? 0 });
+      }
+    } else {
+      const names = clean(l.names);
+      const lines = Array.isArray(d["room_lines"])
+        ? (d["room_lines"] as Record<string, unknown>[])
+        : [];
+      const roomPrices = prices.filter((p) => p.desc.startsWith("غرف "));
+      let k = 0;
+      lines.forEach((x, j) => {
+        const qty = num(x["qty"]) || 1;
+        const parts = split(roomPrices[j]?.total ?? 0, Array<number>(qty).fill(1));
+        for (let i = 0; i < qty; i++)
+          units.push({ type: str(x["room"]), name: names[k++] ?? "", price: parts[i] ?? 0 });
+      });
+    }
+    if (units.length && !units.some((u) => u.name)) units[0]!.name = lead;
+    if (l.cancelled) {
+      const types = [...new Set(units.map((u) => u.type))].join(" + ");
+      return [
+        {
+          ...base,
+          name: units[0]?.name || lead,
+          roomType: types,
+          rooms: units.length || null,
+          title: `${base.title} (رسوم إلغاء)`,
+          total,
+          paid: 0,
+          remaining: 0,
+        },
+      ];
+    }
+    const others = prices.filter(
+      (p) => !p.desc.startsWith("غرف ") && p.desc !== "تسوية السعر المتفق عليه",
+    );
+    const rows = units.map((u) => unit(base, u.name, u.type, u.price));
+    // what the room lines don't explain (agreed price, weekends, rounding) is spread over the rooms
+    const known = r2(
+      rows.reduce((s, r) => s + r.total, 0) + others.reduce((s, o) => s + o.total, 0),
+    );
+    if (total && Math.abs(total - known) >= 0.01) {
+      if (rows.length) {
+        const add = split(
+          r2(total - known),
+          rows.map((r) => r.total || 1),
+        );
+        rows.forEach((r, i) => (r.total = r2(r.total + (add[i] ?? 0))));
+      } else
+        others.push({
+          desc: "قيمة الحجز",
+          qty: null,
+          unit: null,
+          nights: null,
+          total: r2(total - known),
+        });
+    }
+    return [...rows, ...others.map((o) => extraRow(base, o.desc, o.total))];
+  }
+
+  // flights, transport, visas, programs… one row
+  const d = (l.kind === "extra" ? (l.details ?? {}) : {}) as Record<string, unknown>;
+  const names = l.kind === "extra" ? clean(l.names).filter(Boolean) : [];
+  const kind = l.kind === "extra" ? serviceKind(l.service_kind) : "نقل";
+  return [
+    {
+      name: names.join("، ") || lead,
+      service: l.cancelled ? `${kind} — ملغي` : kind,
+      title: l.cancelled ? `${l.title} (رسوم إلغاء)` : l.title,
+      checkIn: l.date,
+      checkOut: str(d["return_date"]),
+      roomType: "",
+      rooms: null,
+      nights: null,
+      meal: "",
+      total,
+      paid: 0,
+      remaining: 0,
+    },
+  ];
+}
+
+/** Every booking of the statement as its rows (paid split over the rows) and how it was paid. */
+export function customerBookings(d: StatementDetail): CustBooking[] {
+  return d.bookings.map((b) => {
+    const rows = b.lines.flatMap((l) => lineRows(l, b.lead_guest));
+    if (!rows.length)
+      rows.push({
+        name: b.lead_guest,
+        service: "",
+        title: "",
+        checkIn: b.date,
+        checkOut: "",
+        roomType: "",
+        rooms: null,
+        nights: null,
+        meal: "",
+        total: r2(num(b.amount)),
+        paid: 0,
+        remaining: 0,
+      });
+    // the rows always add up to the booking's price
+    const diff = r2(num(b.amount) - rows.reduce((s, r) => s + r.total, 0));
+    if (Math.abs(diff) >= 0.01) {
+      const add = split(
+        diff,
+        rows.map((r) => Math.max(r.total, 0)),
+      );
+      rows.forEach((r, i) => (r.total = r2(r.total + (add[i] ?? 0))));
+    }
+    // what was paid is split over the rows by their price (a discount row takes none), so every row reads
+    // total − paid = remaining and every column adds up to the booking
+    const paid = split(
+      r2(num(b.paid)),
+      rows.map((r) => r.total),
+    );
+    rows.forEach((r, i) => {
+      r.paid = paid[i] ?? 0;
+      r.remaining = r2(r.total - r.paid);
+    });
+    return { ref: b.ref, rows, pay: payLines(b, d) };
+  });
+}
+
+const fmt = (n: number) =>
+  n.toLocaleString("en", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
+/** «20/11/2026 · تحويل بنكي — CIB · مرجع 123: 30,000» per payment, pending transfers, then what is left. */
+export function payLines(b: StatementBooking, d: StatementDetail): string[] {
+  const out = bookingPays(b, d).map(
+    (p) => `${dmy(p.date)} · ${p.refund ? "مرتجع — " : ""}${p.text}: ${fmt(p.amount)}`,
+  );
+  for (const m of d.moves) {
+    if (m.status !== "posted" || m.check !== "pending") continue;
+    const a = m.bookings.find((x) => x.ref === b.ref);
+    if (!a || !num(a.amount)) continue;
+    out.push(`${dmy(m.date)} · ${payText(m, "customer")}: ${fmt(num(a.amount))} — تحت المراجعة`);
+  }
+  const left = r2(num(b.amount) - num(b.paid));
+  if (left > 0.005) {
+    const due = b.customer_due_date ? ` — ميعاده ${dmy(b.customer_due_date)}` : "";
+    out.push(
+      `${out.length || num(b.paid) > 0 ? "الباقي" : "لسه ما اتدفعش — المطلوب"} ${fmt(left)}${due}`,
+    );
+  } else if (!out.length) out.push("—");
+  else out.push("خالص");
+  return out;
+}
+
+/** The statement's period: the typed dates, else the first booking / payment up to today. */
+export function period(d: StatementDetail, today: string): { from: string; to: string } {
+  const dates = [...d.bookings.map((b) => b.date), ...d.moves.map((m) => m.date)]
+    .filter(Boolean)
+    .sort();
+  return { from: d.from ?? dates[0] ?? today, to: d.to ?? today };
+}
+
+/** «روز ترافيل - كشف حساب Statement - من 15-11-2026 إلى 20-11-2026.xlsx» */
+export function customerFileName(d: StatementDetail, today: string, ext: "xlsx" | "pdf"): string {
+  const p = period(d, today);
+  const name =
+    d.party.name
+      .replace(/[\\/:*?"<>|]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim() || d.party.code;
+  const who = d.side === "customer" ? "كشف حساب" : "كشف حساب مورد";
+  return `${name} - ${who} Statement - من ${dmy(p.from, "-")} إلى ${dmy(p.to, "-")}.${ext}`;
+}

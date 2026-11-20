@@ -26,6 +26,7 @@ import { todayCairo } from "@/features/finance/model";
 import { DOC_KINDS } from "@/features/finance/model";
 import { statementQuery, type PartyKind, type StatementRow } from "@/features/finance/api";
 import { StatementPdfDialog } from "./StatementPdfDialog";
+import { useCompany } from "@/features/company/api";
 import { statementDetailQuery, type StatementBooking, type StatementDetail } from "./api";
 import {
   CHECK_LABEL,
@@ -69,6 +70,7 @@ export function StatementView({
   const [tab, setTab] = useState<Tab>("bookings");
   const [busy, setBusy] = useState(false);
   const [paper, setPaper] = useState(false);
+  const company = useCompany();
   const ref = useRef<HTMLElement>(null);
   const detail = useQuery(statementDetailQuery({ party, side, currency, from, to }));
   const ledger = useQuery(statementQuery({ party, side, currency, from, to }));
@@ -96,7 +98,7 @@ export function StatementView({
     setBusy(true);
     try {
       const { downloadStatement } = await import("./excel");
-      await downloadStatement(d, ledger.data);
+      await downloadStatement(d, ledger.data, company.name);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذر تجهيز ملف Excel");
     } finally {

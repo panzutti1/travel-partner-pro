@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+import { detail } from "./statement-fixture";
+import {
+  customerBookings,
+  customerFileName,
+  dmy,
+  payLines,
+  period,
+  split,
+} from "@/features/statements/customer-sheet";
+import type { StatementDetail } from "@/features/statements/api";
+
+const d: StatementDetail = {
+  ...detail,
+  bookings: [
+    {
+      ...detail.bookings[0]!,
+      ref: "R1",
+      amount: 15800,
+      paid: 7900,
+      customer_due_date: "2026-11-19",
+      lines: [
+        {
+          kind: "stay",
+          title: "رواية",
+          date: "2026-11-19",
+          check_in: "2026-11-19",
+          check_out: "2026-11-21",
+          nights: 2,
+          meal_plan: "AI",
+          status: "confirmed",
+          confirmation: "HC-1",
+          total: 15800,
+          rooms: [{ type: "دبل", code: "DBL", qty: 2, names: ["خالد", ""], total: 16400 }],
+          addons: { extras: [], customer_discount: 600 },
+        },
+      ],
+    },
+    {
+      ...detail.bookings[1]!,
+      ref: "R2",
+      amount: 24300,
+      paid: 0,
+      lead_guest: "معاذ",
+      lines: [
+        {
+          kind: "extra",
+          title: "فندق رواية — الغردقة",
+          service_kind: "hotel",
+          date: "2026-11-25",
+          persons: 2,
+          names: ["معاذ"],
+          status: "confirmed",
+          confirmation: null,
+          total: 24300,
+          details: {
+            hotel_name: "رواية",
+            city: "الغردقة",
+            check_in: "2026-11-25",
+            check_out: "2026-11-28",
+            nights: 3,
+            external: true,
+            room_lines: [{ qty: 1, room: "دبل", sell_night: 8100 }],
+          },
+        },
+      ],
+    },
+  ],
+};
+
+describe("customer Excel statement", () => {
+  it("one row per room, extras / discount rows, paid split, columns add up", () => {
+    const [a, b] = customerBookings(d);
+    expect(a!.rows.map((r) => [r.name, r.roomType, r.rooms, r.total])).toEqual([
+      ["خالد", "دبل", 1, 8200],
+      ["", "دبل", 1, 8200],
+      ["", "", null, -600],
+    ]);
+    expect(a!.rows.map((r) => r.paid)).toEqual([3950, 3950, 0]);
+    for (const r of a!.rows) expect(r.remaining).toBeCloseTo(r.total - r.paid);
+    // an outside hotel reads like any hotel: no «خارجي», its own name + city, its dates
+    expect(b!.rows[0]).toMatchObject({
+      service: "فندق",
+      title: "رواية — الغردقة",
+      checkIn: "2026-11-25",
+      checkOut: "2026-11-28",
+      nights: 3,
+      total: 24300,
+    });
+  });
+
+  it("how it was paid, then what is left and when", () => {
+    expect(payLines(d.bookings[0]!, d)).toEqual(["الباقي 7,900 — ميعاده 19/11/2026"]);
+    expect(payLines(d.bookings[1]!, d)[0]).toMatch(/^لسه ما اتدفعش — المطلوب 24,300/);
+  });
+
+  it("split keeps cents and the total", () => {
+    expect(split(100, [1, 1, 1])).toEqual([33.33, 33.33, 33.34]);
+    expect(split(10, [5, -1, 5])).toEqual([5, 0, 5]);
+  });
+
+  it("file named after the customer and the period", () => {
+    expect(dmy("2026-11-20")).toBe("20/11/2026");
+    expect(period(d, "2026-11-20").to).toBe("2026-11-20");
+    expect(
+      customerFileName({ ...d, from: "2026-11-01", to: "2026-11-20" }, "2026-11-20", "xlsx"),
+    ).toBe("شركة النيل للسياحة - كشف حساب Statement - من 01-11-2026 إلى 20-11-2026.xlsx");
+  });
+});

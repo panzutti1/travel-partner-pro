@@ -24,7 +24,11 @@ export type ArtName =
   | "booking-banner-wing"
   | "booking-banner-egypt"
   | "booking-luggage-passport"
-  | "booking-resort-dusk";
+  | "booking-resort-dusk"
+  | "booking-summary-header"
+  | "booking-empty-rooms"
+  | "booking-empty-installments"
+  | "booking-banner-resort";
 
 const src = (name: ArtName) => `${BASE}${name}.webp`;
 

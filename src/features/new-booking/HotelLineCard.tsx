@@ -1904,7 +1904,7 @@ function ExternalHotel({
             return (
               <div
                 key={r.key}
-                className="grid grid-cols-2 items-end gap-2 rounded-xl border bg-muted/30 p-2.5 sm:grid-cols-4 xl:grid-cols-[1.4fr_auto_1fr_1fr_1fr_1fr_auto_auto]"
+                className="grid grid-cols-2 items-end gap-2 rounded-xl border border-primary/15 bg-muted/30 p-3 transition-colors hover:border-primary/35 sm:grid-cols-4 xl:grid-cols-[1.4fr_auto_1fr_1fr_1fr_1fr_auto_auto]"
               >
                 <TextField
                   label="نوع الغرفة"

@@ -779,7 +779,7 @@ export function NewBookingPage({
       {/* summary */}
       <aside className="lg:sticky lg:top-4 lg:self-start">
         <div className="vx-card space-y-3 rounded-2xl border bg-card p-5 shadow-sm">
-          <h2 className="font-display text-lg font-semibold">ملخص الحجز</h2>
+          <h2 className="border-b pb-2 font-display text-lg font-semibold">ملخص الحجز</h2>
           {fb && <FollowSummary members={live} />}
           <dl className="space-y-1.5 text-sm">
             <div className="flex justify-between gap-2">
@@ -834,8 +834,10 @@ export function NewBookingPage({
             </ul>
           )}
           {(!fb || lines.length > 0) && (
-            <div className="rounded-lg bg-muted/60 px-3 py-2">
-              <p className="text-xs text-muted-foreground">{fb ? "إجمالي الإضافة" : "الإجمالي"}</p>
+            <div className="rounded-lg border border-primary/25 bg-primary/8 px-3 py-2.5">
+              <p className="text-xs font-medium text-muted-foreground">
+                {fb ? "إجمالي الإضافة" : "الإجمالي"}
+              </p>
               {Object.keys(sum.by).length === 0 ? (
                 <p className="text-2xl font-bold">—</p>
               ) : (

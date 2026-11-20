@@ -4,7 +4,7 @@
 // came in (bank / cash / at the hotel / discount) plus what is still expected and when.
 import type { ExtraLine, StatementBooking, StatementDetail, StayLine, TransferLine } from "./api";
 import { meal, serviceKind } from "./model";
-import { bookingPays, payText, priceLines } from "./paper";
+import { bookingPays, counts, isDiscount, payText, priceLines } from "./paper";
 
 /** The words of the customer's statement — one place to change them. */
 export const WORDS = {
@@ -20,7 +20,6 @@ export const WORDS = {
   paid: "إجمالي المبالغ المسددة",
   discounts: "خصومات على الحساب",
   refunded: "إجمالي المبالغ المستردة",
-  pending: "تحويلات تحت المراجعة (لسه ما اتحسبتش)",
   owe: "الرصيد المستحق على العميل",
   credit: "رصيد العميل لدينا",
 } as const;
@@ -246,17 +245,11 @@ export function customerBookings(d: StatementDetail): CustBooking[] {
 const fmt = (n: number) =>
   n.toLocaleString("en", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
-/** «20/11/2026 · تحويل بنكي — CIB · مرجع 123: 30,000» per payment, pending transfers, then what is left. */
+/** «20/11/2026 · تحويل بنكي — CIB · مرجع 123: 30,000» per payment the finance team confirmed (a transfer still being checked is not shown — owner 2026-11-20), then what is left. */
 export function payLines(b: StatementBooking, d: StatementDetail): string[] {
   const out = bookingPays(b, d).map(
     (p) => `${dmy(p.date)} · ${p.refund ? "مرتجع — " : ""}${p.text}: ${fmt(p.amount)}`,
   );
-  for (const m of d.moves) {
-    if (m.status !== "posted" || m.check !== "pending") continue;
-    const a = m.bookings.find((x) => x.ref === b.ref);
-    if (!a || !num(a.amount)) continue;
-    out.push(`${dmy(m.date)} · ${payText(m, "customer")}: ${fmt(num(a.amount))} — تحت المراجعة`);
-  }
   const left = r2(num(b.amount) - num(b.paid));
   if (left > 0.005) {
     const due = b.customer_due_date ? ` — ميعاده ${dmy(b.customer_due_date)}` : "";
@@ -286,4 +279,57 @@ export function customerFileName(d: StatementDetail, today: string, ext: "xlsx" 
       .trim() || d.party.code;
   const who = d.side === "customer" ? "كشف حساب" : "كشف حساب مورد";
   return `${name} - ${who} Statement - من ${dmy(p.from, "-")} إلى ${dmy(p.to, "-")}.${ext}`;
+}
+
+/** The customer's «التحويلات» rows (owner 2026-11-20): only money that counts — no transfer still being
+ * checked, no reversed pair; no status, booking refs, employee or our internal account. */
+export type CustMoneyRow = {
+  date: string;
+  ref: string;
+  doc: string;
+  /** «سداد» (from the customer) / «استرداد» (back to him) / «خصم» / «مقاصة» */
+  move: string;
+  amount: number;
+  way: string;
+  account: string;
+  transferRef: string;
+  notes: string;
+  refund: boolean;
+};
+export function customerMoney(d: StatementDetail): CustMoneyRow[] {
+  return d.moves
+    .filter((m) => counts(m, "customer"))
+    .map((m) => {
+      const refund = m.direction === "out";
+      const netting = m.method === "مقاصة (عميل/مورد)";
+      const discount = isDiscount(m);
+      const internal =
+        !m.account || m.account.startsWith("NET-") || /مقاصة|الداخلي/.test(m.account);
+      return {
+        date: m.date,
+        ref: m.ref,
+        doc: discount
+          ? "إشعار خصم"
+          : netting
+            ? "مقاصة"
+            : refund
+              ? "سند صرف"
+              : m.kind === "direct_payment"
+                ? "تحصيل في الفندق"
+                : "سند قبض",
+        move: discount ? "خصم" : netting ? "مقاصة" : refund ? "استرداد" : "سداد",
+        amount: num(m.amount),
+        way: discount
+          ? "خصم على الحساب"
+          : netting
+            ? "مقاصة بين حسابين"
+            : m.kind === "direct_payment"
+              ? "دفع في الفندق"
+              : (m.method ?? ""),
+        account: discount || netting || internal ? "" : (m.account ?? ""),
+        transferRef: m.transfer_ref || "",
+        notes: m.notes || "",
+        refund,
+      };
+    });
 }

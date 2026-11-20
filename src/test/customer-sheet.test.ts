@@ -3,6 +3,7 @@ import { detail } from "./statement-fixture";
 import {
   customerBookings,
   customerFileName,
+  customerMoney,
   dmy,
   payLines,
   period,
@@ -105,5 +106,25 @@ describe("customer Excel statement", () => {
     expect(
       customerFileName({ ...d, from: "2026-11-01", to: "2026-11-20" }, "2026-11-20", "xlsx"),
     ).toBe("شركة النيل للسياحة - كشف حساب Statement - من 01-11-2026 إلى 20-11-2026.xlsx");
+  });
+
+  it("money sheet: confirmed money only, business words, nothing internal", () => {
+    const pend = { ...detail.moves[0]!, id: "p", ref: "RC-P", check: "pending" as const };
+    const disc = {
+      ...detail.moves[0]!,
+      id: "g",
+      ref: "RC-G",
+      method: "خصم من المدير العام",
+      account: "حساب المقاصة الداخلي (EGP)",
+      transfer_ref: "",
+      notes: "عميل مهم",
+    };
+    const rows = customerMoney({ ...detail, moves: [...detail.moves, pend, disc] });
+    expect(rows.map((r) => [r.ref, r.doc, r.move, r.account])).toEqual([
+      ["RC26-00040", "سند قبض", "سداد", "بنك CIB"],
+      ["CR26-00003", "سند صرف", "استرداد", "بنك CIB"],
+      ["RC-G", "إشعار خصم", "خصم", ""],
+    ]);
+    expect(rows[2]!.way).toBe("خصم على الحساب");
   });
 });

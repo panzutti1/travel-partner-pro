@@ -399,12 +399,6 @@ function statementBlocks(
         <div className="words">
           {owe >= -0.005 ? "الرصيد المستحق" : "رصيدكم لدينا"} كتابةً:{" "}
           {amountWords(Math.abs(owe), cur)}
-          {m.pending > 0 && (
-            <span className="muted">
-              {" "}
-              — فيه تحويلات بـ {money(m.pending)} {cur} تحت المراجعة، هتتحسب أول ما توصل.
-            </span>
-          )}
         </div>
       </div>
     ) : (

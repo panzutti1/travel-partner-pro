@@ -4,7 +4,14 @@ import type { StatementRow } from "@/features/finance/api";
 import { DOC_KINDS } from "@/features/finance/model";
 import type { StatementDetail } from "./api";
 import { CHECK_LABEL, bookingRows, moveLabel, totals } from "./model";
-import { WORDS, customerBookings, customerFileName, dmy, period } from "./customer-sheet";
+import {
+  WORDS,
+  customerBookings,
+  customerFileName,
+  customerMoney,
+  dmy,
+  period,
+} from "./customer-sheet";
 import { isDiscount, counts } from "./paper";
 
 const GREEN = "FF1F4A33";
@@ -407,7 +414,6 @@ function customerWorkbook(
     [WORDS.paid, t.moneyIn - discounts, true],
     ...(discounts ? ([[WORDS.discounts, discounts, true]] as [string, number, boolean][]) : []),
     [WORDS.refunded, t.moneyOut, true],
-    ...(t.pending ? ([[WORDS.pending, t.pending, true]] as [string, number, boolean][]) : []),
     [closing >= -0.005 ? WORDS.owe : WORDS.credit, Math.abs(closing), true],
   ];
   facts.forEach(([k, v, money], i) => {
@@ -509,6 +515,55 @@ function customerWorkbook(
   );
   b.getCell(row, 9).value = rooms;
 
-  moneySheet(wb, d, t);
+  // ---- money: what counts only (owner 2026-11-20)
+  const MH = [
+    "م",
+    "تاريخ الدفع",
+    "المرجع",
+    "النوع",
+    "الحركة",
+    "المبلغ",
+    "طريقة الدفع",
+    "الحساب المحوَّل عليه",
+    "رقم التحويل",
+    "ملاحظات",
+  ];
+  const m = sheet(wb, "التحويلات", [6, 13, 14, 16, 12, 16, 20, 24, 22, 36]);
+  head(m, "التحويلات والمدفوعات", MH.length);
+  header(m, 4, MH);
+  const money = customerMoney(d);
+  money.forEach((x, i) => {
+    const r = m.getRow(5 + i);
+    r.values = [
+      i + 1,
+      day(x.date),
+      x.ref,
+      x.doc,
+      x.move,
+      x.refund ? -x.amount : x.amount,
+      x.way,
+      x.account,
+      x.transferRef,
+      x.notes,
+    ];
+    for (let c = 1; c <= MH.length; c++) {
+      const cell = r.getCell(c);
+      cell.border = boxed;
+      cell.alignment = { vertical: "top", horizontal: c <= 3 ? "center" : "right", wrapText: true };
+      if (c === 2) cell.numFmt = "dd/mm/yyyy";
+      if (c === 6) cell.numFmt = MONEY;
+    }
+  });
+  const inSum = money.filter((x) => !x.refund).reduce((a, x) => a + x.amount, 0);
+  const outSum = money.filter((x) => x.refund).reduce((a, x) => a + x.amount, 0);
+  totalRow(
+    m,
+    5 + money.length,
+    outSum
+      ? `الإجمالي (مسدد ${inSum.toLocaleString("en")} − مسترد ${outSum.toLocaleString("en")})`
+      : "الإجمالي",
+    { 6: inSum - outSum },
+    MH.length,
+  );
   return wb;
 }

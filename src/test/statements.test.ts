@@ -67,7 +67,11 @@ describe("statement excel", () => {
     expect(b.getRow(9).getCell(1).value).toBe("الإجمالي");
     expect(b.getRow(9).getCell(12).value).toBe(74100);
     const m = wb.getWorksheet("التحويلات")!;
-    expect(m.getRow(5).getCell(8).value).toBe("FT2630155872");
+    const mh = (m.getRow(4).values as unknown[]).join("|");
+    expect(mh).not.toMatch(/حالة|على حجوزات|سجله|الاتجاه/);
+    expect(m.getRow(5).getCell(1).value).toBe(1);
+    expect(m.getRow(5).getCell(5).value).toBe("سداد");
+    expect(m.getRow(5).getCell(9).value).toBe("FT2630155872");
     expect(m.views[0]).toMatchObject({ rightToLeft: true });
   });
 });

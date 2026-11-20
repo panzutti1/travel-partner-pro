@@ -3,7 +3,7 @@
 // The same page is the booking's own page («متابعة الحجز», `follow`): the booked services sit on top as
 // cards (./FollowServices), the customer is the booking's, and the same tiles add another hotel or
 // service to the booking (`into` in the payload — owner's decision 2026-11-14).
-import { EmptyArt } from "@/features/customers/ProfileArt";
+import { DecorArt, EmptyArt } from "@/features/customers/ProfileArt";
 import { CashReceiptsButton } from "@/features/cash-receipts/CashReceiptsButton";
 import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
 import { OwnerAssign } from "@/features/hotel-bookings/OwnerAssign";
@@ -782,6 +782,13 @@ export function NewBookingPage({
       {/* summary */}
       <aside className="lg:sticky lg:top-4 lg:self-start">
         <div className="vx-card space-y-3 rounded-2xl border border-primary/20 bg-gradient-to-b from-primary/5 to-card p-5 shadow-sm">
+          <div
+            className="relative -mx-5 -mt-5 mb-1 h-24 overflow-hidden rounded-t-2xl"
+            aria-hidden="true"
+          >
+            <DecorArt name="booking-summary-header" className="inset-0 size-full opacity-90" />
+            <div className="absolute inset-0 bg-gradient-to-t from-card via-card/20 to-transparent" />
+          </div>
           <h2 className="border-b border-primary/20 pb-2 font-display text-lg font-semibold">
             ملخص الحجز
           </h2>

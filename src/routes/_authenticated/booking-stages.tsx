@@ -1,3 +1,4 @@
+import { SectionBanner } from "@/features/customers/ProfileArt";
 import { useEffect, useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { CirclePlus, FileText } from "lucide-react";
@@ -88,6 +89,7 @@ function BookingsPage() {
     );
   return (
     <>
+      <SectionBanner name="bookings-airport-terminal" />
       <PageHeader
         title="الحجوزات"
         description="كل الحجوزات في شيت واحد — اضغط على أي حجز يفتح ملفه في صفحة لوحده."

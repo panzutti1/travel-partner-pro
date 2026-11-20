@@ -1,3 +1,4 @@
+import { DecorArt, EmptyArt, SectionBanner } from "@/features/customers/ProfileArt";
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -53,6 +54,7 @@ function MyCommissionsPage() {
 
   return (
     <>
+      <SectionBanner name="money-topographic" />
       <PageHeader
         title="عمولاتي"
         description={
@@ -202,21 +204,36 @@ function Stat({
   hint?: string;
 }) {
   return (
-    <div className={cn("vx-card p-4", strong && "border-primary/40 bg-lime/15")}>
-      <div className="text-xs text-muted-foreground">{label}</div>
+    <div
+      className={cn(
+        "vx-card relative overflow-hidden p-4",
+        strong && "border-primary/40 bg-lime/15",
+      )}
+    >
+      <DecorArt
+        name={strong ? "money-globe" : tone === "good" ? "money-topographic" : "overview-teal-wave"}
+        className="inset-y-0 start-0 h-full w-24 opacity-20 [mask-image:linear-gradient(to_right,black,transparent)] rtl:[mask-image:linear-gradient(to_left,black,transparent)]"
+      />
+      <div className="relative text-xs text-muted-foreground">{label}</div>
       <div
-        className={cn("mt-1 text-2xl font-semibold tabular-nums", tone === "good" && "text-good")}
+        className={cn(
+          "relative mt-1 text-2xl font-semibold tabular-nums",
+          tone === "good" && "text-good",
+        )}
         dir="ltr"
       >
         {fmt(value)}
       </div>
-      <div className="text-xs text-muted-foreground">جنيه{hint ? ` · ${hint}` : ""}</div>
+      <div className="relative text-xs text-muted-foreground">جنيه{hint ? ` · ${hint}` : ""}</div>
     </div>
   );
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
   return (
-    <div className="vx-card px-4 py-10 text-center text-sm text-muted-foreground">{children}</div>
+    <div className="vx-card px-4 py-10 text-center text-sm text-muted-foreground">
+      <EmptyArt name="data-passport" />
+      {children}
+    </div>
   );
 }

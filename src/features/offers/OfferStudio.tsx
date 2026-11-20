@@ -1,6 +1,7 @@
 // «إنشاء عروض»: pick one or several hotels (or an Umrah / Hajj program), set the offer dates and the
 // selling prices, choose the design and whether the sheet carries prices and the company brand, and
 // export one PDF (one page per hotel).
+import { EmptyArt } from "@/features/customers/ProfileArt";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Download, FileText, Hotel as HotelIcon, MoonStar, X } from "lucide-react";
@@ -552,10 +553,15 @@ export function OfferStudio() {
               </div>
             </div>
           ) : (
-            <p className="flex min-h-64 items-center justify-center gap-2 text-sm text-muted-foreground">
-              <FileText className="size-4" />
-              {kind === "hotel" ? "ضيف فندق عشان يظهر العرض" : "اختار برنامج عشان يظهر العرض"}
-            </p>
+            <div className="flex min-h-64 flex-col items-center justify-center py-6 text-center">
+              <EmptyArt
+                name={kind === "hotel" ? "bookings-resort-pool" : "overview-destination-city"}
+              />
+              <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                <FileText className="size-4" />
+                {kind === "hotel" ? "ضيف فندق عشان يظهر العرض" : "اختار برنامج عشان يظهر العرض"}
+              </p>
+            </div>
           )}
         </div>
       </div>

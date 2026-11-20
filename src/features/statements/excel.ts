@@ -534,12 +534,12 @@ function customerWorkbook(
       const c = PAY0 + k * per;
       b.getCell(start, c).value =
         k === groups - 1 && bk.pays.length > groups
-          ? `${p.way} (+${bk.pays.length - groups} دفعات تانية في صفحة التحويلات)`
+          ? `${p.way} (+${bk.pays.length - groups} دفعات أخرى — انظر صفحة التحويلات)`
           : p.way;
       b.getCell(start, c + 1).value = day(p.date);
       if (per === 3) b.getCell(start, c + 2).value = p.refund ? -p.amount : p.amount;
     });
-    if (!shown.length) b.getCell(start, PAY0).value = "لسه ما اتدفعش";
+    if (!shown.length) b.getCell(start, PAY0).value = "لم يتم السداد";
     b.getCell(start, DUE).value = bk.due ? day(bk.due) : null;
     const merge = [2, ...Array.from({ length: DUE - PAY0 + 1 }, (_, k) => PAY0 + k)];
     if (row - 1 > start) for (const c of merge) b.mergeCells(start, c, row - 1, c);

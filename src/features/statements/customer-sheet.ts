@@ -268,10 +268,10 @@ export function shortWay(m: StatementMove, hotel: boolean): string {
   if (isDiscount(m)) return "خصم على الحساب";
   if (m.method === "مقاصة (عميل/مورد)") return "مقاصة";
   if (m.kind === "direct_payment" || m.method_kind === "hotel_direct")
-    return hotel ? "في الفندق" : "عند المورد";
-  const refund = m.direction === "out" ? "مسترد — " : "";
+    return hotel ? "سداد في الفندق" : "سداد لدى المورد";
+  const refund = m.direction === "out" ? "استرداد — " : "";
   const k = m.method_kind ?? "";
-  if (k === "cash") return `${refund}كاش في خزنة الشركة`;
+  if (k === "cash") return `${refund}نقدًا بخزينة الشركة`;
   if (k === "bank_transfer") return `${refund}تحويل بنكي`;
   if (k === "bank_deposit") return `${refund}إيداع بنكي`;
   if (k === "card") return `${refund}بطاقة`;
@@ -361,7 +361,7 @@ export function customerMoney(d: StatementDetail): CustMoneyRow[] {
           : netting
             ? "مقاصة بين حسابين"
             : m.kind === "direct_payment"
-              ? "دفع في الفندق"
+              ? "سداد في الفندق"
               : (m.method ?? ""),
         account: discount || netting || internal ? "" : (m.account ?? ""),
         transferRef: m.transfer_ref || "",

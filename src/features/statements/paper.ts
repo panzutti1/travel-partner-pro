@@ -292,11 +292,11 @@ const dayDiff = (a: string, b: string) =>
 /** What is still owed by booking, by how late it is (customer). */
 export function aging(d: StatementDetail, today: string): AgingBucket[] {
   const b = [
-    { label: "جاري (لسه في ميعاده)", amount: 0 },
-    { label: "متأخر 1–30 يوم", amount: 0 },
-    { label: "31–60 يوم", amount: 0 },
-    { label: "61–90 يوم", amount: 0 },
-    { label: "أكتر من 90 يوم", amount: 0 },
+    { label: "جاري (لم يحن موعده)", amount: 0 },
+    { label: "متأخر 1–30 يومًا", amount: 0 },
+    { label: "31–60 يومًا", amount: 0 },
+    { label: "61–90 يومًا", amount: 0 },
+    { label: "أكثر من 90 يومًا", amount: 0 },
   ];
   for (const x of d.bookings) {
     const left = r2(num(x.amount) - num(x.paid));

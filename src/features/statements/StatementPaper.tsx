@@ -61,6 +61,19 @@ export const STATEMENT_CSS = `
  margin-bottom:6px}
 .vxs .cover .strip b{font-weight:500;font-size:11px}
 .vxs .cover .strip .owe b{color:var(--gold2);font-size:13px}
+.vxs .cover .bgimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
+.vxs .cover .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(21,35,59,.96) 0%,rgba(21,35,59,.82) 34%,rgba(21,35,59,.15) 62%,rgba(21,35,59,0) 100%)}
+.vxs .cover .shadeB{position:absolute;left:0;right:0;bottom:0;height:150px;background:linear-gradient(0deg,rgba(14,24,42,.95),rgba(14,24,42,0))}
+.vxs .cover .bar2{position:absolute;top:12px;left:0;right:0;height:1px;background:rgba(196,162,107,.45)}
+.vxs .cover .meta{border-left:1px solid var(--gold);padding-left:12px;text-align:left;right:auto;left:470px;top:70px}
+.vxs .cover .strip{border:0;border-radius:0;background:none;padding:0;gap:0;left:36px;right:36px;bottom:50px;height:92px;align-items:center}
+.vxs .cover .strip label{color:#c9b184;font-size:7.6px;margin-bottom:8px}
+.vxs .cover .strip b{font-size:13px;font-weight:600}
+.vxs .cover .strip .owe b{font-size:15px}
+.vxs .cover .strip>div{padding:0 22px;border-left:1px solid rgba(196,162,107,.55)}
+.vxs .cover .strip>div:first-child{border-left:0}
+.vxs .cover .wordmark{font-size:20px;letter-spacing:5px;font-weight:600}
+.vxs .cover .pill{border-color:var(--gold);color:var(--gold2)}
 .vxs .head{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:14px;
  border-bottom:1px solid var(--line);margin-bottom:16px}
 .vxs .head .kicker{color:var(--gold)}
@@ -507,7 +520,9 @@ export function StatementPaper({
   pageNo += 1;
   pages.push(
     <section key="cover" className="page cover" data-pdf-page>
+      <CoverBg />
       <div className="bar" />
+      <div className="bar2" />
       <div className="meta">
         {W.who} file / {d.party.code}
         <br />
@@ -515,7 +530,6 @@ export function StatementPaper({
         <br />
         Financial record
       </div>
-      <Globe />
       <div className="left">
         {brand}
         <div className="caps kicker">Exclusive {W.who.toLowerCase()} document</div>
@@ -527,8 +541,11 @@ export function StatementPaper({
         <div className="arTitle ar" style={{ textAlign: "left" }}>
           {W.title}
         </div>
-        <div className="tag">A refined view of every journey, booking and payment.</div>
-        <div className="pill">{rangeEn(per.from, per.to)}</div>
+        <div className="tag">
+          Official summary of {W.who.toLowerCase()} transactions, balances and financial activity
+          for the selected reporting period.
+        </div>
+        <div className="pill">REPORT PERIOD &nbsp;|&nbsp; {rangeEn(per.from, per.to)}</div>
       </div>
       <div className="strip">
         <div>
@@ -724,6 +741,21 @@ const PLANE =
   "M0 -26 C3 -26 4 -22 4 -18 L4 -6 L26 6 L26 11 L4 5 L4 16 L10 21 L10 25 L0 22 L-10 25 L-10 21 L-4 16 L-4 5 L-26 11 L-26 6 L-4 -6 L-4 -18 C-4 -22 -3 -26 0 -26 Z";
 
 /** the cover's line globe with a dotted flight route */
+/** the cover picture (public/customer-profile/statement-cover-bg.webp); the line-drawn globe stays if it is missing */
+function CoverBg() {
+  const [ok, setOk] = useState(true);
+  return ok ? (
+    <img
+      className="bgimg"
+      src="/customer-profile/statement-cover-bg.webp"
+      alt=""
+      onError={() => setOk(false)}
+    />
+  ) : (
+    <Globe />
+  );
+}
+
 function Globe() {
   return (
     <svg className="globe" viewBox="0 0 440 440" fill="none" aria-hidden>

@@ -525,9 +525,9 @@ export function NewBookingPage({
         {restored && (
           <div
             role="status"
-            className="flex flex-wrap items-center gap-3 rounded-2xl border border-primary/30 bg-primary/8 px-4 py-3 text-sm"
+            className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/40 bg-amber-400/8 px-4 py-3 text-sm"
           >
-            <History className="size-4 shrink-0 text-primary" />
+            <History className="size-4 shrink-0 text-amber-400" />
             <p className="min-w-0 flex-1">
               رجّعنالك الحجز اللي كنت بتعمله
               <span className="text-muted-foreground">
@@ -551,7 +551,7 @@ export function NewBookingPage({
         <section
           id="nb-services"
           aria-label="الخدمات"
-          className="vx-card scroll-mt-24 rounded-2xl border bg-card p-5 shadow-sm"
+          className="vx-card scroll-mt-24 rounded-2xl border border-primary/15 bg-card p-5 shadow-sm"
         >
           {fb && (
             <div className="mb-5 space-y-3">
@@ -605,7 +605,10 @@ export function NewBookingPage({
                   key={k}
                   type="button"
                   onClick={() => addLine(tileKind(k))}
-                  className="group relative flex flex-col items-center gap-2 rounded-xl border p-4 text-sm font-medium transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+                  className={cn(
+                    "group relative flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl border bg-muted/20 p-3 text-sm font-semibold transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary/5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary",
+                    count > 0 && "border-primary bg-primary/10",
+                  )}
                 >
                   <span
                     className={cn(
@@ -635,7 +638,7 @@ export function NewBookingPage({
           <section
             id="nb-customer"
             aria-label="العميل"
-            className="vx-card scroll-mt-24 rounded-2xl border bg-card p-5 shadow-sm"
+            className="vx-card scroll-mt-24 rounded-2xl border border-primary/15 bg-card p-5 shadow-sm"
           >
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
@@ -778,8 +781,10 @@ export function NewBookingPage({
 
       {/* summary */}
       <aside className="lg:sticky lg:top-4 lg:self-start">
-        <div className="vx-card space-y-3 rounded-2xl border bg-card p-5 shadow-sm">
-          <h2 className="font-display text-lg font-semibold">ملخص الحجز</h2>
+        <div className="vx-card space-y-3 rounded-2xl border border-primary/20 bg-gradient-to-b from-primary/5 to-card p-5 shadow-sm">
+          <h2 className="border-b border-primary/20 pb-2 font-display text-lg font-semibold">
+            ملخص الحجز
+          </h2>
           {fb && <FollowSummary members={live} />}
           <dl className="space-y-1.5 text-sm">
             <div className="flex justify-between gap-2">
@@ -834,8 +839,10 @@ export function NewBookingPage({
             </ul>
           )}
           {(!fb || lines.length > 0) && (
-            <div className="rounded-lg bg-muted/60 px-3 py-2">
-              <p className="text-xs text-muted-foreground">{fb ? "إجمالي الإضافة" : "الإجمالي"}</p>
+            <div className="rounded-lg border border-primary/25 bg-primary/8 px-3 py-2.5">
+              <p className="text-xs font-medium text-muted-foreground">
+                {fb ? "إجمالي الإضافة" : "الإجمالي"}
+              </p>
               {Object.keys(sum.by).length === 0 ? (
                 <p className="text-2xl font-bold">—</p>
               ) : (
@@ -891,7 +898,7 @@ export function NewBookingPage({
               )}
               <Button
                 type="button"
-                className="h-11 w-full text-base"
+                className="h-12 w-full text-base bg-amber-400 font-semibold text-slate-950 shadow-sm hover:bg-amber-300 disabled:bg-muted disabled:text-muted-foreground"
                 disabled={book.isPending || Boolean(problem)}
                 onClick={submit}
               >
@@ -928,7 +935,7 @@ export function NewBookingPage({
         </div>
         <Button
           type="button"
-          className="h-10 min-w-28"
+          className="h-10 min-w-28 bg-amber-400 font-semibold text-slate-950 shadow-sm hover:bg-amber-300 disabled:bg-muted disabled:text-muted-foreground"
           disabled={book.isPending || Boolean(problem)}
           onClick={submit}
         >

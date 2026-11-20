@@ -38,7 +38,7 @@ export function StepNav({
                     st.done
                       ? "bg-good text-white"
                       : on
-                        ? "bg-primary text-primary-foreground"
+                        ? "bg-primary text-primary-foreground ring-4 ring-primary/20"
                         : "bg-muted text-muted-foreground",
                   )}
                 >
@@ -47,14 +47,24 @@ export function StepNav({
                 <span
                   className={cn(
                     "truncate text-sm font-medium max-sm:hidden",
-                    on ? "text-foreground" : "text-muted-foreground",
+                    on
+                      ? "font-semibold text-foreground"
+                      : st.done
+                        ? "text-foreground/80"
+                        : "text-muted-foreground",
                   )}
                 >
                   {st.label}
                 </span>
               </button>
               {i < steps.length - 1 && (
-                <span className="h-px min-w-3 flex-1 bg-border" aria-hidden />
+                <span
+                  className={cn(
+                    "h-0.5 min-w-3 flex-1 rounded-full",
+                    st.done ? "bg-good/60" : "bg-border",
+                  )}
+                  aria-hidden
+                />
               )}
             </li>
           );

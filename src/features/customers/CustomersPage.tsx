@@ -124,7 +124,7 @@ function CustomerSheet({ rows }: { rows: CustomerRow[] }) {
                   {CUST_KIND_LABEL[custKind(r)]}
                 </span>
                 {r.is_supplier && (
-                  <span className="ms-1 rounded-full border border-current/25 bg-rose-500/12 px-2 py-0.5 font-medium text-rose-700 dark:text-rose-300">
+                  <span className="ms-1.5 rounded-full border border-current/25 bg-rose-500/12 px-2 py-0.5 font-medium text-rose-700 dark:text-rose-300">
                     مورد كمان
                   </span>
                 )}
@@ -229,13 +229,13 @@ export function CustomersPage() {
           decoding="async"
           draggable={false}
           onError={(e) => (e.currentTarget.style.display = "none")}
-          className="pointer-events-none absolute inset-0 size-full select-none object-cover object-[0%_40%]"
+          className="pointer-events-none absolute inset-0 size-full select-none object-cover object-[0%_14%]"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-l from-background via-background/85 to-background/10"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-l from-background from-0% via-background/80 via-38% to-transparent to-62%"
         />
-        <div className="relative">
+        <div className="relative lg:w-[48%]">
           <PageHeader
             title="العملاء"
             description="كل عملائنا — شركات وهيئات وأفراد: حجزوا إيه، عليهم كام، رصيدهم عندنا، والدفعات المتأخرة. دوس على أي عميل تفتح صفحته بكل تفاصيله وحركاته معانا."

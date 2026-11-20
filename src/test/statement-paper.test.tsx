@@ -11,7 +11,7 @@ import {
   statementFileName,
 } from "@/features/statements/paper";
 import type { ExtraLine, StayLine, StatementDetail } from "@/features/statements/api";
-import { StatementPaper } from "@/features/statements/StatementPaper";
+import { StatementPaper, dayEn, fillPages, rangeEn } from "@/features/statements/StatementPaper";
 import { DEFAULT_COMPANY } from "@/features/company/api";
 
 const stay = detail.bookings[0]!.lines[0] as StayLine;
@@ -93,22 +93,34 @@ describe("statement paper", () => {
     expect(statementFileName("CU-0021", "2026-11-19")).toBe("Statement-CU-0021-261119.pdf");
   });
 
-  it("the customer's paper never shows the stage or hotel kind", () => {
+  it("customer paper: cover, overview, register, payments — never a stage or hotel kind", () => {
     const { container } = render(
       <StatementPaper d={detail} rows={ledger} company={DEFAULT_COMPANY} today="2026-11-19" />,
     );
     const text = container.textContent ?? "";
-    expect(screen.getAllByText("كشف حساب").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("كشف حساب العميل").length).toBeGreaterThan(0);
+    expect(text).toContain("سجل الحجوزات");
+    expect(text).toContain("سجل المدفوعات والتسوية");
     expect(text).toContain("R26-00102");
-    expect(text).not.toMatch(/خارجي|داخلي|مستني المورد|hotel_confirmation|مؤكد/);
+    expect(text).not.toMatch(/خارجي|داخلي|مستني المورد|hotel_confirmation|مؤكد|تحت المراجعة/);
+    // the pages carry the PDF mark (cover, overview, ≥1 register, ≥1 payments)
+    expect(container.querySelectorAll("[data-pdf-page]").length).toBeGreaterThanOrEqual(4);
   });
 
-  it("supplier paper says «حجزنا رقم» and the supplier title", () => {
+  it("supplier paper: supplier words", () => {
     const sup: StatementDetail = { ...detail, side: "supplier" };
     const { container } = render(
       <StatementPaper d={sup} rows={ledger} company={DEFAULT_COMPANY} today="2026-11-19" />,
     );
-    expect(container.textContent).toContain("كشف حساب مورد");
-    expect(container.textContent).toContain("حجزنا رقم");
+    expect(container.textContent).toContain("كشف حساب المورد");
+    expect(container.textContent).toContain("إجمالي المستحق للمورد");
+  });
+
+  it("dates, ranges and page filling", () => {
+    expect(dayEn("2026-11-17")).toBe("17 NOV 2026");
+    expect(rangeEn("2026-11-15", "2026-11-20")).toBe("15 – 20 NOV 2026");
+    expect(rangeEn("2026-10-28", "2026-11-03")).toBe("28 OCT – 3 NOV 2026");
+    expect(fillPages([10, 10, 10, 10, 10], 25)).toEqual([[0, 1], [2, 3], [4]]);
+    expect(fillPages([], 25)).toEqual([[]]);
   });
 });

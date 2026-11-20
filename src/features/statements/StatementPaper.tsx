@@ -1,639 +1,245 @@
-// «كشف حساب» as a document (owner 2026-11-19, the owner's design «Statement of Account»): A4 pages (794×1123)
-// built from blocks that are measured off-screen and laid into pages (page 1 with the letterhead, the rest with a
-// running head, «صفحة x من y» on each). The customer's paper never shows a booking's stage, whether the hotel is
-// contracted or outside, the supplier or a cost; the supplier's never shows a selling price. Scoped CSS `.vxs`.
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+// «كشف حساب» as a document — the owner's redesign 2026-11-20 («Premium Travel Account Statement», reference
+// «Rose_Travel_Redesigned_Statement.pdf»): A4 LANDSCAPE (1123×794), navy + gold.
+//   1. cover (navy, globe + flight route, client / reference / currency / issued / outstanding)
+//   2. «01 / FINANCIAL OVERVIEW» — four figures (the balance on navy) + account details + the file card
+//   3. «02 / BOOKING REGISTER» — a compact table, ONE ROW PER ROOM (same rows as the Excel statement), the
+//      booking's paid / remaining split over its rows; rows are measured and laid on as many pages as needed
+//      (header repeated, nothing cut), totals on the last page — made for hundreds of bookings
+//   4. «03 / PAYMENT LEDGER» — every payment that counts (no transfer finance hasn't confirmed), then the
+//      reconciliation (opening + bookings − payments − discounts = closing) and the 15-day note.
+// The same paper serves suppliers (cost side, payments to him, what we owe). The customer's paper never shows
+// a stage, «فندق خارجي / داخلي», suppliers or costs. Scoped CSS `.vxs`; every page is `[data-pdf-page]`.
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { OffscreenStage } from "@/components/app/OffscreenStage";
-import { logoUrl, type BankLine, type Company } from "@/features/company/api";
-import { amountWords } from "@/features/documents/model";
-import { dateAr } from "@/features/operations/model";
-import { paginate } from "@/features/vouchers/VoucherSheet";
+import { logoUrl, type Company } from "@/features/company/api";
 import type { StatementRow } from "@/features/finance/api";
-import type { StatementBooking, StatementDetail } from "./api";
-import { bookingPays, leadOf, lineFacts, paperModel, priceLines, type PaperModel } from "./paper";
+import type { StatementDetail } from "./api";
+import { customerBookings, customerMoney, period, type CustMoneyRow } from "./customer-sheet";
+import { paperModel } from "./paper";
 
-const W = 794;
-const H = 1123;
-const TOP = 34;
-const SIDE = 38;
-const FOOT = 58;
+export const PAGE_W = 1123;
+export const PAGE_H = 794;
+const PAD_X = 40;
+const PAD_TOP = 30;
+/** bottom padding + the footer line */
+const PAD_BOTTOM = 58;
+const BODY = PAGE_H - PAD_TOP - PAD_BOTTOM;
 
-const CSS = `
-.vxs{--brand:#14213d;--accent:#c8a24a;--ink:#202b3c;--muted:#778295;--line:#e3e8ef;--soft:#f5f7fa;--red:#bd4545;--green:#28765b;
- font-family:"Readex Pro","Cairo",Tahoma,Arial,sans-serif;color:var(--ink);font-size:10px;line-height:1.65;direction:rtl;font-variant-numeric:tabular-nums}
+export const STATEMENT_CSS = `
+.vxs{--navy:#15233b;--gold:#c4a26b;--gold2:#e2c99a;--cream:#f7f6f1;--card:#ffffff;--beige:#ebe6db;
+ --ink:#1d2533;--muted:#8a919e;--line:#e2dfd7;--due:#c06a2b;
+ font-family:"Readex Pro Variable","Readex Pro","Noto Sans Arabic",Tahoma,Arial,sans-serif;color:var(--ink);
+ font-size:10px;line-height:1.5;font-variant-numeric:tabular-nums;direction:ltr}
 .vxs *{box-sizing:border-box}
-.vxs .page{width:${W}px;height:${H}px;padding:${TOP}px ${SIDE}px 30px;background:#fff;position:relative;overflow:hidden}
+.vxs .page{width:${PAGE_W}px;height:${PAGE_H}px;position:relative;overflow:hidden;background:var(--cream);
+ padding:${PAD_TOP}px ${PAD_X}px 0}
+.vxs .ar{direction:rtl;unicode-bidi:isolate}
 .vxs .ltr{direction:ltr;unicode-bidi:isolate}
-.vxs .muted{color:var(--muted)} .vxs .red{color:var(--red)} .vxs .green{color:var(--green)} .vxs .brand{color:var(--brand)}
-.vxs .topline{height:4px;background:var(--brand);position:absolute;top:0;right:0;left:0}
-.vxs .header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:13px;border-bottom:1px solid var(--line)}
-.vxs .company{display:flex;align-items:center;gap:11px;min-width:0}
-.vxs .logo{width:56px;height:48px;border-radius:7px;display:flex;align-items:center;justify-content:center;overflow:hidden;
- background:var(--soft);color:var(--brand);font-size:20px;font-weight:700}
-.vxs .logo img{max-width:100%;max-height:100%;object-fit:contain}
-.vxs .company-name{font-size:17px;font-weight:700;color:var(--brand)}
-.vxs .company-meta{color:var(--muted);font-size:8px;line-height:1.8}
-.vxs .doc-heading{text-align:left;flex-shrink:0}
-.vxs .doc-heading h1{font-size:23px;color:var(--brand);margin:0;font-weight:700;line-height:1.4;text-align:left}
-.vxs .doc-heading .english{font-size:8px;letter-spacing:1.6px;color:var(--muted);direction:ltr;text-align:left;font-weight:600}
-.vxs .doc-meta{display:flex;gap:13px;justify-content:flex-end;margin-top:5px;font-size:8px;color:var(--muted)}
-.vxs .doc-meta b{color:var(--ink);font-weight:600}
-.vxs .running-header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:6px}
-.vxs .running-header strong{color:var(--brand);font-size:12px}
-.vxs .running-header span{color:var(--muted);font-size:8px}
-.vxs .section-title{display:flex;align-items:center;gap:7px;color:var(--brand);font-weight:700;font-size:11px;margin:13px 0 7px}
-.vxs .section-title:before{content:"";width:3px;height:13px;border-radius:2px;background:var(--accent)}
-.vxs .card{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fff}
-.vxs .party-card{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px 16px}
-.vxs .field label{display:block;font-size:8px;color:var(--muted);margin-bottom:2px}
-.vxs .field strong{font-size:9px;font-weight:600}
-.vxs .summary{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
-.vxs .summary.s3{grid-template-columns:repeat(3,1fr)}
-.vxs .summary-item{border:1px solid var(--line);border-radius:7px;padding:8px 7px;min-height:54px;background:#fff}
-.vxs .summary-item label{display:block;color:var(--muted);font-size:7.5px;margin-bottom:5px}
-.vxs .summary-item strong{font-size:11px;font-weight:700;white-space:nowrap}
-.vxs .summary-item.hero{background:var(--brand);border-color:var(--brand);color:#fff}
-.vxs .summary-item.hero label{color:#d4dbea}
-.vxs .summary-item.hero strong{font-size:12.5px;color:#fff}
-.vxs .words{margin-top:7px;padding:7px 10px;border-right:3px solid var(--accent);background:#faf8f2;border-radius:4px;font-size:8px;color:#62563d}
-.vxs .aging{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid var(--line);border-radius:7px;overflow:hidden}
-.vxs .aging-item{padding:7px 8px;border-left:1px solid var(--line)}
-.vxs .aging-item:last-child{border-left:0}
-.vxs .aging-item label{display:block;color:var(--muted);font-size:7px}
-.vxs .aging-item strong{font-size:9px}
-.vxs .hero-bar{display:flex;align-items:center;justify-content:space-between;background:var(--brand);color:#fff;border-radius:8px;padding:12px 15px}
-.vxs .hero-bar label{display:block;color:#d3dbea;font-size:8px}
-.vxs .hero-bar strong{font-size:19px}
-.vxs .hero-bar small{font-size:8px;color:#e5eaf2}
-.vxs .booking{border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.vxs .booking-head{background:var(--soft);padding:7px 10px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}
-.vxs .booking-head strong{font-size:10px;color:var(--brand)}
-.vxs .booking-head span{font-size:8px;color:var(--muted)}
-.vxs .booking-body{padding:8px 10px}
-.vxs .booking-info{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 10px;margin-bottom:7px}
-.vxs .booking-info label{display:block;color:var(--muted);font-size:7px}
-.vxs .booking-info strong{font-size:8.5px;font-weight:600}
-.vxs .booking-info .wide{grid-column:span 2}
-.vxs .line-title{font-size:9px;font-weight:700;color:var(--brand);margin:6px 0 4px}
-.vxs table{width:100%;border-collapse:collapse;font-size:8px;table-layout:fixed}
-.vxs th{background:var(--brand);color:#fff;font-weight:500;padding:6px 5px;text-align:right;font-size:7.5px}
-.vxs td{border-bottom:1px solid var(--line);padding:5px;vertical-align:middle}
-.vxs tbody tr:nth-child(even){background:#f8f9fb}
-.vxs tfoot td{background:#f1f4f8;font-weight:700}
-.vxs td.num,.vxs th.num{text-align:left;direction:ltr}
-.vxs .booking-totals{display:flex;justify-content:flex-end;gap:18px;padding:7px 2px 2px;font-size:8px}
-.vxs .booking-totals strong{color:var(--brand);font-size:9px}
-.vxs .payment-lines{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
-.vxs .payment-line{display:flex;align-items:center;justify-content:space-between;padding:3px 0;font-size:7.5px;gap:8px}
-.vxs .payment-line span{color:var(--muted)}
-.vxs .tag{display:inline-block;color:var(--red);border:1px solid #e5bcbc;border-radius:3px;padding:0 4px;font-size:7px;margin-inline-start:6px}
-.vxs .due{display:inline-block;background:#fff8e9;color:#866526;padding:4px 7px;border-radius:4px;font-size:7px;margin-top:5px}
-.vxs .ledger td,.vxs .ledger th{padding:5px 6px}
-.vxs .ledger .balance{font-weight:700;color:var(--brand)}
-.vxs .ledger tr.opening td{background:#f1f4f8}
-.vxs .bank-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.vxs .bank-card{border:1px solid var(--line);border-radius:7px;padding:8px 10px;background:#fafbfd}
-.vxs .bank-card h4{margin:0 0 5px;color:var(--brand);font-size:9px}
-.vxs .bank-card p{margin:2px 0;font-size:7.5px;color:var(--muted)}
-.vxs .bank-card b{color:var(--ink);font-weight:500}
-.vxs .closing{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:10px;margin-top:12px;align-items:end}
-.vxs .note-box{background:#f7f8fa;border:1px solid var(--line);padding:8px;border-radius:6px;font-size:8px}
-.vxs .signature{min-height:66px;border-bottom:1px solid #aeb7c4;text-align:center;padding:8px 4px;color:var(--muted);font-size:8px}
-.vxs .stamp{width:65px;height:65px;border:1.5px dashed #aab3c0;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto;color:#aab3c0;font-size:8px}
-.vxs .footer{position:absolute;bottom:22px;right:${SIDE}px;left:${SIDE}px;border-top:1px solid var(--line);padding-top:7px;display:flex;justify-content:space-between;color:var(--muted);font-size:7.5px}
-.vxs .blk{padding-top:8px}
+.vxs .caps{text-transform:uppercase;letter-spacing:2.4px;font-size:7.5px}
+.vxs .gold{color:var(--gold)}
+.vxs .muted{color:var(--muted)}
+.vxs .due{color:var(--due)}
+.vxs .cover{background:var(--navy);color:#fff;padding:0}
+.vxs .cover .bar{position:absolute;top:0;left:0;right:0;height:5px;background:var(--gold)}
+.vxs .cover .left{position:absolute;left:72px;top:84px;width:470px}
+.vxs .brand{display:flex;align-items:center;gap:12px}
+.vxs .brand img{max-height:46px;max-width:150px;object-fit:contain}
+.vxs .wordmark{font-size:13px;letter-spacing:3px;font-weight:500}
+.vxs .cover .kicker{color:var(--gold);margin-top:60px}
+.vxs .cover h1{font-size:34px;line-height:1.08;font-weight:500;margin:16px 0 0;letter-spacing:.5px}
+.vxs .cover h1 i{color:var(--gold);font-style:normal}
+.vxs .cover .arTitle{font-size:16px;color:var(--gold2);margin-top:12px;font-weight:600}
+.vxs .cover .tag{color:#aeb6c4;margin-top:22px;font-size:9.5px}
+.vxs .pill{display:inline-block;margin-top:34px;border:1px solid #6b7690;border-radius:20px;padding:4px 14px;
+ letter-spacing:2px;font-size:8px}
+.vxs .cover .meta{position:absolute;right:56px;top:52px;text-align:right;color:#c8cfdb;font-size:7.5px;
+ letter-spacing:1.4px;line-height:2.1;text-transform:uppercase}
+.vxs .cover svg.globe{position:absolute;right:30px;top:70px;width:440px;height:440px}
+.vxs .cover .strip{position:absolute;left:72px;right:72px;bottom:46px;border-top:1px solid #3b4a65;padding-top:18px;
+ display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr 1.3fr;gap:16px}
+.vxs .cover .strip label{display:block;color:#8a95a8;font-size:6.8px;letter-spacing:2px;text-transform:uppercase;
+ margin-bottom:6px}
+.vxs .cover .strip b{font-weight:500;font-size:11px}
+.vxs .cover .strip .owe b{color:var(--gold2);font-size:13px}
+.vxs .head{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:14px;
+ border-bottom:1px solid var(--line);margin-bottom:16px}
+.vxs .head .kicker{color:var(--gold)}
+.vxs .head h2{margin:8px 0 2px;font-size:19px;font-weight:700;color:var(--navy)}
+.vxs .head .sub{color:var(--muted);font-size:8px;letter-spacing:1.2px;text-transform:uppercase}
+.vxs .head .rule{width:52px;height:2px;background:var(--gold);margin-top:10px}
+.vxs .head .right{text-align:right;padding-top:16px}
+.vxs .head .right .wordmark{color:var(--navy);font-size:11px;font-weight:600}
+.vxs .head .right .brand{justify-content:flex-end}
+.vxs .head .right .brand img{max-height:30px}
+.vxs .head .right .acct{color:var(--muted);margin-top:6px}
+.vxs .foot{position:absolute;left:${PAD_X}px;right:${PAD_X}px;bottom:20px;border-top:1px solid var(--line);
+ padding-top:8px;display:flex;justify-content:space-between;color:var(--muted);font-size:7px;letter-spacing:1.3px;
+ text-transform:uppercase}
+.vxs .foot b{color:var(--navy);font-weight:600}
+.vxs .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.vxs .fig{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:16px 14px 12px;min-height:84px}
+.vxs .fig label{display:block;text-align:right;color:var(--muted);font-size:8.5px}
+.vxs .fig .en{display:block;text-align:right;font-size:6.5px;letter-spacing:1.6px;text-transform:uppercase;
+ color:var(--muted);margin-top:2px}
+.vxs .fig b{display:block;margin-top:12px;font-size:17px;font-weight:500;color:var(--navy)}
+.vxs .fig small{color:var(--muted);font-size:7px;letter-spacing:1px}
+.vxs .fig.hero{background:var(--navy);border-color:var(--navy)}
+.vxs .fig.hero label,.vxs .fig.hero .en,.vxs .fig.hero small{color:#aab3c4}
+.vxs .fig.hero b{color:var(--gold2)}
+.vxs .split{display:grid;grid-template-columns:2.05fr 1fr;gap:16px;margin-top:18px}
+.vxs .details{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:14px 18px}
+.vxs .details h3{margin:0 0 6px;text-align:right;font-size:11px;color:var(--navy)}
+.vxs .drow{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #efede7;padding:5px 0}
+.vxs .drow:last-child{border-bottom:0}
+.vxs .drow .k{color:var(--ink);font-size:8.5px}
+.vxs .drow .k em{font-style:normal;color:var(--muted);margin-left:6px;font-size:8px}
+.vxs .drow .v{font-weight:600;font-size:9.5px}
+.vxs .file{background:var(--beige);border-radius:4px;padding:20px 18px;position:relative;overflow:hidden}
+.vxs .file .code{font-size:20px;color:var(--navy);margin-top:6px;letter-spacing:1px}
+.vxs .file p{text-align:right;color:#5b6170;font-size:8.5px;line-height:1.9;margin:40px 0 0}
+.vxs .file .rec{margin-top:26px;color:var(--muted)}
+.vxs .file svg{position:absolute;right:16px;bottom:14px;width:46px;height:46px;opacity:.55}
+.vxs .metaRow{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;color:var(--muted);font-size:8px}
+.vxs table{width:100%;border-collapse:collapse;table-layout:fixed;direction:rtl;background:var(--card)}
+.vxs th{background:var(--navy);color:#fff;font-weight:500;font-size:8px;padding:7px 6px;text-align:right}
+.vxs th.num,.vxs td.num{text-align:left;direction:ltr}
+.vxs td{padding:3px 6px;border-bottom:1px solid #ecebe5;vertical-align:middle;font-size:8.4px;line-height:1.3;overflow-wrap:anywhere}
+.vxs tbody tr:nth-child(even) td{background:#f8f8f5}
+.vxs td .s{display:block;color:var(--muted);font-size:6.9px;margin-top:0}
+.vxs td.ref{font-weight:600;color:var(--navy);direction:ltr;text-align:right}
+.vxs tr.start td:first-child{box-shadow:inset -3px 0 0 var(--gold)}
+.vxs td.cont{color:#a7adb8;font-size:7.4px;font-weight:400}
+.vxs td.neg{color:var(--due)}
+.vxs tfoot td{background:var(--beige)!important;font-weight:700;font-size:9px;border-bottom:0}
+.vxs .empty{background:var(--card);border:1px dashed var(--line);padding:30px;text-align:center;color:var(--muted)}
+.vxs .recon{margin-top:16px}
+.vxs .recon .cards{grid-template-columns:repeat(3,1fr)}
+.vxs .formula{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-start;margin-top:12px;
+ color:#5b6170;font-size:8.5px;direction:rtl}
+.vxs .formula b{color:var(--navy)}
+.vxs .note{margin-top:10px;text-align:right;color:var(--muted);font-size:7.8px;direction:rtl}
 `;
 
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+/** «17 NOV 2026» */
+export function dayEn(iso: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? "");
+  return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : "";
+}
+/** «15 – 20 NOV 2026» / «28 OCT – 3 NOV 2026» */
+export function rangeEn(from: string, to: string): string {
+  const a = /^(\d{4})-(\d{2})-(\d{2})/.exec(from);
+  const b = /^(\d{4})-(\d{2})-(\d{2})/.exec(to);
+  if (!a || !b) return [dayEn(from), dayEn(to)].filter(Boolean).join(" — ");
+  if (from === to) return dayEn(to);
+  if (a[1] === b[1] && a[2] === b[2]) return `${Number(a[3])} – ${dayEn(to)}`;
+  if (a[1] === b[1]) return `${Number(a[3])} ${MONTHS[Number(a[2]) - 1]} – ${dayEn(to)}`;
+  return `${dayEn(from)} – ${dayEn(to)}`;
+}
 const money = (n: number) =>
-  new Intl.NumberFormat("en-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
-const Num = ({ v, cls }: { v: number; cls?: string }) => (
-  <span className={`ltr ${cls ?? ""}`}>{money(v)}</span>
-);
+  new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 
-const PAY_ROWS = 22;
-const LEDGER_ROWS = 26;
-const chunk = <T,>(a: readonly T[], n: number) =>
-  Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+/** Fill pages greedily: each page takes rows while their heights fit `cap`. */
+export function fillPages(heights: number[], cap: number): number[][] {
+  const pages: number[][] = [];
+  let cur: number[] = [];
+  let used = 0;
+  heights.forEach((h, i) => {
+    if (cur.length && used + h > cap) {
+      pages.push(cur);
+      cur = [];
+      used = 0;
+    }
+    cur.push(i);
+    used += h;
+  });
+  if (cur.length || !pages.length) pages.push(cur);
+  return pages;
+}
 
-type Block = { key: string; node: ReactNode };
+type RegRow = {
+  n: number;
+  ref: string;
+  start: boolean;
+  name: string;
+  title: string;
+  service: string;
+  checkIn: string;
+  checkOut: string;
+  roomType: string;
+  meal: string;
+  rooms: number | null;
+  nights: number | null;
+  total: number;
+  paid: number;
+  remaining: number;
+};
 
-function BookingBlock({
-  b,
-  d,
-  first,
-}: {
-  b: StatementBooking;
-  d: StatementDetail;
-  first: boolean;
-}) {
-  const cust = d.side === "customer";
-  const cur = d.currency;
-  const pays = bookingPays(b, d);
-  const left = Math.round((Number(b.amount) - Number(b.paid)) * 100) / 100;
-  const conf = b.lines.map((l) => l.confirmation).find(Boolean);
-  const many = b.lines.length > 1;
+const REG_COLS = [34, 92, 150, 200, 100, 90, 44, 48, 95, 95, 95];
+const PAY_COLS = [100, 110, 100, 80, 150, 150, 130, 110, 113];
+
+function Cols({ w }: { w: number[] }) {
   return (
-    <div className="blk">
-      {first && <div className="section-title">تفاصيل الحجوزات</div>}
-      <article className="booking">
-        <div className="booking-head">
-          <strong>
-            {cust ? "حجز رقم" : "حجزنا رقم"} <span className="ltr">{b.ref}</span>
-            {b.lines.length > 0 && b.lines.every((l) => l.cancelled) && (
-              <span className="tag">ملغي</span>
-            )}
-          </strong>
-          <span>
-            {cust ? (
-              <>تاريخ الحجز: {dateAr(b.created_at)}</>
-            ) : (
-              <>
-                تأكيد المورد: <b className="ltr">{conf || "—"}</b>
-              </>
-            )}
-          </span>
-        </div>
-        <div className="booking-body">
-          <div className="booking-info">
-            <div className="wide">
-              <label>النزيل / المستلم</label>
-              <strong>{leadOf(b)}</strong>
-            </div>
-            {!cust && b.customer && (
-              <div className="wide">
-                <label>العميل</label>
-                <strong>{b.customer}</strong>
-              </div>
-            )}
-          </div>
-          {b.lines.map((l, i) => {
-            const f = lineFacts(l);
-            const rows = priceLines(l, d.side);
-            const hotel = f.rooms !== "" || f.nights !== null;
-            return (
-              <div key={i}>
-                {many && (
-                  <div className="line-title">
-                    {i + 1}) {f.service}
-                    {f.cancelled && <span className="tag">ملغي</span>}
-                  </div>
-                )}
-                <div className="booking-info">
-                  <div className="wide">
-                    <label>{hotel ? "الفندق" : "الخدمة"}</label>
-                    <strong>
-                      {f.service}
-                      {f.place ? ` · ${f.place}` : ""}
-                    </strong>
-                  </div>
-                  {hotel ? (
-                    <>
-                      <div>
-                        <label>نوع الغرف</label>
-                        <strong>{f.rooms || "—"}</strong>
-                      </div>
-                      <div>
-                        <label>عدد الغرف · الليالي</label>
-                        <strong>
-                          {f.roomCount} غرفة · {f.nights ?? "—"} ليالي
-                        </strong>
-                      </div>
-                      <div>
-                        <label>الوصول</label>
-                        <strong>{dateAr(f.checkIn)}</strong>
-                      </div>
-                      <div>
-                        <label>المغادرة</label>
-                        <strong>{dateAr(f.checkOut)}</strong>
-                      </div>
-                      <div>
-                        <label>الوجبات</label>
-                        <strong>{f.meal || "—"}</strong>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div>
-                        <label>التاريخ</label>
-                        <strong>{dateAr(f.checkIn)}</strong>
-                      </div>
-                      <div>
-                        <label>العدد</label>
-                        <strong>{f.persons ?? "—"}</strong>
-                      </div>
-                    </>
-                  )}
-                </div>
-                {rows.length > 0 && (
-                  <table>
-                    <thead>
-                      <tr>
-                        <th style={{ width: "40%" }}>{cust ? "البيان" : "بند التكلفة"}</th>
-                        <th style={{ width: "11%" }}>العدد</th>
-                        <th className="num" style={{ width: "18%" }}>
-                          {hotel ? (cust ? "سعر الغرفة / ليلة" : "تكلفة الغرفة / ليلة") : "السعر"}
-                        </th>
-                        <th style={{ width: "10%" }}>ليالي</th>
-                        <th className="num" style={{ width: "21%" }}>
-                          الإجمالي
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((r, k) => (
-                        <tr key={k}>
-                          <td>{r.desc}</td>
-                          <td>{r.qty ?? "—"}</td>
-                          <td className="num">
-                            {r.unit === null ? (
-                              "—"
-                            ) : (
-                              <Num v={r.unit} cls={r.unit < 0 ? "red" : ""} />
-                            )}
-                          </td>
-                          <td>{r.nights ?? "—"}</td>
-                          <td className="num">
-                            <Num v={r.total} cls={r.total < 0 ? "red" : ""} />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            );
-          })}
-          <div className="booking-totals">
-            <span>
-              {cust ? "إجمالي الحجز" : "إجمالي التكلفة"}:{" "}
-              <strong className="ltr">
-                {money(Number(b.amount))} {cur}
-              </strong>
-            </span>
-            <span>
-              المدفوع: <strong className="ltr green">{money(Number(b.paid))}</strong>
-            </span>
-            <span>
-              المتبقي:{" "}
-              <strong className={`ltr ${left > 0.005 ? "red" : "green"}`}>{money(left)}</strong>
-            </span>
-          </div>
-          {pays.length > 0 && (
-            <div className="payment-lines">
-              {pays.map((p, k) => (
-                <div key={k} className="payment-line">
-                  <span>
-                    {pays.length > 1 && <>دفعة {k + 1} · </>}
-                    {dateAr(p.date)} · {p.refund ? "مرتجع — " : ""}
-                    {p.text} · {cust ? "إيصال" : "سند"} <b className="ltr">{p.ref}</b>
-                  </span>
-                  <strong className={`ltr ${p.refund ? "red" : ""}`}>
-                    {p.refund ? "-" : ""}
-                    {money(p.amount)} {cur}
-                  </strong>
-                </div>
-              ))}
-            </div>
-          )}
-          {left > 0.005 && (cust ? b.customer_due_date : b.supplier_due_date) && (
-            <div className="due">
-              {cust ? "ميعاد السداد" : "ميعاد الدفع للمورد"}:{" "}
-              {dateAr((cust ? b.customer_due_date : b.supplier_due_date) ?? "")} · المتبقي{" "}
-              {money(left)} {cur}
-            </div>
-          )}
-        </div>
-      </article>
-    </div>
+    <colgroup>
+      {w.map((x, i) => (
+        <col key={i} style={{ width: x }} />
+      ))}
+    </colgroup>
   );
 }
 
-function statementBlocks(
-  d: StatementDetail,
-  m: PaperModel,
-  banks: readonly BankLine[],
-  today: string,
-): Block[] {
-  const cust = d.side === "customer";
-  const cur = d.currency;
-  const blocks: Block[] = [];
-  const terms = cust
-    ? d.party.mode === "credit"
-      ? `آجل · حد ائتماني ${money(Number(d.party.credit_limit))} ${cur}`
-      : "كاش"
-    : d.party.payment_days
-      ? `الدفع قبل الوصول بـ ${d.party.payment_days} يوم`
-      : "—";
-  blocks.push({
-    key: "party",
-    node: (
-      <div>
-        <div className="section-title">{cust ? "بيانات العميل" : "بيانات المورد"}</div>
-        <div className="card party-card">
-          <div className="field">
-            <label>{cust ? "اسم العميل" : "اسم المورد"}</label>
-            <strong>{d.party.name}</strong>
-          </div>
-          <div className="field">
-            <label>الكود</label>
-            <strong className="ltr">{d.party.code}</strong>
-          </div>
-          <div className="field">
-            <label>{cust ? "نوع الحساب" : "شروط الدفع"}</label>
-            <strong>{terms}</strong>
-          </div>
-          <div className="field">
-            <label>الهاتف</label>
-            <strong className="ltr">{d.party.phone || "—"}</strong>
-          </div>
-          <div className="field">
-            <label>البريد الإلكتروني</label>
-            <strong className="ltr">{d.party.email || "—"}</strong>
-          </div>
-          <div className="field">
-            <label>عدد الحجوزات في الكشف</label>
-            <strong>{d.bookings.length}</strong>
-          </div>
-        </div>
-      </div>
-    ),
-  });
-  const owe = m.closing;
-  blocks.push({
-    key: "summary",
-    node: cust ? (
-      <div>
-        <div className="section-title">ملخص الحساب</div>
-        <div className="summary">
-          <div className="summary-item">
-            <label>الرصيد أول المدة</label>
-            <strong>
-              <Num v={m.opening} />
-            </strong>
-          </div>
-          <div className="summary-item">
-            <label>إجمالي الحجوزات</label>
-            <strong>
-              <Num v={m.charged} />
-            </strong>
-          </div>
-          <div className="summary-item">
-            <label>إجمالي المدفوع</label>
-            <strong>
-              <Num v={m.paid} cls="green" />
-            </strong>
-          </div>
-          <div className="summary-item">
-            <label>خصومات</label>
-            <strong>
-              <Num v={m.discounts} cls={m.discounts ? "red" : ""} />
-            </strong>
-          </div>
-          <div className="summary-item hero">
-            <label>{owe >= -0.005 ? "الرصيد المستحق" : "رصيدكم لدينا"}</label>
-            <strong className="ltr">
-              {money(Math.abs(owe))} {cur}
-            </strong>
-          </div>
-        </div>
-        <div className="words">
-          {owe >= -0.005 ? "الرصيد المستحق" : "رصيدكم لدينا"} كتابةً:{" "}
-          {amountWords(Math.abs(owe), cur)}
-        </div>
-      </div>
-    ) : (
-      <div>
-        <div className="section-title">ملخص حساب المورد</div>
-        <div className="hero-bar">
-          <div>
-            <label>{owe >= -0.005 ? "الرصيد المستحق للمورد" : "رصيدنا لدى المورد"}</label>
-            <strong className="ltr">
-              {money(Math.abs(owe))} {cur}
-            </strong>
-            <br />
-            <small>{amountWords(Math.abs(owe), cur)}</small>
-          </div>
-          <div className="ltr" style={{ textAlign: "left" }}>
-            <small>{owe >= -0.005 ? "NET PAYABLE BALANCE" : "ADVANCE WITH SUPPLIER"}</small>
-          </div>
-        </div>
-        <div className="summary s3" style={{ marginTop: 8 }}>
-          <div className="summary-item">
-            <label>الرصيد أول المدة</label>
-            <strong>
-              <Num v={m.opening} />
-            </strong>
-          </div>
-          <div className="summary-item">
-            <label>إجمالي تكلفة الحجوزات</label>
-            <strong>
-              <Num v={m.charged} />
-            </strong>
-          </div>
-          <div className="summary-item">
-            <label>إجمالي المدفوع للمورد</label>
-            <strong>
-              <Num v={m.paid + m.discounts} cls="green" />
-            </strong>
-          </div>
-        </div>
-      </div>
-    ),
-  });
-  if (cust && m.aging.some((a) => a.amount > 0))
-    blocks.push({
-      key: "aging",
-      node: (
-        <div>
-          <div className="section-title">أعمار المديونية</div>
-          <div className="aging">
-            {m.aging.map((a) => (
-              <div key={a.label} className="aging-item">
-                <label>{a.label}</label>
-                <strong>
-                  <Num v={a.amount} cls={a.amount && a.label !== m.aging[0]!.label ? "red" : ""} />
-                </strong>
-              </div>
-            ))}
-          </div>
-        </div>
-      ),
-    });
-  d.bookings.forEach((b, i) =>
-    blocks.push({ key: `b-${b.id}`, node: <BookingBlock b={b} d={d} first={i === 0} /> }),
+function RegRowView({ r, cont }: { r: RegRow; cont: boolean }) {
+  return (
+    <tr className={r.start ? "start" : ""}>
+      <td>{r.n}</td>
+      {r.start || cont ? (
+        <td className="ref">{r.ref}</td>
+      ) : (
+        <td className="cont">تابع للحجز السابق</td>
+      )}
+      <td>{r.name || "—"}</td>
+      <td>
+        {r.title}
+        {r.service && <span className="s">{r.service}</span>}
+      </td>
+      <td>
+        <span className="ltr">{dayEn(r.checkIn) || "—"}</span>
+        {r.checkOut && <span className="s ltr">{dayEn(r.checkOut)}</span>}
+      </td>
+      <td>
+        {r.roomType || "—"}
+        {r.meal && <span className="s">{r.meal}</span>}
+      </td>
+      <td>{r.rooms ?? "—"}</td>
+      <td>{r.nights ?? "—"}</td>
+      <td className={`num ${r.total < 0 ? "neg" : ""}`}>{money(r.total)}</td>
+      <td className="num">{money(r.paid)}</td>
+      <td className={`num ${r.remaining > 0.005 ? "due" : ""}`}>{money(r.remaining)}</td>
+    </tr>
   );
-  const pc = chunk(m.payments, PAY_ROWS);
-  pc.forEach((rows, i) =>
-    blocks.push({
-      key: `p-${i}`,
-      node: (
-        <div className="blk">
-          {i === 0 && (
-            <div className="section-title">{cust ? "سجل المقبوضات" : "سجل المدفوعات للمورد"}</div>
-          )}
-          <table>
-            <thead>
-              <tr>
-                <th style={{ width: "13%" }}>التاريخ</th>
-                <th style={{ width: "13%" }}>{cust ? "رقم الإيصال" : "رقم السند"}</th>
-                <th style={{ width: "40%" }}>طريقة الدفع</th>
-                <th style={{ width: "16%" }}>الحجوزات</th>
-                <th className="num" style={{ width: "18%" }}>
-                  المبلغ
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((p) => (
-                <tr key={p.id}>
-                  <td>{dateAr(p.date)}</td>
-                  <td className="ltr">{p.ref}</td>
-                  <td>
-                    {p.refund ? "مرتجع — " : ""}
-                    {p.text}
-                  </td>
-                  <td className="ltr">{p.bookings.map((x) => x.ref).join(", ") || "—"}</td>
-                  <td className="num">
-                    <Num
-                      v={p.refund ? -Number(p.amount) : Number(p.amount)}
-                      cls={p.refund ? "red" : ""}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            {i === pc.length - 1 && (
-              <tfoot>
-                <tr>
-                  <td colSpan={4}>{cust ? "إجمالي المقبوضات" : "إجمالي المدفوع للمورد"}</td>
-                  <td className="num">
-                    {money(
-                      m.payments.reduce((s, p) => s + (p.refund ? -1 : 1) * Number(p.amount), 0),
-                    )}{" "}
-                    {cur}
-                  </td>
-                </tr>
-              </tfoot>
-            )}
-          </table>
-        </div>
-      ),
-    }),
+}
+
+function PayRowView({ x }: { x: CustMoneyRow }) {
+  return (
+    <tr>
+      <td>
+        <span className="ltr">{dayEn(x.date)}</span>
+      </td>
+      <td className="ref">{x.ref}</td>
+      <td>{x.doc}</td>
+      <td>{x.move}</td>
+      <td>{x.way || "—"}</td>
+      <td>{x.account || "—"}</td>
+      <td>
+        <span className="ltr">{x.transferRef || "—"}</span>
+      </td>
+      <td className={`num ${x.refund ? "neg" : ""}`}>
+        {x.refund ? "-" : ""}
+        {money(x.amount)}
+      </td>
+      <td>{x.notes || "—"}</td>
+    </tr>
   );
-  const lc = chunk(m.ledger, LEDGER_ROWS);
-  lc.forEach((rows, i) =>
-    blocks.push({
-      key: `l-${i}`,
-      node: (
-        <div className="blk">
-          {i === 0 && <div className="section-title">كشف الحركة والرصيد الجاري</div>}
-          <table className="ledger">
-            <thead>
-              <tr>
-                <th style={{ width: "13%" }}>التاريخ</th>
-                <th style={{ width: "39%" }}>البيان</th>
-                <th className="num" style={{ width: "16%" }}>
-                  مدين
-                </th>
-                <th className="num" style={{ width: "16%" }}>
-                  دائن
-                </th>
-                <th className="num" style={{ width: "16%" }}>
-                  الرصيد
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, k) => (
-                <tr key={k} className={r.opening ? "opening" : ""}>
-                  <td>{r.opening ? "—" : dateAr(r.date)}</td>
-                  <td>
-                    {r.text}
-                    {r.ref && (
-                      <span className="muted">
-                        {" "}
-                        · <span className="ltr">{r.ref}</span>
-                      </span>
-                    )}
-                  </td>
-                  <td className="num">{r.debit ? money(r.debit) : "—"}</td>
-                  <td className="num">{r.credit ? money(r.credit) : "—"}</td>
-                  <td className="num balance">{money(r.balance)}</td>
-                </tr>
-              ))}
-            </tbody>
-            {i === lc.length - 1 && (
-              <tfoot>
-                <tr>
-                  <td colSpan={4}>{cust ? "الرصيد الختامي" : "الرصيد الختامي المستحق للمورد"}</td>
-                  <td className="num">{money(m.closing)}</td>
-                </tr>
-              </tfoot>
-            )}
-          </table>
-        </div>
-      ),
-    }),
-  );
-  if (cust && banks.length && m.closing > 0.005)
-    blocks.push({
-      key: "banks",
-      node: (
-        <div className="blk">
-          <div className="section-title">بيانات السداد البنكي</div>
-          <div className="bank-grid">
-            {banks.map((x, i) => (
-              <div key={i} className="bank-card">
-                <h4>
-                  {x.bank || "حساب بنكي"}
-                  {x.currency ? ` · ${x.currency}` : ""}
-                </h4>
-                {x.holder && (
-                  <p>
-                    اسم الحساب: <b>{x.holder}</b>
-                  </p>
-                )}
-                {x.number && (
-                  <p>
-                    رقم الحساب: <b className="ltr">{x.number}</b>
-                  </p>
-                )}
-                {x.iban && (
-                  <p>
-                    IBAN: <b className="ltr">{x.iban}</b>
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      ),
-    });
-  blocks.push({
-    key: "closing",
-    node: (
-      <div className="closing">
-        <div className="note-box">
-          <b>ملاحظات</b>
-          <br />
-          {cust
-            ? "يرجى ذكر رقم العميل ورقم الكشف في مرجع التحويل البنكي، وإرسال صورة إشعار التحويل لقسم الحسابات."
-            : "يعرض هذا الكشف التكاليف والمدفوعات المسجلة على حساب المورد. يرجى إرسال أي فروق أو إشعارات خصم لقسم الحسابات للمراجعة."}
-          <p style={{ margin: "6px 0 0", fontWeight: 700 }}>
-            يرجى مراجعة الكشف وإبلاغنا بأي ملاحظات خلال 15 يومًا من تاريخه، وإلا يعتبر الكشف صحيحًا.
-          </p>
-          <p className="muted" style={{ margin: "4px 0 0" }}>
-            تاريخ الكشف: {dateAr(today)}
-          </p>
-        </div>
-        <div className="signature">توقيع المحاسب المسؤول</div>
-        <div>
-          <div className="stamp">ختم الشركة</div>
-        </div>
-      </div>
-    ),
-  });
-  return blocks;
 }
 
 export function StatementPaper({
@@ -649,149 +255,509 @@ export function StatementPaper({
 }) {
   const cust = d.side === "customer";
   const m = paperModel(d, rows, today);
-  const brand = /^#[0-9a-f]{6}$/i.test(company.brand_color ?? "") ? company.brand_color : "#14213d";
-  const banks = company.bank_details.filter((x) => !x.currency || x.currency === d.currency);
-  const blocks = statementBlocks(d, m, banks, today);
+  const per = period(d, today);
+  const books = useMemo(() => customerBookings(d), [d]);
+  const pays = useMemo(() => customerMoney(d), [d]);
+  const reg: RegRow[] = useMemo(() => {
+    const out: RegRow[] = [];
+    let n = 0;
+    for (const b of books)
+      b.rows.forEach((r, i) => {
+        n += 1;
+        out.push({ ...r, n, ref: b.ref, start: i === 0 });
+      });
+    return out;
+  }, [books]);
+  const rooms = books.reduce(
+    (x, b) =>
+      x + b.rows.reduce((y, r) => y + (r.rooms && !r.service.includes("ملغي") ? r.rooms : 0), 0),
+    0,
+  );
+  const body = m.ledger.filter((l) => !l.opening);
+  const debit = body.reduce((s, l) => s + l.debit, 0);
+  const credit = body.reduce((s, l) => s + l.credit, 0);
+  const refunds = pays.filter((x) => x.refund).reduce((s, x) => s + x.amount, 0);
+  const sum = (k: "total" | "paid" | "remaining") => reg.reduce((s, r) => s + r[k], 0);
+  const owe = m.closing >= -0.005;
+  const cur = d.currency;
+  const year = per.to.slice(0, 4);
   const logo = logoUrl(company.logo_path);
-  const phones = [company.phone, company.whatsapp].filter(Boolean).join(" · ");
-  const ids = [
-    company.tax_id && `الرقم الضريبي: ${company.tax_id}`,
-    company.commercial_registration && `السجل التجاري: ${company.commercial_registration}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const period =
-    d.from || d.to
-      ? `${d.from ? dateAr(d.from) : "البداية"} ← ${d.to ? dateAr(d.to) : dateAr(today)}`
-      : "كل الفترة";
+  const nameEn = (company.name_en || company.name).trim();
+  const [w1, ...wr] = nameEn.split(/\s+/);
+  const brand = (
+    <span className="brand">
+      {logo && <img src={logo} alt="" crossOrigin="anonymous" />}
+      <span className="wordmark">
+        {w1?.toUpperCase()}{" "}
+        {wr.length > 0 && <span className="gold">{wr.join(" ").toUpperCase()}</span>}
+      </span>
+    </span>
+  );
+  const W = {
+    who: cust ? "Client" : "Supplier",
+    title: cust ? "كشف حساب العميل" : "كشف حساب المورد",
+    charged: cust ? "إجمالي قيمة الحجوزات" : "إجمالي المستحق للمورد",
+    chargedEn: cust ? "Total bookings" : "Total payable",
+    paid: cust ? "المبالغ المسددة" : "المبالغ المدفوعة للمورد",
+    paidEn: cust ? "Payments received" : "Payments made",
+    disc: cust ? "خصومات الحساب" : "خصومات من المورد",
+    balance: owe
+      ? cust
+        ? "الرصيد المستحق على العميل"
+        : "الرصيد المستحق للمورد"
+      : cust
+        ? "رصيد العميل لدينا"
+        : "رصيدنا لدى المورد",
+    balanceEn: owe ? "Outstanding balance" : "Credit balance",
+  };
 
-  const measure = useRef<HTMLDivElement>(null);
-  const head = useRef<HTMLDivElement>(null);
-  const [pages, setPages] = useState<number[][]>([blocks.map((_, i) => i)]);
-  const sig = JSON.stringify([
-    d.generated_at,
-    d.party.id,
-    d.side,
-    d.currency,
-    d.from,
-    d.to,
-    rows.length,
-    blocks.length,
-  ]);
+  // ---- measure the tables offscreen, then lay the rows on pages
+  const regRef = useRef<HTMLTableSectionElement>(null);
+  const payRef = useRef<HTMLTableSectionElement>(null);
+  const regHeadRef = useRef<HTMLDivElement>(null);
+  const payHeadRef = useRef<HTMLDivElement>(null);
+  const reconRef = useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = useState<{ reg: number[][]; pay: number[][]; reconAlone: boolean }>(
+    () => ({ reg: [reg.map((_, i) => i)], pay: [pays.map((_, i) => i)], reconAlone: false }),
+  );
+  const sig = `${d.generated_at}|${d.party.id}|${d.side}|${cur}|${d.from}|${d.to}|${reg.length}|${pays.length}`;
   useLayoutEffect(() => {
-    const box = measure.current;
-    if (!box) return;
     const run = () => {
-      const hs = Array.from(box.children).map((c) => (c as HTMLElement).offsetHeight);
-      const headH = head.current?.offsetHeight ?? 110;
-      const body = H - TOP - FOOT;
-      setPages(paginate(hs, body - headH, body - 40));
+      const regCap = BODY - (regHeadRef.current?.offsetHeight ?? 150);
+      const payCap = BODY - (payHeadRef.current?.offsetHeight ?? 110);
+      const rh = Array.from(regRef.current?.children ?? []).map(
+        (c) => (c as HTMLElement).offsetHeight,
+      );
+      const ph = Array.from(payRef.current?.children ?? []).map(
+        (c) => (c as HTMLElement).offsetHeight,
+      );
+      // the last measured register row is the totals row: it must fit on the last page too
+      const regPages = fillPages(rh, regCap).map((p) => p.filter((i) => i < reg.length));
+      if (regPages.length > 1 && !regPages[regPages.length - 1]!.length) {
+        // only the totals spilled over: move the last row with them
+        const prev = regPages[regPages.length - 2]!;
+        regPages[regPages.length - 1]!.push(prev.pop()!);
+      }
+      const payPages = fillPages(ph, payCap);
+      const recon = reconRef.current?.offsetHeight ?? 220;
+      const lastUsed = (payPages[payPages.length - 1] ?? []).reduce((s, i) => s + (ph[i] ?? 0), 0);
+      setLayout({
+        reg: regPages,
+        pay: payPages,
+        reconAlone: ph.length > 0 && lastUsed + recon > payCap,
+      });
     };
     run();
     void document.fonts?.ready.then(run);
     const t = setTimeout(run, 400);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig]);
 
-  const header = (
-    <header className="header">
-      <div className="company">
-        <div className="logo">
-          {logo ? <img src={logo} alt="" crossOrigin="anonymous" /> : company.name.trim().charAt(0)}
+  const regPages = layout.reg.length ? layout.reg : [[]];
+  const payPages = layout.pay.length ? layout.pay : [[]];
+  const total = 2 + regPages.length + payPages.length + (layout.reconAlone ? 1 : 0);
+  let pageNo = 0;
+  const foot = (section: string) => {
+    pageNo += 1;
+    return (
+      <div className="foot">
+        <span>
+          {nameEn} · Confidential {W.who.toLowerCase()} statement
+        </span>
+        <span>
+          {section} &nbsp;|&nbsp; <b>{String(pageNo).padStart(2, "0")}</b> /{" "}
+          {String(total).padStart(2, "0")}
+        </span>
+      </div>
+    );
+  };
+  const head = (kicker: string, title: string, sub: ReactNode) => (
+    <div className="head">
+      <div>
+        <div className="caps kicker">{kicker}</div>
+        <h2 className="ar">{title}</h2>
+        <div className="sub">{sub}</div>
+        <div className="rule" />
+      </div>
+      <div className="right">
+        {brand}
+        <div className="caps acct">
+          {W.who} account / {d.party.code}
+        </div>
+      </div>
+    </div>
+  );
+  const regHead = (from: number, to: number) => (
+    <>
+      {head(
+        "02 / Booking register",
+        "سجل الحجوزات",
+        <>
+          Items {String(from).padStart(2, "0")}–{String(to).padStart(2, "0")} ·{" "}
+          <bdi>{d.party.name}</bdi>
+        </>,
+      )}
+      <div className="metaRow">
+        <span className="caps">
+          {reg.length} service line items · {books.length} bookings
+        </span>
+        <span className="ar">
+          {cust
+            ? "تفاصيل الحجوزات والبنود التابعة لها — كل غرفة في سطر، والمدفوع موزع على بنود الحجز."
+            : "الحجوزات المسجلة على حساب المورد — كل غرفة في سطر، بالتكلفة."}
+        </span>
+      </div>
+    </>
+  );
+  const regTableHead = (
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>رقم الحجز</th>
+        <th>مستلم الخدمة</th>
+        <th>الفندق / الخدمة</th>
+        <th>الدخول / الخروج</th>
+        <th>الغرفة</th>
+        <th>الغرف</th>
+        <th>الليالي</th>
+        <th className="num">{cust ? "الإجمالي" : "التكلفة"}</th>
+        <th className="num">المدفوع</th>
+        <th className="num">المتبقي</th>
+      </tr>
+    </thead>
+  );
+  const regFoot = (
+    <tr>
+      <td colSpan={6}>الإجمالي</td>
+      <td>{rooms}</td>
+      <td />
+      <td className="num">{money(sum("total"))}</td>
+      <td className="num">{money(sum("paid"))}</td>
+      <td className="num">{money(sum("remaining"))}</td>
+    </tr>
+  );
+  const payTableHead = (
+    <thead>
+      <tr>
+        <th>التاريخ</th>
+        <th>المرجع</th>
+        <th>النوع</th>
+        <th>الحركة</th>
+        <th>طريقة الدفع</th>
+        <th>الحساب</th>
+        <th>رقم التحويل</th>
+        <th className="num">المبلغ ({cur})</th>
+        <th>ملاحظات</th>
+      </tr>
+    </thead>
+  );
+  const payHead = head(
+    "03 / Payment ledger",
+    "سجل المدفوعات والتسوية",
+    "Payments, adjustments & balance",
+  );
+  const fig = (label: string, en: string, v: number, hero = false) => (
+    <div className={`fig ${hero ? "hero" : ""}`}>
+      <label className="ar">{label}</label>
+      <span className="en">{en}</span>
+      <b>{money(v)}</b>
+      <small>{cur}</small>
+    </div>
+  );
+  const recon = (
+    <div className="recon">
+      <div className="cards">
+        {fig(W.paid, W.paidEn, m.paid)}
+        {fig(W.disc, "Adjustments & discounts", m.discounts)}
+        {fig(W.balance, W.balanceEn, Math.abs(m.closing), true)}
+      </div>
+      <div className="formula">
+        <span>
+          الرصيد الافتتاحي <b className="ltr">{money(m.opening)}</b>
+        </span>
+        <span>+</span>
+        <span>
+          {cust ? "قيمة الحجوزات" : "المستحق للمورد"} <b className="ltr">{money(m.charged)}</b>
+        </span>
+        <span>−</span>
+        <span>
+          {cust ? "المسدد" : "المدفوع"} <b className="ltr">{money(m.paid)}</b>
+        </span>
+        <span>−</span>
+        <span>
+          الخصومات <b className="ltr">{money(m.discounts)}</b>
+        </span>
+        <span>=</span>
+        <span>
+          الرصيد الختامي{" "}
+          <b className="ltr">
+            {money(m.closing)} {cur}
+          </b>
+        </span>
+      </div>
+      <p className="note">
+        يرجى مراجعة الكشف وإبلاغنا بأي ملاحظات خلال 15 يومًا من تاريخه، وإلا يعتبر الكشف صحيحًا.
+      </p>
+    </div>
+  );
+
+  const pages: ReactNode[] = [];
+  // 1. cover
+  pageNo += 1;
+  pages.push(
+    <section key="cover" className="page cover" data-pdf-page>
+      <div className="bar" />
+      <div className="meta">
+        {W.who} file / {d.party.code}
+        <br />
+        Egypt · {year}
+        <br />
+        Financial record
+      </div>
+      <Globe />
+      <div className="left">
+        {brand}
+        <div className="caps kicker">Exclusive {W.who.toLowerCase()} document</div>
+        <h1>
+          ACCOUNT
+          <br />
+          STATEMENT<i>.</i>
+        </h1>
+        <div className="arTitle ar" style={{ textAlign: "left" }}>
+          {W.title}
+        </div>
+        <div className="tag">A refined view of every journey, booking and payment.</div>
+        <div className="pill">{rangeEn(per.from, per.to)}</div>
+      </div>
+      <div className="strip">
+        <div>
+          <label>Prepared for</label>
+          <b className="ar">{d.party.name}</b>
         </div>
         <div>
-          <div className="company-name">{company.name}</div>
-          <div className="company-meta">
-            {company.legal_name || company.name_en}
-            {company.address && (
-              <>
-                <br />
-                {company.address}
-                {phones ? ` · ${phones}` : ""}
-              </>
-            )}
-            {(company.email || ids) && (
-              <>
-                <br />
-                {company.email && <span className="ltr">{company.email}</span>}
-                {company.email && ids ? " · " : ""}
-                {ids}
-              </>
-            )}
-          </div>
+          <label>{W.who} reference</label>
+          <b>{d.party.code}</b>
+        </div>
+        <div>
+          <label>Currency</label>
+          <b>{cur}</b>
+        </div>
+        <div>
+          <label>Issued</label>
+          <b>{dayEn(today)}</b>
+        </div>
+        <div className="owe">
+          <label>{W.balanceEn}</label>
+          <b>
+            {money(Math.abs(m.closing))} {cur}
+          </b>
         </div>
       </div>
-      <div className="doc-heading">
-        <h1>{cust ? "كشف حساب" : "كشف حساب مورد"}</h1>
-        <div className="english">
-          {cust ? "STATEMENT OF ACCOUNT" : "SUPPLIER STATEMENT OF ACCOUNT"}
-        </div>
-        <div className="doc-meta">
-          <span>
-            رقم الكشف: <b className="ltr">{m.number}</b>
-          </span>
-          <span>
-            تاريخ الإصدار: <b>{dateAr(today)}</b>
-          </span>
-        </div>
-        <div className="doc-meta">
-          <span>
-            الفترة: <b>{period}</b>
-          </span>
-          <span>
-            العملة: <b className="ltr">{d.currency}</b>
-          </span>
-        </div>
-      </div>
-    </header>
+    </section>,
   );
-  const style = { ["--brand" as string]: brand } as CSSProperties;
+  // 2. overview
+  pages.push(
+    <section key="overview" className="page" data-pdf-page>
+      {head(
+        "01 / Financial overview",
+        "ملخص الحساب",
+        <>
+          <bdi>{d.party.name}</bdi> · {rangeEn(per.from, per.to)}
+        </>,
+      )}
+      <div className="cards">
+        {fig(W.charged, W.chargedEn, m.charged)}
+        {fig(W.paid, W.paidEn, m.paid)}
+        {fig(W.disc, "Adjustments", m.discounts)}
+        {fig(W.balance, W.balanceEn, Math.abs(m.closing), true)}
+      </div>
+      <div className="split">
+        <div className="details">
+          <h3 className="ar">تفاصيل الحساب</h3>
+          {(
+            [
+              [`${W.who} name`, cust ? "العميل" : "المورد", d.party.name],
+              ["Account code", "الكود", d.party.code],
+              ["Bookings", "عدد الحجوزات", String(books.length)],
+              ["Rooms", "عدد الغرف", String(rooms)],
+              ["Transactions", "عدد الحركات المالية", String(pays.length)],
+              ["Opening balance", "الرصيد الافتتاحي", `${money(m.opening)} ${cur}`],
+              ["Total debit", "إجمالي المدين", `${money(debit)} ${cur}`],
+              ["Total credit", "إجمالي الدائن", `${money(credit)} ${cur}`],
+              ["Refunds", "المبالغ المستردة", `${money(refunds)} ${cur}`],
+              ["Period", "الفترة", rangeEn(per.from, per.to)],
+            ] as const
+          ).map(([en, ar, v]) => (
+            <div key={en} className="drow">
+              <span className="k">
+                {en}
+                <em className="ar">{ar}</em>
+              </span>
+              <span className={`v ${/[\u0600-\u06FF]/.test(v) ? "ar" : "ltr"}`}>{v}</span>
+            </div>
+          ))}
+        </div>
+        <div className="file">
+          <div className="caps muted">Financial travel file</div>
+          <div className="code">{d.party.code.replace("-", "—")}</div>
+          <p>
+            {cust
+              ? "ملخص الحساب يشمل الحجوزات والمدفوعات والخصومات المسجلة على حسابكم خلال الفترة المحددة."
+              : "ملخص الحساب يشمل الحجوزات المسجلة على حساب المورد والمدفوعات والخصومات خلال الفترة المحددة."}
+          </p>
+          <div className="caps rec">
+            Record · {year} / {cur}
+          </div>
+          <Plane />
+        </div>
+      </div>
+      {foot("Overview")}
+    </section>,
+  );
+  // 3. booking register
+  regPages.forEach((idx, pi) => {
+    const first = reg[idx[0] ?? -1];
+    const last = reg[idx[idx.length - 1] ?? -1];
+    pages.push(
+      <section key={`reg-${pi}`} className="page" data-pdf-page>
+        {regHead(first?.n ?? 0, last?.n ?? 0)}
+        {reg.length === 0 ? (
+          <div className="empty ar">لا توجد حجوزات في هذه الفترة.</div>
+        ) : (
+          <table>
+            <Cols w={REG_COLS} />
+            {regTableHead}
+            <tbody>
+              {idx.map((i, k) => (
+                <RegRowView key={i} r={reg[i]!} cont={k === 0} />
+              ))}
+            </tbody>
+            {pi === regPages.length - 1 && <tfoot>{regFoot}</tfoot>}
+          </table>
+        )}
+        {foot("Bookings")}
+      </section>,
+    );
+  });
+  // 4. payments + reconciliation
+  payPages.forEach((idx, pi) => {
+    pages.push(
+      <section key={`pay-${pi}`} className="page" data-pdf-page>
+        {payHead}
+        {pays.length === 0 ? (
+          <div className="empty ar">لا توجد مدفوعات مسجلة في هذه الفترة.</div>
+        ) : (
+          <table>
+            <Cols w={PAY_COLS} />
+            {payTableHead}
+            <tbody>
+              {idx.map((i) => (
+                <PayRowView key={i} x={pays[i]!} />
+              ))}
+            </tbody>
+          </table>
+        )}
+        {pi === payPages.length - 1 && !layout.reconAlone && recon}
+        {foot("Payments")}
+      </section>,
+    );
+  });
+  if (layout.reconAlone)
+    pages.push(
+      <section key="recon" className="page" data-pdf-page>
+        {head("03 / Reconciliation", "التسوية والرصيد الختامي", "Payments, adjustments & balance")}
+        {recon}
+        {foot("Payments")}
+      </section>,
+    );
 
   return (
-    <div className="vxs" style={style}>
-      <style>{CSS}</style>
-      <OffscreenStage width={W - 2 * SIDE}>
-        <div className="vxs vx-paper" style={style}>
-          <style>{CSS}</style>
-          <div ref={head}>{header}</div>
-          <div ref={measure}>
-            {blocks.map((b) => (
-              <div key={b.key}>{b.node}</div>
-            ))}
+    <div className="vxs">
+      <style>{STATEMENT_CSS}</style>
+      <OffscreenStage width={PAGE_W}>
+        <div className="vxs">
+          <div className="page" style={{ height: "auto" }}>
+            <div ref={regHeadRef}>
+              {regHead(1, 1)}
+              <table>
+                <Cols w={REG_COLS} />
+                {regTableHead}
+              </table>
+            </div>
+            <table>
+              <Cols w={REG_COLS} />
+              <tbody ref={regRef}>
+                {reg.map((r, i) => (
+                  <RegRowView key={i} r={r} cont={false} />
+                ))}
+                {regFoot}
+              </tbody>
+            </table>
+            <div ref={payHeadRef}>
+              {payHead}
+              <table>
+                <Cols w={PAY_COLS} />
+                {payTableHead}
+              </table>
+            </div>
+            <table>
+              <Cols w={PAY_COLS} />
+              <tbody ref={payRef}>
+                {pays.map((x, i) => (
+                  <PayRowView key={i} x={x} />
+                ))}
+              </tbody>
+            </table>
+            <div ref={reconRef}>{recon}</div>
           </div>
         </div>
       </OffscreenStage>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 24 }}>
-        {pages.map((idx, p) => (
-          <section key={p} className="page vx-paper" data-pdf-page>
-            <div className="topline" />
-            {p === 0 ? (
-              header
-            ) : (
-              <div className="running-header">
-                <strong>
-                  {cust ? "كشف حساب" : "كشف حساب مورد"} · {d.party.name}
-                </strong>
-                <span>
-                  استكمال الكشف · <span className="ltr">{m.number}</span>
-                </span>
-              </div>
-            )}
-            {idx.map((i) => (
-              <div key={blocks[i]!.key}>{blocks[i]!.node}</div>
-            ))}
-            <div className="footer">
-              <span>
-                {company.name} · {cust ? "كشف حساب عميل" : "كشف حساب مورد"} ·{" "}
-                <span className="ltr">{m.number}</span>
-              </span>
-              <span>
-                صفحة {p + 1} من {pages.length}
-              </span>
-            </div>
-          </section>
-        ))}
+        {pages}
       </div>
     </div>
+  );
+}
+
+const PLANE =
+  "M0 -26 C3 -26 4 -22 4 -18 L4 -6 L26 6 L26 11 L4 5 L4 16 L10 21 L10 25 L0 22 L-10 25 L-10 21 L-4 16 L-4 5 L-26 11 L-26 6 L-4 -6 L-4 -18 C-4 -22 -3 -26 0 -26 Z";
+
+/** the cover's line globe with a dotted flight route */
+function Globe() {
+  return (
+    <svg className="globe" viewBox="0 0 440 440" fill="none" aria-hidden>
+      <g stroke="#4c5a75" strokeWidth="1">
+        <circle cx="220" cy="220" r="175" />
+        <circle cx="220" cy="220" r="160" />
+        <ellipse cx="220" cy="220" rx="70" ry="175" />
+        <ellipse cx="220" cy="220" rx="130" ry="175" />
+        <line x1="45" y1="220" x2="395" y2="220" />
+        <line x1="70" y1="135" x2="370" y2="135" />
+        <line x1="70" y1="305" x2="370" y2="305" />
+        <path d="M30 330 L110 300 L160 320 L230 285 L280 312 L350 278 L420 300" />
+      </g>
+      <path
+        d="M58 282 C120 220 160 190 205 150 C250 105 280 60 330 70 C370 78 395 110 425 140"
+        stroke="#c4a26b"
+        strokeWidth="2"
+        strokeDasharray="5 6"
+      />
+      <circle cx="58" cy="282" r="6" fill="#c4a26b" />
+      <circle cx="425" cy="140" r="7" stroke="#c4a26b" strokeWidth="2" />
+      <g transform="translate(212 140) rotate(40)" fill="#c4a26b">
+        <path d={PLANE} />
+      </g>
+    </svg>
+  );
+}
+
+function Plane() {
+  return (
+    <svg viewBox="-28 -28 56 56" fill="#b49b72" aria-hidden>
+      <g transform="rotate(55)">
+        <path d={PLANE} />
+      </g>
+    </svg>
   );
 }

@@ -85,8 +85,12 @@ export function split(total: number, weights: number[]): number[] {
 type Base = Omit<CustRow, "paid" | "remaining" | "total" | "name" | "roomType" | "rooms">;
 
 /** The rows of one booking line: a row per room, then its extras / discount / children. */
-function lineRows(l: StayLine | ExtraLine | TransferLine, lead: string): CustRow[] {
-  const prices = priceLines(l, "customer");
+function lineRows(
+  l: StayLine | ExtraLine | TransferLine,
+  lead: string,
+  side: StatementDetail["side"],
+): CustRow[] {
+  const prices = priceLines(l, side);
   const total = r2(num(l.total));
   const unit = (b: Base, name: string, type: string, price: number): CustRow => ({
     ...b,
@@ -218,7 +222,7 @@ function lineRows(l: StayLine | ExtraLine | TransferLine, lead: string): CustRow
 /** Every booking of the statement as its rows (paid split over the rows) and how it was paid. */
 export function customerBookings(d: StatementDetail): CustBooking[] {
   return d.bookings.map((b) => {
-    const rows = b.lines.flatMap((l) => lineRows(l, b.lead_guest));
+    const rows = b.lines.flatMap((l) => lineRows(l, b.lead_guest, d.side));
     if (!rows.length)
       rows.push({
         name: b.lead_guest,
@@ -263,13 +267,21 @@ export function customerBookings(d: StatementDetail): CustBooking[] {
   });
 }
 
+/** Money going back the other way: to the customer, or from the supplier to us. */
+const isRefund = (m: StatementMove, side: StatementDetail["side"]) =>
+  side === "customer" ? m.direction === "out" : m.direction === "in";
+
 /** How a payment came, in a few words (owner 2026-11-20: «الوسيلة والتاريخ بس»). */
-export function shortWay(m: StatementMove, hotel: boolean): string {
+export function shortWay(
+  m: StatementMove,
+  hotel: boolean,
+  side: StatementDetail["side"] = "customer",
+): string {
   if (isDiscount(m)) return "خصم على الحساب";
   if (m.method === "مقاصة (عميل/مورد)") return "مقاصة";
   if (m.kind === "direct_payment" || m.method_kind === "hotel_direct")
     return hotel ? "سداد في الفندق" : "سداد لدى المورد";
-  const refund = m.direction === "out" ? "استرداد — " : "";
+  const refund = isRefund(m, side) ? "استرداد — " : "";
   const k = m.method_kind ?? "";
   if (k === "cash") return `${refund}نقدًا بخزينة الشركة`;
   if (k === "bank_transfer") return `${refund}تحويل بنكي`;
@@ -285,14 +297,14 @@ export function bookingWays(b: StatementBooking, d: StatementDetail): CustPay[] 
   );
   const out: CustPay[] = [];
   for (const m of d.moves) {
-    if (!counts(m, "customer")) continue;
+    if (!counts(m, d.side)) continue;
     const a = m.bookings.find((x) => x.ref === b.ref);
     if (!a || !num(a.amount)) continue;
     out.push({
-      way: shortWay(m, hotel),
+      way: shortWay(m, hotel, d.side),
       date: m.date,
       amount: num(a.amount),
-      refund: m.direction === "out",
+      refund: isRefund(m, d.side),
     });
   }
   return out.sort((x, y) => x.date.localeCompare(y.date));
@@ -335,9 +347,9 @@ export type CustMoneyRow = {
 };
 export function customerMoney(d: StatementDetail): CustMoneyRow[] {
   return d.moves
-    .filter((m) => counts(m, "customer"))
+    .filter((m) => counts(m, d.side))
     .map((m) => {
-      const refund = m.direction === "out";
+      const refund = isRefund(m, d.side);
       const netting = m.method === "مقاصة (عميل/مورد)";
       const discount = isDiscount(m);
       const internal =
@@ -349,11 +361,11 @@ export function customerMoney(d: StatementDetail): CustMoneyRow[] {
           ? "إشعار خصم"
           : netting
             ? "مقاصة"
-            : refund
-              ? "سند صرف"
-              : m.kind === "direct_payment"
-                ? "تحصيل في الفندق"
-                : "سند قبض",
+            : m.kind === "direct_payment"
+              ? "تحصيل في الفندق"
+              : (m.direction === "in") === true
+                ? "سند قبض"
+                : "سند صرف",
         move: discount ? "خصم" : netting ? "مقاصة" : refund ? "استرداد" : "سداد",
         amount: num(m.amount),
         way: discount

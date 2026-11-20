@@ -1,7 +1,7 @@
 // Preview of the statement paper (A4 pages, scaled to fit) with «واتساب» / «تنزيل PDF». The PDF is one image
 // per page (`pagesToPdf` over `[data-pdf-page]`), like the voucher and the manifest.
 import { useLayoutEffect, useState } from "react";
-import { Download, FileText, LoaderCircle, MessageCircle } from "lucide-react";
+import { Download, FileText, LoaderCircle, MessageCircle, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -10,11 +10,14 @@ import { downloadBlob, shareOnWhatsApp } from "@/features/documents/pdf";
 import { waNumber } from "@/features/documents/model";
 import type { StatementRow } from "@/features/finance/api";
 import type { StatementDetail } from "./api";
-import { StatementPaper } from "./StatementPaper";
+import { PAGE_H, PAGE_W, STATEMENT_CSS, StatementPaper } from "./StatementPaper";
 import { paperModel } from "./paper";
 import { customerFileName } from "./customer-sheet";
 
-const W = 794;
+const W = PAGE_W;
+
+const pageNodes = (root: HTMLElement) =>
+  Array.from(root.querySelectorAll<HTMLElement>(":scope > .vxs > div > [data-pdf-page]"));
 
 export function StatementPdfDialog({
   d,
@@ -34,8 +37,8 @@ export function StatementPdfDialog({
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
   const [sheet, setSheet] = useState<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(0.7);
-  const [height, setHeight] = useState(1123);
-  const [busy, setBusy] = useState<"" | "wa" | "pdf">("");
+  const [height, setHeight] = useState(PAGE_H);
+  const [busy, setBusy] = useState<"" | "wa" | "pdf" | "print">("");
   useLayoutEffect(() => {
     if (!frame) return;
     const fit = () => setScale(Math.min(1, (frame.clientWidth - 24) / W));
@@ -52,14 +55,40 @@ export function StatementPdfDialog({
     return () => ro.disconnect();
   }, [sheet]);
 
+  /** Print / «Save as PDF» from the browser: real text (selectable, searchable), same pages. */
+  function print() {
+    if (!sheet) return;
+    const w = window.open("", "_blank");
+    if (!w) {
+      toast.error("المتصفح منع فتح نافذة الطباعة — اسمح بالنوافذ المنبثقة للموقع");
+      return;
+    }
+    const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+      .map((n) => n.outerHTML)
+      .join("");
+    const pages = pageNodes(sheet)
+      .map((n) => n.outerHTML)
+      .join("");
+    w.document.write(
+      `<!doctype html><html dir="ltr"><head><meta charset="utf-8"><title>${fileName.replace(/\.pdf$/, "")}</title>${styles}` +
+        `<style>${STATEMENT_CSS}@page{size:A4 landscape;margin:0}html,body{margin:0;background:#fff}` +
+        `.vxs .page{break-after:page;page-break-after:always;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>` +
+        `</head><body><div class="vxs">${pages}</div></body></html>`,
+    );
+    w.document.close();
+    const go = () => {
+      w.focus();
+      w.print();
+    };
+    void (w.document.fonts?.ready ?? Promise.resolve()).then(() => setTimeout(go, 300));
+  }
+
   async function run(kind: "wa" | "pdf") {
     if (!sheet) return;
     setBusy(kind);
     try {
       const { pagesToPdf } = await import("@/features/vouchers/pdf");
-      const blob = await pagesToPdf(
-        Array.from(sheet.querySelectorAll<HTMLElement>("[data-pdf-page]")),
-      );
+      const blob = await pagesToPdf(pageNodes(sheet), { landscape: true });
       if (kind === "pdf") downloadBlob(blob, fileName);
       else {
         const text = cust
@@ -78,7 +107,7 @@ export function StatementPdfDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[94vh] w-[min(96vw,880px)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none">
+      <DialogContent className="flex max-h-[94vh] w-[min(96vw,1180px)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3">
           <div className="min-w-0">
             <DialogTitle className="flex items-center gap-2 text-lg">
@@ -118,6 +147,14 @@ export function StatementPdfDialog({
               )}
               تنزيل PDF
             </Button>
+            <Button
+              variant="outline"
+              onClick={print}
+              disabled={!!busy}
+              title="يفتح الطباعة — اختار «حفظ كـ PDF» عشان يطلع بنص يتنسخ ويتدوّر فيه"
+            >
+              <Printer className="size-4" /> طباعة / PDF بنص
+            </Button>
           </div>
         </div>
         <div ref={setFrame} className="min-w-0 flex-1 overflow-auto bg-muted/60 p-3 sm:p-5">
@@ -127,7 +164,7 @@ export function StatementPdfDialog({
             style={{ width: W * scale, height: height * scale }}
           >
             <div style={{ width: W, transform: `scale(${scale})`, transformOrigin: "top left" }}>
-              <div ref={setSheet} dir="rtl">
+              <div ref={setSheet}>
                 <StatementPaper d={d} rows={rows} company={company} today={today} />
               </div>
             </div>

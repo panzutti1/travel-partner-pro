@@ -1,3 +1,4 @@
+import { SectionBanner } from "@/features/customers/ProfileArt";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
@@ -40,6 +41,7 @@ function NewBookingRoute() {
   if (!allows("hotel_bookings.manage")) return <NoAccess what="حجز جديد" />;
   return (
     <>
+      <SectionBanner name="bookings-resort-pool" />
       <PageHeader
         title="حجز جديد"
         description="اختار الخدمة ← العميل ← المسافرين ← احجز. كل خدمة بتنزل حجز في المتابعة والحسابات."

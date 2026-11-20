@@ -16,7 +16,11 @@ export type ArtName =
   | "money-topographic"
   | "money-globe"
   | "data-luggage"
-  | "activity-network-map";
+  | "activity-network-map"
+  | "bookings-airport-terminal"
+  | "bookings-hotel-room"
+  | "bookings-resort-pool"
+  | "data-passport";
 
 const src = (name: ArtName) => `${BASE}${name}.webp`;
 
@@ -81,6 +85,31 @@ export function PartyCover({ className }: { className?: string }) {
       />
       <div className="absolute inset-0 bg-gradient-to-t from-primary/30 via-transparent to-transparent" />
       <div className="absolute inset-y-0 start-0 w-1 bg-primary/80" />
+    </div>
+  );
+}
+
+/** a slim decorative travel strip above a page header; purely visual, hidden on small screens or if the image fails */
+export function SectionBanner({ name, className }: { name: ArtName; className?: string }) {
+  const [ok, setOk] = useState(true);
+  if (!ok) return null;
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        "relative mb-4 hidden h-20 overflow-hidden rounded-xl border sm:block lg:h-24",
+        className,
+      )}
+    >
+      <img
+        src={src(name)}
+        alt=""
+        decoding="async"
+        draggable={false}
+        onError={() => setOk(false)}
+        className="absolute inset-0 size-full select-none object-cover object-[50%_45%]"
+      />
+      <div className="absolute inset-0 bg-gradient-to-l from-background/10 via-background/30 to-background/70" />
     </div>
   );
 }

@@ -3,7 +3,22 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { AlarmClock, Search, UserPlus } from "lucide-react";
+import {
+  AlarmClock,
+  Banknote,
+  Building2,
+  CalendarX,
+  Clock,
+  CreditCard,
+  Landmark,
+  LayoutGrid,
+  Search,
+  Truck,
+  User,
+  UserPlus,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -12,6 +27,7 @@ import { Empty, ErrorBox, Loading, NativeSelect, PageHeader } from "@/components
 import { dateAr, formatMoney } from "@/features/operations/model";
 import { SupplierAvatar } from "@/features/suppliers/SuppliersPage";
 import { customerDirectoryQuery } from "./api";
+import { SectionBanner } from "./ProfileArt";
 import { CustomerCreateDialog } from "./CustomerCreateDialog";
 import {
   CUST_FILTERS,
@@ -26,6 +42,19 @@ import {
   custKind,
 } from "./model";
 
+const FILTER_ICON: Record<CustFilter, LucideIcon> = {
+  all: LayoutGrid,
+  company: Building2,
+  authority: Landmark,
+  individual: User,
+  credit: CreditCard,
+  owes: Banknote,
+  late: Clock,
+  balance: Wallet,
+  supplier: Truck,
+  none: CalendarX,
+};
+
 const moneyText = (m: Money | null | undefined) => {
   const e = Object.entries(m ?? {}).filter(([, v]) => Number(v) > 0);
   return e.length ? e.map(([c, v]) => formatMoney(Number(v), c)).join(" + ") : "—";
@@ -35,20 +64,20 @@ function CustomerSheet({ rows }: { rows: CustomerRow[] }) {
   const navigate = useNavigate();
   const open = (id: string) => void navigate({ to: "/customer" as never, search: { id } as never });
   return (
-    <div className="overflow-x-auto rounded-2xl border bg-card shadow-sm">
+    <div className="vx-card overflow-x-auto rounded-2xl border border-primary/15 bg-card shadow-sm">
       <table className="w-full min-w-[60rem] text-sm">
-        <thead className="bg-muted/60 text-xs text-muted-foreground">
+        <thead className="sticky top-0 bg-muted/70 text-xs text-muted-foreground backdrop-blur">
           <tr>
-            <th className="p-2.5 text-start font-medium">العميل</th>
-            <th className="p-2.5 text-start font-medium">النوع</th>
-            <th className="p-2.5 text-start font-medium">التعامل</th>
-            <th className="p-2.5 text-start font-medium">التواصل</th>
-            <th className="p-2.5 text-center font-medium">حجوزات</th>
-            <th className="p-2.5 text-center font-medium">شغالة</th>
-            <th className="p-2.5 text-start font-medium">آخر حجز</th>
-            <th className="p-2.5 text-start font-medium">اتباعله بـ</th>
-            <th className="p-2.5 text-start font-medium">عليه لينا</th>
-            <th className="p-2.5 text-start font-medium">رصيده عندنا</th>
+            <th className="px-3 py-3 text-start font-semibold">العميل</th>
+            <th className="px-3 py-3 text-start font-semibold">النوع</th>
+            <th className="px-3 py-3 text-start font-semibold">التعامل</th>
+            <th className="px-3 py-3 text-start font-semibold">التواصل</th>
+            <th className="px-3 py-3 text-center font-semibold">حجوزات</th>
+            <th className="px-3 py-3 text-center font-semibold">شغالة</th>
+            <th className="px-3 py-3 text-start font-semibold">آخر حجز</th>
+            <th className="px-3 py-3 text-start font-semibold">اتباعله بـ</th>
+            <th className="px-3 py-3 text-start font-semibold">عليه لينا</th>
+            <th className="px-3 py-3 text-start font-semibold">رصيده عندنا</th>
           </tr>
         </thead>
         <tbody>
@@ -65,9 +94,9 @@ function CustomerSheet({ rows }: { rows: CustomerRow[] }) {
                   open(r.id);
                 }
               }}
-              className="cursor-pointer border-t transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+              className="cursor-pointer border-t border-border/60 transition-colors even:bg-muted/15 hover:bg-primary/8 focus-visible:bg-primary/8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
             >
-              <td className="p-2.5">
+              <td className="px-3 py-3">
                 <div className="flex items-center gap-2.5">
                   <SupplierAvatar name={r.name} cover={null} className="size-9 shrink-0 text-xs" />
                   <div className="min-w-0">
@@ -80,7 +109,7 @@ function CustomerSheet({ rows }: { rows: CustomerRow[] }) {
                   </div>
                 </div>
               </td>
-              <td className="p-2.5 text-xs">
+              <td className="px-3 py-3 text-xs">
                 <span
                   className={cn(
                     "rounded-md px-1.5 py-0.5",
@@ -99,7 +128,7 @@ function CustomerSheet({ rows }: { rows: CustomerRow[] }) {
                   </span>
                 )}
               </td>
-              <td className="p-2.5 text-xs whitespace-nowrap">
+              <td className="px-3 py-3 text-xs whitespace-nowrap">
                 {r.payment_mode === "credit" ? (
                   <span className="rounded-full bg-primary px-2 py-0.5 font-medium text-primary-foreground">
                     كريديت {formatMoney(Number(r.credit_limit), r.currency)}
@@ -108,7 +137,7 @@ function CustomerSheet({ rows }: { rows: CustomerRow[] }) {
                   <span className="rounded-full bg-muted px-2 py-0.5">كاش</span>
                 )}
               </td>
-              <td className="p-2.5 text-xs">
+              <td className="px-3 py-3 text-xs">
                 {r.contact?.phone ? (
                   <>
                     {r.contact.name && r.contact.name !== r.name && (
@@ -124,13 +153,15 @@ function CustomerSheet({ rows }: { rows: CustomerRow[] }) {
                   <span className="text-muted-foreground">—</span>
                 )}
               </td>
-              <td className="p-2.5 text-center font-semibold tabular-nums">{r.bookings}</td>
-              <td className="p-2.5 text-center tabular-nums">{r.live}</td>
-              <td className="p-2.5 text-xs whitespace-nowrap">
+              <td className="px-3 py-3 text-center font-semibold tabular-nums">{r.bookings}</td>
+              <td className="px-3 py-3 text-center tabular-nums">{r.live}</td>
+              <td className="px-3 py-3 text-xs whitespace-nowrap">
                 {r.last_booked ? dateAr(r.last_booked.slice(0, 10)) : "—"}
               </td>
-              <td className="p-2.5 text-xs whitespace-nowrap tabular-nums">{moneyText(r.sold)}</td>
-              <td className="p-2.5 whitespace-nowrap tabular-nums">
+              <td className="px-3 py-3 text-xs whitespace-nowrap tabular-nums">
+                {moneyText(r.sold)}
+              </td>
+              <td className="px-3 py-3 whitespace-nowrap tabular-nums">
                 <span
                   className={cn(
                     Object.keys(r.owes ?? {}).length
@@ -147,7 +178,7 @@ function CustomerSheet({ rows }: { rows: CustomerRow[] }) {
                   </p>
                 )}
               </td>
-              <td className="p-2.5 whitespace-nowrap tabular-nums">
+              <td className="px-3 py-3 whitespace-nowrap tabular-nums">
                 {Number(r.balance) > 0 ? (
                   <span className="text-good">{formatMoney(Number(r.balance), r.currency)}</span>
                 ) : (
@@ -189,11 +220,12 @@ export function CustomersPage() {
           }}
         />
       )}
+      <SectionBanner name="customers-banner" className="lg:h-28" focus="50% 30%" />
       <PageHeader
         title="العملاء"
         description="كل عملائنا — شركات وهيئات وأفراد: حجزوا إيه، عليهم كام، رصيدهم عندنا، والدفعات المتأخرة. دوس على أي عميل تفتح صفحته بكل تفاصيله وحركاته معانا."
       />
-      <div className="flex flex-wrap gap-2">
+      <div className="vx-card flex flex-wrap gap-2 rounded-2xl border border-primary/15 bg-card p-2.5">
         <label className="relative min-w-60 flex-1">
           <span className="sr-only">بحث</span>
           <Search className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -237,10 +269,16 @@ export function CustomersPage() {
             aria-pressed={filter === k}
             onClick={() => setFilter(k)}
             className={cn(
-              "rounded-full border px-3 py-1 text-sm",
-              filter === k ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-primary",
+              filter === k
+                ? "border-primary bg-primary font-semibold text-primary-foreground"
+                : "bg-muted/20 hover:border-primary/40 hover:bg-primary/8",
             )}
           >
+            {(() => {
+              const Icon = FILTER_ICON[k];
+              return <Icon className="size-3.5" aria-hidden />;
+            })()}
             {v} <span className="tabular-nums opacity-70">{counts[k]}</span>
           </button>
         ))}

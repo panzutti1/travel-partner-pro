@@ -28,7 +28,9 @@ export type ArtName =
   | "booking-summary-header"
   | "booking-empty-rooms"
   | "booking-empty-installments"
-  | "booking-banner-resort";
+  | "booking-banner-resort"
+  | "customers-banner"
+  | "customers-banner-alt";
 
 const src = (name: ArtName) => `${BASE}${name}.webp`;
 
@@ -98,7 +100,15 @@ export function PartyCover({ className }: { className?: string }) {
 }
 
 /** a slim decorative travel strip above a page header; purely visual, hidden on small screens or if the image fails */
-export function SectionBanner({ name, className }: { name: ArtName; className?: string }) {
+export function SectionBanner({
+  name,
+  className,
+  focus = "50% 45%",
+}: {
+  name: ArtName;
+  className?: string;
+  focus?: string;
+}) {
   const [ok, setOk] = useState(true);
   if (!ok) return null;
   return (
@@ -115,7 +125,8 @@ export function SectionBanner({ name, className }: { name: ArtName; className?: 
         decoding="async"
         draggable={false}
         onError={() => setOk(false)}
-        className="absolute inset-0 size-full select-none object-cover object-[50%_45%]"
+        style={{ objectPosition: focus }}
+        className="absolute inset-0 size-full select-none object-cover"
       />
       <div className="absolute inset-0 bg-gradient-to-l from-background/10 via-background/30 to-background/70" />
     </div>

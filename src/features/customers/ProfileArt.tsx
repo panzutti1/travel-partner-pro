@@ -20,7 +20,11 @@ export type ArtName =
   | "bookings-airport-terminal"
   | "bookings-hotel-room"
   | "bookings-resort-pool"
-  | "data-passport";
+  | "data-passport"
+  | "booking-banner-wing"
+  | "booking-banner-egypt"
+  | "booking-luggage-passport"
+  | "booking-resort-dusk";
 
 const src = (name: ArtName) => `${BASE}${name}.webp`;
 

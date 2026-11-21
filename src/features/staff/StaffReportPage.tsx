@@ -252,7 +252,7 @@ function Kpi({
   return (
     <div
       className={cn(
-        "vx-card flex min-h-[118px] min-w-0 flex-col rounded-2xl border p-3 shadow-sm transition-colors duration-150 hover:border-primary/40 sm:p-3.5",
+        "vx-card flex min-h-[132px] min-w-0 flex-col rounded-2xl border p-3.5 shadow-sm transition-colors duration-150 hover:border-primary/40",
         tone === "warn" ? "border-amber-500/50 bg-amber-500/10" : "border-primary/15 bg-card",
       )}
     >
@@ -262,17 +262,29 @@ function Kpi({
         </span>
         <span className="min-w-0 leading-snug">{label}</span>
       </p>
-      <p
+      <div
         className={cn(
-          "mt-3 min-w-0 break-words text-[clamp(1.03rem,1.35vw,1.52rem)] font-extrabold leading-tight tracking-tight tabular-nums",
+          "mt-3 min-w-0 font-extrabold leading-tight tracking-tight tabular-nums",
           tone === "gold" && "text-gold",
           tone === "teal" && "text-primary",
         )}
-        dir="ltr"
-        style={{ textAlign: "start" }}
       >
-        {value}
-      </p>
+        {(() => {
+          const parts = value.match(/^([\d,]+(?:\.\d+)?)\s*(ج\.م|EGP|USD|EUR|SAR|AED)?$/);
+          return parts ? (
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+              <span className="max-w-full whitespace-nowrap text-[clamp(0.82rem,1.08vw,1.5rem)]" dir="ltr">
+                {parts[1]}
+              </span>
+              {parts[2] && <span className="shrink-0 text-[0.7rem] font-bold opacity-80">{parts[2]}</span>}
+            </div>
+          ) : (
+            <span className="block min-w-0 break-words text-[clamp(1rem,1.4vw,1.6rem)]" dir="auto">
+              {value}
+            </span>
+          );
+        })()}
+      </div>
       {bar != null && (
         <div className="mt-2 h-1.5 rounded-full bg-muted">
           <div
@@ -281,7 +293,7 @@ function Kpi({
           />
         </div>
       )}
-      {sub && <p className="mt-auto pt-1 text-xs text-muted-foreground">{sub}</p>}
+      {sub && <p className="mt-auto pt-2 text-[0.7rem] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{sub}</p>}
     </div>
   );
 }
@@ -539,7 +551,7 @@ function Overview({ id }: { id: string }) {
                         cy="50%"
                         innerRadius="59%"
                         outerRadius="82%"
-                        paddingAngle={2}
+                        paddingAngle={serviceChartData.length > 1 ? 0.8 : 0}
                         stroke="none"
                         isAnimationActive={false}
                       >
@@ -552,9 +564,10 @@ function Overview({ id }: { id: string }) {
                   </ResponsiveContainer>
                   <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
                     <span className="text-[10px] text-muted-foreground">إجمالي المبيعات</span>
-                    <strong className="max-w-[105px] break-words text-sm font-extrabold tabular-nums">
-                      {money(serviceTotal, serviceCurrency)}
+                    <strong className="max-w-[110px] break-words text-[clamp(0.75rem,1vw,0.92rem)] font-extrabold tabular-nums">
+                      {Math.round(serviceTotal).toLocaleString("en-US")}
                     </strong>
+                    <span className="text-[10px] text-muted-foreground">{serviceCurrency === "EGP" ? "ج.م" : serviceCurrency}</span>
                   </div>
                 </div>
               )}
@@ -573,7 +586,12 @@ function Overview({ id }: { id: string }) {
                         </span>
                         {showServiceDonut && (
                           <span className="shrink-0 text-xs font-bold tabular-nums">
-                            {serviceTotal > 0 ? Math.round((100 * k.sold) / serviceTotal) : 0}%
+                            {serviceTotal > 0
+                              ? (() => {
+                                  const share = (100 * k.sold) / serviceTotal;
+                                  return share > 0 && share < 0.1 ? "<0.1" : share < 1 ? share.toFixed(2) : share.toFixed(1);
+                                })()
+                              : "0"}%
                           </span>
                         )}
                       </div>
@@ -623,7 +641,7 @@ function Overview({ id }: { id: string }) {
                     name="مبيعات"
                     fill="var(--primary)"
                     radius={[6, 6, 0, 0]}
-                    maxBarSize={26}
+                    maxBarSize={data.length <= 2 ? 52 : 26}
                   />
                   {hasProfit && (
                     <Line
@@ -663,21 +681,21 @@ function Overview({ id }: { id: string }) {
                     name="حجوزات"
                     fill="var(--primary)"
                     radius={[6, 6, 0, 0]}
-                    maxBarSize={20}
+                    maxBarSize={data.length <= 2 ? 34 : 20}
                   />
                   <Bar
                     dataKey="calls"
                     name="مكالمات"
                     fill="var(--gold)"
                     radius={[6, 6, 0, 0]}
-                    maxBarSize={20}
+                    maxBarSize={data.length <= 2 ? 34 : 20}
                   />
                   <Bar
                     dataKey="won"
                     name="اتقفلوا"
                     fill="oklch(0.6 0.15 150)"
                     radius={[6, 6, 0, 0]}
-                    maxBarSize={20}
+                    maxBarSize={data.length <= 2 ? 34 : 20}
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -691,7 +709,7 @@ function Overview({ id }: { id: string }) {
           <h3 className="text-base font-bold leading-7 tracking-normal sm:text-lg">العمليات والعملاء والإنتاجية</h3>
           <p className="text-xs text-muted-foreground">الحجوزات الجارية · نتائج المكالمات · الحضور</p>
         </div>
-        <div className="grid min-w-0 items-stretch gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))]">
+        <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-3 [&>section]:h-full">
         <Panel
           icon={ClipboardList}
           title="الحجوزات دلوقتي"
@@ -761,7 +779,7 @@ function Overview({ id }: { id: string }) {
         </Panel>
       </div>
         {(Object.keys(o.crm.outcomes).length > 0 || o.crm.reasons.length > 0) && (
-          <div className="grid min-w-0 items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))]">
+          <div className="grid min-w-0 items-start gap-3 md:grid-cols-2 [&>section]:max-w-[780px]">
             {Object.keys(o.crm.outcomes).length > 0 && (
               <Panel icon={PhoneCall} title="نتايج المكالمات في الفترة">
                 <Bars rows={Object.entries(o.crm.outcomes)
@@ -805,7 +823,7 @@ function Overview({ id }: { id: string }) {
                   <Link
                     to="/booking-stages"
                     search={{ open: x.id }}
-                    className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg px-1 py-2.5 transition-colors hover:bg-primary/5 hover:text-primary"
+                    className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg px-2 py-3 transition-colors hover:bg-primary/5 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
                   >
                     <span className="min-w-0">
                       <span className="font-semibold tabular-nums">{x.ref}</span>{" "}
@@ -935,7 +953,7 @@ function RecentCalls({ items }: { items: StaffOverview["recent"]["activities"] }
           <Link
             to="/crm"
             search={{ open: a.lead_id }}
-            className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-1 rounded-lg px-1 py-2.5 transition-colors hover:bg-primary/5 hover:text-primary"
+            className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-1 rounded-lg px-2 py-3 transition-colors hover:bg-primary/5 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
           >
             <span className="min-w-0">
               <span className="font-medium">{a.lead}</span>{" "}

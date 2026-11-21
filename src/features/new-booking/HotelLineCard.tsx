@@ -1055,7 +1055,7 @@ function ContractedHotel({
           line={line}
           pax={pax}
           slots={slots}
-          when={periodNo !== undefined ? stayText(line.checkIn, line.checkOut) : undefined}
+          when={stayText(line.checkIn, line.checkOut)}
           onMove={onMoveRoom ? (slot, ci, co) => onMoveRoom(line.key, slot, ci, co) : undefined}
           hotelName={hotel?.name ?? ""}
           customerName={customerName ?? ""}
@@ -1424,7 +1424,7 @@ function PeriodHead({
 }
 
 /** A period's colour in the combined sheet (its start edge). */
-const PERIOD_EDGE = [
+export const PERIOD_EDGE = [
   "border-s-primary",
   "border-s-sky-500",
   "border-s-amber-500",
@@ -1533,7 +1533,7 @@ function RoomRow({
             onCommit={(ci, co) => onMove(slot, ci, co)}
           />
         ) : (
-          <span className="text-[11px] tabular-nums text-primary">{when}</span>
+          <span className="text-xs tabular-nums text-muted-foreground">{when}</span>
         )}
         <Input
           className="h-8"

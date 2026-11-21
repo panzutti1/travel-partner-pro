@@ -123,11 +123,17 @@ export function lineFromDetail(
       sold: "",
       quoted: { total: null, min: null, ready: false },
       addons: addonsFromDetail(d),
-      roomNotes: Object.fromEntries(
+      // the sheet of «إنشاء حجز»: the receiver, phone and note of every room as booked
+      roomMode: "each",
+      roomInfo: Object.fromEntries(
         d.rooms.flatMap((r) =>
           Array.from({ length: r.qty }, (_, i) => [
             slotId(r.room_type_id, i + 1),
-            r.guest_notes?.[i] ?? "",
+            {
+              name: (r.guest_names[i] ?? "").trim(),
+              phone: (r.guest_phones?.[i] ?? "").trim(),
+              notes: (r.guest_notes?.[i] ?? "").trim(),
+            },
           ]),
         ),
       ),
@@ -193,27 +199,42 @@ export function isSwitch(d: BookingDetail, l: HotelLine | ExternalHotelLine) {
 /** The receiver's phone of each room: the first adult in it who has one. */
 export function roomPhones(l: HotelLine, pax: readonly Pax[], typeId: string, qty: number) {
   return Array.from({ length: qty }, (_, n) =>
-    (
-      pax.find(
-        (p) => p.type === "adult" && l.assign[p.key] === slotId(typeId, n + 1) && p.phone.trim(),
-      )?.phone ?? ""
-    ).trim(),
+    l.roomMode === "one" && l.oneRoom?.phone.trim()
+      ? l.oneRoom.phone.trim()
+      : l.roomInfo
+        ? (l.roomInfo[slotId(typeId, n + 1)]?.phone ?? "").trim()
+        : (
+            pax.find(
+              (p) =>
+                p.type === "adult" && l.assign[p.key] === slotId(typeId, n + 1) && p.phone.trim(),
+            )?.phone ?? ""
+          ).trim(),
   );
 }
 
 /** Notes for the hotel on each room. */
 export function roomNotesOf(l: HotelLine, typeId: string, qty: number) {
-  return Array.from({ length: qty }, (_, n) => (l.roomNotes?.[slotId(typeId, n + 1)] ?? "").trim());
+  return Array.from({ length: qty }, (_, n) =>
+    (
+      l.roomInfo?.[slotId(typeId, n + 1)]?.notes ??
+      l.roomNotes?.[slotId(typeId, n + 1)] ??
+      ""
+    ).trim(),
+  );
 }
 
 /** Receivers of each room (adults joined with « + ») from where the travellers sit. */
 export function roomNames(l: HotelLine, pax: readonly Pax[], typeId: string, qty: number) {
   return Array.from({ length: qty }, (_, n) =>
-    pax
-      .filter((p) => p.type === "adult" && l.assign[p.key] === slotId(typeId, n + 1))
-      .map((p) => p.name.trim())
-      .filter(Boolean)
-      .join(" + "),
+    l.roomMode === "one" && l.oneRoom?.name.trim()
+      ? l.oneRoom.name.trim()
+      : l.roomInfo
+        ? (l.roomInfo[slotId(typeId, n + 1)]?.name ?? "").trim()
+        : pax
+            .filter((p) => p.type === "adult" && l.assign[p.key] === slotId(typeId, n + 1))
+            .map((p) => p.name.trim())
+            .filter(Boolean)
+            .join(" + "),
   );
 }
 

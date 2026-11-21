@@ -128,7 +128,10 @@ describe("a booked hotel in the «إنشاء حجز» card", () => {
     ]);
     expect("addons" in p).toBe(false);
     const noted = amendPayload(
-      { ...l, roomNotes: { ...l.roomNotes, "t-dbl#2": "سرير إضافي" } },
+      {
+        ...l,
+        roomInfo: { ...l.roomInfo, "t-dbl#2": { ...l.roomInfo!["t-dbl#2"]!, notes: "سرير إضافي" } },
+      },
       pax,
       false,
     );

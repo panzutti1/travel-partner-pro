@@ -56,7 +56,6 @@ import {
   keysAbove,
 } from "./model";
 import { HotelLineCard, emptyHotel, nextPeriod } from "./HotelLineCard";
-import { canAmendHotel } from "./HotelAmend";
 import { ReceiverSection } from "./ReceiverSection";
 import { ServiceLineCard, emptyService } from "./ServiceLineCard";
 import { NB_ICON, NB_TONE } from "./shared";
@@ -273,25 +272,6 @@ export function NewBookingPage({
     setLines((l) => [...l, k === "hotel" ? emptyHotel(key) : emptyService(key, k, firstDate)]);
     // Show the new service card's top (owner 2026-11-18: it used to jump to the bottom of the page,
     // past the payment section).
-    setTimeout(
-      () =>
-        document
-          .getElementById(`nb-line-${key}`)
-          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
-      50,
-    );
-  };
-  // «ضيف فترة تانية» under a booked hotel: a new hotel card for the same hotel, starting where the last
-  // booked period ends (it is booked as one more service of this booking)
-  const addBookedPeriod = (last: BookingDetail) => {
-    const key = nextKey();
-    const line = {
-      ...emptyHotel(key, last.check_out, addDays(last.check_out, 2)),
-      hotelId: last.hotel.id,
-      meal: last.meal_plan ?? "",
-      currency: last.currency,
-    };
-    setLines((all) => [...all, line]);
     setTimeout(
       () =>
         document
@@ -609,9 +589,11 @@ export function NewBookingPage({
                 }}
               />
               {followBlocks(live).map((blk) => {
+                const stacked = blk.length > 1 || isStackable(blk[0]!);
                 const card = (m: BookingDetail) => (
                   <FollowServiceCard
                     key={m.reservation_id}
+                    embedded={stacked}
                     d={m}
                     siblings={
                       ["awaiting", "hotel_confirmation"].includes(m.stage)
@@ -624,16 +606,14 @@ export function NewBookingPage({
                     }
                   />
                 );
-                return blk.length === 1 && !isStackable(blk[0]!) ? (
-                  card(blk[0]!)
-                ) : (
+                return stacked ? (
                   <FollowHotelGroup
                     key={blk[0]!.reservation_id}
                     members={blk}
-                    canAdd={canAmendHotel(blk[blk.length - 1]!)}
-                    onAddPeriod={addBookedPeriod}
                     children={blk.map(card)}
                   />
+                ) : (
+                  card(blk[0]!)
                 );
               })}
             </div>

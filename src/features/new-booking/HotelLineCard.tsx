@@ -116,6 +116,10 @@ type Props = {
   periods?: readonly (HotelLine | ExternalHotelLine)[] | undefined;
   onPeriodChange?: ((l: HotelLine | ExternalHotelLine) => void) | undefined;
   onPeriodRemove?: ((key: number) => void) | undefined;
+  /** a booked period being edited (one reservation each): its own amend context */
+  periodAmend?: ((key: number) => AmendCtx | undefined) | undefined;
+  /** the travellers one period sees (editing several booked periods: each has its own) */
+  paxFor?: ((key: number) => readonly Pax[]) | undefined;
   /** the card and its periods replaced at once (the whole-booking sheet read back) */
   onGroup?: ((lines: (HotelLine | ExternalHotelLine)[]) => void) | undefined;
 };
@@ -133,6 +137,8 @@ export function HotelLineCard({
   periods = [],
   onPeriodChange,
   onPeriodRemove,
+  periodAmend,
+  paxFor,
   onGroup,
 }: Props) {
   const toggle = (
@@ -163,7 +169,7 @@ export function HotelLineCard({
   const [host, setHost] = useState<HTMLElement | null>(null);
   // a room whose dates are changed in the sheet moves to the period with those dates (a new one when none)
   const moveRoom =
-    onGroup && !amend && line.type === "hotel"
+    onGroup && line.type === "hotel"
       ? (key: number, slot: string, checkIn: string, checkOut: string) => {
           const by = new Map([
             [`L${key}`, [{ key: slot, name: "", phone: "", notes: "", checkIn, checkOut }]],
@@ -190,14 +196,17 @@ export function HotelLineCard({
           {p.type === "hotel" ? (
             <ContractedHotel
               line={p}
-              pax={pax}
+              pax={paxFor ? paxFor(p.key) : pax}
               customerId={customerId}
               onChange={(n) => onPeriodChange?.(n)}
               onPax={onPax}
               customerName={customerName}
               part="period"
               periodNo={i + 2}
-              onRemovePeriod={onPeriodRemove ? () => onPeriodRemove(p.key) : undefined}
+              amend={periodAmend?.(p.key)}
+              onRemovePeriod={
+                onPeriodRemove && !periodAmend?.(p.key) ? () => onPeriodRemove(p.key) : undefined
+              }
               sheetHost={host}
               sheetOrder={i + 1}
               onMoveRoom={moveRoom}
@@ -257,7 +266,7 @@ export function HotelLineCard({
       {line.type === "hotel" ? (
         <ContractedHotel
           line={line}
-          pax={pax}
+          pax={paxFor ? paxFor(line.key) : pax}
           customerId={customerId}
           onChange={onChange}
           amend={amend && amend.hotelId === line.hotelId ? amend : undefined}
@@ -1010,6 +1019,33 @@ function ContractedHotel({
       rooms: line.rooms.map((r) => (r.id === id ? { ...r, qty: Math.max(0, qty) } : r)),
     });
 
+  // «إلغاء غرفة» from the sheet: the room goes, later rooms of its type move up one (names, notes, children)
+  const removeRoom = (slot: string) => {
+    const [typeId = "", at = "0"] = slot.split("#");
+    const n = Number(at);
+    const shift = (sl: string) => {
+      const [t = "", m = "0"] = sl.split("#");
+      return t === typeId && Number(m) > n ? `${t}#${Number(m) - 1}` : sl;
+    };
+    const roomInfo: Record<string, RoomInfo> = {};
+    for (const [k, v] of Object.entries(line.roomInfo ?? {}))
+      if (k !== slot) roomInfo[shift(k)] = v;
+    const assign: Record<number, string> = {};
+    const gone: number[] = [];
+    for (const [k, v] of Object.entries(line.assign)) {
+      if (v === slot) {
+        const p = pax.find((x) => x.key === Number(k));
+        if (p?.type === "child") gone.push(p.key);
+      } else assign[Number(k)] = shift(v);
+    }
+    if (gone.length && onPax) onPax((all) => all.filter((p) => !gone.includes(p.key)));
+    set({
+      rooms: line.rooms.map((r) => (r.id === typeId ? { ...r, qty: Math.max(0, r.qty - 1) } : r)),
+      roomInfo,
+      assign,
+    });
+  };
+
   const sheet = slots.length > 0 && pax.length > 0 && (
     <div
       className={cn(
@@ -1057,6 +1093,7 @@ function ContractedHotel({
           slots={slots}
           when={stayText(line.checkIn, line.checkOut)}
           onMove={onMoveRoom ? (slot, ci, co) => onMoveRoom(line.key, slot, ci, co) : undefined}
+          onRemoveRoom={slots.length > 1 ? removeRoom : undefined}
           hotelName={hotel?.name ?? ""}
           customerName={customerName ?? ""}
           hosted={Boolean(sheetHost)}
@@ -1499,6 +1536,7 @@ function RoomRow({
   info,
   when,
   onMove,
+  onRemove,
   onKids,
   onPut,
 }: {
@@ -1510,6 +1548,7 @@ function RoomRow({
   info: RoomInfo | undefined;
   when?: string | undefined;
   onMove?: ((slot: string, checkIn: string, checkOut: string) => void) | undefined;
+  onRemove?: ((slot: string) => void) | undefined;
   onKids?: ((slot: string, change: KidChange) => void) | undefined;
   onPut: (patch: Partial<RoomInfo>) => void;
 }) {
@@ -1566,6 +1605,19 @@ function RoomRow({
           >
             <StickyNote className="size-3.5" />
           </Button>
+          {onRemove && (
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-7 text-muted-foreground hover:text-bad"
+              aria-label={`إلغاء غرفة ${k + 1}`}
+              title="إلغاء الغرفة دي"
+              onClick={() => onRemove(slot)}
+            >
+              <X className="size-3.5" />
+            </Button>
+          )}
         </span>
       </div>
       {auto.kids.length > 0 && (
@@ -1676,6 +1728,7 @@ function RoomingFields({
   onKids,
   when,
   onMove,
+  onRemoveRoom,
   hosted = false,
   sheet = false,
 }: {
@@ -1686,6 +1739,8 @@ function RoomingFields({
   when?: string | undefined;
   /** a room's own dates, editable: it moves to the period with those dates */
   onMove?: ((slot: string, checkIn: string, checkOut: string) => void) | undefined;
+  /** «إلغاء غرفة» (the line keeps at least one room) */
+  onRemoveRoom?: ((slot: string) => void) | undefined;
   /** inside the card's combined sheet: the heading carries the mode switch, no footnote here */
   hosted?: boolean;
   /** its own sheet button (the card's «شيت التسكين» covers every period now) */
@@ -1841,6 +1896,7 @@ function RoomingFields({
               info={info[s.slot]}
               when={when}
               onMove={onMove}
+              onRemove={onRemoveRoom}
               onKids={onKids}
               onPut={(patch) => put(s.slot, patch)}
             />

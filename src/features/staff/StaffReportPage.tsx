@@ -9,9 +9,12 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   ComposedChart,
   Legend,
   Line,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -199,7 +202,7 @@ export function StaffReportPage({
   );
 }
 
-const card = "vx-card min-w-0 rounded-2xl border border-primary/15 bg-card p-4 shadow-sm transition-colors hover:border-primary/25";
+const card = "vx-card min-w-0 rounded-2xl border border-primary/15 bg-card p-4 shadow-sm transition-colors hover:border-primary/35";
 
 function Panel({
   icon: I,
@@ -218,12 +221,12 @@ function Panel({
 }) {
   return (
     <section className={cn(card, "min-w-0 overflow-hidden", className)}>
-      <div className="mb-4 flex min-w-0 items-center gap-2.5 border-b border-border/50 pb-3">
+      <div className="mb-4 flex min-w-0 flex-wrap items-center gap-2.5 border-b border-border/50 pb-3">
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">
           <I className="size-[18px]" aria-hidden />
         </span>
-        <h3 className="min-w-0 font-display text-[0.95rem] font-bold leading-snug">{title}</h3>
-        {action && <span className="ms-auto">{action}</span>}
+        <h3 className="min-w-0 flex-1 text-sm font-bold leading-6 tracking-normal sm:text-base">{title}</h3>
+        {action && <span className="shrink-0 text-xs">{action}</span>}
       </div>
       {note && <p className="-mt-1 mb-3 text-xs text-muted-foreground">{note}</p>}
       {children}
@@ -249,11 +252,11 @@ function Kpi({
   return (
     <div
       className={cn(
-        "vx-card flex min-h-[120px] min-w-0 flex-col rounded-2xl border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40",
+        "vx-card flex min-h-[118px] min-w-0 flex-col rounded-2xl border p-3 shadow-sm transition-colors duration-150 hover:border-primary/40 sm:p-3.5",
         tone === "warn" ? "border-amber-500/50 bg-amber-500/10" : "border-primary/15 bg-card",
       )}
     >
-      <p className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+      <p className="flex min-w-0 items-center gap-1.5 text-xs font-semibold leading-5 text-muted-foreground">
         <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">
           <I className="size-4" aria-hidden />
         </span>
@@ -261,7 +264,7 @@ function Kpi({
       </p>
       <p
         className={cn(
-          "mt-3 min-w-0 break-words text-[clamp(1.15rem,1.5vw,1.65rem)] font-extrabold leading-tight tracking-tight tabular-nums",
+          "mt-3 min-w-0 break-words text-[clamp(1.03rem,1.35vw,1.52rem)] font-extrabold leading-tight tracking-tight tabular-nums",
           tone === "gold" && "text-gold",
           tone === "teal" && "text-primary",
         )}
@@ -329,6 +332,19 @@ function Overview({ id }: { id: string }) {
     period === "all" ? "من الأول" : `${from ? dayAr(from) : "…"} — ${to ? dayAr(to) : "النهارده"}`;
   const data = [...o.months].reverse().map((m) => ({ ...m, label: monthAr(m.month) }));
   const hasProfit = o.months.some((m) => m.profit != null);
+  // Do not sum different currencies into a single percentage chart.
+  const serviceCurrency = b.kinds[0]?.currency;
+  const showServiceDonut =
+    b.kinds.length > 0 &&
+    b.kinds.every((k) => k.currency === serviceCurrency && k.sold >= 0) &&
+    b.kinds.some((k) => k.sold > 0);
+  const serviceTotal = showServiceDonut ? b.kinds.reduce((sum, k) => sum + k.sold, 0) : 0;
+  const serviceChartData = b.kinds.map((k) => ({
+    key: `${k.kind}-${k.currency}`,
+    name: KIND_AR[k.kind] ?? k.kind,
+    value: k.sold,
+  }));
+  const chartColors = ["var(--primary)", "var(--gold)", "#5DAEE6", "#A78BFA", "#54BF9A", "#F48C83"];
   return (
     <div className={cn("min-w-0 space-y-3", q.isFetching && "opacity-70 transition-opacity")}>
       <section className={cn(card, "space-y-2.5")}>
@@ -394,7 +410,7 @@ function Overview({ id }: { id: string }) {
         <div className="flex min-w-0 items-center gap-4">
           <PersonAvatar name={p.name} path={p.avatar_path} size={68} />
           <div className="min-w-0">
-            <h2 className="font-display text-2xl font-bold leading-tight">{p.name}</h2>
+            <h2 className="text-xl font-bold leading-tight sm:text-2xl">{p.name}</h2>
             <p className="text-sm text-muted-foreground">
               {[p.job_title, p.department, ...p.roles].filter(Boolean).join(" · ")}
             </p>
@@ -405,7 +421,7 @@ function Overview({ id }: { id: string }) {
             )}
           </div>
         </div>
-        <div className="min-w-48 border-s ps-6 text-sm">
+        <div className="min-w-48 flex-1 border-s border-border/70 ps-4 text-sm">
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <CalendarDays className="size-3.5" aria-hidden />
             معانا من
@@ -421,7 +437,7 @@ function Overview({ id }: { id: string }) {
             </p>
           )}
         </div>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-1 border-s ps-6 text-sm">
+        <dl className="grid min-w-0 flex-[1.2] grid-cols-2 gap-x-5 gap-y-2 border-s border-border/70 ps-4 text-sm">
           {p.employee_no && <Kv k="الرقم الوظيفي" v={p.employee_no} />}
           {p.manager && <Kv k="المدير المباشر" v={p.manager} />}
           {p.phone && <Kv k="التليفون" v={p.phone} ltr />}
@@ -440,11 +456,11 @@ function Overview({ id }: { id: string }) {
       </section>
 
       <div className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-2 border-b border-primary/15 pb-2">
-          <h3 className="font-display text-lg font-bold">نظرة عامة على الأداء</h3>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-primary/20 pb-2">
+          <h3 className="text-base font-bold leading-7 tracking-normal sm:text-lg">نظرة عامة على الأداء</h3>
           <p className="text-xs text-muted-foreground">المبيعات والحجوزات حسب الفترة · المتبقي على العملاء الآن</p>
         </div>
-        <div className="grid min-w-0 gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr))]">
+        <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-8">
         <Kpi
           icon={ChartColumn}
           label="المبيعات"
@@ -501,23 +517,74 @@ function Overview({ id }: { id: string }) {
       </div>
       </div>
       <div className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-2 border-b border-primary/15 pb-2">
-          <h3 className="font-display text-lg font-bold">تحليلات المبيعات والحجوزات</h3>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-primary/20 pb-2">
+          <h3 className="text-base font-bold leading-7 tracking-normal sm:text-lg">تحليلات المبيعات والحجوزات</h3>
           <p className="text-xs text-muted-foreground">المبيعات حسب نوع الخدمة والتغير الشهري</p>
         </div>
-        <div className="grid min-w-0 gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))]">
+        <div className="grid min-w-0 gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))]">
         <Panel icon={ChartPie} title="المبيعات حسب نوع الخدمة">
           {b.kinds.length === 0 ? (
             <p className="text-sm text-muted-foreground">مفيش مبيعات في الفترة دي.</p>
           ) : (
-            <Bars
-              rows={b.kinds.map((k) => ({
-                key: `${k.kind}-${k.currency}`,
-                label: KIND_AR[k.kind] ?? k.kind,
-                value: k.sold,
-                text: `${money(k.sold, k.currency)} · ${k.services} خدمة`,
-              }))}
-            />
+            <div className="grid min-w-0 items-center gap-3 sm:grid-cols-[minmax(112px,0.85fr)_minmax(0,1.15fr)]">
+              {showServiceDonut && (
+                <div className="relative mx-auto h-44 w-full max-w-[220px] min-w-0" dir="ltr">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={serviceChartData}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        innerRadius="59%"
+                        outerRadius="82%"
+                        paddingAngle={2}
+                        stroke="none"
+                        isAnimationActive={false}
+                      >
+                        {serviceChartData.map((entry, i) => (
+                          <Cell key={entry.key} fill={chartColors[i % chartColors.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(value: number) => money(value, serviceCurrency)} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                    <span className="text-[10px] text-muted-foreground">إجمالي المبيعات</span>
+                    <strong className="max-w-[105px] break-words text-sm font-extrabold tabular-nums">
+                      {money(serviceTotal, serviceCurrency)}
+                    </strong>
+                  </div>
+                </div>
+              )}
+              <div className={showServiceDonut ? "min-w-0" : "min-w-0 sm:col-span-2"}>
+                <ul className="space-y-2.5">
+                  {b.kinds.map((k, i) => (
+                    <li key={`${k.kind}-${k.currency}`} className="min-w-0 border-b border-border/40 pb-2 last:border-0">
+                      <div className="flex min-w-0 items-center justify-between gap-3">
+                        <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+                          <span
+                            className="size-2.5 shrink-0 rounded-sm"
+                            style={{ background: showServiceDonut ? chartColors[i % chartColors.length] : "var(--primary)" }}
+                            aria-hidden="true"
+                          />
+                          <span className="min-w-0 break-words">{KIND_AR[k.kind] ?? k.kind}</span>
+                        </span>
+                        {showServiceDonut && (
+                          <span className="shrink-0 text-xs font-bold tabular-nums">
+                            {serviceTotal > 0 ? Math.round((100 * k.sold) / serviceTotal) : 0}%
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        {money(k.sold, k.currency)} · {k.services} خدمة
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
           )}
         </Panel>
         <Panel
@@ -528,7 +595,7 @@ function Overview({ id }: { id: string }) {
           {o.months.length === 0 ? (
             <p className="text-sm text-muted-foreground">لسه مفيش أرقام.</p>
           ) : (
-            <div className="h-64 min-w-0" dir="ltr">
+            <div className="h-60 min-w-0 sm:h-64" dir="ltr">
               <ResponsiveContainer>
                 <ComposedChart data={data} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
@@ -577,7 +644,7 @@ function Overview({ id }: { id: string }) {
           {o.months.length === 0 ? (
             <p className="text-sm text-muted-foreground">لسه مفيش أرقام.</p>
           ) : (
-            <div className="h-64 min-w-0" dir="ltr">
+            <div className="h-60 min-w-0 sm:h-64" dir="ltr">
               <ResponsiveContainer>
                 <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
@@ -620,11 +687,11 @@ function Overview({ id }: { id: string }) {
       </div>
       </div>
       <div className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-2 border-b border-primary/15 pb-2">
-          <h3 className="font-display text-lg font-bold">العمليات والعملاء والإنتاجية</h3>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-primary/20 pb-2">
+          <h3 className="text-base font-bold leading-7 tracking-normal sm:text-lg">العمليات والعملاء والإنتاجية</h3>
           <p className="text-xs text-muted-foreground">الحجوزات الجارية · نتائج المكالمات · الحضور</p>
         </div>
-        <div className="grid min-w-0 items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,335px),1fr))]">
+        <div className="grid min-w-0 items-stretch gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))]">
         <Panel
           icon={ClipboardList}
           title="الحجوزات دلوقتي"
@@ -694,7 +761,7 @@ function Overview({ id }: { id: string }) {
         </Panel>
       </div>
         {(Object.keys(o.crm.outcomes).length > 0 || o.crm.reasons.length > 0) && (
-          <div className="grid min-w-0 items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr))]">
+          <div className="grid min-w-0 items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))]">
             {Object.keys(o.crm.outcomes).length > 0 && (
               <Panel icon={PhoneCall} title="نتايج المكالمات في الفترة">
                 <Bars rows={Object.entries(o.crm.outcomes)
@@ -716,8 +783,8 @@ function Overview({ id }: { id: string }) {
         )}
       </div>
       <div className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-2 border-b border-primary/15 pb-2">
-          <h3 className="font-display text-lg font-bold">السجلات والتفاصيل</h3>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-primary/20 pb-2">
+          <h3 className="text-base font-bold leading-7 tracking-normal sm:text-lg">السجلات والتفاصيل</h3>
           <p className="text-xs text-muted-foreground">الأداء الشهري · آخر الحجوزات · نشاط العملاء المحتملين</p>
         </div>
         <Panel icon={ChartColumn} title="شهر بشهر">
@@ -727,7 +794,7 @@ function Overview({ id }: { id: string }) {
             <MonthsTable months={o.months} hasProfit={hasProfit} />
           )}
         </Panel>
-        <div className="grid min-w-0 items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr))]">
+        <div className="grid min-w-0 items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))]">
           <Panel icon={ClipboardList} title="آخر حجوزاته">
           {o.recent.bookings.length === 0 ? (
             <p className="text-sm text-muted-foreground">مفيش حجوزات.</p>

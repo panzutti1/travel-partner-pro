@@ -9,7 +9,18 @@
 //      reconciliation (opening + bookings − payments − discounts = closing) and the 15-day note.
 // The same paper serves suppliers (cost side, payments to him, what we owe). The customer's paper never shows
 // a stage, «فندق خارجي / داخلي», suppliers or costs. Scoped CSS `.vxs`; every page is `[data-pdf-page]`.
+import "@fontsource/montserrat/500.css";
+import "@fontsource/montserrat/600.css";
+import "@fontsource/montserrat/700.css";
+import "@fontsource/montserrat/800.css";
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/600.css";
+import "@fontsource/inter/700.css";
+import "@fontsource/cairo/600.css";
+import "@fontsource/cairo/700.css";
+import { CalendarDays, Coins, FileText, User, Wallet } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { OffscreenStage } from "@/components/app/OffscreenStage";
 import { logoUrl, type Company } from "@/features/company/api";
 import type { StatementRow } from "@/features/finance/api";
@@ -39,41 +50,44 @@ export const STATEMENT_CSS = `
 .vxs .gold{color:var(--gold)}
 .vxs .muted{color:var(--muted)}
 .vxs .due{color:var(--due)}
-.vxs .cover{background:var(--navy);color:#fff;padding:0}
-.vxs .cover .bar{position:absolute;top:0;left:0;right:0;height:5px;background:var(--gold)}
-.vxs .cover .left{position:absolute;left:72px;top:84px;width:470px}
 .vxs .brand{display:flex;align-items:center;gap:12px}
 .vxs .brand img{max-height:46px;max-width:150px;object-fit:contain}
 .vxs .wordmark{font-size:13px;letter-spacing:3px;font-weight:500}
-.vxs .cover .kicker{color:var(--gold);margin-top:60px}
-.vxs .cover h1{font-size:34px;line-height:1.08;font-weight:500;margin:16px 0 0;letter-spacing:.5px}
-.vxs .cover h1 i{color:var(--gold);font-style:normal}
-.vxs .cover .arTitle{font-size:16px;color:var(--gold2);margin-top:12px;font-weight:600}
-.vxs .cover .tag{color:#aeb6c4;margin-top:22px;font-size:9.5px}
-.vxs .pill{display:inline-block;margin-top:34px;border:1px solid #6b7690;border-radius:20px;padding:4px 14px;
- letter-spacing:2px;font-size:8px}
-.vxs .cover .meta{position:absolute;right:56px;top:52px;text-align:right;color:#c8cfdb;font-size:7.5px;
- letter-spacing:1.4px;line-height:2.1;text-transform:uppercase}
-.vxs .cover svg.globe{position:absolute;right:30px;top:70px;width:440px;height:440px}
-.vxs .cover .strip{position:absolute;left:72px;right:72px;bottom:46px;border-top:1px solid #3b4a65;padding-top:18px;
- display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr 1.3fr;gap:16px}
-.vxs .cover .strip label{display:block;color:#8a95a8;font-size:6.8px;letter-spacing:2px;text-transform:uppercase;
- margin-bottom:6px}
-.vxs .cover .strip b{font-weight:500;font-size:11px}
-.vxs .cover .strip .owe b{color:var(--gold2);font-size:13px}
+.vxs .cover{background:#06172f;color:#f7f8fa;padding:0;font-family:"Inter","Cairo",Arial,sans-serif}
 .vxs .cover .bgimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
-.vxs .cover .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(21,35,59,.96) 0%,rgba(21,35,59,.82) 34%,rgba(21,35,59,.15) 62%,rgba(21,35,59,0) 100%)}
-.vxs .cover .shadeB{position:absolute;left:0;right:0;bottom:0;height:150px;background:linear-gradient(0deg,rgba(14,24,42,.95),rgba(14,24,42,0))}
-.vxs .cover .bar2{position:absolute;top:12px;left:0;right:0;height:1px;background:rgba(196,162,107,.45)}
-.vxs .cover .meta{border-left:1px solid var(--gold);padding-left:12px;text-align:left;right:auto;left:470px;top:70px}
-.vxs .cover .strip{border:0;border-radius:0;background:none;padding:0;gap:0;left:36px;right:36px;bottom:50px;height:92px;align-items:center}
-.vxs .cover .strip label{color:#c9b184;font-size:7.6px;margin-bottom:8px}
-.vxs .cover .strip b{font-size:13px;font-weight:600}
-.vxs .cover .strip .owe b{font-size:15px}
-.vxs .cover .strip>div{padding:0 22px;border-left:1px solid rgba(196,162,107,.55)}
-.vxs .cover .strip>div:first-child{border-left:0}
-.vxs .cover .wordmark{font-size:20px;letter-spacing:5px;font-weight:600}
-.vxs .cover .pill{border-color:var(--gold);color:var(--gold2)}
+.vxs .cover .mont{font-family:"Montserrat","Inter",Arial,sans-serif}
+.vxs .cover .brandBox{position:absolute;left:67px;top:54px}
+.vxs .cover .brand{gap:12px}
+.vxs .cover .brand img{max-height:40px;max-width:120px}
+.vxs .cover .wordmark{font-family:"Montserrat",sans-serif;font-size:32px;font-weight:600;letter-spacing:8px;line-height:1.1;color:#f7f8fa}
+.vxs .cover .wordmark .gold{color:#e0b268}
+.vxs .cover .tagline{font-family:"Montserrat",sans-serif;font-size:10px;font-weight:500;letter-spacing:4.6px;color:#d9dee8;margin-top:12px;padding-left:2px}
+.vxs .cover .meta{position:absolute;left:430px;top:62px;border-left:1.5px solid #d6a65b;padding:0 0 0 22px;height:54px;
+ font-family:"Montserrat",sans-serif;font-size:7.8px;font-weight:500;letter-spacing:2.6px;line-height:17px;color:#d9dee8;text-transform:uppercase;text-align:left}
+.vxs .cover .eyebrow{position:absolute;left:76px;top:164px;font-family:"Montserrat",sans-serif;font-size:10px;font-weight:500;letter-spacing:5.2px;color:#e0b268;text-transform:uppercase}
+.vxs .cover .eyebrow:after{content:"";display:block;width:41px;height:2px;background:#d6a65b;margin-top:15px}
+.vxs .cover h1{position:absolute;left:75px;top:206px;margin:0;font-family:"Montserrat",sans-serif;font-size:48px;line-height:1.08;font-weight:700;letter-spacing:.2px;color:#f7f8fa}
+.vxs .cover h1 b{display:block;font-weight:800;background:linear-gradient(90deg,#f3c777,#d6a65b 60%,#e8b86a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.vxs .cover .arTitle{position:absolute;left:76px;top:322px;margin:0;font-family:"Cairo",sans-serif;font-size:28px;font-weight:700;line-height:1.3;color:#f7f8fa;direction:rtl;unicode-bidi:isolate}
+.vxs .cover .tag{position:absolute;left:76px;top:376px;width:445px;margin:0;font-family:"Inter",sans-serif;font-size:13px;line-height:1.55;font-weight:400;color:#e1e6ee}
+.vxs .cover .pill{position:absolute;left:76px;top:439px;height:34px;display:flex;align-items:center;gap:12px;padding:0 20px 0 16px;margin:0;
+ border:1.2px solid #d6a65b;border-radius:18px;font-family:"Montserrat",sans-serif;font-size:9.3px;font-weight:600;letter-spacing:2.6px;color:#f3c777;white-space:nowrap}
+.vxs .cover .pill svg{width:18px;height:18px;flex:none}
+.vxs .cover .strip{position:absolute;left:38px;right:38px;top:640px;height:90px;display:grid;
+ grid-template-columns:235fr 203fr 160fr 201fr 248fr;gap:0;padding:0;border:0;background:none}
+.vxs .cover .strip:before,.vxs .cover .strip:after{content:"";position:absolute;left:0;right:0;height:1px;
+ background:linear-gradient(90deg,rgba(214,166,91,0),rgba(214,166,91,.85) 18%,rgba(243,199,119,.95) 50%,rgba(214,166,91,.85) 82%,rgba(214,166,91,0))}
+.vxs .cover .strip:before{top:0}.vxs .cover .strip:after{bottom:0}
+.vxs .cover .strip>div{position:relative;display:flex;align-items:center;gap:12px;padding:0 16px;margin:18px 0;border-left:1px solid rgba(214,166,91,.7);min-width:0}
+.vxs .cover .strip>div:first-child{border-left:0;padding-left:24px}
+.vxs .cover .strip svg{width:23px;height:23px;flex:none;color:#e0b268}
+.vxs .cover .strip .cell{min-width:0;flex:1}
+.vxs .cover .strip label{display:block;margin:0 0 7px;font-family:"Montserrat",sans-serif;font-size:7.6px;font-weight:600;letter-spacing:2.6px;color:#d6a65b;text-transform:uppercase}
+.vxs .cover .strip b{display:block;font-family:"Inter","Cairo",sans-serif;font-size:14px;font-weight:700;line-height:1.25;color:#f7f8fa;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vxs .cover .strip b.ar{font-family:"Cairo","Inter",sans-serif;font-size:16px;text-align:left}
+.vxs .cover .strip b.sm{font-size:11px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}
+.vxs .cover .strip .owe b{color:#f3c777;font-size:19px}
+.vxs .cover .strip .owe b.sm{font-size:13px}
 .vxs .head{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:14px;
  border-bottom:1px solid var(--line);margin-bottom:16px}
 .vxs .head .kicker{color:var(--gold)}
@@ -521,8 +535,10 @@ export function StatementPaper({
   pages.push(
     <section key="cover" className="page cover" data-pdf-page>
       <CoverBg />
-      <div className="bar" />
-      <div className="bar2" />
+      <div className="brandBox">
+        {brand}
+        <div className="tagline">TRAVEL &amp; TOURISM</div>
+      </div>
       <div className="meta">
         {W.who} file / {d.party.code}
         <br />
@@ -530,45 +546,57 @@ export function StatementPaper({
         <br />
         Financial record
       </div>
-      <div className="left">
-        {brand}
-        <div className="caps kicker">Exclusive {W.who.toLowerCase()} document</div>
-        <h1>
-          ACCOUNT
-          <br />
-          STATEMENT<i>.</i>
-        </h1>
-        <div className="arTitle ar" style={{ textAlign: "left" }}>
-          {W.title}
-        </div>
-        <div className="tag">
-          Official summary of {W.who.toLowerCase()} transactions, balances and financial activity
-          for the selected reporting period.
-        </div>
-        <div className="pill">REPORT PERIOD &nbsp;|&nbsp; {rangeEn(per.from, per.to)}</div>
+      <div className="eyebrow">Exclusive {W.who.toLowerCase()} document</div>
+      <h1>
+        ACCOUNT
+        <b>STATEMENT.</b>
+      </h1>
+      <div className="arTitle">{W.title}</div>
+      <p className="tag">
+        Official summary of {W.who.toLowerCase()} transactions, balances and financial activity for
+        the selected reporting period.
+      </p>
+      <div className="pill">
+        <CalendarDays aria-hidden strokeWidth={1.5} color="#e0b268" />
+        <span>REPORT PERIOD &nbsp;|&nbsp; {rangeEn(per.from, per.to).toUpperCase()}</span>
       </div>
       <div className="strip">
         <div>
-          <label>Prepared for</label>
-          <b className="ar">{d.party.name}</b>
+          <User aria-hidden strokeWidth={1.3} />
+          <span className="cell">
+            <label>Prepared for</label>
+            <b className={cn("ar", d.party.name.length > 22 && "sm")}>{d.party.name}</b>
+          </span>
         </div>
         <div>
-          <label>{W.who} reference</label>
-          <b>{d.party.code}</b>
+          <FileText aria-hidden strokeWidth={1.3} />
+          <span className="cell">
+            <label>{W.who} reference</label>
+            <b>{d.party.code}</b>
+          </span>
         </div>
         <div>
-          <label>Currency</label>
-          <b>{cur}</b>
+          <Coins aria-hidden strokeWidth={1.3} />
+          <span className="cell">
+            <label>Currency</label>
+            <b>{cur}</b>
+          </span>
         </div>
         <div>
-          <label>Issued</label>
-          <b>{dayEn(today)}</b>
+          <CalendarDays aria-hidden strokeWidth={1.3} />
+          <span className="cell">
+            <label>Issued</label>
+            <b>{dayEn(today).toUpperCase()}</b>
+          </span>
         </div>
         <div className="owe">
-          <label>{W.balanceEn}</label>
-          <b>
-            {money(Math.abs(m.closing))} {cur}
-          </b>
+          <Wallet aria-hidden strokeWidth={1.3} />
+          <span className="cell">
+            <label>{W.balanceEn}</label>
+            <b className={cn(`${money(Math.abs(m.closing))} ${cur}`.length > 15 && "sm")}>
+              {money(Math.abs(m.closing))} {cur}
+            </b>
+          </span>
         </div>
       </div>
     </section>,

@@ -128,7 +128,19 @@ export type StaffItem = {
   avatar_path: string | null;
   roles: string[];
 };
+export type MoneyRow = {
+  currency: string;
+  sold: number;
+  profit: number | null;
+  bookings: number;
+  avg: number | null;
+  paid: number;
+  due: number;
+};
 export type StaffOverview = {
+  period: { from: string | null; to: string | null; demo: boolean };
+  /** the first day this employee has a booking or a call (what the report can show) */
+  data_from: string | null;
   profile: {
     id: string;
     name: string;
@@ -152,15 +164,35 @@ export type StaffOverview = {
     quotes: number;
     won: number;
     leads_added: number;
+    outcomes: Record<string, number>;
+    reasons: { reason: string; count: number }[];
     stages: Record<string, number>;
     due: number;
   };
   bookings: {
+    /** bookings after grouping the services booked together */
     count: number;
+    live: number;
     cancelled: number;
-    following: number;
+    services: number;
+    services_cancelled: number;
+    /** of `count`, how many are for demo customers */
+    demo: number;
     customers: number;
-    money: { currency: string; sold: number; profit: number | null }[];
+    /** now, as the employee who follows them (owner_id) */
+    following: number;
+    waiting_supplier: number;
+    stages: Record<string, number>;
+    kinds: {
+      kind: string;
+      currency: string;
+      services: number;
+      sold: number;
+      profit: number | null;
+    }[];
+    money: MoneyRow[];
+    /** what customers still owe on the bookings he follows now */
+    owed: { currency: string; due: number; paid: number; left: number; bookings: number }[];
   };
   months: {
     month: string;
@@ -170,6 +202,7 @@ export type StaffOverview = {
     bookings: number;
     cancelled: number;
     sold: number;
+    profit: number | null;
     present: number;
     late: number;
   }[];
@@ -190,6 +223,7 @@ export type StaffOverview = {
       status: string;
       guest: string | null;
       customer: string | null;
+      demo?: boolean;
     }[];
   };
 };
@@ -203,11 +237,21 @@ export const staffListQuery = queryOptions({
   },
 });
 
-export const staffOverviewQuery = (id: string) =>
+export const staffOverviewQuery = (
+  id: string,
+  from: string | null,
+  to: string | null,
+  demo: boolean,
+) =>
   queryOptions({
-    queryKey: crmKeys.person(id),
+    queryKey: [...crmKeys.person(id), from, to, demo],
     queryFn: async (): Promise<StaffOverview> => {
-      const r = await supabase.rpc("staff_overview", { _user: id });
+      const r = await supabase.rpc("staff_overview", {
+        _user: id,
+        _from: from as string,
+        _to: to as string,
+        _demo: demo,
+      });
       if (r.error) fail(r.error, "تعذر تحميل تقرير الموظف");
       return r.data as unknown as StaffOverview;
     },

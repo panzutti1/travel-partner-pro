@@ -13,7 +13,7 @@ import {
   stageCounts,
   type Lead,
 } from "@/features/crm/model";
-import { tenure } from "@/features/staff/StaffReportPage";
+import { tenure } from "@/features/staff/report";
 import { inHours, waLink } from "@/features/crm/LeadPanel";
 import { dueNow } from "@/features/crm/CrmReminder";
 import { needsNext } from "@/features/crm/model";

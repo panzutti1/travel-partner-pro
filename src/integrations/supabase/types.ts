@@ -9344,7 +9344,9 @@ export type Database = {
       crm_convert: { Args: { _lead: string; _note: string }; Returns: Json }
       crm_due: { Args: never; Returns: Json }
       crm_report: { Args: { _from: string; _to: string }; Returns: Json }
-      staff_overview: { Args: { _user: string }; Returns: Json }
+      staff_overview:
+        | { Args: { _user: string }; Returns: Json }
+        | { Args: { _demo: boolean; _from: string; _to: string; _user: string }; Returns: Json }
       staff_list: { Args: never; Returns: Json }
       booking_installments: {
         Args: { _reservation: string }

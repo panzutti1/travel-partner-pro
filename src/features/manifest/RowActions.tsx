@@ -1,0 +1,176 @@
+// Quick actions on a row of «كشف الوصول» (owner 2026-11-21): «تم التسكين» (with what the customer still owes and
+// when it will be collected), «إلغاء» (the booking's usual cancel dialog: reason, fees, what goes back) and
+// «تعديل» (the hotel editor). Every action needs a written reason or note.
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, CheckCircle2, LoaderCircle } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { ErrorBox, Loading, NativeSelect } from "@/components/app/ui";
+import { dateAr, formatMoney } from "@/features/operations/model";
+import { todayCairo } from "@/features/finance/model";
+import { checkIn, detailQuery, hbKeys, setCustomerDue } from "@/features/hotel-bookings/api";
+import { CancelDialog } from "@/features/hotel-bookings/Pipeline";
+import { REST_WAYS, restWayLabel } from "@/features/new-booking/payment";
+import { manifestKeys } from "./api";
+import { checkInProblem, type ManifestRow } from "./model";
+
+export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () => void }) {
+  const qc = useQueryClient();
+  const today = todayCairo();
+  const owes = row.outstanding > 0.005;
+  const [note, setNote] = useState("");
+  const [date, setDate] = useState("");
+  const [way, setWay] = useState(row.pay_way ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const service = row.kind !== "hotel";
+
+  async function go() {
+    const p = checkInProblem(row, note, date, today);
+    if (p) {
+      setError(p);
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await checkIn(row.reservation_id, note.trim());
+      if (owes && date) await setCustomerDue(row.reservation_id, date, way);
+      if (owes)
+        toast.warning(
+          `${service ? "اتنفذت الخدمة" : "اتأكد التسكين"} — لو سمحت حصّل الباقي ${formatMoney(row.outstanding, row.currency)} من العميل` +
+            (date ? ` يوم ${dateAr(date)}` : ""),
+          { duration: 10000 },
+        );
+      else toast.success(service ? "اتنفذت الخدمة والحجز اتقفل" : "اتأكد التسكين والحجز اتقفل");
+      await qc.invalidateQueries({ queryKey: manifestKeys.all });
+      void qc.invalidateQueries({ queryKey: hbKeys.all });
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "تعذر تأكيد التسكين");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogTitle>
+          {service ? "تم تنفيذ الخدمة" : "تم التسكين"} — {row.ref}
+        </DialogTitle>
+        <DialogDescription>
+          {row.provider ?? ""} · بعد التأكيد مش هينفع تعديل الحجز.
+          {row.at_hotel > 0 && !row.at_hotel_recorded
+            ? ` المبلغ اللي بيدفعه في الفندق (${formatMoney(row.at_hotel, row.currency)}) هيتسجل.`
+            : ""}
+        </DialogDescription>
+        <div className="space-y-3">
+          {owes ? (
+            <div className="space-y-3 rounded-xl border border-amber-500/50 bg-amber-500/10 p-3">
+              <p className="flex items-start gap-2 text-sm font-semibold text-amber-900 dark:text-amber-200">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                العميل لسه عليه {formatMoney(row.outstanding, row.currency)} — لو سمحت حصّل الباقي
+                بعد كده. الحجز هيفضل في «مطلوب تحصيل» لحد ما يتحصّل، وبعدها يتقفل.
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="space-y-1 text-sm">
+                  <span>هيتحصّل إمتى؟ (اختياري)</span>
+                  <Input
+                    type="date"
+                    min={today}
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    dir="ltr"
+                  />
+                  {row.pay_date && !date && (
+                    <span className="block text-xs text-muted-foreground">
+                      الميعاد الحالي: {dateAr(row.pay_date)}
+                      {row.pay_way ? ` · ${restWayLabel(row.pay_way)}` : ""}
+                    </span>
+                  )}
+                </label>
+                <label className="space-y-1 text-sm">
+                  <span>هيدفعه إزاي؟</span>
+                  <NativeSelect value={way} onChange={(e) => setWay(e.target.value)}>
+                    <option value="">— مش محدد —</option>
+                    {REST_WAYS.map((w) => (
+                      <option key={w.key} value={w.key}>
+                        {w.label}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </label>
+              </div>
+            </div>
+          ) : (
+            <p className="flex items-center gap-2 rounded-xl bg-good/10 p-3 text-sm text-good">
+              <CheckCircle2 className="size-4" />
+              العميل دافع كل حاجة — الحجز هيتقفل بعد التسكين.
+            </p>
+          )}
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium">ملاحظة التسكين</span>
+            <Textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              rows={2}
+              maxLength={500}
+              placeholder={owes ? "مثلًا: سكن، والباقي هيحوّله بكرة" : "مثلًا: سكن الساعة 3 العصر"}
+            />
+          </label>
+          {error && <p className="text-sm text-bad">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={onClose} disabled={busy}>
+              رجوع
+            </Button>
+            <Button onClick={() => void go()} disabled={busy}>
+              {busy ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="size-4" />
+              )}
+              {service ? "تم التنفيذ" : "تم التسكين"}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The booking's own cancel dialog (reason, fees, what goes back), loaded from the row. */
+export function CancelById({
+  reservationId,
+  onClose,
+}: {
+  reservationId: string;
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const q = useQuery(detailQuery(reservationId));
+  if (!q.data)
+    return (
+      <Dialog open onOpenChange={(o) => !o && onClose()}>
+        <DialogContent className="max-w-md">
+          <DialogTitle>إلغاء الحجز</DialogTitle>
+          <DialogDescription className="sr-only">بنحمّل الحجز</DialogDescription>
+          {q.error ? <ErrorBox error={q.error} /> : <Loading label="بنحمّل الحجز" />}
+        </DialogContent>
+      </Dialog>
+    );
+  return (
+    <CancelDialog
+      b={q.data}
+      onDone={() => {
+        void qc.invalidateQueries({ queryKey: manifestKeys.all });
+        void qc.invalidateQueries({ queryKey: hbKeys.all });
+      }}
+      onClose={onClose}
+    />
+  );
+}

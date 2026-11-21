@@ -242,3 +242,17 @@ describe("manifest PDF pages (owner 2026-11-18)", () => {
     expect(pages.every((pg) => pg[0]!.kind === "head")).toBe(true);
   });
 });
+
+describe("manifest quick actions (owner 2026-11-21)", () => {
+  it("check-in needs a note; a collection date can't be in the past", async () => {
+    const { checkInProblem, canCancel } = await import("@/features/manifest/model");
+    expect(checkInProblem({ outstanding: 0 }, "", "", "2026-11-21")).toBe("اكتب ملاحظة التسكين");
+    expect(checkInProblem({ outstanding: 0 }, "سكن تمام", "", "2026-11-21")).toBeNull();
+    expect(checkInProblem({ outstanding: 500 }, "سكن تمام", "2026-11-20", "2026-11-21")).toMatch(
+      /النهارده/,
+    );
+    expect(checkInProblem({ outstanding: 500 }, "سكن تمام", "2026-11-22", "2026-11-21")).toBeNull();
+    expect(canCancel({ stage: "confirmed" })).toBe(true);
+    expect(canCancel({ stage: "checked_in" })).toBe(false);
+  });
+});

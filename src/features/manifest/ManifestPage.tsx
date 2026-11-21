@@ -22,6 +22,7 @@ import {
   Search,
   Undo2,
   UserX,
+  XCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
@@ -32,15 +33,17 @@ import { ActionDialog } from "@/features/operations/components";
 import { dateAr, formatMoney } from "@/features/operations/model";
 import { todayCairo } from "@/features/finance/model";
 import { useCompany } from "@/features/company/api";
-import { checkIn, hbKeys } from "@/features/hotel-bookings/api";
+import { hbKeys } from "@/features/hotel-bookings/api";
 import { downloadBlob, shareOnWhatsApp } from "@/features/documents/pdf";
 import { manifestKeys, manifestQuery, setNoShow } from "./api";
 import { internalXlsx, manifestXlsx } from "./excel";
 import { ManifestSheet } from "./ManifestSheet";
 import { HotelAmendById } from "@/features/new-booking/HotelAmend";
+import { CancelById, CheckInDialog } from "./RowActions";
 import {
   STATUS_LABEL,
   byProvider,
+  canCancel,
   canCheckIn,
   canNoShow,
   detailText,
@@ -103,6 +106,7 @@ export function ManifestPage() {
   const [f, setF] = useState<ManifestFilters>(emptyFilters);
   const [act, setAct] = useState<{ kind: "in" | "no" | "undo"; row: ManifestRow } | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState<string | null>(null);
   const [busy, setBusy] = useState<"" | "xlsx" | "internal" | "pdf" | "wa">("");
   const [sheet, setSheet] = useState<HTMLDivElement | null>(null);
 
@@ -566,7 +570,8 @@ export function ManifestPage() {
                                 className="h-7"
                                 onClick={() => setAct({ kind: "in", row: r })}
                               >
-                                <CheckCircle2 className="size-3.5" /> تأكيد التسكين
+                                <CheckCircle2 className="size-3.5" />{" "}
+                                {r.kind === "hotel" ? "تم التسكين" : "تم التنفيذ"}
                               </Button>
                             )}
                             {canNoShow(r, today) && (
@@ -589,9 +594,20 @@ export function ManifestPage() {
                                   className="h-7"
                                   onClick={() => setEditing(r.reservation_id)}
                                 >
-                                  <Pencil className="size-3.5" /> تعديل الفندق
+                                  <Pencil className="size-3.5" /> تعديل
                                 </Button>
                               )}
+                            {canCancel(r) && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-bad"
+                                onClick={() => setCancelling(r.reservation_id)}
+                              >
+                                <XCircle className="size-3.5" /> إلغاء
+                              </Button>
+                            )}
                             {r.no_show_at && r.stage !== "checked_in" && (
                               <Button
                                 type="button"
@@ -615,7 +631,10 @@ export function ManifestPage() {
         </div>
       )}
 
-      {editing && <HotelAmendById reservationId={editing} onClose={() => setEditing(null)} />}
+      {editing && (
+        <HotelAmendById reservationId={editing} requireReason onClose={() => setEditing(null)} />
+      )}
+      {cancelling && <CancelById reservationId={cancelling} onClose={() => setCancelling(null)} />}
 
       {/* the page that becomes the PDF (off-screen) */}
       <OffscreenStage width={794}>
@@ -626,25 +645,7 @@ export function ManifestPage() {
         </div>
       </OffscreenStage>
 
-      {act?.kind === "in" && (
-        <ActionDialog
-          title={act.row.kind === "hotel" ? "تأكيد التسكين" : "تأكيد تنفيذ الخدمة"}
-          description={`${act.row.ref} · ${act.row.provider ?? ""} — بعد التأكيد مش هينفع تعديل الحجز.${
-            act.row.at_hotel > 0 && !act.row.at_hotel_recorded
-              ? ` المبلغ اللي بيدفعه في الفندق (${formatMoney(act.row.at_hotel, act.row.currency)}) هيتسجل.`
-              : ""
-          }`}
-          submitLabel="تأكيد"
-          needReason={false}
-          reasonLabel="ملاحظة (اختياري)"
-          onSubmit={async (note) => {
-            await checkIn(act.row.reservation_id, note);
-            toast.success("اتأكد التسكين");
-            refresh();
-          }}
-          onClose={() => setAct(null)}
-        />
-      )}
+      {act?.kind === "in" && <CheckInDialog row={act.row} onClose={() => setAct(null)} />}
       {act?.kind === "no" && (
         <ActionDialog
           title="لم يسكن (No-show)"

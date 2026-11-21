@@ -1875,7 +1875,7 @@ function AddConfirmation({ b, onDone }: { b: BookingDetail; onDone: () => void }
 }
 
 /** Cancelling: the booking team decides what the customer pays and what the hotel / supplier keeps. */
-function CancelDialog({
+export function CancelDialog({
   b,
   onDone,
   onClose,

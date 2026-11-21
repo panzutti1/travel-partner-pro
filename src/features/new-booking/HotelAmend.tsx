@@ -10,13 +10,14 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ErrorBox, Loading } from "@/components/app/ui";
-import { formatMoney, todayIso } from "@/features/operations/model";
+import { ErrorBox, Loading, NativeSelect } from "@/components/app/ui";
+import { dateAr, formatMoney, todayIso } from "@/features/operations/model";
 import {
   catalogQuery,
   detailQuery,
   hbKeys,
   roomTypesOf,
+  setCustomerDue,
   type BookingDetail,
 } from "@/features/hotel-bookings/api";
 import { voucherKeys } from "@/features/vouchers/api";
@@ -24,6 +25,7 @@ import { newKey } from "@/features/finance/model";
 import { manifestKeys } from "@/features/manifest/api";
 import { amendExternalHotel, amendHotel, switchHotel } from "./api";
 import { HotelLineCard } from "./HotelLineCard";
+import { REST_WAYS } from "./payment";
 import {
   amendExternalPayload,
   amendPayload,
@@ -49,9 +51,12 @@ export const canAmendHotel = (d: Pick<BookingDetail, "stage" | "kind" | "service
 /** Loads the booking, then opens the editor (for places that only know the id, like the manifest). */
 export function HotelAmendById({
   reservationId,
+  requireReason = false,
   onClose,
 }: {
   reservationId: string;
+  /** a reason even before the booking was sent (owner 2026-11-21, «كشف الوصول») */
+  requireReason?: boolean;
   onClose: () => void;
 }) {
   const q = useQuery(detailQuery(reservationId));
@@ -65,10 +70,18 @@ export function HotelAmendById({
         </DialogContent>
       </Dialog>
     );
-  return <HotelAmendDialog d={q.data} onClose={onClose} />;
+  return <HotelAmendDialog d={q.data} requireReason={requireReason} onClose={onClose} />;
 }
 
-export function HotelAmendDialog({ d, onClose }: { d: BookingDetail; onClose: () => void }) {
+export function HotelAmendDialog({
+  d,
+  requireReason = false,
+  onClose,
+}: {
+  d: BookingDetail;
+  requireReason?: boolean;
+  onClose: () => void;
+}) {
   const catalog = useQuery(catalogQuery);
   const ready = d.kind !== "hotel" || Boolean(catalog.data);
   return (
@@ -88,7 +101,7 @@ export function HotelAmendDialog({ d, onClose }: { d: BookingDetail; onClose: ()
         ) : !ready ? (
           <Loading label="بنحمّل الفندق" />
         ) : (
-          <Editor d={d} onClose={onClose} />
+          <Editor d={d} onClose={onClose} requireReason={requireReason} />
         )}
       </DialogContent>
     </Dialog>
@@ -111,10 +124,12 @@ function Editor({
   d,
   onClose,
   inline = false,
+  requireReason = false,
 }: {
   d: BookingDetail;
   onClose?: () => void;
   inline?: boolean;
+  requireReason?: boolean;
 }) {
   const qc = useQueryClient();
   const catalog = useQuery(catalogQuery).data;
@@ -140,7 +155,12 @@ function Editor({
   const facing = switching || hotelFacing(d, line);
   const addonsTouched = JSON.stringify(line.addons ?? null) !== start.addons;
   const newTotal = lineTotal(line, pax);
-  const needReason = d.stage !== "awaiting";
+  const needReason = requireReason || d.stage !== "awaiting";
+  // what the customer owes after the change, and (optional) when / how he pays the rest (owner 2026-11-21)
+  const left =
+    newTotal.amount === null || newTotal.currency !== d.currency ? null : newTotal.amount - d.paid;
+  const [payDate, setPayDate] = useState("");
+  const [payWay, setPayWay] = useState(d.customer_due?.way ?? "");
   const dirty = switching || addonsTouched || payloadSig(line, pax, false) !== start.sig;
   const customer = {
     mode: "existing" as const,
@@ -153,7 +173,8 @@ function Editor({
     (line.type === "hotel" && line.rooms.every((r) => r.qty === 0)
       ? "الحجز محتاج غرفة واحدة على الأقل — لإلغاء الفندق استخدم «إلغاء الحجز»"
       : null) ??
-    (needReason && reason.trim().length < 3 ? "اكتب سبب التعديل" : null);
+    (needReason && reason.trim().length < 3 ? "اكتب سبب التعديل" : null) ??
+    (payDate && payDate < todayIso() ? "ميعاد سداد الباقي لازم يكون النهارده أو بعده" : null);
 
   async function save() {
     if (problem) {
@@ -195,6 +216,8 @@ function Editor({
                 amendExternalPayload(line, addonsTouched),
                 reason.trim(),
               );
+        if (r.changed && payDate && left !== null && left > 0.005)
+          await setCustomerDue(d.reservation_id, payDate, payWay);
         if (!r.changed) toast.success("مفيش تغيير في الحجز — الأسماء اتحفظت");
         else
           toast.success(
@@ -253,13 +276,52 @@ function Editor({
             {newTotal.amount === null ? "—" : formatMoney(newTotal.amount, newTotal.currency)}
           </b>
         </span>
-        {d.paid > 0 && (
-          <span className="text-muted-foreground">
-            مدفوع {formatMoney(d.paid, d.currency)} — لو السعر الجديد أقل، الزيادة بترجع لرصيد
-            العميل
-          </span>
+        <span className="text-muted-foreground">مدفوع {formatMoney(d.paid, d.currency)}</span>
+        {dirty && left !== null && !switching && (
+          <b className={left > 0.005 ? "text-bad" : "text-good"}>
+            {left > 0.005
+              ? `هيبقى عليه ${formatMoney(left, d.currency)}`
+              : left < -0.005
+                ? `هيرجعله ${formatMoney(-left, d.currency)} لرصيده`
+                : "مش هيبقى عليه حاجة"}
+          </b>
         )}
       </div>
+      {dirty && !switching && left !== null && left > 0.005 && (
+        <div className="flex flex-wrap items-end gap-2 text-sm">
+          <label className="space-y-1">
+            <span>الباقي هيدفعه إمتى؟ (اختياري)</span>
+            <Input
+              type="date"
+              min={todayIso()}
+              value={payDate}
+              onChange={(e) => setPayDate(e.target.value)}
+              dir="ltr"
+              className="h-9 w-auto"
+            />
+          </label>
+          <label className="space-y-1">
+            <span>إزاي؟</span>
+            <NativeSelect
+              className="h-9 w-auto"
+              value={payWay}
+              onChange={(e) => setPayWay(e.target.value)}
+            >
+              <option value="">— مش محدد —</option>
+              {REST_WAYS.map((w) => (
+                <option key={w.key} value={w.key}>
+                  {w.label}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
+          {d.customer_due?.date && !payDate && (
+            <span className="pb-2 text-xs text-muted-foreground">
+              الميعاد الحالي: {dateAr(d.customer_due.date)}
+            </span>
+          )}
+        </div>
+      )}
       {switching ? (
         <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />

@@ -110,6 +110,21 @@ export function statusOf(
 /** «تأكيد التسكين» and «لم يسكن» are offered from the arrival day on. */
 export const canCheckIn = (r: ManifestRow, today: string) =>
   r.stage === "confirmed" && r.start <= today;
+/** What the check-in dialog asks for (owner 2026-11-21): a note always; a collection date, if typed, not in the past. */
+export function checkInProblem(
+  row: Pick<ManifestRow, "outstanding">,
+  note: string,
+  date: string,
+  today: string,
+): string | null {
+  if (note.trim().length < 3) return "اكتب ملاحظة التسكين";
+  if (row.outstanding > 0.005 && date && date < today)
+    return "ميعاد تحصيل الباقي لازم يكون النهارده أو بعده";
+  return null;
+}
+/** Stages a row can be cancelled from (the server's `hb_cancel_settle`). */
+export const canCancel = (r: Pick<ManifestRow, "stage">) =>
+  r.stage === "hotel_confirmation" || r.stage === "confirmed";
 export const canNoShow = (r: ManifestRow, today: string) =>
   (r.stage === "confirmed" || r.stage === "hotel_confirmation") &&
   r.start <= today &&

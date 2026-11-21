@@ -499,8 +499,6 @@ function Overview({ id }: { id: string }) {
           sub={owed ? `على ${owed.bookings} حجز بيتابعها` : "مفيش فلوس متأخرة على حجوزات بيتابعها"}
         />
       </div>
-
-      </div>
       </div>
       <div className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-2 border-b border-primary/15 pb-2">
@@ -620,8 +618,6 @@ function Overview({ id }: { id: string }) {
           )}
         </Panel>
       </div>
-
-      </div>
       </div>
       <div className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-2 border-b border-primary/15 pb-2">
@@ -725,8 +721,6 @@ function Overview({ id }: { id: string }) {
             التأخير محسوب من 9:00 الصبح لكل الموظفين (مفيش ورديات لكل موظف لسه).
           </p>
         </Panel>
-      </div>
-
       </div>
       </div>
       <div className="space-y-3">

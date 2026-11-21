@@ -1,5 +1,6 @@
 // Add / edit one lead (owner 2026-11-21). The phone is the key: the same phone twice is refused by the server.
 import { useState } from "react";
+import { Building2, ContactRound, MapPin, NotebookPen, UserRound } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -93,7 +94,12 @@ export function LeadForm({
         save.mutate();
       }}
     >
-      <div role="radiogroup" aria-label="النوع" className="flex gap-2">
+      <section className="space-y-3 rounded-2xl border border-primary/20 bg-muted/10 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="flex items-center gap-2 text-sm font-bold"><Building2 className="size-4 text-primary" /> بيانات العميل الأساسية</h3>
+          <span className="text-xs text-muted-foreground">الاسم والتليفون مطلوبين</span>
+        </div>
+        <div role="radiogroup" aria-label="النوع" className="grid grid-cols-3 gap-2">
         {(Object.keys(KIND_LABEL) as LeadKind[]).map((k) => (
           <button
             key={k}
@@ -102,7 +108,7 @@ export function LeadForm({
             aria-checked={f.kind === k}
             onClick={() => set("kind", k)}
             className={cn(
-              "flex-1 rounded-lg border px-3 py-2 text-sm",
+              "min-h-11 rounded-xl border px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-primary",
               f.kind === k
                 ? "border-primary bg-primary/10 font-semibold ring-1 ring-primary"
                 : "hover:bg-muted",
@@ -131,6 +137,11 @@ export function LeadForm({
           required
           placeholder="01xxxxxxxxx"
         />
+      </div>
+      </section>
+      <section className="space-y-3 rounded-2xl border border-primary/15 bg-muted/5 p-4">
+        <h3 className="flex items-center gap-2 text-sm font-bold"><ContactRound className="size-4 text-primary" /> الشخص المسؤول ووسائل التواصل</h3>
+        <div className="grid gap-3 sm:grid-cols-2">
         <TextField
           label="اسم المسؤول"
           value={f.contact_name}
@@ -159,6 +170,11 @@ export function LeadForm({
           type="email"
           dir="ltr"
         />
+        </div>
+      </section>
+      <section className="space-y-3 rounded-2xl border border-primary/15 bg-muted/5 p-4">
+        <h3 className="flex items-center gap-2 text-sm font-bold"><MapPin className="size-4 text-primary" /> الموقع والمصدر والاهتمامات</h3>
+        <div className="grid gap-3 sm:grid-cols-2">
         <TextField
           label="المدينة"
           value={f.city}
@@ -187,7 +203,10 @@ export function LeadForm({
           maxLength={300}
           className="sm:col-span-2"
         />
-      </div>
+        </div>
+      </section>
+      <section className="space-y-3 rounded-2xl border border-primary/15 bg-muted/5 p-4">
+        <h3 className="flex items-center gap-2 text-sm font-bold"><NotebookPen className="size-4 text-primary" /> ملاحظات إضافية</h3>
       <Field label="ملاحظات">
         <Textarea
           value={f.notes}
@@ -196,7 +215,10 @@ export function LeadForm({
           maxLength={2000}
         />
       </Field>
+      </section>
       {canManage && !lead && (
+        <section className="space-y-3 rounded-2xl border border-primary/15 bg-muted/5 p-4">
+        <h3 className="flex items-center gap-2 text-sm font-bold"><UserRound className="size-4 text-primary" /> توزيع العميل</h3>
         <Field label="الموظف المسؤول عنه">
           <NativeSelect value={f.owner_id} onChange={(e) => set("owner_id", e.target.value)}>
             <option value="">— مش متوزع —</option>
@@ -207,6 +229,7 @@ export function LeadForm({
             ))}
           </NativeSelect>
         </Field>
+        </section>
       )}
       <FormError message={error} />
     </FormDialog>

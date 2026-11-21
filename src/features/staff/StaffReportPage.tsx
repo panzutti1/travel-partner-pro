@@ -674,35 +674,6 @@ function Overview({ id }: { id: string }) {
               </span>
             ))}
           </div>
-          {Object.keys(o.crm.outcomes).length > 0 && (
-            <div className="mt-4">
-              <p className="mb-2 text-sm font-medium">نتايج المكالمات في الفترة</p>
-              <Bars
-                rows={Object.entries(o.crm.outcomes)
-                  .sort((x, y) => y[1] - x[1])
-                  .map(([k, n]) => ({
-                    key: k,
-                    label: OUTCOME_LABEL[k] ?? k,
-                    value: n,
-                    text: String(n),
-                  }))}
-              />
-            </div>
-          )}
-          {o.crm.reasons.length > 0 && (
-            <div className="mt-4">
-              <p className="mb-2 text-sm font-medium">ليه مش مهتمين</p>
-              <Bars
-                rows={o.crm.reasons.map((r) => ({
-                  key: r.reason,
-                  label: r.reason,
-                  value: r.count,
-                  text: String(r.count),
-                  tone: "bg-rose-500",
-                }))}
-              />
-            </div>
-          )}
         </Panel>
         <Panel icon={CalendarCheck} title="الحضور والإنتاجية">
           <div className="grid grid-cols-2 gap-2">
@@ -722,6 +693,27 @@ function Overview({ id }: { id: string }) {
           </p>
         </Panel>
       </div>
+        {(Object.keys(o.crm.outcomes).length > 0 || o.crm.reasons.length > 0) && (
+          <div className="grid min-w-0 items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr))]">
+            {Object.keys(o.crm.outcomes).length > 0 && (
+              <Panel icon={PhoneCall} title="نتايج المكالمات في الفترة">
+                <Bars rows={Object.entries(o.crm.outcomes)
+                  .sort((x, y) => y[1] - x[1])
+                  .map(([k, n]) => ({
+                    key: k, label: OUTCOME_LABEL[k] ?? k, value: n, text: String(n),
+                  }))} />
+              </Panel>
+            )}
+            {o.crm.reasons.length > 0 && (
+              <Panel icon={CircleX} title="ليه مش مهتمين">
+                <Bars rows={o.crm.reasons.map((r) => ({
+                  key: r.reason, label: r.reason, value: r.count,
+                  text: String(r.count), tone: "bg-rose-500",
+                }))} />
+              </Panel>
+            )}
+          </div>
+        )}
       </div>
       <div className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-2 border-b border-primary/15 pb-2">

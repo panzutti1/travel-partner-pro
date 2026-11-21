@@ -4,14 +4,14 @@
 // confirmed booking whose hotel-facing details change goes back to «مستني المورد»; another hotel is
 // cancel (no fees) + a new booking in the same booking, with the paid money moved over.
 import { useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, LoaderCircle, Plus, Save, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorBox, Loading, NativeSelect } from "@/components/app/ui";
-import { dateAr, formatMoney, todayIso } from "@/features/operations/model";
+import { addDays, dateAr, formatMoney, todayIso } from "@/features/operations/model";
 import {
   catalogQuery,
   detailQuery,
@@ -23,8 +23,8 @@ import {
 import { voucherKeys } from "@/features/vouchers/api";
 import { newKey } from "@/features/finance/model";
 import { manifestKeys } from "@/features/manifest/api";
-import { amendExternalHotel, amendHotel, switchHotel } from "./api";
-import { HotelLineCard } from "./HotelLineCard";
+import { amendExternalHotel, amendHotel, createUnified, switchHotel } from "./api";
+import { HotelLineCard, nextPeriod } from "./HotelLineCard";
 import { REST_WAYS } from "./payment";
 import {
   amendExternalPayload,
@@ -39,6 +39,7 @@ import {
   firstProblem,
   lineTotal,
   newPax,
+  nextKey,
   type ExternalHotelLine,
   type HotelLine,
   type Pax,
@@ -88,7 +89,9 @@ export function HotelAmendDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="flex max-h-[95vh] w-[min(97vw,1000px)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none">
         <div className="border-b px-5 py-3">
-          <DialogTitle className="text-lg">تعديل الفندق — {d.ref}</DialogTitle>
+          <DialogTitle className="text-lg">
+            تعديل الفندق — {d.kind === "hotel" ? d.hotel.name : d.ref}
+          </DialogTitle>
           <DialogDescription className="text-xs">
             نفس كارت «إنشاء حجز». الليالي المحجوزة بتفضل بسعرها المتفق عليه، والليالي أو الغرف
             الجديدة بسعر النهارده.
@@ -101,7 +104,13 @@ export function HotelAmendDialog({
         ) : !ready ? (
           <Loading label="بنحمّل الفندق" />
         ) : (
-          <Editor d={d} onClose={onClose} requireReason={requireReason} />
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {d.kind === "hotel" ? (
+              <HotelPeriods d={d} onClose={onClose} requireReason={requireReason} />
+            ) : (
+              <Editor d={d} onClose={onClose} requireReason={requireReason} />
+            )}
+          </div>
         )}
       </DialogContent>
     </Dialog>
@@ -117,6 +126,7 @@ export function HotelAmendInline({ d }: { d: BookingDetail }) {
   if (d.kind === "hotel" && !catalog.data)
     return catalog.error ? <ErrorBox error={catalog.error} /> : <Loading label="بنحمّل الفندق" />;
   // a fresh editor after every save (the booking reloads with new events)
+  if (d.kind === "hotel") return <HotelPeriods d={d} inline />;
   return <Editor key={`${d.reservation_id}-${d.events.length}-${d.stage}`} d={d} inline />;
 }
 
@@ -381,6 +391,311 @@ function Editor({
       {bar}
     </>
   );
+}
+
+/**
+ * Every way into «عدّل الفندق» (the booking page, the arrivals manifest, the booking's follow-up) opens
+ * the card of «إنشاء حجز» for ALL the periods of that hotel in the booking, not one period alone.
+ */
+function HotelPeriods({
+  d,
+  inline = false,
+  requireReason = false,
+  onClose,
+}: {
+  d: BookingDetail;
+  inline?: boolean;
+  requireReason?: boolean;
+  onClose?: () => void;
+}) {
+  const ids = d.group?.members.map((m) => m.reservation_id) ?? [d.reservation_id];
+  const qs = useQueries({ queries: ids.map((id) => detailQuery(id)) });
+  if (qs.some((q, i) => ids[i] !== d.reservation_id && q.isLoading))
+    return <Loading label="بنحمّل فترات الفندق" />;
+  const all = qs
+    .map((q, i) => (ids[i] === d.reservation_id ? (q.data ?? d) : q.data))
+    .filter((m): m is BookingDetail => Boolean(m));
+  const same = all
+    .filter((m) => m.kind === "hotel" && m.hotel.id === d.hotel?.id && canAmendHotel(m))
+    .sort((a, b) => a.check_in.localeCompare(b.check_in));
+  const members = same.some((m) => m.reservation_id === d.reservation_id) ? same : [d];
+  return (
+    <GroupEditor
+      key={members.map((m) => `${m.reservation_id}-${m.events.length}-${m.stage}`).join()}
+      members={members}
+      addNew={false}
+      inline={inline}
+      requireReason={requireReason}
+      onClose={onClose ?? (() => {})}
+    />
+  );
+}
+
+/**
+ * «عدّل الفندق» for a hotel with periods: every booked period (and a new one) in the very card of
+ * «إنشاء حجز» — periods stacked, one combined sheet. Each booked period is amended on its own (its price
+ * and confirmation stay its own); a new period is booked into the same booking.
+ */
+export function HotelGroupAmend({
+  members,
+  addNew = false,
+  onClose,
+}: {
+  members: readonly BookingDetail[];
+  /** open with one more period ready to fill */
+  addNew?: boolean;
+  onClose: () => void;
+}) {
+  const catalog = useQuery(catalogQuery);
+  if (!catalog.data)
+    return catalog.error ? <ErrorBox error={catalog.error} /> : <Loading label="بنحمّل الفندق" />;
+  return <GroupEditor members={members} addNew={addNew} onClose={onClose} />;
+}
+
+function GroupEditor({
+  members,
+  addNew,
+  inline = false,
+  requireReason = false,
+  onClose,
+}: {
+  members: readonly BookingDetail[];
+  addNew: boolean;
+  inline?: boolean;
+  requireReason?: boolean;
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const catalog = useQuery(catalogQuery).data;
+  const first = members[0]!;
+  const starts = useMemo(
+    () =>
+      members.map((d) => {
+        const h = catalog?.find((x) => x.id === d.hotel?.id);
+        const { pax, assign } = paxFromDetail(d);
+        const line = lineFromDetail(d, h ? roomTypesOf(h) : [], assign) as HotelLine;
+        return {
+          d,
+          pax,
+          line,
+          addons: JSON.stringify(line.addons ?? null),
+          sig: payloadSig(line, pax, false),
+        };
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  const [lines, setLines] = useState<HotelLine[]>(() => starts.map((x) => x.line));
+  const [pax, setPax] = useState<Pax[]>(() => starts.flatMap((x) => x.pax));
+  const [fresh, setFresh] = useState<HotelLine[]>(() => {
+    if (!addNew) return [];
+    const l = starts[starts.length - 1]!.line;
+    return [periodAfter(l, lines0(starts))];
+  });
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const main = lines[0]!;
+  // the travellers a period sees: its own, and the ones not sitting in any period yet
+  const seated = new Set(
+    [...lines, ...fresh].flatMap((l) => Object.keys(l.assign).map((k) => Number(k))),
+  );
+  const paxOf = (l: HotelLine) =>
+    pax.filter((p) => l.assign[p.key] !== undefined || !seated.has(p.key));
+  const touched = lines.map(
+    (l, i) =>
+      payloadSig(l, paxOf(l), false) !== starts[i]!.sig ||
+      JSON.stringify(l.addons ?? null) !== starts[i]!.addons,
+  );
+  const newOnes = fresh.filter((l) => l.rooms.some((r) => r.qty > 0));
+  const dirty = touched.some(Boolean) || fresh.length > 0;
+  const needReason = requireReason || members.some((m) => m.stage !== "awaiting");
+  const customer = {
+    mode: "existing" as const,
+    id: first.customer.id,
+    name: first.customer.name,
+    phone: first.customer.phone ?? "",
+  };
+  const before = members.reduce((s, m) => s + m.due, 0);
+  const afterParts = [...lines, ...fresh].map((l) => lineTotal(l, paxOf(l)));
+  const after = afterParts.every((t) => t.amount !== null && t.currency === first.currency)
+    ? afterParts.reduce((s, t) => s + (t.amount ?? 0), 0)
+    : null;
+  const problem =
+    [...lines, ...fresh]
+      .map((l) => firstProblem(customer, paxOf(l), [l]))
+      .find((x) => x !== null) ??
+    (lines.some((l) => l.rooms.every((r) => r.qty === 0))
+      ? "كل فترة محتاجة غرفة واحدة على الأقل — لإلغاء فترة استخدم «إلغاء الحجز» عليها"
+      : null) ??
+    (needReason && dirty && reason.trim().length < 3 ? "اكتب سبب التعديل" : null);
+
+  async function save() {
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    setBusy(true);
+    try {
+      let done = 0;
+      for (const [i, l] of lines.entries()) {
+        if (!touched[i]) continue;
+        const addonsTouched = JSON.stringify(l.addons ?? null) !== starts[i]!.addons;
+        await amendHotel(
+          members[i]!.reservation_id,
+          amendPayload(l, paxOf(l), addonsTouched),
+          reason.trim(),
+        );
+        done++;
+      }
+      if (newOnes.length > 0) {
+        const payload = buildPayload({
+          key: newKey(),
+          currency: main.currency,
+          notes: "",
+          customer,
+          pax,
+          lines: newOnes,
+          pay: {
+            lines: {},
+            group: { payments: [], due_date: todayIso(), rest_way: "" },
+          },
+        }) as Record<string, unknown>;
+        const r = await createUnified({ ...payload, into: first.reservation_id } as never);
+        toast.success(`اتضافت فترة على الحجز: ${r.bookings.map((b) => b.ref).join("، ")}`);
+      }
+      if (done > 0) toast.success(done > 1 ? `اتحفظ تعديل ${done} فترات` : "التعديل اتحفظ");
+      await qc.invalidateQueries({ queryKey: hbKeys.all });
+      await qc.invalidateQueries({ queryKey: voucherKeys.all });
+      void qc.invalidateQueries({ queryKey: manifestKeys.all });
+      onClose();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "تعذر حفظ التعديل");
+      void qc.invalidateQueries({ queryKey: hbKeys.all });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // a room whose dates changed in the sheet moved to another period (or opened a new one): the booked
+  // periods keep their reservation, their extras and their own price; a new date pair is a new period
+  const regroup = (next: (HotelLine | ExternalHotelLine)[]) => {
+    const kept = new Set(next.map((l) => l.key));
+    if (lines.some((l) => !kept.has(l.key))) {
+      toast.error("ده آخر غرفة في الفترة — لإلغاء فترة كاملة استخدم «إلغاء الحجز» على الفترة دي");
+      return;
+    }
+    const byKeyNext = new Map(next.map((l) => [l.key, l]));
+    setLines((all) =>
+      all.map((l, i) => {
+        const n = (byKeyNext.get(l.key) ?? l) as HotelLine;
+        const { periodOf: _p, ...rest } = n;
+        return { ...rest, ...(starts[i]!.line.addons ? { addons: starts[i]!.line.addons } : {}) };
+      }),
+    );
+    const booked = new Set(lines.map((l) => l.key));
+    setFresh(next.filter((l) => !booked.has(l.key)) as HotelLine[]);
+  };
+  const byKey = new Map(lines.map((l, i) => [l.key, i]));
+  const ctx = (i: number) => ({
+    reservationId: members[i]!.reservation_id,
+    hotelId: members[i]!.hotel.id,
+    currency: members[i]!.currency,
+  });
+  return (
+    <div className="space-y-4 border-t p-4">
+      <HotelLineCard
+        line={main}
+        pax={pax}
+        onPax={setPax}
+        paxFor={(k) => paxOf([...lines, ...fresh].find((l) => l.key === k) ?? main)}
+        customerId={first.customer.id}
+        onChange={(n) => setLines((all) => all.map((l, i) => (i === 0 ? (n as HotelLine) : l)))}
+        amend={ctx(0)}
+        periods={[...lines.slice(1).map((l) => ({ ...l, periodOf: main.key })), ...fresh]}
+        periodAmend={(k) => {
+          const i = byKey.get(k);
+          return i === undefined ? undefined : ctx(i);
+        }}
+        onPeriodChange={(n) => {
+          const i = byKey.get(n.key);
+          if (i !== undefined)
+            setLines((all) => all.map((l, j) => (j === i ? (n as HotelLine) : l)));
+          else setFresh((all) => all.map((l) => (l.key === n.key ? (n as HotelLine) : l)));
+        }}
+        onGroup={regroup}
+        onPeriodRemove={(k) => setFresh((all) => all.filter((l) => l.key !== k))}
+        onAddPeriod={() =>
+          setFresh((all) => [
+            ...all,
+            periodAfter(all[all.length - 1] ?? lines[lines.length - 1]!, main),
+          ])
+        }
+      />
+      {dirty && (
+        <div className="space-y-3 rounded-xl border border-primary/40 bg-primary/5 p-3">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
+            <span>
+              قبل: <b className="tabular-nums">{formatMoney(before, first.currency)}</b>
+            </span>
+            <span>
+              بعد:{" "}
+              <b className="tabular-nums">
+                {after === null ? "—" : formatMoney(after, first.currency)}
+              </b>
+            </span>
+          </div>
+          {members.some((m) => m.stage === "confirmed") && touched.some(Boolean) && (
+            <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+              الفترة المتأكدة اللي تتعدّل بيرجع حجزها «مستني المورد» لحد ما الفندق يأكد التعديل.
+            </p>
+          )}
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="min-w-[220px] flex-1 text-sm">
+              سبب التعديل {needReason ? "" : "(اختياري)"}
+              <Input
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="مثلًا: العميل مد ليلة"
+              />
+            </label>
+            <Button onClick={save} disabled={busy}>
+              {busy ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <Save className="size-4" />
+              )}
+              احفظ التعديل
+            </Button>
+            <Button variant="outline" onClick={onClose} disabled={busy}>
+              <X className="size-4" /> الغي
+            </Button>
+          </div>
+          {problem && <p className="text-xs text-bad">{problem}</p>}
+        </div>
+      )}
+      {!dirty && !inline && (
+        <div className="flex justify-end">
+          <Button variant="ghost" onClick={onClose}>
+            <X className="size-4" /> اقفل التعديل
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const lines0 = (starts: readonly { line: HotelLine }[]) => starts[0]!.line;
+
+/** The next period starts where the last one ends (two nights), for the same hotel, meal and currency. */
+function periodAfter(prev: HotelLine, main: HotelLine): HotelLine {
+  return {
+    ...(nextPeriod(main, nextKey()) as HotelLine),
+    periodOf: main.key,
+    checkIn: prev.checkOut,
+    checkOut: addDays(prev.checkOut, 2),
+  };
 }
 
 /** What would be sent (to tell whether the agent changed anything). */

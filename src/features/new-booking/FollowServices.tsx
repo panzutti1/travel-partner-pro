@@ -5,8 +5,8 @@
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { useState, type ReactNode } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, ChevronDown, Images, Pencil, Phone, Plus, Users } from "lucide-react";
-import { HotelAmendDialog, canAmendHotel } from "./HotelAmend";
+import { CheckCircle2, ChevronDown, Hotel, Images, Pencil, Phone, Plus, Users } from "lucide-react";
+import { HotelAmendDialog, HotelGroupAmend, canAmendHotel } from "./HotelAmend";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
@@ -115,52 +115,134 @@ export function followBlocks(live: readonly BookingDetail[]): BookingDetail[][] 
 }
 
 /**
- * The booked periods of one hotel stacked in one card, like «إنشاء حجز»: each period keeps its own card
- * (own confirmation, price, edit) under a coloured edge, and «ضيف فترة تانية» sits right under the last.
+ * The booked periods of one hotel in ONE card, like «إنشاء حجز»: the hotel on top, its periods one under
+ * the other (each keeps its own confirmation, price and details), and «عدّل الفندق» / «ضيف فترة تانية»
+ * open the very card of «إنشاء حجز» right below, for every period at once.
  */
 export function FollowHotelGroup({
   members,
-  canAdd,
-  onAddPeriod,
   children,
 }: {
   members: readonly BookingDetail[];
-  canAdd: boolean;
-  onAddPeriod: (last: BookingDetail) => void;
   /** the period cards, in the same order as `members` */
   children: ReactNode[];
 }) {
   const first = members[0]!;
-  const last = members[members.length - 1]!;
   const { allows } = useAuth();
-  const [typing, setTyping] = useState(false);
   const qc = useQueryClient();
-  const editable = allows("hotel_bookings.manage") ? members.filter(canAmendHotel) : [];
+  const [typing, setTyping] = useState(false);
+  const [photos, setPhotos] = useState(false);
+  const [edit, setEdit] = useState<null | "edit" | "add">(null);
+  const canManage = allows("hotel_bookings.manage");
+  const editable = canManage ? members.filter(canAmendHotel) : [];
+  const cover = coverUrl(first.hotel?.cover_path);
+  const hotelId = memberHotelId(first);
+  const phone = first.hotel?.phone ?? "";
   return (
-    <section
-      className="space-y-3 rounded-2xl border bg-muted/10 p-3"
+    <article
+      className="overflow-hidden rounded-2xl border bg-card shadow-sm"
       aria-label={`فترات ${memberTitle(first)}`}
     >
-      <p className="flex flex-wrap items-center gap-2 px-1 text-sm font-semibold">
-        <bdi>{memberTitle(first)}</bdi>
-        <span className="text-xs font-normal text-muted-foreground">
-          {members.length > 1 ? `${members.length} فترات` : "فترة واحدة"}
-        </span>
-      </p>
-      {members.map((m, i) => (
-        <div
-          key={m.reservation_id}
-          className={cn("border-s-4 ps-2", PERIOD_EDGE[i % PERIOD_EDGE.length])}
-        >
-          {members.length > 1 && (
-            <p className="mb-1 text-xs font-medium text-muted-foreground">الفترة {i + 1}</p>
-          )}
-          {children[i]}
+      <div className="flex gap-3 p-4">
+        {cover ? (
+          <button
+            type="button"
+            onClick={() => hotelId && setPhotos(true)}
+            className="relative size-20 shrink-0 overflow-hidden rounded-xl sm:size-24"
+            aria-label="صور وتفاصيل الفندق"
+          >
+            <img src={cover} alt="" className="size-full object-cover" />
+            <span className="absolute inset-x-0 bottom-0 bg-black/45 py-0.5 text-center text-[10px] text-white">
+              صور
+            </span>
+          </button>
+        ) : (
+          <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-muted">
+            <Hotel className="size-6" />
+          </span>
+        )}
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="rounded bg-primary/10 px-1.5 py-0.5 text-primary">فندق</span>
+            <span className="text-muted-foreground">
+              {members.length > 1 ? `${members.length} فترات` : "فترة واحدة"}
+            </span>
+          </div>
+          <h3 className="truncate text-base font-semibold">
+            <bdi>{memberTitle(first)}</bdi>
+          </h3>
         </div>
-      ))}
-      {canAdd && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed p-3 text-sm">
-          <Button type="button" size="sm" variant="outline" onClick={() => onAddPeriod(last)}>
+        <div className="shrink-0 text-end">
+          <p className="font-bold tabular-nums">
+            {formatMoney(
+              members.reduce((s, m) => s + m.due, 0),
+              first.currency,
+            )}
+          </p>
+          {members.reduce((s, m) => s + m.outstanding, 0) > 0 ? (
+            <p className="text-xs text-bad tabular-nums">
+              باقي{" "}
+              {formatMoney(
+                members.reduce((s, m) => s + m.outstanding, 0),
+                first.currency,
+              )}
+            </p>
+          ) : (
+            <p className="text-xs text-good">خالص</p>
+          )}
+        </div>
+      </div>
+
+      <div className="divide-y border-t">
+        {members.map((m, i) => (
+          <div
+            key={m.reservation_id}
+            className={cn("border-s-4", PERIOD_EDGE[i % PERIOD_EDGE.length])}
+          >
+            {members.length > 1 && (
+              <p className="px-4 pt-2 text-xs font-medium text-muted-foreground">الفترة {i + 1}</p>
+            )}
+            {children[i]}
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 border-t bg-muted/25 px-4 py-2.5">
+        {hotelId && (
+          <Button type="button" size="sm" variant="outline" onClick={() => setPhotos(true)}>
+            <Images className="size-4" /> صور وتفاصيل الفندق
+          </Button>
+        )}
+        {phone && (
+          <a
+            href={`tel:${phone}`}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs hover:bg-muted"
+          >
+            <Phone className="size-3.5" />
+            <span dir="ltr" className="tabular-nums">
+              {phone}
+            </span>
+          </a>
+        )}
+        {editable.length > 0 && (
+          <div className="ms-auto flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={() => setTyping(true)}>
+              <Users className="size-4" /> شيت التسكين{editable.length > 1 ? " للفترات كلها" : ""}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={edit ? "default" : "outline"}
+              onClick={() => setEdit((e) => (e ? null : "edit"))}
+            >
+              <Pencil className="size-4" /> عدّل الفندق
+            </Button>
+          </div>
+        )}
+      </div>
+      {editable.length > 0 && !edit && (
+        <div className="flex flex-wrap items-center gap-3 border-t border-dashed p-3 text-sm">
+          <Button type="button" size="sm" variant="outline" onClick={() => setEdit("add")}>
             <Plus className="size-4" /> ضيف فترة تانية لنفس الفندق
           </Button>
           <span className="text-xs text-muted-foreground">
@@ -168,16 +250,13 @@ export function FollowHotelGroup({
           </span>
         </div>
       )}
-      {editable.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 text-sm">
-          <Button type="button" size="sm" onClick={() => setTyping(true)}>
-            <Users className="size-4" /> شيت التسكين
-            {editable.length > 1 ? " للفترات كلها" : ""}
-          </Button>
-          <span className="text-xs text-muted-foreground">
-            كل غرفة: الاسم، التليفون، سن الأطفال، وملاحظة للفندق — بتتراجع قبل ما تتحفظ.
-          </span>
-        </div>
+      {edit && (
+        <HotelGroupAmend
+          key={edit}
+          members={editable}
+          addNew={edit === "add"}
+          onClose={() => setEdit(null)}
+        />
       )}
       {typing && (
         <RoomingTyping
@@ -186,7 +265,10 @@ export function FollowHotelGroup({
           onSaved={() => void qc.invalidateQueries({ queryKey: hbKeys.all })}
         />
       )}
-    </section>
+      {photos && hotelId && (
+        <HotelDetailsDialog hotelId={hotelId} onClose={() => setPhotos(false)} />
+      )}
+    </article>
   );
 }
 
@@ -195,12 +277,15 @@ export function FollowServiceCard({
   open,
   onToggle,
   siblings = [],
+  embedded = false,
 }: {
   d: BookingDetail;
   open: boolean;
   onToggle: () => void;
   /** other periods of the same hotel still waiting: one «تم التأكيد» confirms them all (owner 2026-11-19) */
   siblings?: readonly BookingDetail[];
+  /** one period inside its hotel's card: no card shell, cover or hotel buttons of its own */
+  embedded?: boolean;
 }) {
   const { allows } = useAuth();
   const qc = useQueryClient();
@@ -246,8 +331,10 @@ export function FollowServiceCard({
   return (
     <article
       className={cn(
-        "overflow-hidden rounded-2xl border bg-card shadow-sm transition-shadow",
-        open && "ring-1 ring-primary/40",
+        embedded
+          ? "bg-card"
+          : "overflow-hidden rounded-2xl border bg-card shadow-sm transition-shadow",
+        open && !embedded && "ring-1 ring-primary/40",
         d.stage === "cancelled" && "opacity-70",
       )}
       aria-label={memberTitle(d)}
@@ -259,7 +346,7 @@ export function FollowServiceCard({
       )}
       <TransferAlerts d={d} />
       <div className="flex gap-3 p-4">
-        {cover ? (
+        {embedded ? null : cover ? (
           <button
             type="button"
             onClick={() => hotelId && setPhotos(true)}
@@ -296,9 +383,11 @@ export function FollowServiceCard({
               </span>
             )}
           </div>
-          <h3 className="truncate text-base font-semibold">
-            <bdi>{memberTitle(d)}</bdi>
-          </h3>
+          {!embedded && (
+            <h3 className="truncate text-base font-semibold">
+              <bdi>{memberTitle(d)}</bdi>
+            </h3>
+          )}
           <dl className="grid gap-x-4 gap-y-0.5 text-xs sm:grid-cols-2">
             {booked.facts
               .filter((f) => f.label !== "الفندق")
@@ -331,7 +420,7 @@ export function FollowServiceCard({
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t bg-muted/25 px-4 py-2.5">
-        {hotelId && (
+        {hotelId && !embedded && (
           <Button type="button" size="sm" variant="outline" onClick={() => setPhotos(true)}>
             <Images className="size-4" /> صور وتفاصيل الفندق
           </Button>
@@ -345,7 +434,7 @@ export function FollowServiceCard({
             المورد: {d.service.supplier.name}
           </SupplierLink>
         )}
-        {supplier.phone && (
+        {supplier.phone && !embedded && (
           <a
             href={`tel:${supplier.phone}`}
             className="inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs hover:bg-muted"
@@ -382,7 +471,7 @@ export function FollowServiceCard({
             </Button>
           </div>
         )}
-        {canManage && canAmendHotel(d) && (
+        {canManage && canAmendHotel(d) && !embedded && (
           <Button
             type="button"
             size="sm"

@@ -9,9 +9,12 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   ComposedChart,
   Legend,
   Line,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -329,6 +332,19 @@ function Overview({ id }: { id: string }) {
     period === "all" ? "من الأول" : `${from ? dayAr(from) : "…"} — ${to ? dayAr(to) : "النهارده"}`;
   const data = [...o.months].reverse().map((m) => ({ ...m, label: monthAr(m.month) }));
   const hasProfit = o.months.some((m) => m.profit != null);
+  // Do not sum different currencies into a single percentage chart.
+  const serviceCurrency = b.kinds[0]?.currency;
+  const showServiceDonut =
+    b.kinds.length > 0 &&
+    b.kinds.every((k) => k.currency === serviceCurrency && k.sold >= 0) &&
+    b.kinds.some((k) => k.sold > 0);
+  const serviceTotal = showServiceDonut ? b.kinds.reduce((sum, k) => sum + k.sold, 0) : 0;
+  const serviceChartData = b.kinds.map((k) => ({
+    key: `${k.kind}-${k.currency}`,
+    name: KIND_AR[k.kind] ?? k.kind,
+    value: k.sold,
+  }));
+  const chartColors = ["var(--primary)", "var(--gold)", "#5DAEE6", "#A78BFA", "#54BF9A", "#F48C83"];
   return (
     <div className={cn("min-w-0 space-y-3", q.isFetching && "opacity-70 transition-opacity")}>
       <section className={cn(card, "space-y-2.5")}>
@@ -510,14 +526,65 @@ function Overview({ id }: { id: string }) {
           {b.kinds.length === 0 ? (
             <p className="text-sm text-muted-foreground">مفيش مبيعات في الفترة دي.</p>
           ) : (
-            <Bars
-              rows={b.kinds.map((k) => ({
-                key: `${k.kind}-${k.currency}`,
-                label: KIND_AR[k.kind] ?? k.kind,
-                value: k.sold,
-                text: `${money(k.sold, k.currency)} · ${k.services} خدمة`,
-              }))}
-            />
+            <div className="grid min-w-0 items-center gap-3 sm:grid-cols-[minmax(112px,0.85fr)_minmax(0,1.15fr)]">
+              {showServiceDonut && (
+                <div className="relative mx-auto h-44 w-full max-w-[220px] min-w-0" dir="ltr">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={serviceChartData}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        innerRadius="59%"
+                        outerRadius="82%"
+                        paddingAngle={2}
+                        stroke="none"
+                        isAnimationActive={false}
+                      >
+                        {serviceChartData.map((entry, i) => (
+                          <Cell key={entry.key} fill={chartColors[i % chartColors.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(value: number) => money(value, serviceCurrency)} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                    <span className="text-[10px] text-muted-foreground">إجمالي المبيعات</span>
+                    <strong className="max-w-[105px] break-words text-sm font-extrabold tabular-nums">
+                      {money(serviceTotal, serviceCurrency)}
+                    </strong>
+                  </div>
+                </div>
+              )}
+              <div className={showServiceDonut ? "min-w-0" : "min-w-0 sm:col-span-2"}>
+                <ul className="space-y-2.5">
+                  {b.kinds.map((k, i) => (
+                    <li key={`${k.kind}-${k.currency}`} className="min-w-0 border-b border-border/40 pb-2 last:border-0">
+                      <div className="flex min-w-0 items-center justify-between gap-3">
+                        <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+                          <span
+                            className="size-2.5 shrink-0 rounded-sm"
+                            style={{ background: showServiceDonut ? chartColors[i % chartColors.length] : "var(--primary)" }}
+                            aria-hidden="true"
+                          />
+                          <span className="min-w-0 break-words">{KIND_AR[k.kind] ?? k.kind}</span>
+                        </span>
+                        {showServiceDonut && (
+                          <span className="shrink-0 text-xs font-bold tabular-nums">
+                            {serviceTotal > 0 ? Math.round((100 * k.sold) / serviceTotal) : 0}%
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        {money(k.sold, k.currency)} · {k.services} خدمة
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
           )}
         </Panel>
         <Panel

@@ -199,7 +199,7 @@ export function StaffReportPage({
   );
 }
 
-const card = "vx-card rounded-2xl border border-primary/15 bg-card p-4 shadow-sm";
+const card = "vx-card min-w-0 rounded-2xl border border-primary/15 bg-card p-4 shadow-sm";
 
 function Panel({
   icon: I,
@@ -249,7 +249,7 @@ function Kpi({
   return (
     <div
       className={cn(
-        "vx-card flex min-h-28 flex-col rounded-2xl border p-3.5 shadow-sm",
+        "vx-card flex min-h-28 min-w-0 flex-col rounded-2xl border p-3.5 shadow-sm",
         tone === "warn" ? "border-amber-500/50 bg-amber-500/10" : "border-primary/15 bg-card",
       )}
     >
@@ -261,7 +261,7 @@ function Kpi({
       </p>
       <p
         className={cn(
-          "mt-2 truncate text-[1.35rem] font-bold leading-tight tabular-nums",
+          "mt-2 min-w-0 break-words text-[clamp(1.05rem,1.5vw,1.45rem)] font-bold leading-tight tabular-nums",
           tone === "gold" && "text-gold",
           tone === "teal" && "text-primary",
         )}
@@ -708,15 +708,16 @@ function Overview({ id }: { id: string }) {
         </Panel>
       </div>
 
-      <div className="grid gap-3 xl:grid-cols-12 xl:items-start">
-        <Panel icon={ChartColumn} title="شهر بشهر" className="xl:col-span-12 2xl:col-span-6">
+      <div className="space-y-3">
+        <Panel icon={ChartColumn} title="شهر بشهر">
           {o.months.length === 0 ? (
             <p className="text-sm text-muted-foreground">لسه مفيش أرقام.</p>
           ) : (
             <MonthsTable months={o.months} hasProfit={hasProfit} />
           )}
         </Panel>
-        <Panel icon={ClipboardList} title="آخر حجوزاته" className="xl:col-span-6 2xl:col-span-3">
+        <div className="grid min-w-0 gap-3 lg:grid-cols-2 lg:items-start">
+          <Panel icon={ClipboardList} title="آخر حجوزاته">
           {o.recent.bookings.length === 0 ? (
             <p className="text-sm text-muted-foreground">مفيش حجوزات.</p>
           ) : (
@@ -752,7 +753,6 @@ function Overview({ id }: { id: string }) {
         <Panel
           icon={Activity}
           title="آخر نشاط عملائه المحتملين"
-          className="xl:col-span-6 2xl:col-span-3"
           action={
             <Link to="/crm" className="text-xs text-primary hover:underline">
               افتح القائمة
@@ -760,7 +760,8 @@ function Overview({ id }: { id: string }) {
           }
         >
           <RecentCalls items={o.recent.activities} />
-        </Panel>
+          </Panel>
+        </div>
       </div>
     </div>
   );

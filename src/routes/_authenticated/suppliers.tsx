@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth";
-import { PageHeader } from "@/components/app/ui";
 import { NoAccess } from "@/features/master-data/components";
 import { SuppliersPage } from "@/features/suppliers/SuppliersPage";
 import { SupplierProfilePage } from "@/features/suppliers/SupplierProfile";
@@ -36,13 +35,5 @@ function SuppliersRoute() {
   ))
     return <NoAccess what="الموردين" />;
   if (id) return <SupplierProfilePage id={id} />;
-  return (
-    <>
-      <PageHeader
-        title="الموردين"
-        description="كل اللي بنتعامل معاهم: فنادق متعاقدة وخارجية، وسطاء، شركات نقل وطيران وتأشيرات وعمرة ورحلات، واللي مورد وعميل في نفس الوقت. دوس على أي مورد تفتح صفحته كاملة."
-      />
-      <SuppliersPage />
-    </>
-  );
+  return <SuppliersPage />;
 }

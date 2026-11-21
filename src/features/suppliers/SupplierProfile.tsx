@@ -5,8 +5,18 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
+  ArrowDownToLine,
   ArrowRight,
+  ArrowUpFromLine,
   BedDouble,
+  Briefcase,
+  CalendarClock,
+  Coins,
+  HandCoins,
+  LayoutGrid,
+  ShieldCheck,
+  TrendingUp,
+  UserRound,
   BookOpen,
   Building2,
   CalendarDays,
@@ -60,6 +70,7 @@ import { CollectionRequestButton } from "@/features/collection-request/Collectio
 import { discountsQuery } from "@/features/discounts/api";
 import { discountTotals, netProfit } from "@/features/discounts/model";
 import { nextStart, volumeQuery } from "@/features/customers/summary";
+import { DecorArt, EmptyArt, PartyCover, type ArtName } from "@/features/customers/ProfileArt";
 
 const copy = (v: string) => {
   void navigator.clipboard
@@ -78,12 +89,12 @@ const HOTEL_PAY: Record<string, string> = {
   full: "العميل ممكن يدفع كله في الفندق",
 };
 
-/** a labelled row of tiles (الحجوزات / الفلوس) */
+/** a labelled row of tiles (الحجوزات / الفلوس) — same look as the customer page (owner 2026-11-22) */
 function TileRow({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section aria-label={title}>
-      <p className="mb-1.5 text-xs font-semibold text-muted-foreground">{title}</p>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">{children}</div>
+      <p className="mb-1 text-[11px] font-normal text-muted-foreground/70">{title}</p>
+      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-6">{children}</div>
     </section>
   );
 }
@@ -93,15 +104,30 @@ function Tile({
   value,
   hint,
   tone,
+  icon,
 }: {
   label: string;
   value: React.ReactNode;
   hint?: string | undefined;
   tone?: "good" | "bad" | undefined;
+  icon?: React.ReactNode;
 }) {
   return (
-    <div className="vx-card rounded-xl border bg-card px-4 py-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
+    <div
+      className={cn(
+        "vx-card flex flex-col rounded-xl border bg-card px-3.5 py-3",
+        tone === "good" && "border-good/25 bg-good/10",
+        tone === "bad" && "border-bad/30 bg-bad/10",
+      )}
+    >
+      <div className="flex items-center justify-between gap-2 text-muted-foreground">
+        <p className="text-xs">{label}</p>
+        {icon && (
+          <span aria-hidden="true" className="shrink-0 [&_svg]:size-4">
+            {icon}
+          </span>
+        )}
+      </div>
       <p
         className={cn(
           "mt-1 font-display text-lg font-semibold tabular-nums",
@@ -116,30 +142,67 @@ function Tile({
   );
 }
 
+/** the dark tile that repeats «مستحق دفع علينا» (same text, passed in — never calculated here) */
+function BalanceHero({ value, hint }: { value: string; hint: string }) {
+  return (
+    <div className="relative col-span-2 flex flex-col justify-center overflow-hidden rounded-xl border border-white/10 bg-[oklch(0.22_0.045_225)] px-4 py-3 text-white shadow-sm">
+      <DecorArt
+        name="overview-teal-wave"
+        className="inset-0 size-full opacity-40 mix-blend-screen"
+      />
+      <div className="relative flex items-center justify-between gap-2">
+        <p className="text-xs text-white/80">الرصيد المستحق للمورد علينا</p>
+        <Coins aria-hidden="true" className="size-5 text-amber-300" />
+      </div>
+      <p className="relative mt-1 font-display text-2xl font-semibold tabular-nums">{value}</p>
+      <p className="relative text-[11px] text-white/70">{hint}</p>
+    </div>
+  );
+}
+
 function Block({
   title,
   icon,
   children,
   actions,
+  art,
 }: {
   title: string;
   icon: React.ReactNode;
   children: React.ReactNode;
   actions?: React.ReactNode;
+  /** a faint decorative picture (visual only) */
+  art?: React.ReactNode;
 }) {
   return (
-    <section className="vx-card rounded-2xl border bg-card p-4 shadow-sm">
-      <header className="mb-3 flex flex-wrap items-center gap-2">
+    <section className="vx-card relative overflow-hidden rounded-2xl border bg-card p-4 shadow-sm">
+      {art}
+      <header className="relative mb-3 flex flex-wrap items-center gap-2">
         <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
           {icon}
         </span>
         <h2 className="font-semibold">{title}</h2>
         <div className="ms-auto flex flex-wrap gap-2">{actions}</div>
       </header>
-      {children}
+      <div className="relative">{children}</div>
     </section>
   );
 }
+
+/** a faint picture in the end corner of a block */
+const corner = (name: ArtName, size = "h-24 w-44") => (
+  <DecorArt
+    name={name}
+    className={`bottom-0 end-0 ${size} rounded-ss-2xl opacity-20 dark:opacity-30`}
+  />
+);
+/** a faint strip behind a block's header only (never behind a table) */
+const strip = (name: ArtName) => (
+  <DecorArt name={name} className="end-0 top-0 h-11 w-64 opacity-15 dark:opacity-25" />
+);
+
+const TAB_CLS =
+  "gap-1.5 rounded-lg px-3 py-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm";
 
 function Row({ k, v, ltr }: { k: string; v: React.ReactNode; ltr?: boolean }) {
   if (v === "" || v === null || v === undefined) return null;
@@ -170,6 +233,7 @@ function Overview({ p }: { p: Profile }) {
     <div className="grid gap-4 lg:grid-cols-2">
       {offer && <EditOffer id={offer} onClose={() => setOffer(null)} />}
       <Block
+        art={corner("overview-flight-routes", "h-24 w-52")}
         title="اللي بيقدمه لنا"
         icon={<BedDouble className="size-4" />}
         actions={
@@ -288,7 +352,11 @@ function Overview({ p }: { p: Profile }) {
       </Block>
 
       <div className="space-y-4">
-        <Block title="شروط التعامل والدفع" icon={<CreditCard className="size-4" />}>
+        <Block
+          title="شروط التعامل والدفع"
+          icon={<CreditCard className="size-4" />}
+          art={strip("money-topographic")}
+        >
           {p.terms ? (
             <dl>
               <Row
@@ -308,7 +376,11 @@ function Overview({ p }: { p: Profile }) {
             </p>
           )}
         </Block>
-        <Block title="الحجوزات بالأرقام" icon={<CalendarDays className="size-4" />}>
+        <Block
+          title="الحجوزات بالأرقام"
+          icon={<CalendarDays className="size-4" />}
+          art={strip("overview-luggage")}
+        >
           <div className="flex flex-wrap gap-1.5 text-xs">
             {Object.entries(p.stats.by_kind).map(([k, n]) => (
               <span key={k} className="rounded-full border px-2 py-0.5">
@@ -395,7 +467,10 @@ function Bookings({ p }: { p: Profile }) {
         ))}
       </div>
       {list.length === 0 ? (
-        <Empty title="مفيش حجوزات هنا" />
+        <div>
+          <EmptyArt name="bookings-passport-boarding-pass" />
+          <Empty title="مفيش حجوزات هنا" />
+        </div>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -500,6 +575,17 @@ function StatementTab({ p }: { p: Profile }) {
     return <p className="text-sm text-muted-foreground">كشف الحساب للحسابات بس.</p>;
   return (
     <div className="space-y-3">
+      <div className="vx-card relative flex items-center gap-2 overflow-hidden rounded-xl border bg-card px-4 py-2.5 print:hidden">
+        <DecorArt
+          name="overview-teal-wave"
+          className="end-0 top-0 h-full w-56 opacity-15 dark:opacity-25"
+        />
+        <FileText aria-hidden="true" className="relative size-4 text-primary" />
+        <span className="relative text-sm font-semibold">كشف الحساب</span>
+        <span className="relative text-xs text-muted-foreground" dir="ltr">
+          {p.party.code}
+        </span>
+      </div>
       <div className="flex flex-wrap items-center gap-2 print:hidden">
         {sides.length > 1 &&
           sides.map(([k, v]) => (
@@ -563,6 +649,7 @@ function MoneyTab({ p, onStatement }: { p: Profile; onStatement: () => void }) {
       {p.can.money && <PoolsBlock p={p} />}
       {p.balances && (
         <Block
+          art={strip("money-globe")}
           title="الرصيد"
           icon={<Wallet className="size-4" />}
           actions={
@@ -678,6 +765,7 @@ function DataTab({ p }: { p: Profile }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Block
+        art={strip("data-luggage")}
         title="البيانات"
         icon={<Building2 className="size-4" />}
         actions={
@@ -737,7 +825,11 @@ function DataTab({ p }: { p: Profile }) {
         )}
       </Block>
       <div className="space-y-4">
-        <Block title="ورق المورد" icon={<FileText className="size-4" />}>
+        <Block
+          title="ورق المورد"
+          icon={<FileText className="size-4" />}
+          art={strip("data-passport")}
+        >
           <PartyDocumentsPanel party={p.party.id} canUpload={Boolean(p.can.docs)} />
           {p.hotels.some((h) => h.role === "owner") && (
             <p className="mt-2 text-xs text-muted-foreground">
@@ -745,7 +837,11 @@ function DataTab({ p }: { p: Profile }) {
             </p>
           )}
         </Block>
-        <Block title="التواصل" icon={<Phone className="size-4" />}>
+        <Block
+          title="التواصل"
+          icon={<Phone className="size-4" />}
+          art={strip("activity-network-map")}
+        >
           {p.contacts.length === 0 ? (
             <p className="text-sm text-muted-foreground">مفيش حد تواصل متسجل.</p>
           ) : (
@@ -791,7 +887,11 @@ function DataTab({ p }: { p: Profile }) {
             </ul>
           )}
         </Block>
-        <Block title="حسابات التحويل له" icon={<Wallet className="size-4" />}>
+        <Block
+          title="حسابات التحويل له"
+          icon={<Wallet className="size-4" />}
+          art={strip("money-globe")}
+        >
           {p.can.edit ? (
             <PayoutAccountsPanel
               partyId={p.party.id}
@@ -882,6 +982,8 @@ export function SupplierProfilePage({ id }: { id: string }) {
     }
   const paidHim = (p.balances?.supplier ?? []).map((b) => ({ currency: b.currency, v: b.paid }));
   const discounts = discountTotals(disc.data, "supplier");
+  // one value for «مستحق دفع علينا» and the dark balance tile
+  const owedText = moneyList(Object.entries(owed).map(([c, v]) => ({ currency: c, v })));
 
   return (
     <div className="space-y-4">
@@ -892,13 +994,13 @@ export function SupplierProfilePage({ id }: { id: string }) {
         <ArrowRight className="size-4 ltr:rotate-180" /> كل الموردين
       </Link>
 
-      <header className="vx-card flex flex-wrap items-center gap-4 rounded-2xl border bg-card p-5 shadow-sm print:hidden">
+      <header className="vx-card flex flex-wrap items-center gap-4 overflow-hidden rounded-2xl border bg-card p-4 shadow-sm print:hidden">
         <SupplierAvatar
           name={p.party.name}
           cover={p.hotels.find((h) => h.cover_path)?.cover_path}
           className="size-20 text-2xl"
         />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[11rem] flex-1">
           <h1 className="font-display text-2xl font-semibold">{p.party.name}</h1>
           <p className="text-sm text-muted-foreground">
             <span dir="ltr">{p.party.code}</span>
@@ -944,38 +1046,60 @@ export function SupplierProfilePage({ id }: { id: string }) {
             </Button>
           )}
         </div>
+        <PartyCover />
       </header>
 
-      <div className="space-y-3 print:hidden">
+      <div className="space-y-2.5 print:hidden">
         <TileRow title="الحجوزات">
-          <Tile label="حجوزات" value={p.stats.total} hint={`${p.stats.cancelled} ملغية`} />
-          <Tile label="شغالة دلوقتي" value={p.stats.live} hint={`${p.stats.in_house} في الإقامة`} />
+          <Tile
+            label="حجوزات"
+            icon={<Briefcase />}
+            value={p.stats.total}
+            hint={`${p.stats.cancelled} ملغية`}
+          />
+          <Tile
+            label="شغالة دلوقتي"
+            icon={<LayoutGrid />}
+            value={p.stats.live}
+            hint={`${p.stats.in_house} في الإقامة`}
+          />
           <Tile
             label="جاية"
+            icon={<CalendarClock />}
             value={p.stats.upcoming}
             hint={next ? `أقرب وصول ${dateAr(next)}` : "مفيش وصول جاي"}
           />
           <Tile
             label="غرف"
+            icon={<BedDouble />}
             value={vol.data ? vol.data.rooms : "…"}
             hint={vol.data ? `${vol.data.room_nights} ليلة غرفة` : undefined}
           />
           {vol.data && vol.data.persons > 0 && (
             <Tile
               label="أفراد في الخدمات"
+              icon={<UserRound />}
               value={vol.data.persons}
               hint="طيران · نقل · تأشيرات · برامج"
             />
           )}
           <Tile
             label="بنتعامل معاه من"
+            icon={<CalendarDays />}
             value={p.stats.first ? dateAr(p.stats.first) : "—"}
             hint={p.stats.last ? `آخر حجز ${dateAr(p.stats.last)}` : undefined}
           />
         </TileRow>
         <TileRow title="الفلوس">
+          {p.can.money && (
+            <BalanceHero
+              value={owedText}
+              hint={lateN ? `منها متأخر على ${lateN} حجز` : "حتى تاريخه"}
+            />
+          )}
           <Tile
             label="اتباع بـ"
+            icon={<Coins />}
             value={moneyList(money.map((m) => ({ currency: m.currency, v: m.sell })))}
             hint="بيعنا لعملائنا على خدماته"
           />
@@ -983,18 +1107,21 @@ export function SupplierProfilePage({ id }: { id: string }) {
             <>
               <Tile
                 label="التكلفة"
+                icon={<HandCoins />}
                 value={moneyList(money.map((m) => ({ currency: m.currency, v: m.cost })))}
                 hint="اللي علينا ليه على الحجوزات"
               />
               <Tile
                 label="صافي المكسب"
+                icon={<TrendingUp />}
                 value={moneyList(netProfit(money, disc.data, "supplier"))}
                 hint="البيع − التكلفة + خصومات المدير العام منه"
                 tone="good"
               />
               <Tile
                 label="مستحق دفع علينا"
-                value={moneyList(Object.entries(owed).map(([c, v]) => ({ currency: c, v })))}
+                icon={<ArrowUpFromLine />}
+                value={owedText}
                 hint={
                   lateN
                     ? `منها ${moneyList(Object.entries(late).map(([c, v]) => ({ currency: c, v })))} فات ميعادها (${lateN} حجز)`
@@ -1005,18 +1132,25 @@ export function SupplierProfilePage({ id }: { id: string }) {
             </>
           )}
           {paidHim.some((x) => Number(x.v) > 0) && (
-            <Tile label="اتدفعله" value={moneyList(paidHim)} tone="good" />
+            <Tile
+              label="اتدفعله"
+              icon={<ArrowDownToLine />}
+              value={moneyList(paidHim)}
+              tone="good"
+            />
           )}
           {p.can.money && (
             <>
               <Tile
                 label="مستحق دفع لينا"
+                icon={<ArrowDownToLine />}
                 value={moneyList(Object.entries(ours).map(([c, v]) => ({ currency: c, v })))}
                 hint="تأمين + دفعناله زيادة + عليه كعميل"
                 tone={Object.keys(ours).length ? "good" : undefined}
               />
               <Tile
                 label="رصيدنا عنده"
+                icon={<Wallet />}
                 value={moneyList(
                   Object.entries(pools.balance).map(([c, v]) => ({ currency: c, v })),
                 )}
@@ -1025,6 +1159,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
               />
               <Tile
                 label="تأميننا عنده"
+                icon={<ShieldCheck />}
                 value={moneyList(
                   Object.entries(pools.insurance).map(([c, v]) => ({ currency: c, v })),
                 )}
@@ -1036,6 +1171,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
           {Object.keys(discounts).length > 0 && (
             <Tile
               label="خصومات منه"
+              icon={<HandCoins />}
               value={moneyList(Object.entries(discounts).map(([c, v]) => ({ currency: c, v })))}
               hint="خصم المدير العام على حسابنا عنده"
               tone="good"
@@ -1045,14 +1181,26 @@ export function SupplierProfilePage({ id }: { id: string }) {
       </div>
 
       <Tabs value={tab} onValueChange={setTab} dir={getLang() === "ar" ? "rtl" : "ltr"}>
-        <TabsList className="flex-wrap print:hidden">
-          <TabsTrigger value="overview">نظرة عامة</TabsTrigger>
-          <TabsTrigger value="bookings">الحجوزات ({p.stats.total})</TabsTrigger>
-          {(p.can.money || p.can.balances) && <TabsTrigger value="money">الفلوس</TabsTrigger>}
-          {p.can.balances && (p.can.money || p.party.is_customer) && (
-            <TabsTrigger value="statement">كشف الحساب</TabsTrigger>
+        <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-xl border bg-card p-1.5 print:hidden">
+          <TabsTrigger value="overview" className={TAB_CLS}>
+            <LayoutGrid aria-hidden="true" className="size-4" /> نظرة عامة
+          </TabsTrigger>
+          <TabsTrigger value="bookings" className={TAB_CLS}>
+            <CalendarDays aria-hidden="true" className="size-4" /> الحجوزات ({p.stats.total})
+          </TabsTrigger>
+          {(p.can.money || p.can.balances) && (
+            <TabsTrigger value="money" className={TAB_CLS}>
+              <Coins aria-hidden="true" className="size-4" /> الفلوس
+            </TabsTrigger>
           )}
-          <TabsTrigger value="data">البيانات والتواصل</TabsTrigger>
+          {p.can.balances && (p.can.money || p.party.is_customer) && (
+            <TabsTrigger value="statement" className={TAB_CLS}>
+              <FileText aria-hidden="true" className="size-4" /> كشف الحساب
+            </TabsTrigger>
+          )}
+          <TabsTrigger value="data" className={TAB_CLS}>
+            <UserRound aria-hidden="true" className="size-4" /> البيانات والتواصل
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="overview" className="mt-4">
           <Overview p={p} />

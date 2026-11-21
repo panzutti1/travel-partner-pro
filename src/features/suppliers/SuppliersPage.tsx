@@ -3,12 +3,25 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { BedDouble, Search, UserPlus } from "lucide-react";
+import {
+  BedDouble,
+  Building2,
+  Handshake,
+  Hotel,
+  LayoutGrid,
+  Plane,
+  Repeat,
+  Search,
+  Store,
+  UserPlus,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Empty, ErrorBox, Loading, NativeSelect } from "@/components/app/ui";
+import { Empty, ErrorBox, Loading, NativeSelect, PageHeader } from "@/components/app/ui";
+import { EmptyArt } from "@/features/customers/ProfileArt";
 import { coverUrl } from "@/features/hotel-bookings/api";
 import { dateAr, formatMoney } from "@/features/operations/model";
 import { supplierDirectoryQuery } from "./api";
@@ -59,6 +72,16 @@ export function SupplierAvatar({
   );
 }
 
+const FILTER_ICON: Record<DirFilter, LucideIcon> = {
+  all: LayoutGrid,
+  contracted: Handshake,
+  outside: Store,
+  hotels: Hotel,
+  agency: Building2,
+  service: Plane,
+  both: Repeat,
+};
+
 const moneyText = (m: [string, number][]) =>
   m.length ? m.map(([c, v]) => formatMoney(v, c)).join(" + ") : "—";
 
@@ -70,19 +93,21 @@ function SupplierSheet({ rows }: { rows: SupplierRow[] }) {
   const open = (id: string) =>
     void navigate({ to: "/suppliers" as never, search: { id } as never });
   return (
-    <div className="overflow-x-auto rounded-2xl border bg-card shadow-sm">
+    <div className="vx-card overflow-x-auto rounded-2xl border border-primary/15 bg-card shadow-sm">
       <table className="w-full min-w-[56rem] text-sm">
-        <thead className="sticky top-0 bg-muted/60 text-xs text-muted-foreground">
+        <thead className="sticky top-0 border-b border-primary/20 bg-primary/8 text-xs text-muted-foreground backdrop-blur">
           <tr>
-            <th className="p-2.5 text-start font-medium">المورد</th>
-            <th className="p-2.5 text-start font-medium">بيقدّم</th>
-            <th className="p-2.5 text-start font-medium">التعامل</th>
-            <th className="p-2.5 text-start font-medium">التواصل</th>
-            <th className="p-2.5 text-center font-medium">حجوزات</th>
-            <th className="p-2.5 text-center font-medium">شغالة</th>
-            <th className="p-2.5 text-start font-medium">آخر حجز</th>
-            {costs && <th className="p-2.5 text-start font-medium">علينا</th>}
-            {pools && <th className="p-2.5 text-start font-medium">رصيدنا / تأميننا عنده</th>}
+            <th className="px-3 py-2.5 text-start font-semibold">المورد</th>
+            <th className="px-3 py-2.5 text-start font-semibold">بيقدّم</th>
+            <th className="px-3 py-2.5 text-start font-semibold">التعامل</th>
+            <th className="px-3 py-2.5 text-start font-semibold">التواصل</th>
+            <th className="px-3 py-2.5 text-center font-semibold">حجوزات</th>
+            <th className="px-3 py-2.5 text-center font-semibold">شغالة</th>
+            <th className="px-3 py-2.5 text-start font-semibold">آخر حجز</th>
+            {costs && <th className="px-3 py-2.5 text-start font-semibold">علينا</th>}
+            {pools && (
+              <th className="px-3 py-2.5 text-start font-semibold">رصيدنا / تأميننا عنده</th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -110,9 +135,9 @@ function SupplierSheet({ rows }: { rows: SupplierRow[] }) {
                     open(r.id);
                   }
                 }}
-                className="cursor-pointer border-t transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+                className="cursor-pointer border-t border-border/60 transition-colors even:bg-muted/10 hover:bg-primary/10 hover:shadow-[inset_3px_0_0_var(--primary)] focus-visible:bg-primary/8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
               >
-                <td className="p-2.5">
+                <td className="px-3 py-2">
                   <div className="flex items-center gap-2.5">
                     <SupplierAvatar
                       name={r.name}
@@ -120,8 +145,10 @@ function SupplierSheet({ rows }: { rows: SupplierRow[] }) {
                       className="size-9 shrink-0 text-xs"
                     />
                     <div className="min-w-0">
-                      <p className="max-w-64 truncate font-semibold">{r.name}</p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="max-w-64 truncate text-[15px] font-bold leading-tight">
+                        {r.name}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
                         <span dir="ltr">{r.code}</span>
                         {r.status !== "active" ? " · موقوف" : ""}
                         {r.is_demo ? " · تجريبي" : ""}
@@ -129,12 +156,15 @@ function SupplierSheet({ rows }: { rows: SupplierRow[] }) {
                     </div>
                   </div>
                 </td>
-                <td className="p-2.5">
+                <td className="px-3 py-2">
                   <div className="flex max-w-72 flex-wrap gap-1">
                     {tags.map((t) => (
                       <span
                         key={t}
-                        className={cn("rounded-md px-1.5 py-0.5 text-[11px]", TAG_TONE[t])}
+                        className={cn(
+                          "rounded-full border border-current/25 px-2 py-0.5 text-[11px] font-medium",
+                          TAG_TONE[t],
+                        )}
                       >
                         {TAG_LABEL[t]}
                       </span>
@@ -142,7 +172,7 @@ function SupplierSheet({ rows }: { rows: SupplierRow[] }) {
                     {r.services
                       .filter((k) => k !== "hotel")
                       .map((k) => (
-                        <span key={k} className="rounded-md border px-1.5 py-0.5 text-[11px]">
+                        <span key={k} className="rounded-full border px-2 py-0.5 text-[11px]">
                           {KIND_LABEL[k] ?? k}
                         </span>
                       ))}
@@ -153,7 +183,7 @@ function SupplierSheet({ rows }: { rows: SupplierRow[] }) {
                     </p>
                   )}
                 </td>
-                <td className="p-2.5">
+                <td className="px-3 py-2">
                   <span
                     className={cn(
                       "rounded-full px-2 py-0.5 text-[11px] font-medium",
@@ -165,7 +195,7 @@ function SupplierSheet({ rows }: { rows: SupplierRow[] }) {
                     {r.contracted ? "متعاقد" : "خارجي"}
                   </span>
                 </td>
-                <td className="p-2.5 text-xs">
+                <td className="px-3 py-2 text-xs">
                   {r.contact?.phone ? (
                     <>
                       {r.contact.name && <p className="truncate">{r.contact.name}</p>}
@@ -179,15 +209,15 @@ function SupplierSheet({ rows }: { rows: SupplierRow[] }) {
                     <span className="text-muted-foreground">—</span>
                   )}
                 </td>
-                <td className="p-2.5 text-center font-semibold tabular-nums">{r.bookings}</td>
-                <td className="p-2.5 text-center tabular-nums">{r.live}</td>
-                <td className="p-2.5 text-xs whitespace-nowrap">
+                <td className="px-3 py-2 text-center font-semibold tabular-nums">{r.bookings}</td>
+                <td className="px-3 py-2 text-center tabular-nums">{r.live}</td>
+                <td className="px-3 py-2 text-xs whitespace-nowrap">
                   {r.last_date ? dateAr(r.last_date) : "—"}
                 </td>
                 {costs && (
                   <td
                     className={cn(
-                      "p-2.5 whitespace-nowrap tabular-nums",
+                      "px-3 py-2 whitespace-nowrap tabular-nums",
                       owed.length ? "font-semibold text-bad" : "text-muted-foreground",
                     )}
                   >
@@ -195,7 +225,7 @@ function SupplierSheet({ rows }: { rows: SupplierRow[] }) {
                   </td>
                 )}
                 {pools && (
-                  <td className="p-2.5 text-xs whitespace-nowrap tabular-nums">
+                  <td className="px-3 py-2 text-xs whitespace-nowrap tabular-nums">
                     {bal.length || ins.length ? (
                       <>
                         {bal.length > 0 && <p className="text-good">رصيد {moneyText(bal)}</p>}
@@ -237,7 +267,28 @@ export function SuppliersPage() {
   if (list.error) return <ErrorBox error={list.error} />;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
+      <div className="relative overflow-hidden rounded-2xl border border-primary/15 px-5 py-3">
+        <img
+          src="/customer-profile/customers-banner-alt.webp"
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+          draggable={false}
+          onError={(e) => (e.currentTarget.style.display = "none")}
+          className="pointer-events-none absolute inset-0 size-full select-none object-cover object-[0%_30%]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-l from-background from-0% via-background/80 via-38% to-transparent to-62%"
+        />
+        <div className="relative lg:w-[48%]">
+          <PageHeader
+            title="الموردين"
+            description="كل اللي بنتعامل معاهم: فنادق متعاقدة وخارجية، وسطاء، شركات نقل وطيران وتأشيرات وعمرة ورحلات، واللي مورد وعميل في نفس الوقت. دوس على أي مورد تفتح صفحته كاملة."
+          />
+        </div>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-60 flex-1">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -282,10 +333,16 @@ export function SuppliersPage() {
             aria-checked={filter === k}
             onClick={() => setFilter(k)}
             className={cn(
-              "rounded-full border px-3 py-1 text-sm transition-colors",
-              filter === k ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-primary",
+              filter === k
+                ? "border-primary bg-primary font-semibold text-primary-foreground"
+                : "bg-muted/20 hover:border-primary/40 hover:bg-primary/8",
             )}
           >
+            {(() => {
+              const Icon = FILTER_ICON[k];
+              return <Icon className="size-3.5" aria-hidden />;
+            })()}
             {v} <span className="tabular-nums opacity-70">{counts[k]}</span>
           </button>
         ))}
@@ -303,7 +360,10 @@ export function SuppliersPage() {
       </div>
 
       {shown.length === 0 ? (
-        <Empty title="مفيش موردين بالبحث ده">جرّب كلمة تانية أو اختار «الكل».</Empty>
+        <div>
+          <EmptyArt name="bookings-hotel-room" />
+          <Empty title="مفيش موردين بالبحث ده">جرّب كلمة تانية أو اختار «الكل».</Empty>
+        </div>
       ) : (
         <SupplierSheet rows={shown} />
       )}

@@ -145,6 +145,51 @@ export const STATEMENT_CSS = `
  color:#5b6170;font-size:8.5px;direction:rtl}
 .vxs .formula b{color:var(--navy)}
 .vxs .note{margin-top:10px;text-align:right;color:var(--muted);font-size:7.8px;direction:rtl}
+
+/* Premium financial overview: strictly presentation-only; other pages inherit original styling. */
+.vxs .overviewLuxury{background:radial-gradient(ellipse at 63% 11%,#203a59 0%,#0c223b 28%,#06172f 75%);color:#f7f8fa;font-family:"Inter","Cairo",sans-serif}
+.vxs .overviewLuxury:before{content:"";position:absolute;left:285px;top:65px;width:510px;height:93px;background:radial-gradient(ellipse at center,rgba(234,171,91,.16),transparent 70%);pointer-events:none}
+.vxs .overviewLuxury .ovFlight{position:absolute;left:378px;top:21px;width:370px;height:122px;pointer-events:none;opacity:.86}
+.vxs .overviewLuxury .ovFlight svg{width:100%;height:100%}
+.vxs .overviewLuxury .head{position:relative;z-index:1;border-bottom:0;margin-bottom:19px;padding-bottom:0}
+.vxs .overviewLuxury .head .kicker{font-family:"Montserrat",sans-serif;font-size:9px;letter-spacing:3px;color:#e8b866;font-weight:600}
+.vxs .overviewLuxury .head h2{font-family:"Cairo",sans-serif;color:#fff;font-size:29px;margin:7px 0 3px;line-height:1.35}
+.vxs .overviewLuxury .head .sub{font-family:"Montserrat","Cairo",sans-serif;color:#e5e8ef;font-size:9px;letter-spacing:2.2px}
+.vxs .overviewLuxury .head .rule{width:58px;height:2px;background:#f3c777;margin-top:12px}
+.vxs .overviewLuxury .head .right{padding-top:11px}
+.vxs .overviewLuxury .head .right .wordmark{font-family:"Montserrat",sans-serif;font-size:15px;font-weight:700;letter-spacing:3px;color:#fff}
+.vxs .overviewLuxury .head .right .acct{color:#cdd5e0;font-family:"Montserrat",sans-serif;letter-spacing:2.1px;font-size:7.2px}
+.vxs .overviewLuxury .cards{position:relative;z-index:1;gap:12px}
+.vxs .overviewLuxury .fig{border:1px solid rgba(219,166,92,.64);border-radius:12px;background:linear-gradient(135deg,rgba(32,52,76,.7),rgba(9,27,48,.87));height:118px;min-height:118px;padding:14px 17px;box-shadow:inset 0 1px rgba(255,255,255,.075);position:relative;overflow:hidden}
+.vxs .overviewLuxury .fig:before{content:"";position:absolute;top:16px;left:16px;width:25px;height:25px;border:1.5px solid #e6b463;border-radius:6px;opacity:.95;transform:rotate(-9deg)}
+.vxs .overviewLuxury .fig:after{content:"";position:absolute;top:22px;left:24px;width:9px;height:9px;border-top:1px solid #e6b463;border-bottom:1px solid #e6b463;opacity:.8}
+.vxs .overviewLuxury .fig label{font-family:"Cairo",sans-serif;font-weight:700;color:#f4f6fa;font-size:10px}
+.vxs .overviewLuxury .fig .en{font-family:"Montserrat",sans-serif;letter-spacing:1.8px;color:#e1e3ea;font-weight:600;font-size:6.5px}
+.vxs .overviewLuxury .fig b{font-family:"Inter",sans-serif;color:#f8f9fc;font-size:25px;font-weight:700;margin-top:18px;line-height:1.0}
+.vxs .overviewLuxury .fig small{display:block;margin-top:6px;color:#e7e9f1;font-family:"Montserrat",sans-serif;font-weight:600;font-size:8px}
+.vxs .overviewLuxury .fig.hero{border-color:#f0be70;background:linear-gradient(125deg,#3d3540 0%,#13243b 50%,#091c32 100%);box-shadow:inset 0 1px 0 #ffdea7,0 0 13px rgba(225,166,82,.12)}
+.vxs .overviewLuxury .fig.hero b,.vxs .overviewLuxury .fig.hero small{color:#f3c777}
+.vxs .overviewLuxury .fig.hero:after{width:110px;height:70px;left:auto;right:-14px;top:auto;bottom:-43px;border:0;border-radius:50%;box-shadow:0 -4px 0 #d5a056,0 -9px 0 rgba(213,160,86,.7),0 -15px 0 rgba(213,160,86,.4),0 -23px 0 rgba(213,160,86,.2);transform:rotate(-17deg)}
+.vxs .overviewLuxury .split{position:relative;z-index:1;grid-template-columns:2.05fr 1fr;margin-top:19px;gap:14px}
+.vxs .overviewLuxury .details{height:380px;overflow:hidden;padding:16px 18px 10px;border:1px solid #cba46c;border-radius:12px;background:linear-gradient(125deg,rgba(22,42,66,.89),rgba(5,22,42,.87));box-shadow:inset 0 1px rgba(245,221,175,.13)}
+.vxs .overviewLuxury .details h3{font-family:"Cairo",sans-serif;font-size:14px;color:#f7f8fa;margin-bottom:16px}
+.vxs .overviewLuxury .drow{padding:7px 12px;min-height:29px;border:0}
+.vxs .overviewLuxury .drow:nth-of-type(even){background:rgba(46,75,109,.27)}
+.vxs .overviewLuxury .drow .k{font-family:"Inter",sans-serif;color:#fff;font-size:9.5px;font-weight:500}
+.vxs .overviewLuxury .drow .k em{font-family:"Cairo",sans-serif;color:#e8edf5;font-size:9px;margin-left:14px}
+.vxs .overviewLuxury .drow .v{font-family:"Inter","Cairo",sans-serif;color:#f7f8fa;font-size:10.4px;font-weight:700}
+.vxs .overviewLuxury .file{height:380px;border:1px solid #d7ac70;border-radius:12px;background:linear-gradient(180deg,#e7ddd0 0%,#d8bba0 59%,#826d65 100%);padding:24px 24px;isolation:isolate}
+.vxs .overviewLuxury .file:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(234,222,208,.98) 0%,rgba(232,211,187,.94) 52%,rgba(237,193,141,.25) 69%,rgba(17,30,53,.05) 100%);z-index:-1}
+.vxs .overviewLuxury .file .code{font-family:"Montserrat",sans-serif;font-weight:700;font-size:27px;color:#071c37;letter-spacing:2px;margin-top:12px}
+.vxs .overviewLuxury .file .caps{font-family:"Montserrat",sans-serif;color:#192b42;font-weight:600;font-size:8px}
+.vxs .overviewLuxury .file p{font-family:"Cairo",sans-serif;color:#0c1c34;font-weight:700;font-size:10px;line-height:2.0;margin:30px 0 0}
+.vxs .overviewLuxury .file .rec{margin-top:23px}
+.vxs .overviewLuxury .file .fileWing{position:absolute;bottom:0;left:0;right:0;height:144px;background:url("/customer-profile/statement-overview-wing.svg") center 60%/cover no-repeat;z-index:-1}
+.vxs .overviewLuxury .file>svg{display:none}
+.vxs .overviewLuxury .ovWaves{position:absolute;left:0;right:0;bottom:51px;height:61px;pointer-events:none}
+.vxs .overviewLuxury .ovWaves svg{width:100%;height:100%}
+.vxs .overviewLuxury .foot{border-top:1px solid rgba(233,181,107,.65);color:#e5e9f0;bottom:19px;font-family:"Montserrat",sans-serif;font-size:7px;letter-spacing:1.7px}
+.vxs .overviewLuxury .foot b{color:#f3c777}
 `;
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
@@ -603,7 +648,16 @@ export function StatementPaper({
   );
   // 2. overview
   pages.push(
-    <section key="overview" className="page" data-pdf-page>
+    <section key="overview" className="page overviewLuxury" data-pdf-page>
+      <div className="ovFlight" aria-hidden="true">
+        <svg viewBox="0 0 370 122" fill="none">
+          <defs><linearGradient id="flightGold" x1="0" y1="1" x2="1" y2="0"><stop stopColor="#d49c54" stopOpacity="0"/><stop offset=".75" stopColor="#f5cc82"/><stop offset="1" stopColor="#f9d38b"/></linearGradient></defs>
+          <path d="M10 105 Q124 15 282 32" stroke="url(#flightGold)" strokeWidth="1.4"/>
+          <g transform="translate(282 26) rotate(70) scale(1.25)" fill="#e2bc7b">
+            <path d={PLANE}/>
+          </g>
+        </svg>
+      </div>
       {head(
         "01 / Financial overview",
         "ملخص الحساب",
@@ -654,8 +708,13 @@ export function StatementPaper({
           <div className="caps rec">
             Record · {year} / {cur}
           </div>
-          <Plane />
+          <div className="fileWing" aria-hidden="true" />
         </div>
+      </div>
+      <div className="ovWaves" aria-hidden="true">
+        <svg viewBox="0 0 1123 61" preserveAspectRatio="none" fill="none">
+          {Array.from({ length: 9 }, (_, i) => <path key={i} d={`M-20 ${25 + i * 3} C175 ${-13 + i * 2},315 ${59 + i * 2},535 ${49 + i} S885 ${-17 + i * 2},1143 ${23 + i * 3}`} stroke="#e0a957" strokeWidth={i === 0 ? 1.5 : .6} opacity={.8 - i * .07} />)}
+        </svg>
       </div>
       {foot("Overview")}
     </section>,

@@ -559,7 +559,10 @@ function Overview({ id }: { id: string }) {
                           <Cell key={entry.key} fill={chartColors[i % chartColors.length]} />
                         ))}
                       </Pie>
-                      <Tooltip formatter={(value: number) => money(value, serviceCurrency)} />
+                      <Tooltip
+                        formatter={(value: number) => money(value, serviceCurrency)}
+                        contentStyle={{ backgroundColor: "var(--card)", border: "1px solid var(--border)", borderRadius: 10, color: "var(--foreground)" }}
+                      />
                     </PieChart>
                   </ResponsiveContainer>
                   <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
@@ -613,7 +616,13 @@ function Overview({ id }: { id: string }) {
           {o.months.length === 0 ? (
             <p className="text-sm text-muted-foreground">لسه مفيش أرقام.</p>
           ) : (
-            <div className="h-60 min-w-0 sm:h-64" dir="ltr">
+            <div>
+              {data.length <= 2 && (
+                <p className="mb-2 text-[11px] text-muted-foreground">
+                  {data.length === 1 ? "شهر واحد متاح من البيانات الفعلية." : "شهران متاحان من البيانات الفعلية."}
+                </p>
+              )}
+              <div className="h-60 min-w-0 sm:h-64" dir="ltr">
               <ResponsiveContainer>
                 <ComposedChart data={data} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
@@ -634,6 +643,7 @@ function Overview({ id }: { id: string }) {
                   <Tooltip
                     cursor={{ fill: "var(--muted)" }}
                     formatter={(v: number) => Math.round(v).toLocaleString("en-US")}
+                    contentStyle={{ backgroundColor: "var(--card)", border: "1px solid var(--border)", borderRadius: 10, color: "var(--foreground)" }}
                   />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
                   <Bar
@@ -655,6 +665,7 @@ function Overview({ id }: { id: string }) {
                   )}
                 </ComposedChart>
               </ResponsiveContainer>
+              </div>
             </div>
           )}
         </Panel>
@@ -662,7 +673,13 @@ function Overview({ id }: { id: string }) {
           {o.months.length === 0 ? (
             <p className="text-sm text-muted-foreground">لسه مفيش أرقام.</p>
           ) : (
-            <div className="h-60 min-w-0 sm:h-64" dir="ltr">
+            <div>
+              {data.length <= 2 && (
+                <p className="mb-2 text-[11px] text-muted-foreground">
+                  {data.length === 1 ? "شهر واحد متاح من البيانات الفعلية." : "شهران متاحان من البيانات الفعلية."}
+                </p>
+              )}
+              <div className="h-60 min-w-0 sm:h-64" dir="ltr">
               <ResponsiveContainer>
                 <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
@@ -674,7 +691,10 @@ function Overview({ id }: { id: string }) {
                     width={32}
                     allowDecimals={false}
                   />
-                  <Tooltip cursor={{ fill: "var(--muted)" }} />
+                  <Tooltip
+                    cursor={{ fill: "var(--muted)" }}
+                    contentStyle={{ backgroundColor: "var(--card)", border: "1px solid var(--border)", borderRadius: 10, color: "var(--foreground)" }}
+                  />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
                   <Bar
                     dataKey="bookings"
@@ -699,6 +719,7 @@ function Overview({ id }: { id: string }) {
                   />
                 </BarChart>
               </ResponsiveContainer>
+              </div>
             </div>
           )}
         </Panel>
@@ -929,8 +950,8 @@ function Bars({
       {rows.map((r) => (
         <li key={r.key} className="text-sm">
           <div className="flex justify-between gap-2">
-            <span className="truncate">{r.label}</span>
-            <span className="shrink-0 tabular-nums text-muted-foreground">{r.text}</span>
+            <span className="min-w-0 break-words font-medium">{r.label}</span>
+            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{r.text}</span>
           </div>
           <div className="mt-1.5 h-2 rounded-full bg-muted">
             <div

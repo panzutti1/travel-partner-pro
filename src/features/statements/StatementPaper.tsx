@@ -205,7 +205,7 @@ export const STATEMENT_CSS = `
 .vxs .ledgerLuxury .ledgerFlight{position:absolute;left:360px;top:15px;width:370px;height:111px;opacity:.95;pointer-events:none}
 .vxs .ledgerLuxury .ledgerFlight svg,.vxs .ledgerLuxury .ledgerWaves svg{width:100%;height:100%}
 .vxs .ledgerLuxury .ledgerWaves{position:absolute;left:0;right:0;bottom:58px;height:63px;pointer-events:none}
-.vxs .ledgerLuxury .ledgerFrame{position:absolute;z-index:0;left:27px;right:27px;top:162px;bottom:135px;border:1px solid #d6a65b;border-radius:14px;background:linear-gradient(145deg,rgba(4,18,38,.6),rgba(13,36,60,.38));box-shadow:inset 0 1px rgba(252,224,163,.22);pointer-events:none}
+.vxs .ledgerLuxury .ledgerFrame{position:absolute;z-index:0;left:27px;right:27px;top:162px;bottom:76px;border:1px solid #d6a65b;border-radius:14px;background:linear-gradient(145deg,rgba(4,18,38,.6),rgba(13,36,60,.38));box-shadow:inset 0 1px rgba(252,224,163,.22);pointer-events:none}
 .vxs .ledgerLuxury .metaRow{position:relative;z-index:1;color:#edf0f6;gap:16px;margin:15px 6px 20px;font-size:9px}
 .vxs .ledgerLuxury .metaRow .caps{font-family:"Montserrat",sans-serif;color:#f0c575;letter-spacing:1.5px;font-size:8px;white-space:nowrap}
 .vxs .ledgerLuxury .ledgerTable{position:relative;z-index:1;width:calc(100% - 16px);margin:0 8px;table-layout:fixed;direction:rtl;border-collapse:separate;border-spacing:0;border:1px solid rgba(214,166,91,.65);border-radius:8px;overflow:hidden;background:transparent}
@@ -221,6 +221,7 @@ export const STATEMENT_CSS = `
 .vxs .ledgerLuxury .empty{position:relative;z-index:1;margin:18px 14px;background:rgba(12,31,56,.7);border:1px dashed rgba(214,166,91,.65);border-radius:10px;color:#f8f9fc;font-family:"Cairo",sans-serif;font-size:13px;padding:40px 18px}
 .vxs .ledgerLuxury .foot{z-index:2;border-top:1px solid rgba(214,166,91,.7);color:#e5ebf5;font-family:"Montserrat",sans-serif;letter-spacing:1.8px;bottom:19px}
 .vxs .ledgerLuxury .foot b{color:#f3c777}
+.vxs .ledgerLuxury .recon .cards{display:none}
 .vxs .ledgerLuxury .payHighlights{position:relative;z-index:1;display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin:8px 6px 20px}
 .vxs .ledgerLuxury .payHighlights .fig{position:relative;min-height:114px;border:1px solid rgba(232,184,106,.7);border-radius:11px;padding:14px 19px 11px;background:linear-gradient(125deg,rgba(34,53,77,.8),rgba(5,23,44,.9));overflow:hidden}
 .vxs .ledgerLuxury .payHighlights .fig label{font-family:"Cairo",sans-serif;color:#f6f8fc;font-size:11px;font-weight:700}
@@ -813,6 +814,11 @@ export function StatementPaper({
       <section key={`pay-${pi}`} className="page ledgerLuxury" data-pdf-page>
         {ledgerDecor}
         {payHead}
+        <div className="payHighlights">
+          {fig(W.paid, W.paidEn, m.paid)}
+          {fig(W.disc, "Adjustments & discounts", m.discounts)}
+          {fig(W.balance, W.balanceEn, Math.abs(m.closing), true)}
+        </div>
         {pays.length === 0 ? (
           <div className="empty ar">لا توجد مدفوعات مسجلة في هذه الفترة.</div>
         ) : (
@@ -863,8 +869,13 @@ export function StatementPaper({
                 {regFoot}
               </tbody>
             </table>
-            <div ref={payHeadRef}>
+            <div ref={payHeadRef} className="ledgerLuxury">
               {payHead}
+              <div className="payHighlights">
+                {fig(W.paid, W.paidEn, m.paid)}
+                {fig(W.disc, "Adjustments & discounts", m.discounts)}
+                {fig(W.balance, W.balanceEn, Math.abs(m.closing), true)}
+              </div>
               <table>
                 <Cols w={PAY_COLS} />
                 {payTableHead}

@@ -4,6 +4,7 @@ import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { createPortal } from "react-dom";
 import {
   Baby,
   Building2,
@@ -66,6 +67,7 @@ import {
 } from "./hotel-search";
 import {
   addonsTotals,
+  applyDraftSheet,
   autoAssign,
   childAges,
   EXT_WEEKEND,
@@ -156,6 +158,23 @@ export function HotelLineCard({
     />
   );
   const grouped = periods.length > 0;
+  // one rooming sheet for every period: each period's ContractedHotel draws its rooms into this host
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  // a room whose dates are changed in the sheet moves to the period with those dates (a new one when none)
+  const moveRoom =
+    onGroup && !amend && line.type === "hotel"
+      ? (key: number, slot: string, checkIn: string, checkOut: string) => {
+          const by = new Map([
+            [`L${key}`, [{ key: slot, name: "", phone: "", notes: "", checkIn, checkOut }]],
+          ]);
+          const res = applyDraftSheet([line, ...periods], by);
+          for (const i of res.issues) toast.warning(i);
+          if (res.moved) {
+            onGroup(res.lines);
+            toast.success("الغرفة اتنقلت للفترة بتواريخها — راجع السعر");
+          }
+        }
+      : undefined;
   const named = Boolean(line.hotelId || (line.type === "external_hotel" && line.hotelName.trim()));
   // periods sit inside the card, before the extras / discounts (one set for every period)
   const extra = (
@@ -178,6 +197,9 @@ export function HotelLineCard({
               part="period"
               periodNo={i + 2}
               onRemovePeriod={onPeriodRemove ? () => onPeriodRemove(p.key) : undefined}
+              sheetHost={host}
+              sheetOrder={i + 1}
+              onMoveRoom={moveRoom}
             />
           ) : (
             <ExternalHotel
@@ -201,6 +223,18 @@ export function HotelLineCard({
             <Plus className="size-4" /> ضيف فترة تانية لنفس الفندق
           </Button>
         </div>
+      )}
+      {line.type === "hotel" && (
+        <section className="hidden space-y-2 has-[[data-sheet]]:block" aria-label="شيت التسكين">
+          <p className="text-sm font-medium">
+            شيت التسكين
+            <span className="ms-2 text-xs font-normal text-muted-foreground">
+              اختياري — لكل الفترات: كل غرفة بتاريخها، والاسم، التليفون، الأطفال وسنهم، وملاحظة
+              للفندق
+            </span>
+          </p>
+          <div ref={setHost} className="flex flex-col gap-2" data-host />
+        </section>
       )}
       {onGroup && named && !amend && (
         <DraftGroupRooming
@@ -230,6 +264,8 @@ export function HotelLineCard({
           customerName={customerName}
           periodNo={grouped ? 1 : undefined}
           extra={extra}
+          sheetHost={host}
+          onMoveRoom={moveRoom}
         />
       ) : (
         <ExternalHotel
@@ -748,6 +784,9 @@ function ContractedHotel({
   part = "card",
   periodNo,
   extra,
+  sheetHost,
+  sheetOrder = 0,
+  onMoveRoom,
   onRemovePeriod,
 }: {
   line: HotelLine;
@@ -764,6 +803,12 @@ function ContractedHotel({
   /** shown before the extras / discounts (the card's other periods) */
   extra?: ReactNode;
   onRemovePeriod?: (() => void) | undefined;
+  /** one rooming sheet for every period (owner 2026-11-21): this period's rooms are drawn into the card's host */
+  sheetHost?: HTMLElement | null | undefined;
+  /** the period's place in the host (0 = the card's first period) */
+  sheetOrder?: number | undefined;
+  /** a room's dates changed in the sheet: it moves to the period with those dates */
+  onMoveRoom?: ((key: number, slot: string, checkIn: string, checkOut: string) => void) | undefined;
 }) {
   const catalog = useQuery(catalogQuery);
   const [byPerson, setByPerson] = useState(false);
@@ -964,6 +1009,142 @@ function ContractedHotel({
       rooms: line.rooms.map((r) => (r.id === id ? { ...r, qty: Math.max(0, qty) } : r)),
     });
 
+  const sheet = slots.length > 0 && pax.length > 0 && (
+    <div className={cn("rounded-lg border border-dashed p-3", sheetHost && "bg-card")}>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-medium">
+          {sheetHost
+            ? `${periodNo !== undefined ? `الفترة ${periodNo} · ` : ""}${stayText(line.checkIn, line.checkOut)}`
+            : line.roomNotes
+              ? "التسكين"
+              : "شيت التسكين"}
+          {!line.roomNotes && !sheetHost && (
+            <span className="ms-2 text-xs font-normal text-muted-foreground">
+              اختياري — كل غرفة: الاسم، التليفون، الأطفال وسنهم، وملاحظة للفندق
+            </span>
+          )}
+        </p>
+        {manual && (
+          <Button type="button" size="sm" variant="ghost" onClick={() => setManual(false)}>
+            <Wand2 className="size-4" /> توزيع تلقائي
+          </Button>
+        )}
+      </div>
+      {!line.roomNotes && (
+        <RoomingFields
+          line={line}
+          pax={pax}
+          slots={slots}
+          when={periodNo !== undefined ? stayText(line.checkIn, line.checkOut) : undefined}
+          onMove={onMoveRoom ? (slot, ci, co) => onMoveRoom(line.key, slot, ci, co) : undefined}
+          hotelName={hotel?.name ?? ""}
+          customerName={customerName ?? ""}
+          onLine={set}
+          onChange={(roomInfo) => set({ roomInfo })}
+          onKids={
+            onPax
+              ? (slot, change) => {
+                  if (change.add) {
+                    const kid = newPax({ type: "child", age: "" });
+                    setManual(true);
+                    onPax((list) => [...list, kid]);
+                    set({ assign: { ...line.assign, [kid.key]: slot } });
+                  } else if (change.remove !== undefined) {
+                    const k = change.remove;
+                    onPax((list) => list.filter((p) => p.key !== k));
+                    const assign = { ...line.assign };
+                    delete assign[k];
+                    set({ assign });
+                  } else if (change.age) {
+                    const [k, age] = change.age;
+                    onPax((list) => list.map((p) => (p.key === k ? { ...p, age } : p)));
+                  }
+                }
+              : undefined
+          }
+        />
+      )}
+      {!line.roomNotes && (
+        <button
+          type="button"
+          className="mt-3 flex items-center gap-1 text-sm font-medium text-primary"
+          aria-expanded={byPerson}
+          onClick={() => setByPerson((v) => !v)}
+        >
+          <ChevronDown className={cn("size-4 transition-transform", byPerson && "rotate-180")} />
+          مين في أنهي غرفة (بالفرد)
+        </button>
+      )}
+      <div
+        className={cn(
+          "grid gap-2 sm:grid-cols-2",
+          !line.roomNotes && "mt-2",
+          !line.roomNotes && !byPerson && "hidden",
+        )}
+      >
+        {pax.map((p, i) => (
+          <label key={p.key} className="flex items-center gap-2 text-sm">
+            <span className="min-w-0 flex-1 truncate">
+              {p.name.trim() || `مسافر ${i + 1}`}
+              {p.type === "child" && (
+                <span className="ms-1 text-xs text-muted-foreground">(طفل {p.age || "؟"})</span>
+              )}
+            </span>
+            <NativeSelect
+              aria-label={`غرفة ${p.name || i + 1}`}
+              className="h-8 w-40"
+              value={line.assign[p.key] ?? ""}
+              onChange={(e) => {
+                setManual(true);
+                const assign = { ...line.assign };
+                if (e.target.value) assign[p.key] = e.target.value;
+                else delete assign[p.key];
+                set({ assign });
+              }}
+            >
+              <option value="">مش في الفندق</option>
+              {slots.map((s) => (
+                <option key={s.slot} value={s.slot}>
+                  غرفة {slots.indexOf(s) + 1} — {s.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
+        ))}
+      </div>
+      {line.roomNotes && (
+        <div className="mt-3 border-t pt-3">
+          <p className="mb-2 text-sm font-medium">ملاحظات للفندق على كل غرفة</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {slots.map((s, k) => (
+              <label key={s.slot} className="flex items-center gap-2 text-sm">
+                <span className="w-28 shrink-0 truncate text-muted-foreground">
+                  غرفة {k + 1} — {s.name}
+                </span>
+                <Input
+                  className="h-8"
+                  aria-label={`ملاحظة غرفة ${k + 1}`}
+                  placeholder="مثلًا: سرير إضافي، دور عالي"
+                  value={line.roomNotes?.[s.slot] ?? ""}
+                  onChange={(e) =>
+                    set({ roomNotes: { ...line.roomNotes, [s.slot]: e.target.value } })
+                  }
+                />
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+      {kidRooms.length > 0 && kidQuote.data && (
+        <ChildBreakdown
+          q={kidQuote.data}
+          currency={line.currency}
+          nights={n}
+          roomName={(id) => line.rooms.find((r) => r.id === id)?.name ?? ""}
+        />
+      )}
+    </div>
+  );
   return (
     <>
       {part === "card" && (
@@ -1133,140 +1314,14 @@ function ContractedHotel({
         )}
       </div>
 
-      {slots.length > 0 && pax.length > 0 && (
-        <div className="rounded-lg border border-dashed p-3">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-medium">
-              {line.roomNotes ? "التسكين" : "شيت التسكين"}
-              {!line.roomNotes && (
-                <span className="ms-2 text-xs font-normal text-muted-foreground">
-                  اختياري — كل غرفة: الاسم، التليفون، الأطفال وسنهم، وملاحظة للفندق
-                </span>
-              )}
-            </p>
-            {manual && (
-              <Button type="button" size="sm" variant="ghost" onClick={() => setManual(false)}>
-                <Wand2 className="size-4" /> توزيع تلقائي
-              </Button>
-            )}
-          </div>
-          {!line.roomNotes && (
-            <RoomingFields
-              line={line}
-              pax={pax}
-              slots={slots}
-              when={periodNo !== undefined ? stayText(line.checkIn, line.checkOut) : undefined}
-              hotelName={hotel?.name ?? ""}
-              customerName={customerName ?? ""}
-              onLine={set}
-              onChange={(roomInfo) => set({ roomInfo })}
-              onKids={
-                onPax
-                  ? (slot, change) => {
-                      if (change.add) {
-                        const kid = newPax({ type: "child", age: "" });
-                        setManual(true);
-                        onPax((list) => [...list, kid]);
-                        set({ assign: { ...line.assign, [kid.key]: slot } });
-                      } else if (change.remove !== undefined) {
-                        const k = change.remove;
-                        onPax((list) => list.filter((p) => p.key !== k));
-                        const assign = { ...line.assign };
-                        delete assign[k];
-                        set({ assign });
-                      } else if (change.age) {
-                        const [k, age] = change.age;
-                        onPax((list) => list.map((p) => (p.key === k ? { ...p, age } : p)));
-                      }
-                    }
-                  : undefined
-              }
-            />
-          )}
-          {!line.roomNotes && (
-            <button
-              type="button"
-              className="mt-3 flex items-center gap-1 text-sm font-medium text-primary"
-              aria-expanded={byPerson}
-              onClick={() => setByPerson((v) => !v)}
-            >
-              <ChevronDown
-                className={cn("size-4 transition-transform", byPerson && "rotate-180")}
-              />
-              مين في أنهي غرفة (بالفرد)
-            </button>
-          )}
-          <div
-            className={cn(
-              "grid gap-2 sm:grid-cols-2",
-              !line.roomNotes && "mt-2",
-              !line.roomNotes && !byPerson && "hidden",
-            )}
-          >
-            {pax.map((p, i) => (
-              <label key={p.key} className="flex items-center gap-2 text-sm">
-                <span className="min-w-0 flex-1 truncate">
-                  {p.name.trim() || `مسافر ${i + 1}`}
-                  {p.type === "child" && (
-                    <span className="ms-1 text-xs text-muted-foreground">(طفل {p.age || "؟"})</span>
-                  )}
-                </span>
-                <NativeSelect
-                  aria-label={`غرفة ${p.name || i + 1}`}
-                  className="h-8 w-40"
-                  value={line.assign[p.key] ?? ""}
-                  onChange={(e) => {
-                    setManual(true);
-                    const assign = { ...line.assign };
-                    if (e.target.value) assign[p.key] = e.target.value;
-                    else delete assign[p.key];
-                    set({ assign });
-                  }}
-                >
-                  <option value="">مش في الفندق</option>
-                  {slots.map((s) => (
-                    <option key={s.slot} value={s.slot}>
-                      غرفة {slots.indexOf(s) + 1} — {s.name}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </label>
-            ))}
-          </div>
-          {line.roomNotes && (
-            <div className="mt-3 border-t pt-3">
-              <p className="mb-2 text-sm font-medium">ملاحظات للفندق على كل غرفة</p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {slots.map((s, k) => (
-                  <label key={s.slot} className="flex items-center gap-2 text-sm">
-                    <span className="w-28 shrink-0 truncate text-muted-foreground">
-                      غرفة {k + 1} — {s.name}
-                    </span>
-                    <Input
-                      className="h-8"
-                      aria-label={`ملاحظة غرفة ${k + 1}`}
-                      placeholder="مثلًا: سرير إضافي، دور عالي"
-                      value={line.roomNotes?.[s.slot] ?? ""}
-                      onChange={(e) =>
-                        set({ roomNotes: { ...line.roomNotes, [s.slot]: e.target.value } })
-                      }
-                    />
-                  </label>
-                ))}
-              </div>
-            </div>
-          )}
-          {kidRooms.length > 0 && kidQuote.data && (
-            <ChildBreakdown
-              q={kidQuote.data}
-              currency={line.currency}
-              nights={n}
-              roomName={(id) => line.rooms.find((r) => r.id === id)?.name ?? ""}
-            />
-          )}
-        </div>
-      )}
-
+      {sheetHost && sheet
+        ? createPortal(
+            <div data-sheet="" style={{ order: sheetOrder }} className="space-y-1.5">
+              {sheet}
+            </div>,
+            sheetHost,
+          )
+        : sheet}
       {picked.length > 0 && (
         <div className="grid items-end gap-3 sm:grid-cols-3">
           <div className="rounded-md bg-muted/60 px-3 py-2">
@@ -1351,6 +1406,59 @@ function PeriodHead({
 type KidChange = { add?: true; remove?: number; age?: [number, string] };
 
 /** The children of one room: − / + and an age box each. */
+/**
+ * One room's own dates in the sheet. A change is applied after a short pause (a date typed digit by digit
+ * must not move the room at every digit); a stay shorter than a night is ignored.
+ */
+function RoomDates({
+  checkIn,
+  checkOut,
+  onCommit,
+}: {
+  checkIn: string;
+  checkOut: string;
+  onCommit: (checkIn: string, checkOut: string) => void;
+}) {
+  const [v, setV] = useState({ a: checkIn, b: checkOut });
+  useEffect(() => setV({ a: checkIn, b: checkOut }), [checkIn, checkOut]);
+  useEffect(() => {
+    if (v.a === checkIn && v.b === checkOut) return;
+    if (!/^20\d\d-\d\d-\d\d$/.test(v.a) || !/^20\d\d-\d\d-\d\d$/.test(v.b) || nights(v.a, v.b) < 1)
+      return;
+    const t = setTimeout(() => onCommit(v.a, v.b), 900);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v]);
+  const bad = v.a !== checkIn || v.b !== checkOut ? nights(v.a, v.b) < 1 : false;
+  return (
+    <span className="mt-1 grid gap-1" aria-label="تواريخ الغرفة">
+      <input
+        type="date"
+        aria-label="دخول الغرفة"
+        value={v.a}
+        onChange={(e) => {
+          const a = e.target.value;
+          setV((c) => ({ a, b: c.b <= a && /^20\d\d-/.test(a) ? addDays(a, 1) : c.b }));
+        }}
+        className={cn(
+          "h-7 min-w-0 rounded-md border bg-transparent px-1 text-[11px] font-normal tabular-nums",
+          bad && "border-bad",
+        )}
+      />
+      <input
+        type="date"
+        aria-label="خروج الغرفة"
+        value={v.b}
+        onChange={(e) => setV((c) => ({ ...c, b: e.target.value }))}
+        className={cn(
+          "h-7 min-w-0 rounded-md border bg-transparent px-1 text-[11px] font-normal tabular-nums",
+          bad && "border-bad",
+        )}
+      />
+    </span>
+  );
+}
+
 function RoomKids({
   slot,
   k,
@@ -1433,6 +1541,7 @@ function RoomingFields({
   onChange,
   onKids,
   when,
+  onMove,
   sheet = false,
 }: {
   line: HotelLine;
@@ -1440,6 +1549,8 @@ function RoomingFields({
   slots: ReturnType<typeof roomSlots>;
   /** the period's dates, shown beside every room (a card with more than one period) */
   when?: string | undefined;
+  /** a room's own dates, editable: it moves to the period with those dates */
+  onMove?: ((slot: string, checkIn: string, checkOut: string) => void) | undefined;
   /** its own sheet button (the card's «شيت التسكين» covers every period now) */
   sheet?: boolean;
   hotelName: string;
@@ -1585,17 +1696,32 @@ function RoomingFields({
             const x = info[s.slot];
             return (
               <li key={s.slot} className="space-y-2 rounded-lg border bg-card p-2">
-                <div className="grid gap-2 sm:grid-cols-[7rem_minmax(0,1fr)_10rem] sm:items-center">
+                <div
+                  className={cn(
+                    "grid gap-2 sm:items-center",
+                    onMove
+                      ? "sm:grid-cols-[11rem_minmax(0,1fr)_10rem]"
+                      : "sm:grid-cols-[7rem_minmax(0,1fr)_10rem]",
+                  )}
+                >
                   <span className="text-sm font-medium">
                     غرفة {k + 1}
                     <span className="block text-xs font-normal text-muted-foreground">
                       {s.name}
                       {a.adults ? ` · ${a.adults} بالغ` : ""}
                     </span>
-                    {when && (
-                      <span className="block text-[11px] font-normal tabular-nums text-primary">
-                        {when}
-                      </span>
+                    {onMove ? (
+                      <RoomDates
+                        checkIn={line.checkIn}
+                        checkOut={line.checkOut}
+                        onCommit={(ci, co) => onMove(s.slot, ci, co)}
+                      />
+                    ) : (
+                      when && (
+                        <span className="block text-[11px] font-normal tabular-nums text-primary">
+                          {when}
+                        </span>
+                      )
                     )}
                   </span>
                   <Input

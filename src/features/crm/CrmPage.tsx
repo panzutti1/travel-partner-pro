@@ -10,10 +10,8 @@ import {
   Handshake,
   UserRoundPlus,
   CircleCheck,
-  CircleX,
   RotateCcw,
   CalendarClock,
-  FilterX,
   FileSpreadsheet,
   Phone,
   Plus,
@@ -205,7 +203,7 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
     : "conic-gradient(var(--muted) 0% 100%)";
 
   return (
-    <div className="crm-leads-dashboard space-y-2.5 [--crm-bg:var(--card)]">
+    <div className="crm-leads-dashboard relative isolate space-y-2.5 rounded-2xl bg-gradient-to-bl from-primary/[0.045] via-transparent to-background/40 pb-3 [--crm-bg:var(--card)]">
       <button
         type="button"
         onClick={() => set({ due: f.due ? "" : "due", stage: "" })}
@@ -230,10 +228,10 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
         {([
           { label: "إجمالي العملاء", count: mine.length, icon: Users, color: "text-primary", surface: "border-primary/45 bg-primary/[0.085]", stage: "" as LeadFilter["stage"] },
           { label: "جديد", count: counts.new, icon: UserRoundPlus, color: "text-sky-500", surface: "border-sky-500/25 bg-sky-500/[0.045]", stage: "new" as LeadFilter["stage"] },
-          { label: "تحت المتابعة", count: activeCount, icon: Phone, color: "text-cyan-500", surface: "border-cyan-500/25 bg-cyan-500/[0.04]", stage: "open" as LeadFilter["stage"] },
+          { label: "الشغالين", count: activeCount, icon: Phone, color: "text-cyan-500", surface: "border-cyan-500/25 bg-cyan-500/[0.04]", stage: "open" as LeadFilter["stage"] },
           { label: "عروض أسعار", count: counts.quote, icon: Handshake, color: "text-amber-500", surface: "border-amber-500/25 bg-amber-500/[0.045]", stage: "quote" as LeadFilter["stage"] },
           { label: "اتحول لعميل", count: counts.won, icon: CircleCheck, color: "text-emerald-500", surface: "border-emerald-500/25 bg-emerald-500/[0.045]", stage: "won" as LeadFilter["stage"] },
-          { label: "متأخر متابعة", count: overdue, icon: ClockAlert, color: "text-rose-500", surface: "border-rose-500/25 bg-rose-500/[0.045]", stage: "" as LeadFilter["stage"], due: true },
+          { label: "متابعات مستحقة", count: counts.due, icon: ClockAlert, color: "text-rose-500", surface: "border-rose-500/25 bg-rose-500/[0.045]", stage: "" as LeadFilter["stage"], due: true },
         ]).map((k) => (
           <button
             key={k.label}

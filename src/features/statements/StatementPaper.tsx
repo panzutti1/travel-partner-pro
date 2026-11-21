@@ -190,6 +190,50 @@ export const STATEMENT_CSS = `
 .vxs .overviewLuxury .ovWaves svg{width:100%;height:100%}
 .vxs .overviewLuxury .foot{border-top:1px solid rgba(233,181,107,.65);color:#e5e9f0;bottom:19px;font-family:"Montserrat",sans-serif;font-size:7px;letter-spacing:1.7px}
 .vxs .overviewLuxury .foot b{color:#f3c777}
+
+/* NAVY/GOLD statement register and payment pages. Decorative backgrounds never replace financial data. */
+.vxs .ledgerLuxury{background:radial-gradient(ellipse at 65% 22%,#132f4f 0%,#081d36 44%,#06172f 86%);color:#f9faff;font-family:"Inter","Cairo",sans-serif}
+.vxs .ledgerLuxury:before{content:"";position:absolute;top:110px;left:300px;width:470px;height:50px;background:radial-gradient(ellipse,rgba(214,166,91,.18),transparent 70%);pointer-events:none}
+.vxs .ledgerLuxury .head{position:relative;z-index:2;border:0;margin-bottom:14px;padding-bottom:3px}
+.vxs .ledgerLuxury .head .kicker{font-family:"Montserrat",sans-serif;font-size:9px;letter-spacing:2.9px;color:#f3c777;font-weight:600}
+.vxs .ledgerLuxury .head h2{font-family:"Cairo",sans-serif;font-size:27px;line-height:1.3;color:#fff;margin:7px 0 3px}
+.vxs .ledgerLuxury .head .sub{font-family:"Montserrat","Cairo",sans-serif;font-size:9px;color:#f0f2f7;letter-spacing:1.25px}
+.vxs .ledgerLuxury .head .rule{background:#f3c777;width:62px;height:2px;margin-top:10px}
+.vxs .ledgerLuxury .head .right{padding-top:8px}
+.vxs .ledgerLuxury .head .right .wordmark{font-family:"Montserrat",sans-serif;font-weight:700;font-size:15px;letter-spacing:2.7px;color:#f8faff}
+.vxs .ledgerLuxury .head .right .acct{color:#dce2ed;font-size:7.4px}
+.vxs .ledgerLuxury .ledgerFlight{position:absolute;left:360px;top:15px;width:370px;height:111px;opacity:.95;pointer-events:none}
+.vxs .ledgerLuxury .ledgerFlight svg,.vxs .ledgerLuxury .ledgerWaves svg{width:100%;height:100%}
+.vxs .ledgerLuxury .ledgerWaves{position:absolute;left:0;right:0;bottom:58px;height:63px;pointer-events:none}
+.vxs .ledgerLuxury .ledgerFrame{position:absolute;z-index:0;left:27px;right:27px;top:162px;bottom:135px;border:1px solid #d6a65b;border-radius:14px;background:linear-gradient(145deg,rgba(4,18,38,.6),rgba(13,36,60,.38));box-shadow:inset 0 1px rgba(252,224,163,.22);pointer-events:none}
+.vxs .ledgerLuxury .metaRow{position:relative;z-index:1;color:#edf0f6;gap:16px;margin:15px 6px 20px;font-size:9px}
+.vxs .ledgerLuxury .metaRow .caps{font-family:"Montserrat",sans-serif;color:#f0c575;letter-spacing:1.5px;font-size:8px;white-space:nowrap}
+.vxs .ledgerLuxury .ledgerTable{position:relative;z-index:1;width:calc(100% - 16px);margin:0 8px;table-layout:fixed;direction:rtl;border-collapse:separate;border-spacing:0;border:1px solid rgba(214,166,91,.65);border-radius:8px;overflow:hidden;background:transparent}
+.vxs .ledgerLuxury .ledgerTable th{font-family:"Cairo",sans-serif;font-size:7.4px;font-weight:700;color:#fff;line-height:1.35;padding:9px 5px;background:linear-gradient(#705937,#272c33);border-left:1px solid rgba(246,202,131,.24);text-align:right;overflow-wrap:anywhere}
+.vxs .ledgerLuxury .ledgerTable td{font-family:"Cairo","Inter",sans-serif;color:#edf1f8;font-size:8.5px;line-height:1.4;padding:7px 5px;border-bottom:1px solid rgba(196,162,107,.22);border-left:1px solid rgba(241,207,145,.09);background:rgba(5,24,45,.68)}
+.vxs .ledgerLuxury .ledgerTable tbody tr:nth-child(even) td{background:rgba(29,55,83,.74)}
+.vxs .ledgerLuxury .ledgerTable td.ref{color:#fff;font-weight:700}
+.vxs .ledgerLuxury .ledgerTable td .s{color:#c5d0e0}
+.vxs .ledgerLuxury .ledgerTable td.due{color:#f3c777}
+.vxs .ledgerLuxury .ledgerTable td.neg{color:#ffb89b}
+.vxs .ledgerLuxury .ledgerTable td.cont{color:#ccd4df}
+.vxs .ledgerLuxury .ledgerTable tfoot td{font-weight:700;font-size:9px;color:#fff;background:linear-gradient(95deg,#51463c,#3b3531)!important;border-top:1px solid #d6a65b}
+.vxs .ledgerLuxury .empty{position:relative;z-index:1;margin:18px 14px;background:rgba(12,31,56,.7);border:1px dashed rgba(214,166,91,.65);border-radius:10px;color:#f8f9fc;font-family:"Cairo",sans-serif;font-size:13px;padding:40px 18px}
+.vxs .ledgerLuxury .foot{z-index:2;border-top:1px solid rgba(214,166,91,.7);color:#e5ebf5;font-family:"Montserrat",sans-serif;letter-spacing:1.8px;bottom:19px}
+.vxs .ledgerLuxury .foot b{color:#f3c777}
+.vxs .ledgerLuxury .payHighlights{position:relative;z-index:1;display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin:8px 6px 20px}
+.vxs .ledgerLuxury .payHighlights .fig{position:relative;min-height:114px;border:1px solid rgba(232,184,106,.7);border-radius:11px;padding:14px 19px 11px;background:linear-gradient(125deg,rgba(34,53,77,.8),rgba(5,23,44,.9));overflow:hidden}
+.vxs .ledgerLuxury .payHighlights .fig label{font-family:"Cairo",sans-serif;color:#f6f8fc;font-size:11px;font-weight:700}
+.vxs .ledgerLuxury .payHighlights .fig .en{color:#e3e8f1;font-size:7px;letter-spacing:1.7px}
+.vxs .ledgerLuxury .payHighlights .fig b{font-family:"Inter",sans-serif;color:#fff;font-size:24px;margin-top:13px;font-weight:700}
+.vxs .ledgerLuxury .payHighlights .fig small{font-size:8px;color:#e4e9ef}
+.vxs .ledgerLuxury .payHighlights .fig.hero{border-color:#f6c370;box-shadow:inset 0 1px #f8d99d,0 0 12px rgba(234,175,80,.12);background:linear-gradient(115deg,#504335,#172a43 60%,#06172f)}
+.vxs .ledgerLuxury .payHighlights .fig.hero b,.vxs .ledgerLuxury .payHighlights .fig.hero small{color:#f3c777}
+.vxs .ledgerLuxury .payHighlights .fig.hero:after{content:"";position:absolute;right:-10px;bottom:-26px;width:100px;height:65px;border-top:1px solid #e6b466;border-radius:50%;box-shadow:0 -6px 0 rgba(214,166,91,.4),0 -12px 0 rgba(214,166,91,.24)}
+.vxs .ledgerLuxury .recon{position:relative;z-index:1;margin:16px 9px 0}
+.vxs .ledgerLuxury .recon .formula,.vxs .ledgerLuxury .recon .note{color:#e9edf4;font-family:"Cairo",sans-serif;font-size:9px}
+.vxs .ledgerLuxury .recon .formula b{color:#f3c777}
+.vxs .ledgerLuxury .recon .note{text-align:right}
 `;
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
@@ -719,17 +763,36 @@ export function StatementPaper({
       {foot("Overview")}
     </section>,
   );
+
+  const ledgerDecor = (
+    <>
+      <div className="ledgerFlight" aria-hidden="true">
+        <svg viewBox="0 0 370 111" fill="none">
+          <path d="M4 106 Q124 23 288 39" stroke="#f0bd69" strokeWidth="1.5" />
+          <g transform="translate(294 36) rotate(72) scale(1.25)" fill="#eac07e"><path d={PLANE} /></g>
+        </svg>
+      </div>
+      <div className="ledgerFrame" aria-hidden="true" />
+      <div className="ledgerWaves" aria-hidden="true">
+        <svg viewBox="0 0 1123 63" preserveAspectRatio="none" fill="none">
+          {Array.from({length:9},(_,i)=><path key={i} d={`M-20 ${21+i*2.5} C205 ${-14+i*2},340 ${81-i},570 ${49+i} S928 ${-11+i*2},1145 ${25+i*3}`} stroke="#e6b365" strokeWidth={i===0?1.7:.55} opacity={.8-i*.07}/>)}
+        </svg>
+      </div>
+    </>
+  );
+
   // 3. booking register
   regPages.forEach((idx, pi) => {
     const first = reg[idx[0] ?? -1];
     const last = reg[idx[idx.length - 1] ?? -1];
     pages.push(
-      <section key={`reg-${pi}`} className="page" data-pdf-page>
+      <section key={`reg-${pi}`} className="page ledgerLuxury" data-pdf-page>
+        {ledgerDecor}
         {regHead(first?.n ?? 0, last?.n ?? 0)}
         {reg.length === 0 ? (
           <div className="empty ar">لا توجد حجوزات في هذه الفترة.</div>
         ) : (
-          <table>
+          <table className="ledgerTable">
             <Cols w={REG_COLS} />
             {regTableHead}
             <tbody>
@@ -747,12 +810,13 @@ export function StatementPaper({
   // 4. payments + reconciliation
   payPages.forEach((idx, pi) => {
     pages.push(
-      <section key={`pay-${pi}`} className="page" data-pdf-page>
+      <section key={`pay-${pi}`} className="page ledgerLuxury" data-pdf-page>
+        {ledgerDecor}
         {payHead}
         {pays.length === 0 ? (
           <div className="empty ar">لا توجد مدفوعات مسجلة في هذه الفترة.</div>
         ) : (
-          <table>
+          <table className="ledgerTable">
             <Cols w={PAY_COLS} />
             {payTableHead}
             <tbody>
@@ -769,7 +833,8 @@ export function StatementPaper({
   });
   if (layout.reconAlone)
     pages.push(
-      <section key="recon" className="page" data-pdf-page>
+      <section key="recon" className="page ledgerLuxury" data-pdf-page>
+        {ledgerDecor}
         {head("03 / Reconciliation", "التسوية والرصيد الختامي", "Payments, adjustments & balance")}
         {recon}
         {foot("Payments")}

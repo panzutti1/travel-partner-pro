@@ -77,87 +77,105 @@ export function SheetFilterBar({
   const n = activeFilters(f);
   return (
     <div className="rounded-xl border bg-card p-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
-        <Filter label="النوع">
-          <NativeSelect value={f.type} onChange={(e) => set({ type: e.target.value })}>
-            <option value="">الكل</option>
-            {types.map((t) => (
-              <option key={t} value={t}>
-                {typeLabel(t)}
-              </option>
-            ))}
-          </NativeSelect>
-        </Filter>
-        <Filter label="التاريخ بتاع">
-          <NativeSelect
-            value={f.dateField}
-            onChange={(e) => set({ dateField: e.target.value as SheetFilters["dateField"] })}
-          >
-            <option value="start">الوصول / الخدمة</option>
-            <option value="created">إنشاء الحجز</option>
-          </NativeSelect>
-        </Filter>
-        <Filter label="من يوم">
-          <Input
-            type="date"
-            dir="ltr"
-            className="h-9"
-            value={f.from}
-            onChange={(e) => set({ from: e.target.value })}
-          />
-        </Filter>
-        <Filter label="لحد يوم">
-          <Input
-            type="date"
-            dir="ltr"
-            className="h-9"
-            value={f.to}
-            onChange={(e) => set({ to: e.target.value })}
-          />
-        </Filter>
-        <Filter label="الدفع">
-          <NativeSelect value={f.pay} onChange={(e) => set({ pay: e.target.value as PayFilter })}>
-            <option value="">الكل</option>
-            {Object.entries(PAY_LABEL).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </NativeSelect>
-        </Filter>
-        <Filter label="العميل">
-          <NativeSelect
-            value={f.mode}
-            onChange={(e) => set({ mode: e.target.value as SheetFilters["mode"] })}
-          >
-            <option value="">كاش وكريديت</option>
-            <option value="cash">كاش</option>
-            <option value="credit">كريديت</option>
-          </NativeSelect>
-        </Filter>
-        <Filter label="الموظف">
-          <NativeSelect value={f.staff} onChange={(e) => set({ staff: e.target.value })}>
-            <option value="">الكل</option>
-            {staff.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </NativeSelect>
-        </Filter>
-        <Filter label="تنبيهات">
-          <NativeSelect
-            value={f.alert}
-            onChange={(e) => set({ alert: e.target.value as AlertFilter })}
-          >
-            <option value="">الكل</option>
-            {Object.entries(ALERT_LABEL).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </NativeSelect>
-        </Filter>
+      <div className="grid gap-2 lg:grid-cols-[3fr_4fr_3fr]">
+        <fieldset className="min-w-0 rounded-lg border border-border/60 bg-muted/20 px-2.5 pb-2.5 pt-1">
+          <legend className="px-1.5 text-[11px] font-semibold text-primary">الحجز</legend>
+          <div className="grid gap-2 grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+            <Filter label="النوع">
+              <NativeSelect value={f.type} onChange={(e) => set({ type: e.target.value })}>
+                <option value="">الكل</option>
+                {types.map((t) => (
+                  <option key={t} value={t}>
+                    {typeLabel(t)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Filter>
+            <Filter label="الدفع">
+              <NativeSelect
+                value={f.pay}
+                onChange={(e) => set({ pay: e.target.value as PayFilter })}
+              >
+                <option value="">الكل</option>
+                {Object.entries(PAY_LABEL).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Filter>
+            <Filter label="العميل">
+              <NativeSelect
+                value={f.mode}
+                onChange={(e) => set({ mode: e.target.value as SheetFilters["mode"] })}
+              >
+                <option value="">كاش وكريديت</option>
+                <option value="cash">كاش</option>
+                <option value="credit">كريديت</option>
+              </NativeSelect>
+            </Filter>
+          </div>
+        </fieldset>
+        <fieldset className="min-w-0 rounded-lg border border-border/60 bg-muted/20 px-2.5 pb-2.5 pt-1">
+          <legend className="px-1.5 text-[11px] font-semibold text-primary">التاريخ</legend>
+          <div className="grid gap-2 grid-cols-1 sm:grid-cols-3">
+            <Filter label="التاريخ بتاع">
+              <NativeSelect
+                value={f.dateField}
+                onChange={(e) => set({ dateField: e.target.value as SheetFilters["dateField"] })}
+              >
+                <option value="start">الوصول / الخدمة</option>
+                <option value="created">إنشاء الحجز</option>
+              </NativeSelect>
+            </Filter>
+            <Filter label="من يوم">
+              <Input
+                type="date"
+                dir="ltr"
+                className="h-9"
+                value={f.from}
+                onChange={(e) => set({ from: e.target.value })}
+              />
+            </Filter>
+            <Filter label="لحد يوم">
+              <Input
+                type="date"
+                dir="ltr"
+                className="h-9"
+                value={f.to}
+                onChange={(e) => set({ to: e.target.value })}
+              />
+            </Filter>
+          </div>
+        </fieldset>
+        <fieldset className="min-w-0 rounded-lg border border-border/60 bg-muted/20 px-2.5 pb-2.5 pt-1">
+          <legend className="px-1.5 text-[11px] font-semibold text-primary">المتابعة</legend>
+          <div className="grid gap-2 grid-cols-1 sm:grid-cols-2">
+            <Filter label="الموظف">
+              <NativeSelect value={f.staff} onChange={(e) => set({ staff: e.target.value })}>
+                <option value="">الكل</option>
+                {staff.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Filter>
+            <Filter label="تنبيهات">
+              <NativeSelect
+                value={f.alert}
+                onChange={(e) => set({ alert: e.target.value as AlertFilter })}
+              >
+                <option value="">الكل</option>
+                {Object.entries(ALERT_LABEL).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Filter>
+          </div>
+        </fieldset>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
         {currencies.length > 1 && (
@@ -239,6 +257,17 @@ export const STAGE_TONE: Record<string, string> = {
   checkin: "bg-sky-500/15 text-sky-800 dark:text-sky-200",
   refund: "bg-warn/20 text-warn",
   done: "bg-primary/10 text-primary",
+};
+
+/** a thin colour edge on each row, matching its stage (decoration only: the stage is still written in the row) */
+const STAGE_BAR: Record<string, string> = {
+  awaiting: "shadow-[inset_3px_0_0_var(--muted-foreground)]",
+  hotel: "shadow-[inset_3px_0_0_var(--color-amber-500)]",
+  collect: "shadow-[inset_3px_0_0_var(--bad)]",
+  confirmed: "shadow-[inset_3px_0_0_var(--good)]",
+  checkin: "shadow-[inset_3px_0_0_var(--color-sky-500)]",
+  refund: "shadow-[inset_3px_0_0_var(--warn)]",
+  done: "shadow-[inset_3px_0_0_var(--primary)]",
 };
 
 export function BookingSheet({
@@ -331,6 +360,7 @@ export function BookingSheet({
                 aria-selected={isOpen || undefined}
                 className={cn(
                   "cursor-pointer border-b align-top even:bg-muted/25 hover:bg-primary/5 focus-visible:bg-primary/10 focus-visible:outline-none",
+                  STAGE_BAR[tab],
                   isOpen && "!bg-primary/10 shadow-[inset_-3px_0_0_var(--primary)]",
                 )}
               >

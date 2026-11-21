@@ -73,7 +73,7 @@ export function ReceiverSection({
   return (
     <section
       id="nb-pax"
-      className="vx-card scroll-mt-24 rounded-2xl border bg-card p-5 shadow-sm"
+      className="vx-card scroll-mt-24 rounded-2xl border border-primary/15 bg-card p-5 shadow-sm"
       aria-label="مستلم الخدمة"
     >
       <div className="mb-3 flex flex-wrap items-center gap-2">

@@ -1,5 +1,6 @@
 // «على كذا دفعة» — the customer's instalments: a date, an amount and a way each (owner 2026-11-18).
 // Used in «إنشاء حجز» «الدفع» and on the booking page («جدول دفعات العميل»).
+import { EmptyArt } from "@/features/customers/ProfileArt";
 import { Plus, Split, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -103,14 +104,15 @@ export function InstallmentsEditor({
           </button>
         ))}
       </div>
+      {rows.length === 0 && <EmptyArt name="booking-empty-installments" className="h-20 w-20" />}
       {rows.length > 0 && (
         <ol className="space-y-1.5">
           {rows.map((r, i) => (
             <li
               key={r.key}
-              className="grid grid-cols-[auto_1fr_1fr] items-center gap-2 rounded-lg border bg-background p-2 sm:grid-cols-[auto_10rem_9rem_1fr_auto]"
+              className="grid grid-cols-[auto_1fr_1fr] items-center gap-2 rounded-xl border border-primary/15 bg-background p-2.5 sm:grid-cols-[auto_10rem_9rem_1fr_auto]"
             >
-              <span className="grid size-6 place-items-center rounded-full bg-muted text-xs font-semibold">
+              <span className="grid size-7 place-items-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
                 {i + 1}
               </span>
               <Input

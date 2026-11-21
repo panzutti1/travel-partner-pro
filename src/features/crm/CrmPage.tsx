@@ -5,8 +5,14 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BellRing,
+  ChartPie,
+  ClockAlert,
+  Handshake,
+  UserRoundPlus,
+  CircleCheck,
+  RotateCcw,
   CalendarClock,
-  FilterX,
+  Eye,
   FileSpreadsheet,
   Phone,
   Plus,
@@ -18,7 +24,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ErrorBox, Loading, NativeSelect, PageHeader } from "@/components/app/ui";
+import { ErrorBox, Loading, NativeSelect } from "@/components/app/ui";
 import { assignLeads, crmKeys, leadsQuery, reportQuery } from "./api";
 import {
   EMPTY_FILTER,
@@ -62,44 +68,40 @@ export function CrmPage({
   const d = q.data;
   return (
     <>
-      <PageHeader
-        title="العملاء المحتملين"
-        description="الشركات اللي بنكلمها: كل مكالمة بضغطة، المتابعات اللي عليك النهارده فوق، واللي يقفل يبقى عميل في السيستم."
-        actions={
-          <>
-            <Button variant="outline" onClick={() => setImporting(true)}>
-              <FileSpreadsheet className="size-4" />
-              ارفع شيت
-            </Button>
-            <Button onClick={() => setAdding(true)}>
-              <Plus className="size-4" />
-              عميل محتمل
-            </Button>
-          </>
-        }
-      />
-      <nav aria-label="عرض العملاء المحتملين" className="mb-5 flex w-fit gap-1 rounded-xl border border-primary/20 bg-card p-1 shadow-sm">
-        {(
-          [
-            ["list", "القائمة"],
-            ["report", "التقارير"],
-          ] as const
-        ).map(([k, l]) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => onTab(k)}
-            className={cn(
-              "rounded-lg px-5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-primary",
-              tab === k
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-muted",
-            )}
-          >
-            {l}
-          </button>
-        ))}
-      </nav>
+      <section className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-x-5 gap-y-3 rounded-2xl border border-primary/15 bg-gradient-to-l from-primary/[0.075] via-card to-card px-4 py-3 shadow-sm sm:px-5">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary"><Users className="size-5" /></span>
+            <h1 className="text-xl font-extrabold leading-tight sm:text-2xl">العملاء المحتملين</h1>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">كل عميل ومكالماته ومتابعاته في مكان واحد — من أول تواصل لحد التحويل لعميل.</p>
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <nav aria-label="عرض العملاء المحتملين" className="flex gap-1 rounded-xl border border-primary/20 bg-background/80 p-1">
+            {([
+              ["list", "القائمة"],
+              ["report", "التقارير"],
+            ] as const).map(([k, l]) => (
+              <button
+                key={k}
+                type="button"
+                aria-current={tab === k ? "page" : undefined}
+                onClick={() => onTab(k)}
+                className={cn(
+                  "rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-primary",
+                  tab === k ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted",
+                )}
+              >{l}</button>
+            ))}
+          </nav>
+          <Button variant="outline" onClick={() => setImporting(true)} className="h-10 border-primary/25">
+            <FileSpreadsheet className="size-4" /> ارفع شيت
+          </Button>
+          <Button onClick={() => setAdding(true)} className="h-10 shadow-sm">
+            <Plus className="size-4" /> عميل محتمل
+          </Button>
+        </div>
+      </section>
       {q.error ? (
         <ErrorBox error={q.error} />
       ) : !d ? (
@@ -181,95 +183,113 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
     </button>
   );
 
+  const stageChart = STAGES.map((stage) => ({ ...stage, count: counts[stage.key] }));
+  const activeCount = counts.open;
+  const followUps = mine.filter((lead) => ["late", "today"].includes(dueState(lead)));
+  const overdue = mine.filter((lead) => dueState(lead) === "late").length;
+  const todayFollowups = mine.filter((lead) => dueState(lead) === "today").length;
+  const chartColors: Record<Stage, string> = {
+    new: "#4AB7D2", contacted: "#429DF2", interested: "#24C9AB", quote: "#A687F3",
+    later: "#F3B84F", won: "#39B778", lost: "#EF6377",
+  };
+  const chartTotal = stageChart.reduce((n, stage) => n + stage.count, 0);
+  let chartProgress = 0;
+  const gradientStops = stageChart.filter((stage) => stage.count > 0).map((stage) => {
+    const start = chartProgress;
+    chartProgress += chartTotal ? (stage.count / chartTotal) * 100 : 0;
+    return `${chartColors[stage.key]} ${start}% ${chartProgress}%`;
+  });
+  const chartBackground = chartTotal > 0
+    ? `conic-gradient(${gradientStops.join(", ")})`
+    : "conic-gradient(var(--muted) 0% 100%)";
+
   return (
-    <div className="space-y-4">
+    <div className="crm-leads-dashboard relative isolate space-y-2.5 rounded-2xl bg-gradient-to-bl from-primary/[0.045] via-transparent to-background/40 pb-3 [--crm-bg:var(--card)]">
       <button
         type="button"
         onClick={() => set({ due: f.due ? "" : "due", stage: "" })}
         aria-pressed={Boolean(f.due)}
         className={cn(
-          "flex w-full items-center gap-3 rounded-2xl border p-4 text-start shadow-sm transition-colors hover:border-amber-500/70 focus-visible:outline-2 focus-visible:outline-amber-500",
-          counts.due > 0 ? "border-amber-500/50 bg-amber-500/10" : "bg-card",
-          f.due && "ring-2 ring-amber-500",
+          "flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-start transition-all hover:border-amber-500/60 focus-visible:outline-2 focus-visible:outline-amber-500",
+          counts.due > 0 ? "border-amber-500/40 bg-amber-500/[0.09]" : "border-primary/15 bg-primary/[0.045]",
+          f.due && "ring-1 ring-amber-500",
         )}
       >
-        <span className="grid size-11 place-items-center rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300">
-          <BellRing className="size-5" />
+        <span className="inline-flex min-w-0 items-center gap-2">
+          <BellRing className={cn("size-4 shrink-0", counts.due > 0 ? "text-amber-500" : "text-primary")} />
+          <span className="text-sm font-semibold">
+            {counts.due > 0 ? `${counts.due} متابعة محتاجة اهتمام النهارده` : "مفيش متابعات عليك النهارده"}
+          </span>
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold">
-            {counts.due > 0 ? `${counts.due} لازم يتكلموا النهارده` : "مفيش متابعات عليك النهارده"}
-          </span>
-          <span className="block text-sm text-muted-foreground">
-            {f.due ? "اضغط تاني ترجع للقائمة كلها" : "المتأخر والنهارده — اضغط تشوفهم بس"}
-          </span>
+        <span className="text-xs text-muted-foreground">
+          {f.due ? "اعرض القائمة كلها" : counts.due > 0 ? "اضغط لعرض المتابعات" : "المتابعات المجدولة هتظهر هنا"}
         </span>
       </button>
-      <BrowserAlerts />
-
-      <section aria-label="مراحل العملاء" className="rounded-2xl border border-primary/15 bg-card p-3 shadow-sm">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold">مراحل العملاء</h2>
-          <span className="text-xs text-muted-foreground">اختار مرحلة لتصفية القائمة</span>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {chip("open", "الشغالين", counts.open)}
-          {STAGES.map((s) => chip(s.key, s.label, counts[s.key], dotTone(s.key)))}
-          {chip("", "الكل", mine.length)}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+        {([
+          { label: "إجمالي العملاء", count: mine.length, icon: Users, color: "text-primary", surface: "border-primary/45 bg-primary/[0.085]", stage: "" as LeadFilter["stage"] },
+          { label: "جديد", count: counts.new, icon: UserRoundPlus, color: "text-sky-500", surface: "border-sky-500/25 bg-sky-500/[0.045]", stage: "new" as LeadFilter["stage"] },
+          { label: "الشغالين", count: activeCount, icon: Phone, color: "text-cyan-500", surface: "border-cyan-500/25 bg-cyan-500/[0.04]", stage: "open" as LeadFilter["stage"] },
+          { label: "عروض أسعار", count: counts.quote, icon: Handshake, color: "text-amber-500", surface: "border-amber-500/25 bg-amber-500/[0.045]", stage: "quote" as LeadFilter["stage"] },
+          { label: "اتحول لعميل", count: counts.won, icon: CircleCheck, color: "text-emerald-500", surface: "border-emerald-500/25 bg-emerald-500/[0.045]", stage: "won" as LeadFilter["stage"] },
+          { label: "متابعات مستحقة", count: counts.due, icon: ClockAlert, color: "text-rose-500", surface: "border-rose-500/25 bg-rose-500/[0.045]", stage: "" as LeadFilter["stage"], due: true },
+        ]).map((k) => (
+          <button
+            key={k.label}
+            type="button"
+            onClick={() => set({ stage: k.stage, due: k.due ? "due" : "" })}
+            aria-label={`${k.label}: ${k.count}`}
+            className={cn(
+              "min-w-0 rounded-2xl border p-3 text-start shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-primary",
+              k.surface,
+            )}
+          >
+            <div className="flex min-w-0 items-center justify-between gap-2 text-xs font-semibold text-muted-foreground">
+              <span className="min-w-0 leading-5">{k.label}</span>
+              <k.icon className={cn("size-4 shrink-0", k.color)} />
+            </div>
+            <p className={cn("mt-1.5 text-2xl font-extrabold tabular-nums",k.color)}>{k.count.toLocaleString("en-US")}</p>
+          </button>
+        ))}
+      </div>
+      <section aria-label="البحث والتصفية" className="rounded-2xl border border-primary/20 bg-card/95 p-2.5 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[240px] flex-[2_1_420px]">
+            <Search className="pointer-events-none absolute start-3 top-3 size-4 text-muted-foreground" />
+            <Input
+              value={f.q}
+              onChange={(e) => set({ q: e.target.value })}
+              placeholder="ابحث بالاسم، التليفون، الشركة أو المدينة..."
+              aria-label="ابحث في العملاء المحتملين"
+              className="h-10 bg-background ps-9"
+            />
+          </div>
+          <NativeSelect className="h-10 min-w-[145px] flex-1 bg-background sm:flex-none" value={f.owner} onChange={(e) => set({ owner: e.target.value })}>
+            <option value="">{d.can_manage ? "كل الموظفين" : "بتوعي والمش متوزعين"}</option>
+            <option value="me">بتوعي بس</option>
+            <option value="none">مش متوزعين</option>
+            {d.can_manage && d.staff.map((staff) => <option key={staff.id} value={staff.id}>{staff.name}</option>)}
+          </NativeSelect>
+          {srcs.length > 0 && (
+            <NativeSelect className="h-10 min-w-[145px] flex-1 bg-background sm:flex-none" value={f.source} onChange={(e) => set({ source: e.target.value })}>
+              <option value="">كل المصادر</option>
+              {srcs.map((src) => <option key={src} value={src}>{src}</option>)}
+            </NativeSelect>
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-10 shrink-0"
+            onClick={() => { setF(EMPTY_FILTER); setLimit(PAGE); }}
+          ><RotateCcw className="size-4" /> إعادة ضبط</Button>
         </div>
       </section>
-
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-primary/15 bg-card p-3 shadow-sm">
-        <div className="relative min-w-[220px] flex-[1_1_380px]">
-          <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-muted-foreground" />
-          <Input
-            value={f.q}
-            onChange={(e) => set({ q: e.target.value })}
-            placeholder="دوّر بالاسم، التليفون، المدينة…"
-            aria-label="ابحث في العملاء المحتملين"
-            className="h-10 ps-9"
-          />
-        </div>
-        <NativeSelect
-          className="h-10 min-w-[150px] flex-1 sm:flex-none"
-          value={f.owner}
-          onChange={(e) => set({ owner: e.target.value })}
-        >
-          <option value="">{d.can_manage ? "كل الموظفين" : "بتوعي والمش متوزعين"}</option>
-          <option value="me">بتوعي بس</option>
-          <option value="none">مش متوزعين</option>
-          {d.can_manage &&
-            d.staff.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-        </NativeSelect>
-        {srcs.length > 0 && (
-          <NativeSelect
-            className="h-10 min-w-[145px] flex-1 sm:flex-none"
-            value={f.source}
-            onChange={(e) => set({ source: e.target.value })}
-          >
-            <option value="">كل المصادر</option>
-            {srcs.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </NativeSelect>
-        )}
-        {(f.q || f.owner || f.source || f.due || f.stage) && (
-          <Button size="sm" variant="ghost" className="h-10" onClick={() => { setF(EMPTY_FILTER); setLimit(PAGE); }}>
-            <FilterX className="size-4" /> امسح الفلاتر
-          </Button>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
-        <span>ظاهر {shown.length} من أصل {mine.length} عميل محتمل</span>
-        <span className="inline-flex items-center gap-1"><CalendarClock className="size-3.5" /> اضغط على العميل لفتح بياناته والمتابعات</span>
-      </div>
-
+      <section aria-label="مراحل العملاء" className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-xl border border-primary/15 bg-card/80 p-2">
+        {chip("", "الكل", mine.length)}
+        {chip("open", "الشغالين", counts.open)}
+        {STAGES.map((stage) => chip(stage.key, stage.label, counts[stage.key], dotTone(stage.key)))}
+        <span className="ms-auto text-xs text-muted-foreground">ظاهر {shown.length} من {mine.length}</span>
+      </section>
       {d.can_manage && picked.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/40 bg-primary/5 p-3 text-sm">
           <span className="font-medium">{picked.length} متعلّمين</span>
@@ -291,16 +311,18 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
         </div>
       )}
 
+      <div dir="ltr" className="grid min-w-0 items-start gap-3 min-[1600px]:grid-cols-[minmax(0,1fr)_290px]">
+        <div dir="rtl" className="order-1 min-w-0">
       {shown.length === 0 ? (
-        <div className="rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
+        <div className="rounded-2xl border border-dashed bg-card/75 p-10 text-center text-muted-foreground">
           {d.leads.length === 0
             ? "لسه مفيش عملاء محتملين. ارفع شيت أو ضيف واحد."
             : "مفيش حد بالفلتر ده."}
         </div>
       ) : (
-        <div className="vx-card min-w-0 overflow-hidden rounded-2xl border border-primary/20 shadow-sm">
+        <div className="vx-card min-w-0 overflow-hidden rounded-2xl border border-primary/25 bg-card shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1060px] text-sm">
+            <table className="w-full min-w-[1010px] text-sm">
               <thead className="bg-muted/40 text-xs text-muted-foreground">
                 <tr>
                   {d.can_manage && (
@@ -332,6 +354,7 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
                   <th className="px-3 py-2 text-start font-medium">آخر نتيجة</th>
                   <th className="px-3 py-2 text-start font-medium">آخر ملاحظة</th>
                   <th className="px-3 py-2 text-start font-medium">المسؤول</th>
+                  <th className="px-3 py-2 text-start font-medium">الإجراءات</th>
                 </tr>
               </thead>
               <tbody>
@@ -341,7 +364,7 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
                     <tr
                       key={l.id}
                       onClick={() => onOpen(l.id)}
-                      className={cn("cursor-pointer border-t border-border/60 transition-colors hover:bg-primary/5 focus-within:bg-primary/5", (due === "today" || due === "late") && "bg-amber-500/[0.035]")}
+                      className={cn("cursor-pointer border-t border-border/50 transition-all hover:bg-primary/[0.075] focus-within:bg-primary/[0.075]", (due === "today" || due === "late") && "bg-amber-500/[0.035]")}
                     >
                       {d.can_manage && (
                         <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
@@ -448,6 +471,22 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
                       <td className="whitespace-nowrap px-3 py-2 text-xs">
                         {l.owner_name ?? <span className="text-muted-foreground">مش متوزع</span>}
                       </td>
+                      <td className="whitespace-nowrap px-2 py-2" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center gap-1">
+                          <button type="button" title="عرض ملف العميل" aria-label={`عرض ملف ${l.company}`}
+                            onClick={() => onOpen(l.id)}
+                            className="grid size-8 place-items-center rounded-lg border border-primary/20 text-primary transition-colors hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-primary"
+                          ><Eye className="size-4" /></button>
+                          <a href={`tel:${l.phone.replace(/[^\d+]/g, "")}`} title="اتصل بالعميل"
+                            aria-label={`اتصل بـ ${l.company}`}
+                            className="grid size-8 place-items-center rounded-lg border border-primary/20 text-primary transition-colors hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-primary"
+                          ><Phone className="size-4" /></a>
+                          <button type="button" title="تنظيم المتابعة" aria-label={`متابعة ${l.company}`}
+                            onClick={() => onOpen(l.id)}
+                            className="grid size-8 place-items-center rounded-lg border border-primary/20 text-primary transition-colors hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-primary"
+                          ><CalendarClock className="size-4" /></button>
+                        </div>
+                      </td>
                     </tr>
                   );
                 })}
@@ -466,6 +505,63 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
           </div>
         </div>
       )}
+        </div>
+        <aside dir="rtl" aria-label="تحليلات العملاء والمتابعات" className="order-2 grid min-w-0 gap-3 sm:grid-cols-2 min-[1600px]:grid-cols-1">
+          <section className="rounded-2xl border border-primary/25 bg-card p-3.5 shadow-sm">
+            <h3 className="mb-3 flex items-center gap-2 border-b border-border/60 pb-2.5 text-sm font-bold">
+              <ChartPie className="size-4 text-primary" /> توزيع العملاء حسب المرحلة
+            </h3>
+            <div className="flex items-center justify-center gap-3">
+              <div
+                className="relative size-32 shrink-0 rounded-full sm:size-36"
+                style={{ background: chartBackground }}
+                role="img"
+                aria-label={`توزيع ${chartTotal} عميل محتمل حسب المرحلة`}
+              >
+                <div className="absolute inset-[21%] flex flex-col items-center justify-center rounded-full bg-card text-center">
+                  <span className="text-xl font-extrabold tabular-nums">{chartTotal}</span>
+                  <span className="text-[10px] text-muted-foreground">عميل محتمل</span>
+                </div>
+              </div>
+              <ul className="min-w-0 flex-1 space-y-1.5">
+                {stageChart.filter((stage) => stage.count > 0).map((stage) => (
+                  <li key={stage.key} className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="size-2 shrink-0 rounded-full" style={{backgroundColor: chartColors[stage.key]}} />
+                      <span className="min-w-0">{stage.label}</span>
+                    </span>
+                    <strong className="shrink-0 tabular-nums">{stage.count}</strong>
+                  </li>
+                ))}
+                {chartTotal === 0 && <li className="text-xs text-muted-foreground">لا توجد بيانات بعد.</li>}
+              </ul>
+            </div>
+          </section>
+          <section className="rounded-2xl border border-primary/25 bg-card p-3.5 shadow-sm">
+            <h3 className="mb-3 flex items-center gap-2 border-b border-border/60 pb-2.5 text-sm font-bold">
+              <CalendarClock className="size-4 text-primary" /> متابعات اليوم
+            </h3>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-xl border border-primary/15 bg-primary/[0.06] p-3">
+                <span className="text-xs text-muted-foreground">اليوم</span>
+                <p className="mt-1 text-xl font-extrabold tabular-nums text-primary">{todayFollowups}</p>
+              </div>
+              <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.055] p-3">
+                <span className="text-xs text-muted-foreground">متأخرة</span>
+                <p className="mt-1 text-xl font-extrabold tabular-nums text-rose-500">{overdue}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => set({ due: "due", stage: "" })}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-primary/35 bg-primary/15 px-3 py-2.5 text-sm font-bold text-primary transition-colors hover:bg-primary/25 focus-visible:outline-2 focus-visible:outline-primary"
+            >
+              <BellRing className="size-4" /> عرض المتابعات {followUps.length > 0 ? `(${followUps.length})` : ""}
+            </button>
+          </section>
+          <div className="sm:col-span-2 min-[1600px]:col-span-1"><BrowserAlerts /></div>
+        </aside>
+      </div>
     </div>
   );
 }

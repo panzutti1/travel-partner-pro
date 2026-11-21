@@ -12,6 +12,7 @@ import {
   CircleCheck,
   RotateCcw,
   CalendarClock,
+  Eye,
   FileSpreadsheet,
   Phone,
   Plus,
@@ -353,6 +354,7 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
                   <th className="px-3 py-2 text-start font-medium">آخر نتيجة</th>
                   <th className="px-3 py-2 text-start font-medium">آخر ملاحظة</th>
                   <th className="px-3 py-2 text-start font-medium">المسؤول</th>
+                  <th className="px-3 py-2 text-start font-medium">الإجراءات</th>
                 </tr>
               </thead>
               <tbody>
@@ -468,6 +470,22 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-xs">
                         {l.owner_name ?? <span className="text-muted-foreground">مش متوزع</span>}
+                      </td>
+                      <td className="whitespace-nowrap px-2 py-2" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center gap-1">
+                          <button type="button" title="عرض ملف العميل" aria-label={`عرض ملف ${l.company}`}
+                            onClick={() => onOpen(l.id)}
+                            className="grid size-8 place-items-center rounded-lg border border-primary/20 text-primary transition-colors hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-primary"
+                          ><Eye className="size-4" /></button>
+                          <a href={`tel:${l.phone.replace(/[^\d+]/g, "")}`} title="اتصل بالعميل"
+                            aria-label={`اتصل بـ ${l.company}`}
+                            className="grid size-8 place-items-center rounded-lg border border-primary/20 text-primary transition-colors hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-primary"
+                          ><Phone className="size-4" /></a>
+                          <button type="button" title="تنظيم المتابعة" aria-label={`متابعة ${l.company}`}
+                            onClick={() => onOpen(l.id)}
+                            className="grid size-8 place-items-center rounded-lg border border-primary/20 text-primary transition-colors hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-primary"
+                          ><CalendarClock className="size-4" /></button>
+                        </div>
                       </td>
                     </tr>
                   );

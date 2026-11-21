@@ -180,11 +180,11 @@ export const STATEMENT_CSS = `
 .vxs .overviewLuxury .drow .v{font-family:"Inter","Cairo",sans-serif;color:#f7f8fa;font-size:10.4px;font-weight:700}
 .vxs .overviewLuxury .file{height:380px;border:1px solid #d7ac70;border-radius:12px;background:linear-gradient(180deg,#e7ddd0 0%,#d8bba0 59%,#826d65 100%);padding:24px 24px;isolation:isolate}
 .vxs .overviewLuxury .file:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(234,222,208,.98) 0%,rgba(232,211,187,.94) 52%,rgba(237,193,141,.25) 69%,rgba(17,30,53,.05) 100%);z-index:-1}
-.vxs .overviewLuxury .file .code{font-family:"Montserrat",sans-serif;font-weight:700;font-size:27px;color:#071c37;letter-spacing:2px;margin-top:12px}
+.vxs .overviewLuxury .file .code{font-family:"Cairo","Inter",sans-serif;font-weight:700;font-size:20px;color:#071c37;letter-spacing:0;margin-top:11px;line-height:1.5;direction:rtl;text-align:left;overflow-wrap:anywhere;max-height:65px;overflow:hidden}
 .vxs .overviewLuxury .file .caps{font-family:"Montserrat",sans-serif;color:#192b42;font-weight:600;font-size:8px}
-.vxs .overviewLuxury .file p{font-family:"Cairo",sans-serif;color:#0c1c34;font-weight:700;font-size:10px;line-height:2.0;margin:30px 0 0}
-.vxs .overviewLuxury .file .rec{margin-top:23px}
-.vxs .overviewLuxury .file .fileWing{position:absolute;bottom:0;left:0;right:0;height:144px;background:url("/customer-profile/statement-overview-wing.svg") center 60%/cover no-repeat;z-index:-1}
+.vxs .overviewLuxury .file p{font-family:"Cairo",sans-serif;color:#0c1c34;font-weight:700;font-size:9.5px;line-height:1.9;margin:15px 0 0}
+.vxs .overviewLuxury .file .rec{margin-top:13px}
+.vxs .overviewLuxury .file .fileWing{position:absolute;bottom:0;left:0;right:0;height:163px;background:url("/customer-profile/statement-overview-wing.svg") center bottom/100% 100% no-repeat;z-index:-1;pointer-events:none}
 .vxs .overviewLuxury .file>svg{display:none}
 .vxs .overviewLuxury .ovWaves{position:absolute;left:0;right:0;bottom:51px;height:61px;pointer-events:none}
 .vxs .overviewLuxury .ovWaves svg{width:100%;height:100%}
@@ -698,8 +698,8 @@ export function StatementPaper({
           ))}
         </div>
         <div className="file">
-          <div className="caps muted">Financial travel file</div>
-          <div className="code">{d.party.code.replace("-", "—")}</div>
+          <div className="caps muted">FINANCIAL STATEMENT FILE</div>
+          <div className="code ar">{d.party.name}</div>
           <p>
             {cust
               ? "ملخص الحساب يشمل الحجوزات والمدفوعات والخصومات المسجلة على حسابكم خلال الفترة المحددة."

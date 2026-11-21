@@ -1,3 +1,4 @@
+import { fold } from "@/features/new-booking/hotel-search";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1165,6 +1166,40 @@ function AccountMenu({
   );
 }
 
+/** «حجز» must find «الحجوزات»: letters are folded (أ/ا، ة/ه، ي/ى) and a word of 3+ letters also matches when its
+ *  letters appear in order at the start of a screen word (the Arabic plural inserts letters inside the root). */
+export function searchScreens(items: NavItem[], q: string, label: (l: string) => string): NavItem[] {
+  const words = fold(q).split(" ").filter(Boolean);
+  if (words.length === 0) return [];
+  const strip = (w: string) => (w.length > 3 && w.startsWith("ال") ? w.slice(2) : w);
+  const inOrder = (needle: string, w: string) => {
+    if (needle[0] !== w[0]) return false;
+    let i = 0;
+    for (const c of w) if (c === needle[i]) i += 1;
+    return i === needle.length;
+  };
+  const scored: { x: NavItem; score: number }[] = [];
+  for (const x of items) {
+    const text = fold(`${x.label} ${label(x.label)}`);
+    const parts = text.split(" ").map(strip);
+    let score = 0;
+    let ok = true;
+    for (const w of words) {
+      if (text.includes(w)) score += 2;
+      else if (w.length >= 3 && parts.some((p) => inOrder(w, p))) score += 1;
+      else {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) scored.push({ x, score });
+  }
+  return scored
+    .sort((a, b) => b.score - a.score)
+    .map((r) => r.x)
+    .slice(0, 8);
+}
+
 /** Quick jump to any screen the user can open. */
 function NavSearch({ groups: gs, extra }: { groups: readonly NavGroup[]; extra: NavItem[] }) {
   const { t, tr } = useI18n();
@@ -1174,10 +1209,7 @@ function NavSearch({ groups: gs, extra }: { groups: readonly NavGroup[]; extra: 
   const all = [...extra, ...gs.flatMap((g) => g.items)].filter(
     (x, i, arr) => arr.findIndex((y) => y.to === x.to) === i,
   );
-  const needle = q.trim().toLowerCase();
-  const hits = needle
-    ? all.filter((x) => `${x.label} ${t(x.label)}`.toLowerCase().includes(needle)).slice(0, 7)
-    : [];
+  const hits = searchScreens(all, q, (l) => t(l));
   const go = (to: string) => {
     setQ("");
     void navigate({ to });

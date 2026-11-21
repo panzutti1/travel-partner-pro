@@ -3,9 +3,9 @@
 // at every stage, «تم التأكيد من المورد» with an optional number, the service's tabs) and the same tiles
 // to add another hotel or service to the booking.
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, ChevronDown, Images, Pencil, Phone } from "lucide-react";
+import { CheckCircle2, ChevronDown, Images, Pencil, Phone, Plus, Users } from "lucide-react";
 import { HotelAmendDialog, canAmendHotel } from "./HotelAmend";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -26,6 +26,8 @@ import { bookedDetails } from "@/features/hotel-bookings/booked";
 import { BookingInline } from "@/features/hotel-bookings/Pipeline";
 import { PriceApprovalBanner } from "@/features/hotel-bookings/PriceApproval";
 import { HotelDetailsDialog } from "@/features/hotels/HotelDetails";
+import { RoomingTyping } from "@/features/hotel-bookings/RoomingList";
+import { PERIOD_EDGE } from "./HotelLineCard";
 import { NB_LABEL, newPax, type Pax } from "./model";
 import { NB_ICON, NB_TONE } from "./shared";
 
@@ -86,6 +88,106 @@ export function travellersOf(members: readonly (BookingDetail | undefined)[]): P
     else (d.service?.guest_names ?? []).forEach((n) => add(n));
   }
   return out.length ? out : [newPax()];
+}
+
+/** A contracted hotel that still stands: its periods stack in one card. */
+export const isStackable = (d: BookingDetail) => d.kind === "hotel" && d.stage !== "cancelled";
+
+/** The booking's services in blocks: the periods of one hotel together (by date), the rest alone. */
+export function followBlocks(live: readonly BookingDetail[]): BookingDetail[][] {
+  const out: BookingDetail[][] = [];
+  const byHotel = new Map<string, BookingDetail[]>();
+  for (const m of live) {
+    if (!isStackable(m)) {
+      out.push([m]);
+      continue;
+    }
+    let g = byHotel.get(m.hotel.id);
+    if (!g) {
+      g = [];
+      byHotel.set(m.hotel.id, g);
+      out.push(g);
+    }
+    g.push(m);
+  }
+  for (const g of byHotel.values()) g.sort((x, y) => x.check_in.localeCompare(y.check_in));
+  return out;
+}
+
+/**
+ * The booked periods of one hotel stacked in one card, like «إنشاء حجز»: each period keeps its own card
+ * (own confirmation, price, edit) under a coloured edge, and «ضيف فترة تانية» sits right under the last.
+ */
+export function FollowHotelGroup({
+  members,
+  canAdd,
+  onAddPeriod,
+  children,
+}: {
+  members: readonly BookingDetail[];
+  canAdd: boolean;
+  onAddPeriod: (last: BookingDetail) => void;
+  /** the period cards, in the same order as `members` */
+  children: ReactNode[];
+}) {
+  const first = members[0]!;
+  const last = members[members.length - 1]!;
+  const { allows } = useAuth();
+  const [typing, setTyping] = useState(false);
+  const qc = useQueryClient();
+  const editable = allows("hotel_bookings.manage") ? members.filter(canAmendHotel) : [];
+  return (
+    <section
+      className="space-y-3 rounded-2xl border bg-muted/10 p-3"
+      aria-label={`فترات ${memberTitle(first)}`}
+    >
+      <p className="flex flex-wrap items-center gap-2 px-1 text-sm font-semibold">
+        <bdi>{memberTitle(first)}</bdi>
+        <span className="text-xs font-normal text-muted-foreground">
+          {members.length > 1 ? `${members.length} فترات` : "فترة واحدة"}
+        </span>
+      </p>
+      {members.map((m, i) => (
+        <div
+          key={m.reservation_id}
+          className={cn("border-s-4 ps-2", PERIOD_EDGE[i % PERIOD_EDGE.length])}
+        >
+          {members.length > 1 && (
+            <p className="mb-1 text-xs font-medium text-muted-foreground">الفترة {i + 1}</p>
+          )}
+          {children[i]}
+        </div>
+      ))}
+      {canAdd && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed p-3 text-sm">
+          <Button type="button" size="sm" variant="outline" onClick={() => onAddPeriod(last)}>
+            <Plus className="size-4" /> ضيف فترة تانية لنفس الفندق
+          </Button>
+          <span className="text-xs text-muted-foreground">
+            غرف بتواريخ مختلفة في نفس الفندق — بتتحجز كفترة مستقلة بسعرها وتأكيدها.
+          </span>
+        </div>
+      )}
+      {editable.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 text-sm">
+          <Button type="button" size="sm" onClick={() => setTyping(true)}>
+            <Users className="size-4" /> شيت التسكين
+            {editable.length > 1 ? " للفترات كلها" : ""}
+          </Button>
+          <span className="text-xs text-muted-foreground">
+            كل غرفة: الاسم، التليفون، سن الأطفال، وملاحظة للفندق — بتتراجع قبل ما تتحفظ.
+          </span>
+        </div>
+      )}
+      {typing && (
+        <RoomingTyping
+          members={editable}
+          onClose={() => setTyping(false)}
+          onSaved={() => void qc.invalidateQueries({ queryKey: hbKeys.all })}
+        />
+      )}
+    </section>
+  );
 }
 
 export function FollowServiceCard({

@@ -8,6 +8,7 @@ import {
   Download,
   FileSpreadsheet,
   Loader2,
+  Pencil,
   Upload,
   Users,
 } from "lucide-react";
@@ -19,6 +20,7 @@ import { FormError } from "@/features/master-data/components";
 import { formatMoney } from "@/features/operations/model";
 import { importRoomingList, type BookingDetail } from "./api";
 import { FreeSheetDialog } from "./FreeSheetDialog";
+import { RoomingEditor } from "./RoomingEditor";
 import { assignFreeRows, bookedTypes, freeTypes } from "./rooming-free";
 import { useHotelTypes } from "./hotel-types";
 import { amendDates } from "./rooming-amend";
@@ -58,6 +60,7 @@ export function RoomingListPanel({
   const [busy, setBusy] = useState<"" | "customer" | "hotel" | "read">("");
   const [plan, setPlan] = useState<RoomingPlan | null>(null);
   const [free, setFree] = useState<string[][] | null>(null);
+  const [typing, setTyping] = useState(false);
   const [retype, setRetype] = useState<ReturnType<typeof retypedRooms>>(null);
   const ht = useHotelTypes(b.kind === "hotel" ? b.hotel.id : "", b.kind !== "hotel");
   const total = roomCount(b.rooms);
@@ -163,6 +166,14 @@ export function RoomingListPanel({
             <Button
               type="button"
               size="sm"
+              disabled={busy !== "" || total === 0}
+              onClick={() => setTyping(true)}
+            >
+              <Pencil className="size-4" /> اكتب الأسماء هنا
+            </Button>
+            <Button
+              type="button"
+              size="sm"
               variant="outline"
               disabled={busy !== ""}
               onClick={() => input.current?.click()}
@@ -202,6 +213,7 @@ export function RoomingListPanel({
           شيت للفندق
         </Button>
       </div>
+      {typing && <RoomingTyping members={[b]} onClose={() => setTyping(false)} onSaved={onSaved} />}
       {free && (
         <FreeSheetDialog
           table={free}
@@ -264,6 +276,65 @@ export function RoomingListPanel({
         />
       )}
     </div>
+  );
+}
+
+/**
+ * «اكتب الأسماء هنا»: the typed sheet (one period, or every period of a hotel) goes through the same
+ * preview as the Excel upload, one period after the other; nothing is saved before it is checked.
+ */
+export function RoomingTyping({
+  members,
+  onClose,
+  onSaved,
+}: {
+  members: readonly BookingDetail[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [queue, setQueue] = useState<{ b: BookingDetail; plan: RoomingPlan }[] | null>(null);
+  const [saved, setSaved] = useState(0);
+  const close = () => {
+    if (saved > 0) onSaved();
+    onClose();
+  };
+  if (!queue)
+    return (
+      <RoomingEditor
+        members={members}
+        onClose={onClose}
+        onReview={(items) => {
+          const q = items
+            .map(({ b, rows }) => ({ b, plan: planImport(b.rooms, rows) }))
+            .filter((x) => x.plan.ok);
+          if (q.length === 0) {
+            toast.info("مفيش تغيير يتحفظ");
+            onClose();
+            return;
+          }
+          setQueue(q);
+        }}
+      />
+    );
+  const cur = queue[0]!;
+  return (
+    <ImportPreview
+      key={cur.b.reservation_id}
+      b={cur.b}
+      plan={cur.plan}
+      retype={null}
+      onClose={close}
+      onSaved={() => {
+        const rest = queue.slice(1);
+        if (rest.length) {
+          setSaved((n) => n + 1);
+          setQueue(rest);
+        } else {
+          onSaved();
+          onClose();
+        }
+      }}
+    />
   );
 }
 

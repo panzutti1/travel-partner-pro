@@ -310,8 +310,8 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
         </div>
       )}
 
-      <div className="grid min-w-0 items-start gap-3 min-[1600px]:grid-cols-[minmax(0,1fr)_290px]">
-        <div className="order-1 min-w-0">
+      <div dir="ltr" className="grid min-w-0 items-start gap-3 min-[1600px]:grid-cols-[minmax(0,1fr)_290px]">
+        <div dir="rtl" className="order-1 min-w-0">
       {shown.length === 0 ? (
         <div className="rounded-2xl border border-dashed bg-card/75 p-10 text-center text-muted-foreground">
           {d.leads.length === 0
@@ -488,7 +488,7 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
         </div>
       )}
         </div>
-        <aside aria-label="تحليلات العملاء والمتابعات" className="order-2 grid min-w-0 gap-3 sm:grid-cols-2 min-[1600px]:grid-cols-1">
+        <aside dir="rtl" aria-label="تحليلات العملاء والمتابعات" className="order-2 grid min-w-0 gap-3 sm:grid-cols-2 min-[1600px]:grid-cols-1">
           <section className="rounded-2xl border border-primary/25 bg-card p-3.5 shadow-sm">
             <h3 className="mb-3 flex items-center gap-2 border-b border-border/60 pb-2.5 text-sm font-bold">
               <ChartPie className="size-4 text-primary" /> توزيع العملاء حسب المرحلة

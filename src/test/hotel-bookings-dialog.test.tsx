@@ -167,7 +167,7 @@ describe("hotel booking dialog", () => {
     perms = ["hotel_bookings.manage"];
     show();
     expect(await screen.findByText("تسجيل الدفع والإرسال للفندق")).toBeTruthy();
-    expect(await screen.findByText("المسافرين")).toBeTruthy();
+    expect(await screen.findByText("متعاقد")).toBeTruthy();
     expect(screen.getByText("إلغاء الحجز")).toBeTruthy();
   });
 

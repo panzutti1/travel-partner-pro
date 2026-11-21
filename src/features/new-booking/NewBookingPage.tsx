@@ -79,7 +79,10 @@ import { GroupRoomingPanel } from "@/features/hotel-bookings/GroupRooming";
 import { samePeriodsWaiting } from "@/features/hotel-bookings/rooming";
 import { FollowPay } from "./FollowPay";
 import {
+  FollowHotelGroup,
   FollowServiceCard,
+  followBlocks,
+  isStackable,
   STAGE_CHIP,
   memberTitle,
   travellersOf,
@@ -585,21 +588,34 @@ export function NewBookingPage({
                     );
                 }}
               />
-              {live.map((m) => (
-                <FollowServiceCard
-                  key={m.reservation_id}
-                  d={m}
-                  siblings={
-                    ["awaiting", "hotel_confirmation"].includes(m.stage)
-                      ? samePeriodsWaiting(m, live)
-                      : []
-                  }
-                  open={openMember === m.reservation_id}
-                  onToggle={() =>
-                    setOpenMember((o) => (o === m.reservation_id ? null : m.reservation_id))
-                  }
-                />
-              ))}
+              {followBlocks(live).map((blk) => {
+                const stacked = blk.length > 1 || isStackable(blk[0]!);
+                const card = (m: BookingDetail) => (
+                  <FollowServiceCard
+                    key={m.reservation_id}
+                    embedded={stacked}
+                    d={m}
+                    siblings={
+                      ["awaiting", "hotel_confirmation"].includes(m.stage)
+                        ? samePeriodsWaiting(m, live)
+                        : []
+                    }
+                    open={openMember === m.reservation_id}
+                    onToggle={() =>
+                      setOpenMember((o) => (o === m.reservation_id ? null : m.reservation_id))
+                    }
+                  />
+                );
+                return stacked ? (
+                  <FollowHotelGroup
+                    key={blk[0]!.reservation_id}
+                    members={blk}
+                    children={blk.map(card)}
+                  />
+                ) : (
+                  card(blk[0]!)
+                );
+              })}
             </div>
           )}
           <p className="mb-3 px-1 font-semibold">

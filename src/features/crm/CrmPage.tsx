@@ -5,6 +5,8 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BellRing,
+  CalendarClock,
+  FilterX,
   FileSpreadsheet,
   Phone,
   Plus,
@@ -76,7 +78,7 @@ export function CrmPage({
           </>
         }
       />
-      <nav className="mb-5 flex w-fit gap-1 rounded-full border bg-card p-1 shadow-sm">
+      <nav aria-label="عرض العملاء المحتملين" className="mb-5 flex w-fit gap-1 rounded-xl border border-primary/20 bg-card p-1 shadow-sm">
         {(
           [
             ["list", "القائمة"],
@@ -88,7 +90,7 @@ export function CrmPage({
             type="button"
             onClick={() => onTab(k)}
             className={cn(
-              "rounded-full px-4 py-1.5 text-sm font-medium",
+              "rounded-lg px-5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-primary",
               tab === k
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:bg-muted",
@@ -165,8 +167,9 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
       key={key || "all"}
       type="button"
       onClick={() => set({ stage: key, due: "" })}
+      aria-pressed={f.stage === key && !f.due}
       className={cn(
-        "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors",
+        "flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-primary",
         f.stage === key && !f.due
           ? "border-primary bg-primary text-primary-foreground"
           : "bg-card hover:bg-muted",
@@ -183,8 +186,9 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
       <button
         type="button"
         onClick={() => set({ due: f.due ? "" : "due", stage: "" })}
+        aria-pressed={Boolean(f.due)}
         className={cn(
-          "flex w-full items-center gap-3 rounded-2xl border p-4 text-start transition-colors",
+          "flex w-full items-center gap-3 rounded-2xl border p-4 text-start shadow-sm transition-colors hover:border-amber-500/70 focus-visible:outline-2 focus-visible:outline-amber-500",
           counts.due > 0 ? "border-amber-500/50 bg-amber-500/10" : "bg-card",
           f.due && "ring-2 ring-amber-500",
         )}
@@ -203,24 +207,31 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
       </button>
       <BrowserAlerts />
 
-      <div className="flex flex-wrap gap-2">
-        {chip("open", "الشغالين", counts.open)}
-        {STAGES.map((s) => chip(s.key, s.label, counts[s.key], dotTone(s.key)))}
-        {chip("", "الكل", mine.length)}
-      </div>
+      <section aria-label="مراحل العملاء" className="rounded-2xl border border-primary/15 bg-card p-3 shadow-sm">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold">مراحل العملاء</h2>
+          <span className="text-xs text-muted-foreground">اختار مرحلة لتصفية القائمة</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {chip("open", "الشغالين", counts.open)}
+          {STAGES.map((s) => chip(s.key, s.label, counts[s.key], dotTone(s.key)))}
+          {chip("", "الكل", mine.length)}
+        </div>
+      </section>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-56 flex-1">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-primary/15 bg-card p-3 shadow-sm">
+        <div className="relative min-w-[220px] flex-[1_1_380px]">
           <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-muted-foreground" />
           <Input
             value={f.q}
             onChange={(e) => set({ q: e.target.value })}
-            placeholder="دوّر بالاسم، الرقم، المدينة…"
-            className="ps-9"
+            placeholder="دوّر بالاسم، التليفون، المدينة…"
+            aria-label="ابحث في العملاء المحتملين"
+            className="h-10 ps-9"
           />
         </div>
         <NativeSelect
-          className="w-auto"
+          className="h-10 min-w-[150px] flex-1 sm:flex-none"
           value={f.owner}
           onChange={(e) => set({ owner: e.target.value })}
         >
@@ -236,7 +247,7 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
         </NativeSelect>
         {srcs.length > 0 && (
           <NativeSelect
-            className="w-auto"
+            className="h-10 min-w-[145px] flex-1 sm:flex-none"
             value={f.source}
             onChange={(e) => set({ source: e.target.value })}
           >
@@ -248,6 +259,15 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
             ))}
           </NativeSelect>
         )}
+        {(f.q || f.owner || f.source || f.due || f.stage) && (
+          <Button size="sm" variant="ghost" className="h-10" onClick={() => { setF(EMPTY_FILTER); setLimit(PAGE); }}>
+            <FilterX className="size-4" /> امسح الفلاتر
+          </Button>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
+        <span>ظاهر {shown.length} من أصل {mine.length} عميل محتمل</span>
+        <span className="inline-flex items-center gap-1"><CalendarClock className="size-3.5" /> اضغط على العميل لفتح بياناته والمتابعات</span>
       </div>
 
       {d.can_manage && picked.length > 0 && (
@@ -278,9 +298,9 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
             : "مفيش حد بالفلتر ده."}
         </div>
       ) : (
-        <div className="vx-card overflow-hidden">
+        <div className="vx-card min-w-0 overflow-hidden rounded-2xl border border-primary/20 shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[1060px] text-sm">
               <thead className="bg-muted/40 text-xs text-muted-foreground">
                 <tr>
                   {d.can_manage && (
@@ -321,7 +341,7 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
                     <tr
                       key={l.id}
                       onClick={() => onOpen(l.id)}
-                      className="cursor-pointer border-t transition-colors hover:bg-muted/50"
+                      className={cn("cursor-pointer border-t border-border/60 transition-colors hover:bg-primary/5 focus-within:bg-primary/5", (due === "today" || due === "late") && "bg-amber-500/[0.035]")}
                     >
                       {d.can_manage && (
                         <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
@@ -338,8 +358,8 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
                           />
                         </td>
                       )}
-                      <td className="px-3 py-2">
-                        <p className="font-semibold">{l.company}</p>
+                      <td className="px-3 py-3">
+                        <p className="font-semibold leading-5">{l.company}</p>
                         <p className="text-xs text-muted-foreground">
                           {[l.contact_name, l.city, l.source].filter(Boolean).join(" · ")}
                         </p>
@@ -424,7 +444,7 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between border-t px-4 py-2 text-xs text-muted-foreground">
+          <div className="flex items-center justify-between border-t bg-muted/15 px-4 py-3 text-xs text-muted-foreground">
             <span>
               {Math.min(limit, shown.length)} من {shown.length}
             </span>

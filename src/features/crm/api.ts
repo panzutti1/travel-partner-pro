@@ -37,15 +37,23 @@ export const leadQuery = (id: string) =>
     },
   });
 
+/** My follow-ups: due today, late, and the calls due within 15 minutes (for the reminder). */
+export type CrmDue = {
+  count: number;
+  late: number;
+  soon: { id: string; company: string; phone: string; next_call_at: string }[];
+};
+
 export const crmDueQuery = queryOptions({
   queryKey: crmKeys.due,
-  queryFn: async (): Promise<{ count: number; late: number }> => {
+  queryFn: async (): Promise<CrmDue> => {
     const r = await supabase.rpc("crm_due");
-    if (r.error) return { count: 0, late: 0 };
-    const d = (r.data ?? {}) as { count?: number; late?: number };
-    return { count: Number(d.count ?? 0), late: Number(d.late ?? 0) };
+    if (r.error) return { count: 0, late: 0, soon: [] };
+    const d = (r.data ?? {}) as Partial<CrmDue>;
+    return { count: Number(d.count ?? 0), late: Number(d.late ?? 0), soon: d.soon ?? [] };
   },
-  staleTime: 60_000,
+  staleTime: 50_000,
+  refetchInterval: 60_000,
 });
 
 export const reportQuery = (from: string, to: string) =>

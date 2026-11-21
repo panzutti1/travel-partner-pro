@@ -4,7 +4,9 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  BellRing,
   CalendarClock,
+  Check,
   Copy,
   Handshake,
   LoaderCircle,
@@ -33,7 +35,9 @@ import {
   OUTCOME_LABEL,
   REASONS,
   STAGE_LABEL,
+  NEXT_DEFAULT_HOURS,
   dueState,
+  needsNext,
   stageTone,
   type Activity,
   type LeadDetail,
@@ -51,14 +55,79 @@ const ICON: Record<Outcome, typeof Phone> = {
   wrong_number: XCircle,
 };
 
-/** «yyyy-mm-ddThh:mm» for a datetime-local input, n days from now at 11:00 Cairo-ish local time. */
+const pad = (n: number) => String(n).padStart(2, "0");
+const toLocal = (d: Date) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+/** «yyyy-mm-ddThh:mm» for a datetime-local input, n days from now at 11:00. */
 export function localAt(days: number, hour = 11): string {
   const d = new Date();
   d.setDate(d.getDate() + days);
   d.setHours(hour, 0, 0, 0);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  return toLocal(d);
 }
+/** n hours from now (rounded up to 5 minutes); a day or more lands at 11:00 of that day. */
+export function inHours(h: number, now = new Date()): string {
+  if (h >= 24) {
+    const d = new Date(now);
+    d.setDate(d.getDate() + Math.round(h / 24));
+    d.setHours(11, 0, 0, 0);
+    return toLocal(d);
+  }
+  const d = new Date(now.getTime() + h * 3_600_000);
+  d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0);
+  return toLocal(d);
+}
+
+const OUTCOME_ORDER: Outcome[] = [
+  "interested",
+  "quote_sent",
+  "call_later",
+  "no_answer",
+  "busy",
+  "not_interested",
+  "wrong_number",
+];
+/** Each result's colour: filled when picked, so it's clear what was chosen. */
+const TONE: Record<Outcome, { on: string; hover: string; icon: string }> = {
+  interested: {
+    on: "border-emerald-600 bg-emerald-600 text-white",
+    hover: "hover:border-emerald-500 hover:bg-emerald-500/10",
+    icon: "text-emerald-600",
+  },
+  quote_sent: {
+    on: "border-violet-600 bg-violet-600 text-white",
+    hover: "hover:border-violet-500 hover:bg-violet-500/10",
+    icon: "text-violet-600",
+  },
+  call_later: {
+    on: "border-amber-500 bg-amber-500 text-white",
+    hover: "hover:border-amber-500 hover:bg-amber-500/10",
+    icon: "text-amber-600",
+  },
+  no_answer: {
+    on: "border-sky-600 bg-sky-600 text-white",
+    hover: "hover:border-sky-500 hover:bg-sky-500/10",
+    icon: "text-sky-600",
+  },
+  busy: {
+    on: "border-slate-600 bg-slate-600 text-white",
+    hover: "hover:border-slate-500 hover:bg-slate-500/10",
+    icon: "text-slate-500",
+  },
+  not_interested: {
+    on: "border-rose-600 bg-rose-600 text-white",
+    hover: "hover:border-rose-500 hover:bg-rose-500/10",
+    icon: "text-rose-600",
+  },
+  wrong_number: {
+    on: "border-zinc-800 bg-zinc-800 text-white",
+    hover: "hover:border-zinc-500 hover:bg-zinc-500/10",
+    icon: "text-zinc-500",
+  },
+};
+export const outcomeTone = (o: string) => TONE[o as Outcome]?.on ?? "bg-muted";
+
 const toIso = (local: string) => (local ? new Date(local).toISOString() : null);
 
 export const when = (iso: string | null) =>
@@ -156,7 +225,8 @@ function Body({
 
   const log = useMutation({
     mutationFn: (o: Outcome | "note") => {
-      if (o === "call_later" && !next) throw new Error("حدد ميعاد المكالمة الجاية");
+      if (o !== "not_interested" && needsNext(o, hope) && !next)
+        throw new Error("حدد إمتى نكلمه تاني");
       if (o === "not_interested") {
         if (!reason.trim()) throw new Error("اكتب أو اختار السبب");
         if (hope === null) throw new Error("فيه أمل نرجعله ولا لأ؟");
@@ -201,15 +271,15 @@ function Body({
     onError: (e) => toast.error(e instanceof Error ? e.message : "تعذر التحويل"),
   });
 
-  // one tap = saved, unless the result needs a date or a reason
-  const tap = (o: Outcome) => {
+  // pick the result (it lights up), then «نكلمه إمتى تاني» + note, then «سجّل»
+  const tap = (o: Outcome | "note") => {
     setError("");
-    if (o === "call_later" || o === "not_interested") {
-      setOutcome(o);
-      if (o === "call_later" && !next) setNext(localAt(1));
-      return;
-    }
-    log.mutate(o);
+    if (outcome === o) return;
+    setOutcome(o);
+    setHope(null);
+    if (o !== "not_interested") setReason("");
+    const h = o === "note" ? undefined : NEXT_DEFAULT_HOURS[o];
+    setNext(h ? inHours(h) : "");
   };
 
   const phones = [lead.phone, lead.phone2].filter(Boolean);
@@ -359,136 +429,142 @@ function Body({
                 : "المكالمة دي نتيجتها إيه؟"}
             </p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {(
-                [
-                  "interested",
-                  "quote_sent",
-                  "call_later",
-                  "no_answer",
-                  "busy",
-                  "not_interested",
-                  "wrong_number",
-                ] as Outcome[]
-              ).map((o) => {
+              {OUTCOME_ORDER.map((o) => {
                 const I = ICON[o];
                 const on = outcome === o;
+                const t = TONE[o];
                 return (
                   <button
                     key={o}
                     type="button"
+                    aria-pressed={on}
                     disabled={log.isPending}
                     onClick={() => tap(o)}
                     className={cn(
-                      "flex flex-col items-center gap-1 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors disabled:opacity-60",
-                      on && "border-primary bg-primary/10 ring-1 ring-primary",
-                      !on &&
-                        o === "interested" &&
-                        "hover:border-emerald-500 hover:bg-emerald-500/10",
-                      !on && o === "not_interested" && "hover:border-rose-500 hover:bg-rose-500/10",
-                      !on && "hover:bg-muted",
+                      "relative flex flex-col items-center gap-1 rounded-xl border-2 p-2.5 text-center text-xs font-semibold transition-all disabled:opacity-60",
+                      on ? cn(t.on, "scale-[1.03] shadow-md") : cn("border-border", t.hover),
+                      outcome && !on && "opacity-55",
                     )}
                   >
-                    {log.isPending && log.variables === o ? (
-                      <LoaderCircle className="size-5 animate-spin" />
-                    ) : (
-                      <I
-                        className={cn(
-                          "size-5",
-                          o === "interested" || o === "quote_sent"
-                            ? "text-emerald-600"
-                            : o === "not_interested" || o === "wrong_number"
-                              ? "text-rose-600"
-                              : o === "call_later"
-                                ? "text-amber-600"
-                                : "text-muted-foreground",
-                        )}
-                      />
-                    )}
+                    {on && <Check className="absolute end-1.5 top-1.5 size-3.5" aria-hidden />}
+                    <I className={cn("size-5", on ? "" : t.icon)} />
                     {OUTCOME_LABEL[o]}
                   </button>
                 );
               })}
               <button
                 type="button"
-                onClick={() => setOutcome(outcome === "note" ? null : "note")}
+                aria-pressed={outcome === "note"}
+                onClick={() => tap("note")}
                 className={cn(
-                  "flex flex-col items-center gap-1 rounded-xl border border-dashed p-2.5 text-xs font-medium hover:bg-muted",
-                  outcome === "note" && "border-primary bg-primary/10",
+                  "relative flex flex-col items-center gap-1 rounded-xl border-2 border-dashed p-2.5 text-xs font-semibold transition-all",
+                  outcome === "note"
+                    ? "scale-[1.03] border-solid border-slate-700 bg-slate-700 text-white shadow-md"
+                    : "hover:bg-muted",
+                  outcome && outcome !== "note" && "opacity-55",
                 )}
               >
-                <Pencil className="size-5 text-muted-foreground" />
+                {outcome === "note" && (
+                  <Check className="absolute end-1.5 top-1.5 size-3.5" aria-hidden />
+                )}
+                <Pencil
+                  className={cn("size-5", outcome === "note" ? "" : "text-muted-foreground")}
+                />
                 ملاحظة بس
               </button>
             </div>
 
-            {outcome === "not_interested" && (
-              <div className="space-y-3 rounded-xl border border-rose-500/30 bg-rose-500/5 p-3">
-                <p className="text-sm font-semibold">ليه مش مهتم؟</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {REASONS.map((r) => (
-                    <button
-                      key={r}
-                      type="button"
-                      onClick={() => setReason(r)}
-                      className={cn(
-                        "rounded-full border px-3 py-1 text-xs",
-                        reason === r
-                          ? "border-rose-500 bg-rose-500 text-white"
-                          : "bg-background hover:bg-muted",
-                      )}
-                    >
-                      {r}
-                    </button>
-                  ))}
-                </div>
-                <Input
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  placeholder="أو اكتب السبب"
-                  maxLength={300}
-                />
-                <p className="text-sm font-semibold">فيه أمل نرجعله؟</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHope(true);
-                      if (!next) setNext(localAt(30));
-                    }}
+            {outcome && (
+              <div className="space-y-3 rounded-xl border bg-muted/30 p-3">
+                <p className="text-sm">
+                  اخترت:{" "}
+                  <span
                     className={cn(
-                      "rounded-xl border p-2.5 text-sm",
-                      hope === true
-                        ? "border-amber-500 bg-amber-500/15 font-semibold"
-                        : "bg-background hover:bg-muted",
+                      "rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                      outcome === "note" ? "bg-slate-700 text-white" : TONE[outcome].on,
                     )}
                   >
-                    أيوه — نكلمه تاني بعدين
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHope(false)}
-                    className={cn(
-                      "rounded-xl border p-2.5 text-sm",
-                      hope === false
-                        ? "border-rose-500 bg-rose-500/15 font-semibold"
-                        : "bg-background hover:bg-muted",
-                    )}
-                  >
-                    لأ — يتقفل
-                  </button>
-                </div>
-                {hope && <NextPicker value={next} onChange={setNext} />}
-              </div>
-            )}
-            {outcome === "call_later" && <NextPicker value={next} onChange={setNext} />}
+                    {outcome === "note" ? "ملاحظة بس" : OUTCOME_LABEL[outcome]}
+                  </span>
+                </p>
 
-            {(outcome === "call_later" || outcome === "not_interested" || outcome === "note") && (
-              <div className="space-y-2">
+                {outcome === "not_interested" && (
+                  <div className="space-y-3">
+                    <p className="text-sm font-semibold">ليه مش مهتم؟</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {REASONS.map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          onClick={() => setReason(r)}
+                          className={cn(
+                            "rounded-full border px-3 py-1 text-xs",
+                            reason === r
+                              ? "border-rose-500 bg-rose-500 text-white"
+                              : "bg-background hover:bg-muted",
+                          )}
+                        >
+                          {r}
+                        </button>
+                      ))}
+                    </div>
+                    <Input
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                      placeholder="أو اكتب السبب"
+                      maxLength={300}
+                    />
+                    <p className="text-sm font-semibold">فيه أمل نرجعله؟</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHope(true);
+                          if (!next) setNext(inHours(24 * 30));
+                        }}
+                        className={cn(
+                          "rounded-xl border-2 p-2.5 text-sm",
+                          hope === true
+                            ? "border-amber-500 bg-amber-500 font-semibold text-white"
+                            : "bg-background hover:bg-muted",
+                        )}
+                      >
+                        أيوه — نكلمه تاني بعدين
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHope(false);
+                          setNext("");
+                        }}
+                        className={cn(
+                          "rounded-xl border-2 p-2.5 text-sm",
+                          hope === false
+                            ? "border-rose-600 bg-rose-600 font-semibold text-white"
+                            : "bg-background hover:bg-muted",
+                        )}
+                      >
+                        لأ — يتقفل
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {needsNext(outcome, hope) && <NextPicker value={next} onChange={setNext} />}
+                {outcome === "wrong_number" && (
+                  <p className="text-xs text-muted-foreground">
+                    الرقم الغلط بيتقفل ومش هيتفكرك بيه.
+                  </p>
+                )}
+                {outcome === "not_interested" && hope === false && (
+                  <p className="text-xs text-muted-foreground">هيتقفل ومش هيتفكرك بيه تاني.</p>
+                )}
+
                 <Textarea
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder={
-                    outcome === "note" ? "اكتب الملاحظة" : "ملاحظة (اختياري): اتكلمنا في إيه"
+                    outcome === "note" ? "اكتب الملاحظة" : "ملاحظة: اتكلمنا في إيه (بتظهر في الشيت)"
                   }
                   rows={2}
                   maxLength={2000}
@@ -557,26 +633,35 @@ function Info({ k, v, ltr }: { k: string; v: string; ltr?: boolean }) {
 }
 
 function NextPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const quick: [string, number][] = [
-    ["بكرة", 1],
-    ["بعد 3 أيام", 3],
-    ["بعد أسبوع", 7],
-    ["بعد شهر", 30],
-    ["بعد 3 شهور", 90],
+  const [quick, setQuick] = useState("");
+  const options: [string, number][] = [
+    ["بعد ساعة", 1],
+    ["بعد ساعتين", 2],
+    ["بكرة", 24],
+    ["بعد يومين", 48],
+    ["بعد أسبوع", 24 * 7],
+    ["بعد شهر", 24 * 30],
+    ["بعد 3 شهور", 24 * 90],
   ];
   return (
-    <div className="space-y-2">
-      <p className="text-sm font-semibold">نكلمه إمتى؟</p>
+    <div className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
+      <p className="flex items-center gap-1.5 text-sm font-semibold">
+        <BellRing className="size-4 text-amber-600" />
+        نكلمه إمتى تاني؟
+      </p>
       <div className="flex flex-wrap gap-1.5">
-        {quick.map(([l, d]) => (
+        {options.map(([l, h]) => (
           <button
             key={l}
             type="button"
-            onClick={() => onChange(localAt(d))}
+            onClick={() => {
+              setQuick(l);
+              onChange(inHours(h));
+            }}
             className={cn(
               "rounded-full border px-3 py-1 text-xs",
-              value === localAt(d)
-                ? "border-primary bg-primary text-primary-foreground"
+              quick === l
+                ? "border-amber-500 bg-amber-500 text-white"
                 : "bg-background hover:bg-muted",
             )}
           >
@@ -587,9 +672,17 @@ function NextPicker({ value, onChange }: { value: string; onChange: (v: string) 
       <Input
         type="datetime-local"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => {
+          setQuick("");
+          onChange(e.target.value);
+        }}
         dir="ltr"
       />
+      <p className="text-xs text-muted-foreground">
+        {value
+          ? `السيستم هيفكّرك ${when(new Date(value).toISOString())}`
+          : "لازم تحدد ميعاد عشان السيستم يفكّرك"}
+      </p>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { AVATAR_ACCEPT, kpiKeys, removeAvatar, uploadAvatar } from "@/features/kpis/api";
 import { boardQuery } from "@/features/hotel-bookings/api";
 import { crmDueQuery } from "@/features/crm/api";
+import { CrmReminder } from "@/features/crm/CrmReminder";
 import { tabOf, type SectionKey } from "@/features/hotel-bookings/model";
 import { groupBoard } from "@/features/hotel-bookings/sheet";
 import {
@@ -983,6 +984,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
             <PunchBar />
             <ChatBadge />
             <NotificationBell />
+            <CrmReminder />
             <ThemeSwitch />
             <LangSwitch />
             <span className="lg:hidden">

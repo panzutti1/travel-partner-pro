@@ -14,7 +14,9 @@ import {
   type Lead,
 } from "@/features/crm/model";
 import { tenure } from "@/features/staff/StaffReportPage";
-import { waLink } from "@/features/crm/LeadPanel";
+import { inHours, waLink } from "@/features/crm/LeadPanel";
+import { dueNow } from "@/features/crm/CrmReminder";
+import { needsNext } from "@/features/crm/model";
 
 const lead = (p: Partial<Lead>): Lead => ({
   id: p.id ?? "x",
@@ -147,5 +149,28 @@ describe("crm model", () => {
     expect(tenure("2025-08-01", n)).toBe("سنة و3 شهور");
     expect(tenure("2026-11-11", n)).toBe("10 يوم");
     expect(waLink("010 1111 2222")).toBe("https://wa.me/201011112222");
+  });
+
+  it("asks «نكلمه إمتى تاني» after every open result", () => {
+    expect(needsNext("no_answer", null)).toBe(true);
+    expect(needsNext("interested", null)).toBe(true);
+    expect(needsNext("quote_sent", null)).toBe(true);
+    expect(needsNext("wrong_number", null)).toBe(false);
+    expect(needsNext("not_interested", false)).toBe(false);
+    expect(needsNext("not_interested", true)).toBe(true);
+    expect(needsNext("note", null)).toBe(false);
+    const base = new Date(2026, 10, 21, 10, 2);
+    expect(inHours(2, base)).toBe("2026-11-21T12:05");
+    expect(inHours(24, base)).toBe("2026-11-22T11:00");
+  });
+
+  it("reminds each due call once", () => {
+    const now = Date.parse("2026-11-21T10:00:00Z");
+    const soon = [
+      { id: "a", company: "أ", phone: "1", next_call_at: "2026-11-21T09:50:00Z" },
+      { id: "b", company: "ب", phone: "2", next_call_at: "2026-11-21T10:10:00Z" },
+    ];
+    expect(dueNow(soon, new Set(), now).map((x) => x.id)).toEqual(["a"]);
+    expect(dueNow(soon, new Set(["a|2026-11-21T09:50:00Z"]), now)).toEqual([]);
   });
 });

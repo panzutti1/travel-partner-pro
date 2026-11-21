@@ -37,6 +37,8 @@ export type Lead = {
   calls: number;
   last_call_at: string | null;
   last_outcome: string;
+  /** the newest note typed with a call or alone */
+  last_note?: string;
   won_at: string | null;
   lost_at: string | null;
   created_at: string;
@@ -99,6 +101,19 @@ export const OUTCOME_LABEL: Record<string, string> = {
   ...Object.fromEntries(OUTCOMES.map((o) => [o.key, o.label])),
   won: "اتقفل",
 };
+
+/** When to call again, offered (and required) after every result that keeps the lead open
+ * (owner 2026-11-21: «أي نتيجة إلا لو مش مهتم يظهر خانة نكلمه إمتى تاني عشان السيستم يفكره»). Hours from now. */
+export const NEXT_DEFAULT_HOURS: Partial<Record<Outcome, number>> = {
+  no_answer: 2,
+  busy: 2,
+  call_later: 24,
+  interested: 24,
+  quote_sent: 48,
+};
+/** Results that need «نكلمه إمتى تاني» (not interested asks it only when there is hope; wrong number closes). */
+export const needsNext = (o: Outcome | "note" | null, hope: boolean | null) =>
+  o === "not_interested" ? hope === true : o !== null && o !== "note" && o !== "wrong_number";
 
 /** Ready reasons for «مش مهتم» (any other reason can be typed). */
 export const REASONS = [

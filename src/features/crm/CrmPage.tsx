@@ -36,7 +36,7 @@ import {
   type LeadsData,
   type Stage,
 } from "./model";
-import { LeadPanel, when } from "./LeadPanel";
+import { LeadPanel, outcomeTone, when } from "./LeadPanel";
 import { LeadForm } from "./LeadForm";
 import { ImportDialog } from "./ImportDialog";
 
@@ -201,6 +201,7 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
           </span>
         </span>
       </button>
+      <BrowserAlerts />
 
       <div className="flex flex-wrap gap-2">
         {chip("open", "الشغالين", counts.open)}
@@ -308,7 +309,8 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
                   <th className="px-3 py-2 text-start font-medium">التليفون</th>
                   <th className="px-3 py-2 text-start font-medium">المرحلة</th>
                   <th className="px-3 py-2 text-start font-medium">المكالمة الجاية</th>
-                  <th className="px-3 py-2 text-start font-medium">آخر مكالمة</th>
+                  <th className="px-3 py-2 text-start font-medium">آخر نتيجة</th>
+                  <th className="px-3 py-2 text-start font-medium">آخر ملاحظة</th>
                   <th className="px-3 py-2 text-start font-medium">المسؤول</th>
                 </tr>
               </thead>
@@ -377,22 +379,40 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
                             {due === "late" ? "متأخر · " : due === "today" ? "النهارده · " : ""}
                             {when(l.next_call_at)}
                           </span>
-                        ) : (
+                        ) : l.stage === "won" || l.stage === "lost" ? (
                           <span className="text-xs text-muted-foreground">—</span>
+                        ) : (
+                          <span className="text-xs text-amber-700 dark:text-amber-300">
+                            مفيش ميعاد
+                          </span>
                         )}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-xs">
                         {l.last_call_at ? (
                           <>
-                            <span className="font-medium">
+                            <span
+                              className={cn(
+                                "rounded-full px-2 py-0.5 font-semibold",
+                                outcomeTone(l.last_outcome),
+                              )}
+                            >
                               {OUTCOME_LABEL[l.last_outcome] ?? ""}
                             </span>
-                            <span className="block text-muted-foreground">
+                            <span className="mt-1 block text-muted-foreground">
                               {when(l.last_call_at)} · {l.calls} مكالمة
                             </span>
                           </>
                         ) : (
                           <span className="text-muted-foreground">لسه</span>
+                        )}
+                      </td>
+                      <td className="min-w-40 max-w-64 px-3 py-2 text-xs">
+                        {l.last_note ? (
+                          <span className="line-clamp-2" title={l.last_note}>
+                            {l.last_note}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
                         )}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-xs">
@@ -714,5 +734,28 @@ function Funnel({ stages }: { stages: Partial<Record<Stage, number>> }) {
         «اتقفل» = اتحول لعميل في السيستم ويقدر يتحجز له.
       </li>
     </ul>
+  );
+}
+
+/** Offer the browser's own notifications once, so call reminders show even in another tab. */
+function BrowserAlerts() {
+  const [perm, setPerm] = useState(() =>
+    typeof Notification === "undefined" ? "unsupported" : Notification.permission,
+  );
+  if (perm !== "default") return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed p-3 text-sm">
+      <span>عايز السيستم يفكّرك بالمكالمة حتى لو فاتح صفحة تانية؟</span>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => {
+          void Notification.requestPermission().then(setPerm, () => setPerm("denied"));
+        }}
+      >
+        <BellRing className="size-4" />
+        شغّل تنبيهات المتصفح
+      </Button>
+    </div>
   );
 }

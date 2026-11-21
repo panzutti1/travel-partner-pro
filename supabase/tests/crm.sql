@@ -14,7 +14,14 @@ BEGIN
   SELECT id INTO lid FROM crm_leads WHERE phone_key = '01055554441';
   SELECT id INTO lid2 FROM crm_leads WHERE phone_key = '01055554442';
   SET LOCAL ROLE authenticated;
-  l := public.crm_log(lid, 'no_answer', '', null, '', null);
+  BEGIN
+    PERFORM public.crm_log(lid, 'no_answer', '', null, '', null);
+    RAISE EXCEPTION 'R:no_answer without next call should fail';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  l := public.crm_log(lid, 'no_answer', 'مردش', now() + interval '2 hours', '', null);
+  IF (l->>'last_note') <> 'مردش' OR l->>'next_call_at' IS NULL THEN RAISE EXCEPTION 'R:last note / next %', l; END IF;
+  IF jsonb_array_length(public.crm_due()->'soon') <> 0 THEN RAISE EXCEPTION 'R:soon should be empty'; END IF;
   IF l->>'stage' <> 'contacted' OR (l->>'calls')::int <> 1 THEN RAISE EXCEPTION 'R:noanswer %', l->>'stage'; END IF;
   l := public.crm_log(lid, 'interested', 'عايزين عمرة', now() + interval '1 day', '', null);
   IF l->>'stage' <> 'interested' THEN RAISE EXCEPTION 'R:int'; END IF;

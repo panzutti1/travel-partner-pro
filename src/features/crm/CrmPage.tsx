@@ -253,8 +253,8 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
         ))}
       </div>
       <section aria-label="البحث والتصفية" className="rounded-2xl border border-primary/20 bg-card/95 p-2.5 shadow-sm">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[240px] flex-[2_1_420px]">
+        <div className="grid min-w-0 grid-cols-1 items-center gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_170px_170px_auto]">
+          <div className="relative min-w-0 sm:col-span-2 xl:col-span-1">
             <Search className="pointer-events-none absolute start-3 top-3 size-4 text-muted-foreground" />
             <Input
               value={f.q}
@@ -264,14 +264,14 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
               className="h-10 bg-background ps-9"
             />
           </div>
-          <NativeSelect className="h-10 min-w-[145px] flex-1 bg-background sm:flex-none" value={f.owner} onChange={(e) => set({ owner: e.target.value })}>
+          <NativeSelect className="h-10 min-w-0 w-full bg-background" value={f.owner} onChange={(e) => set({ owner: e.target.value })}>
             <option value="">{d.can_manage ? "كل الموظفين" : "بتوعي والمش متوزعين"}</option>
             <option value="me">بتوعي بس</option>
             <option value="none">مش متوزعين</option>
             {d.can_manage && d.staff.map((staff) => <option key={staff.id} value={staff.id}>{staff.name}</option>)}
           </NativeSelect>
           {srcs.length > 0 && (
-            <NativeSelect className="h-10 min-w-[145px] flex-1 bg-background sm:flex-none" value={f.source} onChange={(e) => set({ source: e.target.value })}>
+            <NativeSelect className="h-10 min-w-0 w-full bg-background" value={f.source} onChange={(e) => set({ source: e.target.value })}>
               <option value="">كل المصادر</option>
               {srcs.map((src) => <option key={src} value={src}>{src}</option>)}
             </NativeSelect>
@@ -279,12 +279,12 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
           <Button
             size="sm"
             variant="outline"
-            className="h-10 shrink-0"
+            className="h-10 w-full shrink-0 sm:w-auto xl:w-max"
             onClick={() => { setF(EMPTY_FILTER); setLimit(PAGE); }}
           ><RotateCcw className="size-4" /> إعادة ضبط</Button>
         </div>
       </section>
-      <section aria-label="مراحل العملاء" className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-xl border border-primary/15 bg-card/80 p-2">
+      <section aria-label="مراحل العملاء" className="flex min-w-0 items-center gap-1.5 overflow-x-auto rounded-xl border border-primary/15 bg-card/80 p-2 [scrollbar-width:thin]">
         {chip("", "الكل", mine.length)}
         {chip("open", "الشغالين", counts.open)}
         {STAGES.map((stage) => chip(stage.key, stage.label, counts[stage.key], dotTone(stage.key)))}
@@ -311,7 +311,7 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
         </div>
       )}
 
-      <div dir="ltr" className="grid min-w-0 items-start gap-3 min-[1600px]:grid-cols-[minmax(0,1fr)_290px]">
+      <div dir="ltr" className="grid min-w-0 grid-cols-1 items-start gap-3">
         <div dir="rtl" className="order-1 min-w-0">
       {shown.length === 0 ? (
         <div className="rounded-2xl border border-dashed bg-card/75 p-10 text-center text-muted-foreground">
@@ -506,12 +506,12 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
         </div>
       )}
         </div>
-        <aside dir="rtl" aria-label="تحليلات العملاء والمتابعات" className="order-2 grid min-w-0 gap-3 sm:grid-cols-2 min-[1600px]:grid-cols-1">
+        <aside dir="rtl" aria-label="تحليلات العملاء والمتابعات" className="order-2 grid min-w-0 gap-3 md:grid-cols-2">
           <section className="rounded-2xl border border-primary/25 bg-card p-3.5 shadow-sm">
             <h3 className="mb-3 flex items-center gap-2 border-b border-border/60 pb-2.5 text-sm font-bold">
               <ChartPie className="size-4 text-primary" /> توزيع العملاء حسب المرحلة
             </h3>
-            <div className="flex items-center justify-center gap-3">
+            <div className="flex min-w-0 flex-wrap items-center justify-center gap-3">
               <div
                 className="relative size-32 shrink-0 rounded-full sm:size-36"
                 style={{ background: chartBackground }}
@@ -559,7 +559,7 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
               <BellRing className="size-4" /> عرض المتابعات {followUps.length > 0 ? `(${followUps.length})` : ""}
             </button>
           </section>
-          <div className="sm:col-span-2 min-[1600px]:col-span-1"><BrowserAlerts /></div>
+          <div className="md:col-span-2"><BrowserAlerts /></div>
         </aside>
       </div>
     </div>

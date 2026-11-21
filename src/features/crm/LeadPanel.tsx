@@ -163,7 +163,7 @@ export function LeadPanel({
   const [edit, setEdit] = useState(false);
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="left" className="w-full overflow-y-auto p-0 sm:max-w-xl">
+      <SheetContent side="left" className="w-full overflow-y-auto border-r border-primary/20 bg-background p-0 sm:max-w-[640px]">
         {q.error ? (
           <div className="p-6">
             <ErrorBox error={q.error} />
@@ -285,8 +285,8 @@ function Body({
   const phones = [lead.phone, lead.phone2].filter(Boolean);
 
   return (
-    <div className="flex min-h-full flex-col">
-      <header className="space-y-3 border-b bg-muted/30 p-5 pt-10">
+    <div className="flex min-h-full min-w-0 flex-col">
+      <header className="space-y-4 border-b border-primary/15 bg-gradient-to-b from-primary/10 via-muted/20 to-background px-4 pb-5 pt-10 sm:px-6">
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={cn(
@@ -320,9 +320,9 @@ function Body({
             </span>
           )}
         </div>
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <SheetTitle className="text-xl leading-snug">{lead.company}</SheetTitle>
+            <SheetTitle className="text-2xl font-bold leading-snug">{lead.company}</SheetTitle>
             <SheetDescription>
               {[lead.contact_name, lead.contact_job].filter(Boolean).join(" — ") ||
                 "مفيش اسم مسؤول"}
@@ -370,7 +370,7 @@ function Body({
             </div>
           ))}
         </div>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
+        <dl className="grid grid-cols-2 gap-3 rounded-xl border border-primary/15 bg-card/75 p-3 text-sm sm:grid-cols-3">
           <Info k="المسؤول عنه" v={lead.owner_name ?? "مش متوزع"} />
           <Info k="المكالمات" v={String(lead.calls)} />
           <Info k="آخر مكالمة" v={lead.last_call_at ? when(lead.last_call_at) : "—"} />
@@ -399,7 +399,7 @@ function Body({
         )}
       </header>
 
-      <section className="space-y-3 border-b p-5">
+      <section className="space-y-4 border-b border-primary/15 px-4 py-5 sm:px-6">
         {lead.stage === "won" ? (
           <div className="space-y-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4">
             <p className="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-300">
@@ -423,6 +423,10 @@ function Body({
           </div>
         ) : (
           <>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-base font-bold">تسجيل نتيجة المكالمة</p>
+              <span className="text-xs text-muted-foreground">اختار النتيجة، ثم سجّل الملاحظات والمتابعة</span>
+            </div>
             <p className="text-sm font-semibold">
               {lead.stage === "lost"
                 ? "مقفول — لو رجع كلّمك سجّل المكالمة ويتفتح تاني"
@@ -441,7 +445,7 @@ function Body({
                     disabled={log.isPending}
                     onClick={() => tap(o)}
                     className={cn(
-                      "relative flex flex-col items-center gap-1 rounded-xl border-2 p-2.5 text-center text-xs font-semibold transition-all disabled:opacity-60",
+                      "relative flex min-h-[84px] flex-col items-center justify-center gap-2 rounded-xl border-2 p-3 text-center text-xs font-semibold transition-all hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60",
                       on ? cn(t.on, "scale-[1.03] shadow-md") : cn("border-border", t.hover),
                       outcome && !on && "opacity-55",
                     )}
@@ -457,7 +461,7 @@ function Body({
                 aria-pressed={outcome === "note"}
                 onClick={() => tap("note")}
                 className={cn(
-                  "relative flex flex-col items-center gap-1 rounded-xl border-2 border-dashed p-2.5 text-xs font-semibold transition-all",
+                  "relative flex min-h-[84px] flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-3 text-xs font-semibold transition-all hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-primary",
                   outcome === "note"
                     ? "scale-[1.03] border-solid border-slate-700 bg-slate-700 text-white shadow-md"
                     : "hover:bg-muted",
@@ -475,7 +479,7 @@ function Body({
             </div>
 
             {outcome && (
-              <div className="space-y-3 rounded-xl border bg-muted/30 p-3">
+              <div className="space-y-4 rounded-2xl border border-primary/30 bg-primary/[0.045] p-4 shadow-sm">
                 <p className="text-sm">
                   اخترت:{" "}
                   <span
@@ -605,12 +609,12 @@ function Body({
         )}
       </section>
 
-      <section className="flex-1 p-5">
-        <h3 className="mb-3 text-sm font-semibold">كل اللي حصل معاه</h3>
+      <section className="flex-1 px-4 py-5 sm:px-6">
+        <h3 className="mb-4 border-b border-primary/20 pb-3 text-base font-bold">سجل نشاط العميل</h3>
         {lead.activities.length === 0 ? (
           <p className="text-sm text-muted-foreground">لسه مفيش مكالمات.</p>
         ) : (
-          <ol className="relative space-y-3 border-s ps-4">
+          <ol className="relative space-y-4 border-s border-primary/20 ps-5">
             {lead.activities.map((a) => (
               <TimelineItem key={a.id} a={a} />
             ))}
@@ -699,10 +703,10 @@ const KIND_TEXT: Record<Activity["kind"], string> = {
 
 function TimelineItem({ a }: { a: Activity }) {
   return (
-    <li className="relative">
+    <li className="relative rounded-xl border border-border/60 bg-card/60 p-3">
       <span
         className={cn(
-          "absolute -start-[1.32rem] top-1.5 size-2.5 rounded-full ring-4 ring-background",
+          "absolute -start-[1.62rem] top-4 size-2.5 rounded-full ring-4 ring-background",
           a.kind === "convert" || a.outcome === "interested"
             ? "bg-emerald-500"
             : a.outcome === "not_interested" || a.outcome === "wrong_number"

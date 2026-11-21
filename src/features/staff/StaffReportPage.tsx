@@ -40,7 +40,6 @@ import {
   HandCoins,
   Layers3,
   Mail,
-  Percent,
   Phone,
   PhoneCall,
   Search,
@@ -202,7 +201,8 @@ export function StaffReportPage({
   );
 }
 
-const card = "vx-card min-w-0 rounded-2xl border border-primary/15 bg-card p-4 shadow-sm transition-colors hover:border-primary/35";
+const card =
+  "vx-card min-w-0 rounded-2xl border border-primary/15 bg-card p-4 shadow-sm transition-colors hover:border-primary/35";
 
 function Panel({
   icon: I,
@@ -225,7 +225,9 @@ function Panel({
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">
           <I className="size-[18px]" aria-hidden />
         </span>
-        <h3 className="min-w-0 flex-1 text-sm font-bold leading-6 tracking-normal sm:text-base">{title}</h3>
+        <h3 className="min-w-0 flex-1 text-sm font-bold leading-6 tracking-normal sm:text-base">
+          {title}
+        </h3>
         {action && <span className="shrink-0 text-xs">{action}</span>}
       </div>
       {note && <p className="-mt-1 mb-3 text-xs text-muted-foreground">{note}</p>}
@@ -273,10 +275,15 @@ function Kpi({
           const parts = value.match(/^([\d,]+(?:\.\d+)?)\s*(ج\.م|EGP|USD|EUR|SAR|AED)?$/);
           return parts ? (
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-              <span className="max-w-full whitespace-nowrap text-[clamp(0.82rem,1.08vw,1.5rem)]" dir="ltr">
+              <span
+                className="max-w-full whitespace-nowrap text-[clamp(0.82rem,1.08vw,1.5rem)]"
+                dir="ltr"
+              >
                 {parts[1]}
               </span>
-              {parts[2] && <span className="shrink-0 text-[0.7rem] font-bold opacity-80">{parts[2]}</span>}
+              {parts[2] && (
+                <span className="shrink-0 text-[0.7rem] font-bold opacity-80">{parts[2]}</span>
+              )}
             </div>
           ) : (
             <span className="block min-w-0 break-words text-[clamp(1rem,1.4vw,1.6rem)]" dir="auto">
@@ -293,7 +300,11 @@ function Kpi({
           />
         </div>
       )}
-      {sub && <p className="mt-auto pt-2 text-[0.7rem] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{sub}</p>}
+      {sub && (
+        <p className="mt-auto pt-2 text-[0.7rem] leading-5 text-muted-foreground [overflow-wrap:anywhere]">
+          {sub}
+        </p>
+      )}
     </div>
   );
 }
@@ -312,7 +323,12 @@ function Mini({
   hint?: string | undefined;
 }) {
   return (
-    <div className={cn("min-w-0 rounded-xl border bg-muted/20 p-3", warn && "border-amber-500/50 bg-amber-500/5")}>
+    <div
+      className={cn(
+        "min-w-0 rounded-xl border bg-muted/20 p-3",
+        warn && "border-amber-500/50 bg-amber-500/5",
+      )}
+    >
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <I className="size-3.5" aria-hidden />
         <span className="min-w-0 leading-snug">{label}</span>
@@ -469,353 +485,412 @@ function Overview({ id }: { id: string }) {
 
       <div className="space-y-3">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-primary/20 pb-2">
-          <h3 className="text-base font-bold leading-7 tracking-normal sm:text-lg">نظرة عامة على الأداء</h3>
-          <p className="text-xs text-muted-foreground">المبيعات والحجوزات حسب الفترة · المتبقي على العملاء الآن</p>
+          <h3 className="text-base font-bold leading-7 tracking-normal sm:text-lg">
+            نظرة عامة على الأداء
+          </h3>
+          <p className="text-xs text-muted-foreground">
+            المبيعات والحجوزات حسب الفترة · المتبقي على العملاء الآن
+          </p>
         </div>
         <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-8">
-        <Kpi
-          icon={ChartColumn}
-          label="المبيعات"
-          value={egp ? money(egp.sold) : "—"}
-          sub={
-            [
-              egp?.avg != null
-                ? `متوسط قيمة الحجز ${money(egp.avg)} (المبيعات ÷ ${egp.bookings} حجز شغال)`
-                : null,
-              ...others.map((m) => money(m.sold, m.currency)),
-            ]
-              .filter(Boolean)
-              .join(" · ") || "من غير الملغي"
-          }
-        />
-        {egp?.profit != null && (
           <Kpi
-            icon={Coins}
-            label="مكسب الحجوزات"
-            value={money(egp.profit)}
-            tone="gold"
-            sub={`${pct(egp.profit, egp.sold)}% من المبيعات`}
+            icon={ChartColumn}
+            label="المبيعات"
+            value={egp ? money(egp.sold) : "—"}
+            sub={
+              [
+                egp?.avg != null
+                  ? `متوسط قيمة الحجز ${money(egp.avg)} (المبيعات ÷ ${egp.bookings} حجز شغال)`
+                  : null,
+                ...others.map((m) => money(m.sold, m.currency)),
+              ]
+                .filter(Boolean)
+                .join(" · ") || "من غير الملغي"
+            }
           />
-        )}
-        {egp?.profit != null && (
+          {egp?.profit != null && (
+            <Kpi
+              icon={Coins}
+              label="مكسب الحجوزات"
+              value={money(egp.profit)}
+              tone="gold"
+              sub={`${pct(egp.profit, egp.sold)}% من المبيعات`}
+            />
+          )}
           <Kpi
-            icon={Percent}
-            label="هامش الربح"
-            value={`${pct(egp.profit, egp.sold)}%`}
-            tone="teal"
+            icon={BriefcaseBusiness}
+            label="الحجوزات"
+            value={String(b.count)}
+            sub={`${b.live} شغال · ${b.cancelled} اتلغى`}
           />
-        )}
-        <Kpi
-          icon={BriefcaseBusiness}
-          label="الحجوزات"
-          value={String(b.count)}
-          sub={`${b.live} شغال · ${b.cancelled} اتلغى`}
-        />
-        <Kpi icon={Layers3} label="الخدمات" value={String(b.services)} sub="خدمة" />
-        <Kpi icon={Wallet} label="المحصّل من حجوزاته" value={egp ? money(egp.paid) : "—"} />
-        <Kpi
-          icon={ChartPie}
-          label="نسبة التحصيل"
-          value={rate != null ? `${rate}%` : "—"}
-          bar={rate ?? undefined}
-        />
-        <Kpi
-          icon={HandCoins}
-          label="المتبقي على العملاء (الآن)"
-          value={owed ? money(owed.left) : "0"}
-          tone={owed ? "warn" : undefined}
-          sub={owed ? `على ${owed.bookings} حجز بيتابعها` : "مفيش فلوس متأخرة على حجوزات بيتابعها"}
-        />
-      </div>
+          <Kpi icon={Layers3} label="الخدمات" value={String(b.services)} sub="خدمة" />
+          <Kpi icon={Wallet} label="المحصّل من حجوزاته" value={egp ? money(egp.paid) : "—"} />
+          <Kpi
+            icon={ChartPie}
+            label="نسبة التحصيل"
+            value={rate != null ? `${rate}%` : "—"}
+            bar={rate ?? undefined}
+          />
+          <Kpi
+            icon={HandCoins}
+            label="المتبقي على العملاء (الآن)"
+            value={owed ? money(owed.left) : "0"}
+            tone={owed ? "warn" : undefined}
+            sub={
+              owed ? `على ${owed.bookings} حجز بيتابعها` : "مفيش فلوس متأخرة على حجوزات بيتابعها"
+            }
+          />
+        </div>
       </div>
       <div className="space-y-3">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-primary/20 pb-2">
-          <h3 className="text-base font-bold leading-7 tracking-normal sm:text-lg">تحليلات المبيعات والحجوزات</h3>
+          <h3 className="text-base font-bold leading-7 tracking-normal sm:text-lg">
+            تحليلات المبيعات والحجوزات
+          </h3>
           <p className="text-xs text-muted-foreground">المبيعات حسب نوع الخدمة والتغير الشهري</p>
         </div>
         <div className="grid min-w-0 gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))]">
-        <Panel icon={ChartPie} title="المبيعات حسب نوع الخدمة">
-          {b.kinds.length === 0 ? (
-            <p className="text-sm text-muted-foreground">مفيش مبيعات في الفترة دي.</p>
-          ) : (
-            <div className="grid min-w-0 items-center gap-3 sm:grid-cols-[minmax(112px,0.85fr)_minmax(0,1.15fr)]">
-              {showServiceDonut && (
-                <div className="relative mx-auto h-44 w-full max-w-[220px] min-w-0" dir="ltr">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={serviceChartData}
-                        dataKey="value"
-                        nameKey="name"
-                        cx="50%"
-                        cy="50%"
-                        innerRadius="59%"
-                        outerRadius="82%"
-                        paddingAngle={serviceChartData.length > 1 ? 0.8 : 0}
-                        stroke="none"
-                        isAnimationActive={false}
-                      >
-                        {serviceChartData.map((entry, i) => (
-                          <Cell key={entry.key} fill={chartColors[i % chartColors.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip
-                        formatter={(value: number) => money(value, serviceCurrency)}
-                        contentStyle={{ backgroundColor: "var(--card)", border: "1px solid var(--border)", borderRadius: 10, color: "var(--foreground)" }}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
-                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <span className="text-[10px] text-muted-foreground">إجمالي المبيعات</span>
-                    <strong className="max-w-[110px] break-words text-[clamp(0.75rem,1vw,0.92rem)] font-extrabold tabular-nums">
-                      {Math.round(serviceTotal).toLocaleString("en-US")}
-                    </strong>
-                    <span className="text-[10px] text-muted-foreground">{serviceCurrency === "EGP" ? "ج.م" : serviceCurrency}</span>
+          <Panel icon={ChartPie} title="المبيعات حسب نوع الخدمة">
+            {b.kinds.length === 0 ? (
+              <p className="text-sm text-muted-foreground">مفيش مبيعات في الفترة دي.</p>
+            ) : (
+              <div className="grid min-w-0 items-center gap-3 sm:grid-cols-[minmax(112px,0.85fr)_minmax(0,1.15fr)]">
+                {showServiceDonut && (
+                  <div className="relative mx-auto h-44 w-full max-w-[220px] min-w-0" dir="ltr">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={serviceChartData}
+                          dataKey="value"
+                          nameKey="name"
+                          cx="50%"
+                          cy="50%"
+                          innerRadius="59%"
+                          outerRadius="82%"
+                          paddingAngle={serviceChartData.length > 1 ? 0.8 : 0}
+                          stroke="none"
+                          isAnimationActive={false}
+                        >
+                          {serviceChartData.map((entry, i) => (
+                            <Cell key={entry.key} fill={chartColors[i % chartColors.length]} />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          formatter={(value: number) => money(value, serviceCurrency)}
+                          contentStyle={{
+                            backgroundColor: "var(--card)",
+                            border: "1px solid var(--border)",
+                            borderRadius: 10,
+                            color: "var(--foreground)",
+                          }}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                      <span className="text-[10px] text-muted-foreground">إجمالي المبيعات</span>
+                      <strong className="max-w-[110px] break-words text-[clamp(0.75rem,1vw,0.92rem)] font-extrabold tabular-nums">
+                        {Math.round(serviceTotal).toLocaleString("en-US")}
+                      </strong>
+                      <span className="text-[10px] text-muted-foreground">
+                        {serviceCurrency === "EGP" ? "ج.م" : serviceCurrency}
+                      </span>
+                    </div>
                   </div>
-                </div>
-              )}
-              <div className={showServiceDonut ? "min-w-0" : "min-w-0 sm:col-span-2"}>
-                <ul className="space-y-2.5">
-                  {b.kinds.map((k, i) => (
-                    <li key={`${k.kind}-${k.currency}`} className="min-w-0 border-b border-border/40 pb-2 last:border-0">
-                      <div className="flex min-w-0 items-center justify-between gap-3">
-                        <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
-                          <span
-                            className="size-2.5 shrink-0 rounded-sm"
-                            style={{ background: showServiceDonut ? chartColors[i % chartColors.length] : "var(--primary)" }}
-                            aria-hidden="true"
-                          />
-                          <span className="min-w-0 break-words">{KIND_AR[k.kind] ?? k.kind}</span>
-                        </span>
-                        {showServiceDonut && (
-                          <span className="shrink-0 text-xs font-bold tabular-nums">
-                            {serviceTotal > 0
-                              ? (() => {
-                                  const share = (100 * k.sold) / serviceTotal;
-                                  return share > 0 && share < 0.1 ? "<0.1" : share < 1 ? share.toFixed(2) : share.toFixed(1);
-                                })()
-                              : "0"}%
+                )}
+                <div className={showServiceDonut ? "min-w-0" : "min-w-0 sm:col-span-2"}>
+                  <ul className="space-y-2.5">
+                    {b.kinds.map((k, i) => (
+                      <li
+                        key={`${k.kind}-${k.currency}`}
+                        className="min-w-0 border-b border-border/40 pb-2 last:border-0"
+                      >
+                        <div className="flex min-w-0 items-center justify-between gap-3">
+                          <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+                            <span
+                              className="size-2.5 shrink-0 rounded-sm"
+                              style={{
+                                background: showServiceDonut
+                                  ? chartColors[i % chartColors.length]
+                                  : "var(--primary)",
+                              }}
+                              aria-hidden="true"
+                            />
+                            <span className="min-w-0 break-words">{KIND_AR[k.kind] ?? k.kind}</span>
                           </span>
-                        )}
-                      </div>
-                      <div className="mt-1 text-xs text-muted-foreground">
-                        {money(k.sold, k.currency)} · {k.services} خدمة
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                          {showServiceDonut && (
+                            <span className="shrink-0 text-xs font-bold tabular-nums">
+                              {serviceTotal > 0
+                                ? (() => {
+                                    const share = (100 * k.sold) / serviceTotal;
+                                    return share > 0 && share < 0.1
+                                      ? "<0.1"
+                                      : share < 1
+                                        ? share.toFixed(2)
+                                        : share.toFixed(1);
+                                  })()
+                                : "0"}
+                              %
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          {money(k.sold, k.currency)} · {k.services} خدمة
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
-            </div>
-          )}
-        </Panel>
-        <Panel
-          icon={ChartColumn}
-          title={`المبيعات${hasProfit ? " والمكسب" : ""} شهريًا`}
-          note="آخر 24 شهر بغض النظر عن الفترة؛ الشهر = شهر إنشاء الحجز، والمبالغ بالجنيه بس."
-        >
-          {o.months.length === 0 ? (
-            <p className="text-sm text-muted-foreground">لسه مفيش أرقام.</p>
-          ) : (
-            <div>
-              {data.length <= 2 && (
-                <p className="mb-2 text-[11px] text-muted-foreground">
-                  {data.length === 1 ? "شهر واحد متاح من البيانات الفعلية." : "شهران متاحان من البيانات الفعلية."}
-                </p>
-              )}
-              <div className="h-60 min-w-0 sm:h-64" dir="ltr">
-              <ResponsiveContainer>
-                <ComposedChart data={data} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
-                  <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
-                  <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} />
-                  <YAxis
-                    tickLine={false}
-                    axisLine={false}
-                    fontSize={11}
-                    width={44}
-                    tickFormatter={(v: number) =>
-                      v >= 1e6
-                        ? `${(v / 1e6).toFixed(1)}M`
-                        : v >= 1e3
-                          ? `${Math.round(v / 1e3)}K`
-                          : String(v)
-                    }
-                  />
-                  <Tooltip
-                    cursor={{ fill: "var(--muted)" }}
-                    formatter={(v: number) => Math.round(v).toLocaleString("en-US")}
-                    contentStyle={{ backgroundColor: "var(--card)", border: "1px solid var(--border)", borderRadius: 10, color: "var(--foreground)" }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar
-                    dataKey="sold"
-                    name="مبيعات"
-                    fill="var(--primary)"
-                    radius={[6, 6, 0, 0]}
-                    maxBarSize={data.length <= 2 ? 52 : 26}
-                  />
-                  {hasProfit && (
-                    <Line
-                      dataKey="profit"
-                      name="مكسب"
-                      stroke="var(--gold)"
-                      strokeWidth={2.5}
-                      dot={{ r: 3 }}
-                      type="monotone"
-                    />
-                  )}
-                </ComposedChart>
-              </ResponsiveContainer>
+            )}
+          </Panel>
+          <Panel
+            icon={ChartColumn}
+            title={`المبيعات${hasProfit ? " والمكسب" : ""} شهريًا`}
+            note="آخر 24 شهر بغض النظر عن الفترة؛ الشهر = شهر إنشاء الحجز، والمبالغ بالجنيه بس."
+          >
+            {o.months.length === 0 ? (
+              <p className="text-sm text-muted-foreground">لسه مفيش أرقام.</p>
+            ) : (
+              <div>
+                {data.length <= 2 && (
+                  <p className="mb-2 text-[11px] text-muted-foreground">
+                    {data.length === 1
+                      ? "شهر واحد متاح من البيانات الفعلية."
+                      : "شهران متاحان من البيانات الفعلية."}
+                  </p>
+                )}
+                <div className="h-60 min-w-0 sm:h-64" dir="ltr">
+                  <ResponsiveContainer>
+                    <ComposedChart data={data} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
+                      <CartesianGrid
+                        vertical={false}
+                        stroke="var(--border)"
+                        strokeDasharray="4 4"
+                      />
+                      <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} />
+                      <YAxis
+                        tickLine={false}
+                        axisLine={false}
+                        fontSize={11}
+                        width={44}
+                        tickFormatter={(v: number) =>
+                          v >= 1e6
+                            ? `${(v / 1e6).toFixed(1)}M`
+                            : v >= 1e3
+                              ? `${Math.round(v / 1e3)}K`
+                              : String(v)
+                        }
+                      />
+                      <Tooltip
+                        cursor={{ fill: "var(--muted)" }}
+                        formatter={(v: number) => Math.round(v).toLocaleString("en-US")}
+                        contentStyle={{
+                          backgroundColor: "var(--card)",
+                          border: "1px solid var(--border)",
+                          borderRadius: 10,
+                          color: "var(--foreground)",
+                        }}
+                      />
+                      <Legend wrapperStyle={{ fontSize: 12 }} />
+                      <Bar
+                        dataKey="sold"
+                        name="مبيعات"
+                        fill="var(--primary)"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={data.length <= 2 ? 52 : 26}
+                      />
+                      {hasProfit && (
+                        <Line
+                          dataKey="profit"
+                          name="مكسب"
+                          stroke="var(--gold)"
+                          strokeWidth={2.5}
+                          dot={{ r: 3 }}
+                          type="monotone"
+                        />
+                      )}
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                </div>
               </div>
-            </div>
-          )}
-        </Panel>
-        <Panel icon={ChartLine} title="الحجوزات والمكالمات شهريًا">
-          {o.months.length === 0 ? (
-            <p className="text-sm text-muted-foreground">لسه مفيش أرقام.</p>
-          ) : (
-            <div>
-              {data.length <= 2 && (
-                <p className="mb-2 text-[11px] text-muted-foreground">
-                  {data.length === 1 ? "شهر واحد متاح من البيانات الفعلية." : "شهران متاحان من البيانات الفعلية."}
-                </p>
-              )}
-              <div className="h-60 min-w-0 sm:h-64" dir="ltr">
-              <ResponsiveContainer>
-                <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
-                  <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
-                  <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} />
-                  <YAxis
-                    tickLine={false}
-                    axisLine={false}
-                    fontSize={11}
-                    width={32}
-                    allowDecimals={false}
-                  />
-                  <Tooltip
-                    cursor={{ fill: "var(--muted)" }}
-                    contentStyle={{ backgroundColor: "var(--card)", border: "1px solid var(--border)", borderRadius: 10, color: "var(--foreground)" }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar
-                    dataKey="bookings"
-                    name="حجوزات"
-                    fill="var(--primary)"
-                    radius={[6, 6, 0, 0]}
-                    maxBarSize={data.length <= 2 ? 34 : 20}
-                  />
-                  <Bar
-                    dataKey="calls"
-                    name="مكالمات"
-                    fill="var(--gold)"
-                    radius={[6, 6, 0, 0]}
-                    maxBarSize={data.length <= 2 ? 34 : 20}
-                  />
-                  <Bar
-                    dataKey="won"
-                    name="اتقفلوا"
-                    fill="oklch(0.6 0.15 150)"
-                    radius={[6, 6, 0, 0]}
-                    maxBarSize={data.length <= 2 ? 34 : 20}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
+            )}
+          </Panel>
+          <Panel icon={ChartLine} title="الحجوزات والمكالمات شهريًا">
+            {o.months.length === 0 ? (
+              <p className="text-sm text-muted-foreground">لسه مفيش أرقام.</p>
+            ) : (
+              <div>
+                {data.length <= 2 && (
+                  <p className="mb-2 text-[11px] text-muted-foreground">
+                    {data.length === 1
+                      ? "شهر واحد متاح من البيانات الفعلية."
+                      : "شهران متاحان من البيانات الفعلية."}
+                  </p>
+                )}
+                <div className="h-60 min-w-0 sm:h-64" dir="ltr">
+                  <ResponsiveContainer>
+                    <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+                      <CartesianGrid
+                        vertical={false}
+                        stroke="var(--border)"
+                        strokeDasharray="4 4"
+                      />
+                      <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} />
+                      <YAxis
+                        tickLine={false}
+                        axisLine={false}
+                        fontSize={11}
+                        width={32}
+                        allowDecimals={false}
+                      />
+                      <Tooltip
+                        cursor={{ fill: "var(--muted)" }}
+                        contentStyle={{
+                          backgroundColor: "var(--card)",
+                          border: "1px solid var(--border)",
+                          borderRadius: 10,
+                          color: "var(--foreground)",
+                        }}
+                      />
+                      <Legend wrapperStyle={{ fontSize: 12 }} />
+                      <Bar
+                        dataKey="bookings"
+                        name="حجوزات"
+                        fill="var(--primary)"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={data.length <= 2 ? 34 : 20}
+                      />
+                      <Bar
+                        dataKey="calls"
+                        name="مكالمات"
+                        fill="var(--gold)"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={data.length <= 2 ? 34 : 20}
+                      />
+                      <Bar
+                        dataKey="won"
+                        name="اتقفلوا"
+                        fill="oklch(0.6 0.15 150)"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={data.length <= 2 ? 34 : 20}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
               </div>
-            </div>
-          )}
-        </Panel>
-      </div>
+            )}
+          </Panel>
+        </div>
       </div>
       <div className="space-y-3">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-primary/20 pb-2">
-          <h3 className="text-base font-bold leading-7 tracking-normal sm:text-lg">العمليات والعملاء والإنتاجية</h3>
-          <p className="text-xs text-muted-foreground">الحجوزات الجارية · نتائج المكالمات · الحضور</p>
+          <h3 className="text-base font-bold leading-7 tracking-normal sm:text-lg">
+            العمليات والعملاء والإنتاجية
+          </h3>
+          <p className="text-xs text-muted-foreground">
+            الحجوزات الجارية · نتائج المكالمات · الحضور
+          </p>
         </div>
         <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-3 [&>section]:h-full">
-        <Panel
-          icon={ClipboardList}
-          title="الحجوزات دلوقتي"
-          note={`بيتابع ${b.following} حجز شغال — منهم ${b.waiting_supplier} مستنيين تأكيد المورد. مراحل الخدمات اللي عملها في الفترة:`}
-        >
-          <Bars
-            rows={STAGE_ORDER.filter((k) => b.stages[k]).map((k) => ({
-              key: k,
-              label: STAGE_AR[k] ?? k,
-              value: b.stages[k] ?? 0,
-              text: `${b.stages[k]} خدمة`,
-              tone:
-                k === "cancelled"
-                  ? "bg-rose-500"
-                  : k === "hotel_confirmation"
-                    ? "bg-amber-500"
-                    : undefined,
-            }))}
-          />
-        </Panel>
-        <Panel icon={Users} title="العملاء المحتملين والمكالمات">
-          <div className="grid grid-cols-2 gap-2">
-            <Mini
-              icon={PhoneCall}
-              label="مكالمات"
-              value={`${o.crm.calls} (${o.crm.answered} ردّوا)`}
+          <Panel
+            icon={ClipboardList}
+            title="الحجوزات دلوقتي"
+            note={`بيتابع ${b.following} حجز شغال — منهم ${b.waiting_supplier} مستنيين تأكيد المورد. مراحل الخدمات اللي عملها في الفترة:`}
+          >
+            <Bars
+              rows={STAGE_ORDER.filter((k) => b.stages[k]).map((k) => ({
+                key: k,
+                label: STAGE_AR[k] ?? k,
+                value: b.stages[k] ?? 0,
+                text: `${b.stages[k]} خدمة`,
+                tone:
+                  k === "cancelled"
+                    ? "bg-rose-500"
+                    : k === "hotel_confirmation"
+                      ? "bg-amber-500"
+                      : undefined,
+              }))}
             />
-            <Mini
-              icon={UserRoundCheck}
-              label="مهتمين / عروض"
-              hint="عدد المكالمات بالنتيجة دي"
-              value={`${o.crm.interested} / ${o.crm.quotes}`}
-            />
-            <Mini icon={CircleCheck} label="اتقفلوا وبقوا عملاء" value={String(o.crm.won)} />
-            <Mini icon={UserRound} label="عملاء محتملين ضافهم" value={String(o.crm.leads_added)} />
-            <Mini
-              icon={CalendarClock}
-              label="متابعات متأخرة (الآن)"
-              value={String(o.crm.due)}
-              warn={o.crm.due > 0}
-            />
-          </div>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {STAGES.map((s) => (
-              <span key={s.key} className={cn("rounded-full px-2.5 py-1 text-xs", s.tone)}>
-                {s.label}: <b className="tabular-nums">{o.crm.stages[s.key] ?? 0}</b>
-              </span>
-            ))}
-          </div>
-        </Panel>
-        <Panel icon={CalendarCheck} title="الحضور والإنتاجية">
-          <div className="grid grid-cols-2 gap-2">
-            <Mini icon={CalendarCheck} label="أيام حضور" value={`${o.attendance.days} يوم`} />
-            <Mini
-              icon={CalendarClock}
-              label="أيام تأخير"
-              value={String(o.attendance.late)}
-              warn={o.attendance.late > 0}
-            />
-            <Mini icon={Clock3} label="دقايق التأخير" value={String(o.attendance.late_min)} />
-            <Mini icon={CircleX} label="أيام إجازة" value={`${o.attendance.leave_days} يوم`} />
-          </div>
-          <p className="mt-3 flex items-start gap-1.5 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
-            <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-            التأخير محسوب من 9:00 الصبح لكل الموظفين (مفيش ورديات لكل موظف لسه).
-          </p>
-        </Panel>
-      </div>
+          </Panel>
+          <Panel icon={Users} title="العملاء المحتملين والمكالمات">
+            <div className="grid grid-cols-2 gap-2">
+              <Mini
+                icon={PhoneCall}
+                label="مكالمات"
+                value={`${o.crm.calls} (${o.crm.answered} ردّوا)`}
+              />
+              <Mini
+                icon={UserRoundCheck}
+                label="مهتمين / عروض"
+                hint="عدد المكالمات بالنتيجة دي"
+                value={`${o.crm.interested} / ${o.crm.quotes}`}
+              />
+              <Mini icon={CircleCheck} label="اتقفلوا وبقوا عملاء" value={String(o.crm.won)} />
+              <Mini
+                icon={UserRound}
+                label="عملاء محتملين ضافهم"
+                value={String(o.crm.leads_added)}
+              />
+              <Mini
+                icon={CalendarClock}
+                label="متابعات متأخرة (الآن)"
+                value={String(o.crm.due)}
+                warn={o.crm.due > 0}
+              />
+            </div>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {STAGES.map((s) => (
+                <span key={s.key} className={cn("rounded-full px-2.5 py-1 text-xs", s.tone)}>
+                  {s.label}: <b className="tabular-nums">{o.crm.stages[s.key] ?? 0}</b>
+                </span>
+              ))}
+            </div>
+          </Panel>
+          <Panel icon={CalendarCheck} title="الحضور والإنتاجية">
+            <div className="grid grid-cols-2 gap-2">
+              <Mini icon={CalendarCheck} label="أيام حضور" value={`${o.attendance.days} يوم`} />
+              <Mini
+                icon={CalendarClock}
+                label="أيام تأخير"
+                value={String(o.attendance.late)}
+                warn={o.attendance.late > 0}
+              />
+              <Mini icon={Clock3} label="دقايق التأخير" value={String(o.attendance.late_min)} />
+              <Mini icon={CircleX} label="أيام إجازة" value={`${o.attendance.leave_days} يوم`} />
+            </div>
+            <p className="mt-3 flex items-start gap-1.5 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+              <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+              التأخير محسوب من 9:00 الصبح لكل الموظفين (مفيش ورديات لكل موظف لسه).
+            </p>
+          </Panel>
+        </div>
         {(Object.keys(o.crm.outcomes).length > 0 || o.crm.reasons.length > 0) && (
           <div className="grid min-w-0 items-start gap-3 md:grid-cols-2 [&>section]:max-w-[780px]">
             {Object.keys(o.crm.outcomes).length > 0 && (
               <Panel icon={PhoneCall} title="نتايج المكالمات في الفترة">
-                <Bars rows={Object.entries(o.crm.outcomes)
-                  .sort((x, y) => y[1] - x[1])
-                  .map(([k, n]) => ({
-                    key: k, label: OUTCOME_LABEL[k] ?? k, value: n, text: String(n),
-                  }))} />
+                <Bars
+                  rows={Object.entries(o.crm.outcomes)
+                    .sort((x, y) => y[1] - x[1])
+                    .map(([k, n]) => ({
+                      key: k,
+                      label: OUTCOME_LABEL[k] ?? k,
+                      value: n,
+                      text: String(n),
+                    }))}
+                />
               </Panel>
             )}
             {o.crm.reasons.length > 0 && (
               <Panel icon={CircleX} title="ليه مش مهتمين">
-                <Bars rows={o.crm.reasons.map((r) => ({
-                  key: r.reason, label: r.reason, value: r.count,
-                  text: String(r.count), tone: "bg-rose-500",
-                }))} />
+                <Bars
+                  rows={o.crm.reasons.map((r) => ({
+                    key: r.reason,
+                    label: r.reason,
+                    value: r.count,
+                    text: String(r.count),
+                    tone: "bg-rose-500",
+                  }))}
+                />
               </Panel>
             )}
           </div>
@@ -823,8 +898,12 @@ function Overview({ id }: { id: string }) {
       </div>
       <div className="space-y-3">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-primary/20 pb-2">
-          <h3 className="text-base font-bold leading-7 tracking-normal sm:text-lg">السجلات والتفاصيل</h3>
-          <p className="text-xs text-muted-foreground">الأداء الشهري · آخر الحجوزات · نشاط العملاء المحتملين</p>
+          <h3 className="text-base font-bold leading-7 tracking-normal sm:text-lg">
+            السجلات والتفاصيل
+          </h3>
+          <p className="text-xs text-muted-foreground">
+            الأداء الشهري · آخر الحجوزات · نشاط العملاء المحتملين
+          </p>
         </div>
         <Panel icon={ChartColumn} title="شهر بشهر">
           {o.months.length === 0 ? (
@@ -835,48 +914,48 @@ function Overview({ id }: { id: string }) {
         </Panel>
         <div className="grid min-w-0 items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))]">
           <Panel icon={ClipboardList} title="آخر حجوزاته">
-          {o.recent.bookings.length === 0 ? (
-            <p className="text-sm text-muted-foreground">مفيش حجوزات.</p>
-          ) : (
-            <ul className="min-w-0 divide-y divide-border/60 text-sm">
-              {o.recent.bookings.map((x) => (
-                <li key={x.id}>
-                  <Link
-                    to="/booking-stages"
-                    search={{ open: x.id }}
-                    className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg px-2 py-3 transition-colors hover:bg-primary/5 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
-                  >
-                    <span className="min-w-0">
-                      <span className="font-semibold tabular-nums">{x.ref}</span>{" "}
-                      <span className="text-muted-foreground">{x.customer ?? ""}</span>
-                      {x.demo && (
-                        <span className="ms-1 rounded bg-amber-500/15 px-1.5 text-[0.7rem] text-amber-800 dark:text-amber-300">
-                          تجريبي
-                        </span>
-                      )}
-                      {x.guest && (
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {x.guest}
-                        </span>
-                      )}
-                    </span>
-                    <span className="shrink-0 text-xs text-muted-foreground">{dayAr(x.at)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-        <Panel
-          icon={Activity}
-          title="آخر نشاط عملائه المحتملين"
-          action={
-            <Link to="/crm" className="text-xs text-primary hover:underline">
-              افتح القائمة
-            </Link>
-          }
-        >
-          <RecentCalls items={o.recent.activities} />
+            {o.recent.bookings.length === 0 ? (
+              <p className="text-sm text-muted-foreground">مفيش حجوزات.</p>
+            ) : (
+              <ul className="min-w-0 divide-y divide-border/60 text-sm">
+                {o.recent.bookings.map((x) => (
+                  <li key={x.id}>
+                    <Link
+                      to="/booking-stages"
+                      search={{ open: x.id }}
+                      className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg px-2 py-3 transition-colors hover:bg-primary/5 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+                    >
+                      <span className="min-w-0">
+                        <span className="font-semibold tabular-nums">{x.ref}</span>{" "}
+                        <span className="text-muted-foreground">{x.customer ?? ""}</span>
+                        {x.demo && (
+                          <span className="ms-1 rounded bg-amber-500/15 px-1.5 text-[0.7rem] text-amber-800 dark:text-amber-300">
+                            تجريبي
+                          </span>
+                        )}
+                        {x.guest && (
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {x.guest}
+                          </span>
+                        )}
+                      </span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{dayAr(x.at)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+          <Panel
+            icon={Activity}
+            title="آخر نشاط عملائه المحتملين"
+            action={
+              <Link to="/crm" className="text-xs text-primary hover:underline">
+                افتح القائمة
+              </Link>
+            }
+          >
+            <RecentCalls items={o.recent.activities} />
           </Panel>
         </div>
       </div>
@@ -916,7 +995,10 @@ function MonthsTable({
         </thead>
         <tbody>
           {months.map((m) => (
-            <tr key={m.month} className="border-t border-border/60 transition-colors even:bg-muted/10 hover:bg-primary/5">
+            <tr
+              key={m.month}
+              className="border-t border-border/60 transition-colors even:bg-muted/10 hover:bg-primary/5"
+            >
               <td className="whitespace-nowrap px-2.5 py-1.5 font-medium">{monthAr(m.month)}</td>
               <td className="px-2.5 py-1.5">{m.bookings}</td>
               <td className="px-2.5 py-1.5 text-muted-foreground">{m.cancelled}</td>

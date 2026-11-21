@@ -61,6 +61,8 @@ export const STATEMENT_CSS = `
 .vxs .cover .brand img{max-height:40px;max-width:120px}
 .vxs .cover .wordmark{font-family:"Montserrat",sans-serif;font-size:32px;font-weight:600;letter-spacing:8px;line-height:1.1;color:#f7f8fa}
 .vxs .cover .wordmark .gold{color:#e0b268}
+.vxs .cover .wordmark.longBrand{font-size:19px;letter-spacing:1.5px;white-space:nowrap}
+.vxs .cover .wordmark.veryLongBrand{font-size:14px;letter-spacing:.7px;white-space:nowrap}
 .vxs .cover .tagline{font-family:"Montserrat",sans-serif;font-size:10px;font-weight:500;letter-spacing:4.6px;color:#d9dee8;margin-top:12px;padding-left:2px}
 .vxs .cover .meta{position:absolute;left:430px;top:62px;border-left:1.5px solid #d6a65b;padding:0 0 0 22px;height:54px;
  font-family:"Montserrat",sans-serif;font-size:7.8px;font-weight:500;letter-spacing:2.6px;line-height:17px;color:#d9dee8;text-transform:uppercase;text-align:left}
@@ -404,7 +406,7 @@ export function StatementPaper({
   const brand = (
     <span className="brand">
       {logo && <img src={logo} alt="" crossOrigin="anonymous" />}
-      <span className="wordmark">
+      <span className={cn("wordmark", nameEn.length > 11 && "longBrand", nameEn.length > 24 && "veryLongBrand")}>
         {w1?.toUpperCase()}{" "}
         {wr.length > 0 && <span className="gold">{wr.join(" ").toUpperCase()}</span>}
       </span>

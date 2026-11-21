@@ -199,7 +199,7 @@ export function StaffReportPage({
   );
 }
 
-const card = "vx-card min-w-0 rounded-2xl border border-primary/15 bg-card p-4 shadow-sm";
+const card = "vx-card min-w-0 rounded-2xl border border-primary/15 bg-card p-4 shadow-sm transition-colors hover:border-primary/25";
 
 function Panel({
   icon: I,
@@ -217,12 +217,12 @@ function Panel({
   children: ReactNode;
 }) {
   return (
-    <section className={cn(card, "min-w-0", className)}>
-      <div className="mb-3 flex items-center gap-2.5">
+    <section className={cn(card, "min-w-0 overflow-hidden", className)}>
+      <div className="mb-4 flex min-w-0 items-center gap-2.5 border-b border-border/50 pb-3">
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">
           <I className="size-[18px]" aria-hidden />
         </span>
-        <h3 className="font-display text-base font-bold">{title}</h3>
+        <h3 className="min-w-0 font-display text-[0.95rem] font-bold leading-snug">{title}</h3>
         {action && <span className="ms-auto">{action}</span>}
       </div>
       {note && <p className="-mt-1 mb-3 text-xs text-muted-foreground">{note}</p>}
@@ -249,7 +249,7 @@ function Kpi({
   return (
     <div
       className={cn(
-        "vx-card flex min-h-28 min-w-0 flex-col rounded-2xl border p-3.5 shadow-sm",
+        "vx-card flex min-h-[120px] min-w-0 flex-col rounded-2xl border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40",
         tone === "warn" ? "border-amber-500/50 bg-amber-500/10" : "border-primary/15 bg-card",
       )}
     >
@@ -257,11 +257,11 @@ function Kpi({
         <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">
           <I className="size-4" aria-hidden />
         </span>
-        <span className="truncate">{label}</span>
+        <span className="min-w-0 leading-snug">{label}</span>
       </p>
       <p
         className={cn(
-          "mt-2 min-w-0 break-words text-[clamp(1.05rem,1.5vw,1.45rem)] font-bold leading-tight tabular-nums",
+          "mt-3 min-w-0 break-words text-[clamp(1.15rem,1.5vw,1.65rem)] font-extrabold leading-tight tracking-tight tabular-nums",
           tone === "gold" && "text-gold",
           tone === "teal" && "text-primary",
         )}
@@ -297,10 +297,10 @@ function Mini({
   hint?: string | undefined;
 }) {
   return (
-    <div className={cn("rounded-xl border bg-muted/20 p-2.5", warn && "border-amber-500/50")}>
+    <div className={cn("min-w-0 rounded-xl border bg-muted/20 p-3", warn && "border-amber-500/50 bg-amber-500/5")}>
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <I className="size-3.5" aria-hidden />
-        <span className="truncate">{label}</span>
+        <span className="min-w-0 leading-snug">{label}</span>
       </p>
       <p className="mt-0.5 text-lg font-bold tabular-nums">{value}</p>
       {hint && <p className="text-[0.7rem] text-muted-foreground">{hint}</p>}
@@ -439,7 +439,12 @@ function Overview({ id }: { id: string }) {
         </dl>
       </section>
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-2 border-b border-primary/15 pb-2">
+          <h3 className="font-display text-lg font-bold">نظرة عامة على الأداء</h3>
+          <p className="text-xs text-muted-foreground">المبيعات والحجوزات حسب الفترة · المتبقي على العملاء الآن</p>
+        </div>
+        <div className="grid min-w-0 gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr))]">
         <Kpi
           icon={ChartColumn}
           label="المبيعات"
@@ -495,7 +500,14 @@ function Overview({ id }: { id: string }) {
         />
       </div>
 
-      <div className="grid gap-3 xl:grid-cols-3">
+      </div>
+      </div>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-2 border-b border-primary/15 pb-2">
+          <h3 className="font-display text-lg font-bold">تحليلات المبيعات والحجوزات</h3>
+          <p className="text-xs text-muted-foreground">المبيعات حسب نوع الخدمة والتغير الشهري</p>
+        </div>
+        <div className="grid min-w-0 gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))]">
         <Panel icon={ChartPie} title="المبيعات حسب نوع الخدمة">
           {b.kinds.length === 0 ? (
             <p className="text-sm text-muted-foreground">مفيش مبيعات في الفترة دي.</p>
@@ -518,7 +530,7 @@ function Overview({ id }: { id: string }) {
           {o.months.length === 0 ? (
             <p className="text-sm text-muted-foreground">لسه مفيش أرقام.</p>
           ) : (
-            <div className="h-60" dir="ltr">
+            <div className="h-64 min-w-0" dir="ltr">
               <ResponsiveContainer>
                 <ComposedChart data={data} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
@@ -567,7 +579,7 @@ function Overview({ id }: { id: string }) {
           {o.months.length === 0 ? (
             <p className="text-sm text-muted-foreground">لسه مفيش أرقام.</p>
           ) : (
-            <div className="h-60" dir="ltr">
+            <div className="h-64 min-w-0" dir="ltr">
               <ResponsiveContainer>
                 <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
@@ -609,7 +621,14 @@ function Overview({ id }: { id: string }) {
         </Panel>
       </div>
 
-      <div className="grid gap-3 xl:grid-cols-3 xl:items-start">
+      </div>
+      </div>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-2 border-b border-primary/15 pb-2">
+          <h3 className="font-display text-lg font-bold">العمليات والعملاء والإنتاجية</h3>
+          <p className="text-xs text-muted-foreground">الحجوزات الجارية · نتائج المكالمات · الحضور</p>
+        </div>
+        <div className="grid min-w-0 items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,335px),1fr))]">
         <Panel
           icon={ClipboardList}
           title="الحجوزات دلوقتي"
@@ -708,7 +727,13 @@ function Overview({ id }: { id: string }) {
         </Panel>
       </div>
 
+      </div>
+      </div>
       <div className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-2 border-b border-primary/15 pb-2">
+          <h3 className="font-display text-lg font-bold">السجلات والتفاصيل</h3>
+          <p className="text-xs text-muted-foreground">الأداء الشهري · آخر الحجوزات · نشاط العملاء المحتملين</p>
+        </div>
         <Panel icon={ChartColumn} title="شهر بشهر">
           {o.months.length === 0 ? (
             <p className="text-sm text-muted-foreground">لسه مفيش أرقام.</p>
@@ -716,18 +741,18 @@ function Overview({ id }: { id: string }) {
             <MonthsTable months={o.months} hasProfit={hasProfit} />
           )}
         </Panel>
-        <div className="grid min-w-0 gap-3 lg:grid-cols-2 lg:items-start">
+        <div className="grid min-w-0 items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr))]">
           <Panel icon={ClipboardList} title="آخر حجوزاته">
           {o.recent.bookings.length === 0 ? (
             <p className="text-sm text-muted-foreground">مفيش حجوزات.</p>
           ) : (
-            <ul className="divide-y text-sm">
+            <ul className="min-w-0 divide-y divide-border/60 text-sm">
               {o.recent.bookings.map((x) => (
                 <li key={x.id}>
                   <Link
                     to="/booking-stages"
                     search={{ open: x.id }}
-                    className="flex items-center justify-between gap-3 py-2 hover:text-primary"
+                    className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg px-1 py-2.5 transition-colors hover:bg-primary/5 hover:text-primary"
                   >
                     <span className="min-w-0">
                       <span className="font-semibold tabular-nums">{x.ref}</span>{" "}
@@ -775,8 +800,8 @@ function MonthsTable({
   hasProfit: boolean;
 }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm tabular-nums">
+    <div className="max-w-full overflow-x-auto rounded-xl border border-border/50">
+      <table className="w-full min-w-[720px] text-sm tabular-nums">
         <thead className="bg-primary/8 text-xs text-muted-foreground">
           <tr>
             {[
@@ -799,7 +824,7 @@ function MonthsTable({
         </thead>
         <tbody>
           {months.map((m) => (
-            <tr key={m.month} className="border-t border-border/60 even:bg-muted/10">
+            <tr key={m.month} className="border-t border-border/60 transition-colors even:bg-muted/10 hover:bg-primary/5">
               <td className="whitespace-nowrap px-2.5 py-1.5 font-medium">{monthAr(m.month)}</td>
               <td className="px-2.5 py-1.5">{m.bookings}</td>
               <td className="px-2.5 py-1.5 text-muted-foreground">{m.cancelled}</td>
@@ -829,14 +854,14 @@ function Bars({
 }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
-    <ul className="space-y-2">
+    <ul className="space-y-3">
       {rows.map((r) => (
         <li key={r.key} className="text-sm">
           <div className="flex justify-between gap-2">
             <span className="truncate">{r.label}</span>
             <span className="shrink-0 tabular-nums text-muted-foreground">{r.text}</span>
           </div>
-          <div className="mt-1 h-2 rounded-full bg-muted">
+          <div className="mt-1.5 h-2 rounded-full bg-muted">
             <div
               className={cn("h-full rounded-full", r.tone ?? "bg-primary")}
               style={{ width: `${(100 * r.value) / max}%` }}
@@ -851,13 +876,13 @@ function Bars({
 function RecentCalls({ items }: { items: StaffOverview["recent"]["activities"] }) {
   if (items.length === 0) return <p className="text-sm text-muted-foreground">مفيش مكالمات لسه.</p>;
   return (
-    <ul className="divide-y text-sm">
+    <ul className="min-w-0 divide-y divide-border/60 text-sm">
       {items.map((a, i) => (
         <li key={`${a.lead_id}-${a.at}-${i}`}>
           <Link
             to="/crm"
             search={{ open: a.lead_id }}
-            className="flex items-start justify-between gap-3 py-2 hover:text-primary"
+            className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-1 rounded-lg px-1 py-2.5 transition-colors hover:bg-primary/5 hover:text-primary"
           >
             <span className="min-w-0">
               <span className="font-medium">{a.lead}</span>{" "}

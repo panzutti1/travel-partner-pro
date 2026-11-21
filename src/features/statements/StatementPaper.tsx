@@ -852,15 +852,15 @@ export function StatementPaper({
       <style>{STATEMENT_CSS}</style>
       <OffscreenStage width={PAGE_W}>
         <div className="vxs">
-          <div className="page" style={{ height: "auto" }}>
+          <div className="page ledgerLuxury" style={{ height: "auto" }}>
             <div ref={regHeadRef}>
               {regHead(1, 1)}
-              <table>
+              <table className="ledgerTable">
                 <Cols w={REG_COLS} />
                 {regTableHead}
               </table>
             </div>
-            <table>
+            <table className="ledgerTable">
               <Cols w={REG_COLS} />
               <tbody ref={regRef}>
                 {reg.map((r, i) => (
@@ -876,12 +876,12 @@ export function StatementPaper({
                 {fig(W.disc, "Adjustments & discounts", m.discounts)}
                 {fig(W.balance, W.balanceEn, Math.abs(m.closing), true)}
               </div>
-              <table>
+              <table className="ledgerTable">
                 <Cols w={PAY_COLS} />
                 {payTableHead}
               </table>
             </div>
-            <table>
+            <table className="ledgerTable">
               <Cols w={PAY_COLS} />
               <tbody ref={payRef}>
                 {pays.map((x, i) => (

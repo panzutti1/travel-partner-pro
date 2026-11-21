@@ -424,8 +424,17 @@ export function NewBookingPage({
       setError(e instanceof Error ? e.message : "تعذر إنشاء الحجز");
     },
   });
+  // «احجز» is never greyed out (owner 2026-11-21: «مش راضي يخليني أدوس احجز»): with something missing it
+  // says what, loudly, instead of a disabled button with a small hint
+  const [why, setWhy] = useState("");
   const submit = () => {
     setError("");
+    if (problem) {
+      setWhy(problem);
+      toast.error(problem, { description: "كمّل الناقص وبعدين دوس «احجز» تاني" });
+      return;
+    }
+    setWhy("");
     if (!book.isPending) book.mutate();
   };
   const reset = () => {
@@ -901,12 +910,21 @@ export function NewBookingPage({
               )}
               <FormError message={stale ? "" : error} />
               {problem && (!error || stale) && (
-                <p className="text-xs text-muted-foreground">⟵ {problem}</p>
+                <p
+                  className={cn(
+                    "rounded-lg px-3 py-2 text-sm",
+                    why
+                      ? "border border-bad/40 bg-bad/10 font-semibold text-bad"
+                      : "bg-amber-500/10 text-amber-900 dark:text-amber-200",
+                  )}
+                >
+                  ناقص: {problem}
+                </p>
               )}
               <Button
                 type="button"
                 className="h-12 w-full text-base bg-amber-400 font-semibold text-slate-950 shadow-sm hover:bg-amber-300 disabled:bg-muted disabled:text-muted-foreground"
-                disabled={book.isPending || Boolean(problem)}
+                disabled={book.isPending}
                 onClick={submit}
               >
                 {book.isPending ? "جارٍ الحجز…" : fb ? "ضيف على الحجز" : "احجز"}
@@ -943,7 +961,7 @@ export function NewBookingPage({
         <Button
           type="button"
           className="h-10 min-w-28 bg-amber-400 font-semibold text-slate-950 shadow-sm hover:bg-amber-300 disabled:bg-muted disabled:text-muted-foreground"
-          disabled={book.isPending || Boolean(problem)}
+          disabled={book.isPending}
           onClick={submit}
         >
           {book.isPending ? "جارٍ الحجز…" : fb ? "ضيف" : "احجز"}

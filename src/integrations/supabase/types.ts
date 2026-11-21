@@ -9325,6 +9325,27 @@ export type Database = {
         Args: { _party: string; _side: string }
         Returns: Json
       }
+      crm_leads_list: { Args: never; Returns: Json }
+      crm_lead_get: { Args: { _id: string }; Returns: Json }
+      crm_lead_save: { Args: { _id: string; _p: Json }; Returns: Json }
+      crm_import: { Args: { _rows: Json; _source: string; _owners: string[] }; Returns: Json }
+      crm_log: {
+        Args: {
+          _lead: string
+          _outcome: string
+          _note: string
+          _next: string
+          _reason: string
+          _hope: boolean
+        }
+        Returns: Json
+      }
+      crm_assign: { Args: { _leads: string[]; _to: string }; Returns: number }
+      crm_convert: { Args: { _lead: string; _note: string }; Returns: Json }
+      crm_due: { Args: never; Returns: Json }
+      crm_report: { Args: { _from: string; _to: string }; Returns: Json }
+      staff_overview: { Args: { _user: string }; Returns: Json }
+      staff_list: { Args: never; Returns: Json }
       booking_installments: {
         Args: { _reservation: string }
         Returns: Json

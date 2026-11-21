@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AVATAR_ACCEPT, kpiKeys, removeAvatar, uploadAvatar } from "@/features/kpis/api";
 import { boardQuery } from "@/features/hotel-bookings/api";
+import { crmDueQuery } from "@/features/crm/api";
 import { tabOf, type SectionKey } from "@/features/hotel-bookings/model";
 import { groupBoard } from "@/features/hotel-bookings/sheet";
 import {
@@ -78,6 +79,7 @@ import {
   Plane,
   Inbox,
   type LucideIcon,
+  UserSearch,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
@@ -120,6 +122,8 @@ type NavItem = {
   gmTab?: DeskTab;
   /** a page of the «الموقع» department: /website?tab=… */
   webTab?: WebSection;
+  /** shows how many CRM follow-ups are due today (late + today) */
+  crmDue?: boolean;
 };
 type NavGroup = {
   key: string;
@@ -212,6 +216,12 @@ const groups: readonly NavGroup[] = [
         gmTab: "hr",
       },
       {
+        to: "/staff-report",
+        label: "تقرير الموظفين",
+        icon: UserSearch,
+        permissions: ["kpis.view_all", "crm.manage"],
+      },
+      {
         to: "/sell-pricing",
         label: "تسعير البيع",
         icon: BadgePercent,
@@ -246,6 +256,13 @@ const groups: readonly NavGroup[] = [
         label: "إنشاء عروض",
         icon: FileText,
         permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/crm",
+        label: "العملاء المحتملين",
+        icon: Target,
+        permissions: ["crm.use", "crm.manage"],
+        crmDue: true,
       },
       {
         to: "/my-commissions",
@@ -1229,7 +1246,8 @@ function NavLink({
   });
   const stageCount = useStageCount(item.stage);
   const gmCount = useGmCount(item.gmTab);
-  const count = item.gmTab !== undefined ? gmCount : stageCount;
+  const crmCount = useCrmDue(item.crmDue);
+  const count = item.gmTab !== undefined ? gmCount : item.crmDue ? crmCount : stageCount;
   const active = matches(item, path, tab);
   return (
     <Link
@@ -1258,7 +1276,8 @@ function NavLink({
             item.stage === "checkin" ||
             item.stage === "refund" ||
             item.stage === "price" ||
-            item.gmTab !== undefined
+            item.gmTab !== undefined ||
+            item.crmDue
               ? "bg-bad/15 text-bad"
               : item.stage === "awaiting"
                 ? "bg-gold/20 text-gold"
@@ -1270,6 +1289,14 @@ function NavLink({
       )}
     </Link>
   );
+}
+
+/** CRM follow-ups due today for the signed-in employee (shared, cached). */
+function useCrmDue(on: boolean | undefined): number {
+  const { allows } = useAuth();
+  const ok = Boolean(on) && (allows("crm.use") || allows("crm.manage"));
+  const q = useQuery({ ...crmDueQuery, enabled: ok });
+  return ok ? (q.data?.count ?? 0) : 0;
 }
 
 /** How many things wait in a department of the GM's desk (shared, cached inbox query). */

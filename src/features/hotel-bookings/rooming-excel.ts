@@ -524,7 +524,10 @@ export async function downloadGroupSheet(views: readonly BookingDetail[], draft 
 
 // ------------------------------------------------------------------ any sheet (the customer's own)
 /** Is it our sheet (hidden «vx» mark)? If not, its biggest worksheet as plain text cells. */
-export async function readTable(file: File): Promise<{ ours: boolean; table: string[][] }> {
+export async function readTable(
+  file: File,
+  maxRows = 2000,
+): Promise<{ ours: boolean; table: string[][] }> {
   if (/\.csv$/i.test(file.name)) return { ours: false, table: parseCsv(await file.text()) };
   const wb = await newBook();
   try {
@@ -540,7 +543,7 @@ export async function readTable(file: File): Promise<{ ours: boolean; table: str
     if (ws.state && ws.state !== "visible") continue;
     const rows: string[][] = [];
     ws.eachRow({ includeEmpty: true }, (row, n) => {
-      if (n > 2000) return;
+      if (n > maxRows) return;
       const cells: string[] = [];
       row.eachCell({ includeEmpty: true }, (cell, c) => {
         cells[c - 1] = text(cell.value).trim();

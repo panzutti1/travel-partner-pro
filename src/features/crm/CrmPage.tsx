@@ -359,7 +359,17 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
                         </td>
                       )}
                       <td className="px-3 py-3">
-                        <p className="font-semibold leading-5">{l.company}</p>
+                        <button
+                          type="button"
+                          className="block min-w-0 text-start font-semibold leading-5 hover:text-primary focus-visible:rounded focus-visible:outline-2 focus-visible:outline-primary"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpen(l.id);
+                          }}
+                          aria-label={`افتح ملف ${l.company}`}
+                        >
+                          {l.company}
+                        </button>
                         <p className="text-xs text-muted-foreground">
                           {[l.contact_name, l.city, l.source].filter(Boolean).join(" · ")}
                         </p>

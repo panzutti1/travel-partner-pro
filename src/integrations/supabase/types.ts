@@ -9305,6 +9305,10 @@ export type Database = {
         Returns: Json
       }
       party_discounts_list: { Args: { _party: string }; Returns: Json }
+      cash_payments: {
+        Args: { _from?: string; _to?: string; _reservations?: string[] }
+        Returns: Json
+      }
       cash_receipts: {
         Args: { _from?: string; _to?: string; _reservations?: string[] }
         Returns: Json

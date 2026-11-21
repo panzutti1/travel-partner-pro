@@ -10,6 +10,7 @@ import { CrmReminder } from "@/features/crm/CrmReminder";
 import { tabOf, type SectionKey } from "@/features/hotel-bookings/model";
 import { groupBoard } from "@/features/hotel-bookings/sheet";
 import {
+  Banknote,
   ShieldAlert,
   LayoutDashboard,
   Ticket,
@@ -529,6 +530,12 @@ const groups: readonly NavGroup[] = [
         icon: CalendarClock,
         permissions: ["finance.view", "transfer_requests.execute", "transfer_requests.approve"],
         section: "فلوس خارجة",
+      },
+      {
+        to: "/cash-payments",
+        label: "إيصالات صرف نقدية",
+        icon: Banknote,
+        permissions: ["receipts.create", "finance.view"],
       },
       {
         to: "/cancellations",
@@ -1168,7 +1175,11 @@ function AccountMenu({
 
 /** «حجز» must find «الحجوزات»: letters are folded (أ/ا، ة/ه، ي/ى) and a word of 3+ letters also matches when its
  *  letters appear in order at the start of a screen word (the Arabic plural inserts letters inside the root). */
-export function searchScreens(items: NavItem[], q: string, label: (l: string) => string): NavItem[] {
+export function searchScreens(
+  items: NavItem[],
+  q: string,
+  label: (l: string) => string,
+): NavItem[] {
   const words = fold(q).split(" ").filter(Boolean);
   if (words.length === 0) return [];
   const strip = (w: string) => (w.length > 3 && w.startsWith("ال") ? w.slice(2) : w);

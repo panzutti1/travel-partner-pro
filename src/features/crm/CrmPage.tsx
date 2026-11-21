@@ -291,7 +291,6 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
         {STAGES.map((stage) => chip(stage.key, stage.label, counts[stage.key], dotTone(stage.key)))}
         <span className="ms-auto text-xs text-muted-foreground">ظاهر {shown.length} من {mine.length}</span>
       </section>
-      <div className="sr-only"><BrowserAlerts /></div>
       {d.can_manage && picked.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/40 bg-primary/5 p-3 text-sm">
           <span className="font-medium">{picked.length} متعلّمين</span>
@@ -313,16 +312,18 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
         </div>
       )}
 
+      <div className="grid min-w-0 items-start gap-3 min-[1600px]:grid-cols-[minmax(0,1fr)_290px]">
+        <div className="order-1 min-w-0">
       {shown.length === 0 ? (
-        <div className="rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
+        <div className="rounded-2xl border border-dashed bg-card/75 p-10 text-center text-muted-foreground">
           {d.leads.length === 0
             ? "لسه مفيش عملاء محتملين. ارفع شيت أو ضيف واحد."
             : "مفيش حد بالفلتر ده."}
         </div>
       ) : (
-        <div className="vx-card min-w-0 overflow-hidden rounded-2xl border border-primary/20 shadow-sm">
+        <div className="vx-card min-w-0 overflow-hidden rounded-2xl border border-primary/25 bg-card shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1060px] text-sm">
+            <table className="w-full min-w-[1010px] text-sm">
               <thead className="bg-muted/40 text-xs text-muted-foreground">
                 <tr>
                   {d.can_manage && (
@@ -363,7 +364,7 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
                     <tr
                       key={l.id}
                       onClick={() => onOpen(l.id)}
-                      className={cn("cursor-pointer border-t border-border/60 transition-colors hover:bg-primary/5 focus-within:bg-primary/5", (due === "today" || due === "late") && "bg-amber-500/[0.035]")}
+                      className={cn("cursor-pointer border-t border-border/50 transition-all hover:bg-primary/[0.075] focus-within:bg-primary/[0.075]", (due === "today" || due === "late") && "bg-amber-500/[0.035]")}
                     >
                       {d.can_manage && (
                         <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
@@ -488,6 +489,63 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
           </div>
         </div>
       )}
+        </div>
+        <aside aria-label="تحليلات العملاء والمتابعات" className="order-2 grid min-w-0 gap-3 sm:grid-cols-2 min-[1600px]:grid-cols-1">
+          <section className="rounded-2xl border border-primary/25 bg-card p-3.5 shadow-sm">
+            <h3 className="mb-3 flex items-center gap-2 border-b border-border/60 pb-2.5 text-sm font-bold">
+              <ChartPie className="size-4 text-primary" /> توزيع العملاء حسب المرحلة
+            </h3>
+            <div className="flex items-center justify-center gap-3">
+              <div
+                className="relative size-32 shrink-0 rounded-full sm:size-36"
+                style={{ background: chartBackground }}
+                role="img"
+                aria-label={`توزيع ${chartTotal} عميل محتمل حسب المرحلة`}
+              >
+                <div className="absolute inset-[21%] flex flex-col items-center justify-center rounded-full bg-card text-center">
+                  <span className="text-xl font-extrabold tabular-nums">{chartTotal}</span>
+                  <span className="text-[10px] text-muted-foreground">عميل محتمل</span>
+                </div>
+              </div>
+              <ul className="min-w-0 flex-1 space-y-1.5">
+                {stageChart.filter((stage) => stage.count > 0).map((stage) => (
+                  <li key={stage.key} className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="size-2 shrink-0 rounded-full" style={{backgroundColor: chartColors[stage.key]}} />
+                      <span className="min-w-0">{stage.label}</span>
+                    </span>
+                    <strong className="shrink-0 tabular-nums">{stage.count}</strong>
+                  </li>
+                ))}
+                {chartTotal === 0 && <li className="text-xs text-muted-foreground">لا توجد بيانات بعد.</li>}
+              </ul>
+            </div>
+          </section>
+          <section className="rounded-2xl border border-primary/25 bg-card p-3.5 shadow-sm">
+            <h3 className="mb-3 flex items-center gap-2 border-b border-border/60 pb-2.5 text-sm font-bold">
+              <CalendarClock className="size-4 text-primary" /> متابعات اليوم
+            </h3>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-xl border border-primary/15 bg-primary/[0.06] p-3">
+                <span className="text-xs text-muted-foreground">اليوم</span>
+                <p className="mt-1 text-xl font-extrabold tabular-nums text-primary">{todayFollowups}</p>
+              </div>
+              <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.055] p-3">
+                <span className="text-xs text-muted-foreground">متأخرة</span>
+                <p className="mt-1 text-xl font-extrabold tabular-nums text-rose-500">{overdue}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => set({ due: "due", stage: "" })}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-primary/35 bg-primary/15 px-3 py-2.5 text-sm font-bold text-primary transition-colors hover:bg-primary/25 focus-visible:outline-2 focus-visible:outline-primary"
+            >
+              <BellRing className="size-4" /> عرض المتابعات {followUps.length > 0 ? `(${followUps.length})` : ""}
+            </button>
+          </section>
+          <div className="sm:col-span-2 min-[1600px]:col-span-1"><BrowserAlerts /></div>
+        </aside>
+      </div>
     </div>
   );
 }

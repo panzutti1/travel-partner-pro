@@ -209,7 +209,9 @@ export function payText(m: StatementMove, side: Side): string {
   if (isDiscount(m)) return "خصم على الحساب";
   if (m.method === "مقاصة (عميل/مورد)") return "مقاصة بين حسابين";
   if (m.kind === "direct_payment")
-    return side === "customer" ? "دفع في الفندق / للمورد مباشرة" : "دفعه النزيل في الفندق";
+    return side === "customer"
+      ? "سداد مباشر لدى الفندق / مقدم الخدمة"
+      : "حصّله المورد من العميل مباشرة";
   const k = m.method_kind ?? "";
   const where = m.account && !m.account.startsWith("NET-") ? m.account : "";
   const ref = m.transfer_ref ? ` · مرجع ${m.transfer_ref}` : "";
@@ -218,7 +220,10 @@ export function payText(m: StatementMove, side: Side): string {
   if (k === "instant_transfer" || k === "wallet" || k === "card")
     return `${m.method ?? ""}${ref}`.trim();
   if (k === "cash") return `كاش${where ? ` — ${where}` : ""}`;
-  if (k === "hotel_direct") return "تحصيل في الفندق عند الوصول";
+  if (k === "hotel_direct")
+    return side === "customer"
+      ? "سداد مباشر لدى الفندق / مقدم الخدمة"
+      : "حصّله المورد من العميل مباشرة";
   if (m.kind === "customer_refund") return `مرتجع للعميل${where ? ` — ${where}` : ""}${ref}`;
   if (m.kind === "supplier_refund") return `مرتجع من المورد${where ? ` — ${where}` : ""}${ref}`;
   return `${m.method ?? DOC_KINDS[m.kind as keyof typeof DOC_KINDS] ?? m.kind}${ref}`;

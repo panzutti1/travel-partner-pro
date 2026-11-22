@@ -2,6 +2,7 @@
 // when it will be collected), «إلغاء» (the booking's usual cancel dialog: reason, fees, what goes back) and
 // «تعديل» (the hotel editor). Every action needs a written reason or note.
 import { useState } from "react";
+import { readCollected, SupplierCollectField } from "@/features/payments/SupplierCollect";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -28,6 +29,10 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const service = row.kind !== "hotel";
+  const canCollect = owes && !row.at_hotel_recorded;
+  const [collected, setCollected] = useState(
+    canCollect && row.at_hotel > 0 ? String(Math.min(row.at_hotel, row.outstanding)) : "",
+  );
 
   async function go() {
     const p = checkInProblem(row, note, date, today);
@@ -35,14 +40,22 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
       setError(p);
       return;
     }
+    let got: number | null = null;
+    try {
+      got = canCollect ? readCollected(collected, row.outstanding, row.currency) : null;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "مبلغ غلط");
+      return;
+    }
+    const left = Math.round((row.outstanding - (got ?? 0)) * 100) / 100;
     setBusy(true);
     setError("");
     try {
-      await checkIn(row.reservation_id, note.trim());
-      if (owes && date) await setCustomerDue(row.reservation_id, date, way);
-      if (owes)
+      await checkIn(row.reservation_id, note.trim(), got);
+      if (left > 0.005 && date) await setCustomerDue(row.reservation_id, date, way);
+      if (left > 0.005)
         toast.warning(
-          `${service ? "اتنفذت الخدمة" : "اتأكد التسكين"} — لو سمحت حصّل الباقي ${formatMoney(row.outstanding, row.currency)} من العميل` +
+          `${service ? "اتنفذت الخدمة" : "اتأكد التسكين"} — لو سمحت حصّل الباقي ${formatMoney(left, row.currency)} من العميل` +
             (date ? ` يوم ${dateAr(date)}` : ""),
           { duration: 10000 },
         );
@@ -66,7 +79,7 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
         <DialogDescription>
           {row.provider ?? ""} · بعد التأكيد مش هينفع تعديل الحجز.
           {row.at_hotel > 0 && !row.at_hotel_recorded
-            ? ` المبلغ اللي بيدفعه في الفندق (${formatMoney(row.at_hotel, row.currency)}) هيتسجل.`
+            ? ` المتفق إنه يتحصّل عند المورد ${formatMoney(row.at_hotel, row.currency)} — اكتب اللي اتحصّل فعلًا.`
             : ""}
         </DialogDescription>
         <div className="space-y-3">
@@ -77,6 +90,16 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
                 العميل لسه عليه {formatMoney(row.outstanding, row.currency)} — لو سمحت حصّل الباقي
                 بعد كده. الحجز هيفضل في «مطلوب تحصيل» لحد ما يتحصّل، وبعدها يتقفل.
               </p>
+              {canCollect && (
+                <SupplierCollectField
+                  value={collected}
+                  onChange={setCollected}
+                  outstanding={row.outstanding}
+                  currency={row.currency}
+                  word={service ? "المورد" : "الفندق"}
+                  planned={row.at_hotel}
+                />
+              )}
               <div className="grid gap-2 sm:grid-cols-2">
                 <label className="space-y-1 text-sm">
                   <span>هيتحصّل إمتى؟ (اختياري)</span>

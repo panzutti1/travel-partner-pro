@@ -1,0 +1,167 @@
+// «التحصيل عند المورد» (owner 2026-11-22): on any booking the agent may let the hotel / supplier collect
+// all or part of the price from the customer directly. It is planned here (or straight in the
+// check-in dialog) and recorded with «تم التسكين / التنفيذ» at the amount actually collected. The
+// server posts it as a direct payment (lowers what the customer owes us and what we owe the supplier);
+// anything above the supplier's cost is our money with him and is deducted from what we owe him on
+// his other bookings, oldest first — the rest stays as «رصيدنا عنده».
+import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Building2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { FormError } from "@/features/master-data/components";
+import { formatMoney } from "@/features/operations/model";
+import { setSupplierCollect } from "./api";
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/** The typed amount as a number (null when empty); throws the message to show when it is wrong. */
+export function readCollected(v: string, outstanding: number, currency: string): number | null {
+  if (v.trim() === "") return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0) throw new Error("مبلغ التحصيل عند المورد لازم يكون رقم موجب");
+  if (r2(n) > r2(outstanding))
+    throw new Error(
+      `التحصيل عند المورد أكبر من الباقي على العميل (${formatMoney(outstanding, currency)})`,
+    );
+  return r2(n);
+}
+
+/** Amount field for the check-in / «تم التنفيذ» dialog. */
+export function SupplierCollectField({
+  value,
+  onChange,
+  outstanding,
+  currency,
+  word,
+  planned,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  outstanding: number;
+  currency: string;
+  word: string;
+  planned: number;
+}) {
+  const n = Number(value || 0);
+  const ok = Number.isFinite(n) && n >= 0 && n <= outstanding + 0.005;
+  return (
+    <div className="space-y-1.5 rounded-md border p-3">
+      <label className="block">
+        <span className="mb-1 flex items-center gap-1.5 text-sm font-medium">
+          <Building2 className="size-3.5" /> اتحصّل عند المورد ({word})
+        </span>
+        <Input
+          aria-label="المبلغ اللي حصّله المورد من العميل"
+          type="number"
+          dir="ltr"
+          min={0}
+          step="0.01"
+          className="h-9 tabular-nums"
+          placeholder="0"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </label>
+      <p className="text-xs text-muted-foreground">
+        {planned > 0
+          ? `المتفق عليه ${formatMoney(planned, currency)} — اكتب المبلغ اللي اتحصّل فعلًا، أو 0 لو محصّلش.`
+          : "لو العميل دفع جزء أو الكل للمورد مباشرة اكتبه هنا، وإلا سيبه فاضي."}
+      </p>
+      {ok && n > 0 && (
+        <p className="text-xs">
+          يفضل على العميل لينا{" "}
+          <b className="tabular-nums">{formatMoney(r2(outstanding - n), currency)}</b>. لو المورد
+          حصّل أكتر من حقه في الحجز، الفرق بيتخصم تلقائي من اللي علينا له، والباقي يفضل رصيدنا عنده.
+        </p>
+      )}
+      <button
+        type="button"
+        className="text-xs text-primary hover:underline"
+        onClick={() => onChange(String(r2(outstanding)))}
+      >
+        الباقي كله اتحصّل عند المورد ({formatMoney(outstanding, currency)})
+      </button>
+    </div>
+  );
+}
+
+/** For a booking with no payment plan yet: plan a part the supplier collects. */
+export function SupplierCollectPlan({
+  id,
+  outstanding,
+  currency,
+  word,
+  onDone,
+}: {
+  id: string;
+  outstanding: number;
+  currency: string;
+  word: string;
+  onDone: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
+  const [error, setError] = useState("");
+  const save = useMutation({
+    mutationFn: async () => {
+      const n = readCollected(value, outstanding, currency);
+      if (!n) throw new Error("اكتب المبلغ");
+      await setSupplierCollect(id, n);
+    },
+    onSuccess: () => {
+      toast.success("اتحفظ التحصيل عند المورد — بيتسجل مع التسكين / التنفيذ");
+      setOpen(false);
+      onDone();
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : "تعذر الحفظ"),
+  });
+  if (!open)
+    return (
+      <button
+        type="button"
+        className="flex items-center gap-1.5 text-sm text-primary hover:underline"
+        onClick={() => setOpen(true)}
+      >
+        <Building2 className="size-4" /> العميل هيدفع جزء أو الكل عند المورد ({word})
+      </button>
+    );
+  return (
+    <form
+      className="space-y-2 rounded-lg border p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setError("");
+        save.mutate();
+      }}
+    >
+      <label className="block">
+        <span className="mb-1 block text-sm font-medium">يتحصّل عند المورد ({word})</span>
+        <Input
+          aria-label="المبلغ اللي هيتحصّل عند المورد"
+          type="number"
+          dir="ltr"
+          min={0}
+          step="0.01"
+          className="h-9 max-w-48 tabular-nums"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+      </label>
+      <p className="text-xs text-muted-foreground">
+        لحد {formatMoney(outstanding, currency)}. بيتسجل فعليًا مع «تم التسكين / التنفيذ» بالمبلغ
+        اللي اتحصّل، والزيادة عن حق المورد بتتخصم من اللي علينا له.
+      </p>
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={save.isPending}>
+          حفظ
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>
+          إلغاء
+        </Button>
+      </div>
+      <FormError message={error} />
+    </form>
+  );
+}

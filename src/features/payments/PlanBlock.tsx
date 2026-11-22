@@ -124,7 +124,9 @@ function PlanEditor({
         )}
         {l.hotel && (
           <label className="block">
-            <span className="mb-1 block text-xs text-muted-foreground">يدفعه في {hotelWord}</span>
+            <span className="mb-1 block text-xs text-muted-foreground">
+              يتحصّل عند المورد ({hotelWord})
+            </span>
             <Input
               aria-label={`المبلغ في ${hotelWord}`}
               type="number"
@@ -135,7 +137,8 @@ function PlanEditor({
               onChange={(e) => setHotel(e.target.value)}
             />
             <span className="mt-1 block text-xs text-muted-foreground">
-              لحد {formatMoney(l.hotelMax, p.currency)} — بيتخصم من حق {hotelWord}
+              لحد {formatMoney(l.hotelMax, p.currency)} — بيتخصم من حق {hotelWord}، والزيادة عن حقه
+              بتتخصم من اللي علينا له
             </span>
           </label>
         )}
@@ -173,8 +176,7 @@ export function PlanBlock({
   const left = Math.max(0, Math.round((p.arrival_amount - p.arrival_collected) * 100) / 100);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
-  const canEdit =
-    p.editable && Boolean(p.terms && (p.terms.arrival_account_id || p.terms.hotel_pay !== "none"));
+  const canEdit = p.editable;
   const [amount, setAmount] = useState("");
   const [receiver, setReceiver] = useState("");
   const [key, setKey] = useState(newKey);
@@ -274,18 +276,19 @@ export function PlanBlock({
           {p.hotel_amount > 0 && (
             <Tile
               icon={<Building2 className="size-3.5" />}
-              title={`يدفعه في ${hotelWord}`}
+              title={`يتحصّل عند المورد (${hotelWord})`}
               amount={p.hotel_amount}
               currency={p.currency}
               ok={Boolean(p.hotel_recorded)}
               state={
                 p.hotel_recorded ? (
                   <span className="flex items-center gap-1 text-good">
-                    <CheckCircle2 className="size-3" /> اتسجل يوم التسكين ({p.hotel_recorded.ref})
+                    <CheckCircle2 className="size-3" /> اتسجل مع التسكين / التنفيذ (
+                    {p.hotel_recorded.ref})
                   </span>
                 ) : (
                   <span className="text-muted-foreground">
-                    بيتخصم من حق {hotelWord} ويتسجل يوم التسكين
+                    بيتسجل مع «تم التسكين / التنفيذ» بالمبلغ اللي اتحصّل فعلًا
                   </span>
                 )
               }

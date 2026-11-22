@@ -9361,6 +9361,14 @@ export type Database = {
         Args: { _party: string; _currency: string; _amount: number; _reservations?: string[] | null };
         Returns: Json;
       };
+      hotel_booking_check_in_collect: {
+        Args: { _reservation: string; _note: string; _collected?: number | null };
+        Returns: undefined;
+      };
+      booking_supplier_collect_set: {
+        Args: { _reservation: string; _amount: number };
+        Returns: undefined;
+      };
       booking_installments: {
         Args: { _reservation: string }
         Returns: Json

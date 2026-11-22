@@ -493,8 +493,13 @@ export async function hotelConfirm(id: string, confirmationNo: string) {
   });
   if (r.error) fail(r.error, "تعذر تأكيد الحجز.");
 }
-export async function checkIn(id: string, note: string) {
-  const r = await supabase.rpc("hotel_booking_check_in", { _reservation: id, _note: note });
+/** «تم التسكين / التنفيذ»; `collected` = what the supplier actually collected from the customer (null = the plan). */
+export async function checkIn(id: string, note: string, collected: number | null = null) {
+  const r = await supabase.rpc("hotel_booking_check_in_collect", {
+    _reservation: id,
+    _note: note,
+    _collected: collected,
+  });
   if (r.error) fail(r.error, "تعذر تأكيد التسكين.");
 }
 /** Cancel with what each side pays: the customer's fee and what the hotel / supplier keeps. */

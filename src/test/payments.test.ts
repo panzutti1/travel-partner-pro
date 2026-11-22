@@ -41,17 +41,25 @@ describe("payment terms", () => {
     );
     expect(termsText(null)).toBe("");
   });
-  it("limits the later parts to what the minimum leaves", () => {
+  it("the supplier may collect up to the price on any booking (owner 2026-11-22)", () => {
     expect(termsLimits(terms, 2000)).toEqual({
       prepayMin: 400,
-      later: 1600,
-      hotelMax: 1000,
+      later: 2000,
+      hotelMax: 2000,
       arrival: true,
       hotel: true,
     });
+    expect(termsLimits(null, 2000)).toEqual({
+      prepayMin: 0,
+      later: 2000,
+      hotelMax: 2000,
+      arrival: false,
+      hotel: true,
+    });
     expect(planProblem(terms, 2000, 900, 700)).toBeNull();
-    expect(planProblem(terms, 2000, 1000, 700)).toMatch(/20%/);
-    expect(planProblem(terms, 2000, 0, 1100)).toMatch(/أقصى مبلغ في الفندق/);
+    expect(planProblem(terms, 2000, 1000, 1100)).toMatch(/أكبر من سعر الحجز/);
+    expect(planProblem(terms, 2000, 0, 2100)).toMatch(/أقصى مبلغ عند المورد/);
+    expect(planProblem(null, 2000, 0, 2000)).toBeNull();
     expect(planProblem(null, 2000, 100, 0)).toMatch(/مش متاح/);
     expect(planProblem({ ...terms, arrival_account_id: null }, 2000, 100, 0)).toMatch(/الوصول/);
   });
@@ -91,7 +99,7 @@ describe("«الدفع» in new booking", () => {
       dueDate: "2027-01-01",
     };
     const rows = linePays([line], pax, lookup);
-    expect(rows[0]).toMatchObject({ total: 2000, arrivalOk: true, hotelCap: 1000 });
+    expect(rows[0]).toMatchObject({ total: 2000, arrivalOk: true, hotelCap: 2000 });
     const s = paySummary(rows, pay, "EGP", 0);
     expect(s).toMatchObject({ now: 100, rest: 1900, arrival: 1900, hotel: 0, later: 0 });
     expect(payProblem(rows, pay, "EGP", 0, undefined, "2026-11-12")).toBeNull();
@@ -115,7 +123,7 @@ describe("«الدفع» in new booking", () => {
     });
   });
 
-  it("at the hotel only up to the hotel's %, the rest stays ours", () => {
+  it("the rest may all be collected at the supplier (owner 2026-11-22)", () => {
     const pay = {
       ...emptyPay(),
       now: true,
@@ -124,7 +132,7 @@ describe("«الدفع» in new booking", () => {
       dueDate: "2027-01-01",
     };
     const s = paySummary(linePays([line], pax, lookup), pay, "EGP", 0);
-    expect(s).toMatchObject({ rest: 1500, hotel: 1000, later: 500 });
+    expect(s).toMatchObject({ rest: 1500, hotel: 1500, later: 0 });
   });
 
   it("pay later: only a date", () => {
@@ -169,11 +177,12 @@ describe("«الدفع» in new booking", () => {
     expect(payProblem(rows, full, "EGP", 0)).toBeNull();
   });
 
-  it("arrival / hotel offered only where the terms allow", () => {
+  it("arrival only where the terms allow; the supplier always", () => {
     const none: TermsLookup = { hotels: {}, parties: {}, cashboxes: [] };
     expect(restWays(linePays([line], pax, none), "EGP").map((w) => w.key)).toEqual([
       "transfer",
       "cash",
+      "hotel",
     ]);
     expect(restWays(linePays([line], pax, lookup), "EGP").map((w) => w.key)).toEqual([
       "transfer",

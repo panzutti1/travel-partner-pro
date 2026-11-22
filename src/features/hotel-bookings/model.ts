@@ -87,6 +87,8 @@ export const EVENT_TEXT: Record<string, string> = {
   supplier_due_set: "تعديل ميعاد الدفع للمورد",
   payment_allocated: "تسجيل دفعة",
   balance_used: "اتخصم من رصيد العميل",
+  supplier_collect_set: "اتعدّل مبلغ التحصيل عند المورد",
+  supplier_collected: "اتسجل التحصيل عند المورد",
   payment_released: "فك تخصيص دفعة",
   sent_to_hotel: "إرسال للفندق",
   line_confirmed: "تأكيد من الفندق",

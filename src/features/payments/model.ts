@@ -32,17 +32,20 @@ export type Limits = {
 };
 
 export function termsLimits(t: PaymentTerms | null | undefined, total: number): Limits | null {
-  if (!t) return null;
+  // «التحصيل عند المورد» is allowed on every booking up to its price (owner 2026-11-22); only the arrival
+  // part still needs the terms' cashbox.
+  if (!t)
+    return { prepayMin: 0, later: r2(total), hotelMax: r2(total), arrival: false, hotel: true };
   return {
     prepayMin: r2((total * t.min_prepay_pct) / 100),
-    later: r2((total * (100 - t.min_prepay_pct)) / 100),
-    hotelMax: r2((total * t.hotel_max_pct) / 100),
+    later: r2(total),
+    hotelMax: r2(total),
     arrival: Boolean(t.arrival_account_id),
-    hotel: t.hotel_pay !== "none",
+    hotel: true,
   };
 }
 
-/** First problem with the parts left for arrival / the hotel on one line. */
+/** First problem with the parts left for arrival / the supplier on one line. */
 export function planProblem(
   t: PaymentTerms | null | undefined,
   total: number | null,
@@ -51,13 +54,12 @@ export function planProblem(
 ): string | null {
   if (arrival < 0 || hotel < 0) return "المبالغ لازم تكون موجبة";
   if (arrival === 0 && hotel === 0) return null;
-  const l = termsLimits(t, total ?? 0);
-  if (!l || total === null) return "الدفع عند الوصول أو في الفندق مش متاح هنا";
+  if (total === null) return "الحجز مالوش سعر لسه";
+  const l = termsLimits(t, total)!;
   if (arrival > 0 && !l.arrival) return "الدفع عند الوصول مش متاح هنا";
-  if (hotel > 0 && !l.hotel) return "الدفع في الفندق مش متاح هنا";
-  if (hotel > l.hotelMax) return `أقصى مبلغ في الفندق ${l.hotelMax}`;
+  if (hotel > l.hotelMax) return `أقصى مبلغ عند المورد ${l.hotelMax}`;
   if (r2(arrival + hotel) > l.later)
-    return `لازم ${pct(t!.min_prepay_pct)} على الأقل تتدفع لينا مقدم (أقصى بعدين ${l.later})`;
+    return `اللي عند الوصول وعند المورد أكبر من سعر الحجز (${l.later})`;
   return null;
 }
 

@@ -175,6 +175,15 @@ export function readPlan(v: unknown): PaymentPlan | null {
 }
 
 /** «طريقة الدفع» from the booking file: part on arrival, part at the hotel (before sending). */
+/** Plan an amount the supplier collects from the customer directly (any booking, no terms needed). */
+export async function setSupplierCollect(id: string, amount: number): Promise<void> {
+  const r = await supabase.rpc("booking_supplier_collect_set", {
+    _reservation: id,
+    _amount: amount,
+  });
+  if (r.error) fail(r.error, "تعذر حفظ التحصيل عند المورد.");
+}
+
 export async function setPlan(id: string, arrival: number, hotel: number): Promise<void> {
   const r = await supabase.rpc("booking_payment_plan_set", {
     _reservation: id,

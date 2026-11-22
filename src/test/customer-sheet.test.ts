@@ -98,7 +98,7 @@ describe("customer Excel statement", () => {
     const m = detail.moves[0]!;
     expect(shortWay({ ...m, method_kind: "cash" }, true)).toBe("نقدًا بخزينة الشركة");
     expect(shortWay({ ...m, kind: "direct_payment" }, true)).toBe("سداد في الفندق");
-    expect(shortWay({ ...m, kind: "direct_payment" }, false)).toBe("سداد لدى المورد");
+    expect(shortWay({ ...m, kind: "direct_payment" }, false)).toBe("سداد لدى مقدم الخدمة");
     expect(shortWay({ ...m, method: "خصم من المدير العام" }, true)).toBe("خصم على الحساب");
     expect(shortWay({ ...m, direction: "out" }, true)).toBe("استرداد — تحويل بنكي");
     const [a] = customerBookings(d);

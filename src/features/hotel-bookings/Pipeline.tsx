@@ -120,6 +120,11 @@ import { DocsBlock } from "@/features/booking-docs/DocsBlock";
 import { SupplierPackDialog } from "@/features/booking-docs/SupplierPackDialog";
 import { readDocs } from "@/features/booking-docs/api";
 import { readPlan } from "@/features/payments/api";
+import {
+  readCollected,
+  SupplierCollectField,
+  SupplierCollectPlan,
+} from "@/features/payments/SupplierCollect";
 import { quoteQuery } from "@/features/fx/api";
 import { CrossAmount } from "@/features/fx/CrossAmount";
 import { toAccount, toBooking } from "@/features/fx/model";
@@ -655,6 +660,7 @@ function BookingBody({
   const refresh = () => void qc.invalidateQueries({ queryKey: hbKeys.all });
   const [cancelOpen, setCancelOpen] = useState(false);
   const [checkInOpen, setCheckInOpen] = useState(false);
+  const [collected, setCollected] = useState("");
   const [doc, setDoc] = useState<DocRequest | null>(null);
   const [pack, setPack] = useState(false);
   const service = b.kind === "service";
@@ -711,7 +717,12 @@ function BookingBody({
       onDone={refresh}
       onCancel={() => setCancelOpen(true)}
       compact={inline}
-      onCheckIn={() => setCheckInOpen(true)}
+      onCheckIn={() => {
+        const pl = readPlan(b.payment_plan);
+        const planned = pl && !pl.hotel_recorded ? pl.hotel_amount : 0;
+        setCollected(planned > 0 ? String(Math.min(planned, b.outstanding)) : "");
+        setCheckInOpen(true);
+      }}
     />
   );
   const partyLine = (
@@ -771,6 +782,19 @@ function BookingBody({
           onDone={refresh}
         />
       )}
+      {!readPlan(b.payment_plan) &&
+        canPay &&
+        b.outstanding > 0 &&
+        b.stage !== "cancelled" &&
+        b.stage !== "checked_in" && (
+          <SupplierCollectPlan
+            id={b.reservation_id}
+            outstanding={b.outstanding}
+            currency={b.currency}
+            word={b.kind === "service" ? "المورد" : "الفندق"}
+            onDone={refresh}
+          />
+        )}
       {readPlan(b.payment_plan) && (
         <PlanBlock
           id={b.reservation_id}
@@ -886,14 +910,30 @@ function BookingBody({
           reasonLabel="ملاحظة (اختياري)"
           extra={
             b.outstanding > 0 ? (
-              <p className="rounded-md bg-bad/10 p-2 text-sm text-bad">
-                تنبيه: متبقي على العميل {formatMoney(b.outstanding, b.currency)} وسيظل في «حجز مؤكد
-                تحصيل».
-              </p>
+              <div className="space-y-2">
+                <p className="rounded-md bg-bad/10 p-2 text-sm text-bad">
+                  تنبيه: متبقي على العميل {formatMoney(b.outstanding, b.currency)} وسيظل في «حجز
+                  مؤكد تحصيل».
+                </p>
+                {!readPlan(b.payment_plan)?.hotel_recorded && (
+                  <SupplierCollectField
+                    value={collected}
+                    onChange={setCollected}
+                    outstanding={b.outstanding}
+                    currency={b.currency}
+                    word={b.kind === "service" ? "المورد" : "الفندق"}
+                    planned={readPlan(b.payment_plan)?.hotel_amount ?? 0}
+                  />
+                )}
+              </div>
             ) : undefined
           }
           onSubmit={async (note) => {
-            await checkIn(b.reservation_id, note);
+            const got =
+              b.outstanding > 0 && !readPlan(b.payment_plan)?.hotel_recorded
+                ? readCollected(collected, b.outstanding, b.currency)
+                : null;
+            await checkIn(b.reservation_id, note, got);
             toast.success(`${w.doneDone}`);
             refresh();
           }}

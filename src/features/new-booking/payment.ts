@@ -5,7 +5,7 @@
 //    if part is left, how the rest is paid (transfer / cash / on arrival / at the hotel) and its date.
 //  * Either way, what is left may be «على كذا دفعة» (owner 2026-11-18): instalments, each with its own
 //    date, amount and way; they must add up to what is left (`ops_private.ub_customer_due`).
-// On arrival / at the hotel become each line's plan parts (only where the terms allow them); the server
+// On arrival (only where the terms give a cashbox) / at the supplier (every line) become each line's plan parts; the server
 // splits the payments over the lines (what is due to us first) and keeps the date and way.
 import type { Json } from "@/integrations/supabase/types";
 import type { PaymentTerms, TermsLookup } from "@/features/payments/api";
@@ -16,7 +16,7 @@ export const REST_WAYS: { key: Exclude<RestWay, "">; label: string; hint: string
   { key: "transfer", label: "تحويل بنكي", hint: "يحوّل الباقي لحسابنا" },
   { key: "cash", label: "كاش في خزنتنا", hint: "يدفع الباقي كاش في المكتب" },
   { key: "arrival", label: "عند الوصول", hint: "في خزنة الوصول بتاعتنا" },
-  { key: "hotel", label: "في الفندق", hint: "يدفعه للفندق مباشرة" },
+  { key: "hotel", label: "عند المورد", hint: "يدفعه للفندق / المورد مباشرة" },
 ];
 export const restWayLabel = (w: string) => REST_WAYS.find((x) => x.key === w)?.label ?? "";
 
@@ -186,10 +186,8 @@ export function linePays(
       currency: total.currency,
       terms,
       arrivalOk: Boolean(terms?.arrival_account_id) && (amount ?? 0) > 0,
-      hotelCap:
-        terms && terms.hotel_pay !== "none" && amount !== null
-          ? r2((amount * terms.hotel_max_pct) / 100)
-          : 0,
+      // any booking may be collected (all or part) at the supplier (owner 2026-11-22)
+      hotelCap: amount !== null && amount > 0 ? r2(amount) : 0,
     };
   });
 }

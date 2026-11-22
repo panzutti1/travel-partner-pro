@@ -202,9 +202,48 @@ export function HotelLineCard({
   const moveRoom =
     onGroup && line.type === "hotel"
       ? (key: number, slot: string, checkIn: string, checkOut: string) => {
-          const by = new Map([
-            [`L${key}`, [{ key: slot, name: "", phone: "", notes: "", checkIn, checkOut }]],
-          ]);
+          // names come from the guests put in each room (by slot) and slots renumber when a room leaves —
+          // so every room's name / phone is written into the room itself first, and travels with it
+          const by = new Map<
+            string,
+            {
+              key: string;
+              name: string;
+              phone: string;
+              notes: string;
+              checkIn: string;
+              checkOut: string;
+            }[]
+          >();
+          for (const l of [line, ...periods]) {
+            if (l.type !== "hotel") continue;
+            const guests = paxFor ? paxFor(l.key) : pax;
+            by.set(
+              `L${l.key}`,
+              roomSlots(l.rooms).map((x) => {
+                const inRoom = guests.filter(
+                  (g) => l.assign[g.key] === x.slot && g.type === "adult",
+                );
+                const cur = l.roomInfo?.[x.slot];
+                const move = l.key === key && x.slot === slot;
+                return {
+                  key: x.slot,
+                  name:
+                    (cur?.name ?? "").trim() ||
+                    inRoom
+                      .filter((g) => g.name.trim())
+                      .map((g) => g.name.trim())
+                      .join(" + "),
+                  phone:
+                    (cur?.phone ?? "").trim() ||
+                    (inRoom.find((g) => g.phone.trim())?.phone.trim() ?? ""),
+                  notes: "",
+                  checkIn: move ? checkIn : "",
+                  checkOut: move ? checkOut : "",
+                };
+              }),
+            );
+          }
           const res = applyDraftSheet([line, ...periods], by);
           for (const i of res.issues) toast.warning(i);
           if (res.moved) {

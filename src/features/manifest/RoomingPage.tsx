@@ -24,8 +24,7 @@ import { CustomerLink } from "@/features/customers/CustomerLink";
 import { BookingThread } from "@/features/chat/BookingThread";
 import { coverUrl, detailQuery } from "@/features/hotel-bookings/api";
 import { STAGE_LABEL } from "@/features/hotel-bookings/model";
-import { NB_ICON, NB_TONE } from "@/features/new-booking/shared";
-import { NB_TILES, NB_TILE_LABEL, tileKind } from "@/features/new-booking/model";
+import { BookingFollowPage } from "@/features/new-booking/BookingFollow";
 import { dateAr, formatMoney } from "@/features/operations/model";
 import { HotelAmendById } from "@/features/new-booking/HotelAmend";
 import { FollowPay } from "@/features/new-booking/FollowPay";
@@ -324,31 +323,14 @@ export function RoomingPage({ id }: { id: string }) {
       )}
 
       {tab === "add" && (
-        <section className="vx-card space-y-3 rounded-2xl border bg-card p-5 shadow-sm">
-          <p className="text-sm text-muted-foreground">اختار الخدمة اللي هتضيفها على الحجز:</p>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-            {NB_TILES.map((k) => {
-              const Icon = NB_ICON[tileKind(k)];
-              return (
-                <Link
-                  key={k}
-                  to="/booking-stages"
-                  search={{ open: id }}
-                  className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl border bg-muted/20 p-3 text-sm font-semibold transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary/5"
-                >
-                  <span
-                    className={cn(
-                      "grid size-12 place-items-center rounded-2xl",
-                      NB_TONE[tileKind(k)],
-                    )}
-                  >
-                    <Icon className="size-6" />
-                  </span>
-                  {NB_TILE_LABEL[k]}
-                </Link>
-              );
-            })}
-          </div>
+        <section className="vx-card rounded-2xl border bg-card p-3 shadow-sm">
+          <BookingFollowPage
+            id={id}
+            onBack={() => {
+              setTab("rooms");
+              refresh();
+            }}
+          />
         </section>
       )}
 

@@ -164,6 +164,60 @@ export function filterRows(rows: readonly SheetRow[], f: SheetFilters): SheetRow
   });
 }
 
+/** Read-only priority views: all dates use Cairo calendar days, never browser-local dates. */
+export type BookingPriority = "all" | "newest" | "upcoming" | "due_soon" | "unpaid";
+export const PRIORITY_LABELS: Record<BookingPriority, string> = {
+  all: "كل الحجوزات",
+  newest: "أحدث الحجوزات",
+  upcoming: "أقرب وصول",
+  due_soon: "وصول قريب وعليه تحصيل",
+  unpaid: "حجوزات عليها تحصيل",
+};
+export const UPCOMING_DAYS = 7;
+
+export const hasOutstanding = (g: SheetRow): boolean =>
+  g.money.some((m) => m.outstanding > 0);
+
+/** Earliest forthcoming service date from live services, even in multi-service bookings. */
+export function nextServiceDate(g: SheetRow, today: string): string | null {
+  return g.members
+    .filter((m) => m.stage !== "cancelled" && !!m.start_date && m.start_date >= today)
+    .map((m) => m.start_date!)
+    .sort()[0] ?? null;
+}
+
+export function isUpcoming(g: SheetRow, today: string, days = UPCOMING_DAYS): boolean {
+  const next = nextServiceDate(g, today);
+  if (!next) return false;
+  const start = new Date(`${today}T00:00:00Z`).getTime();
+  const end = new Date(`${next}T00:00:00Z`).getTime();
+  return end >= start && end - start <= days * 86_400_000;
+}
+
+const latestCreatedAt = (g: SheetRow): string =>
+  g.members.reduce((latest, m) => m.created_at > latest ? m.created_at : latest, "");
+
+export function prioritizeRows(rows: readonly SheetRow[], priority: BookingPriority, today: string): SheetRow[] {
+  const active = rows.filter((g) => inView(g, "open"));
+  const selected = priority === "all" || priority === "newest" ? rows
+    : priority === "unpaid" ? active.filter(hasOutstanding)
+    : active.filter((g) => isUpcoming(g, today) && (priority !== "due_soon" || hasOutstanding(g)));
+  if (priority === "newest") {
+    return [...selected].sort((a, b) => latestCreatedAt(b).localeCompare(latestCreatedAt(a)) || a.lead.ref.localeCompare(b.lead.ref));
+  }
+  if (priority === "upcoming" || priority === "due_soon") {
+    return [...selected].sort((a, b) =>
+      (nextServiceDate(a, today) ?? "9999").localeCompare(nextServiceDate(b, today) ?? "9999") ||
+      latestCreatedAt(b).localeCompare(latestCreatedAt(a)));
+  }
+  if (priority === "unpaid") {
+    return [...selected].sort((a, b) =>
+      (nextServiceDate(a, today) ?? "9999").localeCompare(nextServiceDate(b, today) ?? "9999") ||
+      latestCreatedAt(b).localeCompare(latestCreatedAt(a)));
+  }
+  return sortRows(selected, { key: "start", dir: 1 });
+}
+
 export type SortKey =
   "ref" | "customer" | "type" | "start" | "due" | "paid" | "outstanding" | "created";
 export type Sort = { key: SortKey; dir: 1 | -1 };

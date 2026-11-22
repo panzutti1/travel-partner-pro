@@ -1,7 +1,15 @@
 // The rooming sheet changing the booking itself (owner 2026-11-19): new dates for a whole period and rooms
 // on another room type of the hotel become a hotel amendment (same rules as «عدّل الفندق»).
 import { importRoomingList, type BookingDetail } from "./api";
-import type { RoomingPlan, retypedRooms } from "./rooming";
+import type { ExtRetype, RoomingPlan, retypedRooms } from "./rooming";
+
+/** Night prices the agent typed for a room type that is new to an outside booking. */
+export type NewTypePrice = {
+  cost: string;
+  sell: string;
+  costWeekend?: string;
+  sellWeekend?: string;
+};
 
 export const REASON = "تغيير تواريخ من شيت التسكين";
 
@@ -14,6 +22,8 @@ export async function amendDates(
   retyped?: NonNullable<ReturnType<typeof retypedRooms>>["rooms"],
   /** rooms of the sheet beyond the booked ones (contracted): added at today's price */
   added: readonly { typeId: string; name: string; phone: string; notes: string }[] = [],
+  /** outside hotel: rooms moved to another room type (a new type comes with its night prices) */
+  extRetype?: { move: ExtRetype; prices: Readonly<Record<string, NewTypePrice>> },
 ) {
   const { amendHotel, amendExternalHotel } = await import("@/features/new-booking/api");
   const { lineFromDetail, amendExternalPayload } = await import("@/features/new-booking/amend");
@@ -66,6 +76,46 @@ export async function amendDates(
   // are priced again by the line's child policy (owner 2026-11-22: «نسخة طبق الأصل من الداخلي»)
   const line = lineFromDetail(v, [], {});
   if (line.type !== "external_hotel") return;
+  if (extRetype) {
+    const { nextKey } = await import("@/features/new-booking/model");
+    const rooms = extRetype.move.lines.map((l) => {
+      const base = l.index !== null ? line.rooms[l.index] : undefined;
+      const px = extRetype.prices[l.label];
+      const kids = l.slots.map((x) => x.kids);
+      return {
+        ...(base ?? {
+          key: nextKey(),
+          room: l.label,
+          cost: px?.cost ?? "",
+          sell: px?.sell ?? "",
+          costWeekend: px?.costWeekend ?? "",
+          sellWeekend: px?.sellWeekend ?? "",
+        }),
+        qty: l.slots.length,
+        ...(kids.some((x) => x.length) || base?.children ? { children: kids } : {}),
+      };
+    });
+    await amendExternalHotel(
+      v.reservation_id,
+      amendExternalPayload({ ...line, rooms, checkIn: ci, checkOut: co }, false),
+      [REASON, "نوع الغرف"].join(" / "),
+    );
+    // the names follow the rooms: ids come from the booking as it stands now
+    const { fetchDetail } = await import("./api");
+    const d = await fetchDetail(v.reservation_id);
+    const ids = (d.ext_rooms ?? []).map((r) => r.room_type_id);
+    if (ids.length >= extRetype.move.lines.length)
+      await importRoomingList(
+        v.reservation_id,
+        extRetype.move.lines.map((l, i) => ({
+          room_type_id: ids[i]!,
+          names: l.slots.map((x) => x.name),
+          phones: l.slots.map((x) => x.phone),
+          notes: l.slots.map((x) => x.note),
+        })),
+      );
+    return;
+  }
   const kidsTouched = plan.lines.some((l) => l.children !== undefined);
   const grows =
     added.length > 0 || plan.lines.some((l, i) => l.names.length > (v.rooms[i]?.qty ?? 0));

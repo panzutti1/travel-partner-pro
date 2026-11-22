@@ -27,20 +27,22 @@ import {
   planImport,
   roomCount,
   retypedRooms,
+  retypedExternal,
   sheetDates,
   splitGroupRows,
   translateDraftRows,
   typeLabel,
   type SheetDates,
+  type ExtRetype,
   type ParsedRow,
   type RoomingPlan,
 } from "./rooming";
-import { Chip, STATUS } from "./RoomingList";
+import { Chip, NewTypePrices, STATUS, pricesFilled } from "./RoomingList";
 import { FreeSheetDialog } from "./FreeSheetDialog";
 import { assignFreeRows, bookedTypes, freeTypes, type FreeExtra } from "./rooming-free";
 import type { ExternalHotelLine, HotelLine } from "@/features/new-booking/model";
 import { useHotelTypes } from "./hotel-types";
-import { REASON, amendDates } from "./rooming-amend";
+import { REASON, amendDates, type NewTypePrice } from "./rooming-amend";
 
 const OPEN = ["awaiting", "hotel_confirmation", "confirmed"];
 
@@ -52,6 +54,8 @@ type Planned = {
   retype: ReturnType<typeof retypedRooms>;
   /** an outside hotel's rooms on another type: not changed from here */
   outsideRetype: string[];
+  /** an outside hotel's rooms on another type (a new type is priced by the agent) */
+  extRetype: ExtRetype | null;
   /** rooms of the sheet beyond the booked ones on this period's dates (contracted): added by amendment */
   adds: { typeId: string; label: string; name: string; phone: string; notes: string }[];
 };
@@ -108,10 +112,8 @@ export function GroupRoomingPanel({
             dates: sheetDates(v, rows),
             retype:
               v.kind === "hotel" ? retypedRooms(v, plan, rows, (l) => ht.byLabel(l)?.id) : null,
-            outsideRetype:
-              v.kind === "hotel"
-                ? []
-                : rows.filter((r) => r.retype).map((r) => `${r.type} ← ${r.retype}`),
+            outsideRetype: [],
+            extRetype: v.kind === "hotel" ? null : retypedExternal(v, plan, rows),
             adds: addsOf(v),
           };
         }),
@@ -325,16 +327,21 @@ function GroupPreview({
 }) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const ok = (plans.length > 0 || fresh.length > 0) && plans.every((p) => p.plan.ok);
+  const [prices, setPrices] = useState<Record<string, NewTypePrice>>({});
+  const newLabels = [...new Set(plans.flatMap((p) => p.extRetype?.newLabels ?? []))];
+  const ok =
+    (plans.length > 0 || fresh.length > 0) &&
+    plans.every((p) => p.plan.ok) &&
+    pricesFilled(newLabels, prices);
   const save = async () => {
     setSaving(true);
     setError("");
     let done = 0;
     try {
-      for (const { v, plan, dates, retype, adds } of plans) {
+      for (const { v, plan, dates, retype, adds, extRetype } of plans) {
         const moves = retype?.moves.length ? retype.rooms : undefined;
         const extChange = v.kind !== "hotel" && (plan.kidsChanged > 0 || plan.added.length > 0);
-        if (dates.kind === "period" || moves || adds.length || extChange) {
+        if (dates.kind === "period" || moves || adds.length || extChange || extRetype) {
           await amendDates(
             v,
             plan,
@@ -342,6 +349,7 @@ function GroupPreview({
             dates.kind === "period" ? dates.checkOut : v.check_out,
             moves,
             adds,
+            extRetype ? { move: extRetype, prices } : undefined,
           );
           done++;
           continue;
@@ -386,6 +394,16 @@ function GroupPreview({
           )}
         </div>
         <div className="max-h-[60vh] space-y-4 overflow-y-auto p-4">
+          {newLabels.length > 0 && (
+            <section className="rounded-lg border bg-warn/10 p-3 text-xs">
+              <NewTypePrices
+                labels={newLabels}
+                value={prices}
+                onChange={setPrices}
+                currency={plans[0]?.v.currency ?? ""}
+              />
+            </section>
+          )}
           {fresh.length > 0 && (
             <section className="rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm">
               <p className="font-semibold">{fresh.length} غرفة في الشيت مش في الحجز</p>
@@ -403,7 +421,7 @@ function GroupPreview({
               </p>
             </section>
           )}
-          {plans.map(({ v, plan, dates, retype, outsideRetype, adds }, i) => {
+          {plans.map(({ v, plan, dates, retype, outsideRetype, adds, extRetype }, i) => {
             const issues = [...plan.issues].sort((a) => (a.level === "error" ? -1 : 1));
             return (
               <section key={v.reservation_id} className="rounded-lg border">
@@ -457,6 +475,13 @@ function GroupPreview({
                     هيتضاف للفترة دي {adds.length} غرفة:{" "}
                     <b>{adds.map((a) => `${a.label}${a.name ? ` (${a.name})` : ""}`).join("، ")}</b>{" "}
                     — بسعر النهارده، ولو الحجز مؤكد بيرجع يستنى تأكيد الفندق.
+                  </p>
+                )}
+                {extRetype && (
+                  <p className="border-b bg-warn/10 px-3 py-2 text-xs">
+                    نوع الغرف هيتغير:{" "}
+                    <b>{extRetype.moves.map((m) => `${m.from} ← ${m.to}`).join("، ")}</b> — لو الحجز
+                    مؤكد بيرجع يستنى تأكيد الفندق.
                   </p>
                 )}
                 {(outsideRetype.length > 0 || (retype?.unknown.length ?? 0) > 0) && (

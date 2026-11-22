@@ -5,6 +5,7 @@ import {
   isGroup,
   planImport,
   readKids,
+  retypedExternal,
   roomKey,
   roomingView,
   sheetRooms,
@@ -252,5 +253,27 @@ describe("outside hotel rooming (owner 2026-11-18)", () => {
     expect(kids.ok).toBe(true);
     expect(kids.kidsChanged).toBe(1);
     expect(kids.lines[0]?.children).toEqual([[5], [], []]);
+  });
+
+  it("a room the sheet puts on a new type leaves its line with its name and joins a new line to price", () => {
+    const rows = [
+      row(5, { key: roomKey(X1, 1), name: "منى", retype: "سويت" }),
+      row(6, { key: roomKey(X1, 0), name: "أحمد" }),
+    ];
+    const plan = planImport([ext], rows);
+    const r = retypedExternal(roomingView(svc)!, plan, rows);
+    expect(r?.newLabels).toEqual(["سويت"]);
+    expect(r?.moves).toEqual([{ from: "دبل 2", to: "سويت" }]);
+    const [dbl, suite] = r!.lines;
+    expect(dbl).toMatchObject({ label: "دبل", index: 0, isNew: false });
+    expect(dbl!.slots.map((x) => x.name)).toEqual(["أحمد", ""]);
+    expect(suite).toMatchObject({ label: "سويت", index: null, isNew: true });
+    expect(suite!.slots.map((x) => x.name)).toEqual(["منى"]);
+    // a room already on its own type is not a move
+    expect(
+      retypedExternal(roomingView(svc)!, plan, [
+        row(5, { key: roomKey(X1, 1), name: "منى", retype: "دبل" }),
+      ]),
+    ).toBeNull();
   });
 });

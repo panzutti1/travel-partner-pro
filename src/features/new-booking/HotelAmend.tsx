@@ -169,6 +169,8 @@ function Editor({
       line,
       addons: JSON.stringify(line.addons ?? null),
       sig: payloadSig(line, pax, false),
+      names: line.type === "external_hotel" ? extNamesSig(line) : "",
+      hadNames: line.type === "external_hotel" && extHasNames(line),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d.reservation_id]);
@@ -189,7 +191,10 @@ function Editor({
     newTotal.amount === null || newTotal.currency !== d.currency ? null : newTotal.amount - d.paid;
   const [payDate, setPayDate] = useState("");
   const [payWay, setPayWay] = useState(d.customer_due?.way ?? "");
-  const dirty = switching || addonsTouched || payloadSig(line, pax, false) !== start.sig;
+  // an outside hotel's names live in its rooming sheet, saved apart from the amendment (owner 2026-11-22)
+  const renamed = line.type === "external_hotel" && extNamesSig(line) !== start.names;
+  const shapeTouched = addonsTouched || payloadSig(line, pax, false) !== start.sig;
+  const dirty = switching || shapeTouched || renamed;
   // the amendment leaves the customer overpaid: the money goes back through a refund request
   const refunding =
     !switching &&
@@ -250,11 +255,22 @@ function Editor({
                 },
                 reason.trim(),
               )
-            : await amendExternalHotel(
-                d.reservation_id,
-                amendExternalPayload(line, addonsTouched),
-                reason.trim(),
-              );
+            : shapeTouched
+              ? await amendExternalHotel(
+                  d.reservation_id,
+                  amendExternalPayload(line, addonsTouched),
+                  reason.trim(),
+                )
+              : ({ changed: false, stage: d.stage } as Awaited<ReturnType<typeof amendHotel>>);
+        if (
+          line.type === "external_hotel" &&
+          (shapeTouched || renamed) &&
+          (extHasNames(line) || start.hadNames)
+        ) {
+          // the rooming sheet follows the amendment (room ids come from the booking as it stands now)
+          if (!(await saveExtNames(qc, d.reservation_id, line)))
+            toast.warning("الأسماء ماتحفظتش — افتح شيت التسكين وحاول تاني");
+        }
         if (r.changed && payDate && left !== null && left > 0.005)
           await setCustomerDue(d.reservation_id, payDate, payWay);
         if (!r.changed) toast.success("مفيش تغيير في الحجز — الأسماء اتحفظت");

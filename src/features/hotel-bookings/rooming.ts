@@ -599,3 +599,71 @@ export function retypedRooms(
     unknown,
   };
 }
+
+/**
+ * Outside hotel (owner 2026-11-22: «momkan yadaf 3'orfaa gedidaa w yas3rhaa 3ady»): a room the customer's sheet puts
+ * on another type leaves its room line (with name, phone, note, children) and joins the line of that name — or a
+ * NEW line the agent prices (`isNew`). Null = nothing retyped.
+ */
+export type ExtSlot = { name: string; phone: string; note: string; kids: number[] };
+export type ExtRetype = {
+  /** every room line after the move: the booked ones in order, then the new ones */
+  lines: { label: string; index: number | null; isNew: boolean; slots: ExtSlot[] }[];
+  moves: { from: string; to: string }[];
+  newLabels: string[];
+};
+export function retypedExternal(
+  view: BookingDetail,
+  plan: RoomingPlan,
+  rows: readonly ParsedRow[],
+): ExtRetype | null {
+  const moving = rows.filter((r) => r.retype && parseKey(r.key));
+  if (!moving.length) return null;
+  const norm = (x: string) => x.trim().toLowerCase();
+  const lines: ExtRetype["lines"] = view.rooms.map((r, index) => {
+    const l = plan.lines.find((x) => x.room_type_id === r.room_type_id);
+    const qty = Math.max(r.qty, l?.names.length ?? 0);
+    return {
+      label: typeLabel(r),
+      index,
+      isNew: false,
+      slots: Array.from({ length: qty }, (_, i) => ({
+        name: l?.names[i] ?? r.guest_names[i] ?? "",
+        phone: l?.phones[i] ?? r.guest_phones?.[i] ?? "",
+        note: l?.notes[i] ?? r.guest_notes?.[i] ?? "",
+        kids: l?.children?.[i] ?? r.child_ages?.[i] ?? [],
+      })),
+    };
+  });
+  const gone = new Set<string>();
+  const moved: { to: string; slot: ExtSlot }[] = [];
+  const moves: ExtRetype["moves"] = [];
+  for (const r of moving) {
+    const k = parseKey(r.key)!;
+    const fromIdx = view.rooms.findIndex((x) => x.room_type_id.toLowerCase() === k.typeId);
+    const slot = lines[fromIdx]?.slots[k.index];
+    if (fromIdx < 0 || !slot) continue;
+    if (norm(lines[fromIdx]!.label) === norm(r.retype!)) continue;
+    gone.add(`${fromIdx}#${k.index}`);
+    moved.push({ to: r.retype!.trim(), slot });
+    moves.push({ from: `${lines[fromIdx]!.label} ${k.index + 1}`, to: r.retype!.trim() });
+  }
+  if (!moves.length) return null;
+  const out: ExtRetype["lines"] = lines.map((l, i) => ({
+    ...l,
+    slots: l.slots.filter((_, j) => !gone.has(`${i}#${j}`)),
+  }));
+  for (const m of moved) {
+    let t = out.find((l) => norm(l.label) === norm(m.to));
+    if (!t) {
+      t = { label: m.to, index: null, isNew: true, slots: [] };
+      out.push(t);
+    }
+    t.slots.push(m.slot);
+  }
+  return {
+    lines: out.filter((l) => l.slots.length > 0),
+    moves,
+    newLabels: out.filter((l) => l.isNew && l.slots.length > 0).map((l) => l.label),
+  };
+}

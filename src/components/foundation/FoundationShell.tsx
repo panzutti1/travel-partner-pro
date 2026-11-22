@@ -52,6 +52,7 @@ import {
   HandCoins,
   CalendarClock,
   Settings,
+  PanelLeftClose,
   FileText,
   ClipboardList,
   UserX,
@@ -753,13 +754,34 @@ export function FoundationShell({ children }: { children: ReactNode }) {
     select: (s) => (s.location.search as { tab?: string } | undefined)?.tab,
   });
   const found = locate(path, tab);
-  // Only one desktop accordion group is expanded at a time; mobile retains the bottom Sheet.
-  const [openGroup, setOpenGroup] = useState<string | null>(found?.group.key ?? "home");
+  // Keep the icon rail visible. Flyout opens only when a department is selected.
+  const [dept, setDept] = useState<string | null>(null);
+  const [flyoutOpen, setFlyoutOpen] = useState(false);
+  const desktopNavRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!flyoutOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !desktopNavRef.current?.contains(event.target)) {
+        setFlyoutOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFlyoutOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [flyoutOpen]);
+  // phones: the department whose pages slide up from the bottom bar
   const [sheet, setSheet] = useState<string | null>(null);
   useEffect(() => {
-    setOpenGroup(found?.group.key ?? null);
+    setDept(null);
     setSheet(null);
-  }, [path, tab]);
+    setFlyoutOpen(false);
+  }, [path]);
   const popSide = lang === "ar" ? "left" : "right";
   const logout = async () => {
     try {
@@ -801,31 +823,52 @@ export function FoundationShell({ children }: { children: ReactNode }) {
   const visibleGroups = groups
     .map((g) => ({ ...g, items: g.items.filter((x) => x.permissions.some((p) => allows(p))) }))
     .filter((g) => g.items.length > 0);
-  const groupActive = (g: NavGroup) => g.items.some((x) => matches(x, path, tab));
-  const gmCount = inboxCount(gmInbox.data);
-  // Mobile-only bottom nav retains the existing group actions, permissions and badges.
-  const pickMobile = (g: (typeof visibleGroups)[number]) => {
+  // Two layers: a fixed icon rail and an on-demand content-sized flyout.
+  // Departments with one visible page continue to navigate directly.
+  const shownKey =
+    visibleGroups.find((g) => g.key === dept)?.key ??
+    found?.group.key ??
+    visibleGroups[0]?.key ??
+    "home";
+  const shown = visibleGroups.find((g) => g.key === shownKey);
+  const pick = (g: (typeof visibleGroups)[number], onPhone = false) => {
     const only = g.items.length === 1 ? g.items[0] : undefined;
     if (only) {
+      setDept(null);
+      setFlyoutOpen(false);
       setSheet(null);
       void navigate({ to: only.to });
-    } else {
-      setSheet(g.key);
+      return;
     }
+    if (onPhone) {
+      setSheet(g.key);
+      return;
+    }
+    if (flyoutOpen && g.key === shownKey) {
+      setFlyoutOpen(false);
+      return;
+    }
+    setDept(g.key);
+    setFlyoutOpen(true);
   };
+  const groupActive = (g: NavGroup) => g.items.some((x) => matches(x, path, tab));
+  const gmCount = inboxCount(gmInbox.data);
   const railButton = (g: (typeof visibleGroups)[number], onPhone = false) => {
     const active = groupActive(g);
+    const chosen = !onPhone && flyoutOpen && g.key === shownKey;
     return (
       <button
         key={g.key}
         type="button"
-        onClick={() => pickMobile(g)}
+        onClick={() => pick(g, onPhone)}
         aria-label={t(g.label)}
         aria-current={active ? "page" : undefined}
-        aria-expanded={g.items.length > 1 ? sheet === g.key : undefined}
-        className={`group/rail flex shrink-0 flex-col items-center gap-1 rounded-2xl px-1 py-1 transition-colors ${onPhone ? "w-[4.1rem]" : "w-full"} hover:bg-foreground/[0.04]`}
+        aria-expanded={g.items.length > 1 ? (onPhone ? sheet === g.key : chosen) : undefined}
+        className={`group/rail flex shrink-0 flex-col items-center gap-1 rounded-2xl px-1 py-1 transition-colors ${onPhone ? "w-[4.1rem]" : "w-full"} ${chosen ? "bg-foreground/[0.06]" : "hover:bg-foreground/[0.04]"}`}
       >
-        <span className={`relative grid size-9 place-items-center rounded-xl transition-colors ${active ? g.tone[1] : g.tone[0]}`}>
+        <span
+          className={`relative grid size-9 place-items-center rounded-xl transition-colors ${active ? g.tone[1] : g.tone[0]}`}
+        >
           <g.icon className="size-[1.1rem]" />
           {g.key === "gm" && gmCount > 0 && (
             <span
@@ -836,86 +879,92 @@ export function FoundationShell({ children }: { children: ReactNode }) {
             </span>
           )}
         </span>
-        <span className={`line-clamp-2 max-w-full text-center text-[0.68rem] leading-tight ${active ? "font-semibold text-foreground" : "text-muted-foreground group-hover/rail:text-foreground"}`}>
+        <span
+          className={`line-clamp-2 max-w-full text-center text-[0.68rem] leading-tight ${active || chosen ? "font-semibold text-foreground" : "text-muted-foreground group-hover/rail:text-foreground"}`}
+        >
           {t(g.short)}
         </span>
       </button>
     );
   };
   const account = <AccountMenu roleNames={roleNames} onLogout={logout} side={popSide} />;
-  const sidebar = (
-    <div className="vx-glass flex h-full min-h-0 flex-col overflow-hidden rounded-[1.4rem] border border-border/60 shadow-[var(--shadow)]">
-      <div className="flex shrink-0 items-center gap-3 border-b border-border/60 px-4 py-3">
-        <Link to="/workspace" aria-label={t("الرئيسية")} className="shrink-0">
-          <CompanyBrand compact />
-        </Link>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-base font-bold">Valley X</p>
-          <p className="truncate text-[11px] text-muted-foreground">Travel Management System</p>
-        </div>
-      </div>
+  const rail = (
+    <div className="flex h-full w-[5.25rem] shrink-0 flex-col items-center gap-2 py-3">
+      <Link to="/workspace" aria-label={t("الرئيسية")} className="mb-1">
+        <CompanyBrand compact />
+      </Link>
       {allows("hotel_bookings.manage") && (
-        <div className="shrink-0 px-3 pt-3">
-          <Link
-            to="/new-booking"
-            className="flex h-10 items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-[oklch(0.85_0.12_78)] to-[oklch(0.74_0.14_62)] text-sm font-semibold text-[oklch(0.25_0.05_60)] shadow-sm transition-transform hover:-translate-y-px"
-          >
-            <Plus className="size-4" />
-            {t("حجز جديد")}
-          </Link>
-        </div>
+        <Link
+          to="/new-booking"
+          title={t("حجز جديد")}
+          aria-label={t("حجز جديد")}
+          className="grid size-10 place-items-center rounded-full bg-gradient-to-l from-[oklch(0.85_0.12_78)] to-[oklch(0.74_0.14_62)] text-[oklch(0.25_0.05_60)] shadow-[0_8px_24px_-10px_oklch(0.75_0.14_70)] transition-transform hover:-translate-y-px"
+        >
+          <Plus className="size-5" />
+        </Link>
       )}
-      <nav aria-label={t("أقسام الشركة")} className="vx-scroll min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-3">
-        {visibleGroups.map((g) => {
-          const expanded = openGroup === g.key;
-          const active = groupActive(g);
-          return (
-            <div key={g.key} className="min-w-0">
-              <button
-                type="button"
-                aria-expanded={expanded}
-                aria-controls={`vx-nav-group-${g.key}`}
-                onClick={() => setOpenGroup((prev) => prev === g.key ? null : g.key)}
-                className={cn(
-                  "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-sm font-semibold transition-colors",
-                  expanded ? "bg-primary/10 text-foreground" : active ? "bg-muted/70 text-foreground" : "text-foreground/75 hover:bg-muted hover:text-foreground",
-                )}
-              >
-                <span className={`relative grid size-8 shrink-0 place-items-center rounded-lg ${active ? g.tone[1] : g.tone[0]}`}>
-                  <g.icon className="size-4" />
-                  {g.key === "gm" && gmCount > 0 && (
-                    <span className="absolute -end-1 -top-1 rounded-full bg-bad px-1 text-[10px] font-semibold text-white tabular-nums">
-                      {gmCount > 99 ? "99+" : gmCount}
-                    </span>
-                  )}
-                </span>
-                <span className="min-w-0 flex-1 truncate">{t(g.label)}</span>
-                <ChevronLeft aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", expanded && "-rotate-90")} />
-              </button>
-              {expanded && (
-                <div id={`vx-nav-group-${g.key}`} className="mt-1 space-y-0.5 border-s-2 border-primary/20 ps-2">
-                  {g.items.map((item) => (
-                    <SectionedLink key={item.to + item.label} item={item}>
-                      <NavLink item={item} path={path} onNavigate={() => {}} />
-                    </SectionedLink>
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })}
+      <div className="my-0.5 w-8 border-t" />
+      <nav
+        aria-label={t("أقسام الشركة")}
+        className="vx-scroll flex w-full flex-1 flex-col items-center gap-0.5 overflow-y-auto px-1.5"
+      >
+        {visibleGroups.map((g) => railButton(g))}
       </nav>
-      <div className="shrink-0 border-t border-border/60 px-3 py-3">
-        {account}
+      {account}
+    </div>
+  );
+  const panel = shown && flyoutOpen && (
+    <div
+      id="vx-desktop-navigation-flyout"
+      className="vx-glass absolute start-full top-3 z-50 ms-2 flex w-[17.5rem] max-w-[calc(100vw-7rem)] flex-col overflow-hidden rounded-2xl border border-border/80 shadow-2xl"
+      aria-label={t(shown.label)}
+    >
+      <div className="flex shrink-0 items-center gap-2.5 border-b border-border/60 px-3 py-3">
+        <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${shown.tone[0]}`}>
+          <shown.icon className="size-4" />
+        </span>
+        <h2 className="min-w-0 flex-1 truncate font-display text-base font-bold leading-tight">
+          {t(shown.label)}
+        </h2>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8 shrink-0 text-muted-foreground"
+          aria-label={t("إغلاق القائمة")}
+          title={t("إغلاق القائمة")}
+          onClick={() => setFlyoutOpen(false)}
+        >
+          <PanelLeftClose className="size-4 rtl:-scale-x-100" />
+        </Button>
       </div>
+      <nav
+        aria-label={t(shown.label)}
+        className="vx-scroll max-h-[calc(100vh-7rem)] min-h-0 space-y-0.5 overflow-y-auto px-2.5 py-2.5"
+      >
+        {shown.items.map((x) => (
+          <SectionedLink key={x.to + x.label} item={x}>
+            <NavLink
+              item={x}
+              path={path}
+              onNavigate={() => {
+                setFlyoutOpen(false);
+                setDept(null);
+              }}
+            />
+          </SectionedLink>
+        ))}
+      </nav>
     </div>
   );
   const sheetGroup = visibleGroups.find((g) => g.key === sheet);
   const crumb = "size-4 shrink-0 ltr:rotate-180";
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[18.5rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 z-40 hidden h-screen py-3 ps-3 lg:block print:hidden">
-        {sidebar}
+    <div className="min-h-screen lg:grid lg:grid-cols-[6rem_minmax(0,1fr)]">
+      <aside ref={desktopNavRef} className="sticky top-0 z-40 hidden h-screen py-3 ps-3 lg:block print:hidden">
+        <div className="vx-glass flex h-full overflow-hidden rounded-[1.6rem] shadow-[var(--shadow)]">
+          {rail}
+        </div>
+        {panel}
       </aside>
       <div className="min-w-0">
         <header className="sticky top-0 z-30 print:hidden flex min-h-16 flex-wrap items-center gap-3 bg-background/55 px-4 py-2.5 backdrop-blur-xl lg:px-6">

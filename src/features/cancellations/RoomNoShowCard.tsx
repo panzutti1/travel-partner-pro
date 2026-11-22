@@ -229,15 +229,26 @@ export function RoomNoShowCard({ c }: { c: RoomNoShowRequest }) {
               الغرف المؤجلة بتتفتح كحجز جديد في نفس المجموعة بالتواريخ الجديدة وبسعرها الجديد.
             </li>
           )}
+          <li>
+            المقاصة بالسيستم: اللي دفعه العميل {formatMoney(c.paid, c.currency)} − الغرف اللي سكنت{" "}
+            {formatMoney(c.kept_sell, c.currency)}
+            {c.rooms.length > 0 ? ` − غرامته ${formatMoney(cf, c.currency)}` : ""}
+            {c.postponed.length > 0 ? ` − المؤجلة ${formatMoney(c.new_total, c.currency)}` : ""}.
+          </li>
           {owes > 0.005 ? (
-            <li>
-              المتبقي {formatMoney(owes, c.currency)} بيتسجّل على العميل وبيتحصّل يوم{" "}
+            <li className="font-semibold text-bad">
+              النتيجة: العميل لسه عليه {formatMoney(owes, c.currency)} — بيتسجّل عليه وبيتحصّل يوم{" "}
               {payDate ? dateAr(payDate) : "—"}.
             </li>
           ) : back > 0.005 ? (
-            <li>{formatMoney(back, c.currency)} بيتفتح لهم طلب رد للعميل.</li>
+            <li className="font-semibold">
+              النتيجة: العميل هيتردله {formatMoney(back, c.currency)} — بيتفتح طلب رد باسمه
+              {c.refund?.holder ? ` على حساب ${c.refund.holder}` : ""}.
+            </li>
           ) : (
-            <li>مفيش فلوس راجعة ولا متبقية.</li>
+            <li className="font-semibold">
+              النتيجة: الحساب متقفل بالظبط — مفيش للعميل ولا عليه حاجة.
+            </li>
           )}
         </ul>
       </section>

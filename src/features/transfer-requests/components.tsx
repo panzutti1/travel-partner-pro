@@ -1,5 +1,6 @@
 // Transfer requests: the request card (full detail + actions), GM approval, paying, refunds and the
 // new-request form — shared by «طلبات التحويل» and «التحويلات».
+import { NettingHint } from "@/features/party-net/NettingHint";
 import { applyPool } from "@/features/suppliers/pools";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { useEffect, useState, type ReactNode } from "react";
@@ -196,6 +197,10 @@ export function RequestCard({
                 <SupplierLink id={t.party_id} name={t.party_name} />
               </b>
             </Row>
+          )}
+        {String(t.purpose).startsWith("supplier_") &&
+          (t.status === "pending" || t.status === "approved") && (
+            <NettingHint party={t.party_id} currency={t.currency} amount={Number(t.amount)} />
           )}
         <Row icon={<Banknote className="size-3.5" />}>
           المستفيد: <b>{t.payee_name || "—"}</b>
@@ -1203,6 +1208,13 @@ export function NewRequestDialog({
               ))}
             </SelectField>
           </div>
+          {(deposit || balanceFor) && (
+            <NettingHint
+              party={deposit ? preview.data?.supplier_id : supplier?.id}
+              currency={cur}
+              amount={parseAmount(amount) ?? undefined}
+            />
+          )}
           {deposit && poolBal > 0 && (
             <div className="space-y-2 rounded-lg border border-emerald-500/40 bg-emerald-500/8 p-3 text-sm">
               <p className="font-semibold">

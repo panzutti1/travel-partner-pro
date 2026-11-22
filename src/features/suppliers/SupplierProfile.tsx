@@ -72,6 +72,7 @@ import { discountTotals, netProfit } from "@/features/discounts/model";
 import { nextStart, volumeQuery } from "@/features/customers/summary";
 import { DecorArt, EmptyArt, PartyCover, type ArtName } from "@/features/customers/ProfileArt";
 import { PartyNetBar } from "@/features/party-net/PartyNetBar";
+import { PriceCompareBlock } from "@/features/party-net/PriceCompare";
 
 const copy = (v: string) => {
   void navigator.clipboard
@@ -1205,8 +1206,9 @@ export function SupplierProfilePage({ id }: { id: string }) {
             <UserRound aria-hidden="true" className="size-4" /> البيانات والتواصل
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="overview" className="mt-4">
+        <TabsContent value="overview" className="mt-4 space-y-4">
           <Overview p={p} />
+          {p.can.money && <PriceCompareBlock party={p.party.id} />}
         </TabsContent>
         <TabsContent value="bookings" className="mt-4">
           <Bookings p={p} />

@@ -18,6 +18,8 @@ export type InboxTransfer = {
   bank: string | null;
   source: string;
   party: string | null;
+  /** the supplier / customer the money goes to (for the «اعمل مقاصة» hint) */
+  party_id?: string | null;
   booking: string | null;
   reservation_id: string | null;
   by: string | null;

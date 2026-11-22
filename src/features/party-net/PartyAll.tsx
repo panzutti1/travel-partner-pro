@@ -37,6 +37,7 @@ import { KIND_LABEL } from "@/features/suppliers/model";
 import { SupplierAvatar } from "@/features/suppliers/SuppliersPage";
 import { Block, Row, Tile, TileRow } from "@/features/suppliers/SupplierProfile";
 import { PartyNetBar } from "./PartyNetBar";
+import { PriceCompareBlock } from "./PriceCompare";
 import {
   ALL_FILTERS,
   allBookings,
@@ -44,10 +45,107 @@ import {
   earliest,
   filterAll,
   latest,
+  monthly,
   partyTotals,
+  trend,
   type AllFilter,
   type Money,
 } from "./all";
+
+const MONTH_AR = [
+  "يناير",
+  "فبراير",
+  "مارس",
+  "أبريل",
+  "مايو",
+  "يونيو",
+  "يوليو",
+  "أغسطس",
+  "سبتمبر",
+  "أكتوبر",
+  "نوفمبر",
+  "ديسمبر",
+];
+const monthLabel = (ym: string) => MONTH_AR[Number(ym.slice(5, 7)) - 1] ?? ym;
+
+/** «البيع والشراء بالشهور»: two bars a month — what we sold him and what we bought from him */
+function MonthlyChart({ rows, today }: { rows: ReturnType<typeof allBookings>; today: string }) {
+  const { currency, months } = monthly(rows, today);
+  const max = Math.max(1, ...months.flatMap((m) => [m.sold, m.bought]));
+  const tr = trend(months);
+  const empty = months.every((m) => !m.sold && !m.bought);
+  return (
+    <Block
+      title="البيع والشراء معاه بالشهور"
+      icon={<TrendingUp className="size-4" />}
+      actions={
+        tr && (
+          <span
+            className={cn(
+              "rounded-full px-2 py-0.5 text-xs font-semibold",
+              tr === "up" && "bg-good/10 text-good",
+              tr === "down" && "bg-bad/10 text-bad",
+              tr === "flat" && "bg-muted text-muted-foreground",
+            )}
+          >
+            {tr === "up"
+              ? "الشغل معاه بيزيد"
+              : tr === "down"
+                ? "الشغل معاه بيقل"
+                : "الشغل معاه ثابت"}{" "}
+            (آخر 3 شهور)
+          </span>
+        )
+      }
+    >
+      {empty ? (
+        <Empty title="مفيش شغل معاه في آخر سنة" />
+      ) : (
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-sm bg-sky-500" /> بعناله (كعميل)
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-sm bg-violet-500" /> اشترينا منه (كمورد)
+            </span>
+            <span className="ms-auto">بالـ {currency} · حسب شهر الخدمة</span>
+          </div>
+          <div className="overflow-x-auto">
+            <div className="flex h-44 min-w-[36rem] items-end gap-1.5 border-b pb-px">
+              {months.map((m) => (
+                <div
+                  key={m.month}
+                  className="flex h-full flex-1 items-end justify-center gap-0.5"
+                  title={`${monthLabel(m.month)} ${m.month.slice(0, 4)} — بعناله ${formatMoney(m.sold, currency)} · اشترينا ${formatMoney(m.bought, currency)}`}
+                >
+                  <div
+                    className="w-1/2 max-w-4 rounded-t bg-sky-500"
+                    style={{ height: `${(m.sold / max) * 100}%` }}
+                  />
+                  <div
+                    className="w-1/2 max-w-4 rounded-t bg-violet-500"
+                    style={{ height: `${(m.bought / max) * 100}%` }}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="flex min-w-[36rem] gap-1.5 pt-1">
+              {months.map((m) => (
+                <span
+                  key={m.month}
+                  className="flex-1 text-center text-[10px] text-muted-foreground"
+                >
+                  {monthLabel(m.month)}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </Block>
+  );
+}
 
 const list = (m: Money) =>
   Object.entries(m)
@@ -227,7 +325,7 @@ export function PartyAllPage({ id }: { id: string }) {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="overview" className="mt-4">
-          <Overview c={c} s={s} t={t} />
+          <Overview c={c} s={s} t={t} rows={rows} today={today} />
         </TabsContent>
         <TabsContent value="bookings" className="mt-4">
           <AllBookingsTab rows={rows} />
@@ -295,10 +393,14 @@ function Overview({
   c,
   s,
   t,
+  rows,
+  today,
 }: {
   c: Parameters<typeof partyTotals>[0];
   s: Parameters<typeof partyTotals>[1];
   t: ReturnType<typeof partyTotals>;
+  rows: ReturnType<typeof allBookings>;
+  today: string;
 }) {
   const years = byYear(c, s);
   const kinds = new Map<string, { customer: number; supplier: number }>();
@@ -311,6 +413,12 @@ function Overview({
   ];
   return (
     <div className="grid gap-4 lg:grid-cols-2">
+      <div className="lg:col-span-2">
+        <MonthlyChart rows={rows} today={today} />
+      </div>
+      <div className="lg:col-span-2">
+        <PriceCompareBlock party={c.party.id} />
+      </div>
       <Block title="الفلوس بالعملة" icon={<HandCoins className="size-4" />}>
         {currencies.length === 0 ? (
           <Empty title="مفيش فلوس لسه" />

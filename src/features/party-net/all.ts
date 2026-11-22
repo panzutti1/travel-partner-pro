@@ -145,3 +145,47 @@ export function byYear(c: CustomerProfile, s: SupplierProfile) {
 export const earliest = (a: string | null, b: string | null) =>
   a && b ? (a < b ? a : b) : (a ?? b);
 export const latest = (a: string | null, b: string | null) => (a && b ? (a > b ? a : b) : (a ?? b));
+
+export type MonthRow = { month: string; sold: number; bought: number };
+
+/**
+ * «البيع والشراء بالشهور» (owner 2026-11-22): the last `n` months up to this one, by the service's month, in one
+ * currency (the one with the most business when not given). Cancelled bookings are left out.
+ */
+export function monthly(
+  rows: readonly AllBooking[],
+  today: string,
+  n = 12,
+  currency?: string,
+): { currency: string; months: MonthRow[] } {
+  const vol = new Map<string, number>();
+  for (const r of rows)
+    if (!r.cancelled) vol.set(r.currency, (vol.get(r.currency) ?? 0) + r.amount);
+  const cur = currency ?? [...vol.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "EGP";
+  const [y, m] = today.slice(0, 7).split("-").map(Number) as [number, number];
+  const months: MonthRow[] = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(Date.UTC(y, m - 1 - i, 1));
+    months.push({ month: d.toISOString().slice(0, 7), sold: 0, bought: 0 });
+  }
+  const at = new Map(months.map((x) => [x.month, x]));
+  for (const r of rows) {
+    if (r.cancelled || r.currency !== cur || !r.start) continue;
+    const row = at.get(r.start.slice(0, 7));
+    if (!row) continue;
+    if (r.side === "customer") row.sold = Math.round((row.sold + r.amount) * 100) / 100;
+    else row.bought = Math.round((row.bought + r.amount) * 100) / 100;
+  }
+  return { currency: cur, months };
+}
+
+/** last 3 months against the 3 before them: «up» / «down» / «flat» (±10%), or null with no history */
+export function trend(months: readonly MonthRow[]): "up" | "down" | "flat" | null {
+  const sum = (xs: readonly MonthRow[]) => xs.reduce((s, x) => s + x.sold + x.bought, 0);
+  const last = sum(months.slice(-3));
+  const before = sum(months.slice(-6, -3));
+  if (!before && !last) return null;
+  if (!before) return "up";
+  const ch = (last - before) / before;
+  return ch > 0.1 ? "up" : ch < -0.1 ? "down" : "flat";
+}

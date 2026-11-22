@@ -82,3 +82,33 @@ describe("customer + supplier on one page", () => {
     ]);
   });
 });
+
+describe("months, trend, netting advice and price gap", () => {
+  it("puts bookings in their service month, one currency", async () => {
+    const { monthly, trend } = await import("@/features/party-net/all");
+    const rows = allBookings(c, s);
+    const m = monthly(rows, "2026-12-15", 3);
+    expect(m.currency).toBe("EGP");
+    expect(m.months).toEqual([
+      { month: "2026-10", sold: 0, bought: 0 },
+      { month: "2026-11", sold: 0, bought: 12000 },
+      { month: "2026-12", sold: 11400, bought: 0 },
+    ]);
+    expect(trend(m.months)).toBe("up");
+    expect(trend([])).toBeNull();
+  });
+  it("tells how much of a payment netting can settle", async () => {
+    const { nettingAdvice, priceGap } = await import("@/features/party-net/model");
+    expect(nettingAdvice({ nettable: 0 })).toBeNull();
+    expect(nettingAdvice({ nettable: 5000 }, 3000)).toEqual({ net: 3000, rest: 0, covers: true });
+    expect(nettingAdvice({ nettable: 5000 }, 8000)).toEqual({
+      net: 5000,
+      rest: 3000,
+      covers: false,
+    });
+    expect(nettingAdvice({ nettable: 5000 })).toEqual({ net: 5000, rest: 0, covers: false });
+    expect(priceGap(110, 100)).toBe(10);
+    expect(priceGap(90, 100)).toBe(-10);
+    expect(priceGap(90, null)).toBeNull();
+  });
+});

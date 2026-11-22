@@ -46,3 +46,25 @@ export function netLines(
 /** the net settles exactly: the lines add up to `net` (checked in tests) */
 export const linesTotal = (c: NetCurrency) =>
   Math.round(netLines(c).reduce((s, l) => s + l.sign * l.amount, 0) * 100) / 100;
+
+/**
+ * Before paying a supplier who is also a customer still owing us (owner 2026-11-22: «فكّرني أعمل مقاصة بدل ما
+ * أحوّله فلوس»): how much of the payment netting can settle. Null when there is nothing to net.
+ */
+export function nettingAdvice(
+  c: Pick<NetCurrency, "nettable">,
+  amount?: number,
+): { net: number; rest: number; covers: boolean } | null {
+  const can = Math.round(Number(c.nettable) * 100) / 100;
+  if (!(can > 0.005)) return null;
+  if (amount === undefined || !(amount > 0)) return { net: can, rest: 0, covers: false };
+  const net = Math.min(can, amount);
+  const rest = Math.round((amount - net) * 100) / 100;
+  return { net, rest, covers: rest <= 0.005 };
+}
+
+/** his price against the others: % above (+) or below (−) their average, rounded; null with no one to compare */
+export function priceGap(his: number, others: number | null): number | null {
+  if (others === null || !(others > 0)) return null;
+  return Math.round(((his - others) / others) * 1000) / 10;
+}

@@ -39,3 +39,28 @@ export const partyNetQuery = (id: string) =>
     },
     retry: false,
   });
+
+/** «مقارنة أسعاره» — `party_price_compare`: his average cost per unit next to the other suppliers (last year). */
+export type PriceItem = {
+  key: string;
+  name: string;
+  kind: string;
+  currency: string;
+  unit: "room_night" | "person" | "booking";
+  his: { bookings: number; units: number; avg: number };
+  others: { id: string; name: string; bookings: number; units: number; avg: number }[];
+  others_avg: number | null;
+};
+export type PriceCompare = { since: string; items: PriceItem[] };
+
+export const priceCompareQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["party-net", "prices", id] as const,
+    queryFn: async (): Promise<PriceCompare> => {
+      const r = await supabase.rpc("party_price_compare", { _party: id });
+      if (r.error)
+        throw new Error(r.error.message.replace(/^.*?:\s*/, "") || "تعذر تحميل المقارنة");
+      return r.data as unknown as PriceCompare;
+    },
+    retry: false,
+  });

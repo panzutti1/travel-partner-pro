@@ -1,6 +1,7 @@
 // «مكتب المدير العام» (owner 2026-11-18): everything that waits for the general manager, on one page, decided
 // where it stands. Transfer requests, supplier bills above the cost, leaves and attendance are approved or
 // refused inline (existing RPCs); budgets, payroll and the year close open their own pages.
+import { NettingHint } from "@/features/party-net/NettingHint";
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -572,6 +573,9 @@ function TransferCard({ t }: { t: InboxTransfer }) {
           ["من", t.source],
         ]}
       />
+      {t.purpose.startsWith("supplier_") && (
+        <NettingHint party={t.party_id} currency={t.currency} amount={Number(t.amount)} />
+      )}
       {t.description && (
         <p className="whitespace-pre-line rounded-lg bg-muted/50 p-2 text-sm leading-relaxed">
           {t.description}

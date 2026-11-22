@@ -157,6 +157,13 @@ export function PartyNetBar({
                     </li>
                   ))}
                 </ul>
+                {d.can_net && c.nettable > 0.005 && (
+                  <p className="mt-2 rounded-md bg-amber-400/15 px-2 py-1.5 text-xs text-amber-100 ring-1 ring-amber-300/30">
+                    {c.sup_owed > c.cust_owes
+                      ? `علينا له أكتر من اللي عليه — قبل ما تحوّله فلوس اعمل مقاصة بـ ${formatMoney(c.nettable, c.currency)} وحوّل الباقي بس.`
+                      : `عليه لينا وعلينا له — مقاصة بـ ${formatMoney(c.nettable, c.currency)} بتقفل اللي علينا من غير تحويل.`}
+                  </p>
+                )}
                 {c.cust_pending > 0.005 && (
                   <p className="mt-2 text-xs text-white/70">
                     منها {formatMoney(c.cust_pending, c.currency)} تحويلات بعتها ومستنية تأكيد

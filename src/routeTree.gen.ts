@@ -51,6 +51,7 @@ import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/c
 import { Route as AuthenticatedCollectionsRouteImport } from './routes/_authenticated/collections'
 import { Route as AuthenticatedCompanyRouteImport } from './routes/_authenticated/company'
 import { Route as AuthenticatedCompanyExpensesRouteImport } from './routes/_authenticated/company-expenses'
+import { Route as AuthenticatedCompletedRouteImport } from './routes/_authenticated/completed'
 import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
 import { Route as AuthenticatedCustomerRouteImport } from './routes/_authenticated/customer'
 import { Route as AuthenticatedCustomerAccountsRouteImport } from './routes/_authenticated/customer-accounts'
@@ -64,6 +65,7 @@ import { Route as AuthenticatedHotelBookingsRouteImport } from './routes/_authen
 import { Route as AuthenticatedHotelSearchRouteImport } from './routes/_authenticated/hotel-search'
 import { Route as AuthenticatedHrRouteImport } from './routes/_authenticated/hr'
 import { Route as AuthenticatedInHouseRouteImport } from './routes/_authenticated/in-house'
+import { Route as AuthenticatedInProgressRouteImport } from './routes/_authenticated/in-progress'
 import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated/inbox'
 import { Route as AuthenticatedIncomeStatementRouteImport } from './routes/_authenticated/income-statement'
 import { Route as AuthenticatedJournalRouteImport } from './routes/_authenticated/journal'
@@ -342,6 +344,11 @@ const AuthenticatedCompanyExpensesRoute =
     path: '/company-expenses',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCompletedRoute = AuthenticatedCompletedRouteImport.update({
+  id: '/completed',
+  path: '/completed',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedCrmRoute = AuthenticatedCrmRouteImport.update({
   id: '/crm',
   path: '/crm',
@@ -411,6 +418,11 @@ const AuthenticatedHrRoute = AuthenticatedHrRouteImport.update({
 const AuthenticatedInHouseRoute = AuthenticatedInHouseRouteImport.update({
   id: '/in-house',
   path: '/in-house',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedInProgressRoute = AuthenticatedInProgressRouteImport.update({
+  id: '/in-progress',
+  path: '/in-progress',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedInboxRoute = AuthenticatedInboxRouteImport.update({
@@ -741,6 +753,7 @@ export interface FileRoutesByFullPath {
   '/collections': typeof AuthenticatedCollectionsRoute
   '/company': typeof AuthenticatedCompanyRoute
   '/company-expenses': typeof AuthenticatedCompanyExpensesRoute
+  '/completed': typeof AuthenticatedCompletedRoute
   '/crm': typeof AuthenticatedCrmRoute
   '/customer': typeof AuthenticatedCustomerRoute
   '/customer-accounts': typeof AuthenticatedCustomerAccountsRoute
@@ -754,6 +767,7 @@ export interface FileRoutesByFullPath {
   '/hotel-search': typeof AuthenticatedHotelSearchRoute
   '/hr': typeof AuthenticatedHrRoute
   '/in-house': typeof AuthenticatedInHouseRoute
+  '/in-progress': typeof AuthenticatedInProgressRoute
   '/inbox': typeof AuthenticatedInboxRoute
   '/income-statement': typeof AuthenticatedIncomeStatementRoute
   '/journal': typeof AuthenticatedJournalRoute
@@ -849,6 +863,7 @@ export interface FileRoutesByTo {
   '/collections': typeof AuthenticatedCollectionsRoute
   '/company': typeof AuthenticatedCompanyRoute
   '/company-expenses': typeof AuthenticatedCompanyExpensesRoute
+  '/completed': typeof AuthenticatedCompletedRoute
   '/crm': typeof AuthenticatedCrmRoute
   '/customer': typeof AuthenticatedCustomerRoute
   '/customer-accounts': typeof AuthenticatedCustomerAccountsRoute
@@ -862,6 +877,7 @@ export interface FileRoutesByTo {
   '/hotel-search': typeof AuthenticatedHotelSearchRoute
   '/hr': typeof AuthenticatedHrRoute
   '/in-house': typeof AuthenticatedInHouseRoute
+  '/in-progress': typeof AuthenticatedInProgressRoute
   '/inbox': typeof AuthenticatedInboxRoute
   '/income-statement': typeof AuthenticatedIncomeStatementRoute
   '/journal': typeof AuthenticatedJournalRoute
@@ -960,6 +976,7 @@ export interface FileRoutesById {
   '/_authenticated/collections': typeof AuthenticatedCollectionsRoute
   '/_authenticated/company': typeof AuthenticatedCompanyRoute
   '/_authenticated/company-expenses': typeof AuthenticatedCompanyExpensesRoute
+  '/_authenticated/completed': typeof AuthenticatedCompletedRoute
   '/_authenticated/crm': typeof AuthenticatedCrmRoute
   '/_authenticated/customer': typeof AuthenticatedCustomerRoute
   '/_authenticated/customer-accounts': typeof AuthenticatedCustomerAccountsRoute
@@ -973,6 +990,7 @@ export interface FileRoutesById {
   '/_authenticated/hotel-search': typeof AuthenticatedHotelSearchRoute
   '/_authenticated/hr': typeof AuthenticatedHrRoute
   '/_authenticated/in-house': typeof AuthenticatedInHouseRoute
+  '/_authenticated/in-progress': typeof AuthenticatedInProgressRoute
   '/_authenticated/inbox': typeof AuthenticatedInboxRoute
   '/_authenticated/income-statement': typeof AuthenticatedIncomeStatementRoute
   '/_authenticated/journal': typeof AuthenticatedJournalRoute
@@ -1070,6 +1088,7 @@ export interface FileRouteTypes {
     | '/collections'
     | '/company'
     | '/company-expenses'
+    | '/completed'
     | '/crm'
     | '/customer'
     | '/customer-accounts'
@@ -1083,6 +1102,7 @@ export interface FileRouteTypes {
     | '/hotel-search'
     | '/hr'
     | '/in-house'
+    | '/in-progress'
     | '/inbox'
     | '/income-statement'
     | '/journal'
@@ -1178,6 +1198,7 @@ export interface FileRouteTypes {
     | '/collections'
     | '/company'
     | '/company-expenses'
+    | '/completed'
     | '/crm'
     | '/customer'
     | '/customer-accounts'
@@ -1191,6 +1212,7 @@ export interface FileRouteTypes {
     | '/hotel-search'
     | '/hr'
     | '/in-house'
+    | '/in-progress'
     | '/inbox'
     | '/income-statement'
     | '/journal'
@@ -1288,6 +1310,7 @@ export interface FileRouteTypes {
     | '/_authenticated/collections'
     | '/_authenticated/company'
     | '/_authenticated/company-expenses'
+    | '/_authenticated/completed'
     | '/_authenticated/crm'
     | '/_authenticated/customer'
     | '/_authenticated/customer-accounts'
@@ -1301,6 +1324,7 @@ export interface FileRouteTypes {
     | '/_authenticated/hotel-search'
     | '/_authenticated/hr'
     | '/_authenticated/in-house'
+    | '/_authenticated/in-progress'
     | '/_authenticated/inbox'
     | '/_authenticated/income-statement'
     | '/_authenticated/journal'
@@ -1663,6 +1687,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCompanyExpensesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/completed': {
+      id: '/_authenticated/completed'
+      path: '/completed'
+      fullPath: '/completed'
+      preLoaderRoute: typeof AuthenticatedCompletedRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/crm': {
       id: '/_authenticated/crm'
       path: '/crm'
@@ -1752,6 +1783,13 @@ declare module '@tanstack/react-router' {
       path: '/in-house'
       fullPath: '/in-house'
       preLoaderRoute: typeof AuthenticatedInHouseRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/in-progress': {
+      id: '/_authenticated/in-progress'
+      path: '/in-progress'
+      fullPath: '/in-progress'
+      preLoaderRoute: typeof AuthenticatedInProgressRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/inbox': {
@@ -2153,6 +2191,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCollectionsRoute: typeof AuthenticatedCollectionsRoute
   AuthenticatedCompanyRoute: typeof AuthenticatedCompanyRoute
   AuthenticatedCompanyExpensesRoute: typeof AuthenticatedCompanyExpensesRoute
+  AuthenticatedCompletedRoute: typeof AuthenticatedCompletedRoute
   AuthenticatedCrmRoute: typeof AuthenticatedCrmRoute
   AuthenticatedCustomerRoute: typeof AuthenticatedCustomerRoute
   AuthenticatedCustomerAccountsRoute: typeof AuthenticatedCustomerAccountsRoute
@@ -2166,6 +2205,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHotelSearchRoute: typeof AuthenticatedHotelSearchRoute
   AuthenticatedHrRoute: typeof AuthenticatedHrRoute
   AuthenticatedInHouseRoute: typeof AuthenticatedInHouseRoute
+  AuthenticatedInProgressRoute: typeof AuthenticatedInProgressRoute
   AuthenticatedInboxRoute: typeof AuthenticatedInboxRoute
   AuthenticatedIncomeStatementRoute: typeof AuthenticatedIncomeStatementRoute
   AuthenticatedJournalRoute: typeof AuthenticatedJournalRoute
@@ -2233,6 +2273,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCollectionsRoute: AuthenticatedCollectionsRoute,
   AuthenticatedCompanyRoute: AuthenticatedCompanyRoute,
   AuthenticatedCompanyExpensesRoute: AuthenticatedCompanyExpensesRoute,
+  AuthenticatedCompletedRoute: AuthenticatedCompletedRoute,
   AuthenticatedCrmRoute: AuthenticatedCrmRoute,
   AuthenticatedCustomerRoute: AuthenticatedCustomerRoute,
   AuthenticatedCustomerAccountsRoute: AuthenticatedCustomerAccountsRoute,
@@ -2246,6 +2287,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHotelSearchRoute: AuthenticatedHotelSearchRoute,
   AuthenticatedHrRoute: AuthenticatedHrRoute,
   AuthenticatedInHouseRoute: AuthenticatedInHouseRoute,
+  AuthenticatedInProgressRoute: AuthenticatedInProgressRoute,
   AuthenticatedInboxRoute: AuthenticatedInboxRoute,
   AuthenticatedIncomeStatementRoute: AuthenticatedIncomeStatementRoute,
   AuthenticatedJournalRoute: AuthenticatedJournalRoute,

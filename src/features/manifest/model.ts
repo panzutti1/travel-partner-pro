@@ -63,6 +63,10 @@ export type ManifestRow = {
   rooms_marked?: number | null;
   /** rooms that really checked in (hotel_room_arrivals status in) */
   rooms_in?: number | null;
+  /** round-trip transport/flight: the return day and when its leg was executed; `leg` is set on the two rows the client makes of it */
+  return_date?: string | null;
+  return_in_at?: string | null;
+  leg?: "go" | "return";
   on_arrival: number;
   arrival_account: string | null;
   /** children of the booking (owner 2026-11-17): count and the ages known (`ops_private.manifest_kids`) */

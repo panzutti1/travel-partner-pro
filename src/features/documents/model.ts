@@ -9,7 +9,7 @@ export type DocKind = "voucher" | "quote" | "invoice" | "receipt";
 export const DOC_TITLE: Record<DocKind, string> = {
   voucher: "فاوتشر حجز",
   quote: "عرض سعر",
-  invoice: "فاتورة",
+  invoice: "بيان حساب",
   receipt: "إيصال استلام",
 };
 
@@ -390,7 +390,7 @@ export function docMessage(
     lines.push(`مرفق عرض السعر لحجز ${b.ref}: ${where}.`, `الإجمالي: ${fmt(t.total, b.currency)}`);
   } else if (kind === "invoice") {
     lines.push(
-      `مرفق فاتورة حجز ${b.ref}: ${where}.`,
+      `مرفق بيان حساب حجز ${b.ref}: ${where}.`,
       `الإجمالي ${fmt(t.total, b.currency)} · المدفوع ${fmt(t.paid, b.currency)} · المتبقي ${fmt(t.remaining, b.currency)}`,
     );
   } else if (payment) {
@@ -404,7 +404,7 @@ export function docMessage(
 
 /** ASCII file name for the PDF (browsers mangle Arabic names in downloads). */
 export function docFileName(kind: DocKind, ref: string, extra = ""): string {
-  const base = { voucher: "Voucher", quote: "Quote", invoice: "Invoice", receipt: "Receipt" }[kind];
+  const base = { voucher: "Voucher", quote: "Quote", invoice: "Statement-of-Account", receipt: "Receipt" }[kind];
   return `${base}-${[ref, extra].filter(Boolean).join("-")}.pdf`.replace(/[^A-Za-z0-9._-]+/g, "-");
 }
 
@@ -469,7 +469,7 @@ export function groupMessage(
   const b = list[0]!;
   const lines = [
     `أهلاً ${b.customer.name}،`,
-    `مرفق ${kind === "quote" ? "عرض السعر" : "الفاتورة"} لحجزك (${list.map((x) => x.ref).join("، ")}):`,
+    `مرفق ${kind === "quote" ? "عرض السعر" : "بيان الحساب"} لحجزك (${list.map((x) => x.ref).join("، ")}):`,
     ...list.map((x) => `• ${bookingHeadline(x)}`),
     ...groupTotals(list).map((t) =>
       kind === "quote"

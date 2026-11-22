@@ -24,7 +24,7 @@ export function DocumentsBar({ b, onOpen }: { b: BookingDetail; onOpen: (d: DocR
         <FileText className="size-4" /> عرض سعر
       </Button>
       <Button size="sm" variant="outline" onClick={() => onOpen({ kind: "invoice" })}>
-        <FileText className="size-4" /> فاتورة
+        <FileText className="size-4" /> بيان حساب
       </Button>
       <CashReceiptsButton ids={[b.reservation_id]} />
       <CashPaymentsButton ids={[b.reservation_id]} />
@@ -51,7 +51,7 @@ export function DocumentsBar({ b, onOpen }: { b: BookingDetail; onOpen: (d: DocR
             variant="outline"
             onClick={() => onOpen({ kind: "invoice", whole: true })}
           >
-            <Files className="size-4" /> فاتورة الحجز كله
+            <Files className="size-4" /> بيان حساب الحجز كله
           </Button>
         </>
       )}

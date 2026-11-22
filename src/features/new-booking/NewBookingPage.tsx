@@ -1227,7 +1227,7 @@ function FollowDocs({ ids, onBack }: { ids: readonly string[]; onBack: () => voi
           disabled={!ids.length}
           onClick={() => setDoc("invoice")}
         >
-          <FileText className="size-4" /> فاتورة
+          <FileText className="size-4" /> بيان حساب
         </Button>
       </div>
       <CashReceiptsButton ids={ids} className="w-full" />
@@ -1294,7 +1294,7 @@ function Done({
         </Button>
         <Button type="button" variant="outline" onClick={() => setDoc("invoice")}>
           <FileText className="size-4" />
-          {result.bookings.length > 1 ? "فاتورة واحدة للحجز كله" : "فاتورة"}
+          {result.bookings.length > 1 ? "بيان حساب واحد للحجز كله" : "بيان حساب"}
         </Button>
         <Button type="button" onClick={onAgain}>
           حجز جديد

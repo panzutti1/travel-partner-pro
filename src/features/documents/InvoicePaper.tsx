@@ -156,8 +156,8 @@ export function InvoicePaper({
   ].filter(Boolean) as [string, string][];
   const invoice = kind === "invoice";
   const owed = totals.some((t) => t.remaining > 0);
-  const title = invoice ? "فاتورة" : "عرض سعر";
-  const kicker = `${(company.name_en || company.name).toUpperCase()} · ${invoice ? "INVOICE" : "QUOTATION"}`;
+  const title = invoice ? "بيان حساب" : "عرض سعر";
+  const kicker = `${(company.name_en || company.name).toUpperCase()} · ${invoice ? "STATEMENT OF ACCOUNT" : "QUOTATION"}`;
   return (
     <article
       dir="rtl"
@@ -257,7 +257,7 @@ export function InvoicePaper({
       </section>
 
       <section>
-        <div className="label">{invoice ? "تفاصيل الفاتورة" : "تفاصيل العرض"}</div>
+        <div className="label">{invoice ? "تفاصيل بيان الحساب" : "تفاصيل العرض"}</div>
         <table className="items">
           <thead>
             <tr>

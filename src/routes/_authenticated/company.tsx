@@ -107,7 +107,7 @@ function CompanyForm({ initial, canEdit }: { initial: Company; canEdit: boolean 
     <>
       <PageHeader
         title="إعدادات الشركة"
-        description="اسم الشركة واللوجو واللون والتليفونات والحسابات البنكية. كل ده بيظهر في القائمة الجانبية وعلى الفاوتشر وعرض السعر والفاتورة والإيصال."
+        description="اسم الشركة واللوجو واللون والتليفونات والحسابات البنكية. كل ده بيظهر في القائمة الجانبية وعلى الفاوتشر وعرض السعر وبيان الحساب والإيصال."
         actions={
           canEdit ? (
             <Button onClick={() => save.mutate()} disabled={!dirty || save.isPending || uploading}>
@@ -309,7 +309,7 @@ function CompanyForm({ initial, canEdit }: { initial: Company; canEdit: boolean 
           </Panel>
 
           <Panel
-            title="الحسابات البنكية (بتظهر على عرض السعر والفاتورة)"
+            title="الحسابات البنكية (بتظهر على عرض السعر وبيان الحساب)"
             actions={
               canEdit && banks.length < 6 ? (
                 <Button
@@ -404,7 +404,7 @@ function CompanyForm({ initial, canEdit }: { initial: Company; canEdit: boolean 
                 onChange={(e) => set("voucher_notes", e.target.value)}
               />
               <TextAreaField
-                label="على عرض السعر والفاتورة"
+                label="على عرض السعر وبيان الحساب"
                 hint="مثلًا: الأسعار حسب التوفر، وسياسة الإلغاء."
                 value={f.invoice_notes}
                 disabled={ro}
@@ -434,7 +434,7 @@ function CompanyForm({ initial, canEdit }: { initial: Company; canEdit: boolean 
                   onClick={() => setPreview(k)}
                   className={`rounded-md px-3 py-1 ${preview === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
                 >
-                  {k === "invoice" ? "فاتورة" : "فاوتشر"}
+                  {k === "invoice" ? "بيان حساب" : "فاوتشر"}
                 </button>
               ))}
             </div>

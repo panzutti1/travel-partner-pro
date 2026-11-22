@@ -668,6 +668,11 @@ export function ManifestPage() {
                                 onClick={() => setAct({ kind: "rooms", row: r })}
                               >
                                 <DoorOpen className="size-3.5" /> تسكين الغرف
+                                {!!r.rooms_total && !!r.rooms_marked && (
+                                  <span className="ms-1 rounded bg-primary/15 px-1 tabular-nums">
+                                    {r.rooms_marked}/{r.rooms_total}
+                                  </span>
+                                )}
                               </Button>
                             )}
                             {canNoShow(r, today) && (

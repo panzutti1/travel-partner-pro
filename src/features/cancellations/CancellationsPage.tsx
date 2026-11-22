@@ -5,7 +5,9 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { ErrorBox, Loading, PageHeader } from "@/components/app/ui";
 import { NoAccess } from "@/features/master-data/components";
+import { roomNoShowListQuery } from "@/features/manifest/api";
 import { cancellationsQuery } from "./api";
+import { RoomNoShowCard } from "./RoomNoShowCard";
 import { CancellationCard } from "./CancellationCard";
 
 export const CANCEL_PERMISSIONS = [
@@ -19,6 +21,7 @@ export function CancellationsPage({ tab }: { tab: "pending" | "done" }) {
   const can = CANCEL_PERMISSIONS.some((p) => allows(p));
   const pending = useQuery({ ...cancellationsQuery("pending"), enabled: can });
   const done = useQuery({ ...cancellationsQuery("done"), enabled: can && tab === "done" });
+  const rooms = useQuery({ ...roomNoShowListQuery("pending"), enabled: can && tab === "pending" });
   if (!can) return <NoAccess what="الإلغاء" />;
   const q = tab === "done" ? done : pending;
   const tabs = [
@@ -47,6 +50,16 @@ export function CancellationsPage({ tab }: { tab: "pending" | "done" }) {
           </Link>
         ))}
       </nav>
+      {tab === "pending" && rooms.data && rooms.data.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-display text-base font-semibold">تسوية غرف (كشف الوصول)</h2>
+          <div className="grid gap-3 xl:grid-cols-2">
+            {rooms.data.map((c) => (
+              <RoomNoShowCard key={c.id} c={c} />
+            ))}
+          </div>
+        </section>
+      )}
       {q.error ? (
         <ErrorBox error={q.error} />
       ) : !q.data ? (

@@ -126,6 +126,8 @@ type Props = {
   paxFor?: ((key: number) => readonly Pax[]) | undefined;
   /** the card and its periods replaced at once (the whole-booking sheet read back) */
   onGroup?: ((lines: (HotelLine | ExternalHotelLine)[]) => void) | undefined;
+  /** editing a booked hotel that is not in the sell catalog (no current offer): built from the booking */
+  fallbackHotel?: CatalogHotel | undefined;
 };
 
 export function HotelLineCard({
@@ -144,6 +146,7 @@ export function HotelLineCard({
   periodAmend,
   paxFor,
   onGroup,
+  fallbackHotel,
 }: Props) {
   const toggle = (
     <Toggle
@@ -222,6 +225,7 @@ export function HotelLineCard({
               part="period"
               periodNo={i + 2}
               amend={periodAmend?.(p.key)}
+              fallbackHotel={fallbackHotel}
               onRemovePeriod={
                 onPeriodRemove && !periodAmend?.(p.key) ? () => onPeriodRemove(p.key) : undefined
               }
@@ -293,6 +297,7 @@ export function HotelLineCard({
           customerId={customerId}
           onChange={onChange}
           amend={amend && amend.hotelId === line.hotelId ? amend : undefined}
+          fallbackHotel={fallbackHotel}
           onPax={onPax}
           customerName={customerName}
           periodNo={grouped ? 1 : undefined}
@@ -823,7 +828,9 @@ function ContractedHotel({
   sheetOrder = 0,
   onMoveRoom,
   onRemovePeriod,
+  fallbackHotel,
 }: {
+  fallbackHotel?: CatalogHotel | undefined;
   line: HotelLine;
   pax: readonly Pax[];
   customerId: string | null;
@@ -850,7 +857,9 @@ function ContractedHotel({
   const sources = useQuery(bookingSourcesQuery);
   const channels = useMemo(() => channelsById(sources.data), [sources.data]);
   const roomTypes = useQuery(roomTypesQuery);
-  const hotel = catalog.data?.find((h) => h.id === line.hotelId) ?? null;
+  const hotel =
+    catalog.data?.find((h) => h.id === line.hotelId) ??
+    (fallbackHotel && fallbackHotel.id === line.hotelId ? fallbackHotel : null);
   const [info, setInfo] = useState(false);
   const [manual, setManual] = useState(Boolean(amend));
   const set = (p: Partial<HotelLine>) => onChange({ ...line, ...p });
@@ -965,9 +974,9 @@ function ContractedHotel({
     enabled: Boolean(amend) && valid && amendRooms.length > 0,
   });
   const priced = line.rooms.map((r) => {
-    const a = amend && r.qty > 0 ? amendQ.data?.rooms[r.code] : undefined;
+    const a = amend && r.qty > 0 ? amendQ.data?.rooms?.[r.code] : undefined;
     if (amend && r.qty > 0 && !amendQ.data) {
-      const av0 = quote.data?.availability[r.code];
+      const av0 = quote.data?.availability?.[r.code];
       return {
         ...r,
         total: null,
@@ -979,7 +988,7 @@ function ContractedHotel({
       };
     }
     if (a) {
-      const av1 = quote.data?.availability[r.code];
+      const av1 = quote.data?.availability?.[r.code];
       return {
         ...r,
         total: a.complete ? a.total : null,
@@ -991,7 +1000,7 @@ function ContractedHotel({
       };
     }
     const s = roomSummary(quote.data?.sell, r.code);
-    const av = quote.data?.availability[r.code];
+    const av = quote.data?.availability?.[r.code];
     return {
       ...r,
       total: s?.complete ? (s.total ?? null) : null,

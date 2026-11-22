@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BookingDetail } from "@/features/hotel-bookings/api";
 import {
+  hotelFallback,
   hotelIdentity,
   amendExternalPayload,
   amendPayload,
@@ -201,5 +202,15 @@ describe("outside hotels stack by hotel", () => {
     expect(hotelIdentity(ext("a", "Mountain View", "2026-12-01"))).not.toBe(
       hotelIdentity(ext("d", "Mountain View", "2026-12-01", "s2")),
     );
+  });
+});
+
+describe("فندق مش في كتالوج البيع", () => {
+  it("بيتبني من الحجز نفسه عشان الكارت يفتح عليه بدل بحث الفنادق", () => {
+    const h = hotelFallback([contracted]);
+    expect(h).toMatchObject({ id: "h1", name: "Nile" });
+    expect(h?.room_types).toEqual([{ id: "t-dbl", code: "DBL", name: "دبل", occupancy: 2 }]);
+    expect(h?.offers).toEqual([{ meal_plan: "BB", currency: "EGP" }]);
+    expect(hotelFallback([{ ...contracted, kind: "service" } as never])).toBeNull();
   });
 });

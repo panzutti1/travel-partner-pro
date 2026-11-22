@@ -378,3 +378,112 @@ export async function roomMove(a: {
   if (r.error) fail(r.error, "تعذر تغيير تاريخ الغرفة.");
   return r.data as { mode: "in_place" | "split"; new_booking: string | null; owes: number };
 }
+
+// «خروج مبكر»: غرفة سكنت وخرجت قبل نهاية الحجز — الموظف يطلب والمدير العام يوافق فتتنفذ.
+export type EarlyExitQuote = {
+  currency: string;
+  nights: number;
+  nights_used: number;
+  nights_cut: number;
+  old_out: string;
+  cut_sell: number;
+  cut_cost: number | null;
+  paid: number;
+  due: number;
+};
+export async function earlyExitQuote(id: string, roomType: string, unit: number, newOut: string) {
+  const r = await rpcAny("hotel_early_exit_quote", {
+    _reservation: id,
+    _room_type: roomType,
+    _unit: unit,
+    _new_out: newOut,
+  });
+  if (r.error) fail(r.error, "تعذر حساب الخروج المبكر.");
+  const q = r.data as Record<string, unknown>;
+  return {
+    currency: String(q["currency"]),
+    nights: Number(q["nights"]),
+    nights_used: Number(q["nights_used"]),
+    nights_cut: Number(q["nights_cut"]),
+    old_out: String(q["old_out"]),
+    cut_sell: Number(q["cut_sell"]),
+    cut_cost: q["cut_cost"] == null ? null : Number(q["cut_cost"]),
+    paid: Number(q["paid"]),
+    due: Number(q["due"]),
+  } satisfies EarlyExitQuote;
+}
+export async function requestEarlyExit(a: {
+  id: string;
+  roomType: string;
+  unit: number;
+  newOut: string;
+  hotelFee: number;
+  customerFee: number;
+  reason: string;
+  refund: Record<string, unknown> | null;
+}) {
+  const r = await rpcAny("hotel_early_exit_request", {
+    _reservation: a.id,
+    _room_type: a.roomType,
+    _unit: a.unit,
+    _new_out: a.newOut,
+    _hotel_fee: a.hotelFee,
+    _customer_fee: a.customerFee,
+    _reason: a.reason,
+    _refund: a.refund,
+  });
+  if (r.error) fail(r.error, "تعذر إرسال طلب الخروج المبكر.");
+  return r.data as { id: string; refund_amount: number };
+}
+export type EarlyExitRequest = {
+  id: string;
+  reservation_id: string;
+  ref: string;
+  customer: string | null;
+  hotel: string | null;
+  room: string | null;
+  by: string | null;
+  unit_idx: number;
+  old_out: string;
+  new_out: string;
+  nights_used: number;
+  nights_cut: number;
+  currency: string;
+  cut_sell: number;
+  cut_cost: number | null;
+  hotel_fee: number;
+  customer_fee: number;
+  paid: number;
+  refund_amount: number;
+  reason: string;
+  status: "pending" | "approved" | "rejected";
+  decision_note: string;
+};
+export function readEarlyExits(data: unknown): EarlyExitRequest[] {
+  return ((data ?? []) as EarlyExitRequest[]).map((x) => ({
+    ...x,
+    cut_sell: Number(x.cut_sell),
+    cut_cost: x.cut_cost == null ? null : Number(x.cut_cost),
+    hotel_fee: Number(x.hotel_fee),
+    customer_fee: Number(x.customer_fee),
+    paid: Number(x.paid),
+    refund_amount: Number(x.refund_amount),
+  }));
+}
+export async function decideEarlyExit(a: {
+  id: string;
+  approve: boolean;
+  hotelFee: number;
+  customerFee: number;
+  note: string;
+}) {
+  const r = await rpcAny("hotel_early_exit_decide", {
+    _request: a.id,
+    _approve: a.approve,
+    _hotel_fee: a.hotelFee,
+    _customer_fee: a.customerFee,
+    _note: a.note,
+  });
+  if (r.error) fail(r.error, "تعذر حفظ القرار.");
+  return r.data as { status: string };
+}

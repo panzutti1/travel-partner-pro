@@ -10,6 +10,7 @@ import { NativeSelect } from "@/components/app/ui";
 import { dateAr, formatMoney } from "@/features/operations/model";
 import { hbKeys } from "@/features/hotel-bookings/api";
 import { REST_WAYS } from "@/features/new-booking/payment";
+import { EarlyExitPanel } from "./EarlyExitPanel";
 import {
   manifestKeys,
   roomInfoQuery,
@@ -25,10 +26,12 @@ export function RoomEditPanel({
   checkIn,
   checkOut,
   currency,
+  customerId,
   onAmend,
   onClose,
 }: {
   id: string;
+  customerId: string;
   room: RoomArrival;
   checkIn: string;
   checkOut: string;
@@ -263,6 +266,18 @@ export function RoomEditPanel({
             </div>
           )}
         </div>
+
+        {room.status === "in" && (
+          <EarlyExitPanel
+            id={id}
+            room={room}
+            checkIn={checkIn}
+            checkOut={checkOut}
+            currency={currency}
+            customerId={customerId}
+            onDone={onClose}
+          />
+        )}
 
         <Button variant="outline" onClick={onAmend}>
           تغيير نوع الغرفة / الأطفال / إضافة غرفة

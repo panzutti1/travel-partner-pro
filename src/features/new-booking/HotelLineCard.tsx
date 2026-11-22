@@ -5,6 +5,7 @@ import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
+import { extSlots, moveExtRoom, removeExtRoom } from "./ext-rooming";
 import {
   Baby,
   Building2,
@@ -168,6 +169,20 @@ export function HotelLineCard({
   // one rooming sheet for every period: each period's ContractedHotel draws its rooms into this host
   const [host, setHost] = useState<HTMLElement | null>(null);
   // a room whose dates are changed in the sheet moves to the period with those dates (a new one when none)
+  const moveExt =
+    onGroup && line.type === "external_hotel"
+      ? (key: number, slot: string, checkIn: string, checkOut: string) => {
+          const all = [line, ...periods].filter(
+            (x): x is ExternalHotelLine => x.type === "external_hotel",
+          );
+          const res = moveExtRoom(all, key, slot, checkIn, checkOut);
+          for (const i of res.issues) toast.warning(i);
+          if (res.moved) {
+            onGroup(res.lines);
+            toast.success("الغرفة اتنقلت للفترة بتواريخها — راجع السعر");
+          }
+        }
+      : undefined;
   const moveRoom =
     onGroup && line.type === "hotel"
       ? (key: number, slot: string, checkIn: string, checkOut: string) => {
@@ -218,7 +233,12 @@ export function HotelLineCard({
               onChange={(n) => onPeriodChange?.(n)}
               part="period"
               periodNo={i + 2}
-              onRemovePeriod={onPeriodRemove ? () => onPeriodRemove(p.key) : undefined}
+              sheetHost={host}
+              sheetOrder={i + 1}
+              onMoveRoom={moveExt}
+              onRemovePeriod={
+                onPeriodRemove && !periodAmend?.(p.key) ? () => onPeriodRemove(p.key) : undefined
+              }
             />
           )}
         </section>
@@ -234,7 +254,7 @@ export function HotelLineCard({
           </Button>
         </div>
       )}
-      {line.type === "hotel" && (
+      {(line.type === "hotel" || line.type === "external_hotel") && (
         <section className="hidden space-y-2 has-[[data-sheet]]:block" aria-label="شيت التسكين">
           <p className="text-sm font-medium">
             شيت التسكين
@@ -284,6 +304,8 @@ export function HotelLineCard({
           onChange={onChange}
           periodNo={grouped ? 1 : undefined}
           extra={extra}
+          sheetHost={host}
+          onMoveRoom={moveExt}
         />
       )}
       {/* while booking only (editing a booked hotel has no remove button and its own confirmation) */}
@@ -1539,11 +1561,12 @@ function RoomRow({
   onRemove,
   onKids,
   onPut,
+  noKids = false,
 }: {
   k: number;
   slot: string;
   typeName: string;
-  line: HotelLine;
+  line: { checkIn: string; checkOut: string };
   auto: { name: string; phone: string; adults: number; kids: readonly Pax[] };
   info: RoomInfo | undefined;
   when?: string | undefined;
@@ -1551,6 +1574,8 @@ function RoomRow({
   onRemove?: ((slot: string) => void) | undefined;
   onKids?: ((slot: string, change: KidChange) => void) | undefined;
   onPut: (patch: Partial<RoomInfo>) => void;
+  /** an outside hotel: the children stay on the room line (they are priced there) */
+  noKids?: boolean;
 }) {
   const [noteOpen, setNoteOpen] = useState(false);
   const hasNote = Boolean(info?.notes);
@@ -1593,7 +1618,9 @@ function RoomRow({
           onChange={(e) => onPut({ phone: e.target.value })}
         />
         <span className="flex items-center justify-between gap-1">
-          <RoomKids slot={slot} k={k} kids={auto.kids} onKids={onKids} part="stepper" />
+          {!noKids && (
+            <RoomKids slot={slot} k={k} kids={auto.kids} onKids={onKids} part="stepper" />
+          )}
           <Button
             type="button"
             size="icon"
@@ -1620,7 +1647,7 @@ function RoomRow({
           )}
         </span>
       </div>
-      {auto.kids.length > 0 && (
+      {!noKids && auto.kids.length > 0 && (
         <div className="mt-1.5">
           <RoomKids slot={slot} k={k} kids={auto.kids} onKids={onKids} part="ages" />
         </div>
@@ -1952,6 +1979,9 @@ function ExternalHotel({
   periodNo,
   extra,
   onRemovePeriod,
+  sheetHost,
+  sheetOrder = 0,
+  onMoveRoom,
 }: {
   line: ExternalHotelLine;
   pax: readonly Pax[];
@@ -1961,6 +1991,10 @@ function ExternalHotel({
   periodNo?: number | undefined;
   extra?: ReactNode;
   onRemovePeriod?: (() => void) | undefined;
+  /** the card's combined sheet: this period's rooms are drawn into it */
+  sheetHost?: HTMLElement | null | undefined;
+  sheetOrder?: number;
+  onMoveRoom?: ((key: number, slot: string, checkIn: string, checkOut: string) => void) | undefined;
 }) {
   const { allows } = useAuth();
   const sources = useQuery(bookingSourcesQuery);
@@ -1979,6 +2013,55 @@ function ExternalHotel({
   const canRegister = allows("suppliers.create") || allows("hotels.manage");
   const money = (n: number) => formatMoney(n, line.currency);
   const isCard = part === "card";
+  // «شيت التسكين»: a line per room (receiver, phone, note, its own dates, cancel) — the card's one sheet when it has a host
+  const slots = extSlots(line);
+  const putInfo = (slot: string, patch: Partial<RoomInfo>) =>
+    set({
+      roomInfo: {
+        ...line.roomInfo,
+        [slot]: { name: "", phone: "", notes: "", ...line.roomInfo?.[slot], ...patch },
+      },
+    });
+  const sheet = slots.length > 0 && line.rooms.every((r) => r.room.trim()) && (
+    <div
+      className={cn(
+        "rounded-lg border border-dashed p-3",
+        sheetHost && [
+          "border-solid border-s-4 bg-card",
+          PERIOD_EDGE[sheetOrder % PERIOD_EDGE.length],
+        ],
+      )}
+    >
+      <p className="mb-2 text-sm font-medium">
+        {sheetHost
+          ? `${periodNo !== undefined ? `الفترة ${periodNo} · ` : ""}${stayText(line.checkIn, line.checkOut)}`
+          : "شيت التسكين"}
+        {!sheetHost && (
+          <span className="ms-2 text-xs font-normal text-muted-foreground">
+            اختياري — كل غرفة: الاسم، التليفون وملاحظة للفندق. الأطفال من خانة الغرفة فوق.
+          </span>
+        )}
+      </p>
+      <ol className="space-y-1.5" aria-label="شيت التسكين">
+        {slots.map((x) => (
+          <RoomRow
+            key={x.slot}
+            k={x.k}
+            slot={x.slot}
+            typeName={x.room}
+            line={line}
+            auto={{ name: "", phone: "", adults: 0, kids: [] }}
+            info={line.roomInfo?.[x.slot]}
+            when={stayText(line.checkIn, line.checkOut)}
+            onMove={onMoveRoom ? (slot, ci, co) => onMoveRoom(line.key, slot, ci, co) : undefined}
+            onRemove={slots.length > 1 ? (slot) => onChange(removeExtRoom(line, slot)) : undefined}
+            onPut={(p) => putInfo(x.slot, p)}
+            noKids
+          />
+        ))}
+      </ol>
+    </div>
+  );
   return (
     <>
       {isCard && (
@@ -2297,6 +2380,14 @@ function ExternalHotel({
         />
       )}
 
+      {sheetHost && sheet
+        ? createPortal(
+            <div data-sheet="" style={{ order: sheetOrder }} className="space-y-1.5">
+              {sheet}
+            </div>,
+            sheetHost,
+          )
+        : sheet}
       {extra}
       {isCard && (
         <AddonsBox

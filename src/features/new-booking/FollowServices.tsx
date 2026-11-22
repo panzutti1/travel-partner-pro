@@ -6,6 +6,7 @@ import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { useState, type ReactNode } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ChevronDown, Hotel, Images, Pencil, Phone, Plus, Users } from "lucide-react";
+import { hotelIdentity } from "./amend";
 import { HotelAmendDialog, HotelGroupAmend, canAmendHotel } from "./HotelAmend";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -55,7 +56,10 @@ export const memberHotelId = (d: BookingDetail) =>
       : "";
 
 export const memberTitle = (d: BookingDetail) =>
-  d.kind === "hotel" ? (d.hotel?.name ?? "") : (d.service?.title ?? d.hotel?.name ?? "");
+  d.kind === "hotel"
+    ? (d.hotel?.name ?? "")
+    : (d.service?.kind === "hotel" ? String(d.service.details["hotel_name"] || "") : "") ||
+      (d.service?.title ?? d.hotel?.name ?? "");
 
 /** Every service of the booking (the group), loaded in full. */
 export function useBookingMembers(anchor: BookingDetail) {
@@ -90,8 +94,9 @@ export function travellersOf(members: readonly (BookingDetail | undefined)[]): P
   return out.length ? out : [newPax()];
 }
 
-/** A contracted hotel that still stands: its periods stack in one card. */
-export const isStackable = (d: BookingDetail) => d.kind === "hotel" && d.stage !== "cancelled";
+/** A hotel (contracted or outside) that still stands: its periods stack in one card. */
+export const isStackable = (d: BookingDetail) =>
+  (d.kind === "hotel" || d.service?.kind === "hotel") && d.stage !== "cancelled";
 
 /** The booking's services in blocks: the periods of one hotel together (by date), the rest alone. */
 export function followBlocks(live: readonly BookingDetail[]): BookingDetail[][] {
@@ -102,10 +107,11 @@ export function followBlocks(live: readonly BookingDetail[]): BookingDetail[][] 
       out.push([m]);
       continue;
     }
-    let g = byHotel.get(m.hotel.id);
+    const id = hotelIdentity(m);
+    let g = byHotel.get(id);
     if (!g) {
       g = [];
-      byHotel.set(m.hotel.id, g);
+      byHotel.set(id, g);
       out.push(g);
     }
     g.push(m);
@@ -137,7 +143,8 @@ export function FollowHotelGroup({
   const editable = canManage ? members.filter(canAmendHotel) : [];
   const cover = coverUrl(first.hotel?.cover_path);
   const hotelId = memberHotelId(first);
-  const phone = first.hotel?.phone ?? "";
+  const phone = first.hotel?.phone ?? first.service?.supplier?.phone ?? "";
+  const outside = first.kind !== "hotel";
   return (
     <article
       className="overflow-hidden rounded-2xl border bg-card shadow-sm"
@@ -163,7 +170,9 @@ export function FollowHotelGroup({
         )}
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="rounded bg-primary/10 px-1.5 py-0.5 text-primary">فندق</span>
+            <span className="rounded bg-primary/10 px-1.5 py-0.5 text-primary">
+              {outside ? "فندق خارجي" : "فندق"}
+            </span>
             <span className="text-muted-foreground">
               {members.length > 1 ? `${members.length} فترات` : "فترة واحدة"}
             </span>

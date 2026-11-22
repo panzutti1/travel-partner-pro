@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BookingDetail } from "@/features/hotel-bookings/api";
 import {
+  hotelIdentity,
   amendExternalPayload,
   amendPayload,
   hotelFacing,
@@ -173,5 +174,32 @@ describe("a booked hotel in the «إنشاء حجز» card", () => {
       room_lines: [{ room: "دبل", qty: 1, cost_night: 700, sell_night: 1000 }],
       weekend_days: [4, 5],
     });
+  });
+});
+
+describe("outside hotels stack by hotel", () => {
+  const ext = (id: string, hotel: string, ci: string, sup = "s1") =>
+    ({
+      reservation_id: id,
+      kind: "service",
+      stage: "confirmed",
+      check_in: ci,
+      hotel: null,
+      service: {
+        kind: "hotel",
+        supplier: { id: sup },
+        details: { channel: "intermediary", hotel_name: hotel },
+      },
+    }) as never;
+  it("same company + same hotel name is one hotel; another name or company is another", () => {
+    expect(hotelIdentity(ext("a", "Mountain View", "2026-12-01"))).toBe(
+      hotelIdentity(ext("b", " mountain view ", "2026-12-03")),
+    );
+    expect(hotelIdentity(ext("a", "Mountain View", "2026-12-01"))).not.toBe(
+      hotelIdentity(ext("c", "Other", "2026-12-01")),
+    );
+    expect(hotelIdentity(ext("a", "Mountain View", "2026-12-01"))).not.toBe(
+      hotelIdentity(ext("d", "Mountain View", "2026-12-01", "s2")),
+    );
   });
 });

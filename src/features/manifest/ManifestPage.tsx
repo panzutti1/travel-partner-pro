@@ -56,6 +56,7 @@ import {
   emptyFilters,
   filterManifest,
   guestLines,
+  inPhase,
   manifestFileName,
   statusOf,
   typeLabel,
@@ -63,6 +64,7 @@ import {
   type DateMode,
   type ManifestFilters,
   type ManifestRow,
+  type Phase,
   type Status,
   kidsText,
 } from "./model";
@@ -139,16 +141,21 @@ function Seg<T extends string>({
   );
 }
 
-export function ManifestPage() {
+export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
   const { allows } = useAuth();
   const canAct = allows("hotel_bookings.manage");
   const company = useCompany();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const today = todayCairo();
-  const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(addDays(today, 7));
-  const [f, setF] = useState<ManifestFilters>(emptyFilters);
+  const [from, setFrom] = useState(
+    phase === "done" ? addDays(today, -30) : phase === "running" ? addDays(today, -14) : today,
+  );
+  const [to, setTo] = useState(phase === "done" ? today : addDays(today, 7));
+  const [f, setF] = useState<ManifestFilters>(() => ({
+    ...emptyFilters(),
+    mode: phase === "arrivals" ? "arrival" : "stay",
+  }));
   const [act, setAct] = useState<{ kind: "in" | "no" | "undo" | "rooms"; row: ManifestRow } | null>(
     null,
   );
@@ -159,7 +166,10 @@ export function ManifestPage() {
 
   // stays that began before the period still matter for «موجودين»: load a little earlier
   const q = useQuery(manifestQuery(f.mode === "stay" ? addDays(from, -60) : from, to));
-  const all = useMemo(() => q.data ?? [], [q.data]);
+  const all = useMemo(
+    () => (q.data ?? []).filter((r) => inPhase(r, today, phase)),
+    [q.data, today, phase],
+  );
   const rows = filterManifest(all, f, from, to, today);
   const groups = byProvider(rows);
   const providers = useMemo(() => byProvider(all), [all]);
@@ -229,41 +239,83 @@ export function ManifestPage() {
             <p className="mt-1 font-display text-3xl font-bold tabular-nums">
               {rows.length} <span className="text-base font-medium text-muted-foreground">حجز</span>
               <span className="mx-2 text-muted-foreground/50">·</span>
-              {roomsAll} <span className="text-base font-medium text-muted-foreground">غرفة / فرد</span>
+              {roomsAll}{" "}
+              <span className="text-base font-medium text-muted-foreground">غرفة / فرد</span>
             </p>
           </div>
-          <p className="text-xs text-muted-foreground">دوس على أي كارت يفلتر الكشف</p>
+          {phase === "arrivals" && (
+            <p className="text-xs text-muted-foreground">دوس على أي كارت يفلتر الكشف</p>
+          )}
         </div>
-        <div className="relative mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-          {(
-            [
-              ["", "الكل", base.length, "border-border bg-background/40", "", ClipboardList],
-              ["today", "وصوله النهارده", countOf("today"), "border-primary/40 bg-primary/10", "text-primary", DoorOpen],
-              ["coming", "مؤكد — جاي", countOf("coming"), "border-nile/40 bg-nile/10", "text-nile", CalendarDays],
-              ["late", "اتأخر التسكين", countOf("late"), "border-gold/40 bg-gold/10", "text-gold", Clock],
-              ["in", "اتسكن", countOf("in"), "border-good/40 bg-good/10", "text-good", CheckCircle2],
-              ["no_show", "لم يسكن", countOf("no_show"), "border-bad/40 bg-bad/10", "text-bad", UserX],
-            ] as [string, string, number, string, string, typeof DoorOpen][]
-          ).map(([k, l, n, box, txt, I]) => (
-            <button
-              key={l}
-              type="button"
-              onClick={() => set({ status: k as ManifestFilters["status"] })}
-              aria-pressed={f.status === k}
-              className={cn(
-                "flex items-center justify-between rounded-xl border px-3 py-3 text-start transition hover:-translate-y-0.5 hover:shadow-md",
-                box,
-                f.status === k && "ring-2 ring-primary ring-offset-2 ring-offset-background",
-              )}
-            >
-              <span>
-                <span className={cn("block font-display text-2xl font-bold tabular-nums", txt)}>{n}</span>
-                <span className="text-xs text-muted-foreground">{l}</span>
-              </span>
-              <I className={cn("size-6 opacity-70", txt)} />
-            </button>
-          ))}
-        </div>
+        {phase === "arrivals" && (
+          <div className="relative mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            {(
+              [
+                ["", "الكل", base.length, "border-border bg-background/40", "", ClipboardList],
+                [
+                  "today",
+                  "وصوله النهارده",
+                  countOf("today"),
+                  "border-primary/40 bg-primary/10",
+                  "text-primary",
+                  DoorOpen,
+                ],
+                [
+                  "coming",
+                  "مؤكد — جاي",
+                  countOf("coming"),
+                  "border-nile/40 bg-nile/10",
+                  "text-nile",
+                  CalendarDays,
+                ],
+                [
+                  "late",
+                  "اتأخر التسكين",
+                  countOf("late"),
+                  "border-gold/40 bg-gold/10",
+                  "text-gold",
+                  Clock,
+                ],
+                [
+                  "in",
+                  "اتسكن",
+                  countOf("in"),
+                  "border-good/40 bg-good/10",
+                  "text-good",
+                  CheckCircle2,
+                ],
+                [
+                  "no_show",
+                  "لم يسكن",
+                  countOf("no_show"),
+                  "border-bad/40 bg-bad/10",
+                  "text-bad",
+                  UserX,
+                ],
+              ] as [string, string, number, string, string, typeof DoorOpen][]
+            ).map(([k, l, n, box, txt, I]) => (
+              <button
+                key={l}
+                type="button"
+                onClick={() => set({ status: k as ManifestFilters["status"] })}
+                aria-pressed={f.status === k}
+                className={cn(
+                  "flex items-center justify-between rounded-xl border px-3 py-3 text-start transition hover:-translate-y-0.5 hover:shadow-md",
+                  box,
+                  f.status === k && "ring-2 ring-primary ring-offset-2 ring-offset-background",
+                )}
+              >
+                <span>
+                  <span className={cn("block font-display text-2xl font-bold tabular-nums", txt)}>
+                    {n}
+                  </span>
+                  <span className="text-xs text-muted-foreground">{l}</span>
+                </span>
+                <I className={cn("size-6 opacity-70", txt)} />
+              </button>
+            ))}
+          </div>
+        )}
       </section>
       {/* period and filters */}
       <section className="space-y-3 rounded-2xl border bg-card/70 p-4 shadow-sm">
@@ -701,7 +753,7 @@ export function ManifestPage() {
                             {r.no_show_note}
                           </span>
                         )}
-                        {canAct && (
+                        {canAct && phase === "arrivals" && (
                           <div
                             className="mt-1.5 flex flex-col items-start gap-1"
                             onClick={(e) => e.stopPropagation()}

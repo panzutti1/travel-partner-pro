@@ -33,6 +33,7 @@ import {
   SearchCheck,
   BadgePercent,
   BedDouble,
+  CheckCircle2,
   BadgeCheck,
   Ban,
   TableProperties,
@@ -317,6 +318,18 @@ const groups: readonly NavGroup[] = [
         section: "الوصول والإقامة",
         label: "كشف الوصول",
         icon: ClipboardList,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/in-progress",
+        label: "قيد التنفيذ",
+        icon: BedDouble,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/completed",
+        label: "المكتملة",
+        icon: CheckCircle2,
         permissions: ["hotel_bookings.manage"],
       },
       {

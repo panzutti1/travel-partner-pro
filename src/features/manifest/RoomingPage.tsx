@@ -82,8 +82,14 @@ export function RoomingPage({ id }: { id: string }) {
     void qc.invalidateQueries({ queryKey: hbKeys.all });
     void qc.invalidateQueries({ queryKey: manifestKeys.all });
   };
+  // «المكتملة»: خلصت مدتها بعد التسكين — للقراءة بس
+  const readOnly = (checked > 0 || b.stage === "checked_in") && b.check_out < b.today;
+  const tabs = readOnly ? TABS.filter((t) => t.key !== "add") : TABS;
   const canClose =
-    total > 0 && checked === total && b.stage !== "checked_in" && b.stage !== "cancelled";
+    !readOnly &&
+    (contracted ? total > 0 && checked === total : true) &&
+    b.stage !== "checked_in" &&
+    b.stage !== "cancelled";
   async function closeCheckIn() {
     if (note.trim().length < 3) {
       toast.error("اكتب ملاحظة التسكين");
@@ -282,7 +288,7 @@ export function RoomingPage({ id }: { id: string }) {
           <FileText className="size-4" />
           الحجز والمستندات
         </Link>
-        {(contracted || svc?.kind === "hotel") && (
+        {!readOnly && (contracted || svc?.kind === "hotel") && (
           <Button variant="outline" size="sm" onClick={() => setAmend(true)}>
             <Pencil className="size-4" />
             تعديل الفندق
@@ -294,11 +300,17 @@ export function RoomingPage({ id }: { id: string }) {
         </Button>
       </div>
 
+      {readOnly && (
+        <p className="rounded-xl border border-ok/40 bg-ok/10 px-4 py-2 text-sm text-ok">
+          الخدمة دي مكتملة — للقراءة بس، مفيش تعديل.
+        </p>
+      )}
+
       <nav
         className="grid grid-cols-2 gap-1 rounded-2xl border bg-card/60 p-1 sm:grid-cols-4"
         aria-label="أقسام التسكين"
       >
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <Button
             key={t.key}
             type="button"
@@ -322,17 +334,21 @@ export function RoomingPage({ id }: { id: string }) {
         <section className="min-w-0 space-y-4">
           {contracted ? (
             <>
-              <div className="mb-3 flex justify-end">
-                <Button variant="outline" size="sm" onClick={() => setAmend(true)}>
-                  <CirclePlus className="size-4" /> إضافة غرفة
-                </Button>
-              </div>
-              <RoomArrivalsBody
-                id={id}
-                currency={b.currency}
-                onClose={() => undefined}
-                onEdit={setEditing}
-              />
+              {!readOnly && (
+                <div className="mb-3 flex justify-end">
+                  <Button variant="outline" size="sm" onClick={() => setAmend(true)}>
+                    <CirclePlus className="size-4" /> إضافة غرفة
+                  </Button>
+                </div>
+              )}
+              <fieldset disabled={readOnly} className="contents">
+                <RoomArrivalsBody
+                  id={id}
+                  currency={b.currency}
+                  onClose={() => undefined}
+                  onEdit={readOnly ? undefined : setEditing}
+                />
+              </fieldset>
             </>
           ) : (
             <div className="space-y-3">
@@ -399,7 +415,7 @@ export function RoomingPage({ id }: { id: string }) {
       )}
 
       {tab === "money" && (
-        <section className="space-y-4 py-3">
+        <fieldset disabled={readOnly} className="space-y-4 py-3">
           <dl className="grid gap-2 text-sm sm:grid-cols-3">
             <div className="rounded-lg border p-3">
               <dt className="text-muted-foreground">إجمالي الحجز</dt>
@@ -452,7 +468,7 @@ export function RoomingPage({ id }: { id: string }) {
             )
           )}
           {b.outstanding > 0 && b.stage !== "cancelled" && <FollowPay anchor={b} members={[b]} />}
-        </section>
+        </fieldset>
       )}
 
       {tab === "add" && (

@@ -69,3 +69,8 @@
 - [x] Toolchain: tsc clean, vitest 37/37, vite build OK.
 - [ ] Owner walkthrough on the live app: enter one real hotel's seasons and allotment, search, book 2 rooms across a weekend.
 - [x] 2026-10-27 owner request: contracting enters cost only (hotel page); finance sets sell + minimum sell price on «تسعير البيع» (`/sell-pricing`); sales sell between minimum and sell price freely, below needs GM. Tests: hotels_ui_paths 19/19, hotels_rates 26/26, phase3 31/31.
+
+# تحسين صفحة التسكين الفعلي
+
+- [x] إعادة تنظيم ملخص الحجز والتقدم والمالية وجدول الغرف على بياناتها الحالية، دون تعديل البيانات أو الصلاحيات.
+- [x] فحص العرض المعزول على الكمبيوتر والهاتف والبحث والتصفية واختيار الحالة؛ 39 اختبارًا ناجحًا. لم تُختبر الكتابة على الحجز الحقيقي: لا توجد جلسة متاحة للمشروع الخارجي.

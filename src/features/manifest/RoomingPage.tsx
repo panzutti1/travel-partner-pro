@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ArrowRight,
   BedDouble,
   Banknote,
   CheckCircle2,
@@ -15,6 +14,11 @@ import {
   MapPin,
   MessageSquare,
   Wallet,
+  CalendarDays,
+  Moon,
+  Phone,
+  FileText,
+  Pencil,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -39,7 +43,7 @@ import { RoomArrivalsBody } from "./RoomArrivals";
 
 type Tab = "rooms" | "money" | "add" | "chat";
 const TABS: { key: Tab; label: string; icon: typeof BedDouble }[] = [
-  { key: "rooms", label: "توزيع الغرف / التنفيذ", icon: BedDouble },
+  { key: "rooms", label: "توزيع الغرف", icon: BedDouble },
   { key: "money", label: "الدفع والمالية", icon: Banknote },
   { key: "add", label: "إضافة خدمة", icon: CirclePlus },
   { key: "chat", label: "المتابعة", icon: MessageSquare },
@@ -59,15 +63,15 @@ function Stat({
   return (
     <div
       className={cn(
-        "flex min-w-0 items-center justify-between gap-3 rounded-xl border bg-muted/30 px-4 py-3",
+        "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg bg-muted/40 px-3 py-3",
         tone,
       )}
     >
       <div className="min-w-0">
-        <p className="truncate text-xs text-muted-foreground">{label}</p>
-        <p className="text-lg font-bold tabular-nums leading-tight">{value}</p>
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="break-words text-lg font-bold tabular-nums leading-tight">{value}</p>
       </div>
-      <Icon className="size-6 shrink-0 opacity-60" />
+      <Icon className="hidden size-5 shrink-0 opacity-60 sm:block" />
     </div>
   );
 }
@@ -124,87 +128,120 @@ export function RoomingPage({ id }: { id: string }) {
 
   return (
     <div className="space-y-4">
-      <Link to="/manifest" className={cn(buttonVariants({ variant: "outline" }), "w-fit")}>
-        <ArrowRight className="size-4" /> رجوع لكشف الوصول
-      </Link>
-
-      <section className="vx-card flex flex-wrap items-center gap-5 rounded-2xl border bg-card p-4 shadow-sm">
-        {cover && (
-          <img
-            src={cover}
-            alt=""
-            className="h-24 w-36 shrink-0 rounded-xl object-cover"
-            loading="lazy"
-          />
-        )}
-        <div className="min-w-0 flex-1 space-y-1">
-          <h2 className="font-display text-lg font-bold">
-            {contracted ? b.hotel.name : (svc?.title ?? b.hotel.name)}
-          </h2>
-          {!contracted && svc && (
-            <p className="text-sm text-muted-foreground">{svc.supplier.name}</p>
-          )}
-          {contracted && b.hotel.address && (
-            <p className="flex items-center gap-1 text-sm text-muted-foreground">
-              <MapPin className="size-3.5" /> {b.hotel.address}
-            </p>
-          )}
-          <p className="text-sm">
-            <bdi>
-              <CustomerLink id={b.customer.id} name={b.customer.name} />
-            </bdi>
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-8 gap-y-2 text-sm">
-          <div>
-            <p className="text-xs text-muted-foreground">الدخول</p>
-            <p className="font-semibold tabular-nums">{dateAr(b.check_in)}</p>
+      <section aria-label="ملخص الحجز" className="overflow-hidden rounded-lg border bg-card/70">
+        <div className="grid gap-4 p-4 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] md:items-center xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto]">
+          <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-4">
+            {cover && (
+              <img
+                src={cover}
+                alt={b.hotel.name}
+                className="h-24 w-28 rounded-lg object-cover sm:w-40"
+                loading="lazy"
+              />
+            )}
+            <div className="min-w-0 space-y-2">
+              <h2 className="break-words font-display text-lg font-bold">
+                {contracted ? b.hotel.name : (svc?.title ?? b.hotel.name)}
+              </h2>
+              {contracted && b.hotel.address && (
+                <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                  <MapPin className="mt-0.5 size-3.5 shrink-0" />
+                  {b.hotel.address}
+                </p>
+              )}
+              {!contracted && svc && (
+                <p className="text-sm text-muted-foreground">{svc.supplier.name}</p>
+              )}
+              <p className="text-sm">
+                <CustomerLink id={b.customer.id} name={b.customer.name} />
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="text-xs text-muted-foreground">الخروج</p>
-            <p className="font-semibold tabular-nums">{dateAr(b.check_out)}</p>
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">{unit}</p>
-            <p className="font-semibold tabular-nums">{total}</p>
-          </div>
-          <div className="text-end">
-            <p className="font-display text-xl font-bold" dir="ltr">
+          <dl className="grid grid-cols-3 gap-3 text-sm">
+            <div className="min-w-0">
+              <dt className="mb-2 flex items-center gap-1 text-xs text-muted-foreground">
+                <CalendarDays className="size-3.5" />
+                الدخول
+              </dt>
+              <dd className="font-medium tabular-nums">{dateAr(b.check_in)}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="mb-2 flex items-center gap-1 text-xs text-muted-foreground">
+                <CalendarDays className="size-3.5" />
+                الخروج
+              </dt>
+              <dd className="font-medium tabular-nums">{dateAr(b.check_out)}</dd>
+            </div>
+            <div>
+              <dt className="mb-2 flex items-center gap-1 text-xs text-muted-foreground">
+                <Moon className="size-3.5" />
+                الليالي
+              </dt>
+              <dd className="font-medium tabular-nums">{b.nights}</dd>
+            </div>
+          </dl>
+          <div className="flex items-center justify-between gap-3 md:col-span-2 xl:col-span-1 xl:block xl:space-y-2 xl:border-s xl:ps-5">
+            <p className="font-display text-xl font-bold text-primary" dir="ltr">
               {b.ref}
             </p>
-            <span className="rounded-full bg-ok/15 px-2 py-0.5 text-xs text-ok">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs",
+                b.stage === "cancelled" ? "bg-bad/10 text-bad" : "bg-primary/10 text-primary",
+              )}
+            >
+              <CheckCircle2 className="size-3.5" />
               {STAGE_LABEL[b.stage] ?? b.stage}
             </span>
           </div>
         </div>
+        <div className="grid grid-cols-3 gap-2 border-t p-3 xl:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.6fr)]">
+          <Stat label={`إجمالي ${unit}`} value={total} icon={BedDouble} />
+          <Stat
+            label={contracted ? "غرف مُسكنة" : "تم التنفيذ"}
+            value={checked}
+            icon={CheckCircle2}
+            tone="bg-good/10 text-good"
+          />
+          <Stat label="المتبقي للتنفيذ" value={left} icon={BedDouble} />
+          <div className="col-span-3 space-y-2 px-3 py-2 xl:col-span-1">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium">تقدّم التسكين</span>
+              <span className="tabular-nums text-muted-foreground">
+                <bdi>
+                  {checked} / {total}
+                </bdi>{" "}
+                · {total ? Math.round((checked / total) * 100) : 0}%
+              </span>
+            </div>
+            <progress
+              aria-label="تقدّم التسكين"
+              value={checked}
+              max={total || 1}
+              className="h-2 w-full overflow-hidden rounded-full bg-muted [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary"
+            />
+          </div>
+        </div>
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-        <Stat label={`إجمالي ${unit}`} value={total} icon={BedDouble} />
-        <Stat
-          label={contracted ? "غرف مُسكنة" : "تم التنفيذ"}
-          value={checked}
-          icon={CheckCircle2}
-          tone="border-ok/40 bg-ok/10"
-        />
-        <Stat label="المتبقي للتنفيذ" value={left} icon={BedDouble} />
+      <section aria-label="ملخص المدفوعات" className="grid gap-3 border-b pb-4 sm:grid-cols-3">
         <Stat label="إجمالي الحجز" value={formatMoney(b.due, b.currency)} icon={Wallet} />
         <Stat label="إجمالي المدفوع" value={formatMoney(b.paid, b.currency)} icon={Banknote} />
         <Stat
           label="إجمالي المتبقي"
           value={formatMoney(b.outstanding, b.currency)}
           icon={Banknote}
-          tone={b.outstanding > 0 ? "border-bad/40 bg-bad/10" : ""}
+          tone={b.outstanding > 0 ? "bg-bad/10 text-bad" : "bg-good/10 text-good"}
         />
       </section>
 
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-muted-foreground">أدوات سريعة:</span>
+      <div className="flex flex-wrap items-center gap-2">
         {(contracted ? b.hotel.phone : svc?.supplier.phone) && (
           <a
             href={`tel:${contracted ? b.hotel.phone : (svc?.supplier.phone ?? "")}`}
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
+            <Phone className="size-4" />
             اتصل بالمورد
           </a>
         )}
@@ -213,39 +250,42 @@ export function RoomingPage({ id }: { id: string }) {
           search={{ open: id }}
           className={buttonVariants({ variant: "outline", size: "sm" })}
         >
-          صفحة الحجز والمستندات
+          <FileText className="size-4" />
+          الحجز والمستندات
         </Link>
         <Button variant="outline" size="sm" onClick={() => setAmend(true)}>
+          <Pencil className="size-4" />
           تعديل الفندق
         </Button>
         <Button variant="outline" size="sm" onClick={() => setTab("chat")}>
+          <MessageSquare className="size-4" />
           المتابعة
         </Button>
       </div>
 
-      <nav
-        className="flex gap-1 overflow-x-auto rounded-xl border bg-card p-1"
-        aria-label="أقسام التسكين"
-      >
+      <nav className="grid grid-cols-2 gap-1 border-b sm:grid-cols-4" aria-label="أقسام التسكين">
         {TABS.map((t) => (
-          <button
+          <Button
             key={t.key}
             type="button"
+            variant="ghost"
             onClick={() => setTab(t.key)}
+            aria-pressed={tab === t.key}
             className={cn(
-              "inline-flex shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors",
+              "h-11 rounded-b-none border-b-2 text-xs sm:text-sm",
               tab === t.key
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-transparent text-muted-foreground",
             )}
           >
-            <t.icon className="size-4" /> {t.label}
-          </button>
+            <t.icon className="size-4 shrink-0" />
+            {t.label}
+          </Button>
         ))}
       </nav>
 
       {tab === "rooms" && (
-        <section className="vx-card rounded-2xl border bg-card p-4 shadow-sm">
+        <section className="min-w-0 space-y-4">
           {contracted ? (
             <>
               <div className="mb-3 flex justify-end">
@@ -325,7 +365,7 @@ export function RoomingPage({ id }: { id: string }) {
       )}
 
       {tab === "money" && (
-        <section className="vx-card space-y-4 rounded-2xl border bg-card p-5 shadow-sm">
+        <section className="space-y-4 py-3">
           <dl className="grid gap-2 text-sm sm:grid-cols-3">
             <div className="rounded-lg border p-3">
               <dt className="text-muted-foreground">إجمالي الحجز</dt>
@@ -382,7 +422,7 @@ export function RoomingPage({ id }: { id: string }) {
       )}
 
       {tab === "add" && (
-        <section className="vx-card rounded-2xl border bg-card p-3 shadow-sm">
+        <section className="min-w-0 py-3">
           <BookingFollowPage
             id={id}
             onBack={() => {
@@ -394,7 +434,7 @@ export function RoomingPage({ id }: { id: string }) {
       )}
 
       {tab === "chat" && (
-        <section className="vx-card rounded-2xl border bg-card p-5 shadow-sm">
+        <section className="py-3">
           <BookingThread reservationId={id} />
         </section>
       )}

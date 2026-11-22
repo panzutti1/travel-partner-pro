@@ -1,4 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { ArrowRight, BedDouble } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { PageHeader } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
 import { NoAccess } from "@/features/master-data/components";
@@ -12,6 +14,10 @@ export const Route = createFileRoute("/_authenticated/rooming")({
     meta: [
       { title: "التسكين الفعلي — Valley X" },
       { name: "description", content: "تسجيل توزيع الغرف الفعلي للنزلاء على الحجز." },
+      { property: "og:title", content: "التسكين الفعلي — Valley X" },
+      { property: "og:description", content: "توزيع الغرف ومتابعة وصول النزلاء ومدفوعات الحجز." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: RoomingRoute,
@@ -23,10 +29,17 @@ function RoomingRoute() {
   if (!allows("hotel_bookings.manage")) return <NoAccess what="التسكين الفعلي" />;
   return (
     <>
-      <PageHeader
-        title="التسكين الفعلي"
-        description="سجّل توزيع الغرف الفعلي للنزلاء على هذا الحجز."
-      />
+      <div className="mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <BedDouble className="hidden size-7 shrink-0 text-primary sm:block" />
+          <PageHeader title="التسكين الفعلي" description="توزيع الغرف ومتابعة وصول النزلاء" />
+        </div>
+        <Link to="/manifest" className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <ArrowRight className="size-4" />
+          <span className="hidden sm:inline">رجوع لكشف الوصول</span>
+          <span className="sm:hidden">رجوع</span>
+        </Link>
+      </div>
       {id ? (
         <RoomingPage id={id} />
       ) : (

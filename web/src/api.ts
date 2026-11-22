@@ -3,8 +3,8 @@
 import { createClient } from "@supabase/supabase-js";
 import type { OfferPrices } from "./lib";
 
-const URL = import.meta.env.VITE_SUPABASE_URL as string;
-const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
+const URL = import.meta.env["VITE_SUPABASE_URL"] as string;
+const KEY = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string;
 export const SUPABASE_URL = URL;
 const db = createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 
@@ -217,7 +217,7 @@ export type Quote = {
 
 const err = (e: { message?: string } | null) => new Error(e?.message || "حصل خطأ، حاول تاني");
 // preview build only (statically false in the live build, so the captured data is never shipped)
-const MOCK = import.meta.env.VITE_MOCK === "1";
+const MOCK = import.meta.env["VITE_MOCK"] === "1";
 const mock = async () => (await import("./mock")).mock;
 
 export async function getCatalog(): Promise<Catalog> {

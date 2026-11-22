@@ -4,7 +4,16 @@
 // the employee's pledge). Nothing moves money here: the manager decides.
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, CheckCircle2, LoaderCircle, Pencil, UserX } from "lucide-react";
+import {
+  CalendarClock,
+  CheckCircle2,
+  LoaderCircle,
+  Pencil,
+  UserX,
+  Search,
+  BedDouble,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,6 +65,8 @@ export function RoomArrivalsBody({
     "";
   const detail = useQuery(detailQuery(id));
   const [draft, setDraft] = useState<Record<string, Draft>>({});
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [hotelFee, setHotelFee] = useState("");
@@ -172,8 +183,31 @@ export function RoomArrivalsBody({
         <ErrorBox error={rooms.error} />
       ) : (
         <div className="space-y-4">
-          <div className="overflow-hidden rounded-xl border">
-            <div className="hidden gap-x-3 bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground md:grid md:grid-cols-[2rem_minmax(0,1.1fr)_minmax(0,1.4fr)_6.5rem_6.5rem_3rem_16.5rem]">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <div className="relative min-w-0">
+              <Search className="pointer-events-none absolute start-3 top-3 size-4 text-muted-foreground" />
+              <Input
+                aria-label="بحث في الغرف"
+                placeholder="ابحث باسم النزيل أو نوع أو رقم الغرفة…"
+                className="ps-9"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <NativeSelect
+              aria-label="تصفية حالة الغرف"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            >
+              <option value="all">كل الغرف ({list.length})</option>
+              <option value="pending">لم تُحدّد بعد</option>
+              <option value="in">مُسكنة</option>
+              <option value="no_show">لم يسكن</option>
+              <option value="postponed">مؤجلة</option>
+            </NativeSelect>
+          </div>
+          <div className="overflow-hidden rounded-lg border bg-card/50">
+            <div className="hidden gap-x-3 bg-primary/10 px-3 py-3 text-xs font-medium text-muted-foreground xl:grid xl:grid-cols-[1.5rem_minmax(0,1.1fr)_minmax(0,1.4fr)_6rem_6rem_2.5rem_10rem]">
               <span>#</span>
               <span>الغرفة</span>
               <span>النزيل</span>
@@ -185,11 +219,23 @@ export function RoomArrivalsBody({
             <ul className="divide-y">
               {list.map((r, i) => {
                 const c = cur(r);
+                if (filter !== "all" && (c.status ?? "pending") !== filter) return null;
+                if (
+                  search.trim() &&
+                  !`${r.name} ${r.guest} ${noOf(r)} ${r.unit_idx + 1}`
+                    .toLocaleLowerCase()
+                    .includes(search.trim().toLocaleLowerCase())
+                )
+                  return null;
                 return (
-                  <li key={keyOf(r)} className="space-y-2 px-3 py-2.5">
-                    <div className="grid items-center gap-x-3 gap-y-1 text-sm md:grid-cols-[2rem_minmax(0,1.1fr)_minmax(0,1.4fr)_6.5rem_6.5rem_3rem_16.5rem]">
+                  <li
+                    key={keyOf(r)}
+                    className="space-y-2 px-3 py-3 even:bg-muted/20 hover:bg-primary/5"
+                  >
+                    <div className="grid min-w-0 grid-cols-2 items-center gap-x-3 gap-y-3 text-sm xl:grid-cols-[1.5rem_minmax(0,1.1fr)_minmax(0,1.4fr)_6rem_6rem_2.5rem_10rem]">
                       <span className="tabular-nums text-muted-foreground">{i + 1}</span>
-                      <span className="font-medium">
+                      <span className="min-w-0 break-words font-medium">
+                        <BedDouble className="me-1 inline size-3.5 text-muted-foreground" />
                         {r.name} #{r.unit_idx + 1}
                         {noOf(r) && (
                           <span className="ms-2 rounded bg-primary/10 px-1.5 text-xs text-primary">
@@ -197,7 +243,7 @@ export function RoomArrivalsBody({
                           </span>
                         )}
                       </span>
-                      <span className="truncate">
+                      <span className="min-w-0 break-words">
                         {r.guest || <span className="text-muted-foreground">—</span>}
                       </span>
                       <span className="tabular-nums">
@@ -207,14 +253,33 @@ export function RoomArrivalsBody({
                         {detail.data ? dateAr(detail.data.check_out) : "—"}
                       </span>
                       <span className="tabular-nums">{r.nights}</span>
-                      <span className="flex gap-1">
+                      <span className="col-span-2 flex flex-wrap items-center gap-1 xl:col-span-1 xl:justify-end">
+                        <span
+                          className={cn(
+                            "me-auto rounded-full px-2 py-1 text-[10px] xl:hidden",
+                            c.status === "in"
+                              ? "bg-good/10 text-good"
+                              : c.status === "no_show"
+                                ? "bg-bad/10 text-bad"
+                                : "bg-muted text-muted-foreground",
+                          )}
+                        >
+                          {c.status === "in"
+                            ? "مُسكنة"
+                            : c.status === "no_show"
+                              ? "لم يسكن"
+                              : c.status === "postponed"
+                                ? "مؤجلة"
+                                : "لم تُحدّد"}
+                        </span>
                         {onEdit && (
                           <Button
                             type="button"
                             size="sm"
                             variant="ghost"
                             className="h-7 px-2"
-                            aria-label="تعديل الغرفة"
+                            aria-label={`تعديل الغرفة ${i + 1}`}
+                            title="تعديل بيانات الغرفة"
                             onClick={() => onEdit(r)}
                           >
                             <Pencil className="size-3.5" />
@@ -224,30 +289,41 @@ export function RoomArrivalsBody({
                           type="button"
                           size="sm"
                           disabled={!!open}
+                          aria-label={`سكن — الغرفة ${i + 1}`}
+                          title="سكن"
+                          aria-pressed={c.status === "in"}
                           variant={c.status === "in" ? "default" : "outline"}
-                          className="h-7"
+                          className="h-8 px-2"
                           onClick={() => set(r, { status: c.status === "in" ? null : "in" })}
                         >
-                          <CheckCircle2 className="size-3.5" /> سكن
+                          <CheckCircle2 className="size-3.5" />
+                          <span className="xl:hidden">سكن</span>
                         </Button>
                         <Button
                           type="button"
                           size="sm"
                           disabled={!!open}
+                          aria-label={`لم يسكن — الغرفة ${i + 1}`}
+                          title="لم يسكن"
+                          aria-pressed={c.status === "no_show"}
                           variant={c.status === "no_show" ? "destructive" : "outline"}
-                          className="h-7"
+                          className="h-8 px-2"
                           onClick={() =>
                             set(r, { status: c.status === "no_show" ? null : "no_show" })
                           }
                         >
-                          <UserX className="size-3.5" /> لم يسكن
+                          <UserX className="size-3.5" />
+                          <span className="xl:hidden">لم يسكن</span>
                         </Button>
                         <Button
                           type="button"
                           size="sm"
                           disabled={!!open}
+                          aria-label={`أجّل — الغرفة ${i + 1}`}
+                          title="أجّل"
+                          aria-pressed={c.status === "postponed"}
                           variant={c.status === "postponed" ? "secondary" : "outline"}
-                          className="h-7"
+                          className="h-8 px-2"
                           onClick={() =>
                             set(
                               r,
@@ -257,7 +333,8 @@ export function RoomArrivalsBody({
                             )
                           }
                         >
-                          <CalendarClock className="size-3.5" /> أجّل
+                          <CalendarClock className="size-3.5" />
+                          <span className="xl:hidden">أجّل</span>
                         </Button>
                       </span>
                     </div>
@@ -310,7 +387,12 @@ export function RoomArrivalsBody({
           </div>
 
           {!open && (
-            <div className="flex justify-end">
+            <div className="sticky bottom-28 z-10 flex items-center justify-between gap-3 rounded-lg border bg-card p-3 lg:bottom-3">
+              <p className="text-xs text-muted-foreground">
+                {changed.length > 0
+                  ? `${changed.length} غرفة بها تغييرات غير محفوظة`
+                  : "كل التغييرات محفوظة"}
+              </p>
               <Button onClick={() => void save()} disabled={busy || saved}>
                 {busy && <LoaderCircle className="size-4 animate-spin" />} احفظ التسكين
               </Button>

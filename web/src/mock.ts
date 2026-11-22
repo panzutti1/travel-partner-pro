@@ -577,10 +577,10 @@ const trip = (slug: string): OfferItem | null => {
       photos: [c.cover ?? "static:day_yacht", "static:day_beach", "static:sharm", "static:hurghada", "static:sahel"],
       tour_type: c.tour_type ?? "",
       location: c.location ?? "",
-      min_age: c.min_age ?? undefined,
-      badge: c.badge ?? undefined,
+      ...(c.min_age != null ? { min_age: c.min_age } : {}),
+      ...(c.badge != null ? { badge: c.badge } : {}),
       map_url: "https://maps.app.goo.gl/",
-      video_url: yacht ? "https://youtu.be/dQw4w9WgXcQ" : undefined,
+      ...(yacht ? { video_url: "https://youtu.be/dQw4w9WgXcQ" } : {}),
       features: yacht
         ? ["سنوركل ومعدات", "غدا بحري", "منقذ ومدرب", "تواليت ودش على المركب", "تصوير تحت المية (اختياري)", "جاكيت نجاة لكل فرد"]
         : ["باجي لكل فردين", "مرشد بدوي", "عشا بدوي", "عرض فلكلور", "مشاهدة النجوم"],

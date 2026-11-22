@@ -448,7 +448,7 @@ describe("a customer's doctors list (owner 2026-11-19, R26-00662)", () => {
 });
 
 describe("more rooms of a type than booked", () => {
-  it("the extra double is a room to add, not squeezed into a free single", () => {
+  it("the extra double turns the free single into a double instead of adding a room (R26-00671)", () => {
     const D = room("d", "DBL", "دبل", 1);
     const S = room("s", "SGL", "سنجل", 1);
     const period = {
@@ -473,9 +473,38 @@ describe("more rooms of a type than booked", () => {
       notes: "",
     });
     const r = assignFreeRows([period], [row(1, "double"), row(2, "double")]);
-    expect(r.rows.filter((x) => x.name)).toHaveLength(1);
+    const named = r.rows.filter((x) => x.name);
+    expect(named).toHaveLength(2);
+    expect(named[1]).toMatchObject({ key: "p1|s#1", retype: "دبل (DBL)" });
+    expect(r.extra).toHaveLength(0);
+    expect(r.issues).toHaveLength(1);
+  });
+
+  it("with no free room left in its period the extra double is a room to add", () => {
+    const D = room("d", "DBL", "دبل", 1);
+    const period = {
+      id: "p1",
+      hotel: "هوتيل",
+      check_in: "2026-11-26",
+      check_out: "2026-11-30",
+      rooms: [D],
+      grouped: true,
+    };
+    const row = (n: number) => ({
+      row: n,
+      name: `ضيف ${n}`,
+      phone: "",
+      type: "double",
+      number: "",
+      checkIn: "2026-11-26",
+      checkOut: "2026-11-30",
+      hotel: "",
+      kids: "",
+      ages: "",
+      notes: "",
+    });
+    const r = assignFreeRows([period], [row(1), row(2)]);
     expect(r.extra).toHaveLength(1);
-    expect(r.extra[0]).toMatchObject({ period: "p1", row: 2 });
-    expect(r.issues).toHaveLength(0);
+    expect(r.extra[0]).toMatchObject({ period: "p1", row: 2, label: "دبل (DBL)" });
   });
 });

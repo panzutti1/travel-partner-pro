@@ -47,6 +47,7 @@ import {
   REASON,
   amendDates,
   amendPricePeriod,
+  emptyRooms,
   newPricePeriod,
   type NewTypePrice,
 } from "./rooming-amend";
@@ -70,6 +71,8 @@ export type Planned = {
   extRetype: ExtRetype | null;
   /** rooms of the sheet beyond the booked ones on this period's dates (contracted): added by amendment */
   adds: { typeId: string; label: string; name: string; phone: string; notes: string }[];
+  /** the customer's whole list leaves these booked rooms empty (contracted): offered for removal */
+  empty: { typeId: string; label: string; count: number }[];
 };
 
 export function GroupRoomingPanel({
@@ -94,7 +97,7 @@ export function GroupRoomingPanel({
     Boolean(first) && first?.kind !== "hotel",
   );
   if (views.length < 1) return null;
-  const show = (byPeriod: Map<string, ParsedRow[]>, extra: FreeExtra[] = []) => {
+  const show = (byPeriod: Map<string, ParsedRow[]>, extra: FreeExtra[] = [], whole = false) => {
     const open = views.filter((v) => OPEN.includes(v.stage));
     // extra rooms on a booked period are added to it by amendment, contracted or outside alike (owner 2026-11-22)
     const addsOf = (v: BookingDetail) =>
@@ -118,15 +121,20 @@ export function GroupRoomingPanel({
         .map((v) => {
           const rows = byPeriod.get(v.reservation_id) ?? [];
           const plan = planImport(v.rooms, rows);
+          const retype =
+            v.kind === "hotel" ? retypedRooms(v, plan, rows, (l) => ht.byLabel(l)?.id) : null;
+          const adds = addsOf(v);
           return {
             v,
             plan,
             dates: sheetDates(v, rows),
-            retype:
-              v.kind === "hotel" ? retypedRooms(v, plan, rows, (l) => ht.byLabel(l)?.id) : null,
+            retype,
             outsideRetype: [],
             extRetype: v.kind === "hotel" ? null : retypedExternal(v, plan, rows),
-            adds: addsOf(v),
+            adds,
+            empty: whole
+              ? emptyRooms(v, plan, retype?.moves.length ? retype.rooms : undefined, adds)
+              : [],
           };
         }),
     );
@@ -296,7 +304,7 @@ export function GroupRoomingPanel({
               typeMap,
             );
             r.issues.forEach((i) => toast.warning(i));
-            show(splitGroupRows(r.rows), r.extra);
+            show(splitGroupRows(r.rows), r.extra, true);
           }}
         />
       )}
@@ -373,6 +381,7 @@ export const hasWork = (p: Planned) =>
   p.plan.kidsChanged > 0 ||
   p.plan.added.length > 0 ||
   p.adds.length > 0 ||
+  p.empty.length > 0 ||
   p.dates.kind === "period" ||
   Boolean(p.retype?.moves.length) ||
   Boolean(p.extRetype);
@@ -405,6 +414,8 @@ function GroupPreview({
   const [units, setUnits] = useState<Record<string, string>>({});
   const [belowReason, setBelowReason] = useState("");
   const [needReason, setNeedReason] = useState(false);
+  // rooms the customer's whole list leaves empty leave the booking (owner 2026-11-22, R26-00671)
+  const [drop, setDrop] = useState(true);
   const [bookKey] = useState(() => newKey());
   // periods already saved: a retry after an error skips them (nothing is amended twice)
   const savedIds = useRef(new Set<string>());
@@ -417,10 +428,12 @@ function GroupPreview({
   });
   const amendArgs = (p: Planned) => {
     const moves = p.retype?.moves.length ? p.retype.rooms : undefined;
-    const needs = p.dates.kind === "period" || !!moves || p.adds.length > 0;
+    const dropEmpty = drop && p.empty.length > 0;
+    const needs = p.dates.kind === "period" || !!moves || p.adds.length > 0 || dropEmpty;
     return {
       moves,
       needs,
+      dropEmpty,
       ci: p.dates.kind === "period" ? p.dates.checkIn : p.v.check_in,
       co: p.dates.kind === "period" ? p.dates.checkOut : p.v.check_out,
     };
@@ -433,7 +446,7 @@ function GroupPreview({
         const a = amendArgs(p);
         if (p.v.kind !== "hotel" || !a.needs) continue;
         try {
-          const x = await amendPricePeriod(p.v, p.plan, a.ci, a.co, a.moves, p.adds);
+          const x = await amendPricePeriod(p.v, p.plan, a.ci, a.co, a.moves, p.adds, a.dropEmpty);
           if (x) out.push(x);
         } catch {
           /* the save itself will report it */
@@ -461,7 +474,7 @@ function GroupPreview({
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plans]);
+  }, [plans, drop]);
   const pricing = pricingState(periods ?? [], units);
   const askReason = needReason || pricing.under.length > 0;
   const newLabels = [...new Set(plans.flatMap((p) => p.extRetype?.newLabels ?? []))];
@@ -478,11 +491,13 @@ function GroupPreview({
     setError("");
     let done = 0;
     try {
-      for (const { v, plan, dates, retype, adds, extRetype } of plans) {
+      for (const p of plans) {
+        const { v, plan, dates, retype, adds, extRetype } = p;
         if (savedIds.current.has(v.reservation_id)) continue;
         const moves = retype?.moves.length ? retype.rooms : undefined;
+        const { dropEmpty } = amendArgs(p);
         const extChange = v.kind !== "hotel" && (plan.kidsChanged > 0 || plan.added.length > 0);
-        if (dates.kind === "period" || moves || adds.length || extChange || extRetype) {
+        if (dates.kind === "period" || moves || adds.length || extChange || extRetype || dropEmpty) {
           await amendDates(
             v,
             plan,
@@ -493,6 +508,7 @@ function GroupPreview({
             extRetype ? { move: extRetype, prices } : undefined,
             {
               sellUnits: unitsOf(v.reservation_id, units),
+              dropEmpty,
               ...(belowReason.trim() ? { belowReason: belowReason.trim() } : {}),
             },
           );
@@ -557,6 +573,35 @@ function GroupPreview({
           )}
         </div>
         <div className="max-h-[60vh] space-y-4 overflow-y-auto p-4">
+          {plans.some((p) => p.empty.length > 0) && (
+            <section className="space-y-2 rounded-lg border border-warn/60 bg-warn/10 p-3 text-xs">
+              <p className="font-semibold">
+                غرف محجوزة مفيش حد فيها في الشيت (والشيت ده هو القائمة كلها)
+              </p>
+              <ul className="space-y-0.5 tabular-nums">
+                {plans
+                  .filter((p) => p.empty.length > 0)
+                  .map((p) => (
+                    <li key={p.v.reservation_id}>
+                      <span dir="ltr">{p.v.ref}</span> · {periodLabel(p.v, dateAr)}:{" "}
+                      <b>{p.empty.map((e) => `${e.count} ${e.label}`).join(" + ")}</b>
+                    </li>
+                  ))}
+              </ul>
+              <label className="flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={drop}
+                  onChange={(e) => setDrop(e.target.checked)}
+                />
+                <span>
+                  شيلها من الحجز — فلوسها بترجع لرصيد العميل، ولو الحجز مؤكد بيرجع يستنى تأكيد
+                  الفندق. لو هتستنى أسماء ليها شيل العلامة.
+                </span>
+              </label>
+            </section>
+          )}
           <SheetPricing
             periods={periods ?? []}
             units={units}

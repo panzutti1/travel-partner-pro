@@ -2,7 +2,7 @@
 // on another room type of the hotel become a hotel amendment (same rules as «عدّل الفندق»).
 import { importRoomingList, quoteHotel, type BookingDetail } from "./api";
 import type { HotelLine } from "@/features/new-booking/model";
-import type { ExtRetype, RoomingPlan, retypedRooms } from "./rooming";
+import { typeLabel, type ExtRetype, type RoomingPlan, type retypedRooms } from "./rooming";
 import { roomsFromAmend, roomsFromQuote, type PricePeriod } from "./sheet-pricing";
 
 /** Night prices the agent typed for a room type that is new to an outside booking. */
@@ -31,6 +31,8 @@ export function contractedRooms(
   plan: RoomingPlan,
   retyped?: NonNullable<ReturnType<typeof retypedRooms>>["rooms"],
   added: readonly { typeId: string; name: string; phone: string; notes: string }[] = [],
+  /** the customer's sheet is the whole list: rooms nobody is in leave the booking (owner 2026-11-22) */
+  dropEmpty = false,
 ): ContractedRoom[] {
   const rooms = retyped?.length
     ? retyped
@@ -67,7 +69,44 @@ export function contractedRooms(
         children: [[]],
       });
   }
-  return all;
+  if (!dropEmpty) return all;
+  const kept = all
+    .map((r) => {
+      const idx = r.guest_names.flatMap((n, i) => (n.trim() ? [i] : []));
+      return {
+        ...r,
+        qty: idx.length,
+        guest_names: idx.map((i) => r.guest_names[i] ?? ""),
+        guest_phones: idx.map((i) => r.guest_phones[i] ?? ""),
+        guest_notes: idx.map((i) => r.guest_notes[i] ?? ""),
+        children: idx.map((i) => r.children[i] ?? []),
+      };
+    })
+    .filter((r) => r.qty > 0);
+  // a sheet with no names at all never empties the booking
+  return kept.length ? kept : all;
+}
+
+/** Booked rooms the sheet leaves without anybody, by room type (contracted hotels). */
+export function emptyRooms(
+  v: BookingDetail,
+  plan: RoomingPlan,
+  retyped?: NonNullable<ReturnType<typeof retypedRooms>>["rooms"],
+  added: readonly { typeId: string; name: string; phone: string; notes: string }[] = [],
+): { typeId: string; label: string; count: number }[] {
+  if (v.kind !== "hotel") return [];
+  const rooms = contractedRooms(v, plan, retyped, added);
+  if (!rooms.some((r) => r.guest_names.some((n) => n.trim()))) return [];
+  return rooms
+    .map((r) => {
+      const b = v.rooms.find((x) => x.room_type_id === r.room_type_id);
+      return {
+        typeId: r.room_type_id,
+        label: b ? typeLabel(b) : "",
+        count: r.guest_names.slice(0, r.qty).filter((n) => !n.trim()).length,
+      };
+    })
+    .filter((r) => r.count > 0);
 }
 
 /** Rooms of a contracted amendment that have no selling price on the new dates (the agent types it). */
@@ -104,10 +143,11 @@ export async function amendPricePeriod(
   co: string,
   retyped?: NonNullable<ReturnType<typeof retypedRooms>>["rooms"],
   added: readonly { typeId: string; name: string; phone: string; notes: string }[] = [],
+  dropEmpty = false,
 ): Promise<PricePeriod | null> {
   if (v.kind !== "hotel") return null;
   const { amendQuote } = await import("@/features/new-booking/api");
-  const rooms = contractedRooms(v, plan, retyped, added);
+  const rooms = contractedRooms(v, plan, retyped, added, dropEmpty);
   const q = await amendQuote(v.reservation_id, {
     check_in: ci,
     check_out: co,
@@ -154,7 +194,12 @@ export async function newPricePeriod(
 }
 
 /** What the agent typed for the amendment: night prices for unpriced rooms, the reason for selling below the minimum. */
-export type AmendOpts = { sellUnits?: Readonly<Record<string, number>>; belowReason?: string };
+export type AmendOpts = {
+  sellUnits?: Readonly<Record<string, number>>;
+  belowReason?: string;
+  /** rooms nobody is in on the customer's whole list leave the booking */
+  dropEmpty?: boolean;
+};
 
 /** The period's new dates as a hotel amendment (names / phones / notes of the sheet kept). */
 export async function amendDates(
@@ -172,7 +217,7 @@ export async function amendDates(
   const { amendHotel, amendExternalHotel } = await import("@/features/new-booking/api");
   const { lineFromDetail, amendExternalPayload } = await import("@/features/new-booking/amend");
   if (v.kind === "hotel") {
-    const all = contractedRooms(v, plan, retyped, added).map((r) =>
+    const all = contractedRooms(v, plan, retyped, added, opts?.dropEmpty).map((r) =>
       opts?.sellUnits?.[r.room_type_id] ? { ...r, sell_unit: opts.sellUnits[r.room_type_id] } : r,
     );
     await amendHotel(
@@ -185,7 +230,12 @@ export async function amendDates(
         rooms: all,
         ...(opts?.belowReason ? { below_reason: opts.belowReason } : {}),
       },
-      [REASON, retyped?.length ? "نوع الغرف" : "", added.length ? "غرف زيادة" : ""]
+      [
+        REASON,
+        retyped?.length ? "نوع الغرف" : "",
+        added.length ? "غرف زيادة" : "",
+        opts?.dropEmpty ? "شيل الغرف الفاضية" : "",
+      ]
         .filter(Boolean)
         .join(" / "),
     );

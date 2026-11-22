@@ -340,16 +340,17 @@ export function assignFreeRows(
         retype = other;
       }
     }
-    if (!room) {
-      // no type, a type we don't know, or its rooms are full: the first free room of the best period
+    // a booked type whose rooms are all taken: the sheet has more of them than booked, so this row is a room to
+    // add (below) — never a guest pair squeezed into a single room of another type (owner 2026-11-22)
+    const typeFull = Boolean(row.type.trim()) && periods.some((x) => typeIn(x, row.type));
+    if (!room && !typeFull) {
+      // no type or a type we don't know: the first free room of the best period
       const p = pool[0];
       const r = p?.rooms.find((x) => freeIn(p, x) > 0);
       if (p && r) {
         if (row.type.trim())
           issues.push(
-            periods.some((x) => typeIn(x, row.type))
-              ? `صف ${row.row}: غرف «${row.type}» اتملت — اتحط في ${typeLabel(r)}`
-              : `صف ${row.row}: نوع الغرفة «${row.type}» مش في الحجز — اتحط في ${typeLabel(r)}`,
+            `صف ${row.row}: نوع الغرفة «${row.type}» مش في الحجز — اتحط في ${typeLabel(r)}`,
           );
         period = p;
         room = r;

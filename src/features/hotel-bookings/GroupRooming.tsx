@@ -48,7 +48,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 const OPEN = ["awaiting", "hotel_confirmation", "confirmed"];
 
-type Planned = {
+export type Planned = {
   v: BookingDetail;
   plan: RoomingPlan;
   dates: SheetDates;
@@ -314,6 +314,19 @@ export function GroupRoomingPanel({
   );
 }
 
+/** A period with a real error in its sheet rows blocks the save (an unchanged period does not). */
+export const hasError = (p: Planned) => p.plan.issues.some((i) => i.level === "error");
+
+/** Does this period have anything to save? (names, children, extra rooms, new dates, another room type) */
+export const hasWork = (p: Planned) =>
+  p.plan.changed > 0 ||
+  p.plan.kidsChanged > 0 ||
+  p.plan.added.length > 0 ||
+  p.adds.length > 0 ||
+  p.dates.kind === "period" ||
+  Boolean(p.retype?.moves.length) ||
+  Boolean(p.extRetype);
+
 function GroupPreview({
   plans,
   fresh,
@@ -372,8 +385,8 @@ function GroupPreview({
   const sellOk = missing.every((m) => Number(sell[m.key]) > 0);
   const newLabels = [...new Set(plans.flatMap((p) => p.extRetype?.newLabels ?? []))];
   const ok =
-    (plans.length > 0 || fresh.length > 0) &&
-    plans.every((p) => p.plan.ok) &&
+    plans.every((p) => !hasError(p)) &&
+    (fresh.length > 0 || plans.some(hasWork)) &&
     pricesFilled(newLabels, prices) &&
     sellOk &&
     (!needReason || belowReason.trim().length > 0);

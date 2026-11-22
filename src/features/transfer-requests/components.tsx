@@ -43,6 +43,9 @@ import {
 } from "@/features/operations/components";
 import { dateAr, dateTimeAr, formatMoney } from "@/features/operations/model";
 import { CrossAmount } from "@/features/fx/CrossAmount";
+import { cashPaymentsQuery } from "@/features/cash-payments/api";
+import { CashPaymentDialog } from "@/features/cash-payments/CashPaymentDialog";
+import type { CashPayment } from "@/features/cash-payments/model";
 import { currenciesListQuery } from "@/features/finance/api";
 import { newKey, parseAmount, todayCairo } from "@/features/finance/model";
 import { customerAccountsQuery, methodsQuery } from "@/features/hotel-bookings/api";
@@ -473,10 +476,17 @@ export function ExecuteDialog({
 }) {
   const sources = useQuery(sourcesQuery);
   const methods = useQuery(methodsQuery);
-  const fixed = t.approved_account_id ?? t.source_account_id;
-  const cashbox = t.source_kind === "cashbox";
+  const qc = useQueryClient();
+  // the way it was asked for / approved; whoever pays may switch between a bank transfer and a cashbox
+  const planned = t.approved_account_id ?? t.source_account_id ?? "";
+  const [via, setVia] = useState<"bank" | "cashbox">(
+    t.source_kind === "cashbox" ? "cashbox" : "bank",
+  );
+  const cashbox = via === "cashbox";
+  const fixed = via === t.source_kind ? planned : "";
+  const [receipt, setReceipt] = useState<CashPayment | null>(null);
   const [key] = useState(newKey);
-  const [account, setAccount] = useState("");
+  const [account, setAccount] = useState(planned);
   const [method, setMethod] = useState("");
   const [ref, setRef] = useState("");
   const [receiver, setReceiver] = useState(t.payee_name);
@@ -490,7 +500,7 @@ export function ExecuteDialog({
   const accounts = (sources.data ?? [])
     .filter((a) => (cashbox ? a.kind === "cashbox" : a.kind !== "cashbox"))
     .sort((a, b) => Number(b.currency === t.currency) - Number(a.currency === t.currency));
-  const chosen = (sources.data ?? []).find((a) => a.id === (fixed ?? account));
+  const chosen = (sources.data ?? []).find((a) => a.id === account);
   const crossed = !!chosen && chosen.currency !== t.currency;
   const transferMethods = (methods.data ?? []).filter(
     (m) => m.kind !== "cash" && m.kind !== "hotel_direct",
@@ -498,7 +508,8 @@ export function ExecuteDialog({
   const cash = (methods.data ?? []).find((m) => m.kind === "cash");
   const save = useMutation({
     mutationFn: async () => {
-      if (!fixed && !account) throw new Error("اختر الحساب الذي يُحوَّل منه");
+      if (!account)
+        throw new Error(cashbox ? "اختر الخزينة اللي هتصرف منها" : "اختر الحساب الذي يُحوَّل منه");
       const m = cashbox ? cash?.id : method;
       if (!m) throw new Error("اختر طريقة التحويل");
       if (!cashbox && !ref.trim()) throw new Error("اكتب رقم التحويل");
@@ -513,7 +524,7 @@ export function ExecuteDialog({
         key,
         id: t.id,
         method: m,
-        account: fixed ? null : account,
+        account,
         transferRef: cashbox ? "" : ref.trim(),
         receiver: cashbox ? receiver.trim() : "",
         date,
@@ -523,13 +534,27 @@ export function ExecuteDialog({
         fee: charge,
       });
     },
-    onSuccess: (r) => {
+    onSuccess: async (r) => {
       toast.success(`تم التحويل — السند ${r.ref}${r.fee_ref ? ` · الرسوم ${r.fee_ref}` : ""}`);
       onDone();
+      if (!cashbox) return onClose();
+      // from a cashbox: the cash disbursement receipt opens straight away
+      try {
+        const list = await qc.fetchQuery({
+          ...cashPaymentsQuery({ from: date, to: date }),
+          staleTime: 0,
+        });
+        const found = list.find((x) => x.id === r.id);
+        if (found) return setReceipt(found);
+      } catch {
+        /* the receipt is also under «إيصالات صرف نقدية» */
+      }
+      toast.message("إيصال الصرف في «إيصالات صرف نقدية»");
       onClose();
     },
     onError: (e) => setError(e instanceof Error ? e.message : "تعذر التنفيذ"),
   });
+  if (receipt) return <CashPaymentDialog r={receipt} onClose={onClose} />;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92vh] max-w-xl overflow-y-auto">
@@ -553,30 +578,57 @@ export function ExecuteDialog({
             }}
           >
             <div className="grid gap-3 sm:grid-cols-2">
-              {fixed ? (
-                <p className="rounded-md bg-muted/60 p-2 text-sm sm:col-span-2">
-                  من: <b>{t.approved_account_name ?? t.source_account_name}</b>
-                  {t.approved_account_id && " (حدده المدير العام)"}
-                </p>
-              ) : (
-                <SelectField
-                  label="التحويل من"
-                  value={account}
-                  onChange={(e) => {
-                    setAccount(e.target.value);
-                    setPaid("");
-                  }}
-                  className="sm:col-span-2"
-                  required
-                >
-                  <option value="">اختر الحساب</option>
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {accountLabel(a)}
-                    </option>
+              <div className="sm:col-span-2" role="radiogroup" aria-label="طريقة الصرف">
+                <span className="mb-1 block text-sm font-medium">طريقة الصرف</span>
+                <div className="inline-flex rounded-md border p-0.5">
+                  {(
+                    [
+                      ["bank", "تحويل بنكي"],
+                      ["cashbox", "خزينة (نقدًا)"],
+                    ] as const
+                  ).map(([v, label]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      role="radio"
+                      aria-checked={via === v}
+                      onClick={() => {
+                        setVia(v);
+                        setAccount(v === t.source_kind ? planned : "");
+                        setPaid("");
+                      }}
+                      className={cn(
+                        "rounded px-3 py-1 text-sm",
+                        via === v ? "bg-primary text-primary-foreground" : "text-muted-foreground",
+                      )}
+                    >
+                      {label}
+                    </button>
                   ))}
-                </SelectField>
-              )}
+                </div>
+              </div>
+              <SelectField
+                label={cashbox ? "الصرف من الخزينة" : "التحويل من"}
+                value={account}
+                onChange={(e) => {
+                  setAccount(e.target.value);
+                  setPaid("");
+                }}
+                className="sm:col-span-2"
+                hint={
+                  fixed && t.approved_account_id
+                    ? "الحساب اللي حدده المدير العام — تقدر تغيّره"
+                    : undefined
+                }
+                required
+              >
+                <option value="">{cashbox ? "اختر الخزينة" : "اختر الحساب"}</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {accountLabel(a)}
+                  </option>
+                ))}
+              </SelectField>
               {cashbox ? (
                 <TextField
                   label="اسم مستلم المبلغ"

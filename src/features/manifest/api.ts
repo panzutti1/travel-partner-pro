@@ -243,7 +243,7 @@ export async function decideRoomNoShow(a: {
 
 // «ردود الطلبات»: كل رد على طلب عمله الموظف (تحويل، تسوية غرف، سعر أقل، إلغاء، دفعة وصلت).
 export type ReplyItem = {
-  kind: "transfer" | "rooms" | "price" | "cancel" | "receipt";
+  kind: "transfer" | "rooms" | "early_exit" | "price" | "cancel" | "receipt";
   id: string;
   at: string;
   ref: string | null;

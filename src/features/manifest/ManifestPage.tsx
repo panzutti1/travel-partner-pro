@@ -47,6 +47,7 @@ import {
   canCheckIn,
   canNoShow,
   detailText,
+  agentList,
   emptyFilters,
   filterManifest,
   guestLines,
@@ -94,6 +95,45 @@ function TypeIcon({ t }: { t: string }) {
   return <I className="size-4 shrink-0" />;
 }
 
+function Seg<T extends string>({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: T;
+  onChange: (v: T) => void;
+  options: [T, string][];
+}) {
+  return (
+    <div>
+      <span className="mb-1 block text-xs text-muted-foreground">{label}</span>
+      <div
+        role="radiogroup"
+        aria-label={label}
+        className="inline-flex rounded-lg border p-0.5 text-sm"
+      >
+        {options.map(([k, v]) => (
+          <button
+            key={k}
+            type="button"
+            role="radio"
+            aria-checked={value === k}
+            onClick={() => onChange(k)}
+            className={cn(
+              "rounded-md px-3 py-1.5",
+              value === k ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+            )}
+          >
+            {v}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function ManifestPage() {
   const { allows } = useAuth();
   const canAct = allows("hotel_bookings.manage");
@@ -116,6 +156,7 @@ export function ManifestPage() {
   const rows = filterManifest(all, f, from, to, today);
   const groups = byProvider(rows);
   const providers = useMemo(() => byProvider(all), [all]);
+  const agents = useMemo(() => agentList(all), [all]);
   const types = useMemo(() => [...new Set(all.map(typeOf))], [all]);
   const set = (p: Partial<ManifestFilters>) => setF((x) => ({ ...x, ...p }));
   const range = (a: string, b: string) => {
@@ -290,6 +331,46 @@ export function ManifestPage() {
               </option>
             ))}
           </NativeSelect>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <Seg
+            label="الفندق"
+            value={f.source}
+            onChange={(v) => set({ source: v })}
+            options={[
+              ["", "الكل"],
+              ["internal", "داخلي (متعاقد)"],
+              ["external", "خارجي"],
+            ]}
+          />
+          <Seg
+            label="الحجز جه"
+            value={f.channel}
+            onChange={(v) => set({ channel: v, agent: v === "agent" ? f.agent : "" })}
+            options={[
+              ["", "الكل"],
+              ["direct", "مباشر"],
+              ["agent", "عن طريق وسيط"],
+            ]}
+          />
+          {f.channel === "agent" && (
+            <label className="block">
+              <span className="mb-1 block text-xs text-muted-foreground">شركة الوسيط</span>
+              <NativeSelect
+                aria-label="شركة الوسيط"
+                value={f.agent}
+                onChange={(e) => set({ agent: e.target.value })}
+                className="h-9 w-64"
+              >
+                <option value="">كل الشركات ({agents.length})</option>
+                {agents.map((a) => (
+                  <option key={a.name} value={a.name}>
+                    {a.name} ({a.count})
+                  </option>
+                ))}
+              </NativeSelect>
+            </label>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t pt-3 text-sm">
           <span className="text-muted-foreground">

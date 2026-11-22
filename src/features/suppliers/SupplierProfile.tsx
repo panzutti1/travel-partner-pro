@@ -91,7 +91,7 @@ const HOTEL_PAY: Record<string, string> = {
 };
 
 /** a labelled row of tiles (الحجوزات / الفلوس) — same look as the customer page (owner 2026-11-22) */
-function TileRow({ title, children }: { title: string; children: React.ReactNode }) {
+export function TileRow({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section aria-label={title}>
       <p className="mb-1 text-[11px] font-normal text-muted-foreground/70">{title}</p>
@@ -100,7 +100,7 @@ function TileRow({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Tile({
+export function Tile({
   label,
   value,
   hint,
@@ -161,7 +161,7 @@ function BalanceHero({ value, hint }: { value: string; hint: string }) {
   );
 }
 
-function Block({
+export function Block({
   title,
   icon,
   children,
@@ -205,7 +205,7 @@ const strip = (name: ArtName) => (
 const TAB_CLS =
   "gap-1.5 rounded-lg px-3 py-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm";
 
-function Row({ k, v, ltr }: { k: string; v: React.ReactNode; ltr?: boolean }) {
+export function Row({ k, v, ltr }: { k: string; v: React.ReactNode; ltr?: boolean }) {
   if (v === "" || v === null || v === undefined) return null;
   return (
     <div className="flex justify-between gap-3 border-b py-1.5 text-sm last:border-0">

@@ -34,7 +34,7 @@ export function PartyNetBar({
   both,
 }: {
   party: string;
-  view: "customer" | "supplier";
+  view: "customer" | "supplier" | "all";
   /** the party is a customer and a supplier */
   both: boolean;
 }) {
@@ -44,9 +44,9 @@ export function PartyNetBar({
   const [paper, setPaper] = useState(false);
   if (!both || !can) return null;
   const d = q.data;
-  const tab = (to: "customer" | "supplier", label: string) => (
+  const tab = (to: "customer" | "supplier" | "all", label: string) => (
     <Link
-      to={(to === "customer" ? "/customer" : "/suppliers") as never}
+      to={(to === "customer" ? "/customer" : to === "supplier" ? "/suppliers" : "/party") as never}
       search={{ id: party } as never}
       aria-current={view === to ? "page" : undefined}
       className={cn(
@@ -75,6 +75,7 @@ export function PartyNetBar({
         <nav className="flex gap-1 rounded-xl bg-white/10 p-1" aria-label="اعرض الحساب">
           {tab("customer", "كعميل")}
           {tab("supplier", "كمورد")}
+          {tab("all", "الكل")}
         </nav>
         <div className="ms-auto flex flex-wrap gap-2">
           <Button

@@ -115,7 +115,7 @@ export function RequestCard({
 }) {
   const qc = useQueryClient();
   const [dialog, setDialog] = useState<
-    "approve" | "reject" | "cancel" | "execute" | "refund" | null
+    "approve" | "reject" | "keep" | "cancel" | "execute" | "refund" | null
   >(null);
   const done = () => void qc.invalidateQueries({ queryKey: trKeys.all });
   const st = STATUS[t.status] ?? { label: t.status, tone: "muted" as const };
@@ -311,6 +311,11 @@ export function RequestCard({
             >
               <XCircle className="size-4" /> رفض
             </Button>
+            {t.purpose === "customer_withdrawal" && (
+              <Button variant="outline" onClick={() => setDialog("keep")}>
+                خليه رصيد للعميل
+              </Button>
+            )}
           </>
         )}
         {canApprove && t.status === "approved" && (
@@ -354,6 +359,26 @@ export function RequestCard({
           onSubmit={async (reason) => {
             await decideRequest(t.id, false, null, reason);
             toast.success("تم رفض الطلب");
+            done();
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === "keep" && (
+        <ActionDialog
+          title="خليه رصيد للعميل"
+          description={`مبلغ ${formatMoney(t.amount, t.currency)} (طلب ${t.ref}) هيفضل رصيد للعميل عندنا من غير تحويل، والطلب هيتقفل.`}
+          submitLabel="خليه رصيد"
+          needReason={false}
+          reasonLabel="ملاحظة (اختياري)"
+          onSubmit={async (reason) => {
+            await decideRequest(
+              t.id,
+              false,
+              null,
+              ["المبلغ فضل رصيدًا للعميل — مفيش تحويل", reason.trim()].filter(Boolean).join(" — "),
+            );
+            toast.success("المبلغ فضل رصيد للعميل");
             done();
           }}
           onClose={() => setDialog(null)}

@@ -75,7 +75,6 @@ import {
   EXT_WEEKEND,
   extTotals,
   hasUnits,
-  roomStay,
   soldFromUnits,
   keepAssign,
   newPax,
@@ -92,6 +91,7 @@ import {
 } from "./model";
 import { LineCard, PaxChips, SupplierConfirmBox, Toggle } from "./shared";
 import { AddonsBox } from "./AddonsBox";
+import { UnitPrice } from "./UnitPrice";
 import { ChildPolicyEditor } from "@/features/hotels/ChildPolicyEditor";
 import { childPolicyQuery } from "@/features/hotels/HotelChildPolicy";
 import { emptyPolicyForm, policyForm, type PolicyForm } from "@/features/hotels/child-policy";
@@ -1491,54 +1491,6 @@ const num2 = (s: string) => {
   const x = Number(v);
   return Number.isFinite(x) ? x : null;
 };
-
-/** What the seller sold ONE room of this type for, per night (the stay total follows). */
-function UnitPrice({
-  value,
-  onChange,
-  name,
-  n,
-  avg,
-  min,
-  currency,
-  current,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  current?: boolean;
-  name: string;
-  n: number;
-  avg: number | null;
-  min: number | null;
-  currency: string;
-}) {
-  const u = num2(value);
-  const under = u !== null && min !== null && roomStay(u, n) < min - 0.005;
-  return (
-    <div className="w-40">
-      <Input
-        type="number"
-        dir="ltr"
-        step="0.01"
-        min={0}
-        aria-label={`سعر بيع ${name} في الليلة`}
-        placeholder={avg !== null ? String(Math.round(avg * 100) / 100) : "سعر الليلة"}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={cn("h-8 tabular-nums placeholder:text-foreground/70", under && "border-bad")}
-      />
-      <p className={cn("mt-0.5 text-xs", under ? "text-bad" : "text-muted-foreground")}>
-        {under && min !== null
-          ? `أقل من الحد الأدنى (${formatMoney(Math.round((min / Math.max(1, n)) * 100) / 100, currency)} في الليلة)`
-          : u !== null
-            ? `سعر الليلة · ${formatMoney(roomStay(u, n), currency)} للغرفة`
-            : current
-              ? "السعر الحالي — اكتب سعر تاني لتعديله"
-              : "سعر بيعك في الليلة"}
-      </p>
-    </div>
-  );
-}
 
 /** «3 ديسمبر ← 6 ديسمبر · 3 ليالي» */
 const stayText = (a: string, b: string) => {

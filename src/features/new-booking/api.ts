@@ -360,6 +360,7 @@ export type AmendQuote = {
     {
       room_type_id: string;
       name: string;
+      qty?: number;
       complete: boolean;
       total: number | null;
       min_total: number | null;

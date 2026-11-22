@@ -1,7 +1,9 @@
 // The rooming sheet changing the booking itself (owner 2026-11-19): new dates for a whole period and rooms
 // on another room type of the hotel become a hotel amendment (same rules as «عدّل الفندق»).
-import { importRoomingList, type BookingDetail } from "./api";
+import { importRoomingList, quoteHotel, type BookingDetail } from "./api";
+import type { HotelLine } from "@/features/new-booking/model";
 import type { ExtRetype, RoomingPlan, retypedRooms } from "./rooming";
+import { roomsFromAmend, roomsFromQuote, type PricePeriod } from "./sheet-pricing";
 
 /** Night prices the agent typed for a room type that is new to an outside booking. */
 export type NewTypePrice = {
@@ -89,6 +91,66 @@ export async function unpricedRooms(
   return Object.values(q.rooms)
     .filter((x) => !x.complete)
     .map((x) => ({ typeId: x.room_type_id, name: x.name }));
+}
+
+/**
+ * A contracted amendment as a priced period for «الأسعار» (owner 2026-11-22): every room type of the period
+ * after the change with its list price for the stay, its minimum, and whether it has a selling price at all.
+ */
+export async function amendPricePeriod(
+  v: BookingDetail,
+  plan: RoomingPlan,
+  ci: string,
+  co: string,
+  retyped?: NonNullable<ReturnType<typeof retypedRooms>>["rooms"],
+  added: readonly { typeId: string; name: string; phone: string; notes: string }[] = [],
+): Promise<PricePeriod | null> {
+  if (v.kind !== "hotel") return null;
+  const { amendQuote } = await import("@/features/new-booking/api");
+  const rooms = contractedRooms(v, plan, retyped, added);
+  const q = await amendQuote(v.reservation_id, {
+    check_in: ci,
+    check_out: co,
+    meal_plan: v.meal_plan,
+    rooms: rooms.map((r) => ({ room_type_id: r.room_type_id, qty: r.qty })),
+  });
+  const qty = new Map(rooms.map((r) => [r.room_type_id, r.qty]));
+  return {
+    key: v.reservation_id,
+    hotel: v.hotel.name,
+    checkIn: ci,
+    checkOut: co,
+    nights: q.nights,
+    currency: v.currency,
+    isNew: false,
+    rooms: roomsFromAmend(q).map((r) => ({ ...r, qty: r.qty || (qty.get(r.typeId) ?? 0) })),
+  };
+}
+
+/** A new period of a contracted hotel (rooms of the sheet on dates the booking doesn't have), priced today. */
+export async function newPricePeriod(
+  l: HotelLine,
+  hotel: string,
+  customer: string | null,
+): Promise<PricePeriod> {
+  const q = await quoteHotel({
+    hotel: l.hotelId,
+    checkIn: l.checkIn,
+    checkOut: l.checkOut,
+    meal: l.meal,
+    currency: l.currency,
+    customer,
+  });
+  return {
+    key: `new:${l.key}`,
+    hotel,
+    checkIn: l.checkIn,
+    checkOut: l.checkOut,
+    nights: q.nights,
+    currency: l.currency,
+    isNew: true,
+    rooms: roomsFromQuote(q, l.rooms),
+  };
 }
 
 /** What the agent typed for the amendment: night prices for unpriced rooms, the reason for selling below the minimum. */

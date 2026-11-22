@@ -10,6 +10,7 @@ import { markRepliesSeen, myRepliesQuery, type ReplyItem } from "@/features/mani
 const KIND: Record<ReplyItem["kind"], string> = {
   transfer: "طلب تحويل",
   rooms: "تسوية غرف",
+  early_exit: "خروج مبكر",
   price: "سعر أقل",
   cancel: "إلغاء",
   receipt: "دفعة وصلت",

@@ -15,6 +15,7 @@ import {
   FileText,
   Hotel as HotelIcon,
   LoaderCircle,
+  DoorOpen,
   MessageCircle,
   Pencil,
   Phone,
@@ -40,6 +41,7 @@ import { internalXlsx, manifestXlsx } from "./excel";
 import { ManifestSheet } from "./ManifestSheet";
 import { HotelAmendById } from "@/features/new-booking/HotelAmend";
 import { CancelById, CheckInDialog } from "./RowActions";
+import { RoomArrivalsDialog } from "./RoomArrivals";
 import {
   STATUS_LABEL,
   byProvider,
@@ -144,7 +146,9 @@ export function ManifestPage() {
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(addDays(today, 7));
   const [f, setF] = useState<ManifestFilters>(emptyFilters);
-  const [act, setAct] = useState<{ kind: "in" | "no" | "undo"; row: ManifestRow } | null>(null);
+  const [act, setAct] = useState<{ kind: "in" | "no" | "undo" | "rooms"; row: ManifestRow } | null>(
+    null,
+  );
   const [editing, setEditing] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [busy, setBusy] = useState<"" | "xlsx" | "internal" | "pdf" | "wa">("");
@@ -655,6 +659,17 @@ export function ManifestPage() {
                                 {r.kind === "hotel" ? "تم التسكين" : "تم التنفيذ"}
                               </Button>
                             )}
+                            {r.kind === "hotel" && !r.external && canNoShow(r, today) && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7"
+                                onClick={() => setAct({ kind: "rooms", row: r })}
+                              >
+                                <DoorOpen className="size-3.5" /> تسكين الغرف
+                              </Button>
+                            )}
                             {canNoShow(r, today) && (
                               <Button
                                 type="button"
@@ -726,6 +741,7 @@ export function ManifestPage() {
         </div>
       </OffscreenStage>
 
+      {act?.kind === "rooms" && <RoomArrivalsDialog row={act.row} onClose={() => setAct(null)} />}
       {act?.kind === "in" && <CheckInDialog row={act.row} onClose={() => setAct(null)} />}
       {act?.kind === "no" && (
         <ActionDialog

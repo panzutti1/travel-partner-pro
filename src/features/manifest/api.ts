@@ -417,7 +417,11 @@ export async function roomMove(a: {
     _pay_date: a.payDate,
   });
   if (r.error) fail(r.error, "تعذر تغيير تاريخ الغرفة.");
-  return r.data as { mode: "in_place" | "split"; new_booking: string | null; owes: number };
+  return r.data as {
+    mode: "in_place" | "split" | "extension";
+    new_booking: string | null;
+    owes: number;
+  };
 }
 
 // «خروج مبكر»: غرفة سكنت وخرجت قبل نهاية الحجز — الموظف يطلب والمدير العام يوافق فتتنفذ.

@@ -205,9 +205,13 @@ function DeskSection({ k, d }: { k: SectionKey; d: GmInbox }) {
           empty="مفيش تحويلات ولا تحصيلات مستنية تأكيد."
           count={count}
         >
-          {d.checks?.map((c) => (
-            <CheckCard key={c.doc} c={c} />
-          ))}
+          {groupChecks(d.checks ?? []).map((g) =>
+            g.length === 1 ? (
+              <CheckCard key={g[0]!.doc} c={g[0]!} />
+            ) : (
+              <CheckGroupCard key={g[0]!.doc} rows={g} />
+            ),
+          )}
         </Section>
       );
     case "bills":
@@ -708,6 +712,86 @@ function AttendanceCard({ a }: { a: InboxAttendance }) {
         noteFor="no"
         decide={(ok, note) => decideAttendance(a.id, ok, note)}
         extraKeys={[hrKeys.all]}
+      />
+    </Card>
+  );
+}
+
+/** One bank transfer that paid several bookings is saved as a receipt per booking (same transfer number): shown as ONE. */
+function groupChecks(rows: readonly InboxCheck[]): InboxCheck[][] {
+  const out: InboxCheck[][] = [];
+  const at = new Map<string, InboxCheck[]>();
+  for (const c of rows) {
+    const ref = (c.transfer_ref ?? "").trim();
+    if (c.kind !== "transfer" || !ref) {
+      out.push([c]);
+      continue;
+    }
+    const key = [ref, c.account ?? "", c.doc_date, c.customer ?? "", c.currency].join("|");
+    const g = at.get(key);
+    if (g) g.push(c);
+    else {
+      const n = [c];
+      at.set(key, n);
+      out.push(n);
+    }
+  }
+  return out;
+}
+
+function CheckGroupCard({ rows }: { rows: readonly InboxCheck[] }) {
+  const c = rows[0]!;
+  const total = rows.reduce((s, r) => s + Number(r.amount), 0);
+  return (
+    <Card>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <p className="text-xs text-muted-foreground">
+            {c.method ?? "تحويل"} · تحويل واحد موزّع على {rows.length} حجوزات
+          </p>
+          <p className="font-display text-xl font-semibold tabular-nums">
+            {money(total, c.currency)}
+          </p>
+        </div>
+        <div className="space-y-1 text-end">
+          <WhoCan also="الحسابات" />
+          <p className="text-xs text-muted-foreground">
+            {c.by ?? "—"} · {dateTimeAr(c.at)}
+          </p>
+        </div>
+      </div>
+      <Facts
+        items={[
+          ["من العميل", c.customer],
+          ["على حساب", c.account],
+          ["رقم التحويل", <span dir="ltr">{c.transfer_ref}</span>],
+          ["بتاريخ", dateAr(c.doc_date)],
+          [
+            "الحجوزات",
+            <span key="b" className="flex flex-col gap-0.5">
+              {rows.map((r) => (
+                <span key={r.doc} className="flex flex-wrap items-center gap-x-2">
+                  <BookingRef id={r.reservation_id} refNo={r.booking} />
+                  <span className="text-muted-foreground tabular-nums">
+                    {money(r.amount, r.currency)}
+                  </span>
+                </span>
+              ))}
+            </span>,
+          ],
+        ]}
+      />
+      <p className="text-xs text-muted-foreground">
+        لو قلت «موصلتش» الإيصالات كلها بتتلغي والفلوس بترجع على العميل تاني.
+      </p>
+      <Decide
+        yes="الفلوس وصلت"
+        no="موصلتش"
+        noteFor="no"
+        decide={async (ok, note) => {
+          for (const r of rows) await verifyTransfer(r.doc, ok, note);
+        }}
+        extraKeys={[["hb"]]}
       />
     </Card>
   );

@@ -196,11 +196,7 @@ function Editor({
   const shapeTouched = addonsTouched || payloadSig(line, pax, false) !== start.sig;
   const dirty = switching || shapeTouched || renamed;
   // the amendment leaves the customer overpaid: the money goes back through a refund request
-  const refunding =
-    !switching &&
-    line.type === "hotel" &&
-    dirty &&
-    ((left !== null && left < -0.005) || forceRefund);
+  const refunding = !switching && dirty && ((left !== null && left < -0.005) || forceRefund);
   const customer = {
     mode: "existing" as const,
     id: d.customer.id,
@@ -258,7 +254,10 @@ function Editor({
             : shapeTouched
               ? await amendExternalHotel(
                   d.reservation_id,
-                  amendExternalPayload(line, addonsTouched),
+                  {
+                    ...amendExternalPayload(line, addonsTouched),
+                    ...(refunding ? { refund: refundPayload(refund) } : {}),
+                  },
                   reason.trim(),
                 )
               : ({ changed: false, stage: d.stage } as Awaited<ReturnType<typeof amendHotel>>);
@@ -595,7 +594,7 @@ function GroupEditor({
   // what the touched periods give back to the customer (paid above the period's new price)
   const giveBack = lines.reduce((sum, l, i) => {
     const m = members[i]!;
-    if (!touched[i] || l.type !== "hotel") return sum;
+    if (!touched[i]) return sum;
     const t = lineTotal(l, paxOf(l));
     return t.amount === null || t.currency !== m.currency
       ? sum
@@ -639,7 +638,10 @@ function GroupEditor({
         else
           await amendExternalHotel(
             members[i]!.reservation_id,
-            amendExternalPayload(l, addonsTouched),
+            {
+              ...amendExternalPayload(l, addonsTouched),
+              ...(refunding ? { refund: refundPayload(refund) } : {}),
+            },
             reason.trim(),
           );
         done++;

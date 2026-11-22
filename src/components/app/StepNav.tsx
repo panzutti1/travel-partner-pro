@@ -24,11 +24,17 @@ export function StepNav({
             <li key={st.label} className="flex min-w-0 flex-1 items-center gap-2">
               <button
                 type="button"
-                onClick={() =>
-                  document
-                    .getElementById(st.id)
-                    ?.scrollIntoView({ behavior: "smooth", block: "start" })
-                }
+                onClick={() => {
+                  // a closed capsule opens first, then the page scrolls to it
+                  window.dispatchEvent(new CustomEvent("vx-reveal", { detail: st.id }));
+                  setTimeout(
+                    () =>
+                      document
+                        .getElementById(st.id)
+                        ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                    60,
+                  );
+                }}
                 aria-current={on ? "step" : undefined}
                 className="flex min-w-0 items-center gap-2 text-start"
               >

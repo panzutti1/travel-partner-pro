@@ -1,7 +1,7 @@
 // One rooming sheet for the whole booking (owner, 2026-11-19): when the same booking holds the hotel for
 // more than one period («فترة تانية»), the customer fills ONE sheet — every room of every period with its
 // dates on the row — and it is uploaded back here once; each period saves its own rooms.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -42,7 +42,9 @@ import { FreeSheetDialog } from "./FreeSheetDialog";
 import { assignFreeRows, bookedTypes, freeTypes, type FreeExtra } from "./rooming-free";
 import type { ExternalHotelLine, HotelLine } from "@/features/new-booking/model";
 import { useHotelTypes } from "./hotel-types";
-import { REASON, amendDates, type NewTypePrice } from "./rooming-amend";
+import { REASON, amendDates, unpricedRooms, type NewTypePrice } from "./rooming-amend";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 const OPEN = ["awaiting", "hotel_confirmation", "confirmed"];
 
@@ -328,11 +330,53 @@ function GroupPreview({
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [prices, setPrices] = useState<Record<string, NewTypePrice>>({});
+  // contracted periods whose new dates / rooms have no selling price: the agent types the night price here
+  const [unpriced, setUnpriced] = useState<Record<string, { typeId: string; name: string }[]>>({});
+  const [sell, setSell] = useState<Record<string, string>>({});
+  const [belowReason, setBelowReason] = useState("");
+  const [needReason, setNeedReason] = useState(false);
+  const amendArgs = (p: Planned) => {
+    const moves = p.retype?.moves.length ? p.retype.rooms : undefined;
+    const needs = p.dates.kind === "period" || !!moves || p.adds.length > 0;
+    return {
+      moves,
+      needs,
+      ci: p.dates.kind === "period" ? p.dates.checkIn : p.v.check_in,
+      co: p.dates.kind === "period" ? p.dates.checkOut : p.v.check_out,
+    };
+  };
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const out: Record<string, { typeId: string; name: string }[]> = {};
+      for (const p of plans) {
+        const a = amendArgs(p);
+        if (p.v.kind !== "hotel" || !a.needs) continue;
+        try {
+          const miss = await unpricedRooms(p.v, p.plan, a.ci, a.co, a.moves, p.adds);
+          if (miss.length) out[p.v.reservation_id] = miss;
+        } catch {
+          /* the save itself will report it */
+        }
+      }
+      if (live) setUnpriced(out);
+    })();
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plans]);
+  const missing = Object.entries(unpriced).flatMap(([res, rs]) =>
+    rs.map((r) => ({ key: `${res}:${r.typeId}`, res, ...r })),
+  );
+  const sellOk = missing.every((m) => Number(sell[m.key]) > 0);
   const newLabels = [...new Set(plans.flatMap((p) => p.extRetype?.newLabels ?? []))];
   const ok =
     (plans.length > 0 || fresh.length > 0) &&
     plans.every((p) => p.plan.ok) &&
-    pricesFilled(newLabels, prices);
+    pricesFilled(newLabels, prices) &&
+    sellOk &&
+    (!needReason || belowReason.trim().length > 0);
   const save = async () => {
     setSaving(true);
     setError("");
@@ -350,6 +394,15 @@ function GroupPreview({
             moves,
             adds,
             extRetype ? { move: extRetype, prices } : undefined,
+            {
+              sellUnits: Object.fromEntries(
+                (unpriced[v.reservation_id] ?? []).map((m) => [
+                  m.typeId,
+                  Number(sell[`${v.reservation_id}:${m.typeId}`]),
+                ]),
+              ),
+              ...(belowReason.trim() ? { belowReason: belowReason.trim() } : {}),
+            },
           );
           done++;
           continue;
@@ -371,6 +424,8 @@ function GroupPreview({
       );
       onSaved();
     } catch (e) {
+      if (e instanceof Error && e.message.includes("محتاج موافقة المدير العام"))
+        setNeedReason(true);
       setError(
         (e instanceof Error ? e.message : "تعذر الحفظ") +
           (done ? ` — اتحفظ ${done} فترة قبل الغلطة` : ""),
@@ -394,6 +449,45 @@ function GroupPreview({
           )}
         </div>
         <div className="max-h-[60vh] space-y-4 overflow-y-auto p-4">
+          {missing.length > 0 && (
+            <section className="space-y-2 rounded-lg border bg-warn/10 p-3 text-xs">
+              <p className="font-semibold">
+                فترات/غرف مالهاش سعر بيع — اكتب «سعر بيعك في الليلة» لكل غرفة
+              </p>
+              {missing.map((m) => (
+                <label key={m.key} className="flex items-center justify-between gap-2">
+                  <span>
+                    {m.name} · {plans.find((p) => p.v.reservation_id === m.res)?.v.check_in}
+                  </span>
+                  <Input
+                    inputMode="decimal"
+                    className="w-32"
+                    placeholder="سعر الليلة"
+                    value={sell[m.key] ?? ""}
+                    onChange={(e) => setSell((x) => ({ ...x, [m.key]: e.target.value }))}
+                  />
+                </label>
+              ))}
+              <p className="text-muted-foreground">
+                لو السعر أقل من الحد الأدنى أو التكلفة، التعديل بيتحفظ ويستنى موافقة المدير العام.
+              </p>
+            </section>
+          )}
+          {needReason && (
+            <section className="space-y-1 rounded-lg border bg-bad/10 p-3 text-xs">
+              <p className="font-semibold">
+                السعر أقل من المسموح — اكتب سبب لطلب موافقة المدير العام
+              </p>
+              <Textarea
+                value={belowReason}
+                onChange={(e) => setBelowReason(e.target.value)}
+                placeholder="سبب الخصم"
+              />
+              <p className="text-muted-foreground">
+                بعد الحفظ الحجز بيرجع «مستني المورد» لحد ما المدير العام يوافق.
+              </p>
+            </section>
+          )}
           {newLabels.length > 0 && (
             <section className="rounded-lg border bg-warn/10 p-3 text-xs">
               <NewTypePrices

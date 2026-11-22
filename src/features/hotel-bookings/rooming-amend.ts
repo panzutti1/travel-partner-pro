@@ -13,6 +13,87 @@ export type NewTypePrice = {
 
 export const REASON = "تغيير تواريخ من شيت التسكين";
 
+type ContractedRoom = {
+  room_type_id: string;
+  qty: number;
+  guest_names: string[];
+  guest_phones: string[];
+  guest_notes: string[];
+  children: number[][];
+  sell_unit?: number;
+};
+
+/** The rooms of a contracted booking as the amendment sends them (names / phones / notes of the sheet, extras added). */
+export function contractedRooms(
+  v: BookingDetail,
+  plan: RoomingPlan,
+  retyped?: NonNullable<ReturnType<typeof retypedRooms>>["rooms"],
+  added: readonly { typeId: string; name: string; phone: string; notes: string }[] = [],
+): ContractedRoom[] {
+  const rooms = retyped?.length
+    ? retyped
+    : v.rooms.map((r) => {
+        const l = plan.lines.find((x) => x.room_type_id === r.room_type_id);
+        const qty = Math.max(r.qty, l?.names.length ?? 0);
+        const pad = <T>(a: readonly T[] | undefined, e: T) =>
+          Array.from({ length: qty }, (_, i) => a?.[i] ?? e);
+        return {
+          room_type_id: r.room_type_id,
+          qty,
+          guest_names: pad(l?.names ?? r.guest_names, ""),
+          guest_phones: pad(l?.phones ?? r.guest_phones, ""),
+          guest_notes: pad(l?.notes ?? r.guest_notes, ""),
+          children: pad(l?.children ?? r.child_ages, [] as number[]),
+        };
+      });
+  const all = rooms.map((r) => ({ ...r }));
+  for (const a of added) {
+    const r = all.find((x) => x.room_type_id === a.typeId);
+    if (r) {
+      r.qty += 1;
+      r.guest_names = [...r.guest_names, a.name];
+      r.guest_phones = [...r.guest_phones, a.phone];
+      r.guest_notes = [...r.guest_notes, a.notes];
+      r.children = [...r.children, []];
+    } else
+      all.push({
+        room_type_id: a.typeId,
+        qty: 1,
+        guest_names: [a.name],
+        guest_phones: [a.phone],
+        guest_notes: [a.notes],
+        children: [[]],
+      });
+  }
+  return all;
+}
+
+/** Rooms of a contracted amendment that have no selling price on the new dates (the agent types it). */
+export async function unpricedRooms(
+  v: BookingDetail,
+  plan: RoomingPlan,
+  ci: string,
+  co: string,
+  retyped?: NonNullable<ReturnType<typeof retypedRooms>>["rooms"],
+  added: readonly { typeId: string; name: string; phone: string; notes: string }[] = [],
+): Promise<{ typeId: string; name: string }[]> {
+  if (v.kind !== "hotel") return [];
+  const { amendQuote } = await import("@/features/new-booking/api");
+  const rooms = contractedRooms(v, plan, retyped, added);
+  const q = await amendQuote(v.reservation_id, {
+    check_in: ci,
+    check_out: co,
+    meal_plan: v.meal_plan,
+    rooms: rooms.map((r) => ({ room_type_id: r.room_type_id, qty: r.qty })),
+  });
+  return Object.values(q.rooms)
+    .filter((x) => !x.complete)
+    .map((x) => ({ typeId: x.room_type_id, name: x.name }));
+}
+
+/** What the agent typed for the amendment: night prices for unpriced rooms, the reason for selling below the minimum. */
+export type AmendOpts = { sellUnits?: Readonly<Record<string, number>>; belowReason?: string };
+
 /** The period's new dates as a hotel amendment (names / phones / notes of the sheet kept). */
 export async function amendDates(
   v: BookingDetail,
@@ -24,48 +105,24 @@ export async function amendDates(
   added: readonly { typeId: string; name: string; phone: string; notes: string }[] = [],
   /** outside hotel: rooms moved to another room type (a new type comes with its night prices) */
   extRetype?: { move: ExtRetype; prices: Readonly<Record<string, NewTypePrice>> },
+  opts?: AmendOpts,
 ) {
   const { amendHotel, amendExternalHotel } = await import("@/features/new-booking/api");
   const { lineFromDetail, amendExternalPayload } = await import("@/features/new-booking/amend");
   if (v.kind === "hotel") {
-    const rooms = retyped?.length
-      ? retyped
-      : v.rooms.map((r) => {
-          const l = plan.lines.find((x) => x.room_type_id === r.room_type_id);
-          const qty = Math.max(r.qty, l?.names.length ?? 0);
-          const pad = <T>(a: readonly T[] | undefined, e: T) =>
-            Array.from({ length: qty }, (_, i) => a?.[i] ?? e);
-          return {
-            room_type_id: r.room_type_id,
-            qty,
-            guest_names: pad(l?.names ?? r.guest_names, ""),
-            guest_phones: pad(l?.phones ?? r.guest_phones, ""),
-            guest_notes: pad(l?.notes ?? r.guest_notes, ""),
-            children: pad(l?.children ?? r.child_ages, [] as number[]),
-          };
-        });
-    const all = rooms.map((r) => ({ ...r }));
-    for (const a of added) {
-      const r = all.find((x) => x.room_type_id === a.typeId);
-      if (r) {
-        r.qty += 1;
-        r.guest_names = [...r.guest_names, a.name];
-        r.guest_phones = [...r.guest_phones, a.phone];
-        r.guest_notes = [...r.guest_notes, a.notes];
-        r.children = [...r.children, []];
-      } else
-        all.push({
-          room_type_id: a.typeId,
-          qty: 1,
-          guest_names: [a.name],
-          guest_phones: [a.phone],
-          guest_notes: [a.notes],
-          children: [[]],
-        });
-    }
+    const all = contractedRooms(v, plan, retyped, added).map((r) =>
+      opts?.sellUnits?.[r.room_type_id] ? { ...r, sell_unit: opts.sellUnits[r.room_type_id] } : r,
+    );
     await amendHotel(
       v.reservation_id,
-      { check_in: ci, check_out: co, meal_plan: v.meal_plan, sell_total: null, rooms: all },
+      {
+        check_in: ci,
+        check_out: co,
+        meal_plan: v.meal_plan,
+        sell_total: null,
+        rooms: all,
+        ...(opts?.belowReason ? { below_reason: opts.belowReason } : {}),
+      },
       [REASON, retyped?.length ? "نوع الغرف" : "", added.length ? "غرف زيادة" : ""]
         .filter(Boolean)
         .join(" / "),

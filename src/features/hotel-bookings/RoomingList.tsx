@@ -389,13 +389,20 @@ function ImportPreview({
     pricesFilled(extRetype?.newLabels ?? [], prices) &&
     unpriced.every((m) => Number(sell[m.typeId]) > 0) &&
     (!needReason || belowReason.trim().length > 0);
+  const belowOpts = belowReason.trim() ? { belowReason: belowReason.trim() } : undefined;
   const save = useMutation({
     mutationFn: async () => {
       if (extRetype?.moves.length) {
-        await amendDates(b, plan, b.check_in, b.check_out, undefined, [], {
-          move: extRetype,
-          prices,
-        });
+        await amendDates(
+          b,
+          plan,
+          b.check_in,
+          b.check_out,
+          undefined,
+          [],
+          { move: extRetype, prices },
+          belowOpts,
+        );
         return { filled: plan.filled, rooms: plan.total, added: {} } as Awaited<
           ReturnType<typeof importRoomingList>
         >;
@@ -411,7 +418,7 @@ function ImportPreview({
       }
       if (b.kind !== "hotel" && (plan.kidsChanged > 0 || plan.added.length > 0)) {
         // outside hotel: extra rooms / changed children are an amendment, like a contracted one
-        await amendDates(b, plan, b.check_in, b.check_out);
+        await amendDates(b, plan, b.check_in, b.check_out, undefined, [], undefined, belowOpts);
         return { filled: plan.filled, rooms: plan.total, added: {} } as Awaited<
           ReturnType<typeof importRoomingList>
         >;

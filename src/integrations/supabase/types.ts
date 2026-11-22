@@ -10836,6 +10836,16 @@ export type Database = {
         Args: { _doc: string; _reason: string }
         Returns: undefined
       }
+      fin_cash_pending: {
+        Args: never
+        Returns: {
+          account_id: string
+          amount: number
+          currency: string
+          oldest: string
+          transfers: number
+        }[]
+      }
       fin_cash_account_summary: {
         Args: never
         Returns: {

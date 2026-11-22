@@ -68,6 +68,28 @@ export const accountSummaryQuery = queryOptions({
   },
 });
 
+/** Transfers recorded into each account that finance hasn't confirmed yet — not in the balance. */
+export type AccountPending = {
+  account_id: string;
+  currency: string;
+  amount: number;
+  transfers: number;
+  oldest: string;
+};
+export const accountPendingQuery = queryOptions({
+  queryKey: [...finKeys.accounts, "pending"] as const,
+  queryFn: async (): Promise<Map<string, AccountPending>> => {
+    const r = await supabase.rpc("fin_cash_pending");
+    if (r.error) fail(r.error, "تعذر تحميل التحويلات اللي مستنية تأكيد.");
+    return new Map(
+      (r.data ?? []).map((x) => [
+        x.account_id,
+        { ...x, amount: Number(x.amount), transfers: Number(x.transfers) },
+      ]),
+    );
+  },
+});
+
 export const activeAccountsQuery = queryOptions({
   queryKey: ["fin", "active-accounts"] as const,
   queryFn: async () => {

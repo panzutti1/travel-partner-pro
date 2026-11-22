@@ -10,7 +10,12 @@ import { DataTable, ErrorBox, Loading, PageHeader, Panel } from "@/components/ap
 import { NoAccess, Pager } from "@/features/master-data/components";
 import { CASH_ACCOUNT_KINDS, label as mdLabel } from "@/features/master-data/model";
 import { dateAr, formatMoney } from "@/features/operations/model";
-import { accountSummaryQuery, movementsQuery, reconcileQuery } from "@/features/finance/api";
+import {
+  accountPendingQuery,
+  accountSummaryQuery,
+  movementsQuery,
+  reconcileQuery,
+} from "@/features/finance/api";
 import { DOC_KINDS, label, sumMoney } from "@/features/finance/model";
 
 type Search = { account?: string };
@@ -57,9 +62,13 @@ function CashBalances() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const accounts = useQuery({ ...accountSummaryQuery, enabled: allows("finance.view") });
+  const pending = useQuery({ ...accountPendingQuery, enabled: allows("finance.view") });
   const [checking, setChecking] = useState(false);
   if (!allows("finance.view")) return <NoAccess what="أرصدة الخزائن" />;
 
+  const waiting = new Map<string, number>();
+  for (const p of pending.data?.values() ?? [])
+    waiting.set(p.currency, sumMoney([waiting.get(p.currency) ?? 0, p.amount]));
   const byCurrency = new Map<string, number>();
   for (const a of accounts.data ?? [])
     byCurrency.set(a.currency, sumMoney([byCurrency.get(a.currency) ?? 0, a.balance]));
@@ -69,7 +78,7 @@ function CashBalances() {
     <>
       <PageHeader
         title="أرصدة الخزائن والحسابات"
-        description="الرصيد محسوب من الحركات الفعلية فقط. الدفع المباشر للفندق لا يظهر هنا لأنه لم يدخل حسابات الشركة."
+        description="الرصيد محسوب من الحركات الفعلية فقط، والتحويلات اللي لسه الحسابات ما أكدتش وصولها مش محسوبة فيه. الدفع المباشر للفندق لا يظهر هنا لأنه لم يدخل حسابات الشركة."
         actions={
           <Button variant="outline" onClick={() => setChecking((v) => !v)}>
             <ShieldAlert className="size-4" />
@@ -97,6 +106,16 @@ function CashBalances() {
               <span key={c} className="rounded-md border bg-card px-3 py-1.5">
                 إجمالي {c}: <span className="tabular font-semibold">{formatMoney(v, c)}</span>
               </span>
+            ))}
+            {[...waiting.entries()].map(([c, v]) => (
+              <Link
+                key={`w-${c}`}
+                to="/transfer-checks"
+                className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 hover:underline"
+              >
+                مستني تأكيد الحسابات {c}:{" "}
+                <span className="tabular font-semibold">{formatMoney(v, c)}</span> (مش محسوب)
+              </Link>
             ))}
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -130,6 +149,12 @@ function CashBalances() {
                   {formatMoney(a.outflow, a.currency)}
                   {a.last_movement && ` — آخر حركة ${dateAr(a.last_movement)}`}
                 </div>
+                {pending.data?.get(a.id) && (
+                  <div className="mt-2 rounded-md bg-amber-500/10 px-2 py-1 text-xs">
+                    + {formatMoney(pending.data.get(a.id)!.amount, a.currency)} مستني تأكيد الحسابات
+                    ({pending.data.get(a.id)!.transfers} تحويل) — مش محسوب في الرصيد
+                  </div>
+                )}
               </button>
             ))}
           </div>

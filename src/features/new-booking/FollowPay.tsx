@@ -57,7 +57,6 @@ export function FollowPay({
 
   return (
     <section
-      id="nb-collect"
       aria-label="الدفع"
       className="vx-card scroll-mt-24 space-y-4 rounded-2xl border bg-card p-5 shadow-sm"
     >

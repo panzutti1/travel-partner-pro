@@ -12,7 +12,7 @@ import {
 import { img, type Lang } from "./lib";
 
 /** Preview build: runs on captured data with an in-memory router (no address-bar paths). */
-export const MOCK = import.meta.env.VITE_MOCK === "1";
+export const MOCK = import.meta.env["VITE_MOCK"] === "1";
 let memPath = "/";
 
 // ---------------------------------------------------------------- language

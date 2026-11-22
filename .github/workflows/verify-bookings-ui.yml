@@ -1,0 +1,36 @@
+# Isolated validation only: no deployments, no production access, no database changes.
+name: Validate bookings UI
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [ui/bookings-list-clarity-20261122]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Type check sidebar (block undefined identifiers and module errors)
+        run: |
+          bunx tsc --noEmit > /tmp/sidebar-tsc.log 2>&1 || true
+          if grep -F 'src/components/foundation/FoundationShell.tsx(' /tmp/sidebar-tsc.log; then
+            echo "::error::FoundationShell has TypeScript errors; blocking deployment."
+            exit 1
+          fi
+          echo "FoundationShell has no TypeScript errors; other project diagnostics are currently non-blocking."
+      - name: Type check (report unrelated project errors; non-blocking)
+        continue-on-error: true
+        run: bunx tsc --noEmit
+      - name: Build using production cPanel SPA settings
+        env:
+          VX_SPA: '1'
+        run: bunx vite build

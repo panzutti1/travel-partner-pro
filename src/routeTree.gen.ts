@@ -30,6 +30,7 @@ import { Route as AppUsersRouteImport } from './routes/_app/users'
 import { Route as AuthenticatedAccommodationsRouteImport } from './routes/_authenticated/accommodations'
 import { Route as AuthenticatedAccountLedgerRouteImport } from './routes/_authenticated/account-ledger'
 import { Route as AuthenticatedAccountsRouteImport } from './routes/_authenticated/accounts'
+import { Route as AuthenticatedAddServiceRouteImport } from './routes/_authenticated/add-service'
 import { Route as AuthenticatedAddSupplierRouteImport } from './routes/_authenticated/add-supplier'
 import { Route as AuthenticatedArrivalsRouteImport } from './routes/_authenticated/arrivals'
 import { Route as AuthenticatedAuditRouteImport } from './routes/_authenticated/audit'
@@ -39,54 +40,74 @@ import { Route as AuthenticatedBankReconciliationRouteImport } from './routes/_a
 import { Route as AuthenticatedBookingProfitRouteImport } from './routes/_authenticated/booking-profit'
 import { Route as AuthenticatedBookingStagesRouteImport } from './routes/_authenticated/booking-stages'
 import { Route as AuthenticatedBudgetsRouteImport } from './routes/_authenticated/budgets'
+import { Route as AuthenticatedCancellationsRouteImport } from './routes/_authenticated/cancellations'
 import { Route as AuthenticatedCashAccountsRouteImport } from './routes/_authenticated/cash-accounts'
 import { Route as AuthenticatedCashBalancesRouteImport } from './routes/_authenticated/cash-balances'
 import { Route as AuthenticatedCashForecastRouteImport } from './routes/_authenticated/cash-forecast'
+import { Route as AuthenticatedCashPaymentsRouteImport } from './routes/_authenticated/cash-payments'
+import { Route as AuthenticatedCashReceiptsRouteImport } from './routes/_authenticated/cash-receipts'
 import { Route as AuthenticatedChartOfAccountsRouteImport } from './routes/_authenticated/chart-of-accounts'
 import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
 import { Route as AuthenticatedCollectionsRouteImport } from './routes/_authenticated/collections'
 import { Route as AuthenticatedCompanyRouteImport } from './routes/_authenticated/company'
 import { Route as AuthenticatedCompanyExpensesRouteImport } from './routes/_authenticated/company-expenses'
+import { Route as AuthenticatedCompletedRouteImport } from './routes/_authenticated/completed'
+import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
+import { Route as AuthenticatedCustomerRouteImport } from './routes/_authenticated/customer'
 import { Route as AuthenticatedCustomerAccountsRouteImport } from './routes/_authenticated/customer-accounts'
+import { Route as AuthenticatedCustomersRouteImport } from './routes/_authenticated/customers'
 import { Route as AuthenticatedExchangeRatesRouteImport } from './routes/_authenticated/exchange-rates'
 import { Route as AuthenticatedFinanceDeskRouteImport } from './routes/_authenticated/finance-desk'
 import { Route as AuthenticatedFixedAssetsRouteImport } from './routes/_authenticated/fixed-assets'
+import { Route as AuthenticatedGmDeskRouteImport } from './routes/_authenticated/gm-desk'
 import { Route as AuthenticatedHotelRouteImport } from './routes/_authenticated/hotel'
 import { Route as AuthenticatedHotelBookingsRouteImport } from './routes/_authenticated/hotel-bookings'
 import { Route as AuthenticatedHotelSearchRouteImport } from './routes/_authenticated/hotel-search'
 import { Route as AuthenticatedHrRouteImport } from './routes/_authenticated/hr'
 import { Route as AuthenticatedInHouseRouteImport } from './routes/_authenticated/in-house'
+import { Route as AuthenticatedInProgressRouteImport } from './routes/_authenticated/in-progress'
 import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated/inbox'
 import { Route as AuthenticatedIncomeStatementRouteImport } from './routes/_authenticated/income-statement'
 import { Route as AuthenticatedJournalRouteImport } from './routes/_authenticated/journal'
 import { Route as AuthenticatedKpisRouteImport } from './routes/_authenticated/kpis'
 import { Route as AuthenticatedManifestRouteImport } from './routes/_authenticated/manifest'
+import { Route as AuthenticatedMarginsRouteImport } from './routes/_authenticated/margins'
 import { Route as AuthenticatedMyCommissionsRouteImport } from './routes/_authenticated/my-commissions'
 import { Route as AuthenticatedNewBookingRouteImport } from './routes/_authenticated/new-booking'
 import { Route as AuthenticatedNoShowRouteImport } from './routes/_authenticated/no-show'
 import { Route as AuthenticatedOtherIncomeRouteImport } from './routes/_authenticated/other-income'
 import { Route as AuthenticatedPartiesRouteImport } from './routes/_authenticated/parties'
+import { Route as AuthenticatedPartyRouteImport } from './routes/_authenticated/party'
 import { Route as AuthenticatedPayablesRouteImport } from './routes/_authenticated/payables'
 import { Route as AuthenticatedPayrollRouteImport } from './routes/_authenticated/payroll'
 import { Route as AuthenticatedPricingRequestsRouteImport } from './routes/_authenticated/pricing-requests'
 import { Route as AuthenticatedRatesRouteImport } from './routes/_authenticated/rates'
 import { Route as AuthenticatedReceivablesRouteImport } from './routes/_authenticated/receivables'
 import { Route as AuthenticatedReferenceDataRouteImport } from './routes/_authenticated/reference-data'
+import { Route as AuthenticatedRequestRepliesRouteImport } from './routes/_authenticated/request-replies'
 import { Route as AuthenticatedReservationRouteImport } from './routes/_authenticated/reservation'
 import { Route as AuthenticatedReservationsRouteImport } from './routes/_authenticated/reservations'
+import { Route as AuthenticatedRoomingRouteImport } from './routes/_authenticated/rooming'
 import { Route as AuthenticatedSellPricingRouteImport } from './routes/_authenticated/sell-pricing'
 import { Route as AuthenticatedServiceBookingsRouteImport } from './routes/_authenticated/service-bookings'
 import { Route as AuthenticatedServiceOffersRouteImport } from './routes/_authenticated/service-offers'
 import { Route as AuthenticatedServiceSuppliersRouteImport } from './routes/_authenticated/service-suppliers'
+import { Route as AuthenticatedStaffReportRouteImport } from './routes/_authenticated/staff-report'
 import { Route as AuthenticatedSupplierBillsRouteImport } from './routes/_authenticated/supplier-bills'
+import { Route as AuthenticatedSuppliersRouteImport } from './routes/_authenticated/suppliers'
 import { Route as AuthenticatedTransferChecksRouteImport } from './routes/_authenticated/transfer-checks'
 import { Route as AuthenticatedTransferRequestsRouteImport } from './routes/_authenticated/transfer-requests'
 import { Route as AuthenticatedTransfersRouteImport } from './routes/_authenticated/transfers'
+import { Route as AuthenticatedTravelVouchersRouteImport } from './routes/_authenticated/travel-vouchers'
 import { Route as AuthenticatedTrialBalanceRouteImport } from './routes/_authenticated/trial-balance'
+import { Route as AuthenticatedVoucherSettingsRouteImport } from './routes/_authenticated/voucher-settings'
 import { Route as AuthenticatedVouchersRouteImport } from './routes/_authenticated/vouchers'
+import { Route as AuthenticatedWebRequestsRouteImport } from './routes/_authenticated/web-requests'
+import { Route as AuthenticatedWebsiteRouteImport } from './routes/_authenticated/website'
 import { Route as AuthenticatedWorkspaceRouteImport } from './routes/_authenticated/workspace'
 import { Route as AuthenticatedYearCloseRouteImport } from './routes/_authenticated/year-close'
 import { Route as STokenRouteImport } from './routes/s.$token'
+import { Route as VTokenRouteImport } from './routes/v.$token'
 import { Route as AppBookingsIndexRouteImport } from './routes/_app/bookings/index'
 import { Route as AppBookingsIdRouteImport } from './routes/_app/bookings/$id'
 import { Route as AppBookingsNewRouteImport } from './routes/_app/bookings/new'
@@ -204,6 +225,11 @@ const AuthenticatedAccountsRoute = AuthenticatedAccountsRouteImport.update({
   path: '/accounts',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAddServiceRoute = AuthenticatedAddServiceRouteImport.update({
+  id: '/add-service',
+  path: '/add-service',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAddSupplierRoute =
   AuthenticatedAddSupplierRouteImport.update({
     id: '/add-supplier',
@@ -254,6 +280,12 @@ const AuthenticatedBudgetsRoute = AuthenticatedBudgetsRouteImport.update({
   path: '/budgets',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCancellationsRoute =
+  AuthenticatedCancellationsRouteImport.update({
+    id: '/cancellations',
+    path: '/cancellations',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCashAccountsRoute =
   AuthenticatedCashAccountsRouteImport.update({
     id: '/cash-accounts',
@@ -270,6 +302,18 @@ const AuthenticatedCashForecastRoute =
   AuthenticatedCashForecastRouteImport.update({
     id: '/cash-forecast',
     path: '/cash-forecast',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedCashPaymentsRoute =
+  AuthenticatedCashPaymentsRouteImport.update({
+    id: '/cash-payments',
+    path: '/cash-payments',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedCashReceiptsRoute =
+  AuthenticatedCashReceiptsRouteImport.update({
+    id: '/cash-receipts',
+    path: '/cash-receipts',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedChartOfAccountsRoute =
@@ -300,12 +344,32 @@ const AuthenticatedCompanyExpensesRoute =
     path: '/company-expenses',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCompletedRoute = AuthenticatedCompletedRouteImport.update({
+  id: '/completed',
+  path: '/completed',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedCrmRoute = AuthenticatedCrmRouteImport.update({
+  id: '/crm',
+  path: '/crm',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedCustomerRoute = AuthenticatedCustomerRouteImport.update({
+  id: '/customer',
+  path: '/customer',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedCustomerAccountsRoute =
   AuthenticatedCustomerAccountsRouteImport.update({
     id: '/customer-accounts',
     path: '/customer-accounts',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCustomersRoute = AuthenticatedCustomersRouteImport.update({
+  id: '/customers',
+  path: '/customers',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedExchangeRatesRoute =
   AuthenticatedExchangeRatesRouteImport.update({
     id: '/exchange-rates',
@@ -324,6 +388,11 @@ const AuthenticatedFixedAssetsRoute =
     path: '/fixed-assets',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedGmDeskRoute = AuthenticatedGmDeskRouteImport.update({
+  id: '/gm-desk',
+  path: '/gm-desk',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedHotelRoute = AuthenticatedHotelRouteImport.update({
   id: '/hotel',
   path: '/hotel',
@@ -349,6 +418,11 @@ const AuthenticatedHrRoute = AuthenticatedHrRouteImport.update({
 const AuthenticatedInHouseRoute = AuthenticatedInHouseRouteImport.update({
   id: '/in-house',
   path: '/in-house',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedInProgressRoute = AuthenticatedInProgressRouteImport.update({
+  id: '/in-progress',
+  path: '/in-progress',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedInboxRoute = AuthenticatedInboxRouteImport.update({
@@ -377,6 +451,11 @@ const AuthenticatedManifestRoute = AuthenticatedManifestRouteImport.update({
   path: '/manifest',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedMarginsRoute = AuthenticatedMarginsRouteImport.update({
+  id: '/margins',
+  path: '/margins',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedMyCommissionsRoute =
   AuthenticatedMyCommissionsRouteImport.update({
     id: '/my-commissions',
@@ -402,6 +481,11 @@ const AuthenticatedOtherIncomeRoute =
 const AuthenticatedPartiesRoute = AuthenticatedPartiesRouteImport.update({
   id: '/parties',
   path: '/parties',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPartyRoute = AuthenticatedPartyRouteImport.update({
+  id: '/party',
+  path: '/party',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedPayablesRoute = AuthenticatedPayablesRouteImport.update({
@@ -437,6 +521,12 @@ const AuthenticatedReferenceDataRoute =
     path: '/reference-data',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedRequestRepliesRoute =
+  AuthenticatedRequestRepliesRouteImport.update({
+    id: '/request-replies',
+    path: '/request-replies',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedReservationRoute =
   AuthenticatedReservationRouteImport.update({
     id: '/reservation',
@@ -449,6 +539,11 @@ const AuthenticatedReservationsRoute =
     path: '/reservations',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedRoomingRoute = AuthenticatedRoomingRouteImport.update({
+  id: '/rooming',
+  path: '/rooming',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedSellPricingRoute =
   AuthenticatedSellPricingRouteImport.update({
     id: '/sell-pricing',
@@ -473,12 +568,23 @@ const AuthenticatedServiceSuppliersRoute =
     path: '/service-suppliers',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedStaffReportRoute =
+  AuthenticatedStaffReportRouteImport.update({
+    id: '/staff-report',
+    path: '/staff-report',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedSupplierBillsRoute =
   AuthenticatedSupplierBillsRouteImport.update({
     id: '/supplier-bills',
     path: '/supplier-bills',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedSuppliersRoute = AuthenticatedSuppliersRouteImport.update({
+  id: '/suppliers',
+  path: '/suppliers',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedTransferChecksRoute =
   AuthenticatedTransferChecksRouteImport.update({
     id: '/transfer-checks',
@@ -496,15 +602,38 @@ const AuthenticatedTransfersRoute = AuthenticatedTransfersRouteImport.update({
   path: '/transfers',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTravelVouchersRoute =
+  AuthenticatedTravelVouchersRouteImport.update({
+    id: '/travel-vouchers',
+    path: '/travel-vouchers',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedTrialBalanceRoute =
   AuthenticatedTrialBalanceRouteImport.update({
     id: '/trial-balance',
     path: '/trial-balance',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedVoucherSettingsRoute =
+  AuthenticatedVoucherSettingsRouteImport.update({
+    id: '/voucher-settings',
+    path: '/voucher-settings',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedVouchersRoute = AuthenticatedVouchersRouteImport.update({
   id: '/vouchers',
   path: '/vouchers',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedWebRequestsRoute =
+  AuthenticatedWebRequestsRouteImport.update({
+    id: '/web-requests',
+    path: '/web-requests',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedWebsiteRoute = AuthenticatedWebsiteRouteImport.update({
+  id: '/website',
+  path: '/website',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedWorkspaceRoute = AuthenticatedWorkspaceRouteImport.update({
@@ -520,6 +649,11 @@ const AuthenticatedYearCloseRoute = AuthenticatedYearCloseRouteImport.update({
 const STokenRoute = STokenRouteImport.update({
   id: '/s/$token',
   path: '/s/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VTokenRoute = VTokenRouteImport.update({
+  id: '/v/$token',
+  path: '/v/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppBookingsIndexRoute = AppBookingsIndexRouteImport.update({
@@ -598,6 +732,7 @@ export interface FileRoutesByFullPath {
   '/accommodations': typeof AuthenticatedAccommodationsRoute
   '/account-ledger': typeof AuthenticatedAccountLedgerRoute
   '/accounts': typeof AuthenticatedAccountsRoute
+  '/add-service': typeof AuthenticatedAddServiceRoute
   '/add-supplier': typeof AuthenticatedAddSupplierRoute
   '/arrivals': typeof AuthenticatedArrivalsRoute
   '/audit': typeof AuthenticatedAuditRoute
@@ -607,54 +742,74 @@ export interface FileRoutesByFullPath {
   '/booking-profit': typeof AuthenticatedBookingProfitRoute
   '/booking-stages': typeof AuthenticatedBookingStagesRoute
   '/budgets': typeof AuthenticatedBudgetsRoute
+  '/cancellations': typeof AuthenticatedCancellationsRoute
   '/cash-accounts': typeof AuthenticatedCashAccountsRoute
   '/cash-balances': typeof AuthenticatedCashBalancesRoute
   '/cash-forecast': typeof AuthenticatedCashForecastRoute
+  '/cash-payments': typeof AuthenticatedCashPaymentsRoute
+  '/cash-receipts': typeof AuthenticatedCashReceiptsRoute
   '/chart-of-accounts': typeof AuthenticatedChartOfAccountsRoute
   '/chat': typeof AuthenticatedChatRoute
   '/collections': typeof AuthenticatedCollectionsRoute
   '/company': typeof AuthenticatedCompanyRoute
   '/company-expenses': typeof AuthenticatedCompanyExpensesRoute
+  '/completed': typeof AuthenticatedCompletedRoute
+  '/crm': typeof AuthenticatedCrmRoute
+  '/customer': typeof AuthenticatedCustomerRoute
   '/customer-accounts': typeof AuthenticatedCustomerAccountsRoute
+  '/customers': typeof AuthenticatedCustomersRoute
   '/exchange-rates': typeof AuthenticatedExchangeRatesRoute
   '/finance-desk': typeof AuthenticatedFinanceDeskRoute
   '/fixed-assets': typeof AuthenticatedFixedAssetsRoute
+  '/gm-desk': typeof AuthenticatedGmDeskRoute
   '/hotel': typeof AuthenticatedHotelRoute
   '/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/hotel-search': typeof AuthenticatedHotelSearchRoute
   '/hr': typeof AuthenticatedHrRoute
   '/in-house': typeof AuthenticatedInHouseRoute
+  '/in-progress': typeof AuthenticatedInProgressRoute
   '/inbox': typeof AuthenticatedInboxRoute
   '/income-statement': typeof AuthenticatedIncomeStatementRoute
   '/journal': typeof AuthenticatedJournalRoute
   '/kpis': typeof AuthenticatedKpisRoute
   '/manifest': typeof AuthenticatedManifestRoute
+  '/margins': typeof AuthenticatedMarginsRoute
   '/my-commissions': typeof AuthenticatedMyCommissionsRoute
   '/new-booking': typeof AuthenticatedNewBookingRoute
   '/no-show': typeof AuthenticatedNoShowRoute
   '/other-income': typeof AuthenticatedOtherIncomeRoute
   '/parties': typeof AuthenticatedPartiesRoute
+  '/party': typeof AuthenticatedPartyRoute
   '/payables': typeof AuthenticatedPayablesRoute
   '/payroll': typeof AuthenticatedPayrollRoute
   '/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/rates': typeof AuthenticatedRatesRoute
   '/receivables': typeof AuthenticatedReceivablesRoute
   '/reference-data': typeof AuthenticatedReferenceDataRoute
+  '/request-replies': typeof AuthenticatedRequestRepliesRoute
   '/reservation': typeof AuthenticatedReservationRoute
   '/reservations': typeof AuthenticatedReservationsRoute
+  '/rooming': typeof AuthenticatedRoomingRoute
   '/sell-pricing': typeof AuthenticatedSellPricingRoute
   '/service-bookings': typeof AuthenticatedServiceBookingsRoute
   '/service-offers': typeof AuthenticatedServiceOffersRoute
   '/service-suppliers': typeof AuthenticatedServiceSuppliersRoute
+  '/staff-report': typeof AuthenticatedStaffReportRoute
   '/supplier-bills': typeof AuthenticatedSupplierBillsRoute
+  '/suppliers': typeof AuthenticatedSuppliersRoute
   '/transfer-checks': typeof AuthenticatedTransferChecksRoute
   '/transfer-requests': typeof AuthenticatedTransferRequestsRoute
   '/transfers': typeof AuthenticatedTransfersRoute
+  '/travel-vouchers': typeof AuthenticatedTravelVouchersRoute
   '/trial-balance': typeof AuthenticatedTrialBalanceRoute
+  '/voucher-settings': typeof AuthenticatedVoucherSettingsRoute
   '/vouchers': typeof AuthenticatedVouchersRoute
+  '/web-requests': typeof AuthenticatedWebRequestsRoute
+  '/website': typeof AuthenticatedWebsiteRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/year-close': typeof AuthenticatedYearCloseRoute
   '/s/$token': typeof STokenRoute
+  '/v/$token': typeof VTokenRoute
   '/bookings/$id': typeof AppBookingsIdRoute
   '/bookings/new': typeof AppBookingsNewRoute
   '/clients/$id': typeof AppClientsIdRoute
@@ -687,6 +842,7 @@ export interface FileRoutesByTo {
   '/accommodations': typeof AuthenticatedAccommodationsRoute
   '/account-ledger': typeof AuthenticatedAccountLedgerRoute
   '/accounts': typeof AuthenticatedAccountsRoute
+  '/add-service': typeof AuthenticatedAddServiceRoute
   '/add-supplier': typeof AuthenticatedAddSupplierRoute
   '/arrivals': typeof AuthenticatedArrivalsRoute
   '/audit': typeof AuthenticatedAuditRoute
@@ -696,54 +852,74 @@ export interface FileRoutesByTo {
   '/booking-profit': typeof AuthenticatedBookingProfitRoute
   '/booking-stages': typeof AuthenticatedBookingStagesRoute
   '/budgets': typeof AuthenticatedBudgetsRoute
+  '/cancellations': typeof AuthenticatedCancellationsRoute
   '/cash-accounts': typeof AuthenticatedCashAccountsRoute
   '/cash-balances': typeof AuthenticatedCashBalancesRoute
   '/cash-forecast': typeof AuthenticatedCashForecastRoute
+  '/cash-payments': typeof AuthenticatedCashPaymentsRoute
+  '/cash-receipts': typeof AuthenticatedCashReceiptsRoute
   '/chart-of-accounts': typeof AuthenticatedChartOfAccountsRoute
   '/chat': typeof AuthenticatedChatRoute
   '/collections': typeof AuthenticatedCollectionsRoute
   '/company': typeof AuthenticatedCompanyRoute
   '/company-expenses': typeof AuthenticatedCompanyExpensesRoute
+  '/completed': typeof AuthenticatedCompletedRoute
+  '/crm': typeof AuthenticatedCrmRoute
+  '/customer': typeof AuthenticatedCustomerRoute
   '/customer-accounts': typeof AuthenticatedCustomerAccountsRoute
+  '/customers': typeof AuthenticatedCustomersRoute
   '/exchange-rates': typeof AuthenticatedExchangeRatesRoute
   '/finance-desk': typeof AuthenticatedFinanceDeskRoute
   '/fixed-assets': typeof AuthenticatedFixedAssetsRoute
+  '/gm-desk': typeof AuthenticatedGmDeskRoute
   '/hotel': typeof AuthenticatedHotelRoute
   '/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/hotel-search': typeof AuthenticatedHotelSearchRoute
   '/hr': typeof AuthenticatedHrRoute
   '/in-house': typeof AuthenticatedInHouseRoute
+  '/in-progress': typeof AuthenticatedInProgressRoute
   '/inbox': typeof AuthenticatedInboxRoute
   '/income-statement': typeof AuthenticatedIncomeStatementRoute
   '/journal': typeof AuthenticatedJournalRoute
   '/kpis': typeof AuthenticatedKpisRoute
   '/manifest': typeof AuthenticatedManifestRoute
+  '/margins': typeof AuthenticatedMarginsRoute
   '/my-commissions': typeof AuthenticatedMyCommissionsRoute
   '/new-booking': typeof AuthenticatedNewBookingRoute
   '/no-show': typeof AuthenticatedNoShowRoute
   '/other-income': typeof AuthenticatedOtherIncomeRoute
   '/parties': typeof AuthenticatedPartiesRoute
+  '/party': typeof AuthenticatedPartyRoute
   '/payables': typeof AuthenticatedPayablesRoute
   '/payroll': typeof AuthenticatedPayrollRoute
   '/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/rates': typeof AuthenticatedRatesRoute
   '/receivables': typeof AuthenticatedReceivablesRoute
   '/reference-data': typeof AuthenticatedReferenceDataRoute
+  '/request-replies': typeof AuthenticatedRequestRepliesRoute
   '/reservation': typeof AuthenticatedReservationRoute
   '/reservations': typeof AuthenticatedReservationsRoute
+  '/rooming': typeof AuthenticatedRoomingRoute
   '/sell-pricing': typeof AuthenticatedSellPricingRoute
   '/service-bookings': typeof AuthenticatedServiceBookingsRoute
   '/service-offers': typeof AuthenticatedServiceOffersRoute
   '/service-suppliers': typeof AuthenticatedServiceSuppliersRoute
+  '/staff-report': typeof AuthenticatedStaffReportRoute
   '/supplier-bills': typeof AuthenticatedSupplierBillsRoute
+  '/suppliers': typeof AuthenticatedSuppliersRoute
   '/transfer-checks': typeof AuthenticatedTransferChecksRoute
   '/transfer-requests': typeof AuthenticatedTransferRequestsRoute
   '/transfers': typeof AuthenticatedTransfersRoute
+  '/travel-vouchers': typeof AuthenticatedTravelVouchersRoute
   '/trial-balance': typeof AuthenticatedTrialBalanceRoute
+  '/voucher-settings': typeof AuthenticatedVoucherSettingsRoute
   '/vouchers': typeof AuthenticatedVouchersRoute
+  '/web-requests': typeof AuthenticatedWebRequestsRoute
+  '/website': typeof AuthenticatedWebsiteRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/year-close': typeof AuthenticatedYearCloseRoute
   '/s/$token': typeof STokenRoute
+  '/v/$token': typeof VTokenRoute
   '/bookings/$id': typeof AppBookingsIdRoute
   '/bookings/new': typeof AppBookingsNewRoute
   '/clients/$id': typeof AppClientsIdRoute
@@ -779,6 +955,7 @@ export interface FileRoutesById {
   '/_authenticated/accommodations': typeof AuthenticatedAccommodationsRoute
   '/_authenticated/account-ledger': typeof AuthenticatedAccountLedgerRoute
   '/_authenticated/accounts': typeof AuthenticatedAccountsRoute
+  '/_authenticated/add-service': typeof AuthenticatedAddServiceRoute
   '/_authenticated/add-supplier': typeof AuthenticatedAddSupplierRoute
   '/_authenticated/arrivals': typeof AuthenticatedArrivalsRoute
   '/_authenticated/audit': typeof AuthenticatedAuditRoute
@@ -788,54 +965,74 @@ export interface FileRoutesById {
   '/_authenticated/booking-profit': typeof AuthenticatedBookingProfitRoute
   '/_authenticated/booking-stages': typeof AuthenticatedBookingStagesRoute
   '/_authenticated/budgets': typeof AuthenticatedBudgetsRoute
+  '/_authenticated/cancellations': typeof AuthenticatedCancellationsRoute
   '/_authenticated/cash-accounts': typeof AuthenticatedCashAccountsRoute
   '/_authenticated/cash-balances': typeof AuthenticatedCashBalancesRoute
   '/_authenticated/cash-forecast': typeof AuthenticatedCashForecastRoute
+  '/_authenticated/cash-payments': typeof AuthenticatedCashPaymentsRoute
+  '/_authenticated/cash-receipts': typeof AuthenticatedCashReceiptsRoute
   '/_authenticated/chart-of-accounts': typeof AuthenticatedChartOfAccountsRoute
   '/_authenticated/chat': typeof AuthenticatedChatRoute
   '/_authenticated/collections': typeof AuthenticatedCollectionsRoute
   '/_authenticated/company': typeof AuthenticatedCompanyRoute
   '/_authenticated/company-expenses': typeof AuthenticatedCompanyExpensesRoute
+  '/_authenticated/completed': typeof AuthenticatedCompletedRoute
+  '/_authenticated/crm': typeof AuthenticatedCrmRoute
+  '/_authenticated/customer': typeof AuthenticatedCustomerRoute
   '/_authenticated/customer-accounts': typeof AuthenticatedCustomerAccountsRoute
+  '/_authenticated/customers': typeof AuthenticatedCustomersRoute
   '/_authenticated/exchange-rates': typeof AuthenticatedExchangeRatesRoute
   '/_authenticated/finance-desk': typeof AuthenticatedFinanceDeskRoute
   '/_authenticated/fixed-assets': typeof AuthenticatedFixedAssetsRoute
+  '/_authenticated/gm-desk': typeof AuthenticatedGmDeskRoute
   '/_authenticated/hotel': typeof AuthenticatedHotelRoute
   '/_authenticated/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/_authenticated/hotel-search': typeof AuthenticatedHotelSearchRoute
   '/_authenticated/hr': typeof AuthenticatedHrRoute
   '/_authenticated/in-house': typeof AuthenticatedInHouseRoute
+  '/_authenticated/in-progress': typeof AuthenticatedInProgressRoute
   '/_authenticated/inbox': typeof AuthenticatedInboxRoute
   '/_authenticated/income-statement': typeof AuthenticatedIncomeStatementRoute
   '/_authenticated/journal': typeof AuthenticatedJournalRoute
   '/_authenticated/kpis': typeof AuthenticatedKpisRoute
   '/_authenticated/manifest': typeof AuthenticatedManifestRoute
+  '/_authenticated/margins': typeof AuthenticatedMarginsRoute
   '/_authenticated/my-commissions': typeof AuthenticatedMyCommissionsRoute
   '/_authenticated/new-booking': typeof AuthenticatedNewBookingRoute
   '/_authenticated/no-show': typeof AuthenticatedNoShowRoute
   '/_authenticated/other-income': typeof AuthenticatedOtherIncomeRoute
   '/_authenticated/parties': typeof AuthenticatedPartiesRoute
+  '/_authenticated/party': typeof AuthenticatedPartyRoute
   '/_authenticated/payables': typeof AuthenticatedPayablesRoute
   '/_authenticated/payroll': typeof AuthenticatedPayrollRoute
   '/_authenticated/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/_authenticated/rates': typeof AuthenticatedRatesRoute
   '/_authenticated/receivables': typeof AuthenticatedReceivablesRoute
   '/_authenticated/reference-data': typeof AuthenticatedReferenceDataRoute
+  '/_authenticated/request-replies': typeof AuthenticatedRequestRepliesRoute
   '/_authenticated/reservation': typeof AuthenticatedReservationRoute
   '/_authenticated/reservations': typeof AuthenticatedReservationsRoute
+  '/_authenticated/rooming': typeof AuthenticatedRoomingRoute
   '/_authenticated/sell-pricing': typeof AuthenticatedSellPricingRoute
   '/_authenticated/service-bookings': typeof AuthenticatedServiceBookingsRoute
   '/_authenticated/service-offers': typeof AuthenticatedServiceOffersRoute
   '/_authenticated/service-suppliers': typeof AuthenticatedServiceSuppliersRoute
+  '/_authenticated/staff-report': typeof AuthenticatedStaffReportRoute
   '/_authenticated/supplier-bills': typeof AuthenticatedSupplierBillsRoute
+  '/_authenticated/suppliers': typeof AuthenticatedSuppliersRoute
   '/_authenticated/transfer-checks': typeof AuthenticatedTransferChecksRoute
   '/_authenticated/transfer-requests': typeof AuthenticatedTransferRequestsRoute
   '/_authenticated/transfers': typeof AuthenticatedTransfersRoute
+  '/_authenticated/travel-vouchers': typeof AuthenticatedTravelVouchersRoute
   '/_authenticated/trial-balance': typeof AuthenticatedTrialBalanceRoute
+  '/_authenticated/voucher-settings': typeof AuthenticatedVoucherSettingsRoute
   '/_authenticated/vouchers': typeof AuthenticatedVouchersRoute
+  '/_authenticated/web-requests': typeof AuthenticatedWebRequestsRoute
+  '/_authenticated/website': typeof AuthenticatedWebsiteRoute
   '/_authenticated/workspace': typeof AuthenticatedWorkspaceRoute
   '/_authenticated/year-close': typeof AuthenticatedYearCloseRoute
   '/s/$token': typeof STokenRoute
+  '/v/$token': typeof VTokenRoute
   '/_app/bookings/$id': typeof AppBookingsIdRoute
   '/_app/bookings/new': typeof AppBookingsNewRoute
   '/_app/clients/$id': typeof AppClientsIdRoute
@@ -870,6 +1067,7 @@ export interface FileRouteTypes {
     | '/accommodations'
     | '/account-ledger'
     | '/accounts'
+    | '/add-service'
     | '/add-supplier'
     | '/arrivals'
     | '/audit'
@@ -879,54 +1077,74 @@ export interface FileRouteTypes {
     | '/booking-profit'
     | '/booking-stages'
     | '/budgets'
+    | '/cancellations'
     | '/cash-accounts'
     | '/cash-balances'
     | '/cash-forecast'
+    | '/cash-payments'
+    | '/cash-receipts'
     | '/chart-of-accounts'
     | '/chat'
     | '/collections'
     | '/company'
     | '/company-expenses'
+    | '/completed'
+    | '/crm'
+    | '/customer'
     | '/customer-accounts'
+    | '/customers'
     | '/exchange-rates'
     | '/finance-desk'
     | '/fixed-assets'
+    | '/gm-desk'
     | '/hotel'
     | '/hotel-bookings'
     | '/hotel-search'
     | '/hr'
     | '/in-house'
+    | '/in-progress'
     | '/inbox'
     | '/income-statement'
     | '/journal'
     | '/kpis'
     | '/manifest'
+    | '/margins'
     | '/my-commissions'
     | '/new-booking'
     | '/no-show'
     | '/other-income'
     | '/parties'
+    | '/party'
     | '/payables'
     | '/payroll'
     | '/pricing-requests'
     | '/rates'
     | '/receivables'
     | '/reference-data'
+    | '/request-replies'
     | '/reservation'
     | '/reservations'
+    | '/rooming'
     | '/sell-pricing'
     | '/service-bookings'
     | '/service-offers'
     | '/service-suppliers'
+    | '/staff-report'
     | '/supplier-bills'
+    | '/suppliers'
     | '/transfer-checks'
     | '/transfer-requests'
     | '/transfers'
+    | '/travel-vouchers'
     | '/trial-balance'
+    | '/voucher-settings'
     | '/vouchers'
+    | '/web-requests'
+    | '/website'
     | '/workspace'
     | '/year-close'
     | '/s/$token'
+    | '/v/$token'
     | '/bookings/$id'
     | '/bookings/new'
     | '/clients/$id'
@@ -959,6 +1177,7 @@ export interface FileRouteTypes {
     | '/accommodations'
     | '/account-ledger'
     | '/accounts'
+    | '/add-service'
     | '/add-supplier'
     | '/arrivals'
     | '/audit'
@@ -968,54 +1187,74 @@ export interface FileRouteTypes {
     | '/booking-profit'
     | '/booking-stages'
     | '/budgets'
+    | '/cancellations'
     | '/cash-accounts'
     | '/cash-balances'
     | '/cash-forecast'
+    | '/cash-payments'
+    | '/cash-receipts'
     | '/chart-of-accounts'
     | '/chat'
     | '/collections'
     | '/company'
     | '/company-expenses'
+    | '/completed'
+    | '/crm'
+    | '/customer'
     | '/customer-accounts'
+    | '/customers'
     | '/exchange-rates'
     | '/finance-desk'
     | '/fixed-assets'
+    | '/gm-desk'
     | '/hotel'
     | '/hotel-bookings'
     | '/hotel-search'
     | '/hr'
     | '/in-house'
+    | '/in-progress'
     | '/inbox'
     | '/income-statement'
     | '/journal'
     | '/kpis'
     | '/manifest'
+    | '/margins'
     | '/my-commissions'
     | '/new-booking'
     | '/no-show'
     | '/other-income'
     | '/parties'
+    | '/party'
     | '/payables'
     | '/payroll'
     | '/pricing-requests'
     | '/rates'
     | '/receivables'
     | '/reference-data'
+    | '/request-replies'
     | '/reservation'
     | '/reservations'
+    | '/rooming'
     | '/sell-pricing'
     | '/service-bookings'
     | '/service-offers'
     | '/service-suppliers'
+    | '/staff-report'
     | '/supplier-bills'
+    | '/suppliers'
     | '/transfer-checks'
     | '/transfer-requests'
     | '/transfers'
+    | '/travel-vouchers'
     | '/trial-balance'
+    | '/voucher-settings'
     | '/vouchers'
+    | '/web-requests'
+    | '/website'
     | '/workspace'
     | '/year-close'
     | '/s/$token'
+    | '/v/$token'
     | '/bookings/$id'
     | '/bookings/new'
     | '/clients/$id'
@@ -1050,6 +1289,7 @@ export interface FileRouteTypes {
     | '/_authenticated/accommodations'
     | '/_authenticated/account-ledger'
     | '/_authenticated/accounts'
+    | '/_authenticated/add-service'
     | '/_authenticated/add-supplier'
     | '/_authenticated/arrivals'
     | '/_authenticated/audit'
@@ -1059,54 +1299,74 @@ export interface FileRouteTypes {
     | '/_authenticated/booking-profit'
     | '/_authenticated/booking-stages'
     | '/_authenticated/budgets'
+    | '/_authenticated/cancellations'
     | '/_authenticated/cash-accounts'
     | '/_authenticated/cash-balances'
     | '/_authenticated/cash-forecast'
+    | '/_authenticated/cash-payments'
+    | '/_authenticated/cash-receipts'
     | '/_authenticated/chart-of-accounts'
     | '/_authenticated/chat'
     | '/_authenticated/collections'
     | '/_authenticated/company'
     | '/_authenticated/company-expenses'
+    | '/_authenticated/completed'
+    | '/_authenticated/crm'
+    | '/_authenticated/customer'
     | '/_authenticated/customer-accounts'
+    | '/_authenticated/customers'
     | '/_authenticated/exchange-rates'
     | '/_authenticated/finance-desk'
     | '/_authenticated/fixed-assets'
+    | '/_authenticated/gm-desk'
     | '/_authenticated/hotel'
     | '/_authenticated/hotel-bookings'
     | '/_authenticated/hotel-search'
     | '/_authenticated/hr'
     | '/_authenticated/in-house'
+    | '/_authenticated/in-progress'
     | '/_authenticated/inbox'
     | '/_authenticated/income-statement'
     | '/_authenticated/journal'
     | '/_authenticated/kpis'
     | '/_authenticated/manifest'
+    | '/_authenticated/margins'
     | '/_authenticated/my-commissions'
     | '/_authenticated/new-booking'
     | '/_authenticated/no-show'
     | '/_authenticated/other-income'
     | '/_authenticated/parties'
+    | '/_authenticated/party'
     | '/_authenticated/payables'
     | '/_authenticated/payroll'
     | '/_authenticated/pricing-requests'
     | '/_authenticated/rates'
     | '/_authenticated/receivables'
     | '/_authenticated/reference-data'
+    | '/_authenticated/request-replies'
     | '/_authenticated/reservation'
     | '/_authenticated/reservations'
+    | '/_authenticated/rooming'
     | '/_authenticated/sell-pricing'
     | '/_authenticated/service-bookings'
     | '/_authenticated/service-offers'
     | '/_authenticated/service-suppliers'
+    | '/_authenticated/staff-report'
     | '/_authenticated/supplier-bills'
+    | '/_authenticated/suppliers'
     | '/_authenticated/transfer-checks'
     | '/_authenticated/transfer-requests'
     | '/_authenticated/transfers'
+    | '/_authenticated/travel-vouchers'
     | '/_authenticated/trial-balance'
+    | '/_authenticated/voucher-settings'
     | '/_authenticated/vouchers'
+    | '/_authenticated/web-requests'
+    | '/_authenticated/website'
     | '/_authenticated/workspace'
     | '/_authenticated/year-close'
     | '/s/$token'
+    | '/v/$token'
     | '/_app/bookings/$id'
     | '/_app/bookings/new'
     | '/_app/clients/$id'
@@ -1128,6 +1388,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   PrintRoute: typeof PrintRouteWithChildren
   STokenRoute: typeof STokenRoute
+  VTokenRoute: typeof VTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1279,6 +1540,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAccountsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/add-service': {
+      id: '/_authenticated/add-service'
+      path: '/add-service'
+      fullPath: '/add-service'
+      preLoaderRoute: typeof AuthenticatedAddServiceRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/add-supplier': {
       id: '/_authenticated/add-supplier'
       path: '/add-supplier'
@@ -1342,6 +1610,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedBudgetsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/cancellations': {
+      id: '/_authenticated/cancellations'
+      path: '/cancellations'
+      fullPath: '/cancellations'
+      preLoaderRoute: typeof AuthenticatedCancellationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/cash-accounts': {
       id: '/_authenticated/cash-accounts'
       path: '/cash-accounts'
@@ -1361,6 +1636,20 @@ declare module '@tanstack/react-router' {
       path: '/cash-forecast'
       fullPath: '/cash-forecast'
       preLoaderRoute: typeof AuthenticatedCashForecastRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/cash-payments': {
+      id: '/_authenticated/cash-payments'
+      path: '/cash-payments'
+      fullPath: '/cash-payments'
+      preLoaderRoute: typeof AuthenticatedCashPaymentsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/cash-receipts': {
+      id: '/_authenticated/cash-receipts'
+      path: '/cash-receipts'
+      fullPath: '/cash-receipts'
+      preLoaderRoute: typeof AuthenticatedCashReceiptsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/chart-of-accounts': {
@@ -1398,11 +1687,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCompanyExpensesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/completed': {
+      id: '/_authenticated/completed'
+      path: '/completed'
+      fullPath: '/completed'
+      preLoaderRoute: typeof AuthenticatedCompletedRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/crm': {
+      id: '/_authenticated/crm'
+      path: '/crm'
+      fullPath: '/crm'
+      preLoaderRoute: typeof AuthenticatedCrmRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/customer': {
+      id: '/_authenticated/customer'
+      path: '/customer'
+      fullPath: '/customer'
+      preLoaderRoute: typeof AuthenticatedCustomerRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/customer-accounts': {
       id: '/_authenticated/customer-accounts'
       path: '/customer-accounts'
       fullPath: '/customer-accounts'
       preLoaderRoute: typeof AuthenticatedCustomerAccountsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/customers': {
+      id: '/_authenticated/customers'
+      path: '/customers'
+      fullPath: '/customers'
+      preLoaderRoute: typeof AuthenticatedCustomersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/exchange-rates': {
@@ -1424,6 +1741,13 @@ declare module '@tanstack/react-router' {
       path: '/fixed-assets'
       fullPath: '/fixed-assets'
       preLoaderRoute: typeof AuthenticatedFixedAssetsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/gm-desk': {
+      id: '/_authenticated/gm-desk'
+      path: '/gm-desk'
+      fullPath: '/gm-desk'
+      preLoaderRoute: typeof AuthenticatedGmDeskRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/hotel': {
@@ -1461,6 +1785,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedInHouseRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/in-progress': {
+      id: '/_authenticated/in-progress'
+      path: '/in-progress'
+      fullPath: '/in-progress'
+      preLoaderRoute: typeof AuthenticatedInProgressRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/inbox': {
       id: '/_authenticated/inbox'
       path: '/inbox'
@@ -1496,6 +1827,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedManifestRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/margins': {
+      id: '/_authenticated/margins'
+      path: '/margins'
+      fullPath: '/margins'
+      preLoaderRoute: typeof AuthenticatedMarginsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/my-commissions': {
       id: '/_authenticated/my-commissions'
       path: '/my-commissions'
@@ -1529,6 +1867,13 @@ declare module '@tanstack/react-router' {
       path: '/parties'
       fullPath: '/parties'
       preLoaderRoute: typeof AuthenticatedPartiesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/party': {
+      id: '/_authenticated/party'
+      path: '/party'
+      fullPath: '/party'
+      preLoaderRoute: typeof AuthenticatedPartyRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/payables': {
@@ -1573,6 +1918,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedReferenceDataRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/request-replies': {
+      id: '/_authenticated/request-replies'
+      path: '/request-replies'
+      fullPath: '/request-replies'
+      preLoaderRoute: typeof AuthenticatedRequestRepliesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/reservation': {
       id: '/_authenticated/reservation'
       path: '/reservation'
@@ -1585,6 +1937,13 @@ declare module '@tanstack/react-router' {
       path: '/reservations'
       fullPath: '/reservations'
       preLoaderRoute: typeof AuthenticatedReservationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/rooming': {
+      id: '/_authenticated/rooming'
+      path: '/rooming'
+      fullPath: '/rooming'
+      preLoaderRoute: typeof AuthenticatedRoomingRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/sell-pricing': {
@@ -1615,11 +1974,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedServiceSuppliersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/staff-report': {
+      id: '/_authenticated/staff-report'
+      path: '/staff-report'
+      fullPath: '/staff-report'
+      preLoaderRoute: typeof AuthenticatedStaffReportRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/supplier-bills': {
       id: '/_authenticated/supplier-bills'
       path: '/supplier-bills'
       fullPath: '/supplier-bills'
       preLoaderRoute: typeof AuthenticatedSupplierBillsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/suppliers': {
+      id: '/_authenticated/suppliers'
+      path: '/suppliers'
+      fullPath: '/suppliers'
+      preLoaderRoute: typeof AuthenticatedSuppliersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/transfer-checks': {
@@ -1643,6 +2016,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTransfersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/travel-vouchers': {
+      id: '/_authenticated/travel-vouchers'
+      path: '/travel-vouchers'
+      fullPath: '/travel-vouchers'
+      preLoaderRoute: typeof AuthenticatedTravelVouchersRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/trial-balance': {
       id: '/_authenticated/trial-balance'
       path: '/trial-balance'
@@ -1650,11 +2030,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTrialBalanceRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/voucher-settings': {
+      id: '/_authenticated/voucher-settings'
+      path: '/voucher-settings'
+      fullPath: '/voucher-settings'
+      preLoaderRoute: typeof AuthenticatedVoucherSettingsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/vouchers': {
       id: '/_authenticated/vouchers'
       path: '/vouchers'
       fullPath: '/vouchers'
       preLoaderRoute: typeof AuthenticatedVouchersRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/web-requests': {
+      id: '/_authenticated/web-requests'
+      path: '/web-requests'
+      fullPath: '/web-requests'
+      preLoaderRoute: typeof AuthenticatedWebRequestsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/website': {
+      id: '/_authenticated/website'
+      path: '/website'
+      fullPath: '/website'
+      preLoaderRoute: typeof AuthenticatedWebsiteRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/workspace': {
@@ -1676,6 +2077,13 @@ declare module '@tanstack/react-router' {
       path: '/s/$token'
       fullPath: '/s/$token'
       preLoaderRoute: typeof STokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v/$token': {
+      id: '/v/$token'
+      path: '/v/$token'
+      fullPath: '/v/$token'
+      preLoaderRoute: typeof VTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/bookings/': {
@@ -1762,6 +2170,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccommodationsRoute: typeof AuthenticatedAccommodationsRoute
   AuthenticatedAccountLedgerRoute: typeof AuthenticatedAccountLedgerRoute
   AuthenticatedAccountsRoute: typeof AuthenticatedAccountsRoute
+  AuthenticatedAddServiceRoute: typeof AuthenticatedAddServiceRoute
   AuthenticatedAddSupplierRoute: typeof AuthenticatedAddSupplierRoute
   AuthenticatedArrivalsRoute: typeof AuthenticatedArrivalsRoute
   AuthenticatedAuditRoute: typeof AuthenticatedAuditRoute
@@ -1771,51 +2180,70 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBookingProfitRoute: typeof AuthenticatedBookingProfitRoute
   AuthenticatedBookingStagesRoute: typeof AuthenticatedBookingStagesRoute
   AuthenticatedBudgetsRoute: typeof AuthenticatedBudgetsRoute
+  AuthenticatedCancellationsRoute: typeof AuthenticatedCancellationsRoute
   AuthenticatedCashAccountsRoute: typeof AuthenticatedCashAccountsRoute
   AuthenticatedCashBalancesRoute: typeof AuthenticatedCashBalancesRoute
   AuthenticatedCashForecastRoute: typeof AuthenticatedCashForecastRoute
+  AuthenticatedCashPaymentsRoute: typeof AuthenticatedCashPaymentsRoute
+  AuthenticatedCashReceiptsRoute: typeof AuthenticatedCashReceiptsRoute
   AuthenticatedChartOfAccountsRoute: typeof AuthenticatedChartOfAccountsRoute
   AuthenticatedChatRoute: typeof AuthenticatedChatRoute
   AuthenticatedCollectionsRoute: typeof AuthenticatedCollectionsRoute
   AuthenticatedCompanyRoute: typeof AuthenticatedCompanyRoute
   AuthenticatedCompanyExpensesRoute: typeof AuthenticatedCompanyExpensesRoute
+  AuthenticatedCompletedRoute: typeof AuthenticatedCompletedRoute
+  AuthenticatedCrmRoute: typeof AuthenticatedCrmRoute
+  AuthenticatedCustomerRoute: typeof AuthenticatedCustomerRoute
   AuthenticatedCustomerAccountsRoute: typeof AuthenticatedCustomerAccountsRoute
+  AuthenticatedCustomersRoute: typeof AuthenticatedCustomersRoute
   AuthenticatedExchangeRatesRoute: typeof AuthenticatedExchangeRatesRoute
   AuthenticatedFinanceDeskRoute: typeof AuthenticatedFinanceDeskRoute
   AuthenticatedFixedAssetsRoute: typeof AuthenticatedFixedAssetsRoute
+  AuthenticatedGmDeskRoute: typeof AuthenticatedGmDeskRoute
   AuthenticatedHotelRoute: typeof AuthenticatedHotelRoute
   AuthenticatedHotelBookingsRoute: typeof AuthenticatedHotelBookingsRoute
   AuthenticatedHotelSearchRoute: typeof AuthenticatedHotelSearchRoute
   AuthenticatedHrRoute: typeof AuthenticatedHrRoute
   AuthenticatedInHouseRoute: typeof AuthenticatedInHouseRoute
+  AuthenticatedInProgressRoute: typeof AuthenticatedInProgressRoute
   AuthenticatedInboxRoute: typeof AuthenticatedInboxRoute
   AuthenticatedIncomeStatementRoute: typeof AuthenticatedIncomeStatementRoute
   AuthenticatedJournalRoute: typeof AuthenticatedJournalRoute
   AuthenticatedKpisRoute: typeof AuthenticatedKpisRoute
   AuthenticatedManifestRoute: typeof AuthenticatedManifestRoute
+  AuthenticatedMarginsRoute: typeof AuthenticatedMarginsRoute
   AuthenticatedMyCommissionsRoute: typeof AuthenticatedMyCommissionsRoute
   AuthenticatedNewBookingRoute: typeof AuthenticatedNewBookingRoute
   AuthenticatedNoShowRoute: typeof AuthenticatedNoShowRoute
   AuthenticatedOtherIncomeRoute: typeof AuthenticatedOtherIncomeRoute
   AuthenticatedPartiesRoute: typeof AuthenticatedPartiesRoute
+  AuthenticatedPartyRoute: typeof AuthenticatedPartyRoute
   AuthenticatedPayablesRoute: typeof AuthenticatedPayablesRoute
   AuthenticatedPayrollRoute: typeof AuthenticatedPayrollRoute
   AuthenticatedPricingRequestsRoute: typeof AuthenticatedPricingRequestsRoute
   AuthenticatedRatesRoute: typeof AuthenticatedRatesRoute
   AuthenticatedReceivablesRoute: typeof AuthenticatedReceivablesRoute
   AuthenticatedReferenceDataRoute: typeof AuthenticatedReferenceDataRoute
+  AuthenticatedRequestRepliesRoute: typeof AuthenticatedRequestRepliesRoute
   AuthenticatedReservationRoute: typeof AuthenticatedReservationRoute
   AuthenticatedReservationsRoute: typeof AuthenticatedReservationsRoute
+  AuthenticatedRoomingRoute: typeof AuthenticatedRoomingRoute
   AuthenticatedSellPricingRoute: typeof AuthenticatedSellPricingRoute
   AuthenticatedServiceBookingsRoute: typeof AuthenticatedServiceBookingsRoute
   AuthenticatedServiceOffersRoute: typeof AuthenticatedServiceOffersRoute
   AuthenticatedServiceSuppliersRoute: typeof AuthenticatedServiceSuppliersRoute
+  AuthenticatedStaffReportRoute: typeof AuthenticatedStaffReportRoute
   AuthenticatedSupplierBillsRoute: typeof AuthenticatedSupplierBillsRoute
+  AuthenticatedSuppliersRoute: typeof AuthenticatedSuppliersRoute
   AuthenticatedTransferChecksRoute: typeof AuthenticatedTransferChecksRoute
   AuthenticatedTransferRequestsRoute: typeof AuthenticatedTransferRequestsRoute
   AuthenticatedTransfersRoute: typeof AuthenticatedTransfersRoute
+  AuthenticatedTravelVouchersRoute: typeof AuthenticatedTravelVouchersRoute
   AuthenticatedTrialBalanceRoute: typeof AuthenticatedTrialBalanceRoute
+  AuthenticatedVoucherSettingsRoute: typeof AuthenticatedVoucherSettingsRoute
   AuthenticatedVouchersRoute: typeof AuthenticatedVouchersRoute
+  AuthenticatedWebRequestsRoute: typeof AuthenticatedWebRequestsRoute
+  AuthenticatedWebsiteRoute: typeof AuthenticatedWebsiteRoute
   AuthenticatedWorkspaceRoute: typeof AuthenticatedWorkspaceRoute
   AuthenticatedYearCloseRoute: typeof AuthenticatedYearCloseRoute
 }
@@ -1824,6 +2252,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccommodationsRoute: AuthenticatedAccommodationsRoute,
   AuthenticatedAccountLedgerRoute: AuthenticatedAccountLedgerRoute,
   AuthenticatedAccountsRoute: AuthenticatedAccountsRoute,
+  AuthenticatedAddServiceRoute: AuthenticatedAddServiceRoute,
   AuthenticatedAddSupplierRoute: AuthenticatedAddSupplierRoute,
   AuthenticatedArrivalsRoute: AuthenticatedArrivalsRoute,
   AuthenticatedAuditRoute: AuthenticatedAuditRoute,
@@ -1833,51 +2262,70 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBookingProfitRoute: AuthenticatedBookingProfitRoute,
   AuthenticatedBookingStagesRoute: AuthenticatedBookingStagesRoute,
   AuthenticatedBudgetsRoute: AuthenticatedBudgetsRoute,
+  AuthenticatedCancellationsRoute: AuthenticatedCancellationsRoute,
   AuthenticatedCashAccountsRoute: AuthenticatedCashAccountsRoute,
   AuthenticatedCashBalancesRoute: AuthenticatedCashBalancesRoute,
   AuthenticatedCashForecastRoute: AuthenticatedCashForecastRoute,
+  AuthenticatedCashPaymentsRoute: AuthenticatedCashPaymentsRoute,
+  AuthenticatedCashReceiptsRoute: AuthenticatedCashReceiptsRoute,
   AuthenticatedChartOfAccountsRoute: AuthenticatedChartOfAccountsRoute,
   AuthenticatedChatRoute: AuthenticatedChatRoute,
   AuthenticatedCollectionsRoute: AuthenticatedCollectionsRoute,
   AuthenticatedCompanyRoute: AuthenticatedCompanyRoute,
   AuthenticatedCompanyExpensesRoute: AuthenticatedCompanyExpensesRoute,
+  AuthenticatedCompletedRoute: AuthenticatedCompletedRoute,
+  AuthenticatedCrmRoute: AuthenticatedCrmRoute,
+  AuthenticatedCustomerRoute: AuthenticatedCustomerRoute,
   AuthenticatedCustomerAccountsRoute: AuthenticatedCustomerAccountsRoute,
+  AuthenticatedCustomersRoute: AuthenticatedCustomersRoute,
   AuthenticatedExchangeRatesRoute: AuthenticatedExchangeRatesRoute,
   AuthenticatedFinanceDeskRoute: AuthenticatedFinanceDeskRoute,
   AuthenticatedFixedAssetsRoute: AuthenticatedFixedAssetsRoute,
+  AuthenticatedGmDeskRoute: AuthenticatedGmDeskRoute,
   AuthenticatedHotelRoute: AuthenticatedHotelRoute,
   AuthenticatedHotelBookingsRoute: AuthenticatedHotelBookingsRoute,
   AuthenticatedHotelSearchRoute: AuthenticatedHotelSearchRoute,
   AuthenticatedHrRoute: AuthenticatedHrRoute,
   AuthenticatedInHouseRoute: AuthenticatedInHouseRoute,
+  AuthenticatedInProgressRoute: AuthenticatedInProgressRoute,
   AuthenticatedInboxRoute: AuthenticatedInboxRoute,
   AuthenticatedIncomeStatementRoute: AuthenticatedIncomeStatementRoute,
   AuthenticatedJournalRoute: AuthenticatedJournalRoute,
   AuthenticatedKpisRoute: AuthenticatedKpisRoute,
   AuthenticatedManifestRoute: AuthenticatedManifestRoute,
+  AuthenticatedMarginsRoute: AuthenticatedMarginsRoute,
   AuthenticatedMyCommissionsRoute: AuthenticatedMyCommissionsRoute,
   AuthenticatedNewBookingRoute: AuthenticatedNewBookingRoute,
   AuthenticatedNoShowRoute: AuthenticatedNoShowRoute,
   AuthenticatedOtherIncomeRoute: AuthenticatedOtherIncomeRoute,
   AuthenticatedPartiesRoute: AuthenticatedPartiesRoute,
+  AuthenticatedPartyRoute: AuthenticatedPartyRoute,
   AuthenticatedPayablesRoute: AuthenticatedPayablesRoute,
   AuthenticatedPayrollRoute: AuthenticatedPayrollRoute,
   AuthenticatedPricingRequestsRoute: AuthenticatedPricingRequestsRoute,
   AuthenticatedRatesRoute: AuthenticatedRatesRoute,
   AuthenticatedReceivablesRoute: AuthenticatedReceivablesRoute,
   AuthenticatedReferenceDataRoute: AuthenticatedReferenceDataRoute,
+  AuthenticatedRequestRepliesRoute: AuthenticatedRequestRepliesRoute,
   AuthenticatedReservationRoute: AuthenticatedReservationRoute,
   AuthenticatedReservationsRoute: AuthenticatedReservationsRoute,
+  AuthenticatedRoomingRoute: AuthenticatedRoomingRoute,
   AuthenticatedSellPricingRoute: AuthenticatedSellPricingRoute,
   AuthenticatedServiceBookingsRoute: AuthenticatedServiceBookingsRoute,
   AuthenticatedServiceOffersRoute: AuthenticatedServiceOffersRoute,
   AuthenticatedServiceSuppliersRoute: AuthenticatedServiceSuppliersRoute,
+  AuthenticatedStaffReportRoute: AuthenticatedStaffReportRoute,
   AuthenticatedSupplierBillsRoute: AuthenticatedSupplierBillsRoute,
+  AuthenticatedSuppliersRoute: AuthenticatedSuppliersRoute,
   AuthenticatedTransferChecksRoute: AuthenticatedTransferChecksRoute,
   AuthenticatedTransferRequestsRoute: AuthenticatedTransferRequestsRoute,
   AuthenticatedTransfersRoute: AuthenticatedTransfersRoute,
+  AuthenticatedTravelVouchersRoute: AuthenticatedTravelVouchersRoute,
   AuthenticatedTrialBalanceRoute: AuthenticatedTrialBalanceRoute,
+  AuthenticatedVoucherSettingsRoute: AuthenticatedVoucherSettingsRoute,
   AuthenticatedVouchersRoute: AuthenticatedVouchersRoute,
+  AuthenticatedWebRequestsRoute: AuthenticatedWebRequestsRoute,
+  AuthenticatedWebsiteRoute: AuthenticatedWebsiteRoute,
   AuthenticatedWorkspaceRoute: AuthenticatedWorkspaceRoute,
   AuthenticatedYearCloseRoute: AuthenticatedYearCloseRoute,
 }
@@ -1955,6 +2403,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   PrintRoute: PrintRouteWithChildren,
   STokenRoute: STokenRoute,
+  VTokenRoute: VTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

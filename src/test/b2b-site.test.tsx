@@ -39,7 +39,7 @@ describe("site helpers", () => {
 });
 
 describe("site click-through (preview data)", () => {
-  let App: () => JSX.Element;
+  let App: () => import("react").ReactElement;
   beforeAll(async () => {
     vi.stubEnv("VITE_MOCK", "1");
     const app = await import("../../web/src/app");

@@ -498,7 +498,7 @@ export async function checkIn(id: string, note: string, collected: number | null
   const r = await supabase.rpc("hotel_booking_check_in_collect", {
     _reservation: id,
     _note: note,
-    _collected: collected,
+    _collected: nullable(collected),
   });
   if (r.error) fail(r.error, "تعذر تأكيد التسكين.");
 }

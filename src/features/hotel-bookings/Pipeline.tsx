@@ -112,6 +112,9 @@ import {
   groupBoard,
   groupCounts,
   inView,
+  prioritizeRows,
+  PRIORITY_LABELS,
+  type BookingPriority,
   typeLabel,
   type BookingView,
   type SheetFilters,
@@ -151,6 +154,8 @@ export function PipelineList({
   search,
   onSearch,
   selected,
+  priority = "all",
+  onPriority,
 }: {
   kind?: BookingKind | "all";
   /** one stage, or «open» = every booking not finished yet (stage shown as a column) */
@@ -159,6 +164,8 @@ export function PipelineList({
   search: string;
   onSearch: (v: string) => void;
   selected?: string | undefined;
+  priority?: BookingPriority;
+  onPriority?: ((value: BookingPriority) => void) | undefined;
 }) {
   const q = useDebounced(search, 300).trim();
   const board = useBoard(kind, q);
@@ -169,7 +176,8 @@ export function PipelineList({
   const hits = new Set((board.data ?? []).map((r) => r.reservation_id));
   const groups = groupBoard(all).filter((g) => g.members.some((m) => hits.has(m.reservation_id)));
   const inTab = groups.filter((g) => inView(g, tab));
-  const rows = filterRows(inTab, filters);
+  const today = todayCairo();
+  const rows = prioritizeRows(filterRows(inTab, filters), priority, today);
   const qc = useQueryClient();
   const canConfirm = useAuth().allows("hotel_bookings.manage");
   const [confirming, setConfirming] = useState<BoardRow | null>(null);
@@ -192,6 +200,23 @@ export function PipelineList({
         shown={rows.length}
         onDownload={() => downloadCsv(rows, `bookings-${tab}-${todayCairo()}.csv`)}
       />
+      {onPriority && (
+        <div className="rounded-xl border border-border/70 bg-card p-3" aria-label="الترتيب والفلاتر السريعة">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold">عرض وترتيب الحجوزات حسب الأولوية</p>
+            {priority !== "all" && <Button type="button" variant="ghost" size="sm" onClick={() => onPriority("all")}>إلغاء الترتيب السريع</Button>}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {(Object.keys(PRIORITY_LABELS) as BookingPriority[]).map((value) => (
+              <button key={value} type="button" aria-pressed={priority === value} onClick={() => onPriority(value)}
+                className={cn("rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors", priority === value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-muted/15 hover:border-primary/50 hover:bg-primary/10")}>
+                {PRIORITY_LABELS[value]}{value === "due_soon" ? " · 7 أيام" : value === "upcoming" ? " · 7 أيام" : ""}
+              </button>
+            ))}
+          </div>
+          {priority !== "all" && <p className="mt-2 text-xs text-muted-foreground">ترتيب حسب تاريخ الخدمة أو أحدث إنشاء، بدون تغيير بيانات الحجز. {rows.length} حجز مطابق.</p>}
+        </div>
+      )}
       {tab !== "open" && (
         <p className="text-sm text-muted-foreground">
           {kind === "all" ? PROCESS[tab].hint : sectionHint(tab, kind)}
@@ -213,6 +238,7 @@ export function PipelineList({
           onOpen={onOpen}
           showStage={tab === "open"}
           selected={selected}
+          priority={priority}
           onConfirm={canConfirm ? setConfirming : undefined}
         />
       )}

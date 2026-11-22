@@ -12,11 +12,14 @@ import {
   sectionCounts,
   useBoard,
 } from "@/features/hotel-bookings/Pipeline";
+import { RepliesPanel } from "@/features/hotel-bookings/Replies";
+import { myRepliesQuery, unseenReplies } from "@/features/manifest/api";
+import { useQuery } from "@tanstack/react-query";
 import { SECTION_ORDER, sectionLabel, type SectionKey } from "@/features/hotel-bookings/model";
 
-type Tab = "hotels" | SectionKey;
+type Tab = "hotels" | "replies" | SectionKey;
 type SearchParams = { tab?: Tab; open?: string };
-const TABS: Tab[] = ["hotels", ...SECTION_ORDER];
+const TABS: Tab[] = ["hotels", "replies", ...SECTION_ORDER];
 
 export const Route = createFileRoute("/_authenticated/hotel-bookings")({
   validateSearch: (s: Record<string, unknown>): SearchParams => ({
@@ -46,8 +49,10 @@ function HotelBookingsPage() {
   const canManage = allows("hotel_bookings.manage");
   const canSee = canManage || allows("receipts.create") || allows("finance.view");
   // «hotels» was the old booking tab; new bookings are made on /new-booking
-  const tab: SectionKey =
+  const tab: SectionKey | "replies" =
     !params.tab || params.tab === "hotels" ? (canManage ? "awaiting" : "refund") : params.tab;
+  const replies = useQuery({ ...myRepliesQuery(), enabled: canSee });
+  const unseen = unseenReplies(replies.data);
   const [search, setSearch] = useState("");
   const board = useBoard("hotel", "", canSee);
   const counts = sectionCounts(board.data);
@@ -62,7 +67,7 @@ function HotelBookingsPage() {
         };
       },
     });
-  const tabs: SectionKey[] = SECTION_ORDER;
+  const tabs: (SectionKey | "replies")[] = [...SECTION_ORDER, "replies"];
 
   return (
     <>
@@ -83,7 +88,7 @@ function HotelBookingsPage() {
       >
         {tabs.map((t) => {
           const active = t === tab;
-          const count = counts[t];
+          const count = t === "replies" ? unseen : counts[t];
           return (
             <button
               key={t}
@@ -96,7 +101,7 @@ function HotelBookingsPage() {
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
-              {sectionLabel(t, "hotel")}
+              {t === "replies" ? "ردود الطلبات" : sectionLabel(t, "hotel")}
               {count !== null && count > 0 && (
                 <span
                   className={cn(
@@ -116,13 +121,17 @@ function HotelBookingsPage() {
         })}
       </nav>
 
-      <PipelineList
-        kind="hotel"
-        tab={tab}
-        search={search}
-        onSearch={setSearch}
-        onOpen={(id) => go({ open: id })}
-      />
+      {tab === "replies" ? (
+        <RepliesPanel onOpen={(id) => go({ open: id })} />
+      ) : (
+        <PipelineList
+          kind="hotel"
+          tab={tab}
+          search={search}
+          onSearch={setSearch}
+          onOpen={(id) => go({ open: id })}
+        />
+      )}
 
       {params.open && <BookingDialog id={params.open} onClose={() => go({ open: undefined })} />}
     </>

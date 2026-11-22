@@ -16,6 +16,9 @@ import {
   CheckCircle2,
   ExternalLink,
   FileText,
+  BedDouble,
+  Banknote,
+  CirclePlus,
   History,
   RotateCcw,
   Ticket,
@@ -77,6 +80,7 @@ import { STAGE_LABEL } from "@/features/hotel-bookings/model";
 import type { BookingDetail } from "@/features/hotel-bookings/api";
 import { BookingThread } from "@/features/chat/BookingThread";
 import { marginsQuery } from "@/features/margins/api";
+import { Capsule } from "@/components/app/Capsule";
 import { GroupRoomingPanel } from "@/features/hotel-bookings/GroupRooming";
 import { samePeriodsWaiting } from "@/features/hotel-bookings/rooming";
 import { FollowPay } from "./FollowPay";
@@ -477,6 +481,14 @@ export function NewBookingPage({
 
   if (done) return <Done result={done} lines={lines} onAgain={reset} />;
 
+  const waitingConfirm = live.filter((m) =>
+    ["awaiting", "hotel_confirmation"].includes(m.stage),
+  ).length;
+  const owedNow = live.reduce((t, m) => t + Math.max(0, m.outstanding), 0);
+  const owedCur = live[0]?.currency ?? "EGP";
+  const owedLate = live.some(
+    (m) => m.outstanding > 0 && m.customer_due?.date && m.customer_due.date < todayIso(),
+  );
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
       {web && (
@@ -570,174 +582,268 @@ export function NewBookingPage({
           </div>
         )}
         {/* services first: what the customer wants decides the rest */}
-        <section
-          id="nb-services"
-          aria-label="الخدمات"
-          className="vx-card scroll-mt-24 rounded-2xl border border-primary/15 bg-card p-5 shadow-sm"
-        >
-          {fb && (
-            <div className="mb-5 space-y-3">
-              <p className="px-1 font-semibold">
-                خدمات الحجز{" "}
-                <span className="text-xs font-normal text-muted-foreground">
-                  {membersLoading ? "جارٍ التحميل…" : `(${live.length})`}
-                </span>
-              </p>
-              <GroupRoomingPanel
-                members={live}
-                onAddLines={(ls) => {
-                  setLines((all) => [...all, ...ls]);
-                  const k = ls[0]?.key;
-                  if (k !== undefined)
-                    setTimeout(
-                      () =>
-                        document
-                          .getElementById(`nb-line-${k}`)
-                          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
-                      80,
+        {fb ? (
+          <>
+            <Capsule
+              id="nb-services"
+              title="خدمات الحجز"
+              icon={BedDouble}
+              defaultOpen
+              summary={
+                membersLoading
+                  ? "جارٍ التحميل…"
+                  : `${live.length} ${live.length === 1 ? "خدمة" : "خدمات"}`
+              }
+              alert={waitingConfirm > 0 ? `${waitingConfirm} مستنية تأكيد المورد` : null}
+            >
+              <section aria-label="الخدمات">
+                <div className="space-y-3">
+                  <p className="px-1 font-semibold">
+                    خدمات الحجز{" "}
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {membersLoading ? "جارٍ التحميل…" : `(${live.length})`}
+                    </span>
+                  </p>
+                  <GroupRoomingPanel
+                    members={live}
+                    onAddLines={(ls) => {
+                      setLines((all) => [...all, ...ls]);
+                      const k = ls[0]?.key;
+                      if (k !== undefined)
+                        setTimeout(
+                          () =>
+                            document
+                              .getElementById(`nb-line-${k}`)
+                              ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                          80,
+                        );
+                    }}
+                  />
+                  {followBlocks(live).map((blk) => {
+                    const stacked = blk.length > 1 || isStackable(blk[0]!);
+                    const card = (m: BookingDetail) => (
+                      <FollowServiceCard
+                        key={m.reservation_id}
+                        embedded={stacked}
+                        d={m}
+                        siblings={
+                          ["awaiting", "hotel_confirmation"].includes(m.stage)
+                            ? samePeriodsWaiting(m, live)
+                            : []
+                        }
+                        open={openMember === m.reservation_id}
+                        onToggle={() =>
+                          setOpenMember((o) => (o === m.reservation_id ? null : m.reservation_id))
+                        }
+                      />
                     );
-                }}
-              />
-              {followBlocks(live).map((blk) => {
-                const stacked = blk.length > 1 || isStackable(blk[0]!);
-                const card = (m: BookingDetail) => (
-                  <FollowServiceCard
-                    key={m.reservation_id}
-                    embedded={stacked}
-                    d={m}
-                    siblings={
-                      ["awaiting", "hotel_confirmation"].includes(m.stage)
-                        ? samePeriodsWaiting(m, live)
-                        : []
-                    }
-                    open={openMember === m.reservation_id}
-                    onToggle={() =>
-                      setOpenMember((o) => (o === m.reservation_id ? null : m.reservation_id))
-                    }
-                  />
-                );
-                return stacked ? (
-                  <FollowHotelGroup
-                    key={blk[0]!.reservation_id}
-                    members={blk}
-                    children={blk.map(card)}
-                  />
-                ) : (
-                  card(blk[0]!)
+                    return stacked ? (
+                      <FollowHotelGroup
+                        key={blk[0]!.reservation_id}
+                        members={blk}
+                        children={blk.map(card)}
+                      />
+                    ) : (
+                      card(blk[0]!)
+                    );
+                  })}
+                </div>
+              </section>
+            </Capsule>
+            <Capsule
+              id="nb-add"
+              title="ضيف خدمة على الحجز"
+              icon={CirclePlus}
+              forceOpen={lines.length > 0}
+              summary={
+                lines.length > 0
+                  ? `هيتضاف ${lines.length} على الحجز`
+                  : "فندق · نقل · طيران · تأشيرة · حج وعمرة · رحلات"
+              }
+            >
+              <section aria-label="إضافة خدمة">
+                <p className="mb-3 px-1 font-semibold">
+                  {fb ? "ضيف خدمة على الحجز" : lines.length ? "ضيف خدمة تانية" : "اختار الخدمة"}
+                </p>
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                  {NB_TILES.map((k) => {
+                    const Icon = NB_ICON[tileKind(k)];
+                    const count = lines.filter((l) => onTile(k, l)).length;
+                    return (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => addLine(tileKind(k))}
+                        className={cn(
+                          "group relative flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl border bg-muted/20 p-3 text-sm font-semibold transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary/5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary",
+                          count > 0 && "border-primary bg-primary/10",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "grid size-12 place-items-center rounded-2xl",
+                            NB_TONE[tileKind(k)],
+                          )}
+                        >
+                          <Icon className="size-6" />
+                        </span>
+                        {NB_TILE_LABEL[k]}
+                        {count > 0 && (
+                          <span className="absolute end-1.5 top-1.5 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] text-primary-foreground tabular-nums">
+                            {count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            </Capsule>
+          </>
+        ) : (
+          <section
+            id="nb-services"
+            aria-label="الخدمات"
+            className="vx-card scroll-mt-24 rounded-2xl border border-primary/15 bg-card p-5 shadow-sm"
+          >
+            <p className="mb-3 px-1 font-semibold">
+              {fb ? "ضيف خدمة على الحجز" : lines.length ? "ضيف خدمة تانية" : "اختار الخدمة"}
+            </p>
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+              {NB_TILES.map((k) => {
+                const Icon = NB_ICON[tileKind(k)];
+                const count = lines.filter((l) => onTile(k, l)).length;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => addLine(tileKind(k))}
+                    className={cn(
+                      "group relative flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl border bg-muted/20 p-3 text-sm font-semibold transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary/5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary",
+                      count > 0 && "border-primary bg-primary/10",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "grid size-12 place-items-center rounded-2xl",
+                        NB_TONE[tileKind(k)],
+                      )}
+                    >
+                      <Icon className="size-6" />
+                    </span>
+                    {NB_TILE_LABEL[k]}
+                    {count > 0 && (
+                      <span className="absolute end-1.5 top-1.5 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] text-primary-foreground tabular-nums">
+                        {count}
+                      </span>
+                    )}
+                  </button>
                 );
               })}
             </div>
-          )}
-          <p className="mb-3 px-1 font-semibold">
-            {fb ? "ضيف خدمة على الحجز" : lines.length ? "ضيف خدمة تانية" : "اختار الخدمة"}
-          </p>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-            {NB_TILES.map((k) => {
-              const Icon = NB_ICON[tileKind(k)];
-              const count = lines.filter((l) => onTile(k, l)).length;
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => addLine(tileKind(k))}
-                  className={cn(
-                    "group relative flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl border bg-muted/20 p-3 text-sm font-semibold transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary/5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary",
-                    count > 0 && "border-primary bg-primary/10",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "grid size-12 place-items-center rounded-2xl",
-                      NB_TONE[tileKind(k)],
-                    )}
-                  >
-                    <Icon className="size-6" />
-                  </span>
-                  {NB_TILE_LABEL[k]}
-                  {count > 0 && (
-                    <span className="absolute end-1.5 top-1.5 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] text-primary-foreground tabular-nums">
-                      {count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* the booking's page: paying is always right here while money is owed */}
-        {fb && <FollowPay anchor={fb} members={live} />}
-
-        {/* customer */}
-        {fb ? (
-          <section
-            id="nb-customer"
-            aria-label="العميل"
-            className="vx-card scroll-mt-24 rounded-2xl border border-primary/15 bg-card p-5 shadow-sm"
-          >
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
-                <UserPlus className="size-4" />
-              </span>
-              <h2 className="font-semibold">العميل</h2>
-              <span
-                className={cn(
-                  "rounded-full px-2 py-0.5 text-xs",
-                  fb.customer.mode === "credit" ? "bg-primary/10 text-primary" : "bg-muted",
-                )}
-              >
-                {fb.customer.mode === "credit" ? "كريديت" : "كاش"}
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border bg-muted/30 px-4 py-3">
-              <span className="text-base font-semibold">
-                <bdi>
-                  <CustomerLink id={fb.customer.id} name={fb.customer.name} newTab />
-                </bdi>{" "}
-                <span dir="ltr" className="text-xs font-normal text-muted-foreground">
-                  {fb.customer.code}
-                </span>
-              </span>
-              {fb.customer.phone && (
-                <a
-                  href={`tel:${fb.customer.phone}`}
-                  dir="ltr"
-                  className="tabular-nums text-primary hover:underline"
-                >
-                  {fb.customer.phone}
-                </a>
-              )}
-              <span className="text-xs text-muted-foreground">
-                أي خدمة تضيفها بتتسجل على نفس العميل
-              </span>
-            </div>
           </section>
-        ) : (
-          <CustomerSection
-            kind={ckind}
-            onKind={(k) => {
-              setCkind(k);
-              setCustomer(null);
-            }}
-            customer={customer}
-            name={newName}
-            onName={setNewName}
-            phone={phone}
-            onPhone={setPhone}
-            onPick={pickCustomer}
-            onClear={clearCustomer}
-            amount={sum.by[Object.keys(sum.by)[0] ?? "EGP"] ?? 0}
-          />
         )}
 
-        <ReceiverSection
-          pax={pax}
-          following={Boolean(fb)}
-          onPax={(next) => {
-            paxTouched.current = true;
-            setPax(next);
-          }}
-        />
+        {/* the booking's page: paying is always right here while money is owed */}
+        {fb && (
+          <Capsule
+            id="nb-collect"
+            title="الدفع والمالية"
+            icon={Banknote}
+            defaultOpen
+            hideInnerTitle
+            summary={owedNow > 0 ? `باقي ${formatMoney(owedNow, owedCur)}` : "الحجز خالص"}
+            alert={owedNow > 0 && owedLate ? "فات ميعاده" : null}
+          >
+            <FollowPay anchor={fb} members={live} />
+          </Capsule>
+        )}
+
+        {fb ? (
+          <Capsule
+            id="nb-people"
+            title="العميل والمستلم"
+            icon={UserPlus}
+            summary={`${fb.customer.name} · ${fb.customer.mode === "credit" ? "كريديت" : "كاش"}${pax[0]?.name.trim() ? ` · ${pax[0].name.trim()}` : ""}`}
+          >
+            <section
+              id="nb-customer"
+              aria-label="العميل"
+              className="vx-card scroll-mt-24 rounded-2xl border border-primary/15 bg-card p-5 shadow-sm"
+            >
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
+                  <UserPlus className="size-4" />
+                </span>
+                <h2 className="font-semibold">العميل</h2>
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-xs",
+                    fb.customer.mode === "credit" ? "bg-primary/10 text-primary" : "bg-muted",
+                  )}
+                >
+                  {fb.customer.mode === "credit" ? "كريديت" : "كاش"}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border bg-muted/30 px-4 py-3">
+                <span className="text-base font-semibold">
+                  <bdi>
+                    <CustomerLink id={fb.customer.id} name={fb.customer.name} newTab />
+                  </bdi>{" "}
+                  <span dir="ltr" className="text-xs font-normal text-muted-foreground">
+                    {fb.customer.code}
+                  </span>
+                </span>
+                {fb.customer.phone && (
+                  <a
+                    href={`tel:${fb.customer.phone}`}
+                    dir="ltr"
+                    className="tabular-nums text-primary hover:underline"
+                  >
+                    {fb.customer.phone}
+                  </a>
+                )}
+                <span className="text-xs text-muted-foreground">
+                  أي خدمة تضيفها بتتسجل على نفس العميل
+                </span>
+              </div>
+            </section>
+            <ReceiverSection
+              pax={pax}
+              following={Boolean(fb)}
+              onPax={(next) => {
+                paxTouched.current = true;
+                setPax(next);
+              }}
+            />
+          </Capsule>
+        ) : (
+          <>
+            <CustomerSection
+              kind={ckind}
+              onKind={(k) => {
+                setCkind(k);
+                setCustomer(null);
+              }}
+              customer={customer}
+              name={newName}
+              onName={setNewName}
+              phone={phone}
+              onPhone={setPhone}
+              onPick={pickCustomer}
+              onClear={clearCustomer}
+              amount={sum.by[Object.keys(sum.by)[0] ?? "EGP"] ?? 0}
+            />
+            <ReceiverSection
+              pax={pax}
+              following={Boolean(fb)}
+              onPax={(next) => {
+                paxTouched.current = true;
+                setPax(next);
+              }}
+            />
+          </>
+        )}
 
         {lines.map((l) =>
           // a period is shown inside its hotel card
@@ -787,22 +893,29 @@ export function NewBookingPage({
           </div>
         )}
         {fb && (
-          <section
+          <Capsule
             id="nb-follow"
-            aria-label="المتابعة"
-            className="vx-card scroll-mt-24 space-y-3 rounded-2xl border bg-card p-5 shadow-sm"
+            title="المتابعة"
+            icon={History}
+            hideInnerTitle
+            summary="النقاش على الحجز — وسجل كل خدمة في «التفاصيل والتعديل»"
           >
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
-                <History className="size-4" />
-              </span>
-              <h2 className="font-semibold">المتابعة</h2>
-              <span className="text-xs text-muted-foreground">
-                النقاش على الحجز — وسجل كل خدمة في «التفاصيل والتعديل»
-              </span>
-            </div>
-            <BookingThread reservationId={fb.reservation_id} />
-          </section>
+            <section
+              aria-label="المتابعة"
+              className="vx-card scroll-mt-24 space-y-3 rounded-2xl border bg-card p-5 shadow-sm"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
+                  <History className="size-4" />
+                </span>
+                <h2 className="font-semibold">المتابعة</h2>
+                <span className="text-xs text-muted-foreground">
+                  النقاش على الحجز — وسجل كل خدمة في «التفاصيل والتعديل»
+                </span>
+              </div>
+              <BookingThread reservationId={fb.reservation_id} />
+            </section>
+          </Capsule>
         )}
         {!fb && lines.length === 0 && (
           <div className="rounded-xl border border-dashed py-6 text-sm text-muted-foreground">

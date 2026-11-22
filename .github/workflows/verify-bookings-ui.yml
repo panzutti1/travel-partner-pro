@@ -22,7 +22,7 @@ jobs:
       - name: Type check sidebar (block undefined identifiers and module errors)
         run: |
           bunx tsc --noEmit > /tmp/sidebar-tsc.log 2>&1 || true
-          if grep -E 'src/components/foundation/FoundationShell\\.tsx\\([0-9]+,[0-9]+\\): error TS' /tmp/sidebar-tsc.log; then
+          if grep -F 'src/components/foundation/FoundationShell.tsx(' /tmp/sidebar-tsc.log; then
             echo "::error::FoundationShell has TypeScript errors; blocking deployment."
             exit 1
           fi

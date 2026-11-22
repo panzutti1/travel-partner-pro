@@ -535,8 +535,8 @@ export function NewBookingPage({
             label: "الخدمة",
             done: fb ? live.length > 0 : lines.length > 0,
           },
-          { id: "nb-customer", label: "العميل", done: customer?.mode === "existing" },
-          { id: "nb-pax", label: "مستلم الخدمة", done: (pax[0]?.name.trim() ?? "") !== "" },
+          { id: "nb-customer", label: "حجز تابع لـ", done: customer?.mode === "existing" },
+          { id: "nb-pax", label: "اسم العميل", done: (pax[0]?.name.trim() ?? "") !== "" },
           {
             id: lines.length > 0 ? "nb-pay" : fb ? "nb-collect" : "nb-services",
             label: "الدفع",
@@ -762,20 +762,20 @@ export function NewBookingPage({
         {fb ? (
           <Capsule
             id="nb-people"
-            title="العميل والمستلم"
+            title="حجز تابع لـ واسم العميل"
             icon={UserPlus}
             summary={`${fb.customer.name} · ${fb.customer.mode === "credit" ? "كريديت" : "كاش"}${pax[0]?.name.trim() ? ` · ${pax[0].name.trim()}` : ""}`}
           >
             <section
               id="nb-customer"
-              aria-label="العميل"
+              aria-label="حجز تابع لـ"
               className="vx-card scroll-mt-24 rounded-2xl border border-primary/15 bg-card p-5 shadow-sm"
             >
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
                   <UserPlus className="size-4" />
                 </span>
-                <h2 className="font-semibold">العميل</h2>
+                <h2 className="font-semibold">حجز تابع لـ</h2>
                 <span
                   className={cn(
                     "rounded-full px-2 py-0.5 text-xs",
@@ -943,13 +943,13 @@ export function NewBookingPage({
           {fb && <FollowSummary members={live} />}
           <dl className="space-y-1.5 text-sm">
             <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">العميل</dt>
+              <dt className="text-muted-foreground">حجز تابع لـ</dt>
               <dd className="truncate font-medium">
                 {customer?.mode === "existing" ? customer.name : newName.trim() || "—"}
               </dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">مستلم الخدمة</dt>
+              <dt className="text-muted-foreground">اسم العميل</dt>
               <dd className="truncate font-medium">{pax[0]?.name.trim() || "—"}</dd>
             </div>
             <div className="flex justify-between gap-2">

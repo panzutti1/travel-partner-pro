@@ -19,6 +19,7 @@ import {
   groupTotals,
   docTotals,
   mealText,
+  paperHotelPhone,
   receiptTitle,
   receivers,
   roomKids,
@@ -258,7 +259,7 @@ export function VoucherSheet({ b, company }: { b: BookingDetail; company: Compan
           </div>
         </div>
         <div className="rounded-xl border border-[#E3E8E4] px-5 py-4">
-          <div className="text-[12px] text-[#4A5850]">العميل</div>
+          <div className="text-[12px] text-[#4A5850]">حجز تابع لـ</div>
           <div className="mt-1 text-[18px] font-bold">{b.customer.name}</div>
           {b.customer.phone && (
             <div className="text-[13px] text-[#4A5850]" dir="ltr">
@@ -284,9 +285,9 @@ export function VoucherSheet({ b, company }: { b: BookingDetail; company: Compan
           <div className="mb-3">
             <div className="text-[20px] font-bold">{b.hotel.name}</div>
             {b.hotel.address && <div className="text-[13px] text-[#4A5850]">{b.hotel.address}</div>}
-            {b.hotel.phone && (
+            {paperHotelPhone(b) && (
               <div className="text-[13px] text-[#4A5850]">
-                تليفون الفندق <Ltr>{b.hotel.phone}</Ltr>
+                تليفون الفندق <Ltr>{paperHotelPhone(b)}</Ltr>
               </div>
             )}
           </div>
@@ -367,7 +368,7 @@ export function VoucherSheet({ b, company }: { b: BookingDetail; company: Compan
 const quoteNote = "الأسعار حسب التوفر وقت التأكيد، والحجز يتأكد بعد سداد الدفعة.";
 
 const paperCustomer = (b: BookingDetail): [string, ReactNode][] => [
-  ["اسم العميل", b.customer.name],
+  ["الاسم", b.customer.name],
   ["الكود", <Ltr key="c">{b.customer.code}</Ltr>],
   ...(b.customer.phone
     ? ([["التليفون", <Ltr key="p">{b.customer.phone}</Ltr>]] as [string, ReactNode][])

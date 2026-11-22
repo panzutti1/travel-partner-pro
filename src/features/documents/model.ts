@@ -33,6 +33,16 @@ export function serviceName(
 }
 
 /**
+ * The hotel phone a customer paper may show (owner 2026-11-22: a booking through a broker / outside never shows who
+ * provides the service). A service line's «hotel» phone is the SUPPLIER's, so it is hidden there — except a registered
+ * hotel bought direct, where the supplier IS the hotel.
+ */
+export const paperHotelPhone = (b: BookingDetail): string =>
+  b.kind === "service" && !(b.service?.kind === "hotel" && b.service.details?.["channel"] === "direct")
+    ? ""
+    : (b.hotel.phone ?? "");
+
+/**
  * The stay a document shows: a contracted hotel from the booking, an outside hotel from its own details (the
  * booking row of an outside hotel has one date and no nights).
  */

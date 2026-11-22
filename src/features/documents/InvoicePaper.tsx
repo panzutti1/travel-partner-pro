@@ -237,7 +237,7 @@ export function InvoicePaper({
 
       <section className="cards">
         <div className="card">
-          <div className="label">العميل</div>
+          <div className="label">حجز تابع لـ</div>
           {customer.map(([k, v]) => (
             <div key={k} className="row">
               <span>{k}</span>

@@ -31,6 +31,7 @@ import { newKey } from "@/features/finance/model";
 import { useAuth } from "@/lib/auth";
 import { clearDraft, hasContent, loadDraft, maxKey, saveDraft, type BookingDraft } from "./draft";
 import { hbKeys } from "@/features/hotel-bookings/api";
+import { saveCreatedExtNames } from "./ext-rooming-save";
 import { createUnified, type CustomerKind, type FoundCustomer, type UnifiedResult } from "./api";
 import { requestAct, webKeys } from "@/features/website/api";
 import { CustomerSection, kindOf } from "./CustomerSection";
@@ -391,7 +392,15 @@ export function NewBookingPage({
         ),
       }) as Record<string, unknown>;
       if (needReason) payload["below_reason"] = belowReason.trim();
-      return createUnified((fb ? { ...payload, into: fb.reservation_id } : payload) as never);
+      return createUnified((fb ? { ...payload, into: fb.reservation_id } : payload) as never).then(
+        async (r) => {
+          // the names typed on an outside hotel's sheet go to its rooms once the booking exists
+          const n = await saveCreatedExtNames(qc, lines, r.bookings);
+          if (n.failed)
+            toast.warning("الحجز اتعمل بس أسماء الفندق الخارجي ماتحفظتش — اكتبها من «شيت التسكين»");
+          return r;
+        },
+      );
     },
     onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: hbKeys.all });

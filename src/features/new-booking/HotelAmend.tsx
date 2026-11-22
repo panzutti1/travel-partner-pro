@@ -24,12 +24,15 @@ import { voucherKeys } from "@/features/vouchers/api";
 import { newKey } from "@/features/finance/model";
 import { manifestKeys } from "@/features/manifest/api";
 import { amendExternalHotel, amendHotel, createUnified, switchHotel } from "./api";
+import { extHasNames, extNamesSig } from "./ext-rooming";
+import { saveExtNames } from "./ext-rooming-save";
 import { HotelLineCard, nextPeriod } from "./HotelLineCard";
 import { REST_WAYS } from "./payment";
 import {
   amendExternalPayload,
   amendPayload,
   hotelFacing,
+  hotelIdentity,
   isSwitch,
   lineFromDetail,
   paxFromDetail,
@@ -46,6 +49,12 @@ import {
 } from "./model";
 
 const STAGES_OK = ["awaiting", "hotel_confirmation", "confirmed"];
+/** The hotel's name on a booked hotel (contracted or outside). */
+export const hotelTitle = (d: BookingDetail) =>
+  d.kind === "hotel"
+    ? d.hotel.name
+    : String(((d.service?.details ?? {}) as Record<string, unknown>)["hotel_name"] ?? "") || d.ref;
+
 export const canAmendHotel = (d: Pick<BookingDetail, "stage" | "kind" | "service">) =>
   STAGES_OK.includes(d.stage) && (d.kind === "hotel" || d.service?.kind === "hotel");
 
@@ -85,13 +94,12 @@ export function HotelAmendDialog({
 }) {
   const catalog = useQuery(catalogQuery);
   const ready = d.kind !== "hotel" || Boolean(catalog.data);
+  const isHotel = d.kind === "hotel" || d.service?.kind === "hotel";
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="flex max-h-[95vh] w-[min(97vw,1000px)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none">
         <div className="border-b px-5 py-3">
-          <DialogTitle className="text-lg">
-            تعديل الفندق — {d.kind === "hotel" ? d.hotel.name : d.ref}
-          </DialogTitle>
+          <DialogTitle className="text-lg">تعديل الفندق — {hotelTitle(d)}</DialogTitle>
           <DialogDescription className="text-xs">
             نفس كارت «إنشاء حجز». الليالي المحجوزة بتفضل بسعرها المتفق عليه، والليالي أو الغرف
             الجديدة بسعر النهارده.
@@ -105,7 +113,7 @@ export function HotelAmendDialog({
           <Loading label="بنحمّل الفندق" />
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto">
-            {d.kind === "hotel" ? (
+            {isHotel ? (
               <HotelPeriods d={d} onClose={onClose} requireReason={requireReason} />
             ) : (
               <Editor d={d} onClose={onClose} requireReason={requireReason} />
@@ -126,7 +134,7 @@ export function HotelAmendInline({ d }: { d: BookingDetail }) {
   if (d.kind === "hotel" && !catalog.data)
     return catalog.error ? <ErrorBox error={catalog.error} /> : <Loading label="بنحمّل الفندق" />;
   // a fresh editor after every save (the booking reloads with new events)
-  if (d.kind === "hotel") return <HotelPeriods d={d} inline />;
+  if (d.kind === "hotel" || d.service?.kind === "hotel") return <HotelPeriods d={d} inline />;
   return <Editor key={`${d.reservation_id}-${d.events.length}-${d.stage}`} d={d} inline />;
 }
 
@@ -416,7 +424,7 @@ function HotelPeriods({
     .map((q, i) => (ids[i] === d.reservation_id ? (q.data ?? d) : q.data))
     .filter((m): m is BookingDetail => Boolean(m));
   const same = all
-    .filter((m) => m.kind === "hotel" && m.hotel.id === d.hotel?.id && canAmendHotel(m))
+    .filter((m) => hotelIdentity(m) === hotelIdentity(d) && canAmendHotel(m))
     .sort((a, b) => a.check_in.localeCompare(b.check_in));
   const members = same.some((m) => m.reservation_id === d.reservation_id) ? same : [d];
   return (
@@ -447,7 +455,7 @@ export function HotelGroupAmend({
   onClose: () => void;
 }) {
   const catalog = useQuery(catalogQuery);
-  if (!catalog.data)
+  if (members[0]!.kind === "hotel" && !catalog.data)
     return catalog.error ? <ErrorBox error={catalog.error} /> : <Loading label="بنحمّل الفندق" />;
   return <GroupEditor members={members} addNew={addNew} onClose={onClose} />;
 }
@@ -473,21 +481,23 @@ function GroupEditor({
       members.map((d) => {
         const h = catalog?.find((x) => x.id === d.hotel?.id);
         const { pax, assign } = paxFromDetail(d);
-        const line = lineFromDetail(d, h ? roomTypesOf(h) : [], assign) as HotelLine;
+        const line = lineFromDetail(d, h ? roomTypesOf(h) : [], assign);
         return {
           d,
           pax,
           line,
           addons: JSON.stringify(line.addons ?? null),
           sig: payloadSig(line, pax, false),
+          names: line.type === "external_hotel" ? extNamesSig(line) : "",
+          hadNames: line.type === "external_hotel" && extHasNames(line),
         };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
-  const [lines, setLines] = useState<HotelLine[]>(() => starts.map((x) => x.line));
+  const [lines, setLines] = useState<Line[]>(() => starts.map((x) => x.line));
   const [pax, setPax] = useState<Pax[]>(() => starts.flatMap((x) => x.pax));
-  const [fresh, setFresh] = useState<HotelLine[]>(() => {
+  const [fresh, setFresh] = useState<Line[]>(() => {
     if (!addNew) return [];
     const l = starts[starts.length - 1]!.line;
     return [periodAfter(l, lines0(starts))];
@@ -498,17 +508,25 @@ function GroupEditor({
   const main = lines[0]!;
   // the travellers a period sees: its own, and the ones not sitting in any period yet
   const seated = new Set(
-    [...lines, ...fresh].flatMap((l) => Object.keys(l.assign).map((k) => Number(k))),
+    [...lines, ...fresh].flatMap((l) =>
+      l.type === "hotel" ? Object.keys(l.assign).map((k) => Number(k)) : [],
+    ),
   );
-  const paxOf = (l: HotelLine) =>
-    pax.filter((p) => l.assign[p.key] !== undefined || !seated.has(p.key));
+  const paxOf = (l: Line): readonly Pax[] =>
+    l.type === "hotel"
+      ? pax.filter((p) => l.assign[p.key] !== undefined || !seated.has(p.key))
+      : pax;
   const touched = lines.map(
     (l, i) =>
       payloadSig(l, paxOf(l), false) !== starts[i]!.sig ||
       JSON.stringify(l.addons ?? null) !== starts[i]!.addons,
   );
-  const newOnes = fresh.filter((l) => l.rooms.some((r) => r.qty > 0));
-  const dirty = touched.some(Boolean) || fresh.length > 0;
+  // the names typed on an outside hotel's sheet: saved through the rooming import, not the amendment
+  const renamed = lines.map(
+    (l, i) => l.type === "external_hotel" && extNamesSig(l) !== starts[i]!.names,
+  );
+  const newOnes = fresh.filter((l) => qtyList(l).some((q) => q > 0));
+  const dirty = touched.some(Boolean) || renamed.some(Boolean) || fresh.length > 0;
   const needReason = requireReason || members.some((m) => m.stage !== "awaiting");
   const customer = {
     mode: "existing" as const,
@@ -525,7 +543,10 @@ function GroupEditor({
     [...lines, ...fresh]
       .map((l) => firstProblem(customer, paxOf(l), [l]))
       .find((x) => x !== null) ??
-    (lines.some((l) => l.rooms.every((r) => r.qty === 0))
+    (lines.some((l, i) => isSwitch(members[i]!, l))
+      ? "ده فندق تاني — لتغيير الفندق أو الشركة الغي الحجز واعمل حجز جديد"
+      : null) ??
+    (lines.some((l) => qtyList(l).every((q) => q === 0))
       ? "كل فترة محتاجة غرفة واحدة على الأقل — لإلغاء فترة استخدم «إلغاء الحجز» عليها"
       : null) ??
     (needReason && dirty && reason.trim().length < 3 ? "اكتب سبب التعديل" : null);
@@ -541,12 +562,26 @@ function GroupEditor({
       for (const [i, l] of lines.entries()) {
         if (!touched[i]) continue;
         const addonsTouched = JSON.stringify(l.addons ?? null) !== starts[i]!.addons;
-        await amendHotel(
-          members[i]!.reservation_id,
-          amendPayload(l, paxOf(l), addonsTouched),
-          reason.trim(),
-        );
+        if (l.type === "hotel")
+          await amendHotel(
+            members[i]!.reservation_id,
+            amendPayload(l, paxOf(l), addonsTouched),
+            reason.trim(),
+          );
+        else
+          await amendExternalHotel(
+            members[i]!.reservation_id,
+            amendExternalPayload(l, addonsTouched),
+            reason.trim(),
+          );
         done++;
+      }
+      let named = 0;
+      for (const [i, l] of lines.entries()) {
+        if (l.type !== "external_hotel") continue;
+        if (!(touched[i] || renamed[i]) || !(extHasNames(l) || starts[i]!.hadNames)) continue;
+        if (await saveExtNames(qc, members[i]!.reservation_id, l)) named++;
+        else toast.warning("الأسماء ماتحفظتش — افتح شيت التسكين وحاول تاني");
       }
       if (newOnes.length > 0) {
         const payload = buildPayload({
@@ -563,7 +598,14 @@ function GroupEditor({
         }) as Record<string, unknown>;
         const r = await createUnified({ ...payload, into: first.reservation_id } as never);
         toast.success(`اتضافت فترة على الحجز: ${r.bookings.map((b) => b.ref).join("، ")}`);
+        // the names typed for a new outside period: its booking comes back in the order of the lines
+        const made = r.bookings.filter((b) => b.type === "external_hotel");
+        const exts = newOnes.filter((l) => l.type === "external_hotel");
+        if (made.length === exts.length)
+          for (const [j, l] of exts.entries())
+            if (extHasNames(l) && (await saveExtNames(qc, made[j]!.id, l))) named++;
       }
+      if (named > 0 && done === 0) toast.success("اتحفظ التسكين");
       if (done > 0) toast.success(done > 1 ? `اتحفظ تعديل ${done} فترات` : "التعديل اتحفظ");
       await qc.invalidateQueries({ queryKey: hbKeys.all });
       await qc.invalidateQueries({ queryKey: voucherKeys.all });
@@ -579,7 +621,7 @@ function GroupEditor({
 
   // a room whose dates changed in the sheet moved to another period (or opened a new one): the booked
   // periods keep their reservation, their extras and their own price; a new date pair is a new period
-  const regroup = (next: (HotelLine | ExternalHotelLine)[]) => {
+  const regroup = (next: Line[]) => {
     const kept = new Set(next.map((l) => l.key));
     if (lines.some((l) => !kept.has(l.key))) {
       toast.error("ده آخر غرفة في الفترة — لإلغاء فترة كاملة استخدم «إلغاء الحجز» على الفترة دي");
@@ -588,18 +630,21 @@ function GroupEditor({
     const byKeyNext = new Map(next.map((l) => [l.key, l]));
     setLines((all) =>
       all.map((l, i) => {
-        const n = (byKeyNext.get(l.key) ?? l) as HotelLine;
+        const n = byKeyNext.get(l.key) ?? l;
         const { periodOf: _p, ...rest } = n;
-        return { ...rest, ...(starts[i]!.line.addons ? { addons: starts[i]!.line.addons } : {}) };
+        return {
+          ...rest,
+          ...(starts[i]!.line.addons ? { addons: starts[i]!.line.addons } : {}),
+        } as Line;
       }),
     );
     const booked = new Set(lines.map((l) => l.key));
-    setFresh(next.filter((l) => !booked.has(l.key)) as HotelLine[]);
+    setFresh(next.filter((l) => !booked.has(l.key)));
   };
   const byKey = new Map(lines.map((l, i) => [l.key, i]));
   const ctx = (i: number) => ({
     reservationId: members[i]!.reservation_id,
-    hotelId: members[i]!.hotel.id,
+    hotelId: members[i]!.kind === "hotel" ? members[i]!.hotel.id : "",
     currency: members[i]!.currency,
   });
   return (
@@ -610,7 +655,7 @@ function GroupEditor({
         onPax={setPax}
         paxFor={(k) => paxOf([...lines, ...fresh].find((l) => l.key === k) ?? main)}
         customerId={first.customer.id}
-        onChange={(n) => setLines((all) => all.map((l, i) => (i === 0 ? (n as HotelLine) : l)))}
+        onChange={(n) => setLines((all) => all.map((l, i) => (i === 0 ? n : l)))}
         amend={ctx(0)}
         periods={[...lines.slice(1).map((l) => ({ ...l, periodOf: main.key })), ...fresh]}
         periodAmend={(k) => {
@@ -619,9 +664,8 @@ function GroupEditor({
         }}
         onPeriodChange={(n) => {
           const i = byKey.get(n.key);
-          if (i !== undefined)
-            setLines((all) => all.map((l, j) => (j === i ? (n as HotelLine) : l)));
-          else setFresh((all) => all.map((l) => (l.key === n.key ? (n as HotelLine) : l)));
+          if (i !== undefined) setLines((all) => all.map((l, j) => (j === i ? n : l)));
+          else setFresh((all) => all.map((l) => (l.key === n.key ? n : l)));
         }}
         onGroup={regroup}
         onPeriodRemove={(k) => setFresh((all) => all.filter((l) => l.key !== k))}
@@ -686,12 +730,14 @@ function GroupEditor({
   );
 }
 
-const lines0 = (starts: readonly { line: HotelLine }[]) => starts[0]!.line;
+type Line = HotelLine | ExternalHotelLine;
+const qtyList = (l: Line): number[] => (l.rooms as { qty: number }[]).map((r) => r.qty);
+const lines0 = (starts: readonly { line: Line }[]) => starts[0]!.line;
 
 /** The next period starts where the last one ends (two nights), for the same hotel, meal and currency. */
-function periodAfter(prev: HotelLine, main: HotelLine): HotelLine {
+function periodAfter(prev: Line, main: Line): Line {
   return {
-    ...(nextPeriod(main, nextKey()) as HotelLine),
+    ...nextPeriod(main, nextKey()),
     periodOf: main.key,
     checkIn: prev.checkOut,
     checkOut: addDays(prev.checkOut, 2),

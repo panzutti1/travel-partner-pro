@@ -187,6 +187,8 @@ export type ExternalHotelLine = {
   childPolicy?: PolicyForm;
   /** «فترة تانية لنفس الفندق»: the key of the hotel card this period belongs to (shown inside it) */
   periodOf?: number;
+  /** «شيت التسكين»: the receiver, phone and note of each room, by slot `${room key}#${n}` (children stay on the room line) */
+  roomInfo?: Record<string, RoomInfo>;
 } & SupplierConfirm;
 
 export type ServiceLine = {

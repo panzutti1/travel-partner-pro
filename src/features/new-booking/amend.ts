@@ -1,6 +1,7 @@
 // Editing a booked hotel with the «إنشاء حجز» card (owner, 2026-11-15): the booking turned back
 // into a card line + travellers, and the card turned back into what the server needs.
 import type { BookingDetail } from "@/features/hotel-bookings/api";
+import { extInfoFromRooms } from "./ext-rooming";
 import { policyForm, readPolicy } from "@/features/hotels/child-policy";
 import {
   addonsPayload,
@@ -142,9 +143,28 @@ export function lineFromDetail(
   const lines = Array.isArray(det["room_lines"])
     ? (det["room_lines"] as Record<string, unknown>[])
     : [];
+  const extRooms: ExternalHotelLine["rooms"] = lines.length
+    ? lines.map((x) => ({
+        key: nextKey(),
+        room: str(x["room"]),
+        qty: Number(x["qty"]) || 1,
+        cost: str(x["cost_night"]),
+        sell: str(x["sell_night"]),
+        costWeekend: str(x["cost_weekend"]),
+        sellWeekend: str(x["sell_weekend"]),
+        ...(Array.isArray(x["children"])
+          ? {
+              children: (x["children"] as unknown[]).map((u) =>
+                Array.isArray(u) ? u.map((a) => Number(a)) : [],
+              ),
+            }
+          : {}),
+      }))
+    : [{ key: nextKey(), room: str(det["rooms"]), qty: 1, cost: "", sell: "" }];
   return {
     key: nextKey(),
     type: "external_hotel",
+    roomInfo: extInfoFromRooms(extRooms, d.ext_rooms),
     channel: det["channel"] === "direct" ? "direct" : "intermediary",
     hotelId: str(det["hotel_id"]),
     hotelName: str(det["hotel_name"]),
@@ -153,24 +173,7 @@ export function lineFromDetail(
     checkIn: str(det["check_in"]) || d.check_in,
     checkOut: str(det["check_out"]) || d.check_out,
     meal: str(det["meal_plan"]),
-    rooms: lines.length
-      ? lines.map((x) => ({
-          key: nextKey(),
-          room: str(x["room"]),
-          qty: Number(x["qty"]) || 1,
-          cost: str(x["cost_night"]),
-          sell: str(x["sell_night"]),
-          costWeekend: str(x["cost_weekend"]),
-          sellWeekend: str(x["sell_weekend"]),
-          ...(Array.isArray(x["children"])
-            ? {
-                children: (x["children"] as unknown[]).map((u) =>
-                  Array.isArray(u) ? u.map((a) => Number(a)) : [],
-                ),
-              }
-            : {}),
-        }))
-      : [{ key: nextKey(), room: str(det["rooms"]), qty: 1, cost: "", sell: "" }],
+    rooms: extRooms,
     supplierId: d.service?.supplier.id ?? "",
     currency: d.currency,
     pax: null,
@@ -182,6 +185,18 @@ export function lineFromDetail(
       ? { childPolicy: policyForm(readPolicy(det["child_policy"])) }
       : {}),
   };
+}
+
+/**
+ * Which hotel a booked hotel line is, for stacking the periods of one hotel together: a contracted hotel by
+ * its id; an outside one by how it was bought (direct hotel id, or the company + the typed hotel name).
+ */
+export function hotelIdentity(d: Pick<BookingDetail, "kind" | "hotel" | "service">): string {
+  if (d.kind === "hotel") return `h:${d.hotel.id}`;
+  const det = (d.service?.details ?? {}) as Record<string, unknown>;
+  const name = str(det["hotel_name"]).trim().toLowerCase();
+  if (det["channel"] === "direct" && str(det["hotel_id"])) return `x:d:${str(det["hotel_id"])}`;
+  return `x:i:${d.service?.supplier.id ?? ""}:${name}`;
 }
 
 /** Is the edited line another hotel (or another way of buying it)? Then it's cancel + book. */

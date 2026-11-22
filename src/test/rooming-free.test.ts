@@ -446,3 +446,36 @@ describe("a customer's doctors list (owner 2026-11-19, R26-00662)", () => {
     expect(plan.lines[0]!.names).toEqual(["Manal Osman + Salwa Asim", "NIZAR OSMAN", ""]);
   });
 });
+
+describe("more rooms of a type than booked", () => {
+  it("the extra double is a room to add, not squeezed into a free single", () => {
+    const D = room("d", "DBL", "دبل", 1);
+    const S = room("s", "SGL", "سنجل", 1);
+    const period = {
+      id: "p1",
+      hotel: "هوتيل",
+      check_in: "2026-11-26",
+      check_out: "2026-11-30",
+      rooms: [D, S],
+      grouped: true,
+    };
+    const row = (n: number, type: string) => ({
+      row: n,
+      name: `ضيف ${n}`,
+      phone: "",
+      type,
+      number: "",
+      checkIn: "2026-11-26",
+      checkOut: "2026-11-30",
+      hotel: "",
+      kids: "",
+      ages: "",
+      notes: "",
+    });
+    const r = assignFreeRows([period], [row(1, "double"), row(2, "double")]);
+    expect(r.rows.filter((x) => x.name)).toHaveLength(1);
+    expect(r.extra).toHaveLength(1);
+    expect(r.extra[0]).toMatchObject({ period: "p1", row: 2 });
+    expect(r.issues).toHaveLength(0);
+  });
+});

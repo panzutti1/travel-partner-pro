@@ -71,6 +71,7 @@ import { discountsQuery } from "@/features/discounts/api";
 import { discountTotals, netProfit } from "@/features/discounts/model";
 import { nextStart, volumeQuery } from "@/features/customers/summary";
 import { DecorArt, EmptyArt, PartyCover, type ArtName } from "@/features/customers/ProfileArt";
+import { PartyNetBar } from "@/features/party-net/PartyNetBar";
 
 const copy = (v: string) => {
   void navigator.clipboard
@@ -993,6 +994,8 @@ export function SupplierProfilePage({ id }: { id: string }) {
       >
         <ArrowRight className="size-4 ltr:rotate-180" /> كل الموردين
       </Link>
+
+      <PartyNetBar party={p.party.id} view="supplier" both={p.party.is_customer} />
 
       <header className="vx-card flex flex-wrap items-center gap-4 overflow-hidden rounded-2xl border bg-card p-4 shadow-sm print:hidden">
         <SupplierAvatar

@@ -1,0 +1,264 @@
+// One account for a party that is customer AND supplier (owner's decisions 2026-11-22: «يكون ليهم profile واحد …
+// يتحسب ويتخصم اللي علينا واللي لينا ويطلع رقم … وكشف حساب واحد»). Sits on top of both its customer and its supplier
+// page: switch كعميل / كمورد (same account, two views), the net per currency, «اعمل مقاصة» and the one statement.
+// Finance and the GM only (the net reveals supplier costs); nothing here changes the books except the netting.
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeftRight, FileText, LoaderCircle, Scale, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { formatMoney } from "@/features/operations/model";
+import { newKey, parseAmount } from "@/features/finance/model";
+import { partyNetting } from "@/features/hotel-bookings/api";
+import { DecorArt } from "@/features/customers/ProfileArt";
+import { partyNetKeys, partyNetQuery, type NetCurrency } from "./api";
+import { netLines, netSide } from "./model";
+import { CombinedStatementDialog } from "./CombinedStatement";
+
+export function useCanSeeNet() {
+  const { allows } = useAuth();
+  return (
+    (allows("finance.view") || allows("transfer_requests.approve")) && allows("supplier_costs.view")
+  );
+}
+
+export function PartyNetBar({
+  party,
+  view,
+  both,
+}: {
+  party: string;
+  view: "customer" | "supplier";
+  /** the party is a customer and a supplier */
+  both: boolean;
+}) {
+  const can = useCanSeeNet();
+  const q = useQuery({ ...partyNetQuery(party), enabled: both && can });
+  const [netting, setNetting] = useState<NetCurrency | null>(null);
+  const [paper, setPaper] = useState(false);
+  if (!both || !can) return null;
+  const d = q.data;
+  const tab = (to: "customer" | "supplier", label: string) => (
+    <Link
+      to={(to === "customer" ? "/customer" : "/suppliers") as never}
+      search={{ id: party } as never}
+      aria-current={view === to ? "page" : undefined}
+      className={cn(
+        "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+        view === to
+          ? "bg-white text-[oklch(0.22_0.045_225)] shadow-sm"
+          : "text-white/80 hover:bg-white/10",
+      )}
+    >
+      {label}
+    </Link>
+  );
+  return (
+    <section
+      aria-label="الحساب الموحّد"
+      className="relative overflow-hidden rounded-2xl border border-white/10 bg-[oklch(0.22_0.045_225)] p-4 text-white shadow-sm print:hidden"
+    >
+      <DecorArt
+        name="overview-teal-wave"
+        className="inset-0 size-full opacity-30 mix-blend-screen"
+      />
+      <div className="relative flex flex-wrap items-center gap-3">
+        <span className="flex items-center gap-2 text-sm font-semibold">
+          <Scale className="size-4 text-amber-300" /> حساب واحد — عميل ومورد
+        </span>
+        <nav className="flex gap-1 rounded-xl bg-white/10 p-1" aria-label="اعرض الحساب">
+          {tab("customer", "كعميل")}
+          {tab("supplier", "كمورد")}
+        </nav>
+        <div className="ms-auto flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+            onClick={() => setPaper(true)}
+            disabled={!d || d.currencies.length === 0}
+          >
+            <FileText className="size-4" /> كشف حساب موحّد
+          </Button>
+        </div>
+      </div>
+
+      {q.isLoading ? (
+        <p className="relative mt-3 flex items-center gap-2 text-sm text-white/70">
+          <LoaderCircle className="size-4 animate-spin" /> بنحسب الصافي…
+        </p>
+      ) : q.error ? (
+        <p className="relative mt-3 text-sm text-amber-200">{(q.error as Error).message}</p>
+      ) : !d || d.currencies.length === 0 ? (
+        <p className="relative mt-3 text-sm text-white/80">
+          مفيش فلوس مفتوحة بينا وبينه دلوقتي — الحساب خالص.
+        </p>
+      ) : (
+        <div className="relative mt-3 grid gap-3 lg:grid-cols-2">
+          {d.currencies.map((c) => {
+            const side = netSide(c);
+            return (
+              <div key={c.currency} className="rounded-xl bg-white/5 p-3 ring-1 ring-white/10">
+                <div className="flex flex-wrap items-end justify-between gap-2">
+                  <div>
+                    <p className="text-xs text-white/70">
+                      {side === "him"
+                        ? "الصافي: هو عليه لينا"
+                        : side === "us"
+                          ? "الصافي: إحنا علينا له"
+                          : "الصافي"}
+                    </p>
+                    <p
+                      className={cn(
+                        "font-display text-3xl font-semibold tabular-nums",
+                        side === "him"
+                          ? "text-amber-300"
+                          : side === "us"
+                            ? "text-rose-300"
+                            : "text-emerald-300",
+                      )}
+                    >
+                      {side === "even" ? "خالص" : formatMoney(Math.abs(c.net), c.currency)}
+                    </p>
+                  </div>
+                  {d.can_net && c.nettable > 0.005 && (
+                    <Button
+                      size="sm"
+                      className="bg-amber-400 text-slate-950 hover:bg-amber-300"
+                      onClick={() => setNetting(c)}
+                    >
+                      <ArrowLeftRight className="size-4" /> اعمل مقاصة{" "}
+                      {formatMoney(c.nettable, c.currency)}
+                    </Button>
+                  )}
+                </div>
+                <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
+                  {netLines(c).map((l) => (
+                    <li
+                      key={l.key}
+                      className="flex justify-between gap-2 rounded-md bg-white/5 px-2 py-1"
+                    >
+                      <span className="text-white/80">{l.label}</span>
+                      <span
+                        className={cn(
+                          "tabular-nums",
+                          l.sign > 0 ? "text-amber-200" : "text-rose-200",
+                        )}
+                      >
+                        {l.sign > 0 ? "+" : "−"} {formatMoney(l.amount, c.currency)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {c.cust_pending > 0.005 && (
+                  <p className="mt-2 text-xs text-white/70">
+                    منها {formatMoney(c.cust_pending, c.currency)} تحويلات بعتها ومستنية تأكيد
+                    الحسابات — مش محسوبة لسه
+                  </p>
+                )}
+                {c.our_insurance > 0.005 && (
+                  <p className="mt-2 flex items-center gap-1.5 text-xs text-white/70">
+                    <ShieldCheck className="size-3.5" /> تأميننا عنده{" "}
+                    {formatMoney(c.our_insurance, c.currency)} — مش داخل في الصافي
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {netting && d && (
+        <NetDialog party={party} name={d.party.name} c={netting} onClose={() => setNetting(null)} />
+      )}
+      {paper && d && <CombinedStatementDialog net={d} onClose={() => setPaper(false)} />}
+    </section>
+  );
+}
+
+/** «اعمل مقاصة»: what we owe him as a supplier pays what he owes us as a customer (`party_netting`, reason required). */
+function NetDialog({
+  party,
+  name,
+  c,
+  onClose,
+}: {
+  party: string;
+  name: string;
+  c: NetCurrency;
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const [key] = useState(newKey);
+  const [amount, setAmount] = useState(String(c.nettable));
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  const run = useMutation({
+    mutationFn: () => {
+      const v = parseAmount(amount);
+      if (v === null || v <= 0) throw new Error("اكتب المبلغ");
+      if (v > c.sup_owed + 0.005)
+        throw new Error(`المبلغ أكبر من اللي علينا له (${formatMoney(c.sup_owed, c.currency)})`);
+      if (note.trim().length < 3) throw new Error("اكتب سبب / بيان المقاصة");
+      return partyNetting(key, party, c.currency, v, note.trim());
+    },
+    onSuccess: (r) => {
+      toast.success(`اتعملت المقاصة ${r.ref} — اتخصمت من اللي علينا له واتحطت على حجوزاته كعميل`);
+      void qc.invalidateQueries({ queryKey: partyNetKeys.one(party) });
+      void qc.invalidateQueries({ queryKey: ["customers"] });
+      void qc.invalidateQueries({ queryKey: ["suppliers"] });
+      void qc.invalidateQueries({ queryKey: ["st"] });
+      void qc.invalidateQueries({ queryKey: ["hb"] });
+      onClose();
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : "تعذرت المقاصة"),
+  });
+  return (
+    <Dialog open onOpenChange={(o) => !o && !run.isPending && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogTitle>مقاصة — {name}</DialogTitle>
+        <DialogDescription>
+          علينا له {formatMoney(c.sup_owed, c.currency)} كمورد، وعليه لينا{" "}
+          {formatMoney(c.cust_owes, c.currency)} كعميل. المقاصة بتسدد اللي علينا له وتحط المبلغ على
+          حجوزاته المفتوحة — من غير أي فلوس تتحرك.
+        </DialogDescription>
+        <div className="space-y-3">
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium">المبلغ ({c.currency})</span>
+            <Input
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              inputMode="decimal"
+              dir="ltr"
+            />
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium">السبب / البيان</span>
+            <Textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              rows={2}
+              maxLength={300}
+              placeholder="مثلًا: تسوية حساب شهر نوفمبر"
+            />
+          </label>
+          {error && <p className="text-sm text-bad">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={onClose} disabled={run.isPending}>
+              رجوع
+            </Button>
+            <Button onClick={() => run.mutate()} disabled={run.isPending}>
+              {run.isPending && <LoaderCircle className="size-4 animate-spin" />}
+              اعمل المقاصة
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

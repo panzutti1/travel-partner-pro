@@ -55,6 +55,7 @@ import { CollectionRequestButton } from "@/features/collection-request/Collectio
 import { discountsQuery } from "@/features/discounts/api";
 import { discountTotals, netProfit } from "@/features/discounts/model";
 import { DecorArt, EmptyArt, PartyCover, type ArtName } from "./ProfileArt";
+import { PartyNetBar } from "@/features/party-net/PartyNetBar";
 import { asList, customerSummary, volumeQuery } from "./summary";
 import { CreditDialog, DepositDialog, NettingDialog } from "./AccountDialogs";
 import { ContactDialog, PartyDialog } from "./PartyForms";
@@ -269,6 +270,8 @@ export function CustomerProfilePage({
       >
         <ArrowRight className="size-4 ltr:rotate-180" /> كل العملاء
       </Link>
+
+      <PartyNetBar party={p.party.id} view="customer" both={p.party.is_supplier} />
 
       <header className="vx-card flex flex-wrap items-center gap-4 overflow-hidden rounded-2xl border bg-card p-4 shadow-sm print:hidden">
         <SupplierAvatar name={p.party.name} cover={null} className="size-20 text-2xl" />

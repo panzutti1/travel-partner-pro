@@ -366,11 +366,14 @@ export function StatementPaper({
   rows,
   company,
   today,
+  noCover = false,
 }: {
   d: StatementDetail;
   rows: readonly StatementRow[];
   company: Company;
   today: string;
+  /** the second part of a combined customer + supplier statement starts at its overview (owner 2026-11-22) */
+  noCover?: boolean;
 }) {
   const cust = d.side === "customer";
   const m = paperModel(d, rows, today);
@@ -406,7 +409,13 @@ export function StatementPaper({
   const brand = (
     <span className="brand">
       {logo && <img src={logo} alt="" crossOrigin="anonymous" />}
-      <span className={cn("wordmark", nameEn.length > 11 && "longBrand", nameEn.length > 24 && "veryLongBrand")}>
+      <span
+        className={cn(
+          "wordmark",
+          nameEn.length > 11 && "longBrand",
+          nameEn.length > 24 && "veryLongBrand",
+        )}
+      >
         {w1?.toUpperCase()}{" "}
         {wr.length > 0 && <span className="gold">{wr.join(" ").toUpperCase()}</span>}
       </span>
@@ -623,85 +632,94 @@ export function StatementPaper({
 
   const pages: ReactNode[] = [];
   // 1. cover
-  pageNo += 1;
-  pages.push(
-    <section key="cover" className="page cover" data-pdf-page>
-      <CoverBg />
-      <div className="brandBox">
-        {brand}
-        <div className="tagline">TRAVEL &amp; TOURISM</div>
-      </div>
-      <div className="meta">
-        {W.who} file / {d.party.code}
-        <br />
-        Egypt · {year}
-        <br />
-        Financial record
-      </div>
-      <div className="eyebrow">Exclusive {W.who.toLowerCase()} document</div>
-      <h1>
-        ACCOUNT
-        <b>STATEMENT.</b>
-      </h1>
-      <div className="arTitle">{W.title}</div>
-      <p className="tag">
-        Official summary of {W.who.toLowerCase()} transactions, balances and financial activity for
-        the selected reporting period.
-      </p>
-      <div className="pill">
-        <CalendarDays aria-hidden strokeWidth={1.5} color="#e0b268" />
-        <span>REPORT PERIOD &nbsp;|&nbsp; {rangeEn(per.from, per.to).toUpperCase()}</span>
-      </div>
-      <div className="strip">
-        <div>
-          <User aria-hidden strokeWidth={1.3} />
-          <span className="cell">
-            <label>Prepared for</label>
-            <b className={cn("ar", d.party.name.length > 22 && "sm")}>{d.party.name}</b>
-          </span>
+  if (!noCover) {
+    pageNo += 1;
+    pages.push(
+      <section key="cover" className="page cover" data-pdf-page>
+        <CoverBg />
+        <div className="brandBox">
+          {brand}
+          <div className="tagline">TRAVEL &amp; TOURISM</div>
         </div>
-        <div>
-          <FileText aria-hidden strokeWidth={1.3} />
-          <span className="cell">
-            <label>{W.who} reference</label>
-            <b>{d.party.code}</b>
-          </span>
+        <div className="meta">
+          {W.who} file / {d.party.code}
+          <br />
+          Egypt · {year}
+          <br />
+          Financial record
         </div>
-        <div>
-          <Coins aria-hidden strokeWidth={1.3} />
-          <span className="cell">
-            <label>Currency</label>
-            <b>{cur}</b>
-          </span>
+        <div className="eyebrow">Exclusive {W.who.toLowerCase()} document</div>
+        <h1>
+          ACCOUNT
+          <b>STATEMENT.</b>
+        </h1>
+        <div className="arTitle">{W.title}</div>
+        <p className="tag">
+          Official summary of {W.who.toLowerCase()} transactions, balances and financial activity
+          for the selected reporting period.
+        </p>
+        <div className="pill">
+          <CalendarDays aria-hidden strokeWidth={1.5} color="#e0b268" />
+          <span>REPORT PERIOD &nbsp;|&nbsp; {rangeEn(per.from, per.to).toUpperCase()}</span>
         </div>
-        <div>
-          <CalendarDays aria-hidden strokeWidth={1.3} />
-          <span className="cell">
-            <label>Issued</label>
-            <b>{dayEn(today).toUpperCase()}</b>
-          </span>
+        <div className="strip">
+          <div>
+            <User aria-hidden strokeWidth={1.3} />
+            <span className="cell">
+              <label>Prepared for</label>
+              <b className={cn("ar", d.party.name.length > 22 && "sm")}>{d.party.name}</b>
+            </span>
+          </div>
+          <div>
+            <FileText aria-hidden strokeWidth={1.3} />
+            <span className="cell">
+              <label>{W.who} reference</label>
+              <b>{d.party.code}</b>
+            </span>
+          </div>
+          <div>
+            <Coins aria-hidden strokeWidth={1.3} />
+            <span className="cell">
+              <label>Currency</label>
+              <b>{cur}</b>
+            </span>
+          </div>
+          <div>
+            <CalendarDays aria-hidden strokeWidth={1.3} />
+            <span className="cell">
+              <label>Issued</label>
+              <b>{dayEn(today).toUpperCase()}</b>
+            </span>
+          </div>
+          <div className="owe">
+            <Wallet aria-hidden strokeWidth={1.3} />
+            <span className="cell">
+              <label>{W.balanceEn}</label>
+              <b className={cn(`${money(Math.abs(m.closing))} ${cur}`.length > 15 && "sm")}>
+                {money(Math.abs(m.closing))} {cur}
+              </b>
+            </span>
+          </div>
         </div>
-        <div className="owe">
-          <Wallet aria-hidden strokeWidth={1.3} />
-          <span className="cell">
-            <label>{W.balanceEn}</label>
-            <b className={cn(`${money(Math.abs(m.closing))} ${cur}`.length > 15 && "sm")}>
-              {money(Math.abs(m.closing))} {cur}
-            </b>
-          </span>
-        </div>
-      </div>
-    </section>,
-  );
+      </section>,
+    );
+  }
+
   // 2. overview
   pages.push(
     <section key="overview" className="page overviewLuxury" data-pdf-page>
       <div className="ovFlight" aria-hidden="true">
         <svg viewBox="0 0 370 122" fill="none">
-          <defs><linearGradient id="flightGold" x1="0" y1="1" x2="1" y2="0"><stop stopColor="#d49c54" stopOpacity="0"/><stop offset=".75" stopColor="#f5cc82"/><stop offset="1" stopColor="#f9d38b"/></linearGradient></defs>
-          <path d="M10 105 Q124 15 282 32" stroke="url(#flightGold)" strokeWidth="1.4"/>
+          <defs>
+            <linearGradient id="flightGold" x1="0" y1="1" x2="1" y2="0">
+              <stop stopColor="#d49c54" stopOpacity="0" />
+              <stop offset=".75" stopColor="#f5cc82" />
+              <stop offset="1" stopColor="#f9d38b" />
+            </linearGradient>
+          </defs>
+          <path d="M10 105 Q124 15 282 32" stroke="url(#flightGold)" strokeWidth="1.4" />
           <g transform="translate(282 26) rotate(70) scale(1.25)" fill="#e2bc7b">
-            <path d={PLANE}/>
+            <path d={PLANE} />
           </g>
         </svg>
       </div>
@@ -760,7 +778,15 @@ export function StatementPaper({
       </div>
       <div className="ovWaves" aria-hidden="true">
         <svg viewBox="0 0 1123 61" preserveAspectRatio="none" fill="none">
-          {Array.from({ length: 9 }, (_, i) => <path key={i} d={`M-20 ${25 + i * 3} C175 ${-13 + i * 2},315 ${59 + i * 2},535 ${49 + i} S885 ${-17 + i * 2},1143 ${23 + i * 3}`} stroke="#e0a957" strokeWidth={i === 0 ? 1.5 : .6} opacity={.8 - i * .07} />)}
+          {Array.from({ length: 9 }, (_, i) => (
+            <path
+              key={i}
+              d={`M-20 ${25 + i * 3} C175 ${-13 + i * 2},315 ${59 + i * 2},535 ${49 + i} S885 ${-17 + i * 2},1143 ${23 + i * 3}`}
+              stroke="#e0a957"
+              strokeWidth={i === 0 ? 1.5 : 0.6}
+              opacity={0.8 - i * 0.07}
+            />
+          ))}
         </svg>
       </div>
       {foot("Overview")}
@@ -772,13 +798,23 @@ export function StatementPaper({
       <div className="ledgerFlight" aria-hidden="true">
         <svg viewBox="0 0 370 111" fill="none">
           <path d="M4 106 Q124 23 288 39" stroke="#f0bd69" strokeWidth="1.5" />
-          <g transform="translate(294 36) rotate(72) scale(1.25)" fill="#eac07e"><path d={PLANE} /></g>
+          <g transform="translate(294 36) rotate(72) scale(1.25)" fill="#eac07e">
+            <path d={PLANE} />
+          </g>
         </svg>
       </div>
       <div className="ledgerFrame" aria-hidden="true" />
       <div className="ledgerWaves" aria-hidden="true">
         <svg viewBox="0 0 1123 63" preserveAspectRatio="none" fill="none">
-          {Array.from({length:9},(_,i)=><path key={i} d={`M-20 ${21+i*2.5} C205 ${-14+i*2},340 ${81-i},570 ${49+i} S928 ${-11+i*2},1145 ${25+i*3}`} stroke="#e6b365" strokeWidth={i===0?1.7:.55} opacity={.8-i*.07}/>)}
+          {Array.from({ length: 9 }, (_, i) => (
+            <path
+              key={i}
+              d={`M-20 ${21 + i * 2.5} C205 ${-14 + i * 2},340 ${81 - i},570 ${49 + i} S928 ${-11 + i * 2},1145 ${25 + i * 3}`}
+              stroke="#e6b365"
+              strokeWidth={i === 0 ? 1.7 : 0.55}
+              opacity={0.8 - i * 0.07}
+            />
+          ))}
         </svg>
       </div>
     </>

@@ -699,3 +699,54 @@ export function readLedgerSearch(s: Record<string, unknown>): LedgerSearch {
     ...(isId(s["party"]) ? { party: s["party"] } : {}),
   };
 }
+
+// ------------------------------------------------------------------ booking entries shown in two parts
+// A booking's recognition entry holds two transactions (owner 2026-11-22, after an accountant read «الإجمالي 48,600»
+// on a 24,600 booking as doubled): the sale (customers ↔ revenue) and the purchase (cost ↔ suppliers). The books stay
+// as they are; the screen shows each part with its own total and the booking's profit under them.
+type SplitLine = {
+  code: string;
+  debit: number;
+  credit: number;
+  base_debit: number;
+  base_credit: number;
+};
+export type EntryPart<L extends SplitLine> = {
+  key: "revenue" | "cost";
+  title: string;
+  lines: L[];
+  debit: number;
+  credit: number;
+};
+
+const isRevenueSide = (code: string) => code.startsWith("4") || code.startsWith("12");
+const isCostSide = (code: string) => code.startsWith("5") || code.startsWith("21");
+
+/** The sale and purchase parts of a booking entry, or null when it isn't one (then show it as one table). */
+export function splitBookingEntry<L extends SplitLine>(
+  lines: readonly L[],
+  foreign = false,
+): { parts: EntryPart<L>[]; profit: number } | null {
+  if (!lines.length) return null;
+  const dr = (l: L) => (foreign ? l.base_debit : l.debit);
+  const cr = (l: L) => (foreign ? l.base_credit : l.credit);
+  const rev = lines.filter((l) => isRevenueSide(l.code));
+  const cost = lines.filter((l) => isCostSide(l.code));
+  if (!rev.length || !cost.length || rev.length + cost.length !== lines.length) return null;
+  const part = (key: "revenue" | "cost", title: string, ls: L[]): EntryPart<L> => ({
+    key,
+    title,
+    lines: ls,
+    debit: round2(ls.reduce((s, l) => s + dr(l), 0)),
+    credit: round2(ls.reduce((s, l) => s + cr(l), 0)),
+  });
+  const parts = [
+    part("revenue", "الإيراد (البيع للعميل)", rev),
+    part("cost", "التكلفة (الشراء من المورد)", cost),
+  ];
+  // each part must balance on its own, otherwise the split would mislead
+  if (parts.some((p) => Math.abs(p.debit - p.credit) > 0.01)) return null;
+  const revenue = rev.filter((l) => l.code.startsWith("4")).reduce((s, l) => s + cr(l) - dr(l), 0);
+  const costs = cost.filter((l) => l.code.startsWith("5")).reduce((s, l) => s + dr(l) - cr(l), 0);
+  return { parts, profit: round2(revenue - costs) };
+}

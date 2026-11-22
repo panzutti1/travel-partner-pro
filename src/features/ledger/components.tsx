@@ -37,6 +37,7 @@ import {
   nextCode,
   periods,
   postable,
+  splitBookingEntry,
   type Account,
   type AccountType,
   type DraftLine,
@@ -180,6 +181,57 @@ function LineAmount({
 export function EntryLines({ entry }: { entry: Entry }) {
   const curs = [...new Set(entry.lines.map((l) => l.currency))];
   const foreign = curs.some((c) => c !== "EGP");
+  const split = entry.source === "recognition" ? splitBookingEntry(entry.lines, foreign) : null;
+  if (split) {
+    const cur = foreign ? "بالجنيه" : (entry.lines[0]?.currency ?? "EGP");
+    const adjusting = entry.memo.startsWith("تسوية");
+    return (
+      <div className="space-y-3">
+        {split.parts.map((p) => (
+          <div key={p.key} className="rounded-lg border p-2">
+            <p className="mb-1 text-xs font-semibold text-muted-foreground">{p.title}</p>
+            <LinesTable
+              lines={p.lines}
+              foreign={foreign}
+              totalLabel={`إجمالي ${p.key === "revenue" ? "الإيراد" : "التكلفة"} · ${cur}`}
+            />
+          </div>
+        ))}
+        <p
+          className={cn(
+            "flex items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold",
+            split.profit >= 0 ? "bg-good/10 text-good" : "bg-bad/10 text-bad",
+          )}
+        >
+          <span>{adjusting ? "أثر التسوية على مكسب الحجز" : "مكسب الحجز"}</span>
+          <Amount v={split.profit} />
+        </p>
+        <p className="text-xs text-muted-foreground">
+          قيد واحد فيه عمليتين: البيع للعميل والشراء من المورد — كل جزء متزن لوحده، ومجموع المدين في
+          القيد كله ({fmt(split.parts.reduce((s, p) => s + p.debit, 0))}) هو مجموع الجزئين مش قيمة
+          الحجز مرتين.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <LinesTable
+      lines={entry.lines}
+      foreign={foreign}
+      totalLabel={`الإجمالي · ${foreign ? "بالجنيه" : (entry.lines[0]?.currency ?? "EGP")}`}
+    />
+  );
+}
+
+function LinesTable({
+  lines,
+  foreign,
+  totalLabel,
+}: {
+  lines: Entry["lines"];
+  foreign: boolean;
+  totalLabel: string;
+}) {
   return (
     <table className="w-full text-sm">
       <thead>
@@ -190,7 +242,7 @@ export function EntryLines({ entry }: { entry: Entry }) {
         </tr>
       </thead>
       <tbody>
-        {entry.lines.map((l, i) => (
+        {lines.map((l, i) => (
           <tr key={i} className="border-b border-dashed last:border-0 align-top">
             <td className={cn("py-1.5", l.credit > 0 && "ps-6")}>
               <Link
@@ -222,14 +274,12 @@ export function EntryLines({ entry }: { entry: Entry }) {
       </tbody>
       <tfoot>
         <tr className="border-t font-semibold">
-          <td className="py-1.5">
-            الإجمالي · {foreign ? "بالجنيه" : (entry.lines[0]?.currency ?? "EGP")}
+          <td className="py-1.5">{totalLabel}</td>
+          <td className="py-1.5 text-end">
+            <Amount v={lines.reduce((s, l) => s + (foreign ? l.base_debit : l.debit), 0)} />
           </td>
           <td className="py-1.5 text-end">
-            <Amount v={entry.lines.reduce((s, l) => s + (foreign ? l.base_debit : l.debit), 0)} />
-          </td>
-          <td className="py-1.5 text-end">
-            <Amount v={entry.lines.reduce((s, l) => s + (foreign ? l.base_credit : l.credit), 0)} />
+            <Amount v={lines.reduce((s, l) => s + (foreign ? l.base_credit : l.credit), 0)} />
           </td>
         </tr>
       </tfoot>

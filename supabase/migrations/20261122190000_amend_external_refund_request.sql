@@ -7,9 +7,9 @@ BEGIN
   d2 := d;
   d2 := replace(d2, 'room_s numeric; room_k numeric; wk int[]; ox jsonb; xc jsonb;', 'room_s numeric; room_k numeric; wk int[]; ox jsonb; xc jsonb; rf jsonb;');
   d2 := replace(d2, E'  rel := ops_private.hb_release_over(_reservation, why);\n',
-    E'  rel := ops_private.hb_release_over(_reservation, why);\n'
-    E'  IF coalesce((rel->>''back_to_customer'')::numeric, 0) > 0.005 AND coalesce(current_setting(''vx.skip_refund'', true), '''') <> ''on'' THEN\n'
-    E'    rf := ops_private.hb_amend_refund(_reservation, (rel->>''back_to_customer'')::numeric, rel->>''currency'', _ln->''refund'', why);\n'
+    E'  rel := ops_private.hb_release_over(_reservation, why);\n' ||
+    E'  IF coalesce((rel->>''back_to_customer'')::numeric, 0) > 0.005 AND coalesce(current_setting(''vx.skip_refund'', true), '''') <> ''on'' THEN\n' ||
+    E'    rf := ops_private.hb_amend_refund(_reservation, (rel->>''back_to_customer'')::numeric, rel->>''currency'', _ln->''refund'', why);\n' ||
     E'  END IF;\n');
   d2 := replace(d2, '''back_to_customer'', rel->''back_to_customer'', ''currency'', rel->''currency'');',
                     '''back_to_customer'', rel->''back_to_customer'', ''currency'', rel->''currency'', ''refund_request'', rf->>''ref'', ''refund_amount'', rf->''amount'');');

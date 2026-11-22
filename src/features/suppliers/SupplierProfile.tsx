@@ -1148,7 +1148,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
                 label="مستحق دفع لينا"
                 icon={<ArrowDownToLine />}
                 value={moneyList(Object.entries(ours).map(([c, v]) => ({ currency: c, v })))}
-                hint="تأمين + دفعناله زيادة + عليه كعميل"
+                hint="رصيدنا + دفعناله زيادة + عليه كعميل (من غير التأمين)"
                 tone={Object.keys(ours).length ? "good" : undefined}
               />
               <Tile

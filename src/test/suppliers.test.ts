@@ -156,7 +156,7 @@ describe("suppliers directory", () => {
           supplier: [],
         },
       }),
-    ).toEqual({ EGP: 5500 });
+    ).toEqual({ EGP: 500 });
     expect(owedToUs({ insurance: null, balances: null })).toEqual({});
   });
 });
@@ -173,7 +173,7 @@ describe("supplier balance pools", () => {
     expect(fillOldest(1000, rows)).toEqual({ a: "100", b: "300", c: "50" });
     expect(fillOldest(0, rows)).toEqual({});
   });
-  it("«مستحق لينا» counts balance and insurance once", async () => {
+  it("«مستحق لينا» counts our balance, never the insurance", async () => {
     const { owedToUs } = await import("@/features/suppliers/model");
     expect(
       owedToUs({
@@ -181,7 +181,7 @@ describe("supplier balance pools", () => {
         pools: [{ currency: "EGP", balance: 5000, insurance: 2000 }],
         balances: null,
       }),
-    ).toEqual({ EGP: 7200 });
+    ).toEqual({ EGP: 5200 });
   });
 });
 

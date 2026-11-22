@@ -380,10 +380,6 @@ export function owedByUs(p: Pick<SupplierProfile, "payables">) {
   return m;
 }
 
-/**
- * «مستحق لينا» per currency: insurance / advances still with the supplier, what he got above the
- * bookings' cost, and — when he is a customer too — what he still owes us on his own bookings.
- */
 /** Our money held by the supplier, per currency: «رصيد» (spent on bookings) and «تأمين» (guarantee). */
 export function poolTotals(p: { pools?: SupplierProfile["pools"] }) {
   const balance: Record<string, number> = {};
@@ -395,6 +391,10 @@ export function poolTotals(p: { pools?: SupplierProfile["pools"] }) {
   return { balance, insurance };
 }
 
+/**
+ * «مستحق دفع لينا» per currency: our balance with the supplier (not the insurance), what he got
+ * above the bookings' cost, and — when he is a customer too — what he still owes us.
+ */
 export function owedToUs(
   p: Pick<SupplierProfile, "insurance" | "balances"> & { pools?: SupplierProfile["pools"] },
 ) {
@@ -402,11 +402,10 @@ export function owedToUs(
   const add = (c: string, v: number) => {
     if (v > 0) m[c] = Math.round(((m[c] ?? 0) + v) * 100) / 100;
   };
-  for (const i of p.insurance ?? []) {
-    if (!p.pools) add(i.currency, Number(i.balance));
-    add(i.currency, Number(i.overpaid));
-  }
-  for (const x of p.pools ?? []) add(x.currency, Number(x.balance) + Number(x.insurance));
+  // Insurance is a guarantee held by the supplier, not money due back (owner 2026-11-22): it has
+  // its own tile «تأميننا عنده» and never counts here.
+  for (const i of p.insurance ?? []) add(i.currency, Number(i.overpaid));
+  for (const x of p.pools ?? []) add(x.currency, Number(x.balance));
   for (const c of p.balances?.customer ?? []) add(c.currency, Number(c.remaining));
   return m;
 }

@@ -206,7 +206,7 @@ export function RoomArrivalsBody({
               <option value="postponed">مؤجلة</option>
             </NativeSelect>
           </div>
-          <div className="overflow-hidden rounded-lg border bg-card/50">
+          <div className="overflow-hidden rounded-2xl border bg-card/60 shadow-sm">
             <div className="hidden gap-x-3 bg-primary/10 px-3 py-3 text-xs font-medium text-muted-foreground xl:grid xl:grid-cols-[1.5rem_minmax(0,1.1fr)_minmax(0,1.4fr)_6rem_6rem_2.5rem_10rem]">
               <span>#</span>
               <span>الغرفة</span>
@@ -230,7 +230,7 @@ export function RoomArrivalsBody({
                 return (
                   <li
                     key={keyOf(r)}
-                    className="space-y-2 px-3 py-3 even:bg-muted/20 hover:bg-primary/5"
+                    className="space-y-2 px-4 py-3.5 transition-colors even:bg-muted/20 hover:bg-primary/5"
                   >
                     <div className="grid min-w-0 grid-cols-2 items-center gap-x-3 gap-y-3 text-sm xl:grid-cols-[1.5rem_minmax(0,1.1fr)_minmax(0,1.4fr)_6rem_6rem_2.5rem_10rem]">
                       <span className="tabular-nums text-muted-foreground">{i + 1}</span>
@@ -256,12 +256,12 @@ export function RoomArrivalsBody({
                       <span className="col-span-2 flex flex-wrap items-center gap-1 xl:col-span-1 xl:justify-end">
                         <span
                           className={cn(
-                            "me-auto rounded-full px-2 py-1 text-[10px] xl:hidden",
+                            "me-auto rounded-full border px-2.5 py-1 text-[11px] font-medium",
                             c.status === "in"
-                              ? "bg-good/10 text-good"
+                              ? "border-good/40 bg-good/10 text-good"
                               : c.status === "no_show"
-                                ? "bg-bad/10 text-bad"
-                                : "bg-muted text-muted-foreground",
+                                ? "border-bad/40 bg-bad/10 text-bad"
+                                : "border-gold/40 bg-gold/10 text-gold",
                           )}
                         >
                           {c.status === "in"

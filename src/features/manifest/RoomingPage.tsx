@@ -19,6 +19,8 @@ import {
   Phone,
   FileText,
   Pencil,
+  Copy,
+  Building2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -48,33 +50,6 @@ const TABS: { key: Tab; label: string; icon: typeof BedDouble }[] = [
   { key: "add", label: "إضافة خدمة", icon: CirclePlus },
   { key: "chat", label: "المتابعة", icon: MessageSquare },
 ];
-
-function Stat({
-  label,
-  value,
-  icon: Icon,
-  tone = "",
-}: {
-  label: string;
-  value: string | number;
-  icon: typeof BedDouble;
-  tone?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg bg-muted/40 px-3 py-3",
-        tone,
-      )}
-    >
-      <div className="min-w-0">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="break-words text-lg font-bold tabular-nums leading-tight">{value}</p>
-      </div>
-      <Icon className="hidden size-5 shrink-0 opacity-60 sm:block" />
-    </div>
-  );
-}
 
 export function RoomingPage({ id }: { id: string }) {
   const d = useQuery(detailQuery(id));
@@ -127,112 +102,136 @@ export function RoomingPage({ id }: { id: string }) {
   }
 
   return (
-    <div className="space-y-4">
-      <section aria-label="ملخص الحجز" className="overflow-hidden rounded-lg border bg-card/70">
-        <div className="grid gap-4 p-4 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] md:items-center xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto]">
-          <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-4">
-            {cover && (
-              <img
-                src={cover}
-                alt={b.hotel.name}
-                className="h-24 w-28 rounded-lg object-cover sm:w-40"
-                loading="lazy"
-              />
+    <div className="space-y-5">
+      <section
+        aria-label="ملخص الحجز"
+        className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-l from-primary/10 via-card to-card shadow-lg"
+      >
+        <div className="grid gap-5 p-4 sm:p-5 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center">
+          <div className="relative h-36 w-full overflow-hidden rounded-xl sm:h-40 lg:w-64">
+            {cover ? (
+              <img src={cover} alt={b.hotel.name} className="size-full object-cover" loading="lazy" />
+            ) : (
+              <div className="grid size-full place-items-center bg-primary/10">
+                <BedDouble className="size-12 text-primary/60" />
+              </div>
             )}
-            <div className="min-w-0 space-y-2">
-              <h2 className="break-words font-display text-lg font-bold">
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-background/90 to-transparent p-3">
+              <h2 className="break-words font-display text-lg font-bold leading-tight">
                 {contracted ? b.hotel.name : (svc?.title ?? b.hotel.name)}
               </h2>
               {contracted && b.hotel.address && (
-                <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
-                  <MapPin className="mt-0.5 size-3.5 shrink-0" />
-                  {b.hotel.address}
+                <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                  <MapPin className="size-3.5 shrink-0" />
+                  <span className="truncate">{b.hotel.address}</span>
                 </p>
               )}
-              {!contracted && svc && (
-                <p className="text-sm text-muted-foreground">{svc.supplier.name}</p>
-              )}
-              <p className="text-sm">
-                <CustomerLink id={b.customer.id} name={b.customer.name} />
-              </p>
+              {!contracted && svc && <p className="text-xs text-muted-foreground">{svc.supplier.name}</p>}
             </div>
           </div>
-          <dl className="grid grid-cols-3 gap-3 text-sm">
-            <div className="min-w-0">
-              <dt className="mb-2 flex items-center gap-1 text-xs text-muted-foreground">
-                <CalendarDays className="size-3.5" />
-                الدخول
-              </dt>
-              <dd className="font-medium tabular-nums">{dateAr(b.check_in)}</dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="mb-2 flex items-center gap-1 text-xs text-muted-foreground">
-                <CalendarDays className="size-3.5" />
-                الخروج
-              </dt>
-              <dd className="font-medium tabular-nums">{dateAr(b.check_out)}</dd>
-            </div>
-            <div>
-              <dt className="mb-2 flex items-center gap-1 text-xs text-muted-foreground">
-                <Moon className="size-3.5" />
-                الليالي
-              </dt>
-              <dd className="font-medium tabular-nums">{b.nights}</dd>
-            </div>
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {(
+              [
+                ["الدخول", dateAr(b.check_in), CalendarDays],
+                ["الخروج", dateAr(b.check_out), CalendarDays],
+                ["المدة", `${b.nights} ليالي`, Moon],
+                [unit === "الغرف" ? "الغرف" : "الأفراد", String(total), BedDouble],
+              ] as [string, string, typeof BedDouble][]
+            ).map(([k, v, I]) => (
+              <div key={k} className="rounded-xl border bg-background/40 p-3">
+                <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <I className="size-3.5 text-primary" />
+                  {k}
+                </dt>
+                <dd className="mt-1 font-display text-base font-bold tabular-nums">{v}</dd>
+              </div>
+            ))}
           </dl>
-          <div className="flex items-center justify-between gap-3 md:col-span-2 xl:col-span-1 xl:block xl:space-y-2 xl:border-s xl:ps-5">
-            <p className="font-display text-xl font-bold text-primary" dir="ltr">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4 lg:block lg:min-w-48 lg:space-y-3 lg:border-s lg:border-t-0 lg:ps-5 lg:pt-0">
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(b.ref);
+                toast.success("اتنسخ رقم الحجز");
+              }}
+              className="flex items-center gap-2 font-display text-2xl font-bold text-primary"
+              dir="ltr"
+              title="انسخ رقم الحجز"
+            >
               {b.ref}
-            </p>
+              <Copy className="size-4 opacity-70" />
+            </button>
             <span
               className={cn(
-                "inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs",
-                b.stage === "cancelled" ? "bg-bad/10 text-bad" : "bg-primary/10 text-primary",
+                "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium",
+                b.stage === "cancelled"
+                  ? "border-bad/40 bg-bad/10 text-bad"
+                  : "border-good/40 bg-good/10 text-good",
               )}
             >
               <CheckCircle2 className="size-3.5" />
               {STAGE_LABEL[b.stage] ?? b.stage}
             </span>
+            <p className="flex items-center gap-1.5 text-sm font-medium">
+              <Building2 className="size-4 text-muted-foreground" />
+              <CustomerLink id={b.customer.id} name={b.customer.name} />
+            </p>
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-2 border-t p-3 xl:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.6fr)]">
-          <Stat label={`إجمالي ${unit}`} value={total} icon={BedDouble} />
-          <Stat
-            label={contracted ? "غرف مُسكنة" : "تم التنفيذ"}
-            value={checked}
-            icon={CheckCircle2}
-            tone="bg-good/10 text-good"
-          />
-          <Stat label="المتبقي للتنفيذ" value={left} icon={BedDouble} />
-          <div className="col-span-3 space-y-2 px-3 py-2 xl:col-span-1">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium">تقدّم التسكين</span>
-              <span className="tabular-nums text-muted-foreground">
-                <bdi>
-                  {checked} / {total}
-                </bdi>{" "}
-                · {total ? Math.round((checked / total) * 100) : 0}%
-              </span>
+      </section>
+
+      <section aria-label="تقدم التسكين" className="grid gap-3 rounded-2xl border bg-card/70 p-3 sm:p-4 lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.4fr)]">
+        {(
+          [
+            [`إجمالي ${unit}`, total, "border-border bg-muted/30", ""],
+            [contracted ? "غرف مُسكنة" : "تم التنفيذ", checked, "border-good/40 bg-good/10", "text-good"],
+            [contracted ? "غرف متبقية" : "المتبقي", left, "border-gold/40 bg-gold/10", "text-gold"],
+          ] as [string, number, string, string][]
+        ).map(([k, v, box, txt]) => (
+          <div key={k} className={cn("flex items-center justify-between rounded-xl border px-4 py-3", box)}>
+            <div>
+              <p className={cn("font-display text-3xl font-bold tabular-nums", txt)}>{v}</p>
+              <p className="text-xs text-muted-foreground">{k}</p>
             </div>
-            <progress
-              aria-label="تقدّم التسكين"
-              value={checked}
-              max={total || 1}
-              className="h-2 w-full overflow-hidden rounded-full bg-muted [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary"
+            <BedDouble className={cn("size-8 opacity-70", txt)} />
+          </div>
+        ))}
+        <div className="flex flex-col justify-center gap-2 px-2">
+          <div className="flex items-center justify-between text-sm">
+            <span className="font-display font-semibold">تقدّم التسكين</span>
+            <span className="tabular-nums text-muted-foreground">
+              <bdi>{checked} / {total}</bdi> · {total ? Math.round((checked / total) * 100) : 0}%
+            </span>
+          </div>
+          <div className="h-3 overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full rounded-full bg-gradient-to-l from-primary to-good shadow-[0_0_12px_var(--primary)] transition-all"
+              style={{ width: `${total ? (checked / total) * 100 : 0}%` }}
             />
           </div>
         </div>
       </section>
 
-      <section aria-label="ملخص المدفوعات" className="grid gap-3 border-b pb-4 sm:grid-cols-3">
-        <Stat label="إجمالي الحجز" value={formatMoney(b.due, b.currency)} icon={Wallet} />
-        <Stat label="إجمالي المدفوع" value={formatMoney(b.paid, b.currency)} icon={Banknote} />
-        <Stat
-          label="إجمالي المتبقي"
-          value={formatMoney(b.outstanding, b.currency)}
-          icon={Banknote}
-          tone={b.outstanding > 0 ? "bg-bad/10 text-bad" : "bg-good/10 text-good"}
-        />
+      <section aria-label="ملخص المدفوعات" className="grid gap-3 sm:grid-cols-3">
+        {(
+          [
+            ["إجمالي الحجز", b.due, Wallet, ""],
+            ["إجمالي المدفوع", b.paid, Banknote, "text-good"],
+            ["إجمالي المتبقي", b.outstanding, Banknote, b.outstanding > 0 ? "text-bad" : "text-good"],
+          ] as [string, number, typeof Wallet, string][]
+        ).map(([k, v, I, txt]) => (
+          <div key={k} className="flex items-center gap-3 rounded-xl border bg-card/60 px-4 py-3">
+            <span className={cn("grid size-10 place-items-center rounded-full bg-muted", txt)}>
+              <I className="size-5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground">{k}</p>
+              <p className={cn("break-words font-display text-lg font-bold tabular-nums", txt)}>
+                {formatMoney(v, b.currency)}
+              </p>
+            </div>
+          </div>
+        ))}
       </section>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -263,7 +262,7 @@ export function RoomingPage({ id }: { id: string }) {
         </Button>
       </div>
 
-      <nav className="grid grid-cols-2 gap-1 border-b sm:grid-cols-4" aria-label="أقسام التسكين">
+      <nav className="grid grid-cols-2 gap-1 rounded-2xl border bg-card/60 p-1 sm:grid-cols-4" aria-label="أقسام التسكين">
         {TABS.map((t) => (
           <Button
             key={t.key}
@@ -272,10 +271,10 @@ export function RoomingPage({ id }: { id: string }) {
             onClick={() => setTab(t.key)}
             aria-pressed={tab === t.key}
             className={cn(
-              "h-11 rounded-b-none border-b-2 text-xs sm:text-sm",
+              "h-11 rounded-xl text-xs sm:text-sm",
               tab === t.key
-                ? "border-primary bg-primary/10 text-primary"
-                : "border-transparent text-muted-foreground",
+                ? "bg-primary text-primary-foreground shadow-md hover:bg-primary/90 hover:text-primary-foreground"
+                : "text-muted-foreground",
             )}
           >
             <t.icon className="size-4 shrink-0" />

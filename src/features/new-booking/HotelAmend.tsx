@@ -29,6 +29,13 @@ import { saveExtNames } from "./ext-rooming-save";
 import { HotelLineCard, nextPeriod } from "./HotelLineCard";
 import { REST_WAYS } from "./payment";
 import {
+  RefundPanel,
+  emptyRefund,
+  refundPayload,
+  refundProblem,
+  type RefundInput,
+} from "./RefundPanel";
+import {
   amendExternalPayload,
   amendPayload,
   hotelFacing,
@@ -169,6 +176,8 @@ function Editor({
   const [pax, setPax] = useState<Pax[]>(start.pax);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [refund, setRefund] = useState<RefundInput>(emptyRefund);
+  const [forceRefund, setForceRefund] = useState(false);
 
   const switching = isSwitch(d, line);
   const facing = switching || hotelFacing(d, line);
@@ -181,6 +190,12 @@ function Editor({
   const [payDate, setPayDate] = useState("");
   const [payWay, setPayWay] = useState(d.customer_due?.way ?? "");
   const dirty = switching || addonsTouched || payloadSig(line, pax, false) !== start.sig;
+  // the amendment leaves the customer overpaid: the money goes back through a refund request
+  const refunding =
+    !switching &&
+    line.type === "hotel" &&
+    dirty &&
+    ((left !== null && left < -0.005) || forceRefund);
   const customer = {
     mode: "existing" as const,
     id: d.customer.id,
@@ -193,6 +208,8 @@ function Editor({
       ? "الحجز محتاج غرفة واحدة على الأقل — لإلغاء الفندق استخدم «إلغاء الحجز»"
       : null) ??
     (needReason && reason.trim().length < 3 ? "اكتب سبب التعديل" : null) ??
+    (refunding && reason.trim().length < 3 ? "اكتب سبب التعديل" : null) ??
+    (refunding ? refundProblem(refund) : null) ??
     (payDate && payDate < todayIso() ? "ميعاد سداد الباقي لازم يكون النهارده أو بعده" : null);
 
   async function save() {
@@ -227,7 +244,10 @@ function Editor({
           line.type === "hotel"
             ? await amendHotel(
                 d.reservation_id,
-                amendPayload(line, pax, addonsTouched),
+                {
+                  ...amendPayload(line, pax, addonsTouched),
+                  ...(refunding ? { refund: refundPayload(refund) } : {}),
+                },
                 reason.trim(),
               )
             : await amendExternalHotel(
@@ -244,9 +264,11 @@ function Editor({
               (r.stage === "hotel_confirmation" && d.stage === "confirmed"
                 ? " — الحجز رجع «مستني المورد» لحد ما الفندق يأكد"
                 : "") +
-              (r.back_to_customer
-                ? ` — ${formatMoney(r.back_to_customer, r.currency ?? d.currency)} رجعت لرصيد العميل`
-                : ""),
+              (r.refund_request
+                ? ` — اتفتح طلب رد ${r.refund_request} بمبلغ ${formatMoney(r.refund_amount ?? 0, r.currency ?? d.currency)} للمدير العام`
+                : r.back_to_customer
+                  ? ` — ${formatMoney(r.back_to_customer, r.currency ?? d.currency)} رجعت لرصيد العميل`
+                  : ""),
             { duration: 8000 },
           );
       }
@@ -255,7 +277,9 @@ function Editor({
       void qc.invalidateQueries({ queryKey: manifestKeys.all });
       onClose?.();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "تعذر حفظ التعديل");
+      const m = e instanceof Error ? e.message : "تعذر حفظ التعديل";
+      if (m.includes("حساب الرد") || m.includes("تتعهد")) setForceRefund(true);
+      toast.error(m);
     } finally {
       setBusy(false);
     }
@@ -358,9 +382,18 @@ function Editor({
           </p>
         )
       )}
+      {refunding && (
+        <RefundPanel
+          customerId={d.customer.id}
+          amount={left !== null && left < 0 ? -left : null}
+          currency={d.currency}
+          value={refund}
+          onChange={setRefund}
+        />
+      )}
       <div className="flex flex-wrap items-end gap-2">
         <label className="min-w-[220px] flex-1 text-sm">
-          سبب التعديل {needReason ? "" : "(اختياري)"}
+          سبب التعديل {needReason || refunding ? "" : "(اختياري)"}
           <Input
             value={reason}
             onChange={(e) => setReason(e.target.value)}
@@ -369,7 +402,7 @@ function Editor({
         </label>
         <Button onClick={save} disabled={busy}>
           {busy ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
-          {switching ? "غيّر الفندق" : "احفظ التعديل"}
+          {switching ? "غيّر الفندق" : refunding ? "احفظ التعديل واطلب الرد" : "احفظ التعديل"}
         </Button>
         <Button
           variant="outline"
@@ -506,6 +539,8 @@ function GroupEditor({
   });
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [refund, setRefund] = useState<RefundInput>(emptyRefund);
+  const [forceRefund, setForceRefund] = useState(false);
 
   const main = lines[0]!;
   // the travellers a period sees: its own, and the ones not sitting in any period yet
@@ -541,6 +576,16 @@ function GroupEditor({
   const after = afterParts.every((t) => t.amount !== null && t.currency === first.currency)
     ? afterParts.reduce((s, t) => s + (t.amount ?? 0), 0)
     : null;
+  // what the touched periods give back to the customer (paid above the period's new price)
+  const giveBack = lines.reduce((sum, l, i) => {
+    const m = members[i]!;
+    if (!touched[i] || l.type !== "hotel") return sum;
+    const t = lineTotal(l, paxOf(l));
+    return t.amount === null || t.currency !== m.currency
+      ? sum
+      : sum + Math.max(0, m.paid - t.amount);
+  }, 0);
+  const refunding = touched.some(Boolean) && (giveBack > 0.005 || forceRefund);
   const problem =
     [...lines, ...fresh]
       .map((l) => firstProblem(customer, paxOf(l), [l]))
@@ -551,7 +596,9 @@ function GroupEditor({
     (lines.some((l) => qtyList(l).every((q) => q === 0))
       ? "كل فترة محتاجة غرفة واحدة على الأقل — لإلغاء فترة استخدم «إلغاء الحجز» عليها"
       : null) ??
-    (needReason && dirty && reason.trim().length < 3 ? "اكتب سبب التعديل" : null);
+    (needReason && dirty && reason.trim().length < 3 ? "اكتب سبب التعديل" : null) ??
+    (refunding && reason.trim().length < 3 ? "اكتب سبب التعديل" : null) ??
+    (refunding ? refundProblem(refund) : null);
 
   async function save() {
     if (problem) {
@@ -567,7 +614,10 @@ function GroupEditor({
         if (l.type === "hotel")
           await amendHotel(
             members[i]!.reservation_id,
-            amendPayload(l, paxOf(l), addonsTouched),
+            {
+              ...amendPayload(l, paxOf(l), addonsTouched),
+              ...(refunding ? { refund: refundPayload(refund) } : {}),
+            },
             reason.trim(),
           );
         else
@@ -614,7 +664,9 @@ function GroupEditor({
       void qc.invalidateQueries({ queryKey: manifestKeys.all });
       onClose();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "تعذر حفظ التعديل");
+      const m = e instanceof Error ? e.message : "تعذر حفظ التعديل";
+      if (m.includes("حساب الرد") || m.includes("تتعهد")) setForceRefund(true);
+      toast.error(m);
       void qc.invalidateQueries({ queryKey: hbKeys.all });
     } finally {
       setBusy(false);
@@ -698,9 +750,18 @@ function GroupEditor({
               الفترة المتأكدة اللي تتعدّل بيرجع حجزها «مستني المورد» لحد ما الفندق يأكد التعديل.
             </p>
           )}
+          {refunding && (
+            <RefundPanel
+              customerId={first.customer.id}
+              amount={giveBack > 0.005 ? giveBack : null}
+              currency={first.currency}
+              value={refund}
+              onChange={setRefund}
+            />
+          )}
           <div className="flex flex-wrap items-end gap-2">
             <label className="min-w-[220px] flex-1 text-sm">
-              سبب التعديل {needReason ? "" : "(اختياري)"}
+              سبب التعديل {needReason || refunding ? "" : "(اختياري)"}
               <Input
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
@@ -713,7 +774,7 @@ function GroupEditor({
               ) : (
                 <Save className="size-4" />
               )}
-              احفظ التعديل
+              {refunding ? "احفظ التعديل واطلب الرد" : "احفظ التعديل"}
             </Button>
             <Button variant="outline" onClick={onClose} disabled={busy}>
               <X className="size-4" /> الغي

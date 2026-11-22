@@ -372,11 +372,33 @@ export type AmendResult = {
   stage: string;
   back_to_customer?: number;
   currency?: string;
+  refund_request?: string | null;
+  refund_amount?: number | null;
 };
 const rpc = supabase.rpc.bind(supabase) as unknown as (
   fn: string,
   args: Record<string, unknown>,
 ) => Promise<{ data: unknown; error: DbErr }>;
+
+/** The customer's saved payout accounts — where an amendment refund can be sent. */
+export type RefundAccount = {
+  id: string;
+  kind: string;
+  holder: string;
+  bank: string;
+  number: string;
+  currency: string;
+  is_default: boolean;
+};
+export const refundAccountsQuery = (party: string) =>
+  queryOptions({
+    queryKey: ["hb", "refund-accounts", party],
+    queryFn: async (): Promise<RefundAccount[]> => {
+      const r = await rpc("refund_accounts", { _party: party });
+      if (r.error) fail(r.error, "تعذر تحميل حسابات العميل.");
+      return (r.data ?? []) as RefundAccount[];
+    },
+  });
 
 export async function amendQuote(
   reservation: string,

@@ -235,17 +235,22 @@ describe("outside hotel rooming (owner 2026-11-18)", () => {
     ).toBeNull();
   });
 
-  it("names land on the room lines; extra rooms and children are refused", () => {
+  it("names land on the room lines; extra rooms and children are accepted like a contracted hotel", () => {
     const ok = planImport([ext], [row(5, { key: roomKey(X1, 0), name: "أحمد", phone: "010" })]);
     expect(ok.ok).toBe(true);
     expect(ok.lines[0]).toMatchObject({ room_type_id: X1, names: ["أحمد", "", ""] });
+    // a room beyond the booked ones is added (the room line's own night price), not refused
     const more = planImport([ext], [row(5, { key: roomKey(X1, 3), name: "زيادة" })]);
-    expect(more.ok).toBe(false);
-    expect(more.issues.map((i) => i.message).join()).toContain("عدّل الفندق");
+    expect(more.ok).toBe(true);
+    expect(more.added[0]?.count).toBe(1);
+    expect(more.lines[0]?.names.at(-1)).toBe("زيادة");
+    // children are sent so the amendment prices them again
     const kids = planImport(
       [ext],
       [row(5, { key: roomKey(X1, 0), kidsCount: "1", kidsAges: "5" })],
     );
-    expect(kids.ok).toBe(false);
+    expect(kids.ok).toBe(true);
+    expect(kids.kidsChanged).toBe(1);
+    expect(kids.lines[0]?.children).toEqual([[5], [], []]);
   });
 });

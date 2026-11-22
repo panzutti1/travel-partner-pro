@@ -368,6 +368,13 @@ function ImportPreview({
           ReturnType<typeof importRoomingList>
         >;
       }
+      if (b.kind !== "hotel" && (plan.kidsChanged > 0 || plan.added.length > 0)) {
+        // outside hotel: extra rooms / changed children are an amendment, like a contracted one
+        await amendDates(b, plan, b.check_in, b.check_out);
+        return { filled: plan.filled, rooms: plan.total, added: {} } as Awaited<
+          ReturnType<typeof importRoomingList>
+        >;
+      }
       return importRoomingList(b.reservation_id, plan.lines);
     },
     onSuccess: (r) => {
@@ -398,11 +405,17 @@ function ImportPreview({
             {plan.kidsChanged > 0 && <Chip strong>{plan.kidsChanged} غرفة اتغير أطفالها</Chip>}
             {plan.added.map((a) => (
               <Chip key={a.type} strong>
-                +{a.count} {a.type} · {formatMoney(a.value, b.currency)}
+                +{a.count} {a.type}
+                {a.value > 0 ? ` · ${formatMoney(a.value, b.currency)}` : ""}
               </Chip>
             ))}
           </div>
-          {plan.added.length > 0 && (
+          {plan.added.length > 0 && b.kind !== "hotel" && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              الغرف الزيادة بتتضاف بنفس سعر الغرفة المسجل في الحجز{b.stage !== "awaiting" && " — ولو الحجز مؤكد بيرجع يستنى تأكيد الفندق، والزيادة تتحصّل من العميل"}.
+            </p>
+          )}
+          {plan.added.length > 0 && b.kind === "hotel" && (
             <p className="mt-2 text-xs text-muted-foreground">
               الغرف الزيادة بتتضاف بنفس سعر الغرفة في الحجز، والإجمالي يبقى{" "}
               <b className="tabular-nums">{formatMoney(b.due + plan.addedValue, b.currency)}</b>

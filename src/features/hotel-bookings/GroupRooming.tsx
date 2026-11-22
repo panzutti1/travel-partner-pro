@@ -80,28 +80,22 @@ export function GroupRoomingPanel({
   if (views.length < 1) return null;
   const show = (byPeriod: Map<string, ParsedRow[]>, extra: FreeExtra[] = []) => {
     const open = views.filter((v) => OPEN.includes(v.stage));
+    // extra rooms on a booked period are added to it by amendment, contracted or outside alike (owner 2026-11-22)
     const addsOf = (v: BookingDetail) =>
-      v.kind !== "hotel"
-        ? []
-        : extra
-            .filter((x) => x.period === v.reservation_id)
-            .map((x) => ({
-              typeId:
-                ht.byLabel(x.label)?.id ??
-                v.rooms.find((r) => typeLabel(r) === x.label)?.room_type_id ??
-                v.rooms[0]!.room_type_id,
-              label: x.label || typeLabel(v.rooms[0]!),
-              name: x.name,
-              phone: x.phone,
-              notes: x.notes,
-            }));
-    // rooms on new dates, or beyond an outside hotel's rooms: new lines the agent books
-    setFresh(
-      extra.filter((x) => {
-        const v = open.find((o) => o.reservation_id === x.period);
-        return !v || v.kind !== "hotel";
-      }),
-    );
+      extra
+        .filter((x) => x.period === v.reservation_id)
+        .map((x) => ({
+          typeId:
+            (v.kind === "hotel" ? ht.byLabel(x.label)?.id : undefined) ??
+            v.rooms.find((r) => typeLabel(r) === x.label)?.room_type_id ??
+            v.rooms[0]!.room_type_id,
+          label: x.label || typeLabel(v.rooms[0]!),
+          name: x.name,
+          phone: x.phone,
+          notes: x.notes,
+        }));
+    // rooms on dates no booked period has: new lines the agent books
+    setFresh(extra.filter((x) => !open.some((o) => o.reservation_id === x.period)));
     setPlans(
       open
         .filter((v) => byPeriod.has(v.reservation_id) || addsOf(v).length > 0)
@@ -339,7 +333,8 @@ function GroupPreview({
     try {
       for (const { v, plan, dates, retype, adds } of plans) {
         const moves = retype?.moves.length ? retype.rooms : undefined;
-        if (dates.kind === "period" || moves || adds.length) {
+        const extChange = v.kind !== "hotel" && (plan.kidsChanged > 0 || plan.added.length > 0);
+        if (dates.kind === "period" || moves || adds.length || extChange) {
           await amendDates(
             v,
             plan,

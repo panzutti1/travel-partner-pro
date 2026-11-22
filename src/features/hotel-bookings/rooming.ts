@@ -340,20 +340,6 @@ export function planImport(rooms: readonly DetailRoom[], rows: readonly ParsedRo
       });
     });
     if (t.extra.some((x) => x.kids.length)) typeKids = true;
-    if (r.external) {
-      if (typeKids)
-        issues.push({
-          row: null,
-          level: "error",
-          message: `${typeLabel(r)}: أطفال الفندق الخارجي بيتغيروا من «عدّل الفندق» (عشان السعر) — سيب خانات الأطفال زي ما هي`,
-        });
-      if (t.extra.length)
-        issues.push({
-          row: null,
-          level: "error",
-          message: `${typeLabel(r)}: في الشيت ${t.extra.length} غرفة زيادة — زوّد الغرف من «عدّل الفندق» الأول`,
-        });
-    }
     t.extra.forEach((x, j) =>
       planned.push({
         typeId: r.room_type_id,

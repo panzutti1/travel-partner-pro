@@ -62,13 +62,60 @@ export async function amendDates(
     );
     return;
   }
-  // outside hotel: names first (kept by the amendment), then the dates
-  await importRoomingList(v.reservation_id, plan.lines);
+  // outside hotel: same rules as a contracted one — extra rooms take the room line's own night prices, children
+  // are priced again by the line's child policy (owner 2026-11-22: «نسخة طبق الأصل من الداخلي»)
   const line = lineFromDetail(v, [], {});
   if (line.type !== "external_hotel") return;
+  const kidsTouched = plan.lines.some((l) => l.children !== undefined);
+  const grows =
+    added.length > 0 || plan.lines.some((l, i) => l.names.length > (v.rooms[i]?.qty ?? 0));
+  if (!grows && !kidsTouched) {
+    // names first (kept by the amendment), then the dates
+    await importRoomingList(v.reservation_id, plan.lines);
+    await amendExternalHotel(
+      v.reservation_id,
+      amendExternalPayload({ ...line, checkIn: ci, checkOut: co }, false),
+      REASON,
+    );
+    return;
+  }
+  const sameShape = v.rooms.length === line.rooms.length;
+  const idx = (typeId: string) => v.rooms.findIndex((r) => r.room_type_id === typeId);
+  const names = plan.lines.map((l) => ({
+    ...l,
+    names: [...l.names],
+    phones: [...l.phones],
+    notes: [...l.notes],
+  }));
+  const rooms = line.rooms.map((r) => ({ ...r }));
+  for (const l of plan.lines) {
+    const i = idx(l.room_type_id);
+    const r = sameShape ? rooms[i] : undefined;
+    if (!r) continue;
+    r.qty = Math.max(r.qty, l.names.length);
+    if (l.children) r.children = Array.from({ length: r.qty }, (_, k) => l.children?.[k] ?? []);
+  }
+  for (const a of added) {
+    const i = idx(a.typeId);
+    const r = sameShape ? rooms[i] : undefined;
+    if (!r) continue;
+    r.qty += 1;
+    if (r.children) r.children = [...r.children, []];
+    const n = names.find((x) => x.room_type_id === a.typeId);
+    if (n) {
+      n.names.push(a.name);
+      n.phones.push(a.phone);
+      n.notes.push(a.notes);
+    }
+  }
   await amendExternalHotel(
     v.reservation_id,
-    amendExternalPayload({ ...line, checkIn: ci, checkOut: co }, false),
-    REASON,
+    amendExternalPayload({ ...line, rooms, checkIn: ci, checkOut: co }, false),
+    [REASON, grows ? "غرف زيادة" : "", kidsTouched ? "أطفال" : ""].filter(Boolean).join(" / "),
+  );
+  // the names go in once the rooms exist (the children are already priced by the amendment)
+  await importRoomingList(
+    v.reservation_id,
+    names.map(({ children: _c, ...rest }) => rest),
   );
 }

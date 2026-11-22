@@ -4,6 +4,7 @@ import {
   canCheckIn,
   canNoShow,
   detailText,
+  agentList,
   emptyFilters,
   filterManifest,
   guestLines,
@@ -118,6 +119,28 @@ describe("manifest", () => {
     expect(
       refs(filterManifest(rows, { ...f, provider: "h1" }, "2026-11-01", "2026-11-30", today)),
     ).toEqual(["R1"]);
+  });
+  it("filters internal / external hotels and direct / intermediary customers (by company)", () => {
+    const ext = { ...base, ref: "R3", external: true, customer_individual: true };
+    const viaCo = { ...base, ref: "R4", customer: "شركة النيل", customer_individual: false };
+    const viaCo2 = { ...base, ref: "R5", customer: "روز ترافيل", customer_individual: false };
+    const direct = { ...base, ref: "R6", customer_individual: true };
+    const rows = [ext, viaCo, viaCo2, direct];
+    const t = "2026-11-06";
+    const refs = (f: Partial<ReturnType<typeof emptyFilters>>) =>
+      filterManifest(
+        rows,
+        { ...emptyFilters(), mode: "stay", ...f },
+        "2026-11-01",
+        "2026-11-30",
+        t,
+      ).map((r) => r.ref);
+    expect(refs({ source: "external" })).toEqual(["R3"]);
+    expect(refs({ source: "internal" })).toEqual(["R4", "R5", "R6"]);
+    expect(refs({ channel: "direct" })).toEqual(["R3", "R6"]);
+    expect(refs({ channel: "agent" })).toEqual(["R4", "R5"]);
+    expect(refs({ channel: "agent", agent: "روز ترافيل" })).toEqual(["R5"]);
+    expect(agentList(rows).map((a) => a.name)).toEqual(["روز ترافيل", "شركة النيل"]);
   });
   it("status and actions from the arrival day", () => {
     expect(statusOf(base, "2026-11-04")).toBe("coming");

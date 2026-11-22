@@ -238,6 +238,12 @@ export type ManifestFilters = {
   type: string;
   mode: DateMode;
   status: "" | Status;
+  /** داخلي = a contracted hotel; خارجي = a hotel booked outside the system */
+  source: "" | "internal" | "external";
+  /** مباشر = the customer is a person; وسيط = a company / authority that sends us its clients */
+  channel: "" | "direct" | "agent";
+  /** the intermediary company (its name), within `channel: "agent"` */
+  agent: string;
 };
 export const emptyFilters = (): ManifestFilters => ({
   q: "",
@@ -245,7 +251,24 @@ export const emptyFilters = (): ManifestFilters => ({
   type: "",
   mode: "arrival",
   status: "",
+  source: "",
+  channel: "",
+  agent: "",
 });
+
+/** Booked through an intermediary (a company / authority), not directly by a person. */
+export const isAgent = (r: Pick<ManifestRow, "customer_individual">) =>
+  r.customer_individual === false;
+
+/** The intermediary companies in the rows, most bookings first. */
+export function agentList(rows: readonly ManifestRow[]): { name: string; count: number }[] {
+  const m = new Map<string, number>();
+  for (const r of rows)
+    if (isAgent(r) && r.customer) m.set(r.customer, (m.get(r.customer) ?? 0) + 1);
+  return [...m]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "ar"));
+}
 
 export const providerKey = (r: ManifestRow) => r.provider_id ?? `name:${r.provider ?? ""}`;
 
@@ -265,6 +288,10 @@ export function filterManifest(
     if (f.provider && providerKey(r) !== f.provider) return false;
     if (f.type && typeOf(r) !== f.type) return false;
     if (f.status && statusOf(r, today) !== f.status) return false;
+    if (f.source === "external" && !r.external) return false;
+    if (f.source === "internal" && (r.external || r.kind !== "hotel")) return false;
+    if (f.channel === "direct" && isAgent(r)) return false;
+    if (f.channel === "agent" && (!isAgent(r) || (f.agent && r.customer !== f.agent))) return false;
     if (q) {
       const hay = [
         r.ref,

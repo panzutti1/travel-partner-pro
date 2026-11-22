@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AVATAR_ACCEPT, kpiKeys, removeAvatar, uploadAvatar } from "@/features/kpis/api";
 import { boardQuery } from "@/features/hotel-bookings/api";
+import { myRepliesQuery, unseenReplies } from "@/features/manifest/api";
 import { crmDueQuery } from "@/features/crm/api";
 import { CrmReminder } from "@/features/crm/CrmReminder";
 import { tabOf, type SectionKey } from "@/features/hotel-bookings/model";
@@ -12,6 +13,7 @@ import { groupBoard } from "@/features/hotel-bookings/sheet";
 import {
   Banknote,
   ShieldAlert,
+  MessageSquareReply,
   LayoutDashboard,
   Ticket,
   Users,
@@ -127,6 +129,8 @@ type NavItem = {
   webTab?: WebSection;
   /** shows how many CRM follow-ups are due today (late + today) */
   crmDue?: boolean;
+  /** shows how many answers to the employee's requests were not read yet */
+  replies?: boolean;
 };
 type NavGroup = {
   key: string;
@@ -287,6 +291,13 @@ const groups: readonly NavGroup[] = [
         label: "كل الحجوزات",
         icon: TableProperties,
         permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/request-replies",
+        label: "ردود الطلبات",
+        icon: MessageSquareReply,
+        permissions: ["hotel_bookings.manage"],
+        replies: true,
       },
       {
         to: "/booking-stages",
@@ -1292,7 +1303,15 @@ function NavLink({
   const stageCount = useStageCount(item.stage);
   const gmCount = useGmCount(item.gmTab);
   const crmCount = useCrmDue(item.crmDue);
-  const count = item.gmTab !== undefined ? gmCount : item.crmDue ? crmCount : stageCount;
+  const repliesCount = useRepliesUnseen(item.replies);
+  const count =
+    item.gmTab !== undefined
+      ? gmCount
+      : item.crmDue
+        ? crmCount
+        : item.replies
+          ? repliesCount
+          : stageCount;
   const active = matches(item, path, tab);
   return (
     <Link
@@ -1322,6 +1341,7 @@ function NavLink({
             item.stage === "refund" ||
             item.stage === "price" ||
             item.gmTab !== undefined ||
+            item.replies ||
             item.crmDue
               ? "bg-bad/15 text-bad"
               : item.stage === "awaiting"
@@ -1334,6 +1354,16 @@ function NavLink({
       )}
     </Link>
   );
+}
+
+/** Answers to my requests I did not open yet (shared, cached). */
+function useRepliesUnseen(on: boolean | undefined): number {
+  const { allows } = useAuth();
+  const q = useQuery({
+    ...myRepliesQuery(),
+    enabled: Boolean(on) && allows("hotel_bookings.manage"),
+  });
+  return on ? unseenReplies(q.data) : 0;
 }
 
 /** CRM follow-ups due today for the signed-in employee (shared, cached). */

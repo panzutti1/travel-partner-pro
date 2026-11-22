@@ -60,6 +60,7 @@ export function RoomNoShowCard({ c }: { c: RoomNoShowRequest }) {
       );
       void qc.invalidateQueries({ queryKey: hbKeys.all });
       void qc.invalidateQueries({ queryKey: manifestKeys.all });
+      void qc.invalidateQueries({ queryKey: ["gm", "inbox"] });
     } catch (e) {
       setError(e instanceof Error ? e.message : "تعذر حفظ القرار");
     } finally {

@@ -297,36 +297,51 @@ export function RoomArrivalsDialog({ row, onClose }: { row: ManifestRow; onClose
               (s.rooms.length > 0 || s.postponed.length > 0) && (
                 <div className="space-y-3 rounded-xl border border-primary/40 bg-primary/5 p-3 text-sm">
                   <h4 className="font-display font-semibold">تسوية الغرف اللي لم تسكن</h4>
-                  <dl className="grid grid-cols-2 gap-x-6 gap-y-1 tabular-nums">
-                    <dt>العميل دفع</dt>
-                    <dd>{formatMoney(s.paid, s.currency)}</dd>
-                    <dt>الغرف اللي سكنت ({list.length - s.rooms.length})</dt>
-                    <dd>{formatMoney(s.kept_sell, s.currency)}</dd>
-                    {s.rooms.length > 0 && (
-                      <>
-                        <dt>الغرف اللي لم تسكن ({s.rooms.length})</dt>
-                        <dd>{formatMoney(s.ns_sell, s.currency)}</dd>
-                      </>
-                    )}
-                    {s.postponed.length > 0 && (
-                      <>
-                        <dt>الغرف المؤجلة ({s.postponed.length}) — سعرها قبل</dt>
-                        <dd>{formatMoney(s.pp_old, s.currency)}</dd>
-                        <dt>سعرها بعد التأجيل</dt>
-                        <dd className={s.pp_new > s.pp_old ? "font-semibold text-bad" : ""}>
-                          {s.pp_priced ? formatMoney(s.pp_new, s.currency) : "—"}
-                        </dd>
-                      </>
-                    )}
-                    {s.ns_cost > 0 && (
-                      <>
-                        <dt>تكلفتها علينا</dt>
-                        <dd>{formatMoney(s.ns_cost, s.currency)}</dd>
-                      </>
-                    )}
+                  <dl className="divide-y rounded-lg border bg-background tabular-nums">
+                    {(
+                      [
+                        ["العميل دفع", formatMoney(s.paid, s.currency), ""],
+                        [
+                          `الغرف اللي سكنت (${list.length - s.rooms.length - s.postponed.length})`,
+                          formatMoney(s.kept_sell, s.currency),
+                          "",
+                        ],
+                        ...(s.rooms.length > 0
+                          ? [
+                              [
+                                `الغرف اللي لم تسكن (${s.rooms.length})`,
+                                formatMoney(s.ns_sell, s.currency),
+                                "",
+                              ],
+                            ]
+                          : []),
+                        ...(s.postponed.length > 0
+                          ? [
+                              [
+                                `الغرف المؤجلة (${s.postponed.length}) — سعرها قبل`,
+                                formatMoney(s.pp_old, s.currency),
+                                "",
+                              ],
+                              [
+                                "سعرها بعد التأجيل",
+                                s.pp_priced ? formatMoney(s.pp_new, s.currency) : "—",
+                                s.pp_new > s.pp_old ? "font-semibold text-bad" : "",
+                              ],
+                            ]
+                          : []),
+                        ...(s.ns_cost > 0
+                          ? [["تكلفة الغرف علينا", formatMoney(s.ns_cost, s.currency), ""]]
+                          : []),
+                      ] as [string, string, string][]
+                    ).map(([k, v, cls]) => (
+                      <div key={k} className="flex items-center justify-between gap-4 px-3 py-1.5">
+                        <dt className="text-muted-foreground">{k}</dt>
+                        <dd className={cls}>{v}</dd>
+                      </div>
+                    ))}
                   </dl>
                   {s.postponed.length > 0 && (
-                    <table className="w-full text-xs">
+                    <table className="w-full overflow-hidden rounded-lg border bg-background text-xs [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3 [&_th]:py-1.5">
                       <thead>
                         <tr className="text-muted-foreground">
                           <th className="text-start">الغرفة</th>
@@ -361,7 +376,7 @@ export function RoomArrivalsDialog({ row, onClose }: { row: ManifestRow; onClose
                     </table>
                   )}
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <label>
+                    <label className="block space-y-1 font-medium">
                       غرامة الفندق علينا
                       <Input
                         type="number"
@@ -370,7 +385,7 @@ export function RoomArrivalsDialog({ row, onClose }: { row: ManifestRow; onClose
                         onChange={(e) => setHotelFee(e.target.value)}
                       />
                     </label>
-                    <label>
+                    <label className="block space-y-1 font-medium">
                       غرامة العميل
                       <Input
                         type="number"
@@ -381,22 +396,23 @@ export function RoomArrivalsDialog({ row, onClose }: { row: ManifestRow; onClose
                       />
                     </label>
                   </div>
-                  <p className="font-medium">
-                    {owes > 0.005 ? (
-                      <>
-                        المتبقي على العميل:{" "}
-                        <b className="tabular-nums text-bad">{formatMoney(owes, s.currency)}</b>
-                      </>
-                    ) : (
-                      <>
-                        اللي يرجع للعميل:{" "}
-                        <b className="tabular-nums">{formatMoney(back, s.currency)}</b>
-                      </>
-                    )}
-                  </p>
+                  <div
+                    className={
+                      owes > 0.005
+                        ? "flex items-center justify-between rounded-lg border border-bad/40 bg-bad/10 px-4 py-3"
+                        : "flex items-center justify-between rounded-lg border border-ok/40 bg-ok/10 px-4 py-3"
+                    }
+                  >
+                    <span className="font-medium">
+                      {owes > 0.005 ? "المتبقي على العميل" : "اللي يرجع للعميل"}
+                    </span>
+                    <b className="text-lg tabular-nums">
+                      {formatMoney(owes > 0.005 ? owes : back, s.currency)}
+                    </b>
+                  </div>
                   {owes > 0.005 && (
                     <div className="grid gap-2 sm:grid-cols-2">
-                      <label>
+                      <label className="block space-y-1 font-medium">
                         هيدفعه إزاي
                         <NativeSelect value={payWay} onChange={(e) => setPayWay(e.target.value)}>
                           {REST_WAYS.map((w) => (
@@ -406,7 +422,7 @@ export function RoomArrivalsDialog({ row, onClose }: { row: ManifestRow; onClose
                           ))}
                         </NativeSelect>
                       </label>
-                      <label>
+                      <label className="block space-y-1 font-medium">
                         وإمتى
                         <Input
                           type="date"
@@ -426,7 +442,7 @@ export function RoomArrivalsDialog({ row, onClose }: { row: ManifestRow; onClose
                       onChange={setRefund}
                     />
                   )}
-                  <label className="block">
+                  <label className="block space-y-1 font-medium">
                     سبب التسوية
                     <Input
                       value={reason}

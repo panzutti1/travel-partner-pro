@@ -193,28 +193,31 @@ export type RoomNoShowRequest = {
   refund: { holder?: string; bank?: string; number?: string; account_id?: string } | null;
   created_at: string;
 };
+export function readRoomNoShows(data: unknown): RoomNoShowRequest[] {
+  return ((data ?? []) as RoomNoShowRequest[]).map((x) => ({
+    ...x,
+    paid: Number(x.paid),
+    kept_sell: Number(x.kept_sell),
+    ns_sell: Number(x.ns_sell),
+    hotel_fee: Number(x.hotel_fee),
+    customer_fee: Number(x.customer_fee),
+    refund_amount: Number(x.refund_amount),
+    new_total: Number(x.new_total),
+    owes: Number(x.owes),
+    postponed: (x.postponed ?? []).map((y) => ({
+      ...y,
+      old_sell: Number(y.old_sell),
+      new_sell: y.new_sell === null ? null : Number(y.new_sell),
+    })),
+  }));
+}
 export const roomNoShowListQuery = (status: "pending" | "approved" | "rejected") =>
   queryOptions({
     queryKey: ["hb", "room-noshow", status],
     queryFn: async (): Promise<RoomNoShowRequest[]> => {
       const r = await rpcAny("hotel_room_noshow_list", { _status: status });
       if (r.error) fail(r.error, "تعذر تحميل طلبات تسوية الغرف.");
-      return ((r.data ?? []) as RoomNoShowRequest[]).map((x) => ({
-        ...x,
-        paid: Number(x.paid),
-        kept_sell: Number(x.kept_sell),
-        ns_sell: Number(x.ns_sell),
-        hotel_fee: Number(x.hotel_fee),
-        customer_fee: Number(x.customer_fee),
-        refund_amount: Number(x.refund_amount),
-        new_total: Number(x.new_total),
-        owes: Number(x.owes),
-        postponed: (x.postponed ?? []).map((y) => ({
-          ...y,
-          old_sell: Number(y.old_sell),
-          new_sell: y.new_sell === null ? null : Number(y.new_sell),
-        })),
-      }));
+      return readRoomNoShows(r.data);
     },
     staleTime: 20_000,
   });

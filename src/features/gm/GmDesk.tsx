@@ -41,6 +41,7 @@ import { creditApprove, verifyTransfer } from "@/features/hotel-bookings/api";
 import { confirmCashbox } from "@/features/payments/api";
 import { LEAVE_LABEL, type LeaveKind } from "@/features/hr/model";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
+import { RoomNoShowCard } from "@/features/cancellations/RoomNoShowCard";
 import { CancellationCard } from "@/features/cancellations/CancellationCard";
 import {
   DESK_TABS,
@@ -310,6 +311,9 @@ function DeskSection({ k, d }: { k: SectionKey; d: GmInbox }) {
           <div className="lg:col-span-2">
             <WhoCan also="الحسابات" />
           </div>
+          {d.rooms?.map((c) => (
+            <RoomNoShowCard key={c.id} c={c} />
+          ))}
           {d.cancels?.map((c) => (
             <CancellationCard key={c.reservation_id} c={c} />
           ))}

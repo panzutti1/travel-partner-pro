@@ -2,6 +2,7 @@
 // back only for whoever holds the right that decides it; decisions go through the existing RPCs.
 import { queryOptions } from "@tanstack/react-query";
 import type { LateInstallment, PriceApproval } from "@/features/hotel-bookings/api";
+import { readRoomNoShows, type RoomNoShowRequest } from "@/features/manifest/api";
 import { readCancellation, type Cancellation } from "@/features/cancellations/model";
 import { supabase } from "@/integrations/supabase/client";
 import { dbErrorMessage } from "@/features/master-data/model";
@@ -116,6 +117,8 @@ export type GmInbox = {
   prices?: PriceApproval[];
   /** cancelled bookings whose money waits for the GM or finance («الإلغاء») */
   cancels?: Cancellation[];
+  /** room settlements from كشف الوصول waiting for the GM */
+  rooms?: RoomNoShowRequest[];
 };
 
 export const gmKeys = { inbox: ["gm", "inbox"] as const };
@@ -145,6 +148,7 @@ export const gmInboxQuery = queryOptions({
             })),
           }
         : {}),
+      ...(d.rooms ? { rooms: readRoomNoShows(d.rooms) } : {}),
       ...(d.cancels
         ? { cancels: (d.cancels as unknown as Record<string, unknown>[]).map(readCancellation) }
         : {}),
@@ -175,7 +179,7 @@ export function tabCount(d: GmInbox | undefined, tab: DeskTab): number {
     requests: n(d.transfers),
     finance: n(d.checks) + n(d.bills) + n(d.budgets) + n(d.payroll) + n(d.year_close),
     bookings: n(d.prices) + n(d.credit) + n(d.late_pay),
-    cancels: n(d.cancels),
+    cancels: n(d.cancels) + n(d.rooms),
     hr: n(d.leaves) + n(d.attendance),
   };
   return tab ? parts[tab] : Object.values(parts).reduce((a, b) => a + b, 0);

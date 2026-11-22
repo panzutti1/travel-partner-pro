@@ -1,13 +1,11 @@
-import { SectionBanner } from "@/features/customers/ProfileArt";
 import { useEffect, useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { CirclePlus, FileText } from "lucide-react";
+import { BriefcaseBusiness, CheckCircle2, CirclePlus, FileText, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { OfferStudio } from "@/features/offers/OfferStudio";
 import { useAuth } from "@/lib/auth";
-import { PageHeader } from "@/components/app/ui";
 import { AssignAllButton } from "@/features/hotel-bookings/AssignAllDialog";
 import { NoAccess } from "@/features/master-data/components";
 import { BookingFollowPage } from "@/features/new-booking/BookingFollow";
@@ -89,24 +87,59 @@ function BookingsPage() {
     );
   return (
     <>
-      <SectionBanner name="bookings-airport-terminal" className="!mb-2 !h-10 lg:!h-12" />
-      <PageHeader
-        title="الحجوزات"
-        description="اضغط على أي حجز لفتح ملفه والتفاصيل."
-        actions={
-          canManage ? (
-            <div className="flex flex-wrap gap-2">
-              <AssignAllButton />
-              <Button type="button" variant="outline" onClick={() => setOffersOpen(true)}>
-                <FileText className="size-4" /> إنشاء عروض
-              </Button>
+      <section aria-label="ملخص إدارة الحجوزات" className="mb-3 rounded-2xl border border-border/70 bg-card shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
+              <BriefcaseBusiness className="size-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-xl font-bold tracking-tight sm:text-2xl">إدارة الحجوزات</h1>
+              <p className="mt-1 text-xs text-muted-foreground sm:text-sm">متابعة الحجوزات والخدمات وحالات التنفيذ والتحصيل من مكان واحد</p>
+            </div>
+          </div>
+          {canManage && (
+            <div className="flex flex-wrap items-center gap-2">
               <Link to="/new-booking" className={buttonVariants()}>
                 <CirclePlus className="size-4" /> إنشاء حجز
               </Link>
+              <Button type="button" variant="outline" onClick={() => setOffersOpen(true)}>
+                <FileText className="size-4" /> إنشاء عروض
+              </Button>
+              <AssignAllButton />
             </div>
-          ) : null
-        }
-      />
+          )}
+        </div>
+        <div className="grid grid-cols-1 gap-2 border-t border-border/60 bg-muted/10 p-3 sm:grid-cols-3 sm:p-4" aria-label="ملخص أعداد الحجوزات">
+          <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card px-3 py-2.5">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <BriefcaseBusiness className="size-4.5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground">الحجوزات الشغالة</p>
+              <p className="text-xl font-bold tabular-nums">{countOf("open") ?? "—"}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card px-3 py-2.5">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-good/10 text-good">
+              <CheckCircle2 className="size-4.5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground">مؤكد</p>
+              <p className="text-xl font-bold tabular-nums">{countOf("confirmed") ?? "—"}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card px-3 py-2.5">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warn/10 text-warn">
+              <Wallet className="size-4.5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground">مطلوب تحصيل</p>
+              <p className="text-xl font-bold tabular-nums">{countOf("collect") ?? "—"}</p>
+            </div>
+          </div>
+        </div>
+      </section>
       <nav className="mb-2 flex flex-wrap gap-1.5 pb-1" aria-label="مراحل الحجز">
         {VIEWS.map((v) => {
           const active = v === tab;

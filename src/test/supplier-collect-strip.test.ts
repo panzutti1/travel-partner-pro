@@ -46,3 +46,26 @@ describe("collectState — الدفع عند المورد on every service", () 
     expect(collectState({ stage: "confirmed", outstanding: 0 }).kind).toBe("hidden");
   });
 });
+
+import { ourShare } from "@/features/payments/SupplierCollectStrip";
+describe("ourShare — what is left for us (the supplier collects the rest)", () => {
+  it("takes the planned part off what we collect", () => {
+    expect(
+      ourShare({
+        stage: "confirmed",
+        outstanding: 14000,
+        payment_plan: { currency: "EGP", total: 14000, hotel_amount: 14000 },
+      }),
+    ).toEqual({ atSupplier: 14000, ours: 0 });
+    expect(
+      ourShare({
+        stage: "confirmed",
+        outstanding: 14000,
+        payment_plan: { currency: "EGP", total: 14000, hotel_amount: 9000 },
+      }),
+    ).toEqual({ atSupplier: 9000, ours: 5000 });
+  });
+  it("nothing planned → all of it is ours", () => {
+    expect(ourShare({ stage: "confirmed", outstanding: 800 })).toEqual({ atSupplier: 0, ours: 800 });
+  });
+});

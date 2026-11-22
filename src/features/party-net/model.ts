@@ -3,8 +3,13 @@ import type { NetCurrency } from "./api";
 
 export type NetSide = "him" | "us" | "even";
 /** who owes whom after the net: «him» = he owes us, «us» = we owe him */
-export const netSide = (c: Pick<NetCurrency, "net">): NetSide =>
-  c.net > 0.005 ? "him" : c.net < -0.005 ? "us" : "even";
+export const netSide = (c: Pick<NetCurrency, "net" | "net_expected">): NetSide => {
+  const n = shownNet(c);
+  return n > 0.005 ? "him" : n < -0.005 ? "us" : "even";
+};
+/** the net the statements show: with what the supplier will collect from the customer counted as paid at him */
+export const shownNet = (c: Pick<NetCurrency, "net" | "net_expected">): number =>
+  c.net_expected ?? c.net;
 
 /** the net lines, in the order the page and the paper show them (sign: + raises what he owes us) */
 export function netLines(
@@ -33,6 +38,13 @@ export function netLines(
       sign: -1,
     },
     {
+      key: "sup_planned",
+      label: "هيحصّله المورد من العميل عند التنفيذ",
+      paper: "يسدَّد لدى المورد مباشرة من العميل عند تنفيذ الخدمة",
+      amount: (c.sup_planned ?? 0) + (c.sup_planned_extra ?? 0),
+      sign: 1,
+    },
+    {
       key: "cust_credit",
       label: "رصيده عندنا كعميل",
       paper: "رصيدكم المتاح لدينا",
@@ -43,7 +55,7 @@ export function netLines(
   return out.filter((l) => l.amount > 0.005);
 }
 
-/** the net settles exactly: the lines add up to `net` (checked in tests) */
+/** the net settles exactly: the lines add up to the shown net (checked in tests) */
 export const linesTotal = (c: NetCurrency) =>
   Math.round(netLines(c).reduce((s, l) => s + l.sign * l.amount, 0) * 100) / 100;
 

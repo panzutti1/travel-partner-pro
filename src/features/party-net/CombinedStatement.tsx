@@ -32,7 +32,7 @@ import {
 } from "@/features/statements/StatementPaper";
 import { customerFileName } from "@/features/statements/customer-sheet";
 import type { NetCurrency, PartyNet } from "./api";
-import { netLines, netSide } from "./model";
+import { netLines, netSide, shownNet } from "./model";
 
 const W = PAGE_W;
 const pageNodes = (root: HTMLElement) =>
@@ -122,9 +122,9 @@ export function CombinedStatementDialog({ net, onClose }: { net: PartyNet; onClo
         const side = netSide(c);
         const tail =
           side === "him"
-            ? `والصافي المستحق عليكم ${formatMoney(c.net, c.currency)}.`
+            ? `والصافي المستحق عليكم ${formatMoney(shownNet(c), c.currency)}.`
             : side === "us"
-              ? `والصافي المستحق لكم ${formatMoney(-c.net, c.currency)}.`
+              ? `والصافي المستحق لكم ${formatMoney(-shownNet(c), c.currency)}.`
               : "والحساب خالص.";
         const text = `أهلاً ${net.party.name}، مرفق كشف الحساب الموحد بيننا كعميل ومورد من ${company.name}، ${tail} يرجى مراجعته وإبلاغنا بأي ملاحظات.`;
         const res = await shareOnWhatsApp(blob, pdfName, text, cd.data?.party.phone ?? null);
@@ -302,7 +302,7 @@ export function netTail(c: NetCurrency, name: string): StatementTail {
         <div className="payHighlights">
           {fig("إجمالي المستحق عليكم", "Total due from you", owes)}
           {fig("إجمالي المستحق لكم", "Total due to you", owed)}
-          {fig(heroLabel, "Net balance", Math.abs(c.net), true)}
+          {fig(heroLabel, "Net balance", Math.abs(shownNet(c)), true)}
         </div>
         <table className="ledgerTable">
           <colgroup>
@@ -337,7 +337,7 @@ export function netTail(c: NetCurrency, name: string): StatementTail {
               <td>{heroLabel}</td>
               <td />
               <td className="num" dir="ltr">
-                {num(Math.abs(c.net))} {c.currency}
+                {num(Math.abs(shownNet(c)))} {c.currency}
               </td>
             </tr>
           </tfoot>
@@ -355,7 +355,7 @@ export function netTail(c: NetCurrency, name: string): StatementTail {
             <span>
               الصافي{" "}
               <b className="ltr">
-                {num(Math.abs(c.net))} {c.currency}
+                {num(Math.abs(shownNet(c)))} {c.currency}
               </b>{" "}
               {side === "him" ? "(عليكم)" : side === "us" ? "(لكم)" : ""}
             </span>

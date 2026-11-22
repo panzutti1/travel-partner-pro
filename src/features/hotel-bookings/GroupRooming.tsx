@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { FormError } from "@/features/master-data/components";
 import { useAuth } from "@/lib/auth";
-import { dateAr, formatMoney } from "@/features/operations/model";
+import { dateAr, formatMoney, todayIso } from "@/features/operations/model";
 import { hbKeys, importRoomingList, type BookingDetail } from "./api";
 import {
   agesText,
@@ -41,8 +41,18 @@ import { Chip, NewTypePrices, STATUS, pricesFilled } from "./RoomingList";
 import { FreeSheetDialog } from "./FreeSheetDialog";
 import { assignFreeRows, bookedTypes, freeTypes, type FreeExtra } from "./rooming-free";
 import type { ExternalHotelLine, HotelLine } from "@/features/new-booking/model";
+import type { UnifiedResult } from "@/features/new-booking/api";
 import { useHotelTypes } from "./hotel-types";
-import { REASON, amendDates, unpricedRooms, type NewTypePrice } from "./rooming-amend";
+import {
+  REASON,
+  amendDates,
+  amendPricePeriod,
+  newPricePeriod,
+  type NewTypePrice,
+} from "./rooming-amend";
+import { SheetPricing } from "./SheetPricing";
+import { pricingState, unitsOf, type PricePeriod } from "./sheet-pricing";
+import { newKey } from "@/features/finance/model";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -294,12 +304,13 @@ export function GroupRoomingPanel({
         <GroupPreview
           plans={plans}
           fresh={fresh}
+          base={views[0]!}
+          types={ht.list}
           onFresh={
-            onAddLines && fresh.length
+            onAddLines && fresh.length && views[0]!.kind !== "hotel"
               ? async () => {
                   const { linesFromSheet } = await import("@/features/new-booking/amend");
-                  const base = views[0]!;
-                  onAddLines(linesFromSheet(base, fresh, ht.list));
+                  onAddLines(linesFromSheet(views[0]!, fresh, ht.list));
                 }
               : undefined
           }
@@ -312,6 +323,45 @@ export function GroupRoomingPanel({
       )}
     </div>
   );
+}
+
+/**
+ * The sheet's rooms on dates the booking doesn't have (contracted hotel), booked into the same booking with
+ * the night prices the agent typed — a room with no selling price on those dates goes at the typed price,
+ * under the minimum / cost it waits for the general manager like any booking (owner 2026-11-22).
+ */
+async function bookNewPeriods(
+  base: BookingDetail,
+  lines: readonly HotelLine[],
+  units: Readonly<Record<string, string>>,
+  due: string,
+  key: string,
+  belowReason: string,
+): Promise<UnifiedResult> {
+  const { buildPayload } = await import("@/features/new-booking/model");
+  const { createUnified } = await import("@/features/new-booking/api");
+  const priced = lines.map((l) => ({
+    ...l,
+    units: Object.fromEntries(
+      Object.entries(unitsOf(`new:${l.key}`, units)).map(([id, u]) => [id, String(u)]),
+    ),
+  }));
+  const payload = buildPayload({
+    key,
+    currency: priced[0]!.currency,
+    notes: "",
+    customer: {
+      mode: "existing",
+      id: base.customer.id,
+      name: base.customer.name,
+      phone: base.customer.phone ?? "",
+    },
+    pax: [],
+    lines: priced,
+    pay: { lines: {}, group: { payments: [], due_date: due, rest_way: "" } },
+  }) as Record<string, unknown>;
+  if (belowReason) payload["below_reason"] = belowReason;
+  return createUnified({ ...payload, into: base.reservation_id } as never);
 }
 
 /** A period with a real error in its sheet rows blocks the save (an unchanged period does not). */
@@ -330,12 +380,18 @@ export const hasWork = (p: Planned) =>
 function GroupPreview({
   plans,
   fresh,
+  base,
+  types,
   onFresh,
   onClose,
   onSaved,
 }: {
   plans: Planned[];
   fresh: readonly FreeExtra[];
+  /** the booking the new periods join (its customer, hotel and way of buying) */
+  base: BookingDetail;
+  types: Parameters<typeof import("@/features/new-booking/amend").linesFromSheet>[2];
+  /** outside hotel: rooms on new dates go to «ضيف خدمة على الحجز» after saving */
   onFresh?: (() => Promise<void>) | undefined;
   onClose: () => void;
   onSaved: () => void;
@@ -343,11 +399,22 @@ function GroupPreview({
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [prices, setPrices] = useState<Record<string, NewTypePrice>>({});
-  // contracted periods whose new dates / rooms have no selling price: the agent types the night price here
-  const [unpriced, setUnpriced] = useState<Record<string, { typeId: string; name: string }[]>>({});
-  const [sell, setSell] = useState<Record<string, string>>({});
+  // «الأسعار» (owner 2026-11-22): every period the sheet amends or adds, priced like «إنشاء حجز»
+  const [periods, setPeriods] = useState<PricePeriod[] | null>(null);
+  const [newLines, setNewLines] = useState<HotelLine[]>([]);
+  const [units, setUnits] = useState<Record<string, string>>({});
   const [belowReason, setBelowReason] = useState("");
   const [needReason, setNeedReason] = useState(false);
+  const [bookKey] = useState(() => newKey());
+  // periods already saved: a retry after an error skips them (nothing is amended twice)
+  const savedIds = useRef(new Set<string>());
+  const close = () => (savedIds.current.size ? onSaved() : onClose());
+  const [due, setDue] = useState(() => {
+    const d = base.customer_due?.date ?? "";
+    const first = [...fresh].map((x) => x.checkIn).sort()[0] ?? "";
+    const t = todayIso();
+    return d >= t ? d : first >= t ? first : t;
+  });
   const amendArgs = (p: Planned) => {
     const moves = p.retype?.moves.length ? p.retype.rooms : undefined;
     const needs = p.dates.kind === "period" || !!moves || p.adds.length > 0;
@@ -361,41 +428,58 @@ function GroupPreview({
   useEffect(() => {
     let live = true;
     void (async () => {
-      const out: Record<string, { typeId: string; name: string }[]> = {};
+      const out: PricePeriod[] = [];
       for (const p of plans) {
         const a = amendArgs(p);
         if (p.v.kind !== "hotel" || !a.needs) continue;
         try {
-          const miss = await unpricedRooms(p.v, p.plan, a.ci, a.co, a.moves, p.adds);
-          if (miss.length) out[p.v.reservation_id] = miss;
+          const x = await amendPricePeriod(p.v, p.plan, a.ci, a.co, a.moves, p.adds);
+          if (x) out.push(x);
         } catch {
           /* the save itself will report it */
         }
       }
-      if (live) setUnpriced(out);
+      // rooms on dates the booking doesn't have (contracted hotel): new periods booked with the save
+      let lines: HotelLine[] = [];
+      if (fresh.length && base.kind === "hotel") {
+        const { linesFromSheet } = await import("@/features/new-booking/amend");
+        lines = linesFromSheet(base, fresh, types).filter((l): l is HotelLine => l.type === "hotel");
+        for (const l of lines) {
+          try {
+            out.push(await newPricePeriod(l, base.hotel.name, base.customer.id));
+          } catch (e) {
+            if (live) setError(e instanceof Error ? e.message : "تعذر حساب سعر الفترة الجديدة");
+          }
+        }
+      }
+      if (live) {
+        setNewLines(lines);
+        setPeriods(out);
+      }
     })();
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plans]);
-  const missing = Object.entries(unpriced).flatMap(([res, rs]) =>
-    rs.map((r) => ({ key: `${res}:${r.typeId}`, res, ...r })),
-  );
-  const sellOk = missing.every((m) => Number(sell[m.key]) > 0);
+  const pricing = pricingState(periods ?? [], units);
+  const askReason = needReason || pricing.under.length > 0;
   const newLabels = [...new Set(plans.flatMap((p) => p.extRetype?.newLabels ?? []))];
   const ok =
+    periods !== null &&
     plans.every((p) => !hasError(p)) &&
     (fresh.length > 0 || plans.some(hasWork)) &&
     pricesFilled(newLabels, prices) &&
-    sellOk &&
-    (!needReason || belowReason.trim().length > 0);
+    pricing.missing.length === 0 &&
+    (newLines.length === 0 || due >= todayIso()) &&
+    (!askReason || belowReason.trim().length >= 3);
   const save = async () => {
     setSaving(true);
     setError("");
     let done = 0;
     try {
       for (const { v, plan, dates, retype, adds, extRetype } of plans) {
+        if (savedIds.current.has(v.reservation_id)) continue;
         const moves = retype?.moves.length ? retype.rooms : undefined;
         const extChange = v.kind !== "hotel" && (plan.kidsChanged > 0 || plan.added.length > 0);
         if (dates.kind === "period" || moves || adds.length || extChange || extRetype) {
@@ -408,26 +492,36 @@ function GroupPreview({
             adds,
             extRetype ? { move: extRetype, prices } : undefined,
             {
-              sellUnits: Object.fromEntries(
-                (unpriced[v.reservation_id] ?? []).map((m) => [
-                  m.typeId,
-                  Number(sell[`${v.reservation_id}:${m.typeId}`]),
-                ]),
-              ),
+              sellUnits: unitsOf(v.reservation_id, units),
               ...(belowReason.trim() ? { belowReason: belowReason.trim() } : {}),
             },
           );
+          savedIds.current.add(v.reservation_id);
           done++;
           continue;
         }
         if (plan.changed === 0 && plan.kidsChanged === 0 && plan.added.length === 0) continue;
         await importRoomingList(v.reservation_id, plan.lines);
+        savedIds.current.add(v.reservation_id);
         done++;
       }
+      let booked: string[] = [];
+      let held = false;
+      if (newLines.length) {
+        const r = await bookNewPeriods(base, newLines, units, due, bookKey, belowReason.trim());
+        booked = r.bookings.map((b) => b.ref);
+        held = Boolean(r.held?.length);
+      }
       if (onFresh) await onFresh();
+      if (held)
+        toast.warning(
+          "الفترة الجديدة اتحجزت ومستنية موافقة المدير العام على السعر — هتتبعت للفندق أول ما يوافق",
+          { duration: 8000 },
+        );
       toast.success(
         [
           done ? `اتحفظت الأسماء في ${done} فترة` : "",
+          booked.length ? `اتحجزت ${booked.length} فترة جديدة: ${booked.join("، ")}` : "",
           onFresh
             ? `اتضافت ${fresh.length} غرفة جديدة تحت «ضيف خدمة على الحجز» — راجع السعر واحجزها`
             : "",
@@ -441,16 +535,17 @@ function GroupPreview({
         setNeedReason(true);
       setError(
         (e instanceof Error ? e.message : "تعذر الحفظ") +
-          (done ? ` — اتحفظ ${done} فترة قبل الغلطة` : ""),
+          (savedIds.current.size
+            ? ` — اتحفظ ${savedIds.current.size} فترة قبل الغلطة، صلّح واضغط «حفظ» تاني للباقي`
+            : ""),
       );
-      if (done) onSaved();
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <Dialog open onOpenChange={(o) => !o && !saving && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && !saving && close()}>
       <DialogContent className="max-h-[92vh] gap-0 overflow-hidden p-0 sm:max-w-3xl">
         <div className="border-b p-5">
           <DialogTitle>مراجعة شيت المستلمين — الحجز كله</DialogTitle>
@@ -462,42 +557,47 @@ function GroupPreview({
           )}
         </div>
         <div className="max-h-[60vh] space-y-4 overflow-y-auto p-4">
-          {missing.length > 0 && (
-            <section className="space-y-2 rounded-lg border bg-warn/10 p-3 text-xs">
-              <p className="font-semibold">
-                فترات/غرف مالهاش سعر بيع — اكتب «سعر بيعك في الليلة» لكل غرفة
-              </p>
-              {missing.map((m) => (
-                <label key={m.key} className="flex items-center justify-between gap-2">
-                  <span>
-                    {m.name} · {plans.find((p) => p.v.reservation_id === m.res)?.v.check_in}
-                  </span>
-                  <Input
-                    inputMode="decimal"
-                    className="w-32"
-                    placeholder="سعر الليلة"
-                    value={sell[m.key] ?? ""}
-                    onChange={(e) => setSell((x) => ({ ...x, [m.key]: e.target.value }))}
-                  />
-                </label>
-              ))}
-              <p className="text-muted-foreground">
-                لو السعر أقل من الحد الأدنى أو التكلفة، التعديل بيتحفظ ويستنى موافقة المدير العام.
-              </p>
-            </section>
+          <SheetPricing
+            periods={periods ?? []}
+            units={units}
+            onUnits={setUnits}
+            loading={periods === null}
+          />
+          {newLines.length > 0 && (
+            <label className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 p-3 text-xs">
+              <span className="font-semibold">العميل هيدفع الفترة الجديدة إمتى؟</span>
+              <Input
+                type="date"
+                dir="ltr"
+                className="h-8 w-40"
+                min={todayIso()}
+                value={due}
+                onChange={(e) => setDue(e.target.value)}
+              />
+              <span className="text-muted-foreground">
+                بعد الحفظ تقدر تحصّل من «الدفع» في صفحة الحجز.
+              </span>
+            </label>
           )}
-          {needReason && (
+          {askReason && (
             <section className="space-y-1 rounded-lg border bg-bad/10 p-3 text-xs">
               <p className="font-semibold">
                 السعر أقل من المسموح — اكتب سبب لطلب موافقة المدير العام
               </p>
+              {pricing.under.length > 0 && (
+                <ul className="list-inside list-disc text-bad">
+                  {pricing.under.map((u) => (
+                    <li key={u}>{u}</li>
+                  ))}
+                </ul>
+              )}
               <Textarea
                 value={belowReason}
                 onChange={(e) => setBelowReason(e.target.value)}
-                placeholder="سبب الخصم"
+                placeholder="سبب البيع بالسعر ده"
               />
               <p className="text-muted-foreground">
-                بعد الحفظ الحجز بيرجع «مستني المورد» لحد ما المدير العام يوافق.
+                بيتحفظ، والفترة مش بتتبعت للفندق لحد ما المدير العام يوافق.
               </p>
             </section>
           )}
@@ -522,9 +622,11 @@ function GroupPreview({
                 ))}
               </ul>
               <p className="mt-1 text-xs text-muted-foreground">
-                {onFresh
-                  ? "بعد الحفظ بتتضاف لوحدها تحت «ضيف خدمة على الحجز» بنفس الفندق وتواريخها والأسماء — تراجع سعرها وتدفع وتحجزها زي أي خدمة."
-                  : "ضيفها من «ضيف خدمة على الحجز»."}
+                {newLines.length
+                  ? "بتتحجز مع «حفظ» كفترة جديدة على نفس الحجز بالسعر اللي كتبته فوق والأسماء."
+                  : onFresh
+                    ? "بعد الحفظ بتتضاف لوحدها تحت «ضيف خدمة على الحجز» بنفس الفندق وتواريخها والأسماء — تراجع سعرها وتدفع وتحجزها زي أي خدمة."
+                    : "ضيفها من «ضيف خدمة على الحجز»."}
               </p>
             </section>
           )}
@@ -658,7 +760,7 @@ function GroupPreview({
             )}
             حفظ في الحجز
           </Button>
-          <Button variant="ghost" onClick={onClose} disabled={saving}>
+          <Button variant="ghost" onClick={close} disabled={saving}>
             إلغاء
           </Button>
           <FormError message={error} />

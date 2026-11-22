@@ -129,6 +129,48 @@ export type StatementDetail = {
   moves: StatementMove[];
 };
 
+/**
+ * One bank transfer that paid several bookings is saved as a receipt per booking (same transfer number, account,
+ * day): the statement shows it as ONE movement — one line to tick against the bank statement.
+ */
+export function mergeTransferMoves(moves: readonly StatementMove[]): StatementMove[] {
+  const out: StatementMove[] = [];
+  const at = new Map<string, number>();
+  for (const m of moves) {
+    const ref = (m.transfer_ref ?? "").trim();
+    if (!ref || m.reversal_of || m.planned) {
+      out.push(m);
+      continue;
+    }
+    const key = [
+      ref,
+      m.kind,
+      m.direction,
+      m.date,
+      m.account ?? "",
+      m.method ?? "",
+      m.status,
+      m.check ?? "",
+      m.counterparty,
+    ].join("|");
+    const i = at.get(key);
+    const first = i === undefined ? undefined : out[i];
+    if (i === undefined || !first) {
+      at.set(key, out.length);
+      out.push(m);
+      continue;
+    }
+    out[i] = {
+      ...first,
+      ref: `${first.ref} / ${m.ref}`,
+      amount: Math.round((first.amount + m.amount) * 100) / 100,
+      bookings: [...first.bookings, ...m.bookings],
+      notes: `تحويل واحد موزّع على ${first.bookings.length + m.bookings.length} حجوزات`,
+    };
+  }
+  return out;
+}
+
 export function statementDetailQuery(s: {
   party: string;
   side: PartyKind;
@@ -147,7 +189,8 @@ export function statementDetailQuery(s: {
         ...(s.to ? { _to: s.to } : {}),
       });
       if (r.error) fail(r.error, "تعذر تحميل كشف الحساب.");
-      return r.data as unknown as StatementDetail;
+      const d = r.data as unknown as StatementDetail;
+      return { ...d, moves: mergeTransferMoves(d.moves ?? []) };
     },
     enabled: Boolean(s.party && s.currency),
   });

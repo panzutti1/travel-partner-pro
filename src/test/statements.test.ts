@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { detail, ledger } from "./statement-fixture";
 import { bookingRows, guestsOf, moveLabel, totals } from "@/features/statements/model";
 import { buildStatementWorkbook } from "@/features/statements/excel";
+import { mergeTransferMoves, type StatementMove } from "@/features/statements/api";
 
 describe("statement model", () => {
   it("totals: bookings, money in/out, balance", () => {
@@ -76,5 +77,30 @@ describe("statement excel", () => {
     expect(m.getRow(5).getCell(5).value).toBe("سداد");
     expect(m.getRow(5).getCell(9).value).toBe("FT2630155872");
     expect(m.views[0]).toMatchObject({ rightToLeft: true });
+  });
+
+  it("one bank transfer that paid several bookings is one movement", () => {
+    const base = detail.moves[0]!;
+    const mv = (ref: string, amount: number, booking: string, over: Partial<StatementMove> = {}) =>
+      ({
+        ...base,
+        ref,
+        amount,
+        transfer_ref: "78558758758",
+        reversal_of: null,
+        bookings: [{ ref: booking, amount }],
+        ...over,
+      }) as StatementMove;
+    const out = mergeTransferMoves([
+      mv("RC1", 205000, "R1"),
+      mv("RC2", 82200, "R2"),
+      mv("RC3", 662800, "R3"),
+      mv("RC4", 500, "R4", { transfer_ref: "" }),
+      mv("RC5", 700, "R5", { transfer_ref: "999" }),
+    ]);
+    expect(out).toHaveLength(3);
+    expect(out[0]).toMatchObject({ ref: "RC1 / RC2 / RC3", amount: 950000 });
+    expect(out[0]!.bookings.map((b) => b.ref)).toEqual(["R1", "R2", "R3"]);
+    expect(out[1]!.ref).toBe("RC4");
   });
 });

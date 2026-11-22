@@ -127,11 +127,7 @@ export function RoomEditPanel({
         payWay: way,
         payDate: payDate || null,
       });
-      await done(
-        r.mode === "split"
-          ? `اتنقلت الغرفة لحجز جديد ${r.new_booking ?? ""}`
-          : "اتغيّر تاريخ الحجز",
-      );
+      await done(r.mode === "split" ? "اتضافت فترة جديدة على نفس الحجز" : "اتغيّر تاريخ الحجز");
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : "تعذر تغيير التاريخ");

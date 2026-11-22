@@ -496,6 +496,7 @@ export function RoomingPage({ id }: { id: string }) {
           checkIn={b.check_in}
           checkOut={b.check_out}
           currency={b.currency}
+          customerId={b.customer.id}
           onAmend={() => {
             setEditing(null);
             setAmend(true);

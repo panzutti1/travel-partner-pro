@@ -42,6 +42,7 @@ import { confirmCashbox } from "@/features/payments/api";
 import { LEAVE_LABEL, type LeaveKind } from "@/features/hr/model";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { RoomNoShowCard } from "@/features/cancellations/RoomNoShowCard";
+import { EarlyExitCard } from "@/features/cancellations/EarlyExitCard";
 import { CancellationCard } from "@/features/cancellations/CancellationCard";
 import {
   DESK_TABS,
@@ -313,6 +314,9 @@ function DeskSection({ k, d }: { k: SectionKey; d: GmInbox }) {
           </div>
           {d.rooms?.map((c) => (
             <RoomNoShowCard key={c.id} c={c} />
+          ))}
+          {d.early_exits?.map((c) => (
+            <EarlyExitCard key={c.id} c={c} />
           ))}
           {d.cancels?.map((c) => (
             <CancellationCard key={c.reservation_id} c={c} />

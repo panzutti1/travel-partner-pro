@@ -11,6 +11,7 @@ import {
   DOC_TITLE,
   bookingHeadline,
   confirmedPayments,
+  mergePayments,
   stayOf,
   serviceName,
   docLines,
@@ -375,16 +376,15 @@ const paperCustomer = (b: BookingDetail): [string, ReactNode][] => [
     : []),
 ];
 
+// a payment spread over several services of the booking is one line (owner 2026-11-23)
 const paperPayments = (list: readonly BookingDetail[]): PaperPayment[] =>
-  list.flatMap((x) =>
-    confirmedPayments(x).map((p) => ({
-      ref: p.ref,
-      date: shortDate(p.date),
-      method: p.from_balance ? "من رصيد العميل" : (p.method ?? ""),
-      amount: Number(p.amount),
-      currency: p.currency,
-    })),
-  );
+  mergePayments(list.flatMap((x) => confirmedPayments(x))).map((p) => ({
+    ref: p.refs.join(" + "),
+    date: shortDate(p.date),
+    method: p.from_balance ? "من رصيد العميل" : (p.method ?? ""),
+    amount: Number(p.amount),
+    currency: p.currency,
+  }));
 
 export function InvoiceSheet({
   b,

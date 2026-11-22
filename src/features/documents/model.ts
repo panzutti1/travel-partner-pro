@@ -237,6 +237,51 @@ export function unconfirmedPaid(b: BookingDetail) {
     .filter((p) => p.check === "pending" && p.currency === b.currency)
     .reduce((s, p) => s + Number(p.amount), 0);
 }
+/**
+ * One line per payment the customer actually made (owner 2026-11-23: «التحويل يكون بيان واحد مش متقسم»): a transfer
+ * (or cash / balance) spread over several services of the booking (`booking_group_pay`, one receipt per service)
+ * comes back as ONE line — same day, currency, way, account and transfer number (cash: same moment) — with its
+ * receipt numbers joined.
+ */
+export function mergePayments<
+  P extends Pick<
+    DetailPayment,
+    | "ref"
+    | "date"
+    | "amount"
+    | "currency"
+    | "account"
+    | "method"
+    | "transfer_ref"
+    | "from_balance"
+    | "created_at"
+  >,
+>(list: readonly P[]): (P & { refs: string[] })[] {
+  const out: (P & { refs: string[] })[] = [];
+  const keyOf = (p: P) =>
+    [
+      p.date,
+      p.currency,
+      p.from_balance ? "balance" : (p.method ?? ""),
+      p.account ?? "",
+      p.transfer_ref.trim() || `@${(p.created_at ?? "").slice(0, 19)}`,
+    ].join("|");
+  const at = new Map<string, number>();
+  for (const p of list) {
+    const k = keyOf(p);
+    const i = at.get(k);
+    if (i === undefined) {
+      at.set(k, out.length);
+      out.push({ ...p, refs: [p.ref] });
+    } else {
+      const m = out[i]!;
+      m.amount = Math.round((Number(m.amount) + Number(p.amount)) * 100) / 100;
+      if (!m.refs.includes(p.ref)) m.refs.push(p.ref);
+    }
+  }
+  return out;
+}
+
 export const confirmedPayments = (b: BookingDetail) =>
   (b.payments ?? []).filter((p) => p.check !== "pending");
 

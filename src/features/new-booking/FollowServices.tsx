@@ -3,6 +3,7 @@
 // at every stage, «تم التأكيد من المورد» with an optional number, the service's tabs) and the same tiles
 // to add another hotel or service to the booking.
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
+import { SupplierCollectStrip } from "@/features/payments/SupplierCollectStrip";
 import { useState, type ReactNode } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ChevronDown, Hotel, Images, Pencil, Phone, Plus, Users } from "lucide-react";
@@ -428,6 +429,14 @@ export function FollowServiceCard({
         </div>
       </div>
 
+      <div className="px-4 pb-3 empty:hidden">
+        <SupplierCollectStrip
+          b={d}
+          word={k === "hotel" ? "الفندق" : "المورد"}
+          canEdit={canManage || allows("receipts.create")}
+          onDone={() => void qc.invalidateQueries({ queryKey: hbKeys.all })}
+        />
+      </div>
       <div className="flex flex-wrap items-center gap-2 border-t bg-muted/25 px-4 py-2.5">
         {hotelId && !embedded && (
           <Button type="button" size="sm" variant="outline" onClick={() => setPhotos(true)}>

@@ -123,11 +123,8 @@ import { DocsBlock } from "@/features/booking-docs/DocsBlock";
 import { SupplierPackDialog } from "@/features/booking-docs/SupplierPackDialog";
 import { readDocs } from "@/features/booking-docs/api";
 import { readPlan } from "@/features/payments/api";
-import {
-  readCollected,
-  SupplierCollectField,
-  SupplierCollectPlan,
-} from "@/features/payments/SupplierCollect";
+import { SupplierCollectStrip } from "@/features/payments/SupplierCollectStrip";
+import { readCollected, SupplierCollectField } from "@/features/payments/SupplierCollect";
 import { quoteQuery } from "@/features/fx/api";
 import { CrossAmount } from "@/features/fx/CrossAmount";
 import { toAccount, toBooking } from "@/features/fx/model";
@@ -201,20 +198,43 @@ export function PipelineList({
         onDownload={() => downloadCsv(rows, `bookings-${tab}-${todayCairo()}.csv`)}
       />
       {onPriority && (
-        <div className="rounded-xl border border-border/70 bg-card p-3" aria-label="الترتيب والفلاتر السريعة">
+        <div
+          className="rounded-xl border border-border/70 bg-card p-3"
+          aria-label="الترتيب والفلاتر السريعة"
+        >
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold">عرض وترتيب الحجوزات حسب الأولوية</p>
-            {priority !== "all" && <Button type="button" variant="ghost" size="sm" onClick={() => onPriority("all")}>إلغاء الترتيب السريع</Button>}
+            {priority !== "all" && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => onPriority("all")}>
+                إلغاء الترتيب السريع
+              </Button>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
             {(Object.keys(PRIORITY_LABELS) as BookingPriority[]).map((value) => (
-              <button key={value} type="button" aria-pressed={priority === value} onClick={() => onPriority(value)}
-                className={cn("rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors", priority === value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-muted/15 hover:border-primary/50 hover:bg-primary/10")}>
-                {PRIORITY_LABELS[value]}{value === "due_soon" ? " · 7 أيام" : value === "upcoming" ? " · 7 أيام" : ""}
+              <button
+                key={value}
+                type="button"
+                aria-pressed={priority === value}
+                onClick={() => onPriority(value)}
+                className={cn(
+                  "rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors",
+                  priority === value
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-muted/15 hover:border-primary/50 hover:bg-primary/10",
+                )}
+              >
+                {PRIORITY_LABELS[value]}
+                {value === "due_soon" ? " · 7 أيام" : value === "upcoming" ? " · 7 أيام" : ""}
               </button>
             ))}
           </div>
-          {priority !== "all" && <p className="mt-2 text-xs text-muted-foreground">ترتيب حسب تاريخ الخدمة أو أحدث إنشاء، بدون تغيير بيانات الحجز. {rows.length} حجز مطابق.</p>}
+          {priority !== "all" && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              ترتيب حسب تاريخ الخدمة أو أحدث إنشاء، بدون تغيير بيانات الحجز. {rows.length} حجز
+              مطابق.
+            </p>
+          )}
         </div>
       )}
       {tab !== "open" && (
@@ -808,19 +828,12 @@ function BookingBody({
           onDone={refresh}
         />
       )}
-      {!readPlan(b.payment_plan) &&
-        canPay &&
-        b.outstanding > 0 &&
-        b.stage !== "cancelled" &&
-        b.stage !== "checked_in" && (
-          <SupplierCollectPlan
-            id={b.reservation_id}
-            outstanding={b.outstanding}
-            currency={b.currency}
-            word={b.kind === "service" ? "المورد" : "الفندق"}
-            onDone={refresh}
-          />
-        )}
+      <SupplierCollectStrip
+        b={b}
+        word={b.kind === "service" ? "المورد" : "الفندق"}
+        canEdit={canPay}
+        onDone={refresh}
+      />
       {readPlan(b.payment_plan) && (
         <PlanBlock
           id={b.reservation_id}

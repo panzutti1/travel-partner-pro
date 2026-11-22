@@ -157,8 +157,8 @@ END $$;
 SELECT set_config('request.jwt.claim.sub','e2222222-2222-4222-8222-222222222222',true);
 DO $$ DECLARE c jsonb; s jsonb; rc jsonb;
 BEGIN
-  c := public.fin_party_statement(current_setting('t.c')::uuid, 'customer', 'EGP', NULL, NULL);
-  s := public.fin_party_statement(current_setting('t.h')::uuid, 'supplier', 'EGP', NULL, NULL);
+  c := (SELECT jsonb_agg(to_jsonb(x)) FROM public.fin_party_statement(current_setting('t.c')::uuid, 'customer', 'EGP', NULL, NULL) x);
+  s := (SELECT jsonb_agg(to_jsonb(x)) FROM public.fin_party_statement(current_setting('t.h')::uuid, 'supplier', 'EGP', NULL, NULL) x);
   PERFORM pg_temp.ok('29 customer statement and hotel statement both render', c IS NOT NULL AND s IS NOT NULL, left(c::text, 120));
   PERFORM pg_temp.ok('30 customer sees no hotel cost in his statement', c::text NOT LIKE '%cost_adjustment%');
 END $$;

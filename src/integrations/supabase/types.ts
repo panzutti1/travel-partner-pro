@@ -10450,6 +10450,10 @@ export type Database = {
         Args: { _amount: number; _reservation: string }
         Returns: undefined
       }
+      booking_supplier_collected: {
+        Args: { _amount: number; _reservation: string }
+        Returns: Json
+      }
       booking_use_balance: {
         Args: { _amount: number; _reservation: string }
         Returns: Json

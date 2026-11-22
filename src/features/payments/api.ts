@@ -184,6 +184,15 @@ export async function setSupplierCollect(id: string, amount: number): Promise<vo
   if (r.error) fail(r.error, "تعذر حفظ التحصيل عند المورد.");
 }
 
+/** «العميل دفع عند المورد خلاص»: record it now (any service sent to the supplier, before or after check-in). */
+export async function recordSupplierCollected(id: string, amount: number): Promise<void> {
+  const r = await supabase.rpc("booking_supplier_collected", {
+    _reservation: id,
+    _amount: amount,
+  });
+  if (r.error) fail(r.error, "تعذر تسجيل اللي اتدفع عند المورد.");
+}
+
 export async function setPlan(id: string, arrival: number, hotel: number): Promise<void> {
   const r = await supabase.rpc("booking_payment_plan_set", {
     _reservation: id,

@@ -1,0 +1,247 @@
+// «الدفع عند المورد» on every service of a booking (owner 2026-11-22: «في أي خدمة خارجي أو داخلي … ممكن
+// يكون فيه دفع عند المورد، المبلغ كامل أو جزء»): a strip on the service card that says what the customer
+// pays / paid the hotel or supplier directly, and lets the team plan it (recorded with «تم التسكين / التنفيذ»)
+// or record it now («العميل دفع للمورد خلاص»). The server posts it to the supplier's account: up to his cost it
+// pays the booking; above it, the difference is ours with him (off his other bookings, else «رصيدنا عنده»).
+import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Building2, CheckCircle2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { FormError } from "@/features/master-data/components";
+import { formatMoney } from "@/features/operations/model";
+import { readPlan, recordSupplierCollected, setSupplierCollect } from "./api";
+import { readCollected } from "./SupplierCollect";
+
+export type CollectState =
+  | { kind: "hidden" }
+  | { kind: "recorded"; amount: number; ref: string; date: string }
+  | { kind: "planned"; amount: number; canRecord: boolean }
+  | { kind: "none"; canRecord: boolean };
+
+const SENT = ["hotel_confirmation", "confirmed", "checked_in"];
+
+/** What the strip shows for a booking (pure, tested). */
+export function collectState(b: {
+  stage: string;
+  outstanding: number;
+  payment_plan?: unknown;
+}): CollectState {
+  const plan = readPlan(b.payment_plan);
+  if (plan?.hotel_recorded)
+    return {
+      kind: "recorded",
+      amount: Number(plan.hotel_recorded.amount),
+      ref: plan.hotel_recorded.ref,
+      date: plan.hotel_recorded.date,
+    };
+  if (b.stage === "cancelled" || b.outstanding <= 0) return { kind: "hidden" };
+  const canRecord = SENT.includes(b.stage);
+  if (plan && plan.hotel_amount > 0)
+    return { kind: "planned", amount: plan.hotel_amount, canRecord };
+  // after check-in nothing is planned any more: only «دفع خلاص»
+  if (b.stage === "checked_in") return { kind: "none", canRecord: true };
+  return { kind: "none", canRecord };
+}
+
+export function SupplierCollectStrip({
+  b,
+  word,
+  canEdit,
+  onDone,
+}: {
+  b: {
+    reservation_id: string;
+    stage: string;
+    outstanding: number;
+    currency: string;
+    payment_plan?: unknown;
+  };
+  /** «الفندق» or «المورد» */
+  word: string;
+  canEdit: boolean;
+  onDone: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const s = collectState(b);
+  if (s.kind === "hidden") return null;
+  if (s.kind === "recorded")
+    return (
+      <p className="flex flex-wrap items-center gap-1.5 rounded-lg bg-good/10 px-3 py-2 text-xs">
+        <CheckCircle2 className="size-3.5 text-good" />
+        العميل دفع عند {word} <b className="tabular-nums">{formatMoney(s.amount, b.currency)}</b> —
+        اتسجل في حساب {word}
+        {s.ref ? (
+          <span dir="ltr" className="text-muted-foreground">
+            ({s.ref})
+          </span>
+        ) : null}
+      </p>
+    );
+  if (!canEdit && s.kind === "none") return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-xs">
+      <Building2 className="size-3.5 text-muted-foreground" />
+      {s.kind === "planned" ? (
+        <span>
+          متفق إن العميل يدفع عند {word}{" "}
+          <b className="tabular-nums">{formatMoney(s.amount, b.currency)}</b>
+          {b.stage === "checked_in" ? "" : " — بيتسجل مع «تم التسكين / التنفيذ»"}
+        </span>
+      ) : (
+        <span className="text-muted-foreground">العميل ممكن يدفع كله أو جزء عند {word}</span>
+      )}
+      {canEdit && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="ms-auto h-7 px-2 text-xs"
+          onClick={() => setOpen(true)}
+        >
+          {s.kind === "planned" ? "عدّل / سجّل إنه دفع" : `الدفع عند ${word}`}
+        </Button>
+      )}
+      {open && (
+        <CollectDialog
+          b={b}
+          word={word}
+          planned={s.kind === "planned" ? s.amount : 0}
+          canRecord={s.canRecord}
+          canPlan={b.stage !== "checked_in"}
+          onClose={() => setOpen(false)}
+          onDone={() => {
+            setOpen(false);
+            onDone();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function CollectDialog({
+  b,
+  word,
+  planned,
+  canRecord,
+  canPlan,
+  onClose,
+  onDone,
+}: {
+  b: { reservation_id: string; outstanding: number; currency: string };
+  word: string;
+  planned: number;
+  canRecord: boolean;
+  canPlan: boolean;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [value, setValue] = useState(planned > 0 ? String(planned) : "");
+  const [error, setError] = useState("");
+  const save = useMutation({
+    mutationFn: async (mode: "plan" | "record") => {
+      const n = readCollected(value, b.outstanding, b.currency);
+      if (mode === "record") {
+        if (!n) throw new Error("اكتب المبلغ اللي العميل دفعه");
+        await recordSupplierCollected(b.reservation_id, n);
+      } else {
+        await setSupplierCollect(b.reservation_id, n ?? 0);
+      }
+      return mode;
+    },
+    onSuccess: (mode) => {
+      toast.success(
+        mode === "record"
+          ? `اتسجل اللي اتدفع عند ${word} في حسابه`
+          : `اتحفظ — بيتسجل مع «تم التسكين / التنفيذ»`,
+      );
+      onDone();
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : "تعذر الحفظ"),
+  });
+  const n = Number(value || 0);
+  const ok = Number.isFinite(n) && n > 0 && n <= b.outstanding + 0.005;
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>الدفع عند {word}</DialogTitle>
+          <DialogDescription>
+            المبلغ اللي العميل دفعه (أو هيدفعه) لـ{word} مباشرة، كله أو جزء منه. الباقي على العميل
+            دلوقتي {formatMoney(b.outstanding, b.currency)}.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <label className="block space-y-1">
+            <span className="text-sm font-medium">المبلغ</span>
+            <Input
+              aria-label={`المبلغ اللي هيتدفع عند ${word}`}
+              type="number"
+              dir="ltr"
+              min={0}
+              step="0.01"
+              className="h-9 tabular-nums"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="text-xs text-primary hover:underline"
+            onClick={() => setValue(String(b.outstanding))}
+          >
+            المبلغ كامل ({formatMoney(b.outstanding, b.currency)})
+          </button>
+          <p className="rounded-md bg-muted/50 p-2 text-xs text-muted-foreground">
+            بيتسجل في حساب {word} كأنه اتدفع له من عندنا. لو اللي دفعه العميل أكتر من تكلفة الخدمة،
+            الفرق بيفضل لينا عنده: بيتخصم من اللي علينا له في حجوزات تانية، والباقي يفضل رصيدنا
+            عنده. المكسب ما بيتغيرش (سعر البيع − التكلفة).
+            {ok ? ` هيفضل على العميل لينا ${formatMoney(b.outstanding - n, b.currency)}.` : ""}
+          </p>
+          <FormError message={error} />
+          <div className="flex flex-wrap justify-end gap-2">
+            {canPlan && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={save.isPending}
+                onClick={() => {
+                  setError("");
+                  save.mutate("plan");
+                }}
+              >
+                لسه هيدفع (مع التسكين / التنفيذ)
+              </Button>
+            )}
+            {canRecord && (
+              <Button
+                type="button"
+                disabled={save.isPending || !ok}
+                onClick={() => {
+                  setError("");
+                  save.mutate("record");
+                }}
+              >
+                <CheckCircle2 className="size-4" /> العميل دفع خلاص
+              </Button>
+            )}
+          </div>
+          {!canRecord && (
+            <p className="text-xs text-muted-foreground">
+              «دفع خلاص» بيتفتح بعد ما الحجز يتبعت لـ{word}.
+            </p>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

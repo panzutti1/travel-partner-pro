@@ -928,7 +928,8 @@ export function NewBookingPage({
       </div>
 
       {/* summary */}
-      <aside className="lg:sticky lg:top-4 lg:self-start">
+      {/* a summary taller than the screen scrolls by itself (owner 2026-11-23) */}
+      <aside className="vx-scroll lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain">
         <div className="vx-card space-y-3 rounded-2xl border border-primary/20 bg-gradient-to-b from-primary/5 to-card p-5 shadow-sm">
           <div
             className="relative -mx-5 -mt-5 mb-1 h-24 overflow-hidden rounded-t-2xl"

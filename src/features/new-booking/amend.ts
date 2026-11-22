@@ -1,6 +1,6 @@
 // Editing a booked hotel with the «إنشاء حجز» card (owner, 2026-11-15): the booking turned back
 // into a card line + travellers, and the card turned back into what the server needs.
-import type { BookingDetail } from "@/features/hotel-bookings/api";
+import type { BookingDetail, CatalogHotel } from "@/features/hotel-bookings/api";
 import { extInfoFromRooms } from "./ext-rooming";
 import { policyForm, readPolicy } from "@/features/hotels/child-policy";
 import {
@@ -10,9 +10,11 @@ import {
   EXT_WEEKEND,
   extPolicyPayload,
   extRoomLine,
+  hasUnits,
   newPax,
   nextKey,
   slotId,
+  unitField,
   type Addons,
   type ExternalHotelLine,
   type HotelLine,
@@ -266,12 +268,13 @@ export function amendPayload(l: HotelLine, pax: readonly Pax[], addonsTouched: b
     check_in: l.checkIn,
     check_out: l.checkOut,
     meal_plan: l.meal,
-    sell_total: num(l.sold),
+    sell_total: hasUnits(l) ? null : num(l.sold),
     rooms: l.rooms
       .filter((r) => r.qty > 0)
       .map((r) => ({
         room_type_id: r.id,
         qty: r.qty,
+        ...unitField(l, r.id),
         guest_names: roomNames(l, pax, r.id, r.qty),
         guest_phones: roomPhones(l, pax, r.id, r.qty),
         guest_notes: roomNotesOf(l, r.id, r.qty),
@@ -405,4 +408,40 @@ export function linesFromSheet(
   }
   const main = out[0];
   return main ? [main, ...out.slice(1).map((l) => ({ ...l, periodOf: main.key }))] : [];
+}
+
+/**
+ * A booked hotel that the sell catalog no longer lists (no current offer, off sale): the card still
+ * has to open on it, with the booking's own rooms, meal and currency, so it can be edited.
+ */
+export function hotelFallback(members: readonly BookingDetail[]): CatalogHotel | null {
+  const first = members.find((d) => d.kind === "hotel");
+  if (!first) return null;
+  const hotels = members.filter((d) => d.kind === "hotel");
+  const offers = new Map<string, { meal_plan: string; currency: string }>();
+  const types = new Map<string, { id: string; code: string; name: string; occupancy: number }>();
+  for (const d of hotels) {
+    offers.set(`${d.meal_plan ?? ""}|${d.currency}`, {
+      meal_plan: d.meal_plan ?? "",
+      currency: d.currency,
+    });
+    for (const r of d.rooms)
+      types.set(r.room_type_id, { id: r.room_type_id, code: r.code, name: r.name, occupancy: 2 });
+  }
+  return {
+    id: first.hotel.id,
+    name: first.hotel.name,
+    address: first.hotel.address,
+    cover_path: first.hotel.cover_path,
+    phone: first.hotel.phone,
+    stars: 0,
+    destination: "",
+    destination_id: "",
+    governorate: "",
+    governorate_id: "",
+    from_currency: first.currency,
+    from_price: 0,
+    offers: [...offers.values()],
+    room_types: [...types.values()],
+  };
 }

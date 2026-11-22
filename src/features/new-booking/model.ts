@@ -2,6 +2,7 @@
 // and any mix of services.
 // Pure helpers (state → payload, room assignment, checks). The server re-checks everything in
 // public.unified_booking_create and books each line through the existing pipeline.
+import { nights } from "@/features/operations/model";
 import type { Json } from "@/integrations/supabase/types";
 import type { FlightSchedule, SupplierService, TransportStop } from "@/features/hotel-bookings/api";
 import {
@@ -99,10 +100,18 @@ export type HotelLine = {
   rooms: RoomPick[];
   /** passenger key → room slot (`<room type id>#<n>`, n from 1); missing = not in a room */
   assign: Record<number, string>;
-  /** agreed total for the stay; "" = list price */
+  /** agreed total for the stay; "" = list price. Worked out from `units` by the card (not typed). */
   sold: string;
-  /** list total and minimum from the quote (rooms + children), for the summary and checks */
-  quoted: { total: number | null; min: number | null; ready: boolean };
+  /** what the seller sold each room type for, per room per night (room type id → price; missing = list price) */
+  units?: Record<string, string>;
+  /** list total and minimum from the quote (rooms + children), for the summary and checks;
+   *  `roomMin` = the minimum of ONE room for the whole stay, per room type id */
+  quoted: {
+    total: number | null;
+    min: number | null;
+    ready: boolean;
+    roomMin?: Record<string, number>;
+  };
   /** «إضافات وخصومات» (missing in older drafts) */
   addons?: Addons;
   /** notes per room slot for the hotel (only when editing a booked hotel) */
@@ -830,6 +839,58 @@ const num = (s: string) => {
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
 };
 
+/** The per-night price typed for a room type, or null (empty / not a number). */
+/** at least one room type was priced per night */
+export const hasUnits = (l: HotelLine) =>
+  l.rooms.some((r) => r.qty > 0 && num(l.units?.[r.id] ?? "") !== null);
+/** `sell_unit` for the server, only when typed */
+export const unitField = (l: HotelLine, id: string) => {
+  const u = num(l.units?.[id] ?? "");
+  return u === null ? {} : { sell_unit: u };
+};
+
+export const unitOf = (l: HotelLine, id: string): number | null => num(l.units?.[id] ?? "");
+
+/** One room for the whole stay at the per-night price (cents rounded like the server). */
+export const roomStay = (unit: number, n: number) => Math.round(unit * n * 100) / 100;
+
+/**
+ * Total of the stay when the seller priced rooms per night: typed rooms at their price, the others at
+ * list, children at list. null = nothing typed (the list / agreed total stays) or a price is unknown.
+ */
+export function soldFromUnits(
+  units: Record<string, string> | undefined,
+  rooms: readonly { id: string; qty: number; total: number | null }[],
+  n: number,
+  kids: number,
+): number | null {
+  let any = false;
+  let sum = kids;
+  for (const r of rooms) {
+    if (r.qty <= 0) continue;
+    const u = num(units?.[r.id] ?? "");
+    if (u !== null) {
+      any = true;
+      sum += r.qty * roomStay(u, n);
+    } else if (r.total === null) return null;
+    else sum += r.qty * r.total;
+  }
+  return any ? Math.round(sum * 100) / 100 : null;
+}
+
+/** Room types priced under their minimum (per room, whole stay). */
+export function unitsUnderMin(l: HotelLine): string[] {
+  const n = nights(l.checkIn, l.checkOut);
+  return l.rooms
+    .filter((r) => {
+      if (r.qty <= 0) return false;
+      const u = unitOf(l, r.id);
+      const m = l.quoted.roomMin?.[r.id];
+      return u !== null && m !== undefined && roomStay(u, n) < m - 0.005;
+    })
+    .map((r) => r.name);
+}
+
 /** Nights between two ISO dates (0 when the dates are missing or backwards). */
 export function extNights(checkIn: string, checkOut: string) {
   if (!checkIn || !checkOut) return 0;
@@ -1414,7 +1475,9 @@ export function linePriceIssues(
   const t = lineTitle(l);
   if (l.type === "hotel") {
     const sold = num(l.sold);
-    if (sold !== null && l.quoted.min !== null && sold < l.quoted.min)
+    const low = unitsUnderMin(l);
+    if (low.length) out.push(`سعر ${low.join("، ")} في الليلة أقل من الحد الأدنى للبيع`);
+    else if (sold !== null && l.quoted.min !== null && sold < l.quoted.min)
       out.push("سعر الفندق أقل من الحد الأدنى للبيع");
     else {
       // a customer discount under the minimum needs the GM too (owner 2026-11-18); extras count at their price
@@ -1491,13 +1554,14 @@ export function buildPayload(args: {
         check_out: l.checkOut,
         meal_plan: l.meal,
         currency: l.currency,
-        sell_total: num(l.sold),
+        sell_total: hasUnits(l) ? null : num(l.sold),
         addons: addonsPayload(l.addons),
         rooms: l.rooms
           .filter((r) => r.qty > 0)
           .map((r) => ({
             room_type_id: r.id,
             qty: r.qty,
+            ...unitField(l, r.id),
             guests: Array.from({ length: r.qty }, (_, n) =>
               named
                 .filter((p) => l.assign[p.key] === slotId(r.id, n + 1))

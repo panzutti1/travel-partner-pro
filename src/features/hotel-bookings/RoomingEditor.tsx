@@ -154,6 +154,8 @@ function SheetTable({
       room: i + 1,
       period: mi + 1,
       checkIn: members[mi]!.check_in,
+      checkOut: members[mi]!.check_out,
+      also: r.label,
       type: r.type,
       name: r.name,
       phone: r.phone,

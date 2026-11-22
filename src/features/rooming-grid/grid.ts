@@ -14,6 +14,9 @@ export type GridItem = {
   /** the period it belongs to (1-based) and its dates — one sheet holds every period */
   period?: number;
   checkIn?: string;
+  checkOut?: string;
+  /** more words the search should find (the room type's shown name, …) */
+  also?: string;
   type: string;
   name: string;
   phone: string;
@@ -51,6 +54,30 @@ export const fold = (s: string): string =>
     .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
     .trim();
 
+const MONTHS = [
+  "يناير",
+  "فبراير",
+  "مارس",
+  "ابريل",
+  "مايو",
+  "يونيو",
+  "يوليو",
+  "اغسطس",
+  "سبتمبر",
+  "اكتوبر",
+  "نوفمبر",
+  "ديسمبر",
+];
+/** A date as people type it: 2026-11-25, 25/11/2026, 25/11, 25-11, «25 نوفمبر». */
+export function dateWords(iso: string | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? "");
+  if (!m) return "";
+  const [y, mo, d] = [m[1]!, m[2]!, m[3]!];
+  const day = String(Number(d));
+  const mon = String(Number(mo));
+  return `${iso} ${d}/${mo}/${y} ${day}/${mon}/${y} ${d}/${mo} ${day}/${mon} ${d}-${mo} ${day} ${MONTHS[Number(mo) - 1] ?? ""}`;
+}
+
 export function matches(i: GridItem, v: GridView): boolean {
   if (v.filter === "unnamed" && i.name.trim() !== "") return false;
   if (v.filter === "named" && i.name.trim() === "") return false;
@@ -58,7 +85,7 @@ export function matches(i: GridItem, v: GridView): boolean {
   const q = fold(v.q);
   if (!q) return true;
   const hay = fold(
-    `${i.type} ${i.name} ${i.phone} غرفة ${i.room ?? i.no} ${i.room ?? i.no} فترة ${i.period ?? 1}`,
+    `${i.type} ${i.also ?? ""} ${i.name} ${i.phone} غرفة ${i.room ?? i.no} ${i.room ?? i.no} فترة ${i.period ?? 1} ${dateWords(i.checkIn)} ${dateWords(i.checkOut)}`,
   );
   return q.split(/\s+/).every((w) => hay.includes(w));
 }

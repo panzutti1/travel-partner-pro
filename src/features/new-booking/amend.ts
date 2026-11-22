@@ -10,9 +10,11 @@ import {
   EXT_WEEKEND,
   extPolicyPayload,
   extRoomLine,
+  hasUnits,
   newPax,
   nextKey,
   slotId,
+  unitField,
   type Addons,
   type ExternalHotelLine,
   type HotelLine,
@@ -266,12 +268,13 @@ export function amendPayload(l: HotelLine, pax: readonly Pax[], addonsTouched: b
     check_in: l.checkIn,
     check_out: l.checkOut,
     meal_plan: l.meal,
-    sell_total: num(l.sold),
+    sell_total: hasUnits(l) ? null : num(l.sold),
     rooms: l.rooms
       .filter((r) => r.qty > 0)
       .map((r) => ({
         room_type_id: r.id,
         qty: r.qty,
+        ...unitField(l, r.id),
         guest_names: roomNames(l, pax, r.id, r.qty),
         guest_phones: roomPhones(l, pax, r.id, r.qty),
         guest_notes: roomNotesOf(l, r.id, r.qty),

@@ -58,6 +58,9 @@ export type ManifestRow = {
   outstanding: number;
   at_hotel: number;
   at_hotel_recorded: boolean;
+  /** rooms of the booking / how many got a سكن-لم يسكن-أجّل mark (hotel bookings only) */
+  rooms_total?: number | null;
+  rooms_marked?: number | null;
   on_arrival: number;
   arrival_account: string | null;
   /** children of the booking (owner 2026-11-17): count and the ages known (`ops_private.manifest_kids`) */

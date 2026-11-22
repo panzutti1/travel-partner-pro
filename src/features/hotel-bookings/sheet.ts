@@ -195,7 +195,7 @@ export function isUpcoming(g: SheetRow, today: string, days = UPCOMING_DAYS): bo
 }
 
 const latestCreatedAt = (g: SheetRow): string =>
-  g.members.reduce((latest, m) => m.created_at > latest ? m.created_at : latest, "");
+  g.members.reduce((latest, m) => (m.created_at ?? "") > latest ? (m.created_at ?? "") : latest, "");
 
 export function prioritizeRows(rows: readonly SheetRow[], priority: BookingPriority, today: string): SheetRow[] {
   const active = rows.filter((g) => inView(g, "open"));

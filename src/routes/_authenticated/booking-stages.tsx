@@ -1,22 +1,24 @@
 import { useEffect, useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { BriefcaseBusiness, CheckCircle2, CirclePlus, FileText, Wallet } from "lucide-react";
+import { AlertTriangle, BriefcaseBusiness, CalendarClock, CirclePlus, FileText, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { OfferStudio } from "@/features/offers/OfferStudio";
 import { useAuth } from "@/lib/auth";
+import { todayCairo } from "@/features/finance/model";
 import { AssignAllButton } from "@/features/hotel-bookings/AssignAllDialog";
 import { NoAccess } from "@/features/master-data/components";
 import { BookingFollowPage } from "@/features/new-booking/BookingFollow";
 import { PipelineList, sectionCounts, useBoard } from "@/features/hotel-bookings/Pipeline";
 import { PROCESS, SECTION_ORDER } from "@/features/hotel-bookings/model";
 import { STAGE_TONE } from "@/features/hotel-bookings/BookingSheet";
-import { groupBoard, inView, type BookingView } from "@/features/hotel-bookings/sheet";
+import { groupBoard, hasOutstanding, inView, isUpcoming, type BookingPriority, type BookingView } from "@/features/hotel-bookings/sheet";
 
-type SearchParams = { tab?: BookingView; open?: string; offers?: "1" };
+type SearchParams = { tab?: BookingView; open?: string; offers?: "1"; priority?: BookingPriority };
 // no «حجز مبدئي» any more: every booking goes to the supplier right away (owner's decision 2026-11-12)
 const VIEWS: BookingView[] = ["open", ...SECTION_ORDER.filter((k) => k !== "awaiting")];
+const PRIORITIES: BookingPriority[] = ["all", "newest", "upcoming", "due_soon", "unpaid"];
 
 // «الحجوزات»: every booking (hotels and services) on one sheet. «الشغالة» shows every booking not
 // finished yet with its stage as a column; a stage chip narrows it. A row opens the booking file as its
@@ -31,6 +33,9 @@ export const Route = createFileRoute("/_authenticated/booking-stages")({
       ? { open: s["open"] }
       : {}),
     ...(s["offers"] === "1" || s["offers"] === 1 ? { offers: "1" as const } : {}),
+    ...(typeof s["priority"] === "string" && (PRIORITIES as string[]).includes(s["priority"])
+      ? { priority: s["priority"] as BookingPriority }
+      : {}),
   }),
   head: () => ({
     meta: [
@@ -52,6 +57,12 @@ function BookingsPage() {
   const board = useBoard("all", "", canSee);
   const counts = sectionCounts(board.data);
   const groups = groupBoard(board.data ?? []);
+  const today = todayCairo();
+  const openGroups = groups.filter((g) => inView(g, "open"));
+  const dueSoonCount = board.data ? openGroups.filter((g) => hasOutstanding(g) && isUpcoming(g, today)).length : null;
+  const upcomingCount = board.data ? openGroups.filter((g) => isUpcoming(g, today)).length : null;
+  const unpaidCount = board.data ? openGroups.filter(hasOutstanding).length : null;
+  const priority: BookingPriority = params.priority ?? "all";
   const countOf = (v: BookingView) =>
     board.data ? groups.filter((g) => inView(g, v)).length : null;
   useEffect(() => {
@@ -66,13 +77,14 @@ function BookingsPage() {
         return v ? { ...rest, offers: "1" } : rest;
       },
     });
-  const go = (next: { tab?: BookingView | undefined; open?: string | undefined }) =>
+  const go = (next: { tab?: BookingView | undefined; open?: string | undefined; priority?: BookingPriority | undefined }) =>
     void navigate({
       search: (s): SearchParams => {
         const merged = { ...s, ...next };
         return {
           ...(merged.tab ? { tab: merged.tab } : {}),
           ...(merged.open ? { open: merged.open } : {}),
+          ...(merged.priority && merged.priority !== "all" ? { priority: merged.priority } : {}),
         };
       },
     });
@@ -110,34 +122,40 @@ function BookingsPage() {
             </div>
           )}
         </div>
-        <div className="grid grid-cols-1 gap-2 border-t border-border/60 bg-muted/10 p-3 sm:grid-cols-3 sm:p-4" aria-label="ملخص أعداد الحجوزات">
-          <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card px-3 py-2.5">
+        <div className="grid grid-cols-1 gap-2 border-t border-border/60 bg-muted/10 p-3 sm:grid-cols-3 sm:p-4" aria-label="تنبيهات وأولويات الحجوزات">
+          <button type="button" onClick={() => go({ tab: "open", open: undefined, priority: "due_soon" })}
+            aria-pressed={tab === "open" && priority === "due_soon"}
+            className={cn("flex items-center gap-3 rounded-xl border bg-card px-3 py-2.5 text-start transition-colors hover:border-bad/60 hover:bg-bad/5", tab === "open" && priority === "due_soon" ? "border-bad/70 ring-1 ring-bad/20" : "border-border/60")}>
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-bad/10 text-bad">
+              <AlertTriangle className="size-4.5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground">وصول خلال 7 أيام وعليه تحصيل</p>
+              <p className="text-xl font-bold tabular-nums">{dueSoonCount ?? "—"}</p>
+            </div>
+          </button>
+          <button type="button" onClick={() => go({ tab: "open", open: undefined, priority: "upcoming" })}
+            aria-pressed={tab === "open" && priority === "upcoming"}
+            className={cn("flex items-center gap-3 rounded-xl border bg-card px-3 py-2.5 text-start transition-colors hover:border-primary/60 hover:bg-primary/5", tab === "open" && priority === "upcoming" ? "border-primary/70 ring-1 ring-primary/20" : "border-border/60")}>
             <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <BriefcaseBusiness className="size-4.5" aria-hidden="true" />
+              <CalendarClock className="size-4.5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">الحجوزات الشغالة</p>
-              <p className="text-xl font-bold tabular-nums">{countOf("open") ?? "—"}</p>
+              <p className="text-xs text-muted-foreground">وصول خلال 7 أيام</p>
+              <p className="text-xl font-bold tabular-nums">{upcomingCount ?? "—"}</p>
             </div>
-          </div>
-          <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card px-3 py-2.5">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-good/10 text-good">
-              <CheckCircle2 className="size-4.5" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">مؤكد</p>
-              <p className="text-xl font-bold tabular-nums">{countOf("confirmed") ?? "—"}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card px-3 py-2.5">
+          </button>
+          <button type="button" onClick={() => go({ tab: "open", open: undefined, priority: "unpaid" })}
+            aria-pressed={tab === "open" && priority === "unpaid"}
+            className={cn("flex items-center gap-3 rounded-xl border bg-card px-3 py-2.5 text-start transition-colors hover:border-warn/60 hover:bg-warn/5", tab === "open" && priority === "unpaid" ? "border-warn/70 ring-1 ring-warn/20" : "border-border/60")}>
             <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warn/10 text-warn">
               <Wallet className="size-4.5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">مطلوب تحصيل</p>
-              <p className="text-xl font-bold tabular-nums">{countOf("collect") ?? "—"}</p>
+              <p className="text-xs text-muted-foreground">حجوزات عليها مبالغ لم تُحصّل</p>
+              <p className="text-xl font-bold tabular-nums">{unpaidCount ?? "—"}</p>
             </div>
-          </div>
+          </button>
         </div>
       </section>
       <nav className="mb-2 flex flex-wrap gap-1.5 pb-1" aria-label="مراحل الحجز">
@@ -149,7 +167,7 @@ function BookingsPage() {
               key={v}
               type="button"
               aria-pressed={active}
-              onClick={() => go({ tab: v, open: undefined })}
+              onClick={() => go({ tab: v, open: undefined, priority: "all" })}
               className={cn(
                 "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors sm:text-sm",
                 active
@@ -191,6 +209,8 @@ function BookingsPage() {
         onSearch={setSearch}
         onOpen={(id) => go({ open: id })}
         selected={params.open}
+        priority={priority}
+        onPriority={(value) => go({ tab: "open", open: undefined, priority: value })}
       />
       <Dialog open={offersOpen} onOpenChange={setOffersOpen}>
         <DialogContent className="h-[96vh] max-h-[96vh] w-[98vw] max-w-[98vw] overflow-y-auto sm:max-w-[98vw]">

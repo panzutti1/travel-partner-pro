@@ -176,6 +176,23 @@ export function RoomEditPanel({
 
         <div className="space-y-2 rounded-xl border p-3">
           <p className="text-sm font-semibold">تغيير تاريخ الغرفة دي</p>
+          {room.status === "in" && (
+            <div className="space-y-1 rounded-lg bg-muted/40 p-2 text-xs">
+              <p>الغرفة دي اتسكنت: التمديد بس متاح (فترة جديدة بعد تاريخ الخروج).</p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const d = new Date(`${checkOut}T00:00:00Z`);
+                  d.setUTCDate(d.getUTCDate() + 1);
+                  setFrom(checkOut);
+                  setTo(d.toISOString().slice(0, 10));
+                }}
+              >
+                مدّد ليلة من تاريخ الخروج
+              </Button>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <label className="space-y-1 text-sm">
               <span>الدخول</span>

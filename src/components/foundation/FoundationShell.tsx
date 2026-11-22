@@ -916,7 +916,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
   const panel = shown && flyoutOpen && (
     <div
       id="vx-desktop-navigation-flyout"
-      className="vx-glass absolute end-full top-3 z-50 me-2 flex w-[17.5rem] max-w-[calc(100vw-7rem)] flex-col overflow-hidden rounded-2xl border border-border/80 shadow-2xl"
+      className="vx-glass absolute start-full top-3 z-50 ms-2 flex w-[17.5rem] max-w-[calc(100vw-7rem)] flex-col overflow-hidden rounded-2xl border border-border/80 shadow-2xl"
       aria-label={t(shown.label)}
     >
       <div className="flex shrink-0 items-center gap-2.5 border-b border-border/60 px-3 py-3">

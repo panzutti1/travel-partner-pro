@@ -28,7 +28,7 @@ import {
   PAGE_W,
   STATEMENT_CSS,
   StatementPaper,
-  dayEn,
+  type StatementTail,
 } from "@/features/statements/StatementPaper";
 import { customerFileName } from "@/features/statements/customer-sheet";
 import type { NetCurrency, PartyNet } from "./api";
@@ -260,10 +260,8 @@ export function CombinedStatementDialog({ net, onClose }: { net: PartyNet; onClo
                       company={company}
                       today={today}
                       noCover
+                      tail={netTail(c!, net.party.name)}
                     />
-                  </div>
-                  <div data-part="net">
-                    <NetPaper c={c!} name={net.party.name} code={net.party.code} today={today} />
                   </div>
                 </div>
               </div>
@@ -275,132 +273,105 @@ export function CombinedStatementDialog({ net, onClose }: { net: PartyNet; onClo
   );
 }
 
-const NAVY = "#15233b";
-const GOLD = "#c4a26b";
+const num = (n: number) =>
+  n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** The last page: «صافي الحساب» — formal Arabic, the same navy / gold paper. */
-export function NetPaper({
-  c,
-  name,
-  code,
-  today,
-}: {
-  c: NetCurrency;
-  name: string;
-  code: string;
-  today: string;
-}) {
+/**
+ * «04 / NET POSITION» — a last page of the supplier paper, in the same navy / gold ledger look
+ * (owner 2026-11-22). Formal Arabic; transfers finance hasn't confirmed are never mentioned.
+ */
+export function netTail(c: NetCurrency, name: string): StatementTail {
   const side = netSide(c);
   const lines = netLines(c);
-  return (
-    <div className="vxs">
-      <div>
-        <section
-          className="page"
-          data-pdf-page
-          dir="rtl"
-          style={{
-            width: PAGE_W,
-            height: PAGE_H,
-            background: "#fbf8f2",
-            color: NAVY,
-            fontFamily: "Cairo, 'Readex Pro', sans-serif",
-            padding: "56px 72px",
-            boxSizing: "border-box",
-            display: "flex",
-            flexDirection: "column",
-            gap: 24,
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "flex-end",
-              borderBottom: `2px solid ${GOLD}`,
-              paddingBottom: 14,
-            }}
-          >
-            <div>
-              <div
-                style={{
-                  fontSize: 13,
-                  letterSpacing: 3,
-                  color: GOLD,
-                  fontFamily: "Montserrat, sans-serif",
-                  direction: "ltr",
-                }}
-              >
-                04 / NET POSITION
-              </div>
-              <div style={{ fontSize: 34, fontWeight: 700 }}>صافي الحساب</div>
-              <div style={{ fontSize: 15, opacity: 0.75 }}>
-                {name} · <span dir="ltr">{code}</span> · بصفتكم عميلًا ومورّدًا
-              </div>
-            </div>
-            <div style={{ fontSize: 13, opacity: 0.7, direction: "ltr" }}>{dayEn(today)}</div>
+  const owes = lines.filter((l) => l.sign > 0).reduce((s, l) => s + l.amount, 0);
+  const owed = lines.filter((l) => l.sign < 0).reduce((s, l) => s + l.amount, 0);
+  const heroLabel =
+    side === "him"
+      ? "الرصيد الصافي المستحق عليكم"
+      : side === "us"
+        ? "الرصيد الصافي المستحق لكم"
+        : "الحساب مسدد بالكامل";
+  return {
+    kicker: "04 / Net position",
+    title: "صافي الحساب",
+    sub: `${name} · Client & supplier`,
+    acct: "Client & supplier account",
+    section: "Net",
+    body: ({ fig }) => (
+      <>
+        <div className="payHighlights">
+          {fig("إجمالي المستحق عليكم", "Total due from you", owes)}
+          {fig("إجمالي المستحق لكم", "Total due to you", owed)}
+          {fig(heroLabel, "Net balance", Math.abs(c.net), true)}
+        </div>
+        <table className="ledgerTable">
+          <colgroup>
+            <col style={{ width: 50 }} />
+            <col />
+            <col style={{ width: 120 }} />
+            <col style={{ width: 170 }} />
+          </colgroup>
+          <thead>
+            <tr>
+              <th>م</th>
+              <th>البيان</th>
+              <th>الأثر</th>
+              <th className="num">المبلغ ({c.currency})</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((l, i) => (
+              <tr key={l.key}>
+                <td>{i + 1}</td>
+                <td className="ref">{l.paper}</td>
+                <td>{l.sign > 0 ? "مستحق عليكم" : "مستحق لكم"}</td>
+                <td className={cn("num", l.sign > 0 ? "due" : "neg")} dir="ltr">
+                  {l.sign > 0 ? "+" : "−"} {num(l.amount)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td />
+              <td>{heroLabel}</td>
+              <td />
+              <td className="num" dir="ltr">
+                {num(Math.abs(c.net))} {c.currency}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+        <div className="recon">
+          <div className="formula">
+            <span>
+              المستحق عليكم <b className="ltr">{num(owes)}</b>
+            </span>
+            <span>−</span>
+            <span>
+              المستحق لكم <b className="ltr">{num(owed)}</b>
+            </span>
+            <span>=</span>
+            <span>
+              الصافي{" "}
+              <b className="ltr">
+                {num(Math.abs(c.net))} {c.currency}
+              </b>{" "}
+              {side === "him" ? "(عليكم)" : side === "us" ? "(لكم)" : ""}
+            </span>
           </div>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 18 }}>
-            <tbody>
-              {lines.map((l) => (
-                <tr key={l.key} style={{ borderBottom: "1px solid #e6dcc9" }}>
-                  <td style={{ padding: "14px 8px", fontSize: 18 }}>{l.paper}</td>
-                  <td
-                    style={{
-                      padding: "14px 8px",
-                      fontSize: 18,
-                      textAlign: "left",
-                      fontWeight: 600,
-                      direction: "ltr",
-                    }}
-                  >
-                    {l.sign > 0 ? "+" : "−"} {formatMoney(l.amount, c.currency)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div
-            style={{
-              marginTop: "auto",
-              background: NAVY,
-              color: "#fff",
-              borderRadius: 16,
-              padding: "22px 28px",
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-            }}
-          >
-            <div style={{ fontSize: 20 }}>
-              {side === "him"
-                ? "الرصيد الصافي المستحق عليكم"
-                : side === "us"
-                  ? "الرصيد الصافي المستحق لكم"
-                  : "الحساب مسدد بالكامل"}
-            </div>
-            <div style={{ fontSize: 34, fontWeight: 700, color: GOLD, direction: "ltr" }}>
-              {side === "even" ? "0" : formatMoney(Math.abs(c.net), c.currency)}
-            </div>
-          </div>
-          {c.cust_pending > 0.005 && (
-            <div style={{ fontSize: 14, opacity: 0.75 }}>
-              يتضمن المستحق عليكم تحويلات بقيمة {formatMoney(c.cust_pending, c.currency)} قيد
-              التأكيد من إدارة الحسابات، وتُخصم فور تأكيد وصولها.
-            </div>
-          )}
           {c.our_insurance > 0.005 && (
-            <div style={{ fontSize: 14, opacity: 0.75 }}>
-              مبلغ التأمين المودع لديكم ({formatMoney(c.our_insurance, c.currency)}) لا يدخل في صافي
+            <p className="note">
+              مبلغ التأمين المودع لديكم ({num(c.our_insurance)} {c.currency}) لا يدخل في صافي
               الحساب.
-            </div>
+            </p>
           )}
-          <div style={{ fontSize: 13, opacity: 0.65 }}>
-            يُعد هذا الكشف صحيحًا ما لم يتم الاعتراض عليه خلال خمسة عشر يومًا من تاريخ إصداره.
-            التسوية الفعلية تتم بقيد مقاصة معتمد من إدارة الحسابات.
-          </div>
-        </section>
-      </div>
-    </div>
-  );
+          <p className="note">
+            يُعد هذا الكشف صحيحًا ما لم يتم الاعتراض عليه خلال خمسة عشر يومًا من تاريخ إصداره، وتتم
+            التسوية الفعلية بقيد مقاصة معتمد من إدارة الحسابات.
+          </p>
+        </div>
+      </>
+    ),
+  };
 }

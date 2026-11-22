@@ -361,12 +361,24 @@ function PayRowView({ x }: { x: CustMoneyRow }) {
   );
 }
 
+export type StatementTail = {
+  kicker: string;
+  title: string;
+  sub: ReactNode;
+  acct?: string;
+  section: string;
+  body: (k: {
+    fig: (label: string, en: string, v: number, hero?: boolean) => ReactNode;
+  }) => ReactNode;
+};
+
 export function StatementPaper({
   d,
   rows,
   company,
   today,
   noCover = false,
+  tail,
 }: {
   d: StatementDetail;
   rows: readonly StatementRow[];
@@ -374,6 +386,8 @@ export function StatementPaper({
   today: string;
   /** the second part of a combined customer + supplier statement starts at its overview (owner 2026-11-22) */
   noCover?: boolean;
+  /** one more page in the same ledger look after the payments (the combined statement's net page) */
+  tail?: StatementTail;
 }) {
   const cust = d.side === "customer";
   const m = paperModel(d, rows, today);
@@ -484,7 +498,8 @@ export function StatementPaper({
 
   const regPages = layout.reg.length ? layout.reg : [[]];
   const payPages = layout.pay.length ? layout.pay : [[]];
-  const total = 2 + regPages.length + payPages.length + (layout.reconAlone ? 1 : 0);
+  const total =
+    2 + regPages.length + payPages.length + (layout.reconAlone ? 1 : 0) + (tail ? 1 : 0);
   let pageNo = 0;
   const foot = (section: string) => {
     pageNo += 1;
@@ -500,7 +515,7 @@ export function StatementPaper({
       </div>
     );
   };
-  const head = (kicker: string, title: string, sub: ReactNode) => (
+  const head = (kicker: string, title: string, sub: ReactNode, acct?: string) => (
     <div className="head">
       <div>
         <div className="caps kicker">{kicker}</div>
@@ -510,9 +525,7 @@ export function StatementPaper({
       </div>
       <div className="right">
         {brand}
-        <div className="caps acct">
-          {W.who} account / {d.party.code}
-        </div>
+        <div className="caps acct">{acct ?? `${W.who} account / ${d.party.code}`}</div>
       </div>
     </div>
   );
@@ -882,6 +895,16 @@ export function StatementPaper({
         {head("03 / Reconciliation", "التسوية والرصيد الختامي", "Payments, adjustments & balance")}
         {recon}
         {foot("Payments")}
+      </section>,
+    );
+
+  if (tail)
+    pages.push(
+      <section key="tail" className="page ledgerLuxury" data-pdf-page>
+        {ledgerDecor}
+        {head(tail.kicker, tail.title, tail.sub, tail.acct)}
+        {tail.body({ fig: (label, en, v, hero) => fig(label, en, v, hero) })}
+        {foot(tail.section)}
       </section>,
     );
 

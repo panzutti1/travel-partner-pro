@@ -1,6 +1,15 @@
 // The table around a rooms sheet: toolbar (search · filter · sort), a header row and the rows in the picked order.
 // Each screen draws its own row (they edit different things); this keeps the look and the controls the same.
-import { useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
 import { ArrowDownUp, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -168,5 +177,117 @@ export function NoRooms() {
     <p className="rounded-lg border border-dashed p-3 text-center text-sm text-muted-foreground">
       مفيش غرف مطابقة للبحث أو التصفية.
     </p>
+  );
+}
+
+// ------------------------------------------------------------------ one sheet for every period
+// «إنشاء حجز» with several periods of the same hotel (owner 2026-11-22: «كل الفترات في شيت واحد مش منفصلين»): each
+// period publishes its rooms here and draws its lines into ONE list; the toolbar sorts / filters across periods.
+export type SheetItem = GridItem & {
+  periodKey: number;
+  period: number;
+  room: number;
+  checkIn: string;
+  checkOut: string;
+};
+
+type SheetCtx = {
+  publish: (key: number, items: SheetItem[]) => void;
+  rowsHost: HTMLElement | null;
+  setRowsHost: (el: HTMLElement | null) => void;
+  /** where each room stands after search / filter / sort (missing = filtered out) */
+  rank: Map<string, number>;
+  grid: GridState<SheetItem & { no: number }>;
+  /** more than one period in the sheet: rows say which one they belong to */
+  multi: boolean;
+  /** some room has a price: every row carries the price column */
+  hasPrice: boolean;
+};
+const SheetContext = createContext<SheetCtx | null>(null);
+export const useRoomSheet = () => useContext(SheetContext);
+
+export function RoomSheetProvider({ children }: { children: ReactNode }) {
+  const [reg, setReg] = useState<Record<number, SheetItem[]>>({});
+  const [rowsHost, setRowsHost] = useState<HTMLElement | null>(null);
+  const items = useMemo(
+    () =>
+      Object.values(reg)
+        .flat()
+        .sort((a, b) => a.period - b.period || a.room - b.room)
+        .map((x, i) => ({ ...x, no: i + 1 })),
+    [reg],
+  );
+  const grid = useGridView(items);
+  const rank = useMemo(() => new Map(grid.rows.map((r, i) => [r.id, i])), [grid.rows]);
+  const publish = useCallback((key: number, list: SheetItem[]) => {
+    setReg((r) => {
+      const prev = r[key];
+      if (prev ? JSON.stringify(prev) === JSON.stringify(list) : list.length === 0) return r;
+      const n = { ...r };
+      if (list.length === 0) delete n[key];
+      else n[key] = list;
+      return n;
+    });
+  }, []);
+  const multi = new Set(items.map((x) => x.period)).size > 1;
+  const hasPrice = items.some((x) => x.total !== null && x.total > 0);
+  const value = useMemo(
+    () => ({ publish, rowsHost, setRowsHost, rank, grid, multi, hasPrice }),
+    [publish, rowsHost, rank, grid, multi, hasPrice],
+  );
+  return <SheetContext.Provider value={value}>{children}</SheetContext.Provider>;
+}
+
+/** A period publishes its rooms to the sheet (and takes them back when it goes away). */
+export function usePublishRooms(periodKey: number, items: readonly SheetItem[]) {
+  const ctx = useRoomSheet();
+  const publish = ctx?.publish;
+  const sig = JSON.stringify(items);
+  useEffect(() => {
+    publish?.(periodKey, JSON.parse(sig) as SheetItem[]);
+  }, [publish, periodKey, sig]);
+  useEffect(() => () => publish?.(periodKey, []), [publish, periodKey]);
+}
+
+/** The one table: toolbar, heading row and the list every period draws its lines into. */
+export function RoomSheetTable({ cols, labels }: { cols: string; labels: readonly ReactNode[] }) {
+  const ctx = useRoomSheet();
+  if (!ctx) return null;
+  const { grid } = ctx;
+  return (
+    <div className="space-y-2" data-room-sheet>
+      {grid.total >= BAR_FROM && (
+        <RoomGridBar g={grid} sorts={["no", "date", "name", "type", "price"]} />
+      )}
+      <RoomGridHead cols={cols} labels={labels} />
+      <ol ref={ctx.setRowsHost} className="flex flex-col gap-1.5" aria-label="شيت التسكين" />
+      {grid.total > 0 && grid.rows.length === 0 && <NoRooms />}
+    </div>
+  );
+}
+
+/** One room's line: drawn into the sheet's list (in the sorted place, hidden when filtered out). */
+export function SheetLi({
+  id,
+  className,
+  children,
+}: {
+  id: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const ctx = useRoomSheet();
+  if (!ctx) return <li className={className}>{children}</li>;
+  if (!ctx.rowsHost) return null;
+  const at = ctx.rank.get(id);
+  return createPortal(
+    <li
+      className={cn(className, at === undefined && "hidden")}
+      style={{ order: at ?? 0 }}
+      data-room={id}
+    >
+      {children}
+    </li>,
+    ctx.rowsHost,
   );
 }

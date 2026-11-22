@@ -108,34 +108,7 @@ export function RoomingEditor({
           </DialogDescription>
         </div>
         <div className="flex-1 space-y-3 overflow-y-auto p-4">
-          {members.map((m, mi) => (
-            <section
-              key={m.reservation_id}
-              aria-label={`الفترة ${mi + 1}`}
-              className={cn(
-                "space-y-1.5",
-                many &&
-                  cn("rounded-lg border border-s-4 p-2", PERIOD_EDGE[mi % PERIOD_EDGE.length]),
-              )}
-            >
-              {many && (
-                <p className="flex flex-wrap items-center gap-2 px-1 text-sm font-medium">
-                  الفترة {mi + 1} · {dateAr(m.check_in)} ← {dateAr(m.check_out)}
-                  <span className="text-xs font-normal text-muted-foreground" dir="ltr">
-                    {m.ref}
-                  </span>
-                </p>
-              )}
-              <PeriodSheet
-                mi={mi}
-                rows={all[mi]!}
-                currency={m.currency}
-                open={open}
-                setOpen={setOpen}
-                put={put}
-              />
-            </section>
-          ))}
+          <SheetTable members={members} all={all} open={open} setOpen={setOpen} put={put} />
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t p-4">
           <Button onClick={() => onReview(members.map((b, i) => ({ b, rows: toParsed(all[i]!) })))}>
@@ -150,73 +123,94 @@ export function RoomingEditor({
   );
 }
 
-const COLS = "md:grid-cols-[5.5rem_minmax(0,1fr)_9rem_8rem_2rem]";
+const COLS = "md:grid-cols-[7rem_minmax(0,1fr)_9rem_8rem_2rem]";
 const COLS_PRICE =
-  "md:grid-cols-[5.5rem_minmax(0,1fr)_9rem_8rem_2rem] xl:grid-cols-[5.5rem_minmax(0,1fr)_9rem_8rem_2rem_7.5rem]";
-const HEAD = ["الغرفة", "الاسم", "التليفون", "سن الأطفال", ""];
+  "md:grid-cols-[7rem_minmax(0,1fr)_9rem_8rem_2rem] xl:grid-cols-[7rem_minmax(0,1fr)_9rem_8rem_2rem_8rem]";
+const HEAD = ["الغرفة", "اسم النزيل (اللي هيسكن في الغرفة)", "التليفون", "سن الأطفال", ""];
 
-/** The rooms of one period as a table: search / filter / sort, a heading row and a line per room (with its price). */
-function PeriodSheet({
-  mi,
-  rows,
-  currency,
+/** Every period's rooms in ONE table (owner 2026-11-22): search / filter / sort across periods, the period on each line. */
+function SheetTable({
+  members,
+  all,
   open,
   setOpen,
   put,
 }: {
-  mi: number;
-  rows: readonly Row[];
-  currency: string;
+  members: readonly BookingDetail[];
+  all: readonly (readonly Row[])[];
   open: Record<string, boolean>;
   setOpen: (f: (o: Record<string, boolean>) => Record<string, boolean>) => void;
   put: (mi: number, k: string, p: Partial<Row>) => void;
 }) {
-  const items = rows.map((r, i) => ({
-    id: r.key,
-    no: i + 1,
-    type: r.type,
-    name: r.name,
-    phone: r.phone,
-    kids: r.ages.trim() ? r.ages.split(/[\s,،؛;/|+-]+/).filter(Boolean).length : 0,
-    total: r.total,
-    row: r,
-  }));
+  const many = members.length > 1;
+  const items = all.flatMap((rows, mi) =>
+    rows.map((r, i) => ({
+      id: `${mi}:${r.key}`,
+      no: 0,
+      room: i + 1,
+      period: mi + 1,
+      checkIn: members[mi]!.check_in,
+      type: r.type,
+      name: r.name,
+      phone: r.phone,
+      kids: r.ages.trim() ? r.ages.split(/[\s,،؛;/|+-]+/).filter(Boolean).length : 0,
+      total: r.total,
+      mi,
+      row: r,
+    })),
+  );
+  items.forEach((x, i) => (x.no = i + 1));
   const grid = useGridView(items);
-  const hasPrice = rows.some((r) => r.total !== null);
+  const hasPrice = items.some((x) => x.total !== null);
   return (
     <div className="space-y-2">
-      {items.length >= BAR_FROM && <RoomGridBar g={grid} />}
+      {items.length >= BAR_FROM && (
+        <RoomGridBar g={grid} sorts={["no", "date", "name", "type", "price"]} />
+      )}
       <RoomGridHead
         cols={hasPrice ? COLS_PRICE : COLS}
         labels={hasPrice ? [...HEAD, "السعر"] : HEAD}
       />
       <ol className="space-y-1.5" aria-label="شيت التسكين">
-        {grid.rows.map(({ row: r }) => {
+        {grid.rows.map(({ row: r, mi }) => {
+          const m = members[mi]!;
           const nk = `${mi}:${r.key}`;
           const note = open[nk] || r.notes !== "";
           return (
-            <li key={nk} className="rounded-lg border bg-card px-2 py-1.5">
+            <li
+              key={nk}
+              className={cn(
+                "rounded-lg border bg-card px-2 py-1.5",
+                many && cn("border-s-4", PERIOD_EDGE[mi % PERIOD_EDGE.length]),
+              )}
+            >
               <div
                 className={cn("grid items-center gap-x-2 gap-y-1.5", hasPrice ? COLS_PRICE : COLS)}
               >
                 <span className="text-sm font-medium leading-tight">
                   {r.label}
+                  {many && (
+                    <span className="block text-[11px] font-normal text-muted-foreground">
+                      فترة {mi + 1} · {dateAr(m.check_in)} ← {dateAr(m.check_out)}
+                    </span>
+                  )}
                   {hasPrice && r.total !== null && (
                     <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground xl:hidden">
-                      {formatMoney(r.perNight, currency)} / ليلة · {formatMoney(r.total, currency)}
+                      {formatMoney(r.perNight, m.currency)} / ليلة ·{" "}
+                      {formatMoney(r.total, m.currency)}
                     </span>
                   )}
                 </span>
                 <Input
-                  className="h-8"
-                  aria-label={`اسم ${r.label}`}
-                  placeholder="الاسم اللي الغرفة باسمه"
+                  className="h-9"
+                  aria-label={`اسم النزيل في ${r.label}`}
+                  placeholder="اسم النزيل اللي هيسكن في الغرفة"
                   maxLength={120}
                   value={r.name}
                   onChange={(e) => put(mi, r.key, { name: e.target.value })}
                 />
                 <Input
-                  className="h-8 tabular-nums"
+                  className="h-9 tabular-nums"
                   aria-label={`تليفون ${r.label}`}
                   placeholder="التليفون"
                   dir="ltr"
@@ -226,7 +220,7 @@ function PeriodSheet({
                   onChange={(e) => put(mi, r.key, { phone: e.target.value })}
                 />
                 <Input
-                  className="h-8 tabular-nums"
+                  className="h-9 tabular-nums"
                   aria-label={`سن أطفال ${r.label}`}
                   placeholder="سن الأطفال (5، 8)"
                   value={r.ages}
@@ -248,7 +242,7 @@ function PeriodSheet({
                     className="hidden text-end xl:block"
                     perNight={r.perNight}
                     total={r.total}
-                    currency={currency}
+                    currency={m.currency}
                   />
                 )}
               </div>

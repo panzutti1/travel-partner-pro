@@ -1,6 +1,6 @@
 // Rooming list panel inside the booking file: download the sheet for the customer, upload it back
 // with a preview before anything is saved, and a clean list for the hotel.
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -23,7 +23,8 @@ import { FreeSheetDialog } from "./FreeSheetDialog";
 import { RoomingEditor } from "./RoomingEditor";
 import { assignFreeRows, bookedTypes, freeTypes } from "./rooming-free";
 import { useHotelTypes } from "./hotel-types";
-import { amendDates, type NewTypePrice } from "./rooming-amend";
+import { amendDates, unpricedRooms, type NewTypePrice } from "./rooming-amend";
+import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import {
   agesText,
@@ -369,7 +370,25 @@ function ImportPreview({
 }) {
   const [error, setError] = useState("");
   const [prices, setPrices] = useState<Record<string, NewTypePrice>>({});
-  const pricesOk = pricesFilled(extRetype?.newLabels ?? [], prices);
+  const [unpriced, setUnpriced] = useState<{ typeId: string; name: string }[]>([]);
+  const [sell, setSell] = useState<Record<string, string>>({});
+  const [belowReason, setBelowReason] = useState("");
+  const [needReason, setNeedReason] = useState(false);
+  useEffect(() => {
+    if (b.kind !== "hotel" || !retype?.moves.length) return;
+    let live = true;
+    unpricedRooms(b, plan, b.check_in, b.check_out, retype.rooms)
+      .then((m) => live && setUnpriced(m))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [b.reservation_id]);
+  const pricesOk =
+    pricesFilled(extRetype?.newLabels ?? [], prices) &&
+    unpriced.every((m) => Number(sell[m.typeId]) > 0) &&
+    (!needReason || belowReason.trim().length > 0);
   const save = useMutation({
     mutationFn: async () => {
       if (extRetype?.moves.length) {
@@ -382,7 +401,10 @@ function ImportPreview({
         >;
       }
       if (retype?.moves.length) {
-        await amendDates(b, plan, b.check_in, b.check_out, retype.rooms);
+        await amendDates(b, plan, b.check_in, b.check_out, retype.rooms, [], undefined, {
+          sellUnits: Object.fromEntries(unpriced.map((m) => [m.typeId, Number(sell[m.typeId])])),
+          ...(belowReason.trim() ? { belowReason: belowReason.trim() } : {}),
+        });
         return { filled: plan.filled, rooms: plan.total, added: {} } as Awaited<
           ReturnType<typeof importRoomingList>
         >;
@@ -403,7 +425,11 @@ function ImportPreview({
       );
       onSaved();
     },
-    onError: (e) => setError(e instanceof Error ? e.message : "تعذر الحفظ"),
+    onError: (e) => {
+      if (e instanceof Error && e.message.includes("محتاج موافقة المدير العام"))
+        setNeedReason(true);
+      setError(e instanceof Error ? e.message : "تعذر الحفظ");
+    },
   });
   const errors = plan.issues.filter((i) => i.level === "error");
   const warns = plan.issues.filter((i) => i.level === "warn");
@@ -429,6 +455,38 @@ function ImportPreview({
               </Chip>
             ))}
           </div>
+          {unpriced.length > 0 && (
+            <div className="mt-3 space-y-2 rounded-lg border bg-warn/10 p-3 text-xs">
+              <p className="font-semibold">غرف مالهاش سعر بيع — اكتب «سعر بيعك في الليلة»</p>
+              {unpriced.map((m) => (
+                <label key={m.typeId} className="flex items-center justify-between gap-2">
+                  <span>{m.name}</span>
+                  <Input
+                    inputMode="decimal"
+                    className="w-32"
+                    placeholder="سعر الليلة"
+                    value={sell[m.typeId] ?? ""}
+                    onChange={(e) => setSell((x) => ({ ...x, [m.typeId]: e.target.value }))}
+                  />
+                </label>
+              ))}
+              <p className="text-muted-foreground">
+                لو السعر أقل من الحد الأدنى أو التكلفة، التعديل بيستنى موافقة المدير العام.
+              </p>
+            </div>
+          )}
+          {needReason && (
+            <div className="mt-3 space-y-1 rounded-lg border bg-bad/10 p-3 text-xs">
+              <p className="font-semibold">
+                السعر أقل من المسموح — اكتب سبب لطلب موافقة المدير العام
+              </p>
+              <Textarea
+                value={belowReason}
+                onChange={(e) => setBelowReason(e.target.value)}
+                placeholder="سبب الخصم"
+              />
+            </div>
+          )}
           {plan.added.length > 0 && b.kind !== "hotel" && (
             <p className="mt-2 text-xs text-muted-foreground">
               الغرف الزيادة بتتضاف بنفس سعر الغرفة المسجل في الحجز

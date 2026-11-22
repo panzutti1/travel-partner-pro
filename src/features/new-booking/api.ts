@@ -358,6 +358,8 @@ export type AmendQuote = {
   rooms: Record<
     string,
     {
+      room_type_id: string;
+      name: string;
       complete: boolean;
       total: number | null;
       min_total: number | null;

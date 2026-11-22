@@ -74,6 +74,9 @@ import {
   childAges,
   EXT_WEEKEND,
   extTotals,
+  hasUnits,
+  roomStay,
+  soldFromUnits,
   keepAssign,
   newPax,
   nextKey,
@@ -1015,16 +1018,35 @@ function ContractedHotel({
       ? priced.reduce((s, r) => s + r.qty * (r.min ?? 0), 0) +
         (kidRooms.length ? (kidQuote.data?.min_total ?? 0) : 0)
       : null;
+  const roomMin = Object.fromEntries(
+    priced.filter((r) => r.qty > 0 && r.min !== null).map((r) => [r.id, r.min as number]),
+  );
   const q = {
     total: total === null ? null : Math.round(total * 100) / 100,
     min: min === null ? null : Math.round(min * 100) / 100,
     ready: ready || picked.length === 0,
+    roomMin,
   };
+  const roomMinSig = JSON.stringify(roomMin);
   useEffect(() => {
-    if (q.total !== line.quoted.total || q.min !== line.quoted.min || q.ready !== line.quoted.ready)
+    if (
+      q.total !== line.quoted.total ||
+      q.min !== line.quoted.min ||
+      q.ready !== line.quoted.ready ||
+      roomMinSig !== JSON.stringify(line.quoted.roomMin ?? {})
+    )
       set({ quoted: q });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q.total, q.min, q.ready]);
+  }, [q.total, q.min, q.ready, roomMinSig]);
+  // the stay total follows the per-night prices the seller typed (nothing typed = list / agreed price)
+  const soldAuto =
+    ready && roomsOk && kidsOk
+      ? (soldFromUnits(line.units, priced, n, kidsTotal)?.toString() ?? "")
+      : line.sold;
+  useEffect(() => {
+    if (soldAuto !== line.sold) set({ sold: soldAuto });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [soldAuto]);
 
   if (!hotel)
     return part === "period" ? <Loading label="جارٍ التحميل" /> : <HotelSearch onPick={pick} />;
@@ -1353,11 +1375,28 @@ function ContractedHotel({
                         للغرفة · {n} ليالٍ
                         {r.kept > 0 && ` · ${r.kept} بسعرها القديم`}
                       </span>
+                      {r.min !== null && (
+                        <span className="block text-xs text-warn">
+                          الحد الأدنى {formatMoney(r.min, line.currency)}
+                        </span>
+                      )}
                     </>
                   ) : (
                     <span className="text-xs text-bad">بدون سعر</span>
                   )}
                 </p>
+                {r.qty > 0 && r.total !== null && (
+                  <UnitPrice
+                    value={line.units?.[r.id] ?? ""}
+                    onChange={(v) => set({ units: { ...line.units, [r.id]: v } })}
+                    name={r.name}
+                    n={n}
+                    avg={r.avg}
+                    min={r.min}
+                    currency={line.currency}
+                    current={Boolean(amend)}
+                  />
+                )}
                 <div className="flex items-center gap-1" aria-label={`عدد غرف ${r.name}`}>
                   <Button
                     type="button"
@@ -1403,31 +1442,26 @@ function ContractedHotel({
           )
         : sheet}
       {picked.length > 0 && (
-        <div className="grid items-end gap-3 sm:grid-cols-3">
+        <div className="grid items-end gap-3 sm:grid-cols-2">
           <div className="rounded-md bg-muted/60 px-3 py-2">
             <p className="text-xs text-muted-foreground">سعر القائمة</p>
             <p className="font-semibold tabular-nums">
               {q.total !== null ? formatMoney(q.total, line.currency) : "—"}
             </p>
           </div>
-          <div className="rounded-md bg-warn/10 px-3 py-2">
-            <p className="text-xs text-muted-foreground">الحد الأدنى</p>
+          <div className="rounded-md bg-primary/10 px-3 py-2">
+            <p className="text-xs text-muted-foreground">إجمالي البيع</p>
             <p className="font-semibold tabular-nums">
-              {q.min !== null ? formatMoney(q.min, line.currency) : "—"}
+              {num2(line.sold) !== null
+                ? formatMoney(num2(line.sold) as number, line.currency)
+                : q.total !== null
+                  ? formatMoney(q.total, line.currency)
+                  : "—"}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {hasUnits(line) ? "محسوب من سعر كل غرفة في الليلة" : "اكتب سعر البيع لكل غرفة فوق"}
             </p>
           </div>
-          <TextField
-            label="السعر المتفق عليه"
-            type="number"
-            dir="ltr"
-            step="0.01"
-            min={q.min ?? 0}
-
-            placeholder={q.total !== null ? String(q.total) : ""}
-            value={line.sold}
-            onChange={(e) => set({ sold: e.target.value })}
-            hint="فاضي = سعر القائمة"
-          />
         </div>
       )}
       {extra}
@@ -1439,6 +1473,61 @@ function ContractedHotel({
         />
       )}
     </>
+  );
+}
+
+const num2 = (s: string) => {
+  const v = s.trim().replace(/,/g, "");
+  if (!v) return null;
+  const x = Number(v);
+  return Number.isFinite(x) ? x : null;
+};
+
+/** What the seller sold ONE room of this type for, per night (the stay total follows). */
+function UnitPrice({
+  value,
+  onChange,
+  name,
+  n,
+  avg,
+  min,
+  currency,
+  current,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  current?: boolean;
+  name: string;
+  n: number;
+  avg: number | null;
+  min: number | null;
+  currency: string;
+}) {
+  const u = num2(value);
+  const under = u !== null && min !== null && roomStay(u, n) < min - 0.005;
+  return (
+    <div className="w-40">
+      <Input
+        type="number"
+        dir="ltr"
+        step="0.01"
+        min={0}
+        aria-label={`سعر بيع ${name} في الليلة`}
+        placeholder={avg !== null ? String(Math.round(avg * 100) / 100) : "سعر الليلة"}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn("h-8 tabular-nums placeholder:text-foreground/70", under && "border-bad")}
+      />
+      <p className={cn("mt-0.5 text-xs", under ? "text-bad" : "text-muted-foreground")}>
+        {under && min !== null
+          ? `أقل من الحد الأدنى (${formatMoney(Math.round((min / Math.max(1, n)) * 100) / 100, currency)} في الليلة)`
+          : u !== null
+            ? `سعر الليلة · ${formatMoney(roomStay(u, n), currency)} للغرفة`
+            : current
+              ? "السعر الحالي — اكتب سعر تاني لتعديله"
+              : "سعر بيعك في الليلة"}
+      </p>
+    </div>
   );
 }
 

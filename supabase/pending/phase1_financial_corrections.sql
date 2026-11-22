@@ -347,3 +347,21 @@ BEGIN
   INTO out FROM w;
   RETURN out;
 END $$;
+
+-- ── decision 5, owner 2026-11-22 («خد القرار انت»): at booking creation the booking team may still spend the
+--    customer's confirmed balance on the NEW booking only (ub_pay, unchanged); spending it on a booking that
+--    already exists («الدفع» on the booking page = booking_group_pay) needs customer_credit.apply ──
+ALTER FUNCTION ops_private.booking_group_pay(uuid, uuid, jsonb) RENAME TO booking_group_pay_base;
+REVOKE EXECUTE ON FUNCTION ops_private.booking_group_pay_base(uuid, uuid, jsonb) FROM PUBLIC, authenticated;
+CREATE FUNCTION ops_private.booking_group_pay(_key uuid, _reservation uuid, _payment jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+BEGIN
+  IF jsonb_typeof(_payment->'use_balance') = 'object'
+     AND EXISTS (SELECT 1 FROM jsonb_each_text(_payment->'use_balance') e WHERE coalesce(nullif(e.value, '')::numeric, 0) > 0)
+     AND NOT public.access_can('customer_credit.apply') THEN
+    RAISE EXCEPTION 'الخصم من رصيد العميل على حجز موجود للحسابات أو المدير العام بس' USING ERRCODE = '42501';
+  END IF;
+  RETURN ops_private.booking_group_pay_base(_key, _reservation, _payment);
+END $$;
+REVOKE EXECUTE ON FUNCTION ops_private.booking_group_pay(uuid, uuid, jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION ops_private.booking_group_pay(uuid, uuid, jsonb) TO authenticated;

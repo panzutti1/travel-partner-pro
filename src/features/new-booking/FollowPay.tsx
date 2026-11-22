@@ -132,6 +132,7 @@ export function FollowPay({
                 currency={currency}
                 customerName={anchor.customer.name}
                 total={owed}
+                balanceAllowed={allows("customer_credit.apply")}
               />
               <div className="flex flex-wrap items-center gap-3">
                 <Button

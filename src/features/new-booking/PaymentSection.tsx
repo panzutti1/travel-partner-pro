@@ -376,6 +376,7 @@ export function PayNowFields({
   currency,
   customerName,
   total,
+  balanceAllowed = true,
 }: {
   pay: PayState;
   onPay: (p: PayState) => void;
@@ -384,6 +385,8 @@ export function PayNowFields({
   customerName: string;
   /** what may be paid at most (the «استخدم الرصيد» fill) */
   total: number;
+  /** false on a booking that already exists without `customer_credit.apply` (owner 2026-11-22) */
+  balanceAllowed?: boolean;
 }) {
   const accounts = useQuery(accountsQuery);
   const methods = useQuery(methodsQuery);
@@ -403,7 +406,14 @@ export function PayNowFields({
   const s = paySummary([], pay, currency, state.available, state.fx);
   return (
     <div className="space-y-3">
-      {state.available > 0 && (
+      {state.available > 0 && !balanceAllowed && (
+        <p className="flex items-center gap-2 rounded-lg border border-good/40 bg-good/5 p-3 text-sm">
+          <PiggyBank className="size-4 text-good" />
+          رصيد {customerName || "العميل"} {money(state.available)} — الخصم منه على حجز موجود
+          للحسابات أو المدير العام.
+        </p>
+      )}
+      {state.available > 0 && balanceAllowed && (
         <div className="grid items-end gap-2 rounded-lg border border-good/40 bg-good/5 p-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
           <p className="flex items-center gap-2 text-sm">
             <PiggyBank className="size-4 text-good" />

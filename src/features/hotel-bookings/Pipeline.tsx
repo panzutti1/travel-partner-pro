@@ -807,16 +807,19 @@ function BookingBody({
         />
       )}
 
-      {canPay && b.customer.mode === "cash" && b.outstanding > 0 && b.stage !== "cancelled" && (
-        <BalanceUse
-          id={b.reservation_id}
-          party={b.customer.id}
-          name={b.customer.name}
-          currency={b.currency}
-          outstanding={b.outstanding}
-          onDone={refresh}
-        />
-      )}
+      {allows("customer_credit.apply") &&
+        b.customer.mode === "cash" &&
+        b.outstanding > 0 &&
+        b.stage !== "cancelled" && (
+          <BalanceUse
+            id={b.reservation_id}
+            party={b.customer.id}
+            name={b.customer.name}
+            currency={b.currency}
+            outstanding={b.outstanding}
+            onDone={refresh}
+          />
+        )}
 
       <Block title="المدفوعات" icon={<Wallet className="size-4" />}>
         {b.payments.length === 0 ? (

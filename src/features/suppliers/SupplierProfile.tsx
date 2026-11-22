@@ -55,7 +55,8 @@ import {
   TAG_LABEL,
   filterBookings,
   owedByUs,
-  owedToUs,
+  owedToUsParts,
+  PENALTY_STATE,
   poolTotals,
   supplierTags,
   type BookFilter,
@@ -468,6 +469,12 @@ function Bookings({ p }: { p: Profile }) {
           </button>
         ))}
       </div>
+      {(p.bookings_total ?? 0) > p.bookings.length && (
+        <p className="mb-2 rounded-md bg-amber-500/10 p-2 text-xs text-amber-900 dark:text-amber-200">
+          بيظهر آخر {p.bookings.length} حجز من {p.bookings_total} — الأرقام فوق محسوبة على كل
+          الحجوزات.
+        </p>
+      )}
       {list.length === 0 ? (
         <div>
           <EmptyArt name="bookings-passport-boarding-pass" />
@@ -539,6 +546,7 @@ function Bookings({ p }: { p: Profile }) {
                       {formatMoney(Number(b.cost ?? 0), b.currency)}
                       <span className="block text-xs text-muted-foreground">
                         اتدفع {formatMoney(Number(b.paid ?? 0), b.currency)}
+                        {(b.lines ?? 1) > 1 ? ` · على الحجز كله (${b.lines} خدمات)` : ""}
                       </span>
                     </td>
                   )}
@@ -665,7 +673,7 @@ function MoneyTab({ p, onStatement }: { p: Profile; onStatement: () => void }) {
               <div key={`s-${s.currency}`} className="rounded-xl border p-3 text-sm">
                 <p className="mb-1 text-xs text-muted-foreground">كمورد ({s.currency})</p>
                 <dl>
-                  <Row k="عليه لينا تكلفة" v={formatMoney(Number(s.owed), s.currency)} />
+                  <Row k="تكلفة خدماته" v={formatMoney(Number(s.owed), s.currency)} />
                   <Row k="دفعناله" v={formatMoney(Number(s.paid), s.currency)} />
                   <Row
                     k="الباقي علينا"
@@ -741,6 +749,49 @@ function MoneyTab({ p, onStatement }: { p: Profile; onStatement: () => void }) {
               ))}
             </ul>
           )}
+        </Block>
+      )}
+      {p.penalties && p.penalties.length > 0 && (
+        <Block
+          title={`غرامات الإلغاء (${p.penalties.length})`}
+          icon={<HandCoins className="size-4" />}
+        >
+          <p className="mb-2 text-xs text-muted-foreground">
+            الغرامة بتتسجل أول ما الحجز يتلغي، وبتبقى مستحقة الدفع (وتدخل المقاصة) بعد ما الحسابات
+            أو المدير العام يعتمدوها في «الإلغاء».
+          </p>
+          <ul className="divide-y rounded-xl border text-sm">
+            {p.penalties.map((x) => {
+              const ok = ["approved", "adjusted", "waived"].includes(x.state);
+              return (
+                <li key={x.reservation_id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                  <Link
+                    to="/booking-stages"
+                    search={{ open: x.reservation_id } as never}
+                    className="font-medium text-primary"
+                    dir="ltr"
+                  >
+                    {x.ref}
+                  </Link>
+                  <span className="min-w-0 flex-1 truncate">{x.title}</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs ${ok ? "bg-good/10 text-good" : "bg-amber-500/15 text-amber-800 dark:text-amber-200"}`}
+                  >
+                    {PENALTY_STATE[x.state] ?? x.state}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    مسجلة {formatMoney(x.registered, x.currency)}
+                    {x.final != null && x.final !== x.registered
+                      ? ` · المعتمدة ${formatMoney(x.final, x.currency)}`
+                      : ""}
+                  </span>
+                  <span className="font-semibold tabular-nums">
+                    {ok ? `باقي ${formatMoney(x.owed, x.currency)}` : "مش مستحقة لسه"}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
         </Block>
       )}
       {p.bills && p.bills.length > 0 && (
@@ -971,7 +1022,13 @@ export function SupplierProfilePage({ id }: { id: string }) {
     p.contacts.find((c) => c.phone)?.phone ?? p.hotels.find((h) => h.phone)?.phone ?? "";
   const money = p.stats.money;
   const owed = owedByUs(p);
-  const ours = owedToUs(p);
+  const parts = owedToUsParts(p);
+  const asList2 = (m: Record<string, number>) =>
+    Object.entries(m).map(([c, v]) => ({ currency: c, v }));
+  const pk = (k: "profit_expected" | "penalties" | "penalties_unapproved") =>
+    money
+      .filter((m) => Number(m[k] ?? 0) > 0)
+      .map((m) => ({ currency: m.currency, v: Number(m[k] ?? 0) }));
   const pools = poolTotals(p);
   const today = todayIso();
   const next = nextStart(p.bookings, today);
@@ -1116,12 +1173,41 @@ export function SupplierProfilePage({ id }: { id: string }) {
                 hint="اللي علينا ليه على الحجوزات"
               />
               <Tile
-                label="صافي المكسب"
+                label="مجمل ربح الحجوزات المحقق"
                 icon={<TrendingUp />}
-                value={moneyList(netProfit(money, disc.data, "supplier"))}
-                hint="البيع − التكلفة + خصومات المدير العام منه"
+                value={moneyList(
+                  netProfit(
+                    money.map((m) => ({
+                      currency: m.currency,
+                      profit: m.profit_realized ?? m.profit,
+                    })),
+                    disc.data,
+                    "supplier",
+                  ),
+                )}
+                hint="الخدمات اللي بدأت: البيع − التكلفة + خصومات المدير العام منه"
                 tone="good"
               />
+              {pk("profit_expected").length > 0 && (
+                <Tile
+                  label="مجمل ربح الحجوزات المتوقع"
+                  icon={<TrendingUp />}
+                  value={moneyList(pk("profit_expected"))}
+                  hint="خدمات لسه ما بدأتش — مش إيراد اتسجل"
+                />
+              )}
+              {(pk("penalties").length > 0 || pk("penalties_unapproved").length > 0) && (
+                <Tile
+                  label="غرامات إلغاء علينا (معتمدة)"
+                  icon={<HandCoins />}
+                  value={moneyList(pk("penalties"))}
+                  hint={
+                    pk("penalties_unapproved").length
+                      ? `+ ${moneyList(pk("penalties_unapproved"))} مسجلة ومستنية اعتماد (مش مستحقة لسه)`
+                      : "داخلة في «مستحق دفع علينا»"
+                  }
+                />
+              )}
               <Tile
                 label="مستحق دفع علينا"
                 icon={<ArrowUpFromLine />}
@@ -1145,15 +1231,26 @@ export function SupplierProfilePage({ id }: { id: string }) {
           )}
           {p.can.money && (
             <>
+              {Object.keys(parts.overpaid).length > 0 && (
+                <Tile
+                  label="دفعنا زيادة على حجوزات"
+                  icon={<ArrowDownToLine />}
+                  value={moneyList(asList2(parts.overpaid))}
+                  hint="فوق تكلفة الحجز — مستحق يرجع أو يتخصم"
+                  tone="good"
+                />
+              )}
+              {Object.keys(parts.asCustomer).length > 0 && (
+                <Tile
+                  label="عليه لينا كعميل"
+                  icon={<ArrowDownToLine />}
+                  value={moneyList(asList2(parts.asCustomer))}
+                  hint="على حجوزاته معانا، بعد خصم رصيده عندنا"
+                  tone="good"
+                />
+              )}
               <Tile
-                label="مستحق دفع لينا"
-                icon={<ArrowDownToLine />}
-                value={moneyList(Object.entries(ours).map(([c, v]) => ({ currency: c, v })))}
-                hint="رصيدنا + دفعناله زيادة + عليه كعميل (من غير التأمين)"
-                tone={Object.keys(ours).length ? "good" : undefined}
-              />
-              <Tile
-                label="رصيدنا عنده"
+                label="رصيدنا المتاح عنده"
                 icon={<Wallet />}
                 value={moneyList(
                   Object.entries(pools.balance).map(([c, v]) => ({ currency: c, v })),

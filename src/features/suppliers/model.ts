@@ -55,7 +55,34 @@ export type SupplierBooking = {
   currency: string;
   sell: number;
   cost: number | null;
+  /** paid to him on the whole reservation (shown once per reservation) */
   paid: number | null;
+  /** how many service lines of this reservation are his (Phase 1 C1) */
+  lines?: number;
+  cancel_state?: string | null;
+};
+
+export type SupplierPenalty = {
+  reservation_id: string;
+  ref: string;
+  currency: string;
+  title: string | null;
+  /** approved | adjusted | waived | pending | legacy */
+  state: string;
+  registered: number;
+  final: number | null;
+  paid: number;
+  owed: number;
+  cancelled_at: string | null;
+  decided_at: string | null;
+};
+
+export const PENALTY_STATE: Record<string, string> = {
+  approved: "معتمدة",
+  adjusted: "اتعدلت واتعتمدت",
+  waived: "اتلغت (من غير غرامة)",
+  pending: "مستنية اعتماد الحسابات",
+  legacy: "إلغاء قديم — محتاج مراجعة",
 };
 
 export type SupplierProfile = {
@@ -162,9 +189,25 @@ export type SupplierProfile = {
     nights: number;
     by_kind: Record<string, number>;
     by_year: { year: number; bookings: number }[];
-    money: { currency: string; sell: number; cost: number | null; profit: number | null }[];
+    money: {
+      currency: string;
+      sell: number;
+      cost: number | null;
+      profit: number | null;
+      profit_realized?: number | null;
+      profit_expected?: number | null;
+      /** approved cancellation fees we owe him (cost side) */
+      penalties?: number | null;
+      /** registered, not approved yet — not payable */
+      penalties_unapproved?: number | null;
+    }[];
+    bookings_total?: number;
   };
+  /** one row per reservation (Phase 1 C1): the payment is recorded per reservation, so it is shown once */
   bookings: SupplierBooking[];
+  bookings_total?: number;
+  /** cancelled bookings with a fee towards him (cost viewers only) */
+  penalties?: SupplierPenalty[] | null;
   balances: {
     customer: {
       currency: string;
@@ -395,6 +438,32 @@ export function poolTotals(p: { pools?: SupplierProfile["pools"] }) {
  * «مستحق دفع لينا» per currency: our balance with the supplier (not the insurance), what he got
  * above the bookings' cost, and — when he is a customer too — what he still owes us.
  */
+/**
+ * The three things the old «مستحق دفع لينا» added up, kept apart (audit B3, 2026-11-22): our free balance with
+ * him, what we paid above a booking's cost, and what he owes us as a customer after his own balance with us.
+ * Insurance is never here (restricted, its own tile).
+ */
+export function owedToUsParts(
+  p: Pick<SupplierProfile, "insurance" | "balances"> & { pools?: SupplierProfile["pools"] },
+) {
+  const pick = (rows: readonly { currency: string; v: number }[]) => {
+    const m: Record<string, number> = {};
+    for (const r of rows)
+      if (r.v > 0.005) m[r.currency] = Math.round(((m[r.currency] ?? 0) + r.v) * 100) / 100;
+    return m;
+  };
+  return {
+    balance: pick((p.pools ?? []).map((x) => ({ currency: x.currency, v: Number(x.balance) }))),
+    overpaid: pick(
+      (p.insurance ?? []).map((x) => ({ currency: x.currency, v: Number(x.overpaid) })),
+    ),
+    asCustomer: pick(
+      (p.balances?.customer ?? []).map((x) => ({ currency: x.currency, v: Number(x.net_balance) })),
+    ),
+  };
+}
+
+/** @deprecated mixes three meanings (audit B3) — use `owedToUsParts` */
 export function owedToUs(
   p: Pick<SupplierProfile, "insurance" | "balances"> & { pools?: SupplierProfile["pools"] },
 ) {

@@ -18,12 +18,20 @@ export type NetCurrency = {
   our_insurance: number;
   /** cust_owes + our_balance − sup_owed − cust_credit: > 0 he owes us, < 0 we owe him */
   net: number;
-  /** what one «مقاصة» can settle now = min(cust_owes, sup_owed) */
+  /** what one «مقاصة» can settle now = min(confirmed open dues net of pending transfers, sup_owed) */
   nettable: number;
+  /** provisional (decision 1, 2026-11-22): cust_owes − cust_pending — for follow-up, never for netting */
+  cust_expected?: number;
+  /** cancellation fees registered on his bookings and not approved yet (not owed yet) */
+  cust_fees_unapproved?: number;
+  /** cancellation fees towards him registered and not approved yet (not payable / nettable yet) */
+  sup_fees_unapproved?: number;
 };
 export type PartyNet = {
   party: { id: string; name: string; code: string; is_customer: boolean; is_supplier: boolean };
   can_net: boolean;
+  /** live reservations: as customer, as supplier, distinct across both (audit C3) */
+  counts?: { customer: number; supplier: number; distinct: number };
   currencies: NetCurrency[];
 };
 

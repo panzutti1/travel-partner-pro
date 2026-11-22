@@ -36,6 +36,7 @@ import { supplierProfileQuery } from "@/features/suppliers/api";
 import { KIND_LABEL } from "@/features/suppliers/model";
 import { SupplierAvatar } from "@/features/suppliers/SuppliersPage";
 import { Block, Row, Tile, TileRow } from "@/features/suppliers/SupplierProfile";
+import { partyNetQuery } from "./api";
 import { PartyNetBar } from "./PartyNetBar";
 import { PriceCompareBlock } from "./PriceCompare";
 import {
@@ -161,6 +162,7 @@ const bookingLink = (id: string) => ({
 export function PartyAllPage({ id }: { id: string }) {
   const cq = useQuery(customerProfileQuery(id));
   const sq = useQuery(supplierProfileQuery(id));
+  const nq = useQuery(partyNetQuery(id));
   const [tab, setTab] = useState("overview");
   if (cq.error) return <ErrorBox error={cq.error} />;
   if (sq.error) return <ErrorBox error={sq.error} />;
@@ -255,10 +257,10 @@ export function PartyAllPage({ id }: { id: string }) {
       <div className="space-y-2.5">
         <TileRow title="الشغل معاه كله">
           <Tile
-            label="حجوزات"
+            label="حجوزات (من غير تكرار)"
             icon={<Briefcase />}
-            value={c.stats.total + s.stats.total}
-            hint={`${c.stats.total} كعميل · ${s.stats.total} كمورد`}
+            value={nq.data?.counts?.distinct ?? c.stats.total + s.stats.total}
+            hint={`${c.stats.total} كعميل · ${s.stats.total} كمورد${nq.data?.counts ? "" : " (ممكن حجز يتعد مرتين)"}`}
           />
           <Tile
             label="شغالة دلوقتي"
@@ -273,10 +275,10 @@ export function PartyAllPage({ id }: { id: string }) {
             hint="اتباعله + اشترينا منه"
           />
           <Tile
-            label="مكسبنا منه كله"
+            label="مجمل ربح الحجوزات معاه"
             icon={<TrendingUp />}
             value={list(t.profit)}
-            hint="من حجوزاته + من خدماته"
+            hint="البيع − التكلفة (محقق + متوقع) — قبل المصاريف، مش صافي ربح"
             tone="good"
           />
         </TileRow>
@@ -311,7 +313,7 @@ export function PartyAllPage({ id }: { id: string }) {
                   ],
                 ] as [string, string, "good" | "bad"][])
               : []),
-            ["مكسبنا من حجوزاته", list(t.custProfit), "good"],
+            ["مجمل ربح حجوزاته", list(t.custProfit), "good"],
             ["آخر حجز", c.stats.last ? dateAr(c.stats.last) : "—"],
           ]}
         />
@@ -328,7 +330,7 @@ export function PartyAllPage({ id }: { id: string }) {
             ["اشترينا منه بـ", list(t.bought)],
             ["بعناها لعملائنا بـ", list(t.resold)],
             ["دفعناله", list(t.paidHim)],
-            ["مكسبنا من خدماته", list(t.supProfit), "good"],
+            ["مجمل ربح خدماته", list(t.supProfit), "good"],
             ["آخر حجز", s.stats.last ? dateAr(s.stats.last) : "—"],
           ]}
         />
@@ -436,6 +438,13 @@ function Overview({
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <div className="lg:col-span-2">
+        {(c.bookings_total ?? 0) > c.bookings.length ||
+        (s.bookings_total ?? 0) > s.bookings.length ? (
+          <p className="mb-2 rounded-md bg-amber-500/10 p-2 text-xs text-amber-900 dark:text-amber-200">
+            الرسم مبني على آخر {c.bookings.length} حجز كعميل وآخر {s.bookings.length} كمورد بس — مش
+            كل التاريخ.
+          </p>
+        ) : null}
         <MonthlyChart rows={rows} today={today} />
       </div>
       <div className="lg:col-span-2">
@@ -452,7 +461,7 @@ function Overview({
                   <th className="p-2 text-start font-medium">العملة</th>
                   <th className="p-2 text-start font-medium">اتباعله</th>
                   <th className="p-2 text-start font-medium">اشترينا منه</th>
-                  <th className="p-2 text-start font-medium">مكسبنا</th>
+                  <th className="p-2 text-start font-medium">مجمل الربح</th>
                 </tr>
               </thead>
               <tbody>

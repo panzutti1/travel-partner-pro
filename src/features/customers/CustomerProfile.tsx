@@ -137,6 +137,21 @@ function Tile({
   );
 }
 
+/** «هامش مجمل الربح %» on the services already done, after the GM's discounts are left aside */
+function marginHint(
+  money: readonly { currency: string; sold_realized?: number; profit_realized?: number | null }[],
+) {
+  const parts = money
+    .filter((m) => Number(m.sold_realized ?? 0) > 0 && m.profit_realized != null)
+    .map(
+      (m) =>
+        `${Math.round((Number(m.profit_realized) / Number(m.sold_realized)) * 1000) / 10}% ${m.currency}`,
+    );
+  return parts.length
+    ? `الخدمات اللي بدأت · هامش ${parts.join(" · ")} · بعد خصومات المدير العام`
+    : "الخدمات اللي بدأت (البيع − تكلفة الموردين − خصومات المدير العام)";
+}
+
 /** the dark tile that repeats «عليه لينا» (same text, passed in — never calculated here) */
 function BalanceHero({ value, after }: { value: string; after?: string | undefined }) {
   return (
@@ -255,7 +270,16 @@ export function CustomerProfilePage({
         })),
       )
     : "";
-  const canApply = allows("hotel_bookings.manage") || allows("receipts.create");
+  // applying unallocated credit is finance's / the GM's (owner decision 5, 2026-11-22; checked in the RPC too)
+  const canApply = allows("customer_credit.apply");
+  const pick = (
+    k: "pending" | "expected" | "penalties" | "penalties_unapproved" | "profit_expected",
+  ) =>
+    money
+      .filter((m) => Number(m[k] ?? 0) > 0)
+      .map((m) => ({ currency: m.currency, v: Number(m[k] ?? 0) }));
+  const pendingList = pick("pending");
+  const expectedText = pendingList.length ? moneyList(pick("expected")) : "";
   const sum = customerSummary(p, todayCairo());
   const discounts = discountTotals(disc.data, "customer");
   const refresh = () => void qc.invalidateQueries({ queryKey: customerKeys.one(id) });
@@ -461,23 +485,35 @@ export function CustomerProfilePage({
             }
           />
           <Tile
-            label="اتباعله بـ"
+            label="مبيعات الحجوزات"
             icon={<Coins />}
             value={moneyList(money.map((m) => ({ currency: m.currency, v: m.sold })))}
             hint={
               Object.keys(sum.average).length
-                ? `متوسط الحجز ${moneyList(asList(sum.average))}`
-                : undefined
+                ? `من غير الملغي · متوسط الحجز ${moneyList(asList(sum.average))}`
+                : "من غير الحجوزات الملغية"
             }
           />
+          {(pick("penalties").length > 0 || pick("penalties_unapproved").length > 0) && (
+            <Tile
+              label="غرامات إلغاء معتمدة"
+              icon={<Coins />}
+              value={moneyList(pick("penalties"))}
+              hint={
+                pick("penalties_unapproved").length
+                  ? `+ ${moneyList(pick("penalties_unapproved"))} مسجلة ومستنية اعتماد الحسابات (مش مستحقة لسه)`
+                  : "إيراد منفصل عن مبيعات الحجوزات"
+              }
+            />
+          )}
           <Tile
-            label="دفع"
+            label="اتدفع (متأكد)"
             icon={<ArrowDownToLine />}
             value={moneyList(money.map((m) => ({ currency: m.currency, v: m.paid })))}
             hint={
-              Object.keys(sum.pending).length
-                ? `+ ${moneyList(asList(sum.pending))} تحويلات مستنية تأكيد`
-                : undefined
+              pendingList.length
+                ? `+ ${moneyList(pendingList)} تحويلات مستنية تأكيد الحسابات (مش محسوبة)`
+                : "فلوس اتأكدت ودخلت على حجوزاته"
             }
             tone="good"
           />
@@ -486,18 +522,20 @@ export function CustomerProfilePage({
             value={owesText}
             icon={<ArrowUpFromLine />}
             hint={
-              afterText
-                ? `على حجوزاته — وعنده رصيد لسه ما اتخصمش، بعد خصمه ${afterText}`
-                : Object.keys(sum.overdue).length
-                  ? `منها ${moneyList(asList(sum.overdue))} فات ميعادها (${sum.overdueCount} حجز)`
-                  : late > 0
-                    ? "فيه دفعات فات ميعادها"
-                    : "باقي حجوزاته"
+              expectedText
+                ? `مؤكد · لو التحويلات المستنية اتأكدت يفضل عليه ${expectedText} (مؤقت)`
+                : afterText
+                  ? `على حجوزاته — وعنده رصيد لسه ما اتخصمش، بعد خصمه ${afterText}`
+                  : Object.keys(sum.overdue).length
+                    ? `منها ${moneyList(asList(sum.overdue))} فات ميعادها (${sum.overdueCount} حجز)`
+                    : late > 0
+                      ? "فيه دفعات فات ميعادها"
+                      : "باقي حجوزاته (مؤكد)"
             }
             tone={owes.length ? "bad" : undefined}
           />
           <Tile
-            label="رصيده عندنا"
+            label="رصيده عندنا (لسه ما اتخصمش)"
             icon={<Wallet />}
             value={moneyList(p.balances.map((b) => ({ currency: b.currency, v: b.balance })))}
             hint={
@@ -530,19 +568,28 @@ export function CustomerProfilePage({
               hint="على حسابه"
             />
           )}
-          {money.some((m) => Number(m.over) > 0) && (
-            <Tile
-              label="دافع زيادة"
-              value={moneyList(money.map((m) => ({ currency: m.currency, v: m.over })))}
-              hint="على حجوزات اتلغت أو اتعدلت"
-            />
-          )}
           {p.can.money && (
             <Tile
-              label="صافي المكسب منه"
-              value={moneyList(netProfit(money, disc.data, "customer"))}
-              hint="البيع − تكلفة الموردين − خصومات المدير العام"
+              label="مجمل ربح الحجوزات المحقق"
+              value={moneyList(
+                netProfit(
+                  money.map((m) => ({
+                    currency: m.currency,
+                    profit: m.profit_realized ?? m.profit,
+                  })),
+                  disc.data,
+                  "customer",
+                ),
+              )}
+              hint={marginHint(money)}
               tone="good"
+            />
+          )}
+          {p.can.money && pick("profit_expected").length > 0 && (
+            <Tile
+              label="مجمل ربح الحجوزات المتوقع"
+              value={moneyList(pick("profit_expected"))}
+              hint="رحلات لسه ما بدأتش — مش إيراد اتسجل ولا فلوس اتحصلت"
             />
           )}
         </TileRow>
@@ -558,7 +605,8 @@ export function CustomerProfilePage({
             <LayoutGrid aria-hidden="true" className="size-4" /> نظرة عامة
           </TabsTrigger>
           <TabsTrigger value="bookings" className={TAB_CLS}>
-            <CalendarDays aria-hidden="true" className="size-4" /> الحجوزات ({p.bookings.length})
+            <CalendarDays aria-hidden="true" className="size-4" /> الحجوزات (
+            {p.bookings_total ?? p.bookings.length})
           </TabsTrigger>
           <TabsTrigger value="money" className={TAB_CLS}>
             <Coins aria-hidden="true" className="size-4" /> الفلوس
@@ -580,6 +628,12 @@ export function CustomerProfilePage({
           <Overview p={p} />
         </TabsContent>
         <TabsContent value="bookings" className="mt-4">
+          {(p.bookings_total ?? 0) > p.bookings.length && (
+            <p className="mb-2 rounded-md bg-amber-500/10 p-2 text-xs text-amber-900 dark:text-amber-200">
+              بيظهر آخر {p.bookings.length} حجز من {p.bookings_total} — الأرقام فوق محسوبة على كل
+              الحجوزات.
+            </p>
+          )}
           <BookingsTab p={p} />
         </TabsContent>
         <TabsContent value="money" className="mt-4">

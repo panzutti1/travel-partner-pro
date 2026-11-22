@@ -110,10 +110,10 @@ export function PartyNetBar({
                   <div>
                     <p className="text-xs text-white/70">
                       {side === "him"
-                        ? "الصافي: هو عليه لينا"
+                        ? "الصافي قبل المقاصة: هو عليه لينا"
                         : side === "us"
-                          ? "الصافي: إحنا علينا له"
-                          : "الصافي"}
+                          ? "الصافي قبل المقاصة: إحنا علينا له"
+                          : "الصافي قبل المقاصة"}
                     </p>
                     <p
                       className={cn(
@@ -167,7 +167,24 @@ export function PartyNetBar({
                 {c.cust_pending > 0.005 && (
                   <p className="mt-2 text-xs text-white/70">
                     منها {formatMoney(c.cust_pending, c.currency)} تحويلات بعتها ومستنية تأكيد
-                    الحسابات — مش محسوبة لسه
+                    الحسابات — مش محسوبة لسه. لو اتأكدت يفضل عليه{" "}
+                    {formatMoney(
+                      Number(c.cust_expected ?? c.cust_owes - c.cust_pending),
+                      c.currency,
+                    )}{" "}
+                    (مؤقت، ومش بيدخل المقاصة)
+                  </p>
+                )}
+                {Number(c.cust_fees_unapproved ?? 0) + Number(c.sup_fees_unapproved ?? 0) >
+                  0.005 && (
+                  <p className="mt-2 text-xs text-white/70">
+                    غرامات إلغاء مسجلة ومستنية اعتماد — مش داخلة في الصافي ولا المقاصة:
+                    {Number(c.cust_fees_unapproved ?? 0) > 0.005
+                      ? ` عليه ${formatMoney(Number(c.cust_fees_unapproved), c.currency)}`
+                      : ""}
+                    {Number(c.sup_fees_unapproved ?? 0) > 0.005
+                      ? ` · علينا ${formatMoney(Number(c.sup_fees_unapproved), c.currency)}`
+                      : ""}
                   </p>
                 )}
                 {c.our_insurance > 0.005 && (

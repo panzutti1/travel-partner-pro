@@ -57,8 +57,17 @@ export type CustomerBooking = {
   cancelled: boolean;
   currency: string;
   due: number;
+  /** confirmed money only (Phase 1, 2026-11-22); transfers waiting for finance are in `pending` */
   paid: number;
+  /** confirmed outstanding: what is still owed after confirmed money (0 for an unapproved cancellation fee) */
   owes: number;
+  pending?: number;
+  /** provisional: owes − pending transfers, never below 0 */
+  expected?: number;
+  /** approved | pending | legacy when cancelled */
+  cancel_state?: string | null;
+  /** a cancellation fee registered but not approved yet (not owed yet) */
+  fee_unapproved?: number;
   due_date: string | null;
   pay_way: string;
   created_at: string;
@@ -169,13 +178,27 @@ export type CustomerProfile = {
     top_hotels: { id: string; name: string; bookings: number }[];
     money: {
       currency: string;
+      /** booking sales: live bookings only (cancellation fees apart) */
       sold: number | null;
+      /** confirmed money on his bookings */
       paid: number;
+      /** confirmed outstanding (live bookings + approved cancellation fees) */
       owes: number;
       over: number;
       profit: number | null;
+      pending?: number;
+      expected?: number;
+      penalties?: number;
+      penalties_unapproved?: number;
+      fees_unapproved_owed?: number;
+      profit_realized?: number | null;
+      profit_expected?: number | null;
+      profit_penalties?: number | null;
+      sold_realized?: number;
     }[];
+    bookings_total?: number;
   };
+  bookings_total?: number;
   bookings: CustomerBooking[];
   installments: {
     anchor: string;

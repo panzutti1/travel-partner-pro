@@ -4,7 +4,7 @@
 // the employee's pledge). Nothing moves money here: the manager decides.
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, CheckCircle2, LoaderCircle, UserX } from "lucide-react";
+import { CalendarClock, CheckCircle2, LoaderCircle, Pencil, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,10 +39,12 @@ export function RoomArrivalsBody({
   id,
   currency,
   onClose,
+  onEdit,
 }: {
   id: string;
   currency: string;
   onClose: () => void;
+  onEdit?: (r: RoomArrival) => void;
 }) {
   const qc = useQueryClient();
   const rooms = useQuery(roomArrivalsQuery(id));
@@ -196,6 +198,18 @@ export function RoomArrivalsBody({
                       </span>
                       <span className="tabular-nums">{r.nights}</span>
                       <span className="flex gap-1">
+                        {onEdit && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2"
+                            aria-label="تعديل الغرفة"
+                            onClick={() => onEdit(r)}
+                          >
+                            <Pencil className="size-3.5" />
+                          </Button>
+                        )}
                         <Button
                           type="button"
                           size="sm"

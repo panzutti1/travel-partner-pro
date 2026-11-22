@@ -275,3 +275,106 @@ export const unseenReplies = (d?: MyReplies) =>
   (d?.items ?? []).filter(
     (i) => i.status !== "pending" && (!d?.seen_at || new Date(i.at) > new Date(d.seen_at)),
   ).length;
+
+// ------------------------------------------------------------------ one room: details and a new date (owner 2026-11-22)
+export type RoomInfo = { room_type_id: string; unit_idx: number; room_no: string; phone: string };
+export const roomInfoQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["manifest", "room-info", id],
+    queryFn: async (): Promise<RoomInfo[]> => {
+      const r = await rpcAny("hotel_room_info", { _reservation: id });
+      if (r.error) fail(r.error, "تعذر تحميل بيانات الغرف.");
+      return (r.data ?? []) as RoomInfo[];
+    },
+  });
+export async function setRoomInfo(a: {
+  id: string;
+  room_type_id: string;
+  unit_idx: number;
+  guest: string;
+  phone: string;
+  room_no: string;
+}) {
+  const r = await rpcAny("hotel_room_info_set", {
+    _reservation: a.id,
+    _room_type: a.room_type_id,
+    _unit: a.unit_idx,
+    _guest: a.guest,
+    _phone: a.phone,
+    _room_no: a.room_no,
+  });
+  if (r.error) fail(r.error, "تعذر حفظ بيانات الغرفة.");
+}
+export type RoomMoveQuote = {
+  currency: string;
+  nights: number;
+  old_sell: number;
+  old_nights: number;
+  list_sell: number | null;
+  min_sell: number | null;
+  priced: boolean;
+};
+export async function roomMoveQuote(
+  id: string,
+  room_type_id: string,
+  unit: number,
+  from: string,
+  to: string,
+): Promise<RoomMoveQuote> {
+  const r = await rpcAny("hotel_room_move_quote", {
+    _reservation: id,
+    _room_type: room_type_id,
+    _unit: unit,
+    _in: from,
+    _out: to,
+  });
+  if (r.error) fail(r.error, "تعذر حساب السعر.");
+  const q = r.data as {
+    currency: unknown;
+    nights: unknown;
+    old_sell: unknown;
+    old_nights: unknown;
+    list_sell: unknown;
+    min_sell: unknown;
+    priced: unknown;
+  };
+  const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  return {
+    currency: String(q.currency),
+    nights: Number(q.nights),
+    old_sell: Number(q.old_sell),
+    old_nights: Number(q.old_nights),
+    list_sell: n(q.list_sell),
+    min_sell: n(q.min_sell),
+    priced: Boolean(q.priced),
+  };
+}
+export async function roomMove(a: {
+  id: string;
+  room_type_id: string;
+  unit: number;
+  from: string;
+  to: string;
+  sell: number | null;
+  customerFee: number;
+  hotelFee: number;
+  reason: string;
+  payWay: string;
+  payDate: string | null;
+}) {
+  const r = await rpcAny("hotel_room_move", {
+    _reservation: a.id,
+    _room_type: a.room_type_id,
+    _unit: a.unit,
+    _in: a.from,
+    _out: a.to,
+    _sell: a.sell,
+    _customer_fee: a.customerFee,
+    _hotel_fee: a.hotelFee,
+    _reason: a.reason,
+    _pay_way: a.payWay,
+    _pay_date: a.payDate,
+  });
+  if (r.error) fail(r.error, "تعذر تغيير تاريخ الغرفة.");
+  return r.data as { mode: "in_place" | "split"; new_booking: string | null; owes: number };
+}

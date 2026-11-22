@@ -2,6 +2,8 @@
 // was paid and what is left), how many rooms checked in, then the rooms sheet where each room is marked.
 // Payments, adding a service and the discussion sit in tabs next to the rooms.
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -15,7 +17,8 @@ import {
   Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ErrorBox, Loading } from "@/components/app/ui";
 import { CustomerLink } from "@/features/customers/CustomerLink";
 import { BookingThread } from "@/features/chat/BookingThread";
@@ -24,7 +27,15 @@ import { STAGE_LABEL } from "@/features/hotel-bookings/model";
 import { NB_ICON, NB_TONE } from "@/features/new-booking/shared";
 import { NB_TILES, NB_TILE_LABEL, tileKind } from "@/features/new-booking/model";
 import { dateAr, formatMoney } from "@/features/operations/model";
-import { roomArrivalsQuery } from "./api";
+import { HotelAmendById } from "@/features/new-booking/HotelAmend";
+import { FollowPay } from "@/features/new-booking/FollowPay";
+import { CustomerDue } from "@/features/hotel-bookings/CustomerDue";
+import { PlanBlock } from "@/features/payments/PlanBlock";
+import { SupplierCollectPlan } from "@/features/payments/SupplierCollect";
+import { readPlan } from "@/features/payments/api";
+import { checkIn as checkInApi, hbKeys } from "@/features/hotel-bookings/api";
+import { manifestKeys, roomArrivalsQuery, type RoomArrival } from "./api";
+import { RoomEditPanel } from "./RoomEditPanel";
 import { RoomArrivalsBody } from "./RoomArrivals";
 
 type Tab = "rooms" | "money" | "add" | "chat";
@@ -66,6 +77,11 @@ export function RoomingPage({ id }: { id: string }) {
   const d = useQuery(detailQuery(id));
   const rooms = useQuery(roomArrivalsQuery(id));
   const [tab, setTab] = useState<Tab>("rooms");
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState<RoomArrival | null>(null);
+  const [amend, setAmend] = useState(false);
+  const [note, setNote] = useState("");
+  const [closing, setClosing] = useState(false);
   if (d.error) return <ErrorBox error={d.error} />;
   if (!d.data) return <Loading label="جارٍ تحميل الحجز" />;
   const b = d.data;
@@ -74,6 +90,29 @@ export function RoomingPage({ id }: { id: string }) {
   const checked = list.filter((r) => r.status === "in").length;
   const left = list.filter((r) => r.status === null).length;
   const cover = coverUrl(b.hotel.cover_path);
+  const plan = readPlan(b.payment_plan);
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: hbKeys.all });
+    void qc.invalidateQueries({ queryKey: manifestKeys.all });
+  };
+  const canClose =
+    total > 0 && checked === total && b.stage !== "checked_in" && b.stage !== "cancelled";
+  async function closeCheckIn() {
+    if (note.trim().length < 3) {
+      toast.error("اكتب ملاحظة التسكين");
+      return;
+    }
+    setClosing(true);
+    try {
+      await checkInApi(id, note.trim(), null);
+      toast.success("اتأكد التسكين");
+      refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "تعذر تأكيد التسكين");
+    } finally {
+      setClosing(false);
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -164,12 +203,46 @@ export function RoomingPage({ id }: { id: string }) {
 
       {tab === "rooms" && (
         <section className="vx-card rounded-2xl border bg-card p-4 shadow-sm">
-          <RoomArrivalsBody id={id} currency={b.currency} onClose={() => undefined} />
+          <div className="mb-3 flex justify-end">
+            <Button variant="outline" size="sm" onClick={() => setAmend(true)}>
+              <CirclePlus className="size-4" /> إضافة غرفة
+            </Button>
+          </div>
+          <RoomArrivalsBody
+            id={id}
+            currency={b.currency}
+            onClose={() => undefined}
+            onEdit={setEditing}
+          />
+          {canClose && (
+            <div className="mt-4 space-y-2 rounded-xl border border-ok/40 bg-ok/10 p-3">
+              <p className="text-sm font-semibold text-ok">
+                كل الغرف اتسكنت — أكّد التسكين وقفل الحجز
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  className="min-w-56 flex-1"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="ملاحظة التسكين"
+                />
+                <Button onClick={() => void closeCheckIn()} disabled={closing}>
+                  تأكيد التسكين
+                </Button>
+              </div>
+              {b.outstanding > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  لسه على العميل {formatMoney(b.outstanding, b.currency)} — الحجز هيفضل في «مطلوب
+                  تحصيل» لحد ما يتحصّل.
+                </p>
+              )}
+            </div>
+          )}
         </section>
       )}
 
       {tab === "money" && (
-        <section className="vx-card space-y-3 rounded-2xl border bg-card p-5 shadow-sm">
+        <section className="vx-card space-y-4 rounded-2xl border bg-card p-5 shadow-sm">
           <dl className="grid gap-2 text-sm sm:grid-cols-3">
             <div className="rounded-lg border p-3">
               <dt className="text-muted-foreground">إجمالي الحجز</dt>
@@ -191,16 +264,37 @@ export function RoomingPage({ id }: { id: string }) {
               </dd>
             </div>
           </dl>
-          <p className="text-sm text-muted-foreground">
-            تسجيل الدفعات وتعديل طريقة وميعاد الباقي من صفحة الحجز.
-          </p>
-          <Link
-            to="/booking-stages"
-            search={{ open: id }}
-            className={cn(buttonVariants({ variant: "outline" }), "w-fit")}
-          >
-            افتح الدفع والمالية في صفحة الحجز
-          </Link>
+          <CustomerDue
+            id={id}
+            due={b.customer_due}
+            outstanding={b.outstanding}
+            currency={b.currency}
+            canEdit
+            onDone={refresh}
+            start={b.check_in}
+          />
+          {plan ? (
+            <PlanBlock
+              id={id}
+              plan={plan}
+              stage={b.stage}
+              outstanding={b.outstanding}
+              canCollect
+              hotelWord="الفندق"
+              onDone={refresh}
+            />
+          ) : (
+            b.outstanding > 0 && (
+              <SupplierCollectPlan
+                id={id}
+                outstanding={b.outstanding}
+                currency={b.currency}
+                word="الفندق"
+                onDone={refresh}
+              />
+            )
+          )}
+          {b.outstanding > 0 && b.stage !== "cancelled" && <FollowPay anchor={b} members={[b]} />}
         </section>
       )}
 
@@ -237,6 +331,31 @@ export function RoomingPage({ id }: { id: string }) {
         <section className="vx-card rounded-2xl border bg-card p-5 shadow-sm">
           <BookingThread reservationId={id} />
         </section>
+      )}
+
+      {editing && (
+        <RoomEditPanel
+          id={id}
+          room={editing}
+          checkIn={b.check_in}
+          checkOut={b.check_out}
+          currency={b.currency}
+          onAmend={() => {
+            setEditing(null);
+            setAmend(true);
+          }}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      {amend && (
+        <HotelAmendById
+          reservationId={id}
+          requireReason
+          onClose={() => {
+            setAmend(false);
+            refresh();
+          }}
+        />
       )}
     </div>
   );

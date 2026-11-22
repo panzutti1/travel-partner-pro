@@ -1,0 +1,278 @@
+// قلم تعديل الغرفة في «التسكين الفعلي» (owner 2026-11-22): بيانات النزيل ورقم الغرفة، وتغيير تاريخ الغرفة دي بس
+// (من غير موافقة المدير العام) بغرامة العميل وغرامة الفندق، ونوع الغرفة والأطفال من محرر الفندق.
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { NativeSelect } from "@/components/app/ui";
+import { dateAr, formatMoney } from "@/features/operations/model";
+import { hbKeys } from "@/features/hotel-bookings/api";
+import { REST_WAYS } from "@/features/new-booking/payment";
+import {
+  manifestKeys,
+  roomInfoQuery,
+  roomMove,
+  roomMoveQuote,
+  setRoomInfo,
+  type RoomArrival,
+} from "./api";
+
+export function RoomEditPanel({
+  id,
+  room,
+  checkIn,
+  checkOut,
+  currency,
+  onAmend,
+  onClose,
+}: {
+  id: string;
+  room: RoomArrival;
+  checkIn: string;
+  checkOut: string;
+  currency: string;
+  onAmend: () => void;
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const info = useQuery(roomInfoQuery(id)).data ?? [];
+  const mine = info.find(
+    (x) => x.room_type_id === room.room_type_id && x.unit_idx === room.unit_idx,
+  );
+  const [guest, setGuest] = useState(room.guest);
+  const [phone, setPhone] = useState("");
+  const [no, setNo] = useState("");
+  const [from, setFrom] = useState(checkIn);
+  const [to, setTo] = useState(checkOut);
+  const [sell, setSell] = useState("");
+  const [custFee, setCustFee] = useState("");
+  const [hotelFee, setHotelFee] = useState("");
+  const [reason, setReason] = useState("");
+  const [way, setWay] = useState("transfer");
+  const [payDate, setPayDate] = useState("");
+  const [quote, setQuote] = useState<Awaited<ReturnType<typeof roomMoveQuote>> | null>(null);
+  const [qErr, setQErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (mine) {
+      setPhone(mine.phone);
+      setNo(mine.room_no);
+    }
+  }, [mine?.phone, mine?.room_no]); // eslint-disable-line react-hooks/exhaustive-deps
+  const moved = from !== checkIn || to !== checkOut;
+  const ready = moved && from && to && to > from;
+  useEffect(() => {
+    setQuote(null);
+    setQErr("");
+    if (!ready) return;
+    let live = true;
+    roomMoveQuote(id, room.room_type_id, room.unit_idx, from, to)
+      .then((q) => live && setQuote(q))
+      .catch((e: unknown) => live && setQErr(e instanceof Error ? e.message : "تعذر حساب السعر"));
+    return () => {
+      live = false;
+    };
+  }, [ready, from, to, id, room.room_type_id, room.unit_idx]);
+  const same = quote && quote.nights === quote.old_nights;
+  const kept =
+    quote && same && quote.list_sell !== null && Math.abs(quote.list_sell - quote.old_sell) < 0.01;
+
+  const done = async (m: string) => {
+    toast.success(m);
+    await qc.invalidateQueries({ queryKey: manifestKeys.all });
+    void qc.invalidateQueries({ queryKey: hbKeys.all });
+  };
+  async function saveInfo() {
+    setBusy(true);
+    setError("");
+    try {
+      await setRoomInfo({
+        id,
+        room_type_id: room.room_type_id,
+        unit_idx: room.unit_idx,
+        guest,
+        phone,
+        room_no: no,
+      });
+      await done("اتحفظت بيانات الغرفة");
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "تعذر الحفظ");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function saveMove() {
+    const priceTyped = sell.trim() === "" ? null : Number(sell);
+    if (priceTyped !== null && !(priceTyped >= 0)) return setError("سعر البيع غلط");
+    if (priceTyped === null && !quote?.priced)
+      return setError("مفيش سعر للتواريخ دي — اكتب سعر البيع");
+    if (reason.trim().length < 3) return setError("اكتب سبب تغيير التاريخ");
+    setBusy(true);
+    setError("");
+    try {
+      const r = await roomMove({
+        id,
+        room_type_id: room.room_type_id,
+        unit: room.unit_idx,
+        from,
+        to,
+        sell: priceTyped,
+        customerFee: Number(custFee || 0),
+        hotelFee: Number(hotelFee || 0),
+        reason: reason.trim(),
+        payWay: way,
+        payDate: payDate || null,
+      });
+      await done(
+        r.mode === "split"
+          ? `اتنقلت الغرفة لحجز جديد ${r.new_booking ?? ""}`
+          : "اتغيّر تاريخ الحجز",
+      );
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "تعذر تغيير التاريخ");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet open onOpenChange={(o) => !o && !busy && onClose()}>
+      <SheetContent side="right" className="w-full space-y-4 overflow-y-auto sm:max-w-md">
+        <SheetTitle>
+          تعديل {room.name} #{room.unit_idx + 1}
+        </SheetTitle>
+        <SheetDescription className="sr-only">بيانات الغرفة وتاريخها</SheetDescription>
+
+        <div className="space-y-2 rounded-xl border p-3">
+          <p className="text-sm font-semibold">بيانات النزيل</p>
+          <label className="block space-y-1 text-sm">
+            <span>اسم النزيل</span>
+            <Input value={guest} onChange={(e) => setGuest(e.target.value)} />
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="space-y-1 text-sm">
+              <span>التليفون</span>
+              <Input dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            </label>
+            <label className="space-y-1 text-sm">
+              <span>رقم الغرفة</span>
+              <Input dir="ltr" value={no} onChange={(e) => setNo(e.target.value)} />
+            </label>
+          </div>
+          <Button onClick={() => void saveInfo()} disabled={busy}>
+            احفظ البيانات
+          </Button>
+        </div>
+
+        <div className="space-y-2 rounded-xl border p-3">
+          <p className="text-sm font-semibold">تغيير تاريخ الغرفة دي</p>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="space-y-1 text-sm">
+              <span>الدخول</span>
+              <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} dir="ltr" />
+            </label>
+            <label className="space-y-1 text-sm">
+              <span>الخروج</span>
+              <Input
+                type="date"
+                value={to}
+                min={from}
+                onChange={(e) => setTo(e.target.value)}
+                dir="ltr"
+              />
+            </label>
+          </div>
+          {ready && qErr && <p className="text-sm text-bad">{qErr}</p>}
+          {ready && quote && (
+            <div className="space-y-2 rounded-lg bg-muted/40 p-2 text-sm">
+              <p>
+                {quote.nights} ليالي · السعر الحالي للغرفة {formatMoney(quote.old_sell, currency)}
+                {kept
+                  ? " — السعر زي ما هو"
+                  : quote.priced
+                    ? ` · سعر القائمة ${formatMoney(quote.list_sell ?? 0, currency)} · أقل سعر ${formatMoney(quote.min_sell ?? 0, currency)}`
+                    : " · مفيش سعر مسجل للتواريخ دي"}
+              </p>
+              {!kept && (
+                <label className="block space-y-1">
+                  <span>سعر البيع للغرفة (فاضي = سعر القائمة)</span>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={sell}
+                    onChange={(e) => setSell(e.target.value)}
+                    dir="ltr"
+                  />
+                </label>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-1">
+                  <span>غرامة على العميل</span>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={custFee}
+                    onChange={(e) => setCustFee(e.target.value)}
+                    dir="ltr"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span>غرامة من الفندق</span>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={hotelFee}
+                    onChange={(e) => setHotelFee(e.target.value)}
+                    dir="ltr"
+                  />
+                </label>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-1">
+                  <span>الباقي هيتدفع إزاي</span>
+                  <NativeSelect value={way} onChange={(e) => setWay(e.target.value)}>
+                    {REST_WAYS.map((w) => (
+                      <option key={w.key} value={w.key}>
+                        {w.label}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </label>
+                <label className="space-y-1">
+                  <span>وإمتى</span>
+                  <Input
+                    type="date"
+                    value={payDate}
+                    onChange={(e) => setPayDate(e.target.value)}
+                    dir="ltr"
+                  />
+                </label>
+              </div>
+              <label className="block space-y-1">
+                <span>سبب التغيير</span>
+                <Input value={reason} onChange={(e) => setReason(e.target.value)} />
+              </label>
+              <p className="text-xs text-muted-foreground">
+                من {dateAr(checkIn)} لـ {dateAr(from)} — الغرف التانية في الحجز مش بتتأثر، والتغيير
+                من غير موافقة المدير العام.
+              </p>
+              <Button onClick={() => void saveMove()} disabled={busy}>
+                غيّر التاريخ
+              </Button>
+            </div>
+          )}
+        </div>
+
+        <Button variant="outline" onClick={onAmend}>
+          تغيير نوع الغرفة / الأطفال / إضافة غرفة
+        </Button>
+        {error && <p className="text-sm text-bad">{error}</p>}
+      </SheetContent>
+    </Sheet>
+  );
+}

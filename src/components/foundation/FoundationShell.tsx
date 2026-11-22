@@ -53,7 +53,6 @@ import {
   CalendarClock,
   Settings,
   PanelLeftClose,
-  PanelLeftOpen,
   FileText,
   ClipboardList,
   UserX,
@@ -741,15 +740,6 @@ function locate(path: string, tab?: string) {
   return null;
 }
 
-const MINI_KEY = "vx.nav.mini";
-function readMini(): boolean {
-  try {
-    return localStorage.getItem(MINI_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
 export function FoundationShell({ children }: { children: ReactNode }) {
   const { ready, profile, accessRoles, allows, error, reload, signOut } = useAuth();
   const gmInbox = useQuery({
@@ -764,23 +754,33 @@ export function FoundationShell({ children }: { children: ReactNode }) {
     select: (s) => (s.location.search as { tab?: string } | undefined)?.tab,
   });
   const found = locate(path, tab);
-  const [mini, setMini] = useState<boolean>(readMini);
-  const toggleMini = () =>
-    setMini((m) => {
-      try {
-        localStorage.setItem(MINI_KEY, m ? "0" : "1");
-      } catch {
-        /* storage unavailable */
-      }
-      return !m;
-    });
-  // the department shown in the panel: the current page's, until another one is picked
+  // Keep the icon rail visible. Flyout opens only when a department is selected.
   const [dept, setDept] = useState<string | null>(null);
+  const [flyoutOpen, setFlyoutOpen] = useState(false);
+  const desktopNavRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!flyoutOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !desktopNavRef.current?.contains(event.target)) {
+        setFlyoutOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFlyoutOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [flyoutOpen]);
   // phones: the department whose pages slide up from the bottom bar
   const [sheet, setSheet] = useState<string | null>(null);
   useEffect(() => {
     setDept(null);
     setSheet(null);
+    setFlyoutOpen(false);
   }, [path]);
   const popSide = lang === "ar" ? "left" : "right";
   const logout = async () => {
@@ -823,8 +823,8 @@ export function FoundationShell({ children }: { children: ReactNode }) {
   const visibleGroups = groups
     .map((g) => ({ ...g, items: g.items.filter((x) => x.permissions.some((p) => allows(p))) }))
     .filter((g) => g.items.length > 0);
-  // Two layers (Jira-like): a slim rail of departments (icon + one word) and, beside it, the
-  // pages of the chosen department only. A department with one page opens it straight away.
+  // Two layers: a fixed icon rail and an on-demand content-sized flyout.
+  // Departments with one visible page continue to navigate directly.
   const shownKey =
     visibleGroups.find((g) => g.key === dept)?.key ??
     found?.group.key ??
@@ -834,20 +834,28 @@ export function FoundationShell({ children }: { children: ReactNode }) {
   const pick = (g: (typeof visibleGroups)[number], onPhone = false) => {
     const only = g.items.length === 1 ? g.items[0] : undefined;
     if (only) {
-      setDept(g.key);
+      setDept(null);
+      setFlyoutOpen(false);
       setSheet(null);
       void navigate({ to: only.to });
       return;
     }
+    if (onPhone) {
+      setSheet(g.key);
+      return;
+    }
+    if (flyoutOpen && g.key === shownKey) {
+      setFlyoutOpen(false);
+      return;
+    }
     setDept(g.key);
-    if (onPhone) setSheet(g.key);
-    else if (mini) toggleMini();
+    setFlyoutOpen(true);
   };
   const groupActive = (g: NavGroup) => g.items.some((x) => matches(x, path, tab));
   const gmCount = inboxCount(gmInbox.data);
   const railButton = (g: (typeof visibleGroups)[number], onPhone = false) => {
     const active = groupActive(g);
-    const chosen = !onPhone && !mini && g.key === shownKey;
+    const chosen = !onPhone && flyoutOpen && g.key === shownKey;
     return (
       <button
         key={g.key}
@@ -905,33 +913,44 @@ export function FoundationShell({ children }: { children: ReactNode }) {
       {account}
     </div>
   );
-  const panel = shown && (
-    <div className="flex h-full min-w-0 flex-1 flex-col border-s">
-      <div className="flex items-center gap-2.5 px-4 pb-3 pt-5">
+  const panel = shown && flyoutOpen && (
+    <div
+      id="vx-desktop-navigation-flyout"
+      className="vx-glass absolute end-full top-3 z-50 me-2 flex w-[17.5rem] max-w-[calc(100vw-7rem)] flex-col overflow-hidden rounded-2xl border border-border/80 shadow-2xl"
+      aria-label={t(shown.label)}
+    >
+      <div className="flex shrink-0 items-center gap-2.5 border-b border-border/60 px-3 py-3">
         <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${shown.tone[0]}`}>
           <shown.icon className="size-4" />
         </span>
-        <h2 className="min-w-0 flex-1 truncate font-display text-lg leading-tight">
+        <h2 className="min-w-0 flex-1 truncate font-display text-base font-bold leading-tight">
           {t(shown.label)}
         </h2>
         <Button
           variant="ghost"
           size="icon"
-          className="size-8 text-muted-foreground"
-          aria-label={t("تصغير القائمة")}
-          title={t("تصغير القائمة")}
-          onClick={toggleMini}
+          className="size-8 shrink-0 text-muted-foreground"
+          aria-label={t("إغلاق القائمة")}
+          title={t("إغلاق القائمة")}
+          onClick={() => setFlyoutOpen(false)}
         >
           <PanelLeftClose className="size-4 rtl:-scale-x-100" />
         </Button>
       </div>
       <nav
         aria-label={t(shown.label)}
-        className="vx-scroll flex-1 space-y-0.5 overflow-y-auto px-3 pb-4"
+        className="vx-scroll max-h-[calc(100vh-7rem)] min-h-0 space-y-0.5 overflow-y-auto px-2.5 py-2.5"
       >
         {shown.items.map((x) => (
           <SectionedLink key={x.to + x.label} item={x}>
-            <NavLink item={x} path={path} onNavigate={() => {}} />
+            <NavLink
+              item={x}
+              path={path}
+              onNavigate={() => {
+                setFlyoutOpen(false);
+                setDept(null);
+              }}
+            />
           </SectionedLink>
         ))}
       </nav>
@@ -940,29 +959,15 @@ export function FoundationShell({ children }: { children: ReactNode }) {
   const sheetGroup = visibleGroups.find((g) => g.key === sheet);
   const crumb = "size-4 shrink-0 ltr:rotate-180";
   return (
-    <div
-      className={`min-h-screen lg:grid ${mini ? "lg:grid-cols-[6rem_1fr]" : "lg:grid-cols-[20.5rem_1fr]"}`}
-    >
-      <aside className="sticky top-0 hidden h-screen py-3 ps-3 lg:block print:hidden">
+    <div className="min-h-screen lg:grid lg:grid-cols-[6rem_minmax(0,1fr)]">
+      <aside ref={desktopNavRef} className="sticky top-0 z-40 hidden h-screen py-3 ps-3 lg:block print:hidden">
         <div className="vx-glass flex h-full overflow-hidden rounded-[1.6rem] shadow-[var(--shadow)]">
           {rail}
-          {!mini && panel}
         </div>
+        {panel}
       </aside>
       <div className="min-w-0">
         <header className="sticky top-0 z-30 print:hidden flex min-h-16 flex-wrap items-center gap-3 bg-background/55 px-4 py-2.5 backdrop-blur-xl lg:px-6">
-          {mini && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="hidden lg:inline-flex"
-              aria-label={t("فتح القائمة")}
-              title={t("فتح القائمة")}
-              onClick={toggleMini}
-            >
-              <PanelLeftOpen className="size-5 rtl:-scale-x-100" />
-            </Button>
-          )}
           <span className="lg:hidden">
             <CompanyBrand compact />
           </span>

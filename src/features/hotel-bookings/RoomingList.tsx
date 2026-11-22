@@ -1,6 +1,6 @@
 // Rooming list panel inside the booking file: download the sheet for the customer, upload it back
 // with a preview before anything is saved, and a clean list for the hotel.
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -30,6 +30,7 @@ import {
   planImport,
   roomCount,
   matchDraftPeriods,
+  roomingView,
   retypedRooms,
   splitGroupRows,
   translateDraftRows,
@@ -284,7 +285,7 @@ export function RoomingListPanel({
  * preview as the Excel upload, one period after the other; nothing is saved before it is checked.
  */
 export function RoomingTyping({
-  members,
+  members: booked,
   onClose,
   onSaved,
 }: {
@@ -292,12 +293,18 @@ export function RoomingTyping({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  // an outside hotel is typed the same way, through its room lines (owner 2026-11-22)
+  const members = useMemo(
+    () => booked.map((m) => roomingView(m)).filter((m): m is BookingDetail => m !== null),
+    [booked],
+  );
   const [queue, setQueue] = useState<{ b: BookingDetail; plan: RoomingPlan }[] | null>(null);
   const [saved, setSaved] = useState(0);
   const close = () => {
     if (saved > 0) onSaved();
     onClose();
   };
+  if (members.length === 0) return null;
   if (!queue)
     return (
       <RoomingEditor

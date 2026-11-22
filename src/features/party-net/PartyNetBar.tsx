@@ -18,7 +18,7 @@ import { newKey, parseAmount } from "@/features/finance/model";
 import { partyNetting } from "@/features/hotel-bookings/api";
 import { DecorArt } from "@/features/customers/ProfileArt";
 import { partyNetKeys, partyNetQuery, type NetCurrency } from "./api";
-import { netLines, netSide } from "./model";
+import { netLines, netSide, shownNet } from "./model";
 import { CombinedStatementDialog } from "./CombinedStatement";
 
 export function useCanSeeNet() {
@@ -125,7 +125,7 @@ export function PartyNetBar({
                             : "text-emerald-300",
                       )}
                     >
-                      {side === "even" ? "خالص" : formatMoney(Math.abs(c.net), c.currency)}
+                      {side === "even" ? "خالص" : formatMoney(Math.abs(shownNet(c)), c.currency)}
                     </p>
                   </div>
                   {d.can_net && c.nettable > 0.005 && (
@@ -162,6 +162,14 @@ export function PartyNetBar({
                     {c.sup_owed > c.cust_owes
                       ? `علينا له أكتر من اللي عليه — قبل ما تحوّله فلوس اعمل مقاصة بـ ${formatMoney(c.nettable, c.currency)} وحوّل الباقي بس.`
                       : `عليه لينا وعلينا له — مقاصة بـ ${formatMoney(c.nettable, c.currency)} بتقفل اللي علينا من غير تحويل.`}
+                  </p>
+                )}
+                {(c.sup_planned ?? 0) + (c.sup_planned_extra ?? 0) > 0.005 && (
+                  <p className="mt-2 text-xs text-white/70">
+                    الصافي ده محسوب بعد ما المورد يحصّل{" "}
+                    {formatMoney((c.sup_planned ?? 0) + (c.sup_planned_extra ?? 0), c.currency)}{" "}
+                    من العميل (بيتسجّل مع «تم التسكين / التنفيذ»). الصافي المسجّل دلوقتي{" "}
+                    {formatMoney(Math.abs(c.net), c.currency)} — والمقاصة بتتم على المسجّل بس.
                   </p>
                 )}
                 {c.cust_pending > 0.005 && (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linesTotal, netLines, netSide } from "@/features/party-net/model";
+import { linesTotal, netLines, netSide, shownNet } from "@/features/party-net/model";
 import { copySheets, sheetName } from "@/features/party-net/combined-excel";
 import type { NetCurrency } from "@/features/party-net/api";
 
@@ -34,6 +34,13 @@ describe("customer + supplier net (owner 2026-11-22)", () => {
     expect(linesTotal(rose)).toBe(rose.net);
     const nile = c({ cust_owes: 5400, sup_owed: 12000, our_balance: 0, net: -6600 });
     expect(linesTotal(nile)).toBe(-6600);
+  });
+  it("planned collection at the supplier counts as paid at him (gap 1)", () => {
+    const x = c({ sup_owed: 16000, sup_planned: 12000, sup_planned_extra: 2000, net: -16000, net_expected: -2000 });
+    expect(netSide(x)).toBe("us");
+    expect(netLines(x).map((l) => l.key)).toEqual(["sup_owed", "sup_planned"]);
+    expect(linesTotal(x)).toBe(-2000);
+    expect(shownNet(x)).toBe(-2000);
   });
   it("Excel sheet names stay valid and sheets copy with their cells", async () => {
     expect(sheetName("مورد", "كشف الحساب: الحركات/الكل")).not.toMatch(/[:/]/);

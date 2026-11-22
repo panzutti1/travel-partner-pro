@@ -123,7 +123,7 @@ import { DocsBlock } from "@/features/booking-docs/DocsBlock";
 import { SupplierPackDialog } from "@/features/booking-docs/SupplierPackDialog";
 import { readDocs } from "@/features/booking-docs/api";
 import { readPlan } from "@/features/payments/api";
-import { SupplierCollectStrip } from "@/features/payments/SupplierCollectStrip";
+import { SupplierCollectStrip, ourShare } from "@/features/payments/SupplierCollectStrip";
 import { readCollected, SupplierCollectField } from "@/features/payments/SupplierCollect";
 import { quoteQuery } from "@/features/fx/api";
 import { CrossAmount } from "@/features/fx/CrossAmount";
@@ -909,7 +909,10 @@ function BookingBody({
             <span dir="ltr">{b.refund.ref}</span> من {b.refund.account} · {dateAr(b.refund.date)}
           </p>
         )}
-        {canPay && b.outstanding > 0 && b.stage !== "cancelled" && b.stage !== "awaiting" && (
+        {canPay &&
+          ourShare(b).ours > 0 &&
+          b.stage !== "cancelled" &&
+          b.stage !== "awaiting" && (
           <div className="mt-3 border-t pt-3">
             <PaymentForm b={b} onDone={refresh} />
           </div>
@@ -1531,16 +1534,29 @@ function BookingBody({
                       )}
                     >
                       <dt className="text-xs text-muted-foreground">
-                        {b.outstanding < 0 ? "زيادة للعميل" : "المتبقي"}
+                        {b.outstanding < 0
+                          ? "زيادة للعميل"
+                          : ourShare(b).atSupplier > 0
+                            ? "المتبقي عندنا"
+                            : "المتبقي"}
                       </dt>
                       <dd
                         className={cn(
                           "font-semibold tabular-nums",
-                          b.outstanding > 0 && "text-bad",
+                          ourShare(b).ours > 0 && "text-bad",
                         )}
                       >
-                        {formatMoney(Math.abs(b.outstanding), b.currency)}
+                        {formatMoney(
+                          b.outstanding < 0 ? Math.abs(b.outstanding) : ourShare(b).ours,
+                          b.currency,
+                        )}
                       </dd>
+                      {ourShare(b).atSupplier > 0 && (
+                        <dd className="text-xs text-muted-foreground">
+                          + {formatMoney(ourShare(b).atSupplier, b.currency)} عند المورد (بيحصّلها
+                          هو من العميل)
+                        </dd>
+                      )}
                     </div>
                   </dl>
                 </>
@@ -1859,7 +1875,11 @@ function StageActions({
         )}
       >
         <p className="font-semibold">
-          {b.outstanding > 0 ? "حجز مؤكد — مطلوب تحصيل" : "حجز مؤكد"}
+          {ourShare(b).ours > 0
+            ? "حجز مؤكد — مطلوب تحصيل"
+            : b.outstanding > 0
+              ? "حجز مؤكد — التحصيل عند المورد"
+              : "حجز مؤكد"}
           {b.hotel_confirmation_no && (
             <span className="ms-2 text-sm font-normal text-muted-foreground">
               {w.confirmNo} <span dir="ltr">{b.hotel_confirmation_no}</span>
@@ -2773,7 +2793,8 @@ function PaymentForm({
 }) {
   const { accounts, methods, error: loadError, loading } = useAccountsFor(b.currency, true);
   const [key, setKey] = useState(newKey);
-  const [amount, setAmount] = useState(String(b.outstanding > 0 ? b.outstanding : ""));
+  const ours = ourShare(b);
+  const [amount, setAmount] = useState(String(ours.ours > 0 ? ours.ours : ""));
   const [account, setAccount] = useState("");
   const [method, setMethod] = useState("");
   const [ref, setRef] = useState("");
@@ -2804,8 +2825,12 @@ function PaymentForm({
       if (!acc) throw new Error("اختر الحساب أو الخزينة");
       if (crossed && !(rate > 0))
         throw new Error("مفيش سعر صرف للعملة دي النهارده — اسأل الحسابات");
-      if (inBooking(v) > b.outstanding + (crossed ? 0.05 : 0))
-        throw new Error(`المبلغ أكبر من المتبقي (${formatMoney(b.outstanding, b.currency)})`);
+      if (inBooking(v) > ours.ours + (crossed ? 0.05 : 0))
+        throw new Error(
+          ours.atSupplier > 0
+            ? `المبلغ أكبر من المتبقي عندنا (${formatMoney(ours.ours, b.currency)}) — ${formatMoney(ours.atSupplier, b.currency)} بيحصّلها المورد من العميل`
+            : `المبلغ أكبر من المتبقي (${formatMoney(b.outstanding, b.currency)})`,
+        );
       if (sendAfter && !b.names_complete && !b.is_group)
         throw new Error("اكتب اسم مستلم كل غرفة واحفظ الأسماء أولًا");
       const m = kind === "cash" ? cash?.id : method;
@@ -2860,6 +2885,12 @@ function PaymentForm({
       <p className="flex items-center gap-2 font-medium">
         <Landmark className="size-4" /> {sendAfter ? "تسجيل الدفع (مقدم أو كامل)" : "تسجيل دفعة"}
       </p>
+      {ours.atSupplier > 0 && (
+        <p className="rounded-md bg-warn/15 p-2 text-sm">
+          {formatMoney(ours.atSupplier, b.currency)} من الحجز ده بيحصّلها المورد من العميل مباشرة —
+          سجّل هنا بس اللي بيتدفع عندنا (لحد {formatMoney(ours.ours, b.currency)}).
+        </p>
+      )}
       {accounts.length === 0 ? (
         <p className="rounded-md bg-bad/10 p-2 text-sm text-bad">
           مفيش حساب أو خزينة للدفع؛ تواصل مع المالية.

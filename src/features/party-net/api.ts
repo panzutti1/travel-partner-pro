@@ -20,6 +20,12 @@ export type NetCurrency = {
   net: number;
   /** what one «مقاصة» can settle now = min(confirmed open dues net of pending transfers, sup_owed) */
   nettable: number;
+  /** planned collection at the supplier (recorded at check-in) that covers what we owe him — counted on the supplier statement */
+  sup_planned?: number;
+  /** planned collection above his cost = ours with him */
+  sup_planned_extra?: number;
+  /** net once the planned collection is recorded = net + sup_planned + sup_planned_extra (what the statements show) */
+  net_expected?: number;
   /** provisional (decision 1, 2026-11-22): cust_owes − cust_pending — for follow-up, never for netting */
   cust_expected?: number;
   /** cancellation fees registered on his bookings and not approved yet (not owed yet) */

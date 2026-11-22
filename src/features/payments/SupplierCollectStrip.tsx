@@ -52,6 +52,20 @@ export function collectState(b: {
   return { kind: "none", canRecord };
 }
 
+/**
+ * What is left for US to collect: the part planned at the supplier is collected by him (owner test 2026-11-22: the
+ * booking page showed 14,000 «المتبقي» and an open «سجّل دفعة» while the supplier was to collect it → double collection).
+ */
+export function ourShare(b: { stage: string; outstanding: number; payment_plan?: unknown }): {
+  atSupplier: number;
+  ours: number;
+} {
+  const st = collectState(b);
+  const out = Math.max(b.outstanding, 0);
+  const atSupplier = st.kind === "planned" ? Math.min(st.amount, out) : 0;
+  return { atSupplier, ours: Math.round((out - atSupplier) * 100) / 100 };
+}
+
 export function SupplierCollectStrip({
   b,
   word,

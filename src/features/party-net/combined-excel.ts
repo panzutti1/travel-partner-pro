@@ -5,7 +5,7 @@ import type { StatementRow } from "@/features/finance/api";
 import type { StatementDetail } from "@/features/statements/api";
 import { buildStatementWorkbook } from "@/features/statements/excel";
 import type { NetCurrency } from "./api";
-import { netLines, netSide } from "./model";
+import { netLines, netSide, shownNet } from "./model";
 
 /** a sheet name Excel accepts: ≤ 31 characters, none of : \ / ? * [ ] */
 export const sheetName = (prefix: string, name: string) =>
@@ -52,7 +52,7 @@ export async function buildCombinedWorkbook(
       : side === "us"
         ? "الرصيد الصافي المستحق لكم"
         : "الحساب مسدد بالكامل";
-  ws.getCell(r, 2).value = Math.abs(c.net);
+  ws.getCell(r, 2).value = Math.abs(shownNet(c));
   ws.getCell(r, 2).numFmt = "#,##0.00";
   ws.getRow(r).font = { bold: true };
   if (c.our_insurance > 0.005) {

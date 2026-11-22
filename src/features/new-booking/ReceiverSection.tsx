@@ -74,13 +74,13 @@ export function ReceiverSection({
     <section
       id="nb-pax"
       className="vx-card scroll-mt-24 rounded-2xl border border-primary/15 bg-card p-5 shadow-sm"
-      aria-label="مستلم الخدمة"
+      aria-label="اسم العميل"
     >
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
           <UserRound className="size-4" />
         </span>
-        <h2 className="font-semibold">مستلم الخدمة</h2>
+        <h2 className="font-semibold">اسم العميل</h2>
         <span className="text-xs text-muted-foreground">
           {total} بالغ{kids.length ? ` · ${kids.length} طفل` : ""}
         </span>
@@ -88,15 +88,15 @@ export function ReceiverSection({
 
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]">
         <Input
-          aria-label="اسم مستلم الخدمة"
-          placeholder="اسم مستلم الخدمة"
+          aria-label="اسم العميل"
+          placeholder="اسم العميل"
           maxLength={120}
           className="h-10"
           value={receiver?.name ?? ""}
           onChange={(e) => receiver && set(receiver.key, { name: e.target.value })}
         />
         <Input
-          aria-label="تليفون مستلم الخدمة"
+          aria-label="تليفون العميل"
           placeholder="تليفونه (اختياري)"
           dir="ltr"
           inputMode="tel"
@@ -204,7 +204,7 @@ export function ReceiverSection({
       <p className="mt-3 text-xs text-muted-foreground">
         {following
           ? "دول ناس الحجز — أي خدمة تضيفها بتاخدهم من هنا."
-          : "مستلم الخدمة هو اللي بيستلم الخدمة ويظهر في الفاوتشر — ممكن يكون غير العميل (الشركة أو الفرد اللي فوق). الأسماء اختياري، وسن كل طفل لازم عشان سعر الفندق."}
+          : "اسم العميل هو اللي بيظهر في الفاوتشر — ممكن يكون غير الجهة اللي الحجز تابع ليها (الشركة أو الفرد اللي فوق). الأسماء اختياري، وسن كل طفل لازم عشان سعر الفندق."}
       </p>
     </section>
   );

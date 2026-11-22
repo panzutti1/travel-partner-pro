@@ -7,7 +7,7 @@ import { logoUrl, type Company } from "@/features/company/api";
 import type { BookingDetail } from "@/features/hotel-bookings/api";
 import { SERVICE_KINDS } from "@/features/hotel-bookings/model";
 import { formatMoney } from "@/features/operations/model";
-import { mealText, receivers, serviceDetails, roomKids } from "./model";
+import { mealText, paperHotelPhone, receivers, serviceDetails, roomKids } from "./model";
 
 const INK = "#18231F";
 const MIST = "#EEF2F1";
@@ -184,11 +184,11 @@ function Ticketed({
                   )}
                 </div>
               ))}
-              {(b.hotel.address || b.hotel.phone) && (
+              {(b.hotel.address || paperHotelPhone(b)) && (
                 <div className="text-[12px] text-[#5E6B65]">
                   {b.hotel.address}
-                  {b.hotel.address && b.hotel.phone ? "، " : ""}
-                  {b.hotel.phone && <bdi dir="ltr">{b.hotel.phone}</bdi>}
+                  {b.hotel.address && paperHotelPhone(b) ? "، " : ""}
+                  {paperHotelPhone(b) && <bdi dir="ltr">{paperHotelPhone(b)}</bdi>}
                 </div>
               )}
             </div>

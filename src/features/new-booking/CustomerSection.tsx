@@ -60,13 +60,13 @@ export function CustomerSection(p: Props) {
     <section
       id="nb-customer"
       className="vx-card scroll-mt-24 rounded-2xl border border-primary/15 bg-card p-5 shadow-sm"
-      aria-label="العميل"
+      aria-label="حجز تابع لـ"
     >
       <div className="mb-3 flex items-center gap-2">
         <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
           <UserRound className="size-4" />
         </span>
-        <h2 className="font-semibold">العميل</h2>
+        <h2 className="font-semibold">حجز تابع لـ</h2>
         {p.kind && p.customer?.mode !== "existing" && (
           <button
             type="button"

@@ -1246,7 +1246,7 @@ export function firstProblem(
   lines: readonly Line[],
   opts: { allowBelow?: boolean } = {},
 ): string | null {
-  if (!customer) return "اختار العميل (شركة أو فرد) أو سجّله";
+  if (!customer) return "اختار الجهة اللي الحجز تابع ليها (شركة أو هيئة أو فرد) أو سجّلها";
   if (customer.mode === "new") {
     if (!phoneOk(customer.phone)) return "اكتب رقم تليفون العميل";
     if (customer.name.trim().length < 2) return "اكتب اسم العميل";
@@ -1258,7 +1258,7 @@ export function firstProblem(
     if (p.type === "child") kid++;
     const who =
       p.name.trim() ||
-      (p.type === "child" ? `الطفل ${kid}` : i === 0 ? "مستلم الخدمة" : `الفرد ${i + 1}`);
+      (p.type === "child" ? `الطفل ${kid}` : i === 0 ? "اسم العميل" : `الفرد ${i + 1}`);
     if (p.name.trim() && p.name.trim().length < 2) return `اكتب اسم ${who} كامل (أو سيبه فاضي)`;
     if (p.phone.trim() && !phoneOk(p.phone)) return `تليفون ${who} مش مظبوط (أو سيبه فاضي)`;
     if (p.type === "child") {

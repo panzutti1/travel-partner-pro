@@ -86,6 +86,7 @@ export const EVENT_TEXT: Record<string, string> = {
   rooming_list_imported: "رفع شيت المستلمين",
   supplier_due_set: "تعديل ميعاد الدفع للمورد",
   payment_allocated: "تسجيل دفعة",
+  balance_used: "اتخصم من رصيد العميل",
   payment_released: "فك تخصيص دفعة",
   sent_to_hotel: "إرسال للفندق",
   line_confirmed: "تأكيد من الفندق",

@@ -9357,6 +9357,10 @@ export type Database = {
         Args: { _party: string };
         Returns: Json;
       };
+      customer_balance_apply: {
+        Args: { _party: string; _currency: string; _amount: number; _reservations?: string[] | null };
+        Returns: Json;
+      };
       booking_installments: {
         Args: { _reservation: string }
         Returns: Json

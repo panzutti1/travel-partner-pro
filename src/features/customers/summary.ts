@@ -74,3 +74,45 @@ export function customerSummary(p: CustomerProfile, today: string) {
     ).length,
   };
 }
+
+/**
+ * «عليه بعد خصم رصيده» (owner 2026-11-22: a customer with money on his account and bookings still owing read as
+ * owing the full amount): per currency, what he owes on bookings, his balance not spent yet, and what is left
+ * after the balance — only for currencies where both exist.
+ */
+export function owesAfterBalance(
+  owes: readonly { currency: string; v: number }[],
+  balances: readonly { currency: string; balance: number }[],
+): { currency: string; owes: number; balance: number; after: number; left: number }[] {
+  return owes
+    .map((o) => {
+      const balance = Number(balances.find((b) => b.currency === o.currency)?.balance ?? 0);
+      const owed = Number(o.v);
+      const used = Math.min(balance, owed);
+      return {
+        currency: o.currency,
+        owes: owed,
+        balance,
+        after: Math.round((owed - used) * 100) / 100,
+        left: Math.round((balance - used) * 100) / 100,
+      };
+    })
+    .filter((x) => x.balance > 0.005 && x.owes > 0.005);
+}
+
+/** how a balance would spread over open bookings, oldest service first (preview of `customer_balance_apply`) */
+export function spreadBalance(
+  amount: number,
+  bookings: readonly { reservation_id: string; owes: number }[],
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  let left = Math.round(amount * 100) / 100;
+  for (const b of bookings) {
+    if (left <= 0.005) break;
+    const take = Math.min(left, Number(b.owes));
+    if (take <= 0) continue;
+    out[b.reservation_id] = Math.round(take * 100) / 100;
+    left = Math.round((left - take) * 100) / 100;
+  }
+  return out;
+}

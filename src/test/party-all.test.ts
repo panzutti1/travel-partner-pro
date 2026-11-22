@@ -112,3 +112,19 @@ describe("months, trend, netting advice and price gap", () => {
     expect(priceGap(90, null)).toBeNull();
   });
 });
+
+describe("balance not spent yet", () => {
+  it("shows what is left after the balance and spreads it oldest first", async () => {
+    const { owesAfterBalance, spreadBalance } = await import("@/features/customers/summary");
+    expect(
+      owesAfterBalance([{ currency: "EGP", v: 251950 }], [{ currency: "EGP", balance: 120000 }]),
+    ).toEqual([{ currency: "EGP", owes: 251950, balance: 120000, after: 131950, left: 0 }]);
+    expect(owesAfterBalance([{ currency: "EGP", v: 100 }], [])).toEqual([]);
+    expect(
+      spreadBalance(25000, [
+        { reservation_id: "a", owes: 20000 },
+        { reservation_id: "b", owes: 19900 },
+      ]),
+    ).toEqual({ a: 20000, b: 5000 });
+  });
+});

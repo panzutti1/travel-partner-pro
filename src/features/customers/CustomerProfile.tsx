@@ -56,7 +56,9 @@ import { discountsQuery } from "@/features/discounts/api";
 import { discountTotals, netProfit } from "@/features/discounts/model";
 import { DecorArt, EmptyArt, PartyCover, type ArtName } from "./ProfileArt";
 import { PartyNetBar } from "@/features/party-net/PartyNetBar";
-import { asList, customerSummary, volumeQuery } from "./summary";
+import { asList, customerSummary, owesAfterBalance, volumeQuery } from "./summary";
+import { ApplyBalanceDialog } from "./ApplyBalanceDialog";
+import { useAuth } from "@/lib/auth";
 import { CreditDialog, DepositDialog, NettingDialog } from "./AccountDialogs";
 import { ContactDialog, PartyDialog } from "./PartyForms";
 import { customerKeys, customerProfileQuery, setCustomerKind } from "./api";
@@ -136,7 +138,7 @@ function Tile({
 }
 
 /** the dark tile that repeats «عليه لينا» (same text, passed in — never calculated here) */
-function BalanceHero({ value }: { value: string }) {
+function BalanceHero({ value, after }: { value: string; after?: string | undefined }) {
   return (
     <div className="relative col-span-2 flex flex-col justify-center overflow-hidden rounded-xl border border-white/10 bg-[oklch(0.22_0.045_225)] px-4 py-3 text-white shadow-sm">
       <DecorArt
@@ -148,7 +150,11 @@ function BalanceHero({ value }: { value: string }) {
         <Coins aria-hidden="true" className="size-5 text-amber-300" />
       </div>
       <p className="relative mt-1 font-display text-2xl font-semibold tabular-nums">{value}</p>
-      <p className="relative text-[11px] text-white/70">حتى تاريخه</p>
+      {after ? (
+        <p className="relative mt-0.5 text-xs font-medium text-amber-200">{after}</p>
+      ) : (
+        <p className="relative text-[11px] text-white/70">حتى تاريخه</p>
+      )}
     </div>
   );
 }
@@ -220,11 +226,12 @@ export function CustomerProfilePage({
   onTab: (t: CustomerTab) => void;
 }) {
   const q = useQuery(customerProfileQuery(id));
+  const { allows } = useAuth();
   const acct = useQuery({ ...customerAccountsQuery("", id), enabled: Boolean(id) });
   const disc = useQuery({ ...discountsQuery(id), enabled: Boolean(id), retry: false });
   const vol = useQuery({ ...volumeQuery(id, "customer"), enabled: Boolean(id), retry: false });
   const [dialog, setDialog] = useState<
-    null | "deposit" | "credit" | "netting" | "withdraw" | "promise" | "note" | "edit"
+    null | "deposit" | "credit" | "netting" | "withdraw" | "promise" | "note" | "edit" | "apply"
   >(null);
   const qc = useQueryClient();
   if (q.error) return <ErrorBox error={q.error} />;
@@ -238,6 +245,17 @@ export function CustomerProfilePage({
     .map((m) => ({ currency: m.currency, v: Number(m.owes) }));
   const late = p.installments.reduce((s, i) => s + Number(i.late_count), 0);
   const owesText = moneyList(owes); // one value for «عليه لينا» and the dark balance tile
+  // «عليه بعد خصم رصيده» (owner 2026-11-22): money on his account not yet spent on these bookings
+  const unspent = owesAfterBalance(owes, p.balances);
+  const afterText = unspent.length
+    ? moneyList(
+        owes.map((o) => ({
+          currency: o.currency,
+          v: unspent.find((u) => u.currency === o.currency)?.after ?? o.v,
+        })),
+      )
+    : "";
+  const canApply = allows("hotel_bookings.manage") || allows("receipts.create");
   const sum = customerSummary(p, todayCairo());
   const discounts = discountTotals(disc.data, "customer");
   const refresh = () => void qc.invalidateQueries({ queryKey: customerKeys.one(id) });
@@ -347,6 +365,11 @@ export function CustomerProfilePage({
             <Wallet className="size-4" /> اشحن رصيده
           </Button>
         )}
+        {canApply && unspent.length > 0 && (
+          <Button variant="outline" onClick={() => setDialog("apply")}>
+            <Wallet className="size-4" /> اخصم من رصيده على حجوزاته
+          </Button>
+        )}
         {p.balances.length > 0 && (
           <Button variant="outline" onClick={() => setDialog("withdraw")}>
             <HandCoins className="size-4" /> طلب سحب من رصيده
@@ -429,7 +452,14 @@ export function CustomerProfilePage({
           />
         </TileRow>
         <TileRow title="الفلوس">
-          <BalanceHero value={owesText} />
+          <BalanceHero
+            value={owesText}
+            after={
+              afterText
+                ? `بعد خصم رصيده (${moneyList(unspent.map((u) => ({ currency: u.currency, v: u.balance })))}): ${afterText}`
+                : undefined
+            }
+          />
           <Tile
             label="اتباعله بـ"
             icon={<Coins />}
@@ -456,11 +486,13 @@ export function CustomerProfilePage({
             value={owesText}
             icon={<ArrowUpFromLine />}
             hint={
-              Object.keys(sum.overdue).length
-                ? `منها ${moneyList(asList(sum.overdue))} فات ميعادها (${sum.overdueCount} حجز)`
-                : late > 0
-                  ? "فيه دفعات فات ميعادها"
-                  : "باقي حجوزاته"
+              afterText
+                ? `على حجوزاته — وعنده رصيد لسه ما اتخصمش، بعد خصمه ${afterText}`
+                : Object.keys(sum.overdue).length
+                  ? `منها ${moneyList(asList(sum.overdue))} فات ميعادها (${sum.overdueCount} حجز)`
+                  : late > 0
+                    ? "فيه دفعات فات ميعادها"
+                    : "باقي حجوزاته"
             }
             tone={owes.length ? "bad" : undefined}
           />
@@ -471,7 +503,9 @@ export function CustomerProfilePage({
             hint={
               p.credit && Number(p.credit.pending_deposits) > 0
                 ? `+ ${formatMoney(Number(p.credit.pending_deposits), p.credit.currency)} مستني تأكيد`
-                : "بيتخصم من حجوزاته الجاية"
+                : unspent.length
+                  ? "لسه ما اتخصمش من حجوزاته المفتوحة — «اخصم من رصيده»"
+                  : "بيتخصم من حجوزاته الجاية"
             }
             tone={p.balances.length ? "good" : undefined}
           />
@@ -585,6 +619,19 @@ export function CustomerProfilePage({
       {a && dialog === "netting" && (
         <NettingDialog
           a={a}
+          onClose={() => {
+            setDialog(null);
+            refresh();
+          }}
+        />
+      )}
+      {dialog === "apply" && unspent[0] && (
+        <ApplyBalanceDialog
+          party={p.party.id}
+          name={p.party.name}
+          currency={unspent[0].currency}
+          balance={unspent[0].balance}
+          bookings={p.bookings}
           onClose={() => {
             setDialog(null);
             refresh();

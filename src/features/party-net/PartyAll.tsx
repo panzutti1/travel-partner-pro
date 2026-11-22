@@ -31,7 +31,7 @@ import { dateAr, formatMoney, todayIso } from "@/features/operations/model";
 import { customerProfileQuery } from "@/features/customers/api";
 import { BOOK_KIND, CUST_KIND_LABEL, custKind } from "@/features/customers/model";
 import { DecorArt, EmptyArt, PartyCover } from "@/features/customers/ProfileArt";
-import { nextStart } from "@/features/customers/summary";
+import { nextStart, owesAfterBalance } from "@/features/customers/summary";
 import { supplierProfileQuery } from "@/features/suppliers/api";
 import { KIND_LABEL } from "@/features/suppliers/model";
 import { SupplierAvatar } from "@/features/suppliers/SuppliersPage";
@@ -179,6 +179,10 @@ export function PartyAllPage({ id }: { id: string }) {
   const since = earliest(c.stats.first_booked?.slice(0, 10) ?? c.stats.first, s.stats.first);
   const last = latest(c.stats.last, s.stats.last);
   const live = c.stats.live + s.stats.live;
+  const unspent = owesAfterBalance(
+    Object.entries(t.owesUs).map(([currency, v]) => ({ currency, v })),
+    c.balances,
+  );
   const services = [
     ...new Set([...s.party.types, ...s.services.map((x) => x.kind)].map((k) => KIND_LABEL[k] ?? k)),
   ];
@@ -288,7 +292,25 @@ export function PartyAllPage({ id }: { id: string }) {
             ["حجوزاته", `${c.stats.total} (${c.stats.live} شغالة · ${c.stats.cancelled} ملغية)`],
             ["اتباعله بـ", list(t.sold)],
             ["دفع لينا", list(t.paidUs)],
-            ["لسه عليه", list(t.owesUs), Object.keys(t.owesUs).length ? "bad" : undefined],
+            [
+              "لسه عليه على حجوزاته",
+              list(t.owesUs),
+              Object.keys(t.owesUs).length ? "bad" : undefined,
+            ],
+            ...(unspent.length
+              ? ([
+                  [
+                    "رصيده عندنا (لسه ما اتخصمش)",
+                    list(Object.fromEntries(unspent.map((u) => [u.currency, u.balance]))),
+                    "good",
+                  ],
+                  [
+                    "عليه بعد خصم رصيده",
+                    list(Object.fromEntries(unspent.map((u) => [u.currency, u.after]))),
+                    "bad",
+                  ],
+                ] as [string, string, "good" | "bad"][])
+              : []),
             ["مكسبنا من حجوزاته", list(t.custProfit), "good"],
             ["آخر حجز", c.stats.last ? dateAr(c.stats.last) : "—"],
           ]}

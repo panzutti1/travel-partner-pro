@@ -45,7 +45,7 @@ function GroupPaperDialog({
             ? "عرض سعر الحجز كله"
             : kind === "voucher"
               ? "فاوتشر الرحلة"
-              : "فاتورة الحجز كله"}
+              : "بيان حساب الحجز كله"}
         </DialogTitle>
         <DialogDescription className="sr-only">تحميل الحجوزات</DialogDescription>
         {error ? (

@@ -182,6 +182,7 @@ describe("document lines", () => {
   });
   it("ASCII file names", () => {
     expect(docFileName("voucher", "R26-00102")).toBe("Voucher-R26-00102.pdf");
+    expect(docFileName("invoice", "R26-00102", "all")).toBe("Statement-of-Account-R26-00102-all.pdf");
     expect(docFileName("receipt", "R26-00102", "RC26-00040")).toBe(
       "Receipt-R26-00102-RC26-00040.pdf",
     );
@@ -213,9 +214,9 @@ describe("document sheets", () => {
     expect(screen.queryByText(/41,100/)).toBeNull();
     expect(screen.getByText("HC-77")).toBeInTheDocument();
   });
-  it("invoice: lines, paid, remaining in words and the bank account", () => {
+  it("invoice (بيان حساب): lines, paid, remaining in words and the bank account", () => {
     wrap(<DocSheet kind="invoice" b={b} company={company} />);
-    expect(screen.getByText("فاتورة")).toBeInTheDocument();
+    expect(screen.getByText("بيان حساب")).toBeInTheDocument();
     expect(screen.getByText("27,400")).toBeInTheDocument();
     expect(screen.getByText("المتبقي")).toBeInTheDocument();
     expect(screen.getByText("فقط واحد وعشرون ألف ومائة جنيه مصري لا غير")).toBeInTheDocument();

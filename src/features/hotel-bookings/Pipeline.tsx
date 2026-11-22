@@ -1404,7 +1404,7 @@ function BookingBody({
               id="bf-docs"
               icon={<FileText className="size-4" />}
               title="المستندات"
-              note="عرض سعر · فاتورة · فاوتشر · ورق العميل"
+              note="عرض سعر · بيان حساب · فاوتشر · ورق العميل"
             >
               <DocumentsBar b={b} onOpen={setDoc} />
               {readDocs(b.docs) && (

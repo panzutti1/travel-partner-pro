@@ -26,6 +26,7 @@ import {
   markRooms,
   requestRoomNoShow,
   roomArrivalsQuery,
+  roomInfoQuery,
   roomSettlementQuery,
   type RoomArrival,
 } from "./api";
@@ -49,6 +50,10 @@ export function RoomArrivalsBody({
   const qc = useQueryClient();
   const rooms = useQuery(roomArrivalsQuery(id));
   const settle = useQuery(roomSettlementQuery(id));
+  const roomNos = useQuery(roomInfoQuery(id)).data ?? [];
+  const noOf = (r: RoomArrival) =>
+    roomNos.find((x) => x.room_type_id === r.room_type_id && x.unit_idx === r.unit_idx)?.room_no ??
+    "";
   const detail = useQuery(detailQuery(id));
   const [draft, setDraft] = useState<Record<string, Draft>>({});
   const [busy, setBusy] = useState(false);
@@ -186,6 +191,11 @@ export function RoomArrivalsBody({
                       <span className="tabular-nums text-muted-foreground">{i + 1}</span>
                       <span className="font-medium">
                         {r.name} #{r.unit_idx + 1}
+                        {noOf(r) && (
+                          <span className="ms-2 rounded bg-primary/10 px-1.5 text-xs text-primary">
+                            غرفة {noOf(r)}
+                          </span>
+                        )}
                       </span>
                       <span className="truncate">
                         {r.guest || <span className="text-muted-foreground">—</span>}

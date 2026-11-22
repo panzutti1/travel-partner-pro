@@ -180,6 +180,31 @@ export function RoomingPage({ id }: { id: string }) {
         />
       </section>
 
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-muted-foreground">أدوات سريعة:</span>
+        {b.hotel.phone && (
+          <a
+            href={`tel:${b.hotel.phone}`}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            اتصل بالفندق
+          </a>
+        )}
+        <Link
+          to="/booking-stages"
+          search={{ open: id }}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          صفحة الحجز والمستندات
+        </Link>
+        <Button variant="outline" size="sm" onClick={() => setAmend(true)}>
+          تعديل الفندق
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => setTab("chat")}>
+          المتابعة
+        </Button>
+      </div>
+
       <nav
         className="flex gap-1 overflow-x-auto rounded-xl border bg-card p-1"
         aria-label="أقسام التسكين"

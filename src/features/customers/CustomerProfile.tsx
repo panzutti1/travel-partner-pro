@@ -56,7 +56,14 @@ import { discountsQuery } from "@/features/discounts/api";
 import { discountTotals, netProfit } from "@/features/discounts/model";
 import { DecorArt, EmptyArt, PartyCover, type ArtName } from "./ProfileArt";
 import { PartyNetBar } from "@/features/party-net/PartyNetBar";
-import { asList, customerSummary, owesAfterBalance, volumeQuery } from "./summary";
+import {
+  asList,
+  customerSince,
+  customerSummary,
+  owesAfterBalance,
+  trips,
+  volumeQuery,
+} from "./summary";
 import { ApplyBalanceDialog } from "./ApplyBalanceDialog";
 import { useAuth } from "@/lib/auth";
 import { CreditDialog, DepositDialog, NettingDialog } from "./AccountDialogs";
@@ -281,6 +288,7 @@ export function CustomerProfilePage({
   const pendingList = pick("pending");
   const expectedText = pendingList.length ? moneyList(pick("expected")) : "";
   const sum = customerSummary(p, todayCairo());
+  const since = customerSince(p);
   const discounts = discountTotals(disc.data, "customer");
   const refresh = () => void qc.invalidateQueries({ queryKey: customerKeys.one(id) });
 
@@ -359,9 +367,9 @@ export function CustomerProfilePage({
               <span className="rounded-full border px-2 py-0.5 text-xs">تجريبي</span>
             )}
           </div>
-          {p.stats.first_booked && (
+          {since && (
             <p className="mt-1 text-xs text-muted-foreground">
-              بيتعامل معانا من {dateAr(p.stats.first_booked.slice(0, 10))}
+              بيتعامل معانا من {dateAr(since)}
               {p.party.created_by ? ` · سجّله ${p.party.created_by}` : ""}
             </p>
           )}
@@ -452,7 +460,11 @@ export function CustomerProfilePage({
             label="جاية"
             icon={<CalendarClock />}
             value={p.stats.upcoming}
-            hint={sum.next ? `أقرب وصول ${dateAr(sum.next)}` : "مفيش وصول جاي"}
+            hint={
+              sum.next
+                ? `أقرب وصول ${dateAr(sum.next)}${sum.upcomingTrips > 0 && sum.upcomingTrips < p.stats.upcoming ? ` · ${sum.upcomingTrips} ${sum.upcomingTrips === 1 ? "رحلة" : "رحلات"}` : ""}`
+                : "مفيش وصول جاي"
+            }
           />
           <Tile
             label="غرف"
@@ -471,8 +483,14 @@ export function CustomerProfilePage({
           <Tile
             label="عميل من"
             icon={<CalendarDays />}
-            value={p.stats.first_booked ? dateAr(p.stats.first_booked) : "—"}
-            hint={p.stats.last ? `آخر رحلة ${dateAr(p.stats.last)}` : undefined}
+            value={since ? dateAr(since) : "—"}
+            hint={
+              sum.lastTrip
+                ? `آخر رحلة ${dateAr(sum.lastTrip.start)} ← ${dateAr(sum.lastTrip.end)}`
+                : p.stats.last
+                  ? `آخر رحلة ${dateAr(p.stats.last)}`
+                  : undefined
+            }
           />
         </TileRow>
         <TileRow title="الفلوس">
@@ -850,7 +868,15 @@ function Overview({ p }: { p: CustomerProfile }) {
         )}
         {p.stats.first && (
           <p className="mt-3 text-xs text-muted-foreground">
-            أول رحلة {dateAr(p.stats.first)} · آخر رحلة {p.stats.last ? dateAr(p.stats.last) : "—"}
+            أول رحلة {dateAr(p.stats.first)} · آخر رحلة{" "}
+            {(() => {
+              const t = trips(p.bookings).at(-1);
+              return t
+                ? `${dateAr(t.start)} ← ${dateAr(t.end)}`
+                : p.stats.last
+                  ? dateAr(p.stats.last)
+                  : "—";
+            })()}
           </p>
         )}
       </Block>

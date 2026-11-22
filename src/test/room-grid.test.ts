@@ -60,6 +60,16 @@ describe("rooms table — search, filter, sort", () => {
     ).toBe(3);
     expect(viewRows(rows, { ...GRID_DEFAULT, desc: true }).map((x) => x.no)).toEqual([4, 3, 2, 1]);
   });
+  it("one sheet for every period: search by period, sort by date", () => {
+    const two = [
+      r(1, { room: 1, period: 1, checkIn: "2026-11-25", name: "علي" }),
+      r(2, { room: 1, period: 2, checkIn: "2026-11-20", name: "منى" }),
+      r(3, { room: 2, period: 2, checkIn: "2026-11-20" }),
+    ];
+    expect(viewRows(two, { ...GRID_DEFAULT, q: "فترة 2" }).map((x) => x.no)).toEqual([2, 3]);
+    expect(viewRows(two, { ...GRID_DEFAULT, q: "منى" }).map((x) => x.no)).toEqual([2]);
+    expect(viewRows(two, { ...GRID_DEFAULT, sort: "date" }).map((x) => x.no)).toEqual([2, 3, 1]);
+  });
   it("per-night price", () => {
     expect(perNight(6000, 5)).toBe(1200);
     expect(perNight(null, 5)).toBeNull();

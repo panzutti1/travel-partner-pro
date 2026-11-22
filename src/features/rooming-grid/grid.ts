@@ -2,13 +2,18 @@
 // search / filter / sort over one row per room. Used by «إنشاء حجز», the booking page's typing sheet and «كشف الوصول».
 
 export type GridFilter = "all" | "unnamed" | "named" | "kids";
-export type GridSort = "no" | "name" | "type" | "price";
+export type GridSort = "no" | "date" | "name" | "type" | "price";
 
 /** What the table needs to know about a room (the screens keep their own row data beside it). */
 export type GridItem = {
   id: string;
-  /** the room's number in the sheet (1-based, stable while sorting) */
+  /** the room's place in the sheet (1-based, stable while sorting): periods first, then rooms */
   no: number;
+  /** the room's number inside its period, as the rows show it («غرفة 2»); defaults to `no` */
+  room?: number;
+  /** the period it belongs to (1-based) and its dates — one sheet holds every period */
+  period?: number;
+  checkIn?: string;
   type: string;
   name: string;
   phone: string;
@@ -27,7 +32,8 @@ export const FILTER_LABEL: Record<GridFilter, string> = {
   kids: "فيها أطفال",
 };
 export const SORT_LABEL: Record<GridSort, string> = {
-  no: "رقم الغرفة",
+  no: "الفترة ثم الغرفة",
+  date: "تاريخ الدخول",
   name: "الاسم",
   type: "نوع الغرفة",
   price: "السعر",
@@ -51,7 +57,9 @@ export function matches(i: GridItem, v: GridView): boolean {
   if (v.filter === "kids" && i.kids <= 0) return false;
   const q = fold(v.q);
   if (!q) return true;
-  const hay = fold(`${i.type} ${i.name} ${i.phone} غرفة ${i.no} ${i.no}`);
+  const hay = fold(
+    `${i.type} ${i.name} ${i.phone} غرفة ${i.room ?? i.no} ${i.room ?? i.no} فترة ${i.period ?? 1}`,
+  );
   return q.split(/\s+/).every((w) => hay.includes(w));
 }
 
@@ -69,6 +77,7 @@ export function viewRows<T extends GridItem>(rows: readonly T[], v: GridView): T
   return out.sort((a, b) => {
     let c = 0;
     if (v.sort === "name") c = text(a.name, b.name);
+    else if (v.sort === "date") c = dir * (a.checkIn ?? "").localeCompare(b.checkIn ?? "");
     else if (v.sort === "type") c = text(a.type, b.type);
     else if (v.sort === "price") {
       if (a.total === null && b.total === null) c = 0;

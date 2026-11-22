@@ -22,6 +22,7 @@ import { ErrorBox, Loading } from "@/components/app/ui";
 import { addDays, dateAr, formatMoney, todayIso } from "@/features/operations/model";
 import { REST_WAYS } from "@/features/new-booking/payment";
 import { NativeSelect } from "@/components/app/ui";
+import { fold } from "@/features/rooming-grid/grid";
 import { detailQuery, hbKeys } from "@/features/hotel-bookings/api";
 import {
   RefundPanel,
@@ -67,6 +68,8 @@ export function RoomArrivalsBody({
   const [draft, setDraft] = useState<Record<string, Draft>>({});
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
+  const [sort, setSort] = useState<"no" | "name" | "price" | "status">("no");
+  const [desc, setDesc] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [hotelFee, setHotelFee] = useState("");
@@ -81,6 +84,35 @@ export function RoomArrivalsBody({
     draft[keyOf(r)] ?? { status: r.status, note: r.note, to: r.postpone_to ?? "" };
   const set = (r: RoomArrival, p: Partial<Draft>) =>
     setDraft((d) => ({ ...d, [keyOf(r)]: { ...cur(r), ...p } }));
+  const money = detail.data?.currency ?? "EGP";
+  const priceOf = (r: RoomArrival) => (r.sell > 0 ? r.sell : null);
+  // the rooms shown: search + status filter, then the sort picked (ties keep the sheet's order)
+  const view = list
+    .map((r, i) => ({ r, i }))
+    .filter(({ r }) => {
+      const c = cur(r);
+      if (filter !== "all" && (c.status ?? "pending") !== filter) return false;
+      const q = fold(search);
+      return !q || fold(`${r.name} ${r.guest} ${noOf(r)} غرفة ${r.unit_idx + 1}`).includes(q);
+    })
+    .sort((a, b) => {
+      const dir = desc ? -1 : 1;
+      let c = 0;
+      if (sort === "name") {
+        const x = a.r.guest.trim();
+        const y = b.r.guest.trim();
+        c = !x && !y ? 0 : !x ? 1 : !y ? -1 : dir * x.localeCompare(y, "ar");
+      } else if (sort === "price") {
+        const x = priceOf(a.r);
+        const y = priceOf(b.r);
+        c = x === null && y === null ? 0 : x === null ? 1 : y === null ? -1 : dir * (x - y);
+      } else if (sort === "status") {
+        const rank = (r: RoomArrival) =>
+          ["pending", "in", "no_show", "postponed"].indexOf(cur(r).status ?? "pending");
+        c = dir * (rank(a.r) - rank(b.r));
+      } else c = dir * (a.i - b.i);
+      return c !== 0 ? c : a.i - b.i;
+    });
   const changed = list.filter((r) => {
     const c = cur(r);
     return (
@@ -194,45 +226,66 @@ export function RoomArrivalsBody({
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            <NativeSelect
-              aria-label="تصفية حالة الغرف"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            >
-              <option value="all">كل الغرف ({list.length})</option>
-              <option value="pending">لم تُحدّد بعد</option>
-              <option value="in">مُسكنة</option>
-              <option value="no_show">لم يسكن</option>
-              <option value="postponed">مؤجلة</option>
-            </NativeSelect>
+            <div className="flex flex-wrap items-center gap-2">
+              <NativeSelect
+                aria-label="ترتيب الغرف"
+                className="w-auto min-w-[8rem]"
+                value={sort}
+                onChange={(e) => setSort(e.target.value as typeof sort)}
+              >
+                <option value="no">ترتيب: رقم الغرفة</option>
+                <option value="name">ترتيب: النزيل</option>
+                <option value="price">ترتيب: السعر</option>
+                <option value="status">ترتيب: الحالة</option>
+              </NativeSelect>
+              <Button
+                type="button"
+                variant={desc ? "secondary" : "outline"}
+                size="sm"
+                aria-label={desc ? "ترتيب تنازلي" : "ترتيب تصاعدي"}
+                onClick={() => setDesc((d) => !d)}
+              >
+                {desc ? "تنازلي" : "تصاعدي"}
+              </Button>
+              <NativeSelect
+                aria-label="تصفية حالة الغرف"
+                className="w-auto"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              >
+                <option value="all">كل الغرف ({list.length})</option>
+                <option value="pending">لم تُحدّد بعد</option>
+                <option value="in">مُسكنة</option>
+                <option value="no_show">لم يسكن</option>
+                <option value="postponed">مؤجلة</option>
+              </NativeSelect>
+            </div>
           </div>
           <div className="overflow-hidden rounded-2xl border bg-card/60 shadow-sm">
-            <div className="hidden gap-x-3 bg-primary/10 px-3 py-3 text-xs font-medium text-muted-foreground xl:grid xl:grid-cols-[1.5rem_minmax(0,1.1fr)_minmax(0,1.4fr)_6rem_6rem_2.5rem_10rem]">
+            <div className="hidden gap-x-3 bg-primary/10 px-3 py-3 text-xs font-medium text-muted-foreground xl:grid xl:grid-cols-[1.5rem_minmax(0,1.1fr)_minmax(0,1.4fr)_6rem_6rem_2.5rem_7.5rem_10rem]">
               <span>#</span>
               <span>الغرفة</span>
               <span>النزيل</span>
               <span>الدخول</span>
               <span>الخروج</span>
               <span>الليالي</span>
+              <span>السعر</span>
               <span className="text-end">الحالة / إجراءات</span>
             </div>
             <ul className="divide-y">
-              {list.map((r, i) => {
+              {view.length === 0 && (
+                <li className="p-4 text-center text-sm text-muted-foreground">
+                  مفيش غرف مطابقة للبحث أو التصفية.
+                </li>
+              )}
+              {view.map(({ r, i }) => {
                 const c = cur(r);
-                if (filter !== "all" && (c.status ?? "pending") !== filter) return null;
-                if (
-                  search.trim() &&
-                  !`${r.name} ${r.guest} ${noOf(r)} ${r.unit_idx + 1}`
-                    .toLocaleLowerCase()
-                    .includes(search.trim().toLocaleLowerCase())
-                )
-                  return null;
                 return (
                   <li
                     key={keyOf(r)}
                     className="space-y-2 px-4 py-3.5 transition-colors even:bg-muted/20 hover:bg-primary/5"
                   >
-                    <div className="grid min-w-0 grid-cols-2 items-center gap-x-3 gap-y-3 text-sm xl:grid-cols-[1.5rem_minmax(0,1.1fr)_minmax(0,1.4fr)_6rem_6rem_2.5rem_10rem]">
+                    <div className="grid min-w-0 grid-cols-2 items-center gap-x-3 gap-y-3 text-sm xl:grid-cols-[1.5rem_minmax(0,1.1fr)_minmax(0,1.4fr)_6rem_6rem_2.5rem_7.5rem_10rem]">
                       <span className="tabular-nums text-muted-foreground">{i + 1}</span>
                       <span className="min-w-0 break-words font-medium">
                         <BedDouble className="me-1 inline size-3.5 text-muted-foreground" />
@@ -253,6 +306,18 @@ export function RoomArrivalsBody({
                         {detail.data ? dateAr(detail.data.check_out) : "—"}
                       </span>
                       <span className="tabular-nums">{r.nights}</span>
+                      <span className="tabular-nums leading-tight">
+                        {priceOf(r) === null ? (
+                          <span className="text-muted-foreground">—</span>
+                        ) : (
+                          <>
+                            <b className="block text-[13px]">{formatMoney(r.sell, money)}</b>
+                            <span className="text-[11px] text-muted-foreground">
+                              {formatMoney(r.nights > 0 ? r.sell / r.nights : r.sell, money)} / ليلة
+                            </span>
+                          </>
+                        )}
+                      </span>
                       <span className="col-span-2 flex flex-wrap items-center gap-1 xl:col-span-1 xl:justify-end">
                         <span
                           className={cn(

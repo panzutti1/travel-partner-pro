@@ -1,0 +1,94 @@
+// The rooms sheet as a table (owner 2026-11-22: «شيت شيت بجد وفيه فلتر وسيرش وسورت وسعر كل غرفة قدامها»): pure
+// search / filter / sort over one row per room. Used by «إنشاء حجز», the booking page's typing sheet and «كشف الوصول».
+
+export type GridFilter = "all" | "unnamed" | "named" | "kids";
+export type GridSort = "no" | "name" | "type" | "price";
+
+/** What the table needs to know about a room (the screens keep their own row data beside it). */
+export type GridItem = {
+  id: string;
+  /** the room's number in the sheet (1-based, stable while sorting) */
+  no: number;
+  type: string;
+  name: string;
+  phone: string;
+  kids: number;
+  /** the room's total over the stay (selling price); null = not priced / not shown */
+  total: number | null;
+};
+
+export type GridView = { q: string; filter: GridFilter; sort: GridSort; desc: boolean };
+export const GRID_DEFAULT: GridView = { q: "", filter: "all", sort: "no", desc: false };
+
+export const FILTER_LABEL: Record<GridFilter, string> = {
+  all: "كل الغرف",
+  unnamed: "من غير اسم",
+  named: "فيها اسم",
+  kids: "فيها أطفال",
+};
+export const SORT_LABEL: Record<GridSort, string> = {
+  no: "رقم الغرفة",
+  name: "الاسم",
+  type: "نوع الغرفة",
+  price: "السعر",
+};
+
+const DIACRITICS = /[ً-ٰٟـ]/g;
+/** Arabic-friendly search text: no tashkeel / tatweel, alef and ya forms folded, Arabic digits as 0-9. */
+export const fold = (s: string): string =>
+  s
+    .toLocaleLowerCase()
+    .replace(DIACRITICS, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .trim();
+
+export function matches(i: GridItem, v: GridView): boolean {
+  if (v.filter === "unnamed" && i.name.trim() !== "") return false;
+  if (v.filter === "named" && i.name.trim() === "") return false;
+  if (v.filter === "kids" && i.kids <= 0) return false;
+  const q = fold(v.q);
+  if (!q) return true;
+  const hay = fold(`${i.type} ${i.name} ${i.phone} غرفة ${i.no} ${i.no}`);
+  return q.split(/\s+/).every((w) => hay.includes(w));
+}
+
+/** The rows to show, in the order picked (ties keep the room number order). */
+export function viewRows<T extends GridItem>(rows: readonly T[], v: GridView): T[] {
+  const out = rows.filter((r) => matches(r, v));
+  const dir = v.desc ? -1 : 1;
+  const text = (a: string, b: string) => {
+    // empty values go last whichever way it is sorted
+    if (!a.trim() && !b.trim()) return 0;
+    if (!a.trim()) return 1;
+    if (!b.trim()) return -1;
+    return dir * a.localeCompare(b, "ar");
+  };
+  return out.sort((a, b) => {
+    let c = 0;
+    if (v.sort === "name") c = text(a.name, b.name);
+    else if (v.sort === "type") c = text(a.type, b.type);
+    else if (v.sort === "price") {
+      if (a.total === null && b.total === null) c = 0;
+      else if (a.total === null) c = 1;
+      else if (b.total === null) c = -1;
+      else c = dir * (a.total - b.total);
+    } else c = dir * (a.no - b.no);
+    return c !== 0 ? c : a.no - b.no;
+  });
+}
+
+export function gridCounts(rows: readonly GridItem[]): Record<GridFilter, number> {
+  return {
+    all: rows.length,
+    unnamed: rows.filter((r) => r.name.trim() === "").length,
+    named: rows.filter((r) => r.name.trim() !== "").length,
+    kids: rows.filter((r) => r.kids > 0).length,
+  };
+}
+
+/** per-night price of a room total over `nights` (null when unknown) */
+export const perNight = (total: number | null, nights: number): number | null =>
+  total === null || !(nights > 0) ? null : Math.round((total / nights) * 100) / 100;

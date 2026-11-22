@@ -1,5 +1,14 @@
 // Hotel in «حجز جديد»: a contracted hotel (catalog prices, rooms, passengers in rooms, children by age)
 // or an external hotel (typed cost and sell, booked through a supplier).
+import {
+  BAR_FROM,
+  NoRooms,
+  RoomGridBar,
+  RoomGridHead,
+  RoomPrice,
+  useGridView,
+} from "@/features/rooming-grid/RoomGrid";
+import { perNight as perNightOf, type GridItem } from "@/features/rooming-grid/grid";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -1144,6 +1153,9 @@ function ContractedHotel({
           line={line}
           pax={pax}
           slots={slots}
+          prices={Object.fromEntries(
+            priced.map((r) => [r.id, { perNight: r.avg, total: r.total }]),
+          )}
           when={stayText(line.checkIn, line.checkOut)}
           onMove={onMoveRoom ? (slot, ci, co) => onMoveRoom(line.key, slot, ci, co) : undefined}
           onRemoveRoom={slots.length > 1 ? removeRoom : undefined}
@@ -1647,6 +1659,13 @@ function RoomDates({
 }
 
 /** One room of the sheet: a single line (room, its dates, name, phone, children, note); ages / note open under it. */
+/** Columns of a room line (the heading row uses the same ones); the price column shows on wide screens. */
+const ROOM_COLS = "md:grid-cols-[4.5rem_14.5rem_minmax(0,1fr)_9rem_10rem]";
+const ROOM_COLS_PRICE =
+  "md:grid-cols-[4.5rem_14.5rem_minmax(0,1fr)_9rem_10rem] xl:grid-cols-[4.5rem_14.5rem_minmax(0,1fr)_9rem_10rem_7.5rem]";
+type RowPrice = { perNight: number | null; total: number | null; currency: string };
+const ROOM_HEAD = ["الغرفة", "التواريخ", "الاسم", "التليفون", "الأطفال · ملاحظة"];
+
 function RoomRow({
   k,
   slot,
@@ -1660,6 +1679,7 @@ function RoomRow({
   onKids,
   onPut,
   noKids = false,
+  price,
 }: {
   k: number;
   slot: string;
@@ -1674,19 +1694,30 @@ function RoomRow({
   onPut: (patch: Partial<RoomInfo>) => void;
   /** an outside hotel: the children stay on the room line (they are priced there) */
   noKids?: boolean;
+  /** the room's price (per night + the stay): a column on wide screens, a line under the room name otherwise */
+  price?: RowPrice | undefined;
 }) {
   const [noteOpen, setNoteOpen] = useState(false);
   const hasNote = Boolean(info?.notes);
   const showNote = noteOpen || hasNote;
   return (
     <li className="rounded-lg border bg-card px-2 py-1.5">
-      <div className="grid items-center gap-x-2 gap-y-1.5 md:grid-cols-[4.5rem_14.5rem_minmax(0,1fr)_9rem_auto]">
+      <div
+        className={cn("grid items-center gap-x-2 gap-y-1.5", price ? ROOM_COLS_PRICE : ROOM_COLS)}
+      >
         <span className="text-sm font-medium leading-tight">
           غرفة {k + 1}
           <span className="block text-[11px] font-normal text-muted-foreground">
             {typeName}
             {auto.adults ? ` · ${auto.adults} بالغ` : ""}
           </span>
+          {price && (
+            <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground xl:hidden">
+              {price.total === null
+                ? ""
+                : `${formatMoney(price.perNight, price.currency)} / ليلة · ${formatMoney(price.total, price.currency)}`}
+            </span>
+          )}
         </span>
         {onMove ? (
           <RoomDates
@@ -1744,6 +1775,14 @@ function RoomRow({
             </Button>
           )}
         </span>
+        {price && (
+          <RoomPrice
+            className="hidden text-end xl:block"
+            perNight={price.perNight}
+            total={price.total}
+            currency={price.currency}
+          />
+        )}
       </div>
       {!noKids && auto.kids.length > 0 && (
         <div className="mt-1.5">
@@ -1856,10 +1895,13 @@ function RoomingFields({
   onRemoveRoom,
   hosted = false,
   sheet = false,
+  prices,
 }: {
   line: HotelLine;
   pax: readonly Pax[];
   slots: ReturnType<typeof roomSlots>;
+  /** selling price of one room of each type (per night + the stay), by room type id */
+  prices?: Record<string, { perNight: number | null; total: number | null }> | undefined;
   /** the period's dates, shown beside every room (a card with more than one period) */
   when?: string | undefined;
   /** a room's own dates, editable: it moves to the period with those dates */
@@ -1899,6 +1941,25 @@ function RoomingFields({
   const anyKids = slots.some((s) => auto(s.slot).kids.length > 0);
   const askKids = one && (line.kidsRooms || anyKids);
   const oneRoom = line.oneRoom ?? { name: "", phone: "" };
+  const hasPrice = slots.some((s) => prices?.[s.typeId]?.total != null);
+  const gridItems: (GridItem & { slot: string; k: number; typeName: string; typeId: string })[] =
+    slots.map((s, k) => {
+      const a = auto(s.slot);
+      return {
+        id: s.slot,
+        no: k + 1,
+        type: s.name,
+        name: (info[s.slot]?.name ?? "").trim() || a.name,
+        phone: (info[s.slot]?.phone ?? "").trim() || a.phone,
+        kids: a.kids.length,
+        total: prices?.[s.typeId]?.total ?? null,
+        slot: s.slot,
+        k,
+        typeName: s.name,
+        typeId: s.typeId,
+      };
+    });
+  const grid = useGridView(gridItems);
 
   const download = async () => {
     setBusy(true);
@@ -2009,24 +2070,41 @@ function RoomingFields({
           )}
         </div>
       ) : (
-        <ol className="space-y-1.5" aria-label="شيت التسكين">
-          {slots.map((s, k) => (
-            <RoomRow
-              key={s.slot}
-              k={k}
-              slot={s.slot}
-              typeName={s.name}
-              line={line}
-              auto={auto(s.slot)}
-              info={info[s.slot]}
-              when={when}
-              onMove={onMove}
-              onRemove={onRemoveRoom}
-              onKids={onKids}
-              onPut={(patch) => put(s.slot, patch)}
-            />
-          ))}
-        </ol>
+        <div className="space-y-2">
+          {gridItems.length >= BAR_FROM && <RoomGridBar g={grid} />}
+          <RoomGridHead
+            cols={hasPrice ? ROOM_COLS_PRICE : ROOM_COLS}
+            labels={hasPrice ? [...ROOM_HEAD, "السعر"] : ROOM_HEAD}
+          />
+          <ol className="space-y-1.5" aria-label="شيت التسكين">
+            {grid.rows.map((s) => (
+              <RoomRow
+                key={s.slot}
+                k={s.k}
+                slot={s.slot}
+                typeName={s.typeName}
+                line={line}
+                auto={auto(s.slot)}
+                info={info[s.slot]}
+                when={when}
+                onMove={onMove}
+                onRemove={onRemoveRoom}
+                onKids={onKids}
+                onPut={(patch) => put(s.slot, patch)}
+                price={
+                  hasPrice
+                    ? {
+                        perNight: prices?.[s.typeId]?.perNight ?? null,
+                        total: prices?.[s.typeId]?.total ?? null,
+                        currency: line.currency,
+                      }
+                    : undefined
+                }
+              />
+            ))}
+          </ol>
+          {grid.rows.length === 0 && <NoRooms />}
+        </div>
       )}
       <p className={cn("text-xs text-muted-foreground", hosted && "hidden")}>
         الشيت اللي بيتنزل بتبعته للعميل يملاه، وبعد الحجز ترفعه من صفحة الحجز («رفع الشيت بعد ما
@@ -2120,6 +2198,29 @@ function ExternalHotel({
         [slot]: { name: "", phone: "", notes: "", ...line.roomInfo?.[slot], ...patch },
       },
     });
+  // each outside room's price: its line's selling total / rooms (the stay), and per night
+  const extLine = new Map(t.lines.map((l) => [l.key, l.sell]));
+  const extItems = slots.map((x) => {
+    const qty = line.rooms.find((r) => r.key === x.key)?.qty ?? 1;
+    const lineSell = extLine.get(x.key);
+    const total =
+      lineSell === undefined || !(qty > 0) ? null : Math.round((lineSell / qty) * 100) / 100;
+    return {
+      id: x.slot,
+      no: x.k + 1,
+      type: x.room,
+      name: (line.roomInfo?.[x.slot]?.name ?? "").trim(),
+      phone: (line.roomInfo?.[x.slot]?.phone ?? "").trim(),
+      kids: 0,
+      total,
+      slot: x.slot,
+      k: x.k,
+      room: x.room,
+      perNight: perNightOf(total, t.nights),
+    };
+  });
+  const extHasPrice = extItems.some((x) => x.total !== null && x.total > 0);
+  const extGrid = useGridView(extItems);
   const sheet = slots.length > 0 && line.rooms.every((r) => r.room.trim()) && (
     <div
       className={cn(
@@ -2140,24 +2241,39 @@ function ExternalHotel({
           </span>
         )}
       </p>
-      <ol className="space-y-1.5" aria-label="شيت التسكين">
-        {slots.map((x) => (
-          <RoomRow
-            key={x.slot}
-            k={x.k}
-            slot={x.slot}
-            typeName={x.room}
-            line={line}
-            auto={{ name: "", phone: "", adults: 0, kids: [] }}
-            info={line.roomInfo?.[x.slot]}
-            when={stayText(line.checkIn, line.checkOut)}
-            onMove={onMoveRoom ? (slot, ci, co) => onMoveRoom(line.key, slot, ci, co) : undefined}
-            onRemove={slots.length > 1 ? (slot) => onChange(removeExtRoom(line, slot)) : undefined}
-            onPut={(p) => putInfo(x.slot, p)}
-            noKids
-          />
-        ))}
-      </ol>
+      <div className="space-y-2">
+        {extItems.length >= BAR_FROM && <RoomGridBar g={extGrid} />}
+        <RoomGridHead
+          cols={extHasPrice ? ROOM_COLS_PRICE : ROOM_COLS}
+          labels={extHasPrice ? [...ROOM_HEAD, "السعر"] : ROOM_HEAD}
+        />
+        <ol className="space-y-1.5" aria-label="شيت التسكين">
+          {extGrid.rows.map((x) => (
+            <RoomRow
+              key={x.slot}
+              k={x.k}
+              slot={x.slot}
+              typeName={x.room}
+              line={line}
+              auto={{ name: "", phone: "", adults: 0, kids: [] }}
+              info={line.roomInfo?.[x.slot]}
+              when={stayText(line.checkIn, line.checkOut)}
+              onMove={onMoveRoom ? (slot, ci, co) => onMoveRoom(line.key, slot, ci, co) : undefined}
+              onRemove={
+                slots.length > 1 ? (slot) => onChange(removeExtRoom(line, slot)) : undefined
+              }
+              onPut={(p) => putInfo(x.slot, p)}
+              noKids
+              price={
+                extHasPrice
+                  ? { perNight: x.perNight, total: x.total, currency: line.currency }
+                  : undefined
+              }
+            />
+          ))}
+        </ol>
+        {extGrid.rows.length === 0 && <NoRooms />}
+      </div>
     </div>
   );
   return (

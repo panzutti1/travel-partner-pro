@@ -7,8 +7,16 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { dateAr } from "@/features/operations/model";
+import { dateAr, formatMoney } from "@/features/operations/model";
 import { PERIOD_EDGE } from "@/features/new-booking/HotelLineCard";
+import {
+  BAR_FROM,
+  NoRooms,
+  RoomGridBar,
+  RoomGridHead,
+  RoomPrice,
+  useGridView,
+} from "@/features/rooming-grid/RoomGrid";
 import type { BookingDetail } from "./api";
 import { agesText, typeLabel, type ParsedRow } from "./rooming";
 
@@ -21,6 +29,9 @@ type Row = {
   notes: string;
   ages: string;
   hadKids: boolean;
+  /** selling price of this room (per night / the stay) — an outside hotel has none */
+  perNight: number | null;
+  total: number | null;
 };
 
 export function roomingRows(b: BookingDetail): Row[] {
@@ -39,6 +50,8 @@ export function roomingRows(b: BookingDetail): Row[] {
         notes: (r.guest_notes?.[i] ?? "").trim(),
         ages: agesText(ages),
         hadKids: ages.length > 0,
+        perNight: r.per_night > 0 ? r.per_night : null,
+        total: r.unit_total > 0 ? r.unit_total : null,
       });
     }
   }
@@ -113,65 +126,14 @@ export function RoomingEditor({
                   </span>
                 </p>
               )}
-              <ol className="space-y-1.5" aria-label="شيت التسكين">
-                {all[mi]!.map((r) => {
-                  const nk = `${mi}:${r.key}`;
-                  const note = open[nk] || r.notes !== "";
-                  return (
-                    <li key={nk} className="rounded-lg border bg-card px-2 py-1.5">
-                      <div className="grid items-center gap-x-2 gap-y-1.5 md:grid-cols-[5.5rem_minmax(0,1fr)_9rem_8rem_auto]">
-                        <span className="text-sm font-medium leading-tight">{r.label}</span>
-                        <Input
-                          className="h-8"
-                          aria-label={`اسم ${r.label}`}
-                          placeholder="الاسم اللي الغرفة باسمه"
-                          maxLength={120}
-                          value={r.name}
-                          onChange={(e) => put(mi, r.key, { name: e.target.value })}
-                        />
-                        <Input
-                          className="h-8 tabular-nums"
-                          aria-label={`تليفون ${r.label}`}
-                          placeholder="التليفون"
-                          dir="ltr"
-                          inputMode="tel"
-                          maxLength={40}
-                          value={r.phone}
-                          onChange={(e) => put(mi, r.key, { phone: e.target.value })}
-                        />
-                        <Input
-                          className="h-8 tabular-nums"
-                          aria-label={`سن أطفال ${r.label}`}
-                          placeholder="سن الأطفال (5، 8)"
-                          value={r.ages}
-                          onChange={(e) => put(mi, r.key, { ages: e.target.value })}
-                        />
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant={r.notes ? "secondary" : "ghost"}
-                          className="size-7"
-                          aria-label={`ملاحظة ${r.label}`}
-                          aria-expanded={note}
-                          onClick={() => setOpen((o) => ({ ...o, [nk]: !note }))}
-                        >
-                          <StickyNote className="size-3.5" />
-                        </Button>
-                      </div>
-                      {note && (
-                        <Input
-                          className="mt-1.5 h-8"
-                          aria-label={`ملاحظة الغرفة ${r.label}`}
-                          placeholder="ملاحظة للفندق (سرير إضافي، دور عالي…)"
-                          maxLength={300}
-                          value={r.notes}
-                          onChange={(e) => put(mi, r.key, { notes: e.target.value })}
-                        />
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
+              <PeriodSheet
+                mi={mi}
+                rows={all[mi]!}
+                currency={m.currency}
+                open={open}
+                setOpen={setOpen}
+                put={put}
+              />
             </section>
           ))}
         </div>
@@ -185,5 +147,126 @@ export function RoomingEditor({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const COLS = "md:grid-cols-[5.5rem_minmax(0,1fr)_9rem_8rem_2rem]";
+const COLS_PRICE =
+  "md:grid-cols-[5.5rem_minmax(0,1fr)_9rem_8rem_2rem] xl:grid-cols-[5.5rem_minmax(0,1fr)_9rem_8rem_2rem_7.5rem]";
+const HEAD = ["الغرفة", "الاسم", "التليفون", "سن الأطفال", ""];
+
+/** The rooms of one period as a table: search / filter / sort, a heading row and a line per room (with its price). */
+function PeriodSheet({
+  mi,
+  rows,
+  currency,
+  open,
+  setOpen,
+  put,
+}: {
+  mi: number;
+  rows: readonly Row[];
+  currency: string;
+  open: Record<string, boolean>;
+  setOpen: (f: (o: Record<string, boolean>) => Record<string, boolean>) => void;
+  put: (mi: number, k: string, p: Partial<Row>) => void;
+}) {
+  const items = rows.map((r, i) => ({
+    id: r.key,
+    no: i + 1,
+    type: r.type,
+    name: r.name,
+    phone: r.phone,
+    kids: r.ages.trim() ? r.ages.split(/[\s,،؛;/|+-]+/).filter(Boolean).length : 0,
+    total: r.total,
+    row: r,
+  }));
+  const grid = useGridView(items);
+  const hasPrice = rows.some((r) => r.total !== null);
+  return (
+    <div className="space-y-2">
+      {items.length >= BAR_FROM && <RoomGridBar g={grid} />}
+      <RoomGridHead
+        cols={hasPrice ? COLS_PRICE : COLS}
+        labels={hasPrice ? [...HEAD, "السعر"] : HEAD}
+      />
+      <ol className="space-y-1.5" aria-label="شيت التسكين">
+        {grid.rows.map(({ row: r }) => {
+          const nk = `${mi}:${r.key}`;
+          const note = open[nk] || r.notes !== "";
+          return (
+            <li key={nk} className="rounded-lg border bg-card px-2 py-1.5">
+              <div
+                className={cn("grid items-center gap-x-2 gap-y-1.5", hasPrice ? COLS_PRICE : COLS)}
+              >
+                <span className="text-sm font-medium leading-tight">
+                  {r.label}
+                  {hasPrice && r.total !== null && (
+                    <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground xl:hidden">
+                      {formatMoney(r.perNight, currency)} / ليلة · {formatMoney(r.total, currency)}
+                    </span>
+                  )}
+                </span>
+                <Input
+                  className="h-8"
+                  aria-label={`اسم ${r.label}`}
+                  placeholder="الاسم اللي الغرفة باسمه"
+                  maxLength={120}
+                  value={r.name}
+                  onChange={(e) => put(mi, r.key, { name: e.target.value })}
+                />
+                <Input
+                  className="h-8 tabular-nums"
+                  aria-label={`تليفون ${r.label}`}
+                  placeholder="التليفون"
+                  dir="ltr"
+                  inputMode="tel"
+                  maxLength={40}
+                  value={r.phone}
+                  onChange={(e) => put(mi, r.key, { phone: e.target.value })}
+                />
+                <Input
+                  className="h-8 tabular-nums"
+                  aria-label={`سن أطفال ${r.label}`}
+                  placeholder="سن الأطفال (5، 8)"
+                  value={r.ages}
+                  onChange={(e) => put(mi, r.key, { ages: e.target.value })}
+                />
+                <Button
+                  type="button"
+                  size="icon"
+                  variant={r.notes ? "secondary" : "ghost"}
+                  className="size-7"
+                  aria-label={`ملاحظة ${r.label}`}
+                  aria-expanded={note}
+                  onClick={() => setOpen((o) => ({ ...o, [nk]: !note }))}
+                >
+                  <StickyNote className="size-3.5" />
+                </Button>
+                {hasPrice && (
+                  <RoomPrice
+                    className="hidden text-end xl:block"
+                    perNight={r.perNight}
+                    total={r.total}
+                    currency={currency}
+                  />
+                )}
+              </div>
+              {note && (
+                <Input
+                  className="mt-1.5 h-8"
+                  aria-label={`ملاحظة الغرفة ${r.label}`}
+                  placeholder="ملاحظة للفندق (سرير إضافي، دور عالي…)"
+                  maxLength={300}
+                  value={r.notes}
+                  onChange={(e) => put(mi, r.key, { notes: e.target.value })}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {grid.rows.length === 0 && <NoRooms />}
+    </div>
   );
 }

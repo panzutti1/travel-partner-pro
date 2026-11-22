@@ -89,10 +89,10 @@ function BookingsPage() {
     );
   return (
     <>
-      <SectionBanner name="bookings-airport-terminal" />
+      <SectionBanner name="bookings-airport-terminal" className="!mb-2 !h-10 lg:!h-12" />
       <PageHeader
         title="الحجوزات"
-        description="كل الحجوزات في شيت واحد — اضغط على أي حجز يفتح ملفه في صفحة لوحده."
+        description="اضغط على أي حجز لفتح ملفه والتفاصيل."
         actions={
           canManage ? (
             <div className="flex flex-wrap gap-2">
@@ -107,7 +107,7 @@ function BookingsPage() {
           ) : null
         }
       />
-      <nav className="mb-4 flex flex-wrap gap-1.5 pb-1" aria-label="مراحل الحجز">
+      <nav className="mb-2 flex flex-wrap gap-1.5 pb-1" aria-label="مراحل الحجز">
         {VIEWS.map((v) => {
           const active = v === tab;
           const count = v === "open" ? countOf("open") : v === "done" ? countOf("done") : counts[v];
@@ -118,7 +118,7 @@ function BookingsPage() {
               aria-pressed={active}
               onClick={() => go({ tab: v, open: undefined })}
               className={cn(
-                "inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
+                "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors sm:text-sm",
                 active
                   ? "border-primary bg-primary text-primary-foreground shadow-sm"
                   : "bg-card text-muted-foreground hover:bg-muted hover:text-foreground",

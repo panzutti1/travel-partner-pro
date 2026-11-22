@@ -47,6 +47,8 @@ import {
 const num = (v: number) =>
   v.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
+const nightsAr = (n: number) => n === 1 ? "ليلة واحدة" : n === 2 ? "ليلتان" : `${n} ليالي`;
+
 function Filter({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block min-w-0">
@@ -78,74 +80,83 @@ export function SheetFilterBar({
   const currencies = useMemo(() => [...new Set(all.map((r) => r.currency))], [all]);
   const set = (p: Partial<SheetFilters>) => onF({ ...f, ...p });
   const n = activeFilters(f);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const advancedCount = [f.mode, f.from, f.to, f.staff, f.alert, f.currency].filter(Boolean).length;
   return (
-    <section aria-label="تصفية الحجوزات" className="rounded-2xl border border-border/70 bg-card/95 p-3 shadow-sm sm:p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+
+    <section aria-label="تصفية الحجوزات" className="rounded-xl border border-border/70 bg-card/95 p-3 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="rounded-lg bg-primary/10 p-2 text-primary"><FilterX className="size-4" /></span>
-          <div>
-            <h2 className="text-sm font-bold">تصفية الحجوزات</h2>
-            <p className="text-xs text-muted-foreground">حدد الفترة أو نوع الحجز أو حالة الدفع للوصول للنتائج بسرعة</p>
-          </div>
+          <span className="rounded-lg bg-primary/10 p-1.5 text-primary"><FilterX className="size-4" /></span>
+          <h2 className="text-sm font-bold">تصفية الحجوزات</h2>
+          <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary tabular-nums">{shown} حجز</span>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="rounded-full border bg-muted/30 px-3 py-1 text-xs"><b className="tabular-nums">{shown}</b> حجز مطابق</span>
+        <div className="flex flex-wrap items-center gap-2">
           {n > 0 && <Button type="button" size="sm" variant="ghost" onClick={() => onF(emptyFilters())}>
-            <FilterX className="size-4" /> مسح التصفية ({n})
+            <FilterX className="size-4" /> مسح ({n})
           </Button>}
+          <Button type="button" size="sm" variant="outline" onClick={onDownload} disabled={shown === 0}>
+            <Download className="size-4" /> Excel ({shown})
+          </Button>
         </div>
       </div>
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-        <fieldset className="min-w-0 rounded-xl border border-border/60 bg-muted/15 p-3">
-          <legend className="px-2 text-xs font-semibold text-primary"><CalendarDays className="me-1 inline size-3.5" />الفترة الزمنية</legend>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <Filter label="التاريخ حسب">
-              <NativeSelect value={f.dateField} onChange={(e) => set({ dateField: e.target.value as SheetFilters["dateField"] })}>
-                <option value="start">تاريخ بداية الخدمة</option>
-                <option value="created">تاريخ إنشاء الحجز</option>
-              </NativeSelect>
-            </Filter>
-            <Filter label="من تاريخ"><Input type="date" dir="ltr" className="h-9" value={f.from} onChange={(e) => set({ from: e.target.value })} /></Filter>
-            <Filter label="إلى تاريخ"><Input type="date" dir="ltr" className="h-9" value={f.to} onChange={(e) => set({ to: e.target.value })} /></Filter>
-          </div>
-        </fieldset>
-        <fieldset className="min-w-0 rounded-xl border border-border/60 bg-muted/15 p-3">
-          <legend className="px-2 text-xs font-semibold text-primary">نوع الحجز والدفع</legend>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <Filter label="نوع الخدمة"><NativeSelect value={f.type} onChange={(e) => set({ type: e.target.value })}>
-              <option value="">كل الخدمات</option>
-              {types.map((t) => <option key={t} value={t}>{typeLabel(t)}</option>)}
-            </NativeSelect></Filter>
-            <Filter label="حالة الدفع"><NativeSelect value={f.pay} onChange={(e) => set({ pay: e.target.value as PayFilter })}>
-              <option value="">كل حالات الدفع</option>
-              {Object.entries(PAY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </NativeSelect></Filter>
-            <Filter label="نوع العميل"><NativeSelect value={f.mode} onChange={(e) => set({ mode: e.target.value as SheetFilters["mode"] })}>
-              <option value="">كاش وكريديت</option><option value="cash">كاش</option><option value="credit">كريديت</option>
-            </NativeSelect></Filter>
-          </div>
-        </fieldset>
-        <fieldset className="min-w-0 rounded-xl border border-border/60 bg-muted/15 p-3 lg:col-span-2">
-          <legend className="px-2 text-xs font-semibold text-primary">المتابعة والخيارات الإضافية</legend>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <Filter label="الموظف المسؤول"><NativeSelect value={f.staff} onChange={(e) => set({ staff: e.target.value })}>
-              <option value="">كل الموظفين</option>{staff.map((x) => <option key={x} value={x}>{x}</option>)}
-            </NativeSelect></Filter>
-            <Filter label="التنبيهات"><NativeSelect value={f.alert} onChange={(e) => set({ alert: e.target.value as AlertFilter })}>
-              <option value="">كل التنبيهات</option>{Object.entries(ALERT_LABEL).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
-            </NativeSelect></Filter>
-            <Filter label="العملة"><NativeSelect value={f.currency} onChange={(e) => set({ currency: e.target.value })}>
-              <option value="">كل العملات</option>{currencies.map((c) => <option key={c} value={c}>{c}</option>)}
-            </NativeSelect></Filter>
-          </div>
-        </fieldset>
-      </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3">
-        <p className="text-xs text-muted-foreground">الفلاتر لا تغيّر بيانات الحجز؛ تختار فقط الحجوزات المعروضة.</p>
-        <Button type="button" size="sm" variant="outline" onClick={onDownload} disabled={shown === 0}>
-          <Download className="size-4" /> تنزيل Excel ({shown})
+      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] xl:items-end">
+        <Filter label="نوع الخدمة">
+          <NativeSelect value={f.type} onChange={(e) => set({ type: e.target.value })}>
+            <option value="">كل الخدمات</option>
+            {types.map((t) => <option key={t} value={t}>{typeLabel(t)}</option>)}
+          </NativeSelect>
+        </Filter>
+        <Filter label="حالة الدفع">
+          <NativeSelect value={f.pay} onChange={(e) => set({ pay: e.target.value as PayFilter })}>
+            <option value="">كل حالات الدفع</option>
+            {Object.entries(PAY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </NativeSelect>
+        </Filter>
+        <Filter label="التاريخ حسب">
+          <NativeSelect value={f.dateField} onChange={(e) => set({ dateField: e.target.value as SheetFilters["dateField"] })}>
+            <option value="start">تاريخ بداية الخدمة</option>
+            <option value="created">تاريخ إنشاء الحجز</option>
+          </NativeSelect>
+        </Filter>
+        <Button type="button" size="sm" variant={advancedOpen ? "secondary" : "outline"}
+          aria-expanded={advancedOpen} aria-controls="bookings-advanced-filters"
+          className="h-9 w-full justify-center xl:w-auto"
+          onClick={() => setAdvancedOpen((v) => !v)}>
+          <CalendarDays className="size-4" /> فلاتر متقدمة{advancedCount > 0 ? ` (${advancedCount})` : ""}
+          <ChevronLeft className={cn("size-4 transition-transform", advancedOpen ? "-rotate-90" : "rotate-0")} />
         </Button>
       </div>
+      {advancedOpen && (
+        <div id="bookings-advanced-filters" className="mt-3 grid grid-cols-1 gap-3 rounded-lg border border-border/60 bg-muted/15 p-3 sm:grid-cols-2 lg:grid-cols-3">
+          <Filter label="من تاريخ"><Input type="date" dir="ltr" className="h-9" value={f.from} onChange={(e) => set({ from: e.target.value })} /></Filter>
+          <Filter label="إلى تاريخ"><Input type="date" dir="ltr" className="h-9" value={f.to} onChange={(e) => set({ to: e.target.value })} /></Filter>
+          <Filter label="نوع العميل">
+            <NativeSelect value={f.mode} onChange={(e) => set({ mode: e.target.value as SheetFilters["mode"] })}>
+              <option value="">كاش وكريديت</option><option value="cash">كاش</option><option value="credit">كريديت</option>
+            </NativeSelect>
+          </Filter>
+          <Filter label="الموظف المسؤول">
+            <NativeSelect value={f.staff} onChange={(e) => set({ staff: e.target.value })}>
+              <option value="">كل الموظفين</option>{staff.map((x) => <option key={x} value={x}>{x}</option>)}
+            </NativeSelect>
+          </Filter>
+          <Filter label="التنبيهات">
+            <NativeSelect value={f.alert} onChange={(e) => set({ alert: e.target.value as AlertFilter })}>
+              <option value="">كل التنبيهات</option>{Object.entries(ALERT_LABEL).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
+            </NativeSelect>
+          </Filter>
+          <Filter label="العملة">
+            <NativeSelect value={f.currency} onChange={(e) => set({ currency: e.target.value })}>
+              <option value="">كل العملات</option>{currencies.map((c) => <option key={c} value={c}>{c}</option>)}
+            </NativeSelect>
+          </Filter>
+          <p className="col-span-full text-xs text-muted-foreground">الفلاتر تغيّر الحجوزات المعروضة فقط، ولا تعدّل أي بيانات.</p>
+        </div>
+      )}
+      {!advancedOpen && advancedCount > 0 && (
+        <p className="mt-2 text-xs text-primary">يوجد {advancedCount} فلتر متقدم نشط. افتح «فلاتر متقدمة» لتعديله.</p>
+      )}
     </section>
   );
 }
@@ -178,7 +189,7 @@ function memberDetail(m: BoardRow): string {
     const rooms = ((m.rooms ?? []) as unknown as { name: string; qty: number }[])
       .map((x) => `${x.qty} × ${x.name}`)
       .join(" · ");
-    return [rooms, `${m.nights} ليالي`].filter(Boolean).join(" · ");
+    return [rooms, nightsAr(m.nights ?? 0)].filter(Boolean).join(" · ");
   }
   return `${m.rooms_count} فرد`;
 }
@@ -245,12 +256,12 @@ export function BookingSheet({
         <span className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">{sorted.length} حجز</span>
       </div>
       <div className="w-full overflow-x-auto">
-        <table className="w-full min-w-[1150px] border-collapse text-sm">
+        <table className="w-full min-w-[980px] border-collapse text-sm">
           <thead className="bg-muted/45 text-xs text-muted-foreground">
             <tr>
-              <th scope="col" className="w-10 border-b px-2 py-3 text-center font-normal">#</th>
+              <th scope="col" className="w-8 border-b px-1.5 py-2.5 text-center font-normal">#</th>
               {COLS.map((c) => <th key={c.label} scope="col" aria-sort={c.key && sort.key === c.key ? (sort.dir === 1 ? "ascending" : "descending") : undefined}
-                className={cn("whitespace-nowrap border-b border-border/40 px-3 py-3 text-start font-semibold", c.num && "text-end")}>
+                className={cn("whitespace-nowrap border-b border-border/40 px-2 py-2.5 text-start font-semibold", c.num && "text-end")}>
                 {head(c)}
               </th>)}
             </tr>
@@ -271,18 +282,18 @@ export function BookingSheet({
                 onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(r.reservation_id); } }}
                 aria-selected={isOpen || undefined}
                 className={cn("group cursor-pointer border-b border-border/50 align-top transition-colors even:bg-muted/10 hover:bg-primary/[0.07] focus-visible:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary", STAGE_BAR[tab], isOpen && "!bg-primary/10")}>
-                <td className="px-2 py-3 text-center text-xs tabular-nums text-muted-foreground">{(currentPage - 1) * pageSize + i + 1}</td>
-                <td className="px-3 py-3">
+                <td className="px-1.5 py-2.5 text-center text-xs tabular-nums text-muted-foreground">{(currentPage - 1) * pageSize + i + 1}</td>
+                <td className="px-2 py-2.5">
                   <span dir="ltr" className="font-bold text-primary">{r.ref}</span>
                   {showStage && tab !== "cancelled" && <span className={cn("mt-1.5 block w-fit rounded-full px-2 py-0.5 text-[11px] font-medium", STAGE_TONE[tab])}>{PROCESS[tab].label}</span>}
                   {many && <span className="mt-1 block text-[11px] text-muted-foreground">{g.members.length} خدمات</span>}
                 </td>
-                <td className="max-w-44 px-3 py-3">
+                <td className="max-w-44 px-2 py-2.5">
                   <p className="font-semibold leading-5"><bdi>{r.customer_name}</bdi></p>
                   {r.customer_mode === "credit" && <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">كريديت</span>}
                   {r.customer_phone && <p dir="ltr" className="mt-1 text-end text-xs text-muted-foreground">{r.customer_phone}</p>}
                 </td>
-                <td className="min-w-[190px] max-w-[290px] px-3 py-3">
+                <td className="min-w-[160px] max-w-[260px] px-2 py-2.5">
                   <ul className="space-y-1.5">
                     {g.members.map((m) => {
                       const t = typeOf(m);
@@ -301,20 +312,20 @@ export function BookingSheet({
                     })}
                   </ul>
                 </td>
-                <td className="min-w-[160px] px-3 py-3 text-xs tabular-nums">
+                <td className="min-w-[130px] px-2 py-2.5 text-xs tabular-nums">
                   <span className="block font-semibold">{dateAr(g.start)}</span>
                   {g.end && g.end !== g.start && <span className="mt-1 block text-muted-foreground">المغادرة: {dateAr(g.end)}</span>}
                   {many && <span className="mt-1 block text-[10px] text-muted-foreground">تواريخ الخدمات التفصيلية في ملف الحجز</span>}
                 </td>
-                <td className="px-3 py-3 text-xs">
-                  {hotels.length > 0 ? <span className="inline-flex rounded-full border border-primary/25 bg-primary/10 px-2 py-1 font-semibold text-primary">{hotels.length === 1 ? `${hotels[0]!.nights ?? 0} ليالي` : `${nights} ليلة غرفة`}</span> : <span className="text-muted-foreground">—</span>}
-                  {hotels.length > 1 && <span className="mt-1 block text-[10px] text-muted-foreground">إجمالي ليالي الغرف</span>}
+                <td className="px-2 py-2.5 text-xs">
+                  {hotels.length > 0 ? <span className="inline-flex whitespace-nowrap rounded-lg border border-primary/25 bg-primary/10 px-2 py-1 font-semibold text-primary">{hotels.length === 1 ? nightsAr(hotels[0]!.nights ?? 0) : `${hotels.length} إقامات`}</span> : <span className="text-muted-foreground">—</span>}
+                  {hotels.length > 1 && <span className="mt-1 block text-[11px] text-muted-foreground">{nights} ليلة غرفة إجمالًا</span>}
                 </td>
-                <td className="min-w-[130px] px-3 py-3 text-xs tabular-nums">
+                <td className="min-w-[110px] px-2 py-2.5 text-xs tabular-nums">
                   <CalendarDays className="mb-1 inline size-3.5 text-muted-foreground" /> <span className="font-medium">{dateAr(r.created_at.slice(0, 10))}</span>
-                  <span className="mt-1 block text-[11px] text-muted-foreground">إنشاء الحجز</span>
+                  <span className="mt-1 block text-[11px] text-muted-foreground">إنشاء</span>
                 </td>
-                <td className="min-w-[150px] px-3 py-3 text-end tabular-nums">
+                <td className="min-w-[135px] px-2 py-2.5 text-end tabular-nums">
                   {g.money.map((m) => <div key={m.currency} className="mb-1 last:mb-0">
                     <p className="whitespace-nowrap font-bold">{num(m.due)} <span className="text-[10px] font-normal text-muted-foreground">{m.currency}</span></p>
                     <p className="mt-1 text-[11px] text-good">مدفوع {num(m.paid)}</p>
@@ -323,7 +334,7 @@ export function BookingSheet({
                     </p>
                   </div>)}
                 </td>
-                <td className="max-w-48 px-3 py-3">
+                <td className="max-w-44 px-2 py-2.5">
                   <div className="flex flex-wrap gap-1">
                     <span className={cn("rounded-full px-2 py-1 text-[11px] font-semibold", pay === "paid" ? "bg-good/15 text-good" : pay === "unpaid" ? "bg-bad/10 text-bad" : pay === "over" ? "bg-warn/15 text-warn" : "bg-muted")}>{PAY_LABEL[pay]}</span>
                     {alerts.map((a) => <span key={a} className={cn("inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px]", a === "rejected" || a === "credit" ? "bg-bad/10 text-bad" : "bg-warn/15 text-warn")}>
@@ -337,9 +348,9 @@ export function BookingSheet({
                     <CheckCircle2 className="size-3.5" />{many ? `تم تأكيد ${m.title}` : "تم التأكيد من المورد"}
                   </button>)}
                 </td>
-                <td className="min-w-[110px] px-3 py-3 text-xs">
+                <td className="min-w-[95px] px-2 py-2.5 text-xs">
                   <span className="font-semibold">{r.created_by_name ?? "—"}</span>
-                  <p className="mt-1 text-[11px] text-muted-foreground">المسؤول عن الإنشاء</p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">أنشأ الحجز</p>
                 </td>
               </tr>;
             })}

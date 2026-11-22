@@ -387,6 +387,13 @@ export type BookingDetail = {
   events: DetailEvent[];
 };
 
+/** The booking as it stands now (no cache). */
+export async function fetchDetail(id: string) {
+  const r = await supabase.rpc("hotel_booking_detail", { _reservation: id });
+  if (r.error) fail(r.error, "تعذر تحميل الحجز.");
+  return r.data as unknown as BookingDetail;
+}
+
 export function detailQuery(id: string) {
   return queryOptions({
     queryKey: hbKeys.detail(id),

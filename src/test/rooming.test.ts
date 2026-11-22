@@ -5,6 +5,7 @@ import {
   isGroup,
   planImport,
   readKids,
+  retypedExternal,
   roomKey,
   roomingView,
   sheetRooms,
@@ -235,17 +236,44 @@ describe("outside hotel rooming (owner 2026-11-18)", () => {
     ).toBeNull();
   });
 
-  it("names land on the room lines; extra rooms and children are refused", () => {
+  it("names land on the room lines; extra rooms and children are accepted like a contracted hotel", () => {
     const ok = planImport([ext], [row(5, { key: roomKey(X1, 0), name: "أحمد", phone: "010" })]);
     expect(ok.ok).toBe(true);
     expect(ok.lines[0]).toMatchObject({ room_type_id: X1, names: ["أحمد", "", ""] });
+    // a room beyond the booked ones is added (the room line's own night price), not refused
     const more = planImport([ext], [row(5, { key: roomKey(X1, 3), name: "زيادة" })]);
-    expect(more.ok).toBe(false);
-    expect(more.issues.map((i) => i.message).join()).toContain("عدّل الفندق");
+    expect(more.ok).toBe(true);
+    expect(more.added[0]?.count).toBe(1);
+    expect(more.lines[0]?.names.at(-1)).toBe("زيادة");
+    // children are sent so the amendment prices them again
     const kids = planImport(
       [ext],
       [row(5, { key: roomKey(X1, 0), kidsCount: "1", kidsAges: "5" })],
     );
-    expect(kids.ok).toBe(false);
+    expect(kids.ok).toBe(true);
+    expect(kids.kidsChanged).toBe(1);
+    expect(kids.lines[0]?.children).toEqual([[5], [], []]);
+  });
+
+  it("a room the sheet puts on a new type leaves its line with its name and joins a new line to price", () => {
+    const rows = [
+      row(5, { key: roomKey(X1, 1), name: "منى", retype: "سويت" }),
+      row(6, { key: roomKey(X1, 0), name: "أحمد" }),
+    ];
+    const plan = planImport([ext], rows);
+    const r = retypedExternal(roomingView(svc)!, plan, rows);
+    expect(r?.newLabels).toEqual(["سويت"]);
+    expect(r?.moves).toEqual([{ from: "دبل 2", to: "سويت" }]);
+    const [dbl, suite] = r!.lines;
+    expect(dbl).toMatchObject({ label: "دبل", index: 0, isNew: false });
+    expect(dbl!.slots.map((x) => x.name)).toEqual(["أحمد", ""]);
+    expect(suite).toMatchObject({ label: "سويت", index: null, isNew: true });
+    expect(suite!.slots.map((x) => x.name)).toEqual(["منى"]);
+    // a room already on its own type is not a move
+    expect(
+      retypedExternal(roomingView(svc)!, plan, [
+        row(5, { key: roomKey(X1, 1), name: "منى", retype: "دبل" }),
+      ]),
+    ).toBeNull();
   });
 });

@@ -23,7 +23,8 @@ import { FreeSheetDialog } from "./FreeSheetDialog";
 import { RoomingEditor } from "./RoomingEditor";
 import { assignFreeRows, bookedTypes, freeTypes } from "./rooming-free";
 import { useHotelTypes } from "./hotel-types";
-import { amendDates } from "./rooming-amend";
+import { amendDates, type NewTypePrice } from "./rooming-amend";
+import { Input } from "@/components/ui/input";
 import {
   agesText,
   isGroup,
@@ -32,7 +33,9 @@ import {
   matchDraftPeriods,
   roomingView,
   retypedRooms,
+  retypedExternal,
   splitGroupRows,
+  type ExtRetype,
   translateDraftRows,
   type RoomingPlan,
 } from "./rooming";
@@ -63,6 +66,7 @@ export function RoomingListPanel({
   const [free, setFree] = useState<string[][] | null>(null);
   const [typing, setTyping] = useState(false);
   const [retype, setRetype] = useState<ReturnType<typeof retypedRooms>>(null);
+  const [extRetype, setExtRetype] = useState<ExtRetype | null>(null);
   const ht = useHotelTypes(b.kind === "hotel" ? b.hotel.id : "", b.kind !== "hotel");
   const total = roomCount(b.rooms);
   const filled = b.rooms.reduce(
@@ -255,8 +259,7 @@ export function RoomingListPanel({
               );
             const p = planImport(b.rooms, r.rows);
             if (b.kind === "hotel") setRetype(retypedRooms(b, p, r.rows, (l) => ht.byLabel(l)?.id));
-            else if (r.rows.some((x) => x.retype))
-              toast.warning("نوع غرفة الفندق الخارجي مش بيتغير من الشيت — غيّره من «عدّل الفندق»");
+            else setExtRetype(retypedExternal(b, p, r.rows));
             setPlan(p);
           }}
         />
@@ -266,9 +269,11 @@ export function RoomingListPanel({
           b={b}
           plan={plan}
           retype={retype}
+          extRetype={extRetype}
           onClose={() => {
             setPlan(null);
             setRetype(null);
+            setExtRetype(null);
           }}
           onSaved={() => {
             setPlan(null);
@@ -349,6 +354,7 @@ function ImportPreview({
   b,
   plan,
   retype,
+  extRetype,
   onClose,
   onSaved,
 }: {
@@ -356,14 +362,34 @@ function ImportPreview({
   plan: RoomingPlan;
   /** rooms the customer's sheet puts on another room type: saved as a hotel amendment */
   retype?: ReturnType<typeof retypedRooms>;
+  /** outside hotel: the same, a new type comes with the night prices the agent types */
+  extRetype?: ExtRetype | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const [error, setError] = useState("");
+  const [prices, setPrices] = useState<Record<string, NewTypePrice>>({});
+  const pricesOk = pricesFilled(extRetype?.newLabels ?? [], prices);
   const save = useMutation({
     mutationFn: async () => {
+      if (extRetype?.moves.length) {
+        await amendDates(b, plan, b.check_in, b.check_out, undefined, [], {
+          move: extRetype,
+          prices,
+        });
+        return { filled: plan.filled, rooms: plan.total, added: {} } as Awaited<
+          ReturnType<typeof importRoomingList>
+        >;
+      }
       if (retype?.moves.length) {
         await amendDates(b, plan, b.check_in, b.check_out, retype.rooms);
+        return { filled: plan.filled, rooms: plan.total, added: {} } as Awaited<
+          ReturnType<typeof importRoomingList>
+        >;
+      }
+      if (b.kind !== "hotel" && (plan.kidsChanged > 0 || plan.added.length > 0)) {
+        // outside hotel: extra rooms / changed children are an amendment, like a contracted one
+        await amendDates(b, plan, b.check_in, b.check_out);
         return { filled: plan.filled, rooms: plan.total, added: {} } as Awaited<
           ReturnType<typeof importRoomingList>
         >;
@@ -398,11 +424,20 @@ function ImportPreview({
             {plan.kidsChanged > 0 && <Chip strong>{plan.kidsChanged} غرفة اتغير أطفالها</Chip>}
             {plan.added.map((a) => (
               <Chip key={a.type} strong>
-                +{a.count} {a.type} · {formatMoney(a.value, b.currency)}
+                +{a.count} {a.type}
+                {a.value > 0 ? ` · ${formatMoney(a.value, b.currency)}` : ""}
               </Chip>
             ))}
           </div>
-          {plan.added.length > 0 && (
+          {plan.added.length > 0 && b.kind !== "hotel" && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              الغرف الزيادة بتتضاف بنفس سعر الغرفة المسجل في الحجز
+              {b.stage !== "awaiting" &&
+                " — ولو الحجز مؤكد بيرجع يستنى تأكيد الفندق، والزيادة تتحصّل من العميل"}
+              .
+            </p>
+          )}
+          {plan.added.length > 0 && b.kind === "hotel" && (
             <p className="mt-2 text-xs text-muted-foreground">
               الغرف الزيادة بتتضاف بنفس سعر الغرفة في الحجز، والإجمالي يبقى{" "}
               <b className="tabular-nums">{formatMoney(b.due + plan.addedValue, b.currency)}</b>
@@ -415,6 +450,21 @@ function ImportPreview({
             نوع الغرف هيتغير: <b>{retype.moves.map((m) => `${m.from} ← ${m.to}`).join("، ")}</b> —
             الغرف الجديدة بسعر النهارده، ولو الحجز مؤكد بيرجع يستنى تأكيد الفندق.
           </p>
+        )}
+        {extRetype && extRetype.moves.length > 0 && (
+          <div className="space-y-2 border-b bg-warn/10 px-5 py-2 text-xs">
+            <p>
+              نوع الغرف هيتغير:{" "}
+              <b>{extRetype.moves.map((m) => `${m.from} ← ${m.to}`).join("، ")}</b> — لو الحجز مؤكد
+              بيرجع يستنى تأكيد الفندق.
+            </p>
+            <NewTypePrices
+              labels={extRetype.newLabels}
+              value={prices}
+              onChange={setPrices}
+              currency={b.currency}
+            />
+          </div>
         )}
         {plan.kidsChanged > 0 && (
           <p className="border-b px-5 py-2 text-xs text-muted-foreground">
@@ -474,7 +524,7 @@ function ImportPreview({
           </table>
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t p-4">
-          <Button onClick={() => save.mutate()} disabled={!plan.ok || save.isPending}>
+          <Button onClick={() => save.mutate()} disabled={!plan.ok || save.isPending || !pricesOk}>
             {save.isPending ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (
@@ -511,5 +561,62 @@ export function Chip({
     >
       {children}
     </span>
+  );
+}
+
+/** All the night prices of the new room types are typed (sell, cost: both above 0). */
+export const pricesFilled = (
+  labels: readonly string[],
+  v: Readonly<Record<string, NewTypePrice>>,
+) => labels.every((l) => Number(v[l]?.sell) > 0 && Number(v[l]?.cost) > 0);
+
+/** «سعر الغرفة الجديدة»: the agent prices a room type the outside booking didn't have, per night. */
+export function NewTypePrices({
+  labels,
+  value,
+  onChange,
+  currency,
+}: {
+  labels: readonly string[];
+  value: Record<string, NewTypePrice>;
+  onChange: (v: Record<string, NewTypePrice>) => void;
+  currency: string;
+}) {
+  if (labels.length === 0) return null;
+  const set = (l: string, p: Partial<NewTypePrice>) =>
+    onChange({ ...value, [l]: { cost: "", sell: "", ...value[l], ...p } });
+  return (
+    <div className="space-y-1.5">
+      <p className="font-medium">اكتب سعر الليلة للغرف الجديدة ({currency}):</p>
+      {labels.map((l) => (
+        <div key={l} className="flex flex-wrap items-center gap-2">
+          <span className="min-w-24 font-semibold">{l}</span>
+          <label className="flex items-center gap-1">
+            سعر الشركة
+            <Input
+              aria-label={`سعر الشركة — ${l}`}
+              type="number"
+              dir="ltr"
+              min={0}
+              className="h-8 w-28 tabular-nums"
+              value={value[l]?.cost ?? ""}
+              onChange={(e) => set(l, { cost: e.target.value })}
+            />
+          </label>
+          <label className="flex items-center gap-1">
+            سعر البيع
+            <Input
+              aria-label={`سعر البيع — ${l}`}
+              type="number"
+              dir="ltr"
+              min={0}
+              className="h-8 w-28 tabular-nums"
+              value={value[l]?.sell ?? ""}
+              onChange={(e) => set(l, { sell: e.target.value })}
+            />
+          </label>
+        </div>
+      ))}
+    </div>
   );
 }

@@ -131,6 +131,9 @@ export async function amendDates(
   }
   // outside hotel: same rules as a contracted one — extra rooms take the room line's own night prices, children
   // are priced again by the line's child policy (owner 2026-11-22: «نسخة طبق الأصل من الداخلي»)
+  // selling below the minimum: the reason goes with the amendment, which then waits for the general manager
+  const withReason = <T extends object>(x: T) =>
+    opts?.belowReason ? { ...x, below_reason: opts.belowReason } : x;
   const line = lineFromDetail(v, [], {});
   if (line.type !== "external_hotel") return;
   if (extRetype) {
@@ -154,7 +157,7 @@ export async function amendDates(
     });
     await amendExternalHotel(
       v.reservation_id,
-      amendExternalPayload({ ...line, rooms, checkIn: ci, checkOut: co }, false),
+      withReason(amendExternalPayload({ ...line, rooms, checkIn: ci, checkOut: co }, false)),
       [REASON, "نوع الغرف"].join(" / "),
     );
     // the names follow the rooms: ids come from the booking as it stands now
@@ -181,7 +184,7 @@ export async function amendDates(
     await importRoomingList(v.reservation_id, plan.lines);
     await amendExternalHotel(
       v.reservation_id,
-      amendExternalPayload({ ...line, checkIn: ci, checkOut: co }, false),
+      withReason(amendExternalPayload({ ...line, checkIn: ci, checkOut: co }, false)),
       REASON,
     );
     return;
@@ -217,7 +220,7 @@ export async function amendDates(
   }
   await amendExternalHotel(
     v.reservation_id,
-    amendExternalPayload({ ...line, rooms, checkIn: ci, checkOut: co }, false),
+    withReason(amendExternalPayload({ ...line, rooms, checkIn: ci, checkOut: co }, false)),
     [REASON, grows ? "غرف زيادة" : "", kidsTouched ? "أطفال" : ""].filter(Boolean).join(" / "),
   );
   // the names go in once the rooms exist (the children are already priced by the amendment)

@@ -39,7 +39,7 @@ import { PlanBlock } from "@/features/payments/PlanBlock";
 import { SupplierCollectPlan } from "@/features/payments/SupplierCollect";
 import { readPlan } from "@/features/payments/api";
 import { checkIn as checkInApi, hbKeys } from "@/features/hotel-bookings/api";
-import { manifestKeys, roomArrivalsQuery, type RoomArrival } from "./api";
+import { manifestKeys, returnIn, returnLegQuery, roomArrivalsQuery, type RoomArrival } from "./api";
 import { RoomEditPanel } from "./RoomEditPanel";
 import { RoomArrivalsBody } from "./RoomArrivals";
 
@@ -51,8 +51,9 @@ const TABS: { key: Tab; label: string; icon: typeof BedDouble }[] = [
   { key: "chat", label: "المتابعة", icon: MessageSquare },
 ];
 
-export function RoomingPage({ id }: { id: string }) {
+export function RoomingPage({ id, leg }: { id: string; leg?: "go" | "return" }) {
   const d = useQuery(detailQuery(id));
+  const legs = useQuery({ ...returnLegQuery(id), enabled: leg === "return" });
   const rooms = useQuery({ ...roomArrivalsQuery(id), enabled: d.data?.kind === "hotel" });
   const [tab, setTab] = useState<Tab>("rooms");
   const qc = useQueryClient();
@@ -72,7 +73,8 @@ export function RoomingPage({ id }: { id: string }) {
     : svc?.kind === "hotel"
       ? outsideRooms
       : (svc?.persons ?? 0);
-  const done = b.stage === "checked_in";
+  const isReturn = leg === "return";
+  const done = isReturn ? !!legs.data?.return_in_at : b.stage === "checked_in";
   const checked = contracted ? list.filter((r) => r.status === "in").length : done ? total : 0;
   const left = contracted ? list.filter((r) => r.status === null).length : done ? 0 : total;
   const unit = contracted || svc?.kind === "hotel" ? "الغرف" : "الأفراد";
@@ -83,12 +85,18 @@ export function RoomingPage({ id }: { id: string }) {
     void qc.invalidateQueries({ queryKey: manifestKeys.all });
   };
   // «المكتملة»: خلصت مدتها بعد التسكين — للقراءة بس
-  const readOnly = (checked > 0 || b.stage === "checked_in") && b.check_out < b.today;
+  const legEnd = isReturn
+    ? (legs.data?.return_date ?? b.check_out)
+    : leg === "go"
+      ? b.check_in
+      : b.check_out;
+  const readOnly = (checked > 0 || done) && legEnd < b.today;
   const tabs = readOnly ? TABS.filter((t) => t.key !== "add") : TABS;
   const canClose =
     !readOnly &&
     (contracted ? total > 0 && checked === total : true) &&
-    b.stage !== "checked_in" &&
+    !done &&
+    (isReturn ? b.stage === "checked_in" : b.stage !== "checked_in") &&
     b.stage !== "cancelled";
   async function closeCheckIn() {
     if (note.trim().length < 3) {
@@ -97,8 +105,10 @@ export function RoomingPage({ id }: { id: string }) {
     }
     setClosing(true);
     try {
-      await checkInApi(id, note.trim(), null);
-      toast.success("اتأكد التسكين");
+      if (isReturn) await returnIn(id, note.trim());
+      else await checkInApi(id, note.trim(), null);
+      toast.success(isReturn ? "اتأكد تنفيذ العودة" : "اتأكد التسكين");
+      void qc.invalidateQueries({ queryKey: ["manifest", "return-leg", id] });
       refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذر تأكيد التسكين");
@@ -390,7 +400,11 @@ export function RoomingPage({ id }: { id: string }) {
               <p className="text-sm font-semibold text-ok">
                 {contracted
                   ? "كل الغرف اتسكنت — أكّد التسكين وقفل الحجز"
-                  : "تم التنفيذ؟ أكّد وقفل الحجز"}
+                  : isReturn
+                    ? "تمت رحلة العودة؟ أكّد تنفيذها"
+                    : leg === "go"
+                      ? "تمت رحلة الذهاب؟ أكّد تنفيذها (العودة بتفضل مستنية)"
+                      : "تم التنفيذ؟ أكّد وقفل الحجز"}
               </p>
               <div className="flex flex-wrap gap-2">
                 <Input

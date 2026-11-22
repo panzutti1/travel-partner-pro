@@ -15,20 +15,61 @@ export const manifestKeys = {
   range: (from: string, to: string) => ["manifest", from, to] as const,
 };
 
+/** Round-trip transport / flight: one booking, two rows — the go leg and the return leg (each executes on its own day). */
+export function splitLegs(x: ManifestRow, from: string, to: string): ManifestRow[] {
+  const back = x.return_date;
+  if (x.kind !== "service" || !back || back <= x.start) return [x];
+  const go: ManifestRow = { ...x, leg: "go", end: x.start, nights: 0 };
+  const ret: ManifestRow = {
+    ...x,
+    leg: "return",
+    start: back,
+    end: back,
+    nights: 0,
+    stage: x.return_in_at ? "checked_in" : x.stage === "checked_in" ? "confirmed" : x.stage,
+    checked_in_at: x.return_in_at ?? null,
+  };
+  return [go, ret].filter((l) => l.start <= to && l.end >= from);
+}
+
+export type ReturnLeg = {
+  return_date: string | null;
+  service_date: string | null;
+  return_in_at: string | null;
+  return_in_note: string;
+  stage: string;
+};
+export function returnLegQuery(id: string) {
+  return queryOptions({
+    queryKey: ["manifest", "return-leg", id] as const,
+    queryFn: async (): Promise<ReturnLeg | null> => {
+      const r = await rpcAny("hotel_booking_return_leg", { _reservation: id });
+      if (r.error) fail(r.error, "تعذر تحميل رحلة العودة.");
+      return (r.data as ReturnLeg | null) ?? null;
+    },
+  });
+}
+export async function returnIn(id: string, note: string) {
+  const r = await rpcAny("hotel_booking_return_in", { _reservation: id, _note: note });
+  if (r.error) fail(r.error, "تعذر تأكيد تنفيذ العودة.");
+}
+
 export function manifestQuery(from: string, to: string) {
   return queryOptions({
     queryKey: manifestKeys.range(from, to),
     queryFn: async (): Promise<ManifestRow[]> => {
       const r = await supabase.rpc("booking_manifest", { _from: from, _to: to });
       if (r.error) fail(r.error, "تعذر تحميل كشف الوصول.");
-      return ((r.data ?? []) as unknown as ManifestRow[]).map((x) => ({
-        ...x,
-        due: Number(x.due),
-        paid: Number(x.paid),
-        outstanding: Number(x.outstanding),
-        at_hotel: Number(x.at_hotel),
-        on_arrival: Number(x.on_arrival),
-      }));
+      return ((r.data ?? []) as unknown as ManifestRow[])
+        .map((x) => ({
+          ...x,
+          due: Number(x.due),
+          paid: Number(x.paid),
+          outstanding: Number(x.outstanding),
+          at_hotel: Number(x.at_hotel),
+          on_arrival: Number(x.on_arrival),
+        }))
+        .flatMap((x) => splitLegs(x, from, to));
     },
     placeholderData: (prev) => prev,
   });

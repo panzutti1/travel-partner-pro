@@ -644,15 +644,24 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                 {g.rows.map((r) => {
                   const st = statusOf(r, today);
                   const lines = guestLines(r);
+                  const isReturn = r.leg === "return";
                   return (
                     <tr
-                      key={r.reservation_id}
+                      key={`${r.reservation_id}${r.leg ?? ""}`}
                       className="cursor-pointer border-b align-top transition-colors even:bg-muted/15 hover:bg-primary/10"
                       onClick={() =>
-                        void navigate({ to: "/rooming", search: { id: r.reservation_id } })
+                        void navigate({
+                          to: "/rooming",
+                          search: { id: r.reservation_id, ...(r.leg ? { leg: r.leg } : {}) },
+                        })
                       }
                     >
                       <td className="whitespace-nowrap px-3 py-3 tabular-nums">
+                        {r.leg && (
+                          <span className="mb-0.5 block text-[11px] font-semibold text-primary">
+                            {r.leg === "return" ? "رحلة العودة" : "رحلة الذهاب"}
+                          </span>
+                        )}
                         {dateAr(r.start)}
                         {r.end && r.end !== r.start && (
                           <span className="block text-xs text-muted-foreground">
@@ -763,7 +772,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                               : canCheckIn(r, today) || canNoShow(r, today)) && (
                               <Link
                                 to="/rooming"
-                                search={{ id: r.reservation_id }}
+                                search={{ id: r.reservation_id, ...(r.leg ? { leg: r.leg } : {}) }}
                                 className={cn(buttonVariants({ size: "sm" }), "h-7")}
                               >
                                 <DoorOpen className="size-3.5" />{" "}
@@ -775,29 +784,34 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                 )}
                               </Link>
                             )}
-                            {!(r.kind === "hotel" && !r.external) && canCheckIn(r, today) && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                className="h-7"
-                                onClick={() => setAct({ kind: "in", row: r })}
-                              >
-                                <CheckCircle2 className="size-3.5" />{" "}
-                                {r.kind === "hotel" ? "تم التسكين" : "تم التنفيذ"}
-                              </Button>
-                            )}
-                            {!(r.kind === "hotel" && !r.external) && canNoShow(r, today) && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                className="h-7 text-bad"
-                                onClick={() => setAct({ kind: "no", row: r })}
-                              >
-                                <UserX className="size-3.5" /> لم يسكن
-                              </Button>
-                            )}
-                            {(r.kind === "hotel" || r.service_kind === "hotel") &&
+                            {!isReturn &&
+                              !(r.kind === "hotel" && !r.external) &&
+                              canCheckIn(r, today) && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  className="h-7"
+                                  onClick={() => setAct({ kind: "in", row: r })}
+                                >
+                                  <CheckCircle2 className="size-3.5" />{" "}
+                                  {r.kind === "hotel" ? "تم التسكين" : "تم التنفيذ"}
+                                </Button>
+                              )}
+                            {!isReturn &&
+                              !(r.kind === "hotel" && !r.external) &&
+                              canNoShow(r, today) && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 text-bad"
+                                  onClick={() => setAct({ kind: "no", row: r })}
+                                >
+                                  <UserX className="size-3.5" /> لم يسكن
+                                </Button>
+                              )}
+                            {!isReturn &&
+                              (r.kind === "hotel" || r.service_kind === "hotel") &&
                               ["awaiting", "hotel_confirmation", "confirmed"].includes(r.stage) && (
                                 <Button
                                   type="button"
@@ -809,7 +823,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                   <Pencil className="size-3.5" /> تعديل
                                 </Button>
                               )}
-                            {canCancel(r) && (
+                            {!isReturn && canCancel(r) && (
                               <Button
                                 type="button"
                                 size="sm"

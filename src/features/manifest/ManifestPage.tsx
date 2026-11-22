@@ -8,6 +8,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
+  ClipboardList,
+  CalendarDays,
+  Clock,
   Briefcase,
   Bus,
   CheckCircle2,
@@ -167,6 +170,12 @@ export function ManifestPage() {
     setFrom(a);
     setTo(b);
   };
+  const base = useMemo(
+    () => filterManifest(all, { ...f, status: "" }, from, to, today),
+    [all, f, from, to, today],
+  );
+  const countOf = (s: string) => base.filter((r) => statusOf(r, today) === s).length;
+  const roomsAll = groups.reduce((n, g) => n + g.rooms, 0);
   const one = groups.length === 1 ? groups[0]! : null;
   const fileBase = manifestFileName(one ? one.provider : "كل الفنادق", from, to);
   const refresh = () => {
@@ -206,9 +215,58 @@ export function ManifestPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      <section
+        aria-label="ملخص الكشف"
+        className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-l from-primary/15 via-card to-card p-4 shadow-lg sm:p-5"
+      >
+        <div className="pointer-events-none absolute -end-16 -top-16 size-56 rounded-full bg-primary/10 blur-3xl" />
+        <div className="relative flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs text-muted-foreground">
+              {from === to ? dateAr(from) : `${dateAr(from)} ← ${dateAr(to)}`}
+            </p>
+            <p className="mt-1 font-display text-3xl font-bold tabular-nums">
+              {rows.length} <span className="text-base font-medium text-muted-foreground">حجز</span>
+              <span className="mx-2 text-muted-foreground/50">·</span>
+              {roomsAll} <span className="text-base font-medium text-muted-foreground">غرفة / فرد</span>
+            </p>
+          </div>
+          <p className="text-xs text-muted-foreground">دوس على أي كارت يفلتر الكشف</p>
+        </div>
+        <div className="relative mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          {(
+            [
+              ["", "الكل", base.length, "border-border bg-background/40", "", ClipboardList],
+              ["today", "وصوله النهارده", countOf("today"), "border-primary/40 bg-primary/10", "text-primary", DoorOpen],
+              ["coming", "مؤكد — جاي", countOf("coming"), "border-nile/40 bg-nile/10", "text-nile", CalendarDays],
+              ["late", "اتأخر التسكين", countOf("late"), "border-gold/40 bg-gold/10", "text-gold", Clock],
+              ["in", "اتسكن", countOf("in"), "border-good/40 bg-good/10", "text-good", CheckCircle2],
+              ["no_show", "لم يسكن", countOf("no_show"), "border-bad/40 bg-bad/10", "text-bad", UserX],
+            ] as [string, string, number, string, string, typeof DoorOpen][]
+          ).map(([k, l, n, box, txt, I]) => (
+            <button
+              key={l}
+              type="button"
+              onClick={() => set({ status: k as ManifestFilters["status"] })}
+              aria-pressed={f.status === k}
+              className={cn(
+                "flex items-center justify-between rounded-xl border px-3 py-3 text-start transition hover:-translate-y-0.5 hover:shadow-md",
+                box,
+                f.status === k && "ring-2 ring-primary ring-offset-2 ring-offset-background",
+              )}
+            >
+              <span>
+                <span className={cn("block font-display text-2xl font-bold tabular-nums", txt)}>{n}</span>
+                <span className="text-xs text-muted-foreground">{l}</span>
+              </span>
+              <I className={cn("size-6 opacity-70", txt)} />
+            </button>
+          ))}
+        </div>
+      </section>
       {/* period and filters */}
-      <section className="space-y-3 rounded-xl border bg-card p-4 shadow-sm">
+      <section className="space-y-3 rounded-2xl border bg-card/70 p-4 shadow-sm">
         <div className="flex flex-wrap items-end gap-3">
           <div
             role="radiogroup"
@@ -431,7 +489,7 @@ export function ManifestPage() {
               size="sm"
               disabled={!one || !!busy}
               title={one ? `ابعت الكشف لـ ${one.provider}` : "اختار فندق أو شركة واحدة الأول"}
-              className="bg-[#1FA855] text-white hover:bg-[#178a45]"
+              className="bg-good text-primary-foreground hover:bg-good/90"
               onClick={() => void exportAs("wa")}
             >
               {busy === "wa" ? (
@@ -454,9 +512,9 @@ export function ManifestPage() {
           مفيش حجوزات في الفترة دي بالفلاتر دي — غيّر التاريخ أو الفلاتر.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border bg-card">
+        <div className="overflow-x-auto rounded-2xl border bg-card/70 shadow-sm">
           <table className="w-full min-w-[1040px] border-collapse text-sm">
-            <thead className="sticky top-0 z-10 bg-muted text-xs text-muted-foreground">
+            <thead className="sticky top-0 z-10 bg-primary/10 text-xs text-muted-foreground backdrop-blur">
               <tr>
                 {[
                   "الوصول ← المغادرة",
@@ -471,7 +529,7 @@ export function ManifestPage() {
                   <th
                     key={i}
                     className={cn(
-                      "whitespace-nowrap border-b border-e px-3 py-2 text-start font-medium last:border-e-0",
+                      "whitespace-nowrap border-b px-3 py-3 text-start font-semibold",
                       (i === 5 || i === 6) && "text-end",
                     )}
                   >
@@ -482,10 +540,10 @@ export function ManifestPage() {
             </thead>
             {groups.map((g) => (
               <tbody key={g.key}>
-                <tr className="border-y bg-primary/5">
-                  <td colSpan={8} className="px-3 py-2">
+                <tr className="border-y border-primary/20 bg-gradient-to-l from-primary/15 to-transparent">
+                  <td colSpan={8} className="px-4 py-3">
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                      <span className="flex items-center gap-2 font-semibold">
+                      <span className="flex items-center gap-2 font-display text-base font-bold">
                         <TypeIcon t={g.type} />{" "}
                         {g.type === "hotel" && g.rows[0]?.provider_id ? (
                           <Link
@@ -501,7 +559,7 @@ export function ManifestPage() {
                           g.provider
                         )}
                       </span>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="rounded-full border bg-background/60 px-2.5 py-0.5 text-xs text-muted-foreground">
                         {g.rows.length} حجز · {g.rooms}{" "}
                         {g.type.startsWith("hotel") ? "غرفة" : "فرد"}
                       </span>
@@ -537,12 +595,12 @@ export function ManifestPage() {
                   return (
                     <tr
                       key={r.reservation_id}
-                      className="cursor-pointer border-b align-top hover:bg-primary/5"
+                      className="cursor-pointer border-b align-top transition-colors even:bg-muted/15 hover:bg-primary/10"
                       onClick={() =>
                         void navigate({ to: "/rooming", search: { id: r.reservation_id } })
                       }
                     >
-                      <td className="whitespace-nowrap border-e px-3 py-2 tabular-nums">
+                      <td className="whitespace-nowrap px-3 py-3 tabular-nums">
                         {dateAr(r.start)}
                         {r.end && r.end !== r.start && (
                           <span className="block text-xs text-muted-foreground">
@@ -550,8 +608,8 @@ export function ManifestPage() {
                           </span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap border-e px-3 py-2">
-                        <span dir="ltr" className="font-semibold text-primary">
+                      <td className="whitespace-nowrap px-3 py-3">
+                        <span dir="ltr" className="font-display font-bold text-primary">
                           {r.ref}
                         </span>
                         {r.confirmation_no && (
@@ -560,7 +618,7 @@ export function ManifestPage() {
                           </span>
                         )}
                       </td>
-                      <td className="min-w-56 border-e px-3 py-2">
+                      <td className="min-w-56 px-3 py-3">
                         <ul className="space-y-1">
                           {lines.map((x, i) => (
                             <li key={i} className="leading-snug">
@@ -586,11 +644,11 @@ export function ManifestPage() {
                           </span>
                         )}
                       </td>
-                      <td className="min-w-44 max-w-64 border-e px-3 py-2 text-xs">
+                      <td className="min-w-44 max-w-64 px-3 py-3 text-xs">
                         {detailText(r)}
                         {r.notes && <span className="block text-muted-foreground">{r.notes}</span>}
                       </td>
-                      <td className="max-w-44 border-e px-3 py-2">
+                      <td className="max-w-44 px-3 py-3">
                         <p className="truncate">
                           <bdi>{r.customer}</bdi>
                         </p>
@@ -600,7 +658,7 @@ export function ManifestPage() {
                           </p>
                         )}
                       </td>
-                      <td className="whitespace-nowrap border-e px-3 py-2 text-end tabular-nums">
+                      <td className="whitespace-nowrap px-3 py-3 text-end tabular-nums">
                         {r.at_hotel > 0 ? (
                           <b
                             className={
@@ -618,7 +676,7 @@ export function ManifestPage() {
                       </td>
                       <td
                         className={cn(
-                          "whitespace-nowrap border-e px-3 py-2 text-end tabular-nums",
+                          "whitespace-nowrap px-3 py-3 text-end tabular-nums",
                           r.outstanding > 0 && "font-semibold text-bad",
                         )}
                       >
@@ -632,7 +690,7 @@ export function ManifestPage() {
                       <td className="min-w-40 px-3 py-2">
                         <span
                           className={cn(
-                            "inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-[11px]",
+                            "inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium",
                             STATUS_TONE[st],
                           )}
                         >

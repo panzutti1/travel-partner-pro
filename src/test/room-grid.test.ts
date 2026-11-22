@@ -70,6 +70,18 @@ describe("rooms table — search, filter, sort", () => {
     expect(viewRows(two, { ...GRID_DEFAULT, q: "منى" }).map((x) => x.no)).toEqual([2]);
     expect(viewRows(two, { ...GRID_DEFAULT, sort: "date" }).map((x) => x.no)).toEqual([2, 3, 1]);
   });
+  it("finds rooms by arrival date (any way it is typed) and by the room's shown name", () => {
+    const two = [
+      r(1, { checkIn: "2026-11-25", checkOut: "2026-11-30", also: "دبل" }),
+      r(2, { checkIn: "2026-12-03", checkOut: "2026-12-05", also: "سنجل" }),
+    ];
+    const q = (t: string) => viewRows(two, { ...GRID_DEFAULT, q: t }).map((x) => x.no);
+    expect(q("25/11")).toEqual([1]);
+    expect(q("2026-12-03")).toEqual([2]);
+    expect(q("٣ ديسمبر")).toEqual([2]);
+    expect(q("نوفمبر")).toEqual([1]);
+    expect(q("سنجل")).toEqual([2]);
+  });
   it("per-night price", () => {
     expect(perNight(6000, 5)).toBe(1200);
     expect(perNight(null, 5)).toBeNull();

@@ -1682,7 +1682,43 @@ function RowsList({ hosted, children }: { hosted: boolean; children: ReactNode }
 const ROOM_COLS = "md:grid-cols-[6.5rem_minmax(0,1fr)_10rem]";
 const ROOM_COLS_PRICE =
   "md:grid-cols-[6.5rem_minmax(0,1fr)_10rem] xl:grid-cols-[6.5rem_minmax(0,1fr)_10rem_8rem]";
-type RowPrice = { perNight: number | null; total: number | null; currency: string };
+type RowPrice = {
+  perNight: number | null;
+  total: number | null;
+  currency: string;
+  /** the price per night typed on the sheet (applies to every room of the same type) */
+  edit?: { value: string; onChange: (v: string) => void } | undefined;
+};
+
+/** «سعر الليلة + الإجمالي» of a room; typed right on the sheet when the line can take a price. */
+function PriceCell({ price, className }: { price: RowPrice; className?: string }) {
+  if (!price.edit)
+    return (
+      <RoomPrice
+        {...(className ? { className } : {})}
+        perNight={price.perNight}
+        total={price.total}
+        currency={price.currency}
+      />
+    );
+  return (
+    <span className={cn("block space-y-0.5", className)}>
+      <Input
+        className="h-8 tabular-nums"
+        dir="ltr"
+        inputMode="decimal"
+        aria-label="سعر الليلة"
+        title="سعر الليلة — بيتطبق على كل الغرف من نفس النوع في الفترة"
+        placeholder={price.perNight !== null ? String(price.perNight) : "سعر الليلة"}
+        value={price.edit.value}
+        onChange={(e) => price.edit!.onChange(e.target.value)}
+      />
+      <span className="block text-[11px] text-muted-foreground tabular-nums">
+        إجمالي {formatMoney(price.total, price.currency)}
+      </span>
+    </span>
+  );
+}
 const ROOM_HEAD = ["الغرفة", "اسم النزيل (اللي هيسكن في الغرفة)", "التليفون"];
 
 function RoomRow({
@@ -1777,14 +1813,7 @@ function RoomRow({
           value={info?.phone ?? ""}
           onChange={(e) => onPut({ phone: e.target.value })}
         />
-        {withPrice && (
-          <RoomPrice
-            className="hidden text-end xl:block"
-            perNight={price?.perNight ?? null}
-            total={price?.total ?? null}
-            currency={price?.currency ?? ""}
-          />
-        )}
+        {withPrice && price && <PriceCell price={price} className="hidden xl:block" />}
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-dashed pt-1.5">
         {onMove ? (
@@ -1797,6 +1826,7 @@ function RoomRow({
           <span className="text-xs tabular-nums text-muted-foreground">{when}</span>
         )}
         {!noKids && <RoomKids slot={slot} k={k} kids={auto.kids} onKids={onKids} part="stepper" />}
+        {withPrice && price && <PriceCell price={price} className="w-36 xl:hidden" />}
         <span className="ms-auto flex items-center gap-1">
           <Button
             type="button"
@@ -2159,6 +2189,10 @@ function RoomingFields({
                 perNight: prices?.[s.typeId]?.perNight ?? null,
                 total: prices?.[s.typeId]?.total ?? null,
                 currency: line.currency,
+                edit: {
+                  value: line.units?.[s.typeId] ?? "",
+                  onChange: (v) => onLine({ units: { ...line.units, [s.typeId]: v } }),
+                },
               }}
             />
           ))}
@@ -2314,7 +2348,21 @@ function ExternalHotel({
           onRemove={slots.length > 1 ? (slot) => onChange(removeExtRoom(line, slot)) : undefined}
           onPut={(p) => putInfo(x.slot, p)}
           noKids
-          price={{ perNight: x.perNight, total: x.total, currency: line.currency }}
+          price={{
+            perNight: x.perNight,
+            total: x.total,
+            currency: line.currency,
+            edit: {
+              value: line.rooms.find((r) => r.key === Number(x.slot.split("#")[0]))?.sell ?? "",
+              onChange: (v) =>
+                onChange({
+                  ...line,
+                  rooms: line.rooms.map((r) =>
+                    r.key === Number(x.slot.split("#")[0]) ? { ...r, sell: v } : r,
+                  ),
+                }),
+            },
+          }}
         />
       ))}
     </RowsList>

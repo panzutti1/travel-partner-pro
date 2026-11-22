@@ -2,12 +2,11 @@
 // sheet of «إنشاء حجز». «راجع واحفظ» hands the rows to the same preview the Excel upload uses, so nothing
 // is saved before it is checked.
 import { useMemo, useState } from "react";
-import { StickyNote } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { dateAr, formatMoney } from "@/features/operations/model";
+import { dateAr } from "@/features/operations/model";
 import { PERIOD_EDGE } from "@/features/new-booking/HotelLineCard";
 import {
   BAR_FROM,
@@ -84,7 +83,6 @@ export function RoomingEditor({
   onReview: (periods: EditedPeriod[]) => void;
 }) {
   const [all, setAll] = useState(() => members.map((m) => roomingRows(m)));
-  const [open, setOpen] = useState<Record<string, boolean>>({});
   const put = (mi: number, k: string, p: Partial<Row>) =>
     setAll((l) =>
       l.map((rows, i) => (i === mi ? rows.map((r) => (r.key === k ? { ...r, ...p } : r)) : rows)),
@@ -95,7 +93,7 @@ export function RoomingEditor({
   const one = members[0]!;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[92vh] w-[min(97vw,980px)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none">
+      <DialogContent className="flex max-h-[92vh] w-[min(98vw,1480px)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none">
         <div className="border-b py-3 ps-12 pe-5">
           <DialogTitle className="text-lg">
             شيت المستلمين — {many ? one.hotel.name : one.ref}
@@ -108,7 +106,7 @@ export function RoomingEditor({
           </DialogDescription>
         </div>
         <div className="flex-1 space-y-3 overflow-y-auto p-4">
-          <SheetTable members={members} all={all} open={open} setOpen={setOpen} put={put} />
+          <SheetTable members={members} all={all} put={put} />
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t p-4">
           <Button onClick={() => onReview(members.map((b, i) => ({ b, rows: toParsed(all[i]!) })))}>
@@ -123,23 +121,29 @@ export function RoomingEditor({
   );
 }
 
-const COLS = "md:grid-cols-[7rem_minmax(0,1fr)_9rem_8rem_2rem]";
+// ONE line per room, everything on it (owner 2026-11-22): room · check-in · check-out · guest · phone · children · note · price
+const COLS =
+  "md:grid-cols-[6.5rem_6.5rem_6.5rem_minmax(14rem,1.6fr)_9.5rem_8rem_minmax(10rem,1fr)]";
 const COLS_PRICE =
-  "md:grid-cols-[7rem_minmax(0,1fr)_9rem_8rem_2rem] xl:grid-cols-[7rem_minmax(0,1fr)_9rem_8rem_2rem_8rem]";
-const HEAD = ["الغرفة", "اسم النزيل (اللي هيسكن في الغرفة)", "التليفون", "سن الأطفال", ""];
+  "md:grid-cols-[6.5rem_6.5rem_6.5rem_minmax(14rem,1.6fr)_9.5rem_8rem_minmax(10rem,1fr)_7.5rem]";
+const HEAD = [
+  "الغرفة",
+  "تاريخ الدخول",
+  "تاريخ الخروج",
+  "اسم النزيل (اللي هيسكن في الغرفة)",
+  "التليفون",
+  "سن الأطفال",
+  "ملاحظة للفندق",
+];
 
-/** Every period's rooms in ONE table (owner 2026-11-22): search / filter / sort across periods, the period on each line. */
+/** Every period's rooms in ONE table, one line each: search / filter / sort across periods. */
 function SheetTable({
   members,
   all,
-  open,
-  setOpen,
   put,
 }: {
   members: readonly BookingDetail[];
   all: readonly (readonly Row[])[];
-  open: Record<string, boolean>;
-  setOpen: (f: (o: Record<string, boolean>) => Record<string, boolean>) => void;
   put: (mi: number, k: string, p: Partial<Row>) => void;
 }) {
   const many = members.length > 1;
@@ -162,104 +166,84 @@ function SheetTable({
   items.forEach((x, i) => (x.no = i + 1));
   const grid = useGridView(items);
   const hasPrice = items.some((x) => x.total !== null);
+  const cols = hasPrice ? COLS_PRICE : COLS;
   return (
     <div className="space-y-2">
       {items.length >= BAR_FROM && (
         <RoomGridBar g={grid} sorts={["no", "date", "name", "type", "price"]} />
       )}
-      <RoomGridHead
-        cols={hasPrice ? COLS_PRICE : COLS}
-        labels={hasPrice ? [...HEAD, "السعر"] : HEAD}
-      />
-      <ol className="space-y-1.5" aria-label="شيت التسكين">
-        {grid.rows.map(({ row: r, mi }) => {
-          const m = members[mi]!;
-          const nk = `${mi}:${r.key}`;
-          const note = open[nk] || r.notes !== "";
-          return (
-            <li
-              key={nk}
-              className={cn(
-                "rounded-lg border bg-card px-2 py-1.5",
-                many && cn("border-s-4", PERIOD_EDGE[mi % PERIOD_EDGE.length]),
-              )}
-            >
-              <div
-                className={cn("grid items-center gap-x-2 gap-y-1.5", hasPrice ? COLS_PRICE : COLS)}
-              >
-                <span className="text-sm font-medium leading-tight">
-                  {r.label}
-                  {many && (
-                    <span className="block text-[11px] font-normal text-muted-foreground">
-                      فترة {mi + 1} · {dateAr(m.check_in)} ← {dateAr(m.check_out)}
-                    </span>
+      <div className="overflow-x-auto">
+        <div className="min-w-[1080px] space-y-1.5">
+          <RoomGridHead cols={cols} labels={hasPrice ? [...HEAD, "السعر (ليلة / إجمالي)"] : HEAD} />
+          <ol className="space-y-1.5" aria-label="شيت التسكين">
+            {grid.rows.map(({ row: r, mi }) => {
+              const m = members[mi]!;
+              return (
+                <li
+                  key={`${mi}:${r.key}`}
+                  className={cn(
+                    "grid items-center gap-x-2 rounded-lg border bg-card px-2 py-1.5",
+                    cols,
+                    many && cn("border-s-4", PERIOD_EDGE[mi % PERIOD_EDGE.length]),
                   )}
-                  {hasPrice && r.total !== null && (
-                    <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground xl:hidden">
-                      {formatMoney(r.perNight, m.currency)} / ليلة ·{" "}
-                      {formatMoney(r.total, m.currency)}
-                    </span>
-                  )}
-                </span>
-                <Input
-                  className="h-9"
-                  aria-label={`اسم النزيل في ${r.label}`}
-                  placeholder="اسم النزيل اللي هيسكن في الغرفة"
-                  maxLength={120}
-                  value={r.name}
-                  onChange={(e) => put(mi, r.key, { name: e.target.value })}
-                />
-                <Input
-                  className="h-9 tabular-nums"
-                  aria-label={`تليفون ${r.label}`}
-                  placeholder="التليفون"
-                  dir="ltr"
-                  inputMode="tel"
-                  maxLength={40}
-                  value={r.phone}
-                  onChange={(e) => put(mi, r.key, { phone: e.target.value })}
-                />
-                <Input
-                  className="h-9 tabular-nums"
-                  aria-label={`سن أطفال ${r.label}`}
-                  placeholder="سن الأطفال (5، 8)"
-                  value={r.ages}
-                  onChange={(e) => put(mi, r.key, { ages: e.target.value })}
-                />
-                <Button
-                  type="button"
-                  size="icon"
-                  variant={r.notes ? "secondary" : "ghost"}
-                  className="size-7"
-                  aria-label={`ملاحظة ${r.label}`}
-                  aria-expanded={note}
-                  onClick={() => setOpen((o) => ({ ...o, [nk]: !note }))}
                 >
-                  <StickyNote className="size-3.5" />
-                </Button>
-                {hasPrice && (
-                  <RoomPrice
-                    className="hidden text-end xl:block"
-                    perNight={r.perNight}
-                    total={r.total}
-                    currency={m.currency}
+                  <span className="text-sm font-medium leading-tight">
+                    {r.label}
+                    {many && (
+                      <span className="block text-[11px] font-normal text-muted-foreground">
+                        فترة {mi + 1}
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-sm tabular-nums">{dateAr(m.check_in)}</span>
+                  <span className="text-sm tabular-nums">{dateAr(m.check_out)}</span>
+                  <Input
+                    className="h-9"
+                    aria-label={`اسم النزيل في ${r.label}`}
+                    placeholder="اسم النزيل اللي هيسكن في الغرفة"
+                    maxLength={120}
+                    value={r.name}
+                    onChange={(e) => put(mi, r.key, { name: e.target.value })}
                   />
-                )}
-              </div>
-              {note && (
-                <Input
-                  className="mt-1.5 h-8"
-                  aria-label={`ملاحظة الغرفة ${r.label}`}
-                  placeholder="ملاحظة للفندق (سرير إضافي، دور عالي…)"
-                  maxLength={300}
-                  value={r.notes}
-                  onChange={(e) => put(mi, r.key, { notes: e.target.value })}
-                />
-              )}
-            </li>
-          );
-        })}
-      </ol>
+                  <Input
+                    className="h-9 tabular-nums"
+                    aria-label={`تليفون ${r.label}`}
+                    placeholder="التليفون"
+                    dir="ltr"
+                    inputMode="tel"
+                    maxLength={40}
+                    value={r.phone}
+                    onChange={(e) => put(mi, r.key, { phone: e.target.value })}
+                  />
+                  <Input
+                    className="h-9 tabular-nums"
+                    aria-label={`سن أطفال ${r.label}`}
+                    placeholder="5، 8"
+                    value={r.ages}
+                    onChange={(e) => put(mi, r.key, { ages: e.target.value })}
+                  />
+                  <Input
+                    className="h-9"
+                    aria-label={`ملاحظة ${r.label}`}
+                    placeholder="سرير إضافي، دور عالي…"
+                    maxLength={300}
+                    value={r.notes}
+                    onChange={(e) => put(mi, r.key, { notes: e.target.value })}
+                  />
+                  {hasPrice && (
+                    <RoomPrice
+                      className="text-end"
+                      perNight={r.perNight}
+                      total={r.total}
+                      currency={m.currency}
+                    />
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      </div>
       {grid.rows.length === 0 && <NoRooms />}
     </div>
   );

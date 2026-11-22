@@ -60,6 +60,21 @@ export type SupplierBooking = {
   /** how many service lines of this reservation are his (Phase 1 C1) */
   lines?: number;
   cancel_state?: string | null;
+  /** the customer pays him directly — planned, recorded at check-in (owner 2026-11-22) */
+  at_supplier?: number;
+  /** above what we still owe him on it = ours with him */
+  at_supplier_extra?: number;
+  /** recorded at check-in above his cost (went off his other bookings or stays our balance) */
+  collected_extra?: number;
+};
+
+/** What customers pay him directly, per currency: planned (and its part above his cost) + recorded extra. */
+export type CollectDirect = {
+  currency: string;
+  planned: number;
+  planned_extra: number;
+  recorded_extra: number;
+  bookings: number;
 };
 
 export type SupplierPenalty = {
@@ -86,6 +101,7 @@ export const PENALTY_STATE: Record<string, string> = {
 };
 
 export type SupplierProfile = {
+  collect_direct?: CollectDirect[];
   can: {
     money: boolean;
     balances: boolean;

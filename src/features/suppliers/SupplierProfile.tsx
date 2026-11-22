@@ -751,6 +751,7 @@ function MoneyTab({ p, onStatement }: { p: Profile; onStatement: () => void }) {
           )}
         </Block>
       )}
+      <CollectDirectBlock p={p} />
       {p.penalties && p.penalties.length > 0 && (
         <Block
           title={`غرامات الإلغاء (${p.penalties.length})`}
@@ -1249,6 +1250,20 @@ export function SupplierProfilePage({ id }: { id: string }) {
                   tone="good"
                 />
               )}
+              {(p.collect_direct ?? []).some((c) => c.planned_extra + c.recorded_extra > 0) && (
+                <Tile
+                  label="فرق التحصيل المباشر — لينا عنده"
+                  icon={<Wallet />}
+                  value={moneyList(
+                    (p.collect_direct ?? []).map((c) => ({
+                      currency: c.currency,
+                      v: c.planned_extra + c.recorded_extra,
+                    })),
+                  )}
+                  hint="العميل بيدفعله أكتر من تكلفته — الفرق بيتخصم من اللي علينا له مع التسكين"
+                  tone="good"
+                />
+              )}
               <Tile
                 label="رصيدنا المتاح عنده"
                 icon={<Wallet />}
@@ -1329,5 +1344,56 @@ export function SupplierProfilePage({ id }: { id: string }) {
         />
       )}
     </div>
+  );
+}
+
+/** «التحصيل المباشر من عملائنا»: bookings where the customer pays him directly, and what is ours above his cost. */
+function CollectDirectBlock({ p }: { p: Profile }) {
+  const rows = p.bookings.filter(
+    (b) => Number(b.at_supplier ?? 0) > 0.005 || Number(b.collected_extra ?? 0) > 0.005,
+  );
+  if (!p.can.money || !rows.length) return null;
+  return (
+    <Block title={`العميل بيدفعله مباشرة (${rows.length})`} icon={<Wallet className="size-4" />}>
+      <p className="mb-2 text-xs text-muted-foreground">
+        العميل بيدفع للمورد مباشرة. اللي يساوي تكلفته بيتسجل كإنه اتدفعله، واللي فوق تكلفته مكسبنا
+        وبيفضل لينا عنده: بيتخصم من اللي علينا له على حجوزات تانية (مقاصة)، والباقي يفضل رصيدنا
+        عنده. بيتسجل مع «تم التسكين / التنفيذ».
+      </p>
+      <ul className="divide-y rounded-xl border text-sm">
+        {rows.map((b) => {
+          const planned = Number(b.at_supplier ?? 0);
+          const extra =
+            planned > 0 ? Number(b.at_supplier_extra ?? 0) : Number(b.collected_extra ?? 0);
+          return (
+            <li key={b.reservation_id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+              <Link
+                to="/booking-stages"
+                search={{ open: b.reservation_id } as never}
+                className="font-medium text-primary"
+                dir="ltr"
+              >
+                {b.ref}
+              </Link>
+              <span className="min-w-0 flex-1 truncate">{b.customer ?? b.title}</span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-xs ${planned > 0 ? "bg-amber-500/15 text-amber-800 dark:text-amber-200" : "bg-good/10 text-good"}`}
+              >
+                {planned > 0 ? "لسه — مع التسكين" : "اتسجل"}
+              </span>
+              {planned > 0 && (
+                <span className="text-xs text-muted-foreground">
+                  هيحصّل {formatMoney(planned, b.currency)} · تكلفته{" "}
+                  {formatMoney(Number(b.cost ?? 0), b.currency)}
+                </span>
+              )}
+              <span className="font-semibold tabular-nums text-good">
+                {extra > 0.005 ? `لينا عنده ${formatMoney(extra, b.currency)}` : "على قد تكلفته"}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </Block>
   );
 }

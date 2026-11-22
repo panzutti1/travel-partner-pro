@@ -32,6 +32,7 @@ import {
   amendExternalPayload,
   amendPayload,
   hotelFacing,
+  hotelFallback,
   hotelIdentity,
   isSwitch,
   lineFromDetail,
@@ -268,6 +269,7 @@ function Editor({
         pax={pax}
         customerId={d.customer.id}
         onChange={setLine}
+        fallbackHotel={hotelFallback([d]) ?? undefined}
         amend={
           d.kind === "hotel"
             ? { reservationId: d.reservation_id, hotelId: d.hotel.id, currency: d.currency }
@@ -657,6 +659,7 @@ function GroupEditor({
         customerId={first.customer.id}
         onChange={(n) => setLines((all) => all.map((l, i) => (i === 0 ? n : l)))}
         amend={ctx(0)}
+        fallbackHotel={hotelFallback(members) ?? undefined}
         periods={[...lines.slice(1).map((l) => ({ ...l, periodOf: main.key })), ...fresh]}
         periodAmend={(k) => {
           const i = byKey.get(k);

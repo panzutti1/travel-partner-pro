@@ -78,102 +78,170 @@ export function RoomNoShowCard({ c }: { c: RoomNoShowRequest }) {
           {c.hotel} · {dateAr(c.check_in)} ← {dateAr(c.check_out)} · {c.by}
         </span>
       </header>
-      <p className="text-muted-foreground">السبب: {c.reason}</p>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-1 tabular-nums">
-        <dt>العميل دفع</dt>
-        <dd>{formatMoney(c.paid, c.currency)}</dd>
-        <dt>الغرف اللي سكنت</dt>
-        <dd>{formatMoney(c.kept_sell, c.currency)}</dd>
-        {c.rooms.length > 0 && (
-          <>
-            <dt>لم تسكن ({c.rooms.length})</dt>
-            <dd>{formatMoney(c.ns_sell, c.currency)}</dd>
-          </>
-        )}
-        {c.postponed.length > 0 && (
-          <>
-            <dt>مؤجلة ({c.postponed.length}) بسعرها الجديد</dt>
-            <dd>{formatMoney(c.new_total, c.currency)}</dd>
-          </>
-        )}
-      </dl>
-      {c.postponed.length > 0 && (
-        <ul className="space-y-0.5 text-xs">
-          {c.postponed.map((x) => (
-            <li key={`${x.code}${x.unit_idx}`} className="flex justify-between gap-2 tabular-nums">
+      <p className="rounded-lg bg-muted/50 px-3 py-2">
+        <span className="text-muted-foreground">سبب الموظف: </span>
+        {c.reason}
+      </p>
+
+      <section className="space-y-1">
+        <h4 className="font-semibold">الغرف</h4>
+        <ul className="divide-y rounded-lg border text-xs tabular-nums">
+          <li className="flex items-center justify-between gap-3 px-3 py-1.5">
+            <span>
+              <b className="rounded bg-ok/15 px-1.5 py-0.5 text-ok">سكنت</b> غرف اتسكنت
+            </span>
+            <span>{formatMoney(c.kept_sell, c.currency)}</span>
+          </li>
+          {c.rooms.map((x) => (
+            <li
+              key={`${x.name}${x.unit_idx}`}
+              className="flex items-center justify-between gap-3 px-3 py-1.5"
+            >
               <span>
-                {x.name} #{x.unit_idx + 1}
-                {x.guest ? ` — ${x.guest}` : ""} ← {dateAr(x.to)}
+                <b className="rounded bg-bad/15 px-1.5 py-0.5 text-bad">لم تسكن</b> {x.name} #
+                {x.unit_idx + 1}
+                {x.note ? ` — ${x.note}` : ""}
+              </span>
+              <span>{formatMoney(x.sell, c.currency)}</span>
+            </li>
+          ))}
+          {c.postponed.map((x) => (
+            <li
+              key={`${x.code}${x.unit_idx}`}
+              className="flex items-center justify-between gap-3 px-3 py-1.5"
+            >
+              <span>
+                <b className="rounded bg-warn/15 px-1.5 py-0.5 text-warn">مؤجلة</b> {x.name} #
+                {x.unit_idx + 1}
+                {x.guest ? ` — ${x.guest}` : ""} · {dateAr(x.to)} ← {dateAr(x.check_out)}
               </span>
               <span className={x.price_up ? "font-semibold text-bad" : ""}>
                 {formatMoney(x.old_sell, c.currency)} ← {formatMoney(x.new_sell ?? 0, c.currency)}
-                {x.price_up && " ⚠ السعر زاد"}
+                {x.price_up && " ⚠ زاد"}
               </span>
             </li>
           ))}
         </ul>
-      )}
-      {c.rooms.length > 0 && (
-        <ul className="space-y-0.5 text-xs text-muted-foreground">
-          {c.rooms.map((x) => (
-            <li key={`${x.name}${x.unit_idx}`}>
-              {x.name} #{x.unit_idx + 1}: {x.note}
-            </li>
+      </section>
+
+      <section className="space-y-1">
+        <h4 className="font-semibold">حساب العميل</h4>
+        <dl className="divide-y rounded-lg border tabular-nums">
+          {(
+            [
+              ["العميل دفع", formatMoney(c.paid, c.currency), "+"],
+              ["ثمن الغرف اللي سكنت", formatMoney(c.kept_sell, c.currency), "−"],
+              ...(c.rooms.length > 0
+                ? [["غرامة العميل (على الغرف اللي لم تسكن)", formatMoney(cf, c.currency), "−"]]
+                : []),
+              ...(c.postponed.length > 0
+                ? [["الغرف المؤجلة بسعرها الجديد", formatMoney(c.new_total, c.currency), "−"]]
+                : []),
+            ] as [string, string, string][]
+          ).map(([k, v, sign]) => (
+            <div key={k} className="flex items-center justify-between gap-4 px-3 py-1.5">
+              <dt className="text-muted-foreground">
+                <span className="me-2 inline-block w-3 text-center">{sign}</span>
+                {k}
+              </dt>
+              <dd>{v}</dd>
+            </div>
           ))}
-        </ul>
-      )}
-      <div className="grid gap-2 sm:grid-cols-2">
-        <label>
-          غرامة الفندق علينا
-          <Input
-            type="number"
-            min={0}
-            value={hotelFee}
-            onChange={(e) => setHotelFee(e.target.value)}
-          />
-        </label>
-        <label>
-          غرامة العميل
-          <Input
-            type="number"
-            min={0}
-            value={customerFee}
-            onChange={(e) => setCustomerFee(e.target.value)}
-          />
-        </label>
-      </div>
-      {owes > 0.005 ? (
-        <div className="space-y-1">
-          <p className="font-medium">
-            المتبقي على العميل:{" "}
-            <b className="tabular-nums text-bad">{formatMoney(owes, c.currency)}</b>{" "}
-            <span className="text-muted-foreground">
-              ({REST_WAYS.find((w) => w.key === c.pay_way)?.label ?? "طريقة الدفع مش محددة"})
-            </span>
+          <div
+            className={`flex items-center justify-between gap-4 px-3 py-2 font-semibold ${owes > 0.005 ? "bg-bad/10" : "bg-ok/10"}`}
+          >
+            <dt>{owes > 0.005 ? "المتبقي على العميل" : "اللي يرجع للعميل"}</dt>
+            <dd className={`text-base ${owes > 0.005 ? "text-bad" : ""}`}>
+              {formatMoney(owes > 0.005 ? owes : back, c.currency)}
+            </dd>
+          </div>
+        </dl>
+        {c.postponed.some((x) => x.price_up) && (
+          <p className="text-xs text-bad">
+            ⚠ سعر الغرفة المؤجلة زاد عن سعرها الأصلي — الفرق بيتحمّله العميل ومحسوب في المتبقي.
           </p>
-          <label className="block">
-            ميعاد الدفع
+        )}
+      </section>
+
+      <section className="space-y-2">
+        <h4 className="font-semibold">الغرامات (تقدر تعدّلها قبل القرار)</h4>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="block space-y-1 font-medium">
+            غرامة العميل (بتتحصل منه)
             <Input
-              type="date"
-              min={todayIso()}
-              value={payDate}
-              onChange={(e) => setPayDate(e.target.value)}
+              type="number"
+              min={0}
+              value={customerFee}
+              onChange={(e) => setCustomerFee(e.target.value)}
+            />
+          </label>
+          <label className="block space-y-1 font-medium">
+            غرامة الفندق علينا (بندفعها)
+            <Input
+              type="number"
+              min={0}
+              value={hotelFee}
+              onChange={(e) => setHotelFee(e.target.value)}
             />
           </label>
         </div>
+        {c.rooms.length > 0 && (
+          <p
+            className={`text-xs tabular-nums ${cf - hf < 0 ? "font-semibold text-bad" : "text-muted-foreground"}`}
+          >
+            صافي الغرامات علينا: {cf - hf >= 0 ? "+" : "−"}
+            {formatMoney(Math.abs(cf - hf), c.currency)}
+            {cf - hf < 0 && " (بنخسر على الغرفة دي)"}
+          </p>
+        )}
+      </section>
+
+      {owes > 0.005 ? (
+        <label className="block space-y-1 font-medium">
+          ميعاد دفع المتبقي{" "}
+          <span className="font-normal text-muted-foreground">
+            ({REST_WAYS.find((w) => w.key === c.pay_way)?.label ?? "طريقة الدفع مش محددة"})
+          </span>
+          <Input
+            type="date"
+            min={todayIso()}
+            value={payDate}
+            onChange={(e) => setPayDate(e.target.value)}
+          />
+        </label>
       ) : (
-        <p className="font-medium">
-          اللي يرجع للعميل: <b className="tabular-nums">{formatMoney(back, c.currency)}</b>
-          {back > 0.005 && c.refund && (
-            <span className="font-normal text-muted-foreground">
-              {" "}
-              — {c.refund.holder ?? "حساب العميل المسجل"} {c.refund.bank ?? ""}{" "}
-              {c.refund.number ?? ""} (والموظف متعهد بصحة الحساب)
-            </span>
-          )}
-        </p>
+        back > 0.005 &&
+        c.refund && (
+          <p className="text-xs text-muted-foreground">
+            الرد على: {c.refund.holder ?? "حساب العميل المسجل"} {c.refund.bank ?? ""}{" "}
+            {c.refund.number ?? ""} (والموظف متعهد بصحة الحساب)
+          </p>
+        )
       )}
-      <label className="block">
+
+      <section className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs">
+        <h4 className="mb-1 font-semibold">لو وافقت هيتنفذ فورًا:</h4>
+        <ul className="list-disc space-y-0.5 ps-5">
+          <li>الغرف اللي سكنت بتفضل على الحجز الحالي.</li>
+          {c.rooms.length > 0 && <li>الغرف اللي لم تسكن بتتلغي وتتحاسب بالغرامات اللي فوق.</li>}
+          {c.postponed.length > 0 && (
+            <li>
+              الغرف المؤجلة بتتفتح كحجز جديد في نفس المجموعة بالتواريخ الجديدة وبسعرها الجديد.
+            </li>
+          )}
+          {owes > 0.005 ? (
+            <li>
+              المتبقي {formatMoney(owes, c.currency)} بيتسجّل على العميل وبيتحصّل يوم{" "}
+              {payDate ? dateAr(payDate) : "—"}.
+            </li>
+          ) : back > 0.005 ? (
+            <li>{formatMoney(back, c.currency)} بيتفتح لهم طلب رد للعميل.</li>
+          ) : (
+            <li>مفيش فلوس راجعة ولا متبقية.</li>
+          )}
+        </ul>
+      </section>
+      <label className="block space-y-1 font-medium">
         ملاحظة (لازم لو هترفض)
         <Input value={note} onChange={(e) => setNote(e.target.value)} />
       </label>

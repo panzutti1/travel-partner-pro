@@ -1,0 +1,243 @@
+// «التسكين الفعلي» (owner 2026-11-22): the page a manifest row opens. The booking at a glance (hotel, dates, what
+// was paid and what is left), how many rooms checked in, then the rooms sheet where each room is marked.
+// Payments, adding a service and the discussion sit in tabs next to the rooms.
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import {
+  ArrowRight,
+  BedDouble,
+  Banknote,
+  CheckCircle2,
+  CirclePlus,
+  MapPin,
+  MessageSquare,
+  Wallet,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/button";
+import { ErrorBox, Loading } from "@/components/app/ui";
+import { CustomerLink } from "@/features/customers/CustomerLink";
+import { BookingThread } from "@/features/chat/BookingThread";
+import { coverUrl, detailQuery } from "@/features/hotel-bookings/api";
+import { STAGE_LABEL } from "@/features/hotel-bookings/model";
+import { NB_ICON, NB_TONE } from "@/features/new-booking/shared";
+import { NB_TILES, NB_TILE_LABEL, tileKind } from "@/features/new-booking/model";
+import { dateAr, formatMoney } from "@/features/operations/model";
+import { roomArrivalsQuery } from "./api";
+import { RoomArrivalsBody } from "./RoomArrivals";
+
+type Tab = "rooms" | "money" | "add" | "chat";
+const TABS: { key: Tab; label: string; icon: typeof BedDouble }[] = [
+  { key: "rooms", label: "توزيع الغرف", icon: BedDouble },
+  { key: "money", label: "الدفع والمالية", icon: Banknote },
+  { key: "add", label: "إضافة خدمة", icon: CirclePlus },
+  { key: "chat", label: "المتابعة", icon: MessageSquare },
+];
+
+function Stat({
+  label,
+  value,
+  icon: Icon,
+  tone = "",
+}: {
+  label: string;
+  value: string | number;
+  icon: typeof BedDouble;
+  tone?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex min-w-0 items-center justify-between gap-3 rounded-xl border bg-muted/30 px-4 py-3",
+        tone,
+      )}
+    >
+      <div className="min-w-0">
+        <p className="truncate text-xs text-muted-foreground">{label}</p>
+        <p className="text-lg font-bold tabular-nums leading-tight">{value}</p>
+      </div>
+      <Icon className="size-6 shrink-0 opacity-60" />
+    </div>
+  );
+}
+
+export function RoomingPage({ id }: { id: string }) {
+  const d = useQuery(detailQuery(id));
+  const rooms = useQuery(roomArrivalsQuery(id));
+  const [tab, setTab] = useState<Tab>("rooms");
+  if (d.error) return <ErrorBox error={d.error} />;
+  if (!d.data) return <Loading label="جارٍ تحميل الحجز" />;
+  const b = d.data;
+  const list = rooms.data ?? [];
+  const total = list.length;
+  const checked = list.filter((r) => r.status === "in").length;
+  const left = list.filter((r) => r.status === null).length;
+  const cover = coverUrl(b.hotel.cover_path);
+
+  return (
+    <div className="space-y-4">
+      <Link to="/manifest" className={cn(buttonVariants({ variant: "outline" }), "w-fit")}>
+        <ArrowRight className="size-4" /> رجوع لكشف الوصول
+      </Link>
+
+      <section className="vx-card flex flex-wrap items-center gap-5 rounded-2xl border bg-card p-4 shadow-sm">
+        {cover && (
+          <img
+            src={cover}
+            alt=""
+            className="h-24 w-36 shrink-0 rounded-xl object-cover"
+            loading="lazy"
+          />
+        )}
+        <div className="min-w-0 flex-1 space-y-1">
+          <h2 className="font-display text-lg font-bold">{b.hotel.name}</h2>
+          {b.hotel.address && (
+            <p className="flex items-center gap-1 text-sm text-muted-foreground">
+              <MapPin className="size-3.5" /> {b.hotel.address}
+            </p>
+          )}
+          <p className="text-sm">
+            <bdi>
+              <CustomerLink id={b.customer.id} name={b.customer.name} />
+            </bdi>
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-2 text-sm">
+          <div>
+            <p className="text-xs text-muted-foreground">الدخول</p>
+            <p className="font-semibold tabular-nums">{dateAr(b.check_in)}</p>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground">الخروج</p>
+            <p className="font-semibold tabular-nums">{dateAr(b.check_out)}</p>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground">الغرف</p>
+            <p className="font-semibold tabular-nums">{total}</p>
+          </div>
+          <div className="text-end">
+            <p className="font-display text-xl font-bold" dir="ltr">
+              {b.ref}
+            </p>
+            <span className="rounded-full bg-ok/15 px-2 py-0.5 text-xs text-ok">
+              {STAGE_LABEL[b.stage] ?? b.stage}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+        <Stat label="إجمالي الغرف" value={total} icon={BedDouble} />
+        <Stat label="غرف مُسكنة" value={checked} icon={CheckCircle2} tone="border-ok/40 bg-ok/10" />
+        <Stat label="غرف متبقية" value={left} icon={BedDouble} />
+        <Stat label="إجمالي الحجز" value={formatMoney(b.due, b.currency)} icon={Wallet} />
+        <Stat label="إجمالي المدفوع" value={formatMoney(b.paid, b.currency)} icon={Banknote} />
+        <Stat
+          label="إجمالي المتبقي"
+          value={formatMoney(b.outstanding, b.currency)}
+          icon={Banknote}
+          tone={b.outstanding > 0 ? "border-bad/40 bg-bad/10" : ""}
+        />
+      </section>
+
+      <nav
+        className="flex gap-1 overflow-x-auto rounded-xl border bg-card p-1"
+        aria-label="أقسام التسكين"
+      >
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setTab(t.key)}
+            className={cn(
+              "inline-flex shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors",
+              tab === t.key
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+          >
+            <t.icon className="size-4" /> {t.label}
+          </button>
+        ))}
+      </nav>
+
+      {tab === "rooms" && (
+        <section className="vx-card rounded-2xl border bg-card p-4 shadow-sm">
+          <RoomArrivalsBody id={id} currency={b.currency} onClose={() => undefined} />
+        </section>
+      )}
+
+      {tab === "money" && (
+        <section className="vx-card space-y-3 rounded-2xl border bg-card p-5 shadow-sm">
+          <dl className="grid gap-2 text-sm sm:grid-cols-3">
+            <div className="rounded-lg border p-3">
+              <dt className="text-muted-foreground">إجمالي الحجز</dt>
+              <dd className="text-lg font-bold tabular-nums">{formatMoney(b.due, b.currency)}</dd>
+            </div>
+            <div className="rounded-lg border p-3">
+              <dt className="text-muted-foreground">دفع</dt>
+              <dd className="text-lg font-bold tabular-nums">{formatMoney(b.paid, b.currency)}</dd>
+            </div>
+            <div
+              className={cn(
+                "rounded-lg border p-3",
+                b.outstanding > 0 && "border-bad/40 bg-bad/10",
+              )}
+            >
+              <dt className="text-muted-foreground">متبقي</dt>
+              <dd className="text-lg font-bold tabular-nums">
+                {formatMoney(b.outstanding, b.currency)}
+              </dd>
+            </div>
+          </dl>
+          <p className="text-sm text-muted-foreground">
+            تسجيل الدفعات وتعديل طريقة وميعاد الباقي من صفحة الحجز.
+          </p>
+          <Link
+            to="/booking-stages"
+            search={{ open: id }}
+            className={cn(buttonVariants({ variant: "outline" }), "w-fit")}
+          >
+            افتح الدفع والمالية في صفحة الحجز
+          </Link>
+        </section>
+      )}
+
+      {tab === "add" && (
+        <section className="vx-card space-y-3 rounded-2xl border bg-card p-5 shadow-sm">
+          <p className="text-sm text-muted-foreground">اختار الخدمة اللي هتضيفها على الحجز:</p>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+            {NB_TILES.map((k) => {
+              const Icon = NB_ICON[tileKind(k)];
+              return (
+                <Link
+                  key={k}
+                  to="/booking-stages"
+                  search={{ open: id }}
+                  className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl border bg-muted/20 p-3 text-sm font-semibold transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary/5"
+                >
+                  <span
+                    className={cn(
+                      "grid size-12 place-items-center rounded-2xl",
+                      NB_TONE[tileKind(k)],
+                    )}
+                  >
+                    <Icon className="size-6" />
+                  </span>
+                  {NB_TILE_LABEL[k]}
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {tab === "chat" && (
+        <section className="vx-card rounded-2xl border bg-card p-5 shadow-sm">
+          <BookingThread reservationId={id} />
+        </section>
+      )}
+    </div>
+  );
+}

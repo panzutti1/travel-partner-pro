@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorBox, Loading, NativeSelect } from "@/components/app/ui";
 import { ActionDialog } from "@/features/operations/components";
@@ -539,7 +539,9 @@ export function ManifestPage() {
                       key={r.reservation_id}
                       className="cursor-pointer border-b align-top hover:bg-primary/5"
                       onClick={() =>
-                        void navigate({ to: "/booking-stages", search: { open: r.reservation_id } })
+                        void (r.kind === "hotel" && !r.external
+                          ? navigate({ to: "/rooming", search: { id: r.reservation_id } })
+                          : navigate({ to: "/booking-stages", search: { open: r.reservation_id } }))
                       }
                     >
                       <td className="whitespace-nowrap border-e px-3 py-2 tabular-nums">
@@ -648,7 +650,21 @@ export function ManifestPage() {
                             className="mt-1.5 flex flex-col items-start gap-1"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            {canCheckIn(r, today) && (
+                            {r.kind === "hotel" && !r.external && canNoShow(r, today) && (
+                              <Link
+                                to="/rooming"
+                                search={{ id: r.reservation_id }}
+                                className={cn(buttonVariants({ size: "sm" }), "h-7")}
+                              >
+                                <DoorOpen className="size-3.5" /> التسكين الفعلي
+                                {!!r.rooms_total && !!r.rooms_marked && (
+                                  <span className="ms-1 rounded bg-primary-foreground/20 px-1 tabular-nums">
+                                    {r.rooms_marked}/{r.rooms_total}
+                                  </span>
+                                )}
+                              </Link>
+                            )}
+                            {!(r.kind === "hotel" && !r.external) && canCheckIn(r, today) && (
                               <Button
                                 type="button"
                                 size="sm"
@@ -659,23 +675,7 @@ export function ManifestPage() {
                                 {r.kind === "hotel" ? "تم التسكين" : "تم التنفيذ"}
                               </Button>
                             )}
-                            {r.kind === "hotel" && !r.external && canNoShow(r, today) && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                className="h-7"
-                                onClick={() => setAct({ kind: "rooms", row: r })}
-                              >
-                                <DoorOpen className="size-3.5" /> تسكين الغرف
-                                {!!r.rooms_total && !!r.rooms_marked && (
-                                  <span className="ms-1 rounded bg-primary/15 px-1 tabular-nums">
-                                    {r.rooms_marked}/{r.rooms_total}
-                                  </span>
-                                )}
-                              </Button>
-                            )}
-                            {canNoShow(r, today) && (
+                            {!(r.kind === "hotel" && !r.external) && canNoShow(r, today) && (
                               <Button
                                 type="button"
                                 size="sm"

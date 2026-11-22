@@ -237,3 +237,38 @@ export async function decideRoomNoShow(a: {
   if (r.error) fail(r.error, "تعذر حفظ القرار.");
   return r.data as { status: string; new_bookings?: string[]; owes?: number };
 }
+
+// «ردود الطلبات»: كل رد على طلب عمله الموظف (تحويل، تسوية غرف، سعر أقل، إلغاء، دفعة وصلت).
+export type ReplyItem = {
+  kind: "transfer" | "rooms" | "price" | "cancel" | "receipt";
+  id: string;
+  at: string;
+  ref: string | null;
+  reservation_id: string | null;
+  amount?: number | null;
+  currency?: string | null;
+  status: "done" | "approved" | "rejected" | "cancelled" | "pending";
+  title: string;
+  detail: string;
+  next: string;
+};
+export type MyReplies = { seen_at: string | null; items: ReplyItem[] };
+export const myRepliesQuery = () =>
+  queryOptions({
+    queryKey: ["hb", "my-replies"],
+    refetchInterval: 60_000,
+    queryFn: async (): Promise<MyReplies> => {
+      const r = await rpcAny("my_request_replies", {});
+      if (r.error) fail(r.error, "تعذر تحميل ردود الطلبات.");
+      const d = (r.data ?? { seen_at: null, items: [] }) as MyReplies;
+      return { seen_at: d.seen_at, items: d.items ?? [] };
+    },
+  });
+export async function markRepliesSeen(): Promise<void> {
+  const r = await rpcAny("my_request_replies_seen", {});
+  if (r.error) fail(r.error, "تعذر التسجيل.");
+}
+export const unseenReplies = (d?: MyReplies) =>
+  (d?.items ?? []).filter(
+    (i) => i.status !== "pending" && (!d?.seen_at || new Date(i.at) > new Date(d.seen_at)),
+  ).length;

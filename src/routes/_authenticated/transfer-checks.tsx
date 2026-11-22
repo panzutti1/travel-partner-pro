@@ -126,14 +126,197 @@ function TransferChecksPage() {
         </p>
       ) : (
         <ul className="grid gap-3 lg:grid-cols-2">
-          {list.data.map((t) => (
-            <li key={t.document_id}>
-              <TransferCard t={t} />
+          {groupTransfers(list.data).map((g) => (
+            <li key={g[0]!.document_id}>
+              {g.length === 1 ? <TransferCard t={g[0]!} /> : <TransferGroupCard rows={g} />}
             </li>
           ))}
         </ul>
       )}
     </>
+  );
+}
+
+/**
+ * One bank transfer that paid several bookings (a booking with several hotels) is saved as one receipt per
+ * booking, all with the same transfer number: the page shows it as ONE transfer — the bank statement has one
+ * line for it — and a single answer («وصل» / «لم يصل») covers all its receipts.
+ */
+function groupTransfers(rows: readonly TransferCheck[]): TransferCheck[][] {
+  const out: TransferCheck[][] = [];
+  const at = new Map<string, TransferCheck[]>();
+  for (const t of rows) {
+    const ref = (t.transfer_ref ?? "").trim();
+    if (!ref || !t.reservation_id) {
+      out.push([t]);
+      continue;
+    }
+    const key = [ref, t.account_name, t.doc_date, t.customer_name, t.status].join("|");
+    const g = at.get(key);
+    if (g) g.push(t);
+    else {
+      const n = [t];
+      at.set(key, n);
+      out.push(n);
+    }
+  }
+  return out;
+}
+
+function TransferGroupCard({ rows }: { rows: readonly TransferCheck[] }) {
+  const t = rows[0]!;
+  const qc = useQueryClient();
+  const [dialog, setDialog] = useState<"yes" | "no" | null>(null);
+  const done = () => void qc.invalidateQueries({ queryKey: hbKeys.all });
+  const total = rows.reduce((s, r) => s + Number(r.amount), 0);
+  const copy = () =>
+    void navigator.clipboard
+      ?.writeText(t.transfer_ref)
+      .then(() => toast.success("تم نسخ رقم التحويل"))
+      .catch(() => undefined);
+  return (
+    <article
+      className={cn(
+        "flex h-full flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm",
+        t.status === "pending" && "border-s-4 border-s-[oklch(0.75_0.14_75)]",
+        t.status === "confirmed" && "border-s-4 border-s-good",
+        t.status === "rejected" && "border-s-4 border-s-bad",
+      )}
+    >
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-2xl font-bold tabular-nums">{formatMoney(total, t.currency)}</p>
+          <p className="flex items-center gap-1 text-sm text-muted-foreground">
+            <Landmark className="size-3.5" />
+            {t.account_name}
+            {t.bank_name && ` — ${t.bank_name}`}
+          </p>
+          <p className="mt-1 text-xs font-medium text-primary">
+            تحويل واحد موزّع على {rows.length} حجوزات
+          </p>
+        </div>
+        <div className="text-end">
+          <p className="text-xs text-muted-foreground">رقم التحويل ({t.method})</p>
+          <button
+            type="button"
+            onClick={copy}
+            className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 font-mono text-base font-semibold hover:bg-muted/70"
+            title="نسخ"
+            dir="ltr"
+          >
+            {t.transfer_ref}
+            <Copy className="size-3.5 text-muted-foreground" />
+          </button>
+          <p className="mt-1 text-xs text-muted-foreground">تاريخ التحويل {dateAr(t.doc_date)}</p>
+        </div>
+      </header>
+
+      <div className="grid gap-1 rounded-lg bg-muted/40 p-3 text-sm">
+        <p className="flex flex-wrap items-center gap-x-2">
+          <User className="size-3.5 text-muted-foreground" /> {t.customer_name}
+          {t.customer_phone && (
+            <span dir="ltr" className="inline-flex items-center gap-1 text-muted-foreground">
+              <Phone className="size-3" /> {t.customer_phone}
+            </span>
+          )}
+        </p>
+        <ul className="mt-1 divide-y">
+          {rows.map((r) => (
+            <li key={r.document_id} className="flex flex-wrap items-center gap-x-2 py-1">
+              <Hotel className="size-3.5 text-muted-foreground" />
+              <span className="font-medium">{r.hotel_name ?? "—"}</span>
+              <Link
+                to={
+                  r.check_in && r.check_in === r.check_out ? "/service-bookings" : "/hotel-bookings"
+                }
+                search={{ open: r.reservation_id! }}
+                dir="ltr"
+                className="text-primary hover:underline"
+              >
+                {r.booking_ref}
+              </Link>
+              <span className="ms-auto tabular-nums text-muted-foreground">
+                {formatMoney(Number(r.amount), r.currency)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <p className="text-xs text-muted-foreground">
+        سجّله {t.recorded_by ?? "—"} · {dateTimeAr(t.recorded_at)}
+      </p>
+
+      {t.status === "pending" ? (
+        <div className="mt-auto flex flex-wrap gap-2">
+          <Button
+            className="flex-1 bg-good text-white hover:bg-good/90"
+            onClick={() => setDialog("yes")}
+          >
+            <CheckCircle2 className="size-4" /> وصل التحويل
+          </Button>
+          <Button
+            variant="outline"
+            className="flex-1 border-bad/40 text-bad"
+            onClick={() => setDialog("no")}
+          >
+            <XCircle className="size-4" /> لم يصل
+          </Button>
+        </div>
+      ) : (
+        <p
+          className={cn(
+            "mt-auto flex flex-wrap items-center gap-1 rounded-md p-2 text-sm",
+            t.status === "confirmed" ? "bg-good/10 text-good" : "bg-bad/10 text-bad",
+          )}
+        >
+          {t.status === "confirmed" ? (
+            <BadgeCheck className="size-4" />
+          ) : (
+            <XCircle className="size-4" />
+          )}
+          {t.status === "confirmed" ? "تم التأكيد" : "لم يصل — تم إلغاء المبلغ"}
+          {t.reviewed_by && (
+            <span className="text-xs text-muted-foreground">
+              · {t.reviewed_by} · {t.reviewed_at ? dateTimeAr(t.reviewed_at) : ""}
+            </span>
+          )}
+          {t.note && <span className="w-full text-xs text-foreground">السبب/ملاحظة: {t.note}</span>}
+        </p>
+      )}
+
+      {dialog === "yes" && (
+        <ActionDialog
+          title="تأكيد وصول التحويل"
+          description={`تأكيد أن ${formatMoney(total, t.currency)} برقم ${t.transfer_ref} وصل فعلًا إلى ${t.account_name} (موزّعة على ${rows.length} حجوزات).`}
+          submitLabel="وصل التحويل"
+          needReason={false}
+          reasonLabel="ملاحظة (اختياري)"
+          onSubmit={async (note) => {
+            for (const r of rows) await verifyTransfer(r.document_id, true, note);
+            toast.success("تم تأكيد التحويل");
+            done();
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === "no" && (
+        <ActionDialog
+          title="التحويل لم يصل"
+          description={`سيُلغى ${formatMoney(total, t.currency)} من ${t.account_name} ومن المدفوع على الحجوزات الـ ${rows.length}، ويظهر تنبيه لفريق الحجوزات بالسبب.`}
+          submitLabel="تأكيد: لم يصل"
+          destructive
+          needReason
+          reasonLabel="السبب (يظهر لفريق الحجوزات)"
+          onSubmit={async (reason) => {
+            for (const r of rows) await verifyTransfer(r.document_id, false, reason);
+            toast.success("تم إلغاء المبلغ وإبلاغ فريق الحجوزات");
+            done();
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </article>
   );
 }
 

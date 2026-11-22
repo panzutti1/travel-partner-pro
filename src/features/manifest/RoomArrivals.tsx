@@ -275,6 +275,14 @@ export function RoomArrivalsDialog({ row, onClose }: { row: ManifestRow; onClose
               </div>
             )}
 
+            {!open && saved && !allMarked && list.some((r) => cur(r).status !== null) && (
+              <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+                اتحفظ تسكين {list.filter((r) => cur(r).status !== null).length} من {list.length}{" "}
+                غرف. فاضل {list.filter((r) => cur(r).status === null).length} غرفة لسه ما اتعلّمتش —
+                علّمها (سكن / لم يسكن / أجّل) واحفظ، وساعتها بتظهر شاشة التسوية والفلوس والتغييرات.
+              </p>
+            )}
+
             {open ? (
               <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
                 التسوية عند المدير العام — غرامة الفندق {formatMoney(open.hotel_fee, row.currency)}،

@@ -47,16 +47,29 @@ export type RoomArrival = {
   name: string;
   unit_idx: number;
   guest: string;
-  status: "in" | "no_show" | null;
+  status: "in" | "no_show" | "postponed" | null;
   note: string;
+  postpone_to: string | null;
   sell: number;
   nights: number;
 };
 export type RoomMark = {
   room_type_id: string;
   unit_idx: number;
-  status: "in" | "no_show" | "clear";
+  status: "in" | "no_show" | "postponed" | "clear";
   note?: string;
+  to?: string;
+};
+export type PostponedRoom = {
+  name: string;
+  code: string;
+  unit_idx: number;
+  to: string;
+  check_out: string;
+  old_sell: number;
+  new_sell: number | null;
+  priced: boolean;
+  price_up: boolean;
 };
 export type RoomSettlement = {
   currency: string;
@@ -72,6 +85,10 @@ export type RoomSettlement = {
   }[];
   ns_sell: number;
   ns_cost: number;
+  postponed: PostponedRoom[];
+  pp_old: number;
+  pp_new: number;
+  pp_priced: boolean;
   kept_sell: number;
   total_rooms: number;
   marked: number;
@@ -109,6 +126,13 @@ export const roomSettlementQuery = (id: string) =>
         due: Number(s.due),
         ns_sell: Number(s.ns_sell),
         ns_cost: Number(s.ns_cost),
+        pp_old: Number(s.pp_old),
+        pp_new: Number(s.pp_new),
+        postponed: (s.postponed ?? []).map((x) => ({
+          ...x,
+          old_sell: Number(x.old_sell),
+          new_sell: x.new_sell === null ? null : Number(x.new_sell),
+        })),
         kept_sell: Number(s.kept_sell),
         rooms: s.rooms.map((x) => ({ ...x, sell: Number(x.sell) })),
       };
@@ -125,6 +149,8 @@ export async function requestRoomNoShow(
     customerFee: number;
     refund: Record<string, unknown> | null;
     reason: string;
+    payWay: string;
+    payDate: string | null;
   },
 ) {
   const r = await rpcAny("hotel_room_noshow_request", {
@@ -133,7 +159,81 @@ export async function requestRoomNoShow(
     _customer_fee: a.customerFee,
     _refund: a.refund,
     _reason: a.reason,
+    _pay_way: a.payWay,
+    _pay_date: a.payDate,
   });
   if (r.error) fail(r.error, "تعذر إرسال التسوية.");
   return r.data as { id: string; refund_amount: number };
+}
+
+// ------------------------------------------------------------------ the general manager's side
+export type RoomNoShowRequest = {
+  id: string;
+  reservation_id: string;
+  ref: string;
+  customer: string | null;
+  hotel: string | null;
+  by: string | null;
+  check_in: string;
+  check_out: string;
+  reason: string;
+  currency: string;
+  paid: number;
+  kept_sell: number;
+  ns_sell: number;
+  hotel_fee: number;
+  customer_fee: number;
+  refund_amount: number;
+  new_total: number;
+  owes: number;
+  pay_way: string;
+  pay_date: string | null;
+  rooms: { name: string; unit_idx: number; note: string; sell: number }[];
+  postponed: (PostponedRoom & { guest?: string })[];
+  refund: { holder?: string; bank?: string; number?: string; account_id?: string } | null;
+  created_at: string;
+};
+export const roomNoShowListQuery = (status: "pending" | "approved" | "rejected") =>
+  queryOptions({
+    queryKey: ["hb", "room-noshow", status],
+    queryFn: async (): Promise<RoomNoShowRequest[]> => {
+      const r = await rpcAny("hotel_room_noshow_list", { _status: status });
+      if (r.error) fail(r.error, "تعذر تحميل طلبات تسوية الغرف.");
+      return ((r.data ?? []) as RoomNoShowRequest[]).map((x) => ({
+        ...x,
+        paid: Number(x.paid),
+        kept_sell: Number(x.kept_sell),
+        ns_sell: Number(x.ns_sell),
+        hotel_fee: Number(x.hotel_fee),
+        customer_fee: Number(x.customer_fee),
+        refund_amount: Number(x.refund_amount),
+        new_total: Number(x.new_total),
+        owes: Number(x.owes),
+        postponed: (x.postponed ?? []).map((y) => ({
+          ...y,
+          old_sell: Number(y.old_sell),
+          new_sell: y.new_sell === null ? null : Number(y.new_sell),
+        })),
+      }));
+    },
+    staleTime: 20_000,
+  });
+export async function decideRoomNoShow(a: {
+  id: string;
+  approve: boolean;
+  hotelFee: number;
+  customerFee: number;
+  note: string;
+  payDate: string | null;
+}) {
+  const r = await rpcAny("hotel_room_noshow_decide", {
+    _request: a.id,
+    _approve: a.approve,
+    _hotel_fee: a.hotelFee,
+    _customer_fee: a.customerFee,
+    _note: a.note,
+    _pay_date: a.payDate,
+  });
+  if (r.error) fail(r.error, "تعذر حفظ القرار.");
+  return r.data as { status: string; new_bookings?: string[]; owes?: number };
 }

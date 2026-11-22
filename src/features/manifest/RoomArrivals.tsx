@@ -4,7 +4,7 @@
 // the employee's pledge). Nothing moves money here: the manager decides.
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, CheckCircle2, LoaderCircle, UserX } from "lucide-react";
+import { CalendarClock, CheckCircle2, LoaderCircle, Pencil, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,11 +35,21 @@ type Draft = { status: "in" | "no_show" | "postponed" | null; note: string; to: 
 const keyOf = (r: Pick<RoomArrival, "room_type_id" | "unit_idx">) =>
   `${r.room_type_id}:${r.unit_idx}`;
 
-export function RoomArrivalsDialog({ row, onClose }: { row: ManifestRow; onClose: () => void }) {
+export function RoomArrivalsBody({
+  id,
+  currency,
+  onClose,
+  onEdit,
+}: {
+  id: string;
+  currency: string;
+  onClose: () => void;
+  onEdit?: (r: RoomArrival) => void;
+}) {
   const qc = useQueryClient();
-  const rooms = useQuery(roomArrivalsQuery(row.reservation_id));
-  const settle = useQuery(roomSettlementQuery(row.reservation_id));
-  const detail = useQuery(detailQuery(row.reservation_id));
+  const rooms = useQuery(roomArrivalsQuery(id));
+  const settle = useQuery(roomSettlementQuery(id));
+  const detail = useQuery(detailQuery(id));
   const [draft, setDraft] = useState<Record<string, Draft>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -93,7 +103,7 @@ export function RoomArrivalsDialog({ row, onClose }: { row: ManifestRow; onClose
     setError("");
     try {
       await markRooms(
-        row.reservation_id,
+        id,
         changed.map((r) => {
           const c = cur(r);
           return {
@@ -130,7 +140,7 @@ export function RoomArrivalsDialog({ row, onClose }: { row: ManifestRow; onClose
     setBusy(true);
     setError("");
     try {
-      await requestRoomNoShow(row.reservation_id, {
+      await requestRoomNoShow(id, {
         hotelFee: hf,
         customerFee: cf,
         refund: back > 0.005 ? refundPayload(refund) : null,
@@ -150,35 +160,56 @@ export function RoomArrivalsDialog({ row, onClose }: { row: ManifestRow; onClose
   }
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto" dir="rtl">
-        <DialogTitle>تسكين الغرف — {row.ref}</DialogTitle>
-        <DialogDescription>
-          علّم كل غرفة «سكن» أو «لم يسكن» (واكتب السبب). الغرف اللي لم تسكن بتتسوّى في طلب واحد
-          للمدير العام.
-        </DialogDescription>
-        {rooms.isLoading || settle.isLoading ? (
-          <Loading />
-        ) : rooms.error ? (
-          <ErrorBox error={rooms.error} />
-        ) : (
-          <div className="space-y-4">
-            <ul className="divide-y rounded-xl border">
-              {list.map((r) => {
+    <div className="space-y-4">
+      {rooms.isLoading || settle.isLoading ? (
+        <Loading />
+      ) : rooms.error ? (
+        <ErrorBox error={rooms.error} />
+      ) : (
+        <div className="space-y-4">
+          <div className="overflow-hidden rounded-xl border">
+            <div className="hidden gap-x-3 bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground md:grid md:grid-cols-[2rem_minmax(0,1.1fr)_minmax(0,1.4fr)_6.5rem_6.5rem_3rem_16.5rem]">
+              <span>#</span>
+              <span>الغرفة</span>
+              <span>النزيل</span>
+              <span>الدخول</span>
+              <span>الخروج</span>
+              <span>الليالي</span>
+              <span className="text-end">الحالة / إجراءات</span>
+            </div>
+            <ul className="divide-y">
+              {list.map((r, i) => {
                 const c = cur(r);
                 return (
-                  <li key={keyOf(r)} className="space-y-2 p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                      <span>
-                        <b>
-                          {r.name} #{r.unit_idx + 1}
-                        </b>
-                        {r.guest && <span className="text-muted-foreground"> — {r.guest}</span>}
-                        <span className="ms-2 text-xs text-muted-foreground tabular-nums">
-                          {formatMoney(r.sell, row.currency)}
-                        </span>
+                  <li key={keyOf(r)} className="space-y-2 px-3 py-2.5">
+                    <div className="grid items-center gap-x-3 gap-y-1 text-sm md:grid-cols-[2rem_minmax(0,1.1fr)_minmax(0,1.4fr)_6.5rem_6.5rem_3rem_16.5rem]">
+                      <span className="tabular-nums text-muted-foreground">{i + 1}</span>
+                      <span className="font-medium">
+                        {r.name} #{r.unit_idx + 1}
                       </span>
+                      <span className="truncate">
+                        {r.guest || <span className="text-muted-foreground">—</span>}
+                      </span>
+                      <span className="tabular-nums">
+                        {detail.data ? dateAr(detail.data.check_in) : "—"}
+                      </span>
+                      <span className="tabular-nums">
+                        {detail.data ? dateAr(detail.data.check_out) : "—"}
+                      </span>
+                      <span className="tabular-nums">{r.nights}</span>
                       <span className="flex gap-1">
+                        {onEdit && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2"
+                            aria-label="تعديل الغرفة"
+                            onClick={() => onEdit(r)}
+                          >
+                            <Pencil className="size-3.5" />
+                          </Button>
+                        )}
                         <Button
                           type="button"
                           size="sm"
@@ -266,201 +297,216 @@ export function RoomArrivalsDialog({ row, onClose }: { row: ManifestRow; onClose
                 );
               })}
             </ul>
+          </div>
 
-            {!open && (
-              <div className="flex justify-end">
-                <Button onClick={() => void save()} disabled={busy || saved}>
-                  {busy && <LoaderCircle className="size-4 animate-spin" />} احفظ التسكين
-                </Button>
-              </div>
-            )}
+          {!open && (
+            <div className="flex justify-end">
+              <Button onClick={() => void save()} disabled={busy || saved}>
+                {busy && <LoaderCircle className="size-4 animate-spin" />} احفظ التسكين
+              </Button>
+            </div>
+          )}
 
-            {!open && saved && !allMarked && list.some((r) => cur(r).status !== null) && (
-              <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
-                اتحفظ تسكين {list.filter((r) => cur(r).status !== null).length} من {list.length}{" "}
-                غرف. فاضل {list.filter((r) => cur(r).status === null).length} غرفة لسه ما اتعلّمتش —
-                علّمها (سكن / لم يسكن / أجّل) واحفظ، وساعتها بتظهر شاشة التسوية والفلوس والتغييرات.
-              </p>
-            )}
+          {!open && saved && !allMarked && list.some((r) => cur(r).status !== null) && (
+            <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+              اتحفظ تسكين {list.filter((r) => cur(r).status !== null).length} من {list.length} غرف.
+              فاضل {list.filter((r) => cur(r).status === null).length} غرفة لسه ما اتعلّمتش — علّمها
+              (سكن / لم يسكن / أجّل) واحفظ، وساعتها بتظهر شاشة التسوية والفلوس والتغييرات.
+            </p>
+          )}
 
-            {open ? (
-              <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
-                التسوية عند المدير العام — غرامة الفندق {formatMoney(open.hotel_fee, row.currency)}،
-                غرامة العميل {formatMoney(open.customer_fee, row.currency)}، والراجع للعميل{" "}
-                {formatMoney(open.refund_amount, row.currency)}.
-              </p>
-            ) : (
-              saved &&
-              allMarked &&
-              anyNo &&
-              s &&
-              (s.rooms.length > 0 || s.postponed.length > 0) && (
-                <div className="space-y-3 rounded-xl border border-primary/40 bg-primary/5 p-3 text-sm">
-                  <h4 className="font-display font-semibold">تسوية الغرف اللي لم تسكن</h4>
-                  <dl className="divide-y rounded-lg border bg-background tabular-nums">
-                    {(
+          {open ? (
+            <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+              التسوية عند المدير العام — غرامة الفندق {formatMoney(open.hotel_fee, currency)}، غرامة
+              العميل {formatMoney(open.customer_fee, currency)}، والراجع للعميل{" "}
+              {formatMoney(open.refund_amount, currency)}.
+            </p>
+          ) : (
+            saved &&
+            allMarked &&
+            anyNo &&
+            s &&
+            (s.rooms.length > 0 || s.postponed.length > 0) && (
+              <div className="space-y-3 rounded-xl border border-primary/40 bg-primary/5 p-3 text-sm">
+                <h4 className="font-display font-semibold">تسوية الغرف اللي لم تسكن</h4>
+                <dl className="divide-y rounded-lg border bg-background tabular-nums">
+                  {(
+                    [
+                      ["العميل دفع", formatMoney(s.paid, s.currency), ""],
                       [
-                        ["العميل دفع", formatMoney(s.paid, s.currency), ""],
-                        [
-                          `الغرف اللي سكنت (${list.length - s.rooms.length - s.postponed.length})`,
-                          formatMoney(s.kept_sell, s.currency),
-                          "",
-                        ],
-                        ...(s.rooms.length > 0
-                          ? [
-                              [
-                                `الغرف اللي لم تسكن (${s.rooms.length})`,
-                                formatMoney(s.ns_sell, s.currency),
-                                "",
-                              ],
-                            ]
-                          : []),
-                        ...(s.postponed.length > 0
-                          ? [
-                              [
-                                `الغرف المؤجلة (${s.postponed.length}) — سعرها قبل`,
-                                formatMoney(s.pp_old, s.currency),
-                                "",
-                              ],
-                              [
-                                "سعرها بعد التأجيل",
-                                s.pp_priced ? formatMoney(s.pp_new, s.currency) : "—",
-                                s.pp_new > s.pp_old ? "font-semibold text-bad" : "",
-                              ],
-                            ]
-                          : []),
-                        ...(s.ns_cost > 0
-                          ? [["تكلفة الغرف علينا", formatMoney(s.ns_cost, s.currency), ""]]
-                          : []),
-                      ] as [string, string, string][]
-                    ).map(([k, v, cls]) => (
-                      <div key={k} className="flex items-center justify-between gap-4 px-3 py-1.5">
-                        <dt className="text-muted-foreground">{k}</dt>
-                        <dd className={cls}>{v}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  {s.postponed.length > 0 && (
-                    <table className="w-full overflow-hidden rounded-lg border bg-background text-xs [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3 [&_th]:py-1.5">
-                      <thead>
-                        <tr className="text-muted-foreground">
-                          <th className="text-start">الغرفة</th>
-                          <th className="text-start">التاريخ الجديد</th>
-                          <th className="text-end">كان</th>
-                          <th className="text-end">بقى</th>
-                        </tr>
-                      </thead>
-                      <tbody className="tabular-nums">
-                        {s.postponed.map((x) => (
-                          <tr key={`${x.code}${x.unit_idx}`} className="border-t">
-                            <td>
-                              {x.name} #{x.unit_idx + 1}
-                            </td>
-                            <td>
-                              {dateAr(x.to)} ← {dateAr(x.check_out)}
-                            </td>
-                            <td className="text-end">{formatMoney(x.old_sell, s.currency)}</td>
-                            <td
-                              className={
-                                x.price_up || !x.priced
-                                  ? "text-end font-semibold text-bad"
-                                  : "text-end"
-                              }
-                            >
-                              {x.priced ? formatMoney(x.new_sell ?? 0, s.currency) : "مفيش سعر"}
-                              {x.price_up && " ⚠ السعر زاد"}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <label className="block space-y-1 font-medium">
-                      غرامة الفندق علينا
-                      <Input
-                        type="number"
-                        min={0}
-                        value={hotelFee}
-                        onChange={(e) => setHotelFee(e.target.value)}
-                      />
-                    </label>
-                    <label className="block space-y-1 font-medium">
-                      غرامة العميل
-                      <Input
-                        type="number"
-                        min={0}
-                        max={s.ns_sell}
-                        value={customerFee}
-                        onChange={(e) => setCustomerFee(e.target.value)}
-                      />
-                    </label>
-                  </div>
-                  <div
-                    className={
-                      owes > 0.005
-                        ? "flex items-center justify-between rounded-lg border border-bad/40 bg-bad/10 px-4 py-3"
-                        : "flex items-center justify-between rounded-lg border border-ok/40 bg-ok/10 px-4 py-3"
-                    }
-                  >
-                    <span className="font-medium">
-                      {owes > 0.005 ? "المتبقي على العميل" : "اللي يرجع للعميل"}
-                    </span>
-                    <b className="text-lg tabular-nums">
-                      {formatMoney(owes > 0.005 ? owes : back, s.currency)}
-                    </b>
-                  </div>
-                  {owes > 0.005 && (
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      <label className="block space-y-1 font-medium">
-                        هيدفعه إزاي
-                        <NativeSelect value={payWay} onChange={(e) => setPayWay(e.target.value)}>
-                          {REST_WAYS.map((w) => (
-                            <option key={w.key} value={w.key}>
-                              {w.label}
-                            </option>
-                          ))}
-                        </NativeSelect>
-                      </label>
-                      <label className="block space-y-1 font-medium">
-                        وإمتى
-                        <Input
-                          type="date"
-                          min={today}
-                          value={payDate}
-                          onChange={(e) => setPayDate(e.target.value)}
-                        />
-                      </label>
+                        `الغرف اللي سكنت (${list.length - s.rooms.length - s.postponed.length})`,
+                        formatMoney(s.kept_sell, s.currency),
+                        "",
+                      ],
+                      ...(s.rooms.length > 0
+                        ? [
+                            [
+                              `الغرف اللي لم تسكن (${s.rooms.length})`,
+                              formatMoney(s.ns_sell, s.currency),
+                              "",
+                            ],
+                          ]
+                        : []),
+                      ...(s.postponed.length > 0
+                        ? [
+                            [
+                              `الغرف المؤجلة (${s.postponed.length}) — سعرها قبل`,
+                              formatMoney(s.pp_old, s.currency),
+                              "",
+                            ],
+                            [
+                              "سعرها بعد التأجيل",
+                              s.pp_priced ? formatMoney(s.pp_new, s.currency) : "—",
+                              s.pp_new > s.pp_old ? "font-semibold text-bad" : "",
+                            ],
+                          ]
+                        : []),
+                      ...(s.ns_cost > 0
+                        ? [["تكلفة الغرف علينا", formatMoney(s.ns_cost, s.currency), ""]]
+                        : []),
+                    ] as [string, string, string][]
+                  ).map(([k, v, cls]) => (
+                    <div key={k} className="flex items-center justify-between gap-4 px-3 py-1.5">
+                      <dt className="text-muted-foreground">{k}</dt>
+                      <dd className={cls}>{v}</dd>
                     </div>
-                  )}
-                  {back > 0.005 && detail.data && (
-                    <RefundPanel
-                      customerId={detail.data.customer.id}
-                      amount={back}
-                      currency={s.currency}
-                      value={refund}
-                      onChange={setRefund}
-                    />
-                  )}
+                  ))}
+                </dl>
+                {s.postponed.length > 0 && (
+                  <table className="w-full overflow-hidden rounded-lg border bg-background text-xs [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3 [&_th]:py-1.5">
+                    <thead>
+                      <tr className="text-muted-foreground">
+                        <th className="text-start">الغرفة</th>
+                        <th className="text-start">التاريخ الجديد</th>
+                        <th className="text-end">كان</th>
+                        <th className="text-end">بقى</th>
+                      </tr>
+                    </thead>
+                    <tbody className="tabular-nums">
+                      {s.postponed.map((x) => (
+                        <tr key={`${x.code}${x.unit_idx}`} className="border-t">
+                          <td>
+                            {x.name} #{x.unit_idx + 1}
+                          </td>
+                          <td>
+                            {dateAr(x.to)} ← {dateAr(x.check_out)}
+                          </td>
+                          <td className="text-end">{formatMoney(x.old_sell, s.currency)}</td>
+                          <td
+                            className={
+                              x.price_up || !x.priced
+                                ? "text-end font-semibold text-bad"
+                                : "text-end"
+                            }
+                          >
+                            {x.priced ? formatMoney(x.new_sell ?? 0, s.currency) : "مفيش سعر"}
+                            {x.price_up && " ⚠ السعر زاد"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                <div className="grid gap-2 sm:grid-cols-2">
                   <label className="block space-y-1 font-medium">
-                    سبب التسوية
+                    غرامة الفندق علينا
                     <Input
-                      value={reason}
-                      onChange={(e) => setReason(e.target.value)}
-                      placeholder="مثلًا: غرفتين اتأجلوا لبكرة"
+                      type="number"
+                      min={0}
+                      value={hotelFee}
+                      onChange={(e) => setHotelFee(e.target.value)}
                     />
                   </label>
-                  <div className="flex justify-end">
-                    <Button onClick={() => void send()} disabled={busy}>
-                      {busy && <LoaderCircle className="size-4 animate-spin" />} ابعت للمدير العام
-                    </Button>
-                  </div>
+                  <label className="block space-y-1 font-medium">
+                    غرامة العميل
+                    <Input
+                      type="number"
+                      min={0}
+                      max={s.ns_sell}
+                      value={customerFee}
+                      onChange={(e) => setCustomerFee(e.target.value)}
+                    />
+                  </label>
                 </div>
-              )
-            )}
-            {error && <p className="text-sm text-bad">{error}</p>}
-          </div>
-        )}
+                <div
+                  className={
+                    owes > 0.005
+                      ? "flex items-center justify-between rounded-lg border border-bad/40 bg-bad/10 px-4 py-3"
+                      : "flex items-center justify-between rounded-lg border border-ok/40 bg-ok/10 px-4 py-3"
+                  }
+                >
+                  <span className="font-medium">
+                    {owes > 0.005 ? "المتبقي على العميل" : "اللي يرجع للعميل"}
+                  </span>
+                  <b className="text-lg tabular-nums">
+                    {formatMoney(owes > 0.005 ? owes : back, s.currency)}
+                  </b>
+                </div>
+                {owes > 0.005 && (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <label className="block space-y-1 font-medium">
+                      هيدفعه إزاي
+                      <NativeSelect value={payWay} onChange={(e) => setPayWay(e.target.value)}>
+                        {REST_WAYS.map((w) => (
+                          <option key={w.key} value={w.key}>
+                            {w.label}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                    </label>
+                    <label className="block space-y-1 font-medium">
+                      وإمتى
+                      <Input
+                        type="date"
+                        min={today}
+                        value={payDate}
+                        onChange={(e) => setPayDate(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                )}
+                {back > 0.005 && detail.data && (
+                  <RefundPanel
+                    customerId={detail.data.customer.id}
+                    amount={back}
+                    currency={s.currency}
+                    value={refund}
+                    onChange={setRefund}
+                  />
+                )}
+                <label className="block space-y-1 font-medium">
+                  سبب التسوية
+                  <Input
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    placeholder="مثلًا: غرفتين اتأجلوا لبكرة"
+                  />
+                </label>
+                <div className="flex justify-end">
+                  <Button onClick={() => void send()} disabled={busy}>
+                    {busy && <LoaderCircle className="size-4 animate-spin" />} ابعت للمدير العام
+                  </Button>
+                </div>
+              </div>
+            )
+          )}
+          {error && <p className="text-sm text-bad">{error}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function RoomArrivalsDialog({ row, onClose }: { row: ManifestRow; onClose: () => void }) {
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto" dir="rtl">
+        <DialogTitle>تسكين الغرف — {row.ref}</DialogTitle>
+        <DialogDescription>
+          علّم كل غرفة «سكن» أو «لم يسكن» (واكتب السبب). الغرف اللي لم تسكن بتتسوّى في طلب واحد
+          للمدير العام.
+        </DialogDescription>
+        <RoomArrivalsBody id={row.reservation_id} currency={row.currency} onClose={onClose} />
       </DialogContent>
     </Dialog>
   );

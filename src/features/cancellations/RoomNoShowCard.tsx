@@ -219,6 +219,14 @@ export function RoomNoShowCard({ c }: { c: RoomNoShowRequest }) {
         )
       )}
 
+      {back > 0.005 && !c.refund && (
+        <p className="rounded-lg border border-warn/50 bg-warn/10 p-3 text-xs">
+          ⚠ بالغرامات دي العميل بقى ليه فلوس ({formatMoney(back, c.currency)})، ومفيش حساب بنكي للرد
+          اتسجّل من موظف الحجوزات (هو بس اللي بيدخل البيانات ويتعهد بصحتها). لو وافقت هتقف الموافقة.
+          ارفض واطلب منه يدخل حساب العميل، أو ارجع بالغرامة لرقم يخلّي العميل عليه مش ليه.
+        </p>
+      )}
+
       <section className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs">
         <h4 className="mb-1 font-semibold">لو وافقت هيتنفذ فورًا:</h4>
         <ul className="list-disc space-y-0.5 ps-5">

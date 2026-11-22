@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import type { BookingDetail, DetailPayment } from "@/features/hotel-bookings/api";
 import type { DocRequest } from "./DocumentDialog";
 import { CashReceiptsButton } from "@/features/cash-receipts/CashReceiptsButton";
+import { CashPaymentsButton } from "@/features/cash-payments/CashPaymentsButton";
 import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
 
 export function DocumentsBar({ b, onOpen }: { b: BookingDetail; onOpen: (d: DocRequest) => void }) {
@@ -26,6 +27,7 @@ export function DocumentsBar({ b, onOpen }: { b: BookingDetail; onOpen: (d: DocR
         <FileText className="size-4" /> فاتورة
       </Button>
       <CashReceiptsButton ids={[b.reservation_id]} />
+      <CashPaymentsButton ids={[b.reservation_id]} />
       <CollectionRequestButton scope={{ kind: "bookings", ids: [b.reservation_id] }} />
       {b.group && b.group.members.length > 1 && (
         <>

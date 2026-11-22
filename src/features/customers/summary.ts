@@ -42,6 +42,44 @@ export function nextStart(
   );
 }
 
+/**
+ * A trip = the services booked together (same group), from its first day to its last (owner 2026-11-22: the
+ * tiles read «آخر رحلة ٢٧ نوفمبر» for a trip from 25 to 30 November — 27 was only its last service's start).
+ */
+export function trips(
+  rows: readonly {
+    reservation_id: string;
+    group_id: string | null;
+    start: string | null;
+    end: string | null;
+    cancelled: boolean;
+  }[],
+): { start: string; end: string; services: number }[] {
+  const by = new Map<string, { start: string; end: string; services: number }>();
+  for (const b of rows) {
+    if (b.cancelled || !b.start) continue;
+    const k = b.group_id ?? b.reservation_id;
+    const end = b.end && b.end > b.start ? b.end : b.start;
+    const t = by.get(k);
+    if (!t) by.set(k, { start: b.start, end, services: 1 });
+    else {
+      if (b.start < t.start) t.start = b.start;
+      if (end > t.end) t.end = end;
+      t.services += 1;
+    }
+  }
+  return [...by.values()].sort((a, b) => a.start.localeCompare(b.start));
+}
+
+/** A customer since the earlier of his registration and his first booking (a day, YYYY-MM-DD). */
+export function customerSince(p: Pick<CustomerProfile, "party" | "stats">): string | null {
+  const days = [p.party.created_at, p.stats.first_booked]
+    .filter((d): d is string => Boolean(d))
+    .map((d) => d.slice(0, 10))
+    .sort();
+  return days[0] ?? null;
+}
+
 export function customerSummary(p: CustomerProfile, today: string) {
   const overdue: Money = {};
   const avgSum: Money = {};
@@ -69,6 +107,8 @@ export function customerSummary(p: CustomerProfile, today: string) {
     pending,
     refunded,
     next: nextStart(p.bookings, today),
+    lastTrip: trips(p.bookings).at(-1) ?? null,
+    upcomingTrips: trips(p.bookings).filter((t) => t.start >= today).length,
     overdueCount: p.bookings.filter(
       (b) => !b.cancelled && Number(b.owes) > 0 && b.due_date && b.due_date < today,
     ).length,

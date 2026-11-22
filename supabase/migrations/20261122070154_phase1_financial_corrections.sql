@@ -1,19 +1,10 @@
--- NOT APPLIED. Waiting for the owner's approval (Phase 1 brief: no migration on the live database before review).
--- When approved: apply with apply_migration, then save it as supabase/migrations/<version>_phase1_financial_corrections.sql.
--- Phase 1 financial corrections (owner decisions 2026-11-22 on the audit «مراجعة حسابات العميل والمورد والحساب
--- الموحّد»). Read paths only, except: customer_open_dues / supplier_open_dues decide what the netting, the balance
--- use and the supplier collection may settle (B2 / decision 2-3), and the balance actions get their own permission
--- (decision 5). No table changes, no financial records written or reposted.
-
--- ── decision 5: applying a customer's unallocated credit is finance's, the GM's by an explicit permission ──
+-- Phase 1 financial corrections (owner decisions 2026-11-22 on the audit). Read paths, plus what netting / balance
+-- use / supplier collection may settle (only APPROVED cancellation fees), plus customer_credit.apply.
 INSERT INTO public.access_permissions (role_code, permission)
 SELECT r, 'customer_credit.apply' FROM unnest(ARRAY['finance', 'general_manager', 'system_administrator']) r
 WHERE EXISTS (SELECT 1 FROM public.access_roles WHERE code = r)
 ON CONFLICT DO NOTHING;
 
--- ── helpers ──
--- customer money on a booking still waiting for finance to confirm the transfer (active allocations only:
--- a rejected transfer is reversed and its allocations released, so it never counts here)
 CREATE OR REPLACE FUNCTION fin_private.cust_pending(_reservation uuid, _currency text)
 RETURNS numeric LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
   SELECT coalesce(sum(a.amount), 0) FROM public.fin_allocations a JOIN public.fin_documents d ON d.id = a.document_id
@@ -21,8 +12,6 @@ RETURNS numeric LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public'
     AND d.status = 'posted' AND fin_private.transfer_state(d.id) = 'pending'
 $$;
 
--- where a cancelled booking's fees stand: approved (settled in «الإلغاء»), pending (waiting for finance / GM),
--- legacy (cancelled before the settlement workflow of 2026-11-18, never reviewed); null = not cancelled
 CREATE OR REPLACE FUNCTION ops_private.cancel_state(_reservation uuid)
 RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
   SELECT CASE WHEN NOT (r.status = 'cancelled' OR coalesce(hb.stage, '') = 'cancelled') THEN NULL
@@ -35,7 +24,6 @@ RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS
   WHERE r.id = _reservation
 $$;
 
--- the day a booking line is recognised in the books (same rule as ops_private.ledger_targets)
 CREATE OR REPLACE FUNCTION ops_private.line_sdate(_kind text, _line uuid)
 RETURNS date LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
   SELECT CASE _kind WHEN 'stay' THEN (SELECT check_in FROM public.reservation_stays WHERE id = _line)
@@ -43,7 +31,6 @@ RETURNS date LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS
                     WHEN 'extra' THEN (SELECT service_date FROM public.reservation_extras WHERE id = _line) END
 $$;
 
--- ── decision 3: an APPROVED customer cancellation fee is owed; an unapproved one is not (yet) ──
 CREATE OR REPLACE FUNCTION ops_private.customer_open_dues(_party uuid, _currency text)
 RETURNS TABLE(reservation_id uuid, ref text, owed numeric)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
@@ -56,8 +43,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
   ORDER BY ops_private.hb_start(b.reservation_id), r.created_at
 $$;
 
--- ── decision 2 / B2: a supplier's cancellation fee is payable (and nettable) only once it is approved,
---    the same rule as «مستحقات الدفع» (supplier_payables) ──
 CREATE OR REPLACE FUNCTION ops_private.supplier_open_dues(_party uuid, _currency text)
 RETURNS TABLE(reservation_id uuid, ref text, owed numeric)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
@@ -71,7 +56,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
   ORDER BY r.created_at
 $$;
 
--- ── decision 5: the two balance actions need customer_credit.apply (backend check, not a hidden button) ──
 CREATE OR REPLACE FUNCTION ops_private.booking_use_balance(_reservation uuid, _amount numeric)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
 DECLARE r public.reservations; st text; used numeric;
@@ -120,7 +104,6 @@ BEGIN
   RETURN jsonb_build_object('used', used, 'items', items);
 END $$;
 
--- ── B1 / B5 / C4 / decisions 1, 3, 4: the customer page's money, on top of the existing profile ──
 ALTER FUNCTION ops_private.customer_profile(uuid) RENAME TO customer_profile_base;
 REVOKE EXECUTE ON FUNCTION ops_private.customer_profile_base(uuid) FROM PUBLIC, authenticated;
 
@@ -129,7 +112,7 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $
 DECLARE base jsonb; money boolean := public.access_can('supplier_costs.view'); today date := ops_private.ledger_today();
         per jsonb; m jsonb; n int; lr jsonb;
 BEGIN
-  base := ops_private.customer_profile_base(_party);   -- does the permission check
+  base := ops_private.customer_profile_base(_party);
   SELECT coalesce(jsonb_agg(jsonb_build_object('reservation_id', c.reservation_id, 'currency', c.currency, 'cancelled', c.cancelled,
            'due', c.due, 'conf', c.paid - p.pend, 'pend', p.pend, 'cst', s.cst, 'eligible', NOT c.cancelled OR s.cst = 'approved')), '[]')
     INTO lr
@@ -185,7 +168,6 @@ END $$;
 REVOKE EXECUTE ON FUNCTION ops_private.customer_profile(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION ops_private.customer_profile(uuid) TO authenticated;
 
--- ── C1 / C2 / decisions 2, 4, 6: the supplier page — one booking row per reservation, penalties apart ──
 ALTER FUNCTION ops_private.supplier_profile(uuid) RENAME TO supplier_profile_base;
 REVOKE EXECUTE ON FUNCTION ops_private.supplier_profile_base(uuid) FROM PUBLIC, authenticated;
 
@@ -194,7 +176,7 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $
 DECLARE base jsonb; money boolean := public.access_can('supplier_costs.view'); today date := ops_private.ledger_today();
         book jsonb; kinds jsonb; mon jsonb; pen jsonb; n int; lr jsonb;
 BEGIN
-  base := ops_private.supplier_profile_base(_party);   -- does the permission check
+  base := ops_private.supplier_profile_base(_party);
   SELECT coalesce(jsonb_agg(jsonb_build_object('reservation_id', t.reservation_id, 'line_kind', t.line_kind, 'line_id', t.line_id,
            'currency', t.currency, 'status', t.status, 'sell', t.sell_total, 'cost', t.cost_total,
            'kind', CASE WHEN t.line_kind = 'stay' THEN 'hotel' ELSE (SELECT e.service_kind FROM public.reservation_extras e WHERE e.id = t.line_id) END,
@@ -209,7 +191,6 @@ BEGIN
    WHERE t.supplier_party_id = _party;
   SELECT count(DISTINCT x->>'reservation_id') INTO n FROM jsonb_array_elements(lr) x;
 
-  -- one row per reservation and currency: the payment is recorded per reservation, so it is shown once
   WITH g AS (
     SELECT l.reservation_id, l.currency, min(l.sdate) s, max(l.edate) e, sum(l.sell) sell, sum(l.cost) cost, count(*) lines,
            string_agg(DISTINCT l.title, ' + ') title, (array_agg(l.kind ORDER BY l.sdate))[1] kind, bool_and(l.status = 'cancelled') lc
@@ -246,7 +227,6 @@ BEGIN
            'penalties_unapproved', CASE WHEN money THEN round(coalesce(m.pu, 0), 2) END) ORDER BY m.currency), '[]')
     INTO mon FROM m;
 
-  -- every cancelled booking with a fee towards this supplier: registered, approved / adjusted / waived, paid, owed
   IF money THEN
     SELECT coalesce(jsonb_agg(jsonb_build_object(
              'reservation_id', x.rid, 'ref', r.ref, 'currency', x.cur, 'title', x.title,
@@ -274,7 +254,6 @@ END $$;
 REVOKE EXECUTE ON FUNCTION ops_private.supplier_profile(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION ops_private.supplier_profile(uuid) TO authenticated;
 
--- ── decisions 1, 2, 3 / C3: the unified account names every part apart ──
 CREATE OR REPLACE FUNCTION ops_private.party_net(_party uuid)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
 DECLARE p public.parties; out jsonb; counts jsonb;
@@ -348,9 +327,6 @@ BEGIN
   RETURN out;
 END $$;
 
--- ── decision 5, owner 2026-11-22 («خد القرار انت»): at booking creation the booking team may still spend the
---    customer's confirmed balance on the NEW booking only (ub_pay, unchanged); spending it on a booking that
---    already exists («الدفع» on the booking page = booking_group_pay) needs customer_credit.apply ──
 ALTER FUNCTION ops_private.booking_group_pay(uuid, uuid, jsonb) RENAME TO booking_group_pay_base;
 REVOKE EXECUTE ON FUNCTION ops_private.booking_group_pay_base(uuid, uuid, jsonb) FROM PUBLIC, authenticated;
 CREATE FUNCTION ops_private.booking_group_pay(_key uuid, _reservation uuid, _payment jsonb)

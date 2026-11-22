@@ -1,7 +1,6 @@
 -- Decision 5 (owner 2026-11-22): spending a customer's balance on an EXISTING booking (booking_group_pay) needs
 -- customer_credit.apply; at booking creation (ub_pay) the booking team keeps it. ROLLBACK-ONLY.
 BEGIN;
-\i supabase/pending/phase1_financial_corrections.sql
 CREATE FUNCTION pg_temp.err(_sql text) RETURNS text LANGUAGE plpgsql AS $$ BEGIN EXECUTE _sql; RETURN 'no error'; EXCEPTION WHEN OTHERS THEN RETURN SQLERRM; END $$;
 SELECT set_config('t.res', (SELECT id::text FROM reservations ORDER BY created_at DESC LIMIT 1), true);
 SET LOCAL ROLE authenticated;

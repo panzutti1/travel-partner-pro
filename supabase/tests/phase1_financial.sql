@@ -1,8 +1,7 @@
 -- Phase 1 financial corrections (audit 2026-11-22): pending transfers, cancellation fees, realized vs expected profit,
 -- who may spend a customer's balance, one supplier row per reservation, the unified account. ROLLBACK-ONLY:
--- the migration is applied inside this transaction and everything (migration included) is rolled back.
+-- Migration 20261122070154_phase1_financial_corrections must be applied; everything here is rolled back.
 BEGIN;
-\i supabase/pending/phase1_financial_corrections.sql
 INSERT INTO auth.users(instance_id,id,aud,role,email,raw_user_meta_data,created_at,updated_at) VALUES
  ('00000000-0000-0000-0000-000000000000','f1111111-1111-4111-8111-111111111111','authenticated','authenticated','p1.sales@test.invalid','{"full_name":"P1 Sales"}',now(),now()),
  ('00000000-0000-0000-0000-000000000000','f2222222-2222-4222-8222-222222222222','authenticated','authenticated','p1.fin@test.invalid','{"full_name":"P1 Finance"}',now(),now()),

@@ -1,6 +1,6 @@
 // «شيت الحجوزات»: every booking of a stage as one row of a sheet — sortable columns, filters for
 // everything on the row, totals per currency and an Excel (CSV) download. A row opens the booking.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowDown,
@@ -34,6 +34,7 @@ import {
   sheetCsv,
   sheetTotals,
   sortRows,
+  type BookingPriority,
   typeLabel,
   typeOf,
   type SheetRow,
@@ -222,27 +223,30 @@ export function BookingSheet({
   showStage = false,
   selected,
   onConfirm,
+  priority = "all",
 }: {
   rows: readonly SheetRow[];
+  priority?: BookingPriority;
   onOpen: (id: string) => void;
   showStage?: boolean;
   selected?: string | undefined;
   onConfirm?: ((m: BoardRow) => void) | undefined;
 }) {
-  const [sort, setSort] = useState<Sort>({ key: "start", dir: 1 });
+  const [sort, setSort] = useState<Sort | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const sorted = useMemo(() => sortRows(rows, sort), [rows, sort]);
+  useEffect(() => { setSort(null); setPage(1); }, [priority]);
+  const sorted = useMemo(() => sort ? sortRows(rows, sort) : [...rows], [rows, sort]);
   const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const visible = sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const totals = sheetTotals(rows);
   const head = (c: (typeof COLS)[number]) => {
     if (!c.key) return c.label;
-    const on = sort.key === c.key;
-    const Icon = !on ? ArrowUpDown : sort.dir === 1 ? ArrowUp : ArrowDown;
+    const on = sort?.key === c.key;
+    const Icon = !on ? ArrowUpDown : sort!.dir === 1 ? ArrowUp : ArrowDown;
     return <button type="button" className={cn("inline-flex items-center gap-1.5 transition-colors hover:text-primary", on && "text-primary")}
-      onClick={() => { setSort(on ? { key: c.key!, dir: sort.dir === 1 ? -1 : 1 } : { key: c.key!, dir: 1 }); setPage(1); }}>
+      onClick={() => { setSort(on ? { key: c.key!, dir: sort!.dir === 1 ? -1 : 1 } : { key: c.key!, dir: 1 }); setPage(1); }}>
       {c.label}<Icon className={cn("size-3.5", !on && "opacity-40")} />
     </button>;
   };
@@ -260,7 +264,7 @@ export function BookingSheet({
           <thead className="bg-muted/45 text-xs text-muted-foreground">
             <tr>
               <th scope="col" className="w-8 border-b px-1.5 py-2.5 text-center font-normal">#</th>
-              {COLS.map((c) => <th key={c.label} scope="col" aria-sort={c.key && sort.key === c.key ? (sort.dir === 1 ? "ascending" : "descending") : undefined}
+              {COLS.map((c) => <th key={c.label} scope="col" aria-sort={c.key && sort?.key === c.key ? (sort.dir === 1 ? "ascending" : "descending") : undefined}
                 className={cn("whitespace-nowrap border-b border-border/40 px-2 py-2.5 text-start font-semibold", c.num && "text-end")}>
                 {head(c)}
               </th>)}

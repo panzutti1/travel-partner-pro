@@ -110,7 +110,12 @@ export function RoomingPage({ id }: { id: string }) {
         <div className="grid gap-5 p-4 sm:p-5 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center">
           <div className="relative h-36 w-full overflow-hidden rounded-xl sm:h-40 lg:w-64">
             {cover ? (
-              <img src={cover} alt={b.hotel.name} className="size-full object-cover" loading="lazy" />
+              <img
+                src={cover}
+                alt={b.hotel.name}
+                className="size-full object-cover"
+                loading="lazy"
+              />
             ) : (
               <div className="grid size-full place-items-center bg-primary/10">
                 <BedDouble className="size-12 text-primary/60" />
@@ -126,7 +131,9 @@ export function RoomingPage({ id }: { id: string }) {
                   <span className="truncate">{b.hotel.address}</span>
                 </p>
               )}
-              {!contracted && svc && <p className="text-xs text-muted-foreground">{svc.supplier.name}</p>}
+              {!contracted && svc && (
+                <p className="text-xs text-muted-foreground">{svc.supplier.name}</p>
+              )}
             </div>
           </div>
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -134,7 +141,11 @@ export function RoomingPage({ id }: { id: string }) {
               [
                 ["الدخول", dateAr(b.check_in), CalendarDays],
                 ["الخروج", dateAr(b.check_out), CalendarDays],
-                ["المدة", `${b.nights} ليالي`, Moon],
+                [
+                  "المدة",
+                  `${b.nights || Math.max(0, Math.round((Date.parse(b.check_out) - Date.parse(b.check_in)) / 86400000))} ليالي`,
+                  Moon,
+                ],
                 [unit === "الغرف" ? "الغرف" : "الأفراد", String(total), BedDouble],
               ] as [string, string, typeof BedDouble][]
             ).map(([k, v, I]) => (
@@ -180,15 +191,26 @@ export function RoomingPage({ id }: { id: string }) {
         </div>
       </section>
 
-      <section aria-label="تقدم التسكين" className="grid gap-3 rounded-2xl border bg-card/70 p-3 sm:p-4 lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.4fr)]">
+      <section
+        aria-label="تقدم التسكين"
+        className="grid gap-3 rounded-2xl border bg-card/70 p-3 sm:p-4 lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.4fr)]"
+      >
         {(
           [
             [`إجمالي ${unit}`, total, "border-border bg-muted/30", ""],
-            [contracted ? "غرف مُسكنة" : "تم التنفيذ", checked, "border-good/40 bg-good/10", "text-good"],
+            [
+              contracted ? "غرف مُسكنة" : "تم التنفيذ",
+              checked,
+              "border-good/40 bg-good/10",
+              "text-good",
+            ],
             [contracted ? "غرف متبقية" : "المتبقي", left, "border-gold/40 bg-gold/10", "text-gold"],
           ] as [string, number, string, string][]
         ).map(([k, v, box, txt]) => (
-          <div key={k} className={cn("flex items-center justify-between rounded-xl border px-4 py-3", box)}>
+          <div
+            key={k}
+            className={cn("flex items-center justify-between rounded-xl border px-4 py-3", box)}
+          >
             <div>
               <p className={cn("font-display text-3xl font-bold tabular-nums", txt)}>{v}</p>
               <p className="text-xs text-muted-foreground">{k}</p>
@@ -200,7 +222,10 @@ export function RoomingPage({ id }: { id: string }) {
           <div className="flex items-center justify-between text-sm">
             <span className="font-display font-semibold">تقدّم التسكين</span>
             <span className="tabular-nums text-muted-foreground">
-              <bdi>{checked} / {total}</bdi> · {total ? Math.round((checked / total) * 100) : 0}%
+              <bdi>
+                {checked} / {total}
+              </bdi>{" "}
+              · {total ? Math.round((checked / total) * 100) : 0}%
             </span>
           </div>
           <div className="h-3 overflow-hidden rounded-full bg-muted">
@@ -217,7 +242,12 @@ export function RoomingPage({ id }: { id: string }) {
           [
             ["إجمالي الحجز", b.due, Wallet, ""],
             ["إجمالي المدفوع", b.paid, Banknote, "text-good"],
-            ["إجمالي المتبقي", b.outstanding, Banknote, b.outstanding > 0 ? "text-bad" : "text-good"],
+            [
+              "إجمالي المتبقي",
+              b.outstanding,
+              Banknote,
+              b.outstanding > 0 ? "text-bad" : "text-good",
+            ],
           ] as [string, number, typeof Wallet, string][]
         ).map(([k, v, I, txt]) => (
           <div key={k} className="flex items-center gap-3 rounded-xl border bg-card/60 px-4 py-3">
@@ -252,17 +282,22 @@ export function RoomingPage({ id }: { id: string }) {
           <FileText className="size-4" />
           الحجز والمستندات
         </Link>
-        <Button variant="outline" size="sm" onClick={() => setAmend(true)}>
-          <Pencil className="size-4" />
-          تعديل الفندق
-        </Button>
+        {(contracted || svc?.kind === "hotel") && (
+          <Button variant="outline" size="sm" onClick={() => setAmend(true)}>
+            <Pencil className="size-4" />
+            تعديل الفندق
+          </Button>
+        )}
         <Button variant="outline" size="sm" onClick={() => setTab("chat")}>
           <MessageSquare className="size-4" />
           المتابعة
         </Button>
       </div>
 
-      <nav className="grid grid-cols-2 gap-1 rounded-2xl border bg-card/60 p-1 sm:grid-cols-4" aria-label="أقسام التسكين">
+      <nav
+        className="grid grid-cols-2 gap-1 rounded-2xl border bg-card/60 p-1 sm:grid-cols-4"
+        aria-label="أقسام التسكين"
+      >
         {TABS.map((t) => (
           <Button
             key={t.key}

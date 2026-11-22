@@ -302,6 +302,26 @@ export function assignFreeRows(
     !r.checkIn ||
     periods.some((p) => p.check_in === r.checkIn && (!r.checkOut || r.checkOut === p.check_out));
   const ordered = [...rows.filter(onBooked), ...rows.filter((r) => !onBooked(r))];
+  // rows of a booked type with no room of that type left in their period (second pass below)
+  const later: FreeRow[] = [];
+  const place = (row: FreeRow, period: FreePeriod, room: DetailRoom, retype: string) => {
+    const n = taken.get(`${period.id}|${room.room_type_id}`) ?? 0;
+    taken.set(`${period.id}|${room.room_type_id}`, n + 1);
+    const key = roomKey(room.room_type_id, n);
+    out.push({
+      row: row.row,
+      key: period.grouped ? groupKey(period.id, key) : key,
+      type: typeLabel(room),
+      name: row.name,
+      phone: row.phone,
+      notes: row.notes,
+      kidsCount: row.kids,
+      kidsAges: row.ages,
+      ...(row.checkIn || row.checkOut ? { checkIn: row.checkIn, checkOut: row.checkOut } : {}),
+      ...(retype ? { retype } : {}),
+      replace: true,
+    });
+  };
   for (const row of ordered) {
     // the period: same dates (and hotel) first, then same hotel, then any with a free room
     const hotelOk = (p: FreePeriod) =>
@@ -356,6 +376,11 @@ export function assignFreeRows(
         room = r;
       }
     }
+    if ((!period || !room) && typeFull && byDates.length) {
+      // its period may still have a room of another type nobody takes: decided after every row is placed
+      later.push(row);
+      continue;
+    }
     if (!period || !room) {
       // more rooms than booked: a room to add (to the period of its dates, or a new period)
       const at = byDates[0] ?? (row.checkIn ? undefined : (periods.find(hotelOk) ?? periods[0]));
@@ -372,21 +397,31 @@ export function assignFreeRows(
       });
       continue;
     }
-    const n = taken.get(`${period.id}|${room.room_type_id}`) ?? 0;
-    taken.set(`${period.id}|${room.room_type_id}`, n + 1);
-    const key = roomKey(room.room_type_id, n);
-    out.push({
-      row: row.row,
-      key: period.grouped ? groupKey(period.id, key) : key,
-      type: typeLabel(room),
-      name: row.name,
-      phone: row.phone,
-      notes: row.notes,
-      kidsCount: row.kids,
-      kidsAges: row.ages,
-      ...(row.checkIn || row.checkOut ? { checkIn: row.checkIn, checkOut: row.checkOut } : {}),
-      ...(retype ? { retype } : {}),
-      replace: true,
+    place(row, period, room, retype);
+  }
+  // a booked type with more rows than rooms in a period that keeps a room of another type nobody is in: that
+  // room changes type for this row instead of booking one more and paying for an empty one (owner 2026-11-22,
+  // R26-00671: «baysglha 3'alt» — a single added while a double stayed empty)
+  for (const row of later) {
+    const p = periods.find(
+      (x) => row.checkIn === x.check_in && (!row.checkOut || row.checkOut === x.check_out),
+    );
+    const want = periods.map((x) => typeIn(x, row.type)).find(Boolean);
+    const said = typeMap[norm(row.type)];
+    const free = p?.rooms.find((x) => freeIn(p, x) > 0);
+    if (p && free && want) {
+      place(row, p, free, said || typeLabel(want));
+      issues.push(
+        `صف ${row.row}: مفيش ${typeLabel(want)} فاضية في الفترة دي — ${typeLabel(free)} فاضية هتتحول ${typeLabel(want)}`,
+      );
+      continue;
+    }
+    extra.push({
+      ...row,
+      period: p?.id ?? "",
+      label: said || (want ? typeLabel(want) : ""),
+      checkIn: row.checkIn || p?.check_in || "",
+      checkOut: row.checkOut || p?.check_out || "",
     });
   }
   // the customer's list is the whole list: a booked room nobody is in gets cleared (no old names left over)

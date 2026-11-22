@@ -202,7 +202,9 @@ const DISCOUNT = "خصم من المدير العام";
 export const isDiscount = (m: StatementMove) => m.method === DISCOUNT;
 /** A move that counts on the paper (a customer's transfer only once finance confirmed it; reversed pairs out). */
 export const counts = (m: StatementMove, side: Side) =>
-  m.status === "posted" && m.kind !== "reversal" && !(side === "customer" && m.check === "pending");
+  (m.status === "posted" || m.status === "planned") &&
+  m.kind !== "reversal" &&
+  !(side === "customer" && m.check === "pending");
 
 /** How the money came / went, in the customer's or supplier's words. */
 export function payText(m: StatementMove, side: Side): string {

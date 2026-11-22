@@ -427,6 +427,13 @@ function BookingCard({ b, d }: { b: StatementBooking; d: StatementDetail }) {
             <span className="text-muted-foreground">المدفوع </span>
             {formatMoney(b.paid, d.currency)}
           </span>
+          {Number(b.at_supplier ?? 0) > 0 && (
+            <span className="rounded-full bg-amber-500/10 px-2 text-xs">
+              منها {formatMoney(Number(b.at_supplier), d.currency)}{" "}
+              {d.side === "customer" ? "عند مقدم الخدمة" : "يحصّلها من العميل"} (بتتسجل مع التسكين /
+              التنفيذ)
+            </span>
+          )}
           <span
             className={cn(
               remaining > 0.005

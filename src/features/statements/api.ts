@@ -78,6 +78,9 @@ export type StatementBooking = {
   lines: (StayLine | ExtraLine | TransferLine)[];
   amount: number;
   paid: number;
+  /** part the customer pays the hotel / supplier directly, planned and not recorded yet (already in `paid`) */
+  at_supplier?: number;
+  at_supplier_total?: number;
   customer_due_date?: string | null;
   supplier_due_date?: string | null;
 };
@@ -101,6 +104,8 @@ export type StatementMove = {
   check: "pending" | "confirmed" | "rejected" | null;
   bookings: { ref: string; amount: number }[];
   by: string | null;
+  /** «يُسدَّد لدى مقدم الخدمة»: planned at the supplier, recorded with check-in (status "planned") */
+  planned?: boolean;
 };
 export type StatementDetail = {
   party: {

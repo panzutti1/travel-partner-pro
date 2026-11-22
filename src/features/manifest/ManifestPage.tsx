@@ -539,9 +539,7 @@ export function ManifestPage() {
                       key={r.reservation_id}
                       className="cursor-pointer border-b align-top hover:bg-primary/5"
                       onClick={() =>
-                        void (r.kind === "hotel" && !r.external
-                          ? navigate({ to: "/rooming", search: { id: r.reservation_id } })
-                          : navigate({ to: "/booking-stages", search: { open: r.reservation_id } }))
+                        void navigate({ to: "/rooming", search: { id: r.reservation_id } })
                       }
                     >
                       <td className="whitespace-nowrap border-e px-3 py-2 tabular-nums">
@@ -650,13 +648,16 @@ export function ManifestPage() {
                             className="mt-1.5 flex flex-col items-start gap-1"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            {r.kind === "hotel" && !r.external && canNoShow(r, today) && (
+                            {(r.kind === "hotel" && !r.external
+                              ? canNoShow(r, today)
+                              : canCheckIn(r, today) || canNoShow(r, today)) && (
                               <Link
                                 to="/rooming"
                                 search={{ id: r.reservation_id }}
                                 className={cn(buttonVariants({ size: "sm" }), "h-7")}
                               >
-                                <DoorOpen className="size-3.5" /> التسكين الفعلي
+                                <DoorOpen className="size-3.5" />{" "}
+                                {r.kind === "hotel" ? "التسكين الفعلي" : "التنفيذ الفعلي"}
                                 {!!r.rooms_total && !!r.rooms_marked && (
                                   <span className="ms-1 rounded bg-primary-foreground/20 px-1 tabular-nums">
                                     {r.rooms_marked}/{r.rooms_total}

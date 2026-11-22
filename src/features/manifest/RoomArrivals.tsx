@@ -54,7 +54,7 @@ export function RoomArrivalsBody({
   id: string;
   currency: string;
   onClose: () => void;
-  onEdit?: (r: RoomArrival) => void;
+  onEdit?: ((r: RoomArrival) => void) | undefined;
 }) {
   const qc = useQueryClient();
   const rooms = useQuery(roomArrivalsQuery(id));

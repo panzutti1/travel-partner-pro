@@ -61,6 +61,8 @@ export type ManifestRow = {
   /** rooms of the booking / how many got a سكن-لم يسكن-أجّل mark (hotel bookings only) */
   rooms_total?: number | null;
   rooms_marked?: number | null;
+  /** rooms that really checked in (hotel_room_arrivals status in) */
+  rooms_in?: number | null;
   on_arrival: number;
   arrival_account: string | null;
   /** children of the booking (owner 2026-11-17): count and the ages known (`ops_private.manifest_kids`) */
@@ -598,3 +600,22 @@ export function internalLines(r: ManifestRow): (string | number)[][] {
     ],
   ];
 }
+
+// ------------------------------------------------------------------ the three sections (owner 2026-11-22)
+export type Phase = "arrivals" | "running" | "done";
+/** كشف الوصول → قيد التنفيذ → المكتملة. A hotel with some rooms in shows in both the arrivals (the rooms left) and the running list. */
+export function inPhases(r: ManifestRow, today: string): Phase[] {
+  if (r.stage === "cancelled" || r.stage === "awaiting")
+    return r.stage === "awaiting" ? ["arrivals"] : [];
+  const contracted = r.kind === "hotel" && !r.external;
+  const total = r.rooms_total ?? 0;
+  const inCount = r.rooms_in ?? 0;
+  const started = contracted ? inCount > 0 : r.stage === "checked_in";
+  const left = contracted ? inCount < total && r.stage !== "checked_in" : !started;
+  const out: Phase[] = [];
+  if (left) out.push("arrivals");
+  if (started) out.push(r.end < today ? "done" : "running");
+  return out;
+}
+export const inPhase = (r: ManifestRow, today: string, phase: Phase) =>
+  inPhases(r, today).includes(phase);

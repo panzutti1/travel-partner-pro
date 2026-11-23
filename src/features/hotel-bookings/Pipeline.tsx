@@ -1455,7 +1455,7 @@ function BookingBody({
           </div>
 
           {/* a summary taller than the screen scrolls by itself (owner 2026-11-23) */}
-          <aside className="vx-scroll lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain">
+          <aside className="vx-scroll lg:sticky lg:top-[4.5rem] lg:max-h-[calc(100dvh-5.5rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain">
             <div className="vx-card space-y-3 rounded-2xl border bg-card p-5 shadow-sm">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-display text-lg font-semibold">ملخص الحجز</h2>

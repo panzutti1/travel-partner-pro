@@ -140,6 +140,8 @@ type NavGroup = {
   icon: typeof LayoutDashboard;
   /** chip colours: [soft background + text, solid when the group holds the current page] */
   tone: readonly [string, string];
+  /** where it sits in the side menu: opened every day, every few days, rarely, or pinned at the bottom */
+  tier: "daily" | "regular" | "rare" | "bottom";
   items: readonly NavItem[];
 };
 
@@ -164,6 +166,8 @@ const WEB_ICON: Record<WebSection, LucideIcon> = {
   other: Plane,
 };
 
+// Ordered by how often they are opened (owner 2026-11-23): daily groups first, then the ones opened every few days,
+// the books and reports, and the settings at the bottom.
 const groups: readonly NavGroup[] = [
   {
     key: "home",
@@ -171,7 +175,221 @@ const groups: readonly NavGroup[] = [
     short: "الرئيسية",
     icon: LayoutDashboard,
     tone: ["bg-primary/12 text-primary", "bg-primary text-primary-foreground"],
+    tier: "daily",
     items: [home, kpis],
+  },
+  {
+    key: "sales",
+    label: "المبيعات",
+    short: "المبيعات",
+    icon: Handshake,
+    tone: ["bg-emerald-500/12 text-emerald-700 dark:text-emerald-300", "bg-emerald-600 text-white"],
+    tier: "daily",
+    items: [
+      {
+        to: "/new-booking",
+        label: "إنشاء حجز",
+        icon: CirclePlus,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/booking-stages",
+        offers: true,
+        label: "إنشاء عروض",
+        icon: FileText,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/crm",
+        label: "العملاء المحتملين",
+        icon: Target,
+        permissions: ["crm.use", "crm.manage"],
+        crmDue: true,
+      },
+      {
+        to: "/my-commissions",
+        label: "عمولاتي",
+        icon: BadgePercent,
+        permissions: ["workspace.view"],
+      },
+    ],
+  },
+  {
+    key: "bookings",
+    label: "الحجوزات",
+    short: "الحجوزات",
+    icon: BedDouble,
+    tone: ["bg-teal-500/12 text-teal-700 dark:text-teal-300", "bg-teal-600 text-white"],
+    tier: "daily",
+    items: [
+      {
+        section: "متابعة",
+        to: "/booking-stages",
+        label: "كل الحجوزات",
+        icon: TableProperties,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/request-replies",
+        label: "ردود الطلبات",
+        icon: MessageSquareReply,
+        permissions: ["hotel_bookings.manage"],
+        replies: true,
+      },
+      {
+        to: "/booking-stages",
+        stage: "price",
+        label: "مستني موافقة المدير",
+        icon: ShieldAlert,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/travel-vouchers",
+        label: "الفاوتشرات",
+        icon: Ticket,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/manifest",
+        section: "الوصول والإقامة",
+        label: "كشف الوصول",
+        icon: ClipboardList,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/in-progress",
+        label: "قيد التنفيذ",
+        icon: BedDouble,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/completed",
+        label: "المكتملة",
+        icon: CheckCircle2,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/in-house",
+        label: "الإقامة الحالية",
+        icon: BedDouble,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
+        to: "/no-show",
+        label: "لم يسكن",
+        icon: UserX,
+        permissions: ["hotel_bookings.manage"],
+      },
+    ],
+  },
+  {
+    key: "finance",
+    label: "الحسابات",
+    short: "الحسابات",
+    icon: Landmark,
+    tone: ["bg-violet-500/12 text-violet-700 dark:text-violet-300", "bg-violet-600 text-white"],
+    tier: "daily",
+    items: [
+      {
+        to: "/finance-desk",
+        label: "لوحة الحسابات",
+        icon: PanelsTopLeft,
+        permissions: ["finance.view"],
+      },
+      {
+        section: "فلوس داخلة",
+        to: "/collections",
+        label: "تحصيل الحجوزات",
+        icon: HandCoins,
+        permissions: ["receipts.create", "finance.view"],
+      },
+      {
+        to: "/transfer-checks",
+        label: "تأكيد التحويلات",
+        icon: BadgeCheck,
+        permissions: ["transfers.verify"],
+      },
+      {
+        to: "/receivables",
+        label: "متابعة التحصيل",
+        icon: BellRing,
+        permissions: ["receipts.create", "finance.view"],
+      },
+      {
+        to: "/customer-accounts",
+        label: "أرصدة العملاء والائتمان",
+        icon: WalletCards,
+        permissions: ["receipts.create", "finance.view"],
+      },
+      {
+        to: "/cash-receipts",
+        label: "إيصالات استلام نقدية",
+        icon: Receipt,
+        permissions: ["receipts.create", "finance.view"],
+      },
+      {
+        to: "/other-income",
+        label: "إيرادات أخرى",
+        icon: HandCoins,
+        permissions: ["finance.view"],
+      },
+      {
+        section: "فلوس خارجة",
+        to: "/payables",
+        label: "مستحقات الدفع",
+        icon: CalendarClock,
+        permissions: ["finance.view", "transfer_requests.execute", "transfer_requests.approve"],
+      },
+      {
+        to: "/cash-payments",
+        label: "إيصالات صرف نقدية",
+        icon: Banknote,
+        permissions: ["receipts.create", "finance.view"],
+      },
+      {
+        to: "/cancellations",
+        label: "الإلغاء",
+        icon: Ban,
+        permissions: ["receipts.create", "transfer_requests.approve", "finance.view"],
+      },
+      {
+        to: "/transfers",
+        label: "التحويلات",
+        icon: Siren,
+        permissions: ["transfer_requests.execute", "transfer_requests.approve"],
+      },
+      {
+        to: "/supplier-bills",
+        label: "فواتير الموردين",
+        icon: FileCheck2,
+        permissions: ["finance.view"],
+      },
+      {
+        to: "/company-expenses",
+        label: "المصروفات",
+        icon: Receipt,
+        permissions: ["finance.view"],
+      },
+      {
+        to: "/payroll",
+        label: "المرتبات والعمولات",
+        icon: HandCoins,
+        permissions: ["payroll.manage"],
+      },
+      {
+        section: "الأسعار",
+        to: "/sell-pricing",
+        label: "تسعير البيع",
+        icon: BadgePercent,
+        permissions: ["sell_prices.manage"],
+      },
+      {
+        to: "/margins",
+        label: "الحد الأدنى للمكسب",
+        icon: HandCoins,
+        permissions: ["sell_prices.manage"],
+      },
+    ],
   },
   {
     key: "gm",
@@ -179,6 +397,7 @@ const groups: readonly NavGroup[] = [
     short: "المدير",
     icon: Crown,
     tone: ["bg-gold/15 text-gold", "bg-gold text-[oklch(0.25_0.05_60)]"],
+    tier: "daily",
     items: [
       {
         to: "/gm-desk",
@@ -240,160 +459,6 @@ const groups: readonly NavGroup[] = [
         label: "الحد الأدنى للمكسب",
         icon: HandCoins,
         permissions: GM_DESK_PERMISSIONS,
-        section: "التسعير",
-      },
-    ],
-  },
-  {
-    key: "sales",
-    label: "المبيعات",
-    short: "المبيعات",
-    icon: Handshake,
-    tone: ["bg-emerald-500/12 text-emerald-700 dark:text-emerald-300", "bg-emerald-600 text-white"],
-    items: [
-      {
-        to: "/new-booking",
-        label: "إنشاء حجز",
-        icon: CirclePlus,
-        permissions: ["hotel_bookings.manage"],
-      },
-      {
-        to: "/booking-stages",
-        offers: true,
-        label: "إنشاء عروض",
-        icon: FileText,
-        permissions: ["hotel_bookings.manage"],
-      },
-      {
-        to: "/crm",
-        label: "العملاء المحتملين",
-        icon: Target,
-        permissions: ["crm.use", "crm.manage"],
-        crmDue: true,
-      },
-      {
-        to: "/my-commissions",
-        label: "عمولاتي",
-        icon: BadgePercent,
-        permissions: ["workspace.view"],
-      },
-    ],
-  },
-  {
-    key: "bookings",
-    label: "الحجوزات",
-    short: "الحجوزات",
-    icon: BedDouble,
-    tone: ["bg-teal-500/12 text-teal-700 dark:text-teal-300", "bg-teal-600 text-white"],
-    items: [
-      {
-        to: "/booking-stages",
-        label: "كل الحجوزات",
-        icon: TableProperties,
-        permissions: ["hotel_bookings.manage"],
-      },
-      {
-        to: "/request-replies",
-        label: "ردود الطلبات",
-        icon: MessageSquareReply,
-        permissions: ["hotel_bookings.manage"],
-        replies: true,
-      },
-      {
-        to: "/booking-stages",
-        stage: "price",
-        label: "مستني موافقة المدير",
-        icon: ShieldAlert,
-        permissions: ["hotel_bookings.manage"],
-      },
-      {
-        to: "/travel-vouchers",
-        label: "الفاوتشرات",
-        icon: Ticket,
-        permissions: ["hotel_bookings.manage"],
-      },
-      {
-        to: "/manifest",
-        section: "الوصول والإقامة",
-        label: "كشف الوصول",
-        icon: ClipboardList,
-        permissions: ["hotel_bookings.manage"],
-      },
-      {
-        to: "/in-progress",
-        label: "قيد التنفيذ",
-        icon: BedDouble,
-        permissions: ["hotel_bookings.manage"],
-      },
-      {
-        to: "/completed",
-        label: "المكتملة",
-        icon: CheckCircle2,
-        permissions: ["hotel_bookings.manage"],
-      },
-      {
-        to: "/in-house",
-        label: "الإقامة الحالية",
-        icon: BedDouble,
-        permissions: ["hotel_bookings.manage"],
-      },
-      {
-        to: "/no-show",
-        label: "لم يسكن",
-        icon: UserX,
-        permissions: ["hotel_bookings.manage"],
-      },
-    ],
-  },
-  {
-    key: "requests",
-    label: "الطلبات",
-    short: "الطلبات",
-    icon: ArrowLeftRight,
-    tone: ["bg-amber-500/14 text-amber-700 dark:text-amber-300", "bg-amber-500 text-white"],
-    items: [
-      {
-        to: "/transfer-requests",
-        label: "طلبات التحويل",
-        icon: ArrowLeftRight,
-        permissions: ["workspace.view"],
-      },
-    ],
-  },
-  {
-    key: "hr",
-    label: "الموارد البشرية",
-    short: "الموظفين",
-    icon: Users,
-    tone: ["bg-rose-500/12 text-rose-700 dark:text-rose-300", "bg-rose-600 text-white"],
-    items: [
-      {
-        to: "/hr",
-        label: "الحضور والإجازات",
-        icon: Users,
-        permissions: ["workspace.view"],
-      },
-    ],
-  },
-  {
-    key: "web",
-    label: "الموقع",
-    short: "الموقع",
-    icon: Globe,
-    tone: ["bg-sky-500/12 text-sky-700 dark:text-sky-300", "bg-sky-600 text-white"],
-    items: [
-      ...WEB_SECTIONS.map((w): NavItem => ({
-        to: "/website",
-        label: w.label,
-        icon: WEB_ICON[w.key],
-        permissions: ["website.manage", "sell_prices.manage"],
-        webTab: w.key,
-      })),
-      {
-        to: "/web-requests",
-        label: "طلبات الموقع",
-        icon: Inbox,
-        permissions: ["web_requests.manage"],
       },
     ],
   },
@@ -403,6 +468,7 @@ const groups: readonly NavGroup[] = [
     short: "موردين وعملاء",
     icon: Contact,
     tone: ["bg-indigo-500/12 text-indigo-700 dark:text-indigo-300", "bg-indigo-600 text-white"],
+    tier: "regular",
     items: [
       {
         section: "الموردين",
@@ -451,6 +517,7 @@ const groups: readonly NavGroup[] = [
     short: "التعاقدات",
     icon: Hotel,
     tone: ["bg-sky-500/12 text-sky-700 dark:text-sky-300", "bg-sky-600 text-white"],
+    tier: "regular",
     items: [
       {
         to: "/add-supplier",
@@ -498,104 +565,18 @@ const groups: readonly NavGroup[] = [
     ],
   },
   {
-    key: "finance",
-    label: "الحسابات والمالية",
-    short: "الحسابات",
-    icon: Landmark,
-    tone: ["bg-violet-500/12 text-violet-700 dark:text-violet-300", "bg-violet-600 text-white"],
+    key: "treasury",
+    label: "الخزن والبنوك",
+    short: "الخزن",
+    icon: Wallet,
+    tone: ["bg-cyan-500/12 text-cyan-700 dark:text-cyan-300", "bg-cyan-600 text-white"],
+    tier: "regular",
     items: [
-      {
-        to: "/finance-desk",
-        label: "لوحة الحسابات",
-        icon: PanelsTopLeft,
-        permissions: ["finance.view"],
-      },
-      {
-        to: "/collections",
-        label: "تحصيل الحجوزات",
-        icon: HandCoins,
-        permissions: ["receipts.create", "finance.view"],
-        section: "فلوس داخلة",
-      },
-      {
-        to: "/transfer-checks",
-        label: "تأكيد التحويلات",
-        icon: BadgeCheck,
-        permissions: ["transfers.verify"],
-      },
-      {
-        to: "/receivables",
-        label: "متابعة التحصيل",
-        icon: BellRing,
-        permissions: ["receipts.create", "finance.view"],
-      },
-      {
-        to: "/customer-accounts",
-        label: "أرصدة العملاء والائتمان",
-        icon: WalletCards,
-        permissions: ["receipts.create", "finance.view"],
-      },
-      {
-        to: "/cash-receipts",
-        label: "إيصالات استلام نقدية",
-        icon: Receipt,
-        permissions: ["receipts.create", "finance.view"],
-      },
-      {
-        to: "/other-income",
-        label: "إيرادات أخرى",
-        icon: HandCoins,
-        permissions: ["finance.view"],
-      },
-      {
-        to: "/payables",
-        label: "مستحقات الدفع",
-        icon: CalendarClock,
-        permissions: ["finance.view", "transfer_requests.execute", "transfer_requests.approve"],
-        section: "فلوس خارجة",
-      },
-      {
-        to: "/cash-payments",
-        label: "إيصالات صرف نقدية",
-        icon: Banknote,
-        permissions: ["receipts.create", "finance.view"],
-      },
-      {
-        to: "/cancellations",
-        label: "الإلغاء",
-        icon: Ban,
-        permissions: ["receipts.create", "transfer_requests.approve", "finance.view"],
-      },
-      {
-        to: "/transfers",
-        label: "التحويلات",
-        icon: Siren,
-        permissions: ["transfer_requests.execute", "transfer_requests.approve"],
-      },
-      {
-        to: "/supplier-bills",
-        label: "فواتير الموردين",
-        icon: FileCheck2,
-        permissions: ["finance.view"],
-      },
-      {
-        to: "/company-expenses",
-        label: "المصروفات",
-        icon: Receipt,
-        permissions: ["finance.view"],
-      },
-      {
-        to: "/payroll",
-        label: "المرتبات والعمولات",
-        icon: HandCoins,
-        permissions: ["payroll.manage"],
-      },
       {
         to: "/cash-balances",
         label: "أرصدة الخزائن",
         icon: Wallet,
         permissions: ["finance.view"],
-        section: "البنوك والخزن",
       },
       {
         to: "/vouchers",
@@ -616,12 +597,6 @@ const groups: readonly NavGroup[] = [
         permissions: ["bank.reconcile"],
       },
       {
-        to: "/fixed-assets",
-        label: "الأصول الثابتة",
-        icon: Archive,
-        permissions: ["finance.view"],
-      },
-      {
         to: "/exchange-rates",
         label: "أسعار الصرف والعملات",
         icon: ArrowRightLeft,
@@ -633,12 +608,77 @@ const groups: readonly NavGroup[] = [
         icon: ChartSpline,
         permissions: ["finance.view"],
       },
+    ],
+  },
+  {
+    key: "requests",
+    label: "طلبات التحويل",
+    short: "التحويلات",
+    icon: ArrowLeftRight,
+    tone: ["bg-amber-500/14 text-amber-700 dark:text-amber-300", "bg-amber-500 text-white"],
+    tier: "regular",
+    items: [
       {
+        to: "/transfer-requests",
+        label: "طلبات التحويل",
+        icon: ArrowLeftRight,
+        permissions: ["workspace.view"],
+      },
+    ],
+  },
+  {
+    key: "hr",
+    label: "الموارد البشرية",
+    short: "الموظفين",
+    icon: Users,
+    tone: ["bg-rose-500/12 text-rose-700 dark:text-rose-300", "bg-rose-600 text-white"],
+    tier: "regular",
+    items: [
+      {
+        to: "/hr",
+        label: "الحضور والإجازات",
+        icon: Users,
+        permissions: ["workspace.view"],
+      },
+    ],
+  },
+  {
+    key: "web",
+    label: "الموقع",
+    short: "الموقع",
+    icon: Globe,
+    tone: ["bg-sky-500/12 text-sky-700 dark:text-sky-300", "bg-sky-600 text-white"],
+    tier: "regular",
+    items: [
+      ...WEB_SECTIONS.map((w): NavItem => ({
+        to: "/website",
+        label: w.label,
+        icon: WEB_ICON[w.key],
+        permissions: ["website.manage", "sell_prices.manage"],
+        webTab: w.key,
+      })),
+      {
+        to: "/web-requests",
+        label: "طلبات الموقع",
+        icon: Inbox,
+        permissions: ["web_requests.manage"],
+      },
+    ],
+  },
+  {
+    key: "books",
+    label: "المحاسبة والتقارير",
+    short: "التقارير",
+    icon: BookOpenText,
+    tone: ["bg-slate-500/12 text-slate-700 dark:text-slate-300", "bg-slate-600 text-white"],
+    tier: "rare",
+    items: [
+      {
+        section: "الدفاتر",
         to: "/journal",
         label: "القيود اليومية",
         icon: NotebookPen,
         permissions: ["finance.view"],
-        section: "الدفاتر",
       },
       {
         to: "/account-ledger",
@@ -653,22 +693,21 @@ const groups: readonly NavGroup[] = [
         permissions: ["finance.view"],
       },
       {
+        section: "التقارير",
         to: "/income-statement",
         label: "قائمة الدخل",
         icon: TrendingUp,
         permissions: ["finance.view"],
-        section: "التقارير",
       },
       { to: "/balance-sheet", label: "الميزانية", icon: Scale3d, permissions: ["finance.view"] },
       { to: "/trial-balance", label: "ميزان المراجعة", icon: Sigma, permissions: ["finance.view"] },
-      { to: "/year-close", label: "قفل السنة المالية", icon: Lock, permissions: ["finance.view"] },
-      { to: "/budgets", label: "الموازنات", icon: Target, permissions: ["finance.view"] },
       {
         to: "/booking-profit",
         label: "ربحية الحجوزات",
         icon: ChartNoAxesColumn,
         permissions: ["finance.view"],
       },
+      { to: "/budgets", label: "الموازنات", icon: Target, permissions: ["finance.view"] },
       {
         to: "/balances",
         label: "كشوف الحساب",
@@ -676,19 +715,13 @@ const groups: readonly NavGroup[] = [
         permissions: ["statements.view", "finance.view"],
       },
       {
-        to: "/sell-pricing",
-        label: "تسعير البيع",
-        icon: BadgePercent,
-        permissions: ["sell_prices.manage"],
-        section: "الأسعار",
+        section: "آخر السنة",
+        to: "/fixed-assets",
+        label: "الأصول الثابتة",
+        icon: Archive,
+        permissions: ["finance.view"],
       },
-      {
-        to: "/margins",
-        label: "الحد الأدنى للمكسب",
-        icon: HandCoins,
-        permissions: ["sell_prices.manage"],
-        section: "الأسعار",
-      },
+      { to: "/year-close", label: "قفل السنة المالية", icon: Lock, permissions: ["finance.view"] },
     ],
   },
   {
@@ -697,6 +730,7 @@ const groups: readonly NavGroup[] = [
     short: "الإعدادات",
     icon: Settings,
     tone: ["bg-slate-500/12 text-slate-700 dark:text-slate-300", "bg-slate-600 text-white"],
+    tier: "bottom",
     items: [
       {
         to: "/reference-data",
@@ -761,7 +795,6 @@ export function FoundationShell({ children }: { children: ReactNode }) {
     setOpenGroup(found?.group.key ?? null);
     setSheet(null);
   }, [path, tab]);
-  const popSide = lang === "ar" ? "left" : "right";
   const logout = async () => {
     try {
       await signOut();
@@ -843,151 +876,189 @@ export function FoundationShell({ children }: { children: ReactNode }) {
       </button>
     );
   };
-  const account = <AccountMenu roleNames={roleNames} onLogout={logout} side={popSide} />;
-  const sidebar = (
-    <div className="vx-glass flex h-full min-h-0 flex-col overflow-hidden rounded-[1.4rem] border border-border/60 shadow-[var(--shadow)]">
-      <div className="flex shrink-0 items-center gap-3 border-b border-border/60 px-4 py-3">
-        <Link to="/workspace" aria-label={t("الرئيسية")} className="shrink-0">
-          <CompanyBrand compact />
+  // Side menu (owner 2026-11-23, after Shopify's admin): a light column under the dark top bar, every group a row
+  // with its icon; the group of the current page opens under it. Daily groups first, then «المتابعة والإعداد»,
+  // «الدفاتر والتقارير», and the settings pinned at the bottom.
+  const sideGroup = (g: (typeof visibleGroups)[number]) => {
+    const active = groupActive(g);
+    const only = g.items.length === 1 ? g.items[0] : undefined;
+    const row = cn(
+      "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-start text-[0.9rem] font-semibold transition-colors",
+      active
+        ? "bg-background text-foreground shadow-sm"
+        : "text-foreground/80 hover:bg-background/60 hover:text-foreground",
+    );
+    const badge = g.key === "gm" && gmCount > 0 && (
+      <span className="rounded-full bg-bad px-1.5 text-[0.7rem] font-semibold leading-5 text-white tabular-nums">
+        {gmCount > 99 ? "99+" : gmCount}
+      </span>
+    );
+    if (only)
+      return (
+        <Link
+          key={g.key}
+          to={only.to}
+          aria-current={active ? "page" : undefined}
+          className={row}
+        >
+          <g.icon className={cn("size-[1.1rem] shrink-0", active ? "text-primary" : "opacity-80")} />
+          <span className="min-w-0 flex-1 truncate">{t(g.label)}</span>
+          {badge}
         </Link>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-base font-bold">Valley X</p>
-          <p className="truncate text-[11px] text-muted-foreground">Travel Management System</p>
-        </div>
+      );
+    const expanded = openGroup === g.key;
+    return (
+      <div key={g.key} className="min-w-0">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={`vx-nav-group-${g.key}`}
+          onClick={() => setOpenGroup((prev) => (prev === g.key ? null : g.key))}
+          className={row}
+        >
+          <g.icon className={cn("size-[1.1rem] shrink-0", active ? "text-primary" : "opacity-80")} />
+          <span className="min-w-0 flex-1 truncate">{t(g.label)}</span>
+          {badge}
+          <ChevronLeft
+            aria-hidden="true"
+            className={cn(
+              "size-3.5 shrink-0 text-muted-foreground transition-transform ltr:rotate-180",
+              expanded && "-rotate-90 ltr:rotate-90",
+            )}
+          />
+        </button>
+        {expanded && (
+          <div id={`vx-nav-group-${g.key}`} className="mb-1 mt-0.5 space-y-px">
+            {g.items.map((item) => (
+              <SectionedLink key={item.to + item.label} item={item} side>
+                <NavLink item={item} path={path} onNavigate={() => {}} side />
+              </SectionedLink>
+            ))}
+          </div>
+        )}
       </div>
-      {allows("hotel_bookings.manage") && (
-        <div className="shrink-0 px-3 pt-3">
-          <Link
-            to="/new-booking"
-            className="flex h-10 items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-[oklch(0.85_0.12_78)] to-[oklch(0.74_0.14_62)] text-sm font-semibold text-[oklch(0.25_0.05_60)] shadow-sm transition-transform hover:-translate-y-px"
-          >
-            <Plus className="size-4" />
-            {t("حجز جديد")}
-          </Link>
-        </div>
+    );
+  };
+  const tierHead = (label: string) => (
+    <p className="px-2.5 pb-1 pt-4 text-[0.75rem] font-semibold text-muted-foreground">{t(label)}</p>
+  );
+  const ofTier = (tier: NavGroup["tier"]) => visibleGroups.filter((g) => g.tier === tier);
+  const sidebar = (
+    <nav
+      aria-label={t("أقسام الشركة")}
+      className="vx-scroll flex h-full min-h-0 flex-col overflow-y-auto px-2.5 pb-3 pt-3"
+    >
+      <div className="space-y-px">{ofTier("daily").map(sideGroup)}</div>
+      {ofTier("regular").length > 0 && (
+        <>
+          {tierHead("المتابعة والإعداد")}
+          <div className="space-y-px">{ofTier("regular").map(sideGroup)}</div>
+        </>
       )}
-      <nav aria-label={t("أقسام الشركة")} className="vx-scroll min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-3">
-        {visibleGroups.map((g) => {
-          const expanded = openGroup === g.key;
-          const active = groupActive(g);
-          return (
-            <div key={g.key} className="min-w-0">
-              <button
-                type="button"
-                aria-expanded={expanded}
-                aria-controls={`vx-nav-group-${g.key}`}
-                onClick={() => setOpenGroup((prev) => prev === g.key ? null : g.key)}
-                className={cn(
-                  "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-sm font-semibold transition-colors",
-                  expanded ? "bg-primary/10 text-foreground" : active ? "bg-muted/70 text-foreground" : "text-foreground/75 hover:bg-muted hover:text-foreground",
-                )}
-              >
-                <span className={`relative grid size-8 shrink-0 place-items-center rounded-lg ${active ? g.tone[1] : g.tone[0]}`}>
-                  <g.icon className="size-4" />
-                  {g.key === "gm" && gmCount > 0 && (
-                    <span className="absolute -end-1 -top-1 rounded-full bg-bad px-1 text-[10px] font-semibold text-white tabular-nums">
-                      {gmCount > 99 ? "99+" : gmCount}
-                    </span>
-                  )}
-                </span>
-                <span className="min-w-0 flex-1 truncate">{t(g.label)}</span>
-                <ChevronLeft aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", expanded && "-rotate-90")} />
-              </button>
-              {expanded && (
-                <div id={`vx-nav-group-${g.key}`} className="mt-1 space-y-0.5 border-s-2 border-primary/20 ps-2">
-                  {g.items.map((item) => (
-                    <SectionedLink key={item.to + item.label} item={item}>
-                      <NavLink item={item} path={path} onNavigate={() => {}} />
-                    </SectionedLink>
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </nav>
-      <div className="shrink-0 border-t border-border/60 px-3 py-3">
-        {account}
-      </div>
-    </div>
+      {ofTier("rare").length > 0 && (
+        <>
+          {tierHead("الدفاتر والتقارير")}
+          <div className="space-y-px">{ofTier("rare").map(sideGroup)}</div>
+        </>
+      )}
+      {ofTier("bottom").length > 0 && (
+        <div className="mt-auto space-y-px pt-4">{ofTier("bottom").map(sideGroup)}</div>
+      )}
+    </nav>
   );
   const sheetGroup = visibleGroups.find((g) => g.key === sheet);
   const crumb = "size-4 shrink-0 ltr:rotate-180";
-  return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[18.5rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 z-40 hidden h-screen py-3 ps-3 lg:block print:hidden">
-        {sidebar}
-      </aside>
-      <div className="min-w-0">
-        <header className="sticky top-0 z-30 print:hidden flex min-h-16 flex-wrap items-center gap-3 bg-background/55 px-4 py-2.5 backdrop-blur-xl lg:px-6">
-          <span className="lg:hidden">
-            <CompanyBrand compact />
-          </span>
-          <nav
-            aria-label={t("مسار الصفحة")}
-            className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground"
-          >
-            <Link to="/workspace" className="font-medium text-foreground hover:text-primary">
-              {t("الرئيسية")}
-            </Link>
-            {path === "/kpis" && (
-              <>
-                <ChevronLeft className={crumb} />
-                <span className="text-foreground">{t("مؤشرات الأداء")}</span>
-              </>
-            )}
-            {path !== "/workspace" && found && found.group.key !== "home" && (
-              <>
-                <ChevronLeft className={crumb} />
-                <span className="hidden sm:inline">{t(found.group.label)}</span>
-                <ChevronLeft className={`${crumb} hidden sm:block`} />
-                {found.item.to === path ? (
-                  <span className="truncate text-foreground">{t(found.item.label)}</span>
-                ) : (
-                  <>
-                    <Link to={found.item.to}>{t(found.item.label)}</Link>
-                    <ChevronLeft className={crumb} />
-                    <span className="text-foreground">
-                      {path === "/reservation"
-                        ? tr("ملف الحجز", "Reservation file")
-                        : path === "/hotel"
-                          ? tr("الفندق", "Hotel")
-                          : ""}
-                    </span>
-                  </>
-                )}
-              </>
-            )}
-          </nav>
-          <div className="ms-auto flex items-center gap-2">
-            <NavSearch groups={visibleGroups} extra={[]} />
-            {allows("hotel_bookings.manage") && path !== "/new-booking" && (
-              <Link
-                to="/new-booking"
-                className="hidden h-9 items-center gap-1.5 rounded-full bg-gradient-to-l from-[oklch(0.85_0.12_78)] to-[oklch(0.74_0.14_62)] px-4 text-sm font-semibold text-[oklch(0.25_0.05_60)] shadow-[0_8px_24px_-10px_oklch(0.75_0.14_70)] transition-transform hover:-translate-y-px sm:inline-flex"
-              >
-                <Plus className="size-4" />
-                {t("حجز جديد")}
-              </Link>
-            )}
-            <PunchBar />
-            <ChatBadge />
-            <NotificationBell />
-            <CrmReminder />
-            <ThemeSwitch />
-            <LangSwitch />
-            <span className="lg:hidden">
-              <AccountMenu roleNames={roleNames} onLogout={logout} side="bottom" />
-            </span>
-          </div>
-        </header>
-        <main className="mx-auto max-w-[1440px] px-4 pb-28 pt-6 lg:px-6 lg:pb-6">
-          {logoutError && (
-            <p role="alert" className="mb-4 text-bad">
-              {logoutError}
-            </p>
+  const breadcrumb = path !== "/workspace" && (path === "/kpis" || (found && found.group.key !== "home")) && (
+    <nav
+      aria-label={t("مسار الصفحة")}
+      className="mb-4 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground print:hidden"
+    >
+      <Link to="/workspace" className="font-medium text-foreground hover:text-primary">
+        {t("الرئيسية")}
+      </Link>
+      {path === "/kpis" && (
+        <>
+          <ChevronLeft className={crumb} />
+          <span className="text-foreground">{t("مؤشرات الأداء")}</span>
+        </>
+      )}
+      {found && found.group.key !== "home" && (
+        <>
+          <ChevronLeft className={crumb} />
+          <span className="hidden sm:inline">{t(found.group.label)}</span>
+          <ChevronLeft className={`${crumb} hidden sm:block`} />
+          {found.item.to === path ? (
+            <span className="truncate text-foreground">{t(found.item.label)}</span>
+          ) : (
+            <>
+              <Link to={found.item.to}>{t(found.item.label)}</Link>
+              <ChevronLeft className={crumb} />
+              <span className="text-foreground">
+                {path === "/reservation"
+                  ? tr("ملف الحجز", "Reservation file")
+                  : path === "/hotel"
+                    ? tr("الفندق", "Hotel")
+                    : ""}
+              </span>
+            </>
           )}
-          {children}
+        </>
+      )}
+    </nav>
+  );
+  return (
+    <div className="min-h-screen bg-muted">
+      {/* the dark top bar: brand, one big search in the middle, the employee's tools and account at the end */}
+      <header className="dark sticky top-0 z-40 flex h-14 items-center gap-3 bg-[oklch(0.17_0_0)] px-3 text-foreground print:hidden lg:px-4">
+        <Link
+          to="/workspace"
+          aria-label={t("الرئيسية")}
+          className="flex shrink-0 items-center gap-2.5 lg:w-[14.5rem]"
+        >
+          <CompanyBrand compact />
+          <span className="hidden min-w-0 leading-tight sm:block">
+            <span className="block truncate text-[0.95rem] font-bold text-white">Valley X</span>
+            <span className="block truncate text-[10px] text-white/55">
+              Travel Management System
+            </span>
+          </span>
+        </Link>
+        <div className="flex min-w-0 flex-1 justify-center">
+          <NavSearch groups={visibleGroups} extra={[]} />
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {allows("hotel_bookings.manage") && path !== "/new-booking" && (
+            <Link
+              to="/new-booking"
+              className="hidden h-9 items-center gap-1.5 rounded-full bg-gradient-to-l from-[oklch(0.85_0.12_78)] to-[oklch(0.74_0.14_62)] px-4 text-sm font-semibold text-[oklch(0.25_0.05_60)] transition-transform hover:-translate-y-px sm:inline-flex"
+            >
+              <Plus className="size-4" />
+              {t("حجز جديد")}
+            </Link>
+          )}
+          <PunchBar />
+          <ChatBadge />
+          <NotificationBell />
+          <CrmReminder />
+          <ThemeSwitch />
+          <LangSwitch />
+          <AccountMenu roleNames={roleNames} onLogout={logout} side="bottom" showName />
+        </div>
+      </header>
+      <div className="lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
+        <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] lg:block print:hidden">
+          {sidebar}
+        </aside>
+        <main className="min-h-[calc(100dvh-3.5rem)] min-w-0 bg-background lg:rounded-ss-2xl">
+          <div className="mx-auto max-w-[1440px] px-4 pb-28 pt-5 lg:px-6 lg:pb-6">
+            {logoutError && (
+              <p role="alert" className="mb-4 text-bad">
+                {logoutError}
+              </p>
+            )}
+            {breadcrumb}
+            {children}
+          </div>
         </main>
       </div>
       {/* phones and tablets: the departments as a bar at the bottom, pages slide up */}
@@ -1030,10 +1101,13 @@ function AccountMenu({
   roleNames,
   onLogout,
   side,
+  showName,
 }: {
   roleNames: string;
   onLogout: () => void;
   side: "left" | "right" | "bottom";
+  /** the name beside the photo (top bar on wide screens) */
+  showName?: boolean;
 }) {
   const { profile, refresh } = useAuth();
   const { t } = useI18n();
@@ -1062,9 +1136,18 @@ function AccountMenu({
       <PopoverTrigger
         aria-label={t("حسابي")}
         title={profile.full_name}
-        className="rounded-full ring-offset-2 ring-offset-background transition hover:ring-2 hover:ring-primary/40"
+        className="flex items-center gap-2 rounded-full ring-offset-2 ring-offset-background transition hover:ring-2 hover:ring-primary/40"
       >
-        <PersonAvatar name={profile.full_name} path={profile.avatar_path} size={38} />
+        <PersonAvatar
+          name={profile.full_name}
+          path={profile.avatar_path}
+          size={showName ? 32 : 38}
+        />
+        {showName && (
+          <span className="hidden max-w-36 truncate pe-2 text-sm font-medium text-white xl:block">
+            {profile.full_name}
+          </span>
+        )}
       </PopoverTrigger>
       <PopoverContent side={side} align="end" sideOffset={10} className="w-72 p-2">
         <div className="flex flex-col items-center gap-2 px-2 pb-3 pt-3 text-center">
@@ -1202,14 +1285,28 @@ function NavSearch({ groups: gs, extra }: { groups: readonly NavGroup[]; extra: 
     (x, i, arr) => arr.findIndex((y) => y.to === x.to) === i,
   );
   const hits = searchScreens(all, q, (l) => t(l));
+  const box = useRef<HTMLInputElement>(null);
+  // Ctrl / ⌘ + K jumps to the search from anywhere
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        box.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const go = (to: string) => {
     setQ("");
+    box.current?.blur();
     void navigate({ to });
   };
   return (
-    <div className="relative hidden md:block">
-      <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+    <div className="relative hidden w-full max-w-2xl md:block">
+      <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-white/60" />
       <input
+        ref={box}
         value={q}
         onChange={(e) => setQ(e.target.value)}
         onFocus={() => setFocus(true)}
@@ -1220,10 +1317,17 @@ function NavSearch({ groups: gs, extra }: { groups: readonly NavGroup[]; extra: 
         }}
         aria-label={tr("ابحث عن شاشة", "Find a screen")}
         placeholder={tr("ابحث عن أي شاشة…", "Search anything…")}
-        className="h-10 w-56 rounded-full border bg-card ps-9 pe-3 text-sm outline-none transition-[width] placeholder:text-muted-foreground focus:w-72 focus:border-primary/40"
+        className="h-10 w-full rounded-xl border border-white/15 bg-white/[0.08] ps-9 pe-16 text-sm text-white outline-none transition-colors placeholder:text-white/55 hover:bg-white/[0.12] focus:border-white/35 focus:bg-white/[0.14]"
       />
+      <kbd
+        dir="ltr"
+        aria-hidden="true"
+        className="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2 rounded-md border border-white/15 bg-white/10 px-1.5 py-0.5 font-sans text-[0.7rem] text-white/60"
+      >
+        Ctrl K
+      </kbd>
       {focus && hits.length > 0 && (
-        <ul className="absolute end-0 top-12 z-40 w-72 overflow-hidden rounded-2xl border bg-card p-1 shadow-lg">
+        <ul className="absolute inset-x-0 top-12 z-50 overflow-hidden rounded-2xl border bg-card p-1 shadow-lg">
           {hits.map((x) => (
             <li key={x.to + x.label}>
               <button
@@ -1244,12 +1348,26 @@ function NavSearch({ groups: gs, extra }: { groups: readonly NavGroup[]; extra: 
 }
 
 /** A nav item, with its section heading above it when it opens a section. */
-function SectionedLink({ item, children }: { item: NavItem; children: ReactNode }) {
+function SectionedLink({
+  item,
+  children,
+  side,
+}: {
+  item: NavItem;
+  children: ReactNode;
+  /** the desktop side menu: headings line up with the items' text */
+  side?: boolean;
+}) {
   const { t } = useI18n();
   if (!item.section) return <>{children}</>;
   return (
     <>
-      <p className="px-2.5 pb-0.5 pt-2.5 text-[0.7rem] font-semibold text-muted-foreground/80">
+      <p
+        className={cn(
+          "pb-0.5 pt-2.5 text-[0.7rem] font-semibold text-muted-foreground/80",
+          side ? "ps-[2.35rem] pe-2.5" : "px-2.5",
+        )}
+      >
         {t(item.section)}
       </p>
       {children}
@@ -1261,10 +1379,13 @@ function NavLink({
   item,
   path,
   onNavigate,
+  side,
 }: {
   item: NavItem;
   path: string;
   onNavigate: () => void;
+  /** the desktop side menu: text only, indented under its group's icon (Shopify's sub-items) */
+  side?: boolean;
 }) {
   const { t } = useI18n();
   const tab = useRouterState({
@@ -1293,14 +1414,24 @@ function NavLink({
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={
-        active
+        side
+          ? cn(
+              "flex items-center gap-2 rounded-lg py-1 pe-2.5 text-[0.85rem] transition-colors",
+              item.stage ? "ps-[3.1rem]" : "ps-[2.35rem]",
+              active
+                ? "bg-background/80 font-semibold text-foreground"
+                : "text-foreground/70 hover:bg-background/50 hover:text-foreground",
+            )
+          : active
           ? "relative flex items-center gap-2.5 rounded-lg bg-primary/15 px-2.5 py-1.5 text-[0.86rem] font-semibold text-foreground before:absolute before:-start-[0.72rem] before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-full before:bg-primary before:shadow-[0_0_10px_var(--primary)]"
           : "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[0.86rem] text-foreground/70 transition-colors hover:bg-muted hover:text-foreground"
       }
     >
-      <item.icon
-        className={`${item.stage ? "ms-3 size-3.5" : "size-4"} shrink-0 ${active ? "text-primary" : "opacity-70"}`}
-      />
+      {!side && (
+        <item.icon
+          className={`${item.stage ? "ms-3 size-3.5" : "size-4"} shrink-0 ${active ? "text-primary" : "opacity-70"}`}
+        />
+      )}
       <span className={`min-w-0 flex-1 truncate ${item.stage ? "text-[0.82rem]" : ""}`}>
         {t(item.label)}
       </span>

@@ -61,6 +61,7 @@ import {
   keysAbove,
 } from "./model";
 import { HotelLineCard, emptyHotel, nextPeriod } from "./HotelLineCard";
+import { addDays, nightsBetween } from "@/lib/format";
 import { ReceiverSection } from "./ReceiverSection";
 import { ServiceLineCard, emptyService } from "./ServiceLineCard";
 import { NB_ICON, NB_TONE } from "./shared";
@@ -296,7 +297,14 @@ export function NewBookingPage({
       const last = group[group.length - 1] ?? from;
       const i = all.findIndex((x) => x.key === last.key);
       const out = [...all];
-      out.splice(i + 1, 0, { ...nextPeriod(group[0] ?? from, key), periodOf: main });
+      // the new period starts where the last one ends, for as many nights as that one (the agent adjusts it)
+      const fresh = { ...nextPeriod(group[0] ?? from, key), periodOf: main };
+      if (last.type !== "service" && last.checkOut) {
+        const stay = Math.max(1, nightsBetween(last.checkIn, last.checkOut));
+        fresh.checkIn = last.checkOut;
+        fresh.checkOut = addDays(last.checkOut, stay);
+      }
+      out.splice(i + 1, 0, fresh);
       return out;
     });
     setTimeout(

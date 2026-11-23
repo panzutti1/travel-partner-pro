@@ -300,13 +300,15 @@ export function HotelLineCard({
         </section>
       ))}
       {onAddPeriod && named && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-sm">
-          <span className="min-w-0 flex-1 text-muted-foreground">
-            غرف تانية في نفس الفندق بتواريخ مختلفة؟ ضيف فترة هنا — شيت التسكين واحد، والإضافات
-            والخصومات وتأكيد الفندق مرة واحدة للفترات كلها.
-          </span>
-          <Button type="button" size="sm" variant="outline" onClick={onAddPeriod}>
-            <Plus className="size-4" /> ضيف فترة تانية لنفس الفندق
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={onAddPeriod}
+            title="غرف تانية في نفس الفندق بتواريخ مختلفة — شيت التسكين واحد، والإضافات والخصومات وتأكيد الفندق مرة واحدة للفترات كلها."
+          >
+            <Plus className="size-4" /> فترة تانية
           </Button>
         </div>
       )}
@@ -328,7 +330,22 @@ export function HotelLineCard({
       <LineCard
         kind="hotel"
         title={line.type === "hotel" ? "فندق" : "فندق خارجي"}
-        aside={toggle}
+        aside={
+          <>
+            {onAddPeriod && named && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={onAddPeriod}
+                title="غرف تانية في نفس الفندق بتواريخ مختلفة"
+              >
+                <Plus className="size-4" /> فترة
+              </Button>
+            )}
+            {toggle}
+          </>
+        }
         onRemove={onRemove}
       >
         {line.type === "hotel" ? (

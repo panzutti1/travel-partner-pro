@@ -298,7 +298,7 @@ function Overview({
   // the report counts COMPLETED bookings only (sales, profit, bookings, services mix, monthly charts)
   const egp = b.money_done.find((m) => m.currency === "EGP");
   const others = b.money_done.filter((m) => m.currency !== "EGP");
-  const kinds = kinds_done;
+  const kinds = b.kinds_done;
   const months = o.months.map((m) => ({
     ...m,
     bookings: m.bookings_done,

@@ -137,6 +137,13 @@ export type MoneyRow = {
   paid: number;
   due: number;
 };
+export type StaffKindRow = {
+  kind: string;
+  currency: string;
+  services: number;
+  sold: number;
+  profit: number | null;
+};
 export type StaffOverview = {
   period: { from: string | null; to: string | null; demo: boolean };
   /** the first day this employee has a booking or a call (what the report can show) */
@@ -172,6 +179,10 @@ export type StaffOverview = {
   bookings: {
     /** bookings after grouping the services booked together */
     count: number;
+    /** completed (status «تم») — what sales, profit and the report's bookings count */
+    done: number;
+    /** not completed yet and not cancelled */
+    open: number;
     live: number;
     cancelled: number;
     services: number;
@@ -183,14 +194,10 @@ export type StaffOverview = {
     following: number;
     waiting_supplier: number;
     stages: Record<string, number>;
-    kinds: {
-      kind: string;
-      currency: string;
-      services: number;
-      sold: number;
-      profit: number | null;
-    }[];
+    kinds: StaffKindRow[];
     money: MoneyRow[];
+    kinds_done: StaffKindRow[];
+    money_done: MoneyRow[];
     /** what customers still owe on the bookings he follows now */
     owed: { currency: string; due: number; paid: number; left: number; bookings: number }[];
   };
@@ -200,9 +207,12 @@ export type StaffOverview = {
     interested: number;
     won: number;
     bookings: number;
+    bookings_done: number;
     cancelled: number;
     sold: number;
+    sold_done: number;
     profit: number | null;
+    profit_done: number | null;
     present: number;
     late: number;
   }[];

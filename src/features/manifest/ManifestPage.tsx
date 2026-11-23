@@ -420,7 +420,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
           return c * sort.dir || a.ref.localeCompare(b.ref);
         })
       : rows;
-  const sheet = ordered.flatMap((r, bi) => sheetLines(r).map((l) => ({ r, l, bi })));
+  const sheetRows = ordered.flatMap((r, bi) => sheetLines(r).map((l) => ({ r, l, bi })));
   // money once per booking (a round trip has two rows)
   const totals: Record<string, { due: number; paid: number; outstanding: number }> = {};
   for (const r of new Map(rows.map((x) => [x.reservation_id, x])).values()) {
@@ -765,9 +765,9 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
             <b className="tabular-nums">{rows.length}</b> حجز في{" "}
             <b className="tabular-nums">{groups.length}</b>{" "}
             {groups.length === 1 ? "فندق / شركة" : "فنادق وشركات"}
-            {sheet.length > rows.length && (
+            {sheetRows.length > rows.length && (
               <span className="ms-2 text-xs font-normal text-muted-foreground tabular-nums">
-                · {sheet.length} صف
+                · {sheetRows.length} صف
               </span>
             )}
             {(roomsAll > 0 || peopleAll > 0) && (
@@ -925,7 +925,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                 </tr>
               </thead>
               <tbody>
-                {sheet.map(({ r, l, bi }, i) => {
+                {sheetRows.map(({ r, l, bi }, i) => {
                   const st = statusOf(r, today);
                   const isReturn = r.leg === "return";
                   const hotelLike = r.kind === "hotel" || r.external;

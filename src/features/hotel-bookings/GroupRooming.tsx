@@ -456,7 +456,9 @@ function GroupPreview({
       let lines: HotelLine[] = [];
       if (fresh.length && base.kind === "hotel") {
         const { linesFromSheet } = await import("@/features/new-booking/amend");
-        lines = linesFromSheet(base, fresh, types).filter((l): l is HotelLine => l.type === "hotel");
+        lines = linesFromSheet(base, fresh, types).filter(
+          (l): l is HotelLine => l.type === "hotel",
+        );
         for (const l of lines) {
           try {
             out.push(await newPricePeriod(l, base.hotel.name, base.customer.id));
@@ -497,7 +499,14 @@ function GroupPreview({
         const moves = retype?.moves.length ? retype.rooms : undefined;
         const { dropEmpty } = amendArgs(p);
         const extChange = v.kind !== "hotel" && (plan.kidsChanged > 0 || plan.added.length > 0);
-        if (dates.kind === "period" || moves || adds.length || extChange || extRetype || dropEmpty) {
+        if (
+          dates.kind === "period" ||
+          moves ||
+          adds.length ||
+          extChange ||
+          extRetype ||
+          dropEmpty
+        ) {
           await amendDates(
             v,
             plan,

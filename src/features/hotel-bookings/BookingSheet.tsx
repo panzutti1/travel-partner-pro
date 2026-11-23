@@ -732,7 +732,7 @@ export function BookingSheet({
         </div>
       </div>
       {panel}
-      <div className="max-h-[calc(100vh-15rem)] min-h-64 w-full overflow-y-auto overflow-x-hidden">
+      <div className="w-full">
         <table className="w-full table-fixed border-collapse text-[13px]">
           <colgroup>
             <col style={{ width: "2.25rem" }} />
@@ -741,7 +741,7 @@ export function BookingSheet({
             ))}
             {onConfirm && <col style={{ width: `${(8 / weight) * 100}%` }} />}
           </colgroup>
-          <thead className="sticky top-0 z-10 bg-muted text-xs text-muted-foreground shadow-[0_1px_0_var(--border)]">
+          <thead className="sticky top-14 z-10 bg-muted text-xs text-muted-foreground shadow-[0_1px_0_var(--border)]">
             <tr>
               <th scope="col" className="px-1 py-2 text-center font-normal">
                 #

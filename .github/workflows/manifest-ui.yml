@@ -30,17 +30,17 @@ jobs:
         run: |
           bunx tsc --noEmit > /tmp/tsc.log 2>&1 || true
           echo "project diagnostics: $(grep -c 'error TS' /tmp/tsc.log || true)"
-          if grep -E '^src/(features/manifest/|routes/_authenticated/(manifest|in-progress|completed)\.tsx)' /tmp/tsc.log; then
+          if grep -E '^src/(features/manifest/|test/manifest-sheet|routes/_authenticated/(manifest|in-progress|completed)\.tsx)' /tmp/tsc.log; then
             echo "::error::TypeScript errors in the manifest screens"
             exit 1
           fi
           echo "manifest screens: no TypeScript errors"
       - name: Prettier diff (report only; ESLint below enforces it)
         run: |
-          F="src/features/manifest/ManifestPage.tsx src/routes/_authenticated/manifest.tsx"
+          F="src/features/manifest/ManifestPage.tsx src/features/manifest/model.ts src/test/manifest-sheet.test.ts src/routes/_authenticated/manifest.tsx"
           bunx prettier --check $F || { bunx prettier --write $F; git diff; git checkout -- $F; }
       - name: Tests (manifest)
-        run: bunx vitest run src/test/manifest.test.ts src/features/manifest
+        run: bunx vitest run src/test/manifest.test.ts src/test/manifest-sheet.test.ts src/features/manifest
       - name: Build with the production cPanel SPA settings
         env:
           VX_SPA: "1"
@@ -58,7 +58,7 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://localhost:4173/ >/dev/null && break; sleep 1; done
           PW_DIR=/tmp/pw node tools/manifest-preview/shoot.mjs
       - name: ESLint (changed files)
-        run: bunx eslint src/features/manifest/ManifestPage.tsx src/routes/_authenticated/manifest.tsx
+        run: bunx eslint src/features/manifest/ManifestPage.tsx src/features/manifest/model.ts src/test/manifest-sheet.test.ts src/routes/_authenticated/manifest.tsx
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -90,6 +90,16 @@ for (const theme of ["light", "dark"]) {
         await page.screenshot({ path: `${out}/${theme}-${w}-menu.png` });
         await page.keyboard.press("Escape");
       }
+      // quick «تم التسكين» on the first row that offers it
+      const quick = page.getByRole("button", { name: /^تم التسكين$|^تم التنفيذ$/ }).first();
+      if (await quick.count()) {
+        await quick.click();
+        await page.waitForTimeout(1200);
+        entry.afterQuick = await page.locator("[data-sonner-toast]").allTextContents();
+        entry.dialogOpen = await page.getByRole("dialog").count();
+        await page.screenshot({ path: `${out}/${theme}-${w}-quick.png` });
+        await page.keyboard.press("Escape");
+      }
       entry.errors = [...errors];
     }
     report.push(entry);

@@ -624,3 +624,191 @@ export function inPhases(r: ManifestRow, today: string): Phase[] {
 }
 export const inPhase = (r: ManifestRow, today: string, phase: Phase) =>
   inPhases(r, today).includes(phase);
+
+// ------------------------------------------------------------------ the sheet (owner 2026-11-23)
+// «زي شيت كل الحجوزات»: one row per guest + room type (same booking number on each), except a
+// booking whose rooms are all under one name, which stays one row.
+
+export type SheetUnit = { code: string; name: string; idx: number };
+export type SheetLine = {
+  key: string;
+  /** the guest of this row («» = no name typed yet) */
+  guest: string;
+  phone: string;
+  count: number;
+  /** غرفة / كرسي / تذكرة / فرد */
+  unit: string;
+  /** room type(s) or what the service is */
+  type: string;
+  kids: string;
+  note: string;
+  /** the booked units this row stands for (room type code / name + index inside it) */
+  units: SheetUnit[];
+  /** the first row of its booking (money is shown there only) */
+  first: boolean;
+};
+
+/** What one unit of a service is called. */
+export const unitWord = (r: Pick<ManifestRow, "service_kind" | "kind" | "external">) =>
+  r.kind === "hotel" || r.external
+    ? "غرفة"
+    : r.service_kind === "transport"
+      ? "كرسي"
+      : r.service_kind === "flight"
+        ? "تذكرة"
+        : r.service_kind === "visa"
+          ? "تأشيرة"
+          : "فرد";
+
+/** «1 غرفة» · «2 غرفة» · «3 كرسي» */
+export const countText = (n: number, unit: string) => `${n} ${unit}`;
+
+const kidsOf = (ages: readonly (number | null)[] | undefined) => {
+  const a = (ages ?? []).filter((x): x is number => x !== null);
+  return a.length ? a.map((x) => (x < 2 ? "رضيع" : `طفل ${x} سنة`)).join("، ") : "";
+};
+
+/** What the service is, for the «النوع» column of a service row. */
+export function serviceType(r: ManifestRow): string {
+  const d = r.details ?? {};
+  const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  if (r.service_kind === "transport")
+    return [str(d["trip"]) === "round" ? "ذهاب وعودة" : str(d["trip"]) ? "ذهاب بس" : "", str(d["vehicle"])]
+      .filter(Boolean)
+      .join(" · ") || typeLabel(r.service_kind);
+  if (r.service_kind === "flight")
+    return [str(d["class"]), str(d["return_date"]) ? "ذهاب وعودة" : "ذهاب بس"].filter(Boolean).join(" · ");
+  if (r.service_kind === "visa")
+    return [str(d["visa_type"]) || str(d["type"]), str(d["entries"])].filter(Boolean).join(" · ") || "تأشيرة";
+  return str(d["option"]) || typeLabel(r.service_kind);
+}
+
+export function sheetLines(r: ManifestRow): SheetLine[] {
+  const list = roomList(r);
+  const lines: Omit<SheetLine, "first">[] = [];
+  if (list?.length) {
+    const units = list.flatMap((rm) => {
+      const names = clean(rm.guest_names);
+      const phones = clean(rm.guest_phones);
+      const notes = clean(rm.guest_notes);
+      return Array.from({ length: Math.max(1, rm.qty) }, (_, i) => ({
+        u: { code: rm.code ?? "", name: rm.name, idx: i },
+        guest: names[i] ?? "",
+        phone: phones[i] ?? "",
+        note: notes[i] ?? "",
+        kids: kidsOf(rm.child_ages?.[i]),
+      }));
+    });
+    // a room with no name yet is its own row unless no room has a name
+    const names = [...new Set(units.map((x) => x.guest))];
+    if (names.length <= 1) {
+      // the whole booking under one name (or no names yet): one row
+      lines.push({
+        key: "all",
+        guest: names[0] ?? "",
+        phone: uniq(units.map((x) => x.phone).filter(Boolean)).join("، "),
+        count: units.length,
+        unit: "غرفة",
+        type: roomTypes(r),
+        kids: units.map((x) => x.kids).filter(Boolean).join("، "),
+        note: uniq(units.map((x) => x.note).filter(Boolean)).join(" · "),
+        units: units.map((x) => x.u),
+      });
+    } else {
+      // one row per guest and room type
+      const by = new Map<string, typeof units>();
+      for (const x of units) {
+        const k = `${x.guest}\u0000${x.u.code || x.u.name}`;
+        by.set(k, [...(by.get(k) ?? []), x]);
+      }
+      for (const [k, xs] of by) {
+        lines.push({
+          key: k,
+          guest: xs[0]!.guest,
+          phone: uniq(xs.map((x) => x.phone).filter(Boolean)).join("، "),
+          count: xs.length,
+          unit: "غرفة",
+          type: xs[0]!.u.name,
+          kids: xs.map((x) => x.kids).filter(Boolean).join("، "),
+          note: uniq(xs.map((x) => x.note).filter(Boolean)).join(" · "),
+          units: xs.map((x) => x.u),
+        });
+      }
+    }
+  } else {
+    const names = clean(r.names).filter(Boolean);
+    const total = Math.max(1, r.persons ?? names.length);
+    const unit = unitWord(r);
+    const type = r.kind === "hotel" || r.external ? roomTypes(r) : serviceType(r);
+    const all = Array.from({ length: total }, (_, i) => ({ code: "", name: "", idx: i }));
+    if (uniq(names).length > 1) {
+      names.forEach((n, i) =>
+        lines.push({ key: `p${i}`, guest: n, phone: "", count: 1, unit, type, kids: "", note: "", units: [all[i] ?? { code: "", name: "", idx: i }] }),
+      );
+      // people with no name typed yet
+      if (total > names.length)
+        lines.push({
+          key: "rest",
+          guest: "",
+          phone: "",
+          count: total - names.length,
+          unit,
+          type,
+          kids: "",
+          note: "",
+          units: all.slice(names.length),
+        });
+    } else {
+      lines.push({ key: "all", guest: names[0] ?? "", phone: "", count: total, unit, type, kids: kidsText(r), note: "", units: all });
+    }
+  }
+  return lines.map((l, i) => ({ ...l, first: i === 0 }));
+}
+
+// who we bought it from (only when it isn't the hotel / service itself) and what the service is
+const foldName = (v: string) =>
+  v
+    .replace(/\(مورد\)/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/[^\p{L}\p{N} ]/gu, " ")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((w) => w.length > 1);
+
+/** Is the supplier just the hotel's own account (bought direct)? Names may differ a little. */
+export function sameParty(a: string, b: string): boolean {
+  const x = foldName(a);
+  const y = foldName(b);
+  if (!x.length || !y.length) return false;
+  const shared = x.filter((w) => y.includes(w)).length;
+  return shared / Math.min(x.length, y.length) >= 0.6;
+}
+
+/**
+ * «المورد»: the company in between (empty when bought direct from the hotel); «اسم الخدمة»: the
+ * hotel / the service itself.
+ */
+export function supplierAndService(r: ManifestRow): { supplier: string; service: string } {
+  const sup = (r.supplier ?? "").trim();
+  if (r.kind === "hotel" || r.external) {
+    const hotel = (r.provider ?? r.title ?? "").trim();
+    const channel = typeof r.details?.["channel"] === "string" ? (r.details["channel"] as string) : "";
+    const direct = r.external ? channel === "direct" || (channel === "" && sameParty(sup, hotel)) : !sup || sameParty(sup, hotel);
+    return { supplier: direct ? "" : sup, service: hotel };
+  }
+  return { supplier: sup, service: (r.title ?? "").trim() || typeLabel(r.service_kind) };
+}
+
+/** «فندق» / «نقل» / «طيران» … (an outside hotel is still «فندق» here). */
+export const serviceKindLabel = (r: Pick<ManifestRow, "kind" | "external" | "service_kind">) =>
+  r.kind === "hotel" || r.external ? "فندق" : typeLabel(r.service_kind);
+
+/** شركة / هيئة / فرد */
+export const customerKindLabel = (r: Pick<ManifestRow, "customer_kind" | "customer_individual">) =>
+  r.customer_kind === "authority"
+    ? "هيئة"
+    : r.customer_kind === "individual" || r.customer_individual
+      ? "فرد"
+      : "شركة";

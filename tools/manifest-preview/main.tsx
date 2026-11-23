@@ -26,6 +26,7 @@ document.documentElement.lang = "ar";
 
 // every API call answers locally: the manifest gets the fixtures, everything else an empty list
 const realFetch = window.fetch.bind(window);
+const marks = new Map<string, string | null>();
 window.fetch = async (input, init) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
   if (!url.includes("/rest/v1/") && !url.includes("/auth/v1/")) return realFetch(input, init);
@@ -34,10 +35,57 @@ window.fetch = async (input, init) => {
       status,
       headers: { "content-type": "application/json" },
     });
+  // room by room: units built from the fixtures, marks kept in memory
+  if (url.includes("/rpc/hotel_room_arrivals") || url.includes("/rpc/hotel_room_mark")) {
+    const body = JSON.parse(String(init?.body ?? "{}")) as {
+      _reservation?: string;
+      _marks?: { room_type_id: string; unit_idx: number; status: string }[];
+    };
+    const id = body._reservation ?? "";
+    for (const m of body._marks ?? [])
+      marks.set(`${id}|${m.room_type_id}|${m.unit_idx}`, m.status === "clear" ? null : m.status);
+    const row = fixtureRows(todayCairo()).find((x) => x.reservation_id === id);
+    const rooms = Array.isArray(row?.rooms) ? row.rooms : null;
+    const units = rooms
+      ? rooms.flatMap((rm) =>
+          Array.from({ length: rm.qty }, (_, i) => ({
+            room_type_id: `rt-${rm.code ?? rm.name}`,
+            code: rm.code ?? "",
+            name: rm.name,
+            unit_idx: i,
+            guest: rm.guest_names?.[i] ?? "",
+          })),
+        )
+      : Array.from({ length: row?.persons ?? 1 }, (_, i) => ({
+          room_type_id: "person",
+          code: "",
+          name: "فرد",
+          unit_idx: i,
+          guest: row?.names?.[i] ?? "",
+        }));
+    return json(
+      units.map((u) => ({
+        ...u,
+        status: marks.get(`${id}|${u.room_type_id}|${u.unit_idx}`) ?? null,
+        note: "",
+        postpone_to: null,
+        sell: 0,
+        nights: 0,
+      })),
+    );
+  }
   if (url.includes("/rpc/booking_manifest")) {
     if (params.get("error")) return json({ message: "preview error", code: "XX000" }, 400);
     await new Promise((r) => setTimeout(r, 150));
-    return json(params.get("empty") ? [] : fixtureRows(todayCairo()));
+    const counted = fixtureRows(todayCairo()).map((r) => {
+      const mine = [...marks].filter(([k, v]) => k.startsWith(`${r.reservation_id}|`) && v);
+      return {
+        ...r,
+        rooms_marked: mine.length,
+        rooms_in: mine.filter(([, v]) => v === "in").length || r.rooms_in,
+      };
+    });
+    return json(params.get("empty") ? [] : counted);
   }
   return json([]);
 };

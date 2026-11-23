@@ -289,12 +289,21 @@ const moneyOf = (g: SheetRow, k: "due" | "paid" | "outstanding") =>
   g.money.reduce((a, m) => a + m[k], 0);
 const cur = (g: SheetRow) => g.money.map((m) => m.currency).join("/");
 const plain = (text: string, sort: string | number = text): Cell => ({ text, sort });
+/** «٢٩ أكتوبر» — the year is in the tooltip, the column stays narrow */
+const shortDay = (iso: string): string => {
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00`);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleDateString("ar-EG", { day: "numeric", month: "short" });
+};
+const dayCell = (iso: string | null | undefined): Cell =>
+  iso ? { text: dateAr(iso), sort: iso, node: <bdi>{shortDay(iso)}</bdi> } : plain("—", "");
 
 /** The columns of the sheet: one line per booking, every fact in its own column (the picker shows/hides them). */
 const GRID: Col[] = [
   {
     id: "ref",
-    w: 9,
+    w: 11,
     label: "رقم الحجز",
     on: true,
     get: (g) => ({
@@ -312,7 +321,7 @@ const GRID: Col[] = [
   },
   {
     id: "stage",
-    w: 8,
+    w: 10,
     label: "المرحلة",
     on: true,
     get: (g, _x, showStage) => {
@@ -339,7 +348,7 @@ const GRID: Col[] = [
   },
   {
     id: "customer",
-    w: 14,
+    w: 15,
     label: "حجز تابع لـ",
     on: true,
 
@@ -358,7 +367,7 @@ const GRID: Col[] = [
   },
   {
     id: "guest",
-    w: 13,
+    w: 14,
     label: "اسم العميل",
     on: true,
 
@@ -368,7 +377,7 @@ const GRID: Col[] = [
     id: "phone",
     w: 9,
     label: "التليفون",
-    on: true,
+    on: false,
     get: (g) => ({
       text: g.lead.customer_phone ?? "",
       sort: g.lead.customer_phone ?? "",
@@ -377,7 +386,7 @@ const GRID: Col[] = [
   },
   {
     id: "service",
-    w: 16,
+    w: 17,
     label: "الفندق / الخدمة",
     on: true,
 
@@ -418,7 +427,7 @@ const GRID: Col[] = [
   },
   {
     id: "rooms",
-    w: 12,
+    w: 13,
     label: "الغرف",
     on: true,
 
@@ -437,26 +446,26 @@ const GRID: Col[] = [
     id: "people",
     w: 5,
     label: "الأفراد",
-    on: true,
+    on: false,
     num: true,
     get: (_g, x) => {
       const n = (x?.adults ?? 0) + (x?.children ?? 0);
       return plain(x ? (x.children ? `${x.adults} + ${x.children}` : String(x.adults)) : "—", n);
     },
   },
-  { id: "in", w: 8, label: "الدخول", on: true, get: (g) => plain(dateAr(g.start), g.start) },
+  { id: "in", w: 11, label: "الدخول", on: true, get: (g) => dayCell(g.start) },
   {
     id: "out",
-    w: 8,
+    w: 11,
     label: "الخروج",
     on: true,
-    get: (g) => plain(g.end ? dateAr(g.end) : "—", g.end ?? ""),
+    get: (g) => dayCell(g.end),
   },
   {
     id: "nights",
     w: 5,
     label: "الليالي",
-    on: true,
+    on: false,
     num: true,
     get: (g) => {
       const n = g.members
@@ -467,7 +476,7 @@ const GRID: Col[] = [
   },
   {
     id: "due",
-    w: 10,
+    w: 11,
     label: "الإجمالي",
     on: true,
     num: true,
@@ -477,13 +486,13 @@ const GRID: Col[] = [
     id: "paid",
     w: 9,
     label: "المدفوع",
-    on: true,
+    on: false,
     num: true,
     get: (g) => ({ ...plain(num(moneyOf(g, "paid")), moneyOf(g, "paid")), cls: "text-good" }),
   },
   {
     id: "left",
-    w: 9,
+    w: 10,
     label: "المتبقي",
     on: true,
     num: true,
@@ -497,7 +506,7 @@ const GRID: Col[] = [
   },
   {
     id: "pay",
-    w: 8,
+    w: 9,
     label: "حالة الدفع",
     on: true,
     get: (g) => {
@@ -528,7 +537,7 @@ const GRID: Col[] = [
     id: "alerts",
     w: 10,
     label: "تنبيهات",
-    on: true,
+    on: false,
     get: (g) => {
       const a = groupAlerts(g);
       return {
@@ -574,7 +583,7 @@ const GRID: Col[] = [
   },
   {
     id: "owner",
-    w: 9,
+    w: 10,
     label: "الموظف",
     on: true,
     get: (g, x) => plain(x?.owner_name ?? g.lead.created_by_name ?? "—"),
@@ -596,7 +605,7 @@ const GRID: Col[] = [
   },
 ];
 
-const SHOWN_KEY = "bookings-grid-cols-v1";
+const SHOWN_KEY = "bookings-grid-cols-v2";
 function loadShown(): Record<string, boolean> {
   try {
     const raw = localStorage.getItem(SHOWN_KEY);

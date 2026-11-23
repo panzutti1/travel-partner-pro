@@ -353,7 +353,6 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
     }
   }
 
-
   const showActions = canAct && phase === "arrivals";
   const cols = showActions ? 7 : 6;
   const kpis: [keyof typeof KPI_TONE, string, number, typeof DoorOpen][] = [
@@ -377,7 +376,9 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
               <PlaneLanding className="size-6" />
             </span>
             <div className="min-w-0">
-              <h1 className="text-[1.6rem] font-bold leading-tight">{tr("كشف الوصول", "Arrivals manifest")}</h1>
+              <h1 className="text-[1.6rem] font-bold leading-tight">
+                {tr("كشف الوصول", "Arrivals manifest")}
+              </h1>
               <p className="mt-0.5 text-sm text-muted-foreground">
                 {tr(
                   "متابعة وصول النزلاء والفنادق وتحديث تجربة الاستقبال مع عرض الحالة الفورية لكل حجز.",
@@ -700,8 +701,8 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
             </span>
             {!one && (
               <span id="manifest-wa-hint" className="sr-only">
-                عشان تبعت واتساب: اختار فندق أو شركة واحدة من «كل الفنادق والشركات» أو دوس «الكشف
-                ده بس».
+                عشان تبعت واتساب: اختار فندق أو شركة واحدة من «كل الفنادق والشركات» أو دوس «الكشف ده
+                بس».
               </span>
             )}
           </div>

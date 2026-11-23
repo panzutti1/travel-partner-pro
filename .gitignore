@@ -34,3 +34,7 @@ dist-ssr
 # local visual preview harness (mocked auth/data)
 .preview/
 web/dist
+
+# manifest preview harness output (CI only)
+.preview-dist
+preview-shots

@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth";
-import { PageHeader } from "@/components/app/ui";
 import { NoAccess } from "@/features/master-data/components";
 import { ManifestPage } from "@/features/manifest/ManifestPage";
 
@@ -22,13 +21,6 @@ function ManifestRoute() {
   const { allows } = useAuth();
   if (!(allows("hotel_bookings.manage") || allows("receipts.create")))
     return <NoAccess what="كشف الوصول" />;
-  return (
-    <>
-      <PageHeader
-        title="كشف الوصول"
-        description="اختار الفترة والفندق أو الشركة: تطلعلك كل الحجوزات بأسماء الضيوف وتفاصيلهم واللي هيدفعوه في الفندق — نزّلها Excel أو PDF وابعتها للفندق، وأكّد التسكين أو سجّل «لم يسكن»."
-      />
-      <ManifestPage />
-    </>
-  );
+  // the page draws its own compact heading (icon, title, one line) beside the period controls
+  return <ManifestPage />;
 }

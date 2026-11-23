@@ -1,0 +1,78 @@
+# «كشف الوصول» redesign: validation and preview screenshots only — no deployment, no production
+# access, no database changes. The screenshots come from tools/manifest-preview (the real
+# ManifestPage with test fixtures and a simplified shell frame).
+name: Manifest UI checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/features/manifest/**"
+      - "src/routes/_authenticated/manifest.tsx"
+      - "tools/manifest-preview/**"
+      - ".github/workflows/manifest-ui.yml"
+  push:
+    branches: [ui/arrivals-manifest-redesign-20261123]
+permissions:
+  contents: write # only to publish the screenshots to their own ui-shots/* branch
+jobs:
+  manifest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Type check (blocking for the manifest screens)
+        run: |
+          bunx tsc --noEmit > /tmp/tsc.log 2>&1 || true
+          echo "project diagnostics: $(grep -c 'error TS' /tmp/tsc.log || true)"
+          if grep -E '^src/(features/manifest/|test/manifest-sheet|routes/_authenticated/(manifest|in-progress|completed)\.tsx)' /tmp/tsc.log; then
+            echo "::error::TypeScript errors in the manifest screens"
+            exit 1
+          fi
+          echo "manifest screens: no TypeScript errors"
+      - name: Prettier diff (report only; ESLint below enforces it)
+        run: |
+          F="src/features/manifest/ManifestPage.tsx src/features/manifest/model.ts src/test/manifest-sheet.test.ts src/routes/_authenticated/manifest.tsx"
+          bunx prettier --check $F || { bunx prettier --write $F; git diff; git checkout -- $F; }
+      - name: Tests (manifest)
+        run: bunx vitest run src/test/manifest.test.ts src/test/manifest-sheet.test.ts src/features/manifest
+      - name: Build with the production cPanel SPA settings
+        env:
+          VX_SPA: "1"
+        run: bunx vite build
+      - name: Build the preview harness
+        run: bunx vite build --config tools/manifest-preview/vite.config.ts
+      - name: Install Playwright (outside the repo)
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Screenshots in both themes
+        run: |
+          bunx vite preview --config tools/manifest-preview/vite.config.ts > /tmp/preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:4173/ >/dev/null && break; sleep 1; done
+          PW_DIR=/tmp/pw node tools/manifest-preview/shoot.mjs
+      - name: ESLint (changed files)
+        run: bunx eslint src/features/manifest/ManifestPage.tsx src/features/manifest/model.ts src/test/manifest-sheet.test.ts src/routes/_authenticated/manifest.tsx
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: manifest-preview-shots
+          path: preview-shots/
+          retention-days: 14
+      - name: Publish the screenshots to a ui-shots branch (push builds only)
+        if: always() && github.event_name == 'push'
+        run: |
+          [ -d preview-shots ] || exit 0
+          B="ui-shots/manifest-${GITHUB_RUN_NUMBER}"
+          cd preview-shots
+          git init -q -b "$B"
+          git add .
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "manifest preview shots for ${GITHUB_SHA}"
+          git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$B"
+          echo "published $B"

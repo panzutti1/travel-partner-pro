@@ -451,7 +451,7 @@ function Overview({
       <section
         aria-label="نظرة عامة على الأداء"
         className={cn(
-          "grid min-w-0 gap-2.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr))]",
+          "grid min-w-0 grid-cols-2 gap-2.5 min-[720px]:grid-cols-4",
           egp?.profit != null
             ? "min-[1180px]:grid-cols-[repeat(6,minmax(0,1fr))_minmax(0,1.35fr)]"
             : "min-[1180px]:grid-cols-[repeat(5,minmax(0,1fr))_minmax(0,1.35fr)]",

@@ -210,6 +210,7 @@ beforeEach(() => {
 
 describe("staff report page", () => {
   it("mounts the whole dashboard from real data and nothing from the reference mock-up", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { container } = mount();
     expect(await screen.findByText("تقرير الموظفين")).toBeInTheDocument();
     // seven figures, EGP only (the USD sale stays in the small line, never mixed into the total)
@@ -255,6 +256,12 @@ describe("staff report page", () => {
     expect(screen.queryByText("5,134,930")).toBeNull();
     // the light surface is scoped to the report
     expect(container.querySelector(".vx-report")).not.toBeNull();
+    // no React runtime complaints (duplicate keys, invalid nesting, update loops) while rendering
+    const bad = errors.mock.calls
+      .map((c) => String(c[0]))
+      .filter((m) => /key|validateDOMNesting|Maximum update|not wrapped|Invalid/.test(m));
+    expect(bad).toEqual([]);
+    errors.mockRestore();
   });
 
   it("selecting an employee calls onPick; people who left stay hidden until asked", async () => {

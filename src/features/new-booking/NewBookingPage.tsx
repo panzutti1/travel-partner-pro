@@ -61,7 +61,7 @@ import {
   keysAbove,
 } from "./model";
 import { HotelLineCard, emptyHotel, nextPeriod } from "./HotelLineCard";
-import { addDays, nightsBetween } from "@/lib/format";
+import { nightsBetween } from "@/lib/format";
 import { ReceiverSection } from "./ReceiverSection";
 import { ServiceLineCard, emptyService } from "./ServiceLineCard";
 import { NB_ICON, NB_TONE } from "./shared";

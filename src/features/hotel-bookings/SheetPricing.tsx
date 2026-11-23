@@ -81,7 +81,9 @@ export function SheetPricing({
                       <p className="text-end text-sm tabular-nums">
                         {r.total !== null ? (
                           <>
-                            <span className="font-semibold">{formatMoney(r.total, p.currency)}</span>
+                            <span className="font-semibold">
+                              {formatMoney(r.total, p.currency)}
+                            </span>
                             <span className="block text-xs text-muted-foreground">
                               للغرفة · {p.nights} ليالٍ
                               {r.kept > 0 && ` · ${r.kept} بسعرها القديم`}
@@ -103,8 +105,7 @@ export function SheetPricing({
                               مفيش سعر بيع للفترة دي
                             </span>
                             <span className="block max-w-56 text-xs text-muted-foreground">
-                              مفيش حد أدنى متسجل — لو سعرك أقل من التكلفة بيستنى موافقة المدير
-                              العام
+                              مفيش حد أدنى متسجل — لو سعرك أقل من التكلفة بيستنى موافقة المدير العام
                             </span>
                           </>
                         )}
@@ -136,7 +137,9 @@ export function SheetPricing({
                   {t?.sold != null ? formatMoney(t.sold, p.currency) : "—"}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {t?.sold != null ? "محسوب من سعر كل غرفة في الليلة" : "اكتب سعر البيع لكل غرفة فوق"}
+                  {t?.sold != null
+                    ? "محسوب من سعر كل غرفة في الليلة"
+                    : "اكتب سعر البيع لكل غرفة فوق"}
                 </p>
               </div>
             </div>

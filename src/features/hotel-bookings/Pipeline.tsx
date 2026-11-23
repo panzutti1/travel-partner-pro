@@ -177,9 +177,6 @@ export function PipelineList({
   const inTab = groups.filter((g) => inView(g, tab));
   const today = todayCairo();
   const rows = prioritizeRows(filterRows(inTab, filters), priority, today);
-  const qc = useQueryClient();
-  const canConfirm = useAuth().allows("hotel_bookings.manage");
-  const [confirming, setConfirming] = useState<BoardRow | null>(null);
   return (
     <div className="space-y-3">
       {tab !== "open" && (
@@ -204,7 +201,6 @@ export function PipelineList({
           showStage={tab === "open"}
           selected={selected}
           priority={priority}
-          onConfirm={canConfirm ? setConfirming : undefined}
           controls={
             <>
               {onPriority && (
@@ -261,21 +257,6 @@ export function PipelineList({
               </div>
             ) : null
           }
-        />
-      )}
-      {confirming && (
-        <ActionDialog
-          title={`تم التأكيد — ${confirming.ref}`}
-          description={`${confirming.title}${confirming.customer_name ? ` · ${confirming.customer_name}` : ""}. رقم التأكيد اختياري — تقدر تضيفه بعدين من ملف الحجز.`}
-          submitLabel="تم التأكيد"
-          needReason={false}
-          reasonLabel="رقم التأكيد (اختياري)"
-          onSubmit={async (no) => {
-            await hotelConfirm(confirming.reservation_id, no.trim());
-            toast.success(`اتأكد ${confirming.ref}`);
-            void qc.invalidateQueries({ queryKey: hbKeys.all });
-          }}
-          onClose={() => setConfirming(null)}
         />
       )}
     </div>

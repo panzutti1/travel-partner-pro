@@ -13,7 +13,7 @@ on:
   push:
     branches: [ui/arrivals-manifest-redesign-20261123]
 permissions:
-  contents: read
+  contents: write # only to publish the screenshots to their own ui-shots/* branch
 jobs:
   manifest:
     runs-on: ubuntu-24.04
@@ -65,3 +65,13 @@ jobs:
           name: manifest-preview-shots
           path: preview-shots/
           retention-days: 14
+      - name: Publish the screenshots to a ui-shots branch (push builds only)
+        if: always() && github.event_name == 'push'
+        run: |
+          B="ui-shots/manifest-${GITHUB_RUN_NUMBER}"
+          cd preview-shots
+          git init -q -b "$B"
+          git add .
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "manifest preview shots for ${GITHUB_SHA}"
+          git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$B"
+          echo "published $B"

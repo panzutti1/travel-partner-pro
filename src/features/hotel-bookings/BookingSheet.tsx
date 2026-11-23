@@ -1,6 +1,6 @@
 // «شيت الحجوزات»: every booking of a stage as one row of a sheet — sortable columns, filters for
 // everything on the row, totals per currency and an Excel (CSV) download. A row opens the booking.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -10,12 +10,11 @@ import {
   Briefcase,
   CheckCircle2,
   Columns3,
+  ChevronLeft,
   Clock,
   Download,
   FilterX,
   CalendarDays,
-  ChevronLeft,
-  ChevronRight,
   Hotel as HotelIcon,
   XCircle,
 } from "lucide-react";
@@ -277,7 +276,8 @@ type Col = {
   /** shown unless the user hides it */
   on: boolean;
   num?: boolean;
-  width?: string;
+  /** share of the row it takes (the table always fits the screen — no sideways scrolling) */
+  w: number;
   get: (g: SheetRow, x: SheetExtra | undefined, showStage: boolean) => Cell;
 };
 
@@ -294,6 +294,7 @@ const plain = (text: string, sort: string | number = text): Cell => ({ text, sor
 const GRID: Col[] = [
   {
     id: "ref",
+    w: 9,
     label: "رقم الحجز",
     on: true,
     get: (g) => ({
@@ -311,6 +312,7 @@ const GRID: Col[] = [
   },
   {
     id: "stage",
+    w: 8,
     label: "المرحلة",
     on: true,
     get: (g, _x, showStage) => {
@@ -337,9 +339,10 @@ const GRID: Col[] = [
   },
   {
     id: "customer",
+    w: 14,
     label: "حجز تابع لـ",
     on: true,
-    width: "max-w-[14rem]",
+
     get: (g) => ({
       text: g.lead.customer_name,
       sort: g.lead.customer_name,
@@ -355,13 +358,15 @@ const GRID: Col[] = [
   },
   {
     id: "guest",
+    w: 13,
     label: "اسم العميل",
     on: true,
-    width: "max-w-[14rem]",
+
     get: (_g, x) => plain(x?.lead_guest ?? "—", x?.lead_guest ?? ""),
   },
   {
     id: "phone",
+    w: 9,
     label: "التليفون",
     on: true,
     get: (g) => ({
@@ -372,9 +377,10 @@ const GRID: Col[] = [
   },
   {
     id: "service",
+    w: 16,
     label: "الفندق / الخدمة",
     on: true,
-    width: "max-w-[16rem]",
+
     get: (g) => {
       const t = g.lead.title;
       const more = g.members.length > 1 ? ` +${g.members.length - 1}` : "";
@@ -397,22 +403,25 @@ const GRID: Col[] = [
   },
   {
     id: "type",
+    w: 8,
     label: "النوع",
     on: false,
     get: (g) => plain([...new Set(g.members.map((m) => typeLabel(typeOf(m))))].join("، ")),
   },
   {
     id: "dest",
+    w: 10,
     label: "الوجهة",
     on: false,
-    width: "max-w-[12rem]",
+
     get: (g) => plain(g.lead.subtitle ?? "—", g.lead.subtitle ?? ""),
   },
   {
     id: "rooms",
+    w: 12,
     label: "الغرف",
     on: true,
-    width: "max-w-[14rem]",
+
     get: (g) => {
       const hotels = g.members.filter((m) => typeOf(m) === "hotel");
       const t = hotels.length
@@ -426,6 +435,7 @@ const GRID: Col[] = [
   },
   {
     id: "people",
+    w: 5,
     label: "الأفراد",
     on: true,
     num: true,
@@ -434,15 +444,17 @@ const GRID: Col[] = [
       return plain(x ? (x.children ? `${x.adults} + ${x.children}` : String(x.adults)) : "—", n);
     },
   },
-  { id: "in", label: "الدخول", on: true, get: (g) => plain(dateAr(g.start), g.start) },
+  { id: "in", w: 8, label: "الدخول", on: true, get: (g) => plain(dateAr(g.start), g.start) },
   {
     id: "out",
+    w: 8,
     label: "الخروج",
     on: true,
     get: (g) => plain(g.end ? dateAr(g.end) : "—", g.end ?? ""),
   },
   {
     id: "nights",
+    w: 5,
     label: "الليالي",
     on: true,
     num: true,
@@ -455,6 +467,7 @@ const GRID: Col[] = [
   },
   {
     id: "due",
+    w: 10,
     label: "الإجمالي",
     on: true,
     num: true,
@@ -462,6 +475,7 @@ const GRID: Col[] = [
   },
   {
     id: "paid",
+    w: 9,
     label: "المدفوع",
     on: true,
     num: true,
@@ -469,6 +483,7 @@ const GRID: Col[] = [
   },
   {
     id: "left",
+    w: 9,
     label: "المتبقي",
     on: true,
     num: true,
@@ -482,6 +497,7 @@ const GRID: Col[] = [
   },
   {
     id: "pay",
+    w: 8,
     label: "حالة الدفع",
     on: true,
     get: (g) => {
@@ -510,6 +526,7 @@ const GRID: Col[] = [
   },
   {
     id: "alerts",
+    w: 10,
     label: "تنبيهات",
     on: true,
     get: (g) => {
@@ -536,6 +553,7 @@ const GRID: Col[] = [
   },
   {
     id: "due_date",
+    w: 9,
     label: "موعد سداد العميل",
     on: false,
     get: (_g, x) =>
@@ -543,6 +561,7 @@ const GRID: Col[] = [
   },
   {
     id: "conf",
+    w: 8,
     label: "رقم التأكيد",
     on: false,
     get: (g) => {
@@ -555,21 +574,24 @@ const GRID: Col[] = [
   },
   {
     id: "owner",
+    w: 9,
     label: "الموظف",
     on: true,
     get: (g, x) => plain(x?.owner_name ?? g.lead.created_by_name ?? "—"),
   },
   {
     id: "created",
+    w: 9,
     label: "تاريخ الإنشاء",
     on: false,
     get: (g) => plain(dateAr(g.lead.created_at.slice(0, 10)), g.lead.created_at),
   },
   {
     id: "note",
+    w: 14,
     label: "ملاحظة",
     on: false,
-    width: "max-w-[16rem]",
+
     get: (_g, x) => plain(x?.notes || "—", x?.notes ?? ""),
   },
 ];
@@ -590,7 +612,8 @@ export function BookingSheet({
   showStage = false,
   selected,
   onConfirm,
-  priority = "all",
+  controls,
+  panel,
 }: {
   rows: readonly SheetRow[];
   priority?: BookingPriority;
@@ -598,20 +621,19 @@ export function BookingSheet({
   showStage?: boolean;
   selected?: string | undefined;
   onConfirm?: ((m: BoardRow) => void) | undefined;
+  /** extra buttons in the toolbar (quick views, filters, Excel) */
+  controls?: ReactNode;
+  /** a panel under the toolbar (the filters, when open) */
+  panel?: ReactNode;
 }) {
   const [sort, setSort] = useState<{ id: string; dir: 1 | -1 } | null>(null);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(50);
   const [q, setQ] = useState("");
   const [pick, setPick] = useState(false);
   const [shown, setShown] = useState<Record<string, boolean>>(loadShown);
-  useEffect(() => {
-    setSort(null);
-    setPage(1);
-  }, [priority]);
   const ids = useMemo(() => rows.flatMap((g) => g.members.map((m) => m.reservation_id)), [rows]);
   const extra = useQuery(sheetExtraQuery(ids)).data;
   const cols = GRID.filter((c) => shown[c.id] ?? c.on);
+  const weight = cols.reduce((a, c) => a + c.w, 0) + (onConfirm ? 8 : 0);
   const cells = useMemo(
     () =>
       rows.map((g) => {
@@ -642,9 +664,6 @@ export function BookingSheet({
       return c * sort.dir || a.g.lead.ref.localeCompare(b.g.lead.ref);
     });
   }, [found, sort]);
-  const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
-  const currentPage = Math.min(page, totalPages);
-  const visible = sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const totals = sheetTotals(sorted.map((x) => x.g));
   const toggle = (id: string, on: boolean) => {
     const next = { ...shown, [id]: on };
@@ -663,20 +682,15 @@ export function BookingSheet({
       <div className="flex flex-wrap items-center gap-2 border-b border-border/60 bg-muted/15 px-3 py-2">
         <Input
           value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setPage(1);
-          }}
-          placeholder="ابحث في الشيت: أي اسم أو رقم أو تاريخ…"
-          aria-label="بحث في الشيت"
-          className="h-9 max-w-xs"
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="ابحث: اسم، رقم حجز، تليفون، فندق، تاريخ…"
+          aria-label="بحث في الحجوزات"
+          className="h-9 w-full max-w-xs"
         />
-        <span className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary tabular-nums">
+        <span className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold tabular-nums text-primary">
           {sorted.length} حجز
         </span>
-        <p className="hidden text-xs text-muted-foreground lg:block">
-          اضغط على صف لفتح الحجز · اضغط على عنوان عمود للترتيب
-        </p>
+        {controls}
         <div className="relative ms-auto">
           <Button
             type="button"
@@ -706,11 +720,19 @@ export function BookingSheet({
           )}
         </div>
       </div>
-      <div className="max-h-[calc(100vh-17rem)] min-h-64 w-full overflow-auto">
-        <table className="w-full border-collapse text-[13px]">
+      {panel}
+      <div className="max-h-[calc(100vh-15rem)] min-h-64 w-full overflow-y-auto overflow-x-hidden">
+        <table className="w-full table-fixed border-collapse text-[13px]">
+          <colgroup>
+            <col style={{ width: "2.25rem" }} />
+            {cols.map((c) => (
+              <col key={c.id} style={{ width: `${(c.w / weight) * 100}%` }} />
+            ))}
+            {onConfirm && <col style={{ width: `${(8 / weight) * 100}%` }} />}
+          </colgroup>
           <thead className="sticky top-0 z-10 bg-muted text-xs text-muted-foreground shadow-[0_1px_0_var(--border)]">
             <tr>
-              <th scope="col" className="w-8 px-1.5 py-2 text-center font-normal">
+              <th scope="col" className="px-1 py-2 text-center font-normal">
                 #
               </th>
               {cols.map((c) => {
@@ -721,35 +743,32 @@ export function BookingSheet({
                     key={c.id}
                     scope="col"
                     aria-sort={on ? (sort!.dir === 1 ? "ascending" : "descending") : undefined}
-                    className={cn(
-                      "whitespace-nowrap px-2 py-2 font-semibold",
-                      c.num ? "text-end" : "text-start",
-                    )}
+                    className={cn("px-1.5 py-2 font-semibold", c.num ? "text-end" : "text-start")}
                   >
                     <button
                       type="button"
+                      title={c.label}
                       className={cn(
-                        "inline-flex items-center gap-1 hover:text-primary",
+                        "inline-flex max-w-full items-center gap-1 hover:text-primary",
                         on && "text-primary",
                       )}
-                      onClick={() => {
+                      onClick={() =>
                         setSort(
                           on ? { id: c.id, dir: sort!.dir === 1 ? -1 : 1 } : { id: c.id, dir: 1 },
-                        );
-                        setPage(1);
-                      }}
+                        )
+                      }
                     >
-                      {c.label}
-                      <Icon className={cn("size-3", !on && "opacity-40")} />
+                      <span className="truncate">{c.label}</span>
+                      <Icon className={cn("size-3 shrink-0", !on && "opacity-40")} />
                     </button>
                   </th>
                 );
               })}
-              {onConfirm && <th scope="col" className="px-2 py-2" />}
+              {onConfirm && <th scope="col" className="px-1" />}
             </tr>
           </thead>
           <tbody>
-            {visible.map(({ g, c }, i) => {
+            {sorted.map(({ g, c }, i) => {
               const tab = tabOf(g.section);
               const isOpen = g.members.some((m) => m.reservation_id === selected);
               const waiting = onConfirm
@@ -774,8 +793,8 @@ export function BookingSheet({
                     isOpen && "!bg-primary/10",
                   )}
                 >
-                  <td className="px-1.5 text-center text-xs tabular-nums text-muted-foreground">
-                    {(currentPage - 1) * pageSize + i + 1}
+                  <td className="px-1 text-center text-xs tabular-nums text-muted-foreground">
+                    {i + 1}
                   </td>
                   {cols.map((col) => {
                     const cell = c[col.id]!;
@@ -784,9 +803,8 @@ export function BookingSheet({
                         key={col.id}
                         title={cell.text}
                         className={cn(
-                          "whitespace-nowrap px-2 py-1",
+                          "overflow-hidden text-ellipsis whitespace-nowrap px-1.5 py-1",
                           col.num && "text-end tabular-nums",
-                          col.width && cn("truncate", col.width),
                           cell.cls,
                         )}
                       >
@@ -795,7 +813,7 @@ export function BookingSheet({
                     );
                   })}
                   {onConfirm && (
-                    <td className="px-2">
+                    <td className="px-1">
                       {waiting.map((m) => (
                         <button
                           key={m.reservation_id}
@@ -804,10 +822,10 @@ export function BookingSheet({
                             e.stopPropagation();
                             onConfirm(m);
                           }}
-                          className="inline-flex items-center gap-1 rounded-md border border-good/40 bg-good/10 px-2 py-1 text-xs font-semibold text-good hover:bg-good/20"
+                          className="inline-flex items-center gap-1 rounded-md border border-good/40 bg-good/10 px-1.5 py-1 text-xs font-semibold text-good hover:bg-good/20"
                         >
                           <CheckCircle2 className="size-3.5" />
-                          {g.members.length > 1 ? `تأكيد ${m.title}` : "تم التأكيد"}
+                          {g.members.length > 1 ? `تأكيد ${m.title}` : "تأكيد"}
                         </button>
                       ))}
                     </td>
@@ -817,61 +835,18 @@ export function BookingSheet({
             })}
           </tbody>
         </table>
+        {sorted.length === 0 && (
+          <p className="py-12 text-center text-muted-foreground">مفيش حجوزات مطابقة.</p>
+        )}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 bg-muted/10 px-3 py-2">
-        <p className="text-xs text-muted-foreground">
-          {Object.entries(totals).map(([k, t]) => (
-            <span key={k} className="me-4 tabular-nums">
-              {k}: إجمالي <b className="text-foreground">{num(t.due)}</b> · مدفوع{" "}
-              <b className="text-good">{num(t.paid)}</b> · متبقي{" "}
-              <b className="text-bad">{num(t.outstanding)}</b>
-            </span>
-          ))}
-        </p>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">
-            {sorted.length ? (currentPage - 1) * pageSize + 1 : 0}–
-            {Math.min(currentPage * pageSize, sorted.length)} من {sorted.length}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border/60 bg-muted/10 px-3 py-2 text-xs text-muted-foreground">
+        {Object.entries(totals).map(([k, t]) => (
+          <span key={k} className="tabular-nums">
+            {k}: إجمالي <b className="text-foreground">{num(t.due)}</b> · مدفوع{" "}
+            <b className="text-good">{num(t.paid)}</b> · متبقي{" "}
+            <b className="text-bad">{num(t.outstanding)}</b>
           </span>
-          <select
-            aria-label="حجز في الصفحة"
-            className="h-8 rounded-lg border border-input bg-background px-2 text-xs"
-            value={pageSize}
-            onChange={(e) => {
-              setPageSize(Number(e.target.value));
-              setPage(1);
-            }}
-          >
-            {[25, 50, 100, 200].map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            aria-label="الصفحة السابقة"
-            disabled={currentPage <= 1}
-            onClick={() => setPage(currentPage - 1)}
-          >
-            <ChevronRight className="size-4" />
-          </Button>
-          <span className="min-w-12 text-center text-xs tabular-nums">
-            {currentPage} / {totalPages}
-          </span>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            aria-label="الصفحة التالية"
-            disabled={currentPage >= totalPages}
-            onClick={() => setPage(currentPage + 1)}
-          >
-            <ChevronLeft className="size-4" />
-          </Button>
-        </div>
+        ))}
       </div>
     </section>
   );

@@ -18,7 +18,6 @@ import {
   Minus,
   Phone,
   Plus,
-  Search,
   Send,
   Undo2,
   User,
@@ -26,6 +25,8 @@ import {
   Wallet,
   FileText,
   XCircle,
+  Download,
+  ListFilter,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -111,6 +112,7 @@ import {
   filterRows,
   groupBoard,
   groupCounts,
+  activeFilters,
   inView,
   prioritizeRows,
   PRIORITY_LABELS,
@@ -148,8 +150,7 @@ export function PipelineList({
   kind = "hotel",
   tab,
   onOpen,
-  search,
-  onSearch,
+  search = "",
   selected,
   priority = "all",
   onPriority,
@@ -158,8 +159,8 @@ export function PipelineList({
   /** one stage, or «open» = every booking not finished yet (stage shown as a column) */
   tab: BookingView;
   onOpen: (id: string) => void;
-  search: string;
-  onSearch: (v: string) => void;
+  search?: string;
+  onSearch?: (v: string) => void;
   selected?: string | undefined;
   priority?: BookingPriority;
   onPriority?: ((value: BookingPriority) => void) | undefined;
@@ -169,6 +170,7 @@ export function PipelineList({
   // the whole board, so a booking keeps all its services when the search finds only one of them
   const full = useBoard(kind, "");
   const [filters, setFilters] = useState<SheetFilters>(emptyFilters);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const all = full.data ?? [];
   const hits = new Set((board.data ?? []).map((r) => r.reservation_id));
   const groups = groupBoard(all).filter((g) => g.members.some((m) => hits.has(m.reservation_id)));
@@ -180,63 +182,6 @@ export function PipelineList({
   const [confirming, setConfirming] = useState<BoardRow | null>(null);
   return (
     <div className="space-y-3">
-      <label className="relative block">
-        <span className="sr-only">بحث</span>
-        <Search className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={search}
-          onChange={(e) => onSearch(e.target.value)}
-          placeholder="ابحث: رقم الحجز، العميل، التليفون، الفندق أو الخدمة، المورد أو الوجهة، اسم مسافر، رقم التأكيد، الموظف"
-          className="h-10 pe-9"
-        />
-      </label>
-      <SheetFilterBar
-        all={all}
-        f={filters}
-        onF={setFilters}
-        shown={rows.length}
-        onDownload={() => downloadCsv(rows, `bookings-${tab}-${todayCairo()}.csv`)}
-      />
-      {onPriority && (
-        <div
-          className="rounded-xl border border-border/70 bg-card p-3"
-          aria-label="الترتيب والفلاتر السريعة"
-        >
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-semibold">عرض وترتيب الحجوزات حسب الأولوية</p>
-            {priority !== "all" && (
-              <Button type="button" variant="ghost" size="sm" onClick={() => onPriority("all")}>
-                إلغاء الترتيب السريع
-              </Button>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {(Object.keys(PRIORITY_LABELS) as BookingPriority[]).map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={priority === value}
-                onClick={() => onPriority(value)}
-                className={cn(
-                  "rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors",
-                  priority === value
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-muted/15 hover:border-primary/50 hover:bg-primary/10",
-                )}
-              >
-                {PRIORITY_LABELS[value]}
-                {value === "due_soon" ? " · 7 أيام" : value === "upcoming" ? " · 7 أيام" : ""}
-              </button>
-            ))}
-          </div>
-          {priority !== "all" && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              ترتيب حسب تاريخ الخدمة أو أحدث إنشاء، بدون تغيير بيانات الحجز. {rows.length} حجز
-              مطابق.
-            </p>
-          )}
-        </div>
-      )}
       {tab !== "open" && (
         <p className="text-sm text-muted-foreground">
           {kind === "all" ? PROCESS[tab].hint : sectionHint(tab, kind)}
@@ -260,6 +205,62 @@ export function PipelineList({
           selected={selected}
           priority={priority}
           onConfirm={canConfirm ? setConfirming : undefined}
+          controls={
+            <>
+              {onPriority && (
+                <div className="flex flex-wrap items-center gap-1" aria-label="عرض سريع">
+                  {(Object.keys(PRIORITY_LABELS) as BookingPriority[]).map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={priority === value}
+                      onClick={() => onPriority(value)}
+                      className={cn(
+                        "rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors",
+                        priority === value
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-background hover:border-primary/50 hover:bg-primary/10",
+                      )}
+                    >
+                      {PRIORITY_LABELS[value]}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant={filtersOpen || activeFilters(filters) > 0 ? "secondary" : "outline"}
+                aria-expanded={filtersOpen}
+                onClick={() => setFiltersOpen((v) => !v)}
+              >
+                <ListFilter className="size-4" /> تصفية
+                {activeFilters(filters) > 0 ? ` (${activeFilters(filters)})` : ""}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={rows.length === 0}
+                onClick={() => downloadCsv(rows, `bookings-${tab}-${todayCairo()}.csv`)}
+              >
+                <Download className="size-4" /> Excel
+              </Button>
+            </>
+          }
+          panel={
+            filtersOpen ? (
+              <div className="border-b border-border/60 p-3">
+                <SheetFilterBar
+                  all={all}
+                  f={filters}
+                  onF={setFilters}
+                  shown={rows.length}
+                  onDownload={() => downloadCsv(rows, `bookings-${tab}-${todayCairo()}.csv`)}
+                />
+              </div>
+            ) : null
+          }
         />
       )}
       {confirming && (
@@ -909,10 +910,7 @@ function BookingBody({
             <span dir="ltr">{b.refund.ref}</span> من {b.refund.account} · {dateAr(b.refund.date)}
           </p>
         )}
-        {canPay &&
-          ourShare(b).ours > 0 &&
-          b.stage !== "cancelled" &&
-          b.stage !== "awaiting" && (
+        {canPay && ourShare(b).ours > 0 && b.stage !== "cancelled" && b.stage !== "awaiting" && (
           <div className="mt-3 border-t pt-3">
             <PaymentForm b={b} onDone={refresh} />
           </div>

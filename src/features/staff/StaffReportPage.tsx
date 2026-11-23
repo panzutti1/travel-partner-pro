@@ -129,11 +129,11 @@ export function StaffReportPage({
   return (
     <div className="vx-report min-w-0 space-y-3 rounded-2xl p-3 sm:p-4" data-testid="staff-report">
       <header className="flex min-w-0 items-center gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--accent)] text-primary">
-          <Users className="size-6" aria-hidden />
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--accent)] text-primary">
+          <Users className="size-5" aria-hidden />
         </span>
         <div className="min-w-0">
-          <h1 className="text-xl font-extrabold leading-tight sm:text-2xl">
+          <h1 className="text-xl font-extrabold leading-tight">
             {tr("تقرير الموظفين", "Employee report")}
           </h1>
           <p className="truncate text-xs text-muted-foreground sm:text-[13px]">
@@ -152,7 +152,7 @@ export function StaffReportPage({
         <>
           <section
             aria-label="فلاتر التقرير"
-            className={cn(card, "flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5")}
+            className={cn(card, "flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2")}
           >
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-muted-foreground">الموظف</span>
@@ -386,27 +386,12 @@ function Overview({
   const activityShown = allActivity ? o.recent.activities : o.recent.activities.slice(0, 3);
   return (
     <div className={cn("min-w-0 space-y-3", q.isFetching && "opacity-70 transition-opacity")}>
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[11px] text-muted-foreground">
-        <span>
-          الفترة: <b className="text-foreground">{periodText}</b> — الحجوزات بتتحسب بتاريخ إنشائها،
-          والبيعة لاللي عمل الحجز.
-          {o.data_from && ` أقدم بيانات للموظف ده: ${dayAr(o.data_from)}.`}
-        </span>
-        {demo && b.demo > 0 && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-amber-800">
-            <FlaskConical className="size-3.5 shrink-0" aria-hidden />
-            {b.demo} من الحجوزات دي لعملاء تجريبيين وداخلين في الأرقام — اقفل «البيانات التجريبية»
-            عشان تشوف الحقيقي بس.
-          </span>
-        )}
-      </p>
-
       <section
         aria-label="بيانات الموظف"
-        className={cn(card, "flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3")}
+        className={cn(card, "flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5")}
       >
         <div className="flex min-w-0 items-center gap-3">
-          <PersonAvatar name={p.name} path={p.avatar_path} size={56} />
+          <PersonAvatar name={p.name} path={p.avatar_path} size={48} />
           <div className="min-w-0">
             <h2 className="truncate text-xl font-extrabold leading-tight">{p.name}</h2>
             {!p.active && (
@@ -423,7 +408,7 @@ function Overview({
             icon={CalendarDays}
             k="معانا من"
             v={dayAr(since)}
-            sub={`${tenure(since)}`}
+            sub={tenure(since)}
             title={`${tenure(since)} — من ${dayAr(since)}`}
           />
           {p.email && <Fact icon={Mail} k="البريد الإلكتروني" v={p.email} ltr />}
@@ -431,25 +416,46 @@ function Overview({
           {p.manager && <Fact k="المدير المباشر" v={p.manager} />}
           {p.phone && <Fact k="التليفون" v={p.phone} ltr />}
         </dl>
-        {!p.hire_date && (
-          <p
-            role="note"
-            className="ms-auto flex max-w-xs items-start gap-1.5 rounded-xl bg-[#fff4d6] px-3 py-1.5 text-xs font-semibold leading-5 text-[#8a5a00]"
-          >
-            <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-            <span>
-              تاريخ التعيين غير مسجل
-              <span className="block text-[10px] font-normal">
-                المدة محسوبة من يوم فتح حسابه على السيستم.
-              </span>
-            </span>
-          </p>
+        {(!p.hire_date || (demo && b.demo > 0)) && (
+          <div className="ms-auto flex max-w-sm flex-col gap-1.5">
+            {!p.hire_date && (
+              <p
+                role="note"
+                className="flex items-start gap-1.5 rounded-xl bg-[#fff4d6] px-3 py-1.5 text-xs font-semibold leading-5 text-[#8a5a00]"
+              >
+                <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                <span>
+                  تاريخ التعيين غير مسجل
+                  <span className="block text-[10px] font-normal">
+                    المدة محسوبة من يوم فتح حسابه على السيستم.
+                  </span>
+                </span>
+              </p>
+            )}
+            {demo && b.demo > 0 && (
+              <p
+                role="note"
+                className="flex items-start gap-1.5 rounded-xl bg-[#fff4d6] px-3 py-1.5 text-xs leading-5 text-[#8a5a00]"
+              >
+                <FlaskConical className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                <span>
+                  {b.demo} من الحجوزات دي لعملاء تجريبيين وداخلين في الأرقام — اقفل «البيانات
+                  التجريبية» عشان تشوف الحقيقي بس.
+                </span>
+              </p>
+            )}
+          </div>
         )}
       </section>
 
       <section
         aria-label="نظرة عامة على الأداء"
-        className="grid min-w-0 gap-2.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr))]"
+        className={cn(
+          "grid min-w-0 gap-2.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr))]",
+          egp?.profit != null
+            ? "min-[1180px]:grid-cols-[repeat(6,minmax(0,1fr))_minmax(0,1.35fr)]"
+            : "min-[1180px]:grid-cols-[repeat(5,minmax(0,1fr))_minmax(0,1.35fr)]",
+        )}
       >
         <Kpi
           icon={Layers3}
@@ -457,13 +463,21 @@ function Overview({
           value={egp ? money(egp.sold) : "—"}
           sub={
             [
-              egp?.avg != null
-                ? `متوسط الحجز ${money(egp.avg)} (÷ ${egp.bookings} حجز شغال)`
-                : null,
+              egp?.avg != null ? `متوسط الحجز ${money(egp.avg)}` : null,
               ...others.map((m) => money(m.sold, m.currency)),
             ]
               .filter(Boolean)
               .join(" · ") || "من غير الملغي"
+          }
+          subTitle={
+            [
+              egp?.avg != null
+                ? `متوسط قيمة الحجز ${money(egp.avg)} (المبيعات ÷ ${egp.bookings} حجز شغال)`
+                : null,
+              ...others.map((m) => money(m.sold, m.currency)),
+            ]
+              .filter(Boolean)
+              .join(" · ") || undefined
           }
         />
         {egp?.profit != null && (
@@ -506,7 +520,7 @@ function Overview({
           {o.months.length === 0 ? (
             <p className="text-sm text-muted-foreground">لسه مفيش أرقام.</p>
           ) : (
-            <div className="h-52 min-w-0" dir="ltr">
+            <div className="h-40 min-w-0" dir="ltr">
               <ResponsiveContainer>
                 <BarChart data={data} margin={{ top: 6, right: 4, left: -18, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke="#e8eaf4" strokeDasharray="4 4" />
@@ -519,12 +533,13 @@ function Overview({
                     allowDecimals={false}
                   />
                   <Tooltip cursor={{ fill: "#f1f2fa" }} contentStyle={TOOLTIP_STYLE} />
-                  <Legend iconType="square" wrapperStyle={{ fontSize: 12 }} />
+                  <Legend iconType="square" height={22} wrapperStyle={{ fontSize: 12 }} />
                   <Bar
                     dataKey="bookings"
                     name="حجوزات"
                     fill={TEAL}
                     radius={[5, 5, 0, 0]}
+                    isAnimationActive={false}
                     maxBarSize={barSize}
                   />
                   <Bar
@@ -532,6 +547,7 @@ function Overview({
                     name="مكالمات"
                     fill={AMBER}
                     radius={[5, 5, 0, 0]}
+                    isAnimationActive={false}
                     maxBarSize={barSize}
                   />
                   <Bar
@@ -539,6 +555,7 @@ function Overview({
                     name="اتقفلوا"
                     fill={GREEN}
                     radius={[5, 5, 0, 0]}
+                    isAnimationActive={false}
                     maxBarSize={barSize}
                   />
                 </BarChart>
@@ -550,12 +567,12 @@ function Overview({
         <Panel
           icon={ChartLine}
           title={`المبيعات${hasProfit ? " والمكسب" : ""} شهريًا`}
-          note="آخر 24 شهر بغض النظر عن الفترة؛ الشهر = شهر إنشاء الحجز، والمبالغ بالجنيه بس."
+          note="آخر 24 شهر بغض النظر عن الفترة؛ الشهر = شهر إنشاء الحجز، بالجنيه بس."
         >
           {o.months.length === 0 ? (
             <p className="text-sm text-muted-foreground">لسه مفيش أرقام.</p>
           ) : (
-            <div className="h-52 min-w-0" dir="ltr">
+            <div className="h-40 min-w-0" dir="ltr">
               <ResponsiveContainer>
                 <ComposedChart data={data} margin={{ top: 6, right: 4, left: -8, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke="#e8eaf4" strokeDasharray="4 4" />
@@ -578,12 +595,13 @@ function Overview({
                     formatter={(v: number) => Math.round(v).toLocaleString("en-US")}
                     contentStyle={TOOLTIP_STYLE}
                   />
-                  <Legend iconType="square" wrapperStyle={{ fontSize: 12 }} />
+                  <Legend iconType="square" height={22} wrapperStyle={{ fontSize: 12 }} />
                   <Bar
                     dataKey="sold"
                     name="مبيعات"
                     fill={TEAL}
                     radius={[5, 5, 0, 0]}
+                    isAnimationActive={false}
                     maxBarSize={barSize + 14}
                   />
                   {hasProfit && (
@@ -594,6 +612,7 @@ function Overview({
                       strokeWidth={2}
                       dot={{ r: 3, fill: "#fff", stroke: "#f5a524", strokeWidth: 2 }}
                       type="monotone"
+                      isAnimationActive={false}
                     />
                   )}
                 </ComposedChart>
@@ -918,6 +937,12 @@ function Overview({
           )}
         </Panel>
       </section>
+
+      <p className="px-1 text-[11px] leading-5 text-muted-foreground">
+        الفترة: <b className="text-foreground">{periodText}</b> — الحجوزات بتتحسب بتاريخ إنشائها،
+        والبيعة لاللي عمل الحجز.
+        {o.data_from && ` أقدم بيانات للموظف ده: ${dayAr(o.data_from)}.`}
+      </p>
     </div>
   );
 }
@@ -951,7 +976,7 @@ function Fact({
       >
         {v}
         {sub && (
-          <span className="ms-1.5 text-[11px] font-normal text-muted-foreground">({sub})</span>
+          <span className="ms-1.5 text-[11px] font-normal text-muted-foreground">· {sub}</span>
         )}
       </dd>
     </div>

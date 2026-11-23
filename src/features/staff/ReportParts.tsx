@@ -9,7 +9,7 @@ import type { StaffOverview } from "@/features/crm/api";
 /** the day as «22 نوفمبر 2026» (Arabic month name, Latin digits keep numbers legible in tables) */
 export const dayAr = (d: string | null) =>
   d
-    ? new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString("ar-EG", {
+    ? new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString("ar-EG-u-nu-latn", {
         day: "numeric",
         month: "long",
         year: "numeric",
@@ -17,13 +17,13 @@ export const dayAr = (d: string | null) =>
     : "";
 
 export const monthAr = (m: string) =>
-  new Date(`${m.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString("ar-EG", {
+  new Date(`${m.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString("ar-EG-u-nu-latn", {
     month: "short",
     year: "2-digit",
   });
 
 export const monthLong = (m: string) =>
-  new Date(`${m.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString("ar-EG", {
+  new Date(`${m.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString("ar-EG-u-nu-latn", {
     month: "long",
     year: "numeric",
   });
@@ -47,7 +47,7 @@ export function Panel({
   children: ReactNode;
 }) {
   return (
-    <section className={cn(card, "flex flex-col p-4", className)}>
+    <section className={cn(card, "flex flex-col p-3.5", className)}>
       <header className="flex min-w-0 items-center gap-2">
         <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--accent)] text-primary">
           <I className="size-4" aria-hidden />
@@ -56,7 +56,7 @@ export function Panel({
         {action && <span className="shrink-0 text-xs">{action}</span>}
       </header>
       {note && <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{note}</p>}
-      <div className="mt-3 min-w-0 flex-1">{children}</div>
+      <div className="mt-2.5 min-w-0 flex-1">{children}</div>
     </section>
   );
 }
@@ -67,6 +67,7 @@ export function Kpi({
   label,
   value,
   sub,
+  subTitle,
   tone,
   bar,
 }: {
@@ -74,6 +75,8 @@ export function Kpi({
   label: string;
   value: string;
   sub?: string | undefined;
+  /** the full sentence for the tooltip when `sub` is the short form */
+  subTitle?: string | undefined;
   tone?: "gold" | "teal" | "warn" | undefined;
   bar?: number | undefined;
 }) {
@@ -81,12 +84,12 @@ export function Kpi({
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-col rounded-2xl border p-3 shadow-[var(--rep-shadow)]",
+        "flex min-w-0 flex-col rounded-2xl border px-3 py-2.5 shadow-[var(--rep-shadow)]",
         tone === "warn" ? "border-[#bfe9e2] bg-[#e9f8f5]" : "border-border bg-card",
       )}
     >
-      <p className="flex min-w-0 items-center justify-between gap-2 text-xs font-semibold text-muted-foreground">
-        <span className="min-w-0 truncate" title={label}>
+      <p className="flex min-w-0 items-start justify-between gap-2 text-xs font-semibold leading-tight text-muted-foreground">
+        <span className="line-clamp-2 min-w-0 pt-1" title={label}>
           {label}
         </span>
         <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--accent)] text-primary">
@@ -95,7 +98,7 @@ export function Kpi({
       </p>
       <div
         className={cn(
-          "mt-2 min-w-0 font-extrabold leading-tight tabular-nums",
+          "mt-1.5 min-w-0 font-extrabold leading-tight tabular-nums",
           tone === "gold" && "text-[#b86e00]",
           tone === "teal" && "text-primary",
         )}
@@ -129,8 +132,8 @@ export function Kpi({
         </div>
       )}
       <p
-        className="mt-auto min-h-4 truncate pt-1.5 text-[11px] leading-4 text-muted-foreground"
-        title={sub}
+        className="mt-auto min-h-4 truncate pt-1 text-[11px] leading-4 text-muted-foreground"
+        title={subTitle ?? sub}
       >
         {sub}
       </p>
@@ -155,7 +158,7 @@ export function Mini({
   return (
     <div
       className={cn(
-        "min-w-0 rounded-xl border bg-card px-3 py-2",
+        "min-w-0 rounded-xl border bg-card px-3 py-1.5",
         warn ? "border-[#bfe9a8] bg-[#f0fbe8]" : "border-border",
       )}
     >
@@ -165,7 +168,7 @@ export function Mini({
         </span>
         <I className="size-3.5 shrink-0" aria-hidden />
       </p>
-      <p className="mt-0.5 text-lg font-extrabold leading-tight tabular-nums">{value}</p>
+      <p className="text-lg font-extrabold leading-tight tabular-nums">{value}</p>
       {hint && <p className="text-[10px] leading-4 text-muted-foreground">{hint}</p>}
     </div>
   );

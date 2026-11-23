@@ -1,0 +1,190 @@
+[
+  {
+    "theme": "light",
+    "viewport": "1440x900",
+    "pageOverflowX": 0,
+    "tableTop": 384,
+    "rowsFullyVisible": 16,
+    "count": "8 حجز في 4 فنادق وشركات· 7 غرفة · 6 فرد",
+    "errors": [],
+    "afterCardIn": "0 حجز في 0 فنادق وشركات",
+    "afterSearch": "1 حجز في 1 فندق / شركة· 1 غرفة",
+    "afterStayMode": "10 حجز في 4 فنادق وشركات· 9 غرفة · 6 فرد",
+    "afterToday": "2 حجز في 2 فنادق وشركات· 2 غرفة · 3 فرد",
+    "menuItems": [
+      " التنفيذ الفعلي",
+      " لم يسكن",
+      " إلغاء الحجز"
+    ]
+  },
+  {
+    "theme": "light",
+    "viewport": "1600x900",
+    "pageOverflowX": 0,
+    "tableTop": 384,
+    "rowsFullyVisible": 16,
+    "count": "8 حجز في 4 فنادق وشركات· 7 غرفة · 6 فرد",
+    "errors": []
+  },
+  {
+    "theme": "light",
+    "viewport": "1280x800",
+    "pageOverflowX": 0,
+    "tableTop": 576,
+    "rowsFullyVisible": 10,
+    "count": "8 حجز في 4 فنادق وشركات· 7 غرفة · 6 فرد",
+    "errors": []
+  },
+  {
+    "theme": "light",
+    "viewport": "1024x768",
+    "pageOverflowX": 0,
+    "tableTop": 607,
+    "rowsFullyVisible": 9,
+    "count": "8 حجز في 4 فنادق وشركات· 7 غرفة · 6 فرد",
+    "errors": []
+  },
+  {
+    "theme": "light",
+    "viewport": "390x844",
+    "pageOverflowX": 0,
+    "tableTop": 945,
+    "rowsFullyVisible": 8,
+    "count": "8 حجز في 4 فنادق وشركات· 7 غرفة · 6 فرد",
+    "errors": []
+  },
+  {
+    "theme": "light",
+    "viewport": "1440x900",
+    "state": "running",
+    "pageOverflowX": 0,
+    "tableTop": 270,
+    "rowsFullyVisible": 3,
+    "count": "1 حجز في 1 فندق / شركة· 1 غرفة",
+    "errors": []
+  },
+  {
+    "theme": "light",
+    "viewport": "1440x900",
+    "state": "done",
+    "pageOverflowX": 0,
+    "tableTop": 270,
+    "rowsFullyVisible": 3,
+    "count": "1 حجز في 1 فندق / شركة· 1 غرفة",
+    "errors": []
+  },
+  {
+    "theme": "light",
+    "viewport": "1440x900",
+    "state": "empty",
+    "pageOverflowX": 0,
+    "tableTop": null,
+    "rowsFullyVisible": 0,
+    "count": "0 حجز في 0 فنادق وشركات",
+    "errors": []
+  },
+  {
+    "theme": "light",
+    "viewport": "1440x900",
+    "state": "error",
+    "pageOverflowX": 0,
+    "tableTop": null,
+    "rowsFullyVisible": 0,
+    "count": "0 حجز في 0 فنادق وشركات",
+    "errors": []
+  },
+  {
+    "theme": "dark",
+    "viewport": "1440x900",
+    "pageOverflowX": 0,
+    "tableTop": 384,
+    "rowsFullyVisible": 16,
+    "count": "8 حجز في 4 فنادق وشركات· 7 غرفة · 6 فرد",
+    "errors": [],
+    "afterCardIn": "0 حجز في 0 فنادق وشركات",
+    "afterSearch": "1 حجز في 1 فندق / شركة· 1 غرفة",
+    "afterStayMode": "10 حجز في 4 فنادق وشركات· 9 غرفة · 6 فرد",
+    "afterToday": "2 حجز في 2 فنادق وشركات· 2 غرفة · 3 فرد",
+    "menuItems": [
+      " التنفيذ الفعلي",
+      " لم يسكن",
+      " إلغاء الحجز"
+    ]
+  },
+  {
+    "theme": "dark",
+    "viewport": "1600x900",
+    "pageOverflowX": 0,
+    "tableTop": 384,
+    "rowsFullyVisible": 16,
+    "count": "8 حجز في 4 فنادق وشركات· 7 غرفة · 6 فرد",
+    "errors": []
+  },
+  {
+    "theme": "dark",
+    "viewport": "1280x800",
+    "pageOverflowX": 0,
+    "tableTop": 576,
+    "rowsFullyVisible": 10,
+    "count": "8 حجز في 4 فنادق وشركات· 7 غرفة · 6 فرد",
+    "errors": []
+  },
+  {
+    "theme": "dark",
+    "viewport": "1024x768",
+    "pageOverflowX": 0,
+    "tableTop": 607,
+    "rowsFullyVisible": 9,
+    "count": "8 حجز في 4 فنادق وشركات· 7 غرفة · 6 فرد",
+    "errors": []
+  },
+  {
+    "theme": "dark",
+    "viewport": "390x844",
+    "pageOverflowX": 0,
+    "tableTop": 945,
+    "rowsFullyVisible": 8,
+    "count": "8 حجز في 4 فنادق وشركات· 7 غرفة · 6 فرد",
+    "errors": []
+  },
+  {
+    "theme": "dark",
+    "viewport": "1440x900",
+    "state": "running",
+    "pageOverflowX": 0,
+    "tableTop": 270,
+    "rowsFullyVisible": 3,
+    "count": "1 حجز في 1 فندق / شركة· 1 غرفة",
+    "errors": []
+  },
+  {
+    "theme": "dark",
+    "viewport": "1440x900",
+    "state": "done",
+    "pageOverflowX": 0,
+    "tableTop": 270,
+    "rowsFullyVisible": 3,
+    "count": "1 حجز في 1 فندق / شركة· 1 غرفة",
+    "errors": []
+  },
+  {
+    "theme": "dark",
+    "viewport": "1440x900",
+    "state": "empty",
+    "pageOverflowX": 0,
+    "tableTop": null,
+    "rowsFullyVisible": 0,
+    "count": "0 حجز في 0 فنادق وشركات",
+    "errors": []
+  },
+  {
+    "theme": "dark",
+    "viewport": "1440x900",
+    "state": "error",
+    "pageOverflowX": 0,
+    "tableTop": null,
+    "rowsFullyVisible": 0,
+    "count": "0 حجز في 0 فنادق وشركات",
+    "errors": []
+  }
+]

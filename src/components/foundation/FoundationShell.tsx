@@ -1275,15 +1275,39 @@ export function searchScreens(
     .slice(0, 8);
 }
 
-/** Quick jump to any screen the user can open. */
+/** The search params a nav item opens with (stage, offers, GM desk tab, website tab). */
+function itemSearch(item: NavItem): Record<string, string> | undefined {
+  if (item.stage) return { tab: item.stage };
+  if (item.offers) return { offers: "1" };
+  if (item.gmTab !== undefined) return item.gmTab ? { tab: item.gmTab } : {};
+  if (item.webTab !== undefined) return { tab: item.webTab };
+  return undefined;
+}
+
+/** Same screen = same page AND same tab: «كل الحجوزات» and «إنشاء عروض» share /booking-stages. */
+const screenKey = (x: NavItem) =>
+  [x.to, x.label, x.stage ?? "", x.offers ? "o" : "", x.gmTab ?? "", x.webTab ?? ""].join("|");
+
+/** Quick jump to any screen the user can open (the big search of the top bar). */
 function NavSearch({ groups: gs, extra }: { groups: readonly NavGroup[]; extra: NavItem[] }) {
   const { t, tr } = useI18n();
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [focus, setFocus] = useState(false);
-  const all = [...extra, ...gs.flatMap((g) => g.items)].filter(
-    (x, i, arr) => arr.findIndex((y) => y.to === x.to) === i,
-  );
+  const [at, setAt] = useState(0);
+  // every screen once (owner 2026-11-23: «كل الحجوزات» didn't show — the old list kept one item per page path),
+  // with the group it lives in so «الإلغاء» of the GM desk and of the accounts can be told apart
+  const where = new Map<string, string>();
+  const all: NavItem[] = [];
+  for (const [g, x] of [
+    ...extra.map((x) => ["", x] as const),
+    ...gs.flatMap((g) => g.items.map((x) => [g.label, x] as const)),
+  ]) {
+    const k = screenKey(x);
+    if (where.has(k)) continue;
+    where.set(k, g);
+    all.push(x);
+  }
   const hits = searchScreens(all, q, (l) => t(l));
   const box = useRef<HTMLInputElement>(null);
   // Ctrl / ⌘ + K jumps to the search from anywhere
@@ -1297,47 +1321,76 @@ function NavSearch({ groups: gs, extra }: { groups: readonly NavGroup[]; extra: 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const go = (to: string) => {
+  useEffect(() => setAt(0), [q]);
+  const go = (x: NavItem) => {
     setQ("");
     box.current?.blur();
-    void navigate({ to });
+    const search = itemSearch(x);
+    void navigate({ to: x.to, ...(search ? { search } : {}) } as never);
   };
   return (
     <div className="relative hidden w-full max-w-2xl md:block">
-      <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-white/60" />
-      <input
-        ref={box}
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        onFocus={() => setFocus(true)}
-        onBlur={() => setTimeout(() => setFocus(false), 150)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && hits[0]) go(hits[0].to);
-          if (e.key === "Escape") setQ("");
-        }}
-        aria-label={tr("ابحث عن شاشة", "Find a screen")}
-        placeholder={tr("ابحث عن أي شاشة…", "Search anything…")}
-        className="h-10 w-full rounded-xl border border-white/15 bg-white/[0.08] ps-9 pe-16 text-sm text-white outline-none transition-colors placeholder:text-white/55 hover:bg-white/[0.12] focus:border-white/35 focus:bg-white/[0.14]"
-      />
-      <kbd
-        dir="ltr"
-        aria-hidden="true"
-        className="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2 rounded-md border border-white/15 bg-white/10 px-1.5 py-0.5 font-sans text-[0.7rem] text-white/60"
-      >
-        Ctrl K
-      </kbd>
-      {focus && hits.length > 0 && (
+      {/* a flex row (no absolute positions), so the icon, the text and the shortcut never overlap in RTL */}
+      <label className="flex h-10 w-full items-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] px-3 transition-colors hover:bg-white/[0.12] focus-within:border-white/35 focus-within:bg-white/[0.14]">
+        <Search aria-hidden="true" className="size-4 shrink-0 text-white/60" />
+        <input
+          ref={box}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onFocus={() => setFocus(true)}
+          onBlur={() => setTimeout(() => setFocus(false), 150)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown" && hits.length) {
+              e.preventDefault();
+              setAt((i) => (i + 1) % hits.length);
+            }
+            if (e.key === "ArrowUp" && hits.length) {
+              e.preventDefault();
+              setAt((i) => (i - 1 + hits.length) % hits.length);
+            }
+            if (e.key === "Enter" && hits[at]) go(hits[at]);
+            if (e.key === "Escape") {
+              setQ("");
+              box.current?.blur();
+            }
+          }}
+          aria-label={tr("ابحث عن شاشة", "Find a screen")}
+          placeholder={tr("ابحث عن أي شاشة…", "Search anything…")}
+          className="h-full min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/55"
+        />
+        <kbd
+          aria-hidden="true"
+          className="shrink-0 rounded-md border border-white/15 bg-white/10 px-1.5 py-0.5 font-sans text-[0.7rem] text-white/60"
+        >
+          <bdi>Ctrl K</bdi>
+        </kbd>
+      </label>
+      {focus && q.trim() !== "" && (
         <ul className="absolute inset-x-0 top-12 z-50 overflow-hidden rounded-2xl border bg-card p-1 shadow-lg">
-          {hits.map((x) => (
-            <li key={x.to + x.label}>
+          {hits.length === 0 && (
+            <li className="px-3 py-2 text-sm text-muted-foreground">
+              {tr("مفيش شاشة بالاسم ده", "No screen with that name")}
+            </li>
+          )}
+          {hits.map((x, i) => (
+            <li key={screenKey(x)}>
               <button
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => go(x.to)}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-start text-sm hover:bg-muted"
+                onMouseEnter={() => setAt(i)}
+                onClick={() => go(x)}
+                className={cn(
+                  "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-start text-sm",
+                  i === at ? "bg-muted" : "hover:bg-muted",
+                )}
               >
-                <x.icon className="size-4 text-primary" />
-                {t(x.label)}
+                <x.icon className="size-4 shrink-0 text-primary" />
+                <span className="min-w-0 flex-1 truncate">{t(x.label)}</span>
+                {where.get(screenKey(x)) && (
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {t(where.get(screenKey(x)) ?? "")}
+                  </span>
+                )}
               </button>
             </li>
           ))}

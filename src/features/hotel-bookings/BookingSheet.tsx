@@ -321,7 +321,7 @@ const GRID: Col[] = [
   },
   {
     id: "stage",
-    w: 10,
+    w: 12,
     label: "المرحلة",
     on: true,
     get: (g, _x, showStage) => {
@@ -334,7 +334,7 @@ const GRID: Col[] = [
           showStage || tab === "cancelled" ? (
             <span
               className={cn(
-                "rounded-full px-2 py-0.5 text-[11px] font-medium",
+                "inline-block rounded-full px-2 py-0.5 text-[11px] font-medium leading-tight",
                 STAGE_TONE[tab] ?? "bg-muted",
               )}
             >
@@ -605,6 +605,8 @@ const GRID: Col[] = [
   },
 ];
 
+/** long free-text columns wrap onto a second line instead of being cut */
+const WRAP = new Set(["service", "customer", "guest", "rooms", "stage"]);
 const SHOWN_KEY = "bookings-grid-cols-v2";
 function loadShown(): Record<string, boolean> {
   try {
@@ -797,7 +799,7 @@ export function BookingSheet({
                   }}
                   aria-selected={isOpen || undefined}
                   className={cn(
-                    "h-9 cursor-pointer border-b border-border/40 transition-colors even:bg-muted/10 hover:bg-primary/[0.07] focus-visible:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary",
+                    "min-h-9 cursor-pointer border-b border-border/40 transition-colors even:bg-muted/10 hover:bg-primary/[0.07] focus-visible:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary",
                     STAGE_BAR[tab],
                     isOpen && "!bg-primary/10",
                   )}
@@ -812,12 +814,19 @@ export function BookingSheet({
                         key={col.id}
                         title={cell.text}
                         className={cn(
-                          "overflow-hidden text-ellipsis whitespace-nowrap px-1.5 py-1",
+                          "overflow-hidden px-1.5 py-1",
+                          WRAP.has(col.id)
+                            ? "whitespace-normal leading-tight"
+                            : "text-ellipsis whitespace-nowrap",
                           col.num && "text-end tabular-nums",
                           cell.cls,
                         )}
                       >
-                        {cell.node ?? cell.text}
+                        {WRAP.has(col.id) ? (
+                          <div className="line-clamp-2 break-words">{cell.node ?? cell.text}</div>
+                        ) : (
+                          (cell.node ?? cell.text)
+                        )}
                       </td>
                     );
                   })}

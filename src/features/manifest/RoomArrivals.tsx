@@ -312,9 +312,11 @@ export function RoomArrivalsBody({
                         ) : (
                           <>
                             <b className="block text-[13px]">{formatMoney(r.sell, money)}</b>
-                            <span className="text-[11px] text-muted-foreground">
-                              {formatMoney(r.nights > 0 ? r.sell / r.nights : r.sell, money)} / ليلة
-                            </span>
+                            {r.hotel !== false && (
+                              <span className="text-[11px] text-muted-foreground">
+                                {formatMoney(r.nights > 0 ? r.sell / r.nights : r.sell, money)} / ليلة
+                              </span>
+                            )}
                           </>
                         )}
                       </span>
@@ -541,7 +543,7 @@ export function RoomArrivalsBody({
                     </thead>
                     <tbody className="tabular-nums">
                       {s.postponed.map((x) => (
-                        <tr key={`${x.code}${x.unit_idx}`} className="border-t">
+                        <tr key={`${x.room_type_id ?? x.code}${x.unit_idx}`} className="border-t">
                           <td>
                             {x.name} #{x.unit_idx + 1}
                           </td>

@@ -54,7 +54,9 @@ const TABS: { key: Tab; label: string; icon: typeof BedDouble }[] = [
 export function RoomingPage({ id, leg }: { id: string; leg?: "go" | "return" }) {
   const d = useQuery(detailQuery(id));
   const legs = useQuery({ ...returnLegQuery(id), enabled: leg === "return" });
-  const rooms = useQuery({ ...roomArrivalsQuery(id), enabled: d.data?.kind === "hotel" });
+  // كل الحجوزات بالوحدة (owner 2026-11-23: «الخدمات الخارجية نفس الداخلية بالظبط»): غرفة المتعاقد، غرفة الفندق
+  // الخارجي، وفرد / مقعد / تذكرة الخدمة — العودة في رحلة رايح جاي بتتأكد مرة واحدة
+  const rooms = useQuery({ ...roomArrivalsQuery(id), enabled: !!d.data && leg !== "return" });
   const [tab, setTab] = useState<Tab>("rooms");
   const qc = useQueryClient();
   const [editing, setEditing] = useState<RoomArrival | null>(null);
@@ -66,17 +68,13 @@ export function RoomingPage({ id, leg }: { id: string; leg?: "go" | "return" }) 
   const b = d.data;
   const contracted = b.kind === "hotel";
   const svc = b.service;
-  const outsideRooms = (b.ext_rooms ?? []).reduce((n, r) => n + r.qty, 0);
-  const list = rooms.data ?? [];
-  const total = contracted
-    ? list.length
-    : svc?.kind === "hotel"
-      ? outsideRooms
-      : (svc?.persons ?? 0);
   const isReturn = leg === "return";
+  const perUnit = !isReturn;
+  const list = rooms.data ?? [];
+  const total = perUnit ? list.length : (svc?.persons ?? 0);
   const done = isReturn ? !!legs.data?.return_in_at : b.stage === "checked_in";
-  const checked = contracted ? list.filter((r) => r.status === "in").length : done ? total : 0;
-  const left = contracted ? list.filter((r) => r.status === null).length : done ? 0 : total;
+  const checked = perUnit ? list.filter((r) => r.status === "in").length : done ? total : 0;
+  const left = perUnit ? list.filter((r) => r.status === null).length : done ? 0 : total;
   const unit = contracted || svc?.kind === "hotel" ? "الغرف" : "الأفراد";
   const cover = coverUrl(b.hotel.cover_path);
   const plan = readPlan(b.payment_plan);
@@ -94,7 +92,7 @@ export function RoomingPage({ id, leg }: { id: string; leg?: "go" | "return" }) 
   const tabs = readOnly ? TABS.filter((t) => t.key !== "add") : TABS;
   const canClose =
     !readOnly &&
-    (contracted ? total > 0 && checked === total : true) &&
+    (perUnit ? total > 0 && checked === total : true) &&
     !done &&
     (isReturn ? b.stage === "checked_in" : b.stage !== "checked_in") &&
     b.stage !== "cancelled";
@@ -215,12 +213,12 @@ export function RoomingPage({ id, leg }: { id: string; leg?: "go" | "return" }) 
           [
             [`إجمالي ${unit}`, total, "border-border bg-muted/30", ""],
             [
-              contracted ? "غرف مُسكنة" : "تم التنفيذ",
+              unit === "الغرف" ? "غرف مُسكنة" : "تم التنفيذ",
               checked,
               "border-good/40 bg-good/10",
               "text-good",
             ],
-            [contracted ? "غرف متبقية" : "المتبقي", left, "border-gold/40 bg-gold/10", "text-gold"],
+            [unit === "الغرف" ? "غرف متبقية" : "المتبقي", left, "border-gold/40 bg-gold/10", "text-gold"],
           ] as [string, number, string, string][]
         ).map(([k, v, box, txt]) => (
           <div
@@ -342,9 +340,9 @@ export function RoomingPage({ id, leg }: { id: string; leg?: "go" | "return" }) 
 
       {tab === "rooms" && (
         <section className="min-w-0 space-y-4">
-          {contracted ? (
+          {perUnit ? (
             <>
-              {!readOnly && (
+              {!readOnly && (contracted || svc?.kind === "hotel") && (
                 <div className="mb-3 flex justify-end">
                   <Button variant="outline" size="sm" onClick={() => setAmend(true)}>
                     <CirclePlus className="size-4" /> إضافة غرفة
@@ -398,8 +396,10 @@ export function RoomingPage({ id, leg }: { id: string; leg?: "go" | "return" }) 
           {canClose && (
             <div className="mt-4 space-y-2 rounded-xl border border-ok/40 bg-ok/10 p-3">
               <p className="text-sm font-semibold text-ok">
-                {contracted
-                  ? "كل الغرف اتسكنت — أكّد التسكين وقفل الحجز"
+                {perUnit && !leg
+                  ? unit === "الغرف"
+                    ? "كل الغرف اتسكنت — أكّد التسكين وقفل الحجز"
+                    : "كل الأفراد اتنفذت — أكّد التنفيذ وقفل الحجز"
                   : isReturn
                     ? "تمت رحلة العودة؟ أكّد تنفيذها"
                     : leg === "go"

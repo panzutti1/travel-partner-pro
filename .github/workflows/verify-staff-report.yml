@@ -1,0 +1,99 @@
+# Isolated validation of «تقرير الموظفين»: no deployments, no production access, no database changes.
+# Unlike a plain build it (1) fails on TypeScript errors in the report files, (2) mounts the real page with mocked data
+# in the unit tests, and (3) photographs the rendered page with the production CSS (artifact `staff-report-shots`).
+name: Validate staff report
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/features/staff/**"
+      - "src/test/staff-report*"
+      - "src/styles.css"
+      - ".github/workflows/verify-staff-report.yml"
+permissions:
+  contents: write # only to publish the photos on the scratch branch ci-shots-staff-report
+jobs:
+  staff-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Type check (errors in the report files block)
+        run: |
+          bunx tsc --noEmit > /tmp/tsc.log 2>&1 || true
+          if grep -E '^src/(features/staff|test/staff-report)' /tmp/tsc.log; then
+            echo "::error::TypeScript errors in the staff report files."
+            exit 1
+          fi
+          echo "No TypeScript errors in the staff report files."
+      - name: Unit + render tests
+        env:
+          STAFF_REPORT_SNAPSHOT: /tmp/staff-report.html
+        run: bunx vitest run src/test/staff-report.test.ts src/test/staff-report-page.test.tsx
+      - name: Build using production cPanel SPA settings
+        env:
+          VX_SPA: "1"
+        run: bunx vite build
+      - name: Photograph the rendered report
+        run: |
+          sudo apt-get install -y -qq fonts-noto-core fonts-noto-ui-core > /dev/null
+          mkdir -p /tmp/shots
+          python3 - <<'PY'
+          import glob, os
+          css = sorted(glob.glob('.output/public/assets/*.css'))
+          links = ''.join(f'<link rel="stylesheet" href="file://{os.path.abspath(c)}">' for c in css)
+          body = open('/tmp/staff-report.html', encoding='utf-8').read()
+          # the page inside a frame shaped like the real shell: dark top bar (3.5rem), menu column (15.5rem) on the
+          # start side, page padding 1.5rem, a breadcrumb line — so "what is visible at 1440x900" is the real thing
+          def page(cls, width, height, shell=True):
+              if not shell:
+                  return (f'<!doctype html><html lang="ar" dir="rtl" class="{cls}"><head><meta charset="utf-8">{links}</head>'
+                          f'<body style="margin:0;padding:16px;background:var(--background);color:var(--foreground)">'
+                          f'<div style="width:{width}px">{body}</div></body></html>')
+              items = ''.join(f'<div style="height:34px;margin:4px 10px;border-radius:10px;background:var(--background);opacity:.7"></div>' for _ in range(9))
+              return (f'<!doctype html><html lang="ar" dir="rtl" class="{cls}"><head><meta charset="utf-8">{links}</head>'
+                      f'<body style="margin:0;background:oklch(0.17 0 0);color:var(--foreground);overflow:hidden">'
+                      f'<div style="height:56px;display:flex;align-items:center;padding:0 16px;color:#ddd;gap:12px;font-size:14px">'
+                      f'<b>Valley X</b><span style="flex:1;max-width:520px;height:34px;border-radius:99px;background:#2a2a2a;margin:0 auto"></span></div>'
+                      f'<div style="display:grid;grid-template-columns:248px minmax(0,1fr);min-height:{height-56}px">'
+                      f'<aside style="background:var(--muted);padding-top:10px">{items}</aside>'
+                      f'<main style="background:var(--background);border-start-start-radius:16px;min-width:0"><div style="max-width:1440px;padding:20px 24px 24px">'
+                      f'<div style="height:24px;margin-bottom:12px;font-size:13px;color:var(--muted-foreground)">الرئيسية / تقرير الموظفين</div>'
+                      f'{body}</div></main></div></body></html>')
+          for name, cls, w, h, shell in [
+              ('light-1440x900', '', 1440, 900, True), ('dark-1440x900', 'dark', 1440, 900, True),
+              ('light-1366x768', '', 1366, 768, True), ('dark-1366x768', 'dark', 1366, 768, True),
+              ('light-full', '', 1440, 1500, True), ('dark-full', 'dark', 1440, 1500, True),
+              ('narrow-1050', '', 1050, 1900, False),
+          ]:
+              open(f'/tmp/shots/{name}.html', 'w', encoding='utf-8').write(page(cls, w - 32 if not shell else w, h, shell))
+          PY
+          shot() { google-chrome --headless=new --no-sandbox --disable-gpu --hide-scrollbars --allow-file-access-from-files \
+            --virtual-time-budget=3000 --window-size="$2" --screenshot="/tmp/shots/$1.png" "file:///tmp/shots/$1.html" > /dev/null 2>&1; }
+          shot light-1440x900 1440,900
+          shot dark-1440x900 1440,900
+          shot light-1366x768 1366,768
+          shot dark-1366x768 1366,768
+          shot light-full 1440,1500
+          shot dark-full 1440,1500
+          shot narrow-1050 1090,1900
+          ls -la /tmp/shots
+      - name: Publish the photos on a scratch branch (never touches main or the app branches)
+        run: |
+          cd /tmp/shots
+          git init -q -b ci-shots-staff-report
+          git config user.name "ci"
+          git config user.email "ci@users.noreply.github.com"
+          git add *.png
+          git commit -q -m "staff report photos for ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-shots-staff-report
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staff-report-shots
+          path: /tmp/shots/*.png

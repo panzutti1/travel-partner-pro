@@ -611,8 +611,9 @@ export type Phase = "arrivals" | "running" | "done";
 export function inPhases(r: ManifestRow, today: string): Phase[] {
   if (r.stage === "cancelled" || r.stage === "awaiting")
     return r.stage === "awaiting" ? ["arrivals"] : [];
-  const contracted = r.kind === "hotel" && !r.external;
+  // بالوحدة لكل الحجوزات (owner 2026-11-23) — العودة في رحلة رايح جاي بالمرحلة
   const total = r.rooms_total ?? 0;
+  const contracted = r.leg !== "return" && total > 0;
   const inCount = r.rooms_in ?? 0;
   const started = contracted ? inCount > 0 : r.stage === "checked_in";
   const left = contracted ? inCount < total && r.stage !== "checked_in" : !started;

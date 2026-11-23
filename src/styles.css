@@ -568,3 +568,84 @@ body {
     stroke-dashoffset: -32;
   }
 }
+
+/* «تقرير الموظفين» (owner 2026-11-23): the report's own palette, light AND dark. Only the tokens inside the report
+   change, so the global theme, the top bar and the menu stay exactly as they are. No background of its own: the page
+   keeps the app's, the cards sit on it. */
+.vx-report {
+  --foreground: #17203a;
+  --card: #ffffff;
+  --card-foreground: #17203a;
+  --popover: #ffffff;
+  --popover-foreground: #17203a;
+  --primary: #0f8b7c;
+  --primary-foreground: #ffffff;
+  --secondary: #eef0f8;
+  --secondary-foreground: #17203a;
+  --muted: #f1f3f9;
+  --muted-foreground: #5d6785;
+  --accent: #e3f6f2;
+  --accent-foreground: #0b6f63;
+  --border: #e5e8f1;
+  --input: #d9dded;
+  --ring: #26c6b2;
+  --good: #1e9e6a;
+  --warn: #b26a00;
+  --bad: #d9455f;
+  --rep-teal: #13a58f;
+  --rep-amber: #f1a43a;
+  --rep-indigo: #5b6fe0;
+  --rep-violet: #9a7cf0;
+  --rep-green: #3bae55;
+  --rep-coral: #e8636f;
+  --rep-slate: #9aa3bd;
+  --rep-gold: #b8720a;
+  --rep-warn: #8a5b00;
+  --rep-warn-bg: #fff3d4;
+  --rep-good: #137a52;
+  --rep-good-bg: #e2f6ec;
+  --rep-focus: linear-gradient(180deg, #e3f6f2, #ffffff);
+  --rep-grid: #e8ebf3;
+  --rep-axis: #cfd5e6;
+  --rep-shadow: 0 1px 2px rgb(23 32 58 / 0.05), 0 4px 14px rgb(23 32 58 / 0.045);
+  color-scheme: light;
+  color: var(--foreground);
+}
+.dark .vx-report {
+  --foreground: #e8f0ef;
+  --card: #121e21;
+  --card-foreground: #e8f0ef;
+  --popover: #121e21;
+  --popover-foreground: #e8f0ef;
+  --primary: #2fc9b5;
+  --primary-foreground: #06211d;
+  --secondary: #172528;
+  --secondary-foreground: #e8f0ef;
+  --muted: #172528;
+  --muted-foreground: #a6b6b5;
+  --accent: #12302e;
+  --accent-foreground: #2fc9b5;
+  --border: #243a3d;
+  --input: #2b4447;
+  --ring: #2fc9b5;
+  --good: #3fd69a;
+  --warn: #f1c669;
+  --bad: #ff7b8f;
+  --rep-teal: #2fc9b5;
+  --rep-amber: #f4b24d;
+  --rep-indigo: #7d8cf2;
+  --rep-violet: #b39bff;
+  --rep-green: #5fd37a;
+  --rep-coral: #ff7b8f;
+  --rep-slate: #7d8f8e;
+  --rep-gold: #f4b24d;
+  --rep-warn: #f1c669;
+  --rep-warn-bg: #33290f;
+  --rep-good: #3fd69a;
+  --rep-good-bg: #103328;
+  --rep-focus: linear-gradient(180deg, #12302e, #121e21);
+  --rep-grid: #1d2c2f;
+  --rep-axis: #2c4245;
+  --rep-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  color-scheme: dark;
+}

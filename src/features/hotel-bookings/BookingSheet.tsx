@@ -1,6 +1,7 @@
 // «شيت الحجوزات»: every booking of a stage as one row of a sheet — sortable columns, filters for
 // everything on the row, totals per currency and an Excel (CSV) download. A row opens the booking.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowDown,
@@ -8,6 +9,7 @@ import {
   ArrowUpDown,
   Briefcase,
   CheckCircle2,
+  Columns3,
   Clock,
   Download,
   FilterX,
@@ -22,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/app/ui";
 import { dateAr } from "@/features/operations/model";
-import type { BoardRow } from "./api";
+import { sheetExtraQuery, type BoardRow, type SheetExtra } from "./api";
 import { PROCESS, tabOf } from "./model";
 import {
   ALERT_LABEL,
@@ -33,7 +35,6 @@ import {
   groupPay,
   sheetCsv,
   sheetTotals,
-  sortRows,
   type BookingPriority,
   typeLabel,
   typeOf,
@@ -41,14 +42,10 @@ import {
   type AlertFilter,
   type PayFilter,
   type SheetFilters,
-  type Sort,
-  type SortKey,
 } from "./sheet";
 
 const num = (v: number) =>
   v.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-
-const nightsAr = (n: number) => n === 1 ? "ليلة واحدة" : n === 2 ? "ليلتان" : `${n} ليالي`;
 
 function Filter({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -84,19 +81,33 @@ export function SheetFilterBar({
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const advancedCount = [f.mode, f.from, f.to, f.staff, f.alert, f.currency].filter(Boolean).length;
   return (
-
-    <section aria-label="تصفية الحجوزات" className="rounded-xl border border-border/70 bg-card/95 p-3 shadow-sm">
+    <section
+      aria-label="تصفية الحجوزات"
+      className="rounded-xl border border-border/70 bg-card/95 p-3 shadow-sm"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="rounded-lg bg-primary/10 p-1.5 text-primary"><FilterX className="size-4" /></span>
+          <span className="rounded-lg bg-primary/10 p-1.5 text-primary">
+            <FilterX className="size-4" />
+          </span>
           <h2 className="text-sm font-bold">تصفية الحجوزات</h2>
-          <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary tabular-nums">{shown} حجز</span>
+          <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary tabular-nums">
+            {shown} حجز
+          </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {n > 0 && <Button type="button" size="sm" variant="ghost" onClick={() => onF(emptyFilters())}>
-            <FilterX className="size-4" /> مسح ({n})
-          </Button>}
-          <Button type="button" size="sm" variant="outline" onClick={onDownload} disabled={shown === 0}>
+          {n > 0 && (
+            <Button type="button" size="sm" variant="ghost" onClick={() => onF(emptyFilters())}>
+              <FilterX className="size-4" /> مسح ({n})
+            </Button>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={onDownload}
+            disabled={shown === 0}
+          >
             <Download className="size-4" /> Excel ({shown})
           </Button>
         </div>
@@ -105,58 +116,123 @@ export function SheetFilterBar({
         <Filter label="نوع الخدمة">
           <NativeSelect value={f.type} onChange={(e) => set({ type: e.target.value })}>
             <option value="">كل الخدمات</option>
-            {types.map((t) => <option key={t} value={t}>{typeLabel(t)}</option>)}
+            {types.map((t) => (
+              <option key={t} value={t}>
+                {typeLabel(t)}
+              </option>
+            ))}
           </NativeSelect>
         </Filter>
         <Filter label="حالة الدفع">
           <NativeSelect value={f.pay} onChange={(e) => set({ pay: e.target.value as PayFilter })}>
             <option value="">كل حالات الدفع</option>
-            {Object.entries(PAY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            {Object.entries(PAY_LABEL).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
           </NativeSelect>
         </Filter>
         <Filter label="التاريخ حسب">
-          <NativeSelect value={f.dateField} onChange={(e) => set({ dateField: e.target.value as SheetFilters["dateField"] })}>
+          <NativeSelect
+            value={f.dateField}
+            onChange={(e) => set({ dateField: e.target.value as SheetFilters["dateField"] })}
+          >
             <option value="start">تاريخ بداية الخدمة</option>
             <option value="created">تاريخ إنشاء الحجز</option>
           </NativeSelect>
         </Filter>
-        <Button type="button" size="sm" variant={advancedOpen ? "secondary" : "outline"}
-          aria-expanded={advancedOpen} aria-controls="bookings-advanced-filters"
+        <Button
+          type="button"
+          size="sm"
+          variant={advancedOpen ? "secondary" : "outline"}
+          aria-expanded={advancedOpen}
+          aria-controls="bookings-advanced-filters"
           className="h-9 w-full justify-center xl:w-auto"
-          onClick={() => setAdvancedOpen((v) => !v)}>
-          <CalendarDays className="size-4" /> فلاتر متقدمة{advancedCount > 0 ? ` (${advancedCount})` : ""}
-          <ChevronLeft className={cn("size-4 transition-transform", advancedOpen ? "-rotate-90" : "rotate-0")} />
+          onClick={() => setAdvancedOpen((v) => !v)}
+        >
+          <CalendarDays className="size-4" /> فلاتر متقدمة
+          {advancedCount > 0 ? ` (${advancedCount})` : ""}
+          <ChevronLeft
+            className={cn("size-4 transition-transform", advancedOpen ? "-rotate-90" : "rotate-0")}
+          />
         </Button>
       </div>
       {advancedOpen && (
-        <div id="bookings-advanced-filters" className="mt-3 grid grid-cols-1 gap-3 rounded-lg border border-border/60 bg-muted/15 p-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Filter label="من تاريخ"><Input type="date" dir="ltr" className="h-9" value={f.from} onChange={(e) => set({ from: e.target.value })} /></Filter>
-          <Filter label="إلى تاريخ"><Input type="date" dir="ltr" className="h-9" value={f.to} onChange={(e) => set({ to: e.target.value })} /></Filter>
+        <div
+          id="bookings-advanced-filters"
+          className="mt-3 grid grid-cols-1 gap-3 rounded-lg border border-border/60 bg-muted/15 p-3 sm:grid-cols-2 lg:grid-cols-3"
+        >
+          <Filter label="من تاريخ">
+            <Input
+              type="date"
+              dir="ltr"
+              className="h-9"
+              value={f.from}
+              onChange={(e) => set({ from: e.target.value })}
+            />
+          </Filter>
+          <Filter label="إلى تاريخ">
+            <Input
+              type="date"
+              dir="ltr"
+              className="h-9"
+              value={f.to}
+              onChange={(e) => set({ to: e.target.value })}
+            />
+          </Filter>
           <Filter label="نوع العميل">
-            <NativeSelect value={f.mode} onChange={(e) => set({ mode: e.target.value as SheetFilters["mode"] })}>
-              <option value="">كاش وكريديت</option><option value="cash">كاش</option><option value="credit">كريديت</option>
+            <NativeSelect
+              value={f.mode}
+              onChange={(e) => set({ mode: e.target.value as SheetFilters["mode"] })}
+            >
+              <option value="">كاش وكريديت</option>
+              <option value="cash">كاش</option>
+              <option value="credit">كريديت</option>
             </NativeSelect>
           </Filter>
           <Filter label="الموظف المسؤول">
             <NativeSelect value={f.staff} onChange={(e) => set({ staff: e.target.value })}>
-              <option value="">كل الموظفين</option>{staff.map((x) => <option key={x} value={x}>{x}</option>)}
+              <option value="">كل الموظفين</option>
+              {staff.map((x) => (
+                <option key={x} value={x}>
+                  {x}
+                </option>
+              ))}
             </NativeSelect>
           </Filter>
           <Filter label="التنبيهات">
-            <NativeSelect value={f.alert} onChange={(e) => set({ alert: e.target.value as AlertFilter })}>
-              <option value="">كل التنبيهات</option>{Object.entries(ALERT_LABEL).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
+            <NativeSelect
+              value={f.alert}
+              onChange={(e) => set({ alert: e.target.value as AlertFilter })}
+            >
+              <option value="">كل التنبيهات</option>
+              {Object.entries(ALERT_LABEL).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
             </NativeSelect>
           </Filter>
           <Filter label="العملة">
             <NativeSelect value={f.currency} onChange={(e) => set({ currency: e.target.value })}>
-              <option value="">كل العملات</option>{currencies.map((c) => <option key={c} value={c}>{c}</option>)}
+              <option value="">كل العملات</option>
+              {currencies.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
             </NativeSelect>
           </Filter>
-          <p className="col-span-full text-xs text-muted-foreground">الفلاتر تغيّر الحجوزات المعروضة فقط، ولا تعدّل أي بيانات.</p>
+          <p className="col-span-full text-xs text-muted-foreground">
+            الفلاتر تغيّر الحجوزات المعروضة فقط، ولا تعدّل أي بيانات.
+          </p>
         </div>
       )}
       {!advancedOpen && advancedCount > 0 && (
-        <p className="mt-2 text-xs text-primary">يوجد {advancedCount} فلتر متقدم نشط. افتح «فلاتر متقدمة» لتعديله.</p>
+        <p className="mt-2 text-xs text-primary">
+          يوجد {advancedCount} فلتر متقدم نشط. افتح «فلاتر متقدمة» لتعديله.
+        </p>
       )}
     </section>
   );
@@ -170,29 +246,6 @@ export function downloadCsv(rows: readonly SheetRow[], name: string) {
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-const COLS: { key: SortKey | null; label: string; num?: boolean }[] = [
-  { key: "ref", label: "رقم الحجز" },
-  { key: "customer", label: "العميل" },
-  { key: "type", label: "الخدمات والفندق" },
-  { key: "start", label: "تاريخ الخدمة" },
-  { key: null, label: "المدة" },
-  { key: "created", label: "تاريخ إنشاء الحجز" },
-  { key: "outstanding", label: "القيمة والمدفوعات", num: true },
-  { key: null, label: "الحالة والتنبيهات" },
-  { key: null, label: "المسؤول" },
-];
-
-/** «2 × دبل · 3 ليالي» / «4 أفراد» */
-function memberDetail(m: BoardRow): string {
-  if (m.kind === "hotel") {
-    const rooms = ((m.rooms ?? []) as unknown as { name: string; qty: number }[])
-      .map((x) => `${x.qty} × ${x.name}`)
-      .join(" · ");
-    return [rooms, nightsAr(m.nights ?? 0)].filter(Boolean).join(" · ");
-  }
-  return `${m.rooms_count} فرد`;
 }
 
 /** A colour per stage, so a mixed sheet reads at a glance. */
@@ -217,6 +270,320 @@ const STAGE_BAR: Record<string, string> = {
   done: "shadow-[inset_3px_0_0_var(--primary)]",
 };
 
+type Cell = { text: string; sort: string | number; node?: ReactNode; cls?: string };
+type Col = {
+  id: string;
+  label: string;
+  /** shown unless the user hides it */
+  on: boolean;
+  num?: boolean;
+  width?: string;
+  get: (g: SheetRow, x: SheetExtra | undefined, showStage: boolean) => Cell;
+};
+
+const rooms = (m: BoardRow) =>
+  ((m.rooms ?? []) as unknown as { name: string; qty: number }[])
+    .map((x) => `${x.qty} × ${x.name}`)
+    .join(" · ");
+const moneyOf = (g: SheetRow, k: "due" | "paid" | "outstanding") =>
+  g.money.reduce((a, m) => a + m[k], 0);
+const cur = (g: SheetRow) => g.money.map((m) => m.currency).join("/");
+const plain = (text: string, sort: string | number = text): Cell => ({ text, sort });
+
+/** The columns of the sheet: one line per booking, every fact in its own column (the picker shows/hides them). */
+const GRID: Col[] = [
+  {
+    id: "ref",
+    label: "رقم الحجز",
+    on: true,
+    get: (g) => ({
+      text: g.lead.ref,
+      sort: g.lead.ref,
+      node: (
+        <span dir="ltr" className="font-bold text-primary">
+          {g.lead.ref}
+          {g.members.length > 1 && (
+            <span className="ms-1 font-normal text-muted-foreground">+{g.members.length - 1}</span>
+          )}
+        </span>
+      ),
+    }),
+  },
+  {
+    id: "stage",
+    label: "المرحلة",
+    on: true,
+    get: (g, _x, showStage) => {
+      const tab = tabOf(g.section);
+      const label = tab === "cancelled" ? "ملغي" : PROCESS[tab].label;
+      return {
+        text: label,
+        sort: label,
+        node:
+          showStage || tab === "cancelled" ? (
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5 text-[11px] font-medium",
+                STAGE_TONE[tab] ?? "bg-muted",
+              )}
+            >
+              {label}
+            </span>
+          ) : (
+            <span className="text-muted-foreground">{label}</span>
+          ),
+      };
+    },
+  },
+  {
+    id: "customer",
+    label: "حجز تابع لـ",
+    on: true,
+    width: "max-w-[14rem]",
+    get: (g) => ({
+      text: g.lead.customer_name,
+      sort: g.lead.customer_name,
+      node: (
+        <>
+          <bdi className="font-semibold">{g.lead.customer_name}</bdi>
+          {g.lead.customer_mode === "credit" && (
+            <span className="ms-1 rounded bg-primary/10 px-1 text-[10px] text-primary">كريديت</span>
+          )}
+        </>
+      ),
+    }),
+  },
+  {
+    id: "guest",
+    label: "اسم العميل",
+    on: true,
+    width: "max-w-[14rem]",
+    get: (_g, x) => plain(x?.lead_guest ?? "—", x?.lead_guest ?? ""),
+  },
+  {
+    id: "phone",
+    label: "التليفون",
+    on: true,
+    get: (g) => ({
+      text: g.lead.customer_phone ?? "",
+      sort: g.lead.customer_phone ?? "",
+      node: <span dir="ltr">{g.lead.customer_phone ?? "—"}</span>,
+    }),
+  },
+  {
+    id: "service",
+    label: "الفندق / الخدمة",
+    on: true,
+    width: "max-w-[16rem]",
+    get: (g) => {
+      const t = g.lead.title;
+      const more = g.members.length > 1 ? ` +${g.members.length - 1}` : "";
+      return {
+        text: t + more,
+        sort: t,
+        node: (
+          <span className="inline-flex items-center gap-1">
+            {typeOf(g.lead) === "hotel" ? (
+              <HotelIcon className="size-3.5 shrink-0 text-primary" />
+            ) : (
+              <Briefcase className="size-3.5 shrink-0 text-muted-foreground" />
+            )}
+            <bdi>{t}</bdi>
+            {more && <span className="text-muted-foreground">{more}</span>}
+          </span>
+        ),
+      };
+    },
+  },
+  {
+    id: "type",
+    label: "النوع",
+    on: false,
+    get: (g) => plain([...new Set(g.members.map((m) => typeLabel(typeOf(m))))].join("، ")),
+  },
+  {
+    id: "dest",
+    label: "الوجهة",
+    on: false,
+    width: "max-w-[12rem]",
+    get: (g) => plain(g.lead.subtitle ?? "—", g.lead.subtitle ?? ""),
+  },
+  {
+    id: "rooms",
+    label: "الغرف",
+    on: true,
+    width: "max-w-[14rem]",
+    get: (g) => {
+      const hotels = g.members.filter((m) => typeOf(m) === "hotel");
+      const t = hotels.length
+        ? hotels.map(rooms).filter(Boolean).join(" | ")
+        : `${g.lead.rooms_count} فرد`;
+      return plain(
+        t || "—",
+        hotels.reduce((a, m) => a + (m.rooms_count || 0), 0),
+      );
+    },
+  },
+  {
+    id: "people",
+    label: "الأفراد",
+    on: true,
+    num: true,
+    get: (_g, x) => {
+      const n = (x?.adults ?? 0) + (x?.children ?? 0);
+      return plain(x ? (x.children ? `${x.adults} + ${x.children}` : String(x.adults)) : "—", n);
+    },
+  },
+  { id: "in", label: "الدخول", on: true, get: (g) => plain(dateAr(g.start), g.start) },
+  {
+    id: "out",
+    label: "الخروج",
+    on: true,
+    get: (g) => plain(g.end ? dateAr(g.end) : "—", g.end ?? ""),
+  },
+  {
+    id: "nights",
+    label: "الليالي",
+    on: true,
+    num: true,
+    get: (g) => {
+      const n = g.members
+        .filter((m) => typeOf(m) === "hotel")
+        .reduce((a, m) => a + (m.nights ?? 0), 0);
+      return plain(n ? String(n) : "—", n);
+    },
+  },
+  {
+    id: "due",
+    label: "الإجمالي",
+    on: true,
+    num: true,
+    get: (g) => plain(`${num(moneyOf(g, "due"))} ${cur(g)}`, moneyOf(g, "due")),
+  },
+  {
+    id: "paid",
+    label: "المدفوع",
+    on: true,
+    num: true,
+    get: (g) => ({ ...plain(num(moneyOf(g, "paid")), moneyOf(g, "paid")), cls: "text-good" }),
+  },
+  {
+    id: "left",
+    label: "المتبقي",
+    on: true,
+    num: true,
+    get: (g) => {
+      const o = moneyOf(g, "outstanding");
+      return {
+        ...plain(o > 0 ? num(o) : o < 0 ? `زيادة ${num(-o)}` : "—", o),
+        cls: o > 0 ? "font-semibold text-bad" : o < 0 ? "text-warn" : "text-muted-foreground",
+      };
+    },
+  },
+  {
+    id: "pay",
+    label: "حالة الدفع",
+    on: true,
+    get: (g) => {
+      const pay = groupPay(g);
+      return {
+        text: PAY_LABEL[pay],
+        sort: PAY_LABEL[pay],
+        node: (
+          <span
+            className={cn(
+              "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+              pay === "paid"
+                ? "bg-good/15 text-good"
+                : pay === "unpaid"
+                  ? "bg-bad/10 text-bad"
+                  : pay === "over"
+                    ? "bg-warn/15 text-warn"
+                    : "bg-muted",
+            )}
+          >
+            {PAY_LABEL[pay]}
+          </span>
+        ),
+      };
+    },
+  },
+  {
+    id: "alerts",
+    label: "تنبيهات",
+    on: true,
+    get: (g) => {
+      const a = groupAlerts(g);
+      return {
+        text: a.map((k) => ALERT_LABEL[k]).join("، ") || "—",
+        sort: a.length,
+        node: a.length ? (
+          <span className="inline-flex items-center gap-1 text-warn">
+            {a.some((k) => k === "rejected") ? (
+              <XCircle className="size-3.5" />
+            ) : a.some((k) => k === "pending") ? (
+              <Clock className="size-3.5" />
+            ) : (
+              <AlertTriangle className="size-3.5" />
+            )}
+            {a.map((k) => ALERT_LABEL[k]).join("، ")}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
+      };
+    },
+  },
+  {
+    id: "due_date",
+    label: "موعد سداد العميل",
+    on: false,
+    get: (_g, x) =>
+      plain(x?.customer_due_date ? dateAr(x.customer_due_date) : "—", x?.customer_due_date ?? ""),
+  },
+  {
+    id: "conf",
+    label: "رقم التأكيد",
+    on: false,
+    get: (g) => {
+      const c = g.members
+        .map((m) => m.confirmation_no)
+        .filter(Boolean)
+        .join("، ");
+      return { text: c || "—", sort: c, node: <span dir="ltr">{c || "—"}</span> };
+    },
+  },
+  {
+    id: "owner",
+    label: "الموظف",
+    on: true,
+    get: (g, x) => plain(x?.owner_name ?? g.lead.created_by_name ?? "—"),
+  },
+  {
+    id: "created",
+    label: "تاريخ الإنشاء",
+    on: false,
+    get: (g) => plain(dateAr(g.lead.created_at.slice(0, 10)), g.lead.created_at),
+  },
+  {
+    id: "note",
+    label: "ملاحظة",
+    on: false,
+    width: "max-w-[16rem]",
+    get: (_g, x) => plain(x?.notes || "—", x?.notes ?? ""),
+  },
+];
+
+const SHOWN_KEY = "bookings-grid-cols-v1";
+function loadShown(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(SHOWN_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+  } catch {
+    return {};
+  }
+}
+
 export function BookingSheet({
   rows,
   onOpen,
@@ -232,153 +599,278 @@ export function BookingSheet({
   selected?: string | undefined;
   onConfirm?: ((m: BoardRow) => void) | undefined;
 }) {
-  const [sort, setSort] = useState<Sort | null>(null);
+  const [sort, setSort] = useState<{ id: string; dir: 1 | -1 } | null>(null);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  useEffect(() => { setSort(null); setPage(1); }, [priority]);
-  const sorted = useMemo(() => sort ? sortRows(rows, sort) : [...rows], [rows, sort]);
+  const [pageSize, setPageSize] = useState(50);
+  const [q, setQ] = useState("");
+  const [pick, setPick] = useState(false);
+  const [shown, setShown] = useState<Record<string, boolean>>(loadShown);
+  useEffect(() => {
+    setSort(null);
+    setPage(1);
+  }, [priority]);
+  const ids = useMemo(() => rows.flatMap((g) => g.members.map((m) => m.reservation_id)), [rows]);
+  const extra = useQuery(sheetExtraQuery(ids)).data;
+  const cols = GRID.filter((c) => shown[c.id] ?? c.on);
+  const cells = useMemo(
+    () =>
+      rows.map((g) => {
+        const x = extra?.get(g.lead.reservation_id);
+        return {
+          g,
+          c: Object.fromEntries(GRID.map((col) => [col.id, col.get(g, x, showStage)])) as Record<
+            string,
+            Cell
+          >,
+        };
+      }),
+    [rows, extra, showStage],
+  );
+  const needle = q.trim().toLowerCase();
+  const found = needle
+    ? cells.filter(({ c }) => Object.values(c).some((v) => v.text.toLowerCase().includes(needle)))
+    : cells;
+  const sorted = useMemo(() => {
+    if (!sort) return found;
+    return [...found].sort((a, b) => {
+      const x = a.c[sort.id]?.sort ?? "";
+      const y = b.c[sort.id]?.sort ?? "";
+      const c =
+        typeof x === "number" && typeof y === "number"
+          ? x - y
+          : String(x).localeCompare(String(y), "ar");
+      return c * sort.dir || a.g.lead.ref.localeCompare(b.g.lead.ref);
+    });
+  }, [found, sort]);
   const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const visible = sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const totals = sheetTotals(rows);
-  const head = (c: (typeof COLS)[number]) => {
-    if (!c.key) return c.label;
-    const on = sort?.key === c.key;
-    const Icon = !on ? ArrowUpDown : sort!.dir === 1 ? ArrowUp : ArrowDown;
-    return <button type="button" className={cn("inline-flex items-center gap-1.5 transition-colors hover:text-primary", on && "text-primary")}
-      onClick={() => { setSort(on ? { key: c.key!, dir: sort!.dir === 1 ? -1 : 1 } : { key: c.key!, dir: 1 }); setPage(1); }}>
-      {c.label}<Icon className={cn("size-3.5", !on && "opacity-40")} />
-    </button>;
+  const totals = sheetTotals(sorted.map((x) => x.g));
+  const toggle = (id: string, on: boolean) => {
+    const next = { ...shown, [id]: on };
+    setShown(next);
+    try {
+      localStorage.setItem(SHOWN_KEY, JSON.stringify(next));
+    } catch {
+      /* private mode: the choice just lasts for this visit */
+    }
   };
   return (
-    <section aria-label="جدول الحجوزات" className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/15 px-4 py-3">
-        <div>
-          <h2 className="text-sm font-bold">الحجوزات المطابقة</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">اضغط على أي حجز لعرض تفاصيله · يمكنك ترتيب الأعمدة بالضغط على عنوانها</p>
+    <section
+      aria-label="جدول الحجوزات"
+      className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm"
+    >
+      <div className="flex flex-wrap items-center gap-2 border-b border-border/60 bg-muted/15 px-3 py-2">
+        <Input
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setPage(1);
+          }}
+          placeholder="ابحث في الشيت: أي اسم أو رقم أو تاريخ…"
+          aria-label="بحث في الشيت"
+          className="h-9 max-w-xs"
+        />
+        <span className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary tabular-nums">
+          {sorted.length} حجز
+        </span>
+        <p className="hidden text-xs text-muted-foreground lg:block">
+          اضغط على صف لفتح الحجز · اضغط على عنوان عمود للترتيب
+        </p>
+        <div className="relative ms-auto">
+          <Button
+            type="button"
+            size="sm"
+            variant={pick ? "secondary" : "outline"}
+            aria-expanded={pick}
+            onClick={() => setPick((v) => !v)}
+          >
+            <Columns3 className="size-4" /> الأعمدة
+          </Button>
+          {pick && (
+            <div className="absolute end-0 top-full z-30 mt-1 grid w-64 gap-1 rounded-xl border bg-popover p-2 shadow-lg">
+              {GRID.map((c) => (
+                <label
+                  key={c.id}
+                  className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted"
+                >
+                  <input
+                    type="checkbox"
+                    checked={shown[c.id] ?? c.on}
+                    onChange={(e) => toggle(c.id, e.target.checked)}
+                  />
+                  {c.label}
+                </label>
+              ))}
+            </div>
+          )}
         </div>
-        <span className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">{sorted.length} حجز</span>
       </div>
-      <div className="w-full overflow-x-auto">
-        <table className="w-full min-w-[980px] border-collapse text-sm">
-          <thead className="bg-muted/45 text-xs text-muted-foreground">
+      <div className="max-h-[calc(100vh-17rem)] min-h-64 w-full overflow-auto">
+        <table className="w-full border-collapse text-[13px]">
+          <thead className="sticky top-0 z-10 bg-muted text-xs text-muted-foreground shadow-[0_1px_0_var(--border)]">
             <tr>
-              <th scope="col" className="w-8 border-b px-1.5 py-2.5 text-center font-normal">#</th>
-              {COLS.map((c) => <th key={c.label} scope="col" aria-sort={c.key && sort?.key === c.key ? (sort.dir === 1 ? "ascending" : "descending") : undefined}
-                className={cn("whitespace-nowrap border-b border-border/40 px-2 py-2.5 text-start font-semibold", c.num && "text-end")}>
-                {head(c)}
-              </th>)}
+              <th scope="col" className="w-8 px-1.5 py-2 text-center font-normal">
+                #
+              </th>
+              {cols.map((c) => {
+                const on = sort?.id === c.id;
+                const Icon = !on ? ArrowUpDown : sort!.dir === 1 ? ArrowUp : ArrowDown;
+                return (
+                  <th
+                    key={c.id}
+                    scope="col"
+                    aria-sort={on ? (sort!.dir === 1 ? "ascending" : "descending") : undefined}
+                    className={cn(
+                      "whitespace-nowrap px-2 py-2 font-semibold",
+                      c.num ? "text-end" : "text-start",
+                    )}
+                  >
+                    <button
+                      type="button"
+                      className={cn(
+                        "inline-flex items-center gap-1 hover:text-primary",
+                        on && "text-primary",
+                      )}
+                      onClick={() => {
+                        setSort(
+                          on ? { id: c.id, dir: sort!.dir === 1 ? -1 : 1 } : { id: c.id, dir: 1 },
+                        );
+                        setPage(1);
+                      }}
+                    >
+                      {c.label}
+                      <Icon className={cn("size-3", !on && "opacity-40")} />
+                    </button>
+                  </th>
+                );
+              })}
+              {onConfirm && <th scope="col" className="px-2 py-2" />}
             </tr>
           </thead>
           <tbody>
-            {visible.map((g, i) => {
-              const r = g.lead;
-              const pay = groupPay(g);
-              const alerts = groupAlerts(g);
-              const many = g.members.length > 1;
-              const confs = g.members.map((m) => m.confirmation_no).filter(Boolean);
+            {visible.map(({ g, c }, i) => {
               const tab = tabOf(g.section);
               const isOpen = g.members.some((m) => m.reservation_id === selected);
-              const hotels = g.members.filter((m) => typeOf(m) === "hotel");
-              const nights = hotels.reduce((total, m) => total + (m.nights ?? 0) * (m.rooms_count || 1), 0);
-              return <tr key={g.key} tabIndex={0}
-                onClick={() => onOpen(r.reservation_id)}
-                onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(r.reservation_id); } }}
-                aria-selected={isOpen || undefined}
-                className={cn("group cursor-pointer border-b border-border/50 align-top transition-colors even:bg-muted/10 hover:bg-primary/[0.07] focus-visible:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary", STAGE_BAR[tab], isOpen && "!bg-primary/10")}>
-                <td className="px-1.5 py-2.5 text-center text-xs tabular-nums text-muted-foreground">{(currentPage - 1) * pageSize + i + 1}</td>
-                <td className="px-2 py-2.5">
-                  <span dir="ltr" className="font-bold text-primary">{r.ref}</span>
-                  {showStage && tab !== "cancelled" && <span className={cn("mt-1.5 block w-fit rounded-full px-2 py-0.5 text-[11px] font-medium", STAGE_TONE[tab])}>{PROCESS[tab].label}</span>}
-                  {many && <span className="mt-1 block text-[11px] text-muted-foreground">{g.members.length} خدمات</span>}
-                </td>
-                <td className="max-w-44 px-2 py-2.5">
-                  <p className="font-semibold leading-5"><bdi>{r.customer_name}</bdi></p>
-                  {r.customer_mode === "credit" && <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">كريديت</span>}
-                  {r.customer_phone && <p dir="ltr" className="mt-1 text-end text-xs text-muted-foreground">{r.customer_phone}</p>}
-                </td>
-                <td className="min-w-[160px] max-w-[260px] px-2 py-2.5">
-                  <ul className="space-y-1.5">
-                    {g.members.map((m) => {
-                      const t = typeOf(m);
-                      const mTab = tabOf(m.section);
-                      return <li key={m.reservation_id}>
-                        <button type="button" title={`افتح ${m.ref}`} onClick={(e) => { e.stopPropagation(); onOpen(m.reservation_id); }}
-                          className={cn("flex w-full items-start gap-2 rounded-lg px-1 py-0.5 text-start hover:bg-primary/10", m.stage === "cancelled" && "opacity-50 line-through")}>
-                          {t === "hotel" ? <HotelIcon className="mt-0.5 size-4 shrink-0 text-primary" /> : <Briefcase className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
-                          <span className="min-w-0 flex-1">
-                            <span className="block font-semibold leading-5"><bdi>{m.title}</bdi></span>
-                            <span className="block text-[11px] text-muted-foreground">{typeLabel(t)} · {memberDetail(m)}{m.subtitle ? ` · ${m.subtitle}` : ""}</span>
-                          </span>
-                          {many && mTab !== "cancelled" && <span className="shrink-0 rounded bg-muted px-1 py-0.5 text-[10px] text-muted-foreground">{PROCESS[mTab].label}</span>}
+              const waiting = onConfirm
+                ? g.members.filter((m) => m.stage === "hotel_confirmation")
+                : [];
+              return (
+                <tr
+                  key={g.key}
+                  tabIndex={0}
+                  onClick={() => onOpen(g.lead.reservation_id)}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onOpen(g.lead.reservation_id);
+                    }
+                  }}
+                  aria-selected={isOpen || undefined}
+                  className={cn(
+                    "h-9 cursor-pointer border-b border-border/40 transition-colors even:bg-muted/10 hover:bg-primary/[0.07] focus-visible:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary",
+                    STAGE_BAR[tab],
+                    isOpen && "!bg-primary/10",
+                  )}
+                >
+                  <td className="px-1.5 text-center text-xs tabular-nums text-muted-foreground">
+                    {(currentPage - 1) * pageSize + i + 1}
+                  </td>
+                  {cols.map((col) => {
+                    const cell = c[col.id]!;
+                    return (
+                      <td
+                        key={col.id}
+                        title={cell.text}
+                        className={cn(
+                          "whitespace-nowrap px-2 py-1",
+                          col.num && "text-end tabular-nums",
+                          col.width && cn("truncate", col.width),
+                          cell.cls,
+                        )}
+                      >
+                        {cell.node ?? cell.text}
+                      </td>
+                    );
+                  })}
+                  {onConfirm && (
+                    <td className="px-2">
+                      {waiting.map((m) => (
+                        <button
+                          key={m.reservation_id}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onConfirm(m);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md border border-good/40 bg-good/10 px-2 py-1 text-xs font-semibold text-good hover:bg-good/20"
+                        >
+                          <CheckCircle2 className="size-3.5" />
+                          {g.members.length > 1 ? `تأكيد ${m.title}` : "تم التأكيد"}
                         </button>
-                      </li>;
-                    })}
-                  </ul>
-                </td>
-                <td className="min-w-[130px] px-2 py-2.5 text-xs tabular-nums">
-                  <span className="block font-semibold">{dateAr(g.start)}</span>
-                  {g.end && g.end !== g.start && <span className="mt-1 block text-muted-foreground">المغادرة: {dateAr(g.end)}</span>}
-                  {many && <span className="mt-1 block text-[10px] text-muted-foreground">تواريخ الخدمات التفصيلية في ملف الحجز</span>}
-                </td>
-                <td className="px-2 py-2.5 text-xs">
-                  {hotels.length > 0 ? <span className="inline-flex whitespace-nowrap rounded-lg border border-primary/25 bg-primary/10 px-2 py-1 font-semibold text-primary">{hotels.length === 1 ? nightsAr(hotels[0]!.nights ?? 0) : `${hotels.length} إقامات`}</span> : <span className="text-muted-foreground">—</span>}
-                  {hotels.length > 1 && <span className="mt-1 block text-[11px] text-muted-foreground">{nights} ليلة غرفة إجمالًا</span>}
-                </td>
-                <td className="min-w-[110px] px-2 py-2.5 text-xs tabular-nums">
-                  <CalendarDays className="mb-1 inline size-3.5 text-muted-foreground" /> <span className="font-medium">{dateAr(r.created_at.slice(0, 10))}</span>
-                  <span className="mt-1 block text-[11px] text-muted-foreground">إنشاء</span>
-                </td>
-                <td className="min-w-[135px] px-2 py-2.5 text-end tabular-nums">
-                  {g.money.map((m) => <div key={m.currency} className="mb-1 last:mb-0">
-                    <p className="whitespace-nowrap font-bold">{num(m.due)} <span className="text-[10px] font-normal text-muted-foreground">{m.currency}</span></p>
-                    <p className="mt-1 text-[11px] text-good">مدفوع {num(m.paid)}</p>
-                    <p className={cn("text-[11px] font-semibold", m.outstanding > 0 ? "text-bad" : m.outstanding < 0 ? "text-warn" : "text-good")}>
-                      {m.outstanding > 0 ? `متبقي ${num(m.outstanding)}` : m.outstanding < 0 ? `زيادة ${num(-m.outstanding)}` : "مسدد بالكامل"}
-                    </p>
-                  </div>)}
-                </td>
-                <td className="max-w-44 px-2 py-2.5">
-                  <div className="flex flex-wrap gap-1">
-                    <span className={cn("rounded-full px-2 py-1 text-[11px] font-semibold", pay === "paid" ? "bg-good/15 text-good" : pay === "unpaid" ? "bg-bad/10 text-bad" : pay === "over" ? "bg-warn/15 text-warn" : "bg-muted")}>{PAY_LABEL[pay]}</span>
-                    {alerts.map((a) => <span key={a} className={cn("inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px]", a === "rejected" || a === "credit" ? "bg-bad/10 text-bad" : "bg-warn/15 text-warn")}>
-                      {a === "pending" ? <Clock className="size-3" /> : a === "rejected" ? <XCircle className="size-3" /> : <AlertTriangle className="size-3" />}{ALERT_LABEL[a]}
-                    </span>)}
-                    {confs.map((c) => <span key={c} dir="ltr" className="rounded bg-muted px-1.5 py-0.5 text-[10px]">#{c}</span>)}
-                  </div>
-                  {onConfirm && g.members.filter((m) => m.stage === "hotel_confirmation").map((m) => <button key={m.reservation_id} type="button"
-                    onClick={(e) => { e.stopPropagation(); onConfirm(m); }}
-                    className="mt-2 flex w-full items-center justify-center gap-1 rounded-md border border-good/40 bg-good/10 px-2 py-1.5 text-xs font-semibold text-good hover:bg-good/20">
-                    <CheckCircle2 className="size-3.5" />{many ? `تم تأكيد ${m.title}` : "تم التأكيد من المورد"}
-                  </button>)}
-                </td>
-                <td className="min-w-[95px] px-2 py-2.5 text-xs">
-                  <span className="font-semibold">{r.created_by_name ?? "—"}</span>
-                  <p className="mt-1 text-[11px] text-muted-foreground">أنشأ الحجز</p>
-                </td>
-              </tr>;
+                      ))}
+                    </td>
+                  )}
+                </tr>
+              );
             })}
           </tbody>
-          <tfoot className="bg-muted/40 text-xs font-semibold">
-            {Object.entries(totals).map(([c,t]) => <tr key={c} className="border-t">
-              <td className="px-3 py-3" colSpan={7}>إجمالي الحجوزات المعروضة بعد التصفية · {c} · {sorted.length} حجز</td>
-              <td className="px-3 py-3 text-end tabular-nums">{num(t.due)}<span className="block text-good">مدفوع {num(t.paid)}</span><span className="block text-bad">متبقي {num(t.outstanding)}</span></td>
-              <td colSpan={2} />
-            </tr>)}
-          </tfoot>
         </table>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 bg-muted/10 px-4 py-3">
-        <p className="text-xs text-muted-foreground">عرض <b className="text-foreground">{sorted.length ? (currentPage-1)*pageSize+1 : 0}–{Math.min(currentPage*pageSize, sorted.length)}</b> من <b className="text-foreground">{sorted.length}</b> حجز</p>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 bg-muted/10 px-3 py-2">
+        <p className="text-xs text-muted-foreground">
+          {Object.entries(totals).map(([k, t]) => (
+            <span key={k} className="me-4 tabular-nums">
+              {k}: إجمالي <b className="text-foreground">{num(t.due)}</b> · مدفوع{" "}
+              <b className="text-good">{num(t.paid)}</b> · متبقي{" "}
+              <b className="text-bad">{num(t.outstanding)}</b>
+            </span>
+          ))}
+        </p>
         <div className="flex items-center gap-2">
-          <label htmlFor="bookings-page-size" className="text-xs text-muted-foreground">حجز في الصفحة</label>
-          <select id="bookings-page-size" className="h-9 rounded-lg border border-input bg-background px-2 text-xs" value={pageSize}
-            onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}>
-            <option value={10}>10</option><option value={20}>20</option><option value={50}>50</option>
+          <span className="text-xs text-muted-foreground">
+            {sorted.length ? (currentPage - 1) * pageSize + 1 : 0}–
+            {Math.min(currentPage * pageSize, sorted.length)} من {sorted.length}
+          </span>
+          <select
+            aria-label="حجز في الصفحة"
+            className="h-8 rounded-lg border border-input bg-background px-2 text-xs"
+            value={pageSize}
+            onChange={(e) => {
+              setPageSize(Number(e.target.value));
+              setPage(1);
+            }}
+          >
+            {[25, 50, 100, 200].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
           </select>
-          <Button type="button" size="sm" variant="outline" aria-label="الصفحة السابقة" disabled={currentPage <= 1} onClick={() => setPage(currentPage-1)}><ChevronRight className="size-4" /></Button>
-          <span className="min-w-14 text-center text-xs tabular-nums">{currentPage} / {totalPages}</span>
-          <Button type="button" size="sm" variant="outline" aria-label="الصفحة التالية" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage+1)}><ChevronLeft className="size-4" /></Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label="الصفحة السابقة"
+            disabled={currentPage <= 1}
+            onClick={() => setPage(currentPage - 1)}
+          >
+            <ChevronRight className="size-4" />
+          </Button>
+          <span className="min-w-12 text-center text-xs tabular-nums">
+            {currentPage} / {totalPages}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label="الصفحة التالية"
+            disabled={currentPage >= totalPages}
+            onClick={() => setPage(currentPage + 1)}
+          >
+            <ChevronLeft className="size-4" />
+          </Button>
         </div>
       </div>
     </section>

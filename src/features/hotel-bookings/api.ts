@@ -172,6 +172,29 @@ export async function createBooking(args: {
   return r.data as unknown as { id: string; ref: string; auto_sent: boolean };
 }
 
+export type SheetExtra = Fns["booking_sheet_extra"]["Returns"][number];
+
+/** What the dense «كل الحجوزات» sheet shows beyond the board: the customer's own name, people, owner, due date, note. */
+export function sheetExtraQuery(ids: readonly string[]) {
+  const key = [...ids].sort();
+  return queryOptions({
+    queryKey: [
+      ...hbKeys.all,
+      "sheet-extra",
+      key.length,
+      key[0] ?? "",
+      key[key.length - 1] ?? "",
+    ] as const,
+    queryFn: async () => {
+      const r = await supabase.rpc("booking_sheet_extra", { _ids: key });
+      if (r.error) fail(r.error, "تعذر تحميل تفاصيل الحجوزات.");
+      return new Map((r.data ?? []).map((x) => [x.reservation_id, x] as const));
+    },
+    enabled: key.length > 0,
+    staleTime: 30_000,
+  });
+}
+
 export function boardQuery(kind: BookingKind | "all", q: string) {
   return queryOptions({
     queryKey: [...hbKeys.board(q), kind] as const,
@@ -290,7 +313,14 @@ export type ServiceInfo = {
   supplier: { id: string; name: string; phone: string | null };
 };
 export type ServiceKind =
-  "flight" | "hajj" | "umrah" | "visa" | "transport" | "daytrip" | "hotel" | "other";
+  | "flight"
+  | "hajj"
+  | "umrah"
+  | "visa"
+  | "transport"
+  | "daytrip"
+  | "hotel"
+  | "other";
 export type BookingDetail = {
   reservation_id: string;
   kind: BookingKind;

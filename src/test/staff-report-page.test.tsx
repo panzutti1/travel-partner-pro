@@ -204,7 +204,7 @@ describe("staff report page", () => {
       "الخدمات",
       "المحصّل من حجوزاته",
       "نسبة التحصيل",
-      "المتبقي على العملاء (الآن)",
+      "المتبقي على العملاء",
     ])
       expect((await screen.findAllByText(label)).length).toBeGreaterThan(0);
     expect(screen.getAllByText("1,000,000").length).toBeGreaterThanOrEqual(2); // the figure + the donut's centre

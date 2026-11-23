@@ -45,6 +45,7 @@ import {
   card,
   dayAr,
   monthName,
+  swatch,
 } from "./ReportParts";
 
 // colours are theme variables (styles.css `.vx-report`), so the same markup is right in light and dark
@@ -488,10 +489,10 @@ function Overview({
           bar={rate ?? undefined}
         />
         <Kpi
-          label="المتبقي على العملاء (الآن)"
+          label="المتبقي على العملاء"
           value={owed ? money(owed.left) : "0"}
           tone={owed ? "focus" : undefined}
-          sub={owed ? `على ${owed.bookings} حجز بيتابعها` : "مفيش فلوس متأخرة"}
+          sub={owed ? `الآن · على ${owed.bookings} حجز بيتابعها` : "مفيش فلوس متأخرة"}
         />
       </section>
 
@@ -595,15 +596,13 @@ function Overview({
                   return (
                     <li
                       key={`${k.kind}-${k.currency}`}
-                      className="flex min-w-0 items-center gap-2 py-2"
+                      className="flex min-w-0 items-center gap-2 py-1.5"
                     >
                       <span
-                        className="size-2.5 shrink-0 rounded-[3px]"
-                        style={{
-                          background: showServiceDonut
-                            ? SERVICE_COLORS[i % SERVICE_COLORS.length]
-                            : "var(--rep-teal)",
-                        }}
+                        className="size-2.5 shrink-0 rounded-[3px] bg-[var(--c)]"
+                        style={swatch(
+                          showServiceDonut ? SERVICE_COLORS[i % SERVICE_COLORS.length] : undefined,
+                        )}
                         aria-hidden
                       />
                       <span className="min-w-0 flex-1">

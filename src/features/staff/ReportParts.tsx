@@ -2,7 +2,7 @@
 // service donut, stage bars and the month table. Pure presentation — every number comes from `staff_overview`
 // through StaffReportPage; nothing is computed here beyond layout (see report.ts for the definitions).
 // Light AND dark: colours come from the CSS variables of `.vx-report` (styles.css), never from fixed hex values.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { StaffOverview } from "@/features/crm/api";
 
@@ -27,6 +27,10 @@ export const monthLong = (m: string) =>
     month: "long",
     year: "numeric",
   });
+
+/** a colour handed to CSS as a custom property (a plain `background: var(..)` inline would be dropped by jsdom's
+ *  style parser, which made the photographed markup lose every swatch) */
+export const swatch = (color: string | undefined) => ({ "--c": color ?? "var(--rep-teal)" }) as CSSProperties;
 
 export const card = "min-w-0 rounded-2xl border border-border bg-card shadow-[var(--rep-shadow)]";
 
@@ -66,7 +70,7 @@ export function Legend({ items }: { items: { name: string; color: string }[] }) 
     <ul className="flex flex-wrap justify-end gap-x-3 gap-y-0.5 text-[12.5px] text-muted-foreground">
       {items.map((i) => (
         <li key={i.name} className="flex items-center gap-1.5 whitespace-nowrap">
-          <span className="size-2.5 rounded-[3px]" style={{ background: i.color }} aria-hidden />
+          <span className="size-2.5 rounded-[3px] bg-[var(--c)]" style={swatch(i.color)} aria-hidden />
           {i.name}
         </li>
       ))}
@@ -180,11 +184,8 @@ export function RowBars({
           <span className="text-[13px] font-medium leading-5">{r.label}</span>
           <div className="relative h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
             <div
-              className="absolute inset-y-0 start-0 rounded-full"
-              style={{
-                width: `${Math.max(4, (100 * r.value) / max)}%`,
-                background: r.color ?? "var(--rep-teal)",
-              }}
+              className="absolute inset-y-0 start-0 rounded-full bg-[var(--c)]"
+              style={{ ...swatch(r.color), width: `${Math.max(4, (100 * r.value) / max)}%` }}
             />
           </div>
           <b className="min-w-5 text-end text-[14px] font-bold tabular-nums">{r.value}</b>
@@ -211,11 +212,8 @@ export function Bars({
           </div>
           <div className="mt-1 h-1.5 rounded-full bg-muted">
             <div
-              className="h-full rounded-full"
-              style={{
-                width: `${(100 * r.value) / max}%`,
-                background: r.color ?? "var(--rep-teal)",
-              }}
+              className="h-full rounded-full bg-[var(--c)]"
+              style={{ ...swatch(r.color), width: `${(100 * r.value) / max}%` }}
             />
           </div>
         </li>
@@ -416,7 +414,7 @@ export function Donut({
   const gap = parts.length > 1 ? 1.5 : 0;
   const text = Math.round(total).toLocaleString("en-US");
   return (
-    <svg viewBox="0 0 150 150" className="size-[150px] shrink-0" role="img" aria-label="المبيعات حسب نوع الخدمة">
+    <svg viewBox="0 0 150 150" className="size-[132px] shrink-0" role="img" aria-label="المبيعات حسب نوع الخدمة">
       <g transform="rotate(-90 75 75)">
         {parts.map((p) => {
           const len = total > 0 ? (p.value / total) * C : 0;

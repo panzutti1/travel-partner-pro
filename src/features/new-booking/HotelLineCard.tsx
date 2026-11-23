@@ -1426,14 +1426,16 @@ function ContractedHotel({
                 <p className="text-end text-sm tabular-nums">
                   {r.total !== null ? (
                     <>
-                      <span className="font-semibold">{formatMoney(r.total, line.currency)}</span>
+                      <span className="font-semibold">
+                        {formatMoney(perNightOf(r.total, n), line.currency)} / ليلة
+                      </span>
                       <span className="block text-xs text-muted-foreground">
-                        للغرفة · {n} ليالٍ
+                        إجمالي {formatMoney(r.total, line.currency)} · {n} ليالٍ
                         {r.kept > 0 && ` · ${r.kept} بسعرها القديم`}
                       </span>
                       {r.min !== null && (
                         <span className="block text-xs text-warn">
-                          الحد الأدنى {formatMoney(r.min, line.currency)}
+                          الحد الأدنى {formatMoney(perNightOf(r.min, n), line.currency)} / ليلة
                         </span>
                       )}
                     </>

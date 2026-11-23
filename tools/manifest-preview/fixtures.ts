@@ -1,0 +1,167 @@
+// TEST FIXTURES for the preview harness only (never shipped): invented rows shaped like
+// `booking_manifest`, dated around today so every status of the page shows up.
+import type { ManifestRow } from "@/features/manifest/model";
+
+const add = (d: string, n: number) => {
+  const x = new Date(`${d}T00:00:00Z`);
+  x.setUTCDate(x.getUTCDate() + n);
+  return x.toISOString().slice(0, 10);
+};
+
+let n = 700;
+function row(today: string, p: Partial<ManifestRow> & { s: number; e: number }): ManifestRow {
+  n += 1;
+  const { s, e, ...rest } = p;
+  return {
+    reservation_id: `fx-${n}`,
+    ref: `T26-00${n}`,
+    group_id: null,
+    kind: "hotel",
+    stage: "confirmed",
+    service_kind: "hotel",
+    external: false,
+    provider_id: "h-1",
+    provider: "فندق تجريبي ١",
+    provider_phone: "01000000001",
+    supplier: null,
+    city: "الغردقة",
+    title: "فندق تجريبي ١",
+    start: add(today, s),
+    end: add(today, e),
+    nights: e - s,
+    meal_plan: "FB",
+    details: {},
+    persons: null,
+    names: null,
+    rooms: [{ code: "DBL", name: "دبل", qty: 1, guest_names: ["ضيف تجريبي"], guest_phones: [""] }],
+    confirmation_no: "",
+    notes: "",
+    customer: "عميل تجريبي",
+    customer_phone: "01200000000",
+    customer_mode: "cash",
+    customer_individual: false,
+    customer_kind: "company",
+    pay_way: "",
+    pay_date: null,
+    currency: "EGP",
+    due: 10000,
+    paid: 10000,
+    outstanding: 0,
+    at_hotel: 0,
+    at_hotel_recorded: false,
+    rooms_total: 1,
+    rooms_marked: 0,
+    rooms_in: 0,
+    return_date: null,
+    return_in_at: null,
+    on_arrival: 0,
+    arrival_account: null,
+    kids: null,
+    checked_in_at: null,
+    no_show_at: null,
+    no_show_note: "",
+    created_by_name: "موظف تجريبي",
+    ...rest,
+  };
+}
+
+export function fixtureRows(today: string): ManifestRow[] {
+  n = 700;
+  return [
+    row(today, { s: 1, e: 3, stage: "hotel_confirmation", due: 18400, paid: 0, outstanding: 18400 }),
+    row(today, {
+      s: 1,
+      e: 3,
+      stage: "hotel_confirmation",
+      rooms: [{ code: "TRP", name: "تربل", qty: 1, guest_names: [""] }],
+      due: 13800,
+      paid: 0,
+      outstanding: 13800,
+    }),
+    row(today, {
+      s: 0,
+      e: 4,
+      confirmation_no: "88412",
+      rooms: [
+        {
+          code: "DBL",
+          name: "دبل",
+          qty: 2,
+          guest_names: ["ضيف تجريبي أ", "ضيف تجريبي ب"],
+          guest_phones: ["01011111111", ""],
+          child_ages: [[5, 8], []],
+        },
+      ],
+      kids: { count: 2, ages: [5, 8] },
+      due: 24600,
+      paid: 12000,
+      outstanding: 0,
+      at_hotel: 12600,
+    }),
+    row(today, { s: -1, e: 2, customer: "شركة تجريبية للسياحة" }),
+    row(today, {
+      s: -2,
+      e: 1,
+      stage: "checked_in",
+      checked_in_at: today,
+      provider_id: "h-2",
+      provider: "فندق تجريبي ٢",
+      title: "فندق تجريبي ٢",
+      at_hotel: 3000,
+      at_hotel_recorded: true,
+    }),
+    row(today, {
+      s: -1,
+      e: 2,
+      provider_id: "h-2",
+      provider: "فندق تجريبي ٢",
+      title: "فندق تجريبي ٢",
+      no_show_at: today,
+      no_show_note: "الفندق بلّغ إن الضيف ماوصلش",
+    }),
+    row(today, {
+      s: 3,
+      e: 6,
+      provider_id: "h-2",
+      provider: "فندق تجريبي ٢",
+      title: "فندق تجريبي ٢",
+      due: 1300,
+      paid: 1300,
+    }),
+    row(today, {
+      s: 2,
+      e: 5,
+      external: true,
+      provider_id: "h-3",
+      provider: "فندق خارجي تجريبي",
+      title: "فندق خارجي تجريبي",
+      rooms: [{ name: "سويت", qty: 1, guest_names: ["ضيف تجريبي ج"] }],
+      due: 9000,
+      paid: 4000,
+      outstanding: 5000,
+      on_arrival: 5000,
+      arrival_account: "خزنة تجريبية",
+      notes: "وصول متأخر بعد الساعة ١١ بالليل",
+    }),
+    row(today, {
+      s: 0,
+      e: 0,
+      kind: "service",
+      service_kind: "transport",
+      provider_id: "s-1",
+      provider: "شركة نقل تجريبية",
+      provider_phone: "01100000000",
+      title: "القاهرة ← الغردقة",
+      nights: 0,
+      meal_plan: "",
+      details: { from: "القاهرة", to: "الغردقة", trip: "round", seats: 3 },
+      persons: 3,
+      names: ["مسافر تجريبي ١", "مسافر تجريبي ٢", "مسافر تجريبي ٣"],
+      rooms: null,
+      return_date: add(today, 4),
+      due: 4500,
+      paid: 4500,
+    }),
+    row(today, { s: 5, e: 7, stage: "awaiting", due: 7000, paid: 0, outstanding: 7000 }),
+  ];
+}

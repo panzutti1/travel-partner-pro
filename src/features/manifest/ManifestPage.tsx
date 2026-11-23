@@ -432,7 +432,10 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                   </span>
                 </span>
                 <span
-                  className={cn("grid size-9 shrink-0 place-items-center rounded-xl sm:size-10", tone.chip)}
+                  className={cn(
+                    "grid size-9 shrink-0 place-items-center rounded-xl sm:size-10",
+                    tone.chip,
+                  )}
                 >
                   <I className="size-5" />
                 </span>

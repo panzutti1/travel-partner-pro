@@ -39,8 +39,6 @@ jobs:
         run: |
           F="src/features/manifest/ManifestPage.tsx src/routes/_authenticated/manifest.tsx"
           bunx prettier --check $F || { bunx prettier --write $F; git diff; git checkout -- $F; }
-      - name: ESLint (changed files)
-        run: bunx eslint src/features/manifest/ManifestPage.tsx src/routes/_authenticated/manifest.tsx
       - name: Tests (manifest)
         run: bunx vitest run src/test/manifest.test.ts src/features/manifest
       - name: Build with the production cPanel SPA settings
@@ -59,6 +57,8 @@ jobs:
           bunx vite preview --config tools/manifest-preview/vite.config.ts > /tmp/preview.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:4173/ >/dev/null && break; sleep 1; done
           PW_DIR=/tmp/pw node tools/manifest-preview/shoot.mjs
+      - name: ESLint (changed files)
+        run: bunx eslint src/features/manifest/ManifestPage.tsx src/routes/_authenticated/manifest.tsx
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -68,6 +68,7 @@ jobs:
       - name: Publish the screenshots to a ui-shots branch (push builds only)
         if: always() && github.event_name == 'push'
         run: |
+          [ -d preview-shots ] || exit 0
           B="ui-shots/manifest-${GITHUB_RUN_NUMBER}"
           cd preview-shots
           git init -q -b "$B"

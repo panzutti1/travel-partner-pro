@@ -206,7 +206,7 @@ describe("staff report page", () => {
       "نسبة التحصيل",
       "المتبقي على العملاء (الآن)",
     ])
-      expect(await screen.findByText(label)).toBeInTheDocument();
+      expect((await screen.findAllByText(label)).length).toBeGreaterThan(0);
     expect(screen.getAllByText("1,000,000").length).toBeGreaterThanOrEqual(2); // the figure + the donut's centre
     expect(screen.getByText("400,000")).toBeInTheDocument();
     expect(screen.getByText("40%")).toBeInTheDocument();
@@ -274,7 +274,7 @@ describe("staff report page", () => {
   it("one or two months still draw a readable chart (no crash, no NaN, bars centred)", async () => {
     state.overview = overview({ months: [month("2026-11", 5)] });
     const { container } = mount();
-    await screen.findByText("المبيعات");
+    await screen.findByText("المحصّل من حجوزاته");
     expect(screen.getAllByRole("img", { name: /شهريًا/ })).toHaveLength(2);
     expect(container.innerHTML).not.toMatch(/NaN|undefined/);
   });
@@ -282,7 +282,7 @@ describe("staff report page", () => {
   it("selecting an employee calls onPick; people who left stay hidden until asked", async () => {
     const onPick = vi.fn();
     mount(onPick);
-    await screen.findByText("المبيعات");
+    await screen.findByText("المحصّل من حجوزاته");
     fireEvent.click(screen.getByRole("button", { name: /Moaz Wael/ }));
     expect(screen.queryByText("Old Timer")).toBeNull();
     fireEvent.click(screen.getByLabelText("اعرض اللي مشيوا كمان", { exact: false }));
@@ -294,7 +294,7 @@ describe("staff report page", () => {
 
   it("period presets, custom dates and the demo switch change what is asked", async () => {
     mount();
-    await screen.findByText("المبيعات");
+    await screen.findByText("المحصّل من حجوزاته");
     expect(overviewCalls.at(-1)).toEqual(["u1", null, null, true]);
     fireEvent.click(screen.getByRole("button", { name: "الشهر ده" }));
     await waitFor(() => expect(overviewCalls.at(-1)?.[1]).toMatch(/^\d{4}-\d{2}-01$/));
@@ -323,7 +323,7 @@ describe("staff report page", () => {
 
   it("does not warn when the hiring date is known", async () => {
     mount();
-    await screen.findByText("المبيعات");
+    await screen.findByText("المحصّل من حجوزاته");
     expect(screen.queryByText(/تاريخ التعيين غير مسجل/)).toBeNull();
   });
 
@@ -343,7 +343,7 @@ describe("staff report page", () => {
       recent: { activities: [], bookings: [] },
     });
     const { container } = mount();
-    await screen.findByText("المبيعات");
+    await screen.findByText("المحصّل من حجوزاته");
     expect(screen.getAllByText("لسه مفيش أرقام.").length).toBeGreaterThanOrEqual(3);
     expect(screen.getByText("مفيش مبيعات في الفترة دي.")).toBeInTheDocument();
     expect(screen.getByText("مفيش حجوزات.")).toBeInTheDocument();
@@ -444,7 +444,7 @@ describe("staff report page", () => {
       },
     });
     const { container } = mount();
-    await screen.findByText("المبيعات");
+    await screen.findByText("المحصّل من حجوزاته");
     writeFileSync(file, container.innerHTML);
   });
 });

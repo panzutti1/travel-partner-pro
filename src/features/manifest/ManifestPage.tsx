@@ -397,17 +397,16 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
   };
   const sheetCols: SheetCol[] = [
     { id: "ref", label: "رقم الحجز", w: 8.5, sort: (r) => r.ref },
-    { id: "guest", label: "اسم الضيف", w: 11, sort: (r) => guestName(r) },
-    { id: "customer", label: "حجز تابع لـ", w: 10, sort: (r) => r.customer },
+    { id: "guest", label: "اسم الضيف", w: 14, sort: (r) => guestName(r) },
+    { id: "customer", label: "حجز تابع لـ", w: 12, sort: (r) => r.customer },
     { id: "kind", label: "الخدمة", w: 5.5, sort: (r) => serviceKindLabel(r) },
-    { id: "supplier", label: "المورد", w: 8.5, sort: (r) => supplierAndService(r).supplier },
-    { id: "service", label: "اسم الخدمة", w: 10, sort: (r) => supplierAndService(r).service },
+    { id: "supplier", label: "المورد", w: 10.5, sort: (r) => supplierAndService(r).supplier },
+    { id: "service", label: "اسم الخدمة", w: 12.5, sort: (r) => supplierAndService(r).service },
     { id: "count", label: "العدد", w: 5, sort: (r) => roomsCount(r) },
-    { id: "type", label: "النوع", w: 8 },
+    { id: "type", label: "النوع", w: 9 },
     { id: "in", label: "الدخول", w: 6, sort: (r) => r.start },
     { id: "out", label: "الخروج", w: 6, sort: (r) => r.end },
     { id: "value", label: "القيمة", w: 10, sort: (r) => r.outstanding },
-    { id: "status", label: "الحالة", w: 10.5, sort: (r) => STATUS_LABEL[statusOf(r, today)] },
     ...(showActions ? [{ id: "act", label: "الإجراءات", w: 12.5 }] : []),
   ];
   const colWeight = sheetCols.reduce((a, c) => a + c.w, 0);
@@ -931,7 +930,6 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
               </thead>
               <tbody>
                 {sheetRows.map(({ r, l, bi }, i) => {
-                  const st = statusOf(r, today);
                   const isReturn = r.leg === "return";
                   const hotelLike = r.kind === "hotel" || r.external;
                   const { supplier, service } = supplierAndService(r);
@@ -1126,46 +1124,6 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                           </>
                         )}
                       </td>
-                      {/* الحالة */}
-                      <td className="px-1.5 py-1.5">
-                        {marks.total > 0 && marks.marked > 0 ? (
-                          <span
-                            className={cn(
-                              "inline-block rounded-2xl border px-2 py-0.5 text-[11px] font-semibold leading-tight",
-                              lineIn
-                                ? STATUS_TONE.in
-                                : marks.noShow
-                                  ? STATUS_TONE.late
-                                  : STATUS_TONE.sent,
-                            )}
-                          >
-                            {lineIn
-                              ? "اتسكن"
-                              : marks.noShow
-                                ? "لم يسكن"
-                                : marks.postponed
-                                  ? "متأجل"
-                                  : `اتسكن ${marks.in} من ${marks.total}`}
-                          </span>
-                        ) : (
-                          <span
-                            className={cn(
-                              "inline-block rounded-2xl border px-2 py-0.5 text-[11px] font-semibold leading-tight",
-                              STATUS_TONE[st],
-                            )}
-                          >
-                            {STATUS_LABEL[st]}
-                          </span>
-                        )}
-                        {l.first && r.no_show_note && (
-                          <span
-                            className="mt-0.5 block truncate text-[11px] text-muted-foreground"
-                            title={r.no_show_note}
-                          >
-                            {r.no_show_note}
-                          </span>
-                        )}
-                      </td>
                       {/* الإجراءات */}
                       {showActions && (
                         <td className="px-1 py-1.5">
@@ -1173,6 +1131,25 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                             className="flex items-center justify-center gap-0.5"
                             onClick={(e) => e.stopPropagation()}
                           >
+                            {lineIn && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-good/15 px-2 py-0.5 text-xs font-semibold text-[oklch(0.42_0.11_150)] dark:text-good">
+                                <CheckCircle2 className="size-3.5" />
+                                {hotelLike ? "اتسكن" : "اتنفذ"}
+                              </span>
+                            )}
+                            {!lineIn && marks.in > 0 && (
+                              <span className="text-[11px] text-muted-foreground tabular-nums">
+                                {marks.in}/{marks.total}
+                              </span>
+                            )}
+                            {l.first && r.no_show_at && (
+                              <span
+                                title={r.no_show_note || undefined}
+                                className="rounded-full bg-bad px-2 py-0.5 text-[11px] font-semibold text-white"
+                              >
+                                لم يسكن
+                              </span>
+                            )}
                             {quickIn && (
                               <Button
                                 type="button"

@@ -45,13 +45,15 @@ export function Panel({
   children: ReactNode;
 }) {
   return (
-    <section className={cn(card, "flex flex-col px-4 pb-3 pt-3.5", className)}>
-      <header className="flex min-w-0 items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-[15.5px] font-bold leading-6">{title}</h3>
-          {sub && <p className="text-[12.5px] leading-5 text-muted-foreground">{sub}</p>}
-        </div>
-        {legend}
+    <section className={cn(card, "flex flex-col px-4 pb-3 pt-3", className)}>
+      <header className="min-w-0">
+        <h3 className="text-[15.5px] font-bold leading-6">{title}</h3>
+        {(sub || legend) && (
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
+            <p className="text-[12.5px] leading-5 text-muted-foreground">{sub}</p>
+            {legend}
+          </div>
+        )}
       </header>
       <div className="mt-1.5 flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
     </section>
@@ -61,7 +63,7 @@ export function Panel({
 /** The key of a chart: coloured square + name, one row in the card header (never inside the plot). */
 export function Legend({ items }: { items: { name: string; color: string }[] }) {
   return (
-    <ul className="flex flex-wrap justify-end gap-x-3 gap-y-0.5 pt-1 text-[12.5px] text-muted-foreground">
+    <ul className="flex flex-wrap justify-end gap-x-3 gap-y-0.5 text-[12.5px] text-muted-foreground">
       {items.map((i) => (
         <li key={i.name} className="flex items-center gap-1.5 whitespace-nowrap">
           <span className="size-2.5 rounded-[3px]" style={{ background: i.color }} aria-hidden />
@@ -95,7 +97,7 @@ export function Kpi({
   return (
     <div
       className={cn(
-        "@container flex min-w-0 flex-col rounded-2xl border px-3.5 pb-2.5 pt-3 shadow-[var(--rep-shadow)]",
+        "@container flex min-w-0 flex-col rounded-2xl border px-3.5 pb-2 pt-2.5 shadow-[var(--rep-shadow)]",
         tone === "focus" ? "border-primary/35 [background:var(--rep-focus)]" : "border-border bg-card",
       )}
     >
@@ -125,7 +127,7 @@ export function Kpi({
         </div>
       )}
       <p
-        className="mt-auto min-h-5 truncate pt-0.5 text-[12.5px] leading-5 text-muted-foreground"
+        className="mt-auto line-clamp-2 min-h-5 pt-0.5 text-[12.5px] leading-[1.15rem] text-muted-foreground"
         title={subTitle ?? sub}
       >
         {sub}
@@ -176,15 +178,15 @@ export function RowBars({
       {rows.map((r) => (
         <li key={r.key} className="contents">
           <span className="text-[13px] font-medium leading-5">{r.label}</span>
-          <span className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
-            <span
-              className="block h-full rounded-full"
+          <div className="relative h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+            <div
+              className="absolute inset-y-0 start-0 rounded-full"
               style={{
                 width: `${Math.max(4, (100 * r.value) / max)}%`,
                 background: r.color ?? "var(--rep-teal)",
               }}
             />
-          </span>
+          </div>
           <b className="min-w-5 text-end text-[14px] font-bold tabular-nums">{r.value}</b>
         </li>
       ))}

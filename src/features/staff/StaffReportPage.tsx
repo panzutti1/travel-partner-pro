@@ -85,7 +85,7 @@ export function StaffReportPage({
   const current = id ?? staff.find((s) => s.active)?.id ?? staff[0]?.id;
   const cur = staff.find((s) => s.id === current);
   return (
-    <div className="vx-report min-w-0 space-y-2.5" data-testid="staff-report">
+    <div className="vx-report min-w-0 space-y-2" data-testid="staff-report">
       {list.error ? (
         <ErrorBox error={list.error} />
       ) : !list.data ? (
@@ -94,7 +94,7 @@ export function StaffReportPage({
         <>
           <section
             aria-label="فلاتر التقرير"
-            className={cn(card, "flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-2")}
+            className={cn(card, "flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-1.5")}
           >
             <h1 className="me-1 text-[19px] font-bold leading-tight">
               {tr("تقرير الموظفين", "Employee report")}
@@ -145,12 +145,15 @@ export function StaffReportPage({
                 }}
               />
             </div>
-            <span className="ms-auto">
-              <DemoSwitch on={demo} onChange={setDemo} />
-            </span>
           </section>
           {current ? (
-            <Overview id={current} period={period} custom={custom} demo={demo} />
+            <Overview
+              id={current}
+              period={period}
+              custom={custom}
+              demo={demo}
+              onDemo={setDemo}
+            />
           ) : (
             <p className="text-muted-foreground">مفيش موظفين.</p>
           )}
@@ -274,11 +277,13 @@ function Overview({
   period,
   custom,
   demo,
+  onDemo,
 }: {
   id: string;
   period: PeriodKey;
   custom: [string, string];
   demo: boolean;
+  onDemo: (v: boolean) => void;
 }) {
   const [from, to] =
     period === "custom" ? [custom[0] || null, custom[1] || null] : periodRange(period);
@@ -383,12 +388,12 @@ function Overview({
       .join(" · ") || undefined;
   // widths of the figures: money cards are wider than counts so a 9-digit amount never gets squeezed
   const showProfit = egp?.profit != null;
-  const cols = (showProfit ? [1.25, 1.25, 0.8, 0.8, 1.25, 0.85, 1.35] : [1.25, 0.8, 0.8, 1.25, 0.85, 1.35])
+  const cols = (showProfit ? [1.25, 1.25, 0.95, 0.95, 1.25, 0.95, 1.35] : [1.25, 0.95, 0.95, 1.25, 0.95, 1.35])
     .map((w) => `minmax(0,${w}fr)`)
     .join(" ");
 
   return (
-    <div className={cn("min-w-0 space-y-2.5", q.isFetching && "opacity-70 transition-opacity")}>
+    <div className={cn("min-w-0 space-y-2", q.isFetching && "opacity-70 transition-opacity")}>
       <section
         aria-label="بيانات الموظف"
         className={cn(card, "flex flex-wrap items-center gap-x-0 gap-y-2 px-3.5 py-2.5")}
@@ -425,6 +430,9 @@ function Overview({
           {p.manager && <Fact k="المدير المباشر" v={p.manager} />}
           {p.phone && <Fact k="التليفون" v={p.phone} ltr />}
         </dl>
+        <span className="ms-auto ps-3">
+          <DemoSwitch on={demo} onChange={onDemo} />
+        </span>
         <ul
           aria-label="محتاج انتباه"
           className="flex w-full flex-wrap items-center gap-1.5 border-t border-border/70 pt-2"
@@ -489,7 +497,7 @@ function Overview({
 
       <section
         aria-label="تحليلات المبيعات والحجوزات"
-        className="grid min-w-0 items-stretch gap-2.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr))]"
+        className="grid min-w-0 items-stretch gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr))]"
       >
         <Panel
           title="الحجوزات والمكالمات شهريًا"
@@ -626,7 +634,7 @@ function Overview({
       </section>
 
       <section aria-label="مؤشرات التشغيل" className={cn(card, "overflow-hidden")}>
-        <div className="grid min-w-0 grid-cols-1 gap-y-3 py-2.5 sm:grid-cols-2 min-[1100px]:grid-cols-[1.4fr_1.1fr_1fr_1fr]">
+        <div className="grid min-w-0 grid-cols-1 gap-y-3 py-2.5 min-[640px]:grid-cols-2 min-[1200px]:grid-cols-[1.4fr_1.1fr_1fr_1fr]">
           <OpsCol title="الحجوزات دلوقتي">
             <p className="-mt-1 mb-2 text-[12.5px] leading-5 text-muted-foreground">
               بيتابع {b.following} حجز شغال · {b.waiting_supplier} مستني المورد
@@ -875,7 +883,7 @@ function Overview({
 }
 
 /** equal-height chart cards: taller where the screen allows, a little shorter on 768-high laptops */
-const CHART_H = "h-[17rem] [@media(max-height:820px)]:h-[15.5rem]";
+const CHART_H = "h-[16.5rem] [@media(max-height:820px)]:h-[15rem]";
 
 function Empty({ children }: { children: string }) {
   return <p className="py-2 text-[13.5px] text-muted-foreground">{children}</p>;
@@ -900,7 +908,7 @@ function OpsCol({
   children: ReactNode;
 }) {
   return (
-    <div className="min-w-0 px-4 min-[1100px]:[&:not(:first-child)]:border-s min-[1100px]:border-border">
+    <div className="min-w-0 px-4 min-[1200px]:[&:not(:first-child)]:border-s min-[1200px]:border-border">
       <h3
         className="mb-2 flex items-center gap-1.5 text-[13.5px] font-bold text-foreground"
         title={hint}

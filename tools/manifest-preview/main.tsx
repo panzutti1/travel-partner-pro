@@ -82,6 +82,9 @@ window.fetch = async (input, init) => {
       const mine = [...marks].filter(([k, v]) => k.startsWith(`${r.reservation_id}|`) && v);
       return {
         ...r,
+        rooms_total: Array.isArray(r.rooms)
+          ? r.rooms.reduce((n, rm) => n + rm.qty, 0)
+          : (r.persons ?? 1),
         rooms_marked: mine.length,
         rooms_in: mine.filter(([, v]) => v === "in").length || r.rooms_in,
       };

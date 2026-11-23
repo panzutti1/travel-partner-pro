@@ -732,13 +732,13 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
           <div className="overflow-x-auto rounded-b-2xl xl:overflow-visible">
             <table className="w-full min-w-[940px] border-collapse text-sm xl:min-w-0 xl:table-fixed">
               <colgroup>
-                <col className="w-[15%]" />
-                <col className="w-[19%]" />
-                <col className="w-[15%]" />
-                <col className="w-[14%]" />
+                <col className="w-[16%]" />
+                <col className={showActions ? "w-[18%]" : "w-[22%]"} />
+                <col className={showActions ? "w-[13%]" : "w-[18%]"} />
+                <col className={showActions ? "w-[13%]" : "w-[16%]"} />
                 <col className="w-[12%]" />
-                <col className="w-[12%]" />
-                {showActions && <col className="w-[13%]" />}
+                <col className={showActions ? "w-[12%]" : "w-[16%]"} />
+                {showActions && <col className="w-[16%]" />}
               </colgroup>
               <thead className="text-xs text-muted-foreground xl:sticky xl:top-14 xl:z-10">
                 <tr>
@@ -864,7 +864,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                             {r.ref}
                           </Link>
                           {r.confirmation_no && (
-                            <span dir="ltr" className="ms-2 text-xs text-muted-foreground">
+                            <span dir="ltr" className="block text-xs text-muted-foreground">
                               #{r.confirmation_no}
                             </span>
                           )}
@@ -873,8 +873,8 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                               {r.leg === "return" ? "رحلة العودة" : "رحلة الذهاب"}
                             </span>
                           )}
-                          <span className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
-                            <CalendarDays className="size-3.5 shrink-0" />
+                          <span className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
+                            <CalendarDays className="size-3 shrink-0" />
                             {r.end && r.end !== r.start ? (
                               <span className="whitespace-nowrap">
                                 {r.start.slice(0, 4) === r.end.slice(0, 4)
@@ -893,7 +893,10 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                               <li key={i} className="leading-snug [overflow-wrap:anywhere]">
                                 <bdi className="font-semibold">{x.names || "— من غير اسم —"}</bdi>
                                 {x.room && (
-                                  <span className="text-xs text-muted-foreground"> — {x.room}</span>
+                                  <span className="whitespace-nowrap text-xs text-muted-foreground">
+                                    {" "}
+                                    — {x.room}
+                                  </span>
                                 )}
                                 {x.kids && (
                                   <span className="text-xs text-muted-foreground"> · {x.kids}</span>
@@ -985,7 +988,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                           <td className="px-3 py-2.5 align-middle">
                             {(mainCheckIn || mainRooming || hasMenu) && (
                               <div
-                                className="flex flex-wrap items-center justify-center gap-1.5"
+                                className="flex items-center justify-center gap-1.5"
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 {mainCheckIn && (

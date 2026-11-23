@@ -89,9 +89,10 @@ for (const theme of ["light", "dark"]) {
         entry.menuItems = await page.getByRole("menuitem").allTextContents();
         await page.screenshot({ path: `${out}/${theme}-${w}-menu.png` });
         await page.keyboard.press("Escape");
+        await page.waitForTimeout(400);
       }
       // quick «تم التسكين» on the first row that offers it
-      const quick = page.getByRole("button", { name: /^تم التسكين$|^تم التنفيذ$/ }).first();
+      const quick = page.getByRole("button", { name: /تم التسكين|تم التنفيذ/ }).first();
       if (await quick.count()) {
         await quick.click();
         await page.waitForTimeout(1200);

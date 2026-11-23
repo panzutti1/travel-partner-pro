@@ -11,6 +11,7 @@ import {
   createRootRoute,
   createRouter,
 } from "@tanstack/react-router";
+import { Toaster } from "sonner";
 import { I18nProvider } from "@/lib/i18n";
 import { ManifestPage } from "@/features/manifest/ManifestPage";
 import { todayCairo } from "@/features/finance/model";
@@ -107,6 +108,7 @@ function Frame() {
               الرئيسية ‹ الحجوزات ‹ كشف الوصول
             </nav>
             <ManifestPage phase={phase} />
+            <Toaster richColors position="top-center" />
           </div>
         </main>
       </div>

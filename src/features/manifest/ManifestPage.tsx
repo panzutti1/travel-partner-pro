@@ -396,19 +396,19 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
     sort?: (r: ManifestRow) => string | number;
   };
   const sheetCols: SheetCol[] = [
-    { id: "ref", label: "رقم الحجز", w: 8, sort: (r) => r.ref },
-    { id: "guest", label: "اسم الضيف", w: 12, sort: (r) => guestName(r) },
-    { id: "customer", label: "حجز تابع لـ", w: 11, sort: (r) => r.customer },
-    { id: "kind", label: "الخدمة", w: 6, sort: (r) => serviceKindLabel(r) },
-    { id: "supplier", label: "المورد", w: 9, sort: (r) => supplierAndService(r).supplier },
-    { id: "service", label: "اسم الخدمة", w: 11, sort: (r) => supplierAndService(r).service },
-    { id: "count", label: "العدد", w: 5.5, sort: (r) => roomsCount(r) },
-    { id: "type", label: "النوع", w: 9 },
+    { id: "ref", label: "رقم الحجز", w: 8.5, sort: (r) => r.ref },
+    { id: "guest", label: "اسم الضيف", w: 11, sort: (r) => guestName(r) },
+    { id: "customer", label: "حجز تابع لـ", w: 10, sort: (r) => r.customer },
+    { id: "kind", label: "الخدمة", w: 5.5, sort: (r) => serviceKindLabel(r) },
+    { id: "supplier", label: "المورد", w: 8.5, sort: (r) => supplierAndService(r).supplier },
+    { id: "service", label: "اسم الخدمة", w: 10, sort: (r) => supplierAndService(r).service },
+    { id: "count", label: "العدد", w: 5, sort: (r) => roomsCount(r) },
+    { id: "type", label: "النوع", w: 8 },
     { id: "in", label: "الدخول", w: 6, sort: (r) => r.start },
     { id: "out", label: "الخروج", w: 6, sort: (r) => r.end },
-    { id: "value", label: "القيمة", w: 9, sort: (r) => r.outstanding },
-    { id: "status", label: "الحالة", w: 8, sort: (r) => STATUS_LABEL[statusOf(r, today)] },
-    ...(showActions ? [{ id: "act", label: "الإجراءات", w: 11 }] : []),
+    { id: "value", label: "القيمة", w: 10, sort: (r) => r.outstanding },
+    { id: "status", label: "الحالة", w: 10.5, sort: (r) => STATUS_LABEL[statusOf(r, today)] },
+    ...(showActions ? [{ id: "act", label: "الإجراءات", w: 12.5 }] : []),
   ];
   const colWeight = sheetCols.reduce((a, c) => a + c.w, 0);
   const [sort, setSort] = useState<{ id: string; dir: 1 | -1 } | null>(null);
@@ -879,7 +879,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
           <div className="overflow-x-auto xl:overflow-visible">
             <table className="w-full min-w-[1180px] table-fixed border-collapse text-[13px] xl:min-w-0">
               <colgroup>
-                <col style={{ width: "2.25rem" }} />
+                <col style={{ width: "1.75rem" }} />
                 {sheetCols.map((c) => (
                   <col key={c.id} style={{ width: `${(c.w / colWeight) * 100}%` }} />
                 ))}
@@ -898,7 +898,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                         scope="col"
                         aria-sort={on ? (sort!.dir === 1 ? "ascending" : "descending") : undefined}
                         className={cn(
-                          "px-1.5 py-2 font-semibold",
+                          "px-1.5 py-2 font-semibold leading-tight",
                           c.id === "act" ? "text-center" : "text-start",
                         )}
                       >
@@ -907,7 +907,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                             type="button"
                             title={c.label}
                             className={cn(
-                              "inline-flex max-w-full items-center gap-1 hover:text-primary",
+                              "inline-flex max-w-full items-center gap-0.5 text-start hover:text-primary",
                               on && "text-primary",
                             )}
                             onClick={() =>
@@ -918,8 +918,8 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                               )
                             }
                           >
-                            <span className="truncate">{c.label}</span>
-                            <Icon className={cn("size-3 shrink-0", !on && "opacity-40")} />
+                            <span>{c.label}</span>
+                            <Icon className={cn("size-3 shrink-0", !on && "opacity-30")} />
                           </button>
                         ) : (
                           c.label
@@ -980,7 +980,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                           onClick={(e) => e.stopPropagation()}
                           dir="ltr"
                           className={cn(
-                            "font-bold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary",
+                            "whitespace-nowrap font-bold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary",
                             l.first ? "text-primary" : "text-primary/60",
                           )}
                         >
@@ -1131,7 +1131,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                         {marks.total > 0 && marks.marked > 0 ? (
                           <span
                             className={cn(
-                              "inline-block rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+                              "inline-block rounded-2xl border px-2 py-0.5 text-[11px] font-semibold leading-tight",
                               lineIn
                                 ? STATUS_TONE.in
                                 : marks.noShow
@@ -1150,7 +1150,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                         ) : (
                           <span
                             className={cn(
-                              "inline-block rounded-full border px-2 py-0.5 text-[11px] font-semibold leading-snug",
+                              "inline-block rounded-2xl border px-2 py-0.5 text-[11px] font-semibold leading-tight",
                               STATUS_TONE[st],
                             )}
                           >
@@ -1170,7 +1170,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                       {showActions && (
                         <td className="px-1 py-1.5">
                           <div
-                            className="flex items-center justify-center gap-1"
+                            className="flex items-center justify-center gap-0.5"
                             onClick={(e) => e.stopPropagation()}
                           >
                             {quickIn && (
@@ -1178,7 +1178,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                 type="button"
                                 size="sm"
                                 disabled={!!quick}
-                                className="h-7 rounded-full px-2.5 text-xs"
+                                className="h-7 gap-1 rounded-full px-2 text-xs"
                                 title={`سجّل ${countText(l.count, l.unit)} «${hotelLike ? "اتسكن" : "اتنفذ"}» على طول`}
                                 onClick={() => void markIn(r, l)}
                               >
@@ -1209,7 +1209,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                     type="button"
                                     size="sm"
                                     variant="outline"
-                                    className="size-7 shrink-0 rounded-full p-0"
+                                    className="size-6 shrink-0 rounded-full p-0"
                                     aria-label={`إجراءات تانية للحجز ${r.ref}`}
                                   >
                                     <MoreHorizontal className="size-4" />

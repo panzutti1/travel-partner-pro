@@ -10350,6 +10350,20 @@ export type Database = {
           title: string
         }[]
       }
+      booking_sheet_extra: {
+        Args: { _ids: string[] }
+        Returns: {
+          adults: number
+          children: number
+          customer_due_date: string
+          customer_pay_way: string
+          lead_guest: string
+          notes: string
+          owner_name: string
+          reservation_id: string
+          source: string
+        }[]
+      }
       booking_credit_check: {
         Args: { _id: string }
         Returns: {

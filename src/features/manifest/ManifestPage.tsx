@@ -232,7 +232,6 @@ function PeriodControls({
         </select>
       </label>
       <div className="flex h-10 items-center gap-1 rounded-full border bg-card px-3 shadow-xs">
-        <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
         <label>
           <span className="sr-only">من يوم</span>
           <input
@@ -397,7 +396,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
       {phase === "arrivals" && (
         <section
           aria-label="حالة الحجوزات"
-          className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6"
+          className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 min-[1360px]:grid-cols-6"
         >
           {kpis.map(([k, l, n, I]) => {
             const tone = KPI_TONE[k];
@@ -409,7 +408,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                 onClick={() => set({ status: k })}
                 aria-pressed={on}
                 className={cn(
-                  "flex min-h-[4.75rem] items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-start shadow-xs transition hover:-translate-y-px hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                  "flex min-h-[4.75rem] items-center justify-between gap-2 rounded-2xl border px-3.5 py-3 text-start shadow-xs transition hover:-translate-y-px hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                   tone.box,
                   on && "border-primary ring-2 ring-primary/35",
                 )}
@@ -417,7 +416,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                 <span className={cn("flex min-w-0 flex-col", k === "" && "flex-col-reverse")}>
                   <span
                     className={cn(
-                      "truncate font-semibold",
+                      "font-semibold leading-snug",
                       k === "" ? "text-base" : "text-sm text-foreground/85",
                     )}
                   >
@@ -433,7 +432,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                   </span>
                 </span>
                 <span
-                  className={cn("grid size-11 shrink-0 place-items-center rounded-xl", tone.chip)}
+                  className={cn("grid size-9 shrink-0 place-items-center rounded-xl sm:size-10", tone.chip)}
                 >
                   <I className="size-5" />
                 </span>
@@ -447,16 +446,16 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
       <section aria-label="الفلاتر" className="space-y-2">
         <div
           className={cn(
-            "grid gap-2 md:grid-cols-2",
+            "grid gap-2",
             phase === "arrivals"
-              ? "xl:grid-cols-[auto_minmax(0,1.5fr)_minmax(0,1fr)_auto]"
-              : "xl:grid-cols-[auto_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto]",
+              ? "md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto] min-[1360px]:grid-cols-[auto_minmax(0,1.5fr)_minmax(0,1fr)_auto]"
+              : "md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto] min-[1360px]:grid-cols-[auto_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto]",
           )}
         >
           <div
             role="radiogroup"
             aria-label="التاريخ"
-            className="flex flex-wrap gap-1.5 md:col-span-2 xl:col-span-1"
+            className="flex flex-wrap gap-1.5 md:col-span-full min-[1360px]:col-span-1"
           >
             {(
               [
@@ -472,7 +471,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                 aria-checked={f.mode === k}
                 onClick={() => set({ mode: k })}
                 className={cn(
-                  "h-10 whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                  "h-10 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                   f.mode === k
                     ? "border-primary bg-primary text-primary-foreground shadow-sm"
                     : "bg-card text-foreground/85 hover:bg-muted",
@@ -721,11 +720,20 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
             مفيش حجوزات في الفترة دي بالفلاتر دي — غيّر التاريخ أو الفلاتر.
           </p>
         ) : (
-          // lg and up: the table fits the card (no sideways scroll) and its header sticks under the
-          // dark top bar (h-14). Smaller screens keep a scroll box inside the card.
-          <div className="overflow-x-auto rounded-b-2xl lg:overflow-visible">
-            <table className="w-full min-w-[880px] border-collapse text-sm lg:min-w-0">
-              <thead className="text-xs text-muted-foreground lg:sticky lg:top-14 lg:z-10">
+          // xl and up: the table fits the card (no sideways scroll) and its header sticks under the
+          // dark top bar (h-14). Narrower screens keep a scroll box inside the card, never the page.
+          <div className="overflow-x-auto rounded-b-2xl xl:overflow-visible">
+            <table className="w-full min-w-[940px] border-collapse text-sm xl:min-w-0 xl:table-fixed">
+              <colgroup>
+                <col className="w-[14%]" />
+                <col className="w-[21%]" />
+                <col className="w-[17%]" />
+                <col className="w-[15%]" />
+                <col className="w-[13%]" />
+                <col className="w-[11%]" />
+                {showActions && <col className="w-[9%]" />}
+              </colgroup>
+              <thead className="text-xs text-muted-foreground xl:sticky xl:top-14 xl:z-10">
                 <tr>
                   {[
                     "رقم الحجز",
@@ -837,7 +845,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                         className="cursor-pointer border-b border-border/70 transition-colors last:border-b-0 hover:bg-primary/[0.06]"
                         onClick={() => void navigate({ to: "/rooming", search: roomingSearch })}
                       >
-                        <td className="whitespace-nowrap px-3 py-2.5 align-middle tabular-nums">
+                        <td className="px-3 py-2.5 align-middle tabular-nums">
                           {/* a real link: the booking opens from the keyboard too */}
                           <Link
                             to="/rooming"
@@ -858,13 +866,15 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                               {r.leg === "return" ? "رحلة العودة" : "رحلة الذهاب"}
                             </span>
                           )}
-                          <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                          <span className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
                             <CalendarDays className="size-3.5 shrink-0" />
-                            {dateAr(r.start)}
-                            {r.end && r.end !== r.start && <> – {dateAr(r.end)}</>}
+                            <span className="whitespace-nowrap">{dateAr(r.start)}</span>
+                            {r.end && r.end !== r.start && (
+                              <span className="whitespace-nowrap">– {dateAr(r.end)}</span>
+                            )}
                           </span>
                         </td>
-                        <td className="min-w-44 px-3 py-2.5 align-middle">
+                        <td className="px-3 py-2.5 align-middle">
                           <ul className="space-y-0.5">
                             {lines.map((x, i) => (
                               <li key={i} className="leading-snug [overflow-wrap:anywhere]">
@@ -901,13 +911,13 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                           {r.customer_phone && (
                             <span
                               dir="ltr"
-                              className="block text-end text-xs text-muted-foreground"
+                              className="block whitespace-nowrap text-end text-xs text-muted-foreground"
                             >
                               {r.customer_phone}
                             </span>
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 align-middle text-xs tabular-nums">
+                        <td className="px-3 py-2.5 align-middle text-xs tabular-nums">
                           {r.at_hotel <= 0 && r.outstanding <= 0 && (
                             <span className="font-semibold text-[oklch(0.45_0.12_150)] dark:text-good">
                               خالص
@@ -923,7 +933,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                               )}
                             >
                               <span className="text-muted-foreground">في الفندق </span>
-                              <b className="text-sm" dir="ltr">
+                              <b className="whitespace-nowrap text-sm" dir="ltr">
                                 {formatMoney(r.at_hotel, r.currency)}
                               </b>
                               {r.at_hotel_recorded && <span> · اتسجل</span>}
@@ -932,7 +942,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                           {r.outstanding > 0 && (
                             <span className="block text-bad">
                               <span className="text-muted-foreground">عليه </span>
-                              <b className="text-sm" dir="ltr">
+                              <b className="whitespace-nowrap text-sm" dir="ltr">
                                 {formatMoney(r.outstanding, r.currency)}
                               </b>
                               {r.on_arrival > 0 && (
@@ -946,7 +956,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                         <td className="px-3 py-2.5 align-middle">
                           <span
                             className={cn(
-                              "inline-block whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                              "inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-semibold leading-snug",
                               STATUS_TONE[st],
                             )}
                           >
@@ -962,7 +972,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                           <td className="px-3 py-2.5 align-middle">
                             {(mainCheckIn || mainRooming || hasMenu) && (
                               <div
-                                className="flex items-center justify-center gap-1.5"
+                                className="flex flex-wrap items-center justify-center gap-1.5"
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 {mainCheckIn && (

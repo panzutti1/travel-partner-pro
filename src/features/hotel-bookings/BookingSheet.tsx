@@ -1,6 +1,6 @@
 // «شيت الحجوزات»: every booking of a stage as one row of a sheet — sortable columns, filters for
 // everything on the row, totals per currency and an Excel (CSV) download. A row opens the booking.
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -640,6 +640,9 @@ export function BookingSheet({
   const [sort, setSort] = useState<{ id: string; dir: 1 | -1 } | null>(null);
   const [q, setQ] = useState("");
   const [pick, setPick] = useState(false);
+  const [page, setPage] = useState(0);
+  const [size, setSize] = useState(25);
+  useEffect(() => setPage(0), [q, sort, rows, size]);
   const [shown, setShown] = useState<Record<string, boolean>>(loadShown);
   const ids = useMemo(() => rows.flatMap((g) => g.members.map((m) => m.reservation_id)), [rows]);
   const extra = useQuery(sheetExtraQuery(ids)).data;
@@ -676,6 +679,9 @@ export function BookingSheet({
     });
   }, [found, sort]);
   const totals = sheetTotals(sorted.map((x) => x.g));
+  const pages = Math.max(1, Math.ceil(sorted.length / size));
+  const at = Math.min(page, pages - 1);
+  const visible = sorted.slice(at * size, at * size + size);
   const toggle = (id: string, on: boolean) => {
     const next = { ...shown, [id]: on };
     setShown(next);
@@ -779,7 +785,7 @@ export function BookingSheet({
             </tr>
           </thead>
           <tbody>
-            {sorted.map(({ g, c }, i) => {
+            {visible.map(({ g, c }, i) => {
               const tab = tabOf(g.section);
               const isOpen = g.members.some((m) => m.reservation_id === selected);
               const waiting = onConfirm
@@ -805,7 +811,7 @@ export function BookingSheet({
                   )}
                 >
                   <td className="px-1 text-center text-xs tabular-nums text-muted-foreground">
-                    {i + 1}
+                    {at * size + i + 1}
                   </td>
                   {cols.map((col) => {
                     const cell = c[col.id]!;
@@ -866,6 +872,48 @@ export function BookingSheet({
           </span>
         ))}
       </div>
+      {sorted.length > 0 && (
+        <nav
+          aria-label="صفحات الجدول"
+          className="flex flex-wrap items-center gap-2 border-t border-border/60 px-3 py-2 text-xs"
+        >
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={at === 0}
+            onClick={() => setPage(at - 1)}
+          >
+            السابق
+          </Button>
+          <span className="tabular-nums text-muted-foreground">
+            صفحة <b className="text-foreground">{at + 1}</b> من {pages}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={at >= pages - 1}
+            onClick={() => setPage(at + 1)}
+          >
+            التالي
+          </Button>
+          <label className="ms-auto flex items-center gap-1.5 text-muted-foreground">
+            عدد الصفوف
+            <select
+              value={size}
+              onChange={(e) => setSize(Number(e.target.value))}
+              className="h-8 rounded-md border bg-background px-2 text-foreground"
+            >
+              {[25, 50, 100].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+        </nav>
+      )}
     </section>
   );
 }

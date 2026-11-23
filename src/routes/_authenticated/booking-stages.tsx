@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, BriefcaseBusiness, CalendarClock, CirclePlus, FileText, Wallet } from "lucide-react";
+import { AlertTriangle, CalendarClock, CirclePlus, FileText, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -13,7 +13,14 @@ import { BookingFollowPage } from "@/features/new-booking/BookingFollow";
 import { PipelineList, sectionCounts, useBoard } from "@/features/hotel-bookings/Pipeline";
 import { PROCESS, SECTION_ORDER } from "@/features/hotel-bookings/model";
 import { STAGE_TONE } from "@/features/hotel-bookings/BookingSheet";
-import { groupBoard, hasOutstanding, inView, isUpcoming, type BookingPriority, type BookingView } from "@/features/hotel-bookings/sheet";
+import {
+  groupBoard,
+  hasOutstanding,
+  inView,
+  isUpcoming,
+  type BookingPriority,
+  type BookingView,
+} from "@/features/hotel-bookings/sheet";
 
 type SearchParams = { tab?: BookingView; open?: string; offers?: "1"; priority?: BookingPriority };
 // no «حجز مبدئي» any more: every booking goes to the supplier right away (owner's decision 2026-11-12)
@@ -59,7 +66,9 @@ function BookingsPage() {
   const groups = groupBoard(board.data ?? []);
   const today = todayCairo();
   const openGroups = groups.filter((g) => inView(g, "open"));
-  const dueSoonCount = board.data ? openGroups.filter((g) => hasOutstanding(g) && isUpcoming(g, today)).length : null;
+  const dueSoonCount = board.data
+    ? openGroups.filter((g) => hasOutstanding(g) && isUpcoming(g, today)).length
+    : null;
   const upcomingCount = board.data ? openGroups.filter((g) => isUpcoming(g, today)).length : null;
   const unpaidCount = board.data ? openGroups.filter(hasOutstanding).length : null;
   const priority: BookingPriority = params.priority ?? "all";
@@ -77,7 +86,11 @@ function BookingsPage() {
         return v ? { ...rest, offers: "1" } : rest;
       },
     });
-  const go = (next: { tab?: BookingView | undefined; open?: string | undefined; priority?: BookingPriority | undefined }) =>
+  const go = (next: {
+    tab?: BookingView | undefined;
+    open?: string | undefined;
+    priority?: BookingPriority | undefined;
+  }) =>
     void navigate({
       search: (s): SearchParams => {
         const merged = { ...s, ...next };
@@ -99,64 +112,69 @@ function BookingsPage() {
     );
   return (
     <>
-      <section aria-label="ملخص إدارة الحجوزات" className="mb-3 rounded-2xl border border-border/70 bg-card shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-5">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
-              <BriefcaseBusiness className="size-5" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-xl font-bold tracking-tight sm:text-2xl">إدارة الحجوزات</h1>
-              <p className="mt-1 text-xs text-muted-foreground sm:text-sm">متابعة الحجوزات والخدمات وحالات التنفيذ والتحصيل من مكان واحد</p>
-            </div>
-          </div>
-          {canManage && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Link to="/new-booking" className={buttonVariants()}>
-                <CirclePlus className="size-4" /> إنشاء حجز
-              </Link>
-              <Button type="button" variant="outline" onClick={() => setOffersOpen(true)}>
-                <FileText className="size-4" /> إنشاء عروض
-              </Button>
-              <AssignAllButton />
-            </div>
-          )}
-        </div>
-        <div className="grid grid-cols-1 gap-2 border-t border-border/60 bg-muted/10 p-3 sm:grid-cols-3 sm:p-4" aria-label="تنبيهات وأولويات الحجوزات">
-          <button type="button" onClick={() => go({ tab: "open", open: undefined, priority: "due_soon" })}
+      <section
+        aria-label="ملخص إدارة الحجوزات"
+        className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2"
+      >
+        <h1 className="text-lg font-bold tracking-tight">إدارة الحجوزات</h1>
+        <div className="flex flex-wrap items-center gap-2" aria-label="تنبيهات وأولويات الحجوزات">
+          <button
+            type="button"
+            onClick={() => go({ tab: "open", open: undefined, priority: "due_soon" })}
             aria-pressed={tab === "open" && priority === "due_soon"}
-            className={cn("flex items-center gap-3 rounded-xl border bg-card px-3 py-2.5 text-start transition-colors hover:border-bad/60 hover:bg-bad/5", tab === "open" && priority === "due_soon" ? "border-bad/70 ring-1 ring-bad/20" : "border-border/60")}>
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-bad/10 text-bad">
-              <AlertTriangle className="size-4.5" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">وصول خلال 7 أيام وعليه تحصيل</p>
-              <p className="text-xl font-bold tabular-nums">{dueSoonCount ?? "—"}</p>
-            </div>
+            className={cn(
+              "inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs transition-colors hover:bg-muted",
+              tab === "open" && priority === "due_soon"
+                ? "border-bad/70 ring-1 ring-bad/20"
+                : "border-border/60",
+            )}
+          >
+            <AlertTriangle className="size-3.5 text-bad" aria-hidden="true" />
+            <span className="text-muted-foreground">وصول ≤ 7 أيام وعليه تحصيل</span>
+            <b className="text-sm tabular-nums">{dueSoonCount ?? "—"}</b>
           </button>
-          <button type="button" onClick={() => go({ tab: "open", open: undefined, priority: "upcoming" })}
+          <button
+            type="button"
+            onClick={() => go({ tab: "open", open: undefined, priority: "upcoming" })}
             aria-pressed={tab === "open" && priority === "upcoming"}
-            className={cn("flex items-center gap-3 rounded-xl border bg-card px-3 py-2.5 text-start transition-colors hover:border-primary/60 hover:bg-primary/5", tab === "open" && priority === "upcoming" ? "border-primary/70 ring-1 ring-primary/20" : "border-border/60")}>
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <CalendarClock className="size-4.5" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">وصول خلال 7 أيام</p>
-              <p className="text-xl font-bold tabular-nums">{upcomingCount ?? "—"}</p>
-            </div>
+            className={cn(
+              "inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs transition-colors hover:bg-muted",
+              tab === "open" && priority === "upcoming"
+                ? "border-primary/70 ring-1 ring-primary/20"
+                : "border-border/60",
+            )}
+          >
+            <CalendarClock className="size-3.5 text-primary" aria-hidden="true" />
+            <span className="text-muted-foreground">وصول خلال 7 أيام</span>
+            <b className="text-sm tabular-nums">{upcomingCount ?? "—"}</b>
           </button>
-          <button type="button" onClick={() => go({ tab: "open", open: undefined, priority: "unpaid" })}
+          <button
+            type="button"
+            onClick={() => go({ tab: "open", open: undefined, priority: "unpaid" })}
             aria-pressed={tab === "open" && priority === "unpaid"}
-            className={cn("flex items-center gap-3 rounded-xl border bg-card px-3 py-2.5 text-start transition-colors hover:border-warn/60 hover:bg-warn/5", tab === "open" && priority === "unpaid" ? "border-warn/70 ring-1 ring-warn/20" : "border-border/60")}>
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warn/10 text-warn">
-              <Wallet className="size-4.5" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">حجوزات عليها مبالغ لم تُحصّل</p>
-              <p className="text-xl font-bold tabular-nums">{unpaidCount ?? "—"}</p>
-            </div>
+            className={cn(
+              "inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs transition-colors hover:bg-muted",
+              tab === "open" && priority === "unpaid"
+                ? "border-warn/70 ring-1 ring-warn/20"
+                : "border-border/60",
+            )}
+          >
+            <Wallet className="size-3.5 text-warn" aria-hidden="true" />
+            <span className="text-muted-foreground">عليها مبالغ لم تُحصّل</span>
+            <b className="text-sm tabular-nums">{unpaidCount ?? "—"}</b>
           </button>
         </div>
+        {canManage && (
+          <div className="ms-auto flex flex-wrap items-center gap-2">
+            <Link to="/new-booking" className={buttonVariants({ size: "sm" })}>
+              <CirclePlus className="size-4" /> إنشاء حجز
+            </Link>
+            <Button type="button" size="sm" variant="outline" onClick={() => setOffersOpen(true)}>
+              <FileText className="size-4" /> إنشاء عروض
+            </Button>
+            <AssignAllButton />
+          </div>
+        )}
       </section>
       <nav className="mb-2 flex flex-wrap gap-1.5 pb-1" aria-label="مراحل الحجز">
         {VIEWS.map((v) => {

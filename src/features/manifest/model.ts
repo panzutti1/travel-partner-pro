@@ -673,13 +673,23 @@ export function serviceType(r: ManifestRow): string {
   const d = r.details ?? {};
   const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
   if (r.service_kind === "transport")
-    return [str(d["trip"]) === "round" ? "ذهاب وعودة" : str(d["trip"]) ? "ذهاب بس" : "", str(d["vehicle"])]
-      .filter(Boolean)
-      .join(" · ") || typeLabel(r.service_kind);
+    return (
+      [
+        str(d["trip"]) === "round" ? "ذهاب وعودة" : str(d["trip"]) ? "ذهاب بس" : "",
+        str(d["vehicle"]),
+      ]
+        .filter(Boolean)
+        .join(" · ") || typeLabel(r.service_kind)
+    );
   if (r.service_kind === "flight")
-    return [str(d["class"]), str(d["return_date"]) ? "ذهاب وعودة" : "ذهاب بس"].filter(Boolean).join(" · ");
+    return [str(d["class"]), str(d["return_date"]) ? "ذهاب وعودة" : "ذهاب بس"]
+      .filter(Boolean)
+      .join(" · ");
   if (r.service_kind === "visa")
-    return [str(d["visa_type"]) || str(d["type"]), str(d["entries"])].filter(Boolean).join(" · ") || "تأشيرة";
+    return (
+      [str(d["visa_type"]) || str(d["type"]), str(d["entries"])].filter(Boolean).join(" · ") ||
+      "تأشيرة"
+    );
   return str(d["option"]) || typeLabel(r.service_kind);
 }
 
@@ -710,7 +720,10 @@ export function sheetLines(r: ManifestRow): SheetLine[] {
         count: units.length,
         unit: "غرفة",
         type: roomTypes(r),
-        kids: units.map((x) => x.kids).filter(Boolean).join("، "),
+        kids: units
+          .map((x) => x.kids)
+          .filter(Boolean)
+          .join("، "),
         note: uniq(units.map((x) => x.note).filter(Boolean)).join(" · "),
         units: units.map((x) => x.u),
       });
@@ -729,7 +742,10 @@ export function sheetLines(r: ManifestRow): SheetLine[] {
           count: xs.length,
           unit: "غرفة",
           type: xs[0]!.u.name,
-          kids: xs.map((x) => x.kids).filter(Boolean).join("، "),
+          kids: xs
+            .map((x) => x.kids)
+            .filter(Boolean)
+            .join("، "),
           note: uniq(xs.map((x) => x.note).filter(Boolean)).join(" · "),
           units: xs.map((x) => x.u),
         });
@@ -743,7 +759,17 @@ export function sheetLines(r: ManifestRow): SheetLine[] {
     const all = Array.from({ length: total }, (_, i) => ({ code: "", name: "", idx: i }));
     if (uniq(names).length > 1) {
       names.forEach((n, i) =>
-        lines.push({ key: `p${i}`, guest: n, phone: "", count: 1, unit, type, kids: "", note: "", units: [all[i] ?? { code: "", name: "", idx: i }] }),
+        lines.push({
+          key: `p${i}`,
+          guest: n,
+          phone: "",
+          count: 1,
+          unit,
+          type,
+          kids: "",
+          note: "",
+          units: [all[i] ?? { code: "", name: "", idx: i }],
+        }),
       );
       // people with no name typed yet
       if (total > names.length)
@@ -759,7 +785,17 @@ export function sheetLines(r: ManifestRow): SheetLine[] {
           units: all.slice(names.length),
         });
     } else {
-      lines.push({ key: "all", guest: names[0] ?? "", phone: "", count: total, unit, type, kids: kidsText(r), note: "", units: all });
+      lines.push({
+        key: "all",
+        guest: names[0] ?? "",
+        phone: "",
+        count: total,
+        unit,
+        type,
+        kids: kidsText(r),
+        note: "",
+        units: all,
+      });
     }
   }
   return lines.map((l, i) => ({ ...l, first: i === 0 }));
@@ -794,8 +830,11 @@ export function supplierAndService(r: ManifestRow): { supplier: string; service:
   const sup = (r.supplier ?? "").trim();
   if (r.kind === "hotel" || r.external) {
     const hotel = (r.provider ?? r.title ?? "").trim();
-    const channel = typeof r.details?.["channel"] === "string" ? (r.details["channel"] as string) : "";
-    const direct = r.external ? channel === "direct" || (channel === "" && sameParty(sup, hotel)) : !sup || sameParty(sup, hotel);
+    const channel =
+      typeof r.details?.["channel"] === "string" ? (r.details["channel"] as string) : "";
+    const direct = r.external
+      ? channel === "direct" || (channel === "" && sameParty(sup, hotel))
+      : !sup || sameParty(sup, hotel);
     return { supplier: direct ? "" : sup, service: hotel };
   }
   return { supplier: sup, service: (r.title ?? "").trim() || typeLabel(r.service_kind) };

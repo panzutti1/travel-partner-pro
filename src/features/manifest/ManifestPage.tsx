@@ -389,7 +389,12 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
     "h-8 rounded-full border-border bg-background/60 px-3 text-xs font-semibold shadow-none";
 
   // ---- the sheet: columns, sorting (whole bookings move together), one row per guest + room type
-  type SheetCol = { id: string; label: string; w: number; sort?: (r: ManifestRow) => string | number };
+  type SheetCol = {
+    id: string;
+    label: string;
+    w: number;
+    sort?: (r: ManifestRow) => string | number;
+  };
   const sheetCols: SheetCol[] = [
     { id: "ref", label: "رقم الحجز", w: 8, sort: (r) => r.ref },
     { id: "guest", label: "اسم الضيف", w: 12, sort: (r) => guestName(r) },
@@ -982,7 +987,10 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                           {r.ref}
                         </Link>
                         {l.first && r.confirmation_no && (
-                          <span dir="ltr" className="block truncate text-[11px] text-muted-foreground">
+                          <span
+                            dir="ltr"
+                            className="block truncate text-[11px] text-muted-foreground"
+                          >
                             #{r.confirmation_no}
                           </span>
                         )}
@@ -993,7 +1001,10 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                         )}
                       </td>
                       {/* اسم الضيف */}
-                      <td className="px-1.5 py-1.5 leading-tight" title={[l.guest, l.phone, l.kids, l.note].filter(Boolean).join(" · ")}>
+                      <td
+                        className="px-1.5 py-1.5 leading-tight"
+                        title={[l.guest, l.phone, l.kids, l.note].filter(Boolean).join(" · ")}
+                      >
                         <div className="line-clamp-2 break-words">
                           <bdi className="font-semibold">{l.guest || "— من غير اسم —"}</bdi>
                         </div>
@@ -1055,7 +1066,10 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                         {countText(l.count, l.unit)}
                       </td>
                       {/* النوع */}
-                      <td className="px-1.5 py-1.5 leading-tight" title={[l.type, detailText(r), l.note].filter(Boolean).join(" · ")}>
+                      <td
+                        className="px-1.5 py-1.5 leading-tight"
+                        title={[l.type, detailText(r), l.note].filter(Boolean).join(" · ")}
+                      >
                         <div className="line-clamp-2 break-words">{l.type}</div>
                         {l.first && (
                           <span className="block truncate text-[11px] text-muted-foreground">
@@ -1144,7 +1158,10 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                           </span>
                         )}
                         {l.first && r.no_show_note && (
-                          <span className="mt-0.5 block truncate text-[11px] text-muted-foreground" title={r.no_show_note}>
+                          <span
+                            className="mt-0.5 block truncate text-[11px] text-muted-foreground"
+                            title={r.no_show_note}
+                          >
                             {r.no_show_note}
                           </span>
                         )}
@@ -1203,7 +1220,9 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                     <DropdownMenuItem asChild>
                                       <Link to="/rooming" search={roomingSearch}>
                                         <DoorOpen className="size-4" />{" "}
-                                        {hotelLike ? "التسكين الفعلي (غرفة غرفة)" : "التنفيذ الفعلي (فرد فرد)"}
+                                        {hotelLike
+                                          ? "التسكين الفعلي (غرفة غرفة)"
+                                          : "التنفيذ الفعلي (فرد فرد)"}
                                       </Link>
                                     </DropdownMenuItem>
                                   )}
@@ -1213,7 +1232,9 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                     </DropdownMenuItem>
                                   )}
                                   {menu.undo && (
-                                    <DropdownMenuItem onSelect={() => setAct({ kind: "undo", row: r })}>
+                                    <DropdownMenuItem
+                                      onSelect={() => setAct({ kind: "undo", row: r })}
+                                    >
                                       <Undo2 className="size-4" /> شيل «لم يسكن»
                                     </DropdownMenuItem>
                                   )}

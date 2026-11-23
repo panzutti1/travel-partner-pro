@@ -93,6 +93,9 @@ export type RoomArrival = {
   postpone_to: string | null;
   sell: number;
   nights: number;
+  // وحدات الخدمات الخارجية (owner 2026-11-23): غرفة فندق خارجي (hotel) أو فرد / مقعد / تذكرة (hotel = false)
+  external?: boolean;
+  hotel?: boolean;
 };
 export type RoomMark = {
   room_type_id: string;
@@ -104,6 +107,7 @@ export type RoomMark = {
 export type PostponedRoom = {
   name: string;
   code: string;
+  room_type_id?: string;
   unit_idx: number;
   to: string;
   check_out: string;

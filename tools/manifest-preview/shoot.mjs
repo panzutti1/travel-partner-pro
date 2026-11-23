@@ -22,7 +22,7 @@ async function open(theme, w, h, extra = "") {
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.goto(`${base}?theme=${theme}${extra}`);
   await page
-    .waitForSelector("table, [role=alert], .border-dashed", { timeout: 15000 })
+    .waitForSelector("table, [role=alert], .border-dashed, .text-bad", { timeout: 15000 })
     .catch(() => errors.push("no table / alert / empty state after 15s"));
   await page.waitForTimeout(700);
   return { page, errors };

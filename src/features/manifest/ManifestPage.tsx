@@ -1027,7 +1027,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                         type="button"
                                         size="sm"
                                         variant="outline"
-                                        className="size-8 rounded-full p-0"
+                                        className="size-8 shrink-0 rounded-full p-0"
                                         aria-label={`إجراءات تانية للحجز ${r.ref}`}
                                       >
                                         <MoreHorizontal className="size-4" />

@@ -712,7 +712,9 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                   const st = statusOf(r, today);
                   const lines = guestLines(r);
                   const isReturn = r.leg === "return";
-                  const contracted = r.kind === "hotel" && !r.external;
+                  // كل حجز بيتسكن / يتنفذ بالوحدة من «التسكين الفعلي» — المتعاقد والخارجي والخدمات زي بعض
+                  // (owner 2026-11-23)؛ العودة في رحلة رايح جاي بس بتتأكد مرة واحدة من الصف
+                  const contracted = !isReturn;
                   const roomingSearch = {
                     id: r.reservation_id,
                     ...(r.leg ? { leg: r.leg } : {}),
@@ -861,7 +863,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                 onClick={() => setAct({ kind: "in", row: r })}
                               >
                                 <CheckCircle2 className="size-4" />{" "}
-                                {r.kind === "hotel" ? "تم التسكين" : "تم التنفيذ"}
+                                {r.kind === "hotel" || r.service_kind === "hotel" ? "تم التسكين" : "تم التنفيذ"}
                               </Button>
                             )}
                             {mainRooming && (
@@ -871,7 +873,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                 className={cn(buttonVariants({ size: "sm" }), "h-8")}
                               >
                                 <DoorOpen className="size-4" />{" "}
-                                {r.kind === "hotel" ? "التسكين الفعلي" : "التنفيذ الفعلي"}
+                                {r.kind === "hotel" || r.service_kind === "hotel" ? "التسكين الفعلي" : "التنفيذ الفعلي"}
                                 {!!r.rooms_total && !!r.rooms_marked && (
                                   <span className="ms-1 rounded bg-primary-foreground/20 px-1 tabular-nums">
                                     {r.rooms_marked}/{r.rooms_total}
@@ -897,7 +899,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                     <DropdownMenuItem asChild>
                                       <Link to="/rooming" search={roomingSearch}>
                                         <DoorOpen className="size-4" />{" "}
-                                        {r.kind === "hotel" ? "التسكين الفعلي" : "التنفيذ الفعلي"}
+                                        {r.kind === "hotel" || r.service_kind === "hotel" ? "التسكين الفعلي" : "التنفيذ الفعلي"}
                                       </Link>
                                     </DropdownMenuItem>
                                   )}

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -65,20 +66,23 @@ export function RoomEditPanel({
       setNo(mine.room_no);
     }
   }, [mine?.phone, mine?.room_no]); // eslint-disable-line react-hooks/exhaustive-deps
-  const moved = from !== checkIn || to !== checkOut;
-  const ready = moved && from && to && to > from;
+  // فرد في خدمة خارجية (مقعد / تذكرة / تأشيرة…): تاريخ واحد، من غير ليالي ولا خروج مبكر
+  const person = room.hotel === false;
+  const end = person ? from : to;
+  const moved = person ? from !== checkIn : from !== checkIn || to !== checkOut;
+  const ready = moved && from && end && (person || end > from);
   useEffect(() => {
     setQuote(null);
     setQErr("");
     if (!ready) return;
     let live = true;
-    roomMoveQuote(id, room.room_type_id, room.unit_idx, from, to)
+    roomMoveQuote(id, room.room_type_id, room.unit_idx, from, end)
       .then((q) => live && setQuote(q))
       .catch((e: unknown) => live && setQErr(e instanceof Error ? e.message : "تعذر حساب السعر"));
     return () => {
       live = false;
     };
-  }, [ready, from, to, id, room.room_type_id, room.unit_idx]);
+  }, [ready, from, end, id, room.room_type_id, room.unit_idx]);
   const same = quote && quote.nights === quote.old_nights;
   const kept =
     quote && same && quote.list_sell !== null && Math.abs(quote.list_sell - quote.old_sell) < 0.01;
@@ -122,7 +126,7 @@ export function RoomEditPanel({
         room_type_id: room.room_type_id,
         unit: room.unit_idx,
         from,
-        to,
+        to: end,
         sell: priceTyped,
         customerFee: Number(custFee || 0),
         hotelFee: Number(hotelFee || 0),
@@ -154,9 +158,9 @@ export function RoomEditPanel({
         <SheetDescription className="sr-only">بيانات الغرفة وتاريخها</SheetDescription>
 
         <div className="space-y-2 rounded-xl border p-3">
-          <p className="text-sm font-semibold">بيانات النزيل</p>
+          <p className="text-sm font-semibold">{person ? "بيانات الفرد" : "بيانات النزيل"}</p>
           <label className="block space-y-1 text-sm">
-            <span>اسم النزيل</span>
+            <span>{person ? "الاسم" : "اسم النزيل"}</span>
             <Input value={guest} onChange={(e) => setGuest(e.target.value)} />
           </label>
           <div className="grid grid-cols-2 gap-2">
@@ -165,7 +169,7 @@ export function RoomEditPanel({
               <Input dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} />
             </label>
             <label className="space-y-1 text-sm">
-              <span>رقم الغرفة</span>
+              <span>{person ? "رقم المقعد / التذكرة" : "رقم الغرفة"}</span>
               <Input dir="ltr" value={no} onChange={(e) => setNo(e.target.value)} />
             </label>
           </div>
@@ -175,8 +179,11 @@ export function RoomEditPanel({
         </div>
 
         <div className="space-y-2 rounded-xl border p-3">
-          <p className="text-sm font-semibold">تغيير تاريخ الغرفة دي</p>
-          {room.status === "in" && (
+          <p className="text-sm font-semibold">{person ? "تغيير تاريخ الفرد ده" : "تغيير تاريخ الغرفة دي"}</p>
+          {room.status === "in" && person && (
+            <p className="rounded-lg bg-muted/40 p-2 text-xs">الفرد ده اتنفذ — مينفعش تغيّر تاريخه.</p>
+          )}
+          {room.status === "in" && !person && (
             <div className="space-y-1 rounded-lg bg-muted/40 p-2 text-xs">
               <p>الغرفة دي اتسكنت: التمديد بس متاح (فترة جديدة بعد تاريخ الخروج).</p>
               <Button
@@ -193,11 +200,12 @@ export function RoomEditPanel({
               </Button>
             </div>
           )}
-          <div className="grid grid-cols-2 gap-2">
+          <div className={cn("grid gap-2", person ? "grid-cols-1" : "grid-cols-2")}>
             <label className="space-y-1 text-sm">
-              <span>الدخول</span>
+              <span>{person ? "التاريخ الجديد" : "الدخول"}</span>
               <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} dir="ltr" />
             </label>
+            {!person && (
             <label className="space-y-1 text-sm">
               <span>الخروج</span>
               <Input
@@ -208,12 +216,15 @@ export function RoomEditPanel({
                 dir="ltr"
               />
             </label>
+            )}
           </div>
           {ready && qErr && <p className="text-sm text-bad">{qErr}</p>}
           {ready && quote && (
             <div className="space-y-2 rounded-lg bg-muted/40 p-2 text-sm">
               <p>
-                {quote.nights} ليالي · السعر الحالي للغرفة {formatMoney(quote.old_sell, currency)}
+                {person
+                  ? `السعر الحالي للفرد ${formatMoney(quote.old_sell, currency)}`
+                  : `${quote.nights} ليالي · السعر الحالي للغرفة ${formatMoney(quote.old_sell, currency)}`}
                 {kept
                   ? " — السعر زي ما هو"
                   : quote.priced
@@ -222,7 +233,7 @@ export function RoomEditPanel({
               </p>
               {!kept && (
                 <label className="block space-y-1">
-                  <span>سعر البيع للغرفة (فاضي = سعر القائمة)</span>
+                  <span>{person ? "سعر البيع للفرد (فاضي = نفس سعره)" : "سعر البيع للغرفة (فاضي = سعر القائمة)"}</span>
                   <Input
                     type="number"
                     min={0}
@@ -244,7 +255,7 @@ export function RoomEditPanel({
                   />
                 </label>
                 <label className="space-y-1">
-                  <span>غرامة من الفندق</span>
+                  <span>{person ? "غرامة من المورد" : "غرامة من الفندق"}</span>
                   <Input
                     type="number"
                     min={0}
@@ -280,7 +291,7 @@ export function RoomEditPanel({
                 <Input value={reason} onChange={(e) => setReason(e.target.value)} />
               </label>
               <p className="text-xs text-muted-foreground">
-                من {dateAr(checkIn)} لـ {dateAr(from)} — الغرف التانية في الحجز مش بتتأثر، والتغيير
+                من {dateAr(checkIn)} لـ {dateAr(from)} — {person ? "باقي الأفراد" : "الغرف التانية"} في الحجز مش بتتأثر، والتغيير
                 من غير موافقة المدير العام.
               </p>
               <Button onClick={() => void saveMove()} disabled={busy}>
@@ -290,7 +301,7 @@ export function RoomEditPanel({
           )}
         </div>
 
-        {room.status === "in" && (
+        {room.status === "in" && !person && (
           <EarlyExitPanel
             id={id}
             room={room}
@@ -302,9 +313,11 @@ export function RoomEditPanel({
           />
         )}
 
-        <Button variant="outline" onClick={onAmend}>
-          تغيير نوع الغرفة / الأطفال / إضافة غرفة
-        </Button>
+        {!person && (
+          <Button variant="outline" onClick={onAmend}>
+            تغيير نوع الغرفة / الأطفال / إضافة غرفة
+          </Button>
+        )}
         {error && <p className="text-sm text-bad">{error}</p>}
       </SheetContent>
     </Sheet>

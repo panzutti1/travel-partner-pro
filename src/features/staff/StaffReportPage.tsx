@@ -23,9 +23,6 @@ import { DemoSwitch } from "@/features/kpis/components";
 import {
   KIND_AR,
   PERIODS,
-  STAGE_AR,
-  STAGE_ORDER,
-  collectionRate,
   moneyText as money,
   periodRange,
   tenure,
@@ -298,10 +295,17 @@ function Overview({
   const p = o.profile;
   const b = o.bookings;
   const since = p.hire_date ?? p.since;
-  const egp = b.money.find((m) => m.currency === "EGP");
-  const others = b.money.filter((m) => m.currency !== "EGP");
+  // the report counts COMPLETED bookings only (sales, profit, bookings, services mix, monthly charts)
+  const egp = b.money_done.find((m) => m.currency === "EGP");
+  const others = b.money_done.filter((m) => m.currency !== "EGP");
+  const kinds = b.kinds_done;
+  const months = o.months.map((m) => ({
+    ...m,
+    bookings: m.bookings_done,
+    sold: m.sold_done,
+    profit: m.profit_done,
+  }));
   const owed = b.owed.find((m) => m.currency === "EGP");
-  const rate = egp ? collectionRate(egp) : null;
   const periodText =
     period === "all"
       ? "من الأول"
@@ -310,21 +314,21 @@ function Overview({
         : (PERIODS.find(([k]) => k === period)?.[1] ?? "");
   const periodLong =
     period === "all" ? "من الأول" : `${from ? dayAr(from) : "…"} — ${to ? dayAr(to) : "النهارده"}`;
-  const hasProfit = o.months.some((m) => m.profit != null);
-  const chrono = [...o.months].reverse().slice(-CHART_MONTHS);
+  const hasProfit = months.some((m) => m.profit != null);
+  const chrono = [...months].reverse().slice(-CHART_MONTHS);
   const cats = chrono.map((m) => monthName(m.month));
   const years = chrono.map((m, i) => {
     const y = m.month.slice(0, 4);
     return i === 0 || y !== chrono[i - 1]?.month.slice(0, 4) ? y : "";
   });
-  const trimmed = o.months.length > chrono.length;
+  const trimmed = months.length > chrono.length;
   // Do not sum different currencies into a single percentage chart.
-  const serviceCurrency = b.kinds[0]?.currency;
+  const serviceCurrency = kinds[0]?.currency;
   const showServiceDonut =
-    b.kinds.length > 0 &&
-    b.kinds.every((k) => k.currency === serviceCurrency && k.sold >= 0) &&
-    b.kinds.some((k) => k.sold > 0);
-  const serviceTotal = showServiceDonut ? b.kinds.reduce((sum, k) => sum + k.sold, 0) : 0;
+    kinds.length > 0 &&
+    kinds.every((k) => k.currency === serviceCurrency && k.sold >= 0) &&
+    kinds.some((k) => k.sold > 0);
+  const serviceTotal = showServiceDonut ? kinds.reduce((sum, k) => sum + k.sold, 0) : 0;
   const role = [p.job_title, ...p.roles].filter(Boolean).join(" – ");
   const lateFollow = o.crm.due;
   const outcomes = Object.entries(o.crm.outcomes).sort((x, y) => y[1] - x[1]);
@@ -333,12 +337,11 @@ function Overview({
   const activityShown = allActivity ? o.recent.activities : o.recent.activities.slice(0, 3);
   const notAnswered = Math.max(0, o.crm.calls - o.crm.answered);
   const answerRate = o.crm.calls > 0 ? Math.round((100 * o.crm.answered) / o.crm.calls) : null;
-  const stageRows = STAGE_ORDER.filter((k) => b.stages[k]).map((k) => ({
-    key: k,
-    label: STAGE_AR[k] ?? k,
-    value: b.stages[k] ?? 0,
-    color: STAGE_COLOR[k],
-  }));
+  // only two states are shown: confirmed = every booking that is not cancelled, and cancelled
+  const stageRows = [
+    { key: "confirmed", label: "مؤكد", value: b.live, color: STAGE_COLOR["confirmed"] },
+    { key: "cancelled", label: "ملغي", value: b.cancelled, color: STAGE_COLOR["cancelled"] },
+  ];
 
   // what needs the general manager's eye — only from real figures, no thresholds of our own
   const attention: { key: string; text: string; title?: string; tone: "warn" | "info" }[] = [];
@@ -377,19 +380,19 @@ function Overview({
       ...others.map((m) => money(m.sold, m.currency)),
     ]
       .filter(Boolean)
-      .join(" · ") || "من غير الملغي";
+      .join(" · ") || "الحجوزات المكتملة بس";
   const salesTitle =
     [
       egp?.avg != null
-        ? `متوسط قيمة الحجز ${money(egp.avg)} (المبيعات ÷ ${egp.bookings} حجز شغال)`
+        ? `متوسط قيمة الحجز ${money(egp.avg)} (المبيعات ÷ ${egp.bookings} حجز مكتمل)`
         : null,
       ...others.map((m) => money(m.sold, m.currency)),
     ]
       .filter(Boolean)
       .join(" · ") || undefined;
   // widths of the figures: money cards are wider than counts so a 9-digit amount never gets squeezed
-  const showProfit = egp?.profit != null;
-  const cols = (showProfit ? [1.25, 1.25, 0.95, 0.95, 1.25, 0.95, 1.35] : [1.25, 0.95, 0.95, 1.25, 0.95, 1.35])
+  const showProfit = hasProfit;
+  const cols = (showProfit ? [1.3, 1.3, 1, 1.1, 1.5] : [1.3, 1, 1.1, 1.5])
     .map((w) => `minmax(0,${w}fr)`)
     .join(" ");
 
@@ -468,26 +471,20 @@ function Overview({
       >
         <Kpi
           label="المبيعات"
-          value={egp ? money(egp.sold) : "—"}
+          value={money(egp?.sold ?? 0)}
           sub={salesSub}
           subTitle={salesTitle}
         />
-        {egp?.profit != null && (
+        {showProfit && (
           <Kpi
             label="مكسب الحجوزات"
-            value={money(egp.profit)}
+            value={money(egp?.profit ?? 0)}
             tone="gold"
-            sub={`${pct(egp.profit, egp.sold)}% من المبيعات`}
+            sub={egp?.sold ? `${pct(egp.profit ?? 0, egp.sold)}% من المبيعات` : "الحجوزات المكتملة بس"}
           />
         )}
-        <Kpi label="الحجوزات" value={String(b.count)} sub={`${b.live} شغال · ${b.cancelled} اتلغى`} />
-        <Kpi label="الخدمات" value={String(b.services)} sub="خدمة" />
-        <Kpi label="المحصّل من حجوزاته" value={egp ? money(egp.paid) : "—"} />
-        <Kpi
-          label="نسبة التحصيل"
-          value={rate != null ? `${rate}%` : "—"}
-          bar={rate ?? undefined}
-        />
+        <Kpi label="الحجوزات" value={String(b.done)} sub={`مكتملة · ${b.cancelled} اتلغى`} />
+        <Kpi label="حجوزات لم تكتمل لسه" value={String(b.open)} sub="لسه شغالة" />
         <Kpi
           label="المتبقي على العملاء"
           value={owed ? money(owed.left) : "0"}
@@ -514,7 +511,7 @@ function Overview({
           }
           className={CHART_H}
         >
-          {o.months.length === 0 ? (
+          {months.length === 0 ? (
             <Empty>لسه مفيش أرقام.</Empty>
           ) : (
             <GroupedBars
@@ -544,7 +541,7 @@ function Overview({
           }
           className={CHART_H}
         >
-          {o.months.length === 0 ? (
+          {months.length === 0 ? (
             <Empty>لسه مفيش أرقام.</Empty>
           ) : (
             <GroupedBars
@@ -574,7 +571,7 @@ function Overview({
           sub={showServiceDonut ? `بالجنيه${serviceCurrency === "EGP" ? "" : ` (${serviceCurrency})`}` : undefined}
           className={CHART_H}
         >
-          {b.kinds.length === 0 ? (
+          {kinds.length === 0 ? (
             <Empty>مفيش مبيعات في الفترة دي.</Empty>
           ) : (
             <div className="flex min-h-0 flex-1 items-center gap-3">
@@ -582,7 +579,7 @@ function Overview({
                 <Donut
                   total={serviceTotal}
                   unit={serviceCurrency === "EGP" ? "ج.م" : (serviceCurrency ?? "")}
-                  parts={b.kinds.map((k, i) => ({
+                  parts={kinds.map((k, i) => ({
                     key: `${k.kind}-${k.currency}`,
                     name: KIND_AR[k.kind] ?? k.kind,
                     value: k.sold,
@@ -591,7 +588,7 @@ function Overview({
                 />
               )}
               <ul className="max-h-full min-w-0 flex-1 divide-y divide-border/70 overflow-y-auto">
-                {b.kinds.map((k, i) => {
+                {kinds.map((k, i) => {
                   const share = serviceTotal > 0 ? (100 * k.sold) / serviceTotal : 0;
                   return (
                     <li
@@ -636,12 +633,12 @@ function Overview({
         <div className="grid min-w-0 grid-cols-1 gap-y-3 py-2.5 min-[640px]:grid-cols-2 min-[1200px]:grid-cols-[1.4fr_1.1fr_1fr_1fr]">
           <OpsCol title="الحجوزات دلوقتي">
             <p className="-mt-1 mb-2 text-[12.5px] leading-5 text-muted-foreground">
-              بيتابع {b.following} حجز شغال · {b.waiting_supplier} مستني المورد
+              بيتابع {b.following} حجز شغال دلوقتي
             </p>
             {stageRows.length > 0 ? (
               <RowBars rows={stageRows} />
             ) : (
-              <Empty>مفيش خدمات في الفترة دي.</Empty>
+              <Empty>مفيش حجوزات في الفترة دي.</Empty>
             )}
           </OpsCol>
           <OpsCol title="العملاء المحتملين">
@@ -776,10 +773,10 @@ function Overview({
         className="grid min-w-0 items-start gap-2.5 lg:grid-cols-2 min-[1500px]:grid-cols-[1.5fr_1fr_1fr]"
       >
         <Panel title="شهر بشهر" className="lg:col-span-2 min-[1500px]:col-span-1">
-          {o.months.length === 0 ? (
+          {months.length === 0 ? (
             <Empty>لسه مفيش أرقام.</Empty>
           ) : (
-            <MonthsTable months={o.months} hasProfit={hasProfit} />
+            <MonthsTable months={months} hasProfit={hasProfit} />
           )}
         </Panel>
 
@@ -872,7 +869,7 @@ function Overview({
       </section>
 
       <p className="px-1 text-[12.5px] leading-5 text-muted-foreground">
-        الفترة: <b className="text-foreground">{periodLong}</b> — الحجوزات بتتحسب بتاريخ إنشائها،
+        الفترة: <b className="text-foreground">{periodLong}</b> — المبيعات والمكسب وعدد الحجوزات للحجوزات المكتملة بس. الحجوزات بتتحسب بتاريخ إنشائها،
         والبيعة لاللي عمل الحجز. الرسمان الشهريان بيعرضوا آخر شهور بغض النظر عن الفترة (الشهر = شهر
         إنشاء الحجز، بالجنيه بس).
         {o.data_from && ` أقدم بيانات للموظف ده: ${dayAr(o.data_from)}.`}

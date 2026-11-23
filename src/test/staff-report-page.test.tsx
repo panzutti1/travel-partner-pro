@@ -80,9 +80,12 @@ const month = (m: string, n: number) => ({
   interested: 1,
   won: 1,
   bookings: n + 2,
+  bookings_done: n + 1,
   cancelled: 0,
-  sold: n * 1000,
-  profit: n * 100,
+  sold: n * 2000,
+  sold_done: n * 1000,
+  profit: n * 200,
+  profit_done: n * 100,
   present: 4,
   late: n % 2,
 });
@@ -121,6 +124,8 @@ function overview(over: Record<string, unknown> = {}) {
     },
     bookings: {
       count: 52,
+      done: 40,
+      open: 8,
       live: 50,
       cancelled: 2,
       services: 64,
@@ -137,10 +142,26 @@ function overview(over: Record<string, unknown> = {}) {
       money: [
         {
           currency: "EGP",
-          sold: 1000000,
-          profit: 120000,
+          sold: 2000000,
+          profit: 300000,
           bookings: 50,
           avg: 20000,
+          paid: 400000,
+          due: 1000000,
+        },
+        { currency: "USD", sold: 777, profit: null, bookings: 1, avg: 777, paid: 0, due: 777 },
+      ],
+      kinds_done: [
+        { kind: "hotel", currency: "EGP", services: 54, sold: 900000, profit: 90000 },
+        { kind: "transport", currency: "EGP", services: 3, sold: 100000, profit: null },
+      ],
+      money_done: [
+        {
+          currency: "EGP",
+          sold: 1000000,
+          profit: 120000,
+          bookings: 40,
+          avg: 25000,
           paid: 400000,
           due: 1000000,
         },
@@ -196,20 +217,25 @@ describe("staff report page", () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { container } = mount();
     expect(await screen.findByText("تقرير الموظفين")).toBeInTheDocument();
-    // seven figures, EGP only (the USD sale stays in the small line, never mixed into the total)
+    // five figures, EGP only (the USD sale stays in the small line, never mixed into the total)
     for (const label of [
       "المبيعات",
       "مكسب الحجوزات",
       "الحجوزات",
-      "الخدمات",
-      "المحصّل من حجوزاته",
-      "نسبة التحصيل",
+      "حجوزات لم تكتمل لسه",
       "المتبقي على العملاء",
     ])
       expect((await screen.findAllByText(label)).length).toBeGreaterThan(0);
+    // sales and profit are the COMPLETED bookings' (1,000,000 / 120,000), never the all-bookings figure (2,000,000)
     expect(screen.getAllByText("1,000,000").length).toBeGreaterThanOrEqual(2); // the figure + the donut's centre
-    expect(screen.getByText("400,000")).toBeInTheDocument();
-    expect(screen.getByText("40%")).toBeInTheDocument();
+    expect(screen.getByText("120,000")).toBeInTheDocument();
+    expect(screen.queryByText("2,000,000")).toBeNull();
+    expect(screen.getByText("40")).toBeInTheDocument(); // completed bookings
+    expect(screen.getByText("8")).toBeInTheDocument(); // not completed yet
+    expect(screen.getByText("مكتملة · 2 اتلغى")).toBeInTheDocument();
+    // collected / collection rate / services are gone
+    for (const gone of ["المحصّل من حجوزاته", "نسبة التحصيل", "الخدمات"])
+      expect(screen.queryByText(gone)).toBeNull();
     expect(screen.getByText("600,000")).toBeInTheDocument();
     expect(screen.getByText(/777 USD/)).toBeInTheDocument();
     // chart cards + the operations card (four columns) + the bottom row
@@ -243,8 +269,13 @@ describe("staff report page", () => {
     expect(container.querySelectorAll("circle[stroke-dasharray]")).toHaveLength(2);
     expect(screen.getByText("إجمالي المبيعات")).toBeInTheDocument();
     expect(screen.getAllByText("1,000,000", { selector: "text" })).toHaveLength(1);
-    // all four operations columns carry real values (stages, calls 12 / 9 / 3 / 75%, attendance)
-    expect(screen.getByText("مستني تأكيد المورد")).toBeInTheDocument();
+    // bookings now: only confirmed (= every booking that is not cancelled) and cancelled
+    const ops = screen.getByRole("heading", { name: "الحجوزات دلوقتي" }).parentElement as HTMLElement;
+    expect(within(ops).getByText("مؤكد")).toBeInTheDocument();
+    expect(within(ops).getByText("ملغي")).toBeInTheDocument();
+    expect(within(ops).getByText("50")).toBeInTheDocument();
+    expect(within(ops).queryByText("مستني تأكيد المورد")).toBeNull();
+    // all four operations columns carry real values (calls 12 / 9 / 3 / 75%, attendance)
     expect(screen.getByText("75%")).toBeInTheDocument();
     expect(screen.getByText("1273")).toBeInTheDocument();
     // no invented growth badges, no mock-up names
@@ -274,7 +305,7 @@ describe("staff report page", () => {
   it("one or two months still draw a readable chart (no crash, no NaN, bars centred)", async () => {
     state.overview = overview({ months: [month("2026-11", 5)] });
     const { container } = mount();
-    await screen.findByText("المحصّل من حجوزاته");
+    await screen.findByText("حجوزات لم تكتمل لسه");
     expect(screen.getAllByRole("img", { name: /شهريًا/ })).toHaveLength(2);
     expect(container.innerHTML).not.toMatch(/NaN|undefined/);
   });
@@ -282,7 +313,7 @@ describe("staff report page", () => {
   it("selecting an employee calls onPick; people who left stay hidden until asked", async () => {
     const onPick = vi.fn();
     mount(onPick);
-    await screen.findByText("المحصّل من حجوزاته");
+    await screen.findByText("حجوزات لم تكتمل لسه");
     fireEvent.click(screen.getByRole("button", { name: /Moaz Wael/ }));
     expect(screen.queryByText("Old Timer")).toBeNull();
     fireEvent.click(screen.getByLabelText("اعرض اللي مشيوا كمان", { exact: false }));
@@ -294,7 +325,7 @@ describe("staff report page", () => {
 
   it("period presets, custom dates and the demo switch change what is asked", async () => {
     mount();
-    await screen.findByText("المحصّل من حجوزاته");
+    await screen.findByText("حجوزات لم تكتمل لسه");
     expect(overviewCalls.at(-1)).toEqual(["u1", null, null, true]);
     fireEvent.click(screen.getByRole("button", { name: "الشهر ده" }));
     await waitFor(() => expect(overviewCalls.at(-1)?.[1]).toMatch(/^\d{4}-\d{2}-01$/));
@@ -323,7 +354,7 @@ describe("staff report page", () => {
 
   it("does not warn when the hiring date is known", async () => {
     mount();
-    await screen.findByText("المحصّل من حجوزاته");
+    await screen.findByText("حجوزات لم تكتمل لسه");
     expect(screen.queryByText(/تاريخ التعيين غير مسجل/)).toBeNull();
   });
 
@@ -335,21 +366,38 @@ describe("staff report page", () => {
         ...base.bookings,
         count: 0,
         services: 0,
+        done: 0,
+        open: 0,
         kinds: [],
         money: [],
+        kinds_done: [],
+        money_done: [],
         owed: [],
         stages: {},
       },
       recent: { activities: [], bookings: [] },
     });
     const { container } = mount();
-    await screen.findByText("المحصّل من حجوزاته");
+    await screen.findByText("حجوزات لم تكتمل لسه");
     expect(screen.getAllByText("لسه مفيش أرقام.").length).toBeGreaterThanOrEqual(3);
     expect(screen.getByText("مفيش مبيعات في الفترة دي.")).toBeInTheDocument();
     expect(screen.getByText("مفيش حجوزات.")).toBeInTheDocument();
     expect(screen.getByText("مفيش مكالمات لسه.")).toBeInTheDocument();
     expect(container.querySelector("circle[stroke-dasharray]")).toBeNull();
     expect(screen.queryByText("NaN")).toBeNull();
+  });
+
+  it("no completed booking yet: sales and profit read 0 (never the all-bookings figure), open ones are counted apart", async () => {
+    const base = overview();
+    state.overview = overview({
+      bookings: { ...base.bookings, done: 0, open: 8, kinds_done: [], money_done: [] },
+    });
+    const { container } = mount();
+    await screen.findByText("حجوزات لم تكتمل لسه");
+    expect(screen.queryByText("2,000,000")).toBeNull();
+    expect(screen.getByText("8")).toBeInTheDocument();
+    expect(screen.getByText("مكتملة · 2 اتلغى")).toBeInTheDocument();
+    expect(container.innerHTML).not.toMatch(/NaN|undefined/);
   });
 
   it("long histories show a few months with an in-page «عرض كل الشهور»", async () => {
@@ -444,7 +492,7 @@ describe("staff report page", () => {
       },
     });
     const { container } = mount();
-    await screen.findByText("المحصّل من حجوزاته");
+    await screen.findByText("حجوزات لم تكتمل لسه");
     writeFileSync(file, container.innerHTML);
   });
 });

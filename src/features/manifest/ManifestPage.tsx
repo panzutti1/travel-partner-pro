@@ -95,6 +95,10 @@ const monthEnd = (d: string) => {
 };
 
 // Status pills: tinted, readable in both themes (light keeps a darker text tone on its pastel tint).
+/** «24 نوفمبر» — the start of a range whose end already carries the year. */
+const dayMonth = (v: string) =>
+  new Date(`${v}T00:00:00`).toLocaleDateString("ar-EG", { day: "numeric", month: "short" });
+
 const STATUS_TONE: Record<Status, string> = {
   awaiting: "border-border bg-muted text-muted-foreground",
   sent: "border-warn/35 bg-warn/15 text-[oklch(0.45_0.12_65)] dark:text-warn",
@@ -396,7 +400,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
       {phase === "arrivals" && (
         <section
           aria-label="حالة الحجوزات"
-          className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 min-[1360px]:grid-cols-6"
+          className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 min-[85rem]:grid-cols-6"
         >
           {kpis.map(([k, l, n, I]) => {
             const tone = KPI_TONE[k];
@@ -451,14 +455,14 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
           className={cn(
             "grid gap-2",
             phase === "arrivals"
-              ? "md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto] min-[1360px]:grid-cols-[auto_minmax(0,1.5fr)_minmax(0,1fr)_auto]"
-              : "md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto] min-[1360px]:grid-cols-[auto_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto]",
+              ? "md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto] min-[85rem]:grid-cols-[auto_minmax(0,1.5fr)_minmax(0,1fr)_auto]"
+              : "md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto] min-[85rem]:grid-cols-[auto_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto]",
           )}
         >
           <div
             role="radiogroup"
             aria-label="التاريخ"
-            className="flex flex-wrap gap-1.5 md:col-span-full min-[1360px]:col-span-1"
+            className="flex flex-wrap gap-1.5 md:col-span-full min-[85rem]:col-span-1"
           >
             {(
               [
@@ -728,13 +732,13 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
           <div className="overflow-x-auto rounded-b-2xl xl:overflow-visible">
             <table className="w-full min-w-[940px] border-collapse text-sm xl:min-w-0 xl:table-fixed">
               <colgroup>
-                <col className="w-[14%]" />
-                <col className="w-[21%]" />
-                <col className="w-[17%]" />
                 <col className="w-[15%]" />
-                <col className="w-[13%]" />
-                <col className="w-[11%]" />
-                {showActions && <col className="w-[9%]" />}
+                <col className="w-[19%]" />
+                <col className="w-[15%]" />
+                <col className="w-[14%]" />
+                <col className="w-[12%]" />
+                <col className="w-[12%]" />
+                {showActions && <col className="w-[13%]" />}
               </colgroup>
               <thead className="text-xs text-muted-foreground xl:sticky xl:top-14 xl:z-10">
                 <tr>
@@ -871,9 +875,15 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                           )}
                           <span className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
                             <CalendarDays className="size-3.5 shrink-0" />
-                            <span className="whitespace-nowrap">{dateAr(r.start)}</span>
-                            {r.end && r.end !== r.start && (
-                              <span className="whitespace-nowrap">– {dateAr(r.end)}</span>
+                            {r.end && r.end !== r.start ? (
+                              <span className="whitespace-nowrap">
+                                {r.start.slice(0, 4) === r.end.slice(0, 4)
+                                  ? dayMonth(r.start)
+                                  : dateAr(r.start)}{" "}
+                                – {dateAr(r.end)}
+                              </span>
+                            ) : (
+                              <span className="whitespace-nowrap">{dateAr(r.start)}</span>
                             )}
                           </span>
                         </td>
@@ -959,7 +969,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                         <td className="px-3 py-2.5 align-middle">
                           <span
                             className={cn(
-                              "inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-semibold leading-snug",
+                              "inline-block whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
                               STATUS_TONE[st],
                             )}
                           >

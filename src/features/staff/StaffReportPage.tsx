@@ -596,7 +596,7 @@ function Overview({
                   return (
                     <li
                       key={`${k.kind}-${k.currency}`}
-                      className="flex min-w-0 items-center gap-2 py-1.5"
+                      className="flex min-w-0 items-center gap-2 py-1 [@media(max-height:820px)]:py-0.5"
                     >
                       <span
                         className="size-2.5 shrink-0 rounded-[3px] bg-[var(--c)]"
@@ -609,7 +609,7 @@ function Overview({
                         <span className="block text-[14px] font-semibold leading-5">
                           {KIND_AR[k.kind] ?? k.kind}
                         </span>
-                        <span className="block text-[12.5px] leading-5 text-muted-foreground">
+                        <span className="block whitespace-nowrap text-[12.5px] leading-5 text-muted-foreground">
                           {money(k.sold, k.currency)} · {k.services} خدمة
                         </span>
                       </span>

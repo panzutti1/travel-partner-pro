@@ -57,7 +57,7 @@ export function UnitPrice({
         {under && min !== null
           ? `أقل من الحد الأدنى (${formatMoney(Math.round((min / Math.max(1, n)) * 100) / 100, currency)} في الليلة)`
           : u !== null
-            ? `سعر الليلة · ${formatMoney(roomStay(u, n), currency)} للغرفة`
+            ? `إجمالي ${formatMoney(roomStay(u, n), currency)} لـ ${n} ${n === 1 ? "ليلة" : "ليالٍ"} للغرفة`
             : empty
               ? "لازم تكتب سعر بيعك في الليلة"
               : current

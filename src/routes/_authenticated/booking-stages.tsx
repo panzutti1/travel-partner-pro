@@ -23,8 +23,9 @@ import {
 } from "@/features/hotel-bookings/sheet";
 
 type SearchParams = { tab?: BookingView; open?: string; offers?: "1"; priority?: BookingPriority };
+// «مكتملة» has its own page (/completed), so it is not a chip here
 // no «حجز مبدئي» any more: every booking goes to the supplier right away (owner's decision 2026-11-12)
-const VIEWS: BookingView[] = ["open", ...SECTION_ORDER.filter((k) => k !== "awaiting")];
+const VIEWS: BookingView[] = ["open", ...SECTION_ORDER.filter((k) => k !== "awaiting" && k !== "done")];
 const PRIORITIES: BookingPriority[] = ["all", "newest", "upcoming", "due_soon", "unpaid"];
 
 // «الحجوزات»: every booking (hotels and services) on one sheet. «الشغالة» shows every booking not

@@ -1,0 +1,68 @@
+# Isolated validation of «تقرير الموظفين»: no deployments, no production access, no database changes.
+# Unlike a plain build it (1) fails on TypeScript errors in the report files, (2) mounts the real page with mocked data
+# in the unit tests, and (3) photographs the rendered page with the production CSS (artifact `staff-report-shots`).
+name: Validate staff report
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/features/staff/**"
+      - "src/test/staff-report*"
+      - "src/styles.css"
+      - ".github/workflows/verify-staff-report.yml"
+permissions:
+  contents: read
+jobs:
+  staff-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Type check (errors in the report files block)
+        run: |
+          bunx tsc --noEmit > /tmp/tsc.log 2>&1 || true
+          if grep -E '^src/(features/staff|test/staff-report)' /tmp/tsc.log; then
+            echo "::error::TypeScript errors in the staff report files."
+            exit 1
+          fi
+          echo "No TypeScript errors in the staff report files."
+      - name: Unit + render tests
+        env:
+          STAFF_REPORT_SNAPSHOT: /tmp/staff-report.html
+        run: bunx vitest run src/test/staff-report.test.ts src/test/staff-report-page.test.tsx
+      - name: Build using production cPanel SPA settings
+        env:
+          VX_SPA: "1"
+        run: bunx vite build
+      - name: Photograph the rendered report
+        run: |
+          sudo apt-get install -y -qq fonts-noto-core fonts-noto-ui-core > /dev/null
+          mkdir -p /tmp/shots
+          python3 - <<'PY'
+          import glob, os
+          css = sorted(glob.glob('.output/public/assets/*.css'))
+          links = ''.join(f'<link rel="stylesheet" href="file://{os.path.abspath(c)}">' for c in css)
+          body = open('/tmp/staff-report.html', encoding='utf-8').read()
+          for name, cls, width in [('light', '', 1330), ('night-theme', 'dark', 1330), ('narrow', '', 1050)]:
+              html = (f'<!doctype html><html lang="ar" dir="rtl" class="{cls}"><head><meta charset="utf-8">{links}</head>'
+                      f'<body style="margin:0;padding:16px;background:var(--background);font-family:system-ui,sans-serif">'
+                      f'<div style="width:{width}px">{body}</div></body></html>')
+              open(f'/tmp/shots/{name}.html', 'w', encoding='utf-8').write(html)
+          PY
+          shot() { google-chrome --headless=new --no-sandbox --disable-gpu --hide-scrollbars --allow-file-access-from-files \
+            --virtual-time-budget=3000 --window-size="$2" --screenshot="/tmp/shots/$1.png" "file:///tmp/shots/$3.html" > /dev/null 2>&1; }
+          shot light-first-screen 1370,900 light
+          shot light-full 1370,1500 light
+          shot night-theme-full 1370,1500 night-theme
+          shot narrow-full 1090,1900 narrow
+          ls -la /tmp/shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staff-report-shots
+          path: /tmp/shots/*.png

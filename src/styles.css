@@ -568,3 +568,37 @@ body {
     stroke-dashoffset: -32;
   }
 }
+
+/* «تقرير الموظفين» (owner 2026-11-23): a self-contained light report surface. Only the tokens inside the report
+   are changed, so the global theme, the top bar and the menu stay exactly as they are (also in the night theme). */
+.vx-report {
+  color-scheme: light;
+  --background: #f5f6fc;
+  --foreground: #1b2340;
+  --card: #ffffff;
+  --card-foreground: #1b2340;
+  --popover: #ffffff;
+  --popover-foreground: #1b2340;
+  --primary: #0f8b7c;
+  --primary-foreground: #ffffff;
+  --secondary: #eef0fa;
+  --secondary-foreground: #1b2340;
+  --muted: #f1f2fa;
+  --muted-foreground: #667090;
+  --accent: #e6f8f5;
+  --accent-foreground: #0b6f63;
+  --border: #e6e8f2;
+  --input: #dcdff0;
+  --ring: #26c6b2;
+  --good: #1e9e6a;
+  --warn: #c77d0a;
+  --bad: #e03e4b;
+  --gold: #f5a524;
+  --rep-teal: #2fc9b5;
+  --rep-orange: #ffbf5e;
+  --rep-green: #3bae55;
+  --rep-blue: #3b82f6;
+  --rep-shadow: 0 1px 2px rgb(30 40 90 / 0.04), 0 10px 26px -14px rgb(30 40 90 / 0.14);
+  background: var(--background);
+  color: var(--foreground);
+}

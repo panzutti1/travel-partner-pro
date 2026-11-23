@@ -1,7 +1,7 @@
 // «تقرير الموظفين» page: renders the real component with a mocked `staff_overview` (no network), so a missing import
 // or a runtime crash fails the build — a green `vite build` alone never proved the page opens.
 import { writeFileSync } from "node:fs";
-import { cloneElement, type ReactElement, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -28,23 +28,6 @@ vi.mock("@tanstack/react-router", () => ({
     </a>
   ),
 }));
-// jsdom has no layout, so give the charts a size (the app's ResponsiveContainer would render nothing)
-vi.mock("recharts", async (orig) => {
-  const real = await orig<typeof import("recharts")>();
-  return {
-    ...real,
-    ResponsiveContainer: ({ children }: { children: ReactElement }) => {
-      const donut = children.type === real.PieChart;
-      const w = donut ? 170 : 380;
-      const h = donut ? 160 : 208;
-      return (
-        <div style={{ width: w, height: h }}>
-          {cloneElement(children, { width: w, height: h } as object)}
-        </div>
-      );
-    },
-  };
-});
 vi.mock("@/features/crm/api", async (orig) => {
   const real = await orig<typeof import("@/features/crm/api")>();
   return {
@@ -229,32 +212,45 @@ describe("staff report page", () => {
     expect(screen.getByText("40%")).toBeInTheDocument();
     expect(screen.getByText("600,000")).toBeInTheDocument();
     expect(screen.getByText(/777 USD/)).toBeInTheDocument();
-    // chart cards + operations + bottom row
+    // chart cards + the operations card (four columns) + the bottom row
     for (const t of [
       "الحجوزات والمكالمات شهريًا",
       "المبيعات والمكسب شهريًا",
       "المبيعات حسب نوع الخدمة",
       "الحجوزات دلوقتي",
-      "العملاء المحتملين والمكالمات",
+      "العملاء المحتملين",
+      "المكالمات",
       "الحضور والإنتاجية",
+      "تفاصيل المكالمات والمتابعة",
       "شهر بشهر",
       "آخر نشاط عملاء محتملين",
       "آخر حجوزاته",
     ])
       expect(screen.getByRole("heading", { name: t })).toBeInTheDocument();
-    // profile strip: real role / department / email
+    // profile strip: real role / department / email / the selected period
     expect(screen.getByText("المدير العام – مسؤول النظام")).toBeInTheDocument();
     expect(screen.getByText("مكتب المدير العام")).toBeInTheDocument();
     expect(screen.getByText("moaz@example.com")).toBeInTheDocument();
-    // charts really draw (donut + bars) and the donut's centre is the real total
-    expect(container.querySelector(".recharts-pie")).not.toBeNull();
-    expect(container.querySelector(".recharts-bar")).not.toBeNull();
+    expect(screen.getByText("الفترة", { selector: "dt" })).toBeInTheDocument();
+    // what needs attention comes from the real figures (late follow-ups 2, late days 3, 27 waiting for suppliers)
+    const att = screen.getByRole("list", { name: "محتاج انتباه" });
+    expect(within(att).getByText("2 متابعة متأخرة")).toBeInTheDocument();
+    expect(within(att).getByText(/3 يوم تأخير/)).toBeInTheDocument();
+    expect(within(att).getByText("27 حجز مستني تأكيد المورد")).toBeInTheDocument();
+    // charts really draw: two bar charts (real scale) + the donut whose centre is the real total
+    expect(screen.getAllByRole("img", { name: /شهريًا/ })).toHaveLength(2);
+    expect(container.querySelectorAll("svg path[d^='M']").length).toBeGreaterThanOrEqual(6);
+    expect(container.querySelectorAll("circle[stroke-dasharray]")).toHaveLength(2);
     expect(screen.getByText("إجمالي المبيعات")).toBeInTheDocument();
-    expect(screen.getByText("1,000,000", { selector: "strong" })).toBeInTheDocument();
+    expect(screen.getAllByText("1,000,000", { selector: "text" })).toHaveLength(1);
+    // all four operations columns carry real values (stages, calls 12 / 9 / 3 / 75%, attendance)
+    expect(screen.getByText("مستني تأكيد المورد")).toBeInTheDocument();
+    expect(screen.getByText("75%")).toBeInTheDocument();
+    expect(screen.getByText("1273")).toBeInTheDocument();
     // no invented growth badges, no mock-up names
     expect(screen.queryByText(/\+24\.7%|\+18\.9%|\+4\.2%/)).toBeNull();
     expect(screen.queryByText("5,134,930")).toBeNull();
-    // the light surface is scoped to the report
+    // the report palette (light + dark) is scoped to the report
     expect(container.querySelector(".vx-report")).not.toBeNull();
     // no React runtime complaints (duplicate keys, invalid nesting, update loops) while rendering
     const bad = errors.mock.calls
@@ -262,6 +258,25 @@ describe("staff report page", () => {
       .filter((m) => /key|validateDOMNesting|Maximum update|not wrapped|Invalid/.test(m));
     expect(bad).toEqual([]);
     errors.mockRestore();
+  });
+
+  it("the call details open in place and show reasons and stages", async () => {
+    mount();
+    const open = await screen.findByRole("button", { name: /عرض الأسباب والتفاصيل/ });
+    expect(screen.queryByText("ليه مش مهتمين")).toBeNull();
+    fireEvent.click(open);
+    expect(screen.getByText("ليه مش مهتمين")).toBeInTheDocument();
+    expect(screen.getByText("السعر")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /إخفاء الأسباب والتفاصيل/ }));
+    expect(screen.queryByText("ليه مش مهتمين")).toBeNull();
+  });
+
+  it("one or two months still draw a readable chart (no crash, no NaN, bars centred)", async () => {
+    state.overview = overview({ months: [month("2026-11", 5)] });
+    const { container } = mount();
+    await screen.findByText("المبيعات");
+    expect(screen.getAllByRole("img", { name: /شهريًا/ })).toHaveLength(2);
+    expect(container.innerHTML).not.toMatch(/NaN|undefined/);
   });
 
   it("selecting an employee calls onPick; people who left stay hidden until asked", async () => {
@@ -333,7 +348,7 @@ describe("staff report page", () => {
     expect(screen.getByText("مفيش مبيعات في الفترة دي.")).toBeInTheDocument();
     expect(screen.getByText("مفيش حجوزات.")).toBeInTheDocument();
     expect(screen.getByText("مفيش مكالمات لسه.")).toBeInTheDocument();
-    expect(container.querySelector(".recharts-pie")).toBeNull();
+    expect(container.querySelector("circle[stroke-dasharray]")).toBeNull();
     expect(screen.queryByText("NaN")).toBeNull();
   });
 

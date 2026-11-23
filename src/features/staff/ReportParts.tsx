@@ -1,8 +1,8 @@
-// «تقرير الموظفين» presentation parts (owner 2026-11-23 redesign): cards, KPI tiles, bars, the month table.
-// Pure presentation — every number comes from `staff_overview` through StaffReportPage, nothing is computed here
-// beyond layout (see report.ts for the definitions).
-import { useState, type ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+// «تقرير الموظفين» presentation parts (owner 2026-11-23, approved preview): cards, KPI tiles, the two bar charts, the
+// service donut, stage bars and the month table. Pure presentation — every number comes from `staff_overview`
+// through StaffReportPage; nothing is computed here beyond layout (see report.ts for the definitions).
+// Light AND dark: colours come from the CSS variables of `.vx-report` (styles.css), never from fixed hex values.
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { StaffOverview } from "@/features/crm/api";
 
@@ -16,10 +16,10 @@ export const dayAr = (d: string | null) =>
       })
     : "";
 
-export const monthAr = (m: string) =>
+/** the month name alone («نوفمبر»), the year goes on a second line of the chart axis */
+export const monthName = (m: string) =>
   new Date(`${m.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString("ar-EG-u-nu-latn", {
-    month: "short",
-    year: "2-digit",
+    month: "long",
   });
 
 export const monthLong = (m: string) =>
@@ -30,40 +30,50 @@ export const monthLong = (m: string) =>
 
 export const card = "min-w-0 rounded-2xl border border-border bg-card shadow-[var(--rep-shadow)]";
 
-/** A report card: icon chip + title on the start side, optional note / action, then the body. */
+/** A report card: title (+ small unit line) on the start side, optional legend / action on the end, then the body. */
 export function Panel({
-  icon: I,
   title,
-  note,
-  action,
+  sub,
+  legend,
   className,
   children,
 }: {
-  icon: LucideIcon;
   title: string;
-  note?: string | undefined;
-  action?: ReactNode;
+  sub?: string | undefined;
+  legend?: ReactNode;
   className?: string | undefined;
   children: ReactNode;
 }) {
   return (
-    <section className={cn(card, "flex flex-col p-3.5", className)}>
-      <header className="flex min-w-0 items-center gap-2">
-        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--accent)] text-primary">
-          <I className="size-4" aria-hidden />
-        </span>
-        <h3 className="min-w-0 flex-1 truncate text-[15px] font-bold leading-6">{title}</h3>
-        {action && <span className="shrink-0 text-xs">{action}</span>}
+    <section className={cn(card, "flex flex-col px-4 pb-3 pt-3.5", className)}>
+      <header className="flex min-w-0 items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-[15.5px] font-bold leading-6">{title}</h3>
+          {sub && <p className="text-[12.5px] leading-5 text-muted-foreground">{sub}</p>}
+        </div>
+        {legend}
       </header>
-      {note && <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{note}</p>}
-      <div className="mt-2.5 min-w-0 flex-1">{children}</div>
+      <div className="mt-1.5 flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
     </section>
   );
 }
 
-/** One of the seven headline figures. `value` like «5,134,930 ج.م» is split so the unit stays small. */
+/** The key of a chart: coloured square + name, one row in the card header (never inside the plot). */
+export function Legend({ items }: { items: { name: string; color: string }[] }) {
+  return (
+    <ul className="flex flex-wrap justify-end gap-x-3 gap-y-0.5 pt-1 text-[12.5px] text-muted-foreground">
+      {items.map((i) => (
+        <li key={i.name} className="flex items-center gap-1.5 whitespace-nowrap">
+          <span className="size-2.5 rounded-[3px]" style={{ background: i.color }} aria-hidden />
+          {i.name}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** One headline figure. `value` like «5,134,930 ج.م» is split so the unit sits quietly beside the label. */
 export function Kpi({
-  icon: I,
   label,
   value,
   sub,
@@ -71,68 +81,51 @@ export function Kpi({
   tone,
   bar,
 }: {
-  icon: LucideIcon;
   label: string;
   value: string;
   sub?: string | undefined;
   /** the full sentence for the tooltip when `sub` is the short form */
   subTitle?: string | undefined;
-  tone?: "gold" | "teal" | "warn" | undefined;
+  tone?: "gold" | "focus" | undefined;
   bar?: number | undefined;
 }) {
   const parts = value.match(/^([\d,]+(?:\.\d+)?)\s*(ج\.م|EGP|USD|EUR|SAR|AED)?$/);
+  const num = parts ? parts[1] : value;
+  const unit = parts ? parts[2] : undefined;
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-col rounded-2xl border px-3 py-2.5 shadow-[var(--rep-shadow)]",
-        tone === "warn" ? "border-[#bfe9e2] bg-[#e9f8f5]" : "border-border bg-card",
+        "@container flex min-w-0 flex-col rounded-2xl border px-3.5 pb-2.5 pt-3 shadow-[var(--rep-shadow)]",
+        tone === "focus" ? "border-primary/35 [background:var(--rep-focus)]" : "border-border bg-card",
       )}
     >
-      <p className="flex min-w-0 items-start justify-between gap-2 text-xs font-semibold leading-tight text-muted-foreground">
-        <span className="line-clamp-2 min-w-0 pt-1" title={label}>
+      <p className="flex min-w-0 items-center justify-between gap-2 text-[13px] font-medium leading-5 text-muted-foreground">
+        <span className="min-w-0" title={label}>
           {label}
         </span>
-        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--accent)] text-primary">
-          <I className="size-4" aria-hidden />
-        </span>
+        {unit && <span className="shrink-0 text-[12px] text-muted-foreground/90">{unit}</span>}
       </p>
-      <div
+      <p
         className={cn(
-          "mt-1.5 min-w-0 font-extrabold leading-tight tabular-nums",
-          tone === "gold" && "text-[#b86e00]",
-          tone === "teal" && "text-primary",
+          "mt-0.5 whitespace-nowrap font-bold leading-tight tabular-nums tracking-tight [font-size:clamp(20px,15cqw,28px)]",
+          tone === "gold" && "text-[var(--rep-gold)]",
+          tone === "focus" && "text-primary",
         )}
+        dir={parts ? "ltr" : "auto"}
+        style={{ textAlign: "start" }}
       >
-        {parts ? (
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
-            <span className="whitespace-nowrap text-[clamp(1.05rem,1.55vw,1.5rem)]" dir="ltr">
-              {parts[1]}
-            </span>
-            {parts[2] && (
-              <span className="shrink-0 text-[0.7rem] font-bold text-muted-foreground">
-                {parts[2]}
-              </span>
-            )}
-          </div>
-        ) : (
-          <span
-            className="block min-w-0 break-words text-[clamp(1.05rem,1.55vw,1.5rem)]"
-            dir="auto"
-          >
-            {value}
-          </span>
-        )}
-      </div>
+        {num}
+      </p>
       {bar != null && (
-        <div className="mt-1.5 h-1.5 rounded-full bg-muted">
+        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
           <div
-            className="h-full rounded-full bg-[var(--rep-teal)]"
+            className="h-full rounded-full bg-primary"
             style={{ width: `${Math.max(0, Math.min(100, bar))}%` }}
           />
         </div>
       )}
       <p
-        className="mt-auto min-h-4 truncate pt-1 text-[11px] leading-4 text-muted-foreground"
+        className="mt-auto min-h-5 truncate pt-0.5 text-[12.5px] leading-5 text-muted-foreground"
         title={subTitle ?? sub}
       >
         {sub}
@@ -141,40 +134,65 @@ export function Kpi({
   );
 }
 
-/** A small figure box (leads, calls, attendance). */
-export function Mini({
-  icon: I,
+/** A small label over a value — the cells of the operations columns. */
+export function Stat({
   label,
   value,
-  warn,
-  hint,
+  unit,
+  tone,
+  title,
 }: {
-  icon: LucideIcon;
   label: string;
   value: string;
-  warn?: boolean | undefined;
-  hint?: string | undefined;
+  unit?: string | undefined;
+  tone?: "warn" | undefined;
+  title?: string | undefined;
 }) {
   return (
-    <div
-      className={cn(
-        "min-w-0 rounded-xl border bg-card px-3 py-1.5",
-        warn ? "border-[#bfe9a8] bg-[#f0fbe8]" : "border-border",
-      )}
-    >
-      <p className="flex min-w-0 items-center justify-between gap-1.5 text-xs text-muted-foreground">
-        <span className="min-w-0 truncate" title={label}>
-          {label}
-        </span>
-        <I className="size-3.5 shrink-0" aria-hidden />
+    <div className="min-w-0" title={title}>
+      <p className="text-[12.5px] leading-5 text-muted-foreground">{label}</p>
+      <p
+        className={cn(
+          "text-[19px] font-bold leading-7 tabular-nums",
+          tone === "warn" && "text-[var(--rep-warn)]",
+        )}
+      >
+        {value}
+        {unit && <span className="ms-1 text-[12.5px] font-medium text-muted-foreground">{unit}</span>}
       </p>
-      <p className="text-lg font-extrabold leading-tight tabular-nums">{value}</p>
-      {hint && <p className="text-[10px] leading-4 text-muted-foreground">{hint}</p>}
     </div>
   );
 }
 
-/** Horizontal bars: label + count, a slim bar under it. */
+/** Horizontal bars with the label, bar and count on ONE row: columns are shared, so nothing clips and bars align. */
+export function RowBars({
+  rows,
+}: {
+  rows: { key: string; label: string; value: number; color?: string | undefined }[];
+}) {
+  const max = Math.max(1, ...rows.map((r) => r.value));
+  return (
+    <ul className="grid grid-cols-[max-content_minmax(3rem,1fr)_max-content] items-center gap-x-3 gap-y-2">
+      {rows.map((r) => (
+        <li key={r.key} className="contents">
+          <span className="text-[13px] font-medium leading-5">{r.label}</span>
+          <span className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+            <span
+              className="block h-full rounded-full"
+              style={{
+                width: `${Math.max(4, (100 * r.value) / max)}%`,
+                background: r.color ?? "var(--rep-teal)",
+              }}
+            />
+          </span>
+          <b className="min-w-5 text-end text-[14px] font-bold tabular-nums">{r.value}</b>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Horizontal bars as a stacked list (label + count over a bar) — for longer lists in the details area. */
 export function Bars({
   rows,
 }: {
@@ -184,12 +202,10 @@ export function Bars({
   return (
     <ul className="space-y-2">
       {rows.map((r) => (
-        <li key={r.key} className="text-sm">
+        <li key={r.key}>
           <div className="flex items-baseline justify-between gap-2">
-            <span className="min-w-0 truncate text-[13px] font-semibold" title={r.label}>
-              {r.label}
-            </span>
-            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{r.text}</span>
+            <span className="text-[13px] font-medium">{r.label}</span>
+            <span className="shrink-0 text-[13px] font-semibold tabular-nums">{r.text}</span>
           </div>
           <div className="mt-1 h-1.5 rounded-full bg-muted">
             <div
@@ -206,8 +222,245 @@ export function Bars({
   );
 }
 
-const HEAD_CELL = "whitespace-nowrap px-2 py-1.5 text-start text-[11px] font-semibold";
-const CELL = "px-2 py-1.5";
+/* ───────────────────────── charts (plain SVG, measured, theme variables) ───────────────────────── */
+
+/** The size the chart really has (jsdom has no layout → a sensible default so tests still draw it). */
+function useSize(fallback: { w: number; h: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState(fallback);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 40 && r.height > 40) setSize({ w: Math.round(r.width), h: Math.round(r.height) });
+    };
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, size] as const;
+}
+
+/** 0 … a round top with 3–5 even steps (integers when `integer`). */
+export function niceTicks(max: number, integer: boolean): number[] {
+  const top = Math.max(max, integer ? 4 : 1);
+  const raw = top / 4;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const norm = raw / mag;
+  let step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+  if (integer) step = Math.max(1, Math.ceil(step));
+  const out = [0];
+  while (out[out.length - 1]! < top - 1e-9) out.push(Math.round((out[out.length - 1]! + step) * 100) / 100);
+  return out;
+}
+
+/** 1,234 → «1.2K», 570,000 → «570K», 1,250,000 → «1.25M» (axis + bar labels only; tooltips keep the exact number). */
+export function compact(v: number): string {
+  const a = Math.abs(v);
+  const trim = (n: number) => String(Math.round(n * 100) / 100);
+  if (a >= 1e6) return `${trim(v / 1e6)}M`;
+  if (a >= 1e3) return `${trim(v / 1e3)}K`;
+  return trim(v);
+}
+
+export type ChartSeries = { key: string; name: string; color: string; values: number[] };
+
+/** Grouped vertical bars: real scale from 0, values above the bars when they fit, month + year under each group. */
+export function GroupedBars({
+  cats,
+  years,
+  series,
+  integer,
+  label,
+}: {
+  cats: string[];
+  /** the year shown under a month (only when it changes) — same length as `cats` */
+  years: string[];
+  series: ChartSeries[];
+  integer: boolean;
+  label: string;
+}) {
+  const [ref, { w, h }] = useSize({ w: 380, h: 190 });
+  const max = Math.max(0, ...series.flatMap((s) => s.values));
+  const ticks = niceTicks(max, integer);
+  const top = ticks[ticks.length - 1] ?? 1;
+  const fmt = (v: number) => (integer ? String(Math.round(v)) : compact(v));
+  const widest = Math.max(...ticks.map((t) => fmt(t).length), 2);
+  const ml = Math.max(30, widest * 7 + 12);
+  const mr = 6;
+  const mt = 18;
+  const mb = 38;
+  const pw = Math.max(60, w - ml - mr);
+  const ph = Math.max(60, h - mt - mb);
+  const n = Math.max(1, cats.length);
+  const k = Math.max(1, series.length);
+  const slot = pw / n;
+  const barW = Math.max(8, Math.min(k === 1 ? 44 : 34, (slot * 0.76) / k - 3));
+  const pitch = barW + 3;
+  const labelW = Math.max(
+    1,
+    ...series.flatMap((s) => s.values.map((v) => fmt(v).length * 6.7 + 2)),
+  );
+  const showValues = labelW <= pitch + 2;
+  return (
+    <div ref={ref} className="min-h-0 flex-1" dir="ltr">
+      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} role="img" aria-label={label} className="block">
+        {ticks.map((t) => {
+          const y = mt + ph - (ph * t) / top;
+          return (
+            <g key={t}>
+              <line
+                x1={ml}
+                x2={w - mr}
+                y1={y}
+                y2={y}
+                style={{ stroke: t === 0 ? "var(--rep-axis)" : "var(--rep-grid)" }}
+                strokeWidth={1}
+              />
+              <text
+                x={ml - 8}
+                y={y + 4}
+                textAnchor="end"
+                className="tabular-nums"
+                style={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+              >
+                {fmt(t)}
+              </text>
+            </g>
+          );
+        })}
+        {cats.map((c, i) => {
+          const cx = ml + slot * (i + 0.5);
+          const x0 = cx - (k * barW + (k - 1) * 3) / 2;
+          return (
+            <g key={`${c}-${i}`}>
+              {series.map((s, j) => {
+                const v = s.values[i] ?? 0;
+                const bh = top > 0 ? (ph * v) / top : 0;
+                const x = x0 + j * pitch;
+                const y = mt + ph - bh;
+                const r = Math.min(4, bh / 2, barW / 2);
+                return (
+                  <g key={s.key}>
+                    {v > 0 ? (
+                      <path
+                        d={`M${x},${mt + ph}V${y + r}Q${x},${y} ${x + r},${y}H${x + barW - r}Q${x + barW},${y} ${x + barW},${y + r}V${mt + ph}Z`}
+                        style={{ fill: s.color }}
+                      >
+                        <title>{`${s.name} — ${c}: ${Math.round(v).toLocaleString("en-US")}`}</title>
+                      </path>
+                    ) : (
+                      <rect x={x} y={mt + ph - 2} width={barW} height={2} rx={1} style={{ fill: s.color, opacity: 0.35 }}>
+                        <title>{`${s.name} — ${c}: 0`}</title>
+                      </rect>
+                    )}
+                    {showValues && v > 0 && (
+                      <text
+                        x={x + barW / 2}
+                        y={y - 5}
+                        textAnchor="middle"
+                        className="tabular-nums"
+                        style={{ fill: "var(--foreground)", fontSize: 11.5, fontWeight: 600 }}
+                      >
+                        {fmt(v)}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+              <text
+                x={cx}
+                y={mt + ph + 17}
+                textAnchor="middle"
+                style={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+              >
+                {c}
+              </text>
+              {years[i] && (
+                <text
+                  x={cx}
+                  y={mt + ph + 32}
+                  textAnchor="middle"
+                  className="tabular-nums"
+                  style={{ fill: "var(--muted-foreground)", fontSize: 11.5, opacity: 0.85 }}
+                >
+                  {years[i]}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+/** Ring made of arcs (stroke-dasharray, so one slice = a full ring), the real total in the middle. */
+export function Donut({
+  parts,
+  total,
+  unit,
+}: {
+  parts: { key: string; name: string; value: number; color: string }[];
+  total: number;
+  unit: string;
+}) {
+  const R = 60;
+  const C = 2 * Math.PI * R;
+  let acc = 0;
+  const gap = parts.length > 1 ? 1.5 : 0;
+  const text = Math.round(total).toLocaleString("en-US");
+  return (
+    <svg viewBox="0 0 150 150" className="size-[150px] shrink-0" role="img" aria-label="المبيعات حسب نوع الخدمة">
+      <g transform="rotate(-90 75 75)">
+        {parts.map((p) => {
+          const len = total > 0 ? (p.value / total) * C : 0;
+          const dash = Math.max(0, len - gap);
+          const el = (
+            <circle
+              key={p.key}
+              cx={75}
+              cy={75}
+              r={R}
+              fill="none"
+              strokeWidth={17}
+              strokeDasharray={`${dash} ${C - dash}`}
+              strokeDashoffset={-acc}
+              style={{ stroke: p.color }}
+            >
+              <title>{`${p.name}: ${Math.round(p.value).toLocaleString("en-US")}`}</title>
+            </circle>
+          );
+          acc += len;
+          return el;
+        })}
+      </g>
+      <text x={75} y={67} textAnchor="middle" style={{ fill: "var(--muted-foreground)", fontSize: 11 }}>
+        إجمالي المبيعات
+      </text>
+      <text
+        x={75}
+        y={87}
+        textAnchor="middle"
+        className="tabular-nums"
+        style={{ fill: "var(--foreground)", fontSize: text.length > 10 ? 13.5 : 16, fontWeight: 700 }}
+      >
+        {text}
+      </text>
+      <text x={75} y={103} textAnchor="middle" style={{ fill: "var(--muted-foreground)", fontSize: 11 }}>
+        {unit}
+      </text>
+    </svg>
+  );
+}
+
+/* ───────────────────────── tables ───────────────────────── */
+
+const HEAD_CELL = "whitespace-nowrap px-2 py-1.5 text-start text-[12.5px] font-medium";
+const CELL = "px-2 py-2";
 
 /** «شهر بشهر» — the latest months first; the older ones open in place. */
 export function MonthsTable({
@@ -224,7 +477,7 @@ export function MonthsTable({
   return (
     <div>
       <div className="max-w-full overflow-x-auto rounded-xl">
-        <table className="w-full min-w-[560px] text-[13px] tabular-nums">
+        <table className="w-full min-w-[560px] text-[13.5px] tabular-nums">
           <thead className="bg-muted text-muted-foreground">
             <tr>
               {[
@@ -248,7 +501,7 @@ export function MonthsTable({
           <tbody>
             {shown.map((m) => (
               <tr key={m.month} className="border-t border-border/70">
-                <td className={cn(CELL, "whitespace-nowrap font-bold")}>{monthLong(m.month)}</td>
+                <td className={cn(CELL, "whitespace-nowrap font-semibold")}>{monthLong(m.month)}</td>
                 <td className={cn(CELL, "font-semibold")}>{m.bookings}</td>
                 <td className={cn(CELL, "text-muted-foreground")}>{m.cancelled}</td>
                 <td className={CELL}>{Math.round(m.sold).toLocaleString("en-US")}</td>
@@ -259,7 +512,7 @@ export function MonthsTable({
                 <td className={CELL}>{m.interested}</td>
                 <td className={cn(CELL, "font-semibold")}>{m.won}</td>
                 <td className={CELL}>{m.present}</td>
-                <td className={cn(CELL, m.late > 0 && "font-bold text-bad")}>{m.late}</td>
+                <td className={cn(CELL, m.late > 0 && "font-bold text-[var(--rep-warn)]")}>{m.late}</td>
               </tr>
             ))}
           </tbody>
@@ -289,7 +542,7 @@ export function ExpandButton({
       type="button"
       onClick={onClick}
       aria-expanded={open}
-      className="mt-2 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+      className="mt-2 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[13px] font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
     >
       {children}
       <span aria-hidden className="rtl:rotate-0 ltr:rotate-180">

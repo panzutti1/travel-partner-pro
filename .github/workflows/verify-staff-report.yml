@@ -49,18 +49,40 @@ jobs:
           css = sorted(glob.glob('.output/public/assets/*.css'))
           links = ''.join(f'<link rel="stylesheet" href="file://{os.path.abspath(c)}">' for c in css)
           body = open('/tmp/staff-report.html', encoding='utf-8').read()
-          for name, cls, width in [('light', '', 1330), ('night-theme', 'dark', 1330), ('narrow', '', 1050)]:
-              html = (f'<!doctype html><html lang="ar" dir="rtl" class="{cls}"><head><meta charset="utf-8">{links}</head>'
-                      f'<body style="margin:0;padding:16px;background:var(--background);font-family:system-ui,sans-serif">'
-                      f'<div style="width:{width}px">{body}</div></body></html>')
-              open(f'/tmp/shots/{name}.html', 'w', encoding='utf-8').write(html)
+          # the page inside a frame shaped like the real shell: dark top bar (3.5rem), menu column (15.5rem) on the
+          # start side, page padding 1.5rem, a breadcrumb line — so "what is visible at 1440x900" is the real thing
+          def page(cls, width, height, shell=True):
+              if not shell:
+                  return (f'<!doctype html><html lang="ar" dir="rtl" class="{cls}"><head><meta charset="utf-8">{links}</head>'
+                          f'<body style="margin:0;padding:16px;background:var(--background);color:var(--foreground)">'
+                          f'<div style="width:{width}px">{body}</div></body></html>')
+              items = ''.join(f'<div style="height:34px;margin:4px 10px;border-radius:10px;background:var(--background);opacity:.7"></div>' for _ in range(9))
+              return (f'<!doctype html><html lang="ar" dir="rtl" class="{cls}"><head><meta charset="utf-8">{links}</head>'
+                      f'<body style="margin:0;background:oklch(0.17 0 0);color:var(--foreground);overflow:hidden">'
+                      f'<div style="height:56px;display:flex;align-items:center;padding:0 16px;color:#ddd;gap:12px;font-size:14px">'
+                      f'<b>Valley X</b><span style="flex:1;max-width:520px;height:34px;border-radius:99px;background:#2a2a2a;margin:0 auto"></span></div>'
+                      f'<div style="display:grid;grid-template-columns:248px minmax(0,1fr);min-height:{height-56}px">'
+                      f'<aside style="background:var(--muted);padding-top:10px">{items}</aside>'
+                      f'<main style="background:var(--background);border-start-start-radius:16px;min-width:0"><div style="max-width:1440px;padding:20px 24px 24px">'
+                      f'<div style="height:24px;margin-bottom:12px;font-size:13px;color:var(--muted-foreground)">الرئيسية / تقرير الموظفين</div>'
+                      f'{body}</div></main></div></body></html>')
+          for name, cls, w, h, shell in [
+              ('light-1440x900', '', 1440, 900, True), ('dark-1440x900', 'dark', 1440, 900, True),
+              ('light-1366x768', '', 1366, 768, True), ('dark-1366x768', 'dark', 1366, 768, True),
+              ('light-full', '', 1440, 1500, True), ('dark-full', 'dark', 1440, 1500, True),
+              ('narrow-1050', '', 1050, 1900, False),
+          ]:
+              open(f'/tmp/shots/{name}.html', 'w', encoding='utf-8').write(page(cls, w - 32 if not shell else w, h, shell))
           PY
           shot() { google-chrome --headless=new --no-sandbox --disable-gpu --hide-scrollbars --allow-file-access-from-files \
-            --virtual-time-budget=3000 --window-size="$2" --screenshot="/tmp/shots/$1.png" "file:///tmp/shots/$3.html" > /dev/null 2>&1; }
-          shot light-first-screen 1370,900 light
-          shot light-full 1370,1500 light
-          shot night-theme-full 1370,1500 night-theme
-          shot narrow-full 1090,1900 narrow
+            --virtual-time-budget=3000 --window-size="$2" --screenshot="/tmp/shots/$1.png" "file:///tmp/shots/$1.html" > /dev/null 2>&1; }
+          shot light-1440x900 1440,900
+          shot dark-1440x900 1440,900
+          shot light-1366x768 1366,768
+          shot dark-1366x768 1366,768
+          shot light-full 1440,1500
+          shot dark-full 1440,1500
+          shot narrow-1050 1090,1900
           ls -la /tmp/shots
       - name: Publish the photos on a scratch branch (never touches main or the app branches)
         run: |

@@ -55,3 +55,49 @@ export const companyQueryKeys = [
   ["md"],
   ["nb", "offer-suppliers"],
 ] as const;
+
+/** Group-level supplier settlement: one result per (group, supplier, currency). */
+export type GroupSupplierSettlement = {
+  group_id: string;
+  supplier_id: string;
+  currency: string;
+  status: "ok" | "incomplete_cost" | "no_supplier_services";
+  services: number;
+  supplier_cost?: number;
+  supplier_paid_confirmed?: number;
+  direct_collected_confirmed?: number;
+  direct_collection_planned?: number;
+  supplier_remaining_confirmed?: number | null;
+  supplier_remaining_expected?: number | null;
+  our_credit_confirmed?: number | null;
+  our_credit_expected?: number | null;
+  missing_cost_lines?: number;
+};
+
+export function supplierGroupSettlementsQuery(
+  supplierId: string,
+  bookings: readonly { reservation_id: string; currency: string }[],
+) {
+  // Use only known reservation identifiers: no exchange conversion or client-side netting across suppliers.
+  const targets = [...new Map(
+    bookings.filter((b) => b.reservation_id && b.currency)
+      .map((b) => [`${b.reservation_id}:${b.currency}`, b]),
+  ).values()];
+  return queryOptions({
+    queryKey: [...supplierKeys.one(supplierId), "group-settlements", targets.map((t) => `${t.reservation_id}:${t.currency}`).sort()] as const,
+    queryFn: async (): Promise<GroupSupplierSettlement[]> => {
+      const results = await Promise.all(targets.map(async (t) => {
+        const r = await supabase.rpc("group_supplier_settlement", {
+          _reservation: t.reservation_id,
+          _supplier: supplierId,
+          _currency: t.currency,
+        });
+        if (r.error) fail(r.error, "تعذر تحميل التسويات المالية المجمعة.");
+        return r.data as unknown as GroupSupplierSettlement;
+      }));
+      return [...new Map(results.map((x) => [`${x.group_id}:${x.currency}`, x])).values()];
+    },
+    enabled: Boolean(supplierId) && targets.length > 0,
+    retry: false,
+  });
+}

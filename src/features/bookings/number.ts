@@ -8,13 +8,13 @@ const PART = /^(.+-\d{5})-(\d+)$/;
 /** «R26-00771-2» → «R26-00771»; any other ref is its own booking number. */
 export function bookingNo(ref: string): string {
   const m = PART.exec(ref.trim());
-  return m ? m[1] : ref.trim();
+  return m?.[1] ?? ref.trim();
 }
 
 /** «R26-00771-2» → 2; null for a booking with one service. */
 export function partNo(ref: string): number | null {
   const m = PART.exec(ref.trim());
-  return m ? Number(m[2]) : null;
+  return m?.[2] ? Number(m[2]) : null;
 }
 
 /** How many bookings these services make (services of one booking count once). */

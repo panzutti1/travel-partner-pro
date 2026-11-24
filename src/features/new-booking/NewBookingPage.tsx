@@ -300,7 +300,7 @@ export function NewBookingPage({
       const out = [...all];
       // the new period starts where the last one ends, for as many nights as that one (the agent adjusts it)
       const fresh = { ...nextPeriod(group[0] ?? from, key), periodOf: main };
-      if (last.type !== "service" && last.checkOut) {
+      if (last.checkOut) {
         const stay = Math.max(1, nightsBetween(last.checkIn, last.checkOut));
         fresh.checkIn = last.checkOut;
         fresh.checkOut = addDays(last.checkOut, stay);

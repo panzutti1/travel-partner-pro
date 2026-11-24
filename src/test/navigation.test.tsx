@@ -70,7 +70,7 @@ describe("menu: departments on a rail, their pages beside it", () => {
     expect(rail().queryByRole("button", { name: "الحسابات والمالية" })).toBeNull();
     const sales = await open("المبيعات");
     expect(sales.queryByText("إنشاء حجز")).toBeNull();
-    expect((await open("موردين وعملاء")).getByText("سجل العملاء والجهات")).toBeTruthy();
+    expect((await open("موردين وعملاء")).getByText("كل العملاء")).toBeTruthy();
     expect(screen.queryByText("تسعير البيع")).toBeNull();
     expect(screen.queryByText("حجز فنادق")).toBeNull();
   });
@@ -146,8 +146,10 @@ describe("menu: departments on a rail, their pages beside it", () => {
     ]);
     const p = panel("موردين وعملاء");
     expect(current(p.getByText("كل الموردين"))).toBe("page");
-    for (const x of ["إضافة مورد", "سجل العملاء والجهات", "أرصدة العملاء والائتمان"])
-      expect(p.getByText(x)).toBeTruthy();
+    for (const x of ["إضافة مورد", "كل العملاء"]) expect(p.getByText(x)).toBeTruthy();
+    // inside each customer's page now (owner 2026-11-24)
+    for (const x of ["سجل العملاء والجهات", "أرصدة العملاء والائتمان", "كشوف الحساب"])
+      expect(p.queryByText(x)).toBeNull();
     expect(p.queryByText("العروض والباقات")).toBeNull();
     const c = await open("التعاقدات");
     for (const x of ["إضافة مورد", "خدمات الموردين", "العروض والباقات", "إضافة خدمة", "الفنادق"])

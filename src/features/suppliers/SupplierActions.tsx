@@ -20,9 +20,12 @@ import { supplierKeys } from "./api";
 import type { SupplierProfile, SupplierPayable } from "./model";
 
 /** The payable to ask a transfer for first: the nearest due date with room for a request. */
-export function nextPayable(rows: readonly SupplierPayable[] | null | undefined): SupplierPayable | null {
+export function nextPayable(
+  rows: readonly SupplierPayable[] | null | undefined,
+): SupplierPayable | null {
   const open = (rows ?? []).filter(
-    (x) => (x.status ?? "ok") === "ok" && Number(x.request_room ?? x.remaining - x.requested) > 0.005,
+    (x) =>
+      (x.status ?? "ok") === "ok" && Number(x.request_room ?? x.remaining - x.requested) > 0.005,
   );
   open.sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"));
   return open[0] ?? null;

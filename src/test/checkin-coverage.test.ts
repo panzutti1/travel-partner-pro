@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { balanceCap } from "@/features/hotel-bookings/PaymentsPanel";
 import {
   coverageSummary,
   splitText,
@@ -121,5 +122,13 @@ describe("splitText", () => {
   });
   it("is empty without a hotel part", () => {
     expect(splitText(1000, 0, "x", "EGP")).toBe("");
+  });
+});
+
+describe("balanceCap", () => {
+  it("never above our share left or the balance", () => {
+    expect(balanceCap(13800, 12900, 5000)).toBe(900); // the hotel part is not ours to collect
+    expect(balanceCap(29100, 0, 10000)).toBe(10000);
+    expect(balanceCap(24000, 24000, 5000)).toBe(0);
   });
 });

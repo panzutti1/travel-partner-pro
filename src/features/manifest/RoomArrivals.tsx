@@ -4,6 +4,7 @@
 // the employee's pledge). Nothing moves money here: the manager decides.
 import { useState } from "react";
 import { CoverageRooms } from "@/features/hotel-bookings/coverage";
+import { PaymentsPanel } from "@/features/hotel-bookings/PaymentsPanel";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarClock,
@@ -217,6 +218,7 @@ export function RoomArrivalsBody({
       ) : (
         <div className="space-y-4">
           <CoverageRooms id={id} />
+          <PaymentsPanel id={id} />
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
             <div className="relative min-w-0">
               <Search className="pointer-events-none absolute start-3 top-3 size-4 text-muted-foreground" />

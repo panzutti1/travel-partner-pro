@@ -1,6 +1,7 @@
 // A supplier's full profile («الموردين» → a card): who they are, how to reach and pay them, what they
 // give us (hotels, services, offers, terms, requirements), every booking with them and the money.
 // Costs, payables and balances only show to the people allowed to see them (server decides).
+import { OffsetBlock } from "./OffsetBlock";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -881,6 +882,14 @@ function MoneyTab({ p, onStatement }: { p: Profile; onStatement: () => void }) {
         </Block>
       )}
       <CollectDirectBlock p={p} />
+      {p.can.money && (
+        <OffsetBlock
+          supplier={p.party.id}
+          currencies={Array.from(
+            new Set([...p.stats.money.map((m) => m.currency), p.party.default_currency ?? "EGP"]),
+          )}
+        />
+      )}
       {p.penalties && p.penalties.length > 0 && (
         <Block
           title={`غرامات الإلغاء (${p.penalties.length})`}

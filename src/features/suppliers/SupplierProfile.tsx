@@ -54,6 +54,7 @@ import {
   KIND_LABEL,
   TAG_LABEL,
   filterBookings,
+  netAfterDirect,
   owedByUs,
   owedToUsParts,
   PENALTY_STATE,
@@ -146,7 +147,7 @@ export function Tile({
 }
 
 /** the dark tile that repeats «مستحق دفع علينا» (same text, passed in — never calculated here) */
-function BalanceHero({ value, hint }: { value: string; hint: string }) {
+function BalanceHero({ value, hint, net }: { value: string; hint: string; net?: string }) {
   return (
     <div className="relative col-span-2 flex flex-col justify-center overflow-hidden rounded-xl border border-white/10 bg-[oklch(0.22_0.045_225)] px-4 py-3 text-white shadow-sm">
       <DecorArt
@@ -159,6 +160,14 @@ function BalanceHero({ value, hint }: { value: string; hint: string }) {
       </div>
       <p className="relative mt-1 font-display text-2xl font-semibold tabular-nums">{value}</p>
       <p className="relative text-[11px] text-white/70">{hint}</p>
+      {net && (
+        <p className="relative mt-1.5 rounded-md bg-white/10 px-2 py-1 text-xs" data-testid="net-owed">
+          المطلوب سداده فعليًا: <b className="tabular-nums">{net}</b>
+          <span className="block text-[10px] text-white/70">
+            بعد خصم فرق التحصيل المباشر (اللي المورد خده من العملاء زيادة عن تكلفته)
+          </span>
+        </p>
+      )}
     </div>
   );
 }
@@ -1044,6 +1053,10 @@ export function SupplierProfilePage({ id }: { id: string }) {
   const discounts = discountTotals(disc.data, "supplier");
   // one value for «مستحق دفع علينا» and the dark balance tile
   const owedText = moneyList(Object.entries(owed).map(([c, v]) => ({ currency: c, v })));
+  const netOwed = netAfterDirect(owed, p.collect_direct);
+  const netText = Object.keys(netOwed).length
+    ? moneyList(Object.entries(netOwed).map(([c, v]) => ({ currency: c, v })))
+    : "";
 
   return (
     <div className="space-y-4">
@@ -1155,6 +1168,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
         <TileRow title="الفلوس">
           {p.can.money && (
             <BalanceHero
+              net={netText}
               value={owedText}
               hint={lateN ? `منها متأخر على ${lateN} حجز` : "حتى تاريخه"}
             />

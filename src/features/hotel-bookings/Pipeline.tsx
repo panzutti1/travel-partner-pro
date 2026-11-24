@@ -396,6 +396,19 @@ export function BookingDialog({ id, onClose }: { id: string; onClose: () => void
   );
 }
 
+/** The other services / periods of the same booking (same currency, not cancelled), with whether they are loaded. */
+function useGroupSiblings(b: BookingDetail) {
+  const ids = (b.group?.members ?? [])
+    .map((m) => m.reservation_id)
+    .filter((id) => id !== b.reservation_id);
+  const qs = useQueries({ queries: ids.map((id) => detailQuery(id)) });
+  const list = qs
+    .map((q) => q.data)
+    .filter((x): x is BookingDetail => Boolean(x))
+    .filter((x) => x.currency === b.currency && x.stage !== "cancelled");
+  return { list, loading: qs.some((q) => !q.data) };
+}
+
 /** «الحجز كله»: every service of the booking with its price, and the booking's total / paid / remaining. */
 function GroupMoney({
   b,
@@ -904,8 +917,10 @@ function BookingBody({
       )}
     </>
   );
+  const sibs = useGroupSiblings(b);
   const gate = checkInGate({
-    outstanding: b.outstanding,
+    loading: sibs.loading,
+    outstanding: b.outstanding + sibs.list.reduce((a, x) => a + x.outstanding, 0),
     mode: b.customer.mode === "credit" ? "credit" : "cash",
     creditOk: !b.payment_block || Boolean(b.credit_approved_at),
     hotelAmount: readPlan(b.payment_plan)?.hotel_recorded

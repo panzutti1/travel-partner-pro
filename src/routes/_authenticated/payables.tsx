@@ -416,8 +416,8 @@ function PayablesPage() {
                             {r.status === "ok" ? formatMoney(r.remaining, r.currency) : "—"}
                             {planned > 0 && confirmed !== null && (
                               <p className="text-xs font-normal text-muted-foreground">
-                                متوقع بعد ما الفندق يحصّل {formatMoney(planned, r.currency)} · المؤكد
-                                دلوقتي {formatMoney(confirmed, r.currency)}
+                                متوقع بعد ما الفندق يحصّل {formatMoney(planned, r.currency)} ·
+                                المؤكد دلوقتي {formatMoney(confirmed, r.currency)}
                               </p>
                             )}
                             {r.requested > 0 && (

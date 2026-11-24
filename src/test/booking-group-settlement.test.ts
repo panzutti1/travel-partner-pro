@@ -24,9 +24,31 @@ const period = (p: Partial<SupplierBooking>): SupplierBooking => ({
   ...p,
 });
 const ex = [
-  period({ reservation_id: "a", ref: "R26-00773", start: "2026-12-01", end: "2026-12-04", sell: 29100, cost: 24000 }),
-  period({ reservation_id: "b", ref: "R26-00771", start: "2026-11-24", end: "2026-11-26", sell: 24000, cost: 19000 }),
-  period({ reservation_id: "c", ref: "R26-00772", start: "2026-11-26", end: "2026-11-28", sell: 13800, cost: 12000, stage: "checked_in" }),
+  period({
+    reservation_id: "a",
+    ref: "R26-00773",
+    start: "2026-12-01",
+    end: "2026-12-04",
+    sell: 29100,
+    cost: 24000,
+  }),
+  period({
+    reservation_id: "b",
+    ref: "R26-00771",
+    start: "2026-11-24",
+    end: "2026-11-26",
+    sell: 24000,
+    cost: 19000,
+  }),
+  period({
+    reservation_id: "c",
+    ref: "R26-00772",
+    start: "2026-11-26",
+    end: "2026-11-28",
+    sell: 13800,
+    cost: 12000,
+    stage: "checked_in",
+  }),
 ];
 
 describe("commercial bookings (one booking, its periods inside)", () => {
@@ -45,11 +67,23 @@ describe("commercial bookings (one booking, its periods inside)", () => {
   });
 
   it("a booking without a group stays its own booking; currencies stay apart", () => {
-    const { group_id: _g, ...lone } = period({ reservation_id: "x", ref: "R26-00900", sell: 100, cost: 80 });
+    const { group_id: _g, ...lone } = period({
+      reservation_id: "x",
+      ref: "R26-00900",
+      sell: 100,
+      cost: 80,
+    });
     const list = commercialBookings([
       ...ex,
       lone,
-      period({ reservation_id: "y", ref: "R26-00901", group_id: "g1", currency: "USD", sell: 10, cost: 8 }),
+      period({
+        reservation_id: "y",
+        ref: "R26-00901",
+        group_id: "g1",
+        currency: "USD",
+        sell: 10,
+        cost: 8,
+      }),
     ]);
     expect(list).toHaveLength(3);
     expect(list.map((g) => `${g.group_id}:${g.currency}:${g.periods.length}`).sort()).toEqual([

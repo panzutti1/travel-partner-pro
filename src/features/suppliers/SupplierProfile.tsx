@@ -161,7 +161,10 @@ function BalanceHero({ value, hint, net }: { value: string; hint: string; net?: 
       <p className="relative mt-1 font-display text-2xl font-semibold tabular-nums">{value}</p>
       <p className="relative text-[11px] text-white/70">{hint}</p>
       {net && (
-        <p className="relative mt-1.5 rounded-md bg-white/10 px-2 py-1 text-xs" data-testid="net-owed">
+        <p
+          className="relative mt-1.5 rounded-md bg-white/10 px-2 py-1 text-xs"
+          data-testid="net-owed"
+        >
           المتوقع بعد التحصيل المباشر المخطط: <b className="tabular-nums">{net}</b>
           <span className="block text-[10px] text-white/70">
             توقع فقط — مبالغ لم يؤكد تحصيلها المورد لا تُعد مدفوعة
@@ -548,7 +551,10 @@ function Bookings({ p }: { p: Profile }) {
                           className="inline-flex items-center gap-1 text-start font-medium text-primary hover:underline"
                         >
                           <ChevronDown
-                            className={cn("size-4 shrink-0 transition-transform", !isOpen && "rtl:rotate-90 ltr:-rotate-90")}
+                            className={cn(
+                              "size-4 shrink-0 transition-transform",
+                              !isOpen && "rtl:rotate-90 ltr:-rotate-90",
+                            )}
                           />
                           <span>
                             حجز مجمّع
@@ -580,7 +586,9 @@ function Bookings({ p }: { p: Profile }) {
                         <span className="block text-xs text-muted-foreground">{b.guest}</span>
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-2 py-2 tabular-nums">{dates(g.start, g.end)}</td>
+                    <td className="whitespace-nowrap px-2 py-2 tabular-nums">
+                      {dates(g.start, g.end)}
+                    </td>
                     <td className="px-2 py-2">{stageChip(g.stage, g.cancelled)}</td>
                     <td className="whitespace-nowrap px-2 py-2 text-end tabular-nums">
                       {formatMoney(g.sell, g.currency)}
@@ -613,7 +621,9 @@ function Bookings({ p }: { p: Profile }) {
                         <td className="px-2 py-1.5 text-muted-foreground">
                           {x.guest && x.guest !== x.customer ? x.guest : ""}
                         </td>
-                        <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{dates(x.start, x.end)}</td>
+                        <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">
+                          {dates(x.start, x.end)}
+                        </td>
                         <td className="px-2 py-1.5">{stageChip(x.stage, x.cancelled)}</td>
                         <td className="whitespace-nowrap px-2 py-1.5 text-end tabular-nums">
                           {formatMoney(x.sell, x.currency)}
@@ -841,7 +851,9 @@ function MoneyTab({ p, onStatement }: { p: Profile; onStatement: () => void }) {
                         <span className="block text-[11px] text-bad">تكلفة ناقصة</span>
                       )}
                       {x.status === "mixed_customers" && (
-                        <span className="block text-[11px] text-bad">أكتر من عميل — راجع الحسابات</span>
+                        <span className="block text-[11px] text-bad">
+                          أكتر من عميل — راجع الحسابات
+                        </span>
                       )}
                     </span>
                     {x.requested > 0 ? (
@@ -1169,24 +1181,45 @@ export function SupplierProfilePage({ id }: { id: string }) {
   const groupedExpected: Record<string, number> = {};
   const incompleteCurrencies = new Set<string>();
   for (const x of grouped) {
-    if (x.status !== "ok" || x.supplier_remaining_confirmed === null || x.supplier_remaining_confirmed === undefined) {
+    if (
+      x.status !== "ok" ||
+      x.supplier_remaining_confirmed === null ||
+      x.supplier_remaining_confirmed === undefined
+    ) {
       incompleteCurrencies.add(x.currency);
       continue;
     }
-    groupedConfirmed[x.currency] = (groupedConfirmed[x.currency] ?? 0)
-      + Number(x.supplier_remaining_confirmed ?? 0) - Number(x.our_credit_confirmed ?? 0);
-    groupedExpected[x.currency] = (groupedExpected[x.currency] ?? 0)
-      + Number(x.supplier_remaining_expected ?? 0) - Number(x.our_credit_expected ?? 0);
+    groupedConfirmed[x.currency] =
+      (groupedConfirmed[x.currency] ?? 0) +
+      Number(x.supplier_remaining_confirmed ?? 0) -
+      Number(x.our_credit_confirmed ?? 0);
+    groupedExpected[x.currency] =
+      (groupedExpected[x.currency] ?? 0) +
+      Number(x.supplier_remaining_expected ?? 0) -
+      Number(x.our_credit_expected ?? 0);
   }
   for (const cur of incompleteCurrencies) {
     delete groupedConfirmed[cur];
     delete groupedExpected[cur];
   }
-  const owedText = !p.bookings.length ? "—" : groupSettlements.isPending ? "جار حساب المستحق…" : groupSettlements.isError
-    ? "تعذر حساب المستحق" : moneyList(Object.entries(groupedConfirmed).map(([currency, v]) => ({ currency, v: Math.max(0, v) })));
-  const netText = groupSettlements.isSuccess && grouped.some((x) => Number(x.direct_collection_planned ?? 0) > 0)
-    ? moneyList(Object.entries(groupedExpected).map(([currency, v]) => ({ currency, v: Math.max(0, v) })))
-    : "";
+  const owedText = !p.bookings.length
+    ? "—"
+    : groupSettlements.isPending
+      ? "جار حساب المستحق…"
+      : groupSettlements.isError
+        ? "تعذر حساب المستحق"
+        : moneyList(
+            Object.entries(groupedConfirmed).map(([currency, v]) => ({
+              currency,
+              v: Math.max(0, v),
+            })),
+          );
+  const netText =
+    groupSettlements.isSuccess && grouped.some((x) => Number(x.direct_collection_planned ?? 0) > 0)
+      ? moneyList(
+          Object.entries(groupedExpected).map(([currency, v]) => ({ currency, v: Math.max(0, v) })),
+        )
+      : "";
 
   return (
     <div className="space-y-4">
@@ -1304,7 +1337,11 @@ export function SupplierProfilePage({ id }: { id: string }) {
             <BalanceHero
               net={netText}
               value={owedText}
-              hint={incompleteCurrencies.size ? "بعض التكاليف ناقصة — لا يمكن اعتماد إجمالي هذه العملات" : "على الحجوزات فقط؛ بدون رصيد المورد أو التأمين"}
+              hint={
+                incompleteCurrencies.size
+                  ? "بعض التكاليف ناقصة — لا يمكن اعتماد إجمالي هذه العملات"
+                  : "على الحجوزات فقط؛ بدون رصيد المورد أو التأمين"
+              }
             />
           )}
           <Tile

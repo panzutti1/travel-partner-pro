@@ -1733,7 +1733,9 @@ function GroupRoomNote({ g }: { g: NonNullable<DepositPreview["group"]> }) {
   return (
     <div className="rounded-lg border bg-muted/40 p-3 text-sm">
       <p className="font-semibold">
-        {g.periods > 1 ? `الحجز ده ${g.periods} فترات مع نفس المورد` : "المستحق للمورد على الحجز ده"}
+        {g.periods > 1
+          ? `الحجز ده ${g.periods} فترات مع نفس المورد`
+          : "المستحق للمورد على الحجز ده"}
         {g.periods > 1 && (
           <span className="ms-1 text-xs font-normal text-muted-foreground" dir="ltr">
             ({g.refs.join(" · ")})
@@ -1741,7 +1743,9 @@ function GroupRoomNote({ g }: { g: NonNullable<DepositPreview["group"]> }) {
         )}
       </p>
       {g.status === "incomplete_cost" ? (
-        <p className="mt-1 text-bad">تكلفة خدمة أو أكتر في الحجز ناقصة — مينفعش طلب لحد ما تتسجل.</p>
+        <p className="mt-1 text-bad">
+          تكلفة خدمة أو أكتر في الحجز ناقصة — مينفعش طلب لحد ما تتسجل.
+        </p>
       ) : g.status === "mixed_customers" ? (
         <p className="mt-1 text-bad">الحجز المجمّع فيه أكتر من عميل — راجع الحسابات قبل الطلب.</p>
       ) : (
@@ -1754,7 +1758,11 @@ function GroupRoomNote({ g }: { g: NonNullable<DepositPreview["group"]> }) {
               {Number(g.offset_confirmed ?? 0) > 0 && row("مقاصة", g.offset_confirmed)}
               {row("المستحق المؤكد دلوقتي", g.supplier_remaining_confirmed)}
               {Number(g.direct_collection_planned ?? 0) > 0 &&
-                row("هيتحصّل في الفندق لسه (متوقع)", g.direct_collection_planned, "text-amber-700 dark:text-amber-300")}
+                row(
+                  "هيتحصّل في الفندق لسه (متوقع)",
+                  g.direct_collection_planned,
+                  "text-amber-700 dark:text-amber-300",
+                )}
               {Number(g.requests_open) > 0 && row("طلبات تحويل مفتوحة", g.requests_open)}
             </ul>
           )}

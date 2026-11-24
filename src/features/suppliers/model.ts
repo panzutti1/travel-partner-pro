@@ -595,7 +595,9 @@ export function commercialBookings(list: readonly SupplierBooking[]): Commercial
     if (e && (!g.end || e > g.end)) g.end = e;
   }
   for (const g of m.values()) {
-    g.periods.sort((a, b) => (a.start ?? "").localeCompare(b.start ?? "") || a.ref.localeCompare(b.ref));
+    g.periods.sort(
+      (a, b) => (a.start ?? "").localeCompare(b.start ?? "") || a.ref.localeCompare(b.ref),
+    );
     g.first = g.periods[0]!;
     const live = g.periods.filter((p) => !p.cancelled);
     g.cancelled = live.length === 0;

@@ -28,9 +28,7 @@ declare
   _outstanding numeric;
   _expected numeric;
 begin
-  if not ((public.access_can('finance.view')
-           or public.access_can('transfer_requests.approve'))
-          and public.access_can('supplier_costs.view')) then
+  if not (public.access_can('supplier_costs.view') and public.access_can('suppliers.view')) then
     raise exception 'لا توجد صلاحية لعرض تسوية المورد'
       using errcode = '42501';
   end if;

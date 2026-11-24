@@ -1705,6 +1705,24 @@ function RoomDates({
         )}
       />
       <span className="text-xs text-muted-foreground">←</span>
+      <label className="flex items-center gap-1 text-xs text-muted-foreground">
+        <input
+          type="number"
+          min={1}
+          max={90}
+          inputMode="numeric"
+          aria-label="عدد الليالي"
+          value={/^20\d\d-\d\d-\d\d$/.test(v.a) && /^20\d\d-\d\d-\d\d$/.test(v.b) && nights(v.a, v.b) >= 1 ? nights(v.a, v.b) : ""}
+          onChange={(e) => {
+            const n = Math.floor(Number(e.target.value));
+            if (!Number.isFinite(n) || n < 1 || n > 90) return;
+            setV((c) => (/^20\d\d-\d\d-\d\d$/.test(c.a) ? { ...c, b: addDays(c.a, n) } : c));
+          }}
+          className="h-8 w-12 rounded-md border bg-transparent px-1 text-center text-xs font-normal tabular-nums"
+        />
+        ليالي
+      </label>
+      <span className="text-xs text-muted-foreground">←</span>
       <input
         type="date"
         aria-label="خروج الغرفة"
@@ -1746,12 +1764,12 @@ function SheetSection({
         cols={ctx?.hasPrice ? ROOM_COLS_PRICE : ROOM_COLS}
         labels={ctx?.hasPrice ? [...ROOM_HEAD, "السعر"] : ROOM_HEAD}
       />
-      <div ref={setHost} className="flex flex-col gap-2" data-host />
       {show && onAdd && (
-        <Button type="button" size="sm" variant="outline" onClick={onAdd}>
+        <Button type="button" size="sm" variant="outline" className="self-start" onClick={onAdd}>
           <Plus className="size-4" /> غرفة
         </Button>
       )}
+      <div ref={setHost} className="flex flex-col gap-2" data-host />
     </section>
   );
 }

@@ -107,7 +107,7 @@ function PayablesPage() {
         (r) =>
           (filter === "all" || dueBucket(r.due_date, today) === filter) &&
           (!q ||
-            [r.supplier_name, r.ref, r.title, r.customer_name].some((x) =>
+            [r.supplier_name, r.ref, r.title, r.customer_name, ...(r.refs ?? [])].some((x) =>
               x?.toLowerCase().includes(q),
             )),
       ),
@@ -130,7 +130,7 @@ function PayablesPage() {
     <>
       <PageHeader
         title="مستحقات الدفع"
-        description="المستحق للفنادق والموردين على كل حجز اتبعت لهم ولسه ما اتدفعش بالكامل. ميعاد الدفع = يوم الوصول ناقص مدة الدفع للمورد (من ملف الفندق أو المورد)، والحسابات تقدر تحدد ميعاد مخصوص لأي حجز."
+        description="المستحق للفنادق والموردين على كل حجز اتبعت لهم ولسه ما اتدفعش بالكامل — الحجز بكل فتراته سطر واحد. المستحق = التكلفة ناقص اللي اتدفع واللي اتحصّل في الفندق، وناقص اللي هيتحصّل في الفندق لسه (متوقع). ميعاد الدفع = يوم الوصول ناقص مدة الدفع للمورد، والحسابات تقدر تحدد ميعاد مخصوص لأي حجز."
       />
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Summary label="إجمالي المستحق" tone="dark">
@@ -332,7 +332,12 @@ function PayablesPage() {
                   <tbody>
                     {g.rows.map((r) => {
                       const b = dueBucket(r.due_date, today);
-                      const open_ = r.remaining - r.requested;
+                      // the server's room for one more request on this booking (whole group)
+                      const open_ = r.status === "ok" ? Number(r.request_room ?? 0) : 0;
+                      // what the customer pays the hotel directly, as agreed (not ours to pay)
+                      const toHotel = Number(
+                        r.customer_pays_hotel ?? r.direct_collection_planned ?? 0,
+                      );
                       return (
                         <tr key={r.reservation_id} className="border-b last:border-0">
                           <td className="px-4 py-2">
@@ -343,6 +348,19 @@ function PayablesPage() {
                             >
                               {r.ref}
                             </button>
+                            {r.periods > 1 && (
+                              <span
+                                className="ms-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary"
+                                title={r.refs.join(" · ")}
+                              >
+                                حجز مجمّع · {r.periods} فترات
+                              </span>
+                            )}
+                            {r.periods > 1 && (
+                              <p className="text-[11px] text-muted-foreground" dir="ltr">
+                                {r.refs.join(" · ")}
+                              </p>
+                            )}
                             <p className="text-xs text-muted-foreground">
                               {r.title} · {r.customer_name}
                               {r.is_demo && (
@@ -376,19 +394,42 @@ function PayablesPage() {
                             </p>
                           </td>
                           <td className="px-3 py-2 text-end tabular-nums">
-                            {formatMoney(r.cost, r.currency)}
+                            {r.cost === null ? (
+                              <span className="text-xs font-medium text-bad">
+                                تكلفة {r.missing_cost_lines} خدمة ناقصة
+                              </span>
+                            ) : (
+                              formatMoney(r.cost, r.currency)
+                            )}
                             {schedules.data?.[r.reservation_id] && (
                               <Instalments s={schedules.data[r.reservation_id]!} today={today} />
                             )}
                           </td>
                           <td className="px-3 py-2 text-end tabular-nums text-muted-foreground">
                             {formatMoney(r.paid, r.currency)}
+                            {r.direct_collected_confirmed > 0 && (
+                              <p className="text-[11px]">
+                                منه اتحصّل في الفندق{" "}
+                                {formatMoney(r.direct_collected_confirmed, r.currency)}
+                              </p>
+                            )}
                           </td>
                           <td className="px-3 py-2 text-end font-semibold tabular-nums">
-                            {formatMoney(r.remaining, r.currency)}
+                            {r.status === "ok" ? formatMoney(r.remaining, r.currency) : "—"}
+                            {toHotel > 0 && (
+                              <p className="text-xs font-normal text-muted-foreground">
+                                العميل يدفع لـ {r.hotel_name || r.title || "الفندق"} مباشرة{" "}
+                                {formatMoney(toHotel, r.currency)} (مش علينا)
+                              </p>
+                            )}
                             {r.requested > 0 && (
                               <p className="text-xs font-normal text-muted-foreground">
                                 مطلوب تحويل {formatMoney(r.requested, r.currency)}
+                              </p>
+                            )}
+                            {r.status === "mixed_customers" && (
+                              <p className="text-xs font-normal text-bad">
+                                الحجز المجمّع فيه أكتر من عميل — راجع الحسابات
                               </p>
                             )}
                           </td>
@@ -421,6 +462,7 @@ function PayablesPage() {
                                   <HandCoins className="size-3.5" /> من الرصيد
                                 </Button>
                               )}
+                            {/* one open request per booking × supplier × currency (server rule) */}
                             {r.requested <= 0 && open_ > 0.005 ? (
                               <Button
                                 asChild
@@ -447,7 +489,11 @@ function PayablesPage() {
                               </Button>
                             ) : (
                               <span className="text-xs text-muted-foreground">
-                                {r.requested > 0 ? "فيه طلب تحويل مفتوح" : "الطلب مفتوح"}
+                                {r.status !== "ok"
+                                  ? "مش جاهز للطلب"
+                                  : r.requested > 0
+                                    ? "فيه طلب تحويل مفتوح"
+                                    : "مفيش مستحق لطلب جديد"}
                               </span>
                             )}
                           </td>
@@ -470,8 +516,8 @@ function PayablesPage() {
           rows={usePool.rows.map((x) => ({
             reservation_id: x.reservation_id,
             ref: x.ref,
-            title: x.title,
-            customer: x.customer_name,
+            title: x.title ?? "",
+            customer: x.customer_name ?? "",
             due_date: x.due_date,
             remaining: Math.max(Number(x.remaining) - Number(x.requested), 0),
             currency: x.currency,

@@ -447,8 +447,9 @@ export function CustomerProfilePage({
           <Tile
             label="حجوزات"
             icon={<Briefcase />}
-            value={p.stats.total}
-            hint={`${p.stats.trips} رحلة · ${p.stats.cancelled} ملغية`}
+            // a booking = its services / periods together (owner 2026-11-24)
+            value={p.stats.trips}
+            hint={`${p.stats.total} خدمة / فترة · ${p.stats.cancelled} ملغية`}
           />
           <Tile
             label="شغالة دلوقتي"
@@ -948,6 +949,12 @@ function BookingsTab({ p }: { p: CustomerProfile }) {
   const [f, setF] = useState<CBookFilter>("all");
   const today = todayCairo();
   const rows = filterCustBookings(p.bookings, f, today);
+  // services / periods of one booking: mark them so they read as one booking
+  const groupSize = new Map<string, number>();
+  for (const b of p.bookings) {
+    const k = b.group_id ?? b.reservation_id;
+    groupSize.set(k, (groupSize.get(k) ?? 0) + 1);
+  }
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-1.5">
@@ -1000,6 +1007,11 @@ function BookingsTab({ p }: { p: CustomerProfile }) {
                     >
                       {b.ref}
                     </Link>
+                    {(groupSize.get(b.group_id ?? b.reservation_id) ?? 1) > 1 && (
+                      <p className="text-[11px] font-medium text-primary">
+                        ضمن حجز مجمّع ({groupSize.get(b.group_id ?? b.reservation_id)})
+                      </p>
+                    )}
                     <p className="text-[11px] text-muted-foreground">
                       {dateAr(b.created_at.slice(0, 10))}
                     </p>

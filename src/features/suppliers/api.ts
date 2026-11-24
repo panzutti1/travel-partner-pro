@@ -71,6 +71,11 @@ export type GroupSupplierSettlement = {
   supplier_remaining_expected?: number | null;
   our_credit_confirmed?: number | null;
   our_credit_expected?: number | null;
+  /** the one number (owner 2026-11-24) */
+  supplier_payable?: number | null;
+  our_credit?: number | null;
+  customer_pays_hotel?: number;
+  hotel_name?: string | null;
   missing_cost_lines?: number;
 };
 

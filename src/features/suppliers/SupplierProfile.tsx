@@ -1,6 +1,7 @@
 // A supplier's full profile («الموردين» → a card): who they are, how to reach and pay them, what they
 // give us (hotels, services, offers, terms, requirements), every booking with them and the money.
 // Costs, payables and balances only show to the people allowed to see them (server decides).
+import { OffsetBlock } from "./OffsetBlock";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -20,6 +21,7 @@ import {
   BookOpen,
   Building2,
   CalendarDays,
+  ChevronDown,
   Copy,
   CreditCard,
   FileText,
@@ -53,6 +55,7 @@ import { NewRequestDialog } from "@/features/transfer-requests/components";
 import {
   KIND_LABEL,
   TAG_LABEL,
+  commercialBookings,
   filterBookings,
   owedToUsParts,
   PENALTY_STATE,
@@ -159,7 +162,10 @@ function BalanceHero({ value, hint, net }: { value: string; hint: string; net?: 
       <p className="relative mt-1 font-display text-2xl font-semibold tabular-nums">{value}</p>
       <p className="relative text-[11px] text-white/70">{hint}</p>
       {net && (
-        <p className="relative mt-1.5 rounded-md bg-white/10 px-2 py-1 text-xs" data-testid="net-owed">
+        <p
+          className="relative mt-1.5 rounded-md bg-white/10 px-2 py-1 text-xs"
+          data-testid="net-owed"
+        >
           المتوقع بعد التحصيل المباشر المخطط: <b className="tabular-nums">{net}</b>
           <span className="block text-[10px] text-white/70">
             توقع فقط — مبالغ لم يؤكد تحصيلها المورد لا تُعد مدفوعة
@@ -455,9 +461,38 @@ const BOOK_FILTERS: [BookFilter, string][] = [
 
 function Bookings({ p }: { p: Profile }) {
   const [f, setF] = useState<BookFilter>("all");
-  const list = useMemo(() => filterBookings(p.bookings, f, todayIso()), [p.bookings, f]);
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  // one row per commercial booking (booking group); its periods open under it (owner 2026-11-24)
+  const list = useMemo(
+    () => commercialBookings(filterBookings(p.bookings, f, todayIso())),
+    [p.bookings, f],
+  );
+  const total = p.stats.commercial?.total ?? p.stats.total;
+  const toggle = (k: string) =>
+    setOpen((s) => {
+      const n = new Set(s);
+      if (n.has(k)) n.delete(k);
+      else n.add(k);
+      return n;
+    });
+  const stageChip = (stage: string, cancelled: boolean) => (
+    <span
+      className={cn(
+        "rounded-full px-2 py-0.5 text-xs",
+        cancelled ? "bg-bad/10 text-bad" : "bg-muted",
+      )}
+    >
+      {cancelled ? "ملغى" : (STAGE_LABEL[stage] ?? stage)}
+    </span>
+  );
+  const dates = (a: string | null, b: string | null) => (
+    <>
+      {a ? dateAr(a) : "—"}
+      {b && b !== a && <span className="block text-xs text-muted-foreground">← {dateAr(b)}</span>}
+    </>
+  );
   return (
-    <Block title={`الحجوزات معاه (${p.stats.total})`} icon={<BookOpen className="size-4" />}>
+    <Block title={`الحجوزات معاه (${total})`} icon={<BookOpen className="size-4" />}>
       <div className="mb-3 flex flex-wrap gap-1.5">
         {BOOK_FILTERS.map(([k, v]) => (
           <button
@@ -471,14 +506,14 @@ function Bookings({ p }: { p: Profile }) {
           >
             {v}{" "}
             <span className="tabular-nums opacity-70">
-              {filterBookings(p.bookings, k, todayIso()).length}
+              {commercialBookings(filterBookings(p.bookings, k, todayIso())).length}
             </span>
           </button>
         ))}
       </div>
       {(p.bookings_total ?? 0) > p.bookings.length && (
         <p className="mb-2 rounded-md bg-amber-500/10 p-2 text-xs text-amber-900 dark:text-amber-200">
-          بيظهر آخر {p.bookings.length} حجز من {p.bookings_total} — الأرقام فوق محسوبة على كل
+          بيظهر آخر {p.bookings.length} فترة من {p.bookings_total} — الأرقام فوق محسوبة على كل
           الحجوزات.
         </p>
       )}
@@ -501,68 +536,115 @@ function Bookings({ p }: { p: Profile }) {
                 {p.can.money && <th className="px-2 py-2 text-end font-medium">التكلفة / اتدفع</th>}
               </tr>
             </thead>
-            <tbody>
-              {list.map((b) => (
-                <tr
-                  key={`${b.reservation_id}-${b.kind}`}
-                  className="border-b last:border-0 hover:bg-muted/40"
-                >
-                  <td className="px-2 py-2">
-                    <Link
-                      to="/booking-stages"
-                      search={{ open: b.reservation_id } as never}
-                      className="font-medium text-primary hover:underline"
-                      dir="ltr"
-                    >
-                      {b.ref}
-                    </Link>
-                  </td>
-                  <td className="px-2 py-2">
-                    <span className="me-1 rounded bg-muted px-1 py-0.5 text-[10px]">
-                      {KIND_LABEL[b.kind] ?? b.kind}
-                    </span>
-                    {b.title}
-                  </td>
-                  <td className="px-2 py-2">
-                    {b.customer}
-                    {b.guest && b.guest !== b.customer && (
-                      <span className="block text-xs text-muted-foreground">{b.guest}</span>
-                    )}
-                  </td>
-                  <td className="whitespace-nowrap px-2 py-2 tabular-nums">
-                    {b.start ? dateAr(b.start) : "—"}
-                    {b.end && (
-                      <span className="block text-xs text-muted-foreground">← {dateAr(b.end)}</span>
-                    )}
-                  </td>
-                  <td className="px-2 py-2">
-                    <span
-                      className={cn(
-                        "rounded-full px-2 py-0.5 text-xs",
-                        b.cancelled ? "bg-bad/10 text-bad" : "bg-muted",
+            {list.map((g) => {
+              const many = g.periods.length > 1;
+              const isOpen = open.has(g.key);
+              const b = g.first;
+              return (
+                <tbody key={g.key} className="border-b last:border-0">
+                  <tr className={cn("hover:bg-muted/40", many && "bg-primary/[0.03]")}>
+                    <td className="px-2 py-2">
+                      {many ? (
+                        <button
+                          type="button"
+                          onClick={() => toggle(g.key)}
+                          aria-expanded={isOpen}
+                          className="inline-flex items-center gap-1 text-start font-medium text-primary hover:underline"
+                        >
+                          <ChevronDown
+                            className={cn(
+                              "size-4 shrink-0 transition-transform",
+                              !isOpen && "rtl:rotate-90 ltr:-rotate-90",
+                            )}
+                          />
+                          <span>
+                            حجز مجمّع
+                            <span className="block text-[11px] font-normal text-muted-foreground">
+                              {g.periods.length} فترات · <span dir="ltr">{b.ref}</span>
+                            </span>
+                          </span>
+                        </button>
+                      ) : (
+                        <Link
+                          to="/booking-stages"
+                          search={{ open: b.reservation_id } as never}
+                          className="font-medium text-primary hover:underline"
+                          dir="ltr"
+                        >
+                          {b.ref}
+                        </Link>
                       )}
-                    >
-                      {b.cancelled ? "ملغى" : (STAGE_LABEL[b.stage] ?? b.stage)}
-                    </span>
-                  </td>
-                  <td className="whitespace-nowrap px-2 py-2 text-end tabular-nums">
-                    {formatMoney(b.sell, b.currency)}
-                  </td>
-                  {p.can.money && (
-                    <td className="whitespace-nowrap px-2 py-2 text-end tabular-nums">
-                      {formatMoney(Number(b.cost ?? 0), b.currency)}
-                      <span className="block text-xs text-muted-foreground">
-                        اتدفع {formatMoney(Number(b.paid ?? 0), b.currency)}
-                        {(b.lines ?? 1) > 1 ? ` · على الحجز كله (${b.lines} خدمات)` : ""}
-                      </span>
                     </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
+                    <td className="px-2 py-2">
+                      <span className="me-1 rounded bg-muted px-1 py-0.5 text-[10px]">
+                        {KIND_LABEL[b.kind] ?? b.kind}
+                      </span>
+                      {b.title}
+                    </td>
+                    <td className="px-2 py-2">
+                      {b.customer}
+                      {b.guest && b.guest !== b.customer && (
+                        <span className="block text-xs text-muted-foreground">{b.guest}</span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-2 tabular-nums">
+                      {dates(g.start, g.end)}
+                    </td>
+                    <td className="px-2 py-2">{stageChip(g.stage, g.cancelled)}</td>
+                    <td className="whitespace-nowrap px-2 py-2 text-end tabular-nums">
+                      {formatMoney(g.sell, g.currency)}
+                    </td>
+                    {p.can.money && (
+                      <td className="whitespace-nowrap px-2 py-2 text-end tabular-nums">
+                        {g.cost === null ? "—" : formatMoney(g.cost, g.currency)}
+                        <span className="block text-xs text-muted-foreground">
+                          اتدفع {formatMoney(Number(g.paid ?? 0), g.currency)}
+                          {!many && (b.lines ?? 1) > 1 ? ` · على الحجز كله (${b.lines} خدمات)` : ""}
+                        </span>
+                      </td>
+                    )}
+                  </tr>
+                  {many &&
+                    isOpen &&
+                    g.periods.map((x) => (
+                      <tr key={x.reservation_id} className="bg-muted/20 text-[13px]">
+                        <td className="py-1.5 pe-2 ps-8">
+                          <Link
+                            to="/booking-stages"
+                            search={{ open: x.reservation_id } as never}
+                            className="font-medium text-primary hover:underline"
+                            dir="ltr"
+                          >
+                            {x.ref}
+                          </Link>
+                        </td>
+                        <td className="px-2 py-1.5 text-muted-foreground">{x.title}</td>
+                        <td className="px-2 py-1.5 text-muted-foreground">
+                          {x.guest && x.guest !== x.customer ? x.guest : ""}
+                        </td>
+                        <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">
+                          {dates(x.start, x.end)}
+                        </td>
+                        <td className="px-2 py-1.5">{stageChip(x.stage, x.cancelled)}</td>
+                        <td className="whitespace-nowrap px-2 py-1.5 text-end tabular-nums">
+                          {formatMoney(x.sell, x.currency)}
+                        </td>
+                        {p.can.money && (
+                          <td className="whitespace-nowrap px-2 py-1.5 text-end tabular-nums">
+                            {formatMoney(Number(x.cost ?? 0), x.currency)}
+                            <span className="block text-xs text-muted-foreground">
+                              اتدفع {formatMoney(Number(x.paid ?? 0), x.currency)}
+                            </span>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                </tbody>
+              );
+            })}
           </table>
           {p.bookings.length >= 200 && (
-            <p className="mt-2 text-xs text-muted-foreground">بيظهر آخر 200 حجز بس.</p>
+            <p className="mt-2 text-xs text-muted-foreground">بيظهر آخر 200 فترة بس.</p>
           )}
         </div>
       )}
@@ -725,40 +807,89 @@ function MoneyTab({ p, onStatement }: { p: Profile; onStatement: () => void }) {
             <p className="text-sm text-muted-foreground">مفيش حاجة مستحقة عليه دلوقتي.</p>
           ) : (
             <ul className="divide-y rounded-xl border text-sm">
-              {p.payables.map((x) => (
-                <li key={x.reservation_id} className="flex flex-wrap items-center gap-2 px-3 py-2">
-                  <Link
-                    to="/booking-stages"
-                    search={{ open: x.reservation_id } as never}
-                    className="font-medium text-primary"
-                    dir="ltr"
+              {p.payables.map((x) => {
+                const ok = (x.status ?? "ok") === "ok";
+                const room = Number(x.request_room ?? (ok ? x.remaining - x.requested : 0));
+                const planned = Number(x.direct_collection_planned ?? 0);
+                return (
+                  <li
+                    key={`${x.group_id ?? x.reservation_id}:${x.currency}`}
+                    className="flex flex-wrap items-center gap-2 px-3 py-2"
                   >
-                    {x.ref}
-                  </Link>
-                  <span className="min-w-0 flex-1 truncate">
-                    {x.title} · {x.customer}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {x.due_date ? `ميعاده ${dateAr(x.due_date)}` : ""}
-                  </span>
-                  <span className="font-semibold tabular-nums">
-                    {formatMoney(x.remaining, x.currency)}
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-7"
-                    onClick={() => setPayFor({ ref: x.ref, amount: Number(x.remaining) })}
-                  >
-                    اطلب تحويل
-                  </Button>
-                </li>
-              ))}
+                    <Link
+                      to="/booking-stages"
+                      search={{ open: x.reservation_id } as never}
+                      className="font-medium text-primary"
+                      dir="ltr"
+                    >
+                      {x.ref}
+                    </Link>
+                    {(x.periods ?? 1) > 1 && (
+                      <span
+                        className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary"
+                        title={(x.refs ?? []).join(" · ")}
+                      >
+                        حجز مجمّع · {x.periods} فترات
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1 truncate">
+                      {x.title} · {x.customer}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {x.due_date ? `ميعاده ${dateAr(x.due_date)}` : ""}
+                    </span>
+                    <span className="text-end">
+                      <span className="block font-semibold tabular-nums">
+                        {ok ? formatMoney(x.remaining, x.currency) : "—"}
+                      </span>
+                      {ok && planned > 0 && (
+                        <span className="block text-[11px] text-muted-foreground">
+                          العميل يدفع لـ {x.hotel_name || x.title || "الفندق"} مباشرة{" "}
+                          {formatMoney(planned, x.currency)} (مش علينا)
+                        </span>
+                      )}
+                      {x.status === "incomplete_cost" && (
+                        <span className="block text-[11px] text-bad">تكلفة ناقصة</span>
+                      )}
+                      {x.status === "mixed_customers" && (
+                        <span className="block text-[11px] text-bad">
+                          أكتر من عميل — راجع الحسابات
+                        </span>
+                      )}
+                    </span>
+                    {x.requested > 0 ? (
+                      <span className="text-xs text-muted-foreground">
+                        فيه طلب مفتوح {formatMoney(x.requested, x.currency)}
+                      </span>
+                    ) : (
+                      ok &&
+                      room > 0.005 && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7"
+                          onClick={() => setPayFor({ ref: x.ref, amount: room })}
+                        >
+                          اطلب تحويل
+                        </Button>
+                      )
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </Block>
       )}
       <CollectDirectBlock p={p} />
+      {p.can.money && (
+        <OffsetBlock
+          supplier={p.party.id}
+          currencies={Array.from(
+            new Set([...p.stats.money.map((m) => m.currency), p.party.default_currency ?? "EGP"]),
+          )}
+        />
+      )}
       {p.penalties && p.penalties.length > 0 && (
         <Block
           title={`غرامات الإلغاء (${p.penalties.length})`}
@@ -1052,31 +1183,36 @@ export function SupplierProfilePage({ id }: { id: string }) {
     }
   const paidHim = (p.balances?.supplier ?? []).map((b) => ({ currency: b.currency, v: b.paid }));
   const discounts = discountTotals(disc.data, "supplier");
-  // Aggregate only the server-authorized (booking-group, supplier, currency) results.
-  // Do not present a planned hotel collection as confirmed payment.
+  // Aggregate only the server-authorized (booking-group, supplier, currency) results. One number
+  // (owner 2026-11-24): what the customer pays the hotel directly is not ours from day one; «لينا
+  // عنده» only from money actually recorded.
   const grouped = groupSettlements.data ?? [];
-  const groupedConfirmed: Record<string, number> = {};
-  const groupedExpected: Record<string, number> = {};
+  const groupedOwed: Record<string, number> = {};
   const incompleteCurrencies = new Set<string>();
   for (const x of grouped) {
-    if (x.status !== "ok" || x.supplier_remaining_confirmed === null || x.supplier_remaining_confirmed === undefined) {
+    const payable = x.supplier_payable ?? x.supplier_remaining_expected;
+    if (x.status !== "ok" || payable === null || payable === undefined) {
       incompleteCurrencies.add(x.currency);
       continue;
     }
-    groupedConfirmed[x.currency] = (groupedConfirmed[x.currency] ?? 0)
-      + Number(x.supplier_remaining_confirmed ?? 0) - Number(x.our_credit_confirmed ?? 0);
-    groupedExpected[x.currency] = (groupedExpected[x.currency] ?? 0)
-      + Number(x.supplier_remaining_expected ?? 0) - Number(x.our_credit_expected ?? 0);
+    groupedOwed[x.currency] =
+      (groupedOwed[x.currency] ?? 0) +
+      Number(payable) -
+      Number(x.our_credit ?? x.our_credit_confirmed ?? 0);
   }
-  for (const cur of incompleteCurrencies) {
-    delete groupedConfirmed[cur];
-    delete groupedExpected[cur];
-  }
-  const owedText = !p.bookings.length ? "—" : groupSettlements.isPending ? "جار حساب المستحق…" : groupSettlements.isError
-    ? "تعذر حساب المستحق" : moneyList(Object.entries(groupedConfirmed).map(([currency, v]) => ({ currency, v: Math.max(0, v) })));
-  const netText = groupSettlements.isSuccess && grouped.some((x) => Number(x.direct_collection_planned ?? 0) > 0)
-    ? moneyList(Object.entries(groupedExpected).map(([currency, v]) => ({ currency, v: Math.max(0, v) })))
-    : "";
+  for (const cur of incompleteCurrencies) delete groupedOwed[cur];
+  const owedText = !p.bookings.length
+    ? "—"
+    : groupSettlements.isPending
+      ? "جار حساب المستحق…"
+      : groupSettlements.isError
+        ? "تعذر حساب المستحق"
+        : moneyList(
+            Object.entries(groupedOwed).map(([currency, v]) => ({
+              currency,
+              v: Math.max(0, v),
+            })),
+          );
 
   return (
     <div className="space-y-4">
@@ -1149,8 +1285,12 @@ export function SupplierProfilePage({ id }: { id: string }) {
           <Tile
             label="حجوزات"
             icon={<Briefcase />}
-            value={p.stats.total}
-            hint={`${p.stats.cancelled} ملغية`}
+            value={p.stats.commercial?.total ?? p.stats.total}
+            hint={
+              p.stats.commercial && p.stats.commercial.periods > p.stats.commercial.total
+                ? `${p.stats.commercial.periods} فترة · ${p.stats.commercial.cancelled} ملغية`
+                : `${p.stats.commercial?.cancelled ?? p.stats.cancelled} ملغية`
+            }
           />
           <Tile
             label="شغالة دلوقتي"
@@ -1188,9 +1328,12 @@ export function SupplierProfilePage({ id }: { id: string }) {
         <TileRow title="الفلوس">
           {p.can.money && (
             <BalanceHero
-              net={netText}
               value={owedText}
-              hint={incompleteCurrencies.size ? "بعض التكاليف ناقصة — لا يمكن اعتماد إجمالي هذه العملات" : "على الحجوزات فقط؛ بدون رصيد المورد أو التأمين"}
+              hint={
+                incompleteCurrencies.size
+                  ? "بعض التكاليف ناقصة — لا يمكن اعتماد إجمالي هذه العملات"
+                  : "على الحجوزات فقط؛ بدون رصيد المورد أو التأمين"
+              }
             />
           )}
           <Tile
@@ -1252,7 +1395,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
                     ? `منها ${moneyList(Object.entries(late).map(([c, v]) => ({ currency: c, v })))} فات ميعادها (${lateN} حجز)`
                     : "باقي حجوزات اتبعتتله"
                 }
-                tone={Object.values(groupedConfirmed).some((v) => v > 0) ? "bad" : undefined}
+                tone={Object.values(groupedOwed).some((v) => v > 0) ? "bad" : undefined}
               />
             </>
           )}

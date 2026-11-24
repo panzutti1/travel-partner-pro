@@ -1,5 +1,7 @@
 // The customer documents as A4 sheets (794 × 1123 px), in the company's name, logo and colour.
 // They render the same on screen and in the PDF (captured from the DOM by pdf.ts).
+import { readPlan } from "@/features/payments/api";
+import { splitText } from "@/features/hotel-bookings/coverage";
 import type { ReactNode } from "react";
 import { formatMoney } from "@/features/operations/model";
 import type { BookingDetail, DetailPayment } from "@/features/hotel-bookings/api";
@@ -427,10 +429,23 @@ export function InvoiceSheet({
       totals={[{ currency: cur, ...t }]}
       payments={paperPayments([b])}
       banks={company.bank_details.filter((x) => !x.currency || x.currency === cur)}
-      notes={company.invoice_notes || (kind === "quote" ? quoteNote : "")}
+      notes={[
+        // owner 2026-11-24: the customer reads how the total splits, with the hotel's own name
+        hotelPartNote(b, hotelName),
+        company.invoice_notes || (kind === "quote" ? quoteNote : ""),
+      ]
+        .filter(Boolean)
+        .join("\n")}
       warning={b.stage === "cancelled" ? "الحجز ده ملغى." : null}
     />
   );
+}
+
+/** «الإجمالي X، Y تُدفع لنا والباقي Z يُدفع لـ <الفندق> مباشرة» while that part is still planned. */
+function hotelPartNote(b: BookingDetail, hotelName: string): string {
+  const plan = readPlan(b.payment_plan);
+  if (!plan || plan.hotel_recorded || !(plan.hotel_amount > 0)) return "";
+  return splitText(Number(b.due), Math.min(plan.hotel_amount, Number(b.due)), hotelName, b.currency);
 }
 
 // ------------------------------------------------------------------ quote / invoice of the whole booking

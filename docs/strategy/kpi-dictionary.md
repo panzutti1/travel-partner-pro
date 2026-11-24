@@ -1,7 +1,7 @@
 # Strategy Command Center — KPI Dictionary
 
 **Status:** Phase A definitions. The **policy** of every KPI comes from approved decisions (S1–S10, T1–T5, H1–H4, J1–J5 — see [`decisions.md`](decisions.md)). The **implementation** (function names, SQL lineage) is *planned* and unverified at runtime until Stage B tests pass.
-**Verified context (2026-11-24, `main` @ `76fdf0e`, live DB read-only):** 7 service reservations in 2 bookings, all EGP, all stage `confirmed`, first created 2026-11-22; 3 posted receipts (3 confirmed transfer checks); 0 cancellation settlements; 0 budgets; 0 manual FX rates; 66 automatic FX rates (2026-11-03 → 2026-11-24); 300 `kpi_targets`, all demo; 5 CRM leads, 0 won.
+**Verified context (2026-11-24; code audited at `main` @ `76fdf0e`, delivered in PR #121 based on `main` @ `e76b1dc` — see the baseline note in [`technical-notes.md`](technical-notes.md); live DB read-only):** 7 service reservations in 2 bookings, all EGP, all stage `confirmed`, first created 2026-11-22; 3 posted receipts (3 confirmed transfer checks); 0 cancellation settlements; 0 budgets; 0 manual FX rates; 66 automatic FX rates (2026-11-03 → 2026-11-24); 300 `kpi_targets`, all demo; 5 CRM leads, 0 won.
 
 There are **24 numbered KPIs**. KPI-03 has two published parts (03a pending supplier confirmation, 03b cancelled value) because H2 requires both.
 
@@ -133,7 +133,18 @@ Label legend used below:
 
 - **ID:** `bookings_fin_settled` · **Class:** financial · **Type:** state
 - **Rule:** [Approved H1] receivables, payables, refunds and authorized adjustments settled — see technical notes §1. Cashbox money pending custodian confirmation is **not** settled (J1).
-- **Dependencies:** [Current] `ops_private.group_supplier_settlement` (J2), `ops_private.customer_open_dues`, `fin_private.cust_due`, `cancel_state`, `transfer_requests`.
+- **Why existing "paid" figures cannot be used [Current]:** `fin_private.cust_paid` (and therefore `ops_private.hb_money` and `ops_private.customer_open_dues`) sums every active customer/direct allocation, so it counts **both** pending transfers and pending cashbox collections as paid. `fin_private.transfer_state` flags only pending transfers (`kind = 'transfer'`); a pending cashbox check returns NULL.
+- **Customer-side settlement [Planned]:** a dedicated strategy function, `strat_private.confirmed_paid(reservation, currency)`, sums active `side IN ('customer','direct')` allocations of **posted, non-reversed** documents and excludes every allocation whose document has a `fin_transfer_checks` row with `status IN ('pending','rejected')` **of any kind** (`transfer` or `cashbox`). It reads `fin_transfer_checks` directly and does **not** call `cust_paid`, `hb_money`, `customer_open_dues` or `transfer_state`. Settled requires `fin_private.cust_due − confirmed_paid = 0` for every currency of the booking, and no pending check (transfer or cashbox) on any of its receipts. Existing functions stay unchanged.
+- **Supplier-side settlement [Current, with a check]:** `ops_private.group_supplier_settlement` excludes pending transfers only. Cashbox checks are created for money coming **in** (arrival collections into a cashbox), so they are not expected on supplier-side documents; Stage B must prove it with a test rather than assume it.
+- **Dependencies:** [Current] `ops_private.group_supplier_settlement` (J2), `fin_private.cust_due`, `fin_allocations`, `fin_documents`, `fin_transfer_checks`, `ops_private.cancel_state`, `transfer_requests`. [Planned] `strat_private.confirmed_paid`, `strat_private.booking_completion`.
+- **Testing requirements (Stage B, rollback-only):**
+  1. Booking fully paid by a receipt with a **pending cashbox** check → KPI-10 false; `customer_open_dues` still shows 0 owed (documented discrepancy, unchanged).
+  2. Same receipt after `cashbox_confirm(doc, true, …)` → KPI-10 true (if everything else is settled).
+  3. `cashbox_confirm(doc, false, …)` → the reversal releases the allocation; KPI-10 false and the amount is owed again.
+  4. Pending **transfer** check → KPI-10 false; confirmed → true.
+  5. Receipt with no check row (posted cash into a cashbox at booking time) → counted as paid.
+  6. Catalog/data check: no `fin_transfer_checks.kind = 'cashbox'` row points to a supplier-side document (`supplier_payment`, `direct_payment`); if one exists, the supplier side gets the same exclusion.
+  7. Before = after: row count and hash of `fin_documents`, `fin_allocations`, `fin_cash_movements`, `ledger_lines` unchanged.
 
 ## KPI-11 — Fully completed bookings (H1) · مكتملة
 
@@ -166,7 +177,8 @@ Label legend used below:
 ## KPI-14 — Customer receivables · مستحقات العملاء
 
 - **ID:** `customer_receivables` · **Class:** financial · **Type:** snapshot
-- **Formula:** [Current] `ops_private.customer_open_dues` (confirmed basis since Phase 1 corrections), with `pending` and `expected` returned apart (`customer_profile`).
+- **Formula [Planned]:** Σ over open bookings of `fin_private.cust_due − strat_private.confirmed_paid` (same confirmation rule as KPI-10: pending transfers **and** pending cashbox collections are not paid), with pending transfer and pending cashbox amounts returned apart.
+- **Existing figures [Current]:** `ops_private.customer_open_dues` uses `hb_money` → `fin_private.cust_paid`, so it treats pending transfers and pending cashbox money as paid; `customer_profile.owes` (Phase 1 corrections) excludes pending transfers via `fin_private.cust_pending` but still treats pending cashbox money as paid. Neither is used as the KPI source; both are reconciliation references, and the differences are the listed pending amounts.
 - **Attribution:** `owner_id` (follow-up).
 
 ## KPI-15 — Supplier payables · مستحقات الموردين
@@ -229,9 +241,23 @@ Label legend used below:
 
 ## KPI-23 — Confirmed cash position · السيولة المؤكدة
 
-- **ID:** `cash_position` · **Class:** financial · **Type:** snapshot
-- **Formula:** Σ [Current] `fin_private.account_balance(account)` (excludes pending transfers since `20261122151314_pending_transfers_not_in_bank.sql`) over active cashboxes and banks except `NET-*`; pending from `public.fin_cash_pending()` shown separately; per currency + EGP total at the reporting date's rate.
-- **Reconciliation:** `cash_account_summary`.
+- **ID:** `cash_position` · **Class:** financial · **Type:** snapshot (reporting date), per account, per currency + EGP total at the reporting date's rate. Scope: active cashboxes and banks, excluding internal `NET-*` accounts.
+- **Three figures that must never be shown as one:**
+
+| Figure | Definition | Source |
+| --- | --- | --- |
+| Accounting balance (رصيد دفتري) | every recorded cash movement | [Current] `fin_private.account_balance_all(account)` |
+| Operational balance (as shown today) | accounting balance minus pending **transfers** | [Current] `fin_private.account_balance(account)` — used by `cash_account_summary`, the cash-accounts pages and `company_dashboard`; it filters with `fin_private.mv_pending`, which checks `kind = 'transfer'` only, so **pending cashbox collections are inside it** |
+| **Confirmed available liquidity (السيولة المؤكدة) — the KPI** | operational balance minus pending **cashbox** collections | [Planned] computed in the strategy layer |
+
+- **Formula [Planned]:** `confirmed_liquidity(account) = fin_private.account_balance(account) − Σ` movements into that account of posted documents whose `fin_transfer_checks` row has `kind = 'cashbox' AND status = 'pending'`. Pending transfers (`public.fin_cash_pending()`, which covers transfers only) and pending cashbox collections are returned as two separate amounts, never added to the KPI.
+- **Rule [Approved J1]:** a pending cashbox collection is not confirmed cash; it is shown as pending until the custodian confirms.
+- **Reconciliation identities (Stage B tests):**
+  - `account_balance_all = account_balance + pending transfers` (per account);
+  - `account_balance = confirmed_liquidity + pending cashbox` (per account);
+  - Σ over accounts of `confirmed_liquidity` = the KPI; difference from `cash_account_summary` = pending cashbox, listed by document.
+- **Future implementation [Planned]:** a read-only helper, e.g. `strat_private.cashbox_pending(account)`, plus the KPI in `strategy_overview`. `fin_private.account_balance`, `mv_pending`, `cash_pending` / `fin_cash_pending`, ledger holds (account 1140) and bank reconciliation stay **unchanged**; the existing cash pages keep showing the operational balance. Whether those pages should later show confirmed liquidity is a separate decision, not part of this KPI.
+- **Testing requirements:** pending cashbox receipt → KPI lower by exactly its amount, `cash_account_summary` unchanged; after `cashbox_confirm(true)` → equal; after `cashbox_confirm(false)` → the reversal movement brings both back to the pre-receipt value; ledger and movement rows unchanged by any strategy call.
 
 ## KPI-24 — Cost coverage · تغطية التكلفة
 

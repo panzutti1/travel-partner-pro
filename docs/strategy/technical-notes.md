@@ -1,7 +1,8 @@
 # Strategy Command Center — Technical Implementation Notes (Phase A)
 
 **Purpose:** preserve the architecture findings behind the approved decisions so Stage B starts from verified facts.
-**Verified on:** 2026-11-24, repository `main` @ `76fdf0e` (no commits after the readiness audit), live Supabase project `xdirzjppdtluoovzhnul`, read-only SQL only.
+**Verified on:** 2026-11-24, live Supabase project `xdirzjppdtluoovzhnul`, read-only SQL only.
+**Repository baseline:** the technical audit and every code reference in this file were made against `main` @ `76fdf0e`. PR #121 is based on the later `main` @ `e76b1dc`. Between the two, `main` received three commits — `ebd65ec` (menu: three items removed from «موردين وعملاء»), `5ae5da2` (CI runs routing tests only) and the merge `e76b1dc` (PR #118) — changing `src/components/foundation/FoundationShell.tsx`, `src/test/navigation.test.tsx` and `.github/workflows/verify-bookings-ui.yml`. None of them touches SQL, migrations, `supabase/patches/` or any function cited as evidence here; the findings were not re-audited against `e76b1dc` beyond that file-level check.
 **Labels:** *Current* = verified existing behaviour. *Planned* = proposed, not built, not runtime-tested.
 
 ---
@@ -30,7 +31,7 @@
 
 **Booking (group) financially settled** — for every currency of the booking:
 
-1. Customer: `fin_private.cust_due` − confirmed paid = 0, where confirmed excludes pending transfers **and** pending cashbox checks (J1); no overpayment awaiting refund (paid > due).
+1. Customer: `fin_private.cust_due` − `strat_private.confirmed_paid` = 0, where confirmed excludes pending transfers **and** pending cashbox checks (J1) by reading `fin_transfer_checks` directly — never through `cust_paid`, `hb_money`, `customer_open_dues` or `transfer_state` (see KPI-10); no overpayment awaiting refund (paid > due).
 2. Suppliers: for every supplier of the booking, `ops_private.group_supplier_settlement(...)` returns `supplier_remaining_confirmed = 0` and `our_credit_confirmed = 0` (status `ok`; `incomplete_cost` = not settled).
 3. Cancellations: no line with `ops_private.cancel_state = 'pending'`.
 4. No open `transfer_requests` (`pending` / `approved`) linked to the booking's reservations.

@@ -6,7 +6,7 @@
 
 Conventions used in every entry:
 
-- **Current behaviour** = verified on 2026-11-24 against `main` at `76fdf0e` and the live Supabase project (read-only queries). File paths and function names are given.
+- **Current behaviour** = verified on 2026-11-24 against `main` at `76fdf0e` (the technical-audit baseline) and the live Supabase project (read-only queries). File paths and function names are given. This document is delivered in PR #121, based on the later `main` at `e76b1dc`; the commits in between are listed in [`technical-notes.md`](technical-notes.md) and do not touch SQL or the cited functions.
 - **Planned** = not built. Table and function names prefixed `strat_` / `org_` / `fx_rate_request*` are *proposed names*; they do not exist yet.
 - **Verification** = the rollback-only SQL test (style of `supabase/tests/*.sql`) or check that must pass before the decision is considered implemented.
 

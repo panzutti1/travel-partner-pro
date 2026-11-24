@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/app/ui";
 import { formatMoney } from "@/features/operations/model";
+import { nightsBetween } from "@/lib/format";
 import {
   FILTER_LABEL,
   GRID_DEFAULT,
@@ -198,6 +199,8 @@ type SheetCtx = {
   /** where each room stands after search / filter / sort (missing = filtered out) */
   rank: Map<string, number>;
   grid: GridState<SheetItem & { no: number }>;
+  /** every room of the sheet (not filtered) */
+  all: readonly SheetItem[];
   /** more than one period in the sheet: rows say which one they belong to */
   multi: boolean;
   /** some room has a price: every row carries the price column */
@@ -232,8 +235,8 @@ export function RoomSheetProvider({ children }: { children: ReactNode }) {
   const multi = new Set(items.map((x) => x.period)).size > 1;
   const hasPrice = items.some((x) => x.total !== null && x.total > 0);
   const value = useMemo(
-    () => ({ publish, rowsHost, setRowsHost, rank, grid, multi, hasPrice }),
-    [publish, rowsHost, rank, grid, multi, hasPrice],
+    () => ({ publish, rowsHost, setRowsHost, rank, grid, all: items, multi, hasPrice }),
+    [publish, rowsHost, rank, grid, items, multi, hasPrice],
   );
   return <SheetContext.Provider value={value}>{children}</SheetContext.Provider>;
 }
@@ -289,5 +292,46 @@ export function SheetLi({
       {children}
     </li>,
     ctx.rowsHost,
+  );
+}
+
+/** Counts of the sheet: rooms, room-nights, and per room type how many rooms / nights (all periods together). */
+export function SheetSummary() {
+  const ctx = useRoomSheet();
+  const all = ctx?.all ?? [];
+  if (all.length === 0) return null;
+  const nightsOf = (x: SheetItem) => Math.max(0, nightsBetween(x.checkIn, x.checkOut));
+  const byType = new Map<string, { rooms: number; nights: number }>();
+  for (const x of all) {
+    const t = byType.get(x.type) ?? { rooms: 0, nights: 0 };
+    t.rooms += 1;
+    t.nights += nightsOf(x);
+    byType.set(x.type, t);
+  }
+  const nightsAll = all.reduce((a, x) => a + nightsOf(x), 0);
+  return (
+    <div
+      className="flex flex-wrap items-stretch gap-2 rounded-lg border bg-muted/30 p-2 text-sm"
+      aria-label="ملخص الشيت"
+      data-testid="sheet-summary"
+    >
+      <div className="flex gap-4 rounded-md bg-primary/10 px-3 py-1.5">
+        <span>
+          <span className="block text-[11px] text-muted-foreground">إجمالي الغرف</span>
+          <b className="tabular-nums">{all.length}</b>
+        </span>
+        <span>
+          <span className="block text-[11px] text-muted-foreground">إجمالي الليالي</span>
+          <b className="tabular-nums">{nightsAll}</b>
+        </span>
+      </div>
+      {[...byType].map(([name, t]) => (
+        <div key={name} className="rounded-md border bg-card px-3 py-1.5">
+          <span className="block text-[11px] text-muted-foreground">{name || "غرفة"}</span>
+          <b className="tabular-nums">{t.rooms}</b> غرفة
+          <span className="text-muted-foreground"> · {t.nights} ليلة</span>
+        </div>
+      ))}
+    </div>
   );
 }

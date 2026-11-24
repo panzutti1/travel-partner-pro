@@ -54,8 +54,6 @@ import {
   KIND_LABEL,
   TAG_LABEL,
   filterBookings,
-  netAfterDirect,
-  owedByUs,
   owedToUsParts,
   PENALTY_STATE,
   poolTotals,
@@ -1035,7 +1033,6 @@ export function SupplierProfilePage({ id }: { id: string }) {
   const phone =
     p.contacts.find((c) => c.phone)?.phone ?? p.hotels.find((h) => h.phone)?.phone ?? "";
   const money = p.stats.money;
-  const owed = owedByUs(p);
   const parts = owedToUsParts(p);
   const asList2 = (m: Record<string, number>) =>
     Object.entries(m).map(([c, v]) => ({ currency: c, v }));

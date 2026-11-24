@@ -306,7 +306,13 @@ export function retypeRoomIn(
   assign: Record<number, string>,
   slot: string,
   toType: string,
-): { rooms: RoomPick[]; roomInfo: Record<string, RoomInfo>; assign: Record<number, string> } | null {
+  notes?: Record<string, string>,
+): {
+  rooms: RoomPick[];
+  roomInfo: Record<string, RoomInfo>;
+  assign: Record<number, string>;
+  roomNotes?: Record<string, string>;
+} | null {
   const [fromType = "", at = "0"] = slot.split("#");
   const target = rooms.find((r) => r.id === toType);
   if (!target || toType === fromType) return null;
@@ -321,7 +327,10 @@ export function retypeRoomIn(
   for (const [k, v] of Object.entries(roomInfo)) info[move(k)] = v;
   const asg: Record<number, string> = {};
   for (const [k, v] of Object.entries(assign)) asg[Number(k)] = move(v);
+  const nts: Record<string, string> = {};
+  for (const [k, v] of Object.entries(notes ?? {})) nts[move(k)] = v;
   return {
+    ...(notes ? { roomNotes: nts } : {}),
     rooms: rooms.map((r) =>
       r.id === fromType
         ? { ...r, qty: Math.max(0, r.qty - 1) }

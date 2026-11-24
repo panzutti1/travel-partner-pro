@@ -15,7 +15,7 @@ import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
-import { extSlots, moveExtRoom, removeExtRoom } from "./ext-rooming";
+import { extSlots, moveExtRoom, removeExtRoom, retypeExtRoom } from "./ext-rooming";
 import {
   Baby,
   Building2,
@@ -1164,7 +1164,7 @@ function ContractedHotel({
   // a room changes type in the sheet: it leaves its type (later rooms move up) and joins the new one as its last room,
   // taking its names, notes and guests with it
   const retypeRoom = (slot: string, toType: string) => {
-    const res = retypeRoomIn(line.rooms, line.roomInfo ?? {}, line.assign, slot, toType);
+    const res = retypeRoomIn(line.rooms, line.roomInfo ?? {}, line.assign, slot, toType, line.roomNotes);
     if (res) set(res);
   };
   // «+ غرفة» in the sheet: one more room of the last room's type (change its type from its own list)
@@ -1311,8 +1311,21 @@ function ContractedHotel({
           <div className="grid gap-2 sm:grid-cols-2">
             {slots.map((s, k) => (
               <label key={s.slot} className="flex items-center gap-2 text-sm">
-                <span className="w-28 shrink-0 truncate text-muted-foreground">
-                  غرفة {k + 1} — {s.name}
+                <span className="flex w-36 shrink-0 items-center gap-1 text-muted-foreground">
+                  <span className="shrink-0">غرفة {k + 1}</span>
+                  <select
+                    className="h-7 min-w-0 flex-1 rounded border bg-background px-1 text-xs text-foreground"
+                    aria-label={`نوع غرفة ${k + 1}`}
+                    value={s.typeId}
+                    onChange={(e) => retypeRoom(s.slot, e.target.value)}
+                  >
+                    {priced.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name}
+                        {r.total !== null ? "" : " (بدون سعر)"}
+                      </option>
+                    ))}
+                  </select>
                 </span>
                 <Input
                   className="h-8"
@@ -1326,6 +1339,9 @@ function ContractedHotel({
               </label>
             ))}
           </div>
+          <Button type="button" size="sm" variant="outline" className="mt-2" onClick={addSheetRoom}>
+            <Plus className="size-4" /> غرفة
+          </Button>
         </div>
       )}
       {kidRooms.length > 0 && kidQuote.data && (
@@ -2423,6 +2439,10 @@ function ExternalHotel({
       perNight: perNightOf(total, t.nights),
     };
   });
+  // the types a room can become on the sheet: the known room types plus the ones already typed on this line
+  const extTypeOptions = [
+    ...new Set([...roomNames, ...line.rooms.map((r) => r.room.trim()).filter(Boolean)]),
+  ].map((nm) => ({ id: nm, name: nm, ok: true }));
   const extCtx = useRoomSheet();
   const extPeriod = periodNo ?? 1;
   usePublishRooms(
@@ -2459,6 +2479,9 @@ function ExternalHotel({
           onMove={onMoveRoom ? (slot, ci, co) => onMoveRoom(line.key, slot, ci, co) : undefined}
           onRemove={slots.length > 1 ? (slot) => onChange(removeExtRoom(line, slot)) : undefined}
           onPut={(p) => putInfo(x.slot, p)}
+          types={extTypeOptions}
+          typeId={x.room}
+          onRetype={(slot, name) => onChange(retypeExtRoom(line, slot, name))}
           noKids
           price={{
             perNight: x.perNight,

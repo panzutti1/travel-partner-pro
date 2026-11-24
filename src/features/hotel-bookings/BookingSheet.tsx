@@ -1,5 +1,6 @@
 // «شيت الحجوزات»: every booking of a stage as one row of a sheet — sortable columns, filters for
 // everything on the row, totals per currency and an Excel (CSV) download. A row opens the booking.
+import { bookingNo } from "@/features/bookings/number";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -307,13 +308,15 @@ const GRID: Col[] = [
     label: "رقم الحجز",
     on: true,
     get: (g) => ({
-      text: g.lead.ref,
-      sort: g.lead.ref,
+      text: bookingNo(g.lead.ref),
+      sort: bookingNo(g.lead.ref),
       node: (
         <span dir="ltr" className="font-bold text-primary">
-          {g.lead.ref}
+          {bookingNo(g.lead.ref)}
           {g.members.length > 1 && (
-            <span className="ms-1 font-normal text-muted-foreground">+{g.members.length - 1}</span>
+            <span className="ms-1 font-normal text-muted-foreground">
+              ({g.members.length} خدمات)
+            </span>
           )}
         </span>
       ),

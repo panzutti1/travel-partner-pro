@@ -3,6 +3,7 @@
 // The same page is the booking's own page («متابعة الحجز», `follow`): the booked services sit on top as
 // cards (./FollowServices), the customer is the booking's, and the same tiles add another hotel or
 // service to the booking (`into` in the payload — owner's decision 2026-11-14).
+import { bookingNo } from "@/features/bookings/number";
 import { DecorArt, EmptyArt } from "@/features/customers/ProfileArt";
 import { CashReceiptsButton } from "@/features/cash-receipts/CashReceiptsButton";
 import { CashPaymentsButton } from "@/features/cash-payments/CashPaymentsButton";
@@ -516,7 +517,7 @@ export function NewBookingPage({
         <div className="flex flex-wrap items-end justify-between gap-3 lg:col-span-2">
           <div className="min-w-0">
             <h1 className="font-display text-2xl font-bold">
-              حجز <span dir="ltr">{fb.ref}</span>
+              حجز <span dir="ltr">{bookingNo(fb.ref)}</span>
             </h1>
             <p className="text-sm text-muted-foreground">
               <bdi>{fb.customer.name}</bdi> ·{" "}

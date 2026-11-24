@@ -14,6 +14,8 @@ import { formatMoney } from "@/features/operations/model";
 import { balanceQuery, payKeys, spendBalance } from "@/features/payments/api";
 import { detailQuery } from "./api";
 import { coverageQuery } from "./coverage";
+import { PaymentForm } from "./Pipeline";
+import { ourShare } from "@/features/payments/SupplierCollectStrip";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -22,7 +24,7 @@ export function balanceCap(outstanding: number, atHotel: number, balance: number
   return Math.max(0, r2(Math.min(balance, outstanding - atHotel)));
 }
 
-export function PaymentsPanel({ id }: { id: string }) {
+export function PaymentsPanel({ id, open }: { id: string; open?: boolean }) {
   const qc = useQueryClient();
   const { allows } = useAuth();
   const d = useQuery(detailQuery(id));
@@ -31,7 +33,17 @@ export function PaymentsPanel({ id }: { id: string }) {
   const cov = useQuery(coverageQuery(id));
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
+  const [payOpen, setPayOpen] = useState(Boolean(open));
   if (!b) return null;
+  const canPay = allows("hotel_bookings.manage") || allows("receipts.create");
+  // what WE still collect (the part the customer pays the hotel directly is not ours)
+  const ours = ourShare(b).ours;
+  async function paid() {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["hb"] }),
+      qc.invalidateQueries({ queryKey: ["manifest"] }),
+    ]);
+  }
   const cur = b.currency;
   const balance = Number(bal.data?.[cur] ?? 0);
   const atHotel = Number(cov.data?.periods.find((p) => p.reservation_id === id)?.at_hotel ?? 0);
@@ -61,6 +73,21 @@ export function PaymentsPanel({ id }: { id: string }) {
   return (
     <section className="space-y-2 rounded-md border p-3 text-sm" data-testid="payments-panel">
       <h3 className="font-medium">المدفوعات</h3>
+      {ours > 0.005 && canPay && b.stage !== "cancelled" && (
+        <div className="space-y-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold">
+              عليه لينا {formatMoney(ours, b.currency)} — سجّل الدفع دلوقتي
+            </span>
+            {!payOpen && (
+              <Button size="sm" className="ms-auto h-7" onClick={() => setPayOpen(true)}>
+                سجّل الدفع
+              </Button>
+            )}
+          </div>
+          {payOpen && <PaymentForm b={b} onDone={() => void paid()} />}
+        </div>
+      )}
       {b.payments.length === 0 ? (
         <p className="text-xs text-muted-foreground">مفيش دفعات على الحجز ده لسه.</p>
       ) : (

@@ -15,7 +15,11 @@ import { dateAr, formatMoney } from "@/features/operations/model";
 import { todayCairo } from "@/features/finance/model";
 import { checkIn, detailQuery, hbKeys, setCustomerDue } from "@/features/hotel-bookings/api";
 import { CancelDialog } from "@/features/hotel-bookings/Pipeline";
-import { CheckInGuardPanel, restNote, useCheckInGuard } from "@/features/hotel-bookings/CheckInGuard";
+import {
+  CheckInGuardPanel,
+  restNote,
+  useCheckInGuard,
+} from "@/features/hotel-bookings/CheckInGuard";
 import { REST_WAYS, restWayLabel } from "@/features/new-booking/payment";
 import { manifestKeys } from "./api";
 import { checkInProblem, type ManifestRow } from "./model";
@@ -23,13 +27,19 @@ import { checkInProblem, type ManifestRow } from "./model";
 export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () => void }) {
   const qc = useQueryClient();
   const today = todayCairo();
-  const owes = row.outstanding > 0.005;
+  const guardEarly = useCheckInGuard(row.reservation_id);
+  // the booking as it is now (a payment recorded in this dialog shows at once); the part the customer pays
+  // the hotel directly is NOT owed to us (owner 2026-11-24)
+  const outstanding = guardEarly.b?.outstanding ?? row.outstanding;
+  const toHotel = row.at_hotel_recorded ? 0 : Math.min(row.at_hotel, Math.max(outstanding, 0));
+  const oursLeft = Math.max(0, Math.round((outstanding - toHotel) * 100) / 100);
+  const owes = outstanding > 0.005;
   const [note, setNote] = useState("");
   const [date, setDate] = useState("");
   const [way, setWay] = useState(row.pay_way ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const guard = useCheckInGuard(row.reservation_id);
+  const guard = guardEarly;
   const service = row.kind !== "hotel";
   const canCollect = owes && !row.at_hotel_recorded;
   const [collected, setCollected] = useState(
@@ -52,17 +62,21 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
         guard.atMoradAmount > 0
           ? guard.atMoradAmount
           : canCollect && guard.pool.shortfall <= 0
-            ? readCollected(collected, row.outstanding, row.currency)
+            ? readCollected(collected, outstanding, row.currency)
             : null;
     } catch (e) {
       setError(e instanceof Error ? e.message : "مبلغ غلط");
       return;
     }
-    const left = Math.round((row.outstanding - (got ?? 0)) * 100) / 100;
+    const left = Math.round((outstanding - (got ?? 0)) * 100) / 100;
     setBusy(true);
     setError("");
     try {
-      await checkIn(row.reservation_id, [note.trim(), restNote(guard)].filter(Boolean).join(" — "), got);
+      await checkIn(
+        row.reservation_id,
+        [note.trim(), restNote(guard)].filter(Boolean).join(" — "),
+        got,
+      );
       if (left > 0.005 && date) await setCustomerDue(row.reservation_id, date, way);
       if (left > 0.005)
         toast.warning(
@@ -99,14 +113,15 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
             <div className="space-y-3 rounded-xl border border-amber-500/50 bg-amber-500/10 p-3">
               <p className="flex items-start gap-2 text-sm font-semibold text-amber-900 dark:text-amber-200">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                العميل لسه عليه {formatMoney(row.outstanding, row.currency)} — لو سمحت حصّل الباقي
-                بعد كده. الحجز هيفضل في «مطلوب تحصيل» لحد ما يتحصّل، وبعدها يتقفل.
+                {oursLeft > 0.005
+                  ? `العميل لسه عليه لينا ${formatMoney(oursLeft, row.currency)} — سجّل الدفع من «المدفوعات» فوق قبل التسكين، أو حدّد هيدفعه إمتى وإزاي.`
+                  : `مفيش علينا نحصّل حاجة من نصيبنا. العميل هيدفع ${formatMoney(toHotel, row.currency)} لـ${service ? "المورد" : "الفندق"} مباشرة — اكتب تحت اللي اتحصّل فعلًا.`}
               </p>
               {canCollect && guard.pool.shortfall <= 0 && (
                 <SupplierCollectField
                   value={collected}
                   onChange={setCollected}
-                  outstanding={row.outstanding}
+                  outstanding={outstanding}
                   currency={row.currency}
                   word={service ? "المورد" : "الفندق"}
                   planned={row.at_hotel}

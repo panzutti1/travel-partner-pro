@@ -83,8 +83,8 @@ export type CollectDirect = {
 
 /**
  * What we owe him on ONE commercial booking. `reservation_id` / `ref` = the period a new request is
- * attached to (the server checks it against the whole booking). `remaining` = expected after the
- * planned collection at the hotel; `supplier_remaining_confirmed` = on confirmed money only.
+ * attached to (the server checks it against the whole booking). `remaining` = THE one number (owner
+ * 2026-11-24): what the customer pays the hotel directly as agreed is not ours from day one.
  */
 export type SupplierPayable = {
   reservation_id: string;
@@ -106,6 +106,7 @@ export type SupplierPayable = {
   supplier_remaining_confirmed?: number | null;
   direct_collection_planned?: number;
   direct_collected_confirmed?: number;
+  hotel_name?: string | null;
   missing_cost_lines?: number;
 };
 

@@ -37,7 +37,9 @@ BEGIN
   FOR c IN
     SELECT r.id rid, r.ref, r.customer_party_id cust, coalesce(hb.stage, r.status) stage, hb.supplier_due_date fixed,
            coalesce(s.check_in, e.service_date) sd, coalesce(s.check_out, e.service_date) ed,
-           CASE WHEN hb.kind = 'hotel' THEN a.name ELSE e.description END title,
+           CASE WHEN hb.kind = 'hotel' THEN a.name
+                WHEN e.service_kind = 'hotel' THEN coalesce(nullif(e.details->>'hotel_name', ''), e.description)
+                ELSE e.description END title,
            count(t.line_id) lines, count(*) FILTER (WHERE t.cost_total IS NULL) missing,
            sum(t.cost_total) cost, sum(t.sell_total) sell
       FROM public.reservations r
@@ -52,7 +54,7 @@ BEGIN
        AND coalesce(hb.stage, '') <> 'awaiting'
        AND coalesce(ops_private.cancel_state(r.id), 'approved') = 'approved'
      GROUP BY r.id, r.ref, r.customer_party_id, hb.stage, r.status, hb.supplier_due_date,
-              s.check_in, s.check_out, e.service_date, hb.kind, a.name, e.description
+              s.check_in, s.check_out, e.service_date, hb.kind, a.name, e.description, e.service_kind, e.details
      ORDER BY coalesce(s.check_in, e.service_date) NULLS LAST, r.ref
   LOOP
     IF cust IS NULL THEN cust := c.cust; ELSIF cust IS DISTINCT FROM c.cust THEN mixed := true; END IF;
@@ -105,15 +107,18 @@ BEGIN
              WHEN v_missing > 0 THEN 'incomplete_cost'
              ELSE 'ok' END;
   ok := st = 'ok';
-  outst := v_cost - v_company - v_direct - v_offset;      -- confirmed: what he is still owed today
-  expct := outst - v_planned;                               -- after the planned collection at the hotel
+  -- Owner's rule 2026-11-24 (one number everywhere): what the customer pays the hotel directly, as agreed,
+  -- is not our liability from day one. Payable = cost − our payments − collections recorded − offsets −
+  -- the agreed collection not recorded yet. «لينا عنده» only from money actually recorded.
+  outst := v_cost - v_company - v_direct - v_offset;      -- recorded money only
+  expct := outst - v_planned;                               -- the one number
   RETURN jsonb_build_object(
     'group_id', _root, 'supplier_id', _supplier, 'currency', _currency, 'status', st,
     'services', v_lines, 'periods', coalesce(array_length(ids, 1), 0), 'live_periods', live,
     'reservation_ids', to_jsonb(ids), 'refs', to_jsonb(refs),
     'request_reservation_id', coalesce(rep, ids[1]), 'request_ref', coalesce(rep_ref, refs[1]),
     'customer_id', cust, 'customer_name', (SELECT name FROM public.parties WHERE id = cust),
-    'title', rep_title, 'start', v_start, 'end', v_end, 'due_date', v_due,
+    'title', rep_title, 'hotel_name', rep_title, 'start', v_start, 'end', v_end, 'due_date', v_due,
     'sell_for_supplier_services', round(v_sell, 2),
     'supplier_cost', CASE WHEN v_missing = 0 THEN round(v_cost, 2) END,
     'gross_profit', CASE WHEN v_missing = 0 THEN round(v_sell - v_cost, 2) END,
@@ -121,11 +126,15 @@ BEGIN
     'direct_collected_confirmed', round(v_direct, 2),
     'offset_confirmed', round(v_offset, 2),
     'direct_collection_planned', round(v_planned, 2),
+    'customer_pays_hotel', round(v_planned, 2),
     'requests_open', round(v_requests, 2),
-    'supplier_remaining_confirmed', CASE WHEN ok THEN round(greatest(outst, 0), 2) END,
-    'our_credit_confirmed', CASE WHEN ok THEN round(greatest(-outst, 0), 2) END,
+    'supplier_payable', CASE WHEN ok THEN round(greatest(expct, 0), 2) END,
+    'our_credit', CASE WHEN ok THEN round(greatest(-outst, 0), 2) END,
+    -- older keys, kept equal to the one number (no «مؤكد / متوقع» split any more)
+    'supplier_remaining_confirmed', CASE WHEN ok THEN round(greatest(expct, 0), 2) END,
     'supplier_remaining_expected', CASE WHEN ok THEN round(greatest(expct, 0), 2) END,
-    'our_credit_expected', CASE WHEN ok THEN round(greatest(-expct, 0), 2) END,
+    'our_credit_confirmed', CASE WHEN ok THEN round(greatest(-outst, 0), 2) END,
+    'our_credit_expected', CASE WHEN ok THEN round(greatest(-outst, 0), 2) END,
     'request_room', CASE WHEN ok THEN round(greatest(expct - v_requests, 0), 2) END,
     'missing_cost_lines', v_missing,
     'customer_due', round(v_cust_due, 2),

@@ -127,6 +127,7 @@ import { readDocs } from "@/features/booking-docs/api";
 import { readPlan } from "@/features/payments/api";
 import { SupplierCollectStrip, ourShare } from "@/features/payments/SupplierCollectStrip";
 import { checkInGate, poolCoverage } from "./rooming-gate";
+import { CoverageRooms, coverageQuery, coverageSummary } from "./coverage";
 import { quoteQuery } from "@/features/fx/api";
 import { CrossAmount } from "@/features/fx/CrossAmount";
 import { toAccount, toBooking } from "@/features/fx/model";
@@ -919,7 +920,10 @@ function BookingBody({
   );
   const sibs = useGroupSiblings(b);
   const labelOf = new Map((b.group?.members ?? []).map((m) => [m.reservation_id, m.title ?? m.ref]));
-  const pool = poolCoverage(
+  const cov = useQuery(coverageQuery(b.reservation_id));
+  const pool = cov.data
+    ? coverageSummary(cov.data, b.reservation_id)
+    : poolCoverage(
     [b, ...sibs.list].map((x) => ({
       id: x.reservation_id,
       day: x.check_in,
@@ -974,6 +978,7 @@ function BookingBody({
           extra={
             b.outstanding > 0 || pool.rest > 0 ? (
               <div className="space-y-2">
+                {cov.data && <CoverageRooms id={b.reservation_id} />}
                 {pool.shortfall > 0 && !gate.ok && (
                   <p className="rounded-md bg-bad/10 p-2 text-sm text-bad" role="alert">
                     المدفوع على الحجز مش مغطّي الفترة دي: ناقص{" "}

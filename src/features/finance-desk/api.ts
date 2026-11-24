@@ -11,9 +11,10 @@ export type PeriodPayable = Fns["supplier_payables"]["Returns"][number];
 /**
  * What we owe a supplier on ONE commercial booking (booking group × supplier × currency), from
  * `supplier_group_payables` (owner 2026-11-24). `reservation_id` / `ref` = the period a new request is
- * attached to; the server checks every request against the whole group. `remaining` = expected payable
- * after the planned collection at the hotel; `supplier_remaining_confirmed` = what is owed on confirmed
- * money only. `cost` is null when a period has no cost yet (`status` 'incomplete_cost').
+ * attached to; the server checks every request against the whole group. `remaining` = `supplier_payable`
+ * = THE one number (owner 2026-11-24): cost − our payments − collections recorded − offsets − what the
+ * customer pays the hotel directly as agreed (`customer_pays_hotel`). The older confirmed / expected keys
+ * now carry the same number. `cost` is null when a period has no cost yet (`status` 'incomplete_cost').
  */
 export type Payable = {
   reservation_id: string;
@@ -48,6 +49,10 @@ export type Payable = {
   supplier_remaining_confirmed: number | null;
   supplier_remaining_expected: number | null;
   our_credit_expected: number | null;
+  supplier_payable?: number | null;
+  our_credit?: number | null;
+  customer_pays_hotel?: number;
+  hotel_name?: string | null;
   request_room: number | null;
   missing_cost_lines: number;
 };

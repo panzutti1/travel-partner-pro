@@ -1754,15 +1754,15 @@ function GroupRoomNote({ g }: { g: NonNullable<DepositPreview["group"]> }) {
             <ul className="mt-1.5 space-y-0.5 text-xs">
               {row("تكلفة الحجز كله", g.supplier_cost)}
               {row("اتدفع منّا", g.supplier_paid_confirmed)}
-              {row("اتحصّل في الفندق (مؤكد)", g.direct_collected_confirmed)}
+              {row("اتحصّل في الفندق", g.direct_collected_confirmed)}
               {Number(g.offset_confirmed ?? 0) > 0 && row("مقاصة", g.offset_confirmed)}
-              {row("المستحق المؤكد دلوقتي", g.supplier_remaining_confirmed)}
               {Number(g.direct_collection_planned ?? 0) > 0 &&
                 row(
-                  "هيتحصّل في الفندق لسه (متوقع)",
+                  `العميل يدفع لـ ${g.hotel_name || "الفندق"} مباشرة (مش علينا)`,
                   g.direct_collection_planned,
-                  "text-amber-700 dark:text-amber-300",
+                  "text-muted-foreground",
                 )}
+              {row("المستحق علينا للمورد", g.supplier_payable ?? g.supplier_remaining_expected)}
               {Number(g.requests_open) > 0 && row("طلبات تحويل مفتوحة", g.requests_open)}
             </ul>
           )}

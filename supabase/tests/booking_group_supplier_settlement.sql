@@ -24,9 +24,12 @@ BEGIN
   IF (s->>'supplier_cost')::numeric <> 55000 THEN RAISE EXCEPTION 'cost %', s->>'supplier_cost'; END IF;
   IF (s->>'gross_profit')::numeric <> 11900 THEN RAISE EXCEPTION 'profit %', s->>'gross_profit'; END IF;
   IF (s->>'direct_collection_planned')::numeric <> 36900 THEN RAISE EXCEPTION 'planned %', s->>'direct_collection_planned'; END IF;
-  -- nothing confirmed yet: the whole cost is still owed, 18,100 is only expected
-  IF (s->>'supplier_remaining_confirmed')::numeric <> 55000 THEN RAISE EXCEPTION 'confirmed %', s->>'supplier_remaining_confirmed'; END IF;
-  IF (s->>'supplier_remaining_expected')::numeric <> 18100 THEN RAISE EXCEPTION 'expected %', s->>'supplier_remaining_expected'; END IF;
+  -- one number from day one (owner 2026-11-24): what the customer pays the hotel directly is not ours
+  IF (s->>'supplier_payable')::numeric <> 18100 THEN RAISE EXCEPTION 'payable %', s->>'supplier_payable'; END IF;
+  IF (s->>'supplier_remaining_confirmed')::numeric <> 18100 OR (s->>'supplier_remaining_expected')::numeric <> 18100 THEN
+    RAISE EXCEPTION 'older keys must equal the one number: %', s;
+  END IF;
+  IF (s->>'our_credit')::numeric <> 0 THEN RAISE EXCEPTION 'credit before any money %', s->>'our_credit'; END IF;
   IF (s->>'request_room')::numeric <> 18100 THEN RAISE EXCEPTION 'room %', s->>'request_room'; END IF;
   IF (s->>'supplier_paid_confirmed')::numeric <> 0 OR (s->>'direct_collected_confirmed')::numeric <> 0 THEN
     RAISE EXCEPTION 'a planned collection counted as paid: %', s;

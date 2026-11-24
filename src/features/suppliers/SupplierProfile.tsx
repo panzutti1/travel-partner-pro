@@ -841,10 +841,10 @@ function MoneyTab({ p, onStatement }: { p: Profile; onStatement: () => void }) {
                       <span className="block font-semibold tabular-nums">
                         {ok ? formatMoney(x.remaining, x.currency) : "—"}
                       </span>
-                      {ok && planned > 0 && x.supplier_remaining_confirmed != null && (
+                      {ok && planned > 0 && (
                         <span className="block text-[11px] text-muted-foreground">
-                          متوقع بعد تحصيل الفندق · المؤكد{" "}
-                          {formatMoney(x.supplier_remaining_confirmed, x.currency)}
+                          العميل يدفع لـ {x.hotel_name || x.title || "الفندق"} مباشرة{" "}
+                          {formatMoney(planned, x.currency)} (مش علينا)
                         </span>
                       )}
                       {x.status === "incomplete_cost" && (
@@ -1174,34 +1174,24 @@ export function SupplierProfilePage({ id }: { id: string }) {
     }
   const paidHim = (p.balances?.supplier ?? []).map((b) => ({ currency: b.currency, v: b.paid }));
   const discounts = discountTotals(disc.data, "supplier");
-  // Aggregate only the server-authorized (booking-group, supplier, currency) results.
-  // Do not present a planned hotel collection as confirmed payment.
+  // Aggregate only the server-authorized (booking-group, supplier, currency) results. One number
+  // (owner 2026-11-24): what the customer pays the hotel directly is not ours from day one; «لينا
+  // عنده» only from money actually recorded.
   const grouped = groupSettlements.data ?? [];
-  const groupedConfirmed: Record<string, number> = {};
-  const groupedExpected: Record<string, number> = {};
+  const groupedOwed: Record<string, number> = {};
   const incompleteCurrencies = new Set<string>();
   for (const x of grouped) {
-    if (
-      x.status !== "ok" ||
-      x.supplier_remaining_confirmed === null ||
-      x.supplier_remaining_confirmed === undefined
-    ) {
+    const payable = x.supplier_payable ?? x.supplier_remaining_expected;
+    if (x.status !== "ok" || payable === null || payable === undefined) {
       incompleteCurrencies.add(x.currency);
       continue;
     }
-    groupedConfirmed[x.currency] =
-      (groupedConfirmed[x.currency] ?? 0) +
-      Number(x.supplier_remaining_confirmed ?? 0) -
-      Number(x.our_credit_confirmed ?? 0);
-    groupedExpected[x.currency] =
-      (groupedExpected[x.currency] ?? 0) +
-      Number(x.supplier_remaining_expected ?? 0) -
-      Number(x.our_credit_expected ?? 0);
+    groupedOwed[x.currency] =
+      (groupedOwed[x.currency] ?? 0) +
+      Number(payable) -
+      Number(x.our_credit ?? x.our_credit_confirmed ?? 0);
   }
-  for (const cur of incompleteCurrencies) {
-    delete groupedConfirmed[cur];
-    delete groupedExpected[cur];
-  }
+  for (const cur of incompleteCurrencies) delete groupedOwed[cur];
   const owedText = !p.bookings.length
     ? "—"
     : groupSettlements.isPending
@@ -1209,17 +1199,11 @@ export function SupplierProfilePage({ id }: { id: string }) {
       : groupSettlements.isError
         ? "تعذر حساب المستحق"
         : moneyList(
-            Object.entries(groupedConfirmed).map(([currency, v]) => ({
+            Object.entries(groupedOwed).map(([currency, v]) => ({
               currency,
               v: Math.max(0, v),
             })),
           );
-  const netText =
-    groupSettlements.isSuccess && grouped.some((x) => Number(x.direct_collection_planned ?? 0) > 0)
-      ? moneyList(
-          Object.entries(groupedExpected).map(([currency, v]) => ({ currency, v: Math.max(0, v) })),
-        )
-      : "";
 
   return (
     <div className="space-y-4">
@@ -1335,7 +1319,6 @@ export function SupplierProfilePage({ id }: { id: string }) {
         <TileRow title="الفلوس">
           {p.can.money && (
             <BalanceHero
-              net={netText}
               value={owedText}
               hint={
                 incompleteCurrencies.size
@@ -1403,7 +1386,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
                     ? `منها ${moneyList(Object.entries(late).map(([c, v]) => ({ currency: c, v })))} فات ميعادها (${lateN} حجز)`
                     : "باقي حجوزات اتبعتتله"
                 }
-                tone={Object.values(groupedConfirmed).some((v) => v > 0) ? "bad" : undefined}
+                tone={Object.values(groupedOwed).some((v) => v > 0) ? "bad" : undefined}
               />
             </>
           )}

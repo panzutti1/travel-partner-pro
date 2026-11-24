@@ -20,6 +20,7 @@ import { FormError } from "@/features/master-data/components";
 import { formatMoney } from "@/features/operations/model";
 import { readPlan, recordSupplierCollected, setSupplierCollect } from "./api";
 import { readCollected } from "./SupplierCollect";
+import { useAuth } from "@/lib/auth";
 
 export type CollectState =
   | { kind: "hidden" }
@@ -86,6 +87,8 @@ export function SupplierCollectStrip({
 }) {
   const [open, setOpen] = useState(false);
   const s = collectState(b);
+  // recording what the hotel / supplier ACTUALLY collected (owner 2026-11-24): its own permission
+  const cashOk = useAuth().allows("checkin.supplier_cash_confirm");
   if (s.kind === "hidden") return null;
   if (s.kind === "recorded")
     return (
@@ -129,7 +132,7 @@ export function SupplierCollectStrip({
           b={b}
           word={word}
           planned={s.kind === "planned" ? s.amount : 0}
-          canRecord={s.canRecord}
+          canRecord={s.canRecord && cashOk}
           canPlan={b.stage !== "checked_in"}
           onClose={() => setOpen(false)}
           onDone={() => {
@@ -251,7 +254,13 @@ function CollectDialog({
           </div>
           {!canRecord && (
             <p className="text-xs text-muted-foreground">
-              «دفع خلاص» بيتفتح بعد ما الحجز يتبعت لـ{word}.
+              «دفع خلاص» بيتفتح بعد ما الحجز يتبعت لـ{word}، ولمين عنده صلاحية «تأكيد تحصيل الكاش عند
+              المورد».
+            </p>
+          )}
+          {canRecord && (
+            <p className="text-xs text-muted-foreground">
+              لو {word} حصّل أقل من المتفق، الفرق بيفضل بين العميل و{word} — مش بيرجع علينا.
             </p>
           )}
         </div>

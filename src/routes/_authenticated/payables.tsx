@@ -334,8 +334,8 @@ function PayablesPage() {
                       const b = dueBucket(r.due_date, today);
                       // the server's room for one more request on this booking (whole group)
                       const open_ = r.status === "ok" ? Number(r.request_room ?? 0) : 0;
-                      const confirmed = r.supplier_remaining_confirmed;
-                      const planned = Number(r.direct_collection_planned ?? 0);
+                      // what the customer pays the hotel directly, as agreed (not ours to pay)
+                      const toHotel = Number(r.customer_pays_hotel ?? r.direct_collection_planned ?? 0);
                       return (
                         <tr key={r.reservation_id} className="border-b last:border-0">
                           <td className="px-4 py-2">
@@ -414,10 +414,10 @@ function PayablesPage() {
                           </td>
                           <td className="px-3 py-2 text-end font-semibold tabular-nums">
                             {r.status === "ok" ? formatMoney(r.remaining, r.currency) : "—"}
-                            {planned > 0 && confirmed !== null && (
+                            {toHotel > 0 && (
                               <p className="text-xs font-normal text-muted-foreground">
-                                متوقع بعد ما الفندق يحصّل {formatMoney(planned, r.currency)} ·
-                                المؤكد دلوقتي {formatMoney(confirmed, r.currency)}
+                                العميل يدفع لـ {r.hotel_name || r.title || "الفندق"} مباشرة{" "}
+                                {formatMoney(toHotel, r.currency)} (مش علينا)
                               </p>
                             )}
                             {r.requested > 0 && (

@@ -86,6 +86,8 @@ export type DepositPreview = {
     direct_collection_planned?: number;
     supplier_remaining_confirmed?: number | null;
     supplier_remaining_expected?: number | null;
+    supplier_payable?: number | null;
+    hotel_name?: string | null;
   } | null;
 };
 export function depositPreviewQuery(reservation: string | null, amount: number) {

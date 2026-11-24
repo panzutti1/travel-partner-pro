@@ -126,12 +126,13 @@ describe("supplier payables are one row per booking", () => {
       periods: 3,
       refs: ["R26-00771", "R26-00772", "R26-00773"],
       request_room: 18100,
-      supplier_remaining_confirmed: 55000,
+      supplier_remaining_confirmed: 18100,
+      supplier_payable: 18100,
       direct_collection_planned: 36900,
       ...p,
     }) as Payable;
 
-  it("the supplier card totals the booking once, at the expected 18,100", () => {
+  it("the supplier card totals the booking once, at the one number 18,100", () => {
     const [g] = groupPayables([row({})], "2026-11-24");
     expect(g!.rows).toHaveLength(1);
     expect(g!.remaining).toBe(18100);

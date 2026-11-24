@@ -13,6 +13,7 @@ on:
       - "supabase/migrations/20261124090000_booking_group_supplier_settlement.sql"
       - "supabase/migrations/20261124120000_arrival_checkin_financial.sql"
       - "supabase/migrations/20261124150000_checkin_credit_revalidation.sql"
+      - "supabase/migrations/20261124170000_checkin_fx_cover.sql"
       - "src/features/hotel-bookings/**"
       - "src/features/manifest/**"
       - "src/features/payments/**"

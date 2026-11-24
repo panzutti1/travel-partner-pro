@@ -126,8 +126,7 @@ import { SupplierPackDialog } from "@/features/booking-docs/SupplierPackDialog";
 import { readDocs } from "@/features/booking-docs/api";
 import { readPlan } from "@/features/payments/api";
 import { SupplierCollectStrip, ourShare } from "@/features/payments/SupplierCollectStrip";
-import { checkInGate } from "./rooming-gate";
-import { readCollected, SupplierCollectField } from "@/features/payments/SupplierCollect";
+import { checkInGate, poolCoverage } from "./rooming-gate";
 import { quoteQuery } from "@/features/fx/api";
 import { CrossAmount } from "@/features/fx/CrossAmount";
 import { toAccount, toBooking } from "@/features/fx/model";
@@ -702,7 +701,8 @@ function BookingBody({
   const refresh = () => void qc.invalidateQueries({ queryKey: hbKeys.all });
   const [cancelOpen, setCancelOpen] = useState(false);
   const [checkInOpen, setCheckInOpen] = useState(false);
-  const [collected, setCollected] = useState("");
+  const [, setCollected] = useState("");
+  const [atMorad, setAtMorad] = useState(false);
   const [doc, setDoc] = useState<DocRequest | null>(null);
   const [pack, setPack] = useState(false);
   const service = b.kind === "service";
@@ -918,15 +918,28 @@ function BookingBody({
     </>
   );
   const sibs = useGroupSiblings(b);
+  const labelOf = new Map((b.group?.members ?? []).map((m) => [m.reservation_id, m.title ?? m.ref]));
+  const pool = poolCoverage(
+    [b, ...sibs.list].map((x) => ({
+      id: x.reservation_id,
+      day: x.check_in,
+      due: x.due,
+      paid: x.paid,
+      label: labelOf.get(x.reservation_id) ?? x.hotel.name,
+    })),
+    b.reservation_id,
+  );
+  // paid at the hotel / supplier («عند مراد»): the system records the period's missing amount itself
+  const atMoradAmount = atMorad ? Math.min(pool.shortfall, Math.max(b.outstanding, 0)) : 0;
   const gate = checkInGate({
     loading: sibs.loading,
-    outstanding: b.outstanding + sibs.list.reduce((a, x) => a + x.outstanding, 0),
+    outstanding: pool.shortfall,
     mode: b.customer.mode === "credit" ? "credit" : "cash",
     creditOk: !b.payment_block || Boolean(b.credit_approved_at),
     hotelAmount: readPlan(b.payment_plan)?.hotel_recorded
       ? (readPlan(b.payment_plan)?.hotel_amount ?? 0)
       : 0,
-    collected,
+    collected: atMoradAmount > 0 ? String(atMoradAmount) : "",
   });
   const modals = (
     <>
@@ -959,38 +972,51 @@ function BookingBody({
           reasonLabel="ملاحظة (اختياري)"
           submitDisabled={!gate.ok}
           extra={
-            b.outstanding > 0 ? (
+            b.outstanding > 0 || pool.rest > 0 ? (
               <div className="space-y-2">
-                {gate.ok ? (
-                  <p className="rounded-md bg-warn/15 p-2 text-sm">
-                    {gate.via === "credit"
-                      ? `عميل كريديت: المتبقي ${formatMoney(b.outstanding, b.currency)} على حسابه ويفضل في «حجز مؤكد تحصيل».`
-                      : `المتبقي ${formatMoney(b.outstanding, b.currency)} هيتدفع عند ${b.kind === "service" ? "المورد" : "الفندق"} — هيتسجل مع التسكين إن العميل دفعه هناك.`}
-                  </p>
-                ) : (
+                {pool.shortfall > 0 && !gate.ok && (
                   <p className="rounded-md bg-bad/10 p-2 text-sm text-bad" role="alert">
-                    متبقي على العميل {formatMoney(b.outstanding, b.currency)}. {gate.reason}
+                    المدفوع على الحجز مش مغطّي الفترة دي: ناقص{" "}
+                    {formatMoney(pool.shortfall, b.currency)}. {gate.reason}
                   </p>
                 )}
-                {!readPlan(b.payment_plan)?.hotel_recorded && (
-                  <SupplierCollectField
-                    value={collected}
-                    onChange={setCollected}
-                    outstanding={b.outstanding}
-                    currency={b.currency}
-                    word={b.kind === "service" ? "المورد" : "الفندق"}
-                    planned={readPlan(b.payment_plan)?.hotel_amount ?? 0}
-                  />
+                {pool.shortfall > 0 && !readPlan(b.payment_plan)?.hotel_recorded && (
+                  <label className="flex items-start gap-2 rounded-md border p-3 text-sm">
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={atMorad}
+                      onChange={(e) => setAtMorad(e.target.checked)}
+                    />
+                    <span>
+                      العميل دفع الناقص ({formatMoney(Math.min(pool.shortfall, Math.max(b.outstanding, 0)), b.currency)}) عند{" "}
+                      {b.kind === "service" ? "المورد" : "الفندق"}
+                      <span className="block text-xs text-muted-foreground">
+                        النظام هيسجّل المبلغ ده لوحده على الفترة دي بس.
+                      </span>
+                    </span>
+                  </label>
+                )}
+                {pool.rest > 0 && (
+                  <p className="rounded-md bg-warn/15 p-2 text-sm">
+                    لسه متبقي على الحجز كله {formatMoney(pool.rest, b.currency)}
+                    {pool.later.length > 0 ? ` — على: ${pool.later.join("، ")}` : ""}. هيتكتب مع
+                    التسكين.
+                  </p>
                 )}
               </div>
             ) : undefined
           }
           onSubmit={async (note) => {
-            const got =
-              b.outstanding > 0 && !readPlan(b.payment_plan)?.hotel_recorded
-                ? readCollected(collected, b.outstanding, b.currency)
-                : null;
-            await checkIn(b.reservation_id, note, got);
+            const left =
+              pool.rest > 0
+                ? `متبقي على الحجز ${formatMoney(pool.rest, b.currency)}${pool.later.length > 0 ? ` (${pool.later.join("، ")})` : ""}`
+                : "";
+            await checkIn(
+              b.reservation_id,
+              [note, left].filter(Boolean).join(" — "),
+              atMoradAmount > 0 ? atMoradAmount : null,
+            );
             toast.success(`${w.doneDone}`);
             refresh();
           }}

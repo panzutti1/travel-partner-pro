@@ -34,3 +34,31 @@ export function checkInGate(i: {
         : "العميل لسه عليه باقي — حصّل الأول قبل التسكين. لو هيدفع الباقي عند الفندق اكتب المبلغ تحت، ولو عنده رصيد استخدمه من «استخدام الرصيد».",
   };
 }
+
+export type PoolMember = { id: string; day: string; due: number; paid: number; label: string };
+
+/**
+ * The booking's money as ONE pool covering its periods / services in date order (owner 2026-11-24): a period
+ * can be checked in once what the customer paid in all covers it and the ones before it. `shortfall` is what is
+ * still missing for this period; `rest` what is still unpaid on the whole booking; `later` the periods after it
+ * that the pool does not cover.
+ */
+export function poolCoverage(members: readonly PoolMember[], selfId: string) {
+  const sorted = [...members].sort((a, b) => a.day.localeCompare(b.day));
+  const at = sorted.findIndex((m) => m.id === selfId);
+  if (at < 0) return { shortfall: 0, rest: 0, later: [] as string[] };
+  const pool = r2(sorted.reduce((a, m) => a + m.paid, 0));
+  let cum = 0;
+  const later: string[] = [];
+  sorted.forEach((m, i) => {
+    cum = r2(cum + m.due);
+    if (i > at && cum > pool + 0.005) later.push(m.label);
+  });
+  const upTo = r2(sorted.slice(0, at + 1).reduce((a, m) => a + m.due, 0));
+  const total = r2(sorted.reduce((a, m) => a + m.due, 0));
+  return {
+    shortfall: Math.max(0, r2(upTo - pool)),
+    rest: Math.max(0, r2(total - pool)),
+    later,
+  };
+}

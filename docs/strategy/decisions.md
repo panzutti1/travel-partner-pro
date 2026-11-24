@@ -6,7 +6,8 @@
 
 Conventions used in every entry:
 
-- **Current behaviour** = verified on 2026-11-24 against `main` at `76fdf0e` (the technical-audit baseline) and the live Supabase project (read-only queries). File paths and function names are given. This document is delivered in PR #121, based on the later `main` at `e76b1dc`; the commits in between are listed in [`technical-notes.md`](technical-notes.md) and do not touch SQL or the cited functions.
+- **Current behaviour** = verified on 2026-11-24 against `main` at `76fdf0e` (the technical-audit baseline) and the live Supabase project (read-only queries). File paths and function names are given. This document is delivered in PR #121, based on the later `main` at `e76b1dc`; the commits in between are listed in [`technical-notes.md`](technical-notes.md) and do not touch SQL or the cited functions. **Re-baselined on 2026-11-24 against `main` @ `1083636`** and live migrations up to `20261124084447`: J2 and J4 below are updated; every other *Current behaviour* line was re-checked and still holds ([`technical-notes.md` §7](technical-notes.md#7-re-baseline-after-main-1083636-2026-11-24)).
+- **Approved decision vs current behaviour:** a decision here is the policy. Production behaviour that changes later is followed in the KPI definitions when it agrees with the policy; when it does not, the conflict is recorded here and left to the Product Owner — neither the policy nor the production function is changed by strategy work.
 - **Planned** = not built. Table and function names prefixed `strat_` / `org_` / `fx_rate_request*` are *proposed names*; they do not exist yet.
 - **Verification** = the rollback-only SQL test (style of `supabase/tests/*.sql`) or check that must pass before the decision is considered implemented.
 
@@ -208,7 +209,7 @@ Related documents: [`kpi-dictionary.md`](kpi-dictionary.md) (the 24 KPIs), [`wor
 ## J1 — Cashbox collection confirmation
 
 - **Policy:** official confirmed collections include cashbox collections only after the authorized custodian confirms receipt, dated by that confirmation (Cairo). Before confirmation they are pending, excluded, and shown separately. Existing balances, ledger entries and documents are not changed; any discrepancy with current balances is documented and reconciled.
-- **Current behaviour — documented discrepancy:** `fin_private.transfer_state(doc)` returns `pending` only for `kind = 'transfer'`; a pending `cashbox` check returns NULL, so `fin_private.cust_paid`, `party_balances`, statements and `group_supplier_settlement` treat pending cashbox money as paid. The KPI will therefore be lower than "paid" on customer balances while a cashbox check is pending.
+- **Current behaviour — documented discrepancy:** `fin_private.transfer_state(doc)` returns `pending` only for `kind = 'transfer'`; a pending `cashbox` check returns NULL, so `fin_private.cust_paid`, `party_balances`, statements and `group_supplier_settlement` (now `group_settle_core`, unchanged on this point at `1083636`) treat pending cashbox money as paid. The KPI will therefore be lower than "paid" on customer balances while a cashbox check is pending.
 - **Implementation (planned):** see [`technical-notes.md` §2](technical-notes.md#2-h3--j1--collection-dates-and-cashbox-confirmation).
 - **Verification:** pending cashbox check → excluded and listed as pending; `cashbox_confirm(true)` → counted on `reviewed_at`; balances unchanged.
 - **Related:** H3.
@@ -216,8 +217,9 @@ Related documents: [`kpi-dictionary.md`](kpi-dictionary.md) (the 24 KPIs), [`wor
 ## J2 — Existing supplier settlement function
 
 - **Policy:** reconcile the live `group_supplier_settlement` with the repository patch, migration records and documentation; document the deployed implementation without changing behaviour. No CREATE OR REPLACE / DROP. Phase A prepares a documentation and migration-baseline proposal only.
-- **Finding (2026-11-24):** live and repository bodies are **identical** (whitespace-normalized MD5); the live migration history records it; the repository has no file in `supabase/migrations/` and `docs/group-booking-finance-implementation.md` still says it is not deployed. Details in [`technical-notes.md` §4](technical-notes.md#4-j2--group_supplier_settlement-reconciliation).
-- **Related:** H1.
+- **First finding (2026-11-24, morning):** live and repository bodies were **identical**; the live migration history recorded it; the repository had it only in `supabase/patches/`.
+- **Re-verified (2026-11-24, `main` @ `1083636`):** the owner's migration `20261124090000_booking_group_supplier_settlement` (live `20261124070206`) replaced it: `group_supplier_settlement` is now a permission-checked wrapper over the new `ops_private.group_settle_core`, live = repository. The payable became one number: cost − our payments − direct collections − offsets − the agreed direct collection not recorded yet. This is a legitimate production change by the owner, **compatible** with J2 (J2 binds strategy work, not the owner's own releases) and with H1. KPI-10 and KPI-15 follow it. The remaining baseline proposal is reduced to what has no migration file; `docs/group-booking-finance-implementation.md` is still outdated. Details in [`technical-notes.md` §4](technical-notes.md#4-j2--group_supplier_settlement-reconciliation).
+- **Related:** H1, KPI-10, KPI-15.
 
 ## J3 — Minimum strategic measurement coverage: 70%
 
@@ -229,8 +231,9 @@ Related documents: [`kpi-dictionary.md`](kpi-dictionary.md) (the 24 KPIs), [`wor
 ## J4 — Manual foreign exchange approval
 
 - **Policy:** separate approval workflow; **approval authority: General Manager only**; the creator of a request can never approve it, even a GM. After approval the rate is eligible for both accounting/ledger and strategy. Before approval it is never used; an eligible automatic rate of the same date may still be used. Posted entries stay immutable. Complete audit trail. Phase A documents the changes to `fx_rate_set`, the workflow and ledger integration — no change to `fx_rate_set`, `fx_rates` or financial functions now.
+- **Current behaviour — second conflict (found 2026-11-24 at `main` @ `1083636`; open, Product Owner decision):** migration `20261124170000_checkin_fx_cover` (live `20261124084447`, owner's rate rule of the same day) added `ops_private.fx_today_rate`, which takes today's rate whatever its source. Combined with `fx_rate_set` writing manual rates directly, an **unapproved** manual rate would be used at once to post currency-conversion documents (automatically at check-in through `fx_autocover`, or by `booking_fx_cover`). The same-day rule itself agrees with T2. Live impact today: none (0 manual rates, 0 conversion documents). Recommended resolution: make this decision's request workflow the first financial migration of Stage B — `fx_rates` then holds only approved manual rates and the check-in conversion complies unchanged; until then, no manual rate is entered, or the interim risk is explicitly accepted. Options and consequences: [`technical-notes.md` §7.4](technical-notes.md#74-conflict-fx_today_rate-and-j4).
 - **Implementation (planned):** see [`technical-notes.md` §3](technical-notes.md#3-h4--j4--manual-fx-request-and-approval).
-- **Verification:** GM approving own request → rejected; finance user approving → 42501; other GM approving → rate written to `fx_rates`.
+- **Verification:** GM approving own request → rejected; finance user approving → 42501; other GM approving → rate written to `fx_rates`; a pending request → `fx_today_rate` returns the automatic rate of the day (or NULL), never the pending rate.
 - **Related:** H4, T2, S1.
 
 ## J5 — Eight official strategy workspaces

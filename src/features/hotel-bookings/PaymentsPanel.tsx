@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/lib/auth";
+import { supabase } from "@/integrations/supabase/client";
 import { formatMoney } from "@/features/operations/model";
 import { balanceQuery, payKeys, spendBalance } from "@/features/payments/api";
 import { detailQuery } from "./api";
@@ -108,6 +109,72 @@ export function PaymentsPanel({ id }: { id: string }) {
           الخصم من رصيد العميل لمين عنده صلاحية «استخدام رصيد العميل» (الحسابات / المدير العام).
         </p>
       )}
+      {Object.entries(bal.data ?? {})
+        .filter(([c, v]) => c !== cur && Number(v) > 0.005)
+        .map(([c, v]) => (
+          <OtherCurrency key={c} id={id} from={c} balance={Number(v)} canUse={canUse} />
+        ))}
     </section>
+  );
+}
+
+type FxQuote = { from: string; to: string; rate: number | null; available: number; reason: string | null };
+
+/** His confirmed balance in another currency: converted onto this booking at TODAY's rate (owner 2026-11-24). */
+function OtherCurrency(p: { id: string; from: string; balance: number; canUse: boolean }) {
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: ["hb", "fx-quote", p.id, p.from],
+    retry: false,
+    queryFn: async (): Promise<FxQuote> => {
+      const r = await supabase.rpc(
+        "booking_fx_quote" as never,
+        { _reservation: p.id, _from: p.from } as never,
+      );
+      if (r.error) throw new Error(r.error.message);
+      return r.data as unknown as FxQuote;
+    },
+  });
+  const [busy, setBusy] = useState(false);
+  if (q.isError || !q.data) return null;
+  const x = q.data;
+  async function convert() {
+    setBusy(true);
+    try {
+      const r = await supabase.rpc(
+        "booking_fx_cover" as never,
+        { _reservation: p.id, _from: p.from, _need: null, _note: "" } as never,
+      );
+      if (r.error) throw new Error(r.error.message || "تعذر التحويل");
+      const d = r.data as { from_amount: number; converted: number; currency: string };
+      toast.success(
+        `اتحوّل ${formatMoney(d.from_amount, p.from)} = ${formatMoney(d.converted, d.currency)} على الحجز`,
+      );
+      await qc.invalidateQueries({ queryKey: ["hb"] });
+      await qc.invalidateQueries({ queryKey: ["pay"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "تعذر التحويل");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded border border-dashed p-2 text-xs">
+      <span>
+        رصيده بالـ {p.from}: <b className="tabular-nums">{formatMoney(p.balance, p.from)}</b>
+      </span>
+      {x.rate ? (
+        <span className="text-muted-foreground">
+          سعر النهارده: 1 {p.from} = {x.rate} {x.to}
+        </span>
+      ) : (
+        <span className="text-bad">{x.reason ?? "مفيش سعر صرف معتمد النهارده"}</span>
+      )}
+      {p.canUse && x.rate && x.available > 0.005 && (
+        <Button size="sm" variant="outline" className="h-7" disabled={busy} onClick={() => void convert()}>
+          حوّلها للحجز ده
+        </Button>
+      )}
+    </div>
   );
 }

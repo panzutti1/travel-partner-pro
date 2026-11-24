@@ -2826,7 +2826,7 @@ export function useAccountsFor(currency: string, anyCurrency = false) {
   };
 }
 
-function PaymentForm({
+export function PaymentForm({
   b,
   onDone,
   sendAfter,

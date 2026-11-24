@@ -67,6 +67,28 @@ export type DepositPreview = {
   /** our balance / insurance with that supplier — only for finance / GM (supplier_payments.create) */
   pool?: { balance: number; insurance: number } | null;
   account: { holder: string; bank: string; label: string; currency: string; number: string } | null;
+  /**
+   * The whole commercial booking (booking group) with this supplier: what a request may still ask
+   * (`request_room`, checked again by the server). Cost figures only for supplier_costs.view.
+   */
+  group?: {
+    status: string;
+    periods: number;
+    refs: string[];
+    currency: string;
+    request_ref: string;
+    requests_open: number;
+    request_room: number | null;
+    supplier_cost?: number | null;
+    supplier_paid_confirmed?: number;
+    direct_collected_confirmed?: number;
+    offset_confirmed?: number;
+    direct_collection_planned?: number;
+    supplier_remaining_confirmed?: number | null;
+    supplier_remaining_expected?: number | null;
+    supplier_payable?: number | null;
+    hotel_name?: string | null;
+  } | null;
 };
 export function depositPreviewQuery(reservation: string | null, amount: number) {
   return queryOptions({

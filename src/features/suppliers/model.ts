@@ -66,6 +66,10 @@ export type SupplierBooking = {
   at_supplier_extra?: number;
   /** recorded at check-in above his cost (went off his other bookings or stays our balance) */
   collected_extra?: number;
+  /** the commercial booking this period belongs to (booking group; a lone booking = its own id) */
+  group_id?: string;
+  /** how many periods of that booking are his */
+  group_periods?: number;
 };
 
 /** What customers pay him directly, per currency: planned (and its part above his cost) + recorded extra. */
@@ -75,6 +79,34 @@ export type CollectDirect = {
   planned_extra: number;
   recorded_extra: number;
   bookings: number;
+};
+
+/**
+ * What we owe him on ONE commercial booking. `reservation_id` / `ref` = the period a new request is
+ * attached to (the server checks it against the whole booking). `remaining` = expected after the
+ * planned collection at the hotel; `supplier_remaining_confirmed` = on confirmed money only.
+ */
+export type SupplierPayable = {
+  reservation_id: string;
+  ref: string;
+  title: string | null;
+  customer: string | null;
+  start: string | null;
+  currency: string;
+  cost: number | null;
+  paid: number;
+  requested: number;
+  remaining: number;
+  due_date: string | null;
+  group_id?: string;
+  status?: "ok" | "incomplete_cost" | "mixed_customers" | "no_supplier_services";
+  periods?: number;
+  refs?: string[];
+  request_room?: number | null;
+  supplier_remaining_confirmed?: number | null;
+  direct_collection_planned?: number;
+  direct_collected_confirmed?: number;
+  missing_cost_lines?: number;
 };
 
 export type SupplierPenalty = {
@@ -218,6 +250,8 @@ export type SupplierProfile = {
       penalties_unapproved?: number | null;
     }[];
     bookings_total?: number;
+    /** commercial bookings (booking groups) — `periods` = the reservations behind them */
+    commercial?: { total: number; cancelled: number; periods: number; multi: number };
   };
   /** one row per reservation (Phase 1 C1): the payment is recorded per reservation, so it is shown once */
   bookings: SupplierBooking[];
@@ -240,21 +274,8 @@ export type SupplierProfile = {
       net_balance: number;
     }[];
   } | null;
-  payables:
-    | {
-        reservation_id: string;
-        ref: string;
-        title: string;
-        customer: string;
-        start: string | null;
-        currency: string;
-        cost: number;
-        paid: number;
-        requested: number;
-        remaining: number;
-        due_date: string | null;
-      }[]
-    | null;
+  /** one entry per commercial booking × currency (owner 2026-11-24; server: supplier_group_payables_core) */
+  payables: SupplierPayable[] | null;
   /** insurance / advance with the supplier per currency, and what he got above the cost of bookings */
   insurance: { currency: string; balance: number; overpaid: number }[] | null;
   /** our money with him per currency, in two pools: balance (to spend) and insurance (guarantee) */
@@ -510,4 +531,80 @@ export function owedToUs(
   for (const x of p.pools ?? []) add(x.currency, Number(x.balance));
   for (const c of p.balances?.customer ?? []) add(c.currency, Number(c.remaining));
   return m;
+}
+
+// ------------------------------------------------------------------ commercial bookings (owner 2026-11-24)
+const STAGE_RANK: Record<string, number> = {
+  awaiting: 0,
+  hotel_confirmation: 1,
+  confirmed: 2,
+  checked_in: 3,
+};
+
+/** One commercial booking with this supplier: its periods, and totals per currency. */
+export type CommercialBooking = {
+  key: string;
+  group_id: string;
+  periods: SupplierBooking[];
+  first: SupplierBooking;
+  currency: string;
+  start: string | null;
+  end: string | null;
+  sell: number;
+  /** null when any period has no cost yet (or the viewer can't see costs) */
+  cost: number | null;
+  paid: number | null;
+  /** the least advanced live period's stage; «cancelled» only when every period is */
+  stage: string;
+  cancelled: boolean;
+};
+
+/**
+ * Periods → commercial bookings (booking group × currency), keeping the list's order (the first
+ * period seen places the booking). Counting, money and status are per booking; periods stay inside.
+ */
+export function commercialBookings(list: readonly SupplierBooking[]): CommercialBooking[] {
+  const m = new Map<string, CommercialBooking>();
+  for (const b of list) {
+    const gid = b.group_id ?? b.reservation_id;
+    const key = `${gid}:${b.currency}`;
+    let g = m.get(key);
+    if (!g) {
+      g = {
+        key,
+        group_id: gid,
+        periods: [],
+        first: b,
+        currency: b.currency,
+        start: b.start,
+        end: b.end,
+        sell: 0,
+        cost: 0,
+        paid: 0,
+        stage: b.stage,
+        cancelled: true,
+      };
+      m.set(key, g);
+    }
+    g.periods.push(b);
+    g.sell += Number(b.sell ?? 0);
+    g.cost = g.cost === null || b.cost === null ? null : g.cost + Number(b.cost);
+    g.paid = g.paid === null || b.paid === null ? null : g.paid + Number(b.paid);
+    if (b.start && (!g.start || b.start < g.start)) g.start = b.start;
+    const e = b.end ?? b.start;
+    if (e && (!g.end || e > g.end)) g.end = e;
+  }
+  for (const g of m.values()) {
+    g.periods.sort((a, b) => (a.start ?? "").localeCompare(b.start ?? "") || a.ref.localeCompare(b.ref));
+    g.first = g.periods[0]!;
+    const live = g.periods.filter((p) => !p.cancelled);
+    g.cancelled = live.length === 0;
+    g.stage = g.cancelled
+      ? "cancelled"
+      : live.reduce(
+          (s, p) => ((STAGE_RANK[p.stage] ?? 9) < (STAGE_RANK[s] ?? 9) ? p.stage : s),
+          live[0]!.stage,
+        );
+  }
+  return [...m.values()];
 }

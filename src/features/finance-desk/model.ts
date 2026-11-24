@@ -68,7 +68,7 @@ export function groupPayables(rows: readonly Payable[], today: string): Supplier
         supplierId: r.supplier_id,
         name: r.supplier_name,
         phone: r.supplier_phone ?? "",
-        terms: r.terms_days,
+        terms: r.terms_days ?? 3,
         currency: r.currency,
         remaining: 0,
         requested: 0,

@@ -1,0 +1,44 @@
+# Validation only (no deploy, no database): booking-group supplier settlement (2026-11-24).
+name: Validate booking-group settlement
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/features/suppliers/**"
+      - "src/features/finance-desk/**"
+      - "src/features/transfer-requests/**"
+      - "src/features/customers/CustomerProfile.tsx"
+      - "src/routes/_authenticated/payables.tsx"
+      - "src/test/booking-group-settlement.test.ts"
+      - "supabase/migrations/20261124090000_booking_group_supplier_settlement.sql"
+      - ".github/workflows/verify-group-settlement.yml"
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Type check (blocking for the touched files)
+        run: |
+          bunx tsc --noEmit > /tmp/tsc.log 2>&1 || true
+          F='^src/(features/suppliers/|features/finance-desk/|features/transfer-requests/|features/customers/CustomerProfile|routes/_authenticated/(payables|finance-desk)\.tsx|test/(booking-group-settlement|finance-desk))'
+          if grep -E "$F" /tmp/tsc.log; then echo "::error::TypeScript errors in touched files"; exit 1; fi
+          echo "touched files: no TypeScript errors"
+      - name: Tests
+        run: bunx vitest run src/test/booking-group-settlement.test.ts src/test/finance-desk.test.ts src/test/party-all.test.ts
+      - name: Prettier diff (report only)
+        run: |
+          F="src/features/suppliers/model.ts src/features/suppliers/SupplierProfile.tsx src/features/finance-desk/api.ts src/features/finance-desk/model.ts src/features/transfer-requests/api.ts src/features/transfer-requests/components.tsx src/features/customers/CustomerProfile.tsx src/routes/_authenticated/payables.tsx src/test/booking-group-settlement.test.ts"
+          bunx prettier --check $F || { bunx prettier --write $F; git diff; git checkout -- $F; exit 1; }
+      - name: Build (cPanel SPA settings)
+        if: always()
+        env:
+          VX_SPA: "1"
+        run: bunx vite build

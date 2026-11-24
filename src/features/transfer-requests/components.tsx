@@ -68,6 +68,7 @@ import {
   uploadReceipt,
   type Category,
   type DepositBooking,
+  type DepositPreview,
   type Purpose,
   type RequestScope,
   type SourceAccount,
@@ -1341,6 +1342,7 @@ export function NewRequestDialog({
               )}
             </div>
           )}
+          {deposit && preview.data?.group && <GroupRoomNote g={preview.data.group} />}
           {deposit && (
             <div className="rounded-lg border border-lime/70 bg-lime/20 p-3 text-sm">
               <p className="mb-1 flex items-center gap-1.5 font-semibold">
@@ -1711,5 +1713,60 @@ export function RequestsSheet({
         <ExecuteDialog t={quick.t} onClose={() => setQuick(null)} onDone={done} />
       )}
     </>
+  );
+}
+
+/**
+ * What the supplier may still be asked for on the WHOLE booking (every period), as the server computes
+ * it — the request is refused above it whichever period it is opened from.
+ */
+function GroupRoomNote({ g }: { g: NonNullable<DepositPreview["group"]> }) {
+  const room = g.request_room;
+  const cur = g.currency;
+  const row = (k: string, v: number | null | undefined, tone = "") =>
+    v === null || v === undefined ? null : (
+      <li className="flex justify-between gap-3">
+        <span className="text-muted-foreground">{k}</span>
+        <span className={cn("tabular-nums", tone)}>{formatMoney(Number(v), cur)}</span>
+      </li>
+    );
+  return (
+    <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+      <p className="font-semibold">
+        {g.periods > 1 ? `الحجز ده ${g.periods} فترات مع نفس المورد` : "المستحق للمورد على الحجز ده"}
+        {g.periods > 1 && (
+          <span className="ms-1 text-xs font-normal text-muted-foreground" dir="ltr">
+            ({g.refs.join(" · ")})
+          </span>
+        )}
+      </p>
+      {g.status === "incomplete_cost" ? (
+        <p className="mt-1 text-bad">تكلفة خدمة أو أكتر في الحجز ناقصة — مينفعش طلب لحد ما تتسجل.</p>
+      ) : g.status === "mixed_customers" ? (
+        <p className="mt-1 text-bad">الحجز المجمّع فيه أكتر من عميل — راجع الحسابات قبل الطلب.</p>
+      ) : (
+        <>
+          {g.supplier_cost !== undefined && (
+            <ul className="mt-1.5 space-y-0.5 text-xs">
+              {row("تكلفة الحجز كله", g.supplier_cost)}
+              {row("اتدفع منّا", g.supplier_paid_confirmed)}
+              {row("اتحصّل في الفندق (مؤكد)", g.direct_collected_confirmed)}
+              {Number(g.offset_confirmed ?? 0) > 0 && row("مقاصة", g.offset_confirmed)}
+              {row("المستحق المؤكد دلوقتي", g.supplier_remaining_confirmed)}
+              {Number(g.direct_collection_planned ?? 0) > 0 &&
+                row("هيتحصّل في الفندق لسه (متوقع)", g.direct_collection_planned, "text-amber-700 dark:text-amber-300")}
+              {Number(g.requests_open) > 0 && row("طلبات تحويل مفتوحة", g.requests_open)}
+            </ul>
+          )}
+          <p className="mt-1.5 font-semibold">
+            المتاح تطلبه دلوقتي على الحجز كله:{" "}
+            <span className="tabular-nums text-primary">{formatMoney(Number(room ?? 0), cur)}</span>
+          </p>
+          <p className="text-xs text-muted-foreground">
+            السيستم بيرفض أي مبلغ أكبر من كده، من أي فترة في الحجز.
+          </p>
+        </>
+      )}
+    </div>
   );
 }

@@ -10,6 +10,7 @@ export function FormDialog({
   description,
   submitLabel,
   busy,
+  submitDisabled,
   onSubmit,
   children,
   wide,
@@ -21,6 +22,8 @@ export function FormDialog({
   description?: string;
   submitLabel: string;
   busy?: boolean;
+  /** the submit button stays off (the dialog says why) */
+  submitDisabled?: boolean;
   onSubmit: () => void;
   children: ReactNode;
   wide?: boolean;
@@ -43,7 +46,7 @@ export function FormDialog({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               إلغاء
             </Button>
-            <Button type="submit" disabled={busy} variant={destructive ? "destructive" : "default"}>
+            <Button type="submit" disabled={busy || submitDisabled} variant={destructive ? "destructive" : "default"}>
               {busy && <LoaderCircle className="size-4 animate-spin" />}
               {submitLabel}
             </Button>

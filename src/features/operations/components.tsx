@@ -115,6 +115,7 @@ export function ActionDialog({
   needReason,
   reasonLabel = "السبب",
   extra,
+  submitDisabled,
   onSubmit,
   onClose,
 }: {
@@ -125,6 +126,7 @@ export function ActionDialog({
   needReason?: boolean;
   reasonLabel?: string;
   extra?: ReactNode;
+  submitDisabled?: boolean;
   onSubmit: (reason: string) => Promise<void>;
   onClose: () => void;
 }) {
@@ -157,6 +159,7 @@ export function ActionDialog({
       {...(description ? { description } : {})}
       submitLabel={submitLabel}
       busy={busy}
+      submitDisabled={Boolean(submitDisabled)}
       destructive={destructive}
       onSubmit={() => void submit()}
     >

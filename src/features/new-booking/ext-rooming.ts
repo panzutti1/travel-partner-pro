@@ -64,6 +64,32 @@ function dropSlot(
   return { rooms: next, roomInfo };
 }
 
+/**
+ * A room's type changed on the sheet (an outside hotel's types are free text): a line of one room is renamed; a room
+ * of a longer line leaves it (later rooms move up) and becomes a one-room line of the new type right after it, with
+ * its receiver and children — its prices are left empty, they belong to the new type.
+ */
+export function retypeExtRoom(
+  l: ExternalHotelLine,
+  slot: string,
+  roomName: string,
+  key: number = nextKey(),
+): ExternalHotelLine {
+  const name = roomName.trim();
+  const [k = 0, n = 0] = slot.split("#").map(Number);
+  const r = l.rooms.find((x) => x.key === k);
+  if (!name || !r || r.room.trim() === name) return l;
+  if (r.qty <= 1) return { ...l, rooms: l.rooms.map((x) => (x.key === k ? { ...x, room: name } : x)) };
+  const kids = r.children?.[n - 1];
+  const info = l.roomInfo?.[slot];
+  const dropped = dropSlot(l.rooms, l.roomInfo, slot);
+  const fresh: ExtRoom = { key, room: name, qty: 1, cost: "", sell: "", ...(kids ? { children: [kids] } : {}) };
+  const at = dropped.rooms.findIndex((x) => x.key === k);
+  const rooms = [...dropped.rooms.slice(0, at + 1), fresh, ...dropped.rooms.slice(at + 1)];
+  const roomInfo = { ...dropped.roomInfo, ...(info ? { [extSlot(key, 1)]: info } : {}) };
+  return { ...l, rooms, roomInfo };
+}
+
 /** «إلغاء الغرفة»: the room goes (with its children), later rooms of its type move up one. */
 export function removeExtRoom(l: ExternalHotelLine, slot: string): ExternalHotelLine {
   const { rooms, roomInfo } = dropSlot(l.rooms, l.roomInfo, slot);

@@ -7,6 +7,7 @@ import {
   extSlots,
   moveExtRoom,
   removeExtRoom,
+  retypeExtRoom,
 } from "@/features/new-booking/ext-rooming";
 import type { ExternalHotelLine } from "@/features/new-booking/model";
 
@@ -175,5 +176,37 @@ describe("outside hotel names reach the booking", () => {
       names: ["أحمد", ""],
       phones: ["010", ""],
     });
+  });
+});
+
+describe("retypeExtRoom", () => {
+  const two = line(
+    1,
+    "2026-12-01",
+    "2026-12-03",
+    [{ key: 1, room: "دبل", qty: 2, cost: "1000", sell: "1200" }],
+    { "1#1": { name: "أ", phone: "", notes: "" }, "1#2": { name: "ب", phone: "", notes: "x" } },
+  );
+
+  it("renames a one-room line in place", () => {
+    const one = line(1, "2026-12-01", "2026-12-03", [{ key: 1, room: "دبل", qty: 1, cost: "1", sell: "2" }]);
+    const r = retypeExtRoom(one, "1#1", "تربل", 9);
+    expect(r.rooms).toEqual([{ key: 1, room: "تربل", qty: 1, cost: "1", sell: "2" }]);
+  });
+
+  it("splits a room off a longer line with its receiver and no prices", () => {
+    const r = retypeExtRoom(two, "1#1", "تربل", 9);
+    expect(r.rooms.map((x) => [x.key, x.room, x.qty])).toEqual([
+      [1, "دبل", 1],
+      [9, "تربل", 1],
+    ]);
+    expect(r.rooms[1]).toMatchObject({ cost: "", sell: "" });
+    expect(r.roomInfo?.["9#1"]?.name).toBe("أ");
+    expect(r.roomInfo?.["1#1"]?.name).toBe("ب"); // the later double moved up
+  });
+
+  it("does nothing for the same type or an empty name", () => {
+    expect(retypeExtRoom(two, "1#1", "دبل", 9)).toBe(two);
+    expect(retypeExtRoom(two, "1#1", "  ", 9)).toBe(two);
   });
 });

@@ -15,7 +15,7 @@ import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
-import { extSlots, moveExtRoom, removeExtRoom } from "./ext-rooming";
+import { extSlots, moveExtRoom, removeExtRoom, retypeExtRoom } from "./ext-rooming";
 import {
   Baby,
   Building2,
@@ -2423,6 +2423,10 @@ function ExternalHotel({
       perNight: perNightOf(total, t.nights),
     };
   });
+  // the types a room can become on the sheet: the known room types plus the ones already typed on this line
+  const extTypeOptions = [
+    ...new Set([...roomNames, ...line.rooms.map((r) => r.room.trim()).filter(Boolean)]),
+  ].map((nm) => ({ id: nm, name: nm, ok: true }));
   const extCtx = useRoomSheet();
   const extPeriod = periodNo ?? 1;
   usePublishRooms(
@@ -2459,6 +2463,9 @@ function ExternalHotel({
           onMove={onMoveRoom ? (slot, ci, co) => onMoveRoom(line.key, slot, ci, co) : undefined}
           onRemove={slots.length > 1 ? (slot) => onChange(removeExtRoom(line, slot)) : undefined}
           onPut={(p) => putInfo(x.slot, p)}
+          types={extTypeOptions}
+          typeId={x.room}
+          onRetype={(slot, name) => onChange(retypeExtRoom(line, slot, name))}
           noKids
           price={{
             perNight: x.perNight,

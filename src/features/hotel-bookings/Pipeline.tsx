@@ -126,6 +126,7 @@ import { SupplierPackDialog } from "@/features/booking-docs/SupplierPackDialog";
 import { readDocs } from "@/features/booking-docs/api";
 import { readPlan } from "@/features/payments/api";
 import { SupplierCollectStrip, ourShare } from "@/features/payments/SupplierCollectStrip";
+import { checkInGate } from "./rooming-gate";
 import { readCollected, SupplierCollectField } from "@/features/payments/SupplierCollect";
 import { quoteQuery } from "@/features/fx/api";
 import { CrossAmount } from "@/features/fx/CrossAmount";
@@ -903,6 +904,15 @@ function BookingBody({
       )}
     </>
   );
+  const gate = checkInGate({
+    outstanding: b.outstanding,
+    mode: b.customer.mode === "credit" ? "credit" : "cash",
+    creditOk: !b.payment_block || Boolean(b.credit_approved_at),
+    hotelAmount: readPlan(b.payment_plan)?.hotel_recorded
+      ? (readPlan(b.payment_plan)?.hotel_amount ?? 0)
+      : 0,
+    collected,
+  });
   const modals = (
     <>
       {pack && readDocs(b.docs) && (
@@ -932,13 +942,21 @@ function BookingBody({
           submitLabel={w.doneAction}
           needReason={false}
           reasonLabel="ملاحظة (اختياري)"
+          submitDisabled={!gate.ok}
           extra={
             b.outstanding > 0 ? (
               <div className="space-y-2">
-                <p className="rounded-md bg-bad/10 p-2 text-sm text-bad">
-                  تنبيه: متبقي على العميل {formatMoney(b.outstanding, b.currency)} وسيظل في «حجز
-                  مؤكد تحصيل».
-                </p>
+                {gate.ok ? (
+                  <p className="rounded-md bg-warn/15 p-2 text-sm">
+                    {gate.via === "credit"
+                      ? `عميل كريديت: المتبقي ${formatMoney(b.outstanding, b.currency)} على حسابه ويفضل في «حجز مؤكد تحصيل».`
+                      : `المتبقي ${formatMoney(b.outstanding, b.currency)} هيتدفع عند ${b.kind === "service" ? "المورد" : "الفندق"} — هيتسجل مع التسكين إن العميل دفعه هناك.`}
+                  </p>
+                ) : (
+                  <p className="rounded-md bg-bad/10 p-2 text-sm text-bad" role="alert">
+                    متبقي على العميل {formatMoney(b.outstanding, b.currency)}. {gate.reason}
+                  </p>
+                )}
                 {!readPlan(b.payment_plan)?.hotel_recorded && (
                   <SupplierCollectField
                     value={collected}

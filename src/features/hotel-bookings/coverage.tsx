@@ -27,6 +27,8 @@ export type CoverageUnit = {
   covered_confirmed: number;
   covered_pending: number;
   covered_arrival: number;
+  /** credit (customer's limit re-checked at check-in) — kept apart from cash */
+  covered_credit?: number;
   short: number;
   coverage: CoverageKind;
   eligible: boolean;
@@ -51,6 +53,9 @@ export type Coverage = {
   group_id: string;
   currency: string;
   credit: boolean;
+  credit_limit?: number | null;
+  credit_other_exposure?: number | null;
+  credit_available?: number | null;
   short: number;
   periods: CoveragePeriod[];
   can_grant?: boolean;
@@ -86,7 +91,7 @@ export const COVERAGE_LABEL: Record<CoverageKind, string> = {
   pending_transfer: "تحويل مستني تأكيد الحسابات",
   on_arrival: "هتتحصّل عند الوصول",
   gm_exception: "استثناء من المدير العام",
-  credit: "على حساب العميل (كريديت)",
+  credit: "على حد الكريديت",
   uncovered: "مش متغطية",
 };
 
@@ -196,6 +201,12 @@ export function CoverageRooms({ id, className }: { id: string; className?: strin
           </span>
         )}
       </p>
+      {c.credit && c.credit_available != null && (
+        <p className="text-xs text-muted-foreground">
+          حد الكريديت المتاح دلوقتي (بعد حجوزاته التانية): {formatMoney(c.credit_available, cur)} — بيتراجع
+          وقت التسكين، وموافقة وقت الحجز مش كفاية لوحدها
+        </p>
+      )}
       <ul className="divide-y rounded border">
         {p.units.map((u) => (
           <li

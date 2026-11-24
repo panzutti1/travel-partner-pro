@@ -7,6 +7,7 @@ import { readPlan } from "@/features/payments/api";
 import { detailQuery } from "./api";
 import { checkInGate, poolCoverage } from "./rooming-gate";
 import { CoverageRooms, coverageQuery, coverageSummary } from "./coverage";
+import { PaymentsPanel } from "./PaymentsPanel";
 
 export function useCheckInGuard(id: string) {
   const [atMorad, setAtMorad] = useState(false);
@@ -71,6 +72,7 @@ export function CheckInGuardPanel({ g, word }: { g: CheckInGuard; word: string }
   return (
     <div className="space-y-2" data-testid="checkin-guard">
       {g.server && <CoverageRooms id={g.id} />}
+      {g.server && <PaymentsPanel id={g.id} />}
       {g.pool.shortfall > 0 && !g.gate.ok && (
         <p className="rounded-md bg-bad/10 p-2 text-sm text-bad" role="alert">
           المدفوع على الحجز مش مغطّي الفترة دي: ناقص {formatMoney(g.pool.shortfall, cur)}.{" "}

@@ -43,7 +43,6 @@ declare
   key_for_receipt uuid;
   physical_amount numeric;
   docs jsonb := '[]'::jsonb;
-  sample_ref text;
 begin
   if not (public.access_can('hotel_bookings.manage')
           or public.access_can('receipts.create')) then
@@ -63,6 +62,13 @@ begin
   select * into r from public.reservations where id = _reservation;
   if r.id is null then raise exception 'الحجز غير موجود' using errcode = '23503'; end if;
   customer := r.customer_party_id;
+  if r.group_id is not null and exists (
+    select 1 from public.reservations sibling
+     where sibling.group_id = r.group_id
+       and sibling.customer_party_id is distinct from customer
+  ) then
+    raise exception 'فترات المجموعة لا تخص نفس العميل' using errcode = '23514';
+  end if;
   perform fin_private.lock_party(customer, 'customer');
 
   select array_agg(x.id order by x.start_d nulls last, x.ref) into rids
@@ -201,9 +207,9 @@ begin
       ops_private.hb_today(), coalesce(pay->>'transfer_ref',''),
       coalesce(pay->>'receiver',''),
       'دفعة واحدة للحجز المجمع — ' || r.ref
-        || case when fx = 1 then '' else
+        || case when cur = a.currency then '' else
           ' (' || physical_amount || ' ' || a.currency || ' بسعر ' || round(fx, 4) || ')' end,
-      '', '[]'::jsonb, null, case when fx = 1 then null else fx end
+      '', '[]'::jsonb, null, case when cur = a.currency then null else fx end
     );
 
     -- Exactly one cash movement, even when the receipt is allocated across periods.

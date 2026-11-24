@@ -43,6 +43,7 @@ import {
   roomSettlementQuery,
   type MarksPreview,
   type RoomArrival,
+  type RoomMark,
 } from "./api";
 import type { ManifestRow } from "./model";
 
@@ -143,13 +144,13 @@ export function RoomArrivalsBody({
   const owes = Math.max(0, -net);
   const today = todayIso();
 
-  const marksNow = () =>
+  const marksNow = (): RoomMark[] =>
     changed.map((r) => {
       const c = cur(r);
       return {
         room_type_id: r.room_type_id,
         unit_idx: r.unit_idx,
-        status: c.status ?? "clear",
+        status: (c.status ?? "clear") as RoomMark["status"],
         note: c.note,
         ...(c.status === "postponed" ? { to: c.to } : {}),
       };
@@ -191,7 +192,7 @@ export function RoomArrivalsBody({
     await doSave(marks);
   }
 
-  async function doSave(marks: ReturnType<typeof marksNow>) {
+  async function doSave(marks: RoomMark[]) {
     setConfirm(null);
     setBusy(true);
     setError("");

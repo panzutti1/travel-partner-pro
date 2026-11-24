@@ -133,7 +133,9 @@ end;
 $$;
 
 revoke all on function ops_private.group_supplier_settlement(uuid, uuid, text)
-  from public, anon, authenticated;
+  from public, anon;
+grant execute on function ops_private.group_supplier_settlement(uuid, uuid, text)
+  to authenticated;
 
 -- Invoker wrapper follows the existing project's RPC convention.
 create or replace function public.group_supplier_settlement(

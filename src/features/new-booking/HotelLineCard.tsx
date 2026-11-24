@@ -5,6 +5,7 @@ import {
   RoomSheetProvider,
   RoomSheetTable,
   SheetLi,
+  SheetSummary,
   usePublishRooms,
   useRoomSheet,
   type SheetItem,
@@ -1760,6 +1761,7 @@ function SheetSection({
           اختياري — كل الفترات في شيت واحد: الاسم، التليفون، تاريخ كل غرفة، الأطفال وملاحظة للفندق
         </span>
       </p>
+      <SheetSummary />
       <RoomSheetTable
         cols={ctx?.hasPrice ? ROOM_COLS_PRICE : ROOM_COLS}
         labels={ctx?.hasPrice ? [...ROOM_HEAD, "السعر"] : ROOM_HEAD}

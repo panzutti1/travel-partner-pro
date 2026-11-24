@@ -18,7 +18,7 @@ on:
       - "src/features/manifest/**"
       - "src/features/payments/**"
       - "src/features/documents/Sheets.tsx"
-      - "src/test/checkin-coverage.test.ts src/features/hotel-bookings/PaymentsPanel.tsx src/features/suppliers/OffsetBlock.tsx src/features/manifest/RowActions.tsx"
+      - "src/test/checkin-coverage.test.ts"
       - ".github/workflows/verify-group-settlement.yml"
 permissions:
   contents: read

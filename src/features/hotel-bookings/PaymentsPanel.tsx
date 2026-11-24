@@ -33,9 +33,7 @@ export function PaymentsPanel({ id }: { id: string }) {
   if (!b) return null;
   const cur = b.currency;
   const balance = Number(bal.data?.[cur] ?? 0);
-  const atHotel = Number(
-    cov.data?.periods.find((p) => p.reservation_id === id)?.at_hotel ?? 0,
-  );
+  const atHotel = Number(cov.data?.periods.find((p) => p.reservation_id === id)?.at_hotel ?? 0);
   const cap = balanceCap(Math.max(b.outstanding, 0), atHotel, balance);
   const canUse = allows("customer_credit.apply");
   const typed = amount === "" ? cap : Number(amount);

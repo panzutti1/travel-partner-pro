@@ -885,7 +885,9 @@ function MoneyTab({ p, onStatement }: { p: Profile; onStatement: () => void }) {
       {p.can.money && (
         <OffsetBlock
           supplier={p.party.id}
-          currencies={Array.from(new Set([...p.stats.money.map((m) => m.currency), p.party.default_currency ?? "EGP"]))}
+          currencies={Array.from(
+            new Set([...p.stats.money.map((m) => m.currency), p.party.default_currency ?? "EGP"]),
+          )}
         />
       )}
       {p.penalties && p.penalties.length > 0 && (

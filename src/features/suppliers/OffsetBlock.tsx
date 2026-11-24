@@ -34,9 +34,15 @@ function offsetsQuery(supplier: string) {
     queryKey: ["supplier", supplier, "offsets"] as const,
     retry: false,
     queryFn: async (): Promise<OffsetRow[]> => {
-      const r = await supabase.rpc("supplier_offset_history" as never, { _supplier: supplier } as never);
+      const r = await supabase.rpc(
+        "supplier_offset_history" as never,
+        { _supplier: supplier } as never,
+      );
       if (r.error) throw new Error(r.error.message || "تعذر تحميل سجل المقاصة");
-      return ((r.data ?? []) as unknown as OffsetRow[]).map((x) => ({ ...x, amount: Number(x.amount) }));
+      return ((r.data ?? []) as unknown as OffsetRow[]).map((x) => ({
+        ...x,
+        amount: Number(x.amount),
+      }));
     },
   });
 }
@@ -62,7 +68,9 @@ export function OffsetBlock({ supplier, currencies }: { supplier: string; curren
         total += Number(r.data ?? 0);
       }
       toast[total > 0 ? "success" : "info"](
-        total > 0 ? `اتعملت مقاصة بـ ${total.toLocaleString("ar-EG")}` : "مفيش رصيد حر عنده أو مفيش مستحقات تتخصم منه",
+        total > 0
+          ? `اتعملت مقاصة بـ ${total.toLocaleString("ar-EG")}`
+          : "مفيش رصيد حر عنده أو مفيش مستحقات تتخصم منه",
       );
       await qc.invalidateQueries({ queryKey: ["supplier"] });
       await qc.invalidateQueries({ queryKey: ["md"] });
@@ -87,8 +95,8 @@ export function OffsetBlock({ supplier, currencies }: { supplier: string; curren
       }
     >
       <p className="mb-2 text-xs text-muted-foreground">
-        رصيدنا الحر عنده (من غير التأمين) بيتخصم لوحده من اللي علينا له: بعد أي تحصيل عنده، وأول ما حجز جديد
-        يتبعتله أو يتأكد.
+        رصيدنا الحر عنده (من غير التأمين) بيتخصم لوحده من اللي علينا له: بعد أي تحصيل عنده، وأول ما
+        حجز جديد يتبعتله أو يتأكد.
       </p>
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">مفيش مقاصة اتعملت معاه لسه.</p>
@@ -97,14 +105,18 @@ export function OffsetBlock({ supplier, currencies }: { supplier: string; curren
           {rows.map((x) => (
             <li key={x.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
               <span className="text-xs text-muted-foreground">{dateAr(x.at.slice(0, 10))}</span>
-              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px]">{OFFSET_KIND[x.kind]}</span>
+              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px]">
+                {OFFSET_KIND[x.kind]}
+              </span>
               <span className="min-w-0 flex-1 truncate">
                 {x.from_ref ? `من ${x.from_ref} ← ` : ""}على {x.to_ref}
                 <span className="ms-1 text-xs text-muted-foreground" dir="ltr">
                   ({x.document})
                 </span>
               </span>
-              <span className="font-semibold tabular-nums">{formatMoney(x.amount, x.currency)}</span>
+              <span className="font-semibold tabular-nums">
+                {formatMoney(x.amount, x.currency)}
+              </span>
             </li>
           ))}
         </ul>

@@ -203,8 +203,8 @@ export function CoverageRooms({ id, className }: { id: string; className?: strin
       </p>
       {c.credit && c.credit_available != null && (
         <p className="text-xs text-muted-foreground">
-          حد الكريديت المتاح دلوقتي (بعد حجوزاته التانية): {formatMoney(c.credit_available, cur)} — بيتراجع
-          وقت التسكين، وموافقة وقت الحجز مش كفاية لوحدها
+          حد الكريديت المتاح دلوقتي (بعد حجوزاته التانية): {formatMoney(c.credit_available, cur)} —
+          بيتراجع وقت التسكين، وموافقة وقت الحجز مش كفاية لوحدها
         </p>
       )}
       <ul className="divide-y rounded border">

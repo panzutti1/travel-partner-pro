@@ -118,7 +118,13 @@ export function PaymentsPanel({ id }: { id: string }) {
   );
 }
 
-type FxQuote = { from: string; to: string; rate: number | null; available: number; reason: string | null };
+type FxQuote = {
+  from: string;
+  to: string;
+  rate: number | null;
+  available: number;
+  reason: string | null;
+};
 
 /** His confirmed balance in another currency: converted onto this booking at TODAY's rate (owner 2026-11-24). */
 function OtherCurrency(p: { id: string; from: string; balance: number; canUse: boolean }) {
@@ -171,7 +177,13 @@ function OtherCurrency(p: { id: string; from: string; balance: number; canUse: b
         <span className="text-bad">{x.reason ?? "مفيش سعر صرف معتمد النهارده"}</span>
       )}
       {p.canUse && x.rate && x.available > 0.005 && (
-        <Button size="sm" variant="outline" className="h-7" disabled={busy} onClick={() => void convert()}>
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7"
+          disabled={busy}
+          onClick={() => void convert()}
+        >
           حوّلها للحجز ده
         </Button>
       )}

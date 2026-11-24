@@ -1,0 +1,28 @@
+// Room-by-room check-in and the money (owner 2026-11-24, R26-00774): pure helpers shared by «التسكين الفعلي»
+// and the quick «تم التسكين» on a manifest row.
+import { formatMoney } from "@/features/operations/model";
+import type { MarksPreview } from "./api";
+import type { Phase } from "./model";
+
+/** Which rooms can't go in yet and how much each still needs. */
+export function blockedText(pv: MarksPreview): string {
+  return pv.rooms
+    .filter((x) => !x.eligible)
+    .map(
+      (x) =>
+        `${x.name}${x.guest ? ` (${x.guest})` : ""}: محتاجة ${formatMoney(x.short, pv.currency)} كمان — سجّل الدفع أو اطلب استثناء`,
+    )
+    .join(" · ");
+}
+
+/** The units of one manifest line and how many of them went in. */
+export type LineMarks = { total: number; in: number };
+
+/**
+ * Where a manifest line shows: «كشف الوصول» while some of its rooms / people are still to come, «قيد التنفيذ»
+ * (or «المكتملة») once some went in. A line with no room-by-room marks follows the booking (`inPhases`).
+ */
+export function lineInPhase(m: LineMarks, phase: Phase): boolean {
+  if (m.total === 0) return true;
+  return phase === "arrivals" ? m.in < m.total : m.in > 0;
+}

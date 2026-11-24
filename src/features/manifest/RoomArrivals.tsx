@@ -45,6 +45,8 @@ import {
   type RoomArrival,
   type RoomMark,
 } from "./api";
+import { blockedText } from "./marks";
+import { MarksConfirmBody } from "./MarksConfirm";
 import type { ManifestRow } from "./model";
 
 type Draft = { status: "in" | "no_show" | "postponed" | null; note: string; to: string };
@@ -173,15 +175,7 @@ export function RoomArrivalsBody({
       const pv = await previewMarks(id, marks);
       setBusy(false);
       if (pv && pv.blocked > 0) {
-        setError(
-          pv.rooms
-            .filter((x) => !x.eligible)
-            .map(
-              (x) =>
-                `${x.name}${x.guest ? ` (${x.guest})` : ""}: محتاجة ${formatMoney(x.short, pv.currency)} كمان — سجّل الدفع أو اطلب استثناء`,
-            )
-            .join(" · "),
-        );
+        setError(blockedText(pv));
         return;
       }
       if (pv && pv.rooms.some((x) => x.taken > 0.005)) {
@@ -247,36 +241,12 @@ export function RoomArrivalsBody({
       {confirm && (
         <Dialog open onOpenChange={(o) => !o && !busy && setConfirm(null)}>
           <DialogContent className="sm:max-w-md">
-            <DialogTitle>تأكيد التسكين والخصم من المدفوع</DialogTitle>
-            <DialogDescription>
-              العميل دافع على الحجز {formatMoney(confirm.paid, confirm.currency)}.
-            </DialogDescription>
-            <ul className="space-y-1 text-sm">
-              {confirm.rooms.map((x) => (
-                <li key={`${x.room_type_id}:${x.unit_idx}`} className="flex justify-between gap-2">
-                  <span>
-                    {x.name}
-                    {x.guest ? ` (${x.guest})` : ""}
-                  </span>
-                  <span className="tabular-nums">
-                    هيتخصم {formatMoney(x.taken, confirm.currency)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className="rounded-md bg-muted p-2 text-sm">
-              الباقي من المدفوع بعد التسكين:{" "}
-              <b className="tabular-nums">{formatMoney(confirm.left, confirm.currency)}</b> — بيفضل
-              في مدفوعات العميل على الحجز، وأي غرفة تانية مش هتتسكن إلا لما فلوسها تكمل.
-            </p>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setConfirm(null)} disabled={busy}>
-                رجوع
-              </Button>
-              <Button onClick={() => void doSave(marksNow())} disabled={busy}>
-                موافق — سكّن
-              </Button>
-            </div>
+            <MarksConfirmBody
+              pv={confirm}
+              busy={busy}
+              onBack={() => setConfirm(null)}
+              onOk={() => void doSave(marksNow())}
+            />
           </DialogContent>
         </Dialog>
       )}

@@ -1,3 +1,4 @@
+import { bookingCount } from "@/features/bookings/number";
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -158,7 +159,7 @@ function ProfitPage() {
         }
       />
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Kpi label="الحجوزات" text={String(rows.length)} />
+        <Kpi label="الحجوزات" text={String(bookingCount(rows.map((r) => r.ref)))} />
         <Kpi label="البيع" text={fmt(totals.sell, "0.00")} />
         <Kpi label="التكلفة" text={fmt(totals.cost, "0.00")} />
         <Kpi label="الربح" text={fmt(totals.profit, "0.00")} strong bad={totals.profit < 0} />
@@ -312,7 +313,11 @@ function ProfitPage() {
               })}
             </tbody>
             <tfoot>
-              <TotalsRow label={`${rows.length} حجز · ${cur}`} t={totals} span={5} />
+              <TotalsRow
+                label={`${bookingCount(rows.map((r) => r.ref))} حجز · ${cur}`}
+                t={totals}
+                span={5}
+              />
             </tfoot>
           </table>
         </div>
@@ -363,7 +368,11 @@ function ProfitPage() {
               ))}
             </tbody>
             <tfoot>
-              <TotalsRow label={`${rows.length} حجز · ${cur}`} t={totals} span={2} />
+              <TotalsRow
+                label={`${bookingCount(rows.map((r) => r.ref))} حجز · ${cur}`}
+                t={totals}
+                span={2}
+              />
             </tfoot>
           </table>
         </div>

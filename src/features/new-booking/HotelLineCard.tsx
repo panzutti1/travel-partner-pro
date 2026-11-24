@@ -255,6 +255,27 @@ export function HotelLineCard({
           }
         }
       : undefined;
+  // «+ غرفة» under the sheet: one more room of the last room's type in the last period
+  const addRoomToLast = () => {
+    const target = periods.length ? periods[periods.length - 1]! : line;
+    let next: HotelLine | ExternalHotelLine;
+    if (target.type === "hotel") {
+      const typeId = roomSlots(target.rooms).at(-1)?.typeId ?? target.rooms[0]?.id;
+      if (!typeId) return;
+      next = {
+        ...target,
+        rooms: target.rooms.map((r) => (r.id === typeId ? { ...r, qty: r.qty + 1 } : r)),
+      };
+    } else {
+      if (target.rooms.length === 0) return;
+      next = {
+        ...target,
+        rooms: target.rooms.map((r, i) => (i === target.rooms.length - 1 ? { ...r, qty: r.qty + 1 } : r)),
+      };
+    }
+    if (periods.length) onPeriodChange?.(next);
+    else onChange(next);
+  };
   const named = Boolean(line.hotelId || (line.type === "external_hotel" && line.hotelName.trim()));
   // periods sit inside the card, before the extras / discounts (one set for every period)
   const extra = (
@@ -316,7 +337,7 @@ export function HotelLineCard({
         </div>
       )}
       {(line.type === "hotel" || line.type === "external_hotel") && (
-        <SheetSection setHost={setHost} />
+        <SheetSection setHost={setHost} onAdd={addRoomToLast} />
       )}
       {onGroup && named && !amend && (
         <DraftGroupRooming
@@ -1700,7 +1721,14 @@ function RoomDates({
 
 /** One room of the sheet: a single line (room, its dates, name, phone, children, note); ages / note open under it. */
 /** «شيت التسكين» of the card: ONE table for every period (owner 2026-11-22), the periods' own switches under it. */
-function SheetSection({ setHost }: { setHost: (el: HTMLElement | null) => void }) {
+function SheetSection({
+  setHost,
+  onAdd,
+}: {
+  setHost: (el: HTMLElement | null) => void;
+  /** «+ غرفة»: one more room in the last period (its dates can be changed on the row) */
+  onAdd?: (() => void) | undefined;
+}) {
   const ctx = useRoomSheet();
   const show = (ctx?.grid.total ?? 0) > 0;
   return (
@@ -1719,6 +1747,11 @@ function SheetSection({ setHost }: { setHost: (el: HTMLElement | null) => void }
         labels={ctx?.hasPrice ? [...ROOM_HEAD, "السعر"] : ROOM_HEAD}
       />
       <div ref={setHost} className="flex flex-col gap-2" data-host />
+      {show && onAdd && (
+        <Button type="button" size="sm" variant="outline" onClick={onAdd}>
+          <Plus className="size-4" /> غرفة
+        </Button>
+      )}
     </section>
   );
 }
@@ -2317,7 +2350,7 @@ function RoomingFields({
               }}
             />
           ))}
-          {onAddRoom && (
+          {onAddRoom && !sheetCtx && (
             <li className="list-none">
               <Button type="button" size="sm" variant="outline" onClick={onAddRoom}>
                 <Plus className="size-4" /> غرفة
@@ -2500,7 +2533,7 @@ function ExternalHotel({
           }}
         />
       ))}
-      <li className="list-none">
+      <li className={cn("list-none", extCtx && "hidden")}>
         <Button
           type="button"
           size="sm"

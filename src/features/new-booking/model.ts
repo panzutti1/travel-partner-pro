@@ -296,6 +296,44 @@ export function partySize(pax: readonly Pax[], adultsWith: number, children: num
 
 export const slotId = (typeId: string, n: number) => `${typeId}#${n}`;
 
+/**
+ * A room changes type in the sheet: it leaves its type (the later rooms of that type move up one) and joins the new
+ * type as its last room, taking its names, notes and guests with it. null = nothing to do (same / unknown type).
+ */
+export function retypeRoomIn(
+  rooms: readonly RoomPick[],
+  roomInfo: Record<string, RoomInfo>,
+  assign: Record<number, string>,
+  slot: string,
+  toType: string,
+): { rooms: RoomPick[]; roomInfo: Record<string, RoomInfo>; assign: Record<number, string> } | null {
+  const [fromType = "", at = "0"] = slot.split("#");
+  const target = rooms.find((r) => r.id === toType);
+  if (!target || toType === fromType) return null;
+  const n = Number(at);
+  const dest = slotId(toType, target.qty + 1);
+  const move = (sl: string) => {
+    if (sl === slot) return dest;
+    const [t = "", m = "0"] = sl.split("#");
+    return t === fromType && Number(m) > n ? slotId(t, Number(m) - 1) : sl;
+  };
+  const info: Record<string, RoomInfo> = {};
+  for (const [k, v] of Object.entries(roomInfo)) info[move(k)] = v;
+  const asg: Record<number, string> = {};
+  for (const [k, v] of Object.entries(assign)) asg[Number(k)] = move(v);
+  return {
+    rooms: rooms.map((r) =>
+      r.id === fromType
+        ? { ...r, qty: Math.max(0, r.qty - 1) }
+        : r.id === toType
+          ? { ...r, qty: r.qty + 1 }
+          : r,
+    ),
+    roomInfo: info,
+    assign: asg,
+  };
+}
+
 /** Every room of the line, in order: [{slot, typeId, n, name, occupancy}]. */
 export function roomSlots(rooms: readonly RoomPick[]) {
   const out: { slot: string; typeId: string; n: number; name: string; occupancy: number }[] = [];

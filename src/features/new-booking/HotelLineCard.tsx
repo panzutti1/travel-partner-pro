@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { nightsBetween } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, Loading, NativeSelect, SelectField, TextField } from "@/components/app/ui";
@@ -90,6 +91,8 @@ import {
   newPax,
   nextKey,
   phoneOk,
+  retypeRoomIn,
+  roomStay,
   roomingDraft,
   roomSlots,
   type ExtRoom,
@@ -1158,6 +1161,18 @@ function ContractedHotel({
     });
   };
 
+  // a room changes type in the sheet: it leaves its type (later rooms move up) and joins the new one as its last room,
+  // taking its names, notes and guests with it
+  const retypeRoom = (slot: string, toType: string) => {
+    const res = retypeRoomIn(line.rooms, line.roomInfo ?? {}, line.assign, slot, toType);
+    if (res) set(res);
+  };
+  // «+ غرفة» in the sheet: one more room of the last room's type (change its type from its own list)
+  const addSheetRoom = () => {
+    const typeId = slots[slots.length - 1]?.typeId ?? line.rooms[0]?.id;
+    if (typeId) setQty(typeId, (line.rooms.find((r) => r.id === typeId)?.qty ?? 0) + 1);
+  };
+
   const sheet = slots.length > 0 && pax.length > 0 && (
     <div
       className={cn(
@@ -1206,8 +1221,11 @@ function ContractedHotel({
           pax={pax}
           slots={slots}
           prices={Object.fromEntries(
-            priced.map((r) => [r.id, { perNight: r.avg, total: r.total }]),
+            priced.map((r) => [r.id, { perNight: r.avg, total: r.total, min: r.min }]),
           )}
+          typeOptions={priced.map((r) => ({ id: r.id, name: r.name, ok: r.total !== null }))}
+          onRetype={retypeRoom}
+          onAddRoom={addSheetRoom}
           when={stayText(line.checkIn, line.checkOut)}
           onMove={onMoveRoom ? (slot, ci, co) => onMoveRoom(line.key, slot, ci, co) : undefined}
           onRemoveRoom={slots.length > 1 ? removeRoom : undefined}
@@ -1704,6 +1722,9 @@ const ROOM_COLS_PRICE =
 type RowPrice = {
   perNight: number | null;
   total: number | null;
+  /** the minimum of ONE room for the whole stay, and the stay's nights (to show it per night and check the typed price) */
+  min?: number | null | undefined;
+  nights?: number | undefined;
   currency: string;
   /** the price per night typed on the sheet (applies to every room of the same type) */
   edit?: { value: string; onChange: (v: string) => void } | undefined;
@@ -1720,10 +1741,20 @@ function PriceCell({ price, className }: { price: RowPrice; className?: string }
         currency={price.currency}
       />
     );
+  const typed = (() => {
+    const t = price.edit.value.trim().replace(/,/g, "");
+    const x = t === "" ? null : Number(t);
+    return x !== null && Number.isFinite(x) && x >= 0 ? x : null;
+  })();
+  const n = price.nights ?? 0;
+  // what was typed drives the total (per night × nights), like the room-type list above
+  const total = typed !== null && n > 0 ? roomStay(typed, n) : price.total;
+  const under =
+    typed !== null && n > 0 && price.min != null && roomStay(typed, n) < price.min - 0.005;
   return (
     <span className={cn("block space-y-0.5", className)}>
       <Input
-        className="h-8 tabular-nums"
+        className={cn("h-8 tabular-nums", under && "border-bad")}
         dir="ltr"
         inputMode="decimal"
         aria-label="سعر الليلة"
@@ -1733,8 +1764,17 @@ function PriceCell({ price, className }: { price: RowPrice; className?: string }
         onChange={(e) => price.edit!.onChange(e.target.value)}
       />
       <span className="block text-[11px] text-muted-foreground tabular-nums">
-        إجمالي {formatMoney(price.total, price.currency)}
+        إجمالي {formatMoney(total, price.currency)}
       </span>
+      {price.min != null && n > 0 && (
+        <span
+          className={cn("block text-[11px] tabular-nums", under ? "text-bad" : "text-warn")}
+          data-testid="room-min"
+        >
+          {under ? "أقل من الحد الأدنى · " : "الأدنى "}
+          {formatMoney(Math.round((price.min / n) * 100) / 100, price.currency)} / ليلة
+        </span>
+      )}
     </span>
   );
 }
@@ -1756,9 +1796,16 @@ function RoomRow({
   onPut,
   noKids = false,
   price,
+  types,
+  typeId,
+  onRetype,
 }: {
   k: number;
   slot: string;
+  /** the room types it can become (contracted hotels): the sheet changes a room's type in place */
+  types?: readonly { id: string; name: string; ok: boolean }[] | undefined;
+  typeId?: string | undefined;
+  onRetype?: ((slot: string, typeId: string) => void) | undefined;
   /** the room's id in the one sheet (period + slot) */
   rowId: string;
   /** which period it is in (1-based) — shown when the sheet holds more than one */
@@ -1804,7 +1851,23 @@ function RoomRow({
             </span>
           )}
           <span className="block text-[11px] font-normal text-muted-foreground">
-            {typeName}
+            {types && onRetype && typeId ? (
+              <select
+                className="h-6 max-w-full rounded border bg-background px-1 text-[11px] text-foreground"
+                aria-label={`نوع غرفة ${k + 1}`}
+                value={typeId}
+                onChange={(e) => onRetype(slot, e.target.value)}
+              >
+                {types.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                    {t.ok ? "" : " (بدون سعر)"}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              typeName
+            )}
             {auto.adults ? ` · ${auto.adults} بالغ` : ""}
           </span>
           {price && price.total !== null && (
@@ -1985,6 +2048,9 @@ function RoomingFields({
   hosted = false,
   sheet = false,
   prices,
+  typeOptions,
+  onRetype,
+  onAddRoom,
   periodKey,
   periodNo,
 }: {
@@ -1995,7 +2061,13 @@ function RoomingFields({
   pax: readonly Pax[];
   slots: ReturnType<typeof roomSlots>;
   /** selling price of one room of each type (per night + the stay), by room type id */
-  prices?: Record<string, { perNight: number | null; total: number | null }> | undefined;
+  prices?:
+    | Record<string, { perNight: number | null; total: number | null; min?: number | null }>
+    | undefined;
+  /** change a room's type in the sheet / add an empty room (contracted hotels) */
+  typeOptions?: readonly { id: string; name: string; ok: boolean }[] | undefined;
+  onRetype?: ((slot: string, typeId: string) => void) | undefined;
+  onAddRoom?: (() => void) | undefined;
   /** the period's dates, shown beside every room (a card with more than one period) */
   when?: string | undefined;
   /** a room's own dates, editable: it moves to the period with those dates */
@@ -2036,6 +2108,15 @@ function RoomingFields({
   const askKids = one && (line.kidsRooms || anyKids);
   const oneRoom = line.oneRoom ?? { name: "", phone: "" };
   const sheetCtx = useRoomSheet();
+  const nightsN = Math.max(0, nightsBetween(line.checkIn, line.checkOut));
+  // one room's stay total: what the seller typed per night × nights, else the list total
+  const stayTotal = (typeId: string) => {
+    const t = (line.units?.[typeId] ?? "").trim().replace(/,/g, "");
+    const u = t === "" ? null : Number(t);
+    return u !== null && Number.isFinite(u) && u >= 0 && nightsN > 0
+      ? roomStay(u, nightsN)
+      : (prices?.[typeId]?.total ?? null);
+  };
   const gridItems: (SheetItem & { slot: string; k: number; typeName: string; typeId: string })[] =
     slots.map((s, k) => {
       const a = auto(s.slot);
@@ -2051,7 +2132,7 @@ function RoomingFields({
         name: (info[s.slot]?.name ?? "").trim() || a.name,
         phone: (info[s.slot]?.phone ?? "").trim() || a.phone,
         kids: a.kids.length,
-        total: prices?.[s.typeId]?.total ?? null,
+        total: stayTotal(s.typeId),
         slot: s.slot,
         k,
         typeName: s.name,
@@ -2204,9 +2285,14 @@ function RoomingFields({
               onRemove={onRemoveRoom}
               onKids={onKids}
               onPut={(patch) => put(s.slot, patch)}
+              types={typeOptions}
+              typeId={s.typeId}
+              onRetype={onRetype}
               price={{
                 perNight: prices?.[s.typeId]?.perNight ?? null,
                 total: prices?.[s.typeId]?.total ?? null,
+                min: prices?.[s.typeId]?.min ?? null,
+                nights: nightsN,
                 currency: line.currency,
                 edit: {
                   value: line.units?.[s.typeId] ?? "",
@@ -2215,6 +2301,13 @@ function RoomingFields({
               }}
             />
           ))}
+          {onAddRoom && (
+            <li className="list-none">
+              <Button type="button" size="sm" variant="outline" onClick={onAddRoom}>
+                <Plus className="size-4" /> غرفة
+              </Button>
+            </li>
+          )}
         </RowsList>
       )}
       <p className={cn("text-xs text-muted-foreground", hosted && "hidden")}>
@@ -2384,6 +2477,22 @@ function ExternalHotel({
           }}
         />
       ))}
+      <li className="list-none">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() =>
+            set({
+              rooms: line.rooms.map((r, i) =>
+                i === line.rooms.length - 1 ? { ...r, qty: r.qty + 1 } : r,
+              ),
+            })
+          }
+        >
+          <Plus className="size-4" /> غرفة
+        </Button>
+      </li>
     </RowsList>
   );
   const sheet =

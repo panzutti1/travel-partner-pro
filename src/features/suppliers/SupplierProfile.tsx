@@ -2,6 +2,7 @@
 // give us (hotels, services, offers, terms, requirements), every booking with them and the money.
 // Costs, payables and balances only show to the people allowed to see them (server decides).
 import { OffsetBlock } from "./OffsetBlock";
+import { SupplierActions } from "./SupplierActions";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -69,7 +70,6 @@ import { PoolsBlock } from "./SupplierMoney";
 import { PartyDocumentsPanel } from "./SupplierDocs";
 import { StatementView } from "@/features/statements/StatementView";
 import { PartyDiscounts } from "@/features/discounts/PartyDiscounts";
-import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
 import { discountsQuery } from "@/features/discounts/api";
 import { discountTotals, netProfit } from "@/features/discounts/model";
 import { nextStart, volumeQuery } from "@/features/customers/summary";
@@ -739,11 +739,6 @@ function MoneyTab({ p, onStatement }: { p: Profile; onStatement: () => void }) {
           onSent={() => void qc.invalidateQueries({ queryKey: supplierKeys.one(p.party.id) })}
         />
       )}
-      {p.can.money && (
-        <div className="flex justify-end">
-          <CollectionRequestButton scope={{ kind: "supplier", party: p.party.id }} />
-        </div>
-      )}
       {p.can.money && <PartyDiscounts party={p.party.id} side="supplier" />}
       {p.can.money && <PoolsBlock p={p} />}
       {p.balances && (
@@ -1279,6 +1274,8 @@ export function SupplierProfilePage({ id }: { id: string }) {
         </div>
         <PartyCover />
       </header>
+
+      <SupplierActions p={p} phone={phone} onStatement={() => setTab("statement")} />
 
       <div className="space-y-2.5 print:hidden">
         <TileRow title="الحجوزات">

@@ -3,7 +3,7 @@
 **Purpose:** preserve the architecture findings behind the approved decisions so Stage B starts from verified facts.
 **Verified on:** 2026-11-24, live Supabase project `xdirzjppdtluoovzhnul`, read-only SQL only.
 **Repository baseline:** the technical audit and every code reference in this file were made against `main` @ `76fdf0e`. PR #121 is based on the later `main` @ `e76b1dc`. Between the two, `main` received three commits — `ebd65ec` (menu: three items removed from «موردين وعملاء»), `5ae5da2` (CI runs routing tests only) and the merge `e76b1dc` (PR #118) — changing `src/components/foundation/FoundationShell.tsx`, `src/test/navigation.test.tsx` and `.github/workflows/verify-bookings-ui.yml`. None of them touches SQL, migrations, `supabase/patches/` or any function cited as evidence here; the findings were not re-audited against `e76b1dc` beyond that file-level check.
-**Re-baseline (2026-11-24, `main` @ `1083636`, after merge `b9d1f40`):** `main` then added four financial migrations that are **live** (live versions `20261124070206`, `070521`, `081144`, `084447`). Every function cited in these documents was compared again with the latest repository definition and the live definition; supplier settlement, customer-side money, check-in coverage and FX were re-read. Results, the adaptations made and the conflicts found are in [§7](#7-re-baseline-after-main-1083636-2026-11-24). Where an earlier statement in this file is superseded, it says so.
+**Re-baseline (2026-11-24, `main` @ `1083636`, after merge `b9d1f40`):** `main` then added four financial migrations that are **live** (live versions `20261124070206`, `070521`, `081144`, `084447`). Every function cited in these documents was compared again with the latest repository definition and the live definition; supplier settlement, customer-side money, check-in coverage and FX were re-read. Results, the adaptations made and the conflicts found are in [§7](#7-re-baseline-after-main-1083636-2026-11-24). Where an earlier statement in this file is superseded, it says so. Re-checked at `main` @ `619f0a7` (PR #124, screens only): nothing in §7 changed.
 **Labels:** *Current* = verified existing behaviour. *Planned* = proposed, not built, not runtime-tested.
 
 ---
@@ -209,19 +209,19 @@ Viewer-specific note: when objectives are `forbidden` for a viewer, coverage is 
 
 Stage order (from the readiness report, approved): **A** → **B** → **E1** (Executive Leadership) → **C** → **D** → **E2** (other workspaces) → **F** (existing dashboards on the measurement layer). Each stage: branch from latest `main`, PR, Product Owner approval of each migration before it is applied, then merge.
 
-Planned Stage B migrations, in order (none created):
+Planned Stage B migrations, in order (none created; order proposed 2026-11-24 after the `fx_today_rate` conflict, pending Product Owner approval):
 
-1. Reduced baseline of the four early 2026-11-24 live migrations (J2, §4) — files only, not re-run.
-2. `strategy.*` and `fx.approve` rows in `access_permissions`.
-3. Organization: `org_units`, `org_unit_members`, `org_unit_managers`.
-4. FX approval: `fx_rate_requests`, `fx_rate_history`, change of `fx_rate_set` (J4).
+1. **FX-1 — FX approval (J4, high priority):** `fx_rate_requests`, `fx_rate_history`, `fx.approve` for `general_manager` only, change of `fx_rate_set`, guard on manual rows in `fx_rates` — the safe order in §7.4.
+2. Reduced baseline of the four early 2026-11-24 live migrations (J2, §4) — files only, not re-run.
+3. `strategy.*` rows in `access_permissions`.
+4. Organization: `org_units`, `org_unit_members`, `org_unit_managers`.
 5. Measurement: `strat_private.fx_on`, `line_facts`, `booking_facts`, `booking_completion`, `measure`, `strat_metrics`.
 6. Grants and `strat_private.can`.
 7. Snapshots + one pg_cron job.
 8. `public.strategy_overview` and explain / drill RPCs.
 9. `staff_overview` H1 correction (same response keys).
 
-Existing functions planned to change (each needs explicit approval): `ops_private.fx_rate_set` (Stage B), `ops_private.staff_overview` (Stage B), `ops_private.company_dashboard` and `ops_private.kpi_actuals` (Stage F). No other existing function, table, balance or document is planned to change.
+Existing functions planned to change (each needs explicit approval): `ops_private.fx_rate_set` (Stage B, first — FX-1; plus a new guard trigger on `fx_rates`), `ops_private.staff_overview` (Stage B), `ops_private.company_dashboard` and `ops_private.kpi_actuals` (Stage F). No other existing function, table, balance or document is planned to change.
 
 Testing prerequisites: a session with network access (`bun install`, `tsc --noEmit`, `vitest run`, `vite build`, `VX_SPA=1 vite build`); a Supabase branch or rollback-only tests; `get_advisors` after each migration.
 
@@ -235,7 +235,7 @@ Done under the Product Owner's instruction of 2026-11-24 (continuous adaptation,
 
 | Check | Result |
 | --- | --- |
-| Git | `main` @ `1083636` (no newer commit at the time of this update); merged into this branch at `b9d1f40` |
+| Git | `main` @ `1083636`, merged into this branch at `b9d1f40`; re-checked at `main` @ `619f0a7` (PR #124, merged into this branch at `53055bb`): screens and CI only — `PaymentsPanel`, `CheckInGuard`, `Pipeline`, `RowActions`, a workflow path filter — no SQL, no migration, no `AGENTS.md` change; it records the customer's payment at check-in through the existing payment RPCs and separates what he owes us from what he pays the hotel directly, which agrees with KPI-12 / KPI-14 |
 | Live migrations after the first audit | `20261124070206`, `070521`, `081144`, `084447` (repo `20261124090000`, `120000`, `150000`, `170000`) — all applied |
 | The 34 functions those four files define | live logic = repository for all 34 (31 byte-identical; `ops_private.fx_cover`, `supplier_collect_record`, `supplier_profile` differ only because the live copies have no `--` comments) |
 | The 20 functions cited in these documents that have a migration definition | all equal to live. `ops_private.hb_verify_transfer` is rewritten by a dynamic patch inside `20261102103852_payment_terms.sql`, so its live body comes from the repository too |
@@ -251,7 +251,7 @@ Done under the Product Owner's instruction of 2026-11-24 (continuous adaptation,
 | 4 | Automatic supplier offset (`supplier_auto_offset`, method `netting`, log `supplier_offset_log`) | `20261124120000` | KPI-15 (`offset_confirmed`), KPI-12 (netting excluded) | Noted; no formula change |
 | 5 | Check-in per room with coverage; pending transfers no longer block check-in; credit re-checked at check-in | `20261124120000`, `150000` | H1 operational state (still `checked_in` + departure), KPI-10 / KPI-12 (pending money still not confirmed) | Noted; no formula change |
 | 6 | Currency conversion at check-in or on request: posted receipt + `NET-*` transfer + `customer_refund` (method `fx_convert`) | `20261124170000` | KPI-10 (the converted allocation pays the booking), KPI-12 / KPI-13 (open item §7.5), KPI-23 (`NET-*` excluded) | Noted; open item |
-| 7 | `fx_today_rate` uses today's manual rate without approval | `20261124170000` | H4 / J4 | **Conflict** — §7.4, Product Owner decision |
+| 7 | `fx_today_rate` uses today's manual rate without approval | `20261124170000` | H4 / J4 | **High-priority implementation conflict** — policy kept, separately approved fix first (§7.4) |
 
 ### 7.3 Live reconciliation (2026-11-24, EGP)
 
@@ -268,13 +268,28 @@ Done under the Product Owner's instruction of 2026-11-24 (continuous adaptation,
 
 ### 7.4 Conflict: `fx_today_rate` and J4
 
-- **Approved (H4, J4):** a manual rate is used neither by the ledger nor by strategy until a General Manager other than its creator approves it.
-- **Production (migration `20261124170000`, owner's rate rule 2026-11-24 in `AGENTS.md`):** `ops_private.fx_today_rate` takes today's `fx_rates` row whatever its source. `fx_rate_set` (finance, GM, admin) still writes a manual rate straight into `fx_rates`. So an unapproved manual rate is used at once by `fx_cover` — automatically at check-in through `fx_autocover` — to post three documents that can only be reversed, never edited.
-- **What agrees:** today only, never an older rate — the same as T2 / S5 and stricter than `ops_private.fx_rate`.
-- **Live impact today:** none (0 manual rates, 0 conversion documents).
-- **This PR changes nothing:** neither the function nor the policy.
-- **Recommended resolution (Product Owner decision):** keep the owner's same-day rule and make the J4 request workflow (§3; Stage B migration 4: `fx_rate_requests`, `fx_rate_history`, `fx_rate_set` creating a request) the **first financial migration of Stage B**. After it, `fx_rates` holds only approved manual rates and `fx_today_rate` / `fx_cover` comply with no change. Until then, either finance enters no manual rate, or the interim risk is explicitly accepted.
-- **Alternatives:** (b) make `fx_today_rate` ignore manual rows until the workflow exists — changes a production function, needs approval; (c) amend J4 to exempt check-in conversions — a policy change.
+**Priority: HIGH — an open implementation conflict that needs a separately approved fix. The policy stays as approved.**
+
+- **Approved (H4, J4, scope confirmed by the Product Owner on 2026-11-24):** no manual rate is used — not for accounting, not for check-in or booking currency conversion, not for strategy — until a General Manager other than its creator approves it. An automatic rate of the same date may still be used.
+- **Production (migration `20261124170000`, live `20261124084447`; unchanged at `main` @ `619f0a7`):** `ops_private.fx_today_rate` takes today's `fx_rates` row whatever its source. `ops_private.fx_rate_set` (permission `fx.manage`: finance, GM, admin) still writes a manual rate straight into `fx_rates` and replaces that day's automatic rate. So an unapproved manual rate would be used at once:
+  - by `fx_cover`, automatically at check-in through `fx_autocover` or on a click through `booking_fx_cover`, to post three documents (receipt, `NET-*` transfer, `customer_refund`) that can only be reversed, never edited;
+  - by the ledger (`ops_private.fx_rate` in `ledger_insert`) — the conflict already recorded under H4.
+- **What agrees with the policy:** today's rate only, never an older one — the same as T2 / S5 and stricter than `ops_private.fx_rate`. This part is kept.
+- **Live impact today:** none (0 manual rates, 0 conversion documents; re-checked at `619f0a7`).
+- **Not done:** the policy is not relaxed and no function is edited. Rejected options: exempting check-in conversions from J4 (a policy change), or editing `fx_today_rate` without the approved workflow.
+
+#### Proposed safe order (fix before any other financial migration; each step needs its own approval)
+
+| Step | What | Type | Gate before the next step |
+| --- | --- | --- | --- |
+| 0 | **Interim control, now:** finance / GM / admin enter no manual rate (`/exchange-rates`, `fx_rate_set`) until step 3 is done. A daily read-only check: `fx_rates` rows with `source = 'manual'` = 0, and the conversion documents (`fx_convert`) with the source of the rate they used. | Instruction + read-only query | Product Owner confirms the instruction to finance |
+| 1 | **Design and tests on a Supabase branch (no production change):** `fx_rate_requests` (pending / approved / rejected / superseded, window, creator, decider), `fx_rate_history`, permission `fx.approve` for `general_manager` only, `fx_rate_request_submit` / `fx_rate_request_decide` (decider ≠ creator, CHECK as well), overlap guard; `fx_rate_set` keeps its signature but creates a request instead of writing `fx_rates`. Defense in depth: a trigger on `fx_rates` refuses a `source = 'manual'` insert or update unless it comes from the approval function. Rollback-only tests listed in step 3. | Migration draft + tests | Product Owner approves the migration text |
+| 2 | **Migration FX-1 (first financial migration):** apply step 1. Precondition inside the migration: stop if any `source = 'manual'` row exists without an approved request (today: 0). `fx_today_rate`, `fx_cover`, `fx_autocover` and `fx_rate` are **not** edited: once `fx_rates` can hold only approved manual rates, they comply as they are. | Production migration | Applied by the owner |
+| 3 | **Verification (read-only + rollback-only tests):** pending request → `fx_today_rate` returns the automatic rate of the day or NULL, and `fx_autocover` refuses with «مفيش سعر صرف معتمد النهارده»; GM approving own request → refused; finance approving → 42501; the other GM approving → rate written, the replaced automatic row in `fx_rate_history`, conversion uses it; overlapping approval → refused; `fin_documents`, `fin_cash_movements`, `ledger_lines` counts and hashes unchanged by the migration; fingerprints recorded in §7. | Tests | All pass |
+| 4 | **Screens (separately designed and approved):** request status on `/exchange-rates`; the GM approval queue (placing it in `gm_inbox` changes the GM Desk → needs approval). Until it exists no manual rate can be approved, so only automatic rates are used — safe, never non-compliant. | UI | Product Owner approves the design |
+| 5 | **Then the other financial / strategy migrations** in the §6 order (J2 reduced baseline files, permissions, organization, measurement…). | Stage B | Per migration |
+
+Why this order: steps 0–3 close the only path by which an unapproved rate can reach a posted document, without touching the check-in functions the owner released, and before any new financial migration starts to rely on `fx_rates`.
 
 ### 7.5 Open item for Stage B review (not a conflict)
 
@@ -282,4 +297,31 @@ A conversion's receipt is posted into the internal `NET-<currency>` account, and
 
 ### 7.6 Adaptation rule (Product Owner, 2026-11-24)
 
-Before each stage and before finalizing any PR: compare the latest `main`, the live migration list and the live definitions of every cited function with the last recorded baseline (§7.1 method); adapt KPIs, queries, specifications, tests and documents to verified behaviour when it agrees with the approved decisions; report every conflict with an approved decision (with consequences and a recommended resolution) instead of changing the policy or the production function; record the commit, migration versions, functions and adjustments in this section; never change production financial functions, balances, migrations or approved policies without explicit authorization.
+Before **every** task, and again before finalizing any PR:
+
+1. Compare the latest GitHub `main`, the deployed migration list, the live definitions of every cited function (fingerprint method in §4) and the approved business policies ([`decisions.md`](decisions.md)) with the last baseline recorded in this section.
+2. Separate three things: approved business decisions, current production behaviour, older implementation assumptions.
+3. A change that agrees with the approved decisions → identify **every** dependent calculation, KPI, query, specification, test and document and update it to the verified behaviour, without asking for each routine adjustment. An outdated calculation is not kept because an earlier document approved it.
+4. A change that conflicts with an approved decision → do not change the policy and do not overwrite the production function: record the exact conflict, its consequences and a recommended resolution for the Product Owner. Never override an approved policy silently.
+5. Unapproved changes by strategy work are prohibited; separately authorized system updates are not (see [`decisions.md`](decisions.md) conventions) — follow them once verified.
+6. Record the commit, migration versions, functions and adjustments here.
+7. Never change production financial functions, balances, migrations or approved policies without explicit authorization.
+
+### 7.7 Dependency sweep (2026-11-24)
+
+Every KPI was checked against the verified changes of §7.2 and PR #124:
+
+| KPIs | Result |
+| --- | --- |
+| KPI-01 → KPI-08 (sales, revenue, gross profit, cancellation, counts) | unaffected: sell / cost / fees are unchanged by supplier collections, offsets, check-in coverage or conversions («profit never changes», owner) |
+| KPI-09, KPI-20 (execution) | unaffected: check-in still sets `checked_in`; coverage only decides whether it may happen |
+| KPI-10, KPI-11 | **updated** (supplier side via `group_settle_core`; planned direct collection = not settled; test 8) |
+| KPI-12 | **updated** (planned and recorded direct collections excluded; conversions = open item §7.5) |
+| KPI-13, KPI-14 | **updated** (planned direct collection not owed to us, shown apart) |
+| KPI-15 | **updated** (one number; reconciliation with `supplier_group_payables()`) |
+| KPI-16 → KPI-19, KPI-21, KPI-22, KPI-24 | unaffected |
+| KPI-23 | re-verified, unchanged (no real cash moves) |
+| Shared rules (§0) | **added** the three states of direct supplier collections |
+| `workspaces.md` (Executive Leadership) | **added** the same distinction to what the screen shows |
+| `docs/group-booking-finance-implementation.md` | still says "not deployed" — outdated, but outside the files authorized for this PR; listed for a separate approval |
+| `supabase/patches/*.sql` headers ("do not apply until tested") | outdated, SQL files — not touched |

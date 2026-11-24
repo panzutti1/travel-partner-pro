@@ -29,6 +29,7 @@
 - **Capabilities:** executive strategy overview.
 - **Data (planned):** `public.strategy_overview(period_kind, period_from, period_to, as_of, scope_unit)`, `strategy_metric_explain`, `strategy_metric_drill`; KPIs 01–08, 09–15, 19, 22–24 ([`kpi-dictionary.md`](kpi-dictionary.md)).
 - **Existing modules:** reads `cash_forecast`, `installments_late`, `fin_cash_pending`; links to the GM Desk but does not duplicate operational approvals.
+- **Money states kept apart (Product Owner, 2026-11-24):** confirmed collections, pending transfers / cashbox, and direct supplier collections (planned vs recorded) are separate figures — a planned direct collection is never shown as collected or as owed to us ([`kpi-dictionary.md` §0](kpi-dictionary.md#0-rules-shared-by-every-kpi)).
 - **Permissions:** `strategy.view`; profit KPIs need `supplier_costs.view`; financial KPIs need `finance.view` or the GM role.
 - **Works without a plan:** shows authorised actuals with state `no_plan`; no invented achievement.
 

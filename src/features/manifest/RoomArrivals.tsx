@@ -36,10 +36,12 @@ import {
 import {
   manifestKeys,
   markRooms,
+  previewMarks,
   requestRoomNoShow,
   roomArrivalsQuery,
   roomInfoQuery,
   roomSettlementQuery,
+  type MarksPreview,
   type RoomArrival,
 } from "./api";
 import type { ManifestRow } from "./model";
@@ -74,6 +76,7 @@ export function RoomArrivalsBody({
   const [desc, setDesc] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [confirm, setConfirm] = useState<MarksPreview | null>(null);
   const [hotelFee, setHotelFee] = useState("");
   const [customerFee, setCustomerFee] = useState("");
   const [reason, setReason] = useState("");
@@ -140,6 +143,19 @@ export function RoomArrivalsBody({
   const owes = Math.max(0, -net);
   const today = todayIso();
 
+  const marksNow = () =>
+    changed.map((r) => {
+      const c = cur(r);
+      return {
+        room_type_id: r.room_type_id,
+        unit_idx: r.unit_idx,
+        status: c.status ?? "clear",
+        note: c.note,
+        ...(c.status === "postponed" ? { to: c.to } : {}),
+      };
+    });
+
+  // rooms marked «سكن» now: show what each takes from the money paid and ask before saving (owner 2026-11-24)
   async function save() {
     if (missingNote) {
       setError("اكتب سبب «لم يسكن» لكل غرفة");
@@ -149,22 +165,38 @@ export function RoomArrivalsBody({
       setError("اختار تاريخ التأجيل لكل غرفة مؤجلة");
       return;
     }
+    const marks = marksNow();
+    if (marks.some((m) => m.status === "in")) {
+      setBusy(true);
+      setError("");
+      const pv = await previewMarks(id, marks);
+      setBusy(false);
+      if (pv && pv.blocked > 0) {
+        setError(
+          pv.rooms
+            .filter((x) => !x.eligible)
+            .map(
+              (x) =>
+                `${x.name}${x.guest ? ` (${x.guest})` : ""}: محتاجة ${formatMoney(x.short, pv.currency)} كمان — سجّل الدفع أو اطلب استثناء`,
+            )
+            .join(" · "),
+        );
+        return;
+      }
+      if (pv && pv.rooms.some((x) => x.taken > 0.005)) {
+        setConfirm(pv);
+        return;
+      }
+    }
+    await doSave(marks);
+  }
+
+  async function doSave(marks: ReturnType<typeof marksNow>) {
+    setConfirm(null);
     setBusy(true);
     setError("");
     try {
-      await markRooms(
-        id,
-        changed.map((r) => {
-          const c = cur(r);
-          return {
-            room_type_id: r.room_type_id,
-            unit_idx: r.unit_idx,
-            status: c.status ?? "clear",
-            note: c.note,
-            ...(c.status === "postponed" ? { to: c.to } : {}),
-          };
-        }),
-      );
+      await markRooms(id, marks);
       setDraft({});
       await Promise.all([rooms.refetch(), settle.refetch()]);
       void qc.invalidateQueries({ queryKey: manifestKeys.all });
@@ -211,6 +243,42 @@ export function RoomArrivalsBody({
 
   return (
     <div className="space-y-4">
+      {confirm && (
+        <Dialog open onOpenChange={(o) => !o && !busy && setConfirm(null)}>
+          <DialogContent className="sm:max-w-md">
+            <DialogTitle>تأكيد التسكين والخصم من المدفوع</DialogTitle>
+            <DialogDescription>
+              العميل دافع على الحجز {formatMoney(confirm.paid, confirm.currency)}.
+            </DialogDescription>
+            <ul className="space-y-1 text-sm">
+              {confirm.rooms.map((x) => (
+                <li key={`${x.room_type_id}:${x.unit_idx}`} className="flex justify-between gap-2">
+                  <span>
+                    {x.name}
+                    {x.guest ? ` (${x.guest})` : ""}
+                  </span>
+                  <span className="tabular-nums">
+                    هيتخصم {formatMoney(x.taken, confirm.currency)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="rounded-md bg-muted p-2 text-sm">
+              الباقي من المدفوع بعد التسكين:{" "}
+              <b className="tabular-nums">{formatMoney(confirm.left, confirm.currency)}</b> — بيفضل
+              في مدفوعات العميل على الحجز، وأي غرفة تانية مش هتتسكن إلا لما فلوسها تكمل.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setConfirm(null)} disabled={busy}>
+                رجوع
+              </Button>
+              <Button onClick={() => void doSave(marksNow())} disabled={busy}>
+                موافق — سكّن
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
       {rooms.isLoading || settle.isLoading ? (
         <Loading />
       ) : rooms.error ? (

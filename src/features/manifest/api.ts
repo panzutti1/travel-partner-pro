@@ -183,6 +183,31 @@ export const roomSettlementQuery = (id: string) =>
       };
     },
   });
+/** What each room marked «سكن» takes from the customer's money on the booking, and what is left (server). */
+export type MarksPreview = {
+  currency: string;
+  paid: number;
+  used: number;
+  left: number;
+  blocked: number;
+  rooms: {
+    room_type_id: string;
+    unit_idx: number;
+    name: string;
+    guest: string;
+    required: number;
+    taken: number;
+    short: number;
+    eligible: boolean;
+    coverage: string;
+  }[];
+};
+export async function previewMarks(id: string, marks: RoomMark[]): Promise<MarksPreview | null> {
+  const r = await rpcAny("checkin_marks_preview", { _reservation: id, _marks: marks });
+  if (r.error) return null; // server not updated yet: the save checks anyway
+  return r.data as unknown as MarksPreview;
+}
+
 export async function markRooms(id: string, marks: RoomMark[]) {
   const r = await rpcAny("hotel_room_mark", { _reservation: id, _marks: marks });
   if (r.error) fail(r.error, "تعذر حفظ تسكين الغرف.");

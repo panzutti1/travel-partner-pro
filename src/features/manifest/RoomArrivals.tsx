@@ -36,6 +36,7 @@ import {
 import {
   manifestKeys,
   markRooms,
+  markRoomsCollect,
   previewMarks,
   requestRoomNoShow,
   roomArrivalsQuery,
@@ -45,7 +46,7 @@ import {
   type RoomArrival,
   type RoomMark,
 } from "./api";
-import { blockedText } from "./marks";
+import { blockedText, needsConfirm } from "./marks";
 import { MarksConfirmBody } from "./MarksConfirm";
 import type { ManifestRow } from "./model";
 
@@ -178,7 +179,7 @@ export function RoomArrivalsBody({
         setError(blockedText(pv));
         return;
       }
-      if (pv && pv.rooms.some((x) => x.taken > 0.005)) {
+      if (pv && needsConfirm(pv)) {
         setConfirm(pv);
         return;
       }
@@ -186,12 +187,13 @@ export function RoomArrivalsBody({
     await doSave(marks);
   }
 
-  async function doSave(marks: RoomMark[]) {
+  async function doSave(marks: RoomMark[], atHotel = 0) {
     setConfirm(null);
     setBusy(true);
     setError("");
     try {
-      await markRooms(id, marks);
+      if (atHotel > 0) await markRoomsCollect(id, marks, atHotel);
+      else await markRooms(id, marks);
       setDraft({});
       await Promise.all([rooms.refetch(), settle.refetch()]);
       void qc.invalidateQueries({ queryKey: manifestKeys.all });
@@ -245,7 +247,7 @@ export function RoomArrivalsBody({
               pv={confirm}
               busy={busy}
               onBack={() => setConfirm(null)}
-              onOk={() => void doSave(marksNow())}
+              onOk={(atHotel) => void doSave(marksNow(), atHotel)}
             />
           </DialogContent>
         </Dialog>

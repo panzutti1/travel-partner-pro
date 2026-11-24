@@ -141,6 +141,10 @@ export type PaymentPlan = {
   arrival_collected: number;
   arrival_pending: number;
   hotel_amount: number;
+  /** the part agreed at the supplier not recorded yet (room by room, owner 2026-11-24) */
+  hotel_left: number;
+  /** every amount recorded at the supplier, on its own day */
+  hotel_parts: { amount: number; date: string; note: string }[];
   hotel_recorded: { ref: string; amount: number; date: string } | null;
   custodian: string | null;
   can_confirm: boolean;
@@ -166,6 +170,14 @@ export function readPlan(v: unknown): PaymentPlan | null {
     arrival_collected: n("arrival_collected"),
     arrival_pending: n("arrival_pending"),
     hotel_amount: n("hotel_amount"),
+    hotel_left: o["hotel_left"] === undefined ? n("hotel_amount") : n("hotel_left"),
+    hotel_parts: Array.isArray(o["hotel_parts"])
+      ? (o["hotel_parts"] as Record<string, unknown>[]).map((x) => ({
+          amount: Number(x["amount"] ?? 0),
+          date: String(x["date"] ?? ""),
+          note: String(x["note"] ?? ""),
+        }))
+      : [],
     hotel_recorded: (o["hotel_recorded"] as PaymentPlan["hotel_recorded"]) ?? null,
     custodian: (o["custodian"] as string | null) ?? null,
     can_confirm: Boolean(o["can_confirm"]),

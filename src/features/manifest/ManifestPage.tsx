@@ -59,12 +59,13 @@ import {
   manifestKeys,
   manifestQuery,
   markRooms,
+  markRoomsCollect,
   previewMarks,
   roomArrivalsQuery,
   setNoShow,
   type RoomArrival,
 } from "./api";
-import { blockedText, lineInPhase } from "./marks";
+import { blockedText, lineInPhase, needsConfirm } from "./marks";
 import { useMarksConfirm } from "./MarksConfirm";
 import { internalXlsx, manifestXlsx } from "./excel";
 import { ManifestSheet } from "./ManifestSheet";
@@ -490,8 +491,10 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
           toast.error(blockedText(pv));
           return;
         }
-        if (pv && pv.rooms.some((x) => x.taken > 0.005) && !(await confirmMarks.ask(pv))) return;
-        await markRooms(id, marks);
+        const atHotel = pv && needsConfirm(pv) ? await confirmMarks.ask(pv) : 0;
+        if (atHotel === null) return;
+        if (atHotel > 0) await markRoomsCollect(id, marks, atHotel);
+        else await markRooms(id, marks);
       }
       const after = await qc.fetchQuery({ ...roomArrivalsQuery(id), staleTime: 0 });
       refresh();

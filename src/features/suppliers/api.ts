@@ -55,3 +55,36 @@ export const companyQueryKeys = [
   ["md"],
   ["nb", "offer-suppliers"],
 ] as const;
+
+/** Group-level supplier settlement: one result per (group, supplier, currency). */
+export type GroupSupplierSettlement = {
+  group_id: string;
+  supplier_id: string;
+  currency: string;
+  status: "ok" | "incomplete_cost" | "no_supplier_services";
+  services: number;
+  supplier_cost?: number;
+  supplier_paid_confirmed?: number;
+  direct_collected_confirmed?: number;
+  direct_collection_planned?: number;
+  supplier_remaining_confirmed?: number | null;
+  supplier_remaining_expected?: number | null;
+  our_credit_confirmed?: number | null;
+  our_credit_expected?: number | null;
+  missing_cost_lines?: number;
+};
+
+export function supplierGroupSettlementsQuery(supplierId: string) {
+  return queryOptions({
+    queryKey: [...supplierKeys.one(supplierId), "group-settlements"] as const,
+    enabled: Boolean(supplierId),
+    retry: false,
+    queryFn: async (): Promise<GroupSupplierSettlement[]> => {
+      const r = await supabase.rpc("supplier_group_settlements" as never, {
+        _supplier: supplierId,
+      } as never);
+      if (r.error) fail(r.error, "تعذر تحميل التسويات المالية المجمعة.");
+      return (r.data ?? []) as unknown as GroupSupplierSettlement[];
+    },
+  });
+}

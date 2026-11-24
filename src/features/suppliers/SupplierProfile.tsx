@@ -42,7 +42,7 @@ import { STAGE_LABEL } from "@/features/hotel-bookings/model";
 import { coverUrl } from "@/features/hotel-bookings/api";
 import { dateAr, formatMoney, todayIso } from "@/features/operations/model";
 import { scheduleText } from "@/features/payments/model";
-import { supplierKeys, supplierProfileQuery } from "./api";
+import { supplierKeys, supplierProfileQuery, supplierGroupSettlementsQuery } from "./api";
 import { CompanyDialog } from "./CompanyForm";
 import { OfferDialog } from "@/features/services/OfferForm";
 import { offerCanEditQuery, offersQuery } from "@/features/new-booking/api";
@@ -54,8 +54,6 @@ import {
   KIND_LABEL,
   TAG_LABEL,
   filterBookings,
-  netAfterDirect,
-  owedByUs,
   owedToUsParts,
   PENALTY_STATE,
   poolTotals,
@@ -146,7 +144,7 @@ export function Tile({
   );
 }
 
-/** the dark tile that repeats «مستحق دفع علينا» (same text, passed in — never calculated here) */
+/** Confirmed booking liability and a separate forecast; never call a planned amount paid. */
 function BalanceHero({ value, hint, net }: { value: string; hint: string; net?: string }) {
   return (
     <div className="relative col-span-2 flex flex-col justify-center overflow-hidden rounded-xl border border-white/10 bg-[oklch(0.22_0.045_225)] px-4 py-3 text-white shadow-sm">
@@ -155,16 +153,16 @@ function BalanceHero({ value, hint, net }: { value: string; hint: string; net?: 
         className="inset-0 size-full opacity-40 mix-blend-screen"
       />
       <div className="relative flex items-center justify-between gap-2">
-        <p className="text-xs text-white/80">الرصيد المستحق للمورد علينا</p>
+        <p className="text-xs text-white/80">مستحق خدمات الحجوزات المؤكد على الشركة</p>
         <Coins aria-hidden="true" className="size-5 text-amber-300" />
       </div>
       <p className="relative mt-1 font-display text-2xl font-semibold tabular-nums">{value}</p>
       <p className="relative text-[11px] text-white/70">{hint}</p>
       {net && (
         <p className="relative mt-1.5 rounded-md bg-white/10 px-2 py-1 text-xs" data-testid="net-owed">
-          المطلوب سداده فعليًا: <b className="tabular-nums">{net}</b>
+          المتوقع بعد التحصيل المباشر المخطط: <b className="tabular-nums">{net}</b>
           <span className="block text-[10px] text-white/70">
-            بعد خصم فرق التحصيل المباشر (اللي المورد خده من العملاء زيادة عن تكلفته)
+            توقع فقط — مبالغ لم يؤكد تحصيلها المورد لا تُعد مدفوعة
           </span>
         </p>
       )}
@@ -1010,6 +1008,10 @@ export function SupplierProfilePage({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   const disc = useQuery({ ...discountsQuery(id), enabled: Boolean(id), retry: false });
   const vol = useQuery({ ...volumeQuery(id, "supplier"), enabled: Boolean(id), retry: false });
+  const groupSettlements = useQuery({
+    ...supplierGroupSettlementsQuery(id),
+    enabled: Boolean(q.data?.can.money && q.data.bookings.length),
+  });
   if (q.isLoading) return <Loading label="بنحمّل صفحة المورد" />;
   if (q.error) return <ErrorBox error={q.error} />;
   const p = q.data!;
@@ -1031,7 +1033,6 @@ export function SupplierProfilePage({ id }: { id: string }) {
   const phone =
     p.contacts.find((c) => c.phone)?.phone ?? p.hotels.find((h) => h.phone)?.phone ?? "";
   const money = p.stats.money;
-  const owed = owedByUs(p);
   const parts = owedToUsParts(p);
   const asList2 = (m: Record<string, number>) =>
     Object.entries(m).map(([c, v]) => ({ currency: c, v }));
@@ -1051,11 +1052,30 @@ export function SupplierProfilePage({ id }: { id: string }) {
     }
   const paidHim = (p.balances?.supplier ?? []).map((b) => ({ currency: b.currency, v: b.paid }));
   const discounts = discountTotals(disc.data, "supplier");
-  // one value for «مستحق دفع علينا» and the dark balance tile
-  const owedText = moneyList(Object.entries(owed).map(([c, v]) => ({ currency: c, v })));
-  const netOwed = netAfterDirect(owed, p.collect_direct);
-  const netText = Object.keys(netOwed).length
-    ? moneyList(Object.entries(netOwed).map(([c, v]) => ({ currency: c, v })))
+  // Aggregate only the server-authorized (booking-group, supplier, currency) results.
+  // Do not present a planned hotel collection as confirmed payment.
+  const grouped = groupSettlements.data ?? [];
+  const groupedConfirmed: Record<string, number> = {};
+  const groupedExpected: Record<string, number> = {};
+  const incompleteCurrencies = new Set<string>();
+  for (const x of grouped) {
+    if (x.status !== "ok" || x.supplier_remaining_confirmed === null || x.supplier_remaining_confirmed === undefined) {
+      incompleteCurrencies.add(x.currency);
+      continue;
+    }
+    groupedConfirmed[x.currency] = (groupedConfirmed[x.currency] ?? 0)
+      + Number(x.supplier_remaining_confirmed ?? 0) - Number(x.our_credit_confirmed ?? 0);
+    groupedExpected[x.currency] = (groupedExpected[x.currency] ?? 0)
+      + Number(x.supplier_remaining_expected ?? 0) - Number(x.our_credit_expected ?? 0);
+  }
+  for (const cur of incompleteCurrencies) {
+    delete groupedConfirmed[cur];
+    delete groupedExpected[cur];
+  }
+  const owedText = !p.bookings.length ? "—" : groupSettlements.isPending ? "جار حساب المستحق…" : groupSettlements.isError
+    ? "تعذر حساب المستحق" : moneyList(Object.entries(groupedConfirmed).map(([currency, v]) => ({ currency, v: Math.max(0, v) })));
+  const netText = groupSettlements.isSuccess && grouped.some((x) => Number(x.direct_collection_planned ?? 0) > 0)
+    ? moneyList(Object.entries(groupedExpected).map(([currency, v]) => ({ currency, v: Math.max(0, v) })))
     : "";
 
   return (
@@ -1170,7 +1190,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
             <BalanceHero
               net={netText}
               value={owedText}
-              hint={lateN ? `منها متأخر على ${lateN} حجز` : "حتى تاريخه"}
+              hint={incompleteCurrencies.size ? "بعض التكاليف ناقصة — لا يمكن اعتماد إجمالي هذه العملات" : "على الحجوزات فقط؛ بدون رصيد المورد أو التأمين"}
             />
           )}
           <Tile

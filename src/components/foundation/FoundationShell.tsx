@@ -489,25 +489,9 @@ const groups: readonly NavGroup[] = [
         label: "كل العملاء",
         icon: Users,
         permissions: ["customers.view", "hotel_bookings.manage", "receipts.create", "finance.view"],
-        also: ["/customer"],
-      },
-      {
-        to: "/parties",
-        label: "سجل العملاء والجهات",
-        icon: Building2,
-        permissions: ["customers.view", "suppliers.view"],
-      },
-      {
-        to: "/customer-accounts",
-        label: "أرصدة العملاء والائتمان",
-        icon: WalletCards,
-        permissions: ["hotel_bookings.manage", "receipts.create", "finance.view"],
-      },
-      {
-        to: "/balances",
-        label: "كشوف الحساب",
-        icon: Scale,
-        permissions: ["statements.view", "finance.view"],
+        // owner 2026-11-24: the register, balances / credit and statements are inside each
+        // customer's page; the registry page still opens from a supplier's «تعديل» link
+        also: ["/customer", "/parties"],
       },
     ],
   },

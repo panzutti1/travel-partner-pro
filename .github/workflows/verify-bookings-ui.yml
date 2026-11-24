@@ -30,6 +30,8 @@ jobs:
       - name: Type check (report unrelated project errors; non-blocking)
         continue-on-error: true
         run: bunx tsc --noEmit
+      - name: Menu tests (who sees which department / page)
+        run: bunx vitest run src/test/navigation.test.tsx src/test/app-routing.test.tsx
       - name: Build using production cPanel SPA settings
         env:
           VX_SPA: '1'

@@ -19,7 +19,9 @@ export function useCheckInGuard(id: string) {
     .filter((x): x is NonNullable<typeof x> => Boolean(x))
     .filter((x) => b && x.currency === b.currency && x.stage !== "cancelled");
   const loading = !b || qs.some((q) => !q.data);
-  const labelOf = new Map((b?.group?.members ?? []).map((m) => [m.reservation_id, m.title ?? m.ref]));
+  const labelOf = new Map(
+    (b?.group?.members ?? []).map((m) => [m.reservation_id, m.title ?? m.ref]),
+  );
   // the server's room-by-room coverage (our share only; waiting transfers and GM exceptions count);
   // until the server has it, the older client pool
   const cov = useQuery(coverageQuery(id));

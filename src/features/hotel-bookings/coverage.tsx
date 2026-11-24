@@ -14,12 +14,7 @@ import { formatMoney } from "@/features/operations/model";
 import { cn } from "@/lib/utils";
 
 export type CoverageKind =
-  | "confirmed"
-  | "pending_transfer"
-  | "on_arrival"
-  | "gm_exception"
-  | "credit"
-  | "uncovered";
+  "confirmed" | "pending_transfer" | "on_arrival" | "gm_exception" | "credit" | "uncovered";
 
 export type CoverageUnit = {
   room_type_id: string;
@@ -188,7 +183,10 @@ export function CoverageRooms({ id, className }: { id: string; className?: strin
   }
 
   return (
-    <div className={cn("space-y-2 rounded-md border p-3 text-sm", className)} data-testid="coverage-rooms">
+    <div
+      className={cn("space-y-2 rounded-md border p-3 text-sm", className)}
+      data-testid="coverage-rooms"
+    >
       <p className="font-medium">
         المطلوب منّا للتسكين: {formatMoney(p.ours, cur)}
         {p.at_hotel > 0 && (
@@ -223,14 +221,24 @@ export function CoverageRooms({ id, className }: { id: string; className?: strin
                 : COVERAGE_LABEL[u.coverage]}
             </span>
             {u.exception_id && c.can_grant && (
-              <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" disabled={busy}
-                onClick={() => void undo(u.exception_id!)}>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-6 px-2 text-xs"
+                disabled={busy}
+                onClick={() => void undo(u.exception_id!)}
+              >
                 ألغي الاستثناء
               </Button>
             )}
             {!u.eligible && c.can_grant && (
-              <Button size="sm" variant="outline" className="h-6 px-2 text-xs" disabled={busy}
-                onClick={() => setAsk({ unit: u })}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-6 px-2 text-xs"
+                disabled={busy}
+                onClick={() => setAsk({ unit: u })}
+              >
                 استثناء
               </Button>
             )}
@@ -256,7 +264,11 @@ export function CoverageRooms({ id, className }: { id: string; className?: strin
             rows={2}
           />
           <div className="flex gap-2">
-            <Button size="sm" disabled={busy || reason.trim().length < 3} onClick={() => void save()}>
+            <Button
+              size="sm"
+              disabled={busy || reason.trim().length < 3}
+              onClick={() => void save()}
+            >
               سجّل الاستثناء
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setAsk(null)}>

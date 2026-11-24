@@ -335,7 +335,9 @@ function PayablesPage() {
                       // the server's room for one more request on this booking (whole group)
                       const open_ = r.status === "ok" ? Number(r.request_room ?? 0) : 0;
                       // what the customer pays the hotel directly, as agreed (not ours to pay)
-                      const toHotel = Number(r.customer_pays_hotel ?? r.direct_collection_planned ?? 0);
+                      const toHotel = Number(
+                        r.customer_pays_hotel ?? r.direct_collection_planned ?? 0,
+                      );
                       return (
                         <tr key={r.reservation_id} className="border-b last:border-0">
                           <td className="px-4 py-2">

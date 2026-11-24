@@ -439,6 +439,23 @@ export function owedByUs(p: Pick<SupplierProfile, "payables">) {
   return m;
 }
 
+/**
+ * What we really pay him now: «الرصيد المستحق» minus what the supplier collects from customers above his cost
+ * (planned, not yet booked off at check-in), per currency. Only currencies where that difference exists.
+ */
+export function netAfterDirect(
+  owed: Record<string, number>,
+  direct: readonly Pick<CollectDirect, "currency" | "planned_extra">[] | undefined,
+) {
+  const out: Record<string, number> = {};
+  for (const c of direct ?? []) {
+    const extra = Number(c.planned_extra);
+    if (!(extra > 0)) continue;
+    out[c.currency] = Math.max(0, Math.round(((owed[c.currency] ?? 0) - extra) * 100) / 100);
+  }
+  return out;
+}
+
 /** Our money held by the supplier, per currency: «رصيد» (spent on bookings) and «تأمين» (guarantee). */
 export function poolTotals(p: { pools?: SupplierProfile["pools"] }) {
   const balance: Record<string, number> = {};

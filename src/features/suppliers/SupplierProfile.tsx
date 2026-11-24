@@ -1252,7 +1252,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
                     ? `منها ${moneyList(Object.entries(late).map(([c, v]) => ({ currency: c, v })))} فات ميعادها (${lateN} حجز)`
                     : "باقي حجوزات اتبعتتله"
                 }
-                tone={Object.keys(owed).length ? "bad" : undefined}
+                tone={Object.values(groupedConfirmed).some((v) => v > 0) ? "bad" : undefined}
               />
             </>
           )}

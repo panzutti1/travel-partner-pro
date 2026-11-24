@@ -87,11 +87,11 @@ export function supplierGroupSettlementsQuery(
     queryKey: [...supplierKeys.one(supplierId), "group-settlements", targets.map((t) => `${t.reservation_id}:${t.currency}`).sort()] as const,
     queryFn: async (): Promise<GroupSupplierSettlement[]> => {
       const results = await Promise.all(targets.map(async (t) => {
-        const r = await supabase.rpc("group_supplier_settlement", {
+        const r = await supabase.rpc("group_supplier_settlement" as never, {
           _reservation: t.reservation_id,
           _supplier: supplierId,
           _currency: t.currency,
-        });
+        } as never);
         if (r.error) fail(r.error, "تعذر تحميل التسويات المالية المجمعة.");
         return r.data as unknown as GroupSupplierSettlement;
       }));

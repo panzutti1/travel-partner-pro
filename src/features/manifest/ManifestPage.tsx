@@ -59,10 +59,13 @@ import {
   manifestKeys,
   manifestQuery,
   markRooms,
+  previewMarks,
   roomArrivalsQuery,
   setNoShow,
   type RoomArrival,
 } from "./api";
+import { blockedText, lineInPhase } from "./marks";
+import { useMarksConfirm } from "./MarksConfirm";
 import { internalXlsx, manifestXlsx } from "./excel";
 import { ManifestSheet } from "./ManifestSheet";
 import { HotelAmendById } from "@/features/new-booking/HotelAmend";
@@ -424,7 +427,6 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
           return c * sort.dir || a.ref.localeCompare(b.ref);
         })
       : rows;
-  const sheetRows = ordered.flatMap((r, bi) => sheetLines(r).map((l) => ({ r, l, bi })));
   // money once per booking (a round trip has two rows)
   const totals: Record<string, { due: number; paid: number; outstanding: number }> = {};
   for (const r of new Map(rows.map((x) => [x.reservation_id, x])).values()) {
@@ -455,9 +457,18 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
     };
   }
 
+  // room by room (owner 2026-11-24, R26-00774): «قيد التنفيذ» lists only the rooms / people that went in,
+  // «كشف الوصول» only the ones still to come — not the whole booking because one room went in
+  const sheetRows = ordered.flatMap((r, bi) =>
+    sheetLines(r)
+      .filter((l) => lineInPhase(unitMarks(r, l), phase))
+      .map((l) => ({ r, l, bi })),
+  );
+
   // «تم التسكين» on a row: that row's rooms / people go in at once (the same room-by-room call as
   // «التسكين الفعلي»); when the whole booking is in, the usual check-in dialog closes it
   const [quick, setQuick] = useState("");
+  const confirmMarks = useMarksConfirm();
   async function markIn(r: ManifestRow, l: SheetLine) {
     const id = r.reservation_id;
     setQuick(`${id}${r.leg ?? ""}:${l.key}`);
@@ -467,15 +478,21 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
       const mine = list.filter(
         (a) => a.status !== "in" && l.units.some((u) => sameUnit(a, u, service)),
       );
-      if (mine.length)
-        await markRooms(
-          id,
-          mine.map((a) => ({
-            room_type_id: a.room_type_id,
-            unit_idx: a.unit_idx,
-            status: "in" as const,
-          })),
-        );
+      if (mine.length) {
+        const marks = mine.map((a) => ({
+          room_type_id: a.room_type_id,
+          unit_idx: a.unit_idx,
+          status: "in" as const,
+        }));
+        // what these rooms take from the money paid, and what is left — asked first (owner 2026-11-24)
+        const pv = await previewMarks(id, marks);
+        if (pv && pv.blocked > 0) {
+          toast.error(blockedText(pv));
+          return;
+        }
+        if (pv && pv.rooms.some((x) => x.taken > 0.005) && !(await confirmMarks.ask(pv))) return;
+        await markRooms(id, marks);
+      }
       const after = await qc.fetchQuery({ ...roomArrivalsQuery(id), staleTime: 0 });
       refresh();
       if (after.length > 0 && after.every((a) => a.status === "in")) {
@@ -512,6 +529,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
 
   return (
     <div className="space-y-4">
+      {confirmMarks.node}
       {/* first row: the page title (arrivals) and the period */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         {phase === "arrivals" ? (

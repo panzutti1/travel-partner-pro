@@ -17,7 +17,10 @@ export function checkInGate(i: {
   hotelAmount: number;
   /** the amount typed now as collected by the hotel / supplier ("" when empty) */
   collected: string;
+  /** the other services of the booking are still loading */
+  loading?: boolean;
 }): CheckInGate {
+  if (i.loading) return { ok: false, reason: "جارٍ حساب إجمالي الحجز…" };
   if (!(i.outstanding > 0)) return { ok: true, via: "paid" };
   if (i.mode === "credit" && i.creditOk) return { ok: true, via: "credit" };
   const typed = Number(i.collected);

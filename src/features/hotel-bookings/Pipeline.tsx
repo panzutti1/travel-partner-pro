@@ -1,6 +1,6 @@
 // Booking pipeline: انتظار التأكيد → تأكيد من الفندق → حجز مؤكد تحصيل / حجز مؤكد → تسكين → (مطلوب رد)
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -127,6 +127,7 @@ import { readDocs } from "@/features/booking-docs/api";
 import { readPlan } from "@/features/payments/api";
 import { SupplierCollectStrip, ourShare } from "@/features/payments/SupplierCollectStrip";
 import { checkInGate } from "./rooming-gate";
+import { splitPayment } from "./group-pay";
 import { readCollected, SupplierCollectField } from "@/features/payments/SupplierCollect";
 import { quoteQuery } from "@/features/fx/api";
 import { CrossAmount } from "@/features/fx/CrossAmount";
@@ -394,6 +395,19 @@ export function BookingDialog({ id, onClose }: { id: string; onClose: () => void
       </DialogContent>
     </Dialog>
   );
+}
+
+/** The other services / periods of the same booking (same currency, not cancelled), with whether they are loaded. */
+function useGroupSiblings(b: BookingDetail) {
+  const ids = (b.group?.members ?? [])
+    .map((m) => m.reservation_id)
+    .filter((id) => id !== b.reservation_id);
+  const qs = useQueries({ queries: ids.map((id) => detailQuery(id)) });
+  const list = qs
+    .map((q) => q.data)
+    .filter((x): x is BookingDetail => Boolean(x))
+    .filter((x) => x.currency === b.currency && x.stage !== "cancelled");
+  return { list, loading: qs.some((q) => !q.data) };
 }
 
 /** «الحجز كله»: every service of the booking with its price, and the booking's total / paid / remaining. */
@@ -904,8 +918,10 @@ function BookingBody({
       )}
     </>
   );
+  const sibs = useGroupSiblings(b);
   const gate = checkInGate({
-    outstanding: b.outstanding,
+    loading: sibs.loading,
+    outstanding: b.outstanding + sibs.list.reduce((a, x) => a + x.outstanding, 0),
     mode: b.customer.mode === "credit" ? "credit" : "cash",
     creditOk: !b.payment_block || Boolean(b.credit_approved_at),
     hotelAmount: readPlan(b.payment_plan)?.hotel_recorded
@@ -2791,7 +2807,14 @@ function PaymentForm({
 }) {
   const { accounts, methods, error: loadError, loading } = useAccountsFor(b.currency, true);
   const [key, setKey] = useState(newKey);
+  const sibKeys = useRef(new Map<string, string>());
+  const sibs = useGroupSiblings(b);
   const ours = ourShare(b);
+  // the other services of the booking that still owe us: one payment covers them too (same currency only)
+  const sibOurs = sibs.list
+    .map((x) => ({ id: x.reservation_id, ours: ourShare(x).ours }))
+    .filter((x) => x.ours > 0);
+  const sibTotal = sibOurs.reduce((a, x) => a + x.ours, 0);
   const [amount, setAmount] = useState(String(ours.ours > 0 ? ours.ours : ""));
   const [account, setAccount] = useState("");
   const [method, setMethod] = useState("");
@@ -2823,7 +2846,7 @@ function PaymentForm({
       if (!acc) throw new Error("اختر الحساب أو الخزينة");
       if (crossed && !(rate > 0))
         throw new Error("مفيش سعر صرف للعملة دي النهارده — اسأل الحسابات");
-      if (inBooking(v) > ours.ours + (crossed ? 0.05 : 0))
+      if (inBooking(v) > ours.ours + (crossed ? 0.05 : sibTotal))
         throw new Error(
           ours.atSupplier > 0
             ? `المبلغ أكبر من المتبقي عندنا (${formatMoney(ours.ours, b.currency)}) — ${formatMoney(ours.atSupplier, b.currency)} بيحصّلها المورد من العميل`
@@ -2835,17 +2858,29 @@ function PaymentForm({
       if (!m) throw new Error("اختر طريقة التحويل");
       if (kind === "transfer" && !ref.trim()) throw new Error("اكتب رقم التحويل");
       if (kind === "cash" && !receiver.trim()) throw new Error("اكتب اسم مستلم المبلغ في الخزينة");
-      await recordPayment({
-        key,
-        id: b.reservation_id,
-        amount: v,
-        account: acc.id,
-        method: m,
-        transferRef: kind === "transfer" ? ref.trim() : "",
-        receiver: kind === "cash" ? receiver.trim() : "",
-        date,
-        notes: "",
-      });
+      // this service first, then the others of the booking in order (each with its own receipt)
+      const parts = crossed
+        ? [{ id: b.reservation_id, amount: v }]
+        : splitPayment(v, [{ id: b.reservation_id, ours: ours.ours }, ...sibOurs]);
+      for (const part of parts) {
+        const own = part.id === b.reservation_id;
+        let k = key;
+        if (!own) {
+          k = sibKeys.current.get(part.id) ?? newKey();
+          sibKeys.current.set(part.id, k);
+        }
+        await recordPayment({
+          key: k,
+          id: part.id,
+          amount: part.amount,
+          account: acc.id,
+          method: m,
+          transferRef: kind === "transfer" ? ref.trim() : "",
+          receiver: kind === "cash" ? receiver.trim() : "",
+          date,
+          notes: parts.length > 1 ? "دفعة موزعة على حجز واحد" : "",
+        });
+      }
       if (sendAfter) await sendToHotel(b.reservation_id);
     },
     onSuccess: () => {
@@ -2855,6 +2890,7 @@ function PaymentForm({
           : "تم تسجيل الدفعة",
       );
       setKey(newKey());
+      sibKeys.current.clear();
       onDone();
     },
     onError: (e) => {
@@ -2866,7 +2902,7 @@ function PaymentForm({
   if (loadError) return <ErrorBox error={loadError} />;
   if (loading) return <Loading label="جارٍ تحميل الحسابات" />;
   const quick = [
-    { label: "المبلغ كامل", v: b.outstanding },
+    { label: "المبلغ كامل", v: crossed ? b.outstanding : ours.ours + sibTotal },
     { label: "مقدم 50%", v: Math.round((b.outstanding / 2) * 100) / 100 },
     { label: "مقدم 25%", v: Math.round((b.outstanding / 4) * 100) / 100 },
   ].map((q) => ({ ...q, v: crossed && rate > 0 ? toAccount(q.v, rate) : q.v }));
@@ -2883,6 +2919,13 @@ function PaymentForm({
       <p className="flex items-center gap-2 font-medium">
         <Landmark className="size-4" /> {sendAfter ? "تسجيل الدفع (مقدم أو كامل)" : "تسجيل دفعة"}
       </p>
+      {!crossed && sibOurs.length > 0 && (
+        <p className="rounded-md bg-primary/10 p-2 text-sm">
+          الحجز فيه {sibOurs.length} فترة/خدمة تانية لسه عليها فلوس — لو دفعت أكتر من المتبقي هنا
+          ({formatMoney(ours.ours, b.currency)}) الزيادة بتتوزع عليهم تلقائيًا بالترتيب، لحد إجمالي{" "}
+          {formatMoney(ours.ours + sibTotal, b.currency)}.
+        </p>
+      )}
       {ours.atSupplier > 0 && (
         <p className="rounded-md bg-warn/15 p-2 text-sm">
           {formatMoney(ours.atSupplier, b.currency)} من الحجز ده بيحصّلها المورد من العميل مباشرة —

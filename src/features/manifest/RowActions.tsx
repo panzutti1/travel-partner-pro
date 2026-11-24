@@ -15,7 +15,11 @@ import { dateAr, formatMoney } from "@/features/operations/model";
 import { todayCairo } from "@/features/finance/model";
 import { checkIn, detailQuery, hbKeys, setCustomerDue } from "@/features/hotel-bookings/api";
 import { CancelDialog } from "@/features/hotel-bookings/Pipeline";
-import { CheckInGuardPanel, restNote, useCheckInGuard } from "@/features/hotel-bookings/CheckInGuard";
+import {
+  CheckInGuardPanel,
+  restNote,
+  useCheckInGuard,
+} from "@/features/hotel-bookings/CheckInGuard";
 import { REST_WAYS, restWayLabel } from "@/features/new-booking/payment";
 import { manifestKeys } from "./api";
 import { checkInProblem, type ManifestRow } from "./model";
@@ -68,7 +72,11 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
     setBusy(true);
     setError("");
     try {
-      await checkIn(row.reservation_id, [note.trim(), restNote(guard)].filter(Boolean).join(" — "), got);
+      await checkIn(
+        row.reservation_id,
+        [note.trim(), restNote(guard)].filter(Boolean).join(" — "),
+        got,
+      );
       if (left > 0.005 && date) await setCustomerDue(row.reservation_id, date, way);
       if (left > 0.005)
         toast.warning(

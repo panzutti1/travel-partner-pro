@@ -15,6 +15,7 @@ import { dateAr, formatMoney } from "@/features/operations/model";
 import { todayCairo } from "@/features/finance/model";
 import { checkIn, detailQuery, hbKeys, setCustomerDue } from "@/features/hotel-bookings/api";
 import { CancelDialog } from "@/features/hotel-bookings/Pipeline";
+import { CheckInGuardPanel, restNote, useCheckInGuard } from "@/features/hotel-bookings/CheckInGuard";
 import { REST_WAYS, restWayLabel } from "@/features/new-booking/payment";
 import { manifestKeys } from "./api";
 import { checkInProblem, type ManifestRow } from "./model";
@@ -28,6 +29,7 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
   const [way, setWay] = useState(row.pay_way ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const guard = useCheckInGuard(row.reservation_id);
   const service = row.kind !== "hotel";
   const canCollect = owes && !row.at_hotel_recorded;
   const [collected, setCollected] = useState(
@@ -35,6 +37,10 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
   );
 
   async function go() {
+    if (!guard.gate.ok) {
+      setError(guard.gate.reason);
+      return;
+    }
     const p = checkInProblem(row, note, date, today);
     if (p) {
       setError(p);
@@ -42,7 +48,12 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
     }
     let got: number | null = null;
     try {
-      got = canCollect ? readCollected(collected, row.outstanding, row.currency) : null;
+      got =
+        guard.atMoradAmount > 0
+          ? guard.atMoradAmount
+          : canCollect && guard.pool.shortfall <= 0
+            ? readCollected(collected, row.outstanding, row.currency)
+            : null;
     } catch (e) {
       setError(e instanceof Error ? e.message : "مبلغ غلط");
       return;
@@ -51,7 +62,7 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
     setBusy(true);
     setError("");
     try {
-      await checkIn(row.reservation_id, note.trim(), got);
+      await checkIn(row.reservation_id, [note.trim(), restNote(guard)].filter(Boolean).join(" — "), got);
       if (left > 0.005 && date) await setCustomerDue(row.reservation_id, date, way);
       if (left > 0.005)
         toast.warning(
@@ -83,6 +94,7 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
             : ""}
         </DialogDescription>
         <div className="space-y-3">
+          <CheckInGuardPanel g={guard} word={service ? "المورد" : "الفندق"} />
           {owes ? (
             <div className="space-y-3 rounded-xl border border-amber-500/50 bg-amber-500/10 p-3">
               <p className="flex items-start gap-2 text-sm font-semibold text-amber-900 dark:text-amber-200">
@@ -90,7 +102,7 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
                 العميل لسه عليه {formatMoney(row.outstanding, row.currency)} — لو سمحت حصّل الباقي
                 بعد كده. الحجز هيفضل في «مطلوب تحصيل» لحد ما يتحصّل، وبعدها يتقفل.
               </p>
-              {canCollect && (
+              {canCollect && guard.pool.shortfall <= 0 && (
                 <SupplierCollectField
                   value={collected}
                   onChange={setCollected}
@@ -151,7 +163,7 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
             <Button variant="outline" onClick={onClose} disabled={busy}>
               رجوع
             </Button>
-            <Button onClick={() => void go()} disabled={busy}>
+            <Button onClick={() => void go()} disabled={busy || !guard.gate.ok}>
               {busy ? (
                 <LoaderCircle className="size-4 animate-spin" />
               ) : (

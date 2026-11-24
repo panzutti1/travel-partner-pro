@@ -1,5 +1,6 @@
 // A table of in-house bookings with the row actions (check-in, early check-out). Used by the day
 // breakdown, the lists tab and the «لم يسكن» page.
+import { CheckInGuardPanel, restNote, useCheckInGuard } from "@/features/hotel-bookings/CheckInGuard";
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -119,22 +120,20 @@ export function BookingsTable({
           </tbody>
         </table>
       </div>
-      {dlg && (
+      {dlg?.kind === "in" && (
+        <InDialog b={dlg.b} onClose={() => setDlg(null)} onDone={refresh} />
+      )}
+      {dlg?.kind === "out" && (
         <ActionDialog
-          title={dlg.kind === "in" ? `تسكين ${dlg.b.ref}` : `تسجيل مغادرة ${dlg.b.ref}`}
-          description={
-            dlg.kind === "in"
-              ? "الضيوف وصلوا وتم تسكينهم: الغرف والضيوف هتتحسب ساكنين من اليوم."
-              : "الضيف غادر قبل موعده: الغرف والضيوف يخرجوا من الساكنين من اليوم. (المغادرة في موعدها بتتسجل لوحدها.)"
-          }
-          submitLabel={dlg.kind === "in" ? "أكّد التسكين" : "سجّل المغادرة"}
+          title={`تسجيل مغادرة ${dlg.b.ref}`}
+          description="الضيف غادر قبل موعده: الغرف والضيوف يخرجوا من الساكنين من اليوم. (المغادرة في موعدها بتتسجل لوحدها.)"
+          submitLabel="سجّل المغادرة"
           reasonLabel="ملاحظة (اختياري)"
           onClose={() => setDlg(null)}
           onSubmit={async (note) => {
             try {
-              if (dlg.kind === "in") await checkIn(dlg.b.reservation_id, note);
-              else await checkOut(dlg.b.reservation_id, note);
-              toast.success(dlg.kind === "in" ? "تم التسكين" : "اتسجلت المغادرة");
+              await checkOut(dlg.b.reservation_id, note);
+              toast.success("اتسجلت المغادرة");
             } finally {
               refresh();
             }
@@ -142,5 +141,41 @@ export function BookingsTable({
         />
       )}
     </>
+  );
+}
+
+/** «تسكين» from the in-house list: the same money gate as the booking page. */
+function InDialog({
+  b,
+  onClose,
+  onDone,
+}: {
+  b: { reservation_id: string; ref: string };
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const guard = useCheckInGuard(b.reservation_id);
+  return (
+    <ActionDialog
+      title={`تسكين ${b.ref}`}
+      description="الضيوف وصلوا وتم تسكينهم: الغرف والضيوف هتتحسب ساكنين من اليوم."
+      submitLabel="أكّد التسكين"
+      reasonLabel="ملاحظة (اختياري)"
+      submitDisabled={!guard.gate.ok}
+      extra={<CheckInGuardPanel g={guard} word="الفندق" />}
+      onClose={onClose}
+      onSubmit={async (note) => {
+        try {
+          await checkIn(
+            b.reservation_id,
+            [note, restNote(guard)].filter(Boolean).join(" — "),
+            guard.atMoradAmount > 0 ? guard.atMoradAmount : null,
+          );
+          toast.success("تم التسكين");
+        } finally {
+          onDone();
+        }
+      }}
+    />
   );
 }

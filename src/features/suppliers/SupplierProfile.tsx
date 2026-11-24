@@ -1009,7 +1009,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
   const disc = useQuery({ ...discountsQuery(id), enabled: Boolean(id), retry: false });
   const vol = useQuery({ ...volumeQuery(id, "supplier"), enabled: Boolean(id), retry: false });
   const groupSettlements = useQuery({
-    ...supplierGroupSettlementsQuery(id, q.data?.bookings ?? []),
+    ...supplierGroupSettlementsQuery(id),
     enabled: Boolean(q.data?.can.money && q.data.bookings.length),
   });
   if (q.isLoading) return <Loading label="بنحمّل صفحة المورد" />;
@@ -1072,9 +1072,9 @@ export function SupplierProfilePage({ id }: { id: string }) {
     delete groupedConfirmed[cur];
     delete groupedExpected[cur];
   }
-  const owedText = groupSettlements.isPending ? "جار حساب المستحق…" : groupSettlements.isError
+  const owedText = !p.bookings.length ? "—" : groupSettlements.isPending ? "جار حساب المستحق…" : groupSettlements.isError
     ? "تعذر حساب المستحق" : moneyList(Object.entries(groupedConfirmed).map(([currency, v]) => ({ currency, v: Math.max(0, v) })));
-  const netText = groupSettlements.isSuccess && grouped.length
+  const netText = groupSettlements.isSuccess && grouped.some((x) => Number(x.direct_collection_planned ?? 0) > 0)
     ? moneyList(Object.entries(groupedExpected).map(([currency, v]) => ({ currency, v: Math.max(0, v) })))
     : "";
 

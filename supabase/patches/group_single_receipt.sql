@@ -87,6 +87,11 @@ begin
     raise exception 'مفيش خدمة شغالة في الحجز ده' using errcode = '23514';
   end if;
 
+  -- Lock all eligible periods before posting; revalidate operational stages.
+  for i in 1 .. cardinality(rids) loop
+    perform ops_private.hb_lock(rids[i], array['awaiting', 'hotel_confirmation', 'confirmed', 'checked_in']);
+  end loop;
+
   -- Existing confirmed customer-credit allocation behavior, unchanged.
   if jsonb_typeof(_p->'use_balance') = 'object' then
     for cur, bal in
@@ -106,7 +111,8 @@ begin
   for pay in
     select value from jsonb_array_elements(coalesce(_p->'payments', '[]'::jsonb))
   loop
-    physical_amount := round(coalesce(nullif(pay->>'amount','')::numeric, 0), 2);
+    physical_amount := coalesce(nullif(pay->>'amount','')::numeric, 0);
+    if physical_amount > 0 then perform fin_private.check_amount(physical_amount); end if;
     continue when physical_amount <= 0;
     n := n + 1;
 
@@ -218,11 +224,15 @@ begin
     -- Collapse pass-2/pass-3 entries: fin_private.alloc refuses duplicate
     -- allocations for one document and reservation by design.
     for entry in
-      select jsonb_build_object('reservation_id', (x->>'reservation_id')::uuid,
-                                'amount', sum((x->>'amount')::numeric))
-      from jsonb_array_elements(planned) x
-      group by x->>'reservation_id'
-      order by min(array_position(rids, (x->>'reservation_id')::uuid))
+      select jsonb_build_object('reservation_id', g.reservation_id, 'amount', g.amount)
+      from (
+        select (x->>'reservation_id')::uuid as reservation_id,
+               sum((x->>'amount')::numeric) as amount,
+               min(array_position(rids, (x->>'reservation_id')::uuid)) as ord
+        from jsonb_array_elements(planned) x
+        group by (x->>'reservation_id')::uuid
+      ) g
+      order by g.ord
     loop
       perform fin_private.alloc(d, (entry->>'reservation_id')::uuid,
           (entry->>'amount')::numeric, 'توزيع سند حجز مجمع');

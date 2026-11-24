@@ -313,7 +313,11 @@ function ProfitPage() {
               })}
             </tbody>
             <tfoot>
-              <TotalsRow label={`${bookingCount(rows.map((r) => r.ref))} حجز · ${cur}`} t={totals} span={5} />
+              <TotalsRow
+                label={`${bookingCount(rows.map((r) => r.ref))} حجز · ${cur}`}
+                t={totals}
+                span={5}
+              />
             </tfoot>
           </table>
         </div>
@@ -364,7 +368,11 @@ function ProfitPage() {
               ))}
             </tbody>
             <tfoot>
-              <TotalsRow label={`${bookingCount(rows.map((r) => r.ref))} حجز · ${cur}`} t={totals} span={2} />
+              <TotalsRow
+                label={`${bookingCount(rows.map((r) => r.ref))} حجز · ${cur}`}
+                t={totals}
+                span={2}
+              />
             </tfoot>
           </table>
         </div>

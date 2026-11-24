@@ -38,7 +38,7 @@ declare
   total numeric := 0;
   planned jsonb;
   planned_for_rid numeric;
-  entry jsonb;
+  entry record;
   customer uuid;
   key_for_receipt uuid;
   physical_amount numeric;
@@ -224,18 +224,15 @@ begin
     -- Collapse pass-2/pass-3 entries: fin_private.alloc refuses duplicate
     -- allocations for one document and reservation by design.
     for entry in
-      select jsonb_build_object('reservation_id', g.reservation_id, 'amount', g.amount)
-      from (
-        select (x->>'reservation_id')::uuid as reservation_id,
-               sum((x->>'amount')::numeric) as amount,
-               min(array_position(rids, (x->>'reservation_id')::uuid)) as ord
-        from jsonb_array_elements(planned) x
-        group by (x->>'reservation_id')::uuid
-      ) g
-      order by g.ord
+      select (x->>'reservation_id')::uuid as reservation_id,
+             sum((x->>'amount')::numeric) as amount,
+             min(array_position(rids, (x->>'reservation_id')::uuid)) as ord
+      from jsonb_array_elements(planned) x
+      group by (x->>'reservation_id')::uuid
+      order by ord
     loop
-      perform fin_private.alloc(d, (entry->>'reservation_id')::uuid,
-          (entry->>'amount')::numeric, 'توزيع سند حجز مجمع');
+      perform fin_private.alloc(d, entry.reservation_id,
+          entry.amount, 'توزيع سند حجز مجمع');
     end loop;
 
     if a.kind <> 'cashbox' then

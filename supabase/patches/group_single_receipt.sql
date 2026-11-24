@@ -32,6 +32,7 @@ declare
   cap numeric;
   fx numeric;
   n integer := 0;
+  pre_n integer := 0;
   cur text;
   bal numeric;
   used numeric;
@@ -86,6 +87,23 @@ begin
   if rids is null then
     raise exception 'مفيش خدمة شغالة في الحجز ده' using errcode = '23514';
   end if;
+
+  -- Lock all document idempotency keys before taking reservation/account row locks.
+  -- This avoids acquiring new document locks after account locks for multiple payments.
+  for pay in
+    select value from jsonb_array_elements(coalesce(_p->'payments', '[]'::jsonb))
+  loop
+    physical_amount := coalesce(nullif(pay->>'amount','')::numeric, 0);
+    continue when physical_amount <= 0;
+    perform fin_private.check_amount(physical_amount);
+    pre_n := pre_n + 1;
+    key_for_receipt := md5(_key::text || ':' || pre_n || ':group-receipt')::uuid;
+    d := fin_private.existing(key_for_receipt, 'receipt');
+    if d.id is not null then
+      raise exception 'مفتاح سند المجموعة مستخدم بالفعل بدون تسجيل العملية؛ راجع المالية'
+        using errcode = '23505';
+    end if;
+  end loop;
 
   -- Lock all eligible periods before posting; revalidate operational stages.
   for i in 1 .. cardinality(rids) loop
@@ -201,12 +219,6 @@ begin
     end if;
 
     key_for_receipt := md5(_key::text || ':' || n || ':group-receipt')::uuid;
-    d := fin_private.existing(key_for_receipt, 'receipt');
-    if d.id is not null then
-      raise exception 'مفتاح سند المجموعة مستخدم بالفعل بدون تسجيل العملية؛ راجع المالية'
-        using errcode = '23505';
-    end if;
-
     d := fin_private.insert_doc_fx(
       key_for_receipt, 'receipt', 'posted', customer, null,
       a.id, null, method_.id, cur, doc_amt,

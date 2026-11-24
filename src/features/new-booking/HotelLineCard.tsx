@@ -1164,7 +1164,7 @@ function ContractedHotel({
   // a room changes type in the sheet: it leaves its type (later rooms move up) and joins the new one as its last room,
   // taking its names, notes and guests with it
   const retypeRoom = (slot: string, toType: string) => {
-    const res = retypeRoomIn(line.rooms, line.roomInfo ?? {}, line.assign, slot, toType);
+    const res = retypeRoomIn(line.rooms, line.roomInfo ?? {}, line.assign, slot, toType, line.roomNotes);
     if (res) set(res);
   };
   // «+ غرفة» in the sheet: one more room of the last room's type (change its type from its own list)
@@ -1311,8 +1311,21 @@ function ContractedHotel({
           <div className="grid gap-2 sm:grid-cols-2">
             {slots.map((s, k) => (
               <label key={s.slot} className="flex items-center gap-2 text-sm">
-                <span className="w-28 shrink-0 truncate text-muted-foreground">
-                  غرفة {k + 1} — {s.name}
+                <span className="flex w-36 shrink-0 items-center gap-1 text-muted-foreground">
+                  <span className="shrink-0">غرفة {k + 1}</span>
+                  <select
+                    className="h-7 min-w-0 flex-1 rounded border bg-background px-1 text-xs text-foreground"
+                    aria-label={`نوع غرفة ${k + 1}`}
+                    value={s.typeId}
+                    onChange={(e) => retypeRoom(s.slot, e.target.value)}
+                  >
+                    {priced.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name}
+                        {r.total !== null ? "" : " (بدون سعر)"}
+                      </option>
+                    ))}
+                  </select>
                 </span>
                 <Input
                   className="h-8"
@@ -1326,6 +1339,9 @@ function ContractedHotel({
               </label>
             ))}
           </div>
+          <Button type="button" size="sm" variant="outline" className="mt-2" onClick={addSheetRoom}>
+            <Plus className="size-4" /> غرفة
+          </Button>
         </div>
       )}
       {kidRooms.length > 0 && kidQuote.data && (

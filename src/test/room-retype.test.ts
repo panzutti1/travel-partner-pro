@@ -25,6 +25,11 @@ describe("retypeRoomIn", () => {
     expect(r.assign).toEqual({ 1: "dbl#1", 2: "tpl#2", 3: "dbl#2", 4: "tpl#1" });
   });
 
+  it("carries the hotel notes of a booked line along", () => {
+    const r = retypeRoomIn(rooms, info, assign, "dbl#1", "tpl", { "dbl#1": "سرير إضافي", "dbl#2": "دور عالي" })!;
+    expect(r.roomNotes).toEqual({ "tpl#2": "سرير إضافي", "dbl#1": "دور عالي" });
+  });
+
   it("does nothing for the same or an unknown type", () => {
     expect(retypeRoomIn(rooms, info, assign, "dbl#1", "dbl")).toBeNull();
     expect(retypeRoomIn(rooms, info, assign, "dbl#1", "nope")).toBeNull();

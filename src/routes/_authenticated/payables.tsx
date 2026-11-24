@@ -514,8 +514,8 @@ function PayablesPage() {
           rows={usePool.rows.map((x) => ({
             reservation_id: x.reservation_id,
             ref: x.ref,
-            title: x.title,
-            customer: x.customer_name,
+            title: x.title ?? "",
+            customer: x.customer_name ?? "",
             due_date: x.due_date,
             remaining: Math.max(Number(x.remaining) - Number(x.requested), 0),
             currency: x.currency,

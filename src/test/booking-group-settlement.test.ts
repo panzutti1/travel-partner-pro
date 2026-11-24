@@ -45,9 +45,10 @@ describe("commercial bookings (one booking, its periods inside)", () => {
   });
 
   it("a booking without a group stays its own booking; currencies stay apart", () => {
+    const { group_id: _g, ...lone } = period({ reservation_id: "x", ref: "R26-00900", sell: 100, cost: 80 });
     const list = commercialBookings([
       ...ex,
-      period({ reservation_id: "x", ref: "R26-00900", group_id: undefined, sell: 100, cost: 80 }),
+      lone,
       period({ reservation_id: "y", ref: "R26-00901", group_id: "g1", currency: "USD", sell: 10, cost: 8 }),
     ]);
     expect(list).toHaveLength(3);

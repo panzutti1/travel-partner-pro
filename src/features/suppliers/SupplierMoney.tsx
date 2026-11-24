@@ -638,7 +638,16 @@ export function PoolsBlock({ p }: { p: SupplierProfile }) {
           currency={dialog.currency}
           pool={dialog.pool}
           available={dialog.balance}
-          rows={(p.payables ?? []).map((x) => ({ ...x, remaining: Number(x.remaining) }))}
+          rows={(p.payables ?? []).map((x) => ({
+            reservation_id: x.reservation_id,
+            ref: x.ref,
+            title: x.title ?? "",
+            customer: x.customer ?? "",
+            due_date: x.due_date,
+            currency: x.currency,
+            // per booking (all its periods): what is still open after requests
+            remaining: Math.max(Number(x.remaining) - Number(x.requested), 0),
+          }))}
           onClose={() => setDialog(null)}
         />
       )}

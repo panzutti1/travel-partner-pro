@@ -281,6 +281,42 @@ export const bookingSourcesQuery = queryOptions({
   staleTime: 60_000,
 });
 
+/**
+ * «فندق جديد» (owner 2026-11-25): a hotel we never dealt with, registered from «إنشاء حجز» with its basic data — the
+ * hotel and at once its own supplier account (what the booking, statements and books use). A name already
+ * registered gives that hotel back.
+ */
+export type QuickHotel = {
+  id: string;
+  name: string;
+  code: string;
+  city: string;
+  address: string;
+  supplier_id: string;
+  existing: boolean;
+};
+export async function quickAddHotel(args: {
+  name: string;
+  city: string;
+  address: string;
+  phone: string;
+  email: string;
+  stars: number | null;
+}) {
+  type Rpc = (fn: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown; error: DbErr }>;
+  const rpc = (supabase.rpc as unknown as Rpc).bind(supabase);
+  const r = await rpc("hotel_quick_add", {
+    _name: args.name.trim(),
+    _city: args.city.trim(),
+    _address: args.address.trim(),
+    _phone: args.phone.trim(),
+    _email: args.email.trim(),
+    _stars: args.stars,
+  });
+  if (r.error) fail(r.error, "تعذر تسجيل الفندق.");
+  return r.data as QuickHotel;
+}
+
 /** «وسيط فنادق»: a company we buy hotel rooms through (contracting only). */
 export async function saveHotelAgent(args: {
   name: string;

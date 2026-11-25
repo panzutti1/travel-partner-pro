@@ -501,7 +501,7 @@ export function draftGroupViews(
 
 /**
  * The whole-booking sheet read back in «إنشاء حجز»: names / phones / notes go into each contracted hotel's
- * rooming (`roomInfo`); an outside hotel keeps its names for the booking page (same sheet, after booking).
+ * rooming (`roomInfo`), contracted and outside alike (owner 2026-11-25).
  */
 type HotelPeriod = HotelLine | ExternalHotelLine;
 type SheetRow = {
@@ -604,7 +604,7 @@ export function applyDraftSheet(
   let added = 0;
   const issues: string[] = [];
   let filled = 0;
-  let outside = 0;
+  const outside = 0;
   let moved = 0;
   type Unit = {
     src: HotelPeriod;
@@ -635,17 +635,15 @@ export function applyDraftSheet(
       }
       if (ci !== l.checkIn || co !== l.checkOut) moved++;
       let info = base.info;
+      // outside hotels too (owner 2026-11-25: «نفس الحاجات اللي في الداخلي تبقى في الخارجي»)
       if (r && (r.name.trim() || r.phone.trim() || r.notes.trim())) {
-        if (l.type === "external_hotel") outside += r.name.trim() ? 1 : 0;
-        else {
-          const cur = info ?? { name: "", phone: "", notes: "" };
-          info = {
-            name: r.name.trim() || cur.name,
-            phone: r.phone.trim() || cur.phone,
-            notes: r.notes.trim() || cur.notes,
-          };
-          if (r.name.trim()) filled++;
-        }
+        const cur = info ?? { name: "", phone: "", notes: "" };
+        info = {
+          name: r.name.trim() || cur.name,
+          phone: r.phone.trim() || cur.phone,
+          notes: r.notes.trim() || cur.notes,
+        };
+        if (r.name.trim()) filled++;
       }
       let pick: RoomPick | undefined;
       let label: string | undefined;
@@ -687,7 +685,7 @@ export function applyDraftSheet(
             src: l,
             typeId: "",
             ext: i,
-            info: undefined,
+            info: l.roomInfo?.[`${r.key}#${n}`],
             kids: r.children?.[n - 1],
           });
       });
@@ -719,13 +717,13 @@ export function applyDraftSheet(
         src,
         typeId: "",
         ext: i < 0 ? 0 : i,
-        info: undefined,
+        info,
         kids: undefined,
         in: ci,
         out: co,
         ...(label ? { label } : {}),
       });
-      if (info.name) outside++;
+      if (info.name) filled++;
     }
     added++;
   }
@@ -787,6 +785,10 @@ export function applyDraftSheet(
     } else {
       const rooms: ExtRoom[] = [];
       const seen = new Map<string, ExtRoom>();
+      const info: Record<string, RoomInfo> = {};
+      const put = (r: ExtRoom, u: Unit) => {
+        if (u.info && (u.info.name || u.info.phone || u.info.notes)) info[`${r.key}#${r.qty}`] = u.info;
+      };
       for (const u of list) {
         if (u.src.type !== "external_hotel") continue;
         const r = u.src.rooms[u.ext];
@@ -796,6 +798,7 @@ export function applyDraftSheet(
         if (cur) {
           cur.qty += 1;
           cur.children = [...(cur.children ?? []), u.kids ?? []];
+          put(cur, u);
         } else {
           // another room type: its own line, prices to be typed by the agent
           const copy: ExtRoom = u.label
@@ -815,10 +818,11 @@ export function applyDraftSheet(
               };
           seen.set(id, copy);
           rooms.push(copy);
+          put(copy, u);
         }
       }
       for (const r of rooms) if (!(r.children ?? []).some((c) => c.length)) delete r.children;
-      next = { ...base, checkIn: ci, checkOut: co, rooms };
+      next = { ...base, checkIn: ci, checkOut: co, rooms, roomInfo: info };
     }
     out.push(next);
   }
@@ -1354,6 +1358,10 @@ export function firstProblem(
         if ((r.costWeekend ?? "").trim() && num(r.costWeekend ?? "") === null)
           return `تكلفة ليلة الويك إند لغرفة «${w}» مش مظبوطة`;
       }
+      // a child added on the sheet needs its age (outside hotels price children by age)
+      for (const r of l.rooms)
+        if ((r.children ?? []).slice(0, r.qty).some((u) => u.some((x) => !Number.isFinite(x))))
+          return `اكتب سن كل طفل في غرف «${r.room.trim() || "الغرفة"}»`;
       const anyKids = l.rooms.some((r) => extChildrenPayload(r).some((u) => u.length > 0));
       if (anyKids) {
         if (!l.childPolicy || l.childPolicy.rules.length === 0)

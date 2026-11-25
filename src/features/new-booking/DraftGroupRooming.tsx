@@ -94,9 +94,6 @@ export function DraftGroupRooming({
         res.moved ? `${res.moved} غرفة اتغيرت تواريخها — راجع الفترات والسعر` : "",
         res.retyped ? `${res.retyped} غرفة اتغير نوعها — راجع السعر` : "",
         res.added ? `اتضاف ${res.added} غرفة كانت في الشيت ومش في الحجز — راجع السعر` : "",
-        res.outside
-          ? `أسماء الفندق الخارجي (${res.outside}) ارفعها بنفس الشيت من صفحة الحجز بعد الحجز`
-          : "",
       ]
         .filter(Boolean)
         .join(" · ") || "مفيش حاجة اتغيرت",

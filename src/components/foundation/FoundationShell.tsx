@@ -17,6 +17,7 @@ import {
   MessageSquareReply,
   LayoutDashboard,
   Ticket,
+  Mail,
   Users,
   ShieldCheck,
   LogOut,
@@ -250,6 +251,12 @@ const groups: readonly NavGroup[] = [
         permissions: ["hotel_bookings.manage"],
       },
       {
+        to: "/email-outbox",
+        label: "سجل الإيميلات",
+        icon: Mail,
+        permissions: ["hotel_bookings.manage"],
+      },
+      {
         to: "/manifest",
         section: "الوصول والإقامة",
         label: "كشف الوصول",
@@ -295,6 +302,12 @@ const groups: readonly NavGroup[] = [
         label: "لوحة الحسابات",
         icon: PanelsTopLeft,
         permissions: ["finance.view"],
+      },
+      {
+        to: "/email-outbox",
+        label: "سجل الإيميلات",
+        icon: Mail,
+        permissions: ["finance.view", "receipts.create"],
       },
       {
         section: "فلوس داخلة",

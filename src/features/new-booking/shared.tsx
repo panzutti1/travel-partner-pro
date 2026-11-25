@@ -43,12 +43,15 @@ export function LineCard({
   kind,
   title,
   aside,
+  middle,
   onRemove,
   children,
 }: {
   kind: NbKind;
   title: string;
   aside?: ReactNode;
+  /** between the title and the switch (outside transport: its stepper) */
+  middle?: ReactNode;
   /** left out: no remove button (editing a booked service) */
   onRemove?: (() => void) | undefined;
   children: ReactNode;
@@ -64,7 +67,8 @@ export function LineCard({
           <Icon className="size-5" />
         </span>
         <h3 className="font-display text-base font-semibold">{title}</h3>
-        <div className="ms-auto flex items-center gap-2">
+        {middle && <div className="mx-auto">{middle}</div>}
+        <div className={cn("flex items-center gap-2", !middle && "ms-auto")}>
           {aside}
           {onRemove && (
             <Button

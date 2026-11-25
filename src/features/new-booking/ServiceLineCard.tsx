@@ -9,7 +9,8 @@ import { formatMoney, todayIso } from "@/features/operations/model";
 import { serviceSuppliersQuery } from "@/features/hotel-bookings/api";
 import { SERVICE_FIELDS } from "@/features/hotel-bookings/model";
 import { offersQuery, type Offer } from "./api";
-import { NB_LABEL, type NbKind, type Pax, type ServiceLine } from "./model";
+import { NB_LABEL, transportTotals, type NbKind, type Pax, type ServiceLine } from "./model";
+import { TransportStepper } from "./transport-look";
 import { LineCard, PaxChips, SupplierConfirmBox, Toggle } from "./shared";
 import { TransportBooking } from "./TransportBooking";
 import { FlightBooking } from "./FlightBooking";
@@ -94,6 +95,17 @@ export function ServiceLineCard({
       kind={line.kind as NbKind}
       title={pilgrimage ? "حج وعمرة" : daytrip ? "رحلات اليوم" : label}
       onRemove={onRemove}
+      middle={
+        line.kind === "transport" && view === "manual" ? (
+          <TransportStepper
+            done={[
+              Boolean(line.details["from"] && line.details["to"] && line.supplierId),
+              Boolean(line.supplierId && line.date && transportTotals(line).ready),
+              Boolean(line.supplierConfirmed || line.confirmationNo?.trim()),
+            ]}
+          />
+        ) : undefined
+      }
       aside={
         <Toggle
           label={`مصدر ${label}`}

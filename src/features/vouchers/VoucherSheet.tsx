@@ -342,7 +342,7 @@ function transportBlocks(
                 ? "استقبال وتوصيل"
                 : "Transfer"
               : lang === "ar"
-                ? "الانتقالات"
+                ? "النقل"
                 : "Transportation"}
           </SectionTitle>
           <div className="mb-3 flex items-baseline justify-between gap-4">
@@ -372,7 +372,22 @@ function transportBlocks(
               k={label("passengers", lang)}
               v={num(l.service?.persons ?? (l.adults + l.children || null))}
             />
-            <Field k={label("vehicle", lang)} v={str(x.vehicle)} />
+            <Field k={label("vehicle", lang)} v={str(x.vehicle) || detail(l, "vehicle_type")} />
+            {(detail(l, "driver_name") || detail(l, "driver_phone")) && (
+              <Field
+                k={label("driver", lang)}
+                v={
+                  <span>
+                    <bdi>{detail(l, "driver_name")}</bdi>
+                    {detail(l, "driver_name") && detail(l, "driver_phone") ? " · " : ""}
+                    {detail(l, "driver_phone") && <bdi dir="ltr">{detail(l, "driver_phone")}</bdi>}
+                  </span>
+                }
+              />
+            )}
+            {detail(l, "supervisor_phone") && (
+              <Field k={label("supervisor", lang)} v={detail(l, "supervisor_phone")} ltr />
+            )}
             <Field k={label("luggage", lang)} v={str(x.luggage)} />
             <Field k={label("flight", lang)} v={flightNo} ltr />
             <Field k={label("meetingPoint", lang)} v={str(x.meeting_point)} />

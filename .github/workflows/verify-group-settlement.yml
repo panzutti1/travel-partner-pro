@@ -24,6 +24,7 @@ on:
       - "src/test/only-picked.test.ts"
       - "src/test/transport-look.test.ts"
       - "public/illustrations/**"
+      - "src/features/vouchers/**"
       - "src/features/new-booking/**"
       - "src/features/new-booking/draft.ts"
       - "src/features/bookings/**"
@@ -47,7 +48,7 @@ jobs:
       - name: Type check (blocking for the touched files)
         run: |
           bunx tsc --noEmit > /tmp/tsc.log 2>&1 || true
-          F='^src/(features/suppliers/|features/finance-desk/|features/transfer-requests/|features/customers/CustomerProfile|features/hotel-bookings/(coverage|CheckInGuard|Pipeline|PaymentsPanel)|features/manifest/(RoomArrivals|RowActions)|features/payments/SupplierCollectStrip|features/documents/Sheets|routes/_authenticated/(payables|finance-desk)\.tsx|test/(booking-group-settlement|finance-desk|checkin-coverage|supplier-actions|booking-number|booking-draft)|features/bookings/|features/new-booking/(draft|transport-look|TransportBooking|ServiceLineCard|shared)|features/hotel-bookings/BookingSheet|features/new-booking/NewBookingPage|routes/_authenticated/booking-profit)'
+          F='^src/(features/suppliers/|features/finance-desk/|features/transfer-requests/|features/customers/CustomerProfile|features/hotel-bookings/(coverage|CheckInGuard|Pipeline|PaymentsPanel)|features/manifest/(RoomArrivals|RowActions)|features/payments/SupplierCollectStrip|features/documents/Sheets|routes/_authenticated/(payables|finance-desk)\.tsx|test/(booking-group-settlement|finance-desk|checkin-coverage|supplier-actions|booking-number|booking-draft)|features/bookings/|features/new-booking/(draft|transport-look|TransportBooking|ServiceLineCard|shared)|features/vouchers/(model|VoucherSheet)|features/hotel-bookings/BookingSheet|features/new-booking/NewBookingPage|routes/_authenticated/booking-profit)'
           if grep -E "$F" /tmp/tsc.log; then echo "::error::TypeScript errors in touched files"; exit 1; fi
           echo "touched files: no TypeScript errors"
       - name: Tests

@@ -305,7 +305,8 @@ export function ServiceLineCard({
           />
         </div>
       )}
-      <SupplierConfirmBox value={line} onChange={(c) => set(c)} />
+      {/* outside transport asks it inside its own trip form */}
+      {!transport && <SupplierConfirmBox value={line} onChange={(c) => set(c)} />}
     </LineCard>
   );
 }

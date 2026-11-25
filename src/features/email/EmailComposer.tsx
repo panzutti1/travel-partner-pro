@@ -1,24 +1,37 @@
 // The email window: to whom (the addresses on file as chips, or typed and saved on the party), the text written
 // for the case (greeting by company / authority / individual; follows the ticked attachments until edited),
-// the PDFs (made when «ابعت» is pressed), then it leaves at once from the company's mailbox.
+// the PDFs (made when «افتح الإيميل» is pressed), then it opens in the EMPLOYEE'S OWN mailbox (Outlook / Gmail /
+// the mail program, `eml.ts`) and he presses Send there (owner 2026-11-25: no company mailbox, no password).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, BellOff, LoaderCircle, Mail, Paperclip, Send } from "lucide-react";
+import { AlertTriangle, BellOff, Copy, LoaderCircle, Mail, Paperclip, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { useCompany } from "@/features/company/api";
+import { logoUrl, useCompany } from "@/features/company/api";
 import { cn } from "@/lib/utils";
 import {
   addPartyEmail,
   composeQuery,
   emailKeys,
+  logOpened,
   MAX_ATTACHMENTS,
-  sendEmail,
   setPartyOff,
 } from "./api";
+import {
+  brandedHtml,
+  buildEml,
+  emlFileName,
+  gmailLink,
+  MAILTO_MAX,
+  mailtoLink,
+  readWay,
+  saveWay,
+  WAY_LABEL,
+  type MailWay,
+} from "./eml";
 import {
   attachmentName,
   emailText,
@@ -54,6 +67,28 @@ export type EmailRequest = {
   attachments?: EmailAttachment[] | undefined;
 };
 
+function download(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function copyText(t: string) {
+  try {
+    await navigator.clipboard.writeText(t);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const fmtDay = (v: string) =>
   new Date(v).toLocaleString("ar-EG", {
     day: "numeric",
@@ -88,6 +123,7 @@ export function EmailComposer({
   const [picked, setPicked] = useState<boolean[]>(() => files.map((f) => f.checked !== false));
   const [save, setSave] = useState(true);
   const [busy, setBusy] = useState<"" | "send" | "off">("");
+  const [way, setWay] = useState<MailWay>(readWay);
   const filled = useRef(false);
 
   // a paper that appeared after the window opened takes its own default
@@ -163,17 +199,22 @@ export function EmailComposer({
       toast.error(problem);
       return;
     }
+    saveWay(way);
+    // Gmail opens in a new tab: the tab is opened now (a click), the address is set once the PDFs are ready
+    const tab = way === "gmail" ? window.open("about:blank", "_blank") : null;
     setBusy("send");
     try {
-      const attachments: { name: string; blob: Blob }[] = [];
-      for (const f of chosen) attachments.push({ name: attachmentName(f.name), blob: await f.make() });
-      if (attachments.reduce((n, f) => n + f.blob.size, 0) > MAX_ATTACHMENTS)
+      const files: { name: string; blob: Blob }[] = [];
+      for (const f of chosen) files.push({ name: attachmentName(f.name), blob: await f.make() });
+      const bytes = files.reduce((n, f) => n + f.blob.size, 0);
+      if (bytes > MAX_ATTACHMENTS)
         throw new Error("المرفقات أكبر من 15 ميجا — ابعت مستندات أقل في الإيميل الواحد.");
       if (save && party && fresh.length) {
-        // saved first: the address stays even if the mail server refuses this time
         for (const e of fresh) await addPartyEmail(party.id, e);
       }
-      await sendEmail({
+      const bcc = readEmails(d?.settings?.bcc ?? "").ok;
+      // checks (rights, addresses, «no emails») + the record, before anything opens
+      await logOpened({
         kind: req.kind,
         side,
         reservation_id: req.reservationId ?? null,
@@ -185,15 +226,72 @@ export function EmailComposer({
         subject: subject.trim(),
         body,
         lang,
-        attachments,
+        attachments: files.map((f) => f.name),
+        bytes,
+        way,
       });
-      toast.success(`الإيميل اتبعت لـ ${toList.ok.join("، ")}`);
+
+      if (way === "outlook") {
+        const html = brandedHtml(
+          {
+            name: company.name ?? "",
+            name_en: company.name_en ?? "",
+            legal_name: company.legal_name ?? "",
+            brand_color: company.brand_color ?? "",
+            phone: company.phone ?? "",
+            email: company.email ?? "",
+            website: company.website ?? "",
+            address: company.address ?? "",
+            logo: logoUrl(company.logo_path),
+          },
+          body,
+          lang,
+        );
+        const eml = buildEml({
+          to: toList.ok,
+          cc: ccList.ok,
+          bcc,
+          subject: subject.trim(),
+          text: body,
+          html,
+          attachments: await Promise.all(
+            files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.blob.arrayBuffer()) })),
+          ),
+        });
+        download(new Blob([eml], { type: "message/rfc822" }), emlFileName(subject.trim()));
+        toast.success("الإيميل نزل جاهز — افتح الملف اللي نزل، هيفتح في Outlook بالمرفقات، ودوس Send", {
+          duration: 12_000,
+        });
+      } else {
+        // the PDFs download to drag into the email
+        for (const f of files) {
+          download(f.blob, f.name);
+          await pause(400);
+        }
+        if (way === "gmail") {
+          const url = gmailLink(toList.ok, ccList.ok, bcc, subject.trim(), body);
+          if (tab) tab.location.href = url;
+          else window.open(url, "_blank");
+        } else {
+          const full = mailtoLink(toList.ok, ccList.ok, bcc, subject.trim(), body);
+          const short = full.length > MAILTO_MAX;
+          if (short) await copyText(body);
+          window.location.href = short ? mailtoLink(toList.ok, ccList.ok, bcc, subject.trim(), null) : full;
+          if (short) toast.info("النص طويل — اتنسخ، الصقه في الإيميل (Ctrl + V)", { duration: 12_000 });
+        }
+        toast.success(
+          files.length
+            ? `الإيميل اتفتح — اسحب ${files.length === 1 ? "الملف اللي نزل" : `الـ ${files.length} ملفات اللي نزلوا`} للإيميل ودوس إرسال`
+            : "الإيميل اتفتح — دوس إرسال",
+          { duration: 12_000 },
+        );
+      }
       void qc.invalidateQueries({ queryKey: emailKeys.all });
       onSent?.();
       onClose();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "تعذر إرسال الإيميل");
-      void qc.invalidateQueries({ queryKey: emailKeys.all });
+      tab?.close();
+      toast.error(e instanceof Error ? e.message : "تعذر تجهيز الإيميل");
     } finally {
       setBusy("");
     }
@@ -294,7 +392,7 @@ export function EmailComposer({
                   ))}
                 </div>
                 <p className="mt-2 text-[11px] text-muted-foreground">
-                  الملفات بتتعمل PDF وقت الإرسال من نفس المستندات اللي في السيستم.
+                  الملفات بتتعمل PDF من نفس المستندات اللي في السيستم.
                 </p>
               </fieldset>
             )}
@@ -404,17 +502,51 @@ export function EmailComposer({
                 className="text-sm leading-7"
               />
             </label>
-            <p className="text-[11px] text-muted-foreground">
-              بيطلع من إيميل الشركة بلوجو وبيانات الشركة. الرد بيرجع على{" "}
-              <span dir="ltr">{d?.settings?.reply_to || company.email || "إيميل الشركة"}</span>.
-            </p>
+            <div className="rounded-lg border bg-muted/30 p-3">
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted-foreground">يتفتح في:</span>
+                <div className="inline-flex rounded-lg border bg-background p-0.5 text-sm">
+                  {(["outlook", "gmail", "mailto"] as const).map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      className={cn(
+                        "rounded-md px-3 py-1",
+                        way === w ? "bg-primary text-primary-foreground" : "text-muted-foreground",
+                      )}
+                      onClick={() => setWay(w)}
+                    >
+                      {WAY_LABEL[w]}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="ms-auto inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                  onClick={() =>
+                    void copyText(`${subject.trim()}\n\n${body}`).then((ok) =>
+                      ok ? toast.success("الموضوع والنص اتنسخوا") : toast.error("تعذر النسخ"),
+                    )
+                  }
+                >
+                  <Copy className="size-3" /> انسخ النص
+                </button>
+              </div>
+              <p className="text-[11px] leading-5 text-muted-foreground">
+                {way === "outlook"
+                  ? "بينزل ملف إيميل جاهز: افتحه يفتح في Outlook من إيميلك إنت، والعنوان والنص والمرفقات متركبين — تراجعه وتدوس Send."
+                  : way === "gmail"
+                    ? "بيفتح Gmail من حسابك في تاب جديدة بالعنوان والنص، والـ PDF بينزل تسحبه للإيميل وتدوس إرسال."
+                    : "بيفتح برنامج الإيميل اللي على جهازك (أو الويب ميل لو المتصفح مربوط بيه) بالعنوان والنص، والـ PDF بينزل تسحبه للإيميل."}
+              </p>
+            </div>
           </div>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t px-5 py-3">
           <span className={cn("text-xs", problem ? "text-amber-700" : "text-muted-foreground")}>
             {problem ||
-              `هيتبعت لـ ${toList.ok.length} عنوان${ccList.ok.length ? ` + ${ccList.ok.length} نسخة` : ""}${chosen.length ? ` ومعاه ${chosen.length} مرفق` : ""}`}
+              `لـ ${toList.ok.length} عنوان${ccList.ok.length ? ` + ${ccList.ok.length} نسخة` : ""}${chosen.length ? ` ومعاه ${chosen.length} مرفق` : ""} — من إيميلك إنت`}
           </span>
           <div className="flex gap-2">
             <Button variant="ghost" onClick={onClose} disabled={!!busy}>
@@ -426,7 +558,7 @@ export function EmailComposer({
               ) : (
                 <Send className="size-4 rtl:-scale-x-100" />
               )}
-              ابعت
+              افتح الإيميل في {WAY_LABEL[way]}
             </Button>
           </div>
         </div>
@@ -463,7 +595,7 @@ export function EmailButton({
         className={className}
         disabled={disabled}
         onClick={() => setOpen(true)}
-        title="يبعت على إيميل العميل / المورد من إيميل الشركة"
+        title="يجهّز الإيميل للعميل / المورد ويفتحه في إيميلك إنت"
       >
         <Mail className="size-4" /> {label}
       </Button>

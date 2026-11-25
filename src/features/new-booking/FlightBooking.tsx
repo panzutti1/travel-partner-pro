@@ -32,6 +32,7 @@ import {
   transportTotals,
   type Pax,
   type ServiceLine,
+  onlyPicked,
 } from "./model";
 import { Label, Money, Step } from "./trip-parts";
 import { CountInput } from "@/components/app/CountInput";
@@ -270,7 +271,7 @@ export function FlightBooking({
           </p>
         ) : (
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 [&>li]:min-w-0">
-            {list.map((c) => {
+            {onlyPicked(list, line.supplierId).map((c) => {
               const on = c.party_id === line.supplierId;
               const fl = from.trim() || to.trim() ? routeFlights(servicesOf(c), from, to).go : [];
               const mine = serves(c);
@@ -360,7 +361,7 @@ export function FlightBooking({
                         variant={on ? "default" : "outline"}
                         onClick={() => update({ supplierId: on ? "" : c.party_id })}
                       >
-                        {on ? "مختارة" : "اختار"}
+                        {on ? "إلغاء الاختيار" : "اختار"}
                       </Button>
                     </div>
                   </div>

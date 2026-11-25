@@ -31,7 +31,7 @@ import { TextAreaField } from "@/features/master-data/components";
 import { formatMoney, todayIso } from "@/features/operations/model";
 import { serviceSuppliersQuery, servicesOf } from "@/features/hotel-bookings/api";
 import { daytripSeatsQuery, offersQuery, type Offer } from "./api";
-import { syncTrip, type Pax, type ServiceLine } from "./model";
+import { syncTrip, type Pax, type ServiceLine, onlyPicked } from "./model";
 import { Counter, Price } from "./Pilgrimage";
 import {
   TRIP_CATEGORIES,
@@ -1021,7 +1021,7 @@ export function TripExternal({
           </p>
         ) : (
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 [&>li]:min-w-0">
-            {companies.data.map((c) => {
+            {onlyPicked(companies.data, line.supplierId).map((c) => {
               const on = c.party_id === line.supplierId;
               const what = servicesOf(c)
                 .filter((s) => s.kind === "daytrip")
@@ -1069,7 +1069,7 @@ export function TripExternal({
                         variant={on ? "default" : "outline"}
                         onClick={() => update({ supplierId: on ? "" : c.party_id })}
                       >
-                        {on ? "مختارة" : "اختار"}
+                        {on ? "إلغاء الاختيار" : "اختار"}
                       </Button>
                     </div>
                   </div>

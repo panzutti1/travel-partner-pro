@@ -1848,3 +1848,12 @@ export const isoDay = (d: string) => {
 /** Does this flight fly on that date? (no days = every day; no date yet = yes) */
 export const fliesOn = (f: Pick<FlightSchedule, "days">, date: string) =>
   !date || f.days.length === 0 || f.days.includes(isoDay(date));
+
+/**
+ * Company cards in «إنشاء حجز» (owner 2026-11-25: «لما أختار شركة الباقي يختفي عشان الزحمة، ولو شلت الاختيار
+ * يرجعوا»): once one is picked only that one shows; with none picked (or the picked one not in the list) all of them.
+ */
+export function onlyPicked<T extends { party_id: string }>(list: readonly T[], picked: string): T[] {
+  const one = picked ? list.find((c) => c.party_id === picked) : undefined;
+  return one ? [one] : [...list];
+}

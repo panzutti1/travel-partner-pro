@@ -33,7 +33,7 @@ import { Loading } from "@/components/app/ui";
 import { formatMoney, todayIso } from "@/features/operations/model";
 import { serviceSuppliersQuery, servicesOf } from "@/features/hotel-bookings/api";
 import { offersQuery, type Offer } from "./api";
-import { syncExternal, type Pax, type ServiceLine } from "./model";
+import { syncExternal, type Pax, type ServiceLine, onlyPicked } from "./model";
 import {
   ROOM_KINDS,
   ROOM_LABEL,
@@ -810,7 +810,7 @@ export function PilgrimageExternal({
           </p>
         ) : (
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 [&>li]:min-w-0">
-            {companies.data.map((c) => {
+            {onlyPicked(companies.data, line.supplierId).map((c) => {
               const on = c.party_id === line.supplierId;
               const what = servicesOf(c)
                 .filter((s) => s.kind === line.kind)
@@ -858,7 +858,7 @@ export function PilgrimageExternal({
                         variant={on ? "default" : "outline"}
                         onClick={() => update({ supplierId: on ? "" : c.party_id })}
                       >
-                        {on ? "مختارة" : "اختار"}
+                        {on ? "إلغاء الاختيار" : "اختار"}
                       </Button>
                     </div>
                   </div>

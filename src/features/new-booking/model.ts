@@ -1535,16 +1535,21 @@ export function linePriceIssues(
     else if (sold !== null && l.quoted.min !== null && sold < l.quoted.min)
       out.push("سعر الفندق أقل من الحد الأدنى للبيع");
     else {
-      // a customer discount under the minimum needs the GM too (owner 2026-11-18); extras count at their price
+      // a customer discount under the minimum needs the GM too (owner 2026-11-18); extras count at their price.
+      // What the hotel takes off our cost lowers the floor by the same amount (owner 2026-11-25: «خصم الفندق
+      // يخصم من التكلفة ويكون ذكي») — the profit the minimum protects is still there.
       const at = addonsTotals(l.addons);
       const base = sold ?? l.quoted.total;
-      if (
-        at.customerDiscount > 0 &&
-        base !== null &&
-        l.quoted.min !== null &&
-        base + at.sellDelta < l.quoted.min + at.extrasSell - 0.001
-      )
-        out.push("بعد خصم العميل سعر الفندق أقل من الحد الأدنى للبيع");
+      if (at.customerDiscount > 0 && base !== null && l.quoted.min !== null) {
+        const r2 = (x: number) => Math.round(x * 100) / 100;
+        const after = r2(base + at.sellDelta);
+        const floor = r2(l.quoted.min + at.extrasSell - at.supplierDiscount);
+        if (after < floor - 0.001)
+          out.push(
+            `بعد خصم العميل سعر الفندق ${after} أقل من الحد الأدنى ${floor}` +
+              (at.supplierDiscount > 0 ? ` (بعد خصم الفندق ${at.supplierDiscount})` : ""),
+          );
+      }
     }
   } else if (l.type === "external_hotel") {
     for (const r of l.rooms) {

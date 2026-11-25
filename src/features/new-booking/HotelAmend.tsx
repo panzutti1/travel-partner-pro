@@ -28,6 +28,8 @@ import { extHasNames, extNamesSig } from "./ext-rooming";
 import { saveExtNames } from "./ext-rooming-save";
 import { HotelLineCard, nextPeriod } from "./HotelLineCard";
 import { REST_WAYS } from "./payment";
+import { BelowPriceBox } from "./BelowPriceBox";
+import { marginsQuery } from "@/features/margins/api";
 import {
   RefundPanel,
   emptyRefund,
@@ -47,6 +49,7 @@ import {
 } from "./amend";
 import {
   buildPayload,
+  belowIssues,
   firstProblem,
   lineTotal,
   newPax,
@@ -177,9 +180,11 @@ function Editor({
   const [line, setLine] = useState<HotelLine | ExternalHotelLine>(start.line);
   const [pax, setPax] = useState<Pax[]>(start.pax);
   const [reason, setReason] = useState("");
+  const [belowReason, setBelowReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [refund, setRefund] = useState<RefundInput>(emptyRefund);
   const [forceRefund, setForceRefund] = useState(false);
+  const margins = useMargins();
 
   const switching = isSwitch(d, line);
   const facing = switching || hotelFacing(d, line);
@@ -203,8 +208,14 @@ function Editor({
     name: d.customer.name,
     phone: d.customer.phone ?? "",
   };
+  // under the minimum / cost (a customer discount too): saved with a reason and held for the GM (owner 2026-11-25:
+  // «حتى لو أقل من الحد الأدنى ليه مش بيبعت للمدير العام»)
+  const below = dirty ? belowIssues([line], pax, margins) : [];
   const problem =
-    firstProblem(customer, pax, [line]) ??
+    firstProblem(customer, pax, [line], { allowBelow: true }) ??
+    (below.length > 0 && belowReason.trim().length < 3
+      ? "السعر أقل من الحد الأدنى أو التكلفة — اكتب السبب للمدير العام"
+      : null) ??
     (line.type === "hotel" && line.rooms.every((r) => r.qty === 0)
       ? "الحجز محتاج غرفة واحدة على الأقل — لإلغاء الفندق استخدم «إلغاء الحجز»"
       : null) ??
@@ -248,6 +259,7 @@ function Editor({
                 {
                   ...amendPayload(line, pax, addonsTouched),
                   ...(refunding ? { refund: refundPayload(refund) } : {}),
+                  ...(below.length > 0 ? { below_reason: belowReason.trim() } : {}),
                 },
                 reason.trim(),
               )
@@ -257,6 +269,7 @@ function Editor({
                   {
                     ...amendExternalPayload(line, addonsTouched),
                     ...(refunding ? { refund: refundPayload(refund) } : {}),
+                    ...(below.length > 0 ? { below_reason: belowReason.trim() } : {}),
                   },
                   reason.trim(),
                 )
@@ -406,6 +419,14 @@ function Editor({
           onChange={setRefund}
         />
       )}
+      {below.length > 0 && !switching && (
+        <BelowPriceBox
+          issues={below}
+          reason={belowReason}
+          onReason={setBelowReason}
+          note={"التعديل هيتحفظ، بس مش هيتبعت للفندق / المورد غير لما المدير العام يوافق من مكتبه. لو رفض هيرجعلك تعدّل السعر."}
+        />
+      )}
       <div className="flex flex-wrap items-end gap-2">
         <label className="min-w-[220px] flex-1 text-sm">
           سبب التعديل {needReason || refunding ? "" : "(اختياري)"}
@@ -553,9 +574,11 @@ function GroupEditor({
     return [periodAfter(l, lines0(starts))];
   });
   const [reason, setReason] = useState("");
+  const [belowReason, setBelowReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [refund, setRefund] = useState<RefundInput>(emptyRefund);
   const [forceRefund, setForceRefund] = useState(false);
+  const margins = useMargins();
 
   const main = lines[0]!;
   // the travellers a period sees: its own, and the ones not sitting in any period yet
@@ -601,10 +624,17 @@ function GroupEditor({
       : sum + Math.max(0, m.paid - t.amount);
   }, 0);
   const refunding = touched.some(Boolean) && (giveBack > 0.005 || forceRefund);
+  const below = [
+    ...lines.flatMap((l, i) => (touched[i] ? belowIssues([l], paxOf(l), margins) : [])),
+    ...newOnes.flatMap((l) => belowIssues([l], paxOf(l), margins)),
+  ];
   const problem =
     [...lines, ...fresh]
-      .map((l) => firstProblem(customer, paxOf(l), [l]))
+      .map((l) => firstProblem(customer, paxOf(l), [l], { allowBelow: true }))
       .find((x) => x !== null) ??
+    (below.length > 0 && belowReason.trim().length < 3
+      ? "السعر أقل من الحد الأدنى أو التكلفة — اكتب السبب للمدير العام"
+      : null) ??
     (lines.some((l, i) => isSwitch(members[i]!, l))
       ? "ده فندق تاني — لتغيير الفندق أو الشركة الغي الحجز واعمل حجز جديد"
       : null) ??
@@ -632,6 +662,7 @@ function GroupEditor({
             {
               ...amendPayload(l, paxOf(l), addonsTouched),
               ...(refunding ? { refund: refundPayload(refund) } : {}),
+              ...(below.length > 0 ? { below_reason: belowReason.trim() } : {}),
             },
             reason.trim(),
           );
@@ -641,6 +672,7 @@ function GroupEditor({
             {
               ...amendExternalPayload(l, addonsTouched),
               ...(refunding ? { refund: refundPayload(refund) } : {}),
+              ...(below.length > 0 ? { below_reason: belowReason.trim() } : {}),
             },
             reason.trim(),
           );
@@ -666,7 +698,11 @@ function GroupEditor({
             group: { payments: [], due_date: todayIso(), rest_way: "" },
           },
         }) as Record<string, unknown>;
-        const r = await createUnified({ ...payload, into: first.reservation_id } as never);
+        const r = await createUnified({
+          ...payload,
+          into: first.reservation_id,
+          ...(below.length > 0 ? { below_reason: belowReason.trim() } : {}),
+        } as never);
         toast.success(`اتضافت فترة على الحجز: ${r.bookings.map((b) => b.ref).join("، ")}`);
         // the names typed for a new outside period: its booking comes back in the order of the lines
         const made = r.bookings.filter((b) => b.type === "external_hotel");
@@ -775,6 +811,14 @@ function GroupEditor({
               currency={first.currency}
               value={refund}
               onChange={setRefund}
+            />
+          )}
+          {below.length > 0 && (
+            <BelowPriceBox
+              issues={below}
+              reason={belowReason}
+              onReason={setBelowReason}
+              note={"التعديل هيتحفظ، بس مش هيتبعت للفندق / المورد غير لما المدير العام يوافق من مكتبه. لو رفض هيرجعلك تعدّل السعر."}
             />
           )}
           <div className="flex flex-wrap items-end gap-2">
@@ -905,5 +949,14 @@ function Travellers({ pax, onChange }: { pax: Pax[]; onChange: (p: Pax[]) => voi
         ))}
       </ul>
     </section>
+  );
+}
+
+/** The GM's minimum profit per outside kind (the same rule the booking page checks as the price is typed). */
+function useMargins(): Record<string, number> {
+  const q = useQuery(marginsQuery());
+  return useMemo(
+    () => Object.fromEntries((q.data?.items ?? []).map((i) => [i.kind, i.amount])),
+    [q.data],
   );
 }

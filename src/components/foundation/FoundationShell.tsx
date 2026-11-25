@@ -224,7 +224,6 @@ const groups: readonly NavGroup[] = [
     tier: "daily",
     items: [
       {
-        section: "متابعة",
         to: "/booking-stages",
         label: "كل الحجوزات",
         icon: TableProperties,
@@ -256,9 +255,19 @@ const groups: readonly NavGroup[] = [
         icon: Mail,
         permissions: ["hotel_bookings.manage"],
       },
+    ],
+  },
+  // «الوصول والإقامة» its own group under «الحجوزات» (owner 2026-11-25)
+  {
+    key: "arrivals",
+    label: "الوصول والإقامة",
+    short: "الوصول",
+    icon: ClipboardList,
+    tone: ["bg-sky-500/12 text-sky-700 dark:text-sky-300", "bg-sky-600 text-white"],
+    tier: "daily",
+    items: [
       {
         to: "/manifest",
-        section: "الوصول والإقامة",
         label: "كشف الوصول",
         icon: ClipboardList,
         permissions: ["hotel_bookings.manage"],

@@ -461,6 +461,25 @@ export function TransportBooking({
                   />
                 </FieldBox>
               </TripField>
+              <TripField label="الدرجة">
+                <span className="relative block">
+                  <input
+                    aria-label="الدرجة"
+                    list={`classes-${line.key}`}
+                    maxLength={40}
+                    placeholder="عادي"
+                    className={cn(INPUT, BOX, "w-36 pe-10")}
+                    value={d["class"] ?? ""}
+                    onChange={(e) => setD("class", e.target.value)}
+                  />
+                  <ChevronDown className="pointer-events-none absolute end-3 top-1/2 size-5 -translate-y-1/2 text-[var(--f-text2)]" />
+                </span>
+                <datalist id={`classes-${line.key}`}>
+                  {TRANSPORT_CLASSES.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+              </TripField>
               {round && (
                 <TripField label="تاريخ العودة">
                   <FieldBox icon={<CalendarDays className={ICON} />}>
@@ -773,6 +792,8 @@ const STEP_BTN =
   "grid size-12 place-items-center rounded-[14px] border border-[var(--f-line)] bg-[var(--f-input)] text-[var(--f-text)] hover:border-[var(--f-act)] disabled:opacity-40";
 export const DRIVER_KEYS = ["driver_name", "driver_phone", "vehicle_type", "supervisor_phone"] as const;
 const VEHICLES = ["ميكروباص", "هاي إس", "ميني باص", "باص", "سيارة 7 راكب", "سيارة ملاكي"];
+/** the class of the ride (owner 2026-11-25: «عادي · VIP · بيزنس»; another can be typed) */
+export const TRANSPORT_CLASSES = ["عادي", "VIP", "بيزنس"];
 
 function SecHead({
   n,

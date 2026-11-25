@@ -11,6 +11,10 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  FileBadge,
+  LayoutGrid,
+  Map as MapIcon,
+  MoonStar,
   Building2,
   CalendarCheck,
   CalendarDays,
@@ -106,6 +110,13 @@ import {
   supplierAndService,
   type SheetLine,
   type SheetUnit,
+  TABS,
+  TAB_WORDS,
+  inTab,
+  infoText,
+  rowWords,
+  tabService,
+  type MTab,
 } from "./model";
 
 const addDays = (d: string, n: number) => {
@@ -174,8 +185,27 @@ function TypeIcon({ t }: { t: string }) {
       ? Bus
       : t === "flight"
         ? Plane
-        : Briefcase;
+        : t === "daytrip" || t === "trip"
+          ? MapIcon
+          : t === "visa"
+            ? FileBadge
+            : t === "umrah" || t === "hajj" || t === "pilgrim"
+              ? MoonStar
+              : t === "all"
+                ? LayoutGrid
+                : Briefcase;
   return <I className="size-4 shrink-0" />;
+}
+
+// the kind tab is kept between the three pages (owner 2026-11-25: «في قيد التنفيذ نفس السكاشن»)
+const TAB_KEY = "vx.manifest.tab";
+function readTab(): MTab {
+  try {
+    const v = localStorage.getItem(TAB_KEY);
+    return TABS.some((t) => t.id === v) ? (v as MTab) : "all";
+  } catch {
+    return "all";
+  }
 }
 
 function Seg<T extends string>({
@@ -319,10 +349,22 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
 
   // stays that began before the period still matter for «موجودين»: load a little earlier
   const q = useQuery(manifestQuery(f.mode === "stay" ? addDays(from, -60) : from, to));
-  const all = useMemo(
+  const everything = useMemo(
     () => (q.data ?? []).filter((r) => inPhase(r, today, phase)),
     [q.data, today, phase],
   );
+  // one tab per kind of service, with its own words and columns (owner 2026-11-25)
+  const [tab, setTabState] = useState<MTab>(readTab);
+  const setTab = (t: MTab) => {
+    setTabState(t);
+    try {
+      localStorage.setItem(TAB_KEY, t);
+    } catch {
+      /* private mode: this page only */
+    }
+  };
+  const w = TAB_WORDS[tab];
+  const all = useMemo(() => everything.filter((r) => inTab(r, tab)), [everything, tab]);
   const rows = filterManifest(all, f, from, to, today);
   const groups = byProvider(rows);
   const providers = useMemo(() => byProvider(all), [all]);
@@ -385,11 +427,11 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
   const showActions = canAct && phase === "arrivals";
   const kpis: [keyof typeof KPI_TONE, string, number, typeof DoorOpen][] = [
     ["", "الكل", base.length, CalendarCheck],
-    ["today", "وصوله النهارده", countOf("today"), DoorOpen],
+    ["today", w.today, countOf("today"), DoorOpen],
     ["coming", "مؤكد — جاي", countOf("coming"), Building2],
-    ["late", "اتأخر التسكين", countOf("late"), Clock],
-    ["in", "اتسكن", countOf("in"), CheckCircle2],
-    ["no_show", "لم يسكن", countOf("no_show"), UserX],
+    ["late", w.late, countOf("late"), Clock],
+    ["in", w.done, countOf("in"), CheckCircle2],
+    ["no_show", w.noShow, countOf("no_show"), UserX],
   ];
   const exportBtn =
     "h-8 rounded-full border-border bg-background/60 px-3 text-xs font-semibold shadow-none";
@@ -407,11 +449,17 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
     { id: "customer", label: "حجز تابع لـ", w: 12, sort: (r) => r.customer },
     { id: "kind", label: "الخدمة", w: 5.5, sort: (r) => serviceKindLabel(r) },
     { id: "supplier", label: "المورد", w: 10.5, sort: (r) => supplierAndService(r).supplier },
-    { id: "service", label: "اسم الخدمة", w: 12.5, sort: (r) => supplierAndService(r).service },
+    {
+      id: "service",
+      label: w.service,
+      w: 12.5,
+      sort: (r) => tabService(r, supplierAndService(r).service),
+    },
     { id: "count", label: "العدد", w: 5, sort: (r) => roomsCount(r) },
-    { id: "type", label: "النوع", w: 9 },
-    { id: "in", label: "الدخول", w: 6, sort: (r) => r.start },
-    { id: "out", label: "الخروج", w: 6, sort: (r) => r.end },
+    { id: "type", label: w.type, w: 9 },
+    ...(w.info ? [{ id: "info", label: w.info, w: 13 }] : []),
+    { id: "in", label: w.start, w: 6, sort: (r) => r.start },
+    { id: "out", label: w.end, w: 6, sort: (r) => r.end },
     { id: "value", label: "القيمة", w: 10, sort: (r) => r.outstanding },
     ...(showActions ? [{ id: "act", label: "الإجراءات", w: 12.5 }] : []),
   ];
@@ -559,6 +607,40 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
         )}
         <PeriodControls from={from} to={to} today={today} onRange={range} onTo={setTo} />
       </div>
+
+      {/* one tab per kind of service (owner 2026-11-25) — the same marks and rules, its own words */}
+      <nav aria-label="نوع الخدمة" className="flex flex-wrap gap-1.5">
+        {TABS.map((t) => {
+          const on = tab === t.id;
+          const n = t.id === "all" ? everything.length : everything.filter((r) => inTab(r, t.id)).length;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setTab(t.id)}
+              className={cn(
+                "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors",
+                on
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "bg-background hover:border-primary/50",
+                !on && n === 0 && "text-muted-foreground",
+              )}
+            >
+              <TypeIcon t={t.id} />
+              {t.label}
+              <span
+                className={cn(
+                  "rounded-full px-1.5 text-xs tabular-nums",
+                  on ? "bg-primary-foreground/20" : "bg-muted",
+                )}
+              >
+                {n}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
 
       {/* status cards: each one filters the list (arrivals only) */}
       {phase === "arrivals" && (
@@ -995,6 +1077,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                 {sheetRows.map(({ r, l, bi }, i) => {
                   const isReturn = r.leg === "return";
                   const hotelLike = r.kind === "hotel" || r.external;
+                  const rw = rowWords(r);
                   const { supplier, service } = supplierAndService(r);
                   const roomingSearch = {
                     id: r.reservation_id,
@@ -1118,7 +1201,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                               {service}
                             </Link>
                           ) : (
-                            <bdi className="font-medium">{service}</bdi>
+                            <bdi className="font-medium">{tabService(r, service)}</bdi>
                           )}
                         </div>
                       </td>
@@ -1138,6 +1221,14 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                           </span>
                         )}
                       </td>
+                      {/* the tab's own column: pickup + driver, flight, meeting point, papers… */}
+                      {w.info && (
+                        <td className="px-1.5 py-1.5 text-xs leading-tight" title={infoText(r)}>
+                          <div className="line-clamp-2 break-words">
+                            {l.first ? infoText(r) || "—" : ""}
+                          </div>
+                        </td>
+                      )}
                       {/* الدخول / الخروج */}
                       <td className="whitespace-nowrap px-1.5 py-1.5" title={dateAr(r.start)}>
                         <bdi>{dayMonth(r.start)}</bdi>
@@ -1173,7 +1264,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                     : "text-[oklch(0.45_0.12_65)] dark:text-warn",
                                 )}
                               >
-                                <span className="text-muted-foreground">في الفندق </span>
+                                <span className="text-muted-foreground">{rw.atProvider} </span>
                                 <b className="whitespace-nowrap" dir="ltr">
                                   {formatMoney(r.at_hotel, r.currency)}
                                 </b>
@@ -1197,7 +1288,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                             {lineIn && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-good/15 px-2 py-0.5 text-xs font-semibold text-[oklch(0.42_0.11_150)] dark:text-good">
                                 <CheckCircle2 className="size-3.5" />
-                                {hotelLike ? "اتسكن" : "اتنفذ"}
+                                {rw.done}
                               </span>
                             )}
                             {!lineIn && marks.in > 0 && (
@@ -1210,7 +1301,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                 title={r.no_show_note || undefined}
                                 className="rounded-full bg-bad px-2 py-0.5 text-[11px] font-semibold text-white"
                               >
-                                لم يسكن
+                                {rw.noShow}
                               </span>
                             )}
                             {quickIn && (
@@ -1219,7 +1310,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                 size="sm"
                                 disabled={!!quick}
                                 className="h-7 gap-1 rounded-full px-2 text-xs"
-                                title={`سجّل ${countText(l.count, l.unit)} «${hotelLike ? "اتسكن" : "اتنفذ"}» على طول`}
+                                title={`سجّل ${countText(l.count, l.unit)} «${rw.done}» على طول`}
                                 onClick={() => void markIn(r, l)}
                               >
                                 {quick === rowKey ? (
@@ -1227,7 +1318,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                 ) : (
                                   <CheckCircle2 className="size-3.5" />
                                 )}
-                                {hotelLike ? "تم التسكين" : "تم التنفيذ"}
+                                {rw.act}
                               </Button>
                             )}
                             {isReturn && showRooming && (
@@ -1260,9 +1351,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                     <DropdownMenuItem asChild>
                                       <Link to="/rooming" search={roomingSearch}>
                                         <DoorOpen className="size-4" />{" "}
-                                        {hotelLike
-                                          ? "التسكين الفعلي (غرفة غرفة)"
-                                          : "التنفيذ الفعلي (فرد فرد)"}
+                                        {rw.detail}
                                       </Link>
                                     </DropdownMenuItem>
                                   )}
@@ -1275,7 +1364,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                     <DropdownMenuItem
                                       onSelect={() => setAct({ kind: "undo", row: r })}
                                     >
-                                      <Undo2 className="size-4" /> شيل «لم يسكن»
+                                      <Undo2 className="size-4" /> شيل «{rw.noShow}»
                                     </DropdownMenuItem>
                                   )}
                                   {menu.cancel && (menu.rooming || menu.edit || menu.undo) && (

@@ -7,7 +7,8 @@ import {
   INTERNAL_HEAD,
   atHotelLeft,
   byProvider,
-  hotelLines,
+  supplierSheet,
+  tabOf,
   internalLines,
   type ManifestRow,
   type ProviderGroup,
@@ -36,16 +37,19 @@ export async function manifestXlsx(
     const ws = wb.addWorksheet(name, {
       views: [{ rightToLeft: true, state: "frozen", ySplit: 4 }],
     });
-    ws.mergeCells(1, 1, 1, HOTEL_HEAD.length);
+    // the kind of the group decides its columns (owner 2026-11-25)
+    const sheet = supplierSheet(g.rows[0] ? tabOf(g.rows[0]) : "hotel");
+    const isHotel = sheet.head === HOTEL_HEAD;
+    ws.mergeCells(1, 1, 1, sheet.head.length);
     ws.getCell(1, 1).value = `${company.name} — كشف وصول ${g.provider}`;
     ws.getCell(1, 1).font = { bold: true, size: 14, color: { argb: `FF${brand}` } };
-    ws.mergeCells(2, 1, 2, HOTEL_HEAD.length);
+    ws.mergeCells(2, 1, 2, sheet.head.length);
     ws.getCell(2, 1).value =
       `من ${from}${to !== from ? ` إلى ${to}` : ""} · ${g.rows.length} حجز · ${g.rooms} ${g.type === "hotel" || g.type === "hotel_external" ? "غرفة" : "فرد"}` +
       (company.phone ? ` · للتواصل ${company.whatsapp || company.phone}` : "");
     ws.getCell(2, 1).font = { size: 10, color: { argb: "FF5E6B65" } };
     const head = ws.getRow(4);
-    HOTEL_HEAD.forEach((h, i) => {
+    sheet.head.forEach((h, i) => {
       const c = head.getCell(i + 1);
       c.value = h;
       c.font = { bold: true, color: { argb: "FFFFFFFF" } };
@@ -55,7 +59,7 @@ export async function manifestXlsx(
     head.height = 22;
     let n = 5;
     for (const r of g.rows) {
-      for (const line of hotelLines(r)) {
+      for (const line of sheet.lines(r)) {
         const row = ws.getRow(n++);
         line.forEach((v, i) => {
           const c = row.getCell(i + 1);
@@ -63,10 +67,12 @@ export async function manifestXlsx(
           c.alignment = { vertical: "top", wrapText: true };
           c.border = { bottom: { style: "hair", color: { argb: "FFCCD3D0" } } };
         });
-        if (line[8]) row.getCell(9).font = { bold: true, color: { argb: "FFA8661B" } };
+        if (isHotel && line[8]) row.getCell(9).font = { bold: true, color: { argb: "FFA8661B" } };
       }
     }
-    const widths = [34, 13, 13, 10, 10, 24, 10, 16, 18, 32];
+    const widths = isHotel
+      ? [34, 13, 13, 10, 10, 24, 10, 16, 18, 32]
+      : sheet.head.map((_, i) => (i === 0 ? 30 : 18));
     widths.forEach((w, i) => (ws.getColumn(i + 1).width = w));
     const left: Record<string, number> = {};
     for (const r of g.rows) {

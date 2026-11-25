@@ -9,7 +9,17 @@
 import type { CSSProperties, ReactNode } from "react";
 import { logoUrl, type Company } from "@/features/company/api";
 import { dateAr } from "@/features/operations/model";
-import { HOTEL_HEAD, atHotelLeft, hotelLines, typeLabel, type ProviderGroup } from "./model";
+import {
+  HOTEL_HEAD,
+  atHotelLeft,
+  supplierSheet,
+  tabOf,
+  typeLabel,
+  type ProviderGroup,
+} from "./model";
+
+/** The kind of a group decides its columns (owner 2026-11-25): hotels, transport, flights, the rest. */
+const groupSheet = (g: ProviderGroup) => supplierSheet(g.rows[0] ? tabOf(g.rows[0]) : "hotel");
 
 const INK = "#0F172A";
 const MUTED = "#64748B";
@@ -63,7 +73,8 @@ export function manifestPages(groups: readonly ProviderGroup[]): Piece[][] {
     room -= size;
   };
   for (const g of groups) {
-    const rows = g.rows.flatMap((r) => hotelLines(r));
+    const sheet = groupSheet(g);
+    const rows = g.rows.flatMap((r) => sheet.lines(r));
     // keep the head with at least one row
     if (room < GROUP_HEAD + 1 && pages[pages.length - 1]!.length > 0) newPage();
     put({ kind: "head", g, more: false }, GROUP_HEAD);
@@ -329,6 +340,7 @@ function Group({
   brand: string;
 }) {
   const hotel = g.type.startsWith("hotel");
+  const sheet = groupSheet(g);
   const cell: CSSProperties = {
     padding: "0 6px",
     height: 24,
@@ -375,78 +387,129 @@ function Group({
           {hotel ? "غرفة" : "فرد"}
         </div>
       </div>
-      <table
-        style={{
-          width: "100%",
-          borderCollapse: "collapse",
-          tableLayout: "fixed",
-          marginTop: 12,
-          direction: "rtl",
-        }}
-      >
-        <colgroup>
-          {COLS.map((w, k) => (
-            <col key={k} style={{ width: `${w}%` }} />
-          ))}
-        </colgroup>
-        <thead>
-          <tr style={{ background: brand, color: "#fff" }}>
-            {HOTEL_HEAD.map((h, k) => (
-              <th
-                key={h}
-                style={{
-                  padding: "8px 6px",
-                  fontSize: 9.5,
-                  fontWeight: 600,
-                  lineHeight: 1.25,
-                  textAlign: k === 0 ? "start" : "center",
-                }}
-              >
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((x, k) => (
-            <tr key={k} style={k % 2 ? { background: ZEBRA } : undefined}>
-              <td style={{ ...cell, textAlign: "start", fontWeight: 600, fontSize: 11 }}>
-                <div style={clamp}>
-                  <bdi>{x[0] || "—"}</bdi>
-                </div>
-              </td>
-              <td style={{ ...cell, whiteSpace: "nowrap" }}>{dateAr(x[1] ?? "")}</td>
-              <td style={{ ...cell, whiteSpace: "nowrap" }}>{dateAr(x[2] ?? "")}</td>
-              <td style={cell}>{x[3] || dash}</td>
-              <td style={cell}>{x[4] || dash}</td>
-              <td style={cell}>
-                <div style={clamp}>{x[5] || dash}</div>
-              </td>
-              <td style={cell}>{x[6] || dash}</td>
-              <td style={cell}>{x[7] || dash}</td>
-              <td
-                style={
-                  x[8]
-                    ? {
-                        ...cell,
-                        color: MONEY,
-                        fontWeight: 700,
-                        background: MONEY_BG,
-                        direction: "ltr",
-                        whiteSpace: "nowrap",
-                      }
-                    : cell
-                }
-              >
-                {x[8] || dash}
-              </td>
-              <td style={{ ...cell, fontSize: 9.5, color: MUTED }}>
-                <div style={clamp}>{x[9] || dash}</div>
-              </td>
+      {sheet.head !== HOTEL_HEAD ? (
+        <table
+          style={{
+            width: "100%",
+            borderCollapse: "collapse",
+            tableLayout: "fixed",
+            marginTop: 12,
+            direction: "rtl",
+          }}
+        >
+          <thead>
+            <tr style={{ background: brand, color: "#fff" }}>
+              {sheet.head.map((h, k) => (
+                <th
+                  key={h}
+                  style={{
+                    padding: "8px 6px",
+                    fontSize: 9.5,
+                    fontWeight: 600,
+                    lineHeight: 1.25,
+                    textAlign: k === 0 ? "start" : "center",
+                  }}
+                >
+                  {h}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((x, k) => (
+              <tr key={k} style={k % 2 ? { background: ZEBRA } : undefined}>
+                {sheet.head.map((_, j) => (
+                  <td
+                    key={j}
+                    style={
+                      j === 0
+                        ? { ...cell, textAlign: "start", fontWeight: 600, fontSize: 11 }
+                        : { ...cell, fontSize: 10 }
+                    }
+                  >
+                    <div style={clamp}>
+                      {x[j] ? <bdi>{/^\d{4}-\d{2}-\d{2}$/.test(x[j]!) ? dateAr(x[j]!) : x[j]}</bdi> : dash}
+                    </div>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+      <table
+          style={{
+            width: "100%",
+            borderCollapse: "collapse",
+            tableLayout: "fixed",
+            marginTop: 12,
+            direction: "rtl",
+          }}
+        >
+          <colgroup>
+            {COLS.map((w, k) => (
+              <col key={k} style={{ width: `${w}%` }} />
+            ))}
+          </colgroup>
+          <thead>
+            <tr style={{ background: brand, color: "#fff" }}>
+              {HOTEL_HEAD.map((h, k) => (
+                <th
+                  key={h}
+                  style={{
+                    padding: "8px 6px",
+                    fontSize: 9.5,
+                    fontWeight: 600,
+                    lineHeight: 1.25,
+                    textAlign: k === 0 ? "start" : "center",
+                  }}
+                >
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((x, k) => (
+              <tr key={k} style={k % 2 ? { background: ZEBRA } : undefined}>
+                <td style={{ ...cell, textAlign: "start", fontWeight: 600, fontSize: 11 }}>
+                  <div style={clamp}>
+                    <bdi>{x[0] || "—"}</bdi>
+                  </div>
+                </td>
+                <td style={{ ...cell, whiteSpace: "nowrap" }}>{dateAr(x[1] ?? "")}</td>
+                <td style={{ ...cell, whiteSpace: "nowrap" }}>{dateAr(x[2] ?? "")}</td>
+                <td style={cell}>{x[3] || dash}</td>
+                <td style={cell}>{x[4] || dash}</td>
+                <td style={cell}>
+                  <div style={clamp}>{x[5] || dash}</div>
+                </td>
+                <td style={cell}>{x[6] || dash}</td>
+                <td style={cell}>{x[7] || dash}</td>
+                <td
+                  style={
+                    x[8]
+                      ? {
+                          ...cell,
+                          color: MONEY,
+                          fontWeight: 700,
+                          background: MONEY_BG,
+                          direction: "ltr",
+                          whiteSpace: "nowrap",
+                        }
+                      : cell
+                  }
+                >
+                  {x[8] || dash}
+                </td>
+                <td style={{ ...cell, fontSize: 9.5, color: MUTED }}>
+                  <div style={clamp}>{x[9] || dash}</div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </section>
   );
 }

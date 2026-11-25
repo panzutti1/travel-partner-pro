@@ -24,8 +24,8 @@ export function CollectionRequestButton({
   className?: string | undefined;
   size?: "sm" | "default";
   /** opened from «الإيميلات»: straight to the paper with the email open */
-  email?: { draftId?: string | null; auto?: boolean };
-  onClose?: () => void;
+  email?: { draftId?: string | null | undefined; auto?: boolean | undefined } | undefined;
+  onClose?: (() => void) | undefined;
 }) {
   const [open, setOpen] = useState(!!email);
   const ok = scope.kind === "bookings" ? scope.ids.length > 0 : Boolean(scope.party);
@@ -71,7 +71,7 @@ function RequestDialog({
   onClose,
 }: {
   r: CollectionRequest;
-  email?: { draftId?: string | null; auto?: boolean } | undefined;
+  email?: { draftId?: string | null | undefined; auto?: boolean | undefined } | undefined;
   onClose: () => void;
 }) {
   const company = useCompany();

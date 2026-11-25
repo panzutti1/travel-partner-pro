@@ -128,7 +128,9 @@ export function VoucherDialog({
   /** open on the whole-trip voucher */
   whole?: boolean;
   /** opened from «الإيميلات» */
-  email?: { draftId?: string | null; docRef?: string; auto?: boolean };
+  email?:
+    | { draftId?: string | null | undefined; docRef?: string | undefined; auto?: boolean | undefined }
+    | undefined;
   onClose: () => void;
 }) {
   const qc = useQueryClient();

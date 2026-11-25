@@ -207,7 +207,13 @@ export function SupplierPackDialog({
   b: BookingDetail;
   docs: BookingDocs;
   /** opened from «الإيميلات»: which supplier email (request / amendment) and open it at once */
-  email?: { kind?: "supplier_request" | "supplier_amendment"; draftId?: string | null; auto?: boolean };
+  email?:
+    | {
+        kind?: "supplier_request" | "supplier_amendment" | undefined;
+        draftId?: string | null | undefined;
+        auto?: boolean | undefined;
+      }
+    | undefined;
   onClose: () => void;
 }) {
   // the supplier's own link (no login) to see the request and upload the answer

@@ -98,28 +98,28 @@ export type EmailContext = {
   company: string;
   /** who it goes to: the party the booking belongs to («حجز تابع لـ») or the supplier */
   party: string;
-  individual?: boolean;
+  individual?: boolean | undefined;
   /** booking number(s) */
-  ref?: string;
+  ref?: string | undefined;
   /** «مستلم الخدمة» */
-  receiver?: string;
+  receiver?: string | undefined;
   /** the hotel / service and its dates, as one line */
-  service?: string;
+  service?: string | undefined;
   /** the document's own number (voucher, receipt, request…) */
-  docNo?: string;
+  docNo?: string | undefined;
   /** an amount already formatted with its currency */
-  amount?: string;
+  amount?: string | undefined;
   /** customer pays by / supplier confirmation needed by */
-  dueDate?: string;
+  dueDate?: string | undefined;
   /** a statement's period */
-  period?: string;
+  period?: string | undefined;
   /** voucher verification / supplier upload link */
-  link?: string;
+  link?: string | undefined;
   /** the supplier's confirmation number */
-  confirmation?: string;
-  signature?: string;
+  confirmation?: string | undefined;
+  signature?: string | undefined;
   /** the PDF goes with it */
-  attached?: boolean;
+  attached?: boolean | undefined;
 };
 
 const AR_GREETING = (c: EmailContext) =>

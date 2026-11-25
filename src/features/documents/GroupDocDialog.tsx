@@ -10,7 +10,7 @@ import { VoucherDialog } from "@/features/vouchers/VoucherDialog";
 export function GroupDocDialog(props: {
   ids: readonly string[];
   kind: "quote" | "invoice" | "voucher";
-  email?: EmailIntent;
+  email?: EmailIntent | undefined;
   onClose: () => void;
 }) {
   if (props.kind === "voucher" && props.ids[0])
@@ -33,7 +33,7 @@ function GroupPaperDialog({
 }: {
   ids: readonly string[];
   kind: "quote" | "invoice" | "voucher";
-  email?: EmailIntent;
+  email?: EmailIntent | undefined;
   onClose: () => void;
 }) {
   const qs = useQueries({ queries: ids.map((id) => detailQuery(id)) });

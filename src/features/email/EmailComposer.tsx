@@ -39,14 +39,14 @@ export type EmailAttachment = { name: string; make: () => Promise<Blob> };
 /** Everything a caller knows about the email; the rest (names, addresses) comes from the server. */
 export type EmailRequest = {
   kind: EmailKind;
-  reservationId?: string | null;
-  partyId?: string | null;
+  reservationId?: string | null | undefined;
+  partyId?: string | null | undefined;
   /** an automatic draft from «الإيميلات» */
-  draftId?: string | null;
-  docRef?: string;
+  draftId?: string | null | undefined;
+  docRef?: string | undefined;
   /** per language: dates and names read differently in the English email */
-  context?: EmailExtra | ((lang: "ar" | "en") => EmailExtra);
-  attachment?: EmailAttachment | null;
+  context?: EmailExtra | ((lang: "ar" | "en") => EmailExtra) | undefined;
+  attachment?: EmailAttachment | null | undefined;
 };
 
 const fmtDay = (v: string) =>
@@ -59,7 +59,7 @@ export function EmailComposer({
 }: {
   req: EmailRequest;
   onClose: () => void;
-  onSent?: () => void;
+  onSent?: (() => void) | undefined;
 }) {
   const qc = useQueryClient();
   const company = useCompany();
@@ -402,10 +402,10 @@ export function EmailButton({
   className,
 }: {
   req: EmailRequest;
-  auto?: boolean;
-  disabled?: boolean;
-  onSent?: () => void;
-  className?: string;
+  auto?: boolean | undefined;
+  disabled?: boolean | undefined;
+  onSent?: (() => void) | undefined;
+  className?: string | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const opened = useRef(false);
@@ -416,6 +416,7 @@ export function EmailButton({
       const t = setTimeout(() => setOpen(true), 400);
       return () => clearTimeout(t);
     }
+    return undefined;
   }, [auto, disabled]);
   return (
     <>

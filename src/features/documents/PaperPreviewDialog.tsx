@@ -33,7 +33,7 @@ export function PaperPreviewDialog({
   phone: string;
   onShared?: (() => void) | undefined;
   /** «إيميل» beside WhatsApp: the PDF is this paper */
-  email?: (Omit<EmailRequest, "attachment"> & { auto?: boolean }) | undefined;
+  email?: (Omit<EmailRequest, "attachment"> & { auto?: boolean | undefined }) | undefined;
   onClose: () => void;
   children: ReactNode;
 }) {

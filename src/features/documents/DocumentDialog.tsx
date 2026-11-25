@@ -37,10 +37,10 @@ import type { EmailKind } from "@/features/email/model";
 
 /** Opened from «الإيميلات»: which email this window should send (and open it at once). */
 export type EmailIntent = {
-  kind?: EmailKind;
-  draftId?: string | null;
-  docRef?: string;
-  auto?: boolean;
+  kind?: EmailKind | undefined;
+  draftId?: string | null | undefined;
+  docRef?: string | undefined;
+  auto?: boolean | undefined;
 };
 
 export type DocRequest = {
@@ -57,7 +57,7 @@ export function DocumentDialog(props: {
   b: BookingDetail;
   doc: DocRequest;
   group?: readonly BookingDetail[] | undefined;
-  email?: EmailIntent;
+  email?: EmailIntent | undefined;
   onClose: () => void;
 }) {
   if (props.doc.kind === "voucher")
@@ -83,7 +83,7 @@ function PaperDialog({
   doc: DocRequest;
   /** the whole booking (every service booked together): one quote / invoice */
   group?: readonly BookingDetail[] | undefined;
-  email?: EmailIntent;
+  email?: EmailIntent | undefined;
   onClose: () => void;
 }) {
   const whole =

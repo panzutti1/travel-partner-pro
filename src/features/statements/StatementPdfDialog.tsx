@@ -32,7 +32,7 @@ export function StatementPdfDialog({
   rows: readonly StatementRow[];
   today: string;
   /** opened from «الإيميلات» */
-  email?: { draftId?: string | null; auto?: boolean };
+  email?: { draftId?: string | null | undefined; auto?: boolean | undefined } | undefined;
   onClose: () => void;
 }) {
   const company = useCompany();

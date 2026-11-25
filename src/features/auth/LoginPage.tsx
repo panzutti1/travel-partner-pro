@@ -2,7 +2,7 @@
 // وفورم الدخول على خلفية تيل غامقة على اليمين. الدخول بالبريد وكلمة المرور بس (من غير Google — قرار المالك).
 // «تذكرني» بيحفظ البريد بس على الجهاز؛ كلمة المرور يحفظها المتصفح / مدير كلمات المرور (autocomplete)، والجلسة
 // زي ما هي في Supabase (persistSession).
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
@@ -31,20 +31,22 @@ const TEAL = "#3ccaa9";
 
 /** the Valley X «X» of the login page: two blades, the front one with a leaf cut */
 export function ValleyXMark({ className }: { className?: string }) {
+  // own gradient ids: the mark is drawn twice (phones / desktop) and a hidden copy's defs would blank the other
+  const id = useId().replace(/:/g, "");
   return (
     <svg viewBox="0 0 64 52" className={className} aria-hidden="true">
       <defs>
-        <linearGradient id="vx-a" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={`${id}a`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#6ff0d0" />
           <stop offset="1" stopColor="#1fa98c" />
         </linearGradient>
-        <linearGradient id="vx-b" x1="1" y1="0" x2="0" y2="1">
+        <linearGradient id={`${id}b`} x1="1" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#8af5dc" />
           <stop offset="1" stopColor="#25b796" />
         </linearGradient>
       </defs>
-      <path d="M2 2h15l29 48H31Z" fill="url(#vx-a)" />
-      <path d="M62 2C46 4 33 14 26 26L16 50h15l8-18C44 20 52 9 62 2Z" fill="url(#vx-b)" />
+      <path d="M2 2h15l29 48H31Z" fill={`url(#${id}a)`} />
+      <path d="M62 2C46 4 33 14 26 26L16 50h15l8-18C44 20 52 9 62 2Z" fill={`url(#${id}b)`} />
     </svg>
   );
 }
@@ -178,8 +180,8 @@ export function LoginPage() {
           <div dir="ltr" className="flex">
             <Brand />
           </div>
-          <div className="mt-[12vh] max-w-[30rem] text-left">
-            <h2 className="font-display text-[clamp(2.2rem,3.4vw,3.4rem)] font-bold leading-[1.35] drop-shadow-[0_2px_18px_rgba(0,0,0,.35)]">
+          <div className="mt-[11vh] max-w-[30rem] self-end text-left">
+            <h2 className="text-[clamp(2.2rem,3.3vw,3.3rem)] font-extrabold leading-[1.4] drop-shadow-[0_2px_18px_rgba(0,0,0,.35)]">
               {lang === "ar" ? (
                 <>
                   منصة إدارة السياحة
@@ -207,7 +209,8 @@ export function LoginPage() {
             </p>
           </div>
 
-          <div className="mt-auto w-[min(100%,46rem)]">
+          {/* stops before the slanted form edge (≈ 53% of the screen at the bottom) */}
+          <div className="mt-auto w-full max-w-[min(44rem,calc(53vw-8.5rem))] self-end">
             <ul className="grid grid-cols-4 overflow-hidden rounded-2xl border border-white/15 bg-white/[0.07] shadow-[0_20px_60px_-20px_rgba(0,0,0,.6)] backdrop-blur-md">
               {features.map((f, i) => (
                 <li
@@ -256,7 +259,7 @@ export function LoginPage() {
             <div className="hidden justify-center lg:flex">
               <Brand size="lg" />
             </div>
-            <h1 className="mt-2 text-center font-display text-[clamp(1.9rem,2.6vw,2.5rem)] font-bold lg:mt-10">
+            <h1 className="mt-2 text-center text-[clamp(1.9rem,2.6vw,2.5rem)] font-extrabold lg:mt-10">
               {lang === "ar" ? (
                 <>
                   مرحباً <span className="text-[#3ccaa9]">بعودتك!</span>

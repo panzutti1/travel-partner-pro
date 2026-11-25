@@ -1,0 +1,53 @@
+# Emails to customers and suppliers: type check, tests and a production build of every file the feature
+# touches. Checks only — no deployment, no database or mail access.
+name: Email system checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/features/email/**"
+      - "src/test/email-model.test.ts"
+      - "src/features/documents/**"
+      - "src/features/vouchers/VoucherDialog.tsx"
+      - "src/features/statements/StatementPdfDialog.tsx"
+      - "src/features/booking-docs/SupplierPackDialog.tsx"
+      - "src/features/collection-request/**"
+      - "src/features/cash-receipts/CashReceiptDialog.tsx"
+      - "src/components/foundation/FoundationShell.tsx"
+      - "src/routes/_authenticated/email-outbox.tsx"
+      - "supabase/functions/send-email/**"
+      - ".github/workflows/email-system.yml"
+permissions:
+  contents: read
+jobs:
+  email:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Type check (blocking for the files of this feature)
+        run: |
+          bunx tsc --noEmit > /tmp/tsc.log 2>&1 || true
+          echo "project diagnostics: $(grep -c 'error TS' /tmp/tsc.log || true)"
+          if grep -E '^src/(features/email/|test/email-model|features/documents/(DocumentDialog|GroupDocDialog|PaperPreviewDialog)|features/vouchers/VoucherDialog|features/statements/StatementPdfDialog|features/booking-docs/SupplierPackDialog|features/collection-request/|features/cash-receipts/CashReceiptDialog|components/foundation/FoundationShell|routes/_authenticated/email-outbox|routeTree\.gen)' /tmp/tsc.log; then
+            echo "::error::TypeScript errors in the email feature"
+            exit 1
+          fi
+          echo "email feature: no TypeScript errors"
+      - name: Tests
+        run: bunx vitest run src/test/email-model.test.ts
+      - name: Build with the production cPanel SPA settings
+        env:
+          VX_SPA: "1"
+        run: bunx vite build
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check the Edge Function
+        run: deno check supabase/functions/send-email/index.ts

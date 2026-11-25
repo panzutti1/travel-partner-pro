@@ -12,7 +12,9 @@ import type { StatementRow } from "@/features/finance/api";
 import type { StatementDetail } from "./api";
 import { PAGE_H, PAGE_W, STATEMENT_CSS, StatementPaper } from "./StatementPaper";
 import { paperModel } from "./paper";
-import { customerFileName } from "./customer-sheet";
+import { customerFileName, period } from "./customer-sheet";
+import { EmailButton } from "@/features/email/EmailComposer";
+import { dayText } from "@/features/email/context";
 
 const W = PAGE_W;
 
@@ -23,11 +25,14 @@ export function StatementPdfDialog({
   d,
   rows,
   today,
+  email,
   onClose,
 }: {
   d: StatementDetail;
   rows: readonly StatementRow[];
   today: string;
+  /** opened from «الإيميلات» */
+  email?: { draftId?: string | null; auto?: boolean };
   onClose: () => void;
 }) {
   const company = useCompany();
@@ -139,6 +144,35 @@ export function StatementPdfDialog({
               )}
               واتساب
             </Button>
+            <EmailButton
+              auto={!!email?.auto}
+              disabled={!!busy || !sheet}
+              req={{
+                kind: cust ? "statement" : "supplier_statement",
+                partyId: d.party.id,
+                draftId: email?.draftId ?? null,
+                docRef: number,
+                context: (lang) => {
+                  const p = period(d, today);
+                  return {
+                    party: d.party.name,
+                    docNo: number,
+                    period:
+                      lang === "en"
+                        ? `${dayText(p.from, "en")} – ${dayText(p.to, "en")}`
+                        : `من ${dayText(p.from, "ar")} إلى ${dayText(p.to, "ar")}`,
+                  };
+                },
+                attachment: {
+                  name: fileName,
+                  make: async () => {
+                    if (!sheet) throw new Error("الكشف لسه بيتحمل");
+                    const { pagesToPdf } = await import("@/features/vouchers/pdf");
+                    return pagesToPdf(pageNodes(sheet), { landscape: true });
+                  },
+                },
+              }}
+            />
             <Button onClick={() => run("pdf")} disabled={!!busy}>
               {busy === "pdf" ? (
                 <LoaderCircle className="size-4 animate-spin" />

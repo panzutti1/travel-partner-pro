@@ -31,6 +31,17 @@ import {
   type DocKind,
 } from "./model";
 import { downloadBlob, nodeToPdf, openBlob, shareOnWhatsApp } from "./pdf";
+import { EmailButton } from "@/features/email/EmailComposer";
+import { bookingContext, money } from "@/features/email/context";
+import type { EmailKind } from "@/features/email/model";
+
+/** Opened from «الإيميلات»: which email this window should send (and open it at once). */
+export type EmailIntent = {
+  kind?: EmailKind;
+  draftId?: string | null;
+  docRef?: string;
+  auto?: boolean;
+};
 
 export type DocRequest = {
   kind: DocKind;
@@ -46,6 +57,7 @@ export function DocumentDialog(props: {
   b: BookingDetail;
   doc: DocRequest;
   group?: readonly BookingDetail[] | undefined;
+  email?: EmailIntent;
   onClose: () => void;
 }) {
   if (props.doc.kind === "voucher")
@@ -53,6 +65,7 @@ export function DocumentDialog(props: {
       <VoucherDialog
         reservationId={props.b.reservation_id}
         whole={!!props.group && props.group.length > 1}
+        email={props.email}
         onClose={props.onClose}
       />
     );
@@ -63,12 +76,14 @@ function PaperDialog({
   b,
   doc,
   group,
+  email,
   onClose,
 }: {
   b: BookingDetail;
   doc: DocRequest;
   /** the whole booking (every service booked together): one quote / invoice */
   group?: readonly BookingDetail[] | undefined;
+  email?: EmailIntent;
   onClose: () => void;
 }) {
   const whole =
@@ -216,6 +231,28 @@ function PaperDialog({
               )}
               واتساب
             </Button>
+            <EmailButton
+              auto={!!email?.auto}
+              disabled={!!busy || !sheet}
+              req={{
+                kind:
+                  email?.kind ??
+                  (doc.kind === "receipt" ? "receipt" : doc.kind === "quote" ? "quote" : "invoice"),
+                reservationId: b.reservation_id,
+                partyId: b.customer.id,
+                draftId: email?.draftId ?? null,
+                docRef: email?.docRef ?? doc.payment?.ref ?? "",
+                context: (lang) => ({
+                  ...bookingContext(b, whole ? group : null)(lang),
+                  ...(doc.payment
+                    ? { docNo: doc.payment.ref, amount: money(doc.payment.amount, doc.payment.currency) }
+                    : email?.docRef
+                      ? { docNo: email.docRef.split(",").join(" + ") }
+                      : {}),
+                }),
+                attachment: { name: fileName, make: pdf },
+              }}
+            />
             <Button variant="outline" onClick={() => run("pdf")} disabled={!!busy}>
               {busy === "pdf" ? (
                 <LoaderCircle className="size-4 animate-spin" />

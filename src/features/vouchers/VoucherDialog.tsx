@@ -23,8 +23,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ErrorBox } from "@/components/app/ui";
+import { EmailButton } from "@/features/email/EmailComposer";
+import { bookingContext } from "@/features/email/context";
 import { useCompany } from "@/features/company/api";
-import { detailQuery } from "@/features/hotel-bookings/api";
+import { detailQuery, type BookingDetail } from "@/features/hotel-bookings/api";
 import { readDocs, type DocFile } from "@/features/booking-docs/api";
 import { buildPack } from "@/features/booking-docs/pack";
 import { downloadBlob, openBlob, shareOnWhatsApp } from "@/features/documents/pdf";
@@ -119,11 +121,14 @@ function StatusChip({ v }: { v: Pick<Voucher, "status"> }) {
 export function VoucherDialog({
   reservationId,
   whole = false,
+  email,
   onClose,
 }: {
   reservationId: string;
   /** open on the whole-trip voucher */
   whole?: boolean;
+  /** opened from «الإيميلات» */
+  email?: { draftId?: string | null; docRef?: string; auto?: boolean };
   onClose: () => void;
 }) {
   const qc = useQueryClient();
@@ -355,18 +360,30 @@ export function VoucherDialog({
                   )}
                   طباعة
                 </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => deliver("email")}
-                  disabled={!!busy || !full.data}
-                >
-                  {busy === "email" ? (
-                    <LoaderCircle className="size-4 animate-spin" />
-                  ) : (
-                    <Mail className="size-4" />
-                  )}
-                  إيميل
-                </Button>
+                {full.data ? (
+                  <EmailButton
+                    auto={!!email?.auto && full.data.status !== "cancelled"}
+                    disabled={!!busy || pages.length === 0}
+                    req={{
+                      kind: "voucher",
+                      reservationId,
+                      partyId: details[0]?.data?.customer.id ?? null,
+                      draftId: email?.draftId ?? null,
+                      docRef: email?.docRef ?? full.data.number,
+                      context: (lang) => {
+                        const v = full.data!;
+                        const mine = details.map((x) => x.data).filter((x): x is BookingDetail => !!x);
+                        const base = mine[0] ? bookingContext(mine[0], mine.length > 1 ? mine : null)(lang) : {};
+                        return { ...base, docNo: voucherNumber(v, lang), link: verifyUrl(v.token) };
+                      },
+                      attachment: { name: voucherFileName(full.data), make: () => blob(full.data!) },
+                    }}
+                  />
+                ) : (
+                  <Button variant="outline" disabled>
+                    <Mail className="size-4" /> إيميل
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   className="col-span-2"

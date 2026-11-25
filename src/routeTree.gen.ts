@@ -71,6 +71,7 @@ import { Route as AuthenticatedIncomeStatementRouteImport } from './routes/_auth
 import { Route as AuthenticatedJournalRouteImport } from './routes/_authenticated/journal'
 import { Route as AuthenticatedKpisRouteImport } from './routes/_authenticated/kpis'
 import { Route as AuthenticatedManifestRouteImport } from './routes/_authenticated/manifest'
+import { Route as AuthenticatedEmailOutboxRouteImport } from './routes/_authenticated/email-outbox'
 import { Route as AuthenticatedMarginsRouteImport } from './routes/_authenticated/margins'
 import { Route as AuthenticatedMyCommissionsRouteImport } from './routes/_authenticated/my-commissions'
 import { Route as AuthenticatedNewBookingRouteImport } from './routes/_authenticated/new-booking'
@@ -446,6 +447,11 @@ const AuthenticatedKpisRoute = AuthenticatedKpisRouteImport.update({
   path: '/kpis',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedEmailOutboxRoute = AuthenticatedEmailOutboxRouteImport.update({
+  id: '/email-outbox',
+  path: '/email-outbox',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedManifestRoute = AuthenticatedManifestRouteImport.update({
   id: '/manifest',
   path: '/manifest',
@@ -773,6 +779,7 @@ export interface FileRoutesByFullPath {
   '/journal': typeof AuthenticatedJournalRoute
   '/kpis': typeof AuthenticatedKpisRoute
   '/manifest': typeof AuthenticatedManifestRoute
+  '/email-outbox': typeof AuthenticatedEmailOutboxRoute
   '/margins': typeof AuthenticatedMarginsRoute
   '/my-commissions': typeof AuthenticatedMyCommissionsRoute
   '/new-booking': typeof AuthenticatedNewBookingRoute
@@ -883,6 +890,7 @@ export interface FileRoutesByTo {
   '/journal': typeof AuthenticatedJournalRoute
   '/kpis': typeof AuthenticatedKpisRoute
   '/manifest': typeof AuthenticatedManifestRoute
+  '/email-outbox': typeof AuthenticatedEmailOutboxRoute
   '/margins': typeof AuthenticatedMarginsRoute
   '/my-commissions': typeof AuthenticatedMyCommissionsRoute
   '/new-booking': typeof AuthenticatedNewBookingRoute
@@ -996,6 +1004,7 @@ export interface FileRoutesById {
   '/_authenticated/journal': typeof AuthenticatedJournalRoute
   '/_authenticated/kpis': typeof AuthenticatedKpisRoute
   '/_authenticated/manifest': typeof AuthenticatedManifestRoute
+  '/_authenticated/email-outbox': typeof AuthenticatedEmailOutboxRoute
   '/_authenticated/margins': typeof AuthenticatedMarginsRoute
   '/_authenticated/my-commissions': typeof AuthenticatedMyCommissionsRoute
   '/_authenticated/new-booking': typeof AuthenticatedNewBookingRoute
@@ -1108,6 +1117,7 @@ export interface FileRouteTypes {
     | '/journal'
     | '/kpis'
     | '/manifest'
+    | '/email-outbox'
     | '/margins'
     | '/my-commissions'
     | '/new-booking'
@@ -1218,6 +1228,7 @@ export interface FileRouteTypes {
     | '/journal'
     | '/kpis'
     | '/manifest'
+    | '/email-outbox'
     | '/margins'
     | '/my-commissions'
     | '/new-booking'
@@ -1330,6 +1341,7 @@ export interface FileRouteTypes {
     | '/_authenticated/journal'
     | '/_authenticated/kpis'
     | '/_authenticated/manifest'
+    | '/_authenticated/email-outbox'
     | '/_authenticated/margins'
     | '/_authenticated/my-commissions'
     | '/_authenticated/new-booking'
@@ -1820,6 +1832,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedKpisRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/email-outbox': {
+      id: '/_authenticated/email-outbox'
+      path: '/email-outbox'
+      fullPath: '/email-outbox'
+      preLoaderRoute: typeof AuthenticatedEmailOutboxRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/manifest': {
       id: '/_authenticated/manifest'
       path: '/manifest'
@@ -2211,6 +2230,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedJournalRoute: typeof AuthenticatedJournalRoute
   AuthenticatedKpisRoute: typeof AuthenticatedKpisRoute
   AuthenticatedManifestRoute: typeof AuthenticatedManifestRoute
+  AuthenticatedEmailOutboxRoute: typeof AuthenticatedEmailOutboxRoute
   AuthenticatedMarginsRoute: typeof AuthenticatedMarginsRoute
   AuthenticatedMyCommissionsRoute: typeof AuthenticatedMyCommissionsRoute
   AuthenticatedNewBookingRoute: typeof AuthenticatedNewBookingRoute
@@ -2293,6 +2313,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedJournalRoute: AuthenticatedJournalRoute,
   AuthenticatedKpisRoute: AuthenticatedKpisRoute,
   AuthenticatedManifestRoute: AuthenticatedManifestRoute,
+  AuthenticatedEmailOutboxRoute: AuthenticatedEmailOutboxRoute,
   AuthenticatedMarginsRoute: AuthenticatedMarginsRoute,
   AuthenticatedMyCommissionsRoute: AuthenticatedMyCommissionsRoute,
   AuthenticatedNewBookingRoute: AuthenticatedNewBookingRoute,

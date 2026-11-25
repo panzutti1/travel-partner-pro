@@ -10,18 +10,24 @@ import { logCollection } from "@/features/receivables/api";
 import { formatMoney } from "@/features/operations/model";
 import { collectionRequestQuery, type RequestScope } from "./api";
 import { CollectionRequestPaper } from "./CollectionRequestPaper";
-import { groupDue, requestNumber, type CollectionRequest } from "./model";
+import { groupDue, payBy, requestNumber, type CollectionRequest } from "./model";
+import { dayText } from "@/features/email/context";
 
 export function CollectionRequestButton({
   scope,
   className,
   size = "sm",
+  email,
+  onClose,
 }: {
   scope: RequestScope;
   className?: string | undefined;
   size?: "sm" | "default";
+  /** opened from «الإيميلات»: straight to the paper with the email open */
+  email?: { draftId?: string | null; auto?: boolean };
+  onClose?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!email);
   const ok = scope.kind === "bookings" ? scope.ids.length > 0 : Boolean(scope.party);
   const q = useQuery({ ...collectionRequestQuery(scope), enabled: ok, retry: false });
   const owed = (q.data?.groups ?? []).filter((g) => groupDue(g) > 0);
@@ -45,12 +51,29 @@ export function CollectionRequestButton({
       >
         <HandCoins className="size-4" /> مطالبة تحصيل
       </Button>
-      {open && q.data && <RequestDialog r={q.data} onClose={() => setOpen(false)} />}
+      {open && q.data && (
+        <RequestDialog
+          r={q.data}
+          email={email}
+          onClose={() => {
+            setOpen(false);
+            onClose?.();
+          }}
+        />
+      )}
     </>
   );
 }
 
-function RequestDialog({ r, onClose }: { r: CollectionRequest; onClose: () => void }) {
+function RequestDialog({
+  r,
+  email,
+  onClose,
+}: {
+  r: CollectionRequest;
+  email?: { draftId?: string | null; auto?: boolean } | undefined;
+  onClose: () => void;
+}) {
   const company = useCompany();
   const phone = r.party.phone ?? "";
   const no = requestNumber(r);
@@ -86,6 +109,19 @@ function RequestDialog({ r, onClose }: { r: CollectionRequest; onClose: () => vo
             kind: "reminder",
             note: `مطالبة تحصيل ${no}: ${amounts.join(" + ")}`,
           }).catch(() => undefined);
+      }}
+      email={{
+        kind: "collection",
+        partyId: r.party.id,
+        draftId: email?.draftId ?? null,
+        docRef: no,
+        auto: !!email?.auto,
+        context: (lang) => ({
+          party: r.party.name,
+          amount: amounts.join(" + "),
+          docNo: no,
+          dueDate: dayText(payBy(r).date, lang) || undefined,
+        }),
       }}
       onClose={onClose}
     >

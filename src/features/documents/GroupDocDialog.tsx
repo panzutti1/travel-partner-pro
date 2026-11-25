@@ -4,12 +4,13 @@ import { LoaderCircle } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ErrorBox } from "@/components/app/ui";
 import { detailQuery, type BookingDetail } from "@/features/hotel-bookings/api";
-import { DocumentDialog } from "./DocumentDialog";
+import { DocumentDialog, type EmailIntent } from "./DocumentDialog";
 import { VoucherDialog } from "@/features/vouchers/VoucherDialog";
 
 export function GroupDocDialog(props: {
   ids: readonly string[];
   kind: "quote" | "invoice" | "voucher";
+  email?: EmailIntent;
   onClose: () => void;
 }) {
   if (props.kind === "voucher" && props.ids[0])
@@ -17,6 +18,7 @@ export function GroupDocDialog(props: {
       <VoucherDialog
         reservationId={props.ids[0]}
         whole={props.ids.length > 1}
+        email={props.email}
         onClose={props.onClose}
       />
     );
@@ -26,17 +28,19 @@ export function GroupDocDialog(props: {
 function GroupPaperDialog({
   ids,
   kind,
+  email,
   onClose,
 }: {
   ids: readonly string[];
   kind: "quote" | "invoice" | "voucher";
+  email?: EmailIntent;
   onClose: () => void;
 }) {
   const qs = useQueries({ queries: ids.map((id) => detailQuery(id)) });
   const error = qs.find((q) => q.error)?.error;
   const list = qs.map((q) => q.data).filter((d): d is BookingDetail => Boolean(d));
   if (!error && list.length === ids.length && list[0])
-    return <DocumentDialog b={list[0]} doc={{ kind }} group={list} onClose={onClose} />;
+    return <DocumentDialog b={list[0]} doc={{ kind }} group={list} email={email} onClose={onClose} />;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-sm">

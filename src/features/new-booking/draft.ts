@@ -1,7 +1,7 @@
 // «حجز جديد» draft: what the employee has typed so far is kept in this browser, so a reload,
 // a closed tab or a dropped connection never loses a booking half done. One draft per user;
-// cleared when the booking is made, on «ابدأ من جديد» and on sign-out. Gone three hours after the last
-// change (owner 2026-11-25: «تفضل لمدة 3 ساعات، لو حصل فيها تعديل تفضل، وبعد كده تتشال لوحدها»).
+// cleared when the booking is made, on «ابدأ من جديد» and on sign-out. Gone 20 minutes after the last
+// change (owner 2026-11-25: «لو حصل فيها تعديل تفضل، وبعد كده تتشال لوحدها» — 20 minutes, not 3 hours).
 import type { CustomerState, Line, Pax } from "./model";
 import type { PayState } from "./payment";
 
@@ -24,7 +24,7 @@ export type BookingDraft = {
 };
 
 const PREFIX = "vx.nb.draft.";
-export const DRAFT_TTL = 3 * 60 * 60 * 1000;
+export const DRAFT_TTL = 20 * 60 * 1000;
 export const draftKey = (userId: string) => `${PREFIX}${userId}`;
 
 /** Worth keeping: something was typed or picked. */

@@ -61,11 +61,11 @@ describe("new booking draft", () => {
     expect(localStorage.getItem(draftKey("u1"))).toBeNull();
   });
 
-  it("keeps a draft three hours after its last change, not a day", () => {
+  it("keeps a draft 20 minutes after its last change", () => {
     const now = Date.now();
-    expect(DRAFT_TTL).toBe(3 * 60 * 60 * 1000);
-    expect(parseDraft(JSON.stringify(draft({ savedAt: now - 2.9 * 3600_000 })), now)).not.toBeNull();
-    expect(parseDraft(JSON.stringify(draft({ savedAt: now - 3.1 * 3600_000 })), now)).toBeNull();
+    expect(DRAFT_TTL).toBe(20 * 60 * 1000);
+    expect(parseDraft(JSON.stringify(draft({ savedAt: now - 19 * 60_000 })), now)).not.toBeNull();
+    expect(parseDraft(JSON.stringify(draft({ savedAt: now - 21 * 60_000 })), now)).toBeNull();
   });
 
   it("sign-out leaves no draft behind", () => {

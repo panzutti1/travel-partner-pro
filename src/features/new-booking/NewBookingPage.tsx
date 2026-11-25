@@ -221,7 +221,7 @@ export function NewBookingPage({
     payNow: pay.now,
     key,
   };
-  // the three hours count from the last change, not from the last save (opening the page is no change)
+  // the 20 minutes count from the last change, not from the last save (opening the page is no change)
   const editedAt = useRef<number>(restored?.savedAt ?? Date.now());
   const lastSig = useRef("");
   const flush = useRef(() => {});
@@ -235,7 +235,7 @@ export function NewBookingPage({
     if (done || !hasContent(d)) clearDraft(uid);
     else saveDraft(uid, { ...d, savedAt: editedAt.current });
   };
-  // left open with no change for three hours: the half-made booking goes away by itself
+  // left open with no change for 20 minutes: the half-made booking goes away by itself
   const resetRef = useRef(() => {});
   useEffect(() => {
     if (!uid) return;
@@ -244,7 +244,7 @@ export function NewBookingPage({
       if (done || !d || !hasContent(d)) return;
       if (Date.now() - editedAt.current > DRAFT_TTL) {
         resetRef.current();
-        toast.info("الحجز اللي كنت بتعمله اتشال — عدّى عليه 3 ساعات من غير تعديل");
+        toast.info("الحجز اللي كنت بتعمله اتشال — عدّى عليه 20 دقيقة من غير تعديل");
       }
     }, 60_000);
     return () => window.clearInterval(t);

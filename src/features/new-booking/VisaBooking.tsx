@@ -12,7 +12,7 @@ import { Loading } from "@/components/app/ui";
 import { useDebounced } from "@/features/master-data/components";
 import { formatMoney, todayIso } from "@/features/operations/model";
 import { serviceSuppliersQuery, servicesOf } from "@/features/hotel-bookings/api";
-import { transportTotals, type Pax, type ServiceLine } from "./model";
+import { transportTotals, type Pax, type ServiceLine, onlyPicked } from "./model";
 import { Label, Money, Step } from "./trip-parts";
 import { CountInput } from "@/components/app/CountInput";
 
@@ -191,7 +191,7 @@ export function VisaBooking({
               </p>
             )}
             <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 [&>li]:min-w-0">
-              {companies.map((c) => {
+              {onlyPicked(companies, line.supplierId).map((c) => {
                 const on = c.party_id === line.supplierId;
                 const countries = [
                   ...new Set(
@@ -264,7 +264,7 @@ export function VisaBooking({
                           variant={on ? "default" : "outline"}
                           onClick={() => update({ supplierId: on ? "" : c.party_id })}
                         >
-                          {on ? "مختارة" : "اختار"}
+                          {on ? "إلغاء الاختيار" : "اختار"}
                         </Button>
                       </div>
                     </div>

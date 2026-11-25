@@ -24,7 +24,7 @@ import { useDebounced } from "@/features/master-data/components";
 import { destinationsQuery, governoratesQuery } from "@/features/master-data/api";
 import { formatMoney, todayIso } from "@/features/operations/model";
 import { serviceSuppliersQuery, servicesOf } from "@/features/hotel-bookings/api";
-import { routeServes, routeStops, transportTotals, type Pax, type ServiceLine } from "./model";
+import { routeServes, routeStops, transportTotals, type Pax, type ServiceLine, onlyPicked } from "./model";
 import type { TransportStop } from "@/features/hotel-bookings/api";
 import { Label, Money, Step } from "./trip-parts";
 import { CountInput } from "@/components/app/CountInput";
@@ -177,14 +177,14 @@ export function TransportBooking({
           </p>
         ) : (
           <>
-            {!exact && (from || to) && (
+            {!exact && (from || to) && !picked && (
               <p className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Search className="size-3.5" /> مفيش شركة متسجلة على الطريق ده بالظبط — دي كل شركات
                 النقل:
               </p>
             )}
             <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 [&>li]:min-w-0">
-              {companies.map((c) => {
+              {onlyPicked(companies, line.supplierId).map((c) => {
                 const on = c.party_id === line.supplierId;
                 const routes = servicesOf(c).filter(
                   (s) => s.kind === "transport" && (s.route_from || s.route_to),
@@ -280,7 +280,7 @@ export function TransportBooking({
                           variant={on ? "default" : "outline"}
                           onClick={() => pickCompany(c, on)}
                         >
-                          {on ? "مختارة" : "اختار"}
+                          {on ? "إلغاء الاختيار" : "اختار"}
                         </Button>
                       </div>
                     </div>

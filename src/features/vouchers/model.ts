@@ -149,7 +149,7 @@ const p = (ar: string, en: string): Pair => ({ ar, en });
 
 export const KIND_TITLE: Record<VoucherKind, Pair> = {
   hotel: p("فاوتشر إقامة فندقية", "Hotel Accommodation Voucher"),
-  transport: p("فاوتشر انتقالات", "Transportation Voucher"),
+  transport: p("فاوتشر نقل", "Transportation Voucher"),
   transfer: p("فاوتشر استقبال وتوصيل مطار", "Airport Transfer Voucher"),
   tour: p("فاوتشر رحلة سياحية", "Tour & Excursion Voucher"),
   activity: p("فاوتشر نشاط وفعالية", "Activity & Event Voucher"),
@@ -159,7 +159,7 @@ export const KIND_TITLE: Record<VoucherKind, Pair> = {
 /** short names for menus */
 export const KIND_SHORT: Record<VoucherKind, string> = {
   hotel: "إقامة فندقية",
-  transport: "انتقالات",
+  transport: "نقل",
   transfer: "استقبال مطار",
   tour: "رحلة سياحية",
   activity: "نشاط / فعالية",
@@ -223,7 +223,9 @@ const LABELS = {
   dropoff: p("مكان التوصيل", "Drop-off location"),
   pickupTime: p("ميعاد الاستلام", "Pickup date & time"),
   returnTrip: p("رحلة العودة", "Return"),
-  vehicle: p("نوع العربية", "Vehicle"),
+  vehicle: p("نوع السيارة", "Vehicle"),
+  driver: p("السائق", "Driver"),
+  supervisor: p("تليفون المسؤول", "Supervisor phone"),
   passengers: p("عدد الركاب", "Passengers"),
   luggage: p("الشنط المسموحة", "Luggage allowance"),
   flight: p("رقم الرحلة", "Flight No."),

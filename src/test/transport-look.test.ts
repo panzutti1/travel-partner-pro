@@ -27,3 +27,18 @@ describe("transport cards (owner's look 2026-11-25)", () => {
     expect(toggleFav(["blue", "go"], "blue")).toEqual(["go"]);
   });
 });
+
+import { SERVICE_FIELDS } from "@/features/hotel-bookings/model";
+import { KIND_SHORT, KIND_TITLE } from "@/features/vouchers/model";
+import { DRIVER_KEYS } from "@/features/new-booking/TransportBooking";
+
+describe("transport reads as transport, with its driver (owner 2026-11-25)", () => {
+  it("the voucher is called «نقل», never a hotel", () => {
+    expect(KIND_TITLE.transport.ar).toBe("فاوتشر نقل");
+    expect(KIND_SHORT.transport).toBe("نقل");
+  });
+  it("driver and vehicle are booking details shown with the service", () => {
+    const keys = SERVICE_FIELDS.transport.map((f) => f.key);
+    for (const k of DRIVER_KEYS) expect(keys).toContain(k);
+  });
+});

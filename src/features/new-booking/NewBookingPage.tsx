@@ -33,7 +33,15 @@ import { FormError, TextAreaField } from "@/features/master-data/components";
 import { addDays, formatMoney, todayIso } from "@/features/operations/model";
 import { newKey } from "@/features/finance/model";
 import { useAuth } from "@/lib/auth";
-import { clearDraft, hasContent, loadDraft, maxKey, saveDraft, type BookingDraft } from "./draft";
+import {
+  clearDraft,
+  DRAFT_TTL,
+  hasContent,
+  loadDraft,
+  maxKey,
+  saveDraft,
+  type BookingDraft,
+} from "./draft";
 import { hbKeys } from "@/features/hotel-bookings/api";
 import { saveCreatedExtNames } from "./ext-rooming-save";
 import { createUnified, type CustomerKind, type FoundCustomer, type UnifiedResult } from "./api";
@@ -213,13 +221,34 @@ export function NewBookingPage({
     payNow: pay.now,
     key,
   };
+  // the three hours count from the last change, not from the last save (opening the page is no change)
+  const editedAt = useRef<number>(restored?.savedAt ?? Date.now());
+  const lastSig = useRef("");
   const flush = useRef(() => {});
   flush.current = () => {
     const d = latest.current;
     if (!uid || !d) return;
+    const { savedAt: _at, ...body } = d;
+    const sig = JSON.stringify(body);
+    if (lastSig.current && sig !== lastSig.current) editedAt.current = Date.now();
+    lastSig.current = sig;
     if (done || !hasContent(d)) clearDraft(uid);
-    else saveDraft(uid, { ...d, savedAt: Date.now() });
+    else saveDraft(uid, { ...d, savedAt: editedAt.current });
   };
+  // left open with no change for three hours: the half-made booking goes away by itself
+  const resetRef = useRef(() => {});
+  useEffect(() => {
+    if (!uid) return;
+    const t = window.setInterval(() => {
+      const d = latest.current;
+      if (done || !d || !hasContent(d)) return;
+      if (Date.now() - editedAt.current > DRAFT_TTL) {
+        resetRef.current();
+        toast.info("الحجز اللي كنت بتعمله اتشال — عدّى عليه 3 ساعات من غير تعديل");
+      }
+    }, 60_000);
+    return () => window.clearInterval(t);
+  }, [uid, done]);
   useEffect(() => {
     const t = window.setTimeout(() => flush.current(), 400);
     return () => window.clearTimeout(t);
@@ -477,6 +506,7 @@ export function NewBookingPage({
     setDone(null);
     setError("");
   };
+  resetRef.current = reset;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {

@@ -46,7 +46,7 @@ export function ValleyXMark({ className }: { className?: string }) {
         </linearGradient>
       </defs>
       <path d="M2 2h15l29 48H31Z" fill={`url(#${id}a)`} />
-      <path d="M62 2C46 4 33 14 26 26L16 50h15l8-18C44 20 52 9 62 2Z" fill={`url(#${id}b)`} />
+      <path d="M46 2h17c-5 4-9 9-13 15L33 50H18Z" fill={`url(#${id}b)`} />
     </svg>
   );
 }
@@ -259,7 +259,7 @@ export function LoginPage() {
             <div className="hidden justify-center lg:flex">
               <Brand size="lg" />
             </div>
-            <h1 className="mt-2 text-center text-[clamp(1.9rem,2.6vw,2.5rem)] font-extrabold lg:mt-10">
+            <h1 className="mt-2 text-center font-sans text-[clamp(1.9rem,2.6vw,2.5rem)] font-extrabold lg:mt-10">
               {lang === "ar" ? (
                 <>
                   مرحباً <span className="text-[#3ccaa9]">بعودتك!</span>

@@ -895,14 +895,17 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                         : lang === "en"
                           ? `${dayText(from, "en")} – ${dayText(to, "en")}`
                           : `من ${dayText(from, "ar")} إلى ${dayText(to, "ar")}`,
-                    details: lang === "en" ? `${rows.length} bookings` : `وعدد الحجوزات ${rows.length}`,
+                    details:
+                      lang === "en" ? `${rows.length} bookings` : `وعدد الحجوزات ${rows.length}`,
                   }),
                   attachments: [
                     {
                       name: `${fileBase}.pdf`,
                       make: async () => {
                         if (!sheet) throw new Error("الكشف لسه بيتجهز");
-                        const pages = Array.from(sheet.querySelectorAll<HTMLElement>("[data-pdf-page]"));
+                        const pages = Array.from(
+                          sheet.querySelectorAll<HTMLElement>("[data-pdf-page]"),
+                        );
                         const { pagesToPdf } = await import("@/features/vouchers/pdf");
                         return pagesToPdf(pages);
                       },

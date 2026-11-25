@@ -99,6 +99,7 @@ import { BookingThread } from "@/features/chat/BookingThread";
 import { marginsQuery } from "@/features/margins/api";
 import { Capsule } from "@/components/app/Capsule";
 import { LineFold } from "./LineFold";
+import { BelowPriceBox } from "./BelowPriceBox";
 import { GroupRoomingPanel } from "@/features/hotel-bookings/GroupRooming";
 import { samePeriodsWaiting } from "@/features/hotel-bookings/rooming";
 import { FollowPay } from "./FollowPay";
@@ -1475,39 +1476,3 @@ function Done({
 }
 
 /** Under the minimum / under cost: the reason the general manager reads before approving. */
-function BelowPriceBox({
-  issues,
-  reason,
-  onReason,
-}: {
-  issues: string[];
-  reason: string;
-  onReason: (v: string) => void;
-}) {
-  return (
-    <div
-      className="space-y-2 rounded-lg border border-warn/50 bg-warn/10 p-3"
-      aria-label="سعر أقل من الحد الأدنى"
-    >
-      <p className="text-sm font-semibold text-warn">السعر أقل من الحد الأدنى أو من التكلفة</p>
-      {issues.length > 0 && (
-        <ul className="list-disc ps-5 text-xs text-muted-foreground">
-          {issues.map((x) => (
-            <li key={x}>{x}</li>
-          ))}
-        </ul>
-      )}
-      <TextAreaField
-        label="سبب البيع بالسعر ده (للمدير العام)"
-        rows={2}
-        maxLength={500}
-        value={reason}
-        onChange={(e) => onReason(e.target.value)}
-      />
-      <p className="text-[11px] text-muted-foreground">
-        الحجز هيتعمل عادي ويتسجل دفعه، بس مش هيتبعت للفندق / المورد غير لما المدير العام يوافق من
-        مكتبه. لو رفض هيرجعلك تعدّل السعر.
-      </p>
-    </div>
-  );
-}

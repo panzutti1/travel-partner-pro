@@ -1,0 +1,56 @@
+# Outside hotels in «إنشاء حجز»: «فندق جديد» + the room sheet like a contracted hotel. Checks only — no deployment,
+# no database access.
+name: Outside hotel checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/features/new-booking/**"
+      - "src/test/outside-hotel-sheet.test.ts"
+      - "src/test/hotel-periods.test.ts"
+      - "src/test/rooming-free.test.ts"
+      - "src/test/new-booking.test.ts"
+      - ".github/workflows/outside-hotel.yml"
+permissions:
+  contents: read
+jobs:
+  outside-hotel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Type check (blocking for «إنشاء حجز» files)
+        run: |
+          bunx tsc --noEmit > /tmp/tsc.log 2>&1 || true
+          echo "project diagnostics: $(grep -c 'error TS' /tmp/tsc.log || true)"
+          if grep -E '^src/(features/new-booking/|test/(outside-hotel-sheet|hotel-periods|rooming-free|new-booking)\.test)' /tmp/tsc.log; then
+            echo "::error::TypeScript errors in «إنشاء حجز»"
+            exit 1
+          fi
+          echo "new-booking: no TypeScript errors"
+      - name: Prettier (files new to this feature) + ESLint
+        run: |
+          bad=
+          for f in src/features/new-booking/HotelLineCard.tsx src/features/new-booking/NewHotelDialog.tsx src/features/new-booking/ext-rooming.ts src/features/new-booking/model.ts src/features/new-booking/api.ts src/test/outside-hotel-sheet.test.ts; do
+            if git show origin/main:$f > /tmp/main.tsx 2>/dev/null && ! bunx prettier --check --stdin-filepath $f < /tmp/main.tsx > /dev/null 2>&1; then
+              echo "$f: not formatted on main either — left alone"
+            else
+              bunx prettier --check $f || { bunx prettier $f | diff -u $f - ; bad=1; }
+            fi
+          done
+          [ -z "$bad" ] || exit 1
+          bunx eslint src/features/new-booking/NewHotelDialog.tsx src/test/outside-hotel-sheet.test.ts
+      - name: Tests
+        run: bunx vitest run src/test/outside-hotel-sheet.test.ts src/test/hotel-periods.test.ts src/test/rooming-free.test.ts src/test/new-booking.test.ts
+      - name: Build with the production cPanel SPA settings
+        env:
+          VX_SPA: "1"
+        run: bunx vite build

@@ -27,6 +27,7 @@ import { STAGE_LABEL } from "@/features/hotel-bookings/model";
 import { bookedDetails } from "@/features/hotel-bookings/booked";
 import { BookingInline } from "@/features/hotel-bookings/Pipeline";
 import { PriceApprovalBanner } from "@/features/hotel-bookings/PriceApproval";
+import { AmendApprovalBanner } from "./AmendApproval";
 import { HotelDetailsDialog } from "@/features/hotels/HotelDetails";
 import { RoomingTyping } from "@/features/hotel-bookings/RoomingList";
 import { PERIOD_EDGE } from "./HotelLineCard";
@@ -355,6 +356,7 @@ export function FollowServiceCard({
           <PriceApprovalBanner reservation={d.reservation_id} />
         </div>
       )}
+      {(d.kind === "hotel" || d.service?.kind === "hotel") && <AmendApprovalBanner d={d} />}
       <TransferAlerts d={d} />
       <div className="flex gap-3 p-4">
         {embedded ? null : cover ? (

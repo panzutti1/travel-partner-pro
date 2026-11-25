@@ -19,14 +19,26 @@ import {
 } from "./api";
 
 /** Sell vs minimum (and cost for those who may see it). */
-export function PriceFacts({ p }: { p: Pick<PriceApproval, "now"> }) {
-  const n = p.now;
+export function PriceFacts({
+  p,
+}: {
+  p: Pick<PriceApproval, "now"> & Partial<Pick<PriceApproval, "kind" | "proposed">>;
+}) {
+  // an amendment: the booking is still at «now»; the figures are what it becomes if approved
+  const amend = p.kind === "amend" && p.proposed ? p.proposed : null;
+  const n = amend ?? p.now;
   const m = (v: number | null | undefined) =>
     v === null || v === undefined ? "—" : formatMoney(Number(v), n.currency);
   return (
     <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+      {amend && (
+        <div className="flex gap-1">
+          <dt className="text-muted-foreground">سعره دلوقتي</dt>
+          <dd className="tabular-nums">{m(p.now.sell)}</dd>
+        </div>
+      )}
       <div className="flex gap-1">
-        <dt className="text-muted-foreground">اتباع بـ</dt>
+        <dt className="text-muted-foreground">{amend ? "بعد التعديل" : "اتباع بـ"}</dt>
         <dd className="font-semibold tabular-nums">{m(n.sell)}</dd>
       </div>
       {n.min !== null && (
@@ -71,13 +83,25 @@ export function PriceDecide({ p, onDone }: { p: PriceApproval; onDone?: () => vo
     setBusy(true);
     try {
       const r = await priceDecide(p.id, approve, note.trim());
-      toast.success(
-        approve
-          ? r.sent
-            ? "اتوافق — والحجز اتبعت للمورد"
-            : "اتوافق على السعر"
-          : "اترفض — رجع للموظف يعدّل السعر",
-      );
+      if (r.status === "stale")
+        toast.warning(
+          "الحجز اتغير من وقت الطلب (دفعة أو تعديل) — التعديل ماتنفذش ورجع للموظف يبعته تاني",
+          {
+            duration: 9000,
+          },
+        );
+      else
+        toast.success(
+          p.kind === "amend"
+            ? approve
+              ? "اتوافق — التعديل اتنفذ على الحجز"
+              : "اترفض — الحجز فاضل على سعره القديم، والموظف اتبعتله"
+            : approve
+              ? r.sent
+                ? "اتوافق — والحجز اتبعت للمورد"
+                : "اتوافق على السعر"
+              : "اترفض — رجع للموظف يعدّل السعر",
+        );
       await qc.invalidateQueries({ queryKey: hbKeys.all });
       await qc.invalidateQueries({ queryKey: ["gm"] });
       onDone?.();
@@ -97,7 +121,8 @@ export function PriceDecide({ p, onDone }: { p: PriceApproval; onDone?: () => vo
         onChange={(e) => setNote(e.target.value)}
       />
       <Button size="sm" className="h-9" disabled={busy} onClick={() => void go(true)}>
-        <ShieldCheck className="size-4" /> وافق وابعته للمورد
+        <ShieldCheck className="size-4" />{" "}
+        {p.kind === "amend" ? "وافق ونفّذ التعديل" : "وافق وابعته للمورد"}
       </Button>
       <Button
         size="sm"

@@ -851,7 +851,14 @@ function PriceCard({ p }: { p: PriceApproval }) {
             <BookingRef id={p.reservation_id} refNo={p.ref} /> · {p.title ?? "—"}
             {p.start ? ` · ${dateAr(p.start)}` : ""}
           </p>
-          <p className="font-semibold">{p.customer ?? "—"}</p>
+          <p className="font-semibold">
+            {p.customer ?? "—"}
+            {p.kind === "amend" && (
+              <span className="ms-2 rounded-full bg-warn/15 px-2 py-0.5 text-xs font-normal text-warn">
+                تعديل على حجز
+              </span>
+            )}
+          </p>
         </div>
         <div className="space-y-1 text-end">
           <WhoCan />
@@ -867,7 +874,9 @@ function PriceCard({ p }: { p: PriceApproval }) {
         {p.reason}
       </p>
       <p className="text-xs text-muted-foreground">
-        لو وافقت الحجز بيتبعت للفندق / المورد على طول؛ لو رفضت بيرجع للموظف يعدّل السعر.
+        {p.kind === "amend"
+          ? "الحجز لسه على سعره القديم: لو وافقت التعديل بيتنفذ (والحساب يتغير)؛ لو رفضت بيفضل زي ما هو والموظف بيوصله إشعار."
+          : "لو وافقت الحجز بيتبعت للفندق / المورد على طول؛ لو رفضت بيرجع للموظف يعدّل السعر."}
       </p>
       <PriceDecide p={p} />
     </Card>

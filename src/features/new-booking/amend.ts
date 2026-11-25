@@ -106,6 +106,30 @@ export function addonsFromDetail(d: BookingDetail): Addons {
 
 const str = (v: unknown) => (v == null ? "" : String(v));
 
+/** The extras / discounts an amendment sent (kept on the GM request), back as the card's addons. */
+export type AddonsPayload = {
+  extras?: { name: string; cost?: number; sell?: number }[];
+  customer_discount?: number;
+  supplier_discount?: number;
+  customer_discount_reason?: string;
+  supplier_discount_reason?: string;
+};
+export function addonsFromPayload(p: AddonsPayload): Addons {
+  const n = (v: unknown) => (v == null || Number(v) === 0 ? "" : String(Number(v)));
+  return {
+    extras: (p.extras ?? []).map((e) => ({
+      key: nextKey(),
+      name: e.name,
+      cost: String(Number(e.cost) || 0),
+      sell: String(Number(e.sell) || 0),
+    })),
+    customerDiscount: n(p.customer_discount),
+    supplierDiscount: n(p.supplier_discount),
+    customerDiscountReason: p.customer_discount_reason ?? "",
+    supplierDiscountReason: p.supplier_discount_reason ?? "",
+  };
+}
+
 /** A booked hotel (contracted or outside) as the card's line. */
 export function lineFromDetail(
   d: BookingDetail,

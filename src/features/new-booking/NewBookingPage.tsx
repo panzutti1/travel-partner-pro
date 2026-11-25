@@ -92,6 +92,7 @@ import type { BookingDetail } from "@/features/hotel-bookings/api";
 import { BookingThread } from "@/features/chat/BookingThread";
 import { marginsQuery } from "@/features/margins/api";
 import { Capsule } from "@/components/app/Capsule";
+import { LineFold } from "./LineFold";
 import { GroupRoomingPanel } from "@/features/hotel-bookings/GroupRooming";
 import { samePeriodsWaiting } from "@/features/hotel-bookings/rooming";
 import { FollowPay } from "./FollowPay";
@@ -305,8 +306,32 @@ export function NewBookingPage({
   }, [lines]);
   const catalog = useQuery({ ...catalogQuery, enabled: lines.some((l) => l.type === "hotel") });
   const hotelName = (id: string) => catalog.data?.find((h) => h.id === id)?.name ?? "";
+  // «كولابس» (owner 2026-11-25): the cards that are folded. A new service opens alone (the others fold); a card's
+  // header / «اقفل» toggles it; a hotel's periods fold with their card.
+  const [folded, setFolded] = useState<Set<string>>(() => new Set());
+  const foldReady = useRef(false);
+  const mainKeys = (all: readonly Line[]) =>
+    all
+      .filter((x) => !(x.type !== "service" && x.periodOf !== undefined && all.some((y) => y.key === x.periodOf)))
+      .map((x) => x.key);
+  useEffect(() => {
+    // a draft / booking opened with several services: only the last one open
+    if (foldReady.current || lines.length === 0) return;
+    foldReady.current = true;
+    const keys = mainKeys(lines);
+    if (keys.length > 1) setFolded(new Set(keys.slice(0, -1)));
+  }, [lines]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toggleFold = (key: string) =>
+    setFolded((f) => {
+      const n = new Set(f);
+      if (n.has(key)) n.delete(key);
+      else n.add(key);
+      return n;
+    });
   const addLine = (k: NbKind) => {
     const key = nextKey();
+    foldReady.current = true;
+    setFolded(new Set(mainKeys(lines)));
     setLines((l) => [...l, k === "hotel" ? emptyHotel(key) : emptyService(key, k, firstDate)]);
     // Show the new service card's top (owner 2026-11-18: it used to jump to the bottom of the page,
     // past the payment section).
@@ -323,6 +348,11 @@ export function NewBookingPage({
     if (from.type === "service") return;
     const main = from.periodOf ?? from.key;
     const key = nextKey();
+    setFolded((f) => {
+      const n = new Set(f);
+      n.delete(main);
+      return n;
+    });
     setLines((all) => {
       const group = periodGroup(all, main);
       const last = group[group.length - 1] ?? from;
@@ -396,6 +426,26 @@ export function NewBookingPage({
   // ---------------------------------------------------------------- book
   const sum = totals(lines, pax);
   const currency = lines.map((l) => lineTotal(l, pax).currency)[0] ?? "EGP";
+  const foldInfo = (l: Line) => {
+    const group = l.type === "service" ? [l] : periodGroup(lines, l.key);
+    const facts = lineFacts(l, pax, l.type === "hotel" ? hotelName(l.hotelId) : "");
+    const totals = group.map((x) => lineTotal(x, pax));
+    const cur = totals[0]?.currency ?? currency;
+    const known = totals.every((t) => t.amount !== null && t.currency === cur);
+    const amount = totals.reduce((n, t) => n + (t.amount ?? 0), 0);
+    const problem = firstProblem(
+      { mode: "existing", id: "x", name: "x", phone: "" },
+      pax,
+      group,
+      { allowBelow: true },
+    );
+    return {
+      facts,
+      total: known ? formatMoney(amount, cur) : "—",
+      periods: group.length,
+      problem,
+    };
+  };
   const customerId = customer?.mode === "existing" ? customer.id : null;
   const payment = usePayment(lines, pax, pay, customerId, currency);
   // the GM's minimum profit on outside services, checked as the price is typed (owner 2026-11-19)
@@ -891,6 +941,12 @@ export function NewBookingPage({
           l.periodOf !== undefined &&
           lines.some((x) => x.key === l.periodOf) ? null : (
             <div key={l.key} id={`nb-line-${l.key}`} className="scroll-mt-24">
+              <LineFold
+                id={`nb-fold-${l.key}`}
+                open={!folded.has(l.key)}
+                onToggle={() => toggleFold(l.key)}
+                {...foldInfo(l)}
+              >
               {l.type === "service" ? (
                 <ServiceLineCard
                   line={l}
@@ -917,6 +973,7 @@ export function NewBookingPage({
                   onGroup={(next) => setGroup(l.key, next)}
                 />
               )}
+              </LineFold>
             </div>
           ),
         )}

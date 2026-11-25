@@ -762,7 +762,7 @@ function BookingBody({
       compact={inline}
       onCheckIn={() => {
         const pl = readPlan(b.payment_plan);
-        const planned = pl && !pl.hotel_recorded ? pl.hotel_amount : 0;
+        const planned = pl && !pl.hotel_recorded ? pl.hotel_left : 0;
         setCollected(planned > 0 ? String(Math.min(planned, b.outstanding)) : "");
         setCheckInOpen(true);
       }}

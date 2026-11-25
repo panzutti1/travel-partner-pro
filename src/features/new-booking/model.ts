@@ -1753,7 +1753,15 @@ export function buildPayload(args: {
   } as unknown as Json;
 }
 
-const norm = (x: string) => x.trim().toLowerCase().replace(/[أإآ]/g, "ا").replace(/ة/g, "ه");
+// same folding as the server's route search (`ops_private.ar_fold`)
+const norm = (x: string) =>
+  x
+    .trim()
+    .toLowerCase()
+    .replace(/[\u064B-\u0652\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي");
 const near = (a: string, b: string) => {
   const x = norm(a);
   const y = norm(b);

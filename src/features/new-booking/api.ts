@@ -303,7 +303,10 @@ export async function quickAddHotel(args: {
   email: string;
   stars: number | null;
 }) {
-  type Rpc = (fn: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown; error: DbErr }>;
+  type Rpc = (
+    fn: string,
+    a: Record<string, unknown>,
+  ) => PromiseLike<{ data: unknown; error: DbErr }>;
   const rpc = (supabase.rpc as unknown as Rpc).bind(supabase);
   const r = await rpc("hotel_quick_add", {
     _name: args.name.trim(),

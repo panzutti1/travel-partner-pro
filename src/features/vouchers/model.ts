@@ -225,6 +225,7 @@ const LABELS = {
   returnTrip: p("رحلة العودة", "Return"),
   vehicle: p("نوع السيارة", "Vehicle"),
   driver: p("السائق", "Driver"),
+  serviceClass: p("الدرجة", "Class"),
   supervisor: p("تليفون المسؤول", "Supervisor phone"),
   passengers: p("عدد الركاب", "Passengers"),
   luggage: p("الشنط المسموحة", "Luggage allowance"),

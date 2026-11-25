@@ -373,6 +373,7 @@ function transportBlocks(
               v={num(l.service?.persons ?? (l.adults + l.children || null))}
             />
             <Field k={label("vehicle", lang)} v={str(x.vehicle) || detail(l, "vehicle_type")} />
+            {detail(l, "class") && <Field k={label("serviceClass", lang)} v={detail(l, "class")} />}
             {(detail(l, "driver_name") || detail(l, "driver_phone")) && (
               <Field
                 k={label("driver", lang)}

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { detail } from "./statement-fixture";
 import {
+  countsText,
+  countText,
   customerBookings,
   customerFileName,
   customerMoney,
@@ -136,5 +138,44 @@ describe("customer Excel statement", () => {
       ["RC-G", "إشعار خصم", "خصم", ""],
     ]);
     expect(rows[2]!.way).toBe("خصم على الحساب");
+  });
+});
+
+describe("counts per service kind (owner 2026-11-25: النقل بعدد الكراسي مش غرف)", () => {
+  it("transport counts seats, hotels count rooms", () => {
+    const t: StatementDetail = {
+      ...d,
+      bookings: [
+        d.bookings[0]!,
+        {
+          ...detail.bookings[0]!,
+          ref: "R9",
+          amount: 1000,
+          paid: 0,
+          lines: [
+            {
+              kind: "extra",
+              title: "القاهرة ← الغردقة",
+              service_kind: "transport",
+              date: "2026-11-26",
+              persons: 4,
+              names: ["أ", "ب", "ج", "د"],
+              status: "confirmed",
+              confirmation: null,
+              total: 1000,
+              qty: 1,
+              details: { seats: "4", trip: "one_way" },
+            },
+          ],
+        },
+      ],
+    };
+    const books = customerBookings(t);
+    const bus = books[1]!.rows[0]!;
+    expect(bus.rooms).toBe(4);
+    expect(bus.countWord).toBe("كرسي");
+    expect(bus.roomType).toBe("ذهاب فقط");
+    expect(countText(bus.rooms, bus.countWord)).toBe("4 كراسي");
+    expect(countsText(books.flatMap((b) => b.rows))).toBe("2 غرفة · 4 كراسي");
   });
 });

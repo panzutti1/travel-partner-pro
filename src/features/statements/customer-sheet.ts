@@ -52,7 +52,11 @@ export type CustRow = {
   checkIn: string;
   checkOut: string;
   roomType: string;
+  /** how many: rooms for a hotel, seats for transport, tickets, visas, persons… (owner 2026-11-25: «في النقل
+   *  مش بيظهر عدد الكراسي، بيظهر إنها غرف — عايزه ذكي يفرّق») */
   rooms: number | null;
+  /** what `rooms` counts: "غرفة" | "كرسي" | "تذكرة" | "فيزا" | "فرد" | "" (a plain number) */
+  countWord: string;
   nights: number | null;
   meal: string;
   total: number;
@@ -82,7 +86,59 @@ export function split(total: number, weights: number[]): number[] {
   return parts;
 }
 
-type Base = Omit<CustRow, "paid" | "remaining" | "total" | "name" | "roomType" | "rooms">;
+type Base = Omit<
+  CustRow,
+  "paid" | "remaining" | "total" | "name" | "roomType" | "rooms" | "countWord"
+>;
+
+const PLURAL: Record<string, string> = {
+  غرفة: "غرف",
+  كرسي: "كراسي",
+  تذكرة: "تذاكر",
+  فيزا: "فيزات",
+  فرد: "أفراد",
+};
+/** «4 كراسي», «1 غرفة», «3» */
+export function countText(n: number | null, word: string): string {
+  if (n === null) return "";
+  if (!word) return String(n);
+  return `${n} ${n >= 3 && n <= 10 ? (PLURAL[word] ?? word) : word}`;
+}
+/** «12 غرفة · 8 كراسي» over every row that is not cancelled / an extra line */
+export function countsText(rows: readonly CustRow[]): string {
+  const by = new Map<string, number>();
+  for (const r of rows)
+    if (r.rooms && !r.extra && !r.service.includes("ملغي"))
+      by.set(r.countWord, (by.get(r.countWord) ?? 0) + r.rooms);
+  return [...by].map(([w, n]) => countText(n, w || "خدمة")).join(" · ");
+}
+
+/** What a non-hotel service counts, and how many (seats, tickets, visas, persons). */
+function serviceCount(l: ExtraLine | TransferLine): { n: number | null; word: string; type: string } {
+  if (l.kind === "transfer") return { n: l.seats || null, word: "كرسي", type: "" };
+  const d = (l.details ?? {}) as Record<string, unknown>;
+  const people = num(l.persons) || clean(l.names).filter(Boolean).length || 0;
+  switch (l.service_kind) {
+    case "transport": {
+      const trip = str(d["trip"]);
+      return {
+        n: num(d["seats"]) || people || num(l.qty) || null,
+        word: "كرسي",
+        type: trip === "one_way" ? "ذهاب فقط" : trip ? "ذهاب وعودة" : "",
+      };
+    }
+    case "flight":
+      return { n: people || num(l.qty) || null, word: "تذكرة", type: "" };
+    case "visa":
+      return { n: people || num(l.qty) || null, word: "فيزا", type: str(d["visa_type"]) };
+    case "daytrip":
+    case "hajj":
+    case "umrah":
+      return { n: people || null, word: "فرد", type: str(d["option"]) };
+    default:
+      return { n: num(l.qty) || people || null, word: "", type: "" };
+  }
+}
 
 /** The rows of one booking line: a row per room, then its extras / discount / children. */
 function lineRows(
@@ -97,6 +153,7 @@ function lineRows(
     name,
     roomType: type,
     rooms: 1,
+    countWord: "غرفة",
     total: price,
     paid: 0,
     remaining: 0,
@@ -109,6 +166,7 @@ function lineRows(
     name: "",
     roomType: "",
     rooms: null,
+    countWord: "",
     nights: null,
     meal: "",
     total: price,
@@ -163,6 +221,7 @@ function lineRows(
           name: units[0]?.name || lead,
           roomType: types,
           rooms: units.length || null,
+          countWord: "غرفة",
           title: `${base.title} (رسوم إلغاء)`,
           total,
           paid: 0,
@@ -201,6 +260,7 @@ function lineRows(
   const d = (l.kind === "extra" ? (l.details ?? {}) : {}) as Record<string, unknown>;
   const names = l.kind === "extra" ? clean(l.names).filter(Boolean) : [];
   const kind = l.kind === "extra" ? serviceKind(l.service_kind) : "نقل";
+  const c = serviceCount(l);
   return [
     {
       name: names.join("، ") || lead,
@@ -208,8 +268,9 @@ function lineRows(
       title: l.cancelled ? `${l.title} (رسوم إلغاء)` : l.title,
       checkIn: l.date,
       checkOut: str(d["return_date"]),
-      roomType: "",
-      rooms: null,
+      roomType: c.type,
+      rooms: c.n,
+      countWord: c.word,
       nights: null,
       meal: "",
       total,
@@ -232,6 +293,7 @@ export function customerBookings(d: StatementDetail): CustBooking[] {
         checkOut: "",
         roomType: "",
         rooms: null,
+        countWord: "",
         nights: null,
         meal: "",
         total: r2(num(b.amount)),

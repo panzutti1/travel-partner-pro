@@ -25,7 +25,14 @@ import { OffscreenStage } from "@/components/app/OffscreenStage";
 import { logoUrl, type Company } from "@/features/company/api";
 import type { StatementRow } from "@/features/finance/api";
 import type { StatementDetail } from "./api";
-import { customerBookings, customerMoney, period, type CustMoneyRow } from "./customer-sheet";
+import {
+  countsText,
+  countText,
+  customerBookings,
+  customerMoney,
+  period,
+  type CustMoneyRow,
+} from "./customer-sheet";
 import { paperModel } from "./paper";
 
 export const PAGE_W = 1123;
@@ -288,13 +295,14 @@ type RegRow = {
   roomType: string;
   meal: string;
   rooms: number | null;
+  countWord: string;
   nights: number | null;
   total: number;
   paid: number;
   remaining: number;
 };
 
-const REG_COLS = [34, 92, 150, 200, 100, 90, 44, 48, 95, 95, 95];
+const REG_COLS = [34, 92, 150, 180, 100, 90, 64, 48, 95, 95, 95];
 const PAY_COLS = [100, 110, 100, 80, 150, 150, 130, 110, 113];
 
 function Cols({ w }: { w: number[] }) {
@@ -329,7 +337,7 @@ function RegRowView({ r, cont }: { r: RegRow; cont: boolean }) {
         {r.roomType || "—"}
         {r.meal && <span className="s">{r.meal}</span>}
       </td>
-      <td>{r.rooms ?? "—"}</td>
+      <td>{countText(r.rooms, r.countWord) || "—"}</td>
       <td>{r.nights ?? "—"}</td>
       <td className={`num ${r.total < 0 ? "neg" : ""}`}>{money(r.total)}</td>
       <td className="num">{money(r.paid)}</td>
@@ -404,11 +412,8 @@ export function StatementPaper({
       });
     return out;
   }, [books]);
-  const rooms = books.reduce(
-    (x, b) =>
-      x + b.rows.reduce((y, r) => y + (r.rooms && !r.service.includes("ملغي") ? r.rooms : 0), 0),
-    0,
-  );
+  // rooms, seats, tickets… each counted in its own word (owner 2026-11-25)
+  const rooms = countsText(books.flatMap((b) => b.rows)) || "0";
   const body = m.ledger.filter((l) => !l.opening);
   const debit = body.reduce((s, l) => s + l.debit, 0);
   const credit = body.reduce((s, l) => s + l.credit, 0);
@@ -545,8 +550,8 @@ export function StatementPaper({
         </span>
         <span className="ar">
           {cust
-            ? "تفاصيل الحجوزات والبنود التابعة لها — كل غرفة في سطر، والمدفوع موزع على بنود الحجز."
-            : "الحجوزات المسجلة على حساب المورد — كل غرفة في سطر، بالتكلفة."}
+            ? "تفاصيل الحجوزات والبنود التابعة لها — كل غرفة في سطر (النقل بعدد الكراسي)، والمدفوع موزع على بنود الحجز."
+            : "الحجوزات المسجلة على حساب المورد — كل غرفة في سطر (النقل بعدد الكراسي)، بالتكلفة."}
         </span>
       </div>
     </>
@@ -559,8 +564,8 @@ export function StatementPaper({
         <th>مستلم الخدمة</th>
         <th>الفندق / الخدمة</th>
         <th>الدخول / الخروج</th>
-        <th>الغرفة</th>
-        <th>الغرف</th>
+        <th>الغرفة / النوع</th>
+        <th>العدد</th>
         <th>الليالي</th>
         <th className="num">{cust ? "الإجمالي" : "التكلفة"}</th>
         <th className="num">المدفوع</th>
@@ -757,7 +762,7 @@ export function StatementPaper({
               [`${W.who} name`, cust ? "العميل" : "المورد", d.party.name],
               ["Account code", "الكود", d.party.code],
               ["Bookings", "عدد الحجوزات", String(books.length)],
-              ["Rooms", "عدد الغرف", String(rooms)],
+              ["Units", "العدد", rooms],
               ["Transactions", "عدد الحركات المالية", String(pays.length)],
               ["Opening balance", "الرصيد الافتتاحي", `${money(m.opening)} ${cur}`],
               ["Total debit", "إجمالي المدين", `${money(debit)} ${cur}`],

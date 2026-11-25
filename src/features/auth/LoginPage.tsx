@@ -180,8 +180,8 @@ export function LoginPage() {
           <div dir="ltr" className="flex">
             <Brand />
           </div>
-          <div className="mt-[11vh] max-w-[30rem] self-end text-left">
-            <h2 className="text-[clamp(2.2rem,3.3vw,3.3rem)] font-extrabold leading-[1.4] drop-shadow-[0_2px_18px_rgba(0,0,0,.35)]">
+          <div className="mt-[11vh] self-end text-left">
+            <h2 className="whitespace-nowrap text-[clamp(2.2rem,3.3vw,3.3rem)] font-extrabold leading-[1.4] drop-shadow-[0_2px_18px_rgba(0,0,0,.35)]">
               {lang === "ar" ? (
                 <>
                   منصة إدارة السياحة
@@ -241,18 +241,9 @@ export function LoginPage() {
         className="relative z-10 -mt-8 rounded-t-[2rem] bg-[#071d24] lg:absolute lg:inset-y-0 lg:right-0 lg:mt-0 lg:w-[47%] lg:rounded-none lg:[clip-path:polygon(13%_0,100%_0,100%_100%,0_100%)]"
       >
         <Decor />
-        <div className="relative flex min-h-[66dvh] flex-col px-6 pb-8 pt-6 sm:px-10 lg:min-h-dvh lg:pe-[7%] lg:ps-[17%] lg:pt-[3.5vh]">
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => setLang(lang === "ar" ? "en" : "ar")}
-              className="inline-flex items-center gap-2 rounded-full border border-white/25 px-4 py-2 text-sm text-white/90 transition hover:border-white/50 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ccaa9]"
-              aria-label={tr("غيّر اللغة إلى الإنجليزية", "Switch language to Arabic")}
-            >
-              <Globe className="size-4" aria-hidden="true" />
-              {lang === "ar" ? "العربية" : "English"}
-              <ChevronDown className="size-3.5 opacity-70" aria-hidden="true" />
-            </button>
+        <div className="relative flex min-h-[66dvh] flex-col px-6 pb-8 pt-6 sm:px-10 lg:min-h-dvh lg:pl-[17%] lg:pr-[7%] lg:pt-[3.5vh]">
+          <div dir="ltr" className="flex justify-end">
+            <LangMenu lang={lang} setLang={setLang} label={tr("لغة الواجهة", "Interface language")} />
           </div>
 
           <div className="mx-auto flex w-full max-w-[31rem] flex-1 flex-col justify-center py-6">
@@ -310,7 +301,7 @@ export function LoginPage() {
                   placeholder={tr("أدخل بريدك الإلكتروني", "Enter your email")}
                   aria-invalid={!!errors.email}
                   aria-describedby={errors.email ? "login-email-error" : undefined}
-                  className={inputCls(!!errors.email, !!email && lang === "ar")}
+                  className={inputCls(!!errors.email, lang, false)}
                 />
               </Field>
 
@@ -352,7 +343,7 @@ export function LoginPage() {
                   placeholder={tr("أدخل كلمة المرور", "Enter your password")}
                   aria-invalid={!!errors.password}
                   aria-describedby={errors.password ? "login-password-error" : undefined}
-                  className={cn(inputCls(!!errors.password, !!password && lang === "ar"), "pe-14")}
+                  className={inputCls(!!errors.password, lang, true)}
                 />
               </Field>
 
@@ -423,14 +414,17 @@ export function LoginPage() {
   );
 }
 
-const inputCls = (bad: boolean, ltrValue: boolean) =>
+// the icon sits at the field's start (right in Arabic) and the eye at its end; the typed email / password is LTR, so
+// the padding is physical (pr / pl), not logical — logical padding would flip with the input's own dir and put the
+// text under the icon.
+const inputCls = (bad: boolean, lang: "ar" | "en", eye: boolean) =>
   cn(
-    "h-14 w-full rounded-xl border bg-white/[0.03] ps-14 pe-4 text-base text-white placeholder:text-white/45 transition",
+    "h-14 w-full rounded-xl border bg-white/[0.03] text-base text-white placeholder:text-white/45 transition",
+    lang === "ar" ? cn("pr-14 text-right", eye ? "pl-14" : "pl-4") : cn("pl-14 text-left", eye ? "pr-14" : "pr-4"),
     "focus:bg-white/[0.06] focus:outline-none focus:ring-2",
     bad
       ? "border-red-400/70 focus:border-red-400 focus:ring-red-400/30"
       : "border-white/20 hover:border-white/35 focus:border-[#3ccaa9] focus:ring-[#3ccaa9]/30",
-    ltrValue && "text-right",
   );
 
 function Field({
@@ -477,6 +471,81 @@ function Decor() {
       <div className="absolute -bottom-48 right-[-10rem] size-[36rem] rounded-full border border-white/[0.05]" />
       <div className="absolute -bottom-64 right-[-14rem] size-[44rem] rounded-full border border-white/[0.04]" />
       <div className="absolute left-[18%] top-[-14rem] hidden size-[30rem] rounded-full border border-white/[0.04] lg:block" />
+    </div>
+  );
+}
+
+function LangMenu({
+  lang,
+  setLang,
+  label,
+}: {
+  lang: "ar" | "en";
+  setLang: (l: "ar" | "en") => void;
+  label: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: MouseEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", off);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", off);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  const opts = [
+    ["ar", "العربية"],
+    ["en", "English"],
+  ] as const;
+  return (
+    <div ref={box} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={label}
+        className="inline-flex items-center gap-2 rounded-full border border-white/25 px-4 py-2 text-sm text-white/90 transition hover:border-white/50 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ccaa9]"
+      >
+        <Globe className="size-4" aria-hidden="true" />
+        <span lang={lang}>{lang === "ar" ? "العربية" : "English"}</span>
+        <ChevronDown className={cn("size-3.5 opacity-70 transition", open && "rotate-180")} aria-hidden="true" />
+      </button>
+      {open && (
+        <ul
+          role="listbox"
+          aria-label={label}
+          className="absolute right-0 top-full z-20 mt-2 min-w-36 overflow-hidden rounded-xl border border-white/15 bg-[#0b2a31] py-1 shadow-xl"
+        >
+          {opts.map(([l, name]) => (
+            <li key={l}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={lang === l}
+                lang={l}
+                onClick={() => {
+                  setOpen(false);
+                  if (l !== lang) setLang(l);
+                }}
+                className={cn(
+                  "flex w-full items-center justify-between gap-3 px-4 py-2.5 text-sm transition hover:bg-white/10",
+                  lang === l ? "text-[#3ccaa9]" : "text-white/90",
+                )}
+              >
+                {name}
+                {lang === l && <span aria-hidden="true">✓</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

@@ -9,7 +9,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ErrorBox } from "@/components/app/ui";
 import { emailKeys, emailSettingsQuery, saveEmailSettings } from "./api";
-import { AUTO_KINDS, AUTO_WHEN, KIND_LABEL, type EmailKind } from "./model";
 
 export function EmailSettingsDialog({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
@@ -19,7 +18,6 @@ export function EmailSettingsDialog({ onClose }: { onClose: () => void }) {
   const [bcc, setBcc] = useState("");
   const [sigAr, setSigAr] = useState("");
   const [sigEn, setSigEn] = useState("");
-  const [kinds, setKinds] = useState<EmailKind[]>([]);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!s) return;
@@ -27,7 +25,6 @@ export function EmailSettingsDialog({ onClose }: { onClose: () => void }) {
     setBcc(s.bcc);
     setSigAr(s.signature_ar);
     setSigEn(s.signature_en);
-    setKinds(s.auto_kinds);
   }, [s]);
   const can = !!s?.can_edit;
 
@@ -39,7 +36,6 @@ export function EmailSettingsDialog({ onClose }: { onClose: () => void }) {
         bcc: bcc.trim(),
         signature_ar: sigAr,
         signature_en: sigEn,
-        auto_kinds: kinds,
       });
       toast.success("الإعدادات اتحفظت");
       void qc.invalidateQueries({ queryKey: emailKeys.all });
@@ -87,28 +83,6 @@ export function EmailSettingsDialog({ onClose }: { onClose: () => void }) {
               <span className="mb-1 block text-xs text-muted-foreground">Signature (English)</span>
               <Textarea dir="ltr" value={sigEn} disabled={!can} onChange={(e) => setSigEn(e.target.value)} rows={3} />
             </label>
-            <fieldset>
-              <legend className="mb-2 text-sm font-semibold">السيستم يجهّز إيميل لوحده لما…</legend>
-              <div className="space-y-1.5">
-                {AUTO_KINDS.map((k) => (
-                  <label key={k} className="flex items-start gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      className="mt-1 size-4 accent-[var(--primary)]"
-                      disabled={!can}
-                      checked={kinds.includes(k)}
-                      onChange={(e) =>
-                        setKinds((x) => (e.target.checked ? [...x, k] : x.filter((y) => y !== k)))
-                      }
-                    />
-                    <span>
-                      <b>{KIND_LABEL[k]}</b>
-                      {AUTO_WHEN[k] ? <span className="text-muted-foreground"> — {AUTO_WHEN[k]}</span> : null}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
           </div>
         )}
         <div className="flex justify-end gap-2">

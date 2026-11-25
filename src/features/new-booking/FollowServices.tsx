@@ -30,6 +30,7 @@ import { PriceApprovalBanner } from "@/features/hotel-bookings/PriceApproval";
 import { HotelDetailsDialog } from "@/features/hotels/HotelDetails";
 import { RoomingTyping } from "@/features/hotel-bookings/RoomingList";
 import { PERIOD_EDGE } from "./HotelLineCard";
+import { SupplierEmailButton, SupplierEmailState } from "@/features/email/SupplierEmail";
 import { NB_LABEL, newPax, type Pax } from "./model";
 import { NB_ICON, NB_TONE } from "./shared";
 
@@ -437,6 +438,7 @@ export function FollowServiceCard({
           onDone={() => void qc.invalidateQueries({ queryKey: hbKeys.all })}
         />
       </div>
+      {canManage && <SupplierEmailState d={d} />}
       <div className="flex flex-wrap items-center gap-2 border-t bg-muted/25 px-4 py-2.5">
         {hotelId && !embedded && (
           <Button type="button" size="sm" variant="outline" onClick={() => setPhotos(true)}>
@@ -465,6 +467,7 @@ export function FollowServiceCard({
         )}
         {canManage && (waiting || missingNo) && (
           <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+            <SupplierEmailButton d={d} />
             <Input
               aria-label="رقم التأكيد"
               placeholder="رقم التأكيد (اختياري)"
@@ -489,6 +492,7 @@ export function FollowServiceCard({
             </Button>
           </div>
         )}
+        {canManage && !(waiting || missingNo) && <SupplierEmailButton d={d} onlyIfChanged />}
         {canManage && canAmendHotel(d) && !embedded && (
           <Button
             type="button"

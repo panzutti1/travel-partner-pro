@@ -1,16 +1,12 @@
-// «ابعت إيميل»: who it goes to (the party's addresses on file, or typed and saved), the professional text
-// for this case (editable), the PDF made from the document on screen, then «ابعت».
+// The email window: to whom (the addresses on file as chips, or typed and saved on the party), the text written
+// for the case (greeting by company / authority / individual; follows the ticked attachments until edited),
+// the PDFs (made when «ابعت» is pressed), then it leaves at once from the company's mailbox.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, BellOff, LoaderCircle, Mail, Paperclip, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useCompany } from "@/features/company/api";
@@ -19,7 +15,7 @@ import {
   addPartyEmail,
   composeQuery,
   emailKeys,
-  MAX_ATTACHMENT,
+  MAX_ATTACHMENTS,
   sendEmail,
   setPartyOff,
 } from "./api";
@@ -29,28 +25,42 @@ import {
   KIND_LABEL,
   KIND_SIDE,
   readEmails,
+  type DocName,
   type EmailContext,
   type EmailKind,
 } from "./model";
 
-export type EmailExtra = Partial<Omit<EmailContext, "kind" | "lang" | "company" | "signature">>;
-export type EmailAttachment = { name: string; make: () => Promise<Blob> };
+export type EmailAttachment = {
+  name: string;
+  /** which paper it is (names it in the text) */
+  doc?: DocName | undefined;
+  /** ticked when the window opens (default yes) */
+  checked?: boolean | undefined;
+  make: () => Promise<Blob>;
+};
 
-/** Everything a caller knows about the email; the rest (names, addresses) comes from the server. */
+export type EmailExtra = Partial<Omit<EmailContext, "kind" | "lang" | "company" | "signature" | "to">>;
+
+/** Everything a caller knows about the email; names and addresses come from the server. */
 export type EmailRequest = {
   kind: EmailKind;
   reservationId?: string | null | undefined;
   partyId?: string | null | undefined;
-  /** an automatic draft from «الإيميلات» */
-  draftId?: string | null | undefined;
+  /** an email to a hotel (manifest, booking request): its own address goes first */
+  hotelId?: string | null | undefined;
   docRef?: string | undefined;
   /** per language: dates and names read differently in the English email */
   context?: EmailExtra | ((lang: "ar" | "en") => EmailExtra) | undefined;
-  attachment?: EmailAttachment | null | undefined;
+  attachments?: EmailAttachment[] | undefined;
 };
 
 const fmtDay = (v: string) =>
-  new Date(v).toLocaleString("ar-EG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  new Date(v).toLocaleString("ar-EG", {
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 
 export function EmailComposer({
   req,
@@ -64,34 +74,50 @@ export function EmailComposer({
   const qc = useQueryClient();
   const company = useCompany();
   const side = KIND_SIDE[req.kind];
-  const q = useQuery(composeQuery(req.kind, side, req.reservationId ?? null, req.partyId ?? null));
+  const q = useQuery(
+    composeQuery(req.kind, side, req.reservationId ?? null, req.partyId ?? null, req.hotelId ?? null),
+  );
   const d = q.data;
+  const files = req.attachments ?? [];
   const [lang, setLang] = useState<"ar" | "en">("ar");
   const [to, setTo] = useState("");
   const [cc, setCc] = useState("");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [edited, setEdited] = useState(false);
-  const [withFile, setWithFile] = useState(!!req.attachment);
+  const [picked, setPicked] = useState<boolean[]>(() => files.map((f) => f.checked !== false));
   const [save, setSave] = useState(true);
   const [busy, setBusy] = useState<"" | "send" | "off">("");
   const filled = useRef(false);
 
+  // a paper that appeared after the window opened takes its own default
+  const isOn = (i: number) => picked[i] ?? files[i]?.checked !== false;
+  const chosen = files.filter((_, i) => isOn(i));
+  const docsKey = chosen.map((f) => f.doc ?? "").join(",");
+
   const ctx: EmailContext = useMemo(() => {
     const extra = (typeof req.context === "function" ? req.context(lang) : req.context) ?? {};
+    const docs = chosen.map((f) => f.doc).filter((x): x is DocName => !!x);
     return {
       ...extra,
       kind: req.kind,
       lang,
       company: (lang === "en" ? company.name_en || company.name : company.name) || "",
-      party: extra.party ?? d?.party?.name ?? "",
-      individual: d?.party?.individual ?? false,
+      to: {
+        name: d?.party?.name ?? d?.hotel?.name ?? "",
+        individual: d?.party?.individual ?? false,
+        orgKind: d?.party?.org_kind ?? null,
+        supplier: side === "supplier",
+        hotel: side === "supplier" ? (d?.hotel?.name ?? null) : null,
+      },
       ref: extra.ref ?? d?.ref ?? undefined,
       receiver: extra.receiver ?? d?.receiver ?? undefined,
+      docs: docs.length ? docs : extra.docs,
       signature: (lang === "en" ? d?.settings?.signature_en : d?.settings?.signature_ar) || undefined,
-      attached: withFile && !!req.attachment,
     };
-  }, [req, lang, company, d, withFile]);
+    // `chosen` is derived from `picked`; docsKey keeps the memo stable between renders
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [req, lang, company, d, side, docsKey]);
 
   // the first time the server answers: addresses + the text for this case
   useEffect(() => {
@@ -103,7 +129,7 @@ export function EmailComposer({
     setBody(t.body);
   }, [d, ctx]);
 
-  // language / attachment changes rewrite the text while the employee hasn't touched it
+  // language / attachments change the text while the employee hasn't touched it
   useEffect(() => {
     if (!filled.current || edited) return;
     const t = emailText(ctx);
@@ -116,18 +142,21 @@ export function EmailComposer({
   const known = new Set((d?.recipients ?? []).map((r) => r.email));
   const fresh = toList.ok.filter((e) => !known.has(e));
   const party = d?.party ?? null;
+  const who = party?.name ?? d?.hotel?.name ?? "";
   const problem =
     toList.ok.length === 0
       ? d && d.recipients.length === 0
-        ? `مفيش إيميل متسجل لـ${party?.name ?? "الطرف ده"} — اكتبه في «إلى»`
+        ? `مفيش إيميل متسجل لـ${who || "الطرف ده"} — اكتبه في «إلى»`
         : "اكتب إيميل واحد على الأقل في «إلى»"
       : toList.bad.length || ccList.bad.length
         ? `الإيميل ده مكتوب غلط: ${[...toList.bad, ...ccList.bad][0]}`
-        : subject.trim().length < 3
-          ? "اكتب موضوع الإيميل"
-          : body.trim().length < 10
-            ? "اكتب نص الإيميل"
-            : "";
+        : files.length > 0 && chosen.length === 0
+          ? "اختار مستند واحد على الأقل"
+          : subject.trim().length < 3
+            ? "اكتب موضوع الإيميل"
+            : body.trim().length < 10
+              ? "اكتب نص الإيميل"
+              : "";
 
   async function send() {
     if (problem) {
@@ -136,30 +165,27 @@ export function EmailComposer({
     }
     setBusy("send");
     try {
-      let attachment: { name: string; blob: Blob } | null = null;
-      if (withFile && req.attachment) {
-        const blob = await req.attachment.make();
-        if (blob.size > MAX_ATTACHMENT)
-          throw new Error("الملف أكبر من 12 ميجا — قلّل الفترة أو ابعته من غير مرفق.");
-        attachment = { name: attachmentName(req.attachment.name), blob };
-      }
+      const attachments: { name: string; blob: Blob }[] = [];
+      for (const f of chosen) attachments.push({ name: attachmentName(f.name), blob: await f.make() });
+      if (attachments.reduce((n, f) => n + f.blob.size, 0) > MAX_ATTACHMENTS)
+        throw new Error("المرفقات أكبر من 15 ميجا — ابعت مستندات أقل في الإيميل الواحد.");
       if (save && party && fresh.length) {
         // saved first: the address stays even if the mail server refuses this time
         for (const e of fresh) await addPartyEmail(party.id, e);
       }
       await sendEmail({
-        id: req.draftId ?? null,
         kind: req.kind,
         side,
         reservation_id: req.reservationId ?? null,
         party_id: req.partyId ?? party?.id ?? null,
+        hotel_id: req.hotelId ?? d?.hotel?.id ?? null,
         doc_ref: req.docRef ?? "",
         to: toList.ok,
         cc: ccList.ok,
         subject: subject.trim(),
         body,
         lang,
-        attachment,
+        attachments,
       });
       toast.success(`الإيميل اتبعت لـ ${toList.ok.join("، ")}`);
       void qc.invalidateQueries({ queryKey: emailKeys.all });
@@ -196,10 +222,15 @@ export function EmailComposer({
             <Mail className="size-5 text-primary" /> إيميل — {KIND_LABEL[req.kind]}
           </DialogTitle>
           <DialogDescription className="text-xs">
-            {party ? (
+            {who ? (
               <>
-                {side === "supplier" ? "للمورد" : "للعميل"}: <b>{party.name}</b>
-                {ctx.ref ? <> · الحجز <span dir="ltr">{ctx.ref}</span></> : null}
+                {side === "supplier" ? "للمورد" : "للعميل"}: <b>{who}</b>
+                {ctx.ref ? (
+                  <>
+                    {" "}
+                    · الحجز <span dir="ltr">{ctx.ref}</span>
+                  </>
+                ) : null}
               </>
             ) : q.isLoading ? (
               "بيحمّل…"
@@ -222,9 +253,7 @@ export function EmailComposer({
             {d?.off && (
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
                 <BellOff className="size-4 text-amber-700" />
-                <span className="flex-1">
-                  {party?.name} طالب ميوصلهوش إيميلات — الإرسال مقفول له.
-                </span>
+                <span className="flex-1">{who} طالب ميوصلهوش إيميلات — الإرسال مقفول له.</span>
                 <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void unblock()}>
                   شيل الإيقاف
                 </Button>
@@ -237,10 +266,37 @@ export function EmailComposer({
                   اتبعت قبل كده:{" "}
                   {d.sent
                     .slice(0, 3)
-                    .map((s) => `${fmtDay(s.sent_at)} لـ ${s.to.join("، ")}`)
+                    .map((s) => `${fmtDay(s.sent_at)} — ${s.subject}`)
                     .join(" · ")}
                 </span>
               </div>
+            )}
+
+            {files.length > 0 && (
+              <fieldset className="rounded-lg border bg-muted/30 p-3">
+                <legend className="px-1 text-xs text-muted-foreground">المرفقات</legend>
+                <div className="space-y-1.5">
+                  {files.map((f, i) => (
+                    <label key={f.name + i} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-[var(--primary)]"
+                        checked={isOn(i)}
+                        onChange={(e) =>
+                          setPicked(files.map((_, j) => (j === i ? e.target.checked : isOn(j))))
+                        }
+                      />
+                      <Paperclip className="size-4 text-muted-foreground" />
+                      <span dir="auto" className="truncate">
+                        {attachmentName(f.name)}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <p className="mt-2 text-[11px] text-muted-foreground">
+                  الملفات بتتعمل PDF وقت الإرسال من نفس المستندات اللي في السيستم.
+                </p>
+              </fieldset>
             )}
 
             <div className="flex items-center justify-between gap-2">
@@ -291,18 +347,18 @@ export function EmailComposer({
                   ))}
                 </span>
               )}
-              {party && fresh.length > 0 && (
-                <label className="mt-1 flex items-center gap-2 text-xs">
-                  <input
-                    type="checkbox"
-                    className="size-4 accent-[var(--primary)]"
-                    checked={save}
-                    onChange={(e) => setSave(e.target.checked)}
-                  />
-                  احفظ <span dir="ltr">{fresh.join("، ")}</span> عند {party.name} للمرات الجاية
-                </label>
-              )}
             </label>
+            {party && fresh.length > 0 && (
+              <label className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-[var(--primary)]"
+                  checked={save}
+                  onChange={(e) => setSave(e.target.checked)}
+                />
+                احفظ <span dir="ltr">{fresh.join("، ")}</span> عند {party.name} للمرات الجاية
+              </label>
+            )}
             <label className="block">
               <span className="mb-1 block text-xs text-muted-foreground">نسخة (CC) — اختياري</span>
               <Input dir="ltr" value={cc} onChange={(e) => setCc(e.target.value)} className="h-9" />
@@ -348,21 +404,6 @@ export function EmailComposer({
                 className="text-sm leading-7"
               />
             </label>
-            {req.attachment && (
-              <label className="flex items-center gap-2 rounded-lg border bg-muted/30 p-3 text-sm">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-[var(--primary)]"
-                  checked={withFile}
-                  onChange={(e) => setWithFile(e.target.checked)}
-                />
-                <Paperclip className="size-4 text-muted-foreground" />
-                <span dir="ltr" className="truncate">
-                  {attachmentName(req.attachment.name)}
-                </span>
-                <span className="ms-auto text-xs text-muted-foreground">بيتعمل PDF وقت الإرسال</span>
-              </label>
-            )}
             <p className="text-[11px] text-muted-foreground">
               بيطلع من إيميل الشركة بلوجو وبيانات الشركة. الرد بيرجع على{" "}
               <span dir="ltr">{d?.settings?.reply_to || company.email || "إيميل الشركة"}</span>.
@@ -372,7 +413,8 @@ export function EmailComposer({
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t px-5 py-3">
           <span className={cn("text-xs", problem ? "text-amber-700" : "text-muted-foreground")}>
-            {problem || `هيتبعت لـ ${toList.ok.length} عنوان${ccList.ok.length ? ` + ${ccList.ok.length} نسخة` : ""}`}
+            {problem ||
+              `هيتبعت لـ ${toList.ok.length} عنوان${ccList.ok.length ? ` + ${ccList.ok.length} نسخة` : ""}${chosen.length ? ` ومعاه ${chosen.length} مرفق` : ""}`}
           </span>
           <div className="flex gap-2">
             <Button variant="ghost" onClick={onClose} disabled={!!busy}>
@@ -393,41 +435,37 @@ export function EmailComposer({
   );
 }
 
-/** «إيميل» beside «واتساب» / «تنزيل PDF» in every document window. `auto` opens it at once (from the outbox). */
+/** «إيميل» beside «واتساب» / «تنزيل PDF» in a document window. */
 export function EmailButton({
   req,
-  auto = false,
   disabled,
   onSent,
   className,
+  label = "إيميل",
+  size,
+  variant = "outline",
 }: {
   req: EmailRequest;
-  auto?: boolean | undefined;
   disabled?: boolean | undefined;
   onSent?: (() => void) | undefined;
   className?: string | undefined;
+  label?: string | undefined;
+  size?: "sm" | "default" | undefined;
+  variant?: "outline" | "default" | "ghost" | undefined;
 }) {
   const [open, setOpen] = useState(false);
-  const opened = useRef(false);
-  useEffect(() => {
-    if (auto && !disabled && !opened.current) {
-      opened.current = true;
-      // let the document render first: the PDF is taken from it
-      const t = setTimeout(() => setOpen(true), 400);
-      return () => clearTimeout(t);
-    }
-    return undefined;
-  }, [auto, disabled]);
   return (
     <>
       <Button
-        variant="outline"
+        type="button"
+        variant={variant}
+        size={size}
         className={className}
         disabled={disabled}
         onClick={() => setOpen(true)}
-        title="يبعت المستند على إيميل العميل / المورد من إيميل الشركة"
+        title="يبعت على إيميل العميل / المورد من إيميل الشركة"
       >
-        <Mail className="size-4" /> إيميل
+        <Mail className="size-4" /> {label}
       </Button>
       {open && <EmailComposer req={req} onClose={() => setOpen(false)} onSent={onSent} />}
     </>

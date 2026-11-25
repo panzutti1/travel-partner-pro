@@ -17,17 +17,12 @@ export function CollectionRequestButton({
   scope,
   className,
   size = "sm",
-  email,
-  onClose,
 }: {
   scope: RequestScope;
   className?: string | undefined;
   size?: "sm" | "default";
-  /** opened from «الإيميلات»: straight to the paper with the email open */
-  email?: { draftId?: string | null | undefined; auto?: boolean | undefined } | undefined;
-  onClose?: (() => void) | undefined;
 }) {
-  const [open, setOpen] = useState(!!email);
+  const [open, setOpen] = useState(false);
   const ok = scope.kind === "bookings" ? scope.ids.length > 0 : Boolean(scope.party);
   const q = useQuery({ ...collectionRequestQuery(scope), enabled: ok, retry: false });
   const owed = (q.data?.groups ?? []).filter((g) => groupDue(g) > 0);
@@ -51,29 +46,12 @@ export function CollectionRequestButton({
       >
         <HandCoins className="size-4" /> مطالبة تحصيل
       </Button>
-      {open && q.data && (
-        <RequestDialog
-          r={q.data}
-          email={email}
-          onClose={() => {
-            setOpen(false);
-            onClose?.();
-          }}
-        />
-      )}
+      {open && q.data && <RequestDialog r={q.data} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function RequestDialog({
-  r,
-  email,
-  onClose,
-}: {
-  r: CollectionRequest;
-  email?: { draftId?: string | null | undefined; auto?: boolean | undefined } | undefined;
-  onClose: () => void;
-}) {
+function RequestDialog({ r, onClose }: { r: CollectionRequest; onClose: () => void }) {
   const company = useCompany();
   const phone = r.party.phone ?? "";
   const no = requestNumber(r);
@@ -111,11 +89,10 @@ function RequestDialog({
           }).catch(() => undefined);
       }}
       email={{
-        kind: "collection",
+        kind: r.side === "supplier" ? "other" : "collection",
+        doc: "collection",
         partyId: r.party.id,
-        draftId: email?.draftId ?? null,
         docRef: no,
-        auto: !!email?.auto,
         context: (lang) => ({
           party: r.party.name,
           amount: amounts.join(" + "),

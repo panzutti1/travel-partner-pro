@@ -1,101 +1,128 @@
 import { describe, expect, it } from "vitest";
 import {
-  AUTO_KINDS,
   KIND_LABEL,
   KIND_SIDE,
   attachmentName,
   emailText,
+  greeting,
   readEmails,
+  withWord,
   type EmailKind,
 } from "@/features/email/model";
 
 const ALL = Object.keys(KIND_SIDE) as EmailKind[];
+const co = { name: "روز ترافيل" };
+
+describe("greeting (owner 2026-11-25)", () => {
+  it("company: السادة الأفاضل / شركة …, keeping a name that already says it", () => {
+    expect(greeting({ name: "جي بي اس" }, "ar")).toBe("السادة الأفاضل / شركة جي بي اس");
+    expect(greeting({ name: "شركة السويس للزيت", orgKind: "company" }, "ar")).toBe(
+      "السادة الأفاضل / شركة السويس للزيت",
+    );
+  });
+  it("authority: السادة الأفاضل / هيئة …", () => {
+    expect(greeting({ name: "الرقابة المالية", orgKind: "authority" }, "ar")).toBe(
+      "السادة الأفاضل / هيئة الرقابة المالية",
+    );
+    expect(greeting({ name: "وزارة الاسكان", orgKind: "authority" }, "ar")).toBe(
+      "السادة الأفاضل / وزارة الاسكان",
+    );
+  });
+  it("individual: السيد الفاضل / …", () => {
+    expect(greeting({ name: "معاذ وائل", individual: true }, "ar")).toBe("السيد الفاضل / معاذ وائل");
+  });
+  it("a hotel is greeted by the hotel's name", () => {
+    expect(greeting({ name: "x", supplier: true, hotel: "ستيلا دي ماري" }, "ar")).toBe(
+      "السادة الأفاضل / فندق ستيلا دي ماري",
+    );
+    expect(withWord("Hotel Stella", "فندق")).toBe("Hotel Stella");
+  });
+});
 
 describe("email texts", () => {
-  it("has a subject, a greeting and a signature for every case in both languages", () => {
+  it("every case has a subject, a greeting and a closing in both languages", () => {
     for (const kind of ALL)
       for (const lang of ["ar", "en"] as const) {
-        const t = emailText({ kind, lang, company: "LOCATION TRAVEL", party: "روز ترافيل", ref: "R26-00779" });
+        const t = emailText({ kind, lang, company: "LOCATION TRAVEL", to: co, ref: "R26-00779" });
         expect(t.subject.length, `${kind} ${lang}`).toBeGreaterThan(5);
         expect(t.body).toContain("روز ترافيل");
         expect(t.body).toContain("LOCATION TRAVEL");
         expect(t.body).not.toMatch(/undefined|null/);
+        expect(KIND_LABEL[kind]).toBeTruthy();
       }
   });
 
-  it("names the booking, the receiver and the payment date for the customer", () => {
+  it("several papers in one email are named together", () => {
     const t = emailText({
-      kind: "invoice",
+      kind: "documents",
       lang: "ar",
       company: "لوكيشن",
-      party: "شركة النور",
+      to: { name: "جي بي اس" },
       ref: "R26-00779",
       receiver: "أحمد علي",
       service: "فندق ستيلا، من 3 ديسمبر 2026 إلى 6 ديسمبر 2026",
+      docs: ["quote", "voucher", "invoice"],
       dueDate: "1 ديسمبر 2026",
-    });
-    expect(t.subject).toBe("بيان حساب الحجز رقم R26-00779 — لوكيشن");
-    expect(t.body).toContain("السادة / شركة النور المحترمين،");
-    expect(t.body).toContain("باسم مستلم الخدمة: أحمد علي");
-    expect(t.body).toContain("فندق ستيلا");
-    expect(t.body).toContain("في موعد أقصاه 1 ديسمبر 2026");
-  });
-
-  it("an individual is addressed personally; the receiver isn't repeated when it is the same person", () => {
-    const t = emailText({
-      kind: "voucher",
-      lang: "ar",
-      company: "لوكيشن",
-      party: "محمد سامي",
-      individual: true,
-      receiver: "محمد سامي",
-      ref: "R1",
       docNo: "V26-00012",
-      link: "https://x/v/abc",
     });
-    expect(t.body).toContain("الأستاذ/ة محمد سامي");
-    expect(t.body).not.toContain("مستلم الخدمة");
-    expect(t.body).toContain("https://x/v/abc");
-    expect(t.subject).toContain("V26-00012");
+    expect(t.body).toContain("السادة الأفاضل / شركة جي بي اس");
+    expect(t.body).toContain("قسيمة الخدمة (الفاوتشر)، بيان الحساب وعرض السعر");
+    expect(t.body).toContain("باسم مستلم الخدمة: أحمد علي");
+    expect(t.body).toContain("رقم V26-00012");
+    expect(t.body).toContain("في موعد أقصاه 1 ديسمبر 2026");
+    expect(t.subject).toContain("R26-00779");
   });
 
-  it("doesn't promise an attachment that isn't there", () => {
-    const withFile = emailText({ kind: "payment", lang: "ar", company: "C", party: "P", attached: true });
-    const without = emailText({ kind: "payment", lang: "ar", company: "C", party: "P", attached: false });
-    expect(withFile.body).toContain("مرفق");
-    expect(without.body).not.toContain("مرفق");
-  });
-
-  it("supplier emails carry the confirmation number and the upload link", () => {
+  it("the supplier's request carries the whole booking", () => {
     const t = emailText({
-      kind: "supplier_cancellation",
-      lang: "en",
-      company: "LOCATION TRAVEL",
-      party: "Stella Hotel",
-      ref: "R26-1",
-      confirmation: "88231",
-    });
-    expect(t.subject).toContain("88231");
-    expect(t.body).toContain("Dear Stella Hotel,");
-    const r = emailText({
       kind: "supplier_request",
       lang: "ar",
       company: "C",
-      party: "فندق",
+      to: { name: "شركة الوسيط", supplier: true },
       ref: "R26-1",
+      details: "رقم الحجز: R26-1\nالدخول: 3 ديسمبر\nالغرف:\n• 2 × دبل — أحمد",
       link: "https://x/s/tok",
     });
-    expect(r.body).toContain("https://x/s/tok");
-    expect(KIND_SIDE.supplier_request).toBe("supplier");
+    expect(t.body).toContain("نرجو التكرم بتأكيد الحجز التالي");
+    expect(t.body).toContain("• 2 × دبل — أحمد");
+    expect(t.body).toContain("https://x/s/tok");
+  });
+
+  it("a payment advice gives the amount and the transfer number, no picture", () => {
+    const t = emailText({
+      kind: "supplier_payment",
+      lang: "ar",
+      company: "C",
+      to: { name: "فندق النيل", supplier: true },
+      amount: "25,000 EGP",
+      transferNo: "FT2611250001",
+      date: "25 نوفمبر 2026",
+      account: "بنك مصر — حساب ينتهي بـ 4417",
+      ref: "R26-9",
+    });
+    expect(t.subject).toContain("25,000 EGP");
+    expect(t.body).toContain("رقم التحويل: FT2611250001");
+    expect(t.body).toContain("حساب ينتهي بـ 4417");
+    expect(t.body).not.toContain("مرفق");
+  });
+
+  it("the whole account: statement + request", () => {
+    const t = emailText({
+      kind: "statement",
+      lang: "ar",
+      company: "C",
+      to: { name: "النور", orgKind: "company" },
+      docs: ["statement", "collection"],
+      amount: "40,000 EGP",
+      period: "من 1 أكتوبر إلى 25 نوفمبر 2026",
+    });
+    expect(t.body).toContain("كشف الحساب وخطاب المطالبة بالسداد");
+    expect(t.body).toContain("40,000 EGP");
   });
 
   it("uses the company signature when one is set", () => {
-    const t = emailText({ kind: "statement", lang: "ar", company: "C", party: "P", signature: "قسم الحسابات\n01000000000" });
-    expect(t.body.endsWith("قسم الحسابات\n01000000000")).toBe(true);
-  });
-
-  it("every automatic kind has a label", () => {
-    for (const k of AUTO_KINDS) expect(KIND_LABEL[k]).toBeTruthy();
+    const t = emailText({ kind: "invoice", lang: "ar", company: "C", to: co, signature: "قسم الحجوزات" });
+    expect(t.body.endsWith("قسم الحجوزات")).toBe(true);
   });
 });
 

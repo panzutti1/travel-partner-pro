@@ -121,16 +121,11 @@ function StatusChip({ v }: { v: Pick<Voucher, "status"> }) {
 export function VoucherDialog({
   reservationId,
   whole = false,
-  email,
   onClose,
 }: {
   reservationId: string;
   /** open on the whole-trip voucher */
   whole?: boolean;
-  /** opened from «الإيميلات» */
-  email?:
-    | { draftId?: string | null | undefined; docRef?: string | undefined; auto?: boolean | undefined }
-    | undefined;
   onClose: () => void;
 }) {
   const qc = useQueryClient();
@@ -364,21 +359,21 @@ export function VoucherDialog({
                 </Button>
                 {full.data ? (
                   <EmailButton
-                    auto={!!email?.auto && full.data.status !== "cancelled"}
-                    disabled={!!busy || pages.length === 0}
+                    disabled={!!busy || pages.length === 0 || full.data.status === "cancelled"}
                     req={{
                       kind: "voucher",
                       reservationId,
                       partyId: details[0]?.data?.customer.id ?? null,
-                      draftId: email?.draftId ?? null,
-                      docRef: email?.docRef ?? full.data.number,
+                      docRef: full.data.number,
                       context: (lang) => {
                         const v = full.data!;
                         const mine = details.map((x) => x.data).filter((x): x is BookingDetail => !!x);
                         const base = mine[0] ? bookingContext(mine[0], mine.length > 1 ? mine : null)(lang) : {};
                         return { ...base, docNo: voucherNumber(v, lang), link: verifyUrl(v.token) };
                       },
-                      attachment: { name: voucherFileName(full.data), make: () => blob(full.data!) },
+                      attachments: [
+                        { name: voucherFileName(full.data), doc: "voucher", make: () => blob(full.data!) },
+                      ],
                     }}
                   />
                 ) : (

@@ -1,6 +1,6 @@
-// Emails to customers and suppliers (owner 2026-11-25). The database prepares drafts on every event
-// (`email_outbox`), an employee reviews and sends: the PDF is made here in the browser and goes with the
-// text to the Edge Function `send-email`, which sends it from the company's own mailbox.
+// Emails to customers and suppliers (owner 2026-11-25): a «إيميل» button beside every document. The PDFs are
+// made here in the browser from the same papers and go with the text to the Edge Function `send-email`,
+// which sends them from the company's own mailbox and records the email (`email_outbox`).
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { dbErrorMessage } from "@/features/master-data/model";
@@ -9,8 +9,7 @@ import type { EmailKind, EmailSide } from "./model";
 type DbErr = { code?: string; message?: string } | null;
 type Rpc = (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: DbErr }>;
 // the generated types catch up after the migration runs; until then call by name
-const rpc = ((fn: string, args?: Record<string, unknown>) =>
-  (supabase.rpc as unknown as Rpc).call(supabase, fn, args)) as Rpc;
+const rpc: Rpc = (fn, args) => (supabase.rpc as unknown as Rpc).call(supabase, fn, args);
 
 function fail(error: DbErr, fallback: string): never {
   const msg = error?.message ?? "";
@@ -20,61 +19,65 @@ function fail(error: DbErr, fallback: string): never {
 export type Recipient = { email: string; name: string | null; source: string };
 
 export type Compose = {
-  party: { id: string; name: string; individual: boolean } | null;
+  party: {
+    id: string;
+    name: string;
+    individual: boolean;
+    org_kind: "company" | "authority" | null;
+    is_supplier: boolean;
+  } | null;
+  hotel: { id: string; name: string } | null;
   recipients: Recipient[];
   off: boolean;
   ref: string | null;
   receiver: string | null;
   settings: { reply_to: string; bcc: string; signature_ar: string; signature_en: string } | null;
-  sent: { id: string; kind: EmailKind; sent_at: string; to: string[]; subject: string }[];
+  sent: { kind: EmailKind; sent_at: string; to: string[]; subject: string }[];
 };
 
-export type OutboxRow = {
+export type LogRow = {
   id: string;
   kind: EmailKind;
   side: EmailSide;
   party_id: string | null;
   party_name: string | null;
+  hotel_name: string | null;
   reservation_id: string | null;
   ref: string | null;
-  receiver: string | null;
-  group_id: string | null;
   doc_ref: string;
-  amount: number | null;
-  currency: string | null;
-  reason: string;
-  auto: boolean;
-  status: "draft" | "sending" | "sent" | "failed" | "dismissed";
+  status: "sending" | "sent" | "failed";
   to_emails: string[];
   cc_emails: string[];
   subject: string;
   lang: "ar" | "en";
-  attachment_name: string;
+  attachment_names: string[];
   error: string;
   created_at: string;
   sent_at: string | null;
   sent_by_name: string | null;
-  dismissed_at: string | null;
-  dismiss_note: string;
-  party_off: boolean | null;
-  recipients: Recipient[];
 };
+
+export type SupplierState = {
+  sent_at: string | null;
+  kind: EmailKind | null;
+  to: string[] | null;
+  changes: { event: string; reason: string | null; at: string }[];
+} | null;
 
 export type EmailSettings = {
   reply_to: string;
   bcc: string;
   signature_ar: string;
   signature_en: string;
-  auto_kinds: EmailKind[];
   can_edit: boolean;
 };
 
 export const emailKeys = {
   all: ["email"] as const,
-  outbox: (status: string, q: string) => ["email", "outbox", status, q] as const,
-  count: ["email", "count"] as const,
-  compose: (kind: string, side: string, res: string | null, party: string | null) =>
-    ["email", "compose", kind, side, res, party] as const,
+  log: (status: string, q: string) => ["email", "log", status, q] as const,
+  compose: (kind: string, side: string, res: string | null, party: string | null, hotel: string | null) =>
+    ["email", "compose", kind, side, res, party, hotel] as const,
+  supplier: (res: string) => ["email", "supplier", res] as const,
   settings: ["email", "settings"] as const,
 };
 
@@ -83,15 +86,17 @@ export function composeQuery(
   side: EmailSide,
   reservation: string | null,
   party: string | null,
+  hotel: string | null,
 ) {
   return queryOptions({
-    queryKey: emailKeys.compose(kind, side, reservation, party),
+    queryKey: emailKeys.compose(kind, side, reservation, party, hotel),
     queryFn: async () => {
       const r = await rpc("email_compose", {
         _kind: kind,
         _side: side,
         _reservation: reservation,
         _party: party,
+        _hotel: hotel,
       });
       if (r.error) fail(r.error, "تعذر تجهيز الإيميل.");
       return r.data as Compose;
@@ -99,28 +104,30 @@ export function composeQuery(
   });
 }
 
-export function outboxQuery(status: string, q: string) {
+/** The last email to the supplier about this booking and what changed after it. */
+export function supplierStateQuery(reservation: string) {
   return queryOptions({
-    queryKey: emailKeys.outbox(status, q),
+    queryKey: emailKeys.supplier(reservation),
     queryFn: async () => {
-      const r = await rpc("email_outbox_list", { _status: status, _q: q });
-      if (r.error) fail(r.error, "تعذر تحميل الإيميلات.");
-      return (r.data ?? []) as OutboxRow[];
+      const r = await rpc("email_supplier_state", { _reservation: reservation });
+      // older databases (migration not run yet): no warning rather than a broken card
+      if (r.error) return null;
+      return r.data as SupplierState;
     },
+    staleTime: 30_000,
   });
 }
 
-export const outboxCountQuery = queryOptions({
-  queryKey: emailKeys.count,
-  queryFn: async () => {
-    const r = await rpc("email_outbox_count");
-    // the page shouldn't break where the migration hasn't run yet
-    if (r.error) return 0;
-    return Number(r.data ?? 0);
-  },
-  staleTime: 60_000,
-  refetchInterval: 120_000,
-});
+export function logQuery(status: string, q: string) {
+  return queryOptions({
+    queryKey: emailKeys.log(status, q),
+    queryFn: async () => {
+      const r = await rpc("email_log", { _status: status, _q: q });
+      if (r.error) fail(r.error, "تعذر تحميل الإيميلات.");
+      return (r.data ?? []) as LogRow[];
+    },
+  });
+}
 
 export const emailSettingsQuery = queryOptions({
   queryKey: emailKeys.settings,
@@ -136,11 +143,6 @@ export async function saveEmailSettings(s: Partial<Omit<EmailSettings, "can_edit
   if (r.error) fail(r.error, "تعذر حفظ الإعدادات.");
 }
 
-export async function dismissEmail(id: string, note: string) {
-  const r = await rpc("email_dismiss", { _id: id, _note: note });
-  if (r.error) fail(r.error, "تعذر إلغاء الإيميل.");
-}
-
 export async function setPartyOff(party: string, off: boolean, note = "") {
   const r = await rpc("email_party_pref_set", { _party: party, _off: off, _note: note });
   if (r.error) fail(r.error, "تعذر الحفظ.");
@@ -152,19 +154,18 @@ export async function addPartyEmail(party: string, email: string, name = "") {
 }
 
 export type SendArgs = {
-  /** an automatic draft being sent; null = sent by hand from a document */
-  id: string | null;
   kind: EmailKind;
   side: EmailSide;
   reservation_id: string | null;
   party_id: string | null;
+  hotel_id: string | null;
   doc_ref: string;
   to: string[];
   cc: string[];
   subject: string;
   body: string;
   lang: "ar" | "en";
-  attachment: { name: string; blob: Blob } | null;
+  attachments: { name: string; blob: Blob }[];
 };
 
 async function toBase64(blob: Blob) {
@@ -175,26 +176,28 @@ async function toBase64(blob: Blob) {
   return btoa(s);
 }
 
-export const MAX_ATTACHMENT = 12 * 1024 * 1024;
+/** All the attachments of one email together. */
+export const MAX_ATTACHMENTS = 15 * 1024 * 1024;
 
 export async function sendEmail(a: SendArgs) {
-  if (a.attachment && a.attachment.blob.size > MAX_ATTACHMENT)
-    throw new Error("الملف المرفق أكبر من 12 ميجا — قلّل الفترة أو ابعته من غير مرفق.");
+  const total = a.attachments.reduce((n, f) => n + f.blob.size, 0);
+  if (total > MAX_ATTACHMENTS)
+    throw new Error("المرفقات أكبر من 15 ميجا — ابعت مستندات أقل في الإيميل الواحد.");
   const body = {
-    id: a.id,
     kind: a.kind,
     side: a.side,
     reservation_id: a.reservation_id,
     party_id: a.party_id,
+    hotel_id: a.hotel_id,
     doc_ref: a.doc_ref,
     to: a.to,
     cc: a.cc,
     subject: a.subject,
     body: a.body,
     lang: a.lang,
-    attachment: a.attachment
-      ? { name: a.attachment.name, base64: await toBase64(a.attachment.blob) }
-      : null,
+    attachments: await Promise.all(
+      a.attachments.map(async (f) => ({ name: f.name, base64: await toBase64(f.blob) })),
+    ),
   };
   const r = await supabase.functions.invoke("send-email", { body });
   if (r.error) {

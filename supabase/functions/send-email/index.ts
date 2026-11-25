@@ -1,5 +1,5 @@
-// Sends one email from the company's own mailbox (owner 2026-11-25: emails to customers and suppliers,
-// prepared by the system, reviewed and sent by an employee, the document attached as a PDF).
+// Sends one email from the company's own mailbox (owner 2026-11-25: a «إيميل» button beside every document —
+// the employee picks what to send, the PDFs go attached, the text is written for the case).
 // The caller's own session decides everything: `email_send_begin` / `email_send_finish` run as the caller
 // (rights, addresses, the outbox row). The SMTP password lives only in this function's secrets.
 // Secrets: SMTP_HOST, SMTP_PORT (465 — Supabase blocks 25 / 587), SMTP_USER, SMTP_PASS, SMTP_FROM (optional,
@@ -16,7 +16,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const fail = (message: string, status = 400) => json({ error: message }, status);
 
-const MAX_ATTACHMENT = 12 * 1024 * 1024; // bytes after decoding
+const MAX_ATTACHMENT = 15 * 1024 * 1024; // all attachments, bytes after decoding
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Company = {
@@ -53,14 +53,14 @@ function color(c: string) {
 }
 
 /** The branded frame around the message: company header, the text, contacts footer. Inline styles only. */
-function frame(c: Company, body: string, lang: "ar" | "en", logo: string | null, attachment: string) {
+function frame(c: Company, body: string, lang: "ar" | "en", logo: string | null, attachments: string[]) {
   const rtl = lang === "ar";
   const brand = color(c.brand_color);
   const name = rtl ? c.name || c.name_en : c.name_en || c.name;
   const contacts = [c.phone, c.email, c.website].filter(Boolean).map(esc).join(" &nbsp;·&nbsp; ");
-  const att = attachment
+  const att = attachments.length
     ? `<div style="margin:18px 0 0;padding:10px 14px;border:1px solid #e6e1d6;border-radius:8px;background:#faf8f3;font-size:13px;color:#555">
-         📎 ${rtl ? "المرفق" : "Attachment"}: <b dir="ltr">${esc(attachment)}</b></div>`
+         📎 ${rtl ? "المرفقات" : "Attachments"}:<br>${attachments.map((n) => `<b dir="ltr">${esc(n)}</b>`).join("<br>")}</div>`
     : "";
   return `<!doctype html><html lang="${lang}" dir="${rtl ? "rtl" : "ltr"}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(name)}</title></head>
@@ -117,34 +117,39 @@ Deno.serve(async (req) => {
   const lang: "ar" | "en" = b.lang === "en" ? "en" : "ar";
   const subject = str(b.subject, 300).trim();
   const body = str(b.body);
-  const att = (b.attachment ?? null) as { name?: unknown; base64?: unknown } | null;
-  const attName = att ? str(att.name, 200).replace(/[\\/:*?"<>|\r\n]/g, "-") : "";
-  let attBytes: Uint8Array | null = null;
-  if (att && typeof att.base64 === "string" && att.base64) {
-    if (att.base64.length > Math.ceil((MAX_ATTACHMENT * 4) / 3) + 8)
-      return fail("الملف المرفق أكبر من 12 ميجا — قلّل الفترة أو ابعته من غير مرفق.");
+  // several documents in one email (voucher + statement + quote…)
+  const raw = Array.isArray(b.attachments) ? (b.attachments as { name?: unknown; base64?: unknown }[]).slice(0, 10) : [];
+  const files: { name: string; bytes: Uint8Array }[] = [];
+  let total = 0;
+  for (const a of raw) {
+    if (typeof a?.base64 !== "string" || !a.base64) continue;
+    let bytes: Uint8Array;
     try {
-      attBytes = b64ToBytes(att.base64);
+      bytes = b64ToBytes(a.base64);
     } catch {
-      return fail("الملف المرفق بايظ.");
+      return fail("ملف من المرفقات بايظ.");
     }
+    total += bytes.length;
+    if (total > MAX_ATTACHMENT) return fail("المرفقات أكبر من 15 ميجا — ابعت مستندات أقل في الإيميل الواحد.");
+    const name = str(a.name, 200).replace(/[\\/:*?"<>|\r\n]/g, "-") || "document.pdf";
+    files.push({ name: /\.pdf$/i.test(name) ? name : `${name}.pdf`, bytes });
   }
 
-  // 1) checks + the outbox row, as the employee
+  // 1) checks + the record, as the employee
   const begin = await user.rpc("email_send_begin", {
-    _id: uuid(b.id),
     _kind: str(b.kind, 40),
     _side: str(b.side, 20),
     _reservation: uuid(b.reservation_id),
     _party: uuid(b.party_id),
+    _hotel: uuid(b.hotel_id),
     _doc_ref: str(b.doc_ref, 400),
     _to: list(b.to),
     _cc: list(b.cc),
     _subject: subject,
     _body: body,
     _lang: lang,
-    _attachment_name: attName,
-    _attachment_bytes: attBytes?.length ?? 0,
+    _attachments: files.map((f) => f.name),
+    _attachment_bytes: total,
   });
   if (begin.error) return fail(begin.error.message || "تعذر تجهيز الإيميل.");
   const id = begin.data as string;
@@ -191,10 +196,8 @@ Deno.serve(async (req) => {
       replyTo: s.reply_to || c.email || undefined,
       subject,
       text: body,
-      html: frame(c, textToHtml(body), lang, logo, attName),
-      attachments: attBytes
-        ? [{ filename: attName || "document.pdf", content: attBytes, contentType: "application/pdf" }]
-        : [],
+      html: frame(c, textToHtml(body), lang, logo, files.map((f) => f.name)),
+      attachments: files.map((f) => ({ filename: f.name, content: f.bytes, contentType: "application/pdf" })),
       headers: { "X-Mailer": "Valley X" },
     });
     await finish(true, "", String(info.messageId ?? ""));

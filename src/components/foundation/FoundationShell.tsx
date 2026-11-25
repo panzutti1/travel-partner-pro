@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { AVATAR_ACCEPT, kpiKeys, removeAvatar, uploadAvatar } from "@/features/kpis/api";
 import { boardQuery } from "@/features/hotel-bookings/api";
 import { myRepliesQuery, unseenReplies } from "@/features/manifest/api";
-import { outboxCountQuery } from "@/features/email/api";
 import { crmDueQuery } from "@/features/crm/api";
 import { CrmReminder } from "@/features/crm/CrmReminder";
 import { tabOf, type SectionKey } from "@/features/hotel-bookings/model";
@@ -133,8 +132,6 @@ type NavItem = {
   crmDue?: boolean;
   /** shows how many answers to the employee's requests were not read yet */
   replies?: boolean;
-  /** shows how many emails wait to be reviewed and sent («الإيميلات») */
-  emails?: boolean;
 };
 type NavGroup = {
   key: string;
@@ -255,10 +252,9 @@ const groups: readonly NavGroup[] = [
       },
       {
         to: "/email-outbox",
-        label: "الإيميلات",
+        label: "سجل الإيميلات",
         icon: Mail,
         permissions: ["hotel_bookings.manage"],
-        emails: true,
       },
       {
         to: "/manifest",
@@ -309,10 +305,9 @@ const groups: readonly NavGroup[] = [
       },
       {
         to: "/email-outbox",
-        label: "الإيميلات",
+        label: "سجل الإيميلات",
         icon: Mail,
         permissions: ["finance.view", "receipts.create"],
-        emails: true,
       },
       {
         section: "فلوس داخلة",
@@ -1450,7 +1445,6 @@ function NavLink({
   const gmCount = useGmCount(item.gmTab);
   const crmCount = useCrmDue(item.crmDue);
   const repliesCount = useRepliesUnseen(item.replies);
-  const emailsCount = useEmailsWaiting(item.emails);
   const count =
     item.gmTab !== undefined
       ? gmCount
@@ -1458,9 +1452,7 @@ function NavLink({
         ? crmCount
         : item.replies
           ? repliesCount
-          : item.emails
-            ? emailsCount
-            : stageCount;
+          : stageCount;
   const active = matches(item, path, tab);
   return (
     <Link
@@ -1513,12 +1505,6 @@ function NavLink({
       )}
     </Link>
   );
-}
-
-/** Emails waiting to be reviewed and sent (shared, cached). */
-function useEmailsWaiting(on: boolean | undefined): number {
-  const q = useQuery({ ...outboxCountQuery, enabled: Boolean(on) });
-  return on ? (q.data ?? 0) : 0;
 }
 
 /** Answers to my requests I did not open yet (shared, cached). */

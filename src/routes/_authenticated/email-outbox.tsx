@@ -1,16 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth";
 import { NoAccess } from "@/features/master-data/components";
-import { OutboxPage } from "@/features/email/OutboxPage";
+import { LogPage } from "@/features/email/LogPage";
 
-// «الإيميلات»: drafts the system prepared on every event, reviewed and sent by an employee.
+// «سجل الإيميلات»: every email sent to customers and suppliers from the «إيميل» buttons.
 export const Route = createFileRoute("/_authenticated/email-outbox")({
   head: () => ({
     meta: [
-      { title: "الإيميلات — Valley X" },
+      { title: "سجل الإيميلات — Valley X" },
       {
         name: "description",
-        content: "إيميلات العملاء والموردين اللي السيستم جهّزها: فاوتشر، بيان حساب، طلب حجز، مطالبة، كشف حساب.",
+        content: "كل إيميل اتبعت للعملاء والموردين: فاوتشر، بيان حساب، عرض سعر، مطالبة، كشف حساب، طلب تأكيد.",
       },
     ],
   }),
@@ -20,6 +20,6 @@ export const Route = createFileRoute("/_authenticated/email-outbox")({
 function EmailOutboxRoute() {
   const { allows } = useAuth();
   if (!(allows("hotel_bookings.manage") || allows("receipts.create") || allows("finance.view")))
-    return <NoAccess what="الإيميلات" />;
-  return <OutboxPage />;
+    return <NoAccess what="سجل الإيميلات" />;
+  return <LogPage />;
 }

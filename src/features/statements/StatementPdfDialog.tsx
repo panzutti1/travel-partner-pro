@@ -25,14 +25,11 @@ export function StatementPdfDialog({
   d,
   rows,
   today,
-  email,
   onClose,
 }: {
   d: StatementDetail;
   rows: readonly StatementRow[];
   today: string;
-  /** opened from «الإيميلات» */
-  email?: { draftId?: string | null | undefined; auto?: boolean | undefined } | undefined;
   onClose: () => void;
 }) {
   const company = useCompany();
@@ -145,12 +142,10 @@ export function StatementPdfDialog({
               واتساب
             </Button>
             <EmailButton
-              auto={!!email?.auto}
               disabled={!!busy || !sheet}
               req={{
                 kind: cust ? "statement" : "supplier_statement",
                 partyId: d.party.id,
-                draftId: email?.draftId ?? null,
                 docRef: number,
                 context: (lang) => {
                   const p = period(d, today);
@@ -163,14 +158,17 @@ export function StatementPdfDialog({
                         : `من ${dayText(p.from, "ar")} إلى ${dayText(p.to, "ar")}`,
                   };
                 },
-                attachment: {
-                  name: fileName,
-                  make: async () => {
-                    if (!sheet) throw new Error("الكشف لسه بيتحمل");
-                    const { pagesToPdf } = await import("@/features/vouchers/pdf");
-                    return pagesToPdf(pageNodes(sheet), { landscape: true });
+                attachments: [
+                  {
+                    name: fileName,
+                    doc: "statement",
+                    make: async () => {
+                      if (!sheet) throw new Error("الكشف لسه بيتحمل");
+                      const { pagesToPdf } = await import("@/features/vouchers/pdf");
+                      return pagesToPdf(pageNodes(sheet), { landscape: true });
+                    },
                   },
-                },
+                ],
               }}
             />
             <Button onClick={() => run("pdf")} disabled={!!busy}>

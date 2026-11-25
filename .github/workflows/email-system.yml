@@ -13,6 +13,12 @@ on:
       - "src/features/booking-docs/SupplierPackDialog.tsx"
       - "src/features/collection-request/**"
       - "src/features/cash-receipts/CashReceiptDialog.tsx"
+      - "src/features/new-booking/FollowServices.tsx"
+      - "src/features/new-booking/NewBookingPage.tsx"
+      - "src/features/customers/CustomerProfile.tsx"
+      - "src/features/suppliers/SupplierProfile.tsx"
+      - "src/features/manifest/ManifestPage.tsx"
+      - "src/features/transfer-requests/components.tsx"
       - "src/components/foundation/FoundationShell.tsx"
       - "src/routes/_authenticated/email-outbox.tsx"
       - "supabase/functions/send-email/**"
@@ -35,7 +41,7 @@ jobs:
         run: |
           bunx tsc --noEmit > /tmp/tsc.log 2>&1 || true
           echo "project diagnostics: $(grep -c 'error TS' /tmp/tsc.log || true)"
-          if grep -E '^src/(features/email/|test/email-model|features/documents/(DocumentDialog|GroupDocDialog|PaperPreviewDialog)|features/vouchers/VoucherDialog|features/statements/StatementPdfDialog|features/booking-docs/SupplierPackDialog|features/collection-request/|features/cash-receipts/CashReceiptDialog|components/foundation/FoundationShell|routes/_authenticated/email-outbox|routeTree\.gen)' /tmp/tsc.log; then
+          if grep -E '^src/(features/email/|test/email-model|features/documents/(DocumentDialog|GroupDocDialog|PaperPreviewDialog)|features/vouchers/VoucherDialog|features/statements/StatementPdfDialog|features/booking-docs/SupplierPackDialog|features/collection-request/|features/cash-receipts/CashReceiptDialog|features/new-booking/(FollowServices|NewBookingPage)|features/customers/CustomerProfile|features/suppliers/SupplierProfile|features/manifest/ManifestPage|features/transfer-requests/components|features/documents/DocumentsBar|components/foundation/FoundationShell|routes/_authenticated/email-outbox|routeTree\.gen)' /tmp/tsc.log; then
             echo "::error::TypeScript errors in the email feature"
             exit 1
           fi

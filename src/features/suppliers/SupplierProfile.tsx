@@ -69,6 +69,7 @@ import { SupplierAvatar, TAG_TONE } from "./SuppliersPage";
 import { PoolsBlock } from "./SupplierMoney";
 import { PartyDocumentsPanel } from "./SupplierDocs";
 import { StatementView } from "@/features/statements/StatementView";
+import { PartyEmailButton } from "@/features/email/PartyEmail";
 import { PartyDiscounts } from "@/features/discounts/PartyDiscounts";
 import { discountsQuery } from "@/features/discounts/api";
 import { discountTotals, netProfit } from "@/features/discounts/model";
@@ -1271,6 +1272,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
               <Plane className="size-4" /> عدّل البيانات والخدمات
             </Button>
           )}
+          <PartyEmailButton party={p.party.id} side="supplier" />
         </div>
         <PartyCover />
       </header>

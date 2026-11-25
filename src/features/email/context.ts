@@ -3,6 +3,7 @@
 import type { BookingDetail } from "@/features/hotel-bookings/api";
 import { serviceName, stayOf } from "@/features/documents/model";
 import { formatMoney } from "@/features/operations/model";
+import { bookedDetails } from "@/features/hotel-bookings/booked";
 import type { EmailExtra } from "./EmailComposer";
 
 export function dayText(v: string | null | undefined, lang: "ar" | "en") {
@@ -52,3 +53,23 @@ export function bookingContext(
 }
 
 export const money = (v: number, currency: string) => formatMoney(v, currency);
+
+const SUPPLIER_SKIP = new Set(["تليفون الفندق", "خصم للعميل", "سبب الخصم", "رقم التأكيد"]);
+
+/**
+ * The booking spelled out for the supplier (owner 2026-11-25: «بتفاصيل الحجز، بمواعيد، بعدد الغرف…»): one fact a
+ * line, then the rooms with who is in them. No prices.
+ */
+export function supplierDetails(b: BookingDetail, lang: "ar" | "en" = "ar"): string {
+  const x = bookedDetails(b);
+  const out: string[] = [];
+  out.push(`${lang === "en" ? "Booking no." : "رقم الحجز"}: ${b.ref}`);
+  for (const f of x.facts) if (!SUPPLIER_SKIP.has(f.label)) out.push(`${f.label}: ${f.value}`);
+  if (x.rooms.length) {
+    out.push(lang === "en" ? "Rooms:" : "الغرف:");
+    for (const r of x.rooms) out.push(`• ${r.label}${r.names.length ? ` — ${r.names.join("، ")}` : ""}`);
+  }
+  if (x.names.length) out.push(`${lang === "en" ? "Names" : "الأسماء"}: ${x.names.join("، ")}`);
+  if (b.notes?.trim()) out.push(`${lang === "en" ? "Notes" : "ملاحظات"}: ${b.notes.trim()}`);
+  return out.join("\n");
+}

@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { downloadBlob, nodeToPdf, openBlob, shareOnWhatsApp } from "./pdf";
 import { waNumber } from "./model";
 import { EmailButton, type EmailRequest } from "@/features/email/EmailComposer";
+import type { DocName } from "@/features/email/model";
 
 const W = 794;
 
@@ -33,7 +34,7 @@ export function PaperPreviewDialog({
   phone: string;
   onShared?: (() => void) | undefined;
   /** «إيميل» beside WhatsApp: the PDF is this paper */
-  email?: (Omit<EmailRequest, "attachment"> & { auto?: boolean | undefined }) | undefined;
+  email?: (Omit<EmailRequest, "attachments"> & { doc: DocName }) | undefined;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -107,17 +108,19 @@ export function PaperPreviewDialog({
             </Button>
             {email && (
               <EmailButton
-                auto={!!email.auto}
                 disabled={!!busy || !sheet}
                 req={{
                   ...email,
-                  attachment: {
-                    name: fileName,
-                    make: () => {
-                      if (!sheet) throw new Error("المستند لسه بيتحمل");
-                      return nodeToPdf(sheet);
+                  attachments: [
+                    {
+                      name: fileName,
+                      doc: email.doc,
+                      make: () => {
+                        if (!sheet) throw new Error("المستند لسه بيتحمل");
+                        return nodeToPdf(sheet);
+                      },
                     },
-                  },
+                  ],
                 }}
               />
             )}

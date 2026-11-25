@@ -1,6 +1,8 @@
 // Transfer requests: the request card (full detail + actions), GM approval, paying, refunds and the
 // new-request form — shared by «طلبات التحويل» and «التحويلات».
 import { NettingHint } from "@/features/party-net/NettingHint";
+import { EmailButton } from "@/features/email/EmailComposer";
+import { dayText } from "@/features/email/context";
 import { applyPool } from "@/features/suppliers/pools";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { useEffect, useState, type ReactNode } from "react";
@@ -14,6 +16,7 @@ import {
   CheckCircle2,
   Clock,
   FileText,
+  MessageCircle,
   Landmark,
   Plus,
   Search,
@@ -280,6 +283,9 @@ export function RequestCard({
             >
               عرض إيصال التحويل
             </button>
+          )}
+          {t.party_id && ["supplier_deposit", "supplier_balance", "supplier_insurance", "customer_withdrawal"].includes(t.purpose) && (
+            <TransferNotice t={t} />
           )}
         </div>
       )}
@@ -1775,6 +1781,58 @@ function GroupRoomNote({ g }: { g: NonNullable<DepositPreview["group"]> }) {
           </p>
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * «ابعتله إن الفلوس اتحولت» (owner 2026-11-25): an executed supplier payment / customer refund told to the party by
+ * email or WhatsApp — the amount, the date, the transfer number; never the transfer's picture.
+ */
+function TransferNotice({ t }: { t: TransferRequest }) {
+  const toSupplier = t.purpose !== "customer_withdrawal";
+  const last4 = (t.payee_account ?? "").replace(/\s+/g, "").slice(-4);
+  const account = [t.payee_bank, last4 ? `حساب ينتهي بـ ${last4}` : ""].filter(Boolean).join(" — ");
+  const amount = formatMoney(t.amount, t.currency);
+  const date = t.executed_at ? dayText(t.executed_at, "ar") : "";
+  const wa = [
+    `${t.party_name ?? ""}`.trim() && `السادة الأفاضل / ${t.party_name}`,
+    `نحيطكم علمًا بأنه تم ${toSupplier ? "تحويل" : "رد"} مبلغ ${amount}${account ? ` إلى حسابكم (${account})` : ""}${date ? ` بتاريخ ${date}` : ""}.`,
+    t.transfer_ref ? `رقم التحويل: ${t.transfer_ref}` : "",
+    t.booking_ref ? `وذلك عن الحجز رقم ${t.booking_ref}.` : "",
+    "نرجو التكرم بتأكيد الاستلام.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-good/20 pt-2">
+      <span className="text-xs text-muted-foreground">
+        بلّغ {toSupplier ? "المورد" : "العميل"} (اختياري):
+      </span>
+      <EmailButton
+        size="sm"
+        req={{
+          kind: toSupplier ? "supplier_payment" : "refund",
+          partyId: t.party_id,
+          reservationId: t.reservation_id || null,
+          docRef: t.ref,
+          context: (lang) => ({
+            amount,
+            transferNo: t.transfer_ref || undefined,
+            date: t.executed_at ? dayText(t.executed_at, lang) : undefined,
+            account:
+              lang === "en"
+                ? [t.payee_bank, last4 ? `account ending ${last4}` : ""].filter(Boolean).join(" — ") || undefined
+                : account || undefined,
+            ref: t.booking_ref || undefined,
+          }),
+        }}
+      />
+      <Button size="sm" variant="outline" asChild>
+        <a href={`https://wa.me/?text=${encodeURIComponent(wa)}`} target="_blank" rel="noreferrer">
+          <MessageCircle className="size-4" /> واتساب
+        </a>
+      </Button>
     </div>
   );
 }

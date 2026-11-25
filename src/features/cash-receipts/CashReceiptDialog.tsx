@@ -31,6 +31,7 @@ export function CashReceiptDialog({ r, onClose }: { r: CashReceipt; onClose: () 
         r.customer
           ? {
               kind: "cash_receipt",
+              doc: "cash_receipt",
               partyId: r.customer.id,
               reservationId: r.bookings[0]?.reservation_id ?? null,
               docRef: r.ref,

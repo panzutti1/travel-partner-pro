@@ -52,6 +52,7 @@ import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { NewRequestDialog } from "@/features/transfer-requests/components";
 import { PartyDiscounts } from "@/features/discounts/PartyDiscounts";
 import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
+import { PartyEmailButton } from "@/features/email/PartyEmail";
 import { discountsQuery } from "@/features/discounts/api";
 import { discountTotals, netProfit } from "@/features/discounts/model";
 import { DecorArt, EmptyArt, PartyCover, type ArtName } from "./ProfileArt";
@@ -410,6 +411,7 @@ export function CustomerProfilePage({
         {p.can.collect && owes.length > 0 && (
           <CollectionRequestButton scope={{ kind: "customer", party: p.party.id }} size="default" />
         )}
+        <PartyEmailButton party={p.party.id} side="customer" />
         {p.can.collect && owes.length > 0 && phone && (
           <Button variant="outline" onClick={() => void remind()}>
             <MessageCircle className="size-4" /> فكّره بالدفع واتساب

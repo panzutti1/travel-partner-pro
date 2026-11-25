@@ -7,6 +7,7 @@ import { bookingNo } from "@/features/bookings/number";
 import { DecorArt, EmptyArt } from "@/features/customers/ProfileArt";
 import { CashReceiptsButton } from "@/features/cash-receipts/CashReceiptsButton";
 import { CashPaymentsButton } from "@/features/cash-payments/CashPaymentsButton";
+import { BookingEmailButton } from "@/features/email/BookingEmail";
 import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
 import { OwnerAssign } from "@/features/hotel-bookings/OwnerAssign";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -1273,6 +1274,7 @@ function FollowDocs({ ids, onBack }: { ids: readonly string[]; onBack: () => voi
       <CashReceiptsButton ids={ids} className="w-full" />
       <CashPaymentsButton ids={ids} className="w-full" />
       <CollectionRequestButton scope={{ kind: "bookings", ids }} className="w-full" />
+      <BookingEmailButton ids={ids} className="w-full" />
       <Button type="button" variant="ghost" className="w-full" onClick={onBack}>
         رجوع للحجوزات
       </Button>

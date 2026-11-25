@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { Download, Link2, LoaderCircle, MessageCircle, Paperclip, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { EmailButton } from "@/features/email/EmailComposer";
+import { bookingContext, supplierDetails } from "@/features/email/context";
 import { useCompany, logoUrl } from "@/features/company/api";
 import { useAuth } from "@/lib/auth";
 import type { BookingDetail } from "@/features/hotel-bookings/api";
@@ -293,6 +295,31 @@ export function SupplierPackDialog({
               )}
               ابعت واتساب
             </Button>
+            <EmailButton
+              disabled={!!busy || !sheet || token.isLoading}
+              req={{
+                kind: b.hotel_confirmed_at ? "supplier_amendment" : "supplier_request",
+                reservationId: b.reservation_id,
+                docRef: b.ref,
+                context: (lang) => ({
+                  ...bookingContext(b)(lang),
+                  dueDate: undefined,
+                  details: supplierDetails(b, lang),
+                  link,
+                }),
+                attachments: [
+                  {
+                    name: fileName,
+                    make: async () => {
+                      if (!sheet) throw new Error("الملف لسه بيتحمل");
+                      const { blob, skipped } = await buildPack(sheet, files);
+                      if (skipped.length) toast.warning(`ملفات متضافتش: ${skipped.join("، ")}`);
+                      return blob;
+                    },
+                  },
+                ],
+              }}
+            />
             <Button variant="outline" onClick={() => void run("pdf")} disabled={!!busy}>
               {busy === "pdf" ? (
                 <LoaderCircle className="size-4 animate-spin" />

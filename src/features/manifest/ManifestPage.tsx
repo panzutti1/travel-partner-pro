@@ -69,6 +69,8 @@ import { blockedText, lineInPhase, needsConfirm } from "./marks";
 import { useMarksConfirm } from "./MarksConfirm";
 import { internalXlsx, manifestXlsx } from "./excel";
 import { ManifestSheet } from "./ManifestSheet";
+import { EmailButton } from "@/features/email/EmailComposer";
+import { dayText } from "@/features/email/context";
 import { HotelAmendById } from "@/features/new-booking/HotelAmend";
 import { CancelById, CheckInDialog } from "./RowActions";
 import { RoomArrivalsDialog } from "./RoomArrivals";
@@ -872,6 +874,46 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                 </span>
               </Button>
             </span>
+            {one && (
+              <EmailButton
+                size="sm"
+                className={exportBtn}
+                label={`إيميل لـ ${one.provider}`}
+                disabled={!!busy}
+                req={{
+                  kind: "manifest",
+                  // a hotel's own email goes first; a transport / service company gets its contacts
+                  hotelId: one.type.startsWith("hotel") ? (one.rows[0]?.provider_id ?? null) : null,
+                  partyId: one.rows[0]?.provider_id ?? null,
+                  docRef: fileBase,
+                  context: (lang) => ({
+                    period:
+                      from === to
+                        ? lang === "en"
+                          ? dayText(from, "en")
+                          : `يوم ${dayText(from, "ar")}`
+                        : lang === "en"
+                          ? `${dayText(from, "en")} – ${dayText(to, "en")}`
+                          : `من ${dayText(from, "ar")} إلى ${dayText(to, "ar")}`,
+                    details:
+                      lang === "en" ? `${rows.length} bookings` : `وعدد الحجوزات ${rows.length}`,
+                  }),
+                  attachments: [
+                    {
+                      name: `${fileBase}.pdf`,
+                      make: async () => {
+                        if (!sheet) throw new Error("الكشف لسه بيتجهز");
+                        const pages = Array.from(
+                          sheet.querySelectorAll<HTMLElement>("[data-pdf-page]"),
+                        );
+                        const { pagesToPdf } = await import("@/features/vouchers/pdf");
+                        return pagesToPdf(pages);
+                      },
+                    },
+                  ],
+                }}
+              />
+            )}
             {!one && (
               <span id="manifest-wa-hint" className="sr-only">
                 عشان تبعت واتساب: اختار فندق أو شركة واحدة من «كل الفنادق والشركات» أو دوس «الكشف ده

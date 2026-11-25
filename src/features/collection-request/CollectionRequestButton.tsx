@@ -10,7 +10,8 @@ import { logCollection } from "@/features/receivables/api";
 import { formatMoney } from "@/features/operations/model";
 import { collectionRequestQuery, type RequestScope } from "./api";
 import { CollectionRequestPaper } from "./CollectionRequestPaper";
-import { groupDue, requestNumber, type CollectionRequest } from "./model";
+import { groupDue, payBy, requestNumber, type CollectionRequest } from "./model";
+import { dayText } from "@/features/email/context";
 
 export function CollectionRequestButton({
   scope,
@@ -86,6 +87,17 @@ function RequestDialog({ r, onClose }: { r: CollectionRequest; onClose: () => vo
             kind: "reminder",
             note: `مطالبة تحصيل ${no}: ${amounts.join(" + ")}`,
           }).catch(() => undefined);
+      }}
+      email={{
+        kind: r.side === "supplier" ? "other" : "collection",
+        doc: "collection",
+        partyId: r.party.id,
+        docRef: no,
+        context: (lang) => ({
+          amount: amounts.join(" + "),
+          docNo: no,
+          dueDate: dayText(payBy(r).date, lang) || undefined,
+        }),
       }}
       onClose={onClose}
     >

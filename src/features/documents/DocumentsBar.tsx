@@ -6,6 +6,7 @@ import type { DocRequest } from "./DocumentDialog";
 import { CashReceiptsButton } from "@/features/cash-receipts/CashReceiptsButton";
 import { CashPaymentsButton } from "@/features/cash-payments/CashPaymentsButton";
 import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
+import { BookingEmailButton } from "@/features/email/BookingEmail";
 
 export function DocumentsBar({ b, onOpen }: { b: BookingDetail; onOpen: (d: DocRequest) => void }) {
   const confirmed = ["confirmed", "checked_in"].includes(b.stage) && !!b.hotel_confirmation_no;
@@ -29,6 +30,9 @@ export function DocumentsBar({ b, onOpen }: { b: BookingDetail; onOpen: (d: DocR
       <CashReceiptsButton ids={[b.reservation_id]} />
       <CashPaymentsButton ids={[b.reservation_id]} />
       <CollectionRequestButton scope={{ kind: "bookings", ids: [b.reservation_id] }} />
+      <BookingEmailButton
+        ids={b.group && b.group.members.length > 1 ? b.group.members.map((m) => m.reservation_id) : [b.reservation_id]}
+      />
       {b.group && b.group.members.length > 1 && (
         <>
           <span className="mx-1 h-5 w-px bg-border" />
@@ -56,7 +60,7 @@ export function DocumentsBar({ b, onOpen }: { b: BookingDetail; onOpen: (d: DocR
         </>
       )}
       <span className="text-xs text-muted-foreground">
-        PDF باسم الشركة ولوجوها، وتتبعت للعميل على واتساب
+        PDF باسم الشركة ولوجوها، وتتبعت للعميل على واتساب أو إيميل
       </span>
     </div>
   );

@@ -12,7 +12,9 @@ import type { StatementRow } from "@/features/finance/api";
 import type { StatementDetail } from "./api";
 import { PAGE_H, PAGE_W, STATEMENT_CSS, StatementPaper } from "./StatementPaper";
 import { paperModel } from "./paper";
-import { customerFileName } from "./customer-sheet";
+import { customerFileName, period } from "./customer-sheet";
+import { EmailButton } from "@/features/email/EmailComposer";
+import { dayText } from "@/features/email/context";
 
 const W = PAGE_W;
 
@@ -139,6 +141,36 @@ export function StatementPdfDialog({
               )}
               واتساب
             </Button>
+            <EmailButton
+              disabled={!!busy || !sheet}
+              req={{
+                kind: cust ? "statement" : "supplier_statement",
+                partyId: d.party.id,
+                docRef: number,
+                context: (lang) => {
+                  const p = period(d, today);
+                  return {
+                    party: d.party.name,
+                    docNo: number,
+                    period:
+                      lang === "en"
+                        ? `${dayText(p.from, "en")} – ${dayText(p.to, "en")}`
+                        : `من ${dayText(p.from, "ar")} إلى ${dayText(p.to, "ar")}`,
+                  };
+                },
+                attachments: [
+                  {
+                    name: fileName,
+                    doc: "statement",
+                    make: async () => {
+                      if (!sheet) throw new Error("الكشف لسه بيتحمل");
+                      const { pagesToPdf } = await import("@/features/vouchers/pdf");
+                      return pagesToPdf(pageNodes(sheet), { landscape: true });
+                    },
+                  },
+                ],
+              }}
+            />
             <Button onClick={() => run("pdf")} disabled={!!busy}>
               {busy === "pdf" ? (
                 <LoaderCircle className="size-4 animate-spin" />

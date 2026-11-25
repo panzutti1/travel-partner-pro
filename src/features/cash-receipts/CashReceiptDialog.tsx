@@ -27,6 +27,22 @@ export function CashReceiptDialog({ r, onClose }: { r: CashReceipt; onClose: () 
       fileName={`Cash-Receipt-${r.ref}.pdf`.replace(/[^A-Za-z0-9._-]+/g, "-")}
       message={`${company.name}\nإيصال استلام نقدية رقم ${r.ref}\nالمبلغ: ${r.amount.toLocaleString("en-US")} ${r.currency}`}
       phone={phone}
+      email={
+        r.customer
+          ? {
+              kind: "cash_receipt",
+              doc: "cash_receipt",
+              partyId: r.customer.id,
+              reservationId: r.bookings[0]?.reservation_id ?? null,
+              docRef: r.ref,
+              context: {
+                docNo: r.ref,
+                amount: `${r.amount.toLocaleString("en-US")} ${r.currency}`,
+                ref: r.bookings.map((x) => x.ref).join(" + ") || undefined,
+              },
+            }
+          : undefined
+      }
       onClose={onClose}
     >
       <CashReceiptPaper r={r} company={company} />

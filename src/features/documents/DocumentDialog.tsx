@@ -31,6 +31,8 @@ import {
   type DocKind,
 } from "./model";
 import { downloadBlob, nodeToPdf, openBlob, shareOnWhatsApp } from "./pdf";
+import { EmailButton } from "@/features/email/EmailComposer";
+import { bookingContext, money } from "@/features/email/context";
 
 export type DocRequest = {
   kind: DocKind;
@@ -216,6 +218,30 @@ function PaperDialog({
               )}
               واتساب
             </Button>
+            {doc.kind !== "voucher" && (
+              <EmailButton
+                disabled={!!busy || !sheet}
+                req={{
+                  kind: doc.kind === "receipt" ? "receipt" : doc.kind === "quote" ? "quote" : "invoice",
+                  reservationId: b.reservation_id,
+                  partyId: b.customer.id,
+                  docRef: doc.payment?.ref ?? "",
+                  context: (lang) => ({
+                    ...bookingContext(b, whole ? group : null)(lang),
+                    ...(doc.payment
+                      ? { docNo: doc.payment.ref, amount: money(doc.payment.amount, doc.payment.currency) }
+                      : {}),
+                  }),
+                  attachments: [
+                    {
+                      name: fileName,
+                      doc: doc.kind === "receipt" ? "receipt" : doc.kind === "quote" ? "quote" : "invoice",
+                      make: pdf,
+                    },
+                  ],
+                }}
+              />
+            )}
             <Button variant="outline" onClick={() => run("pdf")} disabled={!!busy}>
               {busy === "pdf" ? (
                 <LoaderCircle className="size-4 animate-spin" />

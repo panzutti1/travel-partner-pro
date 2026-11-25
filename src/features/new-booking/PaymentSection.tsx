@@ -19,6 +19,7 @@ import {
   paySummary,
   restWays,
   splitEvenly,
+  type LinePay,
   type PayFx,
   type PayState,
   type RestWay,
@@ -33,6 +34,9 @@ export function usePayment(
   pay: PayState,
   customerId: string | null,
   currency: string,
+  /** adding services to a booking (owner 2026-11-25): what the customer already owes on it joins the total, so
+   *  there is ONE payment for everything */
+  before = 0,
 ) {
   const hotels = [
     ...new Set(
@@ -60,7 +64,12 @@ export function usePayment(
     cash: cCur === currency ? 1 : (cq.data ?? 0),
   };
   const available = customerId ? (balance.data?.[currency] ?? 0) : 0;
-  const rows = linePays(lines, pax, terms.data);
+  const rows: LinePay[] = [
+    ...linePays(lines, pax, terms.data),
+    ...(before > 0
+      ? [{ key: -1, total: before, currency, terms: null, arrivalOk: false, hotelCap: 0 }]
+      : []),
+  ];
   return {
     rows,
     available,
@@ -192,6 +201,8 @@ export function PaymentSection({
   currency,
   customerName,
   start,
+  before = 0,
+  balanceAllowed = true,
 }: {
   pay: PayState;
   onPay: (p: PayState) => void;
@@ -200,6 +211,9 @@ export function PaymentSection({
   customerName: string;
   /** first day of the trip (date picks) */
   start: string;
+  /** adding to a booking: what he already owes on it (in the total; one payment, one date, the way required) */
+  before?: number;
+  balanceAllowed?: boolean;
 }) {
   const s = state.summary;
   const money = (n: number) => formatMoney(n, currency);
@@ -213,7 +227,7 @@ export function PaymentSection({
     });
   const today = todayIso();
   // instalments are in one currency (a booking with lines in two currencies keeps one date)
-  const canSplit = !s.other && s.rest > 0;
+  const canSplit = !s.other && s.rest > 0 && before <= 0;
   const onSplit = (split: boolean) =>
     set({
       split,
@@ -232,6 +246,13 @@ export function PaymentSection({
         <h3 className="font-semibold">الدفع</h3>
         <span className="ms-auto text-xs text-muted-foreground">الإجمالي {money(s.total)}</span>
       </header>
+      {before > 0 && (
+        <p className="border-b bg-muted/30 px-4 py-2 text-xs text-muted-foreground">
+          عليه قبل الإضافة <b className="tabular-nums text-foreground">{money(before)}</b> + الإضافة{" "}
+          <b className="tabular-nums text-foreground">{money(Math.max(0, s.total - before))}</b> ={" "}
+          <b className="tabular-nums text-foreground">{money(s.total)}</b> — دفع واحد على الحجز كله
+        </p>
+      )}
 
       <div className="space-y-4 p-4">
         <ModeSwitch now={pay.now} onNow={(now) => set({ now })} />
@@ -254,7 +275,7 @@ export function PaymentSection({
               />
             ) : (
               <>
-                <WayPick ways={ways} value={pay.restWay} onPick={pickWay} optional />
+                <WayPick ways={ways} value={pay.restWay} onPick={pickWay} optional={before <= 0} />
                 <DueDate
                   label="تاريخ الدفع"
                   value={pay.dueDate}
@@ -276,6 +297,7 @@ export function PaymentSection({
               currency={currency}
               customerName={customerName}
               total={s.total}
+              balanceAllowed={balanceAllowed}
             />
 
             <dl className="grid grid-cols-2 gap-2 text-sm">

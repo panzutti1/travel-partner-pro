@@ -43,9 +43,15 @@ import {
   saveDraft,
   type BookingDraft,
 } from "./draft";
-import { hbKeys } from "@/features/hotel-bookings/api";
+import { hbKeys, setCustomerDue } from "@/features/hotel-bookings/api";
 import { saveCreatedExtNames } from "./ext-rooming-save";
-import { createUnified, type CustomerKind, type FoundCustomer, type UnifiedResult } from "./api";
+import {
+  createUnified,
+  groupPay,
+  type CustomerKind,
+  type FoundCustomer,
+  type UnifiedResult,
+} from "./api";
 import { requestAct, webKeys } from "@/features/website/api";
 import { CustomerSection, kindOf } from "./CustomerSection";
 import {
@@ -202,6 +208,7 @@ export function NewBookingPage({
     ),
   );
   const [key, setKey] = useState(() => restored?.key ?? newKey());
+  const [payKey, setPayKey] = useState(newKey);
   const [error, setError] = useState("");
   const sentSig = useRef("");
   const [done, setDone] = useState<UnifiedResult | null>(null);
@@ -447,7 +454,16 @@ export function NewBookingPage({
     };
   };
   const customerId = customer?.mode === "existing" ? customer.id : null;
-  const payment = usePayment(lines, pax, pay, customerId, currency);
+  // adding to a booking (owner 2026-11-25: «يبقى دفع واحد … الحسابات واحدة»): what he already owes on it, in the
+  // new services' currency, is part of the same payment
+  const owedBefore = fb
+    ? Math.round(
+        live
+          .filter((m) => m.stage !== "cancelled" && m.currency === currency)
+          .reduce((n, m) => n + Math.max(0, m.outstanding), 0) * 100,
+      ) / 100
+    : 0;
+  const payment = usePayment(lines, pax, pay, customerId, currency, owedBefore);
   // the GM's minimum profit on outside services, checked as the price is typed (owner 2026-11-19)
   const marginRules = useQuery(marginsQuery());
   const margins = useMemo(
@@ -464,10 +480,23 @@ export function NewBookingPage({
     (needReason && belowReason.trim().length < 3
       ? "السعر أقل من الحد الأدنى أو التكلفة — اكتب السبب للمدير العام"
       : null) ??
-    payProblem(payment.rows, pay, currency, payment.available, payment.fx, todayIso());
+    payProblem(payment.rows, pay, currency, payment.available, payment.fx, todayIso()) ??
+    // adding to a booking: he can't save until the rest has a way (owner 2026-11-25)
+    (fb && payment.summary.rest > 0 && !pay.restWay ? "الدفع: اختار الباقي هيتدفع إزاي" : null);
   const book = useMutation({
     mutationFn: () => {
       if (problem) throw new Error(problem);
+      const pp = payPayload(
+        payment.rows,
+        pay,
+        currency,
+        payment.available,
+        payment.fx,
+        payment.cashMethod,
+      );
+      const g = pp.group as { due_date?: string; rest_way?: string };
+      // adding to a booking: the new services are booked with the date / way only; the money paid now goes on
+      // the WHOLE booking right after (booking_group_pay, earliest service first)
       const payload = buildPayload({
         key,
         currency,
@@ -475,18 +504,42 @@ export function NewBookingPage({
         customer: effective!,
         pax,
         lines,
-        pay: payPayload(
-          payment.rows,
-          pay,
-          currency,
-          payment.available,
-          payment.fx,
-          payment.cashMethod,
-        ),
+        pay: fb
+          ? {
+              lines: pp.lines,
+              group: {
+                payments: [],
+                due_date: g.due_date || todayIso(),
+                rest_way: g.rest_way || "",
+              },
+            }
+          : pp,
       }) as Record<string, unknown>;
       if (needReason) payload["below_reason"] = belowReason.trim();
       return createUnified((fb ? { ...payload, into: fb.reservation_id } : payload) as never).then(
         async (r) => {
+          if (fb) {
+            const gg = pp.group as Record<string, unknown>;
+            const money =
+              ((gg["payments"] as unknown[] | undefined)?.length ?? 0) > 0 || gg["use_balance"];
+            try {
+              if (money)
+                await groupPay(payKey, fb.reservation_id, {
+                  ...(gg["use_balance"] ? { use_balance: gg["use_balance"] } : {}),
+                  payments: gg["payments"] ?? [],
+                } as never);
+              // the services already owed take the same date / way as the new ones
+              if (payment.summary.rest > 0 && g.due_date)
+                for (const m of live)
+                  if (m.stage !== "cancelled" && m.outstanding > 0)
+                    await setCustomerDue(m.reservation_id, g.due_date, g.rest_way ?? "");
+            } catch (e) {
+              toast.error(
+                `الخدمة اتضافت، بس ${money ? "الدفعة" : "ميعاد الدفع"} ماتسجلش: ${e instanceof Error ? e.message : ""} — سجّلها من «الدفع والمالية»`,
+                { duration: 10000 },
+              );
+            }
+          }
           // the names typed on an outside hotel's sheet go to its rooms once the booking exists
           const n = await saveCreatedExtNames(qc, lines, r.bookings);
           if (n.failed)
@@ -509,6 +562,7 @@ export function NewBookingPage({
         setLines([]);
         setPay(emptyPay());
         setKey(newKey());
+        setPayKey(newKey());
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
@@ -558,6 +612,66 @@ export function NewBookingPage({
     setError("");
   };
   resetRef.current = reset;
+  const cardsBlock = (
+    <>
+        {lines.map((l) =>
+          // a period is shown inside its hotel card
+          l.type !== "service" &&
+          l.periodOf !== undefined &&
+          lines.some((x) => x.key === l.periodOf) ? null : (
+            <div key={l.key} id={`nb-line-${l.key}`} className="scroll-mt-24">
+              <LineFold
+                id={`nb-fold-${l.key}`}
+                open={!folded.has(l.key)}
+                onToggle={() => toggleFold(l.key)}
+                {...foldInfo(l)}
+              >
+              {l.type === "service" ? (
+                <ServiceLineCard
+                  line={l}
+                  pax={pax}
+                  onChange={setLine}
+                  onRemove={() => removeLine(l.key)}
+                />
+              ) : (
+                <HotelLineCard
+                  line={l}
+                  pax={pax}
+                  customerId={customerId}
+                  onPax={(f) => {
+                    paxTouched.current = true;
+                    setPax(f);
+                  }}
+                  customerName={customer?.mode === "existing" ? customer.name : newName}
+                  onChange={setHotelLine}
+                  onRemove={() => removeLine(l.key)}
+                  onAddPeriod={() => addPeriod(l)}
+                  periods={periodGroup(lines, l.key).slice(1)}
+                  onPeriodChange={setHotelLine}
+                  onPeriodRemove={removeLine}
+                  onGroup={(next) => setGroup(l.key, next)}
+                />
+              )}
+              </LineFold>
+            </div>
+          ),
+        )}
+        {lines.length > 0 && (
+          <div id="nb-pay" className="scroll-mt-24">
+            <PaymentSection
+              pay={pay}
+              onPay={setPay}
+              start={tripStart}
+              state={payment}
+              currency={currency}
+              customerName={customer?.mode === "existing" ? customer.name : newName}
+              before={fb ? owedBefore : 0}
+              balanceAllowed={!fb || auth.allows("customer_credit.apply")}
+            />
+          </div>
+        )}
+    </>
+  );
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
@@ -834,8 +948,11 @@ export function NewBookingPage({
           </section>
         )}
 
+        {/* adding services: the new cards sit right under the tiles (owner 2026-11-25: «ما تنزلش تحت خالص»),
+            with ONE payment for the whole booking */}
+        {fb && cardsBlock}
         {/* the booking's page: paying is always right here while money is owed */}
-        {fb && (
+        {fb && lines.length === 0 && (
           <Capsule
             id="nb-collect"
             title="الدفع والمالية"
@@ -935,60 +1052,7 @@ export function NewBookingPage({
           </>
         )}
 
-        {lines.map((l) =>
-          // a period is shown inside its hotel card
-          l.type !== "service" &&
-          l.periodOf !== undefined &&
-          lines.some((x) => x.key === l.periodOf) ? null : (
-            <div key={l.key} id={`nb-line-${l.key}`} className="scroll-mt-24">
-              <LineFold
-                id={`nb-fold-${l.key}`}
-                open={!folded.has(l.key)}
-                onToggle={() => toggleFold(l.key)}
-                {...foldInfo(l)}
-              >
-              {l.type === "service" ? (
-                <ServiceLineCard
-                  line={l}
-                  pax={pax}
-                  onChange={setLine}
-                  onRemove={() => removeLine(l.key)}
-                />
-              ) : (
-                <HotelLineCard
-                  line={l}
-                  pax={pax}
-                  customerId={customerId}
-                  onPax={(f) => {
-                    paxTouched.current = true;
-                    setPax(f);
-                  }}
-                  customerName={customer?.mode === "existing" ? customer.name : newName}
-                  onChange={setHotelLine}
-                  onRemove={() => removeLine(l.key)}
-                  onAddPeriod={() => addPeriod(l)}
-                  periods={periodGroup(lines, l.key).slice(1)}
-                  onPeriodChange={setHotelLine}
-                  onPeriodRemove={removeLine}
-                  onGroup={(next) => setGroup(l.key, next)}
-                />
-              )}
-              </LineFold>
-            </div>
-          ),
-        )}
-        {lines.length > 0 && (
-          <div id="nb-pay" className="scroll-mt-24">
-            <PaymentSection
-              pay={pay}
-              onPay={setPay}
-              start={tripStart}
-              state={payment}
-              currency={currency}
-              customerName={customer?.mode === "existing" ? customer.name : newName}
-            />
-          </div>
-        )}
+        {!fb && cardsBlock}
         {fb && (
           <Capsule
             id="nb-follow"

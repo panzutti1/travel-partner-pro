@@ -26,7 +26,7 @@ export const auth = {
   },
   async signIn(email: string, password: string) {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) throw new Error("تعذر تسجيل الدخول. تحقق من البريد الإلكتروني وكلمة المرور.");
+    if (error) throw new Error(signInMessage(error));
     current = data.session;
     return data.session;
   },
@@ -41,5 +41,19 @@ export const auth = {
     return data.session?.access_token ?? null;
   },
 };
+
+type AuthErr = { message?: string; code?: string; status?: number };
+
+/** Arabic message for a failed email / password sign-in (owner 2026-11-25). */
+export function signInMessage(e: AuthErr) {
+  const code = e.code ?? "";
+  const msg = (e.message ?? "").toLowerCase();
+  if (code === "invalid_credentials" || msg.includes("invalid login")) return "البريد الإلكتروني أو كلمة المرور غير صحيحة.";
+  if (code === "email_not_confirmed" || msg.includes("not confirmed")) return "البريد الإلكتروني لسه ما اتأكدش. تواصل مع مسؤول النظام.";
+  if (code === "user_banned" || msg.includes("banned")) return "الحساب ده موقوف. تواصل مع مسؤول النظام.";
+  if (code === "over_request_rate_limit" || e.status === 429) return "محاولات كتير ورا بعض. استنى دقيقة وجرّب تاني.";
+  if (msg.includes("fetch") || msg.includes("network")) return "تعذر الاتصال بالخادم. تأكد من الإنترنت وحاول مرة أخرى.";
+  return "تعذر تسجيل الدخول. تحقق من البريد الإلكتروني وكلمة المرور.";
+}
 
 export type { Session };

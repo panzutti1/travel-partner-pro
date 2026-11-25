@@ -612,7 +612,8 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
       <nav aria-label="نوع الخدمة" className="flex flex-wrap gap-1.5">
         {TABS.map((t) => {
           const on = tab === t.id;
-          const n = t.id === "all" ? everything.length : everything.filter((r) => inTab(r, t.id)).length;
+          const n =
+            t.id === "all" ? everything.length : everything.filter((r) => inTab(r, t.id)).length;
           return (
             <button
               key={t.id}
@@ -1350,8 +1351,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                   {menu.rooming && (
                                     <DropdownMenuItem asChild>
                                       <Link to="/rooming" search={roomingSearch}>
-                                        <DoorOpen className="size-4" />{" "}
-                                        {rw.detail}
+                                        <DoorOpen className="size-4" /> {rw.detail}
                                       </Link>
                                     </DropdownMenuItem>
                                   )}

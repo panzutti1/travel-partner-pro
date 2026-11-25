@@ -919,30 +919,118 @@ export type TabWords = {
 };
 const W = (w: TabWords) => w;
 export const TAB_WORDS: Record<MTab | "other", TabWords> = {
-  all: W({ start: "البداية", end: "النهاية", service: "اسم الخدمة", type: "النوع", info: null,
-    act: "تم التنفيذ", done: "اتنفذ", noShow: "لم يسكن", detail: "التنفيذ الفعلي", atProvider: "عند المورد",
-    today: "وصوله النهارده", late: "اتأخر التنفيذ" }),
-  hotel: W({ start: "الدخول", end: "الخروج", service: "الفندق", type: "النوع", info: null,
-    act: "تم التسكين", done: "اتسكن", noShow: "لم يسكن", detail: "التسكين الفعلي (غرفة غرفة)",
-    atProvider: "في الفندق", today: "وصوله النهارده", late: "اتأخر التسكين" }),
-  transport: W({ start: "الذهاب", end: "العودة", service: "الطريق", type: "الدرجة / السيارة",
-    info: "التحرك والسائق", act: "ركب", done: "ركب", noShow: "ماحضرش", detail: "الركوب الفعلي (كرسي كرسي)",
-    atProvider: "عند الشركة", today: "رحلات النهارده", late: "اتأخر الركوب" }),
-  flight: W({ start: "الإقلاع", end: "العودة", service: "الرحلة", type: "الدرجة", info: "الطيران",
-    act: "سافر", done: "سافر", noShow: "ماسافرش", detail: "السفر الفعلي (تذكرة تذكرة)",
-    atProvider: "عند المورد", today: "سفر النهارده", late: "اتأخر السفر" }),
-  trip: W({ start: "يوم الرحلة", end: "الانتهاء", service: "الرحلة", type: "الاختيار", info: "التجمع",
-    act: "حضر", done: "حضر", noShow: "ماحضرش", detail: "الحضور الفعلي (فرد فرد)",
-    atProvider: "عند المورد", today: "رحلات النهارده", late: "اتأخر الحضور" }),
-  visa: W({ start: "السفر المتوقع", end: "التسليم", service: "الدولة", type: "نوع التأشيرة", info: "الورق",
-    act: "اتسلمت", done: "اتسلمت", noShow: "اترفضت", detail: "التسليم الفعلي (تأشيرة تأشيرة)",
-    atProvider: "عند المورد", today: "تسليم قريب", late: "اتأخر التسليم" }),
-  pilgrim: W({ start: "السفر", end: "العودة", service: "البرنامج", type: "الاختيار", info: "خط السير",
-    act: "سافر", done: "سافر", noShow: "ماسافرش", detail: "السفر الفعلي (فرد فرد)",
-    atProvider: "عند المورد", today: "سفر النهارده", late: "اتأخر السفر" }),
-  other: W({ start: "التاريخ", end: "النهاية", service: "اسم الخدمة", type: "النوع", info: null,
-    act: "تم التنفيذ", done: "اتنفذ", noShow: "لم يسكن", detail: "التنفيذ الفعلي (فرد فرد)",
-    atProvider: "عند المورد", today: "النهارده", late: "اتأخر التنفيذ" }),
+  all: W({
+    start: "البداية",
+    end: "النهاية",
+    service: "اسم الخدمة",
+    type: "النوع",
+    info: null,
+    act: "تم التنفيذ",
+    done: "اتنفذ",
+    noShow: "لم يسكن",
+    detail: "التنفيذ الفعلي",
+    atProvider: "عند المورد",
+    today: "وصوله النهارده",
+    late: "اتأخر التنفيذ",
+  }),
+  hotel: W({
+    start: "الدخول",
+    end: "الخروج",
+    service: "الفندق",
+    type: "النوع",
+    info: null,
+    act: "تم التسكين",
+    done: "اتسكن",
+    noShow: "لم يسكن",
+    detail: "التسكين الفعلي (غرفة غرفة)",
+    atProvider: "في الفندق",
+    today: "وصوله النهارده",
+    late: "اتأخر التسكين",
+  }),
+  transport: W({
+    start: "الذهاب",
+    end: "العودة",
+    service: "الطريق",
+    type: "الدرجة / السيارة",
+    info: "التحرك والسائق",
+    act: "ركب",
+    done: "ركب",
+    noShow: "ماحضرش",
+    detail: "الركوب الفعلي (كرسي كرسي)",
+    atProvider: "عند الشركة",
+    today: "رحلات النهارده",
+    late: "اتأخر الركوب",
+  }),
+  flight: W({
+    start: "الإقلاع",
+    end: "العودة",
+    service: "الرحلة",
+    type: "الدرجة",
+    info: "الطيران",
+    act: "سافر",
+    done: "سافر",
+    noShow: "ماسافرش",
+    detail: "السفر الفعلي (تذكرة تذكرة)",
+    atProvider: "عند المورد",
+    today: "سفر النهارده",
+    late: "اتأخر السفر",
+  }),
+  trip: W({
+    start: "يوم الرحلة",
+    end: "الانتهاء",
+    service: "الرحلة",
+    type: "الاختيار",
+    info: "التجمع",
+    act: "حضر",
+    done: "حضر",
+    noShow: "ماحضرش",
+    detail: "الحضور الفعلي (فرد فرد)",
+    atProvider: "عند المورد",
+    today: "رحلات النهارده",
+    late: "اتأخر الحضور",
+  }),
+  visa: W({
+    start: "السفر المتوقع",
+    end: "التسليم",
+    service: "الدولة",
+    type: "نوع التأشيرة",
+    info: "الورق",
+    act: "اتسلمت",
+    done: "اتسلمت",
+    noShow: "اترفضت",
+    detail: "التسليم الفعلي (تأشيرة تأشيرة)",
+    atProvider: "عند المورد",
+    today: "تسليم قريب",
+    late: "اتأخر التسليم",
+  }),
+  pilgrim: W({
+    start: "السفر",
+    end: "العودة",
+    service: "البرنامج",
+    type: "الاختيار",
+    info: "خط السير",
+    act: "سافر",
+    done: "سافر",
+    noShow: "ماسافرش",
+    detail: "السفر الفعلي (فرد فرد)",
+    atProvider: "عند المورد",
+    today: "سفر النهارده",
+    late: "اتأخر السفر",
+  }),
+  other: W({
+    start: "التاريخ",
+    end: "النهاية",
+    service: "اسم الخدمة",
+    type: "النوع",
+    info: null,
+    act: "تم التنفيذ",
+    done: "اتنفذ",
+    noShow: "لم يسكن",
+    detail: "التنفيذ الفعلي (فرد فرد)",
+    atProvider: "عند المورد",
+    today: "النهارده",
+    late: "اتأخر التنفيذ",
+  }),
 };
 export const rowWords = (r: Pick<ManifestRow, "kind" | "external" | "service_kind">) =>
   TAB_WORDS[tabOf(r)];
@@ -967,7 +1055,9 @@ export function infoText(r: ManifestRow): string {
     case "flight":
       return [
         back
-          ? [s(d["return_airline"]) || s(d["airline"]), s(d["return_flight_no"])].filter(Boolean).join(" ")
+          ? [s(d["return_airline"]) || s(d["airline"]), s(d["return_flight_no"])]
+              .filter(Boolean)
+              .join(" ")
           : [s(d["airline"]), s(d["flight_no"])].filter(Boolean).join(" "),
         back ? s(d["return_time"]) : s(d["time"]),
         s(d["pnr"]) && `PNR ${s(d["pnr"])}`,
@@ -978,12 +1068,12 @@ export function infoText(r: ManifestRow): string {
       return [s(d["pickup"]) || s(d["meeting_point"]), s(d["pickup_time"]) || s(d["start_time"])]
         .filter(Boolean)
         .join(" ");
-    case "visa":
-      return [s(d["entries"]), s(d["stay"]), s(d["papers"]).split("|").filter(Boolean).length
-        ? `الورق: ${s(d["papers"]).split("|").filter(Boolean).join("، ")}`
-        : ""]
+    case "visa": {
+      const papers = s(d["papers"]).split("|").filter(Boolean);
+      return [s(d["entries"]), s(d["stay"]), papers.length ? `الورق: ${papers.join("، ")}` : ""]
         .filter(Boolean)
         .join(" · ");
+    }
     case "pilgrim":
       return [s(d["route"]), s(d["airline"]), s(d["hotels"])].filter(Boolean).join(" · ");
     default:
@@ -998,7 +1088,10 @@ export function tabService(r: ManifestRow, fallback: string): string {
   switch (tabOf(r)) {
     case "transport":
     case "flight":
-      return (r.leg === "return" ? route(s(d["to"]), s(d["from"])) : route(s(d["from"]), s(d["to"]))) || fallback;
+      return (
+        (r.leg === "return" ? route(s(d["to"]), s(d["from"])) : route(s(d["from"]), s(d["to"]))) ||
+        fallback
+      );
     case "visa":
       return s(d["country"]) || fallback;
     default:
@@ -1066,7 +1159,8 @@ export function flightLines(r: ManifestRow): string[][] {
   const d = r.details ?? {};
   const flight = [
     [s(d["airline"]), s(d["flight_no"]), s(d["time"])].filter(Boolean).join(" "),
-    s(d["return_date"]) && [s(d["return_flight_no"]), s(d["return_time"])].filter(Boolean).join(" "),
+    s(d["return_date"]) &&
+      [s(d["return_flight_no"]), s(d["return_time"])].filter(Boolean).join(" "),
   ]
     .filter(Boolean)
     .join(" / ");

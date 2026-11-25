@@ -1,4 +1,4 @@
-// «إعدادات الإيميل»: where replies go, a copy for the company, the signature, and which events prepare a draft.
+// «إعدادات الإيميل»: a hidden copy for the company on every email, and the signatures.
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
@@ -52,7 +52,7 @@ export function EmailSettingsDialog({ onClose }: { onClose: () => void }) {
       <DialogContent className="max-h-[92vh] w-[min(96vw,640px)] max-w-none overflow-auto sm:max-w-none">
         <DialogTitle>إعدادات الإيميل</DialogTitle>
         <DialogDescription>
-          الإيميلات بتطلع من إيميل الشركة اللي على السيرفر بلوجو وبيانات الشركة (من «إعدادات الشركة»).
+          كل موظف بيبعت من إيميله هو. اللوجو وبيانات الشركة بتيجي من «إعدادات الشركة».
           {!can && " — بتقراها بس، التعديل للي معاه صلاحية إعدادات النظام."}
         </DialogDescription>
         {q.isLoading ? (
@@ -63,13 +63,11 @@ export function EmailSettingsDialog({ onClose }: { onClose: () => void }) {
           <ErrorBox error={q.error} />
         ) : (
           <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div>
               <label className="block">
-                <span className="mb-1 block text-xs text-muted-foreground">الرد يرجع على</span>
-                <Input dir="ltr" value={replyTo} disabled={!can} onChange={(e) => setReplyTo(e.target.value)} placeholder="reservation@…" />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs text-muted-foreground">نسخة مخفية من كل إيميل لـ (BCC)</span>
+                <span className="mb-1 block text-xs text-muted-foreground">
+                  نسخة مخفية من كل إيميل لـ (BCC) — بتتحط في الإيميل لوحدها
+                </span>
                 <Input dir="ltr" value={bcc} disabled={!can} onChange={(e) => setBcc(e.target.value)} placeholder="archive@…" />
               </label>
             </div>

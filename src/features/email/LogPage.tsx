@@ -1,5 +1,5 @@
-// «سجل الإيميلات»: every email that went out from the system (who sent it, to whom, what was attached) and the ones
-// the mail server refused, with the reason. Emails are sent from the documents themselves («إيميل» buttons).
+// «سجل الإيميلات»: every email prepared from the documents («إيميل» buttons) and opened in the employee's own
+// mailbox (who, to whom, what was attached, Outlook / Gmail / mail program).
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Building2, CheckCircle2, Inbox, LoaderCircle, MailX, Paperclip, Search, Settings2, User } from "lucide-react";
@@ -11,11 +11,10 @@ import { logQuery } from "./api";
 import { KIND_LABEL } from "./model";
 import { EmailSettingsDialog } from "./EmailSettings";
 
-type Tab = "" | "sent" | "failed";
+type Tab = "" | "sent";
 const TABS: [Tab, string][] = [
   ["", "الكل"],
-  ["sent", "اتبعتت"],
-  ["failed", "ما اتبعتتش"],
+  ["sent", "اتفتحت / اتبعتت"],
 ];
 
 const when = (v: string | null) =>
@@ -33,7 +32,7 @@ export function LogPage() {
     <div className="mx-auto max-w-5xl">
       <PageHeader
         title="سجل الإيميلات"
-        description="كل إيميل اتبعت للعملاء والموردين من السيستم. الإيميل بيتبعت من زرار «إيميل» جنب كل مستند."
+        description="كل إيميل اتجهّز للعملاء والموردين واتفتح في إيميل الموظف. الإيميل بيتعمل من زرار «إيميل» جنب كل مستند."
         actions={
           <Button variant="outline" onClick={() => setSettings(true)}>
             <Settings2 className="size-4" /> إعدادات الإيميل
@@ -108,7 +107,13 @@ export function LogPage() {
                     </div>
                     <div className="mt-0.5 truncate text-xs">{r.subject}</div>
                     <div className="mt-1 text-xs text-muted-foreground">
-                      {r.status === "sent" ? (
+                      {r.status === "opened" ? (
+                        <span className="text-good">
+                          <CheckCircle2 className="me-1 inline size-3" />
+                          اتفتح في {r.way === "gmail" ? "Gmail" : r.way === "outlook" ? "Outlook" : "إيميل"}{" "}
+                          {r.sent_by_name ?? "الموظف"} {when(r.sent_at)}
+                        </span>
+                      ) : r.status === "sent" ? (
                         <span className="text-good">
                           <CheckCircle2 className="me-1 inline size-3" />
                           اتبعت {when(r.sent_at)}

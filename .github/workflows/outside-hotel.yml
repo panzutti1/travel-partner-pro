@@ -47,7 +47,7 @@ jobs:
             fi
           done
           [ -z "$bad" ] || exit 1
-          bunx eslint src/features/new-booking/NewHotelDialog.tsx src/features/new-booking/ext-rooming.ts src/test/outside-hotel-sheet.test.ts
+          bunx eslint src/features/new-booking/NewHotelDialog.tsx src/test/outside-hotel-sheet.test.ts
       - name: Tests
         run: bunx vitest run src/test/outside-hotel-sheet.test.ts src/test/hotel-periods.test.ts src/test/rooming-free.test.ts src/test/new-booking.test.ts
       - name: Build with the production cPanel SPA settings

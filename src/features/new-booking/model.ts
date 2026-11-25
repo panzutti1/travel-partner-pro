@@ -1326,7 +1326,9 @@ export function firstProblem(
       if (!l.rooms.some((r) => r.qty > 0)) return "اختار الغرف";
       if (!l.quoted.ready) return "لسه بنحسب سعر الفندق…";
       if (l.quoted.total === null) return "في غرفة أو طفل مالوش سعر في الفترة دي";
-      const adults = pax.filter((p) => p.type === "adult");
+      // only when there are NAMED adults (owner 2026-11-15); a booked hotel whose rooms carry no names yet comes
+      // back with one empty traveller — a discount or any change must not stop on it (owner 2026-11-25)
+      const adults = pax.filter((p) => p.type === "adult" && p.name.trim() !== "");
       if (adults.length > 0 && !adults.some((p) => l.assign[p.key])) return "سكّن فرد بالغ في غرفة";
       const oneph = l.roomMode === "one" ? (l.oneRoom?.phone.trim() ?? "") : "";
       if (oneph && !phoneOk(oneph)) return "تليفون اسم الغرف مش مظبوط (أو سيبه فاضي)";

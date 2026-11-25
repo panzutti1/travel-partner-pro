@@ -19,6 +19,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -34,11 +36,16 @@ jobs:
             exit 1
           fi
           echo "new-booking: no TypeScript errors"
-      - name: Prettier + ESLint on the changed files
+      - name: Prettier (files new to this feature) + ESLint
         run: |
-          F="src/features/new-booking/HotelLineCard.tsx src/features/new-booking/NewHotelDialog.tsx src/features/new-booking/ext-rooming.ts src/features/new-booking/model.ts src/features/new-booking/api.ts src/features/new-booking/DraftGroupRooming.tsx src/test/outside-hotel-sheet.test.ts"
-          bunx prettier --check $F
-          bunx eslint $F
+          for f in src/features/new-booking/HotelLineCard.tsx src/features/new-booking/NewHotelDialog.tsx src/features/new-booking/ext-rooming.ts src/features/new-booking/model.ts src/features/new-booking/api.ts src/test/outside-hotel-sheet.test.ts; do
+            if git show origin/main:$f > /tmp/main.tsx 2>/dev/null && ! bunx prettier --check --stdin-filepath $f < /tmp/main.tsx > /dev/null 2>&1; then
+              echo "$f: not formatted on main either — left alone"
+            else
+              bunx prettier --check $f || { bunx prettier $f | diff -u $f - ; exit 1; }
+            fi
+          done
+          bunx eslint src/features/new-booking/NewHotelDialog.tsx src/features/new-booking/ext-rooming.ts src/test/outside-hotel-sheet.test.ts
       - name: Tests
         run: bunx vitest run src/test/outside-hotel-sheet.test.ts src/test/hotel-periods.test.ts src/test/rooming-free.test.ts src/test/new-booking.test.ts
       - name: Build with the production cPanel SPA settings

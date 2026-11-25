@@ -210,7 +210,12 @@ function Editor({
   };
   // under the minimum / cost (a customer discount too): saved with a reason and held for the GM (owner 2026-11-25:
   // «حتى لو أقل من الحد الأدنى ليه مش بيبعت للمدير العام»)
-  const below = dirty ? belowIssues([line], pax, margins) : [];
+  // the page can't see the cost: when the server says the price needs the GM (under cost after the discount),
+  // the reason box opens with its words and the next save sends it (owner 2026-11-25: «مراحش لمدير العام»)
+  const [serverBelow, setServerBelow] = useState<{ sig: string; msg: string } | null>(null);
+  const sigNow = payloadSig(line, pax, false) + JSON.stringify(line.addons ?? null);
+  const fromServer = serverBelow && serverBelow.sig === sigNow ? [serverBelow.msg] : [];
+  const below = dirty ? [...belowIssues([line], pax, margins), ...fromServer] : [];
   const problem =
     firstProblem(customer, pax, [line], { allowBelow: true }) ??
     (below.length > 0 && belowReason.trim().length < 3
@@ -292,6 +297,9 @@ function Editor({
               (r.stage === "hotel_confirmation" && d.stage === "confirmed"
                 ? " — الحجز رجع «مستني المورد» لحد ما الفندق يأكد"
                 : "") +
+              (below.length > 0
+                ? " — واتبعت للمدير العام يوافق على السعر (مش هيتبعت للفندق قبل موافقته)"
+                : "") +
               (r.refund_request
                 ? ` — اتفتح طلب رد ${r.refund_request} بمبلغ ${formatMoney(r.refund_amount ?? 0, r.currency ?? d.currency)} للمدير العام`
                 : r.back_to_customer
@@ -307,7 +315,10 @@ function Editor({
     } catch (e) {
       const m = e instanceof Error ? e.message : "تعذر حفظ التعديل";
       if (m.includes("حساب الرد") || m.includes("تتعهد")) setForceRefund(true);
-      toast.error(m);
+      if (m.includes("محتاج موافقة المدير العام")) {
+        setServerBelow({ sig: sigNow, msg: belowWords(m) });
+        toast.warning("السعر محتاج موافقة المدير العام — اكتب السبب تحت ودوس حفظ تاني يتبعتله");
+      } else toast.error(m);
     } finally {
       setBusy(false);
     }
@@ -624,9 +635,12 @@ function GroupEditor({
       : sum + Math.max(0, m.paid - t.amount);
   }, 0);
   const refunding = touched.some(Boolean) && (giveBack > 0.005 || forceRefund);
+  const [serverBelow, setServerBelow] = useState<{ sig: string; msg: string } | null>(null);
+  const sigNow = JSON.stringify(lines.map((l) => [payloadSig(l, paxOf(l), false), l.addons ?? null]));
   const below = [
     ...lines.flatMap((l, i) => (touched[i] ? belowIssues([l], paxOf(l), margins) : [])),
     ...newOnes.flatMap((l) => belowIssues([l], paxOf(l), margins)),
+    ...(serverBelow && serverBelow.sig === sigNow ? [serverBelow.msg] : []),
   ];
   const problem =
     [...lines, ...fresh]
@@ -712,7 +726,12 @@ function GroupEditor({
             if (extHasNames(l) && (await saveExtNames(qc, made[j]!.id, l))) named++;
       }
       if (named > 0 && done === 0) toast.success("اتحفظ التسكين");
-      if (done > 0) toast.success(done > 1 ? `اتحفظ تعديل ${done} فترات` : "التعديل اتحفظ");
+      if (done > 0)
+        toast.success(
+          (done > 1 ? `اتحفظ تعديل ${done} فترات` : "التعديل اتحفظ") +
+            (below.length > 0 ? " — واتبعت للمدير العام يوافق على السعر" : ""),
+          { duration: 8000 },
+        );
       await qc.invalidateQueries({ queryKey: hbKeys.all });
       await qc.invalidateQueries({ queryKey: voucherKeys.all });
       void qc.invalidateQueries({ queryKey: manifestKeys.all });
@@ -720,7 +739,10 @@ function GroupEditor({
     } catch (e) {
       const m = e instanceof Error ? e.message : "تعذر حفظ التعديل";
       if (m.includes("حساب الرد") || m.includes("تتعهد")) setForceRefund(true);
-      toast.error(m);
+      if (m.includes("محتاج موافقة المدير العام")) {
+        setServerBelow({ sig: sigNow, msg: belowWords(m) });
+        toast.warning("السعر محتاج موافقة المدير العام — اكتب السبب تحت ودوس حفظ تاني يتبعتله");
+      } else toast.error(m);
       void qc.invalidateQueries({ queryKey: hbKeys.all });
     } finally {
       setBusy(false);
@@ -959,4 +981,9 @@ function useMargins(): Record<string, number> {
     () => Object.fromEntries((q.data?.items ?? []).map((i) => [i.kind, i.amount])),
     [q.data],
   );
+}
+
+/** The server's «… — محتاج موافقة المدير العام: …» without its instruction, for the reason box. */
+export function belowWords(m: string): string {
+  return m.split(/\s*—\s*محتاج موافقة المدير العام/)[0]!.trim() || m;
 }

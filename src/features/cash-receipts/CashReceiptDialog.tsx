@@ -36,7 +36,6 @@ export function CashReceiptDialog({ r, onClose }: { r: CashReceipt; onClose: () 
               reservationId: r.bookings[0]?.reservation_id ?? null,
               docRef: r.ref,
               context: {
-                party: r.customer.name,
                 docNo: r.ref,
                 amount: `${r.amount.toLocaleString("en-US")} ${r.currency}`,
                 ref: r.bookings.map((x) => x.ref).join(" + ") || undefined,

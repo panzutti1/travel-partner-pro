@@ -74,7 +74,7 @@ function BookingEmail({ ids, onClose }: { ids: readonly string[]; onClose: () =>
     ) ?? null;
   const voucher = useQuery({
     queryKey: ["vouchers", "get", vcur?.id],
-    queryFn: () => getVoucher(vcur!.id),
+    queryFn: () => getVoucher(vcur?.id ?? ""),
     enabled: !!vcur,
   });
   const vset = useQuery(voucherSettingsQuery).data;

@@ -94,7 +94,6 @@ function RequestDialog({ r, onClose }: { r: CollectionRequest; onClose: () => vo
         partyId: r.party.id,
         docRef: no,
         context: (lang) => ({
-          party: r.party.name,
           amount: amounts.join(" + "),
           docNo: no,
           dueDate: dayText(payBy(r).date, lang) || undefined,

@@ -284,9 +284,13 @@ export function RequestCard({
               عرض إيصال التحويل
             </button>
           )}
-          {t.party_id && ["supplier_deposit", "supplier_balance", "supplier_insurance", "customer_withdrawal"].includes(t.purpose) && (
-            <TransferNotice t={t} />
-          )}
+          {t.party_id &&
+            [
+              "supplier_deposit",
+              "supplier_balance",
+              "supplier_insurance",
+              "customer_withdrawal",
+            ].includes(t.purpose) && <TransferNotice t={t} />}
         </div>
       )}
       {t.refund_due && (
@@ -1822,7 +1826,9 @@ function TransferNotice({ t }: { t: TransferRequest }) {
             date: t.executed_at ? dayText(t.executed_at, lang) : undefined,
             account:
               lang === "en"
-                ? [t.payee_bank, last4 ? `account ending ${last4}` : ""].filter(Boolean).join(" — ") || undefined
+                ? [t.payee_bank, last4 ? `account ending ${last4}` : ""]
+                    .filter(Boolean)
+                    .join(" — ") || undefined
                 : account || undefined,
             ref: t.booking_ref || undefined,
           }),

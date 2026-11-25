@@ -1,6 +1,6 @@
 // Emails to customers and suppliers (owner 2026-11-25): a «إيميل» button beside every document. The PDFs are
-// made here in the browser from the same papers and go with the text to the Edge Function `send-email`,
-// which sends them from the company's own mailbox and records the email (`email_outbox`).
+// made here in the browser from the same papers; the email opens in the employee's OWN mailbox (Outlook / Gmail /
+// mail program — `eml.ts`) and is recorded as «اتفتح في إيميل الموظف» (`email_opened`, `email_outbox`).
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { dbErrorMessage } from "@/features/master-data/model";
@@ -45,7 +45,8 @@ export type LogRow = {
   reservation_id: string | null;
   ref: string | null;
   doc_ref: string;
-  status: "sending" | "sent" | "failed";
+  status: "sending" | "sent" | "failed" | "opened";
+  way?: "" | "outlook" | "gmail" | "mailto" | "smtp";
   to_emails: string[];
   cc_emails: string[];
   subject: string;
@@ -153,7 +154,7 @@ export async function addPartyEmail(party: string, email: string, name = "") {
   if (r.error) fail(r.error, "تعذر حفظ الإيميل.");
 }
 
-export type SendArgs = {
+export type OpenedArgs = {
   kind: EmailKind;
   side: EmailSide;
   reservation_id: string | null;
@@ -165,50 +166,35 @@ export type SendArgs = {
   subject: string;
   body: string;
   lang: "ar" | "en";
-  attachments: { name: string; blob: Blob }[];
+  attachments: string[];
+  bytes: number;
+  way: string;
 };
 
-async function toBase64(blob: Blob) {
-  const buf = new Uint8Array(await blob.arrayBuffer());
-  let s = "";
-  const step = 0x8000;
-  for (let i = 0; i < buf.length; i += step) s += String.fromCharCode(...buf.subarray(i, i + step));
-  return btoa(s);
-}
-
-/** All the attachments of one email together. */
+/** All the attachments of one email together (mail servers refuse ~20 MB once encoded). */
 export const MAX_ATTACHMENTS = 15 * 1024 * 1024;
 
-export async function sendEmail(a: SendArgs) {
-  const total = a.attachments.reduce((n, f) => n + f.blob.size, 0);
-  if (total > MAX_ATTACHMENTS)
-    throw new Error("المرفقات أكبر من 15 ميجا — ابعت مستندات أقل في الإيميل الواحد.");
-  const body = {
-    kind: a.kind,
-    side: a.side,
-    reservation_id: a.reservation_id,
-    party_id: a.party_id,
-    hotel_id: a.hotel_id,
-    doc_ref: a.doc_ref,
-    to: a.to,
-    cc: a.cc,
-    subject: a.subject,
-    body: a.body,
-    lang: a.lang,
-    attachments: await Promise.all(
-      a.attachments.map(async (f) => ({ name: f.name, base64: await toBase64(f.blob) })),
-    ),
-  };
-  const r = await supabase.functions.invoke("send-email", { body });
-  if (r.error) {
-    const ctx = (r.error as { context?: Response }).context;
-    let msg = "";
-    try {
-      msg = ctx ? (((await ctx.json()) as { error?: string }).error ?? "") : "";
-    } catch {
-      msg = "";
-    }
-    throw new Error(msg || "تعذر إرسال الإيميل. حاول تاني.");
-  }
-  return r.data as { ok: true; id: string };
+/**
+ * Before the email opens in the employee's mailbox: the server checks the right, the addresses and the
+ * «no emails» flag, and records it (the booking's log and «سجل الإيميلات» show it).
+ */
+export async function logOpened(a: OpenedArgs) {
+  const r = await rpc("email_opened", {
+    _kind: a.kind,
+    _side: a.side,
+    _reservation: a.reservation_id,
+    _party: a.party_id,
+    _hotel: a.hotel_id,
+    _doc_ref: a.doc_ref,
+    _to: a.to,
+    _cc: a.cc,
+    _subject: a.subject,
+    _body: a.body,
+    _lang: a.lang,
+    _attachments: a.attachments,
+    _attachment_bytes: a.bytes,
+    _way: a.way,
+  });
+  if (r.error) fail(r.error, "تعذر تجهيز الإيميل.");
+  return r.data as string;
 }

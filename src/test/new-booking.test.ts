@@ -106,7 +106,7 @@ describe("new booking: checks and payload", () => {
   } as const;
 
   it("asks for what's missing, in page order", () => {
-    expect(firstProblem(null, [], [])).toMatch(/العميل/);
+    expect(firstProblem(null, [], [])).toMatch(/الحجز تابع ليها/);
     const pax = family();
     pax[1]!.phone = "12";
     expect(firstProblem(customer, pax, [])).toBe("تليفون كريم حسن مش مظبوط (أو سيبه فاضي)");

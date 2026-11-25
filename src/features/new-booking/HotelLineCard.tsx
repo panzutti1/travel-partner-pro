@@ -2862,14 +2862,14 @@ function ExternalHotel({
           </div>
           {canRegister && line.channel === "intermediary" && (
             <p className="text-xs text-muted-foreground">
-              مش لاقي {line.channel === "direct" ? "الفندق" : "الشركة"}؟{" "}
+              مش لاقي الشركة؟{" "}
               <a
-                href={`/add-supplier?type=${line.channel === "direct" ? "hotel" : "agent"}`}
+                href="/add-supplier?type=agent"
                 target="_blank"
                 rel="noreferrer"
                 className="font-medium text-primary underline-offset-2 hover:underline"
               >
-                سجّل{line.channel === "direct" ? " الفندق" : " الشركة"} في تبويب جديد
+                سجّل الشركة في تبويب جديد
               </a>{" "}
               وارجع اختاره.
             </p>

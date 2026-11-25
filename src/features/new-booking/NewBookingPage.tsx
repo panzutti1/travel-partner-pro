@@ -308,7 +308,7 @@ export function NewBookingPage({
   const hotelName = (id: string) => catalog.data?.find((h) => h.id === id)?.name ?? "";
   // «كولابس» (owner 2026-11-25): the cards that are folded. A new service opens alone (the others fold); a card's
   // header / «اقفل» toggles it; a hotel's periods fold with their card.
-  const [folded, setFolded] = useState<Set<string>>(() => new Set());
+  const [folded, setFolded] = useState<Set<number>>(() => new Set());
   const foldReady = useRef(false);
   const mainKeys = (all: readonly Line[]) =>
     all
@@ -321,7 +321,7 @@ export function NewBookingPage({
     const keys = mainKeys(lines);
     if (keys.length > 1) setFolded(new Set(keys.slice(0, -1)));
   }, [lines]); // eslint-disable-line react-hooks/exhaustive-deps
-  const toggleFold = (key: string) =>
+  const toggleFold = (key: number) =>
     setFolded((f) => {
       const n = new Set(f);
       if (n.has(key)) n.delete(key);

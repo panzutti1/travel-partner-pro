@@ -761,7 +761,9 @@ describe("outside hotel — rooms priced per night", () => {
     const c = { mode: "existing" as const, id: "c1", name: "شركة", phone: "01001112233" };
     const pax = [newPax({ name: "أحمد", phone: "" })];
     const p = (l: ExternalHotelLine) => firstProblem(c, pax, [l]);
-    expect(p(ext({ hotelId: "" }))).toMatch("مباشر");
+    // a hotel we don't have: typed by name, needs a contact phone (registered as a supplier on booking, 2026-11-27)
+    expect(p(ext({ hotelId: "", hotelName: "" }))).toMatch("اكتب اسم الفندق");
+    expect(p(ext({ hotelId: "" }))).toMatch("تليفون التواصل");
     expect(p(ext({ channel: "intermediary", hotelId: "" }))).toMatch("الشركة الوسيط");
     expect(p(ext({ rooms: [{ key: 1, room: "دبل", qty: 1, cost: "", sell: "1000" }] }))).toMatch(
       "تكلفة الليلة",

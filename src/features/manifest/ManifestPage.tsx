@@ -69,7 +69,7 @@ import {
   setNoShow,
   type RoomArrival,
 } from "./api";
-import { blockedText, lineInPhase, needsConfirm } from "./marks";
+import { blockedText, lineInPhase, lineStatus, needsConfirm } from "./marks";
 import { useMarksConfirm } from "./MarksConfirm";
 import { internalXlsx, manifestXlsx } from "./excel";
 import { ManifestSheet } from "./ManifestSheet";
@@ -91,7 +91,7 @@ import {
   guestLines,
   inPhase,
   manifestFileName,
-  statusOf,
+  unitIsRoom,
   typeLabel,
   typeOf,
   type DateMode,
@@ -365,8 +365,6 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
   };
   const w = TAB_WORDS[tab];
   const all = useMemo(() => everything.filter((r) => inTab(r, tab)), [everything, tab]);
-  const rows = filterManifest(all, f, from, to, today);
-  const groups = byProvider(rows);
   const providers = useMemo(() => byProvider(all), [all]);
   const agents = useMemo(() => agentList(all), [all]);
   const types = useMemo(() => [...new Set(all.map(typeOf))], [all]);
@@ -379,15 +377,13 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
     () => filterManifest(all, { ...f, status: "" }, from, to, today),
     [all, f, from, to, today],
   );
-  const countOf = (s: string) => base.filter((r) => statusOf(r, today) === s).length;
-  // hotels count rooms, the rest count people: never add the two into one number
-  const roomsAll = groups.reduce((n, g) => n + (g.type.startsWith("hotel") ? g.rooms : 0), 0);
-  const peopleAll = groups.reduce((n, g) => n + (g.type.startsWith("hotel") ? 0 : g.rooms), 0);
+  const inPeriod = useMemo(
+    () => filterManifest(everything, { ...f, status: "" }, from, to, today),
+    [everything, f, from, to, today],
+  );
   const [moreOpen, setMoreOpen] = useState(false);
   const moreCount = [f.type, f.source, f.channel, f.agent].filter(Boolean).length;
   const dir = getLang() === "ar" ? "rtl" : "ltr";
-  const one = groups.length === 1 ? groups[0]! : null;
-  const fileBase = manifestFileName(one ? one.provider : "كل الفنادق", from, to);
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: manifestKeys.all });
     void qc.invalidateQueries({ queryKey: hbKeys.all });
@@ -425,14 +421,6 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
   }
 
   const showActions = canAct && phase === "arrivals";
-  const kpis: [keyof typeof KPI_TONE, string, number, typeof DoorOpen][] = [
-    ["", "الكل", base.length, CalendarCheck],
-    ["today", w.today, countOf("today"), DoorOpen],
-    ["coming", "مؤكد — جاي", countOf("coming"), Building2],
-    ["late", w.late, countOf("late"), Clock],
-    ["in", w.done, countOf("in"), CheckCircle2],
-    ["no_show", w.noShow, countOf("no_show"), UserX],
-  ];
   const exportBtn =
     "h-8 rounded-full border-border bg-background/60 px-3 text-xs font-semibold shadow-none";
 
@@ -468,7 +456,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
   const sortBy = sort ? sheetCols.find((c) => c.id === sort.id)?.sort : undefined;
   const ordered =
     sort && sortBy
-      ? [...rows].sort((a, b) => {
+      ? [...base].sort((a, b) => {
           const x = sortBy(a);
           const y = sortBy(b);
           const c =
@@ -477,19 +465,11 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
               : String(x).localeCompare(String(y), "ar");
           return c * sort.dir || a.ref.localeCompare(b.ref);
         })
-      : rows;
-  // money once per booking (a round trip has two rows)
-  const totals: Record<string, { due: number; paid: number; outstanding: number }> = {};
-  for (const r of new Map(rows.map((x) => [x.reservation_id, x])).values()) {
-    const t = (totals[r.currency] ??= { due: 0, paid: 0, outstanding: 0 });
-    t.due += r.due;
-    t.paid += r.paid;
-    t.outstanding += Math.max(0, r.outstanding);
-  }
+      : base;
 
   // rooms already marked room by room: which of a row's units are in
   const markedIds = [
-    ...new Set(rows.filter((r) => (r.rooms_marked ?? 0) > 0).map((r) => r.reservation_id)),
+    ...new Set(base.filter((r) => (r.rooms_marked ?? 0) > 0).map((r) => r.reservation_id)),
   ];
   const arrivals = useQueries({ queries: markedIds.map((id) => roomArrivalsQuery(id)) });
   const arrivalsOf = new Map(markedIds.map((id, i) => [id, arrivals[i]?.data]));
@@ -510,11 +490,42 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
 
   // room by room (owner 2026-11-24, R26-00774): «قيد التنفيذ» lists only the rooms / people that went in,
   // «كشف الوصول» only the ones still to come — not the whole booking because one room went in
-  const sheetRows = ordered.flatMap((r, bi) =>
+  // every line of this page with its own status (a line whose rooms all went in reads «اتسكن» even
+  // while the booking waits for its final check-in), so the cards, the counts and the filter all count
+  // exactly the rows the table shows (fix 2026-11-27: they used to count whole bookings)
+  const phaseLines = ordered.flatMap((r, bi) =>
     sheetLines(r)
-      .filter((l) => lineInPhase(unitMarks(r, l), phase))
-      .map((l) => ({ r, l, bi })),
+      .map((l) => ({ r, l, bi, m: unitMarks(r, l) }))
+      .filter((x) => lineInPhase(x.m, phase))
+      .map((x) => ({ ...x, st: lineStatus(x.r, x.m, today) })),
   );
+  const countOf = (st: string) => phaseLines.filter((x) => x.st === st).length;
+  const sheetRows = f.status ? phaseLines.filter((x) => x.st === f.status) : phaseLines;
+  // the bookings behind the rows shown (exports, money, the hotel groups)
+  const shownIds = new Set(sheetRows.map((x) => x.r.reservation_id + (x.r.leg ?? "")));
+  const rows = base.filter((r) => shownIds.has(r.reservation_id + (r.leg ?? "")));
+  const groups = byProvider(rows);
+  // money once per booking (a round trip has two rows)
+  const totals: Record<string, { due: number; paid: number; outstanding: number }> = {};
+  for (const r of new Map(rows.map((x) => [x.reservation_id, x])).values()) {
+    const t = (totals[r.currency] ??= { due: 0, paid: 0, outstanding: 0 });
+    t.due += r.due;
+    t.paid += r.paid;
+    t.outstanding += Math.max(0, r.outstanding);
+  }
+  // hotels count rooms, the rest count people: never add the two into one number — only the rows shown
+  const roomsAll = sheetRows.reduce((n, x) => n + (unitIsRoom(x.r) ? x.l.count : 0), 0);
+  const peopleAll = sheetRows.reduce((n, x) => n + (unitIsRoom(x.r) ? 0 : x.l.count), 0);
+  const one = groups.length === 1 ? groups[0]! : null;
+  const fileBase = manifestFileName(one ? one.provider : "كل الفنادق", from, to);
+  const kpis: [keyof typeof KPI_TONE, string, number, typeof DoorOpen][] = [
+    ["", "الكل", phaseLines.length, CalendarCheck],
+    ["today", w.today, countOf("today"), DoorOpen],
+    ["coming", "مؤكد — جاي", countOf("coming"), Building2],
+    ["late", w.late, countOf("late"), Clock],
+    ["in", w.done, countOf("in"), CheckCircle2],
+    ["no_show", w.noShow, countOf("no_show"), UserX],
+  ];
 
   // «تم التسكين» on a row: that row's rooms / people go in at once (the same room-by-room call as
   // «التسكين الفعلي»); when the whole booking is in, the usual check-in dialog closes it
@@ -612,8 +623,9 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
       <nav aria-label="نوع الخدمة" className="flex flex-wrap gap-1.5">
         {TABS.map((t) => {
           const on = tab === t.id;
-          const n =
-            t.id === "all" ? everything.length : everything.filter((r) => inTab(r, t.id)).length;
+          // the bookings of this tab in the period and filters on screen (it used to count everything
+          // loaded, 60 days back included)
+          const n = inPeriod.filter((r) => t.id === "all" || inTab(r, t.id)).length;
           return (
             <button
               key={t.id}

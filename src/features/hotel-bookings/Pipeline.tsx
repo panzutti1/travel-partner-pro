@@ -919,20 +919,22 @@ function BookingBody({
     </>
   );
   const sibs = useGroupSiblings(b);
-  const labelOf = new Map((b.group?.members ?? []).map((m) => [m.reservation_id, m.title ?? m.ref]));
+  const labelOf = new Map(
+    (b.group?.members ?? []).map((m) => [m.reservation_id, m.title ?? m.ref]),
+  );
   const cov = useQuery(coverageQuery(b.reservation_id));
   const pool = cov.data
     ? coverageSummary(cov.data, b.reservation_id)
     : poolCoverage(
-    [b, ...sibs.list].map((x) => ({
-      id: x.reservation_id,
-      day: x.check_in,
-      due: x.due,
-      paid: x.paid,
-      label: labelOf.get(x.reservation_id) ?? x.hotel.name,
-    })),
-    b.reservation_id,
-  );
+        [b, ...sibs.list].map((x) => ({
+          id: x.reservation_id,
+          day: x.check_in,
+          due: x.due,
+          paid: x.paid,
+          label: labelOf.get(x.reservation_id) ?? x.hotel.name,
+        })),
+        b.reservation_id,
+      );
   // paid at the hotel / supplier («عند مراد»): the system records the period's missing amount itself
   const atMoradAmount = atMorad ? Math.min(pool.shortfall, Math.max(b.outstanding, 0)) : 0;
   const gate = checkInGate({
@@ -994,8 +996,12 @@ function BookingBody({
                       onChange={(e) => setAtMorad(e.target.checked)}
                     />
                     <span>
-                      العميل دفع الناقص ({formatMoney(Math.min(pool.shortfall, Math.max(b.outstanding, 0)), b.currency)}) عند{" "}
-                      {b.kind === "service" ? "المورد" : "الفندق"}
+                      العميل دفع الناقص (
+                      {formatMoney(
+                        Math.min(pool.shortfall, Math.max(b.outstanding, 0)),
+                        b.currency,
+                      )}
+                      ) عند {b.kind === "service" ? "المورد" : "الفندق"}
                       <span className="block text-xs text-muted-foreground">
                         النظام هيسجّل المبلغ ده لوحده على الفترة دي بس.
                       </span>
@@ -1789,7 +1795,7 @@ function StageActions({
         <ul className="mb-3 space-y-1 text-sm">
           {!service &&
             (b.is_group && !b.names_complete ? (
-              <Check ok>حجز مجموعة: الأسماء بشيت المستلمين قبل التسكين</Check>
+              <Check ok>حجز مجموعة: الأسماء بشيت المستلمين</Check>
             ) : (
               <Check ok={b.names_complete}>أسماء مستلمي كل الغرف</Check>
             ))}
@@ -2586,8 +2592,7 @@ function RoomsEditor({
         !namesComplete(lines.map((l) => ({ qty: l.qty, guest_names: l.names }))) &&
         b.stage !== "cancelled" ? (
           <span className="inline-flex items-center gap-1 text-xs text-[oklch(0.5_0.12_65)]">
-            <AlertTriangle className="size-3.5" />{" "}
-            {b.is_group ? "أسماء المستلمين مطلوبة قبل التسكين" : "اسم المستلم إجباري لكل غرفة"}
+            <AlertTriangle className="size-3.5" /> ناقص أسماء مستلمين (مش لازمة للتسكين)
           </span>
         ) : undefined
       }

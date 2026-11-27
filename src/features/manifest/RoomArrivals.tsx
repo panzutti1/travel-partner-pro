@@ -47,6 +47,7 @@ import {
   type RoomMark,
 } from "./api";
 import { blockedText, needsConfirm } from "./marks";
+import { CheckinExAsk, type CheckinExMark } from "@/features/hotel-bookings/CheckinException";
 import { MarksConfirmBody } from "./MarksConfirm";
 import type { ManifestRow } from "./model";
 
@@ -80,6 +81,7 @@ export function RoomArrivalsBody({
   const [desc, setDesc] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [exMarks, setExMarks] = useState<CheckinExMark[] | null>(null);
   const [confirm, setConfirm] = useState<MarksPreview | null>(null);
   const [hotelFee, setHotelFee] = useState("");
   const [customerFee, setCustomerFee] = useState("");
@@ -177,6 +179,11 @@ export function RoomArrivalsBody({
       setBusy(false);
       if (pv && pv.blocked > 0) {
         setError(blockedText(pv));
+        setExMarks(
+          pv.rooms
+            .filter((x) => !x.eligible)
+            .map((x) => ({ room_type_id: x.room_type_id, unit_idx: x.unit_idx })),
+        );
         return;
       }
       if (pv && needsConfirm(pv)) {
@@ -259,6 +266,18 @@ export function RoomArrivalsBody({
       ) : (
         <div className="space-y-4">
           <CoverageRooms id={id} />
+          {exMarks && (
+            <CheckinExAsk
+              id={id}
+              marks={exMarks}
+              what="الغرف اللي اترفضت"
+              onDone={() => {
+                setExMarks(null);
+                setError("");
+              }}
+              onCancel={() => setExMarks(null)}
+            />
+          )}
           <PaymentsPanel id={id} />
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
             <div className="relative min-w-0">
@@ -359,7 +378,8 @@ export function RoomArrivalsBody({
                             <b className="block text-[13px]">{formatMoney(r.sell, money)}</b>
                             {r.hotel !== false && (
                               <span className="text-[11px] text-muted-foreground">
-                                {formatMoney(r.nights > 0 ? r.sell / r.nights : r.sell, money)} / ليلة
+                                {formatMoney(r.nights > 0 ? r.sell / r.nights : r.sell, money)} /
+                                ليلة
                               </span>
                             )}
                           </>

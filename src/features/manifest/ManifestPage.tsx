@@ -70,6 +70,11 @@ import {
   type RoomArrival,
 } from "./api";
 import { blockedText, lineInPhase, lineStatus, needsConfirm } from "./marks";
+import {
+  CheckinExDialog,
+  checkinExWaitingQuery,
+  type CheckinExMark,
+} from "@/features/hotel-bookings/CheckinException";
 import { useMarksConfirm } from "./MarksConfirm";
 import { internalXlsx, manifestXlsx } from "./excel";
 import { ManifestSheet } from "./ManifestSheet";
@@ -531,6 +536,13 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
   // «التسكين الفعلي»); when the whole booking is in, the usual check-in dialog closes it
   const [quick, setQuick] = useState("");
   const confirmMarks = useMarksConfirm();
+  // a quick check-in refused for money → «اطلب استثناء من المدير العام» (owner 2026-11-27)
+  const [exAsk, setExAsk] = useState<{
+    id: string;
+    blocked: string;
+    marks: CheckinExMark[];
+  } | null>(null);
+  const exWaiting = useQuery(checkinExWaitingQuery).data;
   async function markIn(r: ManifestRow, l: SheetLine) {
     const id = r.reservation_id;
     setQuick(`${id}${r.leg ?? ""}:${l.key}`);
@@ -549,7 +561,13 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
         // what these rooms take from the money paid, and what is left — asked first (owner 2026-11-24)
         const pv = await previewMarks(id, marks);
         if (pv && pv.blocked > 0) {
-          toast.error(blockedText(pv));
+          setExAsk({
+            id,
+            blocked: blockedText(pv),
+            marks: pv.rooms
+              .filter((x) => !x.eligible)
+              .map((x) => ({ room_type_id: x.room_type_id, unit_idx: x.unit_idx })),
+          });
           return;
         }
         const atHotel = pv && needsConfirm(pv) ? await confirmMarks.ask(pv) : 0;
@@ -594,6 +612,17 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
   return (
     <div className="space-y-4">
       {confirmMarks.node}
+      {exAsk && (
+        <CheckinExDialog
+          id={exAsk.id}
+          marks={exAsk.marks}
+          blocked={exAsk.blocked}
+          onClose={() => {
+            setExAsk(null);
+            refresh();
+          }}
+        />
+      )}
       {/* first row: the page title (arrivals) and the period */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         {phase === "arrivals" ? (
@@ -1307,6 +1336,11 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                             {!lineIn && marks.in > 0 && (
                               <span className="text-[11px] text-muted-foreground tabular-nums">
                                 {marks.in}/{marks.total}
+                              </span>
+                            )}
+                            {l.first && exWaiting?.has(r.reservation_id) && (
+                              <span className="rounded-full bg-warn/20 px-2 py-0.5 text-[11px] font-semibold">
+                                مستني موافقة المدير على التسكين
                               </span>
                             )}
                             {l.first && r.no_show_at && (

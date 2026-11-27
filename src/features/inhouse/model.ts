@@ -61,7 +61,7 @@ export type Overview = {
   to: string;
   kpi: Kpi;
   days: DayRow[];
-  hotels: { id: string; name: string }[];
+  hotels: { id: string; name: string; city?: string }[];
 };
 
 export type InHouseBooking = {

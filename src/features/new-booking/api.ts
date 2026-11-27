@@ -328,7 +328,9 @@ export async function quickAddHotel(args: {
  * (hotel + its supplier account + the contact), once per name; every line / period of that name gets its id.
  * A name already registered gives that hotel back, so a retry never makes a second one.
  */
-export async function registerNewHotels<L extends { type: string }>(lines: readonly L[]): Promise<L[]> {
+export async function registerNewHotels<L extends { type: string }>(
+  lines: readonly L[],
+): Promise<L[]> {
   type Ext = L & {
     type: "external_hotel";
     channel: string;
@@ -341,7 +343,9 @@ export async function registerNewHotels<L extends { type: string }>(lines: reado
   };
   const isNew = (l: L): l is Ext => {
     const x = l as unknown as Partial<Ext>;
-    return l.type === "external_hotel" && x.channel === "direct" && !x.hotelId && !!x.hotelName?.trim();
+    return (
+      l.type === "external_hotel" && x.channel === "direct" && !x.hotelId && !!x.hotelName?.trim()
+    );
   };
   const made = new Map<string, QuickHotel>();
   for (const l of lines) {
@@ -365,7 +369,13 @@ export async function registerNewHotels<L extends { type: string }>(lines: reado
   return lines.map((l) => {
     if (!isNew(l)) return l;
     const h = made.get(l.hotelName.trim().toLowerCase())!;
-    return { ...l, hotelId: h.id, hotelName: h.name, city: l.city || h.city, address: l.address || h.address };
+    return {
+      ...l,
+      hotelId: h.id,
+      hotelName: h.name,
+      city: l.city || h.city,
+      address: l.address || h.address,
+    };
   });
 }
 

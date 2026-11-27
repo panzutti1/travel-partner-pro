@@ -58,7 +58,10 @@ export function HotelNamePick({
 }) {
   const [open, setOpen] = useState(false);
   const picked = hotelId ? (hotels.find((h) => h.id === hotelId) ?? null) : null;
-  const list = useMemo(() => (picked ? [] : hotelMatches(hotels, hotelName)), [hotels, hotelName, picked]);
+  const list = useMemo(
+    () => (picked ? [] : hotelMatches(hotels, hotelName)),
+    [hotels, hotelName, picked],
+  );
   const isNew = !hotelId && hotelName.trim().length > 0;
   const phoneBad = isNew && contactPhone.replace(/\D/g, "").length < 7;
 
@@ -117,7 +120,9 @@ export function HotelNamePick({
                     onClick={() => pick(h)}
                   >
                     <span className="truncate">{h.name}</span>
-                    {h.city && <span className="shrink-0 text-xs text-muted-foreground">{h.city}</span>}
+                    {h.city && (
+                      <span className="shrink-0 text-xs text-muted-foreground">{h.city}</span>
+                    )}
                   </button>
                 </li>
               ))}
@@ -128,8 +133,8 @@ export function HotelNamePick({
 
       {picked && (
         <p className="flex items-center gap-1.5 text-xs text-good">
-          <BadgeCheck className="size-4" /> متسجل عندنا{picked.city ? ` — ${picked.city}` : ""}. الحساب بيروح
-          لحساب الفندق ده كمورد.
+          <BadgeCheck className="size-4" /> متسجل عندنا{picked.city ? ` — ${picked.city}` : ""}.
+          الحساب بيروح لحساب الفندق ده كمورد.
         </p>
       )}
 
@@ -138,8 +143,8 @@ export function HotelNamePick({
           <p className="flex items-start gap-1.5 text-xs">
             <Building2 className="mt-0.5 size-4 shrink-0 text-warn" />
             <span>
-              <b>فندق جديد</b> — هيتسجل عندنا كمورد أول ما تحجز، والحسابات وكشف الوصول هيمشوا عليه. باقي
-              بياناته تكمّلها بعدين من صفحة الفندق.
+              <b>فندق جديد</b> — هيتسجل عندنا كمورد أول ما تحجز، والحسابات وكشف الوصول هيمشوا عليه.
+              باقي بياناته تكمّلها بعدين من صفحة الفندق.
             </span>
           </p>
           <div className="grid gap-2 sm:grid-cols-2">

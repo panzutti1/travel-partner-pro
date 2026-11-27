@@ -2,6 +2,7 @@
 // everything from the booking's stage — nothing here decides who is in the hotel.
 
 export type OpStatus =
+  | "awaiting"
   | "pending_supplier"
   | "upcoming"
   | "in_house"
@@ -9,14 +10,16 @@ export type OpStatus =
   | "no_show";
 
 export const OP_LABEL: Record<OpStatus, string> = {
+  awaiting: "لسه ماتبعتش للمورد",
   pending_supplier: "مستنية تأكيد المورد",
   upcoming: "مؤكد · وصول قادم",
   in_house: "ساكن دلوقتي",
-  checked_out: "غادر",
+  checked_out: "خلصت إقامته",
   no_show: "لم يسكن",
 };
 
 export const OP_TONE: Record<OpStatus, string> = {
+  awaiting: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
   pending_supplier: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
   upcoming: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
   in_house: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",

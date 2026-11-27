@@ -80,7 +80,7 @@ import { internalXlsx, manifestXlsx } from "./excel";
 import { ManifestSheet } from "./ManifestSheet";
 import { EmailButton } from "@/features/email/EmailComposer";
 import { dayText } from "@/features/email/context";
-import { HotelAmendById } from "@/features/new-booking/HotelAmend";
+import { BookingPageDialog } from "@/features/new-booking/BookingFollow";
 import { CancelById, CheckInDialog } from "./RowActions";
 import { RoomArrivalsDialog } from "./RoomArrivals";
 import {
@@ -1136,10 +1136,8 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                     : canNoShow(r, today);
                   const menu = {
                     rooming: showRooming,
-                    edit:
-                      !isReturn &&
-                      hotelLike &&
-                      ["awaiting", "hotel_confirmation", "confirmed"].includes(r.stage),
+                    // the whole booking page (every service, payments, «ضيف خدمة») — any kind, any live stage
+                    edit: !isReturn && r.stage !== "cancelled",
                     cancel: !isReturn && canCancel(r),
                     undo: !!r.no_show_at && r.stage !== "checked_in",
                   };
@@ -1453,7 +1451,13 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
       </section>
 
       {editing && (
-        <HotelAmendById reservationId={editing} requireReason onClose={() => setEditing(null)} />
+        <BookingPageDialog
+          id={editing}
+          onClose={() => {
+            setEditing(null);
+            refresh();
+          }}
+        />
       )}
       {cancelling && <CancelById reservationId={cancelling} onClose={() => setCancelling(null)} />}
 

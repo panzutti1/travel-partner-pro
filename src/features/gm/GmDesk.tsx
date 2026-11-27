@@ -44,6 +44,7 @@ import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { RoomNoShowCard } from "@/features/cancellations/RoomNoShowCard";
 import { EarlyExitCard } from "@/features/cancellations/EarlyExitCard";
 import { CancellationCard } from "@/features/cancellations/CancellationCard";
+import { CheckinExCard } from "@/features/hotel-bookings/CheckinException";
 import {
   DESK_TABS,
   gmInboxQuery,
@@ -79,6 +80,7 @@ export function monthName(ym: string): string {
 }
 
 type SectionKey =
+  | "checkin_ex"
   | "transfers"
   | "checks"
   | "bills"
@@ -94,7 +96,7 @@ type SectionKey =
 const TAB_SECTIONS: Record<Exclude<DeskTab, "">, SectionKey[]> = {
   requests: ["transfers"],
   finance: ["checks", "bills", "money"],
-  bookings: ["prices", "credit", "late_pay"],
+  bookings: ["checkin_ex", "prices", "credit", "late_pay"],
   cancels: ["cancels"],
   hr: ["leaves", "attendance"],
 };
@@ -285,6 +287,21 @@ function DeskSection({ k, d }: { k: SectionKey; d: GmInbox }) {
         >
           {d.credit?.map((c) => (
             <CreditCard_ key={c.reservation_id} c={c} />
+          ))}
+        </Section>
+      );
+    case "checkin_ex":
+      return (
+        <Section
+          id={k}
+          icon={ShieldAlert}
+          title="استثناء تسكين — العميل لسه مادفعش"
+          link={{ to: "/manifest", label: "كشف الوصول" }}
+          empty="مفيش طلبات استثناء تسكين."
+          count={count}
+        >
+          {d.checkin_ex?.map((x) => (
+            <CheckinExCard key={x.id} x={x} />
           ))}
         </Section>
       );

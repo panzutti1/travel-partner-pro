@@ -192,13 +192,15 @@ export function linePays(
   });
 }
 
-/** Ways the rest can be paid for these lines (arrival / hotel only where some line allows it). */
+/** Ways the rest can be paid for these lines (arrival only where some line's terms allow it; at the supplier always). */
 export function restWays(rows: readonly LinePay[], currency: string) {
   const mine = rows.filter((r) => r.currency === currency);
   return REST_WAYS.filter(
     (w) =>
       (w.key !== "arrival" || mine.some((r) => r.arrivalOk)) &&
-      (w.key !== "hotel" || mine.some((r) => r.hotelCap > 0)),
+      // «عند المورد» for every service, even before its price is typed (owner 2026-11-27: «في أي حالة متاحة»);
+      // only the booking's older debt (key −1, when adding services) can't be paid at a new supplier
+      (w.key !== "hotel" || mine.some((r) => r.key >= 0)),
   );
 }
 

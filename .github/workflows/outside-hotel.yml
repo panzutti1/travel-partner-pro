@@ -10,6 +10,7 @@ on:
       - "src/test/hotel-periods.test.ts"
       - "src/test/rooming-free.test.ts"
       - "src/test/new-booking.test.ts"
+      - "src/test/payments.test.ts"
       - ".github/workflows/outside-hotel.yml"
 permissions:
   contents: read
@@ -31,7 +32,7 @@ jobs:
         run: |
           bunx tsc --noEmit > /tmp/tsc.log 2>&1 || true
           echo "project diagnostics: $(grep -c 'error TS' /tmp/tsc.log || true)"
-          if grep -E '^src/(features/new-booking/|test/(outside-hotel-sheet|hotel-periods|rooming-free|new-booking)\.test)' /tmp/tsc.log; then
+          if grep -E '^src/(features/new-booking/|test/(outside-hotel-sheet|hotel-periods|rooming-free|new-booking|payments)\.test)' /tmp/tsc.log; then
             echo "::error::TypeScript errors in «إنشاء حجز»"
             exit 1
           fi
@@ -49,7 +50,7 @@ jobs:
           [ -z "$bad" ] || exit 1
           bunx eslint src/features/new-booking/HotelNamePick.tsx src/test/outside-hotel-sheet.test.ts
       - name: Tests
-        run: bunx vitest run src/test/outside-hotel-sheet.test.ts src/test/hotel-periods.test.ts src/test/rooming-free.test.ts src/test/new-booking.test.ts
+        run: bunx vitest run src/test/outside-hotel-sheet.test.ts src/test/hotel-periods.test.ts src/test/rooming-free.test.ts src/test/new-booking.test.ts src/test/payments.test.ts
       - name: Build with the production cPanel SPA settings
         env:
           VX_SPA: "1"

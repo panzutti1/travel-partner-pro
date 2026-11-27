@@ -51,10 +51,11 @@ describe("the page checks the minimum profit as the price is typed (owner 2026-1
     // profit 2 rooms × 2 nights × 50 = 200; need 100 × 2 rooms × 2 nights = 400, whatever the people
     expect(
       marginIssue(ext, [...pax, newPax({ name: "منى" }), newPax({ name: "سارة" })], { hotel: 100 }),
-    ).toContain("400");
+    ).toContain("زوّد البيع 200");
     const m = marginIssue(ext, pax, { hotel: 100 });
-    expect(m).toContain("400");
     expect(m).toContain("زوّد البيع 200");
+    // no profit figures on booking screens (owner 2026-11-27)
+    expect(m).not.toContain("المكسب");
     expect(belowIssues([ext], pax, { hotel: 100 })).toHaveLength(1);
     // the price raised enough: nothing left to approve
     const ok = { ...ext, rooms: [{ ...ext.rooms[0]!, sell: "1100" }] };

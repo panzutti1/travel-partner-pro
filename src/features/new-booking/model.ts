@@ -1501,7 +1501,6 @@ export function marginIssue(l: Line, pax: readonly Pax[], margins: MarginAmounts
   let sell: number | null;
   let persons = Math.max(1, (l.pax ?? pax.map((p) => p.key)).length);
   let nights = 1;
-  let unit = "للفرد";
   if (l.type === "external_hotel") {
     const t = extTotals(l);
     if (!t.complete) return null;
@@ -1514,27 +1513,20 @@ export function marginIssue(l: Line, pax: readonly Pax[], margins: MarginAmounts
       l.rooms.reduce((x, r) => x + Math.max(0, r.qty), 0),
     );
     nights = Math.max(1, extNights(l.checkIn, l.checkOut));
-    unit = "للغرفة في الليلة";
   } else {
     cost = num(l.cost);
     sell = num(l.sell);
     if (l.seatNames?.length) persons = l.seatNames.length;
     if (kind === "other") {
       persons = 1;
-      unit = "للحجز";
     }
   }
   if (cost === null || sell === null) return null;
   const need = Math.round(amount * persons * nights * 100) / 100;
   const profit = Math.round((sell - cost) * 100) / 100;
   if (profit >= need) return null;
-  const how =
-    unit === "للحجز"
-      ? "للحجز"
-      : unit === "للفرد"
-        ? `للفرد × ${persons} فرد`
-        : `للغرفة في الليلة × ${persons} غرفة × ${nights} ليلة`;
-  return `المكسب في ${lineTitle(l)} (${profit} ج) أقل من الحد الأدنى للمكسب (${need} ج — ${amount} ج ${how}): زوّد البيع ${Math.ceil(need - profit)} ج أو اطلب موافقة المدير العام`;
+  // no profit figures on booking screens (owner 2026-11-27): only how much to raise the price
+  return `سعر البيع في ${lineTitle(l)} أقل من المسموح: زوّد البيع ${Math.ceil(need - profit)} ج أو اطلب موافقة المدير العام`;
 }
 
 export function linePriceIssues(

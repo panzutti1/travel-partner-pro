@@ -261,7 +261,7 @@ describe("hotel booking dialog", () => {
     expect(await screen.findByText("تفاصيل الخدمة")).toBeTruthy();
     expect(screen.getByRole("button", { name: /تأكيد تنفيذ الخدمة/ })).toBeTruthy();
     expect(screen.getByText("من رصيد العميل")).toBeTruthy();
-    expect(screen.getByText(/ربح/)).toBeTruthy();
+    expect(screen.queryByText(/ربح/)).toBeNull(); // no profit on booking screens (owner 2026-11-27)
     expect(screen.queryByPlaceholderText(/اسم مستلم الغرفة/)).toBeNull();
     expect(screen.queryByText(/تأكيد التسكين/)).toBeNull();
   });

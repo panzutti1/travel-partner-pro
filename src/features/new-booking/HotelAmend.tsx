@@ -23,7 +23,13 @@ import {
 import { voucherKeys } from "@/features/vouchers/api";
 import { newKey } from "@/features/finance/model";
 import { manifestKeys } from "@/features/manifest/api";
-import { amendExternalHotel, amendHotel, createUnified, switchHotel } from "./api";
+import {
+  amendExternalHotel,
+  amendHotel,
+  createUnified,
+  registerNewHotels,
+  switchHotel,
+} from "./api";
 import { extHasNames, extNamesSig } from "./ext-rooming";
 import { saveExtNames } from "./ext-rooming-save";
 import { HotelLineCard, nextPeriod } from "./HotelLineCard";
@@ -259,7 +265,7 @@ function Editor({
           notes: "",
           customer,
           pax,
-          lines: [line],
+          lines: await registerNewHotels([line]),
           pay: { lines: {}, group: { payments: [], due_date: due, rest_way: "" } },
         });
         const r = await switchHotel(d.reservation_id, reason.trim(), payload);
@@ -745,7 +751,7 @@ function GroupEditor({
           notes: "",
           customer,
           pax,
-          lines: newOnes,
+          lines: await registerNewHotels(newOnes),
           pay: {
             lines: {},
             group: { payments: [], due_date: todayIso(), rest_way: "" },

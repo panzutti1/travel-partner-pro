@@ -52,8 +52,8 @@ import { Input } from "@/components/ui/input";
 import { Field, Loading, NativeSelect, SelectField, TextField } from "@/components/app/ui";
 import { roomTypesQuery } from "@/features/master-data/api";
 import { useAuth } from "@/lib/auth";
-import { amendQuote, bookingSourcesQuery, type QuickHotel } from "./api";
-import { NewHotelDialog } from "./NewHotelDialog";
+import { amendQuote, bookingSourcesQuery } from "./api";
+import { HotelNamePick } from "./HotelNamePick";
 import { currenciesListQuery } from "@/features/finance/api";
 import {
   MEAL_PLANS,
@@ -2542,8 +2542,6 @@ function ExternalHotel({
   const companies = sources.data?.companies ?? [];
   const roomNames = (roomTypes.data ?? []).filter((r) => r.is_active).map((r) => r.name_ar);
   const canRegister = allows("suppliers.create") || allows("hotels.manage");
-  const [newHotel, setNewHotel] = useState(false);
-  const [added, setAdded] = useState<QuickHotel | null>(null);
   const money = (n: number) => formatMoney(n, line.currency);
   const isCard = part === "card";
   // «شيت التسكين»: a line per room (receiver, phone, note, its own dates, cancel) — the card's one sheet when it has a host
@@ -2704,89 +2702,15 @@ function ExternalHotel({
           />
           <div className="grid gap-3 sm:grid-cols-4">
             {line.channel === "direct" ? (
-              <div className="space-y-2 sm:col-span-2">
-                {/* «فندق عندنا ولا فندق جديد» (owner 2026-11-25) */}
-                <div className="inline-flex rounded-lg border p-0.5 text-sm" role="radiogroup">
-                  {(
-                    [
-                      ["known", "فندق عندنا"],
-                      ["new", "فندق جديد"],
-                    ] as const
-                  ).map(([k, label]) => (
-                    <button
-                      key={k}
-                      type="button"
-                      role="radio"
-                      aria-checked={k === "known" ? !newHotel : newHotel}
-                      className={cn(
-                        "rounded-md px-3 py-1",
-                        (k === "known" ? !newHotel : newHotel)
-                          ? "bg-primary text-primary-foreground"
-                          : "text-muted-foreground",
-                      )}
-                      onClick={() => setNewHotel(k === "new")}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <SelectField
-                  label="الفندق"
-                  value={line.hotelId}
-                  hint={
-                    sources.isLoading
-                      ? "جارٍ التحميل…"
-                      : "الحساب بيروح لحساب الفندق ده كمورد — مش لاقيه؟ اختار «فندق جديد»"
-                  }
-                  onChange={(e) => {
-                    const h = hotels.find((x) => x.id === e.target.value);
-                    set({
-                      hotelId: e.target.value,
-                      hotelName: h?.name ?? "",
-                      city: h?.city || line.city,
-                      address: h?.address || line.address,
-                    });
-                  }}
-                >
-                  <option value="">اختار الفندق…</option>
-                  {hotels.map((h) => (
-                    <option key={h.id} value={h.id}>
-                      {h.name}
-                      {h.city ? ` — ${h.city}` : ""}
-                    </option>
-                  ))}
-                </SelectField>
-                {added && added.id === line.hotelId && (
-                  <p className="rounded-md bg-good/10 px-3 py-2 text-xs text-good">
-                    «{added.name}» اتسجل فندق وحساب مورد ({added.code}) — الحجز والحسابات وكشف الوصول هيمشوا عليه.{" "}
-                    {allows("hotels.manage") && (
-                      <a
-                        href={`/hotel?id=${added.id}&tab=info`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-medium underline-offset-2 hover:underline"
-                      >
-                        كمّل بياناته
-                      </a>
-                    )}
-                  </p>
-                )}
-                {newHotel && (
-                  <NewHotelDialog
-                    initialCity={line.city}
-                    onClose={() => setNewHotel(false)}
-                    onAdded={(h) => {
-                      setAdded(h);
-                      set({
-                        hotelId: h.id,
-                        hotelName: h.name,
-                        city: h.city || line.city,
-                        address: h.address || line.address,
-                      });
-                    }}
-                  />
-                )}
-              </div>
+              <HotelNamePick
+                hotels={hotels}
+                hotelId={line.hotelId}
+                hotelName={line.hotelName}
+                contactName={line.contactName}
+                contactPhone={line.contactPhone}
+                loading={sources.isLoading}
+                onChange={(p) => set(p)}
+              />
             ) : (
               <>
                 <SelectField

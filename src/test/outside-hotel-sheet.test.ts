@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { extKidsChange, extKidsOf } from "@/features/new-booking/ext-rooming";
 import { emptyExternal } from "@/features/new-booking/HotelLineCard";
 import { firstProblem, newPax, type ExternalHotelLine } from "@/features/new-booking/model";
-import { newHotelProblem } from "@/features/new-booking/NewHotelDialog";
+import { exactHotel, hotelMatches } from "@/features/new-booking/HotelNamePick";
 
 const line = (): ExternalHotelLine => ({
   ...emptyExternal(1, { checkIn: "2026-12-03", checkOut: "2026-12-06" }),
@@ -33,12 +33,24 @@ describe("outside hotel: the sheet like a contracted hotel (owner 2026-11-25)", 
     expect(extKidsChange(l, "9#1", { add: true }).rooms).toEqual(l.rooms);
   });
 
-  it("«فندق جديد» needs a name; phone and email only when typed must be right", () => {
-    expect(newHotelProblem({ name: " ", phone: "", email: "" })).toBe("اكتب اسم الفندق");
-    expect(newHotelProblem({ name: "Nile View", phone: "", email: "" })).toBe("");
-    expect(newHotelProblem({ name: "Nile View", phone: "12", email: "" })).toContain("تليفون");
-    expect(newHotelProblem({ name: "Nile View", phone: "0100 765 4321", email: "x@" })).toContain(
-      "إيميل",
-    );
+  it("the hotel's name is typed: a registered one is offered / picked, any other is a new hotel (owner 2026-11-27)", () => {
+    const hotels = [
+      { id: "1", name: "فندق النيل فيو", city: "الأقصر", address: "" },
+      { id: "2", name: "Steigenberger Nile Palace", city: "الأقصر", address: "" },
+      { id: "3", name: "سونستا", city: "القاهرة", address: "" },
+    ];
+    expect(hotelMatches(hotels, "النيل").map((h) => h.id)).toEqual(["1"]);
+    expect(hotelMatches(hotels, "الاقصر").map((h) => h.id)).toEqual(["1", "2"]);
+    expect(hotelMatches(hotels, "")).toEqual([]);
+    expect(exactHotel(hotels, "فندق النيل فيو ")?.id).toBe("1");
+    expect(exactHotel(hotels, "فندق جديد خالص")).toBeNull();
+
+    const customer = { mode: "existing", id: "c1", name: "سارة", phone: "01001112233" } as const;
+    const pax = [newPax({ name: "سارة", phone: "01001112233" })];
+    const fresh: ExternalHotelLine = { ...line(), hotelId: "", hotelName: "", contactPhone: "" };
+    expect(firstProblem(customer, pax, [fresh])).toContain("اكتب اسم الفندق");
+    const named = { ...fresh, hotelName: "فندق جديد خالص" };
+    expect(firstProblem(customer, pax, [named])).toContain("تليفون التواصل");
+    expect(firstProblem(customer, pax, [{ ...named, contactPhone: "0100 765 4321" }])).toBeNull();
   });
 });

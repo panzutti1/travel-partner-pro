@@ -47,6 +47,7 @@ import { hbKeys, setCustomerDue } from "@/features/hotel-bookings/api";
 import { saveCreatedExtNames } from "./ext-rooming-save";
 import {
   createUnified,
+  registerNewHotels,
   groupPay,
   type CustomerKind,
   type FoundCustomer,
@@ -485,8 +486,11 @@ export function NewBookingPage({
     // adding to a booking: he can't save until the rest has a way (owner 2026-11-25)
     (fb && payment.summary.rest > 0 && !pay.restWay ? "الدفع: اختار الباقي هيتدفع إزاي" : null);
   const book = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       if (problem) throw new Error(problem);
+      // a hotel typed by name (not registered) is registered as a supplier first (owner 2026-11-27)
+      const ready = await registerNewHotels(lines);
+      if (ready.some((l, i) => l !== lines[i])) setLines(ready);
       const pp = payPayload(
         payment.rows,
         pay,
@@ -504,7 +508,7 @@ export function NewBookingPage({
         notes,
         customer: effective!,
         pax,
-        lines,
+        lines: ready,
         pay: fb
           ? {
               lines: pp.lines,

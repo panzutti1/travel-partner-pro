@@ -302,6 +302,7 @@ export async function quickAddHotel(args: {
   phone: string;
   email: string;
   stars: number | null;
+  contactName?: string;
 }) {
   type Rpc = (
     fn: string,
@@ -315,9 +316,57 @@ export async function quickAddHotel(args: {
     _phone: args.phone.trim(),
     _email: args.email.trim(),
     _stars: args.stars,
+    _contact_name: (args.contactName ?? "").trim(),
   });
   if (r.error) fail(r.error, "تعذر تسجيل الفندق.");
   return r.data as QuickHotel;
+}
+
+/**
+ * Outside hotels bought direct that were only typed by name (owner 2026-11-27: «مش لازم يكون فندق متسجل … يكتب اسمه
+ * والسيستم يسجله كمورد على طول … تليفون تواصل واسم … ويكمّل بياناته بعدين»): registered right before the booking
+ * (hotel + its supplier account + the contact), once per name; every line / period of that name gets its id.
+ * A name already registered gives that hotel back, so a retry never makes a second one.
+ */
+export async function registerNewHotels<L extends { type: string }>(lines: readonly L[]): Promise<L[]> {
+  type Ext = L & {
+    type: "external_hotel";
+    channel: string;
+    hotelId: string;
+    hotelName: string;
+    city: string;
+    address: string;
+    contactName?: string;
+    contactPhone?: string;
+  };
+  const isNew = (l: L): l is Ext => {
+    const x = l as Partial<Ext>;
+    return l.type === "external_hotel" && x.channel === "direct" && !x.hotelId && !!x.hotelName?.trim();
+  };
+  const made = new Map<string, QuickHotel>();
+  for (const l of lines) {
+    if (!isNew(l)) continue;
+    const k = l.hotelName.trim().toLowerCase();
+    if (made.has(k)) continue;
+    made.set(
+      k,
+      await quickAddHotel({
+        name: l.hotelName,
+        city: l.city,
+        address: l.address,
+        phone: l.contactPhone ?? "",
+        email: "",
+        stars: null,
+        contactName: l.contactName ?? "",
+      }),
+    );
+  }
+  if (made.size === 0) return [...lines];
+  return lines.map((l) => {
+    if (!isNew(l)) return l;
+    const h = made.get(l.hotelName.trim().toLowerCase())!;
+    return { ...l, hotelId: h.id, hotelName: h.name, city: l.city || h.city, address: l.address || h.address };
+  });
 }
 
 /** «وسيط فنادق»: a company we buy hotel rooms through (contracting only). */

@@ -175,11 +175,14 @@ export type ExternalHotelLine = {
   key: number;
   type: "external_hotel";
   channel: "direct" | "intermediary";
-  /** registered hotel (direct) */
+  /** registered hotel (direct); empty with a typed name = a new hotel, registered as a supplier when booking */
   hotelId: string;
   hotelName: string;
   city: string;
   address: string;
+  /** a new hotel (direct, not registered yet): who we talk to there (owner 2026-11-27) */
+  contactName?: string;
+  contactPhone?: string;
   checkIn: string;
   checkOut: string;
   meal: string;
@@ -557,6 +560,8 @@ export function sharedPeriod(main: HotelPeriod, p: HotelPeriod): HotelPeriod {
       hotelName: main.hotelName,
       city: main.city,
       address: main.address,
+      contactName: main.contactName ?? "",
+      contactPhone: main.contactPhone ?? "",
       supplierId: main.supplierId,
       meal: main.meal,
       currency: main.currency,
@@ -851,7 +856,11 @@ export function sameHotelLine(a: Line, b: Line): boolean {
   if (a.type === "hotel" && b.type === "hotel") return !!a.hotelId && a.hotelId === b.hotelId;
   if (a.type === "external_hotel" && b.type === "external_hotel") {
     if (a.channel !== b.channel) return false;
-    if (a.channel === "direct") return !!a.hotelId && a.hotelId === b.hotelId;
+    if (a.channel === "direct")
+      return a.hotelId || b.hotelId
+        ? !!a.hotelId && a.hotelId === b.hotelId
+        : !!a.hotelName.trim() &&
+            a.hotelName.trim().toLowerCase() === b.hotelName.trim().toLowerCase();
     return (
       !!a.supplierId &&
       a.supplierId === b.supplierId &&
@@ -1342,7 +1351,12 @@ export function firstProblem(
       const base = num(l.sold) ?? l.quoted.total ?? 0;
       if (base + addonsTotals(l.addons).sellDelta < 0) return "خصم العميل أكبر من سعر الفندق";
     } else if (l.type === "external_hotel") {
-      if (l.channel === "direct" && !l.hotelId) return "اختار الفندق اللي هنحجز منه مباشر";
+      // a hotel we don't have is typed by name and registered as a supplier when booking (owner 2026-11-27)
+      if (l.channel === "direct" && !l.hotelId) {
+        if (!l.hotelName.trim()) return "اكتب اسم الفندق اللي هنحجز منه مباشر";
+        if (!phoneOk(l.contactPhone ?? ""))
+          return `اكتب تليفون التواصل مع «${l.hotelName.trim()}» (فندق جديد هيتسجل كمورد)`;
+      }
       if (l.channel === "intermediary" && !l.supplierId) return "اختار الشركة الوسيط";
       if (l.hotelName.trim().length < 2) return "اكتب اسم الفندق الخارجي";
       if (!(l.checkOut > l.checkIn)) return "تاريخ المغادرة لازم يكون بعد الوصول";

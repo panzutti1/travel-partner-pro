@@ -1,4 +1,4 @@
--- «فندق جديد» while booking an outside hotel bought direct: registered with its basic data AND as a supplier, and a
+-- «فندق جديد» (typed by name, owner 2026-11-27) while booking an outside hotel bought direct: registered with its basic data AND as a supplier, and a
 -- booking of it reaches the supplier's account, his statement and «كشف الوصول» like any hotel. ROLLBACK-ONLY.
 -- Expected: every line «PASS».
 BEGIN;
@@ -17,26 +17,26 @@ CREATE FUNCTION pg_temp.err(_sql text) RETURNS text LANGUAGE plpgsql AS $$ BEGIN
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', 'c4444444-4444-4444-8444-444444444444', true);
 SELECT pg_temp.ok('01 an employee with no booking / contracting right cannot',
-  pg_temp.err($$SELECT public.hotel_quick_add('QA Nile View', 'الأقصر')$$) LIKE '%فريق الحجز%');
+  pg_temp.err($$SELECT public.hotel_quick_add('QA Nile View', 'الأقصر', '', '', '', NULL, '')$$) LIKE '%فريق الحجز%');
 
 SELECT set_config('request.jwt.claim.sub', 'c1111111-1111-4111-8111-111111111111', true);
 DO $$ DECLARE h jsonb; h2 jsonb; res jsonb; rid uuid; t date := ops_private.hb_today(); x jsonb; st jsonb; m jsonb;
 BEGIN
-  PERFORM pg_temp.ok('02 the name is needed', pg_temp.err($q$SELECT public.hotel_quick_add(' ')$q$) LIKE '%اسم الفندق%');
-  PERFORM pg_temp.ok('03 a wrong phone is refused', pg_temp.err($q$SELECT public.hotel_quick_add('QA Nile View', '', '', '12')$q$) LIKE '%تليفون%');
+  PERFORM pg_temp.ok('02 the name is needed', pg_temp.err($q$SELECT public.hotel_quick_add(' ', '', '', '', '', NULL, '')$q$) LIKE '%اسم الفندق%');
+  PERFORM pg_temp.ok('03 a wrong phone is refused', pg_temp.err($q$SELECT public.hotel_quick_add('QA Nile View', '', '', '12', '', NULL, '')$q$) LIKE '%تليفون%');
 
-  h := public.hotel_quick_add('QA Nile View', 'الأقصر', 'الكورنيش', '0100 765 4321', 'Res@QA-Nile.test', 4);
+  h := public.hotel_quick_add('QA Nile View', 'الأقصر', 'الكورنيش', '0100 765 4321', 'Res@QA-Nile.test', 4, 'أستاذ كريم');
   PERFORM pg_temp.ok('04 the booking team registers the hotel with its city, address, phone and stars',
     (SELECT a.contract_mode = 'on_request' AND a.status = 'active' AND a.stars = 4 AND a.phone = '0100 765 4321'
             AND a.email = 'res@qa-nile.test' AND a.address = 'الكورنيش' AND d.name = 'الأقصر'
        FROM public.accommodations a JOIN public.destinations d ON d.id = a.destination_id WHERE a.id = (h->>'id')::uuid), h::text);
   PERFORM pg_temp.ok('06 it is offered at once for «مباشر»',
     EXISTS (SELECT 1 FROM jsonb_array_elements(public.hotel_booking_sources()->'hotels') z WHERE z->>'id' = h->>'id' AND z->>'city' = 'الأقصر'));
-  h2 := public.hotel_quick_add('qa  nile view', 'الأقصر');
+  h2 := public.hotel_quick_add('qa  nile view', 'الأقصر', '', '', '', NULL, '');
   PERFORM pg_temp.ok('07 the same name again gives the same hotel, not a second one',
     h2->>'id' = h->>'id' AND (h2->>'existing')::boolean
     AND (SELECT count(*) FROM public.accommodations WHERE name_key = public.md_name_key('QA Nile View')) = 1);
-  h2 := public.hotel_quick_add('QA New Town Inn', 'مدينة جديدة', 'شارع 9');
+  h2 := public.hotel_quick_add('QA New Town Inn', 'مدينة جديدة', 'شارع 9', '', '', NULL, '');
   PERFORM pg_temp.ok('08 a city we don''t know stays in the address',
     (SELECT a.destination_id IS NULL AND a.address = 'مدينة جديدة — شارع 9' FROM public.accommodations a
       WHERE a.id = (h2->>'id')::uuid));
@@ -59,7 +59,7 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub', 'c3333333-3333-4333-8333-333333333333', true);
   PERFORM pg_temp.ok('05 the hotel is a supplier of kind hotel, its phone the reservations contact',
     (SELECT p.is_supplier AND 'hotel' = ANY(p.supplier_types)
-            AND EXISTS (SELECT 1 FROM public.party_contacts c WHERE c.party_id = p.id AND c.department = 'reservations' AND c.phone = '0100 765 4321')
+            AND EXISTS (SELECT 1 FROM public.party_contacts c WHERE c.party_id = p.id AND c.department = 'reservations' AND c.phone = '0100 765 4321' AND c.name = 'أستاذ كريم')
        FROM public.parties p WHERE p.id = (h->>'supplier_id')::uuid
         AND p.id = (SELECT supplier_party_id FROM public.accommodations WHERE id = (h->>'id')::uuid)));
   st := public.party_statement_detail((h->>'supplier_id')::uuid, 'supplier', 'EGP', NULL, NULL);

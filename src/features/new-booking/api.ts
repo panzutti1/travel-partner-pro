@@ -340,7 +340,7 @@ export async function registerNewHotels<L extends { type: string }>(lines: reado
     contactPhone?: string;
   };
   const isNew = (l: L): l is Ext => {
-    const x = l as Partial<Ext>;
+    const x = l as unknown as Partial<Ext>;
     return l.type === "external_hotel" && x.channel === "direct" && !x.hotelId && !!x.hotelName?.trim();
   };
   const made = new Map<string, QuickHotel>();

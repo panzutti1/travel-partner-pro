@@ -16,11 +16,12 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { ErrorBox, Loading, NativeSelect } from "@/components/app/ui";
+import { ErrorBox, Loading } from "@/components/app/ui";
 import { dateAr } from "@/features/operations/model";
 import { todayCairo } from "@/features/finance/model";
 import { bookingsQuery, overviewQuery, reportQuery } from "./api";
 import { BookingsTable } from "./BookingsTable";
+import { HotelPicker } from "./HotelPicker";
 import {
   WEEKDAYS,
   addDays,
@@ -144,14 +145,7 @@ export function InHousePage() {
       {/* filters */}
       <div className="vx-card flex flex-wrap items-center gap-2 rounded-2xl border p-3">
         <Building2 className="size-4 text-muted-foreground" />
-        <NativeSelect aria-label="الفندق" className="w-auto min-w-44" value={hotel} onChange={(e) => setHotel(e.target.value)}>
-          <option value="">كل الفنادق</option>
-          {hotels.map((h) => (
-            <option key={h.id} value={h.id}>
-              {h.name}
-            </option>
-          ))}
-        </NativeSelect>
+        <HotelPicker hotels={hotels} value={hotel} onChange={setHotel} />
         <div className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-xs" role="group" aria-label="الفترة">
           {(
             [

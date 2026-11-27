@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Ban, StickyNote, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ErrorBox, Loading, NativeSelect } from "@/components/app/ui";
+import { ErrorBox, Loading } from "@/components/app/ui";
 import { ActionDialog } from "@/features/operations/components";
 import { todayCairo } from "@/features/finance/model";
 import { useAuth } from "@/lib/auth";
@@ -14,6 +14,7 @@ import { cancelBooking, hbKeys } from "@/features/hotel-bookings/api";
 import { setNoShow } from "@/features/manifest/api";
 import { bookingsQuery, inhouseKeys, overviewQuery } from "./api";
 import { BookingsTable } from "./BookingsTable";
+import { HotelPicker } from "./HotelPicker";
 import { addDays, type InHouseBooking } from "./model";
 
 export function NoShowPage() {
@@ -38,14 +39,7 @@ export function NoShowPage() {
   return (
     <div className="space-y-4">
       <div className="vx-card flex flex-wrap items-center gap-2 rounded-2xl border p-3 text-sm">
-        <NativeSelect aria-label="الفندق" className="w-auto min-w-44" value={hotel} onChange={(e) => setHotel(e.target.value)}>
-          <option value="">كل الفنادق</option>
-          {hotels.map((h) => (
-            <option key={h.id} value={h.id}>
-              {h.name}
-            </option>
-          ))}
-        </NativeSelect>
+        <HotelPicker hotels={hotels} value={hotel} onChange={setHotel} />
         <span className="text-xs text-muted-foreground">يوم الوصول من</span>
         <Input type="date" aria-label="من" className="h-9 w-36" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} />
         <span className="text-xs text-muted-foreground">إلى</span>

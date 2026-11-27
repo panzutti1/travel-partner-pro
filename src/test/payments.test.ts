@@ -192,6 +192,15 @@ describe("«الدفع» in new booking", () => {
     ]);
   });
 
+  it("«عند المورد» shows before the price is typed too (owner 2026-11-27)", () => {
+    const none: TermsLookup = { hotels: {}, parties: {}, cashboxes: [] };
+    const rows = linePays([line], pax, none).map((r) => ({ ...r, total: 0, hotelCap: 0 }));
+    expect(restWays(rows, "EGP").map((w) => w.key)).toContain("hotel");
+    // the booking's older debt alone (adding services) is not paid at a new supplier
+    const before = [{ key: -1, total: 500, currency: "EGP", terms: null, arrivalOk: false, hotelCap: 0 }];
+    expect(restWays(before, "EGP").map((w) => w.key)).not.toContain("hotel");
+  });
+
   it("an old draft keeps working", () => {
     expect(restorePay({ balance: "5" } as never)).toMatchObject({
       now: false,

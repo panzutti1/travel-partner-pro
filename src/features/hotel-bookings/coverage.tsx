@@ -15,12 +15,7 @@ import { cn } from "@/lib/utils";
 import { CheckinExStatus } from "./CheckinException";
 
 export type CoverageKind =
-  | "confirmed"
-  | "pending_transfer"
-  | "on_arrival"
-  | "gm_exception"
-  | "credit"
-  | "uncovered";
+  "confirmed" | "pending_transfer" | "on_arrival" | "gm_exception" | "credit" | "uncovered";
 
 export type CoverageUnit = {
   room_type_id: string;

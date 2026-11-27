@@ -69,16 +69,12 @@ import {
   setNoShow,
   type RoomArrival,
 } from "./api";
-<<<<<<< Updated upstream
 import { blockedText, lineInPhase, lineStatus, needsConfirm } from "./marks";
-=======
-import { blockedText, lineInPhase, needsConfirm } from "./marks";
 import {
   CheckinExDialog,
   checkinExWaitingQuery,
   type CheckinExMark,
 } from "@/features/hotel-bookings/CheckinException";
->>>>>>> Stashed changes
 import { useMarksConfirm } from "./MarksConfirm";
 import { internalXlsx, manifestXlsx } from "./excel";
 import { ManifestSheet } from "./ManifestSheet";

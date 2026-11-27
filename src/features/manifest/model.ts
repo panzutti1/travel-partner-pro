@@ -620,7 +620,9 @@ function phasesBase(r: ManifestRow, today: string): Phase[] {
   // بالوحدة لكل الحجوزات (owner 2026-11-23) — العودة في رحلة رايح جاي بالمرحلة
   const total = r.rooms_total ?? 0;
   const contracted = r.leg !== "return" && total > 0;
-  const inCount = r.rooms_in ?? 0;
+  // a booking checked in as a whole (no room-by-room marks) has every unit in — it used to show on none of
+  // the three pages (fix 2026-11-27)
+  const inCount = r.stage === "checked_in" ? total : (r.rooms_in ?? 0);
   const started = contracted ? inCount > 0 : r.stage === "checked_in";
   const left = contracted ? inCount < total && r.stage !== "checked_in" : !started;
   const out: Phase[] = [];
@@ -653,6 +655,10 @@ export type SheetLine = {
   /** the first row of its booking (money is shown there only) */
   first: boolean;
 };
+
+/** Hotel rooms (contracted or outside) are counted as rooms; everything else as people. */
+export const unitIsRoom = (r: Pick<ManifestRow, "kind" | "external">) =>
+  r.kind === "hotel" || !!r.external;
 
 /** What one unit of a service is called. */
 export const unitWord = (r: Pick<ManifestRow, "service_kind" | "kind" | "external">) =>

@@ -2,7 +2,7 @@
 // and the quick «تم التسكين» on a manifest row.
 import { formatMoney } from "@/features/operations/model";
 import type { MarksPreview } from "./api";
-import type { Phase } from "./model";
+import { statusOf, type ManifestRow, type Phase, type Status } from "./model";
 
 /** Which rooms can't go in yet and how much each still needs. */
 export function blockedText(pv: MarksPreview): string {
@@ -41,4 +41,17 @@ export function needsConfirm(pv: MarksPreview): boolean {
 export function readHotelPaid(text: string): number | null {
   const n = Number(String(text).replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[,،\s]/g, ""));
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+}
+
+/**
+ * The status of ONE manifest line (fix 2026-11-27): a line whose rooms / people all went in reads «اتسكن»
+ * even while the booking still waits for its final check-in; otherwise the booking's own status.
+ */
+export function lineStatus(
+  r: Pick<ManifestRow, "stage" | "start" | "no_show_at">,
+  m: LineMarks,
+  today: string,
+): Status {
+  if (m.total > 0 && m.in >= m.total) return "in";
+  return statusOf(r, today);
 }

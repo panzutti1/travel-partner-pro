@@ -375,7 +375,7 @@ export function CheckinExCard({ x }: { x: CheckinEx }) {
         </div>
       ) : (
         <p className="text-xs text-warn">
-          الحجز ده إنت عامله أو ماسكه — لازم يوافق عليه مدير عام تاني.
+          مستني موافقة المدير العام.
         </p>
       )}
     </div>

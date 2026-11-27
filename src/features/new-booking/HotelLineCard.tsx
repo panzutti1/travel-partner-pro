@@ -3002,7 +3002,8 @@ function ExternalHotel({
         />
       )}
 
-      <div className="grid grid-cols-3 gap-2 rounded-xl border bg-card p-3 text-center text-sm">
+      {/* no «المكسب» on booking screens (owner 2026-11-27): cost and sell only */}
+      <div className="grid grid-cols-2 gap-2 rounded-xl border bg-card p-3 text-center text-sm">
         <div>
           <p className="text-xs text-muted-foreground">التكلفة</p>
           <p className="font-semibold tabular-nums">{money(cost)}</p>
@@ -3011,14 +3012,9 @@ function ExternalHotel({
           <p className="text-xs text-muted-foreground">البيع</p>
           <p className="font-semibold tabular-nums">{money(sell)}</p>
         </div>
-        <div>
-          <p className="text-xs text-muted-foreground">المكسب</p>
-          <p
-            className={cn("font-semibold tabular-nums", sell - cost < 0 ? "text-bad" : "text-good")}
-          >
-            {money(Math.round((sell - cost) * 100) / 100)}
-          </p>
-        </div>
+        {sell < cost && (
+          <p className="col-span-2 text-xs font-medium text-bad">البيع أقل من التكلفة</p>
+        )}
       </div>
 
       {isCard && (

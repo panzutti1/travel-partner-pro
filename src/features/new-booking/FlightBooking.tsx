@@ -590,15 +590,8 @@ export function FlightBooking({
                 <p className="font-semibold tabular-nums">
                   بيع {t.sellN !== null ? formatMoney(t.sellN, line.currency) : "—"}
                 </p>
-                {t.costN !== null && t.sellN !== null && (
-                  <p
-                    className={cn(
-                      "text-xs tabular-nums",
-                      t.sellN - t.costN >= 0 ? "text-good" : "text-bad",
-                    )}
-                  >
-                    ربح {formatMoney(t.sellN - t.costN, line.currency)}
-                  </p>
+                {t.costN !== null && t.sellN !== null && t.sellN < t.costN && (
+                  <p className="text-xs text-bad">البيع أقل من التكلفة</p>
                 )}
               </div>
             </div>

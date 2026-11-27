@@ -2303,9 +2303,6 @@ function ServiceEditor({
                 <dt className="text-muted-foreground">التكلفة:</dt>
                 <dd>
                   {formatMoney(sv.cost, b.currency)}
-                  <span className="ms-2 text-xs text-good">
-                    ربح {formatMoney(sv.sell - sv.cost, b.currency)}
-                  </span>
                 </dd>
               </div>
             )}

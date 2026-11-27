@@ -564,15 +564,8 @@ export function TransportBooking({
                     <b className="tabular-nums text-[var(--f-text)]" dir="ltr">
                       {t.sellN !== null ? formatMoney(t.sellN, line.currency) : "—"}
                     </b>
-                    {t.costN !== null && t.sellN !== null && (
-                      <span
-                        className={cn(
-                          "ms-1.5 tabular-nums",
-                          t.sellN - t.costN >= 0 ? "text-emerald-300" : "text-red-300",
-                        )}
-                      >
-                        · ربح {formatMoney(t.sellN - t.costN, line.currency)}
-                      </span>
+                    {t.costN !== null && t.sellN !== null && t.sellN < t.costN && (
+                      <span className="ms-1.5 text-red-300">· البيع أقل من التكلفة</span>
                     )}
                   </p>
                 </div>

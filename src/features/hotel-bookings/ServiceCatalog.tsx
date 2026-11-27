@@ -22,7 +22,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { ErrorBox, Field, Loading, SelectField, TextField } from "@/components/app/ui";
 import { FormError, TextAreaField, useDebounced } from "@/features/master-data/components";
 import { CustomerPicker, type PickedCustomer } from "@/features/operations/components";
-import { addDays, formatMoney, todayIso } from "@/features/operations/model";
+import { addDays, todayIso } from "@/features/operations/model";
 import { currenciesListQuery } from "@/features/finance/api";
 import { parseAmount } from "@/features/finance/model";
 import {
@@ -454,12 +454,7 @@ function ServiceBookingDialog({
               <p className="mt-2 rounded-md bg-bad/10 p-2 text-sm text-bad">
                 سعر البيع أقل من التكلفة — غير مسموح.
               </p>
-            ) : (
-              c !== null &&
-              p !== null && (
-                <p className="mt-2 text-sm text-good">الربح {formatMoney(p - c, currency)}</p>
-              )
-            )}
+            ) : null}
           </section>
 
           <section className="rounded-lg border p-4">

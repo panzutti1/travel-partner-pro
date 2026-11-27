@@ -415,10 +415,8 @@ function PickSteps({
                     <p className="text-xs tabular-nums text-muted-foreground">
                       سعر الشركة{" "}
                       {cost !== null ? formatMoney(cost, currency) : "— (اكتبه في البرنامج)"}
-                      {cost !== null && sellN !== null && (
-                        <span className={cn("ms-2", sellN - cost >= 0 ? "text-good" : "text-bad")}>
-                          ربح {formatMoney(sellN - cost, currency)}
-                        </span>
+                      {cost !== null && sellN !== null && sellN < cost && (
+                        <span className="ms-2 text-bad">البيع أقل من سعر الشركة</span>
                       )}
                     </p>
                   )}

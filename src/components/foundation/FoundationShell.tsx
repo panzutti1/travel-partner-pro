@@ -1014,7 +1014,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
     </nav>
   );
   return (
-    <div className="min-h-screen bg-muted">
+    <div className="min-h-screen overflow-x-clip bg-muted">
       {/* the dark top bar: brand, one big search in the middle, the employee's tools and account at the end */}
       <header className="dark sticky top-0 z-40 flex h-14 items-center gap-3 bg-[oklch(0.17_0_0)] px-3 text-foreground print:hidden lg:px-4">
         <Link
@@ -1046,9 +1046,13 @@ export function FoundationShell({ children }: { children: ReactNode }) {
           <PunchBar />
           <ChatBadge />
           <NotificationBell />
-          <CrmReminder />
-          <ThemeSwitch />
-          <LangSwitch />
+          {/* phones: the bar is too narrow for everything (owner's screenshots 2026-11-28 — the page slid
+              sideways); the reminder, theme and language move into the account menu there */}
+          <span className="hidden sm:contents">
+            <CrmReminder />
+            <ThemeSwitch />
+            <LangSwitch />
+          </span>
           <AccountMenu roleNames={roleNames} onLogout={logout} side="bottom" showName />
         </div>
       </header>
@@ -1056,7 +1060,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
         <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] lg:block print:hidden">
           {sidebar}
         </aside>
-        <main className="min-h-[calc(100dvh-3.5rem)] min-w-0 bg-background lg:rounded-ss-2xl">
+        <main className="min-h-[calc(100dvh-3.5rem)] min-w-0 overflow-x-clip bg-background lg:rounded-ss-2xl">
           <div className="mx-auto max-w-[1440px] px-4 pb-28 pt-5 lg:px-6 lg:pb-6">
             {logoutError && (
               <p role="alert" className="mb-4 text-bad">
@@ -1217,6 +1221,10 @@ function AccountMenu({
               </Button>
             )}
           </span>
+        </div>
+        <div className="flex items-center justify-center gap-2 border-t py-2 sm:hidden">
+          <ThemeSwitch />
+          <LangSwitch />
         </div>
         <div className="space-y-0.5 border-t pt-2">
           <Link

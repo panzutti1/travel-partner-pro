@@ -267,6 +267,8 @@ export type LedgerLine = {
   opening: boolean;
   /** a booking's charge (not money) */
   booking: boolean;
+  /** the GM's «إضافة» on the whole account (a charge, not money) */
+  addition: boolean;
 };
 
 export function ledgerLines(rows: readonly StatementRow[], side: Side): LedgerLine[] {
@@ -280,7 +282,9 @@ export function ledgerLines(rows: readonly StatementRow[], side: Side): LedgerLi
           : "تكلفة حجز"
         : r.entry_type === "pool_use"
           ? "خصم من رصيدنا / التأمين"
-          : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type);
+          : r.entry_type === "addition"
+            ? ""
+            : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type);
     return {
       date: opening ? "" : r.entry_date,
       text: [what, opening ? "" : r.description].filter(Boolean).join(" — "),
@@ -290,6 +294,7 @@ export function ledgerLines(rows: readonly StatementRow[], side: Side): LedgerLi
       balance: num(r.balance),
       opening,
       booking: r.entry_type === "reservation",
+      addition: r.entry_type === "addition",
     };
   });
 }
@@ -323,6 +328,8 @@ export type PaperModel = {
   charged: number;
   paid: number;
   discounts: number;
+  /** the GM's «إضافة» on the whole account in the period */
+  additions: number;
   closing: number;
   pending: number;
   aging: AgingBucket[];
@@ -343,7 +350,10 @@ export function paperModel(
   // bookings (and their cancellation fees) vs money: a refund is money going back, not a charge
   const bk = body.filter((l) => l.booking);
   const charged = r2(bk.reduce((s, l) => s + l.debit - l.credit, 0));
-  const credit = r2(body.filter((l) => !l.booking).reduce((s, l) => s + l.credit - l.debit, 0));
+  const additions = r2(body.filter((l) => l.addition).reduce((s, l) => s + l.debit - l.credit, 0));
+  const credit = r2(
+    body.filter((l) => !l.booking && !l.addition).reduce((s, l) => s + l.credit - l.debit, 0),
+  );
   const closing = ledger.length ? ledger[ledger.length - 1]!.balance : 0;
   const pending = r2(
     d.moves
@@ -357,6 +367,7 @@ export function paperModel(
     charged,
     paid: r2(credit - discounts),
     discounts,
+    additions,
     closing,
     pending,
     aging: aging(d, today),

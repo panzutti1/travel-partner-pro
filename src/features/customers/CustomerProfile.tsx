@@ -54,7 +54,7 @@ import { PartyDiscounts } from "@/features/discounts/PartyDiscounts";
 import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
 import { PartyEmailButton } from "@/features/email/PartyEmail";
 import { discountsQuery } from "@/features/discounts/api";
-import { discountTotals, netProfit } from "@/features/discounts/model";
+import { additionTotals, discountTotals, netProfit } from "@/features/discounts/model";
 import { DecorArt, EmptyArt, PartyCover, type ArtName } from "./ProfileArt";
 import { PartyNetBar } from "@/features/party-net/PartyNetBar";
 import { PartyAdjustButton } from "@/features/discounts/PartyDiscounts";
@@ -292,6 +292,7 @@ export function CustomerProfilePage({
   const sum = customerSummary(p, todayCairo());
   const since = customerSince(p);
   const discounts = discountTotals(disc.data, "customer");
+  const additions = additionTotals(disc.data, "customer");
   const refresh = () => void qc.invalidateQueries({ queryKey: customerKeys.one(id) });
 
   const remind = async () => {
@@ -589,6 +590,13 @@ export function CustomerProfilePage({
               label="خصومات المدير العام"
               value={moneyList(asList(discounts))}
               hint="على حسابه"
+            />
+          )}
+          {Object.keys(additions).length > 0 && (
+            <Tile
+              label="إضافات المدير العام"
+              value={moneyList(asList(additions))}
+              hint="زيادة على حسابه — محسوبة في المكسب"
             />
           )}
           {p.can.money && (

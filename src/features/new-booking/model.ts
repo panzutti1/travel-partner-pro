@@ -471,7 +471,8 @@ export function draftGroupViews(
       });
     } else if (l.type === "external_hotel") {
       const name = l.hotelName.trim() || (l.hotelId ? hotelName(l.hotelId) : "");
-      const rooms = l.rooms.filter((r) => r.room.trim() && r.qty > 0);
+      // a room whose type isn't written yet is still a room on the sheet (owner 2026-11-28: like a contracted hotel)
+      const rooms = l.rooms.filter((r) => r.qty > 0);
       if (!name || !rooms.length) continue;
       out.push({
         reservation_id: `L${l.key}`,
@@ -489,7 +490,7 @@ export function draftGroupViews(
           room_type_id: `x${i}`,
           code: "",
           name: r.room.trim(),
-          qty: r.room.trim() ? r.qty : 0,
+          qty: r.qty,
           unit_total: 0,
           per_night: 0,
           total: 0,

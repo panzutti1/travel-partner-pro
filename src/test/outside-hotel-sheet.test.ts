@@ -54,3 +54,21 @@ describe("outside hotel: the sheet like a contracted hotel (owner 2026-11-25)", 
     expect(firstProblem(customer, pax, [{ ...named, contactPhone: "0100 765 4321" }])).toBeNull();
   });
 });
+
+describe("outside hotel sheet before the room type is written (owner 2026-11-28)", () => {
+  it("the draft sheet lists untyped rooms, and picking a type names the whole untyped line", async () => {
+    const { emptyExternal } = await import("@/features/new-booking/HotelLineCard");
+    const { draftGroupViews } = await import("@/features/new-booking/model");
+    const { retypeExtRoom, extSlots } = await import("@/features/new-booking/ext-rooming");
+    const l = {
+      ...emptyExternal(9, { checkIn: "2026-12-06", checkOut: "2026-12-08" }),
+      hotelName: "Sea View",
+      rooms: [{ key: 1, room: "", qty: 2, cost: "", sell: "" }],
+    };
+    const views = draftGroupViews([l], [], () => "", "عميل");
+    expect(views).toHaveLength(1);
+    expect(views[0]!.rooms[0]!.qty).toBe(2);
+    const typed = retypeExtRoom(l, extSlots(l)[1]!.slot, "دبل");
+    expect(typed.rooms.map((r) => [r.room, r.qty])).toEqual([["دبل", 2]]);
+  });
+});

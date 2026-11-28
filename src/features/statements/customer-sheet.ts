@@ -113,6 +113,16 @@ export function countsText(rows: readonly CustRow[]): string {
   return [...by].map(([w, n]) => countText(n, w || "خدمة")).join(" · ");
 }
 
+/** Transport: «— التحرك: … · الوصول: …» each way (owner 2026-11-28: «مكان التحرك ومكان الوصول» on every paper). */
+function placesText(d: Record<string, unknown>): string {
+  const leg = (from: string, to: string) =>
+    [from && `التحرك: ${from}`, to && `الوصول: ${to}`].filter(Boolean).join(" · ");
+  const go = leg(str(d["go_place"]), str(d["go_arrive"]));
+  const back = leg(str(d["back_place"]), str(d["back_arrive"]));
+  if (!go && !back) return "";
+  return ` — ${[go && (back ? `ذهاب (${go})` : go), back && `عودة (${back})`].filter(Boolean).join(" ، ")}`;
+}
+
 /** What a non-hotel service counts, and how many (seats, tickets, visas, persons). */
 function serviceCount(l: ExtraLine | TransferLine): { n: number | null; word: string; type: string } {
   if (l.kind === "transfer") return { n: l.seats || null, word: "كرسي", type: "" };
@@ -265,7 +275,7 @@ function lineRows(
     {
       name: names.join("، ") || lead,
       service: l.cancelled ? `${kind} — ملغي` : kind,
-      title: l.cancelled ? `${l.title} (رسوم إلغاء)` : l.title,
+      title: l.cancelled ? `${l.title} (رسوم إلغاء)` : `${l.title}${placesText(d)}`,
       checkIn: l.date,
       checkOut: str(d["return_date"]),
       roomType: c.type,

@@ -96,9 +96,19 @@ export function lineFacts(l: Line, pax: readonly Pax[], hotelName = ""): LineFac
       title: route || title,
       rows: [
         join([round ? "ذهاب وعودة" : "ذهاب بس", count(seats, "كرسي", "كراسي")]),
-        join([`ذهاب ${shortDay(l.date)}`, d["go_place"], d["go_time"]]),
+        join([
+          `ذهاب ${shortDay(l.date)}`,
+          d["go_place"] && `التحرك ${d["go_place"]}`,
+          d["go_time"],
+          d["go_arrive"] && `الوصول ${d["go_arrive"]}`,
+        ]),
         round && d["return_date"]
-          ? join([`عودة ${shortDay(d["return_date"])}`, d["back_place"], d["back_time"]])
+          ? join([
+              `عودة ${shortDay(d["return_date"])}`,
+              d["back_place"] && `التحرك ${d["back_place"]}`,
+              d["back_time"],
+              d["back_arrive"] && `الوصول ${d["back_arrive"]}`,
+            ])
           : "",
       ].filter(Boolean),
     };

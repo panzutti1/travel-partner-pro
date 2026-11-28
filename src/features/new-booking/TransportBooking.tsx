@@ -694,9 +694,13 @@ export function TransportBooking({
 
           {/* 5. where and when it leaves */}
           <section className="space-y-4">
-            <SecHead n={5} done={Boolean(d["go_place"] && d["go_time"])} title="مكان وميعاد التحرك" />
+            <SecHead
+              n={5}
+              done={Boolean(d["go_place"] && d["go_time"])}
+              title="مكان التحرك ومكان الوصول"
+            />
             <Pickup
-              label={`الذهاب من ${d["from"] || "…"}`}
+              label={`التحرك من ${d["from"] || "…"}`}
               place={d["go_place"] ?? ""}
               time={d["go_time"] ?? ""}
               onPlace={(v) => setD("go_place", v)}
@@ -704,10 +708,14 @@ export function TransportBooking({
               options={stops.go}
               onPick={(t) => update({ details: { go_place: t.place, go_time: t.time, time: t.time } })}
               placeholder="مدينة نصر — ميدان الحجاز"
+              arrive={d["go_arrive"] ?? ""}
+              onArrive={(v) => setD("go_arrive", v)}
+              arriveLabel={`الوصول في ${d["to"] || "…"}`}
+              arrivePlaceholder="الغردقة — فندق العميل / موقف الشركة"
             />
             {round && (
               <Pickup
-                label={`العودة من ${d["to"] || "…"}`}
+                label={`العودة — التحرك من ${d["to"] || "…"}`}
                 place={d["back_place"] ?? ""}
                 time={d["back_time"] ?? ""}
                 onPlace={(v) => setD("back_place", v)}
@@ -715,6 +723,10 @@ export function TransportBooking({
                 options={stops.back}
                 onPick={(t) => update({ details: { back_place: t.place, back_time: t.time } })}
                 placeholder="الغردقة — موقف الشركة بالدهار"
+                arrive={d["back_arrive"] ?? ""}
+                onArrive={(v) => setD("back_arrive", v)}
+                arriveLabel={`الوصول في ${d["from"] || "…"}`}
+                arrivePlaceholder="القاهرة — التحرير"
               />
             )}
           </section>
@@ -893,6 +905,10 @@ function Pickup({
   options,
   onPick,
   placeholder,
+  arrive,
+  onArrive,
+  arriveLabel,
+  arrivePlaceholder,
 }: {
   label: string;
   place: string;
@@ -902,6 +918,11 @@ function Pickup({
   options: TransportStop[];
   onPick: (t: TransportStop) => void;
   placeholder: string;
+  /** where it arrives (owner 2026-11-28: «مكان التحرك ومكان الوصول» instead of «مكان الاستلام») */
+  arrive: string;
+  onArrive: (v: string) => void;
+  arriveLabel: string;
+  arrivePlaceholder: string;
 }) {
   const known = options.findIndex((t) => t.place === place);
   // the company's own pickup points come first; typing is only for a place it didn't register
@@ -968,6 +989,24 @@ function Pickup({
           />
           <Clock className="size-[22px] shrink-0 text-[var(--f-text2)]" strokeWidth={2} />
         </span>
+      </div>
+      <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[auto_minmax(0,1fr)]">
+        <p className="flex h-12 items-center gap-2 rounded-[14px] border border-[var(--f-line)] bg-[var(--f-input)] px-4 text-base font-bold">
+          <MapPin className="size-[22px] text-[var(--f-act)]" strokeWidth={2} />
+          {arriveLabel}
+        </p>
+        <label className="relative block">
+          <span className="sr-only">مكان الوصول</span>
+          <MapPin className="pointer-events-none absolute end-4 top-1/2 size-5 -translate-y-1/2 text-[var(--f-text2)]" />
+          <input
+            aria-label={`مكان ${arriveLabel}`}
+            className={cn(INPUT, BOX, "pe-11")}
+            maxLength={150}
+            placeholder={arrivePlaceholder}
+            value={arrive}
+            onChange={(e) => onArrive(e.target.value)}
+          />
+        </label>
       </div>
       {options.length === 0 ? (
         <p className="text-xs text-[var(--f-text2)]">

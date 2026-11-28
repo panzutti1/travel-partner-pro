@@ -17,10 +17,12 @@ export type Booked = {
 /** Details the booking forms keep besides SERVICE_FIELDS (prices and internal keys left out). */
 const EXTRA: Record<string, { label: string; date?: boolean; ltr?: boolean }> = {
   seats: { label: "عدد الكراسي" },
-  go_place: { label: "مكان التجمع (ذهاب)" },
-  go_time: { label: "ميعاد التجمع (ذهاب)", ltr: true },
-  back_place: { label: "مكان التجمع (عودة)" },
-  back_time: { label: "ميعاد التجمع (عودة)", ltr: true },
+  go_place: { label: "مكان التحرك (ذهاب)" },
+  go_time: { label: "ميعاد التحرك (ذهاب)", ltr: true },
+  go_arrive: { label: "مكان الوصول (ذهاب)" },
+  back_place: { label: "مكان التحرك (عودة)" },
+  back_time: { label: "ميعاد التحرك (عودة)", ltr: true },
+  back_arrive: { label: "مكان الوصول (عودة)" },
   arrival_time: { label: "ساعة الوصول", ltr: true },
   return_flight_no: { label: "رحلة العودة", ltr: true },
   return_time: { label: "ساعة العودة", ltr: true },

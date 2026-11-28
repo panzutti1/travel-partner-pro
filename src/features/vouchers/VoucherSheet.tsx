@@ -363,7 +363,7 @@ function transportBlocks(
               k={label("pickup", lang)}
               v={detail(l, "go_place") || str(x.meeting_point) || detail(l, "from")}
             />
-            <Field k={label("dropoff", lang)} v={detail(l, "to")} />
+            <Field k={label("dropoff", lang)} v={detail(l, "go_arrive") || detail(l, "to")} />
             <Field
               k={label("pickupTime", lang)}
               v={dateAt(l.start, detail(l, "go_time") || detail(l, "time"), lang)}
@@ -397,7 +397,11 @@ function transportBlocks(
                 wide
                 k={label("returnTrip", lang)}
                 v={`${dateAt(detail(l, "return_date") || l.end, detail(l, "back_time"), lang)}${
-                  detail(l, "back_place") ? ` · ${detail(l, "back_place")}` : ""
+                  detail(l, "back_place") || detail(l, "back_arrive")
+                    ? ` · ${[detail(l, "back_place") || detail(l, "to"), detail(l, "back_arrive") || detail(l, "from")]
+                        .filter(Boolean)
+                        .join(" ← ")}`
+                    : ""
                 }`}
               />
             )}

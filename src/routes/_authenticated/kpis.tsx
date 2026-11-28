@@ -39,6 +39,7 @@ import {
   type Dept,
 } from "@/features/kpis/model";
 import type { Unit } from "@/features/kpis/api";
+import { MyTargets } from "@/features/strategy/MyTargets";
 
 type SearchParams = { dept?: Dept };
 
@@ -112,6 +113,7 @@ function KpisPage() {
           </div>
         }
       />
+      <MyTargets />
       {tabs.length > 1 && (
         <nav
           className="mb-5 flex gap-1 overflow-x-auto rounded-full border bg-card p-1 shadow-sm"

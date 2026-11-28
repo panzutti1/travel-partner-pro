@@ -429,6 +429,12 @@ const groups: readonly NavGroup[] = [
         permissions: ["strategy.view"],
       },
       {
+        to: "/strategy-plan",
+        label: "الأهداف والتوزيع",
+        icon: Target,
+        permissions: ["strategy.view"],
+      },
+      {
         to: "/gm-desk",
         label: "كل اللي مستنيك",
         icon: Crown,

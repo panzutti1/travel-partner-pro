@@ -5,6 +5,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { dbErrorMessage } from "@/features/master-data/model";
 import type { AlertKind, Alerts } from "./alerts";
+import type { ObjectiveProgress, PlanContent, PlanProgress } from "./plan";
 
 export type Segment =
   | "travel_agency"
@@ -237,3 +238,131 @@ export async function saveAlertSettings(
   if (r.error) fail(r.error, "تعذر حفظ حدود التنبيه.");
   return r.data;
 }
+
+// ── strategy plan «الأهداف والتوزيع» (S1, S7, T3, P2, P3, P7) ──
+export type PlanVersionRow = {
+  id: string;
+  version: number;
+  status: "draft" | "approved" | "superseded";
+  updated_at: string;
+  approved_at: string | null;
+  approved_by: string | null;
+  reason: string | null;
+  objectives: number;
+};
+export type PlanRow = {
+  id: string;
+  name: string;
+  from: string;
+  to: string;
+  created_at: string;
+  versions: PlanVersionRow[] | null;
+};
+export type PlanVersion = {
+  id: string;
+  plan_id: string;
+  name: string;
+  from: string;
+  to: string;
+  version: number;
+  status: PlanVersionRow["status"] | "discarded";
+  content: PlanContent;
+  reason: string | null;
+  updated_at: string;
+  months: string[];
+  check: { errors: string[]; weights: number };
+  can_manage: boolean;
+  can_approve: boolean;
+};
+export type MyTargets = {
+  as_of: string;
+  plans: {
+    plan_id: string;
+    name: string;
+    version: number;
+    from: string;
+    to: string;
+    objectives: Pick<ObjectiveProgress, "metric" | "title" | "kind" | "allocations">[];
+  }[];
+};
+
+export const plansQuery = queryOptions({
+  queryKey: ["strategy", "plans"] as const,
+  queryFn: async (): Promise<PlanRow[]> => {
+    const r = await supabase.rpc("strategy_plans" as never);
+    if (r.error) fail(r.error, "تعذر تحميل الخطط.");
+    return (r.data ?? []) as unknown as PlanRow[];
+  },
+});
+
+export function planVersionQuery(id: string | null) {
+  return queryOptions({
+    queryKey: ["strategy", "plan", id] as const,
+    queryFn: async (): Promise<PlanVersion> => {
+      const r = await supabase.rpc("strategy_plan_get" as never, { _version: id } as never);
+      if (r.error) fail(r.error, "تعذر تحميل الخطة.");
+      return r.data as unknown as PlanVersion;
+    },
+    enabled: !!id,
+  });
+}
+
+export function planProgressQuery(plan: string | null, asOf: string | null, enabled = true) {
+  return queryOptions({
+    queryKey: ["strategy", "plan-progress", plan, asOf] as const,
+    queryFn: async (): Promise<PlanProgress | null> => {
+      const r = await supabase.rpc(
+        "strategy_plan_progress" as never,
+        { _plan: plan, _asof: asOf } as never,
+      );
+      if (r.error) fail(r.error, "تعذر حساب الإنجاز.");
+      return (r.data ?? null) as unknown as PlanProgress | null;
+    },
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export const myTargetsQuery = queryOptions({
+  queryKey: ["strategy", "my-targets"] as const,
+  queryFn: async (): Promise<MyTargets> => {
+    const r = await supabase.rpc("my_strategy_targets" as never, { _asof: null } as never);
+    if (r.error) fail(r.error, "تعذر تحميل أهدافك.");
+    return r.data as unknown as MyTargets;
+  },
+  staleTime: 60_000,
+});
+
+async function call<T>(fn: string, args: Record<string, unknown>, fallback: string): Promise<T> {
+  const r = await supabase.rpc(fn as never, args as never);
+  if (r.error) fail(r.error, fallback);
+  return r.data as unknown as T;
+}
+export const planApi = {
+  create: (name: string, from: string, to: string) =>
+    call<{ plan_id: string; version_id: string }>(
+      "strategy_plan_create",
+      { _name: name, _from: from, _to: to },
+      "تعذر إنشاء الخطة.",
+    ),
+  save: (version: string, content: PlanContent, name: string | null) =>
+    call<{ errors: string[]; weights: number }>(
+      "strategy_plan_save",
+      { _version: version, _content: content, _name: name },
+      "تعذر حفظ الخطة.",
+    ),
+  approve: (version: string, reason: string | null) =>
+    call<{ version: number }>(
+      "strategy_plan_approve",
+      { _version: version, _reason: reason },
+      "تعذر اعتماد الخطة.",
+    ),
+  revise: (plan: string) =>
+    call<{ version_id: string; existing: boolean }>(
+      "strategy_plan_revise",
+      { _plan: plan },
+      "تعذر فتح نسخة معدّلة.",
+    ),
+  discard: (version: string) =>
+    call<null>("strategy_plan_discard", { _version: version }, "تعذر إلغاء المسودة."),
+};

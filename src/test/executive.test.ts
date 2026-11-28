@@ -1,4 +1,13 @@
 import {
+  emptyObjective,
+  monthName,
+  planMonths,
+  planProblems,
+  readNum,
+  splitGaps,
+  spread,
+} from "@/features/strategy/plan";
+import {
   ALERT_DEFAULTS,
   ALERT_FIELDS,
   alertCount,
@@ -139,5 +148,41 @@ describe("executive alerts", () => {
     expect(alertCount(demoAlerts())).toBe(3);
     expect(alertCount(undefined)).toBe(0);
     expect(daysBetween("2026-09-20", "2026-11-28")).toBe(demoAlerts().stopped_customer[0]!.days);
+  });
+});
+
+describe("strategy plan model", () => {
+  const months = planMonths("2026-11-01", "2027-02-01");
+  it("lists the months of the period", () => {
+    expect(months).toEqual(["2026-11", "2026-12", "2027-01", "2027-02"]);
+    expect(monthName("2026-12")).toBe("ديسمبر 2026");
+  });
+  it("spreads a total and keeps the exact sum", () => {
+    const m = spread(1000, months.slice(0, 3), "sales");
+    expect(Object.values(m).reduce((a, v) => a + v, 0)).toBe(1000);
+    expect(spread(12, months, "margin")["2027-02"]).toBe(12);
+  });
+  it("finds split gaps for additive targets only (S7)", () => {
+    const o = {
+      ...emptyObjective("sales"),
+      months: { "2026-11": 100 },
+      allocations: [{ dim: "employee" as const, ref: "a", months: { "2026-11": 60 } }],
+    };
+    expect(splitGaps(o, ["2026-11"])).toEqual([{ dim: "employee", month: "2026-11", gap: -40 }]);
+    expect(splitGaps({ ...o, metric: "margin" }, ["2026-11"])).toEqual([]);
+  });
+  it("lists what stops approval", () => {
+    const p = planProblems(
+      { objectives: [{ ...emptyObjective("sales"), weight: 60, months: { "2026-11": 5 } }] },
+      ["2026-11", "2026-12"],
+    );
+    expect(p.some((x) => x.includes("60%"))).toBe(true);
+    expect(p.some((x) => x.includes("ديسمبر 2026"))).toBe(true);
+    expect(planProblems({ objectives: [] }, ["2026-11"])).toContain("ضيف هدف واحد على الأقل");
+  });
+  it("reads typed numbers", () => {
+    expect(readNum("١٬٢٠٠")).toBe(1200);
+    expect(readNum("")).toBeNull();
+    expect(readNum("x")).toBeNaN();
   });
 });

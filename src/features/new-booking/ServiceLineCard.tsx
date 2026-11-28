@@ -95,6 +95,7 @@ export function ServiceLineCard({
       kind={line.kind as NbKind}
       title={pilgrimage ? "حج وعمرة" : daytrip ? "رحلات اليوم" : label}
       onRemove={onRemove}
+      look={line.kind === "flight" ? "flight" : undefined}
       middle={
         line.kind === "transport" && view === "manual" ? (
           <TransportStepper
@@ -108,6 +109,7 @@ export function ServiceLineCard({
       }
       aside={
         <Toggle
+          look={line.kind === "flight" ? "flight" : undefined}
           label={`مصدر ${label}`}
           value={view}
           options={[
@@ -306,7 +308,13 @@ export function ServiceLineCard({
         </div>
       )}
       {/* outside transport asks it inside its own trip form */}
-      {!transport && <SupplierConfirmBox value={line} onChange={(c) => set(c)} />}
+      {!transport && (
+        <SupplierConfirmBox
+          value={line}
+          onChange={(c) => set(c)}
+          look={line.kind === "flight" ? "flight" : undefined}
+        />
+      )}
     </LineCard>
   );
 }

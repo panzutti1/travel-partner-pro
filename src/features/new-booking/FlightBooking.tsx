@@ -6,14 +6,22 @@ import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
+  Building2,
   Check,
+  CheckCircle,
+  ChevronDown,
+  Circle,
+  Mail,
   Minus,
   Phone,
   Plane,
   PlaneLanding,
   PlaneTakeoff,
   Plus,
+  UserRoundPlus,
 } from "lucide-react";
+import type { ReactNode } from "react";
+import { FL_BTN, FL_FOCUS, FlSection } from "./flight-look";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -212,48 +220,52 @@ export function FlightBooking({
 
   return (
     <div className="space-y-5">
-      <Step n={1} title="خط الطيران" done={Boolean(d["from"] && d["to"])}>
+      <FlSection
+        n={1}
+        icon={<Plane className="size-6" strokeWidth={2} />}
+        title="خط الطيران"
+        done={Boolean(d["from"] && d["to"])}
+      >
         <datalist id={`airports-${line.key}`}>
           {AIRPORTS.map((a) => (
             <option key={a} value={a} />
           ))}
         </datalist>
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="min-w-36 flex-1">
-            <Label>من مطار</Label>
-            <Input
-              list={`airports-${line.key}`}
-              placeholder="القاهرة (CAI)"
-              aria-label="من مطار"
-              value={d["from"] ?? ""}
-              onChange={(e) => setD("from", e.target.value)}
-            />
-          </label>
-          <Button
+        <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+          <AirportInput
+            label="من مطار"
+            icon={<PlaneTakeoff className="size-6" strokeWidth={2} />}
+            listId={`airports-${line.key}`}
+            placeholder="اكتب المدينة أو كود المطار"
+            value={d["from"] ?? ""}
+            onChange={(v) => setD("from", v)}
+          />
+          <button
             type="button"
-            size="icon"
-            variant="outline"
-            className="mb-0.5 size-9"
-            aria-label="اعكس الاتجاه"
+            aria-label="بدّل المطارين"
+            title="بدّل المطارين"
             onClick={() => update({ details: { from: d["to"] ?? "", to: d["from"] ?? "" } })}
+            className={cn(
+              "mx-auto grid size-[52px] place-items-center rounded-[14px] border border-[var(--fl-line)] bg-[var(--fl-input)] text-[var(--fl-text)] hover:border-[var(--fl-mint)]",
+              FL_FOCUS,
+            )}
           >
-            <ArrowLeftRight className="size-4" />
-          </Button>
-          <label className="min-w-36 flex-1">
-            <Label>إلى مطار</Label>
-            <Input
-              list={`airports-${line.key}`}
-              placeholder="جدة (JED)"
-              aria-label="إلى مطار"
-              value={d["to"] ?? ""}
-              onChange={(e) => setD("to", e.target.value)}
-            />
-          </label>
+            <ArrowLeftRight className="size-6" strokeWidth={2} />
+          </button>
+          <AirportInput
+            label="إلى مطار"
+            icon={<PlaneLanding className="size-6" strokeWidth={2} />}
+            listId={`airports-${line.key}`}
+            placeholder="اكتب المدينة أو كود المطار"
+            value={d["to"] ?? ""}
+            onChange={(v) => setD("to", v)}
+          />
         </div>
-      </Step>
+      </FlSection>
 
-      <Step
+      <FlSection
         n={2}
+        icon={<Building2 className="size-6" strokeWidth={2} />}
         title="شركات الطيران والحجز — اتصل وخد السعر واختار"
         done={Boolean(line.supplierId)}
       >
@@ -261,16 +273,28 @@ export function FlightBooking({
           offer="flight"
           preset={{ from: d["from"] ?? "", to: d["to"] ?? "" }}
           onAdded={(id) => update({ supplierId: id })}
-          className="mb-2"
+          className={cn(
+            "mb-4 h-10 rounded-[14px] border-[var(--fl-mint)] bg-transparent px-4 text-[14px] font-semibold text-[var(--fl-text)] hover:bg-[var(--fl-card)] hover:text-[var(--fl-text)]",
+            FL_FOCUS,
+          )}
+          label={
+            <>
+              <UserRoundPlus className="size-5 text-[var(--fl-mint)]" strokeWidth={2} />
+              شركة غير موجودة؟
+              <span className="inline-flex items-center gap-1 text-[var(--fl-mint)]">
+                <Plus className="size-4" strokeWidth={2} /> إضافة شركة
+              </span>
+            </>
+          }
         />
         {!companies.data ? (
           <Loading label="بندوّر على الشركات" />
         ) : companies.data.length === 0 ? (
-          <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-            مفيش شركات طيران متسجلة — التعاقدات بتضيفها من «إضافة خدمة» أو زرار «شركة مش موجودة».
+          <p className="rounded-[18px] border border-dashed border-[var(--fl-line)] p-4 text-center text-[13px] text-[var(--fl-text2)]">
+            مفيش شركات طيران متسجلة — التعاقدات بتضيفها من «إضافة خدمة» أو زرار «إضافة شركة».
           </p>
         ) : (
-          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 [&>li]:min-w-0">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>li]:min-w-0">
             {onlyPicked(list, line.supplierId).map((c) => {
               const on = c.party_id === line.supplierId;
               const fl = from.trim() || to.trim() ? routeFlights(servicesOf(c), from, to).go : [];
@@ -282,87 +306,97 @@ export function FlightBooking({
                     s.title || (s.kind === "flight" ? "طيران" : s.kind === "umrah" ? "عمرة" : "حج"),
                 );
               return (
-                <li key={c.party_id}>
+                <li key={c.party_id} className="h-full">
                   <div
                     className={cn(
-                      "flex h-full flex-col gap-2 rounded-xl border p-3 transition-colors",
+                      "flex h-full min-h-[150px] flex-col gap-3 rounded-[18px] p-4",
                       on
-                        ? "border-primary bg-primary/6 ring-1 ring-primary/40"
-                        : "hover:border-primary/40",
+                        ? "border-2 border-[var(--fl-mint)] bg-[var(--fl-card-on)]"
+                        : "border border-[var(--fl-line)] bg-[var(--fl-card)]",
                     )}
                   >
-                    <div className="flex items-start gap-2">
-                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-sky-500/12 text-sky-700 dark:text-sky-300">
-                        <Plane className="size-4" />
+                    <div className="flex items-start gap-3">
+                      <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[var(--fl-sky-bg)] text-[var(--fl-sky)]">
+                        <Plane className="size-6" strokeWidth={2} />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="font-semibold leading-snug">
+                        <p className="text-[18px] font-bold leading-snug text-[var(--fl-text)] [&_a]:text-inherit">
                           <SupplierLink id={c.party_id} name={c.name} newTab />
                         </p>
                         {c.email && (
                           <p
                             dir="ltr"
-                            className="truncate text-end text-[11px] text-muted-foreground rtl:text-start"
+                            className="mt-0.5 flex items-center justify-end gap-1.5 truncate text-[13px] text-[var(--fl-text2)]"
                           >
-                            {c.email}
+                            <span className="truncate">{c.email}</span>
+                            <Mail className="size-4 shrink-0 text-[var(--fl-mint)]" strokeWidth={2} />
                           </p>
                         )}
+                        {what.length > 0 && (
+                          <p className="mt-1 text-[13px] text-[var(--fl-text2)]">
+                            {what.join(" — ")}
+                          </p>
+                        )}
+                        {mine && (
+                          <span className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-[var(--fl-mint)]/50 px-2 py-0.5 text-[12px] font-semibold text-[var(--fl-mint)]">
+                            <Check className="size-3.5" /> على خطك
+                          </span>
+                        )}
                       </div>
-                      {mine && (
-                        <span className="shrink-0 rounded-full bg-good/12 px-2 py-0.5 text-[11px] font-medium text-good">
-                          على خطك
-                        </span>
-                      )}
-                      {on && <Check className="size-5 shrink-0 text-primary" />}
+                      <span className="shrink-0" aria-hidden>
+                        {on ? (
+                          <CheckCircle className="size-7 fill-[var(--fl-mint)] text-[var(--fl-card-on)]" strokeWidth={2} />
+                        ) : (
+                          <Circle className="size-7 text-[var(--fl-text2)]" strokeWidth={2} />
+                        )}
+                      </span>
                     </div>
                     {fl.length > 0 && (
-                      <ul className="space-y-0.5 rounded-md bg-sky-500/6 px-2 py-1.5 text-xs">
+                      <ul className="space-y-1 rounded-[14px] bg-[var(--fl-input)] px-3 py-2 text-[13px] text-[var(--fl-text2)]">
                         {fl.slice(0, 4).map((f, i) => (
                           <li key={i} className="flex items-center gap-1.5">
-                            <PlaneTakeoff className="size-3.5 shrink-0 text-sky-600" />
+                            <PlaneTakeoff className="size-4 shrink-0 text-[var(--fl-sky)]" strokeWidth={2} />
                             <span className="min-w-0 truncate">{flightText(f)}</span>
-                            <span className="ms-auto shrink-0 text-muted-foreground">
+                            <span className="ms-auto shrink-0 text-[var(--fl-muted)]">
                               {daysText(f.days)}
                             </span>
                           </li>
                         ))}
                         {fl.length > 4 && (
-                          <li className="text-muted-foreground">+ {fl.length - 4} رحلات تانية</li>
+                          <li className="text-[var(--fl-muted)]">+ {fl.length - 4} رحلات تانية</li>
                         )}
                       </ul>
                     )}
-                    {what.length > 0 && (
-                      <ul className="flex flex-wrap gap-1">
-                        {what.map((w, i) => (
-                          <li
-                            key={i}
-                            className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground"
-                          >
-                            {w}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    <div className="mt-auto flex items-center gap-2">
+                    <div className="mt-auto flex items-center gap-3">
                       {c.phone ? (
                         <a
                           href={`tel:${c.phone}`}
                           dir="ltr"
-                          className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md border bg-background px-2 text-sm font-medium tabular-nums hover:bg-muted"
+                          className={cn(
+                            "inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-2 rounded-full border border-[var(--fl-line)] bg-[var(--fl-input)] px-3 text-[16px] font-semibold tabular-nums text-[var(--fl-text)] hover:border-[var(--fl-mint)]",
+                            FL_FOCUS,
+                          )}
                         >
-                          <Phone className="size-3.5 text-primary" /> {c.phone}
+                          <Phone className="size-5 text-[var(--fl-mint)]" strokeWidth={2} /> {c.phone}
                         </a>
                       ) : (
-                        <span className="flex-1 text-xs text-muted-foreground">مفيش تليفون</span>
+                        <span className="flex-1 text-[13px] text-[var(--fl-muted)]">مفيش تليفون</span>
                       )}
-                      <Button
+                      <button
                         type="button"
-                        size="sm"
-                        variant={on ? "default" : "outline"}
+                        aria-pressed={on}
                         onClick={() => update({ supplierId: on ? "" : c.party_id })}
+                        title={on ? "دوس تاني عشان تلغي الاختيار" : undefined}
+                        className={cn(
+                          "h-10 w-28 shrink-0 rounded-full text-[15px] font-bold",
+                          FL_FOCUS,
+                          on
+                            ? FL_BTN
+                            : "border border-[var(--fl-text2)]/60 text-[var(--fl-text)] hover:border-[var(--fl-mint)]",
+                        )}
                       >
-                        {on ? "إلغاء الاختيار" : "اختار"}
-                      </Button>
+                        {on ? "مختارة" : "اختيار"}
+                      </button>
                     </div>
                   </div>
                 </li>
@@ -370,7 +404,7 @@ export function FlightBooking({
             })}
           </ul>
         )}
-      </Step>
+      </FlSection>
 
       {line.supplierId && (
         <>
@@ -638,5 +672,50 @@ export function FlightBooking({
         </>
       )}
     </div>
+  );
+}
+
+/** «من مطار» / «إلى مطار»: free typing with the airports list (city + IATA code), 52 px. */
+function AirportInput({
+  label,
+  icon,
+  listId,
+  placeholder,
+  value,
+  onChange,
+}: {
+  label: string;
+  icon: ReactNode;
+  listId: string;
+  placeholder: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <label className="block min-w-0">
+      <span className="mb-1.5 block text-[14px] font-semibold text-[var(--fl-text)]">
+        {label} <span className="text-[var(--fl-req)]">*</span>
+      </span>
+      <span className="relative block">
+        <span className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-[var(--fl-text2)]">
+          {icon}
+        </span>
+        <input
+          list={listId}
+          aria-label={label}
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className={cn(
+            "h-[52px] w-full rounded-[14px] border border-[var(--fl-line)] bg-[var(--fl-input)] ps-14 pe-11 text-[18px] text-[var(--fl-text)] placeholder:text-[15px] placeholder:text-[var(--fl-muted)] [&::-webkit-calendar-picker-indicator]:opacity-0",
+            FL_FOCUS,
+          )}
+        />
+        <ChevronDown
+          className="pointer-events-none absolute end-4 top-1/2 size-5 -translate-y-1/2 text-[var(--fl-text2)]"
+          strokeWidth={2}
+        />
+      </span>
+    </label>
   );
 }

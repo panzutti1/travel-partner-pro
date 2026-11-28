@@ -267,9 +267,15 @@ export function CustomerProfilePage({
   const a = acct.data?.[0];
   const phone = p.contacts.find((c) => c.phone)?.phone ?? "";
   const money = p.stats.money;
-  const owes = money
-    .filter((m) => Number(m.owes) > 0)
-    .map((m) => ({ currency: m.currency, v: Number(m.owes) }));
+  // what he owes on his bookings + what is left of his opening balance / additions (owner 2026-11-29: «الافتتاحي …
+  // لازم يتسمّع في كل حاجة»)
+  const owedBy: Record<string, number> = {};
+  for (const m of money) if (Number(m.owes) > 0) owedBy[m.currency] = Number(m.owes);
+  for (const o of p.opening ?? [])
+    owedBy[o.currency] = Math.round(((owedBy[o.currency] ?? 0) + Number(o.owed)) * 100) / 100;
+  const owes = Object.entries(owedBy)
+    .filter(([, v]) => v > 0)
+    .map(([currency, v]) => ({ currency, v }));
   const late = p.installments.reduce((s, i) => s + Number(i.late_count), 0);
   const owesText = moneyList(owes); // one value for «عليه لينا» and the dark balance tile
   // «عليه بعد خصم رصيده» (owner 2026-11-22): money on his account not yet spent on these bookings

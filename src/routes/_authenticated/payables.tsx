@@ -6,6 +6,7 @@ import {
 } from "@/features/finance-desk/CustomerBrief";
 import { CustomerLink } from "@/features/customers/CustomerLink";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
+import { SupplierOpeningDues } from "@/features/finance-desk/OpeningDues";
 import { PoolApplyDialog } from "@/features/suppliers/SupplierMoney";
 import { supplierPoolsQuery } from "@/features/suppliers/pools";
 import { useMemo, useState } from "react";
@@ -242,6 +243,8 @@ function PayablesPage() {
           />
         </label>
       </div>
+
+      <SupplierOpeningDues q={q} />
 
       {list.error ? (
         <ErrorBox error={list.error} />

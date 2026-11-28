@@ -496,6 +496,8 @@ export type AmendResult = {
   currency?: string;
   refund_request?: string | null;
   refund_amount?: number | null;
+  /** what went back but stayed against his debt instead of a refund (owner 2026-11-28) */
+  refund_netted?: number | null;
   /** under the minimum / cost: nothing changed, the change waits for the GM (owner 2026-11-25) */
   held?: boolean;
   approval?: string;

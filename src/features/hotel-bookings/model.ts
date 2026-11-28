@@ -95,6 +95,8 @@ export const EVENT_TEXT: Record<string, string> = {
   status_confirmed: "الحجز مؤكد",
   checked_in: "تأكيد التسكين",
   refund_paid: "رد مبلغ للعميل",
+  refund_requested: "طلب رد فلوس للعميل",
+  refund_netted: "فلوس راجعة للعميل اتخصمت من مديونيته",
   transfer_confirmed: "الحسابات أكدت وصول التحويل",
   transfer_rejected: "الحسابات: التحويل لم يصل (أُلغي المبلغ)",
   sell_agreed: "سعر البيع المتفق مع العميل",

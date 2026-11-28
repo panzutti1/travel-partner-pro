@@ -1,4 +1,5 @@
 // Booking pipeline: انتظار التأكيد → تأكيد من الفندق → حجز مؤكد تحصيل / حجز مؤكد → تسكين → (مطلوب رد)
+import { refundOutcomeText } from "@/features/new-booking/refund-text";
 import {
   RefundPanel,
   emptyRefund,
@@ -2268,11 +2269,7 @@ function ServiceEditor({
       });
     },
     onSuccess: (r) => {
-      toast.success(
-        r?.refund_request
-          ? `تم حفظ التعديل — اتفتح طلب رد ${r.refund_request} بمبلغ ${formatMoney(Number(r.refund_amount ?? 0), b.currency)} للمدير العام`
-          : "تم حفظ التعديل",
-      );
+      toast.success("تم حفظ التعديل" + refundOutcomeText(r, b.currency), { duration: 8000 });
       setEditing(false);
       setReason("");
       setRefundNeed(null);

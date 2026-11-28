@@ -171,3 +171,77 @@ export function sumDays(days: DayRow[]) {
     { rooms: 0, guests: 0, arrivals: 0, departures: 0 },
   );
 }
+
+// ── Room types instead of guests (owner 2026-11-29: «مش عايز عدد ضيوف، عايز عدد غرف بس، والغرف دي دبل ولا
+// تريبل ولا سنجل … شيل عدد ضيوف») ──
+
+const TYPE_WORDS: [RegExp, string][] = [
+  [/^(sgl|single|sngl|سنجل|سينجل|فردي|فردية)$/i, "سنجل"],
+  [/^(dbl|double|dbl\/twn|twn|twin|دبل|دوبل|مزدوج|مزدوجة|توين)$/i, "دبل"],
+  [/^(tbl|trp|tpl|triple|تريبل|ترپل|ثلاثي|ثلاثية)$/i, "تريبل"],
+  [/^(qud|qd|quad|quadruple|كواد|رباعي|رباعية)$/i, "رباعي"],
+  [/^(ste|suite|سويت|جناح)$/i, "سويت"],
+  [/^(fam|family|فاميلي|عائلي|عائلية)$/i, "فاميلي"],
+];
+/** «DBL» / «Double» / «دبل» → «دبل» … anything else as written. */
+export function roomTypeName(raw: string): string {
+  const w = raw.trim();
+  for (const [re, name] of TYPE_WORDS) if (re.test(w)) return name;
+  return w;
+}
+
+/**
+ * Rooms per type from a booking's text: contracted «DBL ×2، SGL ×1» or outside «2 دبل + 1 تريبل» (children
+ * «+ 2 طفل» are not rooms).
+ */
+export function roomTypeCounts(text: string): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const part of text.split(/[،,+]/)) {
+    const p = part.trim();
+    if (!p || /طفل|أطفال|اطفال|child/i.test(p)) continue;
+    let name = "";
+    let qty = 1;
+    const a = p.match(/^(.+?)\s*[×x*]\s*(\d+)$/i);
+    const b = p.match(/^(\d+)\s+(.+)$/);
+    if (a) {
+      name = a[1]!;
+      qty = Number(a[2]);
+    } else if (b) {
+      qty = Number(b[1]);
+      name = b[2]!;
+    } else name = p;
+    const k = roomTypeName(name);
+    if (k && qty > 0) out.set(k, (out.get(k) ?? 0) + qty);
+  }
+  return out;
+}
+
+const TYPE_ORDER = ["سنجل", "دبل", "تريبل", "رباعي", "فاميلي", "سويت"];
+/** «4 دبل · 2 تريبل · 1 سنجل» (usual order, unknown types after). */
+export function typesText(m: ReadonlyMap<string, number>): string {
+  return [...m]
+    .filter(([, q]) => q > 0)
+    .sort(
+      ([a], [b]) =>
+        (TYPE_ORDER.indexOf(a) + 1 || 99) - (TYPE_ORDER.indexOf(b) + 1 || 99) || a.localeCompare(b),
+    )
+    .map(([t, q]) => `${q.toLocaleString("ar-EG")} ${t}`)
+    .join(" · ");
+}
+
+/** Sum the room types of many bookings. */
+export function addTypes(rows: readonly Pick<InHouseBooking, "room_types">[]): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const r of rows) for (const [t, q] of roomTypeCounts(r.room_types)) m.set(t, (m.get(t) ?? 0) + q);
+  return m;
+}
+
+/** The bookings that hold rooms on a day (the calendar's «غرف» for that day): stay covers the night. */
+export function bookingsOnDay(rows: readonly InHouseBooking[], day: string): InHouseBooking[] {
+  return rows.filter(
+    (b) =>
+      b.op_status !== "no_show" &&
+      b.check_in <= day &&
+      (b.out_date ?? b.check_out) > day,
+  );
+}

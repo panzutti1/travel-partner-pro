@@ -10,6 +10,7 @@ import { CashPaymentsButton } from "@/features/cash-payments/CashPaymentsButton"
 import { BookingEmailButton } from "@/features/email/BookingEmail";
 import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
 import { OwnerAssign } from "@/features/hotel-bookings/OwnerAssign";
+import { StartOver } from "./StartOver";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { catalogQuery } from "@/features/hotel-bookings/api";
@@ -781,6 +782,12 @@ export function NewBookingPage({
             → رجوع للحجوزات
           </Button>
         </div>
+      )}
+      {!fb && (
+        <StartOver
+          show={!done && latest.current !== null && hasContent(latest.current)}
+          onStart={reset}
+        />
       )}
       <Stepper
         className="lg:col-span-2"

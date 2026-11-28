@@ -58,6 +58,7 @@ import { additionTotals, discountTotals, netProfit } from "@/features/discounts/
 import { DecorArt, EmptyArt, PartyCover, type ArtName } from "./ProfileArt";
 import { PartyNetBar } from "@/features/party-net/PartyNetBar";
 import { PartyAdjustButton } from "@/features/discounts/PartyDiscounts";
+import { OpeningButton, OpeningsStrip } from "@/features/openings/PartyOpenings";
 import {
   asList,
   customerSince,
@@ -325,6 +326,7 @@ export function CustomerProfilePage({
       </Link>
 
       <PartyNetBar party={p.party.id} view="customer" both={p.party.is_supplier} />
+      <OpeningsStrip party={p.party.id} side="customer" />
 
       <header className="vx-card flex flex-wrap items-center gap-4 overflow-hidden rounded-2xl border bg-card p-4 shadow-sm print:hidden">
         <SupplierAvatar name={p.party.name} cover={null} className="size-20 text-2xl" />
@@ -396,6 +398,7 @@ export function CustomerProfilePage({
           </Button>
         )}
         <PartyAdjustButton party={p.party.id} side="customer" />
+        <OpeningButton party={p.party.id} side="customer" />
         {p.can.deposit && a && (
           <Button variant="outline" onClick={() => setDialog("deposit")}>
             <Wallet className="size-4" /> اشحن رصيده

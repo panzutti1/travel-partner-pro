@@ -269,6 +269,8 @@ export type LedgerLine = {
   booking: boolean;
   /** the GM's «إضافة» on the whole account (a charge, not money) */
   addition: boolean;
+  /** what he owed before the system («رصيد افتتاحي», a charge, not money) */
+  openingDue: boolean;
 };
 
 export function ledgerLines(rows: readonly StatementRow[], side: Side): LedgerLine[] {
@@ -282,7 +284,7 @@ export function ledgerLines(rows: readonly StatementRow[], side: Side): LedgerLi
           : "تكلفة حجز"
         : r.entry_type === "pool_use"
           ? "خصم من رصيدنا / التأمين"
-          : r.entry_type === "addition"
+          : r.entry_type === "addition" || r.entry_type === "opening_due"
             ? ""
             : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type);
     return {
@@ -295,6 +297,7 @@ export function ledgerLines(rows: readonly StatementRow[], side: Side): LedgerLi
       opening,
       booking: r.entry_type === "reservation",
       addition: r.entry_type === "addition",
+      openingDue: r.entry_type === "opening_due",
     };
   });
 }
@@ -330,6 +333,8 @@ export type PaperModel = {
   discounts: number;
   /** the GM's «إضافة» on the whole account in the period */
   additions: number;
+  /** «رصيد افتتاحي» owed, dated in the period */
+  openingDue: number;
   closing: number;
   pending: number;
   aging: AgingBucket[];
@@ -351,8 +356,11 @@ export function paperModel(
   const bk = body.filter((l) => l.booking);
   const charged = r2(bk.reduce((s, l) => s + l.debit - l.credit, 0));
   const additions = r2(body.filter((l) => l.addition).reduce((s, l) => s + l.debit - l.credit, 0));
+  const openingDue = r2(body.filter((l) => l.openingDue).reduce((s, l) => s + l.debit - l.credit, 0));
   const credit = r2(
-    body.filter((l) => !l.booking && !l.addition).reduce((s, l) => s + l.credit - l.debit, 0),
+    body
+      .filter((l) => !l.booking && !l.addition && !l.openingDue)
+      .reduce((s, l) => s + l.credit - l.debit, 0),
   );
   const closing = ledger.length ? ledger[ledger.length - 1]!.balance : 0;
   const pending = r2(
@@ -368,6 +376,7 @@ export function paperModel(
     paid: r2(credit - discounts),
     discounts,
     additions,
+    openingDue,
     closing,
     pending,
     aging: aging(d, today),

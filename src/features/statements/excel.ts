@@ -196,6 +196,8 @@ export async function buildStatementWorkbook(
             ? "خصم من رصيدنا / التأمين"
             : r.entry_type === "addition"
               ? "إضافة"
+              : r.entry_type === "opening_due"
+                ? "رصيد افتتاحي"
               : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type),
       r.description,
       Number(r.charge) || null,
@@ -382,6 +384,9 @@ function customerWorkbook(
   const additions = ledger
     .filter((r) => r.entry_type === "addition")
     .reduce((x, r) => x + (Number(r.charge) || 0), 0);
+  const openingDue = ledger
+    .filter((r) => r.entry_type === "opening_due")
+    .reduce((x, r) => x + (Number(r.charge) || 0), 0);
   // rooms, seats, tickets… each in its own word (owner 2026-11-25)
   const rooms = countsText(books.flatMap((bk) => bk.rows)) || "0";
   const head = (ws: Worksheet, text: string, cols: number) => {
@@ -414,6 +419,7 @@ function customerWorkbook(
     ...(Math.abs(opening) > 0.005
       ? ([[WORDS.opening, opening, true]] as [string, number, boolean][])
       : []),
+    ...(openingDue ? ([[WORDS.openingDue, openingDue, true]] as [string, number, boolean][]) : []),
     [WORDS.charged, t.charged, true],
     [WORDS.paid, t.moneyIn - discounts, true],
     ...(discounts ? ([[WORDS.discounts, discounts, true]] as [string, number, boolean][]) : []),

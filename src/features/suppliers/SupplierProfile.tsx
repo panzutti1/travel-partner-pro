@@ -78,6 +78,7 @@ import { nextStart, volumeQuery } from "@/features/customers/summary";
 import { DecorArt, EmptyArt, PartyCover, type ArtName } from "@/features/customers/ProfileArt";
 import { PartyNetBar } from "@/features/party-net/PartyNetBar";
 import { PartyAdjustButton } from "@/features/discounts/PartyDiscounts";
+import { OpeningButton, OpeningsStrip } from "@/features/openings/PartyOpenings";
 import { PriceCompareBlock } from "@/features/party-net/PriceCompare";
 
 const copy = (v: string) => {
@@ -1223,6 +1224,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
       </Link>
 
       <PartyNetBar party={p.party.id} view="supplier" both={p.party.is_customer} />
+      <OpeningsStrip party={p.party.id} side="supplier" />
 
       <header className="vx-card flex flex-wrap items-center gap-4 overflow-hidden rounded-2xl border bg-card p-4 shadow-sm print:hidden">
         <SupplierAvatar
@@ -1277,6 +1279,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
           )}
           <PartyEmailButton party={p.party.id} side="supplier" />
           {p.can.money && <PartyAdjustButton party={p.party.id} side="supplier" />}
+          {p.can.money && <OpeningButton party={p.party.id} side="supplier" />}
         </div>
         <PartyCover />
       </header>

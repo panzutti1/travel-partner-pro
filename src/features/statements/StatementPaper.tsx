@@ -626,6 +626,14 @@ export function StatementPaper({
         <span>
           {cust ? "قيمة الحجوزات" : "المستحق للمورد"} <b className="ltr">{money(m.charged)}</b>
         </span>
+        {m.openingDue > 0.005 && (
+          <>
+            <span>+</span>
+            <span>
+              رصيد افتتاحي <b className="ltr">{money(m.openingDue)}</b>
+            </span>
+          </>
+        )}
         {m.additions > 0.005 && (
           <>
             <span>+</span>
@@ -758,6 +766,7 @@ export function StatementPaper({
       )}
       <div className="cards">
         {fig(W.charged, W.chargedEn, m.charged)}
+        {m.openingDue > 0.005 && fig("رصيد افتتاحي", "Opening balance", m.openingDue)}
         {m.additions > 0.005 && fig("إضافات على الحساب", "Additions", m.additions)}
         {fig(W.paid, W.paidEn, m.paid)}
         {fig(W.disc, "Adjustments", m.discounts)}

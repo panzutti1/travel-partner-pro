@@ -57,6 +57,7 @@ import { discountsQuery } from "@/features/discounts/api";
 import { discountTotals, netProfit } from "@/features/discounts/model";
 import { DecorArt, EmptyArt, PartyCover, type ArtName } from "./ProfileArt";
 import { PartyNetBar } from "@/features/party-net/PartyNetBar";
+import { PartyAdjustButton } from "@/features/discounts/PartyDiscounts";
 import {
   asList,
   customerSince,
@@ -393,6 +394,7 @@ export function CustomerProfilePage({
             </Link>
           </Button>
         )}
+        <PartyAdjustButton party={p.party.id} side="customer" />
         {p.can.deposit && a && (
           <Button variant="outline" onClick={() => setDialog("deposit")}>
             <Wallet className="size-4" /> اشحن رصيده

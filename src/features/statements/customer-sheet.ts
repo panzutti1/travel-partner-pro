@@ -339,7 +339,7 @@ export function shortWay(
   hotel: boolean,
   side: StatementDetail["side"] = "customer",
 ): string {
-  if (isDiscount(m)) return "خصم على الحساب";
+  if (isDiscount(m)) return "خصم";
   if (m.method === "مقاصة (عميل/مورد)") return "مقاصة";
   if (m.kind === "direct_payment" || m.method_kind === "hotel_direct")
     return hotel
@@ -435,7 +435,7 @@ export function customerMoney(d: StatementDetail): CustMoneyRow[] {
         move: discount ? "خصم" : netting ? "مقاصة" : refund ? "استرداد" : "سداد",
         amount: num(m.amount),
         way: discount
-          ? "خصم على الحساب"
+          ? "خصم"
           : netting
             ? "مقاصة بين حسابين"
             : m.kind === "direct_payment" || m.method_kind === "hotel_direct"

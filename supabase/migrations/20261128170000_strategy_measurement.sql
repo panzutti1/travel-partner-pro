@@ -193,12 +193,19 @@ DECLARE
 BEGIN
   IF d0 IS NULL OR d1 IS NULL OR d1 < d0 THEN RAISE EXCEPTION 'الفترة غلط' USING ERRCODE = '22023'; END IF;
 
-  -- fresh scratch tables for each call (never reuse one a caller may have made)
-  DROP TABLE IF EXISTS pg_temp._sm_lines, pg_temp._sm_money, pg_temp._sm_bk;
-  CREATE TEMP TABLE _sm_lines ON COMMIT DROP AS SELECT * FROM strat_private.line_facts();
-  CREATE TEMP TABLE _sm_money ON COMMIT DROP AS SELECT * FROM strat_private.collection_facts();
-  CREATE TEMP TABLE _sm_bk (bk uuid PRIMARY KEY, first_day date, customer uuid, segment text, seller uuid,
+  -- scratch tables: never reuse one somebody else made (it could carry triggers); ours are emptied each call
+  IF EXISTS (SELECT 1 FROM pg_class WHERE oid IN (to_regclass('pg_temp._sm_lines'), to_regclass('pg_temp._sm_money'),
+                                                  to_regclass('pg_temp._sm_bk'))
+                AND relowner <> (SELECT oid FROM pg_roles WHERE rolname = current_user)) THEN
+    RAISE EXCEPTION 'measure: unexpected scratch table' USING ERRCODE = '42501';
+  END IF;
+  CREATE TEMP TABLE IF NOT EXISTS _sm_lines ON COMMIT DROP AS SELECT * FROM strat_private.line_facts() LIMIT 0;
+  CREATE TEMP TABLE IF NOT EXISTS _sm_money ON COMMIT DROP AS SELECT * FROM strat_private.collection_facts() LIMIT 0;
+  CREATE TEMP TABLE IF NOT EXISTS _sm_bk (bk uuid PRIMARY KEY, first_day date, customer uuid, segment text, seller uuid,
                             live boolean, ops_done boolean, fin_settled boolean, reasons text[]) ON COMMIT DROP;
+  TRUNCATE _sm_lines, _sm_money, _sm_bk;
+  INSERT INTO _sm_lines SELECT * FROM strat_private.line_facts();
+  INSERT INTO _sm_money SELECT * FROM strat_private.collection_facts();
   -- a booking dates from its first service that is not cancelled (KPI-08)
   INSERT INTO _sm_bk (bk, first_day, customer, segment, seller, live)
   SELECT DISTINCT ON (l.bk) l.bk,

@@ -530,10 +530,11 @@ export const cashAccountsQuery = queryOptions({
   },
 });
 
-export async function saveCashAccount(values: CashAccountValues, id?: string): Promise<void> {
+export async function saveCashAccount(values: CashAccountValues, id?: string): Promise<string> {
   const r = id
     ? await supabase.from("cash_accounts").update(values).eq("id", id).select("id").maybeSingle()
     : await supabase.from("cash_accounts").insert(values).select("id").maybeSingle();
   if (r.error) fail(r.error);
   if (!r.data) throw new Error("ليس لديك صلاحية إدارة الخزن والحسابات.");
+  return r.data.id;
 }

@@ -42,7 +42,8 @@ import {
 } from "recharts";
 import { cn } from "@/lib/utils";
 import { gmInboxQuery, tabCount, DESK_TABS } from "@/features/gm/api";
-import { explainQuery, overviewQuery, type Overview } from "./api";
+import { explainQuery, overviewQuery, planProgressQuery, type Overview } from "./api";
+import { METRIC, fmtTarget, pctTone, type PlanProgress } from "./plan";
 import { AlertsPanel } from "./AlertsPanel";
 import { ExplainDrawer, type DrawerTarget } from "./ExplainDrawer";
 import {
@@ -331,12 +332,13 @@ function Body({
   daily: { day?: string | null; egp?: number | null }[];
   open: Open;
 }) {
+  const plan = useQuery(planProgressQuery(null, asOf, !demo));
   const noData =
     !d.data_since ||
     (d.commercial_sales === 0 && d.bookings_count === 0 && !d.finance?.collections_confirmed);
   return (
     <>
-      <Achievement demo={demo} />
+      <Achievement demo={demo} plan={plan.data ?? null} />
       {noData ? (
         <div className="vxe-card text-sm text-[var(--e-tx2)]">
           مفيش حجوزات في الفترة دي.{" "}
@@ -354,7 +356,7 @@ function Body({
       </div>
       <div className="grid gap-6 xl:grid-cols-3">
         <Completion d={d} open={open} />
-        <Goals demo={demo} />
+        <Goals demo={demo} plan={plan.data ?? null} />
         <AlertsPanel asOf={asOf} demo={demo} open={open} />
       </div>
       <Decisions requested={d.requested_pending} />
@@ -441,7 +443,54 @@ function Kpi({
 const money = (v: number | null | undefined) => fmtMoney(v ?? null);
 
 // ── achievement ─────────────────────────────────────────────────────────────────────────────────────────
-function Achievement({ demo }: { demo: boolean }) {
+function Achievement({ demo, plan }: { demo: boolean; plan: PlanProgress | null }) {
+  if (!demo && plan) {
+    const st = plan.status;
+    const tone =
+      st === "on_track"
+        ? "vxe-good"
+        : st === "at_risk"
+          ? "vxe-warn"
+          : st === "behind"
+            ? "vxe-bad"
+            : "";
+    return (
+      <Section
+        icon={Target}
+        title="الإنجاز العام"
+        aside={
+          <Link to="/strategy-plan" className="vxe-chip">
+            {plan.name} · نسخة <span className="vxe-num">{plan.version}</span>
+          </Link>
+        }
+      >
+        <div className="grid gap-4 md:grid-cols-4">
+          <Ring label="الإنجاز الموزون" value={plan.achievement} />
+          <Ring label="تغطية القياس" value={plan.coverage} />
+          <div className="vxe-sub grid content-center gap-2 rounded-xl p-4">
+            <div className="text-sm font-semibold text-[var(--e-tx2)]">حالة الأداء</div>
+            <span className={cn("vxe-chip w-fit text-base", tone)}>{STATUS_LABEL[st]}</span>
+            <span className="text-xs text-[var(--e-muted)]">كل هدف محسوب بحد أقصى 100%.</span>
+          </div>
+          <div className="vxe-sub rounded-xl p-4">
+            <div className="text-sm font-semibold text-[var(--e-tx2)]">أهداف فوق 100%</div>
+            {plan.over.length ? (
+              <ul className="mt-2 space-y-1 text-sm">
+                {plan.over.map((o) => (
+                  <li key={o.metric} className="flex justify-between">
+                    {o.title || METRIC[o.metric].label}{" "}
+                    <span className="vxe-num font-semibold text-[var(--e-good)]">{o.pct}%</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-[var(--e-muted)]">مفيش.</p>
+            )}
+          </div>
+        </div>
+      </Section>
+    );
+  }
   if (!demo)
     return (
       <Section icon={Target} title="الإنجاز العام">
@@ -450,7 +499,10 @@ function Achievement({ demo }: { demo: boolean }) {
             <div className="text-sm font-semibold text-[var(--e-tx2)]">الإنجاز الموزون</div>
             <div className="mt-1 text-[26px] font-bold">—</div>
             <div className="text-xs text-[var(--e-muted)]">
-              مفيش خطة معتمدة لسه — بنعرض الأرقام الفعلية من غير نسب إنجاز.
+              مفيش خطة معتمدة للفترة دي — بنعرض الأرقام الفعلية من غير نسب إنجاز.{" "}
+              <Link to="/strategy-plan" className="underline">
+                اعمل الخطة
+              </Link>
             </div>
           </div>
           <div className="vxe-sub rounded-xl p-4">
@@ -1138,11 +1190,11 @@ function Completion({ d, open }: { d: Overview; open: Open }) {
 }
 
 // ── goals ───────────────────────────────────────────────────────────────────────────────────────────────
-function Goals({ demo }: { demo: boolean }) {
+function Goals({ demo, plan }: { demo: boolean; plan: PlanProgress | null }) {
   return (
     <Section
       icon={Target}
-      title="الأقسام والأهداف"
+      title="الأهداف"
       aside={demo ? <span className="vxe-chip vxe-warn">تجريبي</span> : undefined}
     >
       {demo ? (
@@ -1178,10 +1230,48 @@ function Goals({ demo }: { demo: boolean }) {
             );
           })}
         </ul>
+      ) : plan ? (
+        <ul className="space-y-2 text-sm">
+          {plan.objectives.map((o) => (
+            <li key={o.metric} className="space-y-1">
+              <div className="flex justify-between gap-2">
+                <span>
+                  {o.title || METRIC[o.metric].label}{" "}
+                  <span className="text-xs text-[var(--e-muted)]">
+                    · وزن {o.weight}% · {fmtTarget(o.actual, o.metric)} من{" "}
+                    {fmtTarget(o.target_cum, o.metric)}
+                  </span>
+                </span>
+                <span
+                  className={cn(
+                    "vxe-num font-semibold",
+                    pctTone(o.pct) === "good" ? "text-[var(--e-good)]" : "text-[var(--e-warn)]",
+                  )}
+                >
+                  {o.state === "measured" ? `${o.pct}%` : "—"}
+                </span>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-[var(--e-line)]">
+                <div
+                  className="h-full rounded-full bg-[var(--e-accent)]"
+                  style={{ width: `${Math.min(o.pct ?? 0, 100)}%` }}
+                />
+              </div>
+            </li>
+          ))}
+          <li>
+            <Link to="/strategy-plan" className="text-xs underline">
+              التوزيع على الموظفين والعملاء والخدمات ←
+            </Link>
+          </li>
+        </ul>
       ) : (
         <p className="text-sm leading-7 text-[var(--e-tx2)]">
-          مفيش خطة معتمدة لسه. الأهداف وأوزانها وتوزيعها على الإدارات والعملاء بيدخلها المدير العام
-          من شاشة الخطة لما تتعمل.
+          مفيش خطة معتمدة للفترة دي.{" "}
+          <Link to="/strategy-plan" className="underline">
+            اعمل الخطة من «الأهداف والتوزيع»
+          </Link>
+          .
         </p>
       )}
     </Section>

@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { dbErrorMessage } from "@/features/master-data/model";
 import type { AlertKind, Alerts } from "./alerts";
 import type { ObjectiveProgress, PlanContent, PlanProgress } from "./plan";
+import type { CustomerDetail, CustomersData } from "./customers";
 
 export type Segment =
   | "travel_agency"
@@ -366,3 +367,35 @@ export const planApi = {
   discard: (version: string) =>
     call<null>("strategy_plan_discard", { _version: version }, "تعذر إلغاء المسودة."),
 };
+
+// «تحليل العملاء» (owner 2026-11-29): GM only on the server (`strategy.customers`)
+export function customersQuery(from: string, to: string) {
+  return queryOptions({
+    queryKey: ["strategy", "customers", from, to] as const,
+    queryFn: async (): Promise<CustomersData> => {
+      const r = await supabase.rpc(
+        "strategy_customers" as never,
+        { _from: from, _to: to } as never,
+      );
+      if (r.error) fail(r.error, "تعذر تحميل تحليل العملاء.");
+      return r.data as unknown as CustomersData;
+    },
+    staleTime: 60_000,
+  });
+}
+
+export function customerDetailQuery(customer: string | null, from: string, to: string) {
+  return queryOptions({
+    queryKey: ["strategy", "customer-detail", customer, from, to] as const,
+    queryFn: async (): Promise<CustomerDetail> => {
+      const r = await supabase.rpc(
+        "strategy_customer_detail" as never,
+        { _customer: customer, _from: from, _to: to } as never,
+      );
+      if (r.error) fail(r.error, "تعذر تحميل تحليل العميل.");
+      return r.data as unknown as CustomerDetail;
+    },
+    enabled: !!customer,
+    staleTime: 60_000,
+  });
+}

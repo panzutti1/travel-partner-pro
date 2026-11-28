@@ -1450,7 +1450,7 @@ function NavSearch({ groups: gs, extra }: { groups: readonly NavGroup[]; extra: 
         </kbd>
       </label>
       {focus && q.trim() !== "" && (
-        <ul className="absolute inset-x-0 top-12 z-50 max-h-[70vh] overflow-y-auto rounded-2xl border bg-card p-1 shadow-lg">
+        <ul className="absolute inset-x-0 top-12 z-50 max-h-[70vh] overflow-y-auto rounded-2xl border bg-popover p-1 text-popover-foreground shadow-2xl">
           {hits.length === 0 && (
             <li className="px-3 py-2 text-sm text-muted-foreground">
               {found.loading

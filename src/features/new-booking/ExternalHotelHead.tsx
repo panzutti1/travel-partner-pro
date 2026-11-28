@@ -31,17 +31,57 @@ import { mealText, nightsWord, staySummary, WEEK_DAYS_FULL } from "./ext-hotel-h
 import type { ExternalHotelLine } from "./model";
 
 const CSS = `
-.vxh{--h-sec:color-mix(in oklab,var(--muted) 55%,transparent);--h-in:var(--background);--h-sel:color-mix(in oklab,var(--primary) 9%,var(--card));
+.vxh,.vx-card:has(.vxh){--h-sec:color-mix(in oklab,var(--muted) 55%,transparent);--h-in:var(--background);--h-sel:color-mix(in oklab,var(--primary) 9%,var(--card));
 --h-ban:color-mix(in oklab,var(--primary) 10%,var(--card));--h-line:var(--border);--h-act:var(--primary);--h-mint:var(--primary);
---h-on:var(--primary-foreground);--h-tx:var(--foreground);--h-tx2:var(--muted-foreground);--h-ph:var(--muted-foreground);--h-req:#dc2626;
-font-family:"Cairo",var(--font-sans);color:var(--h-tx);display:grid;gap:24px}
-.dark .vxh{--h-sec:#092D31;--h-in:#062428;--h-sel:#0B363A;--h-ban:#093840;--h-line:#31585C;--h-act:#2DE7D2;--h-mint:#3BCDBA;
+--h-on:var(--primary-foreground);--h-tx:var(--foreground);--h-tx2:var(--muted-foreground);--h-ph:var(--muted-foreground);--h-req:#dc2626;}
+.vxh{font-family:"Cairo",var(--font-sans);color:var(--h-tx);display:grid;gap:24px}
+.dark .vxh,.dark .vx-card:has(.vxh){--h-sec:#092D31;--h-in:#062428;--h-sel:#0B363A;--h-ban:#093840;--h-line:#31585C;--h-act:#2DE7D2;--h-mint:#3BCDBA;
 --h-on:#041A1E;--h-tx:#F0F7F6;--h-tx2:#A5C1BF;--h-ph:#819F9D;--h-req:#F87171}
 .dark .vx-card:has(.vxh){background:linear-gradient(135deg,#041A1E 0%,#052629 55%,#092D31 100%);border-color:#31585C;border-radius:24px}
 .dark .vx-card:has(.vxh)>header{background:transparent;border-color:#31585C}
 .dark .vx-card:has(.vxh)>header>span:first-child{background:#0B363A;color:#3BCDBA}
 .vx-card:has(.vxh)>header h3{font-family:"Cairo",var(--font-sans);font-size:24px;font-weight:700}
-.vx-card:has(.vxh)>div{padding:24px}
+.vx-card:has(.vxh)>div{padding:24px;font-family:"Cairo",var(--font-sans)}
+.vx-card:has(.vxh) input:not([type=checkbox]):not([type=radio]):not(.bg-transparent):not(.vxh-in),
+.vx-card:has(.vxh) select:not(.bg-transparent):not(.vxh-in),.vx-card:has(.vxh) textarea{border-color:var(--h-line);background:var(--h-in);border-radius:12px}
+.vx-card:has(.vxh) input.h-9:not(.vxh-in),.vx-card:has(.vxh) select.h-9{height:42px}
+.vx-card:has(.vxh) input:focus-visible,.vx-card:has(.vxh) select:focus-visible,.vx-card:has(.vxh) textarea:focus-visible{border-color:var(--h-act);outline:none;box-shadow:0 0 0 1px var(--h-act)}
+.vx-card:has(.vxh) button.border{border-color:var(--h-line);border-radius:12px}
+.vx-card:has(.vxh) button.border:hover{border-color:var(--h-act)}
+.vx-card:has(.vxh) .rounded-xl.border,.vx-card:has(.vxh) .rounded-lg.border{border-color:var(--h-line);border-radius:16px}
+.vx-card:has(.vxh) section[aria-label="شيت التسكين"]{border:1px solid var(--h-line);border-radius:20px;background:var(--h-sec);padding:20px}
+.vx-card:has(.vxh) section[aria-label="شيت التسكين"]>p:first-child{font-size:18px;font-weight:700}
+.vxh-rooms{gap:16px}
+.vxh-rh{display:flex;align-items:center;gap:10px;margin:0;font-size:18px;font-weight:700}
+.vxh-rh svg{color:var(--h-mint)}
+.vxh-rm{display:grid;gap:12px;align-items:end;grid-template-columns:1fr 1fr;border-radius:16px;border:1px solid var(--h-line);background:var(--h-sec);padding:16px;transition:border-color .15s}
+.vxh-rm:hover{border-color:color-mix(in oklab,var(--h-act) 45%,var(--h-line))}
+@media(min-width:640px){.vxh-rm{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:1280px){.vxh-rm{grid-template-columns:minmax(0,1.6fr) auto repeat(4,minmax(0,1fr)) auto auto}}
+.vxh-rm .full{grid-column:1/-1}
+.vxh-lb svg{display:inline;width:15px;height:15px;margin-inline-end:4px;vertical-align:-2px;color:var(--h-mint)}
+.vxh .vxh-in.num{padding-inline:12px;text-align:center;font-family:"Inter",var(--font-sans)}
+.vxh .vxh-in.num:focus-visible{padding-inline:11px}
+.vxh-step{display:flex;align-items:center;height:48px;border-radius:12px;border:1px solid var(--h-line);background:var(--h-in);overflow:hidden}
+.vxh-step button{display:grid;place-items:center;width:40px;height:100%;color:var(--h-tx2)}
+.vxh-step button:hover{color:var(--h-mint)}
+.vx-card:has(.vxh) .vxh-step input{width:3rem;height:100%;border:0;border-inline:1px solid var(--h-line);border-radius:0;background:transparent;text-align:center;font-family:"Inter",var(--font-sans)}
+.vxh-tot{display:flex;flex-direction:column;justify-content:center;min-height:48px;border-radius:12px;border:1px solid color-mix(in oklab,var(--h-mint) 45%,var(--h-line));background:var(--h-sel);padding:4px 14px;text-align:center}
+.vxh-tot span{font-size:12px;color:var(--h-tx2)}
+.vxh-tot b{font-family:"Inter",var(--font-sans);font-size:14px;white-space:nowrap}
+.vxh-x{display:grid;place-items:center;width:40px;height:48px;border-radius:12px;border:1px solid var(--h-line);color:var(--h-tx2)}
+.vxh-x:hover:not(:disabled){color:var(--bad);border-color:var(--bad)}
+.vxh-x:disabled{opacity:.4}
+.vxh-add{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 18px;border-radius:12px;border:1px solid var(--h-act);color:var(--h-mint);font-size:14px;font-weight:600;background:transparent}
+.vxh-add:hover{background:color-mix(in oklab,var(--h-mint) 12%,transparent)}
+.vxh-money{display:grid;grid-template-columns:1fr 1fr;border-radius:20px;border:1px solid var(--h-line);background:var(--h-sec);overflow:hidden}
+.vxh-money>div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px}
+.vxh-money>div+div{border-inline-start:1px solid var(--h-line)}
+.vxh-money p{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;color:var(--h-tx2)}
+.vxh-money b{font-family:"Inter",var(--font-sans);font-size:20px;font-weight:700}
+.vxh-money .bad{grid-column:1/-1;border-top:1px solid var(--h-line);padding:8px;text-align:center;font-size:13px;color:var(--bad)}
+.vxh-who{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:16px;font-weight:700}
+.vxh-who svg{color:var(--h-mint)}
 .vxh .vxh-in.pe-9{padding-inline-end:36px}
 .vxh .ltr{font-family:"Inter",var(--font-sans);direction:ltr;unicode-bidi:isolate}
 .vxh-ban{display:flex;align-items:flex-start;gap:10px;border-radius:14px;background:var(--h-ban);padding:12px 16px;font-size:13px;line-height:1.7;color:var(--h-tx)}
@@ -113,7 +153,13 @@ function Box({
   hint,
   required,
   children,
+  mark,
+  group = false,
 }: {
+  /** a small icon before the label (the rooms row) */
+  mark?: ReactNode;
+  /** several controls (a stepper): a plain box, not a label that would press the first button */
+  group?: boolean;
   label: string;
   icon?: ReactNode;
   chevron?: boolean;
@@ -121,9 +167,11 @@ function Box({
   required?: boolean;
   children: ReactNode;
 }) {
+  const Tag = group ? "div" : "label";
   return (
-    <label className="block min-w-0">
+    <Tag className="block min-w-0">
       <span className="vxh-lb">
+        {mark}
         {label}
         {required && <b aria-hidden="true"> *</b>}
       </span>
@@ -133,11 +181,13 @@ function Box({
         {chevron && <ChevronDown className="c" aria-hidden="true" />}
       </span>
       {hint && <span className="vxh-hint block">{hint}</span>}
-    </label>
+    </Tag>
   );
 }
 
 const ic = (I: typeof MapPin) => <I className="i" aria-hidden="true" />;
+
+export { Box as HeadBox, CSS as HEAD_CSS };
 
 export function ExternalHotelHead({
   line,

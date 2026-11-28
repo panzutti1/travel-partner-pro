@@ -25,6 +25,10 @@ import {
 } from "./ext-rooming";
 import {
   Baby,
+  BedDouble,
+  Coins,
+  Tag,
+  Users,
   Building2,
   Check,
   ChevronDown,
@@ -52,7 +56,7 @@ import { Field, Loading, NativeSelect, SelectField, TextField } from "@/componen
 import { roomTypesQuery } from "@/features/master-data/api";
 import { useAuth } from "@/lib/auth";
 import { amendQuote, bookingSourcesQuery } from "./api";
-import { ExternalHotelHead } from "./ExternalHotelHead";
+import { ExternalHotelHead, HeadBox, HEAD_CSS } from "./ExternalHotelHead";
 import { currenciesListQuery } from "@/features/finance/api";
 import {
   MEAL_PLANS,
@@ -2708,130 +2712,134 @@ function ExternalHotel({
         </>
       )}
 
-      <Field label={`الغرف — السعر لليلة الواحدة${t.nights ? ` × ${t.nights} ليالي` : ""}`}>
-        <div className="space-y-2">
-          {line.rooms.map((r, i) => {
-            const lt = t.lines[i];
-            return (
-              <div
-                key={r.key}
-                className="grid grid-cols-2 items-end gap-2 rounded-xl border border-primary/15 bg-muted/30 p-3 transition-colors hover:border-primary/35 sm:grid-cols-4 xl:grid-cols-[1.4fr_auto_1fr_1fr_1fr_1fr_auto_auto]"
+      {/* the owner's design 2026-11-28: the rooms in the outside card's look (same fields and rules) */}
+      <section className="vxh vxh-rooms" aria-label="الغرف">
+        <style>{HEAD_CSS}</style>
+        <h4 className="vxh-rh">
+          <BedDouble className="size-6" aria-hidden="true" />
+          الغرف — السعر لليلة الواحدة{t.nights ? ` × ${t.nights} ليالي` : ""}
+        </h4>
+        {line.rooms.map((r, i) => {
+          const lt = t.lines[i];
+          const num = (
+            label: string,
+            mark: ReactNode,
+            value: string,
+            onValue: (v: string) => void,
+            placeholder?: string,
+          ) => (
+            <HeadBox label={label} mark={mark}>
+              <input
+                className="vxh-in num ltr"
+                type="number"
+                min={0}
+                step="0.01"
+                inputMode="decimal"
+                placeholder={placeholder}
+                value={value}
+                onChange={(e) => onValue(e.target.value)}
+              />
+            </HeadBox>
+          );
+          return (
+            <div key={r.key} className="vxh-rm">
+              <HeadBox
+                label="نوع الغرفة"
+                required
+                mark={<BedDouble aria-hidden="true" />}
+                chevron={roomNames.length > 0}
               >
-                <TextField
-                  label="نوع الغرفة"
+                <input
+                  className="vxh-in plain"
                   placeholder="دبل، تربل، سويت…"
                   list={`ext-rooms-${line.key}`}
                   maxLength={60}
                   value={r.room}
                   onChange={(e) => setRoom(r.key, { room: e.target.value })}
                 />
-                <Field label="العدد">
-                  <div className="flex items-center gap-1">
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="outline"
-                      className="size-9"
-                      aria-label="أقل"
-                      onClick={() => setRoom(r.key, { qty: Math.max(1, r.qty - 1) })}
-                    >
-                      <Minus className="size-4" />
-                    </Button>
-                    <CountInput
-                      value={r.qty}
-                      onChange={(n) => setRoom(r.key, { qty: n })}
-                      min={1}
-                      label="عدد الغرف"
-                      className="h-9"
-                    />
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="outline"
-                      className="size-9"
-                      aria-label="أكتر"
-                      onClick={() => setRoom(r.key, { qty: r.qty + 1 })}
-                    >
-                      <Plus className="size-4" />
-                    </Button>
-                  </div>
-                </Field>
-                <TextField
-                  label="تكلفة ليلة عادي"
-                  type="number"
-                  dir="ltr"
-                  min={0}
-                  step="0.01"
-                  value={r.cost}
-                  onChange={(e) => setRoom(r.key, { cost: e.target.value })}
-                />
-                <TextField
-                  label="بيع ليلة عادي"
-                  type="number"
-                  dir="ltr"
-                  min={0}
-                  step="0.01"
-                  value={r.sell}
-                  onChange={(e) => setRoom(r.key, { sell: e.target.value })}
-                />
-                <TextField
-                  label="تكلفة ويك إند"
-                  type="number"
-                  dir="ltr"
-                  min={0}
-                  step="0.01"
-                  placeholder={r.cost || "نفس العادي"}
-                  value={r.costWeekend ?? ""}
-                  onChange={(e) => setRoom(r.key, { costWeekend: e.target.value })}
-                />
-                <TextField
-                  label="بيع ويك إند"
-                  type="number"
-                  dir="ltr"
-                  min={0}
-                  step="0.01"
-                  placeholder={r.sell || "نفس العادي"}
-                  value={r.sellWeekend ?? ""}
-                  onChange={(e) => setRoom(r.key, { sellWeekend: e.target.value })}
-                />
-                <div className="pb-2 text-end text-xs leading-tight">
-                  <span className="block text-muted-foreground">إجمالي البيع</span>
-                  <span className="font-semibold tabular-nums">{lt ? money(lt.sell) : "—"}</span>
+              </HeadBox>
+              <HeadBox label="العدد" required group>
+                <div className="vxh-step">
+                  <button
+                    type="button"
+                    aria-label="أقل"
+                    onClick={() => setRoom(r.key, { qty: Math.max(1, r.qty - 1) })}
+                  >
+                    <Minus className="size-4" />
+                  </button>
+                  <CountInput
+                    value={r.qty}
+                    onChange={(n) => setRoom(r.key, { qty: n })}
+                    min={1}
+                    label="عدد الغرف"
+                  />
+                  <button
+                    type="button"
+                    aria-label="أكتر"
+                    onClick={() => setRoom(r.key, { qty: r.qty + 1 })}
+                  >
+                    <Plus className="size-4" />
+                  </button>
                 </div>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="mb-0.5 size-9 text-muted-foreground"
-                  aria-label="شيل الغرفة"
-                  disabled={line.rooms.length === 1}
-                  onClick={() => set({ rooms: line.rooms.filter((x) => x.key !== r.key) })}
-                >
-                  <X className="size-4" />
-                </Button>
+              </HeadBox>
+              {num("تكلفة ليلة عادي", <Coins aria-hidden="true" />, r.cost, (v) =>
+                setRoom(r.key, { cost: v }),
+              )}
+              {num("بيع ليلة عادي", <Coins aria-hidden="true" />, r.sell, (v) =>
+                setRoom(r.key, { sell: v }),
+              )}
+              {num(
+                "تكلفة ويك إند",
+                <Tag aria-hidden="true" />,
+                r.costWeekend ?? "",
+                (v) => setRoom(r.key, { costWeekend: v }),
+                r.cost || "نفس العادي",
+              )}
+              {num(
+                "بيع ويك إند",
+                <Tag aria-hidden="true" />,
+                r.sellWeekend ?? "",
+                (v) => setRoom(r.key, { sellWeekend: v }),
+                r.sell || "نفس العادي",
+              )}
+              <div className="vxh-tot" aria-live="polite">
+                <span>إجمالي البيع</span>
+                <b>{lt ? money(lt.sell) : "—"}</b>
+              </div>
+              <button
+                type="button"
+                className="vxh-x"
+                aria-label="شيل الغرفة"
+                disabled={line.rooms.length === 1}
+                onClick={() => set({ rooms: line.rooms.filter((x) => x.key !== r.key) })}
+              >
+                <X className="size-4" />
+              </button>
+              <div className="full">
                 <ExtKids room={r} onChange={(children) => setRoom(r.key, { children })} />
               </div>
-            );
-          })}
-          <datalist id={`ext-rooms-${line.key}`}>
-            {roomNames.map((n) => (
-              <option key={n} value={n} />
-            ))}
-          </datalist>
-          <Button
+            </div>
+          );
+        })}
+        <datalist id={`ext-rooms-${line.key}`}>
+          {roomNames.map((n) => (
+            <option key={n} value={n} />
+          ))}
+        </datalist>
+        <div>
+          <button
             type="button"
-            size="sm"
-            variant="outline"
+            className="vxh-add"
             onClick={() =>
               set({
                 rooms: [...line.rooms, { key: nextKey(), room: "", qty: 1, cost: "", sell: "" }],
               })
             }
           >
-            <Plus className="size-4" /> ضيف نوع غرفة
-          </Button>
+            <Plus className="size-4" /> إضافة نوع غرفة
+          </button>
         </div>
-      </Field>
+      </section>
 
       {isCard && (
         <ExtChildPolicy
@@ -2859,24 +2867,29 @@ function ExternalHotel({
       )}
 
       {/* no «المكسب» on booking screens (owner 2026-11-27): cost and sell only */}
-      <div className="grid grid-cols-2 gap-2 rounded-xl border bg-card p-3 text-center text-sm">
+      <div className="vxh-money" aria-live="polite">
         <div>
-          <p className="text-xs text-muted-foreground">التكلفة</p>
-          <p className="font-semibold tabular-nums">{money(cost)}</p>
+          <p>
+            <Coins className="size-4" aria-hidden="true" /> إجمالي البيع
+          </p>
+          <b className="ltr">{money(sell)}</b>
         </div>
         <div>
-          <p className="text-xs text-muted-foreground">البيع</p>
-          <p className="font-semibold tabular-nums">{money(sell)}</p>
+          <p>
+            <Tag className="size-4" aria-hidden="true" /> إجمالي التكلفة
+          </p>
+          <b className="ltr">{money(cost)}</b>
         </div>
-        {sell < cost && (
-          <p className="col-span-2 text-xs font-medium text-bad">البيع أقل من التكلفة</p>
-        )}
+        {sell < cost && <p className="bad">البيع أقل من التكلفة</p>}
       </div>
 
       {isCard && (
-        <Field label="مين نازل في الفندق">
+        <div>
+          <p className="vxh-who">
+            <Users className="size-5" aria-hidden="true" /> مين نازل في الفندق؟
+          </p>
           <PaxChips pax={pax} value={line.pax} onChange={(v) => set({ pax: v })} />
-        </Field>
+        </div>
       )}
     </>
   );
@@ -2949,7 +2962,7 @@ function ExtKids({ room, onChange }: { room: ExtRoom; onChange: (c: number[][]) 
   };
   const items = flat.map((x) => ({ ui: x.ui, age: x.age }));
   return (
-    <div className="col-span-full flex flex-wrap items-center gap-1.5 border-t pt-2 text-xs">
+    <div className="col-span-full flex flex-wrap items-center gap-2 border-t border-[var(--h-line)] pt-3 text-xs">
       <span className="text-muted-foreground">أطفال:</span>
       {flat.map((x, i) => (
         <span
@@ -2998,11 +3011,9 @@ function ExtKids({ room, onChange }: { room: ExtRoom; onChange: (c: number[][]) 
           </button>
         </span>
       ))}
-      <Button
+      <button
         type="button"
-        size="sm"
-        variant="ghost"
-        className="h-6 px-2 text-xs"
+        className="vxh-add"
         onClick={() => {
           // next child goes to the first room with the fewest children
           const counts = Array.from({ length: room.qty }, (_, k) => units[k]?.length ?? 0);
@@ -3010,8 +3021,8 @@ function ExtKids({ room, onChange }: { room: ExtRoom; onChange: (c: number[][]) 
           rebuild([...items, { ui: Math.max(0, ui), age: 5 }]);
         }}
       >
-        <Plus className="size-3" /> طفل
-      </Button>
+        <Plus className="size-4" /> إضافة طفل
+      </button>
     </div>
   );
 }

@@ -239,6 +239,27 @@ export type UnifiedResult = {
   }[];
 };
 
+/** Ask the GM for the discount / agreed price of a hotel just booked at the full price (held until he decides). */
+export async function hotelPriceRequest(
+  reservationId: string,
+  d: { addons: unknown; sold: number | null; units: Record<string, number> | null },
+  reason: string,
+) {
+  const rpc = supabase.rpc.bind(supabase) as unknown as (
+    fn: string,
+    args: Record<string, unknown>,
+  ) => Promise<{ data: unknown; error: Parameters<typeof fail>[0] | null }>;
+  const r = await rpc("hotel_booking_price_request", {
+    _reservation: reservationId,
+    _addons: d.addons,
+    _sell_total: d.sold,
+    _units: d.units,
+    _reason: reason,
+  });
+  if (r.error) fail(r.error, "تعذر إرسال السعر للمدير العام.");
+  return r.data as { held?: boolean };
+}
+
 export async function createUnified(payload: Json): Promise<UnifiedResult> {
   const r = await supabase.rpc("unified_booking_create", { _payload: payload });
   if (r.error) fail(r.error, "تعذر إنشاء الحجز.");

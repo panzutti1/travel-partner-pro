@@ -47,6 +47,7 @@ import { hbKeys, setCustomerDue } from "@/features/hotel-bookings/api";
 import { saveCreatedExtNames } from "./ext-rooming-save";
 import {
   createUnified,
+  hotelPriceRequest,
   registerNewHotels,
   groupPay,
   type CustomerKind,
@@ -63,6 +64,8 @@ import {
   buildPayload,
   firstProblem,
   belowIssues,
+  deferBelowHotels,
+  type DeferredPrice,
   lineTitle,
   lineTotal,
   newPax,
@@ -491,6 +494,11 @@ export function NewBookingPage({
       // a hotel typed by name (not registered) is registered as a supplier first (owner 2026-11-27)
       const ready = await registerNewHotels(lines);
       if (ready.some((l, i) => l !== lines[i])) setLines(ready);
+      // a contracted hotel under the minimum is booked at the full price; its discount / agreed price goes
+      // to the GM as a request right after (owner 2026-11-28). Not with instalments (their total is fixed).
+      const plan = pay.split
+        ? { send: ready, deferred: [] as DeferredPrice[] }
+        : deferBelowHotels(ready, pax, margins);
       const pp = payPayload(
         payment.rows,
         pay,
@@ -508,7 +516,7 @@ export function NewBookingPage({
         notes,
         customer: effective!,
         pax,
-        lines: ready,
+        lines: plan.send,
         pay: fb
           ? {
               lines: pp.lines,
@@ -521,6 +529,9 @@ export function NewBookingPage({
           : pp,
       }) as Record<string, unknown>;
       if (needReason) payload["below_reason"] = belowReason.trim();
+      // the discount isn't counted yet: what it would leave owed needs a date (today until the GM decides)
+      const root = payload["payment"] as Record<string, unknown> | undefined;
+      if (plan.deferred.length && root && !root["due_date"]) root["due_date"] = todayIso();
       return createUnified((fb ? { ...payload, into: fb.reservation_id } : payload) as never).then(
         async (r) => {
           if (fb) {
@@ -545,6 +556,25 @@ export function NewBookingPage({
               );
             }
           }
+          let asked = 0;
+          for (const d of plan.deferred) {
+            const b = r.bookings[d.index];
+            if (!b) continue;
+            try {
+              await hotelPriceRequest(b.id, d, belowReason.trim() || "سعر متفق عليه مع العميل");
+              asked++;
+            } catch (e) {
+              toast.error(
+                `${b.ref} اتحجز بالسعر الكامل، بس الخصم ماتبعتش للمدير: ${e instanceof Error ? e.message : ""} — عدّله من صفحة الحجز`,
+                { duration: 10000 },
+              );
+            }
+          }
+          if (asked)
+            toast.warning(
+              "الحجز اتسجل بالسعر الكامل، والخصم اتبعت للمدير العام — لو وافق السعر بيتعدّل لوحده",
+              { duration: 9000 },
+            );
           // the names typed on an outside hotel's sheet go to its rooms once the booking exists
           const n = await saveCreatedExtNames(qc, lines, r.bookings);
           if (n.failed)

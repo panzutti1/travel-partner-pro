@@ -83,6 +83,7 @@ import {
 } from "./api";
 import { HotelCover } from "./HotelCatalog";
 import { OwnerAssign } from "./OwnerAssign";
+import { BookingPeople } from "@/features/new-booking/SalesPeople";
 import { BookingThread } from "@/features/chat/BookingThread";
 import { PLACES, placeOf } from "@/features/home/model";
 import { bookedDetails } from "./booked";
@@ -1200,6 +1201,7 @@ function BookingBody({
               المسؤول: <OwnerAssign b={b} onDone={refresh} />
             </span>
           </div>
+          <BookingPeople reservation={b.reservation_id} />
           {many && (
             <nav aria-label="خدمات الحجز" className="flex gap-1.5 overflow-x-auto pb-0.5">
               {b.group!.members.map((m) => {

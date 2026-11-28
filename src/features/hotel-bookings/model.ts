@@ -77,6 +77,7 @@ export const EVENT_TEXT: Record<string, string> = {
   helper_added: "اتضاف موظف يتابع الحجز",
   helper_removed: "اتشال موظف من متابعة الحجز",
   reassigned: "اتنقل الحجز لموظف تاني",
+  booking_people_set: "اتغيّر اللي باع / اللي جاب الحجز",
   created: "إنشاء الحجز",
   hotel_booking_created: "إنشاء حجز الفندق",
   submitted: "إرسال الحجز",

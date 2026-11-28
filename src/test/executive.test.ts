@@ -1,3 +1,11 @@
+import {
+  ALERT_DEFAULTS,
+  ALERT_FIELDS,
+  alertCount,
+  daysBetween,
+  demoAlerts,
+  readSetting,
+} from "@/features/strategy/alerts";
 import { describe, expect, it } from "vitest";
 import {
   DEMO_GOALS,
@@ -109,5 +117,27 @@ describe("executive leadership model", () => {
     expect(fmtMoney(864000)).toBe("EGP 864,000");
     expect(fmtMoney(-4800)).toBe("−EGP 4,800");
     expect(fmtMoney(null)).toBe("—");
+  });
+});
+
+describe("executive alerts", () => {
+  const f = ALERT_FIELDS.debt[0]!;
+  it("reads thresholds with Arabic digits and separators", () => {
+    expect(readSetting("١٬٥٠٠", f)).toBe(1500);
+    expect(readSetting("2,000", f)).toBe(2000);
+    expect(readSetting("", f)).toMatch(/اكتب/);
+    expect(readSetting("-3", f)).toMatch(/أقل حاجة/);
+    expect(readSetting("abc", f)).toMatch(/رقم/);
+    expect(readSetting("120", ALERT_FIELDS.delayed_target[0]!)).toMatch(/أكتر حاجة/);
+  });
+  it("every field has a default", () => {
+    for (const [k, fs] of Object.entries(ALERT_FIELDS))
+      for (const x of fs)
+        expect(ALERT_DEFAULTS[k as keyof typeof ALERT_DEFAULTS][x.key]).toBeTypeOf("number");
+  });
+  it("counts the demo alerts", () => {
+    expect(alertCount(demoAlerts())).toBe(3);
+    expect(alertCount(undefined)).toBe(0);
+    expect(daysBetween("2026-09-20", "2026-11-28")).toBe(demoAlerts().stopped_customer[0]!.days);
   });
 });

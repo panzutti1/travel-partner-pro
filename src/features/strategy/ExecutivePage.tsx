@@ -4,14 +4,13 @@
 // its own share of all bookings (never summed), supplier payables + our balance with suppliers (refunds due shown
 // «منه») + insurance apart, customer accounts as four values, real data by default (the specification's demo
 // figures only behind «بيانات تجريبية»), inside the existing menu, pending decisions = links to the GM desk.
-// Every figure opens «إزاي اتحسب؟» (ExplainDrawer). Alerts come in the next step (owner's choice).
+// Every figure opens «إزاي اتحسب؟» (ExplainDrawer). Executive alerts: AlertsPanel (P6, GM only).
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
   Banknote,
-  BellRing,
   CalendarDays,
   ChevronDown,
   CircleCheck,
@@ -44,6 +43,7 @@ import {
 import { cn } from "@/lib/utils";
 import { gmInboxQuery, tabCount, DESK_TABS } from "@/features/gm/api";
 import { explainQuery, overviewQuery, type Overview } from "./api";
+import { AlertsPanel } from "./AlertsPanel";
 import { ExplainDrawer, type DrawerTarget } from "./ExplainDrawer";
 import {
   DEMO_GOALS,
@@ -355,7 +355,7 @@ function Body({
       <div className="grid gap-6 xl:grid-cols-3">
         <Completion d={d} open={open} />
         <Goals demo={demo} />
-        <Alerts />
+        <AlertsPanel asOf={asOf} demo={demo} open={open} />
       </div>
       <Decisions requested={d.requested_pending} />
     </>
@@ -1184,17 +1184,6 @@ function Goals({ demo }: { demo: boolean }) {
           من شاشة الخطة لما تتعمل.
         </p>
       )}
-    </Section>
-  );
-}
-
-function Alerts() {
-  return (
-    <Section icon={BellRing} title="تنبيهات تنفيذية">
-      <p className="text-sm leading-7 text-[var(--e-tx2)]">
-        جاية في الخطوة الجاية: عميل شركة وقف يحجز، مديونية فوق الحد أو فات ميعادها، هدف متأخر، وهامش
-        نازل — بحدود بيحددها المدير العام.
-      </p>
     </Section>
   );
 }

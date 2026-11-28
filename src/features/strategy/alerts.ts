@@ -1,6 +1,7 @@
 // Executive alerts (P6, owner 2026-11-28 «أبدأ فيهم»): pure helpers for «تنبيهات تنفيذية» on /executive.
 // The server (public.strategy_alerts, GM only) decides what is an alert; this file only words and validates.
 import type { Segment } from "./api";
+import type { PlanDim, PlanMetric } from "./plan";
 
 export type AlertKind = "stopped_customer" | "debt" | "delayed_target" | "falling_margin";
 
@@ -41,6 +42,19 @@ export type MarginAlert = {
   previous_to: string;
 };
 
+export type TargetAlert = {
+  plan_id: string;
+  plan: string;
+  metric: PlanMetric;
+  title: string | null;
+  dim: PlanDim | null;
+  ref: string | null;
+  label: string | null;
+  target_cum: number | null;
+  actual: number | null;
+  pct: number;
+};
+
 export type AlertSetting = {
   settings: Record<string, number>;
   enabled: boolean;
@@ -54,7 +68,7 @@ export type Alerts = {
   settings: Partial<Record<AlertKind, AlertSetting>>;
   stopped_customer: StoppedAlert[];
   debt: DebtAlert[];
-  delayed_target: unknown[];
+  delayed_target: TargetAlert[];
   delayed_target_active: boolean;
   falling_margin: MarginAlert[];
 };

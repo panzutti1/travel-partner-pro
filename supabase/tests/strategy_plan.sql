@@ -93,8 +93,29 @@ BEGIN
           'metric', 'receivables', 'weight', 10, 'months', '{}'::jsonb,
           'allocations', jsonb_build_array(jsonb_build_object('dim', 'employee', 'ref', gm))))), NULL); RAISE EXCEPTION 'P8 dim';
   EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN PERFORM public.strategy_plan_save(v2, jsonb_build_object('objectives', jsonb_build_array(jsonb_build_object(
+          'metric', 'sales', 'months', '{}'::jsonb))), NULL); RAISE EXCEPTION 'P8 weight';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN PERFORM public.strategy_plan_save(v2, jsonb_build_object('objectives', jsonb_build_array(jsonb_build_object(
+          'metric', 'sales', 'weight', 100, 'months', '{}'::jsonb,
+          'allocations', jsonb_build_array(jsonb_build_object('ref', gm))))), NULL); RAISE EXCEPTION 'P8 no dim';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN PERFORM public.strategy_plan_save(v2, jsonb_build_object('objectives', jsonb_build_array(jsonb_build_object(
+          'metric', 'bookings', 'weight', 100, 'months', '{}'::jsonb,
+          'allocations', jsonb_build_array(jsonb_build_object('dim', 'service', 'ref', 'hotel'))))), NULL); RAISE EXCEPTION 'P8 bookings by service';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
   PERFORM public.strategy_plan_discard(v2);
   ok := ok || 'P8'::text;
+
+  -- P9 T3 / J3 pieces: receivables lower is better, not-due excluded, every change audited
+  IF (strat_private.plan_ach('stock', 100, 0)->>'pct')::numeric <> 100
+     OR (strat_private.plan_ach('stock', 100, 200)->>'pct')::numeric <> 50
+     OR strat_private.plan_ach('sum', 0, 5)->>'state' <> 'not_due'
+     OR strat_private.plan_target('sum', jsonb_build_object(m1, 10), d0, (d0 + interval '1 month')::date, d1) IS NOT NULL THEN
+    RAISE EXCEPTION 'P9 rules'; END IF;
+  IF (SELECT count(DISTINCT action) FROM public.audit_log WHERE actor_id = gm AND action LIKE 'strategy_plan_%'
+        AND created_at >= now()) < 5 THEN RAISE EXCEPTION 'P9 audit'; END IF;
+  ok := ok || 'P9'::text;
 
   RAISE EXCEPTION 'R:% | %', array_to_string(ok, ','), jsonb_build_object('ach', pr->'achievement', 'cov', pr->'coverage',
     'status', pr->'status', 'o', pr->'objectives', 'alert', r);

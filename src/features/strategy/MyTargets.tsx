@@ -47,8 +47,9 @@ export function MyTargets() {
                       />
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      عملت {fmtTarget(a.actual, o.metric)} من {fmtTarget(a.target_cum, o.metric)}{" "}
-                      لحد النهارده
+                      {a.state === "hidden"
+                        ? `هدفك لحد النهارده ${fmtTarget(a.target_cum, o.metric)} — الفعلي بيظهر للمدير`
+                        : `عملت ${fmtTarget(a.actual, o.metric)} من ${fmtTarget(a.target_cum, o.metric)} لحد النهارده`}
                       {o.kind === "sum" && a.target_total != null
                         ? ` · هدف الفترة ${fmtTarget(a.target_total, o.metric)}`
                         : ""}

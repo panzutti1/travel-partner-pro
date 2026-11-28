@@ -43,6 +43,7 @@ import {
   type PlanDim,
   type PlanMetric,
   type PlanProgress,
+  STATE_WORD,
 } from "./plan";
 
 const STATUS_WORD = { draft: "مسودة", approved: "معتمدة", superseded: "نسخة قديمة" } as const;
@@ -315,7 +316,11 @@ function PlanView({ plan }: { plan: PlanRow }) {
         <Editor
           key={`${v.data.id}:${v.data.updated_at}`}
           v={v.data}
-          onApproved={() => setTab("progress")}
+          onApproved={() => {
+            setShown(null);
+            setTab("progress");
+          }}
+          onDiscarded={() => setShown(null)}
         />
       )}
     </>
@@ -374,7 +379,7 @@ export function ProgressView({ p }: { p: PlanProgress }) {
               <span className="text-sm font-normal text-[var(--e-muted)]">· وزن {o.weight}%</span>
             </h2>
             <span className={cn("vxe-chip vxe-num text-base", tone(o.pct))}>
-              {o.state === "measured" ? `${o.pct}%` : "لسه مش وقته"}
+              {o.state === "measured" ? `${o.pct}%` : STATE_WORD[o.state]}
             </span>
           </div>
           <div className="grid gap-3 sm:grid-cols-4 text-sm">
@@ -404,7 +409,7 @@ export function ProgressView({ p }: { p: PlanProgress }) {
                     </span>
                   </span>
                   <span className={cn("vxe-num font-semibold", tone(a.pct))}>
-                    {a.state === "measured" ? `${a.pct}%` : "—"}
+                    {a.state === "measured" ? `${a.pct}%` : STATE_WORD[a.state] || "—"}
                   </span>
                 </div>
               ))}
@@ -444,7 +449,15 @@ function Bar({ pct }: { pct: number | undefined }) {
 }
 
 // ── editor ────────────────────────────────────────────────────────────────────────────────────────────────
-function Editor({ v, onApproved }: { v: PlanVersion; onApproved: () => void }) {
+function Editor({
+  v,
+  onApproved,
+  onDiscarded,
+}: {
+  v: PlanVersion;
+  onApproved: () => void;
+  onDiscarded: () => void;
+}) {
   const qc = useQueryClient();
   const editable = v.status === "draft" && v.can_manage;
   const [content, setContent] = useState<PlanContent>(() => ({
@@ -496,6 +509,7 @@ function Editor({ v, onApproved }: { v: PlanVersion; onApproved: () => void }) {
     mutationFn: () => planApi.discard(v.id),
     onSuccess: () => {
       toast.success("اتلغت المسودة");
+      onDiscarded();
       refresh();
     },
     onError: (e) => toast.error((e as Error).message),

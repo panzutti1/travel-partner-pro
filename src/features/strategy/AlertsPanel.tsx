@@ -22,6 +22,7 @@ import {
 } from "./alerts";
 import type { DrawerTarget } from "./ExplainDrawer";
 import { SEGMENT_LABEL, fmtMoney } from "./model";
+import { METRIC, fmtTarget, refLabel } from "./plan";
 
 const ICON: Record<AlertKind, typeof UserX> = {
   stopped_customer: UserX,
@@ -163,6 +164,27 @@ function Group({
             >
               {fmtMoney(d.owed)}
             </button>
+          </div>
+        ))
+      ) : kind === "delayed_target" ? (
+        data.delayed_target.map((t) => (
+          <div key={`${t.metric}:${t.dim ?? ""}:${t.ref ?? ""}`} className="vxe-row ps-6">
+            <span className="min-w-0">
+              <Link
+                to="/strategy-plan"
+                className="font-semibold underline-offset-4 hover:underline"
+              >
+                {t.title || METRIC[t.metric].label}
+                {t.dim
+                  ? ` — ${refLabel({ dim: t.dim, ref: t.ref ?? "", label: t.label ?? "" })}`
+                  : " — الشركة كلها"}
+              </Link>
+              <span className="block text-xs text-[var(--e-muted)]">
+                {t.plan} · الفعلي {fmtTarget(t.actual, t.metric)} من{" "}
+                {fmtTarget(t.target_cum, t.metric)}
+              </span>
+            </span>
+            <span className="vxe-num vxe-bad font-semibold">{t.pct}%</span>
           </div>
         ))
       ) : kind === "stopped_customer" ? (
@@ -309,7 +331,7 @@ function SettingsDialog({ data, onClose }: { data: Alerts; onClose: () => void }
         </div>
         {kind === "delayed_target" ? (
           <p className="text-xs text-[var(--e-muted)]">
-            بيتحفظ دلوقتي ويشتغل لما خطة الأهداف تتعتمد.
+            بيقارن الفعلي بهدف الخطة المعتمدة لحد النهارده — للشركة ولكل توزيع.
           </p>
         ) : null}
         {set?.updated_at && set.by ? (

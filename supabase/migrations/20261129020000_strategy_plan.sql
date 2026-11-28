@@ -63,7 +63,7 @@ CREATE OR REPLACE FUNCTION strat_private.plan_metric(_metric text) RETURNS jsonb
 LANGUAGE sql IMMUTABLE AS $$
   SELECT CASE _metric
     WHEN 'sales'         THEN '{"kind":"sum","dims":["employee","segment","customer","service"]}'
-    WHEN 'bookings'      THEN '{"kind":"sum","dims":["employee","segment","customer","service"]}'
+    WHEN 'bookings'      THEN '{"kind":"sum","dims":["employee","segment","customer"]}'
     WHEN 'profit'        THEN '{"kind":"sum","dims":["employee","segment","customer","service"]}'
     WHEN 'margin'        THEN '{"kind":"ratio","dims":["employee","segment","customer","service"]}'
     WHEN 'collections'   THEN '{"kind":"sum","dims":["employee","segment","customer"]}'
@@ -91,11 +91,13 @@ BEGIN
   IF jsonb_array_length(_content->'objectives') > 12 THEN errs := errs || 'أقصى عدد 12 هدف'::text; END IF;
   FOR o IN SELECT * FROM jsonb_array_elements(_content->'objectives') LOOP
     meta := strat_private.plan_metric(o->>'metric');
-    label := coalesce(nullif(o->>'title', ''), o->>'metric');
+    label := coalesce(nullif(o->>'title', ''), CASE o->>'metric' WHEN 'sales' THEN 'المبيعات' WHEN 'bookings' THEN 'عدد الحجوزات'
+               WHEN 'profit' THEN 'مجمل ربح الحجوزات المحقق' WHEN 'margin' THEN 'هامش الربح' WHEN 'collections' THEN 'التحصيل المؤكد'
+               WHEN 'receivables' THEN 'المديونية على العملاء' WHEN 'new_customers' THEN 'عملاء جدد' ELSE o->>'metric' END);
     IF meta IS NULL THEN errs := errs || ('مؤشر غير معروف: ' || coalesce(o->>'metric', '—')); CONTINUE; END IF;
     IF o->>'metric' = ANY(metrics) THEN errs := errs || ('المؤشر «' || label || '» متكرر'); END IF;
     metrics := metrics || (o->>'metric');
-    IF jsonb_typeof(o->'weight') <> 'number' OR (o->>'weight')::numeric < 0 OR (o->>'weight')::numeric > 100 THEN
+    IF (CASE WHEN jsonb_typeof(o->'weight') = 'number' THEN (o->>'weight')::numeric NOT BETWEEN 0 AND 100 ELSE true END) THEN
       errs := errs || ('وزن «' || label || '» لازم يكون من 0 لـ 100');
     ELSE w := w + (o->>'weight')::numeric; END IF;
     -- company months
@@ -113,7 +115,7 @@ BEGIN
     -- allocations
     seen := '{}';
     FOR a IN SELECT * FROM jsonb_array_elements(coalesce(o->'allocations', '[]'::jsonb)) LOOP
-      IF NOT (meta->'dims') ? (a->>'dim') THEN
+      IF a->>'dim' IS NULL OR NOT (meta->'dims') ? (a->>'dim') THEN
         errs := errs || ('«' || label || '» مايتوزعش على ' || coalesce(a->>'dim', '—')); CONTINUE; END IF;
       IF coalesce(a->>'ref', '') = '' THEN errs := errs || ('«' || label || '»: سطر توزيع من غير اختيار'); CONTINUE; END IF;
       IF (a->>'dim') || ':' || (a->>'ref') = ANY(seen) THEN errs := errs || ('«' || label || '»: «' || coalesce(a->>'label', a->>'ref') || '» متكرر'); END IF;
@@ -133,7 +135,8 @@ BEGIN
     END LOOP;
     -- S7: an additive target is split exactly, month by month, for each split used
     IF _for_approval AND meta->>'kind' = 'sum' THEN
-      FOR d IN SELECT DISTINCT x->>'dim' FROM jsonb_array_elements(coalesce(o->'allocations', '[]'::jsonb)) x LOOP
+      FOR d IN SELECT DISTINCT x->>'dim' FROM jsonb_array_elements(coalesce(o->'allocations', '[]'::jsonb)) x
+                WHERE (meta->'dims') ? (x->>'dim') LOOP
         FOREACH m IN ARRAY months LOOP
           comp := coalesce((o->'months'->>m)::numeric, 0);
           SELECT coalesce(sum((x->'months'->>m)::numeric), 0) INTO dimsum
@@ -149,7 +152,7 @@ BEGIN
   END LOOP;
   IF _for_approval THEN
     IF jsonb_array_length(_content->'objectives') = 0 THEN errs := errs || 'ضيف هدف واحد على الأقل'::text; END IF;
-    IF abs(w - 100) >= 0.01 THEN errs := errs || format('مجموع الأوزان %s%% ولازم يكون 100%%', w); END IF;
+    IF w IS NULL OR abs(w - 100) >= 0.01 THEN errs := errs || format('مجموع الأوزان %s%% ولازم يكون 100%%', w); END IF;
   END IF;
   RETURN jsonb_build_object('errors', to_jsonb(errs), 'weights', w);
 END $$;
@@ -200,13 +203,15 @@ BEGIN
        AND (_dim IS NULL OR (_dim = 'employee' AND seller::text = _ref) OR (_dim = 'segment' AND segment = _ref)
             OR (_dim = 'customer' AND customer::text = _ref));
   ELSIF _metric = 'receivables' THEN
-    -- balance now (booking level, confirmed money only, approved cancellations only, J1 / K1)
-    SELECT coalesce(sum(greatest(fin_private.cust_due(l.rid, l.currency) - strat_private.confirmed_paid(l.rid, l.currency)
-                                 - strat_private.planned_at_supplier(l.rid, l.currency), 0) * strat_private.fx_on(l.currency, _asof)), 0)
-      INTO r
-      FROM (SELECT DISTINCT rid, currency, customer, segment FROM _pl_lines) l
-     WHERE coalesce(ops_private.cancel_state(l.rid), 'approved') = 'approved'
-       AND (_dim IS NULL OR (_dim = 'segment' AND l.segment = _ref) OR (_dim = 'customer' AND l.customer::text = _ref));
+    -- balance now, booking level like measure() (per booking key and currency, then clamped), J1 / K1
+    SELECT coalesce(sum(greatest(z.due - z.paid - z.pl, 0) * strat_private.fx_on(z.currency, _asof)), 0) INTO r
+      FROM (SELECT l.bk, l.currency, sum(fin_private.cust_due(l.rid, l.currency)) AS due,
+                   sum(strat_private.confirmed_paid(l.rid, l.currency)) AS paid,
+                   sum(strat_private.planned_at_supplier(l.rid, l.currency)) AS pl
+              FROM (SELECT DISTINCT rid, bk, currency, customer, segment FROM _pl_lines) l
+             WHERE coalesce(ops_private.cancel_state(l.rid), 'approved') = 'approved'
+               AND (_dim IS NULL OR (_dim = 'segment' AND l.segment = _ref) OR (_dim = 'customer' AND l.customer::text = _ref))
+             GROUP BY 1, 2) z;
   ELSIF _metric = 'new_customers' THEN
     SELECT count(*) INTO r FROM (
       SELECT DISTINCT ON (customer) customer, seller, segment, created_day FROM _pl_lines
@@ -259,6 +264,11 @@ DECLARE
   pv record; o jsonb; a jsonb; meta jsonb; kind text; t numeric; act numeric; ach jsonb; objs jsonb := '[]'; allocs jsonb;
   first_ver jsonb; orig numeric; tw numeric := 0; mw numeric := 0; sc numeric := 0; over jsonb := '[]'; pct numeric;
   cov numeric; score numeric; st text;
+  see_profit boolean := public.access_can('supplier_costs.view');
+  see_fin boolean := public.access_can('finance.view') OR EXISTS (SELECT 1 FROM public.access_assignments x
+                       JOIN public.profiles pr ON pr.id = x.user_id AND pr.is_active
+                      WHERE x.user_id = auth.uid() AND x.role_code = 'general_manager');
+  hide boolean;
 BEGIN
   SELECT v.*, p.period_from, p.period_to, p.name INTO pv FROM public.strat_plan_versions v JOIN public.strat_plans p ON p.id = v.plan_id
    WHERE v.id = _version;
@@ -267,15 +277,18 @@ BEGIN
   FOR o IN SELECT * FROM jsonb_array_elements(pv.content->'objectives') LOOP
     meta := strat_private.plan_metric(o->>'metric'); kind := meta->>'kind';
     allocs := '[]';
+    -- T5: an employee's own profit / margin needs supplier_costs.view, collections the financial gate
+    hide := _only_user IS NOT NULL AND ((o->>'metric' IN ('profit', 'margin') AND NOT see_profit)
+                                        OR (o->>'metric' IN ('collections', 'receivables') AND NOT see_fin));
     FOR a IN SELECT * FROM jsonb_array_elements(coalesce(o->'allocations', '[]'::jsonb)) LOOP
       IF _only_user IS NOT NULL AND NOT (a->>'dim' = 'employee' AND a->>'ref' = _only_user::text) THEN CONTINUE; END IF;
       t := strat_private.plan_target(kind, a->'months', pv.period_from, pv.period_to, _asof);
-      act := strat_private.plan_actual(o->>'metric', a->>'dim', a->>'ref', pv.period_from,
-                                       (pv.period_to + interval '1 month' - interval '1 day')::date, _asof);
+      act := CASE WHEN hide THEN NULL ELSE strat_private.plan_actual(o->>'metric', a->>'dim', a->>'ref', pv.period_from,
+                                       (pv.period_to + interval '1 month' - interval '1 day')::date, _asof) END;
       allocs := allocs || jsonb_build_array(jsonb_build_object('dim', a->>'dim', 'ref', a->>'ref', 'label', a->>'label',
                   'target_cum', t, 'actual', act, 'months', a->'months',
                   'target_total', (SELECT sum(value::numeric) FROM jsonb_each_text(coalesce(a->'months', '{}'::jsonb))))
-                  || strat_private.plan_ach(kind, t, act));
+                  || CASE WHEN hide THEN jsonb_build_object('state', 'hidden') ELSE strat_private.plan_ach(kind, t, act) END);
     END LOOP;
     IF _only_user IS NOT NULL THEN
       IF jsonb_array_length(allocs) > 0 THEN
@@ -293,7 +306,7 @@ BEGIN
     IF ach->>'state' = 'measured' THEN
       pct := (ach->>'pct')::numeric;
       mw := mw + (o->>'weight')::numeric;
-      sc := sc + (o->>'weight')::numeric * least(pct, 100);
+      sc := sc + (o->>'weight')::numeric * greatest(least(pct, 100), 0);
       IF pct > 100 THEN over := over || jsonb_build_array(jsonb_build_object('metric', o->>'metric', 'title', o->>'title', 'pct', pct)); END IF;
     END IF;
     objs := objs || jsonb_build_array(jsonb_build_object('metric', o->>'metric', 'title', o->>'title', 'kind', kind, 'weight', o->'weight',
@@ -305,10 +318,12 @@ BEGIN
     RETURN jsonb_build_object('plan_id', pv.plan_id, 'name', pv.name, 'version', pv.version, 'from', pv.period_from,
                               'to', pv.period_to, 'objectives', objs);
   END IF;
-  cov := CASE WHEN tw > 0 THEN round(100 * mw / tw, 2) ELSE 0 END;
-  score := CASE WHEN mw > 0 THEN round(sc / mw, 1) END;
+  cov := CASE WHEN tw > 0 THEN 100 * mw / tw ELSE 0 END;
+  score := CASE WHEN mw > 0 THEN sc / mw END;
+  -- thresholds on the unrounded values (69.995% coverage is still under 70)
   st := CASE WHEN cov < 70 OR score IS NULL THEN 'insufficient' WHEN score >= 95 THEN 'on_track'
              WHEN score >= 80 THEN 'at_risk' ELSE 'behind' END;
+  cov := round(cov, 2); score := round(score, 1);
   RETURN jsonb_build_object('plan_id', pv.plan_id, 'version_id', pv.id, 'name', pv.name, 'version', pv.version,
     'from', pv.period_from, 'to', pv.period_to, 'as_of', _asof, 'approved_at', pv.approved_at,
     'approved_by', (SELECT full_name FROM public.profiles WHERE id = pv.approved_by),
@@ -340,7 +355,8 @@ BEGIN
            'months', to_jsonb(strat_private.plan_months(p.period_from, p.period_to)),
            'check', strat_private.plan_check(v.content, p.period_from, p.period_to, true),
            'can_manage', public.access_can('strategy.manage'),
-           'can_approve', EXISTS (SELECT 1 FROM public.access_assignments WHERE user_id = auth.uid() AND role_code = 'general_manager'))
+           'can_approve', EXISTS (SELECT 1 FROM public.access_assignments x JOIN public.profiles pr ON pr.id = x.user_id AND pr.is_active
+                                   WHERE x.user_id = auth.uid() AND x.role_code = 'general_manager'))
     INTO r FROM public.strat_plan_versions v JOIN public.strat_plans p ON p.id = v.plan_id WHERE v.id = _version;
   IF r IS NULL THEN RAISE EXCEPTION 'نسخة الخطة مش موجودة' USING ERRCODE = 'P0002'; END IF;
   RETURN r;
@@ -418,6 +434,10 @@ BEGIN
   UPDATE public.strat_plan_versions SET content = jsonb_build_object('objectives', _content->'objectives'), updated_at = now()
    WHERE id = _version;
   IF coalesce(btrim(_name), '') <> '' THEN UPDATE public.strat_plans SET name = btrim(_name) WHERE id = pv.plan_id; END IF;
+  INSERT INTO public.audit_log(actor_id, action, entity, entity_id, details)
+  VALUES (auth.uid(), 'strategy_plan_save', 'strat_plan_versions', _version,
+          jsonb_build_object('plan', pv.plan_id, 'version', pv.version, 'before_hash', md5(pv.content::text),
+                             'after_hash', md5(jsonb_build_object('objectives', _content->'objectives')::text)));
   RETURN strat_private.plan_check(_content, pv.period_from, pv.period_to, true);
 END $$;
 
@@ -425,7 +445,8 @@ CREATE OR REPLACE FUNCTION strat_private.plan_approve(_version uuid, _reason tex
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
 DECLARE pv record; chk jsonb; prev uuid;
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM public.access_assignments WHERE user_id = auth.uid() AND role_code = 'general_manager') THEN
+  IF NOT EXISTS (SELECT 1 FROM public.access_assignments x JOIN public.profiles pr ON pr.id = x.user_id AND pr.is_active
+                  WHERE x.user_id = auth.uid() AND x.role_code = 'general_manager') THEN
     RAISE EXCEPTION 'اعتماد الخطة للمدير العام بس' USING ERRCODE = '42501'; END IF;
   SELECT v.*, p.period_from, p.period_to INTO pv FROM public.strat_plan_versions v JOIN public.strat_plans p ON p.id = v.plan_id
    WHERE v.id = _version FOR UPDATE OF v;
@@ -463,6 +484,8 @@ BEGIN
   SELECT coalesce(max(version), 0) + 1 INTO n FROM public.strat_plan_versions WHERE plan_id = _plan;
   INSERT INTO public.strat_plan_versions (plan_id, version, content, created_by)
   VALUES (_plan, n, coalesce(src, '{"objectives": []}'), auth.uid()) RETURNING id INTO d;
+  INSERT INTO public.audit_log(actor_id, action, entity, entity_id, details)
+  VALUES (auth.uid(), 'strategy_plan_revise', 'strat_plan_versions', d, jsonb_build_object('plan', _plan, 'version', n));
   RETURN jsonb_build_object('version_id', d, 'existing', false);
 END $$;
 
@@ -472,6 +495,8 @@ BEGIN
   IF NOT public.access_can('strategy.manage') THEN RAISE EXCEPTION 'خطة الأهداف للمدير العام' USING ERRCODE = '42501'; END IF;
   UPDATE public.strat_plan_versions SET status = 'discarded', updated_at = now() WHERE id = _version AND status = 'draft';
   IF NOT FOUND THEN RAISE EXCEPTION 'مفيش مسودة بالشكل ده' USING ERRCODE = 'P0002'; END IF;
+  INSERT INTO public.audit_log(actor_id, action, entity, entity_id, details)
+  VALUES (auth.uid(), 'strategy_plan_discard', 'strat_plan_versions', _version, '{}'::jsonb);
 END $$;
 
 -- ── executive alert 3 «هدف متأخر» now reads the approved plan (same function, only part 3 changed) ─────────

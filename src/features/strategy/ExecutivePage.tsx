@@ -229,6 +229,7 @@ function FilterBar(p: {
   fetching: boolean;
   refresh: () => void;
 }) {
+  const plan = useQuery(planProgressQuery(null, p.asOf, !p.demo));
   const kinds: [PeriodKind, string][] = [
     ["month", "الشهر الحالي"],
     ["quarter", "الربع الحالي"],
@@ -293,7 +294,11 @@ function FilterBar(p: {
       <div className="grid gap-1 text-xs font-semibold text-[var(--e-tx2)]">
         حالة الخطة
         <span className="vxe-field inline-flex items-center">
-          {p.demo ? "خطة معتمدة (تجريبي)" : "مفيش خطة معتمدة"}
+          {p.demo
+            ? "خطة معتمدة (تجريبي)"
+            : plan.data
+              ? `${plan.data.name} — نسخة ${plan.data.version}`
+              : "مفيش خطة معتمدة"}
         </span>
       </div>
       <div className="ms-auto flex flex-wrap items-center gap-2">
@@ -1248,7 +1253,11 @@ function Goals({ demo, plan }: { demo: boolean; plan: PlanProgress | null }) {
                     pctTone(o.pct) === "good" ? "text-[var(--e-good)]" : "text-[var(--e-warn)]",
                   )}
                 >
-                  {o.state === "measured" ? `${o.pct}%` : "—"}
+                  {o.state === "measured"
+                    ? `${o.pct}%`
+                    : o.state === "no_data"
+                      ? "مفيش بيانات"
+                      : "—"}
                 </span>
               </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-[var(--e-line)]">

@@ -46,15 +46,15 @@ export const METRIC: Record<
     label: "عدد الحجوزات",
     kind: "sum",
     unit: "count",
-    dims: ["employee", "segment", "customer", "service"],
+    dims: ["employee", "segment", "customer"],
     hint: "الحجز الواحد يتعد مرة واحدة حتى لو فيه كذا خدمة.",
   },
   profit: {
-    label: "مجمل الربح المحقق",
+    label: "مجمل ربح الحجوزات المحقق",
     kind: "sum",
     unit: "money",
     dims: ["employee", "segment", "customer", "service"],
-    hint: "البيع ناقص التكلفة للخدمات اللي بدأت، بيوم بداية الخدمة.",
+    hint: "البيع ناقص التكلفة للخدمات اللي بدأت، بيوم بداية الخدمة — من غير الإضافات الصافية على الحسابات.",
   },
   margin: {
     label: "هامش الربح",
@@ -228,7 +228,14 @@ export function emptyObjective(metric: PlanMetric): Objective {
 }
 
 // ── progress (server answer) ──────────────────────────────────────────────────────────────────────────────
-export type LineState = "measured" | "not_due" | "no_data";
+export type LineState = "measured" | "not_due" | "no_data" | "hidden";
+
+export const STATE_WORD: Record<LineState, string> = {
+  measured: "",
+  not_due: "لسه مش وقته",
+  no_data: "مفيش بيانات",
+  hidden: "مش ظاهر بصلاحيتك",
+};
 export type AllocProgress = {
   dim: PlanDim;
   ref: string;

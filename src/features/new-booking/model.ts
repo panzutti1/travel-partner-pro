@@ -911,6 +911,47 @@ export const unitField = (l: HotelLine, id: string) => {
 
 export const unitOf = (l: HotelLine, id: string): number | null => num(l.units?.[id] ?? "");
 
+/** A contracted hotel whose discount / agreed price is under the minimum: booked at the full price, the price
+ *  asked of the GM right after (owner 2026-11-28: «يتسجل بالسعر الكامل لحد ما المدير يوافق»). */
+export type DeferredPrice = {
+  index: number;
+  addons: ReturnType<typeof addonsPayload> | null;
+  sold: number | null;
+  units: Record<string, number> | null;
+};
+export function deferBelowHotels(
+  lines: readonly Line[],
+  pax: readonly Pax[],
+  margins: MarginAmounts = {},
+): { send: Line[]; deferred: DeferredPrice[] } {
+  const deferred: DeferredPrice[] = [];
+  const send = lines.map((l, index) => {
+    if (l.type !== "hotel" || linePriceIssues(l, pax, margins).length === 0) return l;
+    const units = hasUnits(l)
+      ? Object.fromEntries(
+          l.rooms
+            .filter((r) => r.qty > 0 && unitOf(l, r.id) !== null)
+            .map((r) => [r.id, unitOf(l, r.id)!]),
+        )
+      : null;
+    deferred.push({
+      index,
+      addons: l.addons ? addonsPayload(l.addons) : null,
+      sold: units ? null : num(l.sold),
+      units,
+    });
+    return {
+      ...l,
+      sold: "",
+      units: {},
+      ...(l.addons
+        ? { addons: { ...l.addons, customerDiscount: "", customerDiscountReason: "" } }
+        : {}),
+    } as Line;
+  });
+  return { send, deferred };
+}
+
 /** One room for the whole stay at the per-night price (cents rounded like the server). */
 export const roomStay = (unit: number, n: number) => Math.round(unit * n * 100) / 100;
 

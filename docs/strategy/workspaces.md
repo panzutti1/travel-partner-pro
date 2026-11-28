@@ -2,7 +2,7 @@
 
 **Status:** names and responsibilities approved by the Product Owner (decision J5, 2026-11-24). Everything below except the "Existing modules" column is **planned**; no workspace page exists yet.
 
-**Design ownership:** ChatGPT proposes the visual UI/UX design of every workspace page. The Product Owner reviews and approves it. Only then does Claude implement that exact design in the Valley X application (Arabic RTL, existing navigation shell, light and dark themes, responsive). Claude does not create or change layouts on its own.
+**Design ownership (P1, 2026-11-28):** the Product Owner provides design references; Claude designs each workspace page from them and implements it after the Product Owner approves (Arabic RTL, existing look and themes, inside the existing navigation). ChatGPT is no longer used.
 
 **Navigation:** unchanged in this phase. Pages will first open by direct route only (planned `/strategy…` under `src/routes/_authenticated/`); adding them to `src/components/foundation/FoundationShell.tsx` needs a separate approval. The General Manager Desk (`/gm-desk`, `src/features/gm/GmDesk.tsx`, `public.gm_inbox`) is not modified.
 
@@ -29,7 +29,9 @@
 - **Capabilities:** executive strategy overview.
 - **Data (planned):** `public.strategy_overview(period_kind, period_from, period_to, as_of, scope_unit)`, `strategy_metric_explain`, `strategy_metric_drill`; KPIs 01–08, 09–15, 19, 22–24 ([`kpi-dictionary.md`](kpi-dictionary.md)).
 - **Existing modules:** reads `cash_forecast`, `installments_late`, `fin_cash_pending`; links to the GM Desk but does not duplicate operational approvals.
-- **Money states kept apart (Product Owner, 2026-11-24):** confirmed collections, pending transfers / cashbox, and direct supplier collections (planned vs recorded) are separate figures — a planned direct collection is never shown as collected or as owed to us ([`kpi-dictionary.md` §0](kpi-dictionary.md#0-rules-shared-by-every-kpi)).
+- **Money states kept apart (Product Owner, 2026-11-24 and 2026-11-28):** confirmed collections, pending transfers / cashbox, direct supplier collections (planned vs recorded), booking-level balances vs openings / additions and the whole-account total (K1), supplier payables, our balance with suppliers with deposit refunds due as part of it (never added), insurance apart, and confirmed vs requested prices (K3, requested details for the General Manager only). Booking states use the three labels of K2, each its own share, never summed.
+- **Design (P8, 2026-11-28):** the owner's dark reference + written specification, with the nine approved corrections; light theme = same layout with light tokens; phones with expandable sections; inside the existing navigation; sales get the largest emphasis; every figure opens «إزاي اتحسب؟»; data states normal / no data / partial / no plan.
+- **Alerts shown here (P6):** customer company stopped booking, debt over the limit, delayed target, falling margin — GM only, informational, thresholds set by the GM.
 - **Permissions:** `strategy.view`; profit KPIs need `supplier_costs.view`; financial KPIs need `finance.view` or the GM role.
 - **Works without a plan:** shows authorised actuals with state `no_plan`; no invented achievement.
 

@@ -52,10 +52,13 @@ import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { NewRequestDialog } from "@/features/transfer-requests/components";
 import { PartyDiscounts } from "@/features/discounts/PartyDiscounts";
 import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
+import { PartyEmailButton } from "@/features/email/PartyEmail";
 import { discountsQuery } from "@/features/discounts/api";
-import { discountTotals, netProfit } from "@/features/discounts/model";
+import { additionTotals, discountTotals, netProfit } from "@/features/discounts/model";
 import { DecorArt, EmptyArt, PartyCover, type ArtName } from "./ProfileArt";
 import { PartyNetBar } from "@/features/party-net/PartyNetBar";
+import { PartyAdjustButton } from "@/features/discounts/PartyDiscounts";
+import { OpeningButton, OpeningsStrip } from "@/features/openings/PartyOpenings";
 import {
   asList,
   customerSince,
@@ -290,6 +293,7 @@ export function CustomerProfilePage({
   const sum = customerSummary(p, todayCairo());
   const since = customerSince(p);
   const discounts = discountTotals(disc.data, "customer");
+  const additions = additionTotals(disc.data, "customer");
   const refresh = () => void qc.invalidateQueries({ queryKey: customerKeys.one(id) });
 
   const remind = async () => {
@@ -322,6 +326,7 @@ export function CustomerProfilePage({
       </Link>
 
       <PartyNetBar party={p.party.id} view="customer" both={p.party.is_supplier} />
+      <OpeningsStrip party={p.party.id} side="customer" />
 
       <header className="vx-card flex flex-wrap items-center gap-4 overflow-hidden rounded-2xl border bg-card p-4 shadow-sm print:hidden">
         <SupplierAvatar name={p.party.name} cover={null} className="size-20 text-2xl" />
@@ -392,6 +397,8 @@ export function CustomerProfilePage({
             </Link>
           </Button>
         )}
+        <PartyAdjustButton party={p.party.id} side="customer" />
+        <OpeningButton party={p.party.id} side="customer" />
         {p.can.deposit && a && (
           <Button variant="outline" onClick={() => setDialog("deposit")}>
             <Wallet className="size-4" /> اشحن رصيده
@@ -410,6 +417,7 @@ export function CustomerProfilePage({
         {p.can.collect && owes.length > 0 && (
           <CollectionRequestButton scope={{ kind: "customer", party: p.party.id }} size="default" />
         )}
+        <PartyEmailButton party={p.party.id} side="customer" />
         {p.can.collect && owes.length > 0 && phone && (
           <Button variant="outline" onClick={() => void remind()}>
             <MessageCircle className="size-4" /> فكّره بالدفع واتساب
@@ -585,6 +593,13 @@ export function CustomerProfilePage({
               label="خصومات المدير العام"
               value={moneyList(asList(discounts))}
               hint="على حسابه"
+            />
+          )}
+          {Object.keys(additions).length > 0 && (
+            <Tile
+              label="إضافات المدير العام"
+              value={moneyList(asList(additions))}
+              hint="زيادة على حسابه — محسوبة في المكسب"
             />
           )}
           {p.can.money && (

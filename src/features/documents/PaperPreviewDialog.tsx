@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { downloadBlob, nodeToPdf, openBlob, shareOnWhatsApp } from "./pdf";
 import { waNumber } from "./model";
+import { EmailButton, type EmailRequest } from "@/features/email/EmailComposer";
+import type { DocName } from "@/features/email/model";
 
 const W = 794;
 
@@ -19,6 +21,7 @@ export function PaperPreviewDialog({
   message,
   phone,
   onShared,
+  email,
   onClose,
   children,
 }: {
@@ -30,6 +33,8 @@ export function PaperPreviewDialog({
   message: string;
   phone: string;
   onShared?: (() => void) | undefined;
+  /** «إيميل» beside WhatsApp: the PDF is this paper */
+  email?: (Omit<EmailRequest, "attachments"> & { doc: DocName }) | undefined;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -101,6 +106,24 @@ export function PaperPreviewDialog({
               )}
               واتساب
             </Button>
+            {email && (
+              <EmailButton
+                disabled={!!busy || !sheet}
+                req={{
+                  ...email,
+                  attachments: [
+                    {
+                      name: fileName,
+                      doc: email.doc,
+                      make: () => {
+                        if (!sheet) throw new Error("المستند لسه بيتحمل");
+                        return nodeToPdf(sheet);
+                      },
+                    },
+                  ],
+                }}
+              />
+            )}
             <Button variant="outline" onClick={() => run("pdf")} disabled={!!busy}>
               {busy === "pdf" ? (
                 <LoaderCircle className="size-4 animate-spin" />

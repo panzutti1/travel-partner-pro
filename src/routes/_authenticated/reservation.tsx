@@ -1,3 +1,5 @@
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { useMemo, useState, type ReactNode } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -216,7 +218,8 @@ function ReservationPage() {
           <p className="mt-1 text-muted-foreground">
             {r.customer ? (
               <>
-                <span dir="ltr">{r.customer.code}</span> — {r.customer.name}
+                <span dir="ltr">{r.customer.code}</span> —{" "}
+                <CustomerLink id={r.customer.id} name={r.customer.name} />
               </>
             ) : (
               "—"
@@ -765,7 +768,9 @@ function StayCard({ stay: s, ctx }: { stay: ReservationDetail["stays"][number]; 
           <p className="font-medium">
             {s.accommodation?.name ?? "—"}{" "}
             {s.supplier && (
-              <span className="text-sm text-muted-foreground">— عبر {s.supplier.name}</span>
+              <span className="text-sm text-muted-foreground">
+                — عبر <SupplierLink id={s.supplier_party_id} name={s.supplier.name} />
+              </span>
             )}
           </p>
           <p className="text-sm text-muted-foreground">
@@ -914,7 +919,9 @@ function TransferCard({ t, ctx }: { t: ReservationDetail["transfers"][number]; c
           <p className="font-medium">
             {t.route_from} ← {t.route_to}{" "}
             {t.supplier && (
-              <span className="text-sm text-muted-foreground">— {t.supplier.name}</span>
+              <span className="text-sm text-muted-foreground">
+                — <SupplierLink id={t.supplier_party_id} name={t.supplier.name} />
+              </span>
             )}
           </p>
           <p className="text-sm text-muted-foreground">
@@ -960,7 +967,12 @@ function ExtraCard({ e, ctx }: { e: ReservationDetail["extras"][number]; ctx: Ct
           <p className="text-sm text-muted-foreground">
             {e.qty} × {formatMoney(e.sell_unit, e.currency)}
             {e.service_date && ` · ${dateAr(e.service_date)}`}
-            {e.supplier && ` · ${e.supplier.name}`}
+            {e.supplier && (
+              <>
+                {" "}
+                · <SupplierLink id={e.supplier_party_id} name={e.supplier.name} />
+              </>
+            )}
           </p>
         </div>
         <Badge status={e.status} label={lineLabel(e.status)} />

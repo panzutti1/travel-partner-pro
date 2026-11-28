@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { formatMoney } from "@/features/operations/model";
 import { cn } from "@/lib/utils";
+import { CheckinExStatus } from "./CheckinException";
 
 export type CoverageKind =
   "confirmed" | "pending_transfer" | "on_arrival" | "gm_exception" | "credit" | "uncovered";
@@ -33,6 +34,8 @@ export type CoverageUnit = {
   coverage: CoverageKind;
   eligible: boolean;
   exception_id: string | null;
+  /** already marked «سكن» */
+  checked_in?: boolean;
 };
 
 export type CoveragePeriod = {
@@ -256,6 +259,14 @@ export function CoverageRooms({ id, className }: { id: string; className?: strin
           </li>
         ))}
       </ul>
+      {/* everyone sees where a request stands; employees who can't grant ask the GM (owner 2026-11-27) */}
+      <CheckinExStatus
+        id={id}
+        askable={!c.can_grant && p.units.some((u) => !u.eligible && !u.checked_in)}
+        marks={p.units
+          .filter((u) => !u.eligible && !u.checked_in)
+          .map((u) => ({ room_type_id: u.room_type_id, unit_idx: u.unit_idx }))}
+      />
       {c.can_grant && p.units.some((u) => !u.eligible) && !whole && (
         <Button size="sm" variant="outline" disabled={busy} onClick={() => setAsk({ unit: null })}>
           استثناء للحجز كله

@@ -1,3 +1,4 @@
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -122,7 +123,9 @@ function ServiceSuppliersPage() {
               {list.data.map((s) => (
                 <tr key={s.party_id}>
                   <td className="p-3">
-                    <p className="font-medium">{s.name}</p>
+                    <p className="font-medium">
+                      <SupplierLink id={s.party_id} name={s.name} />
+                    </p>
                     <p className="text-xs text-muted-foreground">
                       <span dir="ltr">{s.code}</span>
                       {s.also_customer && " · عميل أيضًا"}

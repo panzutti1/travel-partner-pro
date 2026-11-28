@@ -635,6 +635,15 @@ export type PriceApproval = {
   now: { currency: string; sell: number | null; min: number | null; cost?: number | null };
   snapshot: { currency: string; sell: number | null; min: number | null; cost?: number | null };
   can_decide?: boolean;
+  /** «amend» = a change to a booked hotel that waits for the GM (the booking is still the old one) */
+  kind?: "booking" | "amend";
+  /** what the booking becomes if the GM approves (amend) */
+  proposed?: {
+    currency: string;
+    sell: number | null;
+    min: number | null;
+    cost?: number | null;
+  } | null;
 };
 export const priceApprovalQuery = (id: string) =>
   queryOptions({
@@ -661,6 +670,33 @@ export async function priceRequestAgain(reservation: string, reason: string) {
     _reason: reason,
   });
   if (r.error) fail(r.error, "تعذر إرسال الطلب.");
+}
+
+/** A hotel amendment waiting for the GM, or refused and not handled yet (null = none). */
+export type AmendApproval = PriceApproval & {
+  kind: "amend";
+  addons: Record<string, unknown> | null;
+  amend_why: string;
+  can_withdraw?: boolean;
+};
+const rpcAny = supabase.rpc.bind(supabase) as unknown as (
+  fn: string,
+  args: Record<string, unknown>,
+) => Promise<{ data: unknown; error: Parameters<typeof fail>[0] | null }>;
+export const amendApprovalQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["hb", "amend-approval", id],
+    queryFn: async () => {
+      const r = await rpcAny("price_amend_get", { _reservation: id });
+      if (r.error) fail(r.error, "تعذر تحميل طلب التعديل.");
+      const d = r.data as AmendApproval | null;
+      return d && typeof d === "object" && "id" in d ? d : null;
+    },
+  });
+/** «اسحب الطلب» / «إلغي الخصم»: the request closes, the booking stays on its old price. */
+export async function amendWithdraw(id: string) {
+  const r = await rpcAny("price_amend_withdraw", { _id: id });
+  if (r.error) fail(r.error, "تعذر قفل الطلب.");
 }
 
 /** Replaces the unpaid instalments (paid ones stay); logged on the booking. */
@@ -948,8 +984,15 @@ export async function updateServiceBooking(args: {
   cost: number;
   sell: number;
   reason: string;
-}) {
-  const r = await supabase.rpc("service_booking_update", {
+  /** the customer's refund account + pledge when the new price leaves him overpaid (owner 2026-11-28) */
+  refund?: unknown;
+}): Promise<{
+  back_to_customer?: number | null;
+  refund_request?: string | null;
+  refund_amount?: number | null;
+  refund_netted?: number | null;
+} | null> {
+  const params = {
     _reservation: args.id,
     _service_date: args.date,
     _details: args.details as unknown as Json,
@@ -958,8 +1001,16 @@ export async function updateServiceBooking(args: {
     _cost: args.cost,
     _sell: args.sell,
     _reason: args.reason,
-  });
+    ...(args.refund ? { _refund: args.refund as Json } : {}),
+  };
+  const r = await supabase.rpc("service_booking_update", params as never);
   if (r.error) fail(r.error, "تعذر حفظ التعديل.");
+  return (r.data ?? null) as {
+    back_to_customer?: number | null;
+    refund_request?: string | null;
+    refund_amount?: number | null;
+    refund_netted?: number | null;
+  } | null;
 }
 
 export type Assignee = { id: string; name: string; job_title: string | null };

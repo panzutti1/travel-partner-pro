@@ -91,6 +91,7 @@ export const EN: Record<string, string> = {
   "تعذر شيل الصورة": "Could not remove the photo",
   "مراحل الحجز": "Booking stages",
   "الوصول والإقامة": "Arrivals & stays",
+  "الوصول": "Arrivals",
   "أرصدة العملاء": "Customer balances",
   "طلب تحويل عاجل": "Urgent transfers",
   "تحصيل ومردودات الفنادق": "Hotel collections & refunds",

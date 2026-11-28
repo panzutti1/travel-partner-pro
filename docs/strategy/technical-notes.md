@@ -28,6 +28,8 @@
 | Round-trip transport / flight | `stage = 'checked_in'` **and** `return_in_at IS NOT NULL` |
 | Any other service | `stage = 'checked_in'` |
 
+[Approved K5] Actual events are the source. The manifest's «قيد التنفيذ» / «المكتملة» and `hb_end_date` use the planned period end and are operational views only; the booking board's «حجز مكتمل» uses `hb_money`; `reservations.status = 'completed'` is legacy. None of them is the H1 source. Differences are listed per booking.
+
 [Assumption] room-level no-show / postponed units (`hotel_room_arrivals`, AGENTS.md «outside hotels and services work room by room») are already reflected in the booking's lines after the GM settlement; no extra rule is added. To be confirmed in Stage B tests.
 
 **Booking (group) financially settled** — for every currency of the booking:
@@ -36,6 +38,7 @@
 2. Suppliers: for every supplier and currency of the booking, `ops_private.group_settle_core(booking_key, supplier, currency)` (the core behind `group_supplier_settlement` since migration `20261124090000`) returns status `ok`, `supplier_payable = 0`, `our_credit = 0` and `direct_collection_planned = 0` (nothing the customer still has to pay the supplier directly). `incomplete_cost` or `mixed_customers` = not settled. The older keys `supplier_remaining_confirmed` / `our_credit_confirmed` now carry the same numbers and are not read.
 3. Cancellations: no line with `ops_private.cancel_state = 'pending'`.
 4. No open `transfer_requests` (`pending` / `approved`) linked to the booking's reservations.
+5. No supplier deposit refund due (`ops_private.tr_refund_due`) on any reservation of the booking (H1: refunds settled).
 
 **Booking completed** = all non-cancelled services executed **and** financially settled. Fully cancelled bookings are outside the four states. Four states exposed: executed & settled, executed only, settled only, neither.
 
@@ -325,3 +328,43 @@ Every KPI was checked against the verified changes of §7.2 and PR #124:
 | `workspaces.md` (Executive Leadership) | **added** the same distinction to what the screen shows |
 | `docs/group-booking-finance-implementation.md` | still says "not deployed" — outdated, but outside the files authorized for this PR; listed for a separate approval |
 | `supabase/patches/*.sql` headers ("do not apply until tested") | outdated, SQL files — not touched |
+
+---
+
+## 8. Re-baseline after main 615fcf8 (2026-11-28)
+
+### 8.1 What was compared
+
+`main` @ `615fcf8` (merged into this branch); live migrations up to `20261128034737 booking_customer_brief` (317 live). Since `eda0795`, `main` added only UI commits plus `20261128090000_booking_customer_brief` (live `20261128034737`). PR #126 @ `48d9cd1` (Draft, deferred). Fingerprints (md5 of the body without comments and whitespace): `group_settle_core` `2c7b28df`, `group_supplier_settlement` `3411408f` (unchanged), `fx_today_rate` `a03da7e2` (first record). FX-1 not applied; 0 manual rates; 0 `fx_converted` events; `strat_private` does not exist.
+
+### 8.2 supplier_money_back (repo `20261128080000`, live `20261128032747`)
+
+- `ops_private.tr_refund_amount(q)` = `greatest(deposit − fin_private.doc_allocated(deposit), 0)`: the kept cancellation fee and parts spent on other bookings stay allocated and are not asked back.
+- `tr_refund_due` adds `tr_refund_amount > 0`; `tr_list` shows that amount; `tr_refund_receive_fx` posts a `supplier_refund` for that amount and no longer releases allocations; `supplier_auto_offset` logs `deposit_offset`; `supplier_balances_due()` lists `sup_pools` balance and insurance per supplier and currency (`transfer_requests.execute` or `finance.view`).
+- Balance identity: `supplier_advance` = Σ (payment − allocated) − Σ refunds; a refund of the unallocated part brings it back to its prior value. No double count. Cancellation keeps the fee allocated (`cancellation_decide` → `hb_release_over` releases only allocations above the new cost).
+- Live: 0 refunds, 0 executed deposits, 0 supplier balances — no history under the old rule.
+- Display rules (no function change): a refund due is part of `supplier_balances_due.balance` and of the cover used by `adj_open(supplier)`; show it as «of which», never added. A refunded deposit still shows unallocated at document level (refunds are not linked to their payment in `supplier_advance`), so a later offset may be drawn from it and logged as `deposit_offset`; totals stay right; open for the Product Owner. `sup_pools` counts payments with a pending transfer, `supplier_auto_offset` does not; strategy lists them apart.
+
+### 8.3 booking_customer_brief (repo `20261128090000`, live `20261128034737`)
+
+Read-only customer position beside supplier payables, the new transfer request and the GM's approval card (`finance.view`, `transfer_requests.execute`, `transfer_requests.approve` or `hotel_bookings.manage`). Two display notes, no change proposed: `paid` = `cust_paid` (pending transfers and pending cashbox included) shown beside `pending` (so the two must not be added); `opening_debt` = `adj_total` (additions included, cover not subtracted) rather than `adj_open` (K1). Strategy never uses it as a KPI source; P6 debt alerts use `confirmed_paid`.
+
+### 8.4 Openings and additions in the ledger (verified)
+
+Opening (customer, 427,000 EGP, `JE26-00628`): Dr `1200` / Cr `3200` (equity). Addition: customer Dr `customers` / Cr `4940` (revenue); supplier Dr `6960` (expense) / Cr `suppliers` (`ops_private.party_addition_add`, `transfer_requests.approve` = general_manager only). KPI-05 adds net additions (K6).
+
+### 8.5 Pending-price permissions (verified)
+
+`price_approvals` and `price_held_sells`: RLS on, no policies, no grants. `price_approvals_pending` / `price_approval_decide`: `discounts.approve` (general_manager, system_administrator). `price_approval_get` / `price_holds`: `hb_can_view()`. Strategy exposes requested-price details to the `general_manager` role only (K3); operational pages unchanged.
+
+### 8.6 Customer classification (P4, verified)
+
+`parties` has `is_individual`, `org_kind`, `payment_mode`, `deal_mode`, `credit_limit`; `ops_private.customer_kind` = individual / `org_kind` / company. Live: 33 real customers — 21 individuals, 1 company, 1 authority, 10 unclassified; `deal_mode` empty; every reservation `source = 'direct'`. A B2B travel company cannot be told from a corporate client today; P4 adds that classification in the core system (separate approval) before segment allocation.
+
+### 8.7 Security finding recorded, deferred by the Product Owner
+
+`public.reservation_line_totals` is a SECURITY DEFINER view (advisor level ERROR) granted to `authenticated` and exposes `cost_total` with no `supplier_costs.view` check, so cost is likely readable by any signed-in user through the API. Not confirmed with a test user; the Product Owner deferred it (2026-11-28). Recorded because T5 profit permissions depend on it.
+
+### 8.8 Planned order after this PR (P8)
+
+Customer classification (P4) → measurement layer (`strat_private`, Stage B items 3–8 of §6) → Executive Leadership page. FX-1 (item 1 of §6) is deferred under K4.

@@ -1,3 +1,5 @@
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -128,11 +130,19 @@ function TransferRates() {
               key: "who",
               header: "المورد / العميل",
               cell: (r) =>
-                r.kind === "cost"
-                  ? (r.supplier?.name ?? "—")
-                  : r.customer
-                    ? `خاص: ${r.customer.name}`
-                    : "عام",
+                r.kind === "cost" ? (
+                  r.supplier ? (
+                    <SupplierLink id={r.supplier_party_id} name={r.supplier.name} />
+                  ) : (
+                    "—"
+                  )
+                ) : r.customer ? (
+                  <>
+                    خاص: <CustomerLink id={r.customer_party_id} name={r.customer.name} />
+                  </>
+                ) : (
+                  "عام"
+                ),
             },
             { key: "vehicle", header: "المركبة", cell: (r) => r.vehicle?.name_ar ?? "أي مركبة" },
             {

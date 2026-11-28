@@ -1,5 +1,6 @@
 // «مكتب المدير العام»: one read of everything waiting for the general manager (public.gm_inbox). Each part comes
 // back only for whoever holds the right that decides it; decisions go through the existing RPCs.
+import type { CheckinEx } from "@/features/hotel-bookings/CheckinException";
 import { queryOptions } from "@tanstack/react-query";
 import type { LateInstallment, PriceApproval } from "@/features/hotel-bookings/api";
 import {
@@ -126,6 +127,8 @@ export type GmInbox = {
   rooms?: RoomNoShowRequest[];
   /** early exits of a checked-in room waiting for the GM */
   early_exits?: EarlyExitRequest[];
+  /** check-ins refused for money, asked as an exception (owner 2026-11-27) */
+  checkin_ex?: CheckinEx[];
 };
 
 export const gmKeys = { inbox: ["gm", "inbox"] as const };
@@ -186,7 +189,7 @@ export function tabCount(d: GmInbox | undefined, tab: DeskTab): number {
   const parts: Record<Exclude<DeskTab, "">, number> = {
     requests: n(d.transfers),
     finance: n(d.checks) + n(d.bills) + n(d.budgets) + n(d.payroll) + n(d.year_close),
-    bookings: n(d.prices) + n(d.credit) + n(d.late_pay),
+    bookings: n(d.checkin_ex) + n(d.prices) + n(d.credit) + n(d.late_pay),
     cancels: n(d.cancels) + n(d.rooms) + n(d.early_exits),
     hr: n(d.leaves) + n(d.attendance),
   };

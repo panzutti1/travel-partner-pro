@@ -95,6 +95,8 @@ export const EVENT_TEXT: Record<string, string> = {
   status_confirmed: "الحجز مؤكد",
   checked_in: "تأكيد التسكين",
   refund_paid: "رد مبلغ للعميل",
+  refund_requested: "طلب رد فلوس للعميل",
+  refund_netted: "فلوس راجعة للعميل اتخصمت من مديونيته",
   transfer_confirmed: "الحسابات أكدت وصول التحويل",
   transfer_rejected: "الحسابات: التحويل لم يصل (أُلغي المبلغ)",
   sell_agreed: "سعر البيع المتفق مع العميل",
@@ -265,6 +267,12 @@ export const SERVICE_FIELDS: Record<ServiceKindKey, ServiceField[]> = {
     { key: "time", label: "الساعة", type: "time", ltr: true },
     { key: "vehicle", label: "نوع المركبة" },
     { key: "trip", label: "ذهاب / ذهاب وعودة" },
+    // class, driver and vehicle, optional (owner 2026-11-25)
+    { key: "class", label: "الدرجة" },
+    { key: "vehicle_type", label: "نوع السيارة" },
+    { key: "driver_name", label: "اسم السائق" },
+    { key: "driver_phone", label: "تليفون السائق", ltr: true },
+    { key: "supervisor_phone", label: "تليفون المسؤول", ltr: true },
   ],
   daytrip: [
     { key: "trip", label: "الرحلة" },

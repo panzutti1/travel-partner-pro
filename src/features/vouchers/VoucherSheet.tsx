@@ -342,7 +342,7 @@ function transportBlocks(
                 ? "استقبال وتوصيل"
                 : "Transfer"
               : lang === "ar"
-                ? "الانتقالات"
+                ? "النقل"
                 : "Transportation"}
           </SectionTitle>
           <div className="mb-3 flex items-baseline justify-between gap-4">
@@ -363,7 +363,7 @@ function transportBlocks(
               k={label("pickup", lang)}
               v={detail(l, "go_place") || str(x.meeting_point) || detail(l, "from")}
             />
-            <Field k={label("dropoff", lang)} v={detail(l, "to")} />
+            <Field k={label("dropoff", lang)} v={detail(l, "go_arrive") || detail(l, "to")} />
             <Field
               k={label("pickupTime", lang)}
               v={dateAt(l.start, detail(l, "go_time") || detail(l, "time"), lang)}
@@ -372,7 +372,23 @@ function transportBlocks(
               k={label("passengers", lang)}
               v={num(l.service?.persons ?? (l.adults + l.children || null))}
             />
-            <Field k={label("vehicle", lang)} v={str(x.vehicle)} />
+            <Field k={label("vehicle", lang)} v={str(x.vehicle) || detail(l, "vehicle_type")} />
+            {detail(l, "class") && <Field k={label("serviceClass", lang)} v={detail(l, "class")} />}
+            {(detail(l, "driver_name") || detail(l, "driver_phone")) && (
+              <Field
+                k={label("driver", lang)}
+                v={
+                  <span>
+                    <bdi>{detail(l, "driver_name")}</bdi>
+                    {detail(l, "driver_name") && detail(l, "driver_phone") ? " · " : ""}
+                    {detail(l, "driver_phone") && <bdi dir="ltr">{detail(l, "driver_phone")}</bdi>}
+                  </span>
+                }
+              />
+            )}
+            {detail(l, "supervisor_phone") && (
+              <Field k={label("supervisor", lang)} v={detail(l, "supervisor_phone")} ltr />
+            )}
             <Field k={label("luggage", lang)} v={str(x.luggage)} />
             <Field k={label("flight", lang)} v={flightNo} ltr />
             <Field k={label("meetingPoint", lang)} v={str(x.meeting_point)} />
@@ -381,7 +397,11 @@ function transportBlocks(
                 wide
                 k={label("returnTrip", lang)}
                 v={`${dateAt(detail(l, "return_date") || l.end, detail(l, "back_time"), lang)}${
-                  detail(l, "back_place") ? ` · ${detail(l, "back_place")}` : ""
+                  detail(l, "back_place") || detail(l, "back_arrive")
+                    ? ` · ${[detail(l, "back_place") || detail(l, "to"), detail(l, "back_arrive") || detail(l, "from")]
+                        .filter(Boolean)
+                        .join(" ← ")}`
+                    : ""
                 }`}
               />
             )}
@@ -463,6 +483,8 @@ function tourBlocks(
               }
             />
             <Field k={label("duration", lang)} v={str(x.duration) || detail(l, "duration")} />
+            <Field k={label("backTime", lang)} v={detail(l, "end_time")} />
+            <Field k={label("tripPlace", lang)} v={detail(l, "destination")} />
             <Field
               k={label("participants", lang)}
               v={num(l.service?.persons ?? (l.adults + l.children || null))}
@@ -481,6 +503,7 @@ function tourBlocks(
               }
             />
           </Grid>
+          <Para k={label("tripAbout", lang)} v={detail(l, "description")} />
           <Para
             k={label("included", lang)}
             v={

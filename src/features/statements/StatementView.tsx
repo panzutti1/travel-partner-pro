@@ -1,5 +1,6 @@
 // «كشف الحساب» of one customer / supplier in one currency: summary, the running ledger, every booking
 // (hotel / service, dates, rooms, receiver names) and every transfer — with Excel export and print.
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -413,7 +414,9 @@ function BookingCard({ b, d }: { b: StatementBooking; d: StatementDetail }) {
             {bookingStatus(b)}
           </span>
           {b.customer && (
-            <span className="text-sm text-muted-foreground">العميل: {b.customer}</span>
+            <span className="text-sm text-muted-foreground">
+              العميل: <CustomerLink reservation={b.id} name={b.customer} />
+            </span>
           )}
         </div>
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums">
@@ -670,7 +673,11 @@ function Ledger({
                       : "تكلفة حجز"
                     : r.entry_type === "pool_use"
                       ? "خصم من رصيدنا / التأمين"
-                      : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type)}
+                      : r.entry_type === "addition"
+                        ? "إضافة"
+                        : r.entry_type === "opening_due"
+                          ? "رصيد افتتاحي"
+                        : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type)}
                 <p className="text-xs text-muted-foreground">{r.description}</p>
               </td>
               <td className="px-3 py-2 text-end tabular-nums">

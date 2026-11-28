@@ -3,6 +3,7 @@
 **Status:** Phase A definitions. The **policy** of every KPI comes from approved decisions (S1–S10, T1–T5, H1–H4, J1–J5 — see [`decisions.md`](decisions.md)). The **implementation** (function names, SQL lineage) is *planned* and unverified at runtime until Stage B tests pass.
 **Verified context (2026-11-24; code audited at `main` @ `76fdf0e`, delivered in PR #121 based on `main` @ `e76b1dc` — see the baseline note in [`technical-notes.md`](technical-notes.md); live DB read-only):** 7 service reservations in 2 bookings, all EGP, all stage `confirmed`, first created 2026-11-22; 3 posted receipts (3 confirmed transfer checks); 0 cancellation settlements; 0 budgets; 0 manual FX rates; 66 automatic FX rates (2026-11-03 → 2026-11-24); 300 `kpi_targets`, all demo; 5 CRM leads, 0 won.
 **Re-baselined (2026-11-24, `main` @ `1083636`, re-checked at `619f0a7`; live migrations up to `20261124084447`):** KPI-10, KPI-13, KPI-14, KPI-15 and KPI-23 were checked against the new supplier settlement, the supplier-collection and check-in migrations, and the FX conversion. Live now: 2 periods have an agreed direct collection at the supplier (36,900); 0 manual FX rates; 0 conversion documents. Details and the reconciliation are in [`technical-notes.md` §7](technical-notes.md#7-re-baseline-after-main-1083636-2026-11-24).
+**Re-baselined (2026-11-28, `main` @ `615fcf8`; live migrations up to `20261128034737`):** decisions K1–K6 and P1–P8 applied to KPI-01, KPI-05/06, KPI-09–11, KPI-14, KPI-15; `supplier_money_back` and `booking_customer_brief` reviewed (KPI-10, KPI-15, KPI-23). Details in [`technical-notes.md` §8](technical-notes.md#8-re-baseline-after-main-615fcf8-2026-11-28).
 
 There are **24 numbered KPIs**. KPI-03 has two published parts (03a pending supplier confirmation, 03b cancelled value) because H2 requires both.
 
@@ -31,6 +32,11 @@ Label legend used below:
 | Missing data | No data → state `no_data` + `data_since`, never a zero result. No prior-period comparison before the first real data. |
 | Refresh | [Planned] live for open periods; closed months read from frozen snapshots (`strat_snapshots`), restated only by an explicit versioned restatement. |
 | Security | Classes: **commercial**, **financial** (needs `finance.view` or the GM role), **profit** (needs `supplier_costs.view`). Gates come from roles only; user grants cannot bypass them (T5). Forbidden values are not computed or returned. |
+| Openings and additions | [Approved K1, K6] booking-level figures are primary; openings / additions are shown apart (O, A, C, N), with the whole-account total W and W − B. Additions count in realized profit (KPI-05); openings never enter revenue or profit. |
+| Pending prices | [Approved K3] only the booked (confirmed) `sell_total` counts in sales, revenue and profit; requested prices are shown apart, details for the `general_manager` role only. |
+| Completion labels | [Approved K2] «مكتمل تشغيلياً» / «مكتمل مالياً» / «مكتمل ومسوّى»; never «مكتمل» alone; overlapping, never summed. |
+| Business segment | [Approved P4] from the customer's classification (individual / B2B travel company / corporate); Hajj and Umrah from the service type; unclassified shown as such. |
+| Money with suppliers | [Current since `20261128032747`] a cancelled deposit's refund due = only what is still unallocated (`ops_private.tr_refund_amount`); «رصيدنا عند الموردين» = `ops_private.supplier_balances_due()` (insurance apart). A refund due is part of that balance and is never added to it. |
 | Reconciliation | Each KPI names its authoritative comparison; the Stage B reconciliation report must show difference 0 or an explained difference. |
 
 ---
@@ -49,6 +55,8 @@ Label legend used below:
 - **Data quality:** `partial` when any line is unconvertible.
 - **Reconciliation:** `ops_private.staff_overview(user, from, to, false).money[].sold` summed over employees (same creation-date basis, `20261121032159_staff_overview_period_demo.sql`).
 - **Dependencies:** `fx_on`, `unit_of`, `line_facts`.
+- **Pending prices [Approved K3]:** counted at the booked price (`sell_total`), never at a requested price awaiting approval; `requested_pending` is returned apart and only to the General Manager.
+- **Segments [Approved P3, P4]:** also returned by business segment, service type and customer company, for allocation and the Executive Leadership charts.
 - **Target achievement:** **[Approved]** official sales target KPI.
 
 ## KPI-02 — Supplier-confirmed commercial sales · مبيعات مؤكدة من المورد
@@ -88,7 +96,7 @@ Label legend used below:
 - **Reconciliation:** ledger revenue accounts `rev_*` for the period **excluding** `rev_cancel`. [Current] known difference: the ledger books a cancelled line's fee on the cancel date whatever its approval state; the strategy figure ignores fees.
 - **Dependencies:** `fx_on`, `line_facts`.
 
-## KPI-05 — Realized gross booking profit · مجمل ربح الحجوزات المحقق
+## KPI-05 — Realized gross profit · مجمل الربح المحقق
 
 - **ID:** `profit_realized` · **Class:** profit · **Type:** actual
 - **Formula:** Σ (`sell_total` − `cost_total`) for the KPI-04 lines whose `cost_total IS NOT NULL`; also returns `cost_coverage` (KPI-24).
@@ -98,6 +106,7 @@ Label legend used below:
 - **Naming:** [Approved T1] "gross", never "net".
 - **Missing cost:** line excluded from profit, coverage reported, quality `partial` — never a silently complete figure.
 - **Reconciliation:** Σ of `customer_profile.profit_realized` across customers (excluding demo).
+- **Additions [Approved K6, Product Owner 2026-11-28]:** the official figure = the booking gross profit above + net additions posted in the period (`party_adjustments` kind `addition`, not cancelled, by `entry_date`, Cairo: customer side added, supplier side subtracted; ledger `4940` / `6960`), with no separate line. Openings (`3200`) are never included. Additions belong to a party, not to a booking or employee: they count at company level only, never in an employee's or department's profit; the drill lists them as their documents. Booking-level detail stays available as «مجمل ربح الحجوزات».
 - **Target achievement:** **[Approved]** official profit achievement metric.
 
 ## KPI-06 — Expected gross booking profit · مجمل الربح المتوقع
@@ -105,6 +114,7 @@ Label legend used below:
 - **ID:** `profit_expected` · **Class:** profit · **Type:** expected
 - **Formula:** as KPI-05 for non-cancelled lines whose `line_sdate` is after the reporting date and inside the plan period.
 - **Rule:** never part of achievement (T1).
+- **Scope [Approved K6]:** booking lines only; additions are realized when posted and are part of KPI-05.
 - **Reconciliation:** `customer_profile.profit_expected`; KPI-05 + KPI-06 = gross profit of all costed non-cancelled lines in the plan period.
 
 ## KPI-07 — Net approved cancellation impact · صافي أثر الإلغاء المعتمد
@@ -124,20 +134,22 @@ Label legend used below:
 - **Attribution:** creator of the first service.
 - **Reconciliation:** `staff_overview.bookings.count` (also groups by `coalesce(group_id, id)`).
 
-## KPI-09 — Operationally completed bookings · منفّذة تشغيليًا
+## KPI-09 — Operationally completed bookings · مكتمل تشغيلياً
 
 - **ID:** `bookings_ops_complete` · **Class:** commercial · **Type:** state (cohort)
 - **Rule:** [Approved H1] every non-cancelled service of the booking finished its execution workflow. Derivation in [`technical-notes.md` §1](technical-notes.md#1-h1--completion-state-derivation).
 - **Date:** cohort by creation date; state as of the reporting date.
+- **Source [Approved K5]:** actual events only (`stage = 'checked_in'`, `checked_out_at`, `return_in_at`); planned period ends are not used. The manifest's «المكتملة» (period end) may differ; the difference is listed, not reconciled away.
 - **Reconciliation:** the four H1 combinations sum to KPI-08.
 
-## KPI-10 — Financially settled bookings · مسوّاة ماليًا
+## KPI-10 — Financially settled bookings · مكتمل مالياً
 
 - **ID:** `bookings_fin_settled` · **Class:** financial · **Type:** state
 - **Rule:** [Approved H1] receivables, payables, refunds and authorized adjustments settled — see technical notes §1. Cashbox money pending custodian confirmation is **not** settled (J1).
 - **Why existing "paid" figures cannot be used [Current]:** `fin_private.cust_paid` (and therefore `ops_private.hb_money` and `ops_private.customer_open_dues`) sums every active customer/direct allocation, so it counts **both** pending transfers and pending cashbox collections as paid. `fin_private.transfer_state` flags only pending transfers (`kind = 'transfer'`); a pending cashbox check returns NULL.
 - **Customer-side settlement [Planned]:** a dedicated strategy function, `strat_private.confirmed_paid(reservation, currency)`, sums active `side IN ('customer','direct')` allocations of **posted, non-reversed** documents and excludes every allocation whose document has a `fin_transfer_checks` row with `status IN ('pending','rejected')` **of any kind** (`transfer` or `cashbox`). It reads `fin_transfer_checks` directly and does **not** call `cust_paid`, `hb_money`, `customer_open_dues` or `transfer_state`. Settled requires `fin_private.cust_due − confirmed_paid = 0` for every currency of the booking, and no pending check (transfer or cashbox) on any of its receipts. Existing functions stay unchanged.
 - **Supplier-side settlement [Current, re-verified at `1083636`]:** for every supplier and currency, `ops_private.group_settle_core(booking_key, supplier, currency)` (behind `group_supplier_settlement` since migration `20261124090000`) must return status `ok`, `supplier_payable = 0`, `our_credit = 0` and `direct_collection_planned = 0`. The last condition matters because the payable now subtracts the agreed direct collection before the hotel has collected it; until it is recorded at check-in the booking is not settled (the customer side is not settled either, since the planned part is not paid). It excludes pending transfers only. Cashbox checks are created for money coming **in**, so they are not expected on supplier-side documents (live: 0); Stage B must prove it with a test rather than assume it.
+- **Supplier money back [Current since `20261128032747`; follows H1 «refunds settled»]:** a booking with a supplier deposit refund due (`ops_private.tr_refund_due` true for any of its reservations) is not financially settled. The amount due is `tr_refund_amount` (the unallocated part only), never the whole deposit.
 - **Money that counts as paid on the customer side [Current]:** allocations with side `direct` — the hotel collection recorded at check-in (`hotel_cash`) and the non-cash agreement when the hotel collected less than agreed (`hotel_assign`, migration `20261124120000`) — and a conversion receipt allocated to the booking (`fx_convert`, migration `20261124170000`). All are posted documents with no check row, so `confirmed_paid` includes them.
 - **Dependencies:** [Current] `ops_private.group_settle_core` / `group_supplier_settlement` (J2), `fin_private.cust_due`, `fin_allocations`, `fin_documents`, `fin_transfer_checks`, `ops_private.cancel_state`, `transfer_requests`. [Planned] `strat_private.confirmed_paid`, `strat_private.booking_completion`.
 - **Testing requirements (Stage B, rollback-only):**
@@ -149,8 +161,9 @@ Label legend used below:
   6. Catalog/data check: no `fin_transfer_checks.kind = 'cashbox'` row points to a supplier-side document (`supplier_payment`, `direct_payment`); if one exists, the supplier side gets the same exclusion.
   7. Before = after: row count and hash of `fin_documents`, `fin_allocations`, `fin_cash_movements`, `ledger_lines` unchanged.
   8. Booking with an agreed direct collection (`reservation_payment_plans.hotel_amount > 0`, not recorded) whose payable is 0 → KPI-10 false; after `hotel_booking_check_in_collect` records it → true (if everything else is settled); recorded less than agreed (`hotel_assign`) → true when the rest is settled.
+  9. Cancelled period with deposit D, kept fee F, part O spent on another booking → refund due = D − F − O; KPI-10 false; after `tr_refund_receive_fx` → refund document = D − F − O, fee and other allocations unchanged, `supplier_advance` back to its prior value, KPI-10 true if everything else is settled.
 
-## KPI-11 — Fully completed bookings (H1) · مكتملة
+## KPI-11 — Completed and settled bookings (H1) · مكتمل ومسوّى
 
 - **ID:** `bookings_completed` · **Class:** commercial
 - **Formula:** KPI-09 **and** KPI-10.
@@ -183,6 +196,7 @@ Label legend used below:
 
 - **ID:** `customer_receivables` · **Class:** financial · **Type:** snapshot
 - **Formula [Planned, adapted 2026-11-24]:** Σ over open bookings of `max(fin_private.cust_due − strat_private.confirmed_paid − ops_private.sup_collect_planned, 0)` (same confirmation rule as KPI-10: pending transfers **and** pending cashbox collections are not paid). Returned apart: pending transfers, pending cashbox, and «يُسدَّد لدى مقدم الخدمة» = the agreed direct collection not recorded yet.
+- **Whole account [Approved K1]:** per customer and currency, also return O, A, C, N (`fin_private.adj_open`), F (`fin_private.confirmed_credit`) and W = KPI-14 + N − F, with W − KPI-14. KPI-14 itself is unchanged. Live 2026-11-28: one opening of 427,000 EGP, N = 427,000, F = 0. `booking_customer_brief` (migration `20261128090000`) shows `opening_debt` = `adj_total` (additions included, cover not subtracted) and `paid` = `cust_paid` (pending money included): display references only, never the KPI source.
 - **Why the planned direct collection is subtracted [Current]:** the owner's rules of 2026-11-22 (statements: a planned part is not owed to us) and 2026-11-24 (one number with the supplier: it is not our liability either). `sup_collect_planned` = the plan's `hotel_amount` while not recorded (`hotel_document_id IS NULL`), the booking not cancelled, capped at what is still owed (that cap uses `cust_paid`). Once check-in records it, it becomes a `direct` allocation and is part of `confirmed_paid`.
 - **Existing figures [Current]:** `ops_private.customer_open_dues` uses `hb_money` → `fin_private.cust_paid`, so it treats pending transfers and pending cashbox money as paid, and it does **not** subtract the planned direct collection; `customer_profile.owes` (Phase 1 corrections) excludes pending transfers via `fin_private.cust_pending` but still treats pending cashbox money as paid; `group_settle_core.customer_remaining` = `cust_due − cust_paid` per booking. None is used as the KPI source; they are reconciliation references, and the differences are the listed pending and planned amounts.
 - **Live reconciliation (2026-11-24):** due 1,496,300 − confirmed paid 950,000 − planned at supplier 36,900 = **509,400** (technical notes §7.3).
@@ -193,7 +207,7 @@ Label legend used below:
 
 - **ID:** `supplier_payables` · **Class:** profit (cost data) · **Type:** snapshot
 - **Formula [re-verified at `1083636`]:** Σ `supplier_payable` from `ops_private.group_settle_core(booking_key, supplier, currency)` over every (commercial booking, supplier, currency) with status `ok`. The number follows the owner's rule of 2026-11-24 ("one number everywhere"): cost − our confirmed payments − confirmed direct collections − confirmed offsets − the agreed direct collection not recorded yet, floored at 0. There is no separate "expected remaining" any more (the old `supplier_remaining_expected` key equals `supplier_payable`).
-- **Shown apart, never added:** `our_credit` (we paid above the cost; recorded money only), `direct_collection_planned` (what the customer will pay the supplier directly), `requests_open` (open supplier-deposit requests), and the bookings with status `incomplete_cost` or `mixed_customers`.
+- **Shown apart, never added:** `our_credit` (we paid above a booking's cost; recorded money only), `direct_collection_planned`, `requests_open`, the bookings with status `incomplete_cost` or `mixed_customers`, and — per supplier and currency [Current since `20261128032747`, Approved K1] — free balance F = `sup_pools.balance − adj_covered(supplier)` (insurance excluded, listed separately), of which deposit refunds due (`tr_refund_amount`); N = `adj_open(supplier)`; whole account W = KPI-15 + N − F. A refund due is part of F and is never added to F or to KPI-15. Supplier payments whose transfer is still pending appear in `sup_pools.balance` but are not offset; they are listed apart.
 - **Scope [Current]:** periods sent to the supplier (`stage <> 'awaiting'`), not draft, cancelled only when the cancellation was settled (`cancel_state = 'approved'`, its supplier fee counted). Pending or rejected transfers are not counted as paid.
 - **Source:** [Current] `ops_private.group_settle_core` (migration `20261124090000`, live `20261124070206`; called through `group_supplier_settlement` / `supplier_group_settlements` / `supplier_group_payables_core`). Strategy calls the core per booking key, with its own permission gate (profit class), and never through a page RPC.
 - **Reconciliation:** Σ KPI-15 = Σ `supplier_payable` of `public.supplier_group_payables()` (the «مستحقات الدفع» list on the same number). The legacy per-period `public.supplier_payables()` may differ by the planned collection above a period's own cost, which the booking-level number nets against the other periods — list that difference by period. Live 2026-11-24: **1,337,800** (per-period legacy formula 1,343,700; difference 5,900, technical notes §7.3).
@@ -270,6 +284,7 @@ Label legend used below:
   - Σ over accounts of `confirmed_liquidity` = the KPI; difference from `cash_account_summary` = pending cashbox, listed by document.
 - **Future implementation [Planned]:** a read-only helper, e.g. `strat_private.cashbox_pending(account)`, plus the KPI in `strategy_overview`. `fin_private.account_balance`, `mv_pending`, `cash_pending` / `fin_cash_pending`, ledger holds (account 1140) and bank reconciliation stay **unchanged**; the existing cash pages keep showing the operational balance. Whether those pages should later show confirmed liquidity is a separate decision, not part of this KPI.
 - **Re-verified at `1083636` [Current]:** `account_balance`, `account_balance_all`, `mv_pending` and `fin_cash_pending` are unchanged. The new check-in money creates no cash movement in real accounts: the agreed hotel collection and `hotel_assign` are non-cash `direct_payment`s, and currency conversions move only the internal `NET-<currency>` accounts (excluded from the KPI's scope).
+- **Supplier refunds [verified 2026-11-28]:** a `supplier_refund` moves cash into a real account and is part of liquidity; it is not a customer collection (KPI-12 counts `receipt` documents only).
 - **Testing requirements:** pending cashbox receipt → KPI lower by exactly its amount, `cash_account_summary` unchanged; after `cashbox_confirm(true)` → equal; after `cashbox_confirm(false)` → the reversal movement brings both back to the pre-receipt value; ledger and movement rows unchanged by any strategy call.
 
 ## KPI-24 — Cost coverage · تغطية التكلفة

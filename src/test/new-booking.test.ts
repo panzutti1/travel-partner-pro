@@ -105,8 +105,18 @@ describe("new booking: checks and payload", () => {
     kind: "individual",
   } as const;
 
+  it("a digit or one letter in a name box names the person by place (fix 2026-11-27)", () => {
+    const pax = family();
+    pax[2]!.name = "5";
+    expect(firstProblem(customer, pax, [])).toBe(
+      "في خانة اسم الطفل 1 مكتوب رقم («5») — اكتب الاسم أو امسحه، والسن ليه خانة لوحده",
+    );
+    pax[2]!.name = "ل";
+    expect(firstProblem(customer, pax, [])).toBe("اسم الطفل 1 («ل») قصير — اكتبه كامل أو امسحه");
+  });
+
   it("asks for what's missing, in page order", () => {
-    expect(firstProblem(null, [], [])).toMatch(/العميل/);
+    expect(firstProblem(null, [], [])).toMatch(/الحجز تابع ليها/);
     const pax = family();
     pax[1]!.phone = "12";
     expect(firstProblem(customer, pax, [])).toBe("تليفون كريم حسن مش مظبوط (أو سيبه فاضي)");
@@ -761,7 +771,9 @@ describe("outside hotel — rooms priced per night", () => {
     const c = { mode: "existing" as const, id: "c1", name: "شركة", phone: "01001112233" };
     const pax = [newPax({ name: "أحمد", phone: "" })];
     const p = (l: ExternalHotelLine) => firstProblem(c, pax, [l]);
-    expect(p(ext({ hotelId: "" }))).toMatch("مباشر");
+    // a hotel we don't have: typed by name, needs a contact phone (registered as a supplier on booking, 2026-11-27)
+    expect(p(ext({ hotelId: "", hotelName: "" }))).toMatch("اكتب اسم الفندق");
+    expect(p(ext({ hotelId: "" }))).toMatch("تليفون التواصل");
     expect(p(ext({ channel: "intermediary", hotelId: "" }))).toMatch("الشركة الوسيط");
     expect(p(ext({ rooms: [{ key: 1, room: "دبل", qty: 1, cost: "", sell: "1000" }] }))).toMatch(
       "تكلفة الليلة",

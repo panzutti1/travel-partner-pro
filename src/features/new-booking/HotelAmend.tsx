@@ -3,6 +3,8 @@
 // from the booking page or the arrivals manifest. Nights already booked keep their agreed price; a
 // confirmed booking whose hotel-facing details change goes back to «مستني المورد»; another hotel is
 // cancel (no fees) + a new booking in the same booking, with the paid money moved over.
+import { refundOutcomeText } from "./refund-text";
+import { stillEditable } from "@/features/hotel-bookings/running";
 import { useMemo, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, LoaderCircle, Plus, Save, Trash2, X } from "lucide-react";
@@ -23,11 +25,19 @@ import {
 import { voucherKeys } from "@/features/vouchers/api";
 import { newKey } from "@/features/finance/model";
 import { manifestKeys } from "@/features/manifest/api";
-import { amendExternalHotel, amendHotel, createUnified, switchHotel } from "./api";
+import {
+  amendExternalHotel,
+  amendHotel,
+  createUnified,
+  registerNewHotels,
+  switchHotel,
+} from "./api";
 import { extHasNames, extNamesSig } from "./ext-rooming";
 import { saveExtNames } from "./ext-rooming-save";
 import { HotelLineCard, nextPeriod } from "./HotelLineCard";
 import { REST_WAYS } from "./payment";
+import { BelowPriceBox } from "./BelowPriceBox";
+import { marginsQuery } from "@/features/margins/api";
 import {
   RefundPanel,
   emptyRefund,
@@ -36,8 +46,10 @@ import {
   type RefundInput,
 } from "./RefundPanel";
 import {
+  addonsFromPayload,
   amendExternalPayload,
   amendPayload,
+  type AddonsPayload,
   hotelFacing,
   hotelFallback,
   hotelIdentity,
@@ -47,6 +59,7 @@ import {
 } from "./amend";
 import {
   buildPayload,
+  belowIssues,
   firstProblem,
   lineTotal,
   newPax,
@@ -56,15 +69,17 @@ import {
   type Pax,
 } from "./model";
 
-const STAGES_OK = ["awaiting", "hotel_confirmation", "confirmed"];
+/** «عدّل الخصم» after the GM refused: the editor opens with what was asked (owner 2026-11-25). */
+export type AmendSeed = { reservationId: string; addons: AddonsPayload };
 /** The hotel's name on a booked hotel (contracted or outside). */
 export const hotelTitle = (d: BookingDetail) =>
   d.kind === "hotel"
     ? d.hotel.name
     : String(((d.service?.details ?? {}) as Record<string, unknown>)["hotel_name"] ?? "") || d.ref;
 
-export const canAmendHotel = (d: Pick<BookingDetail, "stage" | "kind" | "service">) =>
-  STAGES_OK.includes(d.stage) && (d.kind === "hotel" || d.service?.kind === "hotel");
+/** before check-in, or checked in and still running («قيد التنفيذ», owner 2026-11-28) */
+export const canAmendHotel = (d: Pick<BookingDetail, "stage" | "kind" | "service" | "check_out">) =>
+  stillEditable(d) && (d.kind === "hotel" || d.service?.kind === "hotel");
 
 /** Loads the booking, then opens the editor (for places that only know the id, like the manifest). */
 export function HotelAmendById({
@@ -94,10 +109,12 @@ export function HotelAmendById({
 export function HotelAmendDialog({
   d,
   requireReason = false,
+  seed,
   onClose,
 }: {
   d: BookingDetail;
   requireReason?: boolean;
+  seed?: AmendSeed;
   onClose: () => void;
 }) {
   const catalog = useQuery(catalogQuery);
@@ -122,9 +139,9 @@ export function HotelAmendDialog({
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto">
             {isHotel ? (
-              <HotelPeriods d={d} onClose={onClose} requireReason={requireReason} />
+              <HotelPeriods d={d} onClose={onClose} requireReason={requireReason} seed={seed} />
             ) : (
-              <Editor d={d} onClose={onClose} requireReason={requireReason} />
+              <Editor d={d} onClose={onClose} requireReason={requireReason} seed={seed} />
             )}
           </div>
         )}
@@ -151,11 +168,13 @@ function Editor({
   onClose,
   inline = false,
   requireReason = false,
+  seed,
 }: {
   d: BookingDetail;
   onClose?: () => void;
   inline?: boolean;
   requireReason?: boolean;
+  seed?: AmendSeed | undefined;
 }) {
   const qc = useQueryClient();
   const catalog = useQuery(catalogQuery).data;
@@ -174,12 +193,18 @@ function Editor({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d.reservation_id]);
-  const [line, setLine] = useState<HotelLine | ExternalHotelLine>(start.line);
+  const [line, setLine] = useState<HotelLine | ExternalHotelLine>(() =>
+    seed && seed.reservationId === d.reservation_id
+      ? { ...start.line, addons: addonsFromPayload(seed.addons) }
+      : start.line,
+  );
   const [pax, setPax] = useState<Pax[]>(start.pax);
   const [reason, setReason] = useState("");
+  const [belowReason, setBelowReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [refund, setRefund] = useState<RefundInput>(emptyRefund);
   const [forceRefund, setForceRefund] = useState(false);
+  const margins = useMargins();
 
   const switching = isSwitch(d, line);
   const facing = switching || hotelFacing(d, line);
@@ -203,8 +228,19 @@ function Editor({
     name: d.customer.name,
     phone: d.customer.phone ?? "",
   };
+  // under the minimum / cost (a customer discount too): saved with a reason and held for the GM (owner 2026-11-25:
+  // «حتى لو أقل من الحد الأدنى ليه مش بيبعت للمدير العام»)
+  // the page can't see the cost: when the server says the price needs the GM (under cost after the discount),
+  // the reason box opens with its words and the next save sends it (owner 2026-11-25: «مراحش لمدير العام»)
+  const [serverBelow, setServerBelow] = useState<{ sig: string; msg: string } | null>(null);
+  const sigNow = payloadSig(line, pax, false) + JSON.stringify(line.addons ?? null);
+  const fromServer = serverBelow && serverBelow.sig === sigNow ? [serverBelow.msg] : [];
+  const below = dirty ? [...belowIssues([line], pax, margins), ...fromServer] : [];
   const problem =
-    firstProblem(customer, pax, [line]) ??
+    firstProblem(customer, pax, [line], { allowBelow: true }) ??
+    (below.length > 0 && belowReason.trim().length < 3
+      ? "السعر أقل من الحد الأدنى أو التكلفة — اكتب السبب للمدير العام"
+      : null) ??
     (line.type === "hotel" && line.rooms.every((r) => r.qty === 0)
       ? "الحجز محتاج غرفة واحدة على الأقل — لإلغاء الفندق استخدم «إلغاء الحجز»"
       : null) ??
@@ -231,7 +267,7 @@ function Editor({
           notes: "",
           customer,
           pax,
-          lines: [line],
+          lines: await registerNewHotels([line]),
           pay: { lines: {}, group: { payments: [], due_date: due, rest_way: "" } },
         });
         const r = await switchHotel(d.reservation_id, reason.trim(), payload);
@@ -248,6 +284,7 @@ function Editor({
                 {
                   ...amendPayload(line, pax, addonsTouched),
                   ...(refunding ? { refund: refundPayload(refund) } : {}),
+                  ...(below.length > 0 ? { below_reason: belowReason.trim() } : {}),
                 },
                 reason.trim(),
               )
@@ -257,10 +294,20 @@ function Editor({
                   {
                     ...amendExternalPayload(line, addonsTouched),
                     ...(refunding ? { refund: refundPayload(refund) } : {}),
+                    ...(below.length > 0 ? { below_reason: belowReason.trim() } : {}),
                   },
                   reason.trim(),
                 )
               : ({ changed: false, stage: d.stage } as Awaited<ReturnType<typeof amendHotel>>);
+        if (r.held) {
+          toast.success(
+            "اتبعت للمدير العام يوافق — الحجز فاضل زي ما هو (لا الحساب ولا الفندق اتغيروا) لحد ما يوافق",
+            { duration: 9000 },
+          );
+          await qc.invalidateQueries({ queryKey: hbKeys.all });
+          onClose?.();
+          return;
+        }
         if (
           line.type === "external_hotel" &&
           (shapeTouched || renamed) &&
@@ -279,11 +326,7 @@ function Editor({
               (r.stage === "hotel_confirmation" && d.stage === "confirmed"
                 ? " — الحجز رجع «مستني المورد» لحد ما الفندق يأكد"
                 : "") +
-              (r.refund_request
-                ? ` — اتفتح طلب رد ${r.refund_request} بمبلغ ${formatMoney(r.refund_amount ?? 0, r.currency ?? d.currency)} للمدير العام`
-                : r.back_to_customer
-                  ? ` — ${formatMoney(r.back_to_customer, r.currency ?? d.currency)} رجعت لرصيد العميل`
-                  : ""),
+              refundOutcomeText(r, r.currency ?? d.currency),
             { duration: 8000 },
           );
       }
@@ -294,7 +337,10 @@ function Editor({
     } catch (e) {
       const m = e instanceof Error ? e.message : "تعذر حفظ التعديل";
       if (m.includes("حساب الرد") || m.includes("تتعهد")) setForceRefund(true);
-      toast.error(m);
+      if (m.includes("محتاج موافقة المدير العام")) {
+        setServerBelow({ sig: sigNow, msg: belowWords(m) });
+        toast.warning("السعر محتاج موافقة المدير العام — اكتب السبب تحت ودوس حفظ تاني يتبعتله");
+      } else toast.error(m);
     } finally {
       setBusy(false);
     }
@@ -406,6 +452,16 @@ function Editor({
           onChange={setRefund}
         />
       )}
+      {below.length > 0 && !switching && (
+        <BelowPriceBox
+          issues={below}
+          reason={belowReason}
+          onReason={setBelowReason}
+          note={
+            "التعديل هيتحفظ، بس مش هيتبعت للفندق / المورد غير لما المدير العام يوافق من مكتبه. لو رفض هيرجعلك تعدّل السعر."
+          }
+        />
+      )}
       <div className="flex flex-wrap items-end gap-2">
         <label className="min-w-[220px] flex-1 text-sm">
           سبب التعديل {needReason || refunding ? "" : "(اختياري)"}
@@ -459,11 +515,13 @@ function HotelPeriods({
   d,
   inline = false,
   requireReason = false,
+  seed,
   onClose,
 }: {
   d: BookingDetail;
   inline?: boolean;
   requireReason?: boolean;
+  seed?: AmendSeed | undefined;
   onClose?: () => void;
 }) {
   const ids = d.group?.members.map((m) => m.reservation_id) ?? [d.reservation_id];
@@ -484,6 +542,7 @@ function HotelPeriods({
       addNew={false}
       inline={inline}
       requireReason={requireReason}
+      seed={seed}
       onClose={onClose ?? (() => {})}
     />
   );
@@ -515,12 +574,14 @@ function GroupEditor({
   addNew,
   inline = false,
   requireReason = false,
+  seed,
   onClose,
 }: {
   members: readonly BookingDetail[];
   addNew: boolean;
   inline?: boolean;
   requireReason?: boolean;
+  seed?: AmendSeed | undefined;
   onClose: () => void;
 }) {
   const qc = useQueryClient();
@@ -545,7 +606,13 @@ function GroupEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
-  const [lines, setLines] = useState<Line[]>(() => starts.map((x) => x.line));
+  const [lines, setLines] = useState<Line[]>(() =>
+    starts.map((x) =>
+      seed && x.d.reservation_id === seed.reservationId
+        ? ({ ...x.line, addons: addonsFromPayload(seed.addons) } as Line)
+        : x.line,
+    ),
+  );
   const [pax, setPax] = useState<Pax[]>(() => starts.flatMap((x) => x.pax));
   const [fresh, setFresh] = useState<Line[]>(() => {
     if (!addNew) return [];
@@ -553,9 +620,11 @@ function GroupEditor({
     return [periodAfter(l, lines0(starts))];
   });
   const [reason, setReason] = useState("");
+  const [belowReason, setBelowReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [refund, setRefund] = useState<RefundInput>(emptyRefund);
   const [forceRefund, setForceRefund] = useState(false);
+  const margins = useMargins();
 
   const main = lines[0]!;
   // the travellers a period sees: its own, and the ones not sitting in any period yet
@@ -601,10 +670,22 @@ function GroupEditor({
       : sum + Math.max(0, m.paid - t.amount);
   }, 0);
   const refunding = touched.some(Boolean) && (giveBack > 0.005 || forceRefund);
+  const [serverBelow, setServerBelow] = useState<{ sig: string; msg: string } | null>(null);
+  const sigNow = JSON.stringify(
+    lines.map((l) => [payloadSig(l, paxOf(l), false), l.addons ?? null]),
+  );
+  const below = [
+    ...lines.flatMap((l, i) => (touched[i] ? belowIssues([l], paxOf(l), margins) : [])),
+    ...newOnes.flatMap((l) => belowIssues([l], paxOf(l), margins)),
+    ...(serverBelow && serverBelow.sig === sigNow ? [serverBelow.msg] : []),
+  ];
   const problem =
     [...lines, ...fresh]
-      .map((l) => firstProblem(customer, paxOf(l), [l]))
+      .map((l) => firstProblem(customer, paxOf(l), [l], { allowBelow: true }))
       .find((x) => x !== null) ??
+    (below.length > 0 && belowReason.trim().length < 3
+      ? "السعر أقل من الحد الأدنى أو التكلفة — اكتب السبب للمدير العام"
+      : null) ??
     (lines.some((l, i) => isSwitch(members[i]!, l))
       ? "ده فندق تاني — لتغيير الفندق أو الشركة الغي الحجز واعمل حجز جديد"
       : null) ??
@@ -623,33 +704,41 @@ function GroupEditor({
     setBusy(true);
     try {
       let done = 0;
+      let heldN = 0;
+      const heldIds = new Set<number>();
       for (const [i, l] of lines.entries()) {
         if (!touched[i]) continue;
         const addonsTouched = JSON.stringify(l.addons ?? null) !== starts[i]!.addons;
-        if (l.type === "hotel")
-          await amendHotel(
-            members[i]!.reservation_id,
-            {
-              ...amendPayload(l, paxOf(l), addonsTouched),
-              ...(refunding ? { refund: refundPayload(refund) } : {}),
-            },
-            reason.trim(),
-          );
-        else
-          await amendExternalHotel(
-            members[i]!.reservation_id,
-            {
-              ...amendExternalPayload(l, addonsTouched),
-              ...(refunding ? { refund: refundPayload(refund) } : {}),
-            },
-            reason.trim(),
-          );
-        done++;
+        const r =
+          l.type === "hotel"
+            ? await amendHotel(
+                members[i]!.reservation_id,
+                {
+                  ...amendPayload(l, paxOf(l), addonsTouched),
+                  ...(refunding ? { refund: refundPayload(refund) } : {}),
+                  ...(below.length > 0 ? { below_reason: belowReason.trim() } : {}),
+                },
+                reason.trim(),
+              )
+            : await amendExternalHotel(
+                members[i]!.reservation_id,
+                {
+                  ...amendExternalPayload(l, addonsTouched),
+                  ...(refunding ? { refund: refundPayload(refund) } : {}),
+                  ...(below.length > 0 ? { below_reason: belowReason.trim() } : {}),
+                },
+                reason.trim(),
+              );
+        if (r.held) {
+          heldN++;
+          heldIds.add(i);
+        } else done++;
       }
       let named = 0;
       for (const [i, l] of lines.entries()) {
         if (l.type !== "external_hotel") continue;
         if (!(touched[i] || renamed[i]) || !(extHasNames(l) || starts[i]!.hadNames)) continue;
+        if (heldIds.has(i)) continue; // waits for the GM: its rooms are still the old ones
         if (await saveExtNames(qc, members[i]!.reservation_id, l)) named++;
         else toast.warning("الأسماء ماتحفظتش — افتح شيت التسكين وحاول تاني");
       }
@@ -660,13 +749,17 @@ function GroupEditor({
           notes: "",
           customer,
           pax,
-          lines: newOnes,
+          lines: await registerNewHotels(newOnes),
           pay: {
             lines: {},
             group: { payments: [], due_date: todayIso(), rest_way: "" },
           },
         }) as Record<string, unknown>;
-        const r = await createUnified({ ...payload, into: first.reservation_id } as never);
+        const r = await createUnified({
+          ...payload,
+          into: first.reservation_id,
+          ...(below.length > 0 ? { below_reason: belowReason.trim() } : {}),
+        } as never);
         toast.success(`اتضافت فترة على الحجز: ${r.bookings.map((b) => b.ref).join("، ")}`);
         // the names typed for a new outside period: its booking comes back in the order of the lines
         const made = r.bookings.filter((b) => b.type === "external_hotel");
@@ -676,7 +769,16 @@ function GroupEditor({
             if (extHasNames(l) && (await saveExtNames(qc, made[j]!.id, l))) named++;
       }
       if (named > 0 && done === 0) toast.success("اتحفظ التسكين");
-      if (done > 0) toast.success(done > 1 ? `اتحفظ تعديل ${done} فترات` : "التعديل اتحفظ");
+      if (done > 0)
+        toast.success(done > 1 ? `اتحفظ تعديل ${done} فترات` : "التعديل اتحفظ", {
+          duration: 8000,
+        });
+      if (heldN > 0)
+        toast.success(
+          (heldN > 1 ? `تعديل ${heldN} فترات` : "التعديل") +
+            " اتبعت للمدير العام يوافق — الحجز فاضل زي ما هو لحد ما يوافق",
+          { duration: 9000 },
+        );
       await qc.invalidateQueries({ queryKey: hbKeys.all });
       await qc.invalidateQueries({ queryKey: voucherKeys.all });
       void qc.invalidateQueries({ queryKey: manifestKeys.all });
@@ -684,7 +786,10 @@ function GroupEditor({
     } catch (e) {
       const m = e instanceof Error ? e.message : "تعذر حفظ التعديل";
       if (m.includes("حساب الرد") || m.includes("تتعهد")) setForceRefund(true);
-      toast.error(m);
+      if (m.includes("محتاج موافقة المدير العام")) {
+        setServerBelow({ sig: sigNow, msg: belowWords(m) });
+        toast.warning("السعر محتاج موافقة المدير العام — اكتب السبب تحت ودوس حفظ تاني يتبعتله");
+      } else toast.error(m);
       void qc.invalidateQueries({ queryKey: hbKeys.all });
     } finally {
       setBusy(false);
@@ -775,6 +880,16 @@ function GroupEditor({
               currency={first.currency}
               value={refund}
               onChange={setRefund}
+            />
+          )}
+          {below.length > 0 && (
+            <BelowPriceBox
+              issues={below}
+              reason={belowReason}
+              onReason={setBelowReason}
+              note={
+                "التعديل هيتحفظ، بس مش هيتبعت للفندق / المورد غير لما المدير العام يوافق من مكتبه. لو رفض هيرجعلك تعدّل السعر."
+              }
             />
           )}
           <div className="flex flex-wrap items-end gap-2">
@@ -906,4 +1021,18 @@ function Travellers({ pax, onChange }: { pax: Pax[]; onChange: (p: Pax[]) => voi
       </ul>
     </section>
   );
+}
+
+/** The GM's minimum profit per outside kind (the same rule the booking page checks as the price is typed). */
+function useMargins(): Record<string, number> {
+  const q = useQuery(marginsQuery());
+  return useMemo(
+    () => Object.fromEntries((q.data?.items ?? []).map((i) => [i.kind, i.amount])),
+    [q.data],
+  );
+}
+
+/** The server's «… — محتاج موافقة المدير العام: …» without its instruction, for the reason box. */
+export function belowWords(m: string): string {
+  return m.split(/\s*—\s*محتاج موافقة المدير العام/)[0]!.trim() || m;
 }

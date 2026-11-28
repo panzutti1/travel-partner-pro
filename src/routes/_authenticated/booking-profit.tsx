@@ -1,3 +1,5 @@
+import { CustomerLink } from "@/features/customers/CustomerLink";
+import { bookingCount } from "@/features/bookings/number";
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -158,7 +160,7 @@ function ProfitPage() {
         }
       />
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Kpi label="الحجوزات" text={String(rows.length)} />
+        <Kpi label="الحجوزات" text={String(bookingCount(rows.map((r) => r.ref)))} />
         <Kpi label="البيع" text={fmt(totals.sell, "0.00")} />
         <Kpi label="التكلفة" text={fmt(totals.cost, "0.00")} />
         <Kpi label="الربح" text={fmt(totals.profit, "0.00")} strong bad={totals.profit < 0} />
@@ -274,7 +276,13 @@ function ProfitPage() {
                         <span className="ms-1.5 text-xs text-bad">ملغي</span>
                       )}
                     </td>
-                    <td className="max-w-[12rem] truncate px-3 py-1.5">{r.customer_name ?? "—"}</td>
+                    <td className="max-w-[12rem] truncate px-3 py-1.5">
+                      {r.customer_name ? (
+                        <CustomerLink id={r.customer_id} name={r.customer_name} />
+                      ) : (
+                        "—"
+                      )}
+                    </td>
                     <td className="px-3 py-1.5 text-xs">
                       {r.kinds.map((k) => KIND_LABEL[k] ?? k).join(" + ") || "—"}
                     </td>
@@ -312,7 +320,11 @@ function ProfitPage() {
               })}
             </tbody>
             <tfoot>
-              <TotalsRow label={`${rows.length} حجز · ${cur}`} t={totals} span={5} />
+              <TotalsRow
+                label={`${bookingCount(rows.map((r) => r.ref))} حجز · ${cur}`}
+                t={totals}
+                span={5}
+              />
             </tfoot>
           </table>
         </div>
@@ -336,7 +348,13 @@ function ProfitPage() {
                 <tr key={g.key} className="border-t">
                   <td className="px-3 py-1.5">
                     <div className="flex items-center gap-2">
-                      <span className="min-w-0 truncate">{g.label}</span>
+                      <span className="min-w-0 truncate">
+                        {view === "customer" && g.key !== "-" ? (
+                          <CustomerLink id={g.key} name={g.label} />
+                        ) : (
+                          g.label
+                        )}
+                      </span>
                       <span
                         className="h-1.5 rounded-full bg-primary/50"
                         style={{
@@ -363,7 +381,11 @@ function ProfitPage() {
               ))}
             </tbody>
             <tfoot>
-              <TotalsRow label={`${rows.length} حجز · ${cur}`} t={totals} span={2} />
+              <TotalsRow
+                label={`${bookingCount(rows.map((r) => r.ref))} حجز · ${cur}`}
+                t={totals}
+                span={2}
+              />
             </tfoot>
           </table>
         </div>

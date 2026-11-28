@@ -36,12 +36,19 @@ import {
 import {
   manifestKeys,
   markRooms,
+  markRoomsCollect,
+  previewMarks,
   requestRoomNoShow,
   roomArrivalsQuery,
   roomInfoQuery,
   roomSettlementQuery,
+  type MarksPreview,
   type RoomArrival,
+  type RoomMark,
 } from "./api";
+import { blockedText, needsConfirm } from "./marks";
+import { CheckinExAsk, type CheckinExMark } from "@/features/hotel-bookings/CheckinException";
+import { MarksConfirmBody } from "./MarksConfirm";
 import type { ManifestRow } from "./model";
 
 type Draft = { status: "in" | "no_show" | "postponed" | null; note: string; to: string };
@@ -74,6 +81,8 @@ export function RoomArrivalsBody({
   const [desc, setDesc] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [exMarks, setExMarks] = useState<CheckinExMark[] | null>(null);
+  const [confirm, setConfirm] = useState<MarksPreview | null>(null);
   const [hotelFee, setHotelFee] = useState("");
   const [customerFee, setCustomerFee] = useState("");
   const [reason, setReason] = useState("");
@@ -140,6 +149,19 @@ export function RoomArrivalsBody({
   const owes = Math.max(0, -net);
   const today = todayIso();
 
+  const marksNow = (): RoomMark[] =>
+    changed.map((r) => {
+      const c = cur(r);
+      return {
+        room_type_id: r.room_type_id,
+        unit_idx: r.unit_idx,
+        status: (c.status ?? "clear") as RoomMark["status"],
+        note: c.note,
+        ...(c.status === "postponed" ? { to: c.to } : {}),
+      };
+    });
+
+  // rooms marked «سكن» now: show what each takes from the money paid and ask before saving (owner 2026-11-24)
   async function save() {
     if (missingNote) {
       setError("اكتب سبب «لم يسكن» لكل غرفة");
@@ -149,22 +171,36 @@ export function RoomArrivalsBody({
       setError("اختار تاريخ التأجيل لكل غرفة مؤجلة");
       return;
     }
+    const marks = marksNow();
+    if (marks.some((m) => m.status === "in")) {
+      setBusy(true);
+      setError("");
+      const pv = await previewMarks(id, marks);
+      setBusy(false);
+      if (pv && pv.blocked > 0) {
+        setError(blockedText(pv));
+        setExMarks(
+          pv.rooms
+            .filter((x) => !x.eligible)
+            .map((x) => ({ room_type_id: x.room_type_id, unit_idx: x.unit_idx })),
+        );
+        return;
+      }
+      if (pv && needsConfirm(pv)) {
+        setConfirm(pv);
+        return;
+      }
+    }
+    await doSave(marks);
+  }
+
+  async function doSave(marks: RoomMark[], atHotel = 0) {
+    setConfirm(null);
     setBusy(true);
     setError("");
     try {
-      await markRooms(
-        id,
-        changed.map((r) => {
-          const c = cur(r);
-          return {
-            room_type_id: r.room_type_id,
-            unit_idx: r.unit_idx,
-            status: c.status ?? "clear",
-            note: c.note,
-            ...(c.status === "postponed" ? { to: c.to } : {}),
-          };
-        }),
-      );
+      if (atHotel > 0) await markRoomsCollect(id, marks, atHotel);
+      else await markRooms(id, marks);
       setDraft({});
       await Promise.all([rooms.refetch(), settle.refetch()]);
       void qc.invalidateQueries({ queryKey: manifestKeys.all });
@@ -211,6 +247,18 @@ export function RoomArrivalsBody({
 
   return (
     <div className="space-y-4">
+      {confirm && (
+        <Dialog open onOpenChange={(o) => !o && !busy && setConfirm(null)}>
+          <DialogContent className="sm:max-w-md">
+            <MarksConfirmBody
+              pv={confirm}
+              busy={busy}
+              onBack={() => setConfirm(null)}
+              onOk={(atHotel) => void doSave(marksNow(), atHotel)}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
       {rooms.isLoading || settle.isLoading ? (
         <Loading />
       ) : rooms.error ? (
@@ -218,6 +266,18 @@ export function RoomArrivalsBody({
       ) : (
         <div className="space-y-4">
           <CoverageRooms id={id} />
+          {exMarks && (
+            <CheckinExAsk
+              id={id}
+              marks={exMarks}
+              what="الغرف اللي اترفضت"
+              onDone={() => {
+                setExMarks(null);
+                setError("");
+              }}
+              onCancel={() => setExMarks(null)}
+            />
+          )}
           <PaymentsPanel id={id} />
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
             <div className="relative min-w-0">
@@ -308,6 +368,12 @@ export function RoomArrivalsBody({
                       </span>
                       <span className="tabular-nums">
                         {detail.data ? dateAr(detail.data.check_out) : "—"}
+                        {r.extended_to && (
+                          <span className="mt-0.5 block text-[11px] font-medium text-primary">
+                            ممددة لحد {dateAr(r.extended_to)}
+                            {r.extended_ref ? ` · ${r.extended_ref}` : ""}
+                          </span>
+                        )}
                       </span>
                       <span className="tabular-nums">{r.nights}</span>
                       <span className="tabular-nums leading-tight">
@@ -318,7 +384,8 @@ export function RoomArrivalsBody({
                             <b className="block text-[13px]">{formatMoney(r.sell, money)}</b>
                             {r.hotel !== false && (
                               <span className="text-[11px] text-muted-foreground">
-                                {formatMoney(r.nights > 0 ? r.sell / r.nights : r.sell, money)} / ليلة
+                                {formatMoney(r.nights > 0 ? r.sell / r.nights : r.sell, money)} /
+                                ليلة
                               </span>
                             )}
                           </>

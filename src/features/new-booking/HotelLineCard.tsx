@@ -12,13 +12,23 @@ import {
 } from "@/features/rooming-grid/RoomGrid";
 import { perNight as perNightOf } from "@/features/rooming-grid/grid";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
-import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
-import { extSlots, moveExtRoom, removeExtRoom, retypeExtRoom } from "./ext-rooming";
+import {
+  extKidsChange,
+  extKidsOf,
+  extSlots,
+  moveExtRoom,
+  removeExtRoom,
+  retypeExtRoom,
+} from "./ext-rooming";
 import {
   Baby,
+  BedDouble,
+  Coins,
+  Tag,
+  Users,
   Building2,
   Check,
   ChevronDown,
@@ -46,6 +56,7 @@ import { Field, Loading, NativeSelect, SelectField, TextField } from "@/componen
 import { roomTypesQuery } from "@/features/master-data/api";
 import { useAuth } from "@/lib/auth";
 import { amendQuote, bookingSourcesQuery } from "./api";
+import { ExternalHotelHead, HeadBox, HEAD_CSS } from "./ExternalHotelHead";
 import { currenciesListQuery } from "@/features/finance/api";
 import {
   MEAL_PLANS,
@@ -69,7 +80,6 @@ import {
 } from "@/features/hotel-bookings/api";
 import { HotelCover, Stars } from "@/features/hotel-bookings/HotelCatalog";
 import { HotelDetailsDialog } from "@/features/hotels/HotelDetails";
-import { ChannelPick } from "@/features/hotels/ChannelPick";
 import {
   NO_FILTERS,
   activeFilters,
@@ -355,6 +365,7 @@ export function HotelLineCard({
       <LineCard
         kind="hotel"
         title={line.type === "hotel" ? "فندق" : "فندق خارجي"}
+
         aside={
           <>
             {onAddPeriod && named && (
@@ -373,6 +384,9 @@ export function HotelLineCard({
         }
         onRemove={onRemove}
       >
+        {/* one look for the hotel card, contracted or outside (owner 2026-11-28): card-scoped styles */}
+        <span className="vxh-skin hidden" aria-hidden="true" />
+        <style>{HEAD_CSS}</style>
         {line.type === "hotel" ? (
           <ContractedHotel
             line={line}
@@ -1750,17 +1764,31 @@ function SheetSection({
 }) {
   const ctx = useRoomSheet();
   const show = (ctx?.grid.total ?? 0) > 0;
+  // opens and closes as the agent likes (owner 2026-11-28); closed rows stay mounted, nothing typed is lost
+  const [open, setOpen] = useState(true);
   return (
     <section
       className={cn("space-y-2", !show && "hidden has-[[data-sheet]]:block")}
       aria-label="شيت التسكين"
     >
-      <p className="text-sm font-medium">
-        شيت التسكين
-        <span className="ms-2 text-xs font-normal text-muted-foreground">
-          اختياري — كل الفترات في شيت واحد: الاسم، التليفون، تاريخ كل غرفة، الأطفال وملاحظة للفندق
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center gap-2 text-start text-sm font-medium"
+      >
+        <span>
+          شيت التسكين
+          <span className="ms-2 text-xs font-normal text-muted-foreground">
+            اختياري — كل الفترات في شيت واحد: الاسم، التليفون، تاريخ كل غرفة، الأطفال وملاحظة للفندق
+          </span>
         </span>
-      </p>
+        <span className="ms-auto inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+          {open ? "اقفل" : `افتح${ctx?.grid.total ? ` (${ctx.grid.total} غرفة)` : ""}`}
+          <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
+        </span>
+      </button>
+      <div className={cn("space-y-2", !open && "hidden")}>
       <SheetSummary />
       <RoomSheetTable
         cols={ctx?.hasPrice ? ROOM_COLS_PRICE : ROOM_COLS}
@@ -1772,6 +1800,7 @@ function SheetSection({
         </Button>
       )}
       <div ref={setHost} className="flex flex-col gap-2" data-host />
+      </div>
     </section>
   );
 }
@@ -1797,6 +1826,8 @@ type RowPrice = {
   currency: string;
   /** the price per night typed on the sheet (applies to every room of the same type) */
   edit?: { value: string; onChange: (v: string) => void } | undefined;
+  /** an outside hotel: the cost of a night is typed on the sheet too (owner 2026-11-25) */
+  costEdit?: { value: string; onChange: (v: string) => void } | undefined;
 };
 
 /** «سعر الليلة + الإجمالي» of a room; typed right on the sheet when the line can take a price. */
@@ -1820,6 +1851,41 @@ function PriceCell({ price, className }: { price: RowPrice; className?: string }
   const total = typed !== null && n > 0 ? roomStay(typed, n) : price.total;
   const under =
     typed !== null && n > 0 && price.min != null && roomStay(typed, n) < price.min - 0.005;
+  if (price.costEdit) {
+    const ce = price.costEdit;
+    const empty = (v: string) => v.trim() === "";
+    return (
+      <span className={cn("block space-y-0.5", className)}>
+        <span className="grid grid-cols-2 gap-1">
+          <Input
+            className={cn("h-8 px-1.5 tabular-nums", empty(ce.value) && "border-warn")}
+            dir="ltr"
+            inputMode="decimal"
+            aria-label="تكلفة الليلة"
+            title="تكلفة الليلة — بتتطبق على كل الغرف من نفس النوع في الفترة"
+            placeholder="تكلفة"
+            value={ce.value}
+            onChange={(e) => ce.onChange(e.target.value)}
+          />
+          <Input
+            className={cn("h-8 px-1.5 tabular-nums", empty(price.edit.value) && "border-warn")}
+            dir="ltr"
+            inputMode="decimal"
+            aria-label="بيع الليلة"
+            title="سعر بيع الليلة — بيتطبق على كل الغرف من نفس النوع في الفترة"
+            placeholder="بيع"
+            value={price.edit.value}
+            onChange={(e) => price.edit!.onChange(e.target.value)}
+          />
+        </span>
+        <span className="block text-[11px] text-muted-foreground tabular-nums">
+          {empty(ce.value) || empty(price.edit.value)
+            ? "اكتب تكلفة وبيع الليلة"
+            : `إجمالي ${formatMoney(total, price.currency)}`}
+        </span>
+      </span>
+    );
+  }
   return (
     <span className={cn("block space-y-0.5", className)}>
       <Input
@@ -1868,6 +1934,7 @@ function RoomRow({
   types,
   typeId,
   onRetype,
+  newType = false,
 }: {
   k: number;
   slot: string;
@@ -1875,6 +1942,8 @@ function RoomRow({
   types?: readonly { id: string; name: string; ok: boolean }[] | undefined;
   typeId?: string | undefined;
   onRetype?: ((slot: string, typeId: string) => void) | undefined;
+  /** an outside hotel: «+ نوع غرفة جديد» in the room's type list (its types are free text) */
+  newType?: boolean | undefined;
   /** the room's id in the one sheet (period + slot) */
   rowId: string;
   /** which period it is in (1-based) — shown when the sheet holds more than one */
@@ -1894,6 +1963,7 @@ function RoomRow({
   price?: RowPrice | undefined;
 }) {
   const [noteOpen, setNoteOpen] = useState(false);
+  const [typing, setTyping] = useState<string | null>(null);
   const sheet = useRoomSheet();
   const withPrice = sheet ? sheet.hasPrice : Boolean(price);
   const hasNote = Boolean(info?.notes);
@@ -1920,19 +1990,60 @@ function RoomRow({
             </span>
           )}
           <span className="block text-[11px] font-normal text-muted-foreground">
-            {types && onRetype && typeId ? (
+            {types && onRetype && typing !== null ? (
+              <span className="flex items-center gap-1">
+                <input
+                  autoFocus
+                  className="h-6 w-24 rounded border bg-background px-1 text-[11px] text-foreground"
+                  aria-label={`نوع غرفة جديد لغرفة ${k + 1}`}
+                  placeholder="سويت، فاميلي…"
+                  maxLength={60}
+                  value={typing}
+                  onChange={(e) => setTyping(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (typing.trim()) onRetype(slot, typing.trim());
+                      setTyping(null);
+                    }
+                    if (e.key === "Escape") setTyping(null);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="rounded bg-primary px-1.5 text-[11px] text-primary-foreground"
+                  onClick={() => {
+                    if (typing.trim()) onRetype(slot, typing.trim());
+                    setTyping(null);
+                  }}
+                >
+                  ضيف
+                </button>
+              </span>
+            ) : types && onRetype && (typeId || newType) ? (
               <select
-                className="h-6 max-w-full rounded border bg-background px-1 text-[11px] text-foreground"
+                className={cn(
+                  "h-6 max-w-full rounded border bg-background px-1 text-[11px] text-foreground",
+                  !typeId && "border-warn text-warn",
+                )}
                 aria-label={`نوع غرفة ${k + 1}`}
                 value={typeId}
-                onChange={(e) => onRetype(slot, e.target.value)}
+                onChange={(e) =>
+                  e.target.value === "__new__" ? setTyping("") : onRetype(slot, e.target.value)
+                }
               >
+                {!typeId && (
+                  <option value="" disabled>
+                    اختار نوع الغرفة…
+                  </option>
+                )}
                 {types.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
                     {t.ok ? "" : " (بدون سعر)"}
                   </option>
                 ))}
+                {newType && <option value="__new__">+ نوع غرفة جديد…</option>}
               </select>
             ) : (
               typeName
@@ -2388,16 +2499,6 @@ function RoomingFields({
 }
 
 // ------------------------------------------------------------------ external hotel
-/** Week days for the weekend picker (ISO number, Saturday first as in Egypt). */
-const WEEK_DAYS: [number, string][] = [
-  [6, "السبت"],
-  [7, "الحد"],
-  [1, "الاتنين"],
-  [2, "التلات"],
-  [3, "الأربع"],
-  [4, "الخميس"],
-  [5, "الجمعة"],
-];
 /** A new outside hotel line (kept dates / meal / currency when switching from a contracted one). */
 export const emptyExternal = (
   key: number,
@@ -2526,7 +2627,9 @@ function ExternalHotel({
           slot={x.slot}
           typeName={x.room}
           line={line}
-          auto={{ name: "", phone: "", adults: 0, kids: [] }}
+          auto={{ name: "", phone: "", adults: 0, kids: extKidsOf(line, x.slot) }}
+          onKids={(slot, change) => onChange(extKidsChange(line, slot, change))}
+          newType
           info={line.roomInfo?.[x.slot]}
           when={stayText(line.checkIn, line.checkOut)}
           onMove={onMoveRoom ? (slot, ci, co) => onMoveRoom(line.key, slot, ci, co) : undefined}
@@ -2535,11 +2638,21 @@ function ExternalHotel({
           types={extTypeOptions}
           typeId={x.room}
           onRetype={(slot, name) => onChange(retypeExtRoom(line, slot, name))}
-          noKids
           price={{
             perNight: x.perNight,
             total: x.total,
             currency: line.currency,
+            nights: t.nights,
+            costEdit: {
+              value: line.rooms.find((r) => r.key === Number(x.slot.split("#")[0]))?.cost ?? "",
+              onChange: (v) =>
+                onChange({
+                  ...line,
+                  rooms: line.rooms.map((r) =>
+                    r.key === Number(x.slot.split("#")[0]) ? { ...r, cost: v } : r,
+                  ),
+                }),
+            },
             edit: {
               value: line.rooms.find((r) => r.key === Number(x.slot.split("#")[0]))?.sell ?? "",
               onChange: (v) =>
@@ -2571,9 +2684,9 @@ function ExternalHotel({
       </li>
     </RowsList>
   );
+  // the sheet shows as soon as there is a room, its type picked on the row if not written yet (owner 2026-11-28)
   const sheet =
     slots.length > 0 &&
-    line.rooms.every((r) => r.room.trim()) &&
     (extCtx ? (
       extRows
     ) : (
@@ -2590,173 +2703,19 @@ function ExternalHotel({
   return (
     <>
       {isCard && (
-        <>
-          <p className="rounded-md bg-sky-500/10 px-3 py-2 text-xs text-sky-800 dark:text-sky-200">
-            فندق مش متعاقدين معاه (قطاعي): اختار بنحجز منه مباشر ولا عن طريق شركة، واكتب سعر الليلة
-            لكل غرفة. السيستم بيحسب الإجمالي، والحساب بيروح للفندق أو للشركة.
-          </p>
-          <ChannelPick
-            label="بنحجز إزاي؟"
-            value={line.channel}
-            onChange={(v) =>
-              set(
-                v === "direct"
-                  ? { channel: "direct", supplierId: "" }
-                  : { channel: "intermediary", hotelId: "" },
-              )
-            }
-          />
-          <div className="grid gap-3 sm:grid-cols-4">
-            {line.channel === "direct" ? (
-              <SelectField
-                label="الفندق"
-                value={line.hotelId}
-                className="sm:col-span-2"
-                hint={sources.isLoading ? "جارٍ التحميل…" : "الحساب بيروح لحساب الفندق ده كمورد"}
-                onChange={(e) => {
-                  const h = hotels.find((x) => x.id === e.target.value);
-                  set({
-                    hotelId: e.target.value,
-                    hotelName: h?.name ?? "",
-                    city: h?.city || line.city,
-                    address: h?.address || line.address,
-                  });
-                }}
-              >
-                <option value="">اختار الفندق…</option>
-                {hotels.map((h) => (
-                  <option key={h.id} value={h.id}>
-                    {h.name}
-                    {h.city ? ` — ${h.city}` : ""}
-                  </option>
-                ))}
-              </SelectField>
-            ) : (
-              <>
-                <SelectField
-                  label="الشركة الوسيط"
-                  value={line.supplierId}
-                  hint={
-                    sources.isLoading
-                      ? "جارٍ التحميل…"
-                      : companies.length
-                        ? "الحساب بيروح لحساب الشركة دي"
-                        : "مفيش شركات وسيط مسجلة لسه"
-                  }
-                  onChange={(e) => set({ supplierId: e.target.value })}
-                >
-                  <option value="">اختار الشركة…</option>
-                  {companies.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </SelectField>
-                <QuickAddCompany
-                  offer="agent"
-                  onAdded={(id) => set({ supplierId: id })}
-                  className="self-start"
-                />
-                <TextField
-                  label="اسم الفندق"
-                  value={line.hotelName}
-                  maxLength={150}
-                  onChange={(e) => set({ hotelName: e.target.value })}
-                />
-              </>
-            )}
-            <TextField
-              label="المدينة"
-              value={line.city}
-              maxLength={80}
-              onChange={(e) => set({ city: e.target.value })}
-            />
-            <TextField
-              label="المكان / العنوان"
-              placeholder="مثلًا: طريق الجونة، جنب المارينا"
-              value={line.address}
-              maxLength={300}
-              onChange={(e) => set({ address: e.target.value })}
-            />
-            {periodNo === undefined && (
-              <Dates checkIn={line.checkIn} checkOut={line.checkOut} onChange={(d) => set(d)} />
-            )}
-            <SelectField
-              label="الوجبات"
-              value={line.meal}
-              onChange={(e) => set({ meal: e.target.value })}
-            >
-              {(Object.keys(MEAL_PLANS) as (keyof typeof MEAL_PLANS)[]).map((m) => (
-                <option key={m || "none"} value={m}>
-                  {mealLabel(m)}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField
-              label="العملة"
-              value={line.currency}
-              onChange={(e) => set({ currency: e.target.value })}
-            >
-              {(currencies.data ?? [{ code: "EGP", name_ar: "" }]).map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.code}
-                </option>
-              ))}
-            </SelectField>
-          </div>
-          {canRegister && (
-            <p className="text-xs text-muted-foreground">
-              مش لاقي {line.channel === "direct" ? "الفندق" : "الشركة"}؟{" "}
-              <a
-                href={`/add-supplier?type=${line.channel === "direct" ? "hotel" : "agent"}`}
-                target="_blank"
-                rel="noreferrer"
-                className="font-medium text-primary underline-offset-2 hover:underline"
-              >
-                سجّل{line.channel === "direct" ? " الفندق" : " الشركة"} في تبويب جديد
-              </a>{" "}
-              وارجع اختاره.
-            </p>
-          )}
-
-          <div className="space-y-1.5 rounded-xl border p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-medium">أيام الويك إند في الفندق ده</p>
-              <p className="text-xs text-muted-foreground">
-                {t.nights
-                  ? `${t.nights} ليالي: ${t.nights - t.weekendNights} عادي + ${t.weekendNights} ويك إند`
-                  : "حدد الوصول والمغادرة"}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="أيام الويك إند">
-              {WEEK_DAYS.map(([d, name]) => {
-                const on = (line.weekendDays ?? EXT_WEEKEND).includes(d);
-                return (
-                  <button
-                    key={d}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => {
-                      const cur = line.weekendDays ?? [...EXT_WEEKEND];
-                      set({ weekendDays: on ? cur.filter((x) => x !== d) : [...cur, d].sort() });
-                    }}
-                    className={cn(
-                      "rounded-full border px-3 py-1 text-sm",
-                      on
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "text-muted-foreground",
-                    )}
-                  >
-                    {name}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              ليلة اليوم المختار تتحسب بسعر الويك إند. لو الويك إند بنفس السعر سيب خاناته فاضية.
-            </p>
-          </div>
-        </>
+        <ExternalHotelHead
+          line={line}
+          set={set}
+          hotels={hotels}
+          companies={companies}
+          currencies={currencies.data ?? []}
+          loading={sources.isLoading}
+          nights={t.nights}
+          weekendNights={t.weekendNights}
+          showDates={periodNo === undefined}
+          canRegister={canRegister}
+          weekendDefault={EXT_WEEKEND}
+        />
       )}
       {periodNo !== undefined && (
         <>
@@ -2772,130 +2731,134 @@ function ExternalHotel({
         </>
       )}
 
-      <Field label={`الغرف — السعر لليلة الواحدة${t.nights ? ` × ${t.nights} ليالي` : ""}`}>
-        <div className="space-y-2">
-          {line.rooms.map((r, i) => {
-            const lt = t.lines[i];
-            return (
-              <div
-                key={r.key}
-                className="grid grid-cols-2 items-end gap-2 rounded-xl border border-primary/15 bg-muted/30 p-3 transition-colors hover:border-primary/35 sm:grid-cols-4 xl:grid-cols-[1.4fr_auto_1fr_1fr_1fr_1fr_auto_auto]"
+      {/* the owner's design 2026-11-28: the rooms in the outside card's look (same fields and rules) */}
+      <section className="vxh vxh-rooms" aria-label="الغرف">
+        <style>{HEAD_CSS}</style>
+        <h4 className="vxh-rh">
+          <BedDouble className="size-6" aria-hidden="true" />
+          الغرف — السعر لليلة الواحدة{t.nights ? ` × ${t.nights} ليالي` : ""}
+        </h4>
+        {line.rooms.map((r, i) => {
+          const lt = t.lines[i];
+          const num = (
+            label: string,
+            mark: ReactNode,
+            value: string,
+            onValue: (v: string) => void,
+            placeholder?: string,
+          ) => (
+            <HeadBox label={label} mark={mark}>
+              <input
+                className="vxh-in num ltr"
+                type="number"
+                min={0}
+                step="0.01"
+                inputMode="decimal"
+                placeholder={placeholder}
+                value={value}
+                onChange={(e) => onValue(e.target.value)}
+              />
+            </HeadBox>
+          );
+          return (
+            <div key={r.key} className="vxh-rm">
+              <HeadBox
+                label="نوع الغرفة"
+                required
+                mark={<BedDouble aria-hidden="true" />}
+                chevron={roomNames.length > 0}
               >
-                <TextField
-                  label="نوع الغرفة"
+                <input
+                  className="vxh-in plain"
                   placeholder="دبل، تربل، سويت…"
                   list={`ext-rooms-${line.key}`}
                   maxLength={60}
                   value={r.room}
                   onChange={(e) => setRoom(r.key, { room: e.target.value })}
                 />
-                <Field label="العدد">
-                  <div className="flex items-center gap-1">
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="outline"
-                      className="size-9"
-                      aria-label="أقل"
-                      onClick={() => setRoom(r.key, { qty: Math.max(1, r.qty - 1) })}
-                    >
-                      <Minus className="size-4" />
-                    </Button>
-                    <CountInput
-                      value={r.qty}
-                      onChange={(n) => setRoom(r.key, { qty: n })}
-                      min={1}
-                      label="عدد الغرف"
-                      className="h-9"
-                    />
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="outline"
-                      className="size-9"
-                      aria-label="أكتر"
-                      onClick={() => setRoom(r.key, { qty: r.qty + 1 })}
-                    >
-                      <Plus className="size-4" />
-                    </Button>
-                  </div>
-                </Field>
-                <TextField
-                  label="تكلفة ليلة عادي"
-                  type="number"
-                  dir="ltr"
-                  min={0}
-                  step="0.01"
-                  value={r.cost}
-                  onChange={(e) => setRoom(r.key, { cost: e.target.value })}
-                />
-                <TextField
-                  label="بيع ليلة عادي"
-                  type="number"
-                  dir="ltr"
-                  min={0}
-                  step="0.01"
-                  value={r.sell}
-                  onChange={(e) => setRoom(r.key, { sell: e.target.value })}
-                />
-                <TextField
-                  label="تكلفة ويك إند"
-                  type="number"
-                  dir="ltr"
-                  min={0}
-                  step="0.01"
-                  placeholder={r.cost || "نفس العادي"}
-                  value={r.costWeekend ?? ""}
-                  onChange={(e) => setRoom(r.key, { costWeekend: e.target.value })}
-                />
-                <TextField
-                  label="بيع ويك إند"
-                  type="number"
-                  dir="ltr"
-                  min={0}
-                  step="0.01"
-                  placeholder={r.sell || "نفس العادي"}
-                  value={r.sellWeekend ?? ""}
-                  onChange={(e) => setRoom(r.key, { sellWeekend: e.target.value })}
-                />
-                <div className="pb-2 text-end text-xs leading-tight">
-                  <span className="block text-muted-foreground">إجمالي البيع</span>
-                  <span className="font-semibold tabular-nums">{lt ? money(lt.sell) : "—"}</span>
+              </HeadBox>
+              <HeadBox label="العدد" required group>
+                <div className="vxh-step">
+                  <button
+                    type="button"
+                    aria-label="أقل"
+                    onClick={() => setRoom(r.key, { qty: Math.max(1, r.qty - 1) })}
+                  >
+                    <Minus className="size-4" />
+                  </button>
+                  <CountInput
+                    value={r.qty}
+                    onChange={(n) => setRoom(r.key, { qty: n })}
+                    min={1}
+                    label="عدد الغرف"
+                  />
+                  <button
+                    type="button"
+                    aria-label="أكتر"
+                    onClick={() => setRoom(r.key, { qty: r.qty + 1 })}
+                  >
+                    <Plus className="size-4" />
+                  </button>
                 </div>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="mb-0.5 size-9 text-muted-foreground"
-                  aria-label="شيل الغرفة"
-                  disabled={line.rooms.length === 1}
-                  onClick={() => set({ rooms: line.rooms.filter((x) => x.key !== r.key) })}
-                >
-                  <X className="size-4" />
-                </Button>
+              </HeadBox>
+              {num("تكلفة ليلة عادي", <Coins aria-hidden="true" />, r.cost, (v) =>
+                setRoom(r.key, { cost: v }),
+              )}
+              {num("بيع ليلة عادي", <Coins aria-hidden="true" />, r.sell, (v) =>
+                setRoom(r.key, { sell: v }),
+              )}
+              {num(
+                "تكلفة ويك إند",
+                <Tag aria-hidden="true" />,
+                r.costWeekend ?? "",
+                (v) => setRoom(r.key, { costWeekend: v }),
+                r.cost || "نفس العادي",
+              )}
+              {num(
+                "بيع ويك إند",
+                <Tag aria-hidden="true" />,
+                r.sellWeekend ?? "",
+                (v) => setRoom(r.key, { sellWeekend: v }),
+                r.sell || "نفس العادي",
+              )}
+              <div className="vxh-tot" aria-live="polite">
+                <span>إجمالي البيع</span>
+                <b>{lt ? money(lt.sell) : "—"}</b>
+              </div>
+              <button
+                type="button"
+                className="vxh-x"
+                aria-label="شيل الغرفة"
+                disabled={line.rooms.length === 1}
+                onClick={() => set({ rooms: line.rooms.filter((x) => x.key !== r.key) })}
+              >
+                <X className="size-4" />
+              </button>
+              <div className="full">
                 <ExtKids room={r} onChange={(children) => setRoom(r.key, { children })} />
               </div>
-            );
-          })}
-          <datalist id={`ext-rooms-${line.key}`}>
-            {roomNames.map((n) => (
-              <option key={n} value={n} />
-            ))}
-          </datalist>
-          <Button
+            </div>
+          );
+        })}
+        <datalist id={`ext-rooms-${line.key}`}>
+          {roomNames.map((n) => (
+            <option key={n} value={n} />
+          ))}
+        </datalist>
+        <div>
+          <button
             type="button"
-            size="sm"
-            variant="outline"
+            className="vxh-add"
             onClick={() =>
               set({
                 rooms: [...line.rooms, { key: nextKey(), room: "", qty: 1, cost: "", sell: "" }],
               })
             }
           >
-            <Plus className="size-4" /> ضيف نوع غرفة
-          </Button>
+            <Plus className="size-4" /> إضافة نوع غرفة
+          </button>
         </div>
-      </Field>
+      </section>
 
       {isCard && (
         <ExtChildPolicy
@@ -2922,29 +2885,30 @@ function ExternalHotel({
         />
       )}
 
-      <div className="grid grid-cols-3 gap-2 rounded-xl border bg-card p-3 text-center text-sm">
+      {/* no «المكسب» on booking screens (owner 2026-11-27): cost and sell only */}
+      <div className="vxh-money" aria-live="polite">
         <div>
-          <p className="text-xs text-muted-foreground">التكلفة</p>
-          <p className="font-semibold tabular-nums">{money(cost)}</p>
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">البيع</p>
-          <p className="font-semibold tabular-nums">{money(sell)}</p>
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">المكسب</p>
-          <p
-            className={cn("font-semibold tabular-nums", sell - cost < 0 ? "text-bad" : "text-good")}
-          >
-            {money(Math.round((sell - cost) * 100) / 100)}
+          <p>
+            <Coins className="size-4" aria-hidden="true" /> إجمالي البيع
           </p>
+          <b className="ltr">{money(sell)}</b>
         </div>
+        <div>
+          <p>
+            <Tag className="size-4" aria-hidden="true" /> إجمالي التكلفة
+          </p>
+          <b className="ltr">{money(cost)}</b>
+        </div>
+        {sell < cost && <p className="bad">البيع أقل من التكلفة</p>}
       </div>
 
       {isCard && (
-        <Field label="مين نازل في الفندق">
+        <div>
+          <p className="vxh-who">
+            <Users className="size-5" aria-hidden="true" /> مين نازل في الفندق؟
+          </p>
           <PaxChips pax={pax} value={line.pax} onChange={(v) => set({ pax: v })} />
-        </Field>
+        </div>
       )}
     </>
   );
@@ -3017,7 +2981,7 @@ function ExtKids({ room, onChange }: { room: ExtRoom; onChange: (c: number[][]) 
   };
   const items = flat.map((x) => ({ ui: x.ui, age: x.age }));
   return (
-    <div className="col-span-full flex flex-wrap items-center gap-1.5 border-t pt-2 text-xs">
+    <div className="col-span-full flex flex-wrap items-center gap-2 border-t border-[var(--h-line)] pt-3 text-xs">
       <span className="text-muted-foreground">أطفال:</span>
       {flat.map((x, i) => (
         <span
@@ -3066,11 +3030,9 @@ function ExtKids({ room, onChange }: { room: ExtRoom; onChange: (c: number[][]) 
           </button>
         </span>
       ))}
-      <Button
+      <button
         type="button"
-        size="sm"
-        variant="ghost"
-        className="h-6 px-2 text-xs"
+        className="vxh-add"
         onClick={() => {
           // next child goes to the first room with the fewest children
           const counts = Array.from({ length: room.qty }, (_, k) => units[k]?.length ?? 0);
@@ -3078,8 +3040,8 @@ function ExtKids({ room, onChange }: { room: ExtRoom; onChange: (c: number[][]) 
           rebuild([...items, { ui: Math.max(0, ui), age: 5 }]);
         }}
       >
-        <Plus className="size-3" /> طفل
-      </Button>
+        <Plus className="size-4" /> إضافة طفل
+      </button>
     </div>
   );
 }

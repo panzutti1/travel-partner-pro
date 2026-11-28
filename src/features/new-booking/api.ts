@@ -239,6 +239,27 @@ export type UnifiedResult = {
   }[];
 };
 
+/** Ask the GM for the discount / agreed price of a hotel just booked at the full price (held until he decides). */
+export async function hotelPriceRequest(
+  reservationId: string,
+  d: { addons: unknown; sold: number | null; units: Record<string, number> | null },
+  reason: string,
+) {
+  const rpc = supabase.rpc.bind(supabase) as unknown as (
+    fn: string,
+    args: Record<string, unknown>,
+  ) => Promise<{ data: unknown; error: Parameters<typeof fail>[0] | null }>;
+  const r = await rpc("hotel_booking_price_request", {
+    _reservation: reservationId,
+    _addons: d.addons,
+    _sell_total: d.sold,
+    _units: d.units,
+    _reason: reason,
+  });
+  if (r.error) fail(r.error, "تعذر إرسال السعر للمدير العام.");
+  return r.data as { held?: boolean };
+}
+
 export async function createUnified(payload: Json): Promise<UnifiedResult> {
   const r = await supabase.rpc("unified_booking_create", { _payload: payload });
   if (r.error) fail(r.error, "تعذر إنشاء الحجز.");
@@ -280,6 +301,104 @@ export const bookingSourcesQuery = queryOptions({
   },
   staleTime: 60_000,
 });
+
+/**
+ * «فندق جديد» (owner 2026-11-25): a hotel we never dealt with, registered from «إنشاء حجز» with its basic data — the
+ * hotel and at once its own supplier account (what the booking, statements and books use). A name already
+ * registered gives that hotel back.
+ */
+export type QuickHotel = {
+  id: string;
+  name: string;
+  code: string;
+  city: string;
+  address: string;
+  supplier_id: string;
+  existing: boolean;
+};
+export async function quickAddHotel(args: {
+  name: string;
+  city: string;
+  address: string;
+  phone: string;
+  email: string;
+  stars: number | null;
+  contactName?: string;
+}) {
+  type Rpc = (
+    fn: string,
+    a: Record<string, unknown>,
+  ) => PromiseLike<{ data: unknown; error: DbErr }>;
+  const rpc = (supabase.rpc as unknown as Rpc).bind(supabase);
+  const r = await rpc("hotel_quick_add", {
+    _name: args.name.trim(),
+    _city: args.city.trim(),
+    _address: args.address.trim(),
+    _phone: args.phone.trim(),
+    _email: args.email.trim(),
+    _stars: args.stars,
+    _contact_name: (args.contactName ?? "").trim(),
+  });
+  if (r.error) fail(r.error, "تعذر تسجيل الفندق.");
+  return r.data as QuickHotel;
+}
+
+/**
+ * Outside hotels bought direct that were only typed by name (owner 2026-11-27: «مش لازم يكون فندق متسجل … يكتب اسمه
+ * والسيستم يسجله كمورد على طول … تليفون تواصل واسم … ويكمّل بياناته بعدين»): registered right before the booking
+ * (hotel + its supplier account + the contact), once per name; every line / period of that name gets its id.
+ * A name already registered gives that hotel back, so a retry never makes a second one.
+ */
+export async function registerNewHotels<L extends { type: string }>(
+  lines: readonly L[],
+): Promise<L[]> {
+  type Ext = L & {
+    type: "external_hotel";
+    channel: string;
+    hotelId: string;
+    hotelName: string;
+    city: string;
+    address: string;
+    contactName?: string;
+    contactPhone?: string;
+  };
+  const isNew = (l: L): l is Ext => {
+    const x = l as unknown as Partial<Ext>;
+    return (
+      l.type === "external_hotel" && x.channel === "direct" && !x.hotelId && !!x.hotelName?.trim()
+    );
+  };
+  const made = new Map<string, QuickHotel>();
+  for (const l of lines) {
+    if (!isNew(l)) continue;
+    const k = l.hotelName.trim().toLowerCase();
+    if (made.has(k)) continue;
+    made.set(
+      k,
+      await quickAddHotel({
+        name: l.hotelName,
+        city: l.city,
+        address: l.address,
+        phone: l.contactPhone ?? "",
+        email: "",
+        stars: null,
+        contactName: l.contactName ?? "",
+      }),
+    );
+  }
+  if (made.size === 0) return [...lines];
+  return lines.map((l) => {
+    if (!isNew(l)) return l;
+    const h = made.get(l.hotelName.trim().toLowerCase())!;
+    return {
+      ...l,
+      hotelId: h.id,
+      hotelName: h.name,
+      city: l.city || h.city,
+      address: l.address || h.address,
+    };
+  });
+}
 
 /** «وسيط فنادق»: a company we buy hotel rooms through (contracting only). */
 export async function saveHotelAgent(args: {
@@ -377,6 +496,12 @@ export type AmendResult = {
   currency?: string;
   refund_request?: string | null;
   refund_amount?: number | null;
+  /** what went back but stayed against his debt instead of a refund (owner 2026-11-28) */
+  refund_netted?: number | null;
+  /** under the minimum / cost: nothing changed, the change waits for the GM (owner 2026-11-25) */
+  held?: boolean;
+  approval?: string;
+  issues?: string;
 };
 const rpc = supabase.rpc.bind(supabase) as unknown as (
   fn: string,

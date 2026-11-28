@@ -1,9 +1,11 @@
 // «كشف الوصول»: every booking that isn't cancelled by hotel / company and date, as a sheet grouped by
 // hotel or company. Search by anything, export Excel / PDF for the hotel (no selling prices), send it
 // on WhatsApp, and mark «تأكيد التسكين» or «لم يسكن» from the arrival day.
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { OffscreenStage } from "@/components/app/OffscreenStage";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useStackLabels } from "@/lib/stack-table";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -11,6 +13,10 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  FileBadge,
+  LayoutGrid,
+  Map as MapIcon,
+  MoonStar,
   Building2,
   CalendarCheck,
   CalendarDays,
@@ -59,13 +65,24 @@ import {
   manifestKeys,
   manifestQuery,
   markRooms,
+  markRoomsCollect,
+  previewMarks,
   roomArrivalsQuery,
   setNoShow,
   type RoomArrival,
 } from "./api";
+import { blockedText, lineInPhase, lineStatus, needsConfirm } from "./marks";
+import {
+  CheckinExDialog,
+  checkinExWaitingQuery,
+  type CheckinExMark,
+} from "@/features/hotel-bookings/CheckinException";
+import { useMarksConfirm } from "./MarksConfirm";
 import { internalXlsx, manifestXlsx } from "./excel";
 import { ManifestSheet } from "./ManifestSheet";
-import { HotelAmendById } from "@/features/new-booking/HotelAmend";
+import { EmailButton } from "@/features/email/EmailComposer";
+import { dayText } from "@/features/email/context";
+import { BookingPageDialog } from "@/features/new-booking/BookingFollow";
 import { CancelById, CheckInDialog } from "./RowActions";
 import { RoomArrivalsDialog } from "./RoomArrivals";
 import {
@@ -81,7 +98,7 @@ import {
   guestLines,
   inPhase,
   manifestFileName,
-  statusOf,
+  unitIsRoom,
   typeLabel,
   typeOf,
   type DateMode,
@@ -100,6 +117,13 @@ import {
   supplierAndService,
   type SheetLine,
   type SheetUnit,
+  TABS,
+  TAB_WORDS,
+  inTab,
+  infoText,
+  rowWords,
+  tabService,
+  type MTab,
 } from "./model";
 
 const addDays = (d: string, n: number) => {
@@ -168,8 +192,27 @@ function TypeIcon({ t }: { t: string }) {
       ? Bus
       : t === "flight"
         ? Plane
-        : Briefcase;
+        : t === "daytrip" || t === "trip"
+          ? MapIcon
+          : t === "visa"
+            ? FileBadge
+            : t === "umrah" || t === "hajj" || t === "pilgrim"
+              ? MoonStar
+              : t === "all"
+                ? LayoutGrid
+                : Briefcase;
   return <I className="size-4 shrink-0" />;
+}
+
+// the kind tab is kept between the three pages (owner 2026-11-25: «في قيد التنفيذ نفس السكاشن»)
+const TAB_KEY = "vx.manifest.tab";
+function readTab(): MTab {
+  try {
+    const v = localStorage.getItem(TAB_KEY);
+    return TABS.some((t) => t.id === v) ? (v as MTab) : "all";
+  } catch {
+    return "all";
+  }
 }
 
 function Seg<T extends string>({
@@ -294,6 +337,9 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
   const company = useCompany();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  // phones: the sheet becomes one card per row (vx-stack)
+  const stackRef = useRef<HTMLDivElement>(null);
+  useStackLabels(stackRef);
   const today = todayCairo();
   const [from, setFrom] = useState(
     phase === "done" ? addDays(today, -30) : phase === "running" ? addDays(today, -14) : today,
@@ -313,12 +359,22 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
 
   // stays that began before the period still matter for «موجودين»: load a little earlier
   const q = useQuery(manifestQuery(f.mode === "stay" ? addDays(from, -60) : from, to));
-  const all = useMemo(
+  const everything = useMemo(
     () => (q.data ?? []).filter((r) => inPhase(r, today, phase)),
     [q.data, today, phase],
   );
-  const rows = filterManifest(all, f, from, to, today);
-  const groups = byProvider(rows);
+  // one tab per kind of service, with its own words and columns (owner 2026-11-25)
+  const [tab, setTabState] = useState<MTab>(readTab);
+  const setTab = (t: MTab) => {
+    setTabState(t);
+    try {
+      localStorage.setItem(TAB_KEY, t);
+    } catch {
+      /* private mode: this page only */
+    }
+  };
+  const w = TAB_WORDS[tab];
+  const all = useMemo(() => everything.filter((r) => inTab(r, tab)), [everything, tab]);
   const providers = useMemo(() => byProvider(all), [all]);
   const agents = useMemo(() => agentList(all), [all]);
   const types = useMemo(() => [...new Set(all.map(typeOf))], [all]);
@@ -331,15 +387,13 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
     () => filterManifest(all, { ...f, status: "" }, from, to, today),
     [all, f, from, to, today],
   );
-  const countOf = (s: string) => base.filter((r) => statusOf(r, today) === s).length;
-  // hotels count rooms, the rest count people: never add the two into one number
-  const roomsAll = groups.reduce((n, g) => n + (g.type.startsWith("hotel") ? g.rooms : 0), 0);
-  const peopleAll = groups.reduce((n, g) => n + (g.type.startsWith("hotel") ? 0 : g.rooms), 0);
+  const inPeriod = useMemo(
+    () => filterManifest(everything, { ...f, status: "" }, from, to, today),
+    [everything, f, from, to, today],
+  );
   const [moreOpen, setMoreOpen] = useState(false);
   const moreCount = [f.type, f.source, f.channel, f.agent].filter(Boolean).length;
   const dir = getLang() === "ar" ? "rtl" : "ltr";
-  const one = groups.length === 1 ? groups[0]! : null;
-  const fileBase = manifestFileName(one ? one.provider : "كل الفنادق", from, to);
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: manifestKeys.all });
     void qc.invalidateQueries({ queryKey: hbKeys.all });
@@ -377,14 +431,6 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
   }
 
   const showActions = canAct && phase === "arrivals";
-  const kpis: [keyof typeof KPI_TONE, string, number, typeof DoorOpen][] = [
-    ["", "الكل", base.length, CalendarCheck],
-    ["today", "وصوله النهارده", countOf("today"), DoorOpen],
-    ["coming", "مؤكد — جاي", countOf("coming"), Building2],
-    ["late", "اتأخر التسكين", countOf("late"), Clock],
-    ["in", "اتسكن", countOf("in"), CheckCircle2],
-    ["no_show", "لم يسكن", countOf("no_show"), UserX],
-  ];
   const exportBtn =
     "h-8 rounded-full border-border bg-background/60 px-3 text-xs font-semibold shadow-none";
 
@@ -401,11 +447,17 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
     { id: "customer", label: "حجز تابع لـ", w: 12, sort: (r) => r.customer },
     { id: "kind", label: "الخدمة", w: 5.5, sort: (r) => serviceKindLabel(r) },
     { id: "supplier", label: "المورد", w: 10.5, sort: (r) => supplierAndService(r).supplier },
-    { id: "service", label: "اسم الخدمة", w: 12.5, sort: (r) => supplierAndService(r).service },
+    {
+      id: "service",
+      label: w.service,
+      w: 12.5,
+      sort: (r) => tabService(r, supplierAndService(r).service),
+    },
     { id: "count", label: "العدد", w: 5, sort: (r) => roomsCount(r) },
-    { id: "type", label: "النوع", w: 9 },
-    { id: "in", label: "الدخول", w: 6, sort: (r) => r.start },
-    { id: "out", label: "الخروج", w: 6, sort: (r) => r.end },
+    { id: "type", label: w.type, w: 9 },
+    ...(w.info ? [{ id: "info", label: w.info, w: 13 }] : []),
+    { id: "in", label: w.start, w: 6, sort: (r) => r.start },
+    { id: "out", label: w.end, w: 6, sort: (r) => r.end },
     { id: "value", label: "القيمة", w: 10, sort: (r) => r.outstanding },
     ...(showActions ? [{ id: "act", label: "الإجراءات", w: 12.5 }] : []),
   ];
@@ -414,7 +466,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
   const sortBy = sort ? sheetCols.find((c) => c.id === sort.id)?.sort : undefined;
   const ordered =
     sort && sortBy
-      ? [...rows].sort((a, b) => {
+      ? [...base].sort((a, b) => {
           const x = sortBy(a);
           const y = sortBy(b);
           const c =
@@ -423,20 +475,11 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
               : String(x).localeCompare(String(y), "ar");
           return c * sort.dir || a.ref.localeCompare(b.ref);
         })
-      : rows;
-  const sheetRows = ordered.flatMap((r, bi) => sheetLines(r).map((l) => ({ r, l, bi })));
-  // money once per booking (a round trip has two rows)
-  const totals: Record<string, { due: number; paid: number; outstanding: number }> = {};
-  for (const r of new Map(rows.map((x) => [x.reservation_id, x])).values()) {
-    const t = (totals[r.currency] ??= { due: 0, paid: 0, outstanding: 0 });
-    t.due += r.due;
-    t.paid += r.paid;
-    t.outstanding += Math.max(0, r.outstanding);
-  }
+      : base;
 
   // rooms already marked room by room: which of a row's units are in
   const markedIds = [
-    ...new Set(rows.filter((r) => (r.rooms_marked ?? 0) > 0).map((r) => r.reservation_id)),
+    ...new Set(base.filter((r) => (r.rooms_marked ?? 0) > 0).map((r) => r.reservation_id)),
   ];
   const arrivals = useQueries({ queries: markedIds.map((id) => roomArrivalsQuery(id)) });
   const arrivalsOf = new Map(markedIds.map((id, i) => [id, arrivals[i]?.data]));
@@ -455,9 +498,56 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
     };
   }
 
+  // room by room (owner 2026-11-24, R26-00774): «قيد التنفيذ» lists only the rooms / people that went in,
+  // «كشف الوصول» only the ones still to come — not the whole booking because one room went in
+  // every line of this page with its own status (a line whose rooms all went in reads «اتسكن» even
+  // while the booking waits for its final check-in), so the cards, the counts and the filter all count
+  // exactly the rows the table shows (fix 2026-11-27: they used to count whole bookings)
+  const phaseLines = ordered.flatMap((r, bi) =>
+    sheetLines(r)
+      .map((l) => ({ r, l, bi, m: unitMarks(r, l) }))
+      .filter((x) => lineInPhase(x.m, phase))
+      .map((x) => ({ ...x, st: lineStatus(x.r, x.m, today) })),
+  );
+  const countOf = (st: string) => phaseLines.filter((x) => x.st === st).length;
+  const sheetRows = f.status ? phaseLines.filter((x) => x.st === f.status) : phaseLines;
+  // the bookings behind the rows shown (exports, money, the hotel groups)
+  const shownIds = new Set(sheetRows.map((x) => x.r.reservation_id + (x.r.leg ?? "")));
+  const rows = base.filter((r) => shownIds.has(r.reservation_id + (r.leg ?? "")));
+  const groups = byProvider(rows);
+  // money once per booking (a round trip has two rows)
+  const totals: Record<string, { due: number; paid: number; outstanding: number }> = {};
+  for (const r of new Map(rows.map((x) => [x.reservation_id, x])).values()) {
+    const t = (totals[r.currency] ??= { due: 0, paid: 0, outstanding: 0 });
+    t.due += r.due;
+    t.paid += r.paid;
+    t.outstanding += Math.max(0, r.outstanding);
+  }
+  // hotels count rooms, the rest count people: never add the two into one number — only the rows shown
+  const roomsAll = sheetRows.reduce((n, x) => n + (unitIsRoom(x.r) ? x.l.count : 0), 0);
+  const peopleAll = sheetRows.reduce((n, x) => n + (unitIsRoom(x.r) ? 0 : x.l.count), 0);
+  const one = groups.length === 1 ? groups[0]! : null;
+  const fileBase = manifestFileName(one ? one.provider : "كل الفنادق", from, to);
+  const kpis: [keyof typeof KPI_TONE, string, number, typeof DoorOpen][] = [
+    ["", "الكل", phaseLines.length, CalendarCheck],
+    ["today", w.today, countOf("today"), DoorOpen],
+    ["coming", "مؤكد — جاي", countOf("coming"), Building2],
+    ["late", w.late, countOf("late"), Clock],
+    ["in", w.done, countOf("in"), CheckCircle2],
+    ["no_show", w.noShow, countOf("no_show"), UserX],
+  ];
+
   // «تم التسكين» on a row: that row's rooms / people go in at once (the same room-by-room call as
   // «التسكين الفعلي»); when the whole booking is in, the usual check-in dialog closes it
   const [quick, setQuick] = useState("");
+  const confirmMarks = useMarksConfirm();
+  // a quick check-in refused for money → «اطلب استثناء من المدير العام» (owner 2026-11-27)
+  const [exAsk, setExAsk] = useState<{
+    id: string;
+    blocked: string;
+    marks: CheckinExMark[];
+  } | null>(null);
+  const exWaiting = useQuery(checkinExWaitingQuery).data;
   async function markIn(r: ManifestRow, l: SheetLine) {
     const id = r.reservation_id;
     setQuick(`${id}${r.leg ?? ""}:${l.key}`);
@@ -467,15 +557,29 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
       const mine = list.filter(
         (a) => a.status !== "in" && l.units.some((u) => sameUnit(a, u, service)),
       );
-      if (mine.length)
-        await markRooms(
-          id,
-          mine.map((a) => ({
-            room_type_id: a.room_type_id,
-            unit_idx: a.unit_idx,
-            status: "in" as const,
-          })),
-        );
+      if (mine.length) {
+        const marks = mine.map((a) => ({
+          room_type_id: a.room_type_id,
+          unit_idx: a.unit_idx,
+          status: "in" as const,
+        }));
+        // what these rooms take from the money paid, and what is left — asked first (owner 2026-11-24)
+        const pv = await previewMarks(id, marks);
+        if (pv && pv.blocked > 0) {
+          setExAsk({
+            id,
+            blocked: blockedText(pv),
+            marks: pv.rooms
+              .filter((x) => !x.eligible)
+              .map((x) => ({ room_type_id: x.room_type_id, unit_idx: x.unit_idx })),
+          });
+          return;
+        }
+        const atHotel = pv && needsConfirm(pv) ? await confirmMarks.ask(pv) : 0;
+        if (atHotel === null) return;
+        if (atHotel > 0) await markRoomsCollect(id, marks, atHotel);
+        else await markRooms(id, marks);
+      }
       const after = await qc.fetchQuery({ ...roomArrivalsQuery(id), staleTime: 0 });
       refresh();
       if (after.length > 0 && after.every((a) => a.status === "in")) {
@@ -512,6 +616,18 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
 
   return (
     <div className="space-y-4">
+      {confirmMarks.node}
+      {exAsk && (
+        <CheckinExDialog
+          id={exAsk.id}
+          marks={exAsk.marks}
+          blocked={exAsk.blocked}
+          onClose={() => {
+            setExAsk(null);
+            refresh();
+          }}
+        />
+      )}
       {/* first row: the page title (arrivals) and the period */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         {phase === "arrivals" ? (
@@ -536,6 +652,42 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
         )}
         <PeriodControls from={from} to={to} today={today} onRange={range} onTo={setTo} />
       </div>
+
+      {/* one tab per kind of service (owner 2026-11-25) — the same marks and rules, its own words */}
+      <nav aria-label="نوع الخدمة" className="flex flex-wrap gap-1.5">
+        {TABS.map((t) => {
+          const on = tab === t.id;
+          // the bookings of this tab in the period and filters on screen (it used to count everything
+          // loaded, 60 days back included)
+          const n = inPeriod.filter((r) => t.id === "all" || inTab(r, t.id)).length;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setTab(t.id)}
+              className={cn(
+                "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors",
+                on
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "bg-background hover:border-primary/50",
+                !on && n === 0 && "text-muted-foreground",
+              )}
+            >
+              <TypeIcon t={t.id} />
+              {t.label}
+              <span
+                className={cn(
+                  "rounded-full px-1.5 text-xs tabular-nums",
+                  on ? "bg-primary-foreground/20" : "bg-muted",
+                )}
+              >
+                {n}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
 
       {/* status cards: each one filters the list (arrivals only) */}
       {phase === "arrivals" && (
@@ -851,6 +1003,46 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                 </span>
               </Button>
             </span>
+            {one && (
+              <EmailButton
+                size="sm"
+                className={exportBtn}
+                label={`إيميل لـ ${one.provider}`}
+                disabled={!!busy}
+                req={{
+                  kind: "manifest",
+                  // a hotel's own email goes first; a transport / service company gets its contacts
+                  hotelId: one.type.startsWith("hotel") ? (one.rows[0]?.provider_id ?? null) : null,
+                  partyId: one.rows[0]?.provider_id ?? null,
+                  docRef: fileBase,
+                  context: (lang) => ({
+                    period:
+                      from === to
+                        ? lang === "en"
+                          ? dayText(from, "en")
+                          : `يوم ${dayText(from, "ar")}`
+                        : lang === "en"
+                          ? `${dayText(from, "en")} – ${dayText(to, "en")}`
+                          : `من ${dayText(from, "ar")} إلى ${dayText(to, "ar")}`,
+                    details:
+                      lang === "en" ? `${rows.length} bookings` : `وعدد الحجوزات ${rows.length}`,
+                  }),
+                  attachments: [
+                    {
+                      name: `${fileBase}.pdf`,
+                      make: async () => {
+                        if (!sheet) throw new Error("الكشف لسه بيتجهز");
+                        const pages = Array.from(
+                          sheet.querySelectorAll<HTMLElement>("[data-pdf-page]"),
+                        );
+                        const { pagesToPdf } = await import("@/features/vouchers/pdf");
+                        return pagesToPdf(pages);
+                      },
+                    },
+                  ],
+                }}
+              />
+            )}
             {!one && (
               <span id="manifest-wa-hint" className="sr-only">
                 عشان تبعت واتساب: اختار فندق أو شركة واحدة من «كل الفنادق والشركات» أو دوس «الكشف ده
@@ -875,7 +1067,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
         ) : (
           // the sheet of «كل الحجوزات»: one row per guest + room type, sortable columns, header
           // under the top bar from xl; narrower screens scroll inside the card, never the page
-          <div className="overflow-x-auto xl:overflow-visible">
+          <div className="vx-stack overflow-x-auto xl:overflow-visible" ref={stackRef}>
             <table className="w-full min-w-[1180px] table-fixed border-collapse text-[13px] xl:min-w-0">
               <colgroup>
                 <col style={{ width: "1.75rem" }} />
@@ -932,6 +1124,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                 {sheetRows.map(({ r, l, bi }, i) => {
                   const isReturn = r.leg === "return";
                   const hotelLike = r.kind === "hotel" || r.external;
+                  const rw = rowWords(r);
                   const { supplier, service } = supplierAndService(r);
                   const roomingSearch = {
                     id: r.reservation_id,
@@ -948,10 +1141,8 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                     : canNoShow(r, today);
                   const menu = {
                     rooming: showRooming,
-                    edit:
-                      !isReturn &&
-                      hotelLike &&
-                      ["awaiting", "hotel_confirmation", "confirmed"].includes(r.stage),
+                    // the whole booking page (every service, payments, «ضيف خدمة») — any kind, any live stage
+                    edit: !isReturn && r.stage !== "cancelled",
                     cancel: !isReturn && canCancel(r),
                     undo: !!r.no_show_at && r.stage !== "checked_in",
                   };
@@ -1017,7 +1208,9 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                       {/* حجز تابع لـ */}
                       <td className="px-1.5 py-1.5 leading-tight" title={r.customer}>
                         <div className="line-clamp-2 break-words">
-                          <bdi className="font-medium">{r.customer}</bdi>
+                          <bdi className="font-medium">
+                            <CustomerLink reservation={r.reservation_id} name={r.customer} />
+                          </bdi>
                         </div>
                         <span className="text-[11px] text-muted-foreground">
                           {customerKindLabel(r)}
@@ -1055,7 +1248,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                               {service}
                             </Link>
                           ) : (
-                            <bdi className="font-medium">{service}</bdi>
+                            <bdi className="font-medium">{tabService(r, service)}</bdi>
                           )}
                         </div>
                       </td>
@@ -1075,6 +1268,14 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                           </span>
                         )}
                       </td>
+                      {/* the tab's own column: pickup + driver, flight, meeting point, papers… */}
+                      {w.info && (
+                        <td className="px-1.5 py-1.5 text-xs leading-tight" title={infoText(r)}>
+                          <div className="line-clamp-2 break-words">
+                            {l.first ? infoText(r) || "—" : ""}
+                          </div>
+                        </td>
+                      )}
                       {/* الدخول / الخروج */}
                       <td className="whitespace-nowrap px-1.5 py-1.5" title={dateAr(r.start)}>
                         <bdi>{dayMonth(r.start)}</bdi>
@@ -1110,7 +1311,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                     : "text-[oklch(0.45_0.12_65)] dark:text-warn",
                                 )}
                               >
-                                <span className="text-muted-foreground">في الفندق </span>
+                                <span className="text-muted-foreground">{rw.atProvider} </span>
                                 <b className="whitespace-nowrap" dir="ltr">
                                   {formatMoney(r.at_hotel, r.currency)}
                                 </b>
@@ -1134,7 +1335,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                             {lineIn && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-good/15 px-2 py-0.5 text-xs font-semibold text-[oklch(0.42_0.11_150)] dark:text-good">
                                 <CheckCircle2 className="size-3.5" />
-                                {hotelLike ? "اتسكن" : "اتنفذ"}
+                                {rw.done}
                               </span>
                             )}
                             {!lineIn && marks.in > 0 && (
@@ -1142,12 +1343,17 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                 {marks.in}/{marks.total}
                               </span>
                             )}
+                            {l.first && exWaiting?.has(r.reservation_id) && (
+                              <span className="rounded-full bg-warn/20 px-2 py-0.5 text-[11px] font-semibold">
+                                مستني موافقة المدير على التسكين
+                              </span>
+                            )}
                             {l.first && r.no_show_at && (
                               <span
                                 title={r.no_show_note || undefined}
                                 className="rounded-full bg-bad px-2 py-0.5 text-[11px] font-semibold text-white"
                               >
-                                لم يسكن
+                                {rw.noShow}
                               </span>
                             )}
                             {quickIn && (
@@ -1156,7 +1362,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                 size="sm"
                                 disabled={!!quick}
                                 className="h-7 gap-1 rounded-full px-2 text-xs"
-                                title={`سجّل ${countText(l.count, l.unit)} «${hotelLike ? "اتسكن" : "اتنفذ"}» على طول`}
+                                title={`سجّل ${countText(l.count, l.unit)} «${rw.done}» على طول`}
                                 onClick={() => void markIn(r, l)}
                               >
                                 {quick === rowKey ? (
@@ -1164,7 +1370,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                 ) : (
                                   <CheckCircle2 className="size-3.5" />
                                 )}
-                                {hotelLike ? "تم التسكين" : "تم التنفيذ"}
+                                {rw.act}
                               </Button>
                             )}
                             {isReturn && showRooming && (
@@ -1196,10 +1402,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                   {menu.rooming && (
                                     <DropdownMenuItem asChild>
                                       <Link to="/rooming" search={roomingSearch}>
-                                        <DoorOpen className="size-4" />{" "}
-                                        {hotelLike
-                                          ? "التسكين الفعلي (غرفة غرفة)"
-                                          : "التنفيذ الفعلي (فرد فرد)"}
+                                        <DoorOpen className="size-4" /> {rw.detail}
                                       </Link>
                                     </DropdownMenuItem>
                                   )}
@@ -1212,7 +1415,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                                     <DropdownMenuItem
                                       onSelect={() => setAct({ kind: "undo", row: r })}
                                     >
-                                      <Undo2 className="size-4" /> شيل «لم يسكن»
+                                      <Undo2 className="size-4" /> شيل «{rw.noShow}»
                                     </DropdownMenuItem>
                                   )}
                                   {menu.cancel && (menu.rooming || menu.edit || menu.undo) && (
@@ -1255,7 +1458,13 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
       </section>
 
       {editing && (
-        <HotelAmendById reservationId={editing} requireReason onClose={() => setEditing(null)} />
+        <BookingPageDialog
+          id={editing}
+          onClose={() => {
+            setEditing(null);
+            refresh();
+          }}
+        />
       )}
       {cancelling && <CancelById reservationId={cancelling} onClose={() => setCancelling(null)} />}
 

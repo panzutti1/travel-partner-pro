@@ -1,4 +1,14 @@
 // Booking pipeline: انتظار التأكيد → تأكيد من الفندق → حجز مؤكد تحصيل / حجز مؤكد → تسكين → (مطلوب رد)
+import { refundOutcomeText } from "@/features/new-booking/refund-text";
+import {
+  RefundPanel,
+  emptyRefund,
+  refundPayload,
+  refundProblem,
+  type RefundInput,
+} from "@/features/new-booking/RefundPanel";
+import { serviceEnd, stillEditable, stillRunning } from "./running";
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -698,7 +708,8 @@ function BookingBody({
   const canManage = allows("hotel_bookings.manage");
   const canPay = canManage || allows("receipts.create");
   const canRefund = allows("receipts.create");
-  const editable = canManage && ["awaiting", "hotel_confirmation", "confirmed"].includes(b.stage);
+  // before check-in, or checked in and still running — «قيد التنفيذ» (owner 2026-11-28)
+  const editable = canManage && stillEditable(b);
   const refresh = () => void qc.invalidateQueries({ queryKey: hbKeys.all });
   const [cancelOpen, setCancelOpen] = useState(false);
   const [checkInOpen, setCheckInOpen] = useState(false);
@@ -762,7 +773,7 @@ function BookingBody({
       compact={inline}
       onCheckIn={() => {
         const pl = readPlan(b.payment_plan);
-        const planned = pl && !pl.hotel_recorded ? pl.hotel_amount : 0;
+        const planned = pl && !pl.hotel_recorded ? pl.hotel_left : 0;
         setCollected(planned > 0 ? String(Math.min(planned, b.outstanding)) : "");
         setCheckInOpen(true);
       }}
@@ -771,7 +782,7 @@ function BookingBody({
   const partyLine = (
     <>
       {w.party}
-      {service && b.service ? ` (${b.service.supplier?.name ?? "—"})` : ""}:{" "}
+      {service && b.service ? <> (<SupplierLink id={b.service.supplier?.id} name={b.service.supplier?.name ?? "—"} />)</> : ""}:{" "}
       <a href={`tel:${b.hotel.phone}`} dir="ltr" className="text-primary hover:underline">
         {b.hotel.phone || "—"}
       </a>
@@ -919,20 +930,22 @@ function BookingBody({
     </>
   );
   const sibs = useGroupSiblings(b);
-  const labelOf = new Map((b.group?.members ?? []).map((m) => [m.reservation_id, m.title ?? m.ref]));
+  const labelOf = new Map(
+    (b.group?.members ?? []).map((m) => [m.reservation_id, m.title ?? m.ref]),
+  );
   const cov = useQuery(coverageQuery(b.reservation_id));
   const pool = cov.data
     ? coverageSummary(cov.data, b.reservation_id)
     : poolCoverage(
-    [b, ...sibs.list].map((x) => ({
-      id: x.reservation_id,
-      day: x.check_in,
-      due: x.due,
-      paid: x.paid,
-      label: labelOf.get(x.reservation_id) ?? x.hotel.name,
-    })),
-    b.reservation_id,
-  );
+        [b, ...sibs.list].map((x) => ({
+          id: x.reservation_id,
+          day: x.check_in,
+          due: x.due,
+          paid: x.paid,
+          label: labelOf.get(x.reservation_id) ?? x.hotel.name,
+        })),
+        b.reservation_id,
+      );
   // paid at the hotel / supplier («عند مراد»): the system records the period's missing amount itself
   const atMoradAmount = atMorad ? Math.min(pool.shortfall, Math.max(b.outstanding, 0)) : 0;
   const gate = checkInGate({
@@ -994,8 +1007,12 @@ function BookingBody({
                       onChange={(e) => setAtMorad(e.target.checked)}
                     />
                     <span>
-                      العميل دفع الناقص ({formatMoney(Math.min(pool.shortfall, Math.max(b.outstanding, 0)), b.currency)}) عند{" "}
-                      {b.kind === "service" ? "المورد" : "الفندق"}
+                      العميل دفع الناقص (
+                      {formatMoney(
+                        Math.min(pool.shortfall, Math.max(b.outstanding, 0)),
+                        b.currency,
+                      )}
+                      ) عند {b.kind === "service" ? "المورد" : "الفندق"}
                       <span className="block text-xs text-muted-foreground">
                         النظام هيسجّل المبلغ ده لوحده على الفترة دي بس.
                       </span>
@@ -1159,7 +1176,7 @@ function BookingBody({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <span className="inline-flex items-center gap-1.5">
               <User className="size-4 text-muted-foreground" />
-              <bdi className="font-medium">{b.customer.name}</bdi>
+              <bdi className="font-medium"><CustomerLink id={b.customer.id} name={b.customer.name} /></bdi>
               {b.customer.mode === "credit" && (
                 <span className="rounded-full bg-primary/10 px-1.5 text-xs text-primary">
                   كريديت
@@ -1343,7 +1360,7 @@ function BookingBody({
                 <div>
                   <dt className="text-xs text-muted-foreground">الاسم</dt>
                   <dd className="font-medium">
-                    <bdi>{b.customer.name}</bdi>{" "}
+                    <bdi><CustomerLink id={b.customer.id} name={b.customer.name} /></bdi>{" "}
                     <span dir="ltr" className="text-xs text-muted-foreground">
                       {b.customer.code}
                     </span>
@@ -1516,7 +1533,7 @@ function BookingBody({
                 <div className="flex justify-between gap-2">
                   <dt className="text-muted-foreground">العميل</dt>
                   <dd className="truncate font-medium">
-                    <bdi>{b.customer.name}</bdi>
+                    <bdi><CustomerLink id={b.customer.id} name={b.customer.name} /></bdi>
                     {b.customer.mode === "credit" && (
                       <span className="ms-1 rounded-full bg-primary/10 px-1.5 text-xs text-primary">
                         كريديت
@@ -1642,7 +1659,7 @@ function BookingBody({
         <div className="absolute inset-x-5 bottom-3 flex flex-wrap items-end justify-between gap-2 text-white">
           <div>
             <DialogTitle className="text-xl font-bold text-white">
-              <span dir="ltr">{b.ref}</span> · {b.customer.name}
+              <span dir="ltr">{b.ref}</span> · <CustomerLink id={b.customer.id} name={b.customer.name} />
             </DialogTitle>
             <DialogDescription className="text-sm text-white/85">{subtitle}</DialogDescription>
           </div>
@@ -1789,7 +1806,7 @@ function StageActions({
         <ul className="mb-3 space-y-1 text-sm">
           {!service &&
             (b.is_group && !b.names_complete ? (
-              <Check ok>حجز مجموعة: الأسماء بشيت المستلمين قبل التسكين</Check>
+              <Check ok>حجز مجموعة: الأسماء بشيت المستلمين</Check>
             ) : (
               <Check ok={b.names_complete}>أسماء مستلمي كل الغرف</Check>
             ))}
@@ -1960,11 +1977,14 @@ function StageActions({
     );
   }
   if (b.stage === "checked_in") {
+    const running = stillRunning(b);
     return (
       <p className="flex items-center gap-2 rounded-lg border border-good/40 bg-good/5 p-3 text-sm">
         <CheckCircle2 className="size-4 text-good" />
-        {w.doneDone} {b.checked_in_at ? `في ${dateTimeAr(b.checked_in_at)}` : ""} — لا يمكن تعديل
-        الحجز.
+        {w.doneDone} {b.checked_in_at ? `في ${dateTimeAr(b.checked_in_at)}` : ""} —{" "}
+        {running
+          ? `قيد التنفيذ: التعديل متاح لحد ${dateAr(serviceEnd(b))}.`
+          : "الخدمة خلصت (مكتملة) — لا يمكن تعديل الحجز."}
         {b.outstanding < 0 && " مطلوب رد الزيادة للعميل من الحسابات."}
         {b.outstanding > 0 && " متبقي تحصيل من العميل."}
         {b.outstanding === 0 && " الحساب مسدد بالكامل — حجز مكتمل."}
@@ -2215,6 +2235,9 @@ function ServiceEditor({
   const [sell, setSell] = useState(String(sv?.sell ?? ""));
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
+  // a lower price than what he paid: the money goes back with a refund request, like a hotel (owner 2026-11-28)
+  const [refundNeed, setRefundNeed] = useState<number | null>(null);
+  const [refund, setRefund] = useState<RefundInput>(emptyRefund);
   const save = useMutation({
     mutationFn: async () => {
       const c = parseAmount(cost);
@@ -2226,7 +2249,11 @@ function ServiceEditor({
       if (p === null || p <= 0) throw new Error("أدخل سعر البيع");
       if (p < c) throw new Error("سعر البيع لا يمكن أن يكون أقل من التكلفة");
       if (b.stage !== "awaiting" && !reason.trim()) throw new Error("اكتب سبب التعديل");
-      await updateServiceBooking({
+      if (refundNeed !== null) {
+        const why = refundProblem(refund);
+        if (why) throw new Error(why);
+      }
+      return updateServiceBooking({
         id: b.reservation_id,
         date,
         details,
@@ -2238,15 +2265,28 @@ function ServiceEditor({
         cost: c,
         sell: p,
         reason: reason.trim(),
+        ...(refundNeed !== null ? { refund: refundPayload(refund) } : {}),
       });
     },
-    onSuccess: () => {
-      toast.success("تم حفظ التعديل");
+    onSuccess: (r) => {
+      toast.success("تم حفظ التعديل" + refundOutcomeText(r, b.currency), { duration: 8000 });
       setEditing(false);
       setReason("");
+      setRefundNeed(null);
+      setRefund(emptyRefund);
       onSaved();
     },
-    onError: (e) => setError(e instanceof Error ? e.message : "تعذر الحفظ"),
+    onError: (e) => {
+      const msg = e instanceof Error ? e.message : "تعذر الحفظ";
+      // the server says the new price gives money back: ask for the customer's account, then save again
+      if (msg.includes("اختار حساب الرد")) {
+        const m = /([\d.,]+)\s/.exec(msg.replace(/^[^\d]*/, ""));
+        setRefundNeed(m ? Number(m[1]!.replace(/,/g, "")) : 0);
+        setError("السعر الجديد أقل من اللي العميل دفعه — اكتب حساب الرد تحت وأكّد التعهد، وبعدين احفظ تاني.");
+        return;
+      }
+      setError(msg);
+    },
   });
   if (!sv) return null;
   const fields = SERVICE_FIELDS[(sv.kind in SERVICE_FIELDS ? sv.kind : "other") as ServiceKindKey];
@@ -2297,9 +2337,6 @@ function ServiceEditor({
                 <dt className="text-muted-foreground">التكلفة:</dt>
                 <dd>
                   {formatMoney(sv.cost, b.currency)}
-                  <span className="ms-2 text-xs text-good">
-                    ربح {formatMoney(sv.sell - sv.cost, b.currency)}
-                  </span>
                 </dd>
               </div>
             )}
@@ -2387,10 +2424,19 @@ function ServiceEditor({
               required
             />
           )}
+          {refundNeed !== null && (
+            <RefundPanel
+              customerId={b.customer.id}
+              amount={refundNeed || null}
+              currency={b.currency}
+              value={refund}
+              onChange={setRefund}
+            />
+          )}
           <FormError message={error} />
           <div className="flex gap-2">
             <Button type="submit" disabled={save.isPending}>
-              حفظ
+              {refundNeed !== null ? "احفظ التعديل واطلب الرد" : "حفظ"}
             </Button>
             <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
               إلغاء
@@ -2586,8 +2632,7 @@ function RoomsEditor({
         !namesComplete(lines.map((l) => ({ qty: l.qty, guest_names: l.names }))) &&
         b.stage !== "cancelled" ? (
           <span className="inline-flex items-center gap-1 text-xs text-[oklch(0.5_0.12_65)]">
-            <AlertTriangle className="size-3.5" />{" "}
-            {b.is_group ? "أسماء المستلمين مطلوبة قبل التسكين" : "اسم المستلم إجباري لكل غرفة"}
+            <AlertTriangle className="size-3.5" /> ناقص أسماء مستلمين (مش لازمة للتسكين)
           </span>
         ) : undefined
       }

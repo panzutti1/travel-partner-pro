@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Check, ClipboardCheck, MapPin, Plus, Save, X } from "lucide-react";
+import { Check, ClipboardCheck, Gift, MapPin, Plus, Save, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,7 @@ import {
 } from "./api";
 import { ProcessesTab, ReviewsTab } from "./Lifecycle";
 import { PunchCard } from "./PunchButton";
+import { BonusDeduction, BonusDeductionDialog } from "./BonusDeduction";
 import {
   CONTRACT_LABEL,
   LEAVE_LABEL,
@@ -402,6 +403,7 @@ function Staff({ list, loading, error }: { list: Employee[]; loading: boolean; e
 
 function EmployeeDialog({ e, all, onClose }: { e: Employee; all: Employee[]; onClose: () => void }) {
   const qc = useQueryClient();
+  const { allows } = useAuth();
   const [f, setF] = useState({
     employee_no: e.employee_no ?? "", hire_date: e.hire_date ?? "", manager_id: e.manager_id ?? "", department: e.department,
     phone: e.phone, emergency_name: e.emergency_name, emergency_phone: e.emergency_phone, contract_type: e.contract_type,
@@ -460,6 +462,8 @@ function EmployeeDialog({ e, all, onClose }: { e: Employee; all: Employee[]; onC
         <div className="space-y-1.5 sm:col-span-2"><Label>ملاحظات</Label><Textarea rows={2} value={f.notes} onChange={(ev) => set("notes", ev.target.value)} /></div>
       </div>
       <p className="mt-2 text-xs text-muted-foreground">رصيد الإجازة السنوية بيتحسب من تاريخ التعيين (15 / 21 / 30 يوم حسب سنين الخدمة).</p>
+      {/* مكافأة / خصم — the general manager only (owner 2026-11-28) */}
+      {allows("payroll.approve") && <BonusDeduction userId={e.user_id} name={e.name} />}
     </FormDialog>
   );
 }
@@ -471,6 +475,9 @@ function PayrollLink({ canApply }: { canApply: boolean }) {
   const [month, setMonth] = useState(() => { const x = new Date(`${monthStart(today)}T00:00:00Z`); x.setUTCMonth(x.getUTCMonth() - 1); return x.toISOString().slice(0, 7); });
   const q = useQuery(payrollPreviewQuery(`${month}-01`));
   const [busy, setBusy] = useState(false);
+  // «مكافأة / خصم» — the general manager only (owner 2026-11-28)
+  const gm = useAuth().allows("payroll.approve");
+  const [bonusFor, setBonusFor] = useState<{ id: string; name: string } | null>(null);
   const money = (v: number) => v.toLocaleString("ar-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   if (q.error) return <ErrorBox error={q.error} />;
   if (!q.data) return <Loading label="جارٍ التحميل" />;
@@ -497,7 +504,7 @@ function PayrollLink({ canApply }: { canApply: boolean }) {
       {noSalary > 0 && <p className="text-xs text-muted-foreground">{n(noSalary)} موظف مرتبهم الأساسي مش مسجّل في «المرتبات»، فخصومهم صفر.</p>}
       <div className="vx-scroll overflow-x-auto rounded-xl border">
         <table className="w-full min-w-[46rem] text-sm">
-          <thead className="bg-muted/40 text-xs text-muted-foreground"><tr>{["الموظف", "المرتب الأساسي", "غياب (يوم)", "إجازة بدون أجر", "تأخير (دقيقة)", "خصم الغياب", "خصم التأخير", "اتحوّل"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-2 text-start font-medium">{h}</th>)}</tr></thead>
+          <thead className="bg-muted/40 text-xs text-muted-foreground"><tr>{["الموظف", "المرتب الأساسي", "غياب (يوم)", "إجازة بدون أجر", "تأخير (دقيقة)", "خصم الغياب", "خصم التأخير", "اتحوّل", ...(gm ? ["مكافأة / خصم"] : [])].map((h) => <th key={h} className="whitespace-nowrap px-3 py-2 text-start font-medium">{h}</th>)}</tr></thead>
           <tbody className="divide-y tabular-nums">
             {d.rows.map((r) => (
               <tr key={r.user_id}>
@@ -509,11 +516,21 @@ function PayrollLink({ canApply }: { canApply: boolean }) {
                 <td className="px-3 py-2">{money(r.absence_amount)}</td>
                 <td className="px-3 py-2">{money(r.late_amount)}</td>
                 <td className="px-3 py-2">{r.applied > 0 ? <span className="text-emerald-600">{money(r.applied)} ✓</span> : "—"}</td>
+                {gm && (
+                  <td className="px-3 py-1.5">
+                    <Button size="sm" variant="outline" className="h-8 gap-1.5" onClick={() => setBonusFor({ id: r.user_id, name: r.name })}>
+                      <Gift className="size-3.5" /> مكافأة / خصم
+                    </Button>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {bonusFor && (
+        <BonusDeductionDialog userId={bonusFor.id} name={bonusFor.name} {...(d.approved ? {} : { startMonth: `${month}-01` })} onClose={() => setBonusFor(null)} />
+      )}
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { DecorArt, EmptyArt, SectionBanner } from "@/features/customers/ProfileArt";
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -108,7 +109,8 @@ function MyCommissionsPage() {
                           {b.ref}
                         </Link>
                         <span className="block text-xs text-muted-foreground">
-                          {b.customer} · {kindLabel(b.kind)}
+                          <CustomerLink reservation={b.reservation_id} name={b.customer} /> ·{" "}
+                          {kindLabel(b.kind)}
                         </span>
                       </td>
                       <td className="px-3 py-2">{b.end_date ? dateAr(b.end_date) : "—"}</td>

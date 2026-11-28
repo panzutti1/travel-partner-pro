@@ -1,4 +1,5 @@
 // The books («الدفاتر»): shared pieces — period bar, amounts, entry view, manual entry, account form.
+import { PartyLink } from "@/features/party-net/PartyLink";
 import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -259,7 +260,9 @@ function LinesTable({
                 {l.name}
               </Link>
               {l.party_name && (
-                <span className="block text-xs text-muted-foreground">{l.party_name}</span>
+                <span className="block text-xs text-muted-foreground">
+                  <PartyLink id={l.party_id} name={l.party_name} />
+                </span>
               )}
               {l.memo && <span className="block text-xs text-muted-foreground">{l.memo}</span>}
             </td>

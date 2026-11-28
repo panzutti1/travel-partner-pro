@@ -1,7 +1,7 @@
 // «شيت التسكين» of an outside hotel (owner 2026-11-22): every room of every period on one sheet — receiver, phone,
 // note, its own dates, «إلغاء الغرفة» — like a contracted hotel. A room is a slot `${room line key}#${n}` (n from 1).
 // Children stay on the room line (they are priced there), so a moved / cancelled room takes its children with it.
-import { nextKey, type ExternalHotelLine, type ExtRoom, type RoomInfo } from "./model";
+import { nextKey, type ExternalHotelLine, type ExtRoom, type Pax, type RoomInfo } from "./model";
 
 export const extSlot = (key: number, n: number) => `${key}#${n}`;
 
@@ -79,7 +79,9 @@ export function retypeExtRoom(
   const [k = 0, n = 0] = slot.split("#").map(Number);
   const r = l.rooms.find((x) => x.key === k);
   if (!name || !r || r.room.trim() === name) return l;
-  if (r.qty <= 1) return { ...l, rooms: l.rooms.map((x) => (x.key === k ? { ...x, room: name } : x)) };
+  // one room, or rooms whose type isn't written yet: the whole line takes the type
+  if (r.qty <= 1 || !r.room.trim())
+    return { ...l, rooms: l.rooms.map((x) => (x.key === k ? { ...x, room: name } : x)) };
   const kids = r.children?.[n - 1];
   const info = l.roomInfo?.[slot];
   const dropped = dropSlot(l.rooms, l.roomInfo, slot);
@@ -240,4 +242,44 @@ export function extInfoFromRooms(
     }
   });
   return out;
+}
+
+/** An outside room's children (ages kept on its room line) as the sheet's child rows (owner 2026-11-25). */
+export function extKidsOf(l: Pick<ExternalHotelLine, "rooms">, slot: string): Pax[] {
+  const [k = 0, n = 0] = slot.split("#").map(Number);
+  const ages = l.rooms.find((r) => r.key === k)?.children?.[n - 1] ?? [];
+  return ages.map((a, j) => ({
+    key: j,
+    name: "",
+    phone: "",
+    type: "child" as const,
+    age: Number.isFinite(a) ? String(a) : "",
+  }));
+}
+
+/**
+ * − / + / an age typed on the sheet for an outside room: its room line's ages change (they are priced there).
+ * A new child has no age yet (NaN) until it is typed — booking waits for it.
+ */
+export function extKidsChange<L extends Pick<ExternalHotelLine, "rooms">>(
+  l: L,
+  slot: string,
+  c: { add?: true; remove?: number; age?: [number, string] },
+): L {
+  const [k = 0, n = 0] = slot.split("#").map(Number);
+  return {
+    ...l,
+    rooms: l.rooms.map((r) => {
+      if (r.key !== k || n < 1 || n > r.qty) return r;
+      const units = Array.from({ length: r.qty }, (_, i) => [...(r.children?.[i] ?? [])]);
+      const mine = units[n - 1]!;
+      if (c.add) mine.push(Number.NaN);
+      if (c.remove !== undefined) mine.splice(c.remove, 1);
+      if (c.age) {
+        const v = c.age[1].trim();
+        mine[c.age[0]] = v === "" ? Number.NaN : Number(v);
+      }
+      return { ...r, children: units };
+    }),
+  };
 }

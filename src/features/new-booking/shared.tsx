@@ -1,15 +1,18 @@
 // Small building blocks of the «حجز جديد» page.
 import type { ReactNode } from "react";
+import { FLIGHT_LOOK, FL_BTN, FL_FOCUS } from "./flight-look";
 import {
   BedDouble,
   Bus,
   Check,
   BadgeCheck,
+  Info,
   Landmark,
   MoonStar,
   Plane,
   Sailboat,
   Stamp,
+  Ticket,
   Trash2,
   type LucideIcon,
 } from "lucide-react";
@@ -43,35 +46,69 @@ export function LineCard({
   kind,
   title,
   aside,
+  middle,
   onRemove,
   children,
+  look,
 }: {
   kind: NbKind;
   title: string;
+  /** the flight card's own look (owner 2026-11-28) */
+  look?: "flight" | undefined;
   aside?: ReactNode;
+  /** between the title and the switch (outside transport: its stepper) */
+  middle?: ReactNode;
   /** left out: no remove button (editing a booked service) */
   onRemove?: (() => void) | undefined;
   children: ReactNode;
 }) {
   const Icon = NB_ICON[kind];
+  const fl = look === "flight";
   return (
     <section
-      className="vx-card overflow-hidden rounded-2xl border bg-card shadow-sm"
+      className={cn(
+        "vx-card overflow-hidden rounded-2xl border bg-card shadow-sm",
+        fl &&
+          "rounded-[24px] border-[var(--fl-line)] bg-[linear-gradient(135deg,#041A1E,#052629)] text-[var(--fl-text)]",
+      )}
+      style={fl ? FLIGHT_LOOK : undefined}
       aria-label={title}
     >
-      <header className="flex flex-wrap items-center gap-3 border-b bg-muted/30 px-5 py-3">
-        <span className={cn("grid size-10 place-items-center rounded-xl", NB_TONE[kind])}>
-          <Icon className="size-5" />
+      <header
+        className={cn(
+          "flex flex-wrap items-center gap-3 border-b bg-muted/30 px-5 py-3",
+          fl && "border-[var(--fl-line)] bg-transparent px-6 py-4",
+        )}
+      >
+        <span
+          className={cn(
+            "grid size-10 place-items-center rounded-xl",
+            fl ? "size-12 rounded-[14px] bg-[var(--fl-sky-bg)] text-[var(--fl-sky)]" : NB_TONE[kind],
+          )}
+        >
+          <Icon className={fl ? "size-6" : "size-5"} strokeWidth={fl ? 2 : undefined} />
         </span>
-        <h3 className="font-display text-base font-semibold">{title}</h3>
-        <div className="ms-auto flex items-center gap-2">
+        <h3
+          className={cn(
+            "font-display text-base font-semibold",
+            fl && "font-sans text-[26px] font-bold text-[var(--fl-text)]",
+          )}
+        >
+          {title}
+        </h3>
+        {middle && <div className="mx-auto">{middle}</div>}
+        <div className={cn("flex items-center gap-2", !middle && "ms-auto")}>
           {aside}
           {onRemove && (
             <Button
               type="button"
               size="icon"
               variant="ghost"
-              className="size-8 text-muted-foreground hover:text-bad"
+              className={cn(
+                "size-8 text-muted-foreground hover:text-bad",
+                fl &&
+                  "size-11 rounded-[14px] border border-[var(--fl-line)] text-[var(--fl-text2)] hover:bg-[var(--fl-card)]",
+              )}
               aria-label={`شيل ${title}`}
               onClick={onRemove}
             >
@@ -80,7 +117,7 @@ export function LineCard({
           )}
         </div>
       </header>
-      <div className="space-y-4 p-5">{children}</div>
+      <div className={cn("space-y-4 p-5", fl && "space-y-5 p-4 sm:p-6")}>{children}</div>
     </section>
   );
 }
@@ -91,15 +128,21 @@ export function Toggle<T extends string>({
   options,
   onChange,
   label,
+  look,
 }: {
   value: T;
   options: readonly (readonly [T, string])[];
   onChange: (v: T) => void;
   label: string;
+  look?: "flight" | undefined;
 }) {
+  const fl = look === "flight";
   return (
     <div
-      className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-xs"
+      className={cn(
+        "inline-flex rounded-lg border bg-muted/40 p-0.5 text-xs",
+        fl && "rounded-full border-[var(--fl-line)] bg-[var(--fl-input)] p-1 text-sm",
+      )}
       role="radiogroup"
       aria-label={label}
     >
@@ -112,9 +155,17 @@ export function Toggle<T extends string>({
           onClick={() => onChange(k)}
           className={cn(
             "rounded-md px-3 py-1.5 font-medium transition-colors",
-            value === k
-              ? "bg-primary text-primary-foreground"
-              : "text-muted-foreground hover:bg-muted",
+            fl
+              ? cn(
+                  "h-9 rounded-full px-5 font-semibold",
+                  FL_FOCUS,
+                  value === k
+                    ? FL_BTN
+                    : "text-[var(--fl-text2)] hover:bg-[var(--fl-card)]",
+                )
+              : value === k
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-muted",
           )}
         >
           {v}
@@ -182,12 +233,67 @@ export function SupplierConfirmBox({
   value,
   onChange,
   who = "المورد",
+  look,
 }: {
   value: SupplierConfirm;
   onChange: (v: SupplierConfirm) => void;
   who?: string;
+  look?: "flight" | undefined;
 }) {
   const on = Boolean(value.supplierConfirmed || value.confirmationNo?.trim());
+  if (look === "flight")
+    return (
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[20px] border border-dashed px-4 py-4 sm:px-6",
+          on ? "border-[var(--fl-mint)] bg-[var(--fl-card-on)]" : "border-[var(--fl-line)]",
+        )}
+      >
+        <label className="flex cursor-pointer items-center gap-3 text-[18px] font-bold text-[var(--fl-text)]">
+          <input
+            type="checkbox"
+            className={cn("size-5 rounded accent-[#00DFCC]", FL_FOCUS)}
+            checked={on}
+            onChange={(e) =>
+              onChange(
+                e.target.checked
+                  ? { supplierConfirmed: true, confirmationNo: value.confirmationNo ?? "" }
+                  : { supplierConfirmed: false, confirmationNo: "" },
+              )
+            }
+          />
+          <Info className="size-5 text-[var(--fl-text2)]" strokeWidth={2} />
+          تأكيد من {who}
+        </label>
+        <label className="relative block w-full max-w-md flex-1">
+          <span className="sr-only">رقم تأكيد الحجز من المورد</span>
+          <Ticket
+            className="pointer-events-none absolute start-4 top-1/2 size-6 -translate-y-1/2 text-[var(--fl-text2)]"
+            strokeWidth={2}
+          />
+          <input
+            aria-label="رقم تأكيد الحجز من المورد"
+            placeholder="رقم التأكيد (اختياري)"
+            dir="auto"
+            maxLength={80}
+            className={cn(
+              "h-[52px] w-full rounded-[14px] border border-[var(--fl-line)] bg-[var(--fl-input)] ps-14 pe-4 text-base text-[var(--fl-text)] tabular-nums placeholder:text-[var(--fl-muted)]",
+              FL_FOCUS,
+            )}
+            value={value.confirmationNo ?? ""}
+            onChange={(e) =>
+              onChange({
+                supplierConfirmed: value.supplierConfirmed || e.target.value.trim() !== "",
+                confirmationNo: e.target.value,
+              })
+            }
+          />
+        </label>
+        <span className="text-[13px] text-[var(--fl-text2)]">
+          {on ? "هيتسجل مؤكد من المورد على طول." : "لو مش متأكد سيبه — يفضل «مستني المورد»."}
+        </span>
+      </div>
+    );
   return (
     <div
       className={cn(

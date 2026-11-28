@@ -95,7 +95,7 @@ describe("manifest", () => {
       { room: "دبل", names: "منى علي", phone: "", kids: "", note: "" },
     ]);
     expect(guestLines(bus)[0]!.names).toBe("MONA ALI، AHMED ALI");
-    expect(detailText(bus)).toBe("القاهرة ← الغردقة · التجمع: رمسيس 07:00");
+    expect(detailText(bus)).toBe("القاهرة ← الغردقة · التحرك: رمسيس 07:00");
     expect(detailText(base)).toBe("3 ليالي · إفطار");
   });
   it("filters by date (arrival / staying / departure), hotel, type and any text", () => {

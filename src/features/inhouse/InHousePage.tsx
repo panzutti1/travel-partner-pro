@@ -16,11 +16,12 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { ErrorBox, Loading, NativeSelect } from "@/components/app/ui";
+import { ErrorBox, Loading } from "@/components/app/ui";
 import { dateAr } from "@/features/operations/model";
 import { todayCairo } from "@/features/finance/model";
 import { bookingsQuery, overviewQuery, reportQuery } from "./api";
 import { BookingsTable } from "./BookingsTable";
+import { HotelPicker } from "./HotelPicker";
 import {
   WEEKDAYS,
   addDays,
@@ -124,8 +125,9 @@ export function InHousePage() {
   // (seated, coming, or waiting for the supplier), once each — never counted per day.
   const totalQ = useQuery(bookingsQuery(from, to, hotel, ""));
   const tot = useMemo(() => {
-    const live = (totalQ.data ?? []).filter((b) => b.op_status !== "no_show");
-    const pend = live.filter((b) => b.op_status === "pending_supplier");
+    // every booking that isn't cancelled counts (owner 2026-11-27): coming, not checked in, in, finished
+    const live = totalQ.data ?? [];
+    const pend = live.filter((b) => b.op_status === "pending_supplier" || b.op_status === "awaiting");
     const sum = (xs: typeof live, key: "rooms" | "guests") => xs.reduce((a, b) => a + b[key], 0);
     return { rooms: sum(live, "rooms"), guests: sum(live, "guests"), pRooms: sum(pend, "rooms"), pGuests: sum(pend, "guests") };
   }, [totalQ.data]);
@@ -143,14 +145,7 @@ export function InHousePage() {
       {/* filters */}
       <div className="vx-card flex flex-wrap items-center gap-2 rounded-2xl border p-3">
         <Building2 className="size-4 text-muted-foreground" />
-        <NativeSelect aria-label="الفندق" className="w-auto min-w-44" value={hotel} onChange={(e) => setHotel(e.target.value)}>
-          <option value="">كل الفنادق</option>
-          {hotels.map((h) => (
-            <option key={h.id} value={h.id}>
-              {h.name}
-            </option>
-          ))}
-        </NativeSelect>
+        <HotelPicker hotels={hotels} value={hotel} onChange={setHotel} />
         <div className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-xs" role="group" aria-label="الفترة">
           {(
             [
@@ -437,7 +432,9 @@ function Lists({ from, to, hotel, today }: { from: string; to: string; hotel: st
   const rows = q.data;
   const inHouse = rows.filter((b) => b.op_status === "in_house");
   const upcoming = rows.filter((b) => b.op_status === "upcoming");
-  const pending = rows.filter((b) => b.op_status === "pending_supplier");
+  const pending = rows.filter((b) => b.op_status === "pending_supplier" || b.op_status === "awaiting");
+  const notIn = rows.filter((b) => b.op_status === "no_show");
+  const finished = rows.filter((b) => b.op_status === "checked_out");
   const leaving = inHouse.filter((b) => b.check_out >= from && b.check_out <= to).sort((a, b) => a.check_out.localeCompare(b.check_out));
   const late = pending.filter((b) => b.check_in <= today).length;
   return (
@@ -454,8 +451,14 @@ function Lists({ from, to, hotel, today }: { from: string; to: string; hotel: st
       <Section title="وصول قادم (المورد أكد)" count={upcoming.length}>
         <BookingsTable rows={upcoming} today={today} empty="مفيش وصول قادم في الفترة دي." />
       </Section>
+      <Section title="عدّى ميعاد وصولهم ولسه ماسكنوش" count={notIn.length}>
+        <BookingsTable rows={notIn} today={today} empty="مفيش حجوزات عدّى ميعادها ولسه ماسكنتش." />
+      </Section>
       <Section title="ساكنين دلوقتي" count={inHouse.length}>
         <BookingsTable rows={inHouse} today={today} empty="مفيش ضيوف ساكنين في الفترة دي." />
+      </Section>
+      <Section title="خلصت إقامتهم" count={finished.length}>
+        <BookingsTable rows={finished} today={today} empty="مفيش حجوزات خلصت في الفترة دي." showSupplier={false} />
       </Section>
       <Section title="مغادرة قادمة" count={leaving.length}>
         <BookingsTable rows={leaving} today={today} empty="مفيش مغادرة في الفترة دي." showSupplier={false} />

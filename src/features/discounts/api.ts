@@ -41,3 +41,37 @@ export async function addDiscount(p: {
   if (r.error) fail(r.error, "تعذر تسجيل الخصم.");
   return r.data;
 }
+
+export async function addAddition(p: {
+  key: string;
+  party: string;
+  side: DiscountSide;
+  currency: string;
+  amount: number;
+  reason: string;
+}) {
+  const r = await supabase.rpc("party_addition_add", {
+    _key: p.key,
+    _party: p.party,
+    _side: p.side,
+    _currency: p.currency,
+    _amount: p.amount,
+    _reason: p.reason,
+  });
+  if (r.error) fail(r.error, "تعذر تسجيل الإضافة.");
+  return r.data;
+}
+
+export async function cancelAdjustment(p: {
+  kind: "discount" | "addition";
+  id: string;
+  reason: string;
+}) {
+  const r = await supabase.rpc("party_adjustment_cancel", {
+    _kind: p.kind,
+    _id: p.id,
+    _reason: p.reason,
+  });
+  if (r.error) fail(r.error, "تعذر الإلغاء.");
+  return r.data;
+}

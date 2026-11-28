@@ -1,6 +1,10 @@
 // Transfer requests: the request card (full detail + actions), GM approval, paying, refunds and the
 // new-request form — shared by «طلبات التحويل» and «التحويلات».
+import { CustomerBriefCard } from "@/features/finance-desk/CustomerBrief";
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { NettingHint } from "@/features/party-net/NettingHint";
+import { EmailButton } from "@/features/email/EmailComposer";
+import { dayText } from "@/features/email/context";
 import { applyPool } from "@/features/suppliers/pools";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { useEffect, useState, type ReactNode } from "react";
@@ -14,6 +18,7 @@ import {
   CheckCircle2,
   Clock,
   FileText,
+  MessageCircle,
   Landmark,
   Plus,
   Search,
@@ -172,7 +177,10 @@ export function RequestCard({
       <div className="grid gap-1 text-sm">
         {t.purpose === "customer_withdrawal" && (
           <Row icon={<User className="size-3.5" />}>
-            العميل: <b>{t.party_name}</b>
+            العميل:{" "}
+            <b>
+              <CustomerLink id={t.party_id} name={t.party_name} />
+            </b>
           </Row>
         )}
         {t.purpose === "supplier_deposit" && (
@@ -193,6 +201,12 @@ export function RequestCard({
             {t.booking_stage === "cancelled" && <span className="text-bad">(الحجز ملغى)</span>}
           </Row>
         )}
+        {/* the GM / finance see where the customer stands before approving or paying (owner 2026-11-28) */}
+        {t.purpose === "supplier_deposit" &&
+          t.reservation_id &&
+          (t.status === "pending" || t.status === "approved") && (
+            <CustomerBriefCard ids={[t.reservation_id]} />
+          )}
         {(String(t.purpose) === "supplier_insurance" || String(t.purpose) === "supplier_balance") &&
           t.party_id && (
             <Row icon={<FileText className="size-3.5" />}>
@@ -221,7 +235,7 @@ export function RequestCard({
             <b>البنك (الحسابات تحدد الحساب)</b>
           )}
         </Row>
-        {t.available !== null && (
+        {t.available !== null && !t.refund_due && (
           <Row icon={<Wallet className="size-3.5" />}>
             {t.purpose === "customer_withdrawal"
               ? "رصيد العميل المتاح الآن"
@@ -281,12 +295,21 @@ export function RequestCard({
               عرض إيصال التحويل
             </button>
           )}
+          {t.party_id &&
+            [
+              "supplier_deposit",
+              "supplier_balance",
+              "supplier_insurance",
+              "customer_withdrawal",
+            ].includes(t.purpose) && <TransferNotice t={t} />}
         </div>
       )}
       {t.refund_due && (
         <p className="flex items-center gap-2 rounded-md bg-bad/10 p-2 text-sm text-bad">
           <Undo2 className="size-4" /> الحجز اتلغى بعد تحويل الجدية — الحسابات تطالب المورد برد{" "}
-          {formatMoney(t.amount, t.currency)}
+          {formatMoney(refundDue(t), t.currency)}
+          {refundDue(t) < t.amount - 0.005 &&
+            ` (من ${formatMoney(t.amount, t.currency)} — الباقي غرامة المورد أو اتخصم لحجوزات تانية)`}
         </p>
       )}
       {t.refund_ref && (
@@ -753,6 +776,10 @@ export function ExecuteDialog({
   );
 }
 
+/** what is still due back on a cancelled booking's deposit: the server's amount (deposit − his fee − spent elsewhere) */
+export const refundDue = (t: TransferRequest) =>
+  t.refund_due && t.available !== null ? Number(t.available) : Number(t.amount);
+
 export function RefundDialog({
   t,
   onClose,
@@ -813,7 +840,8 @@ export function RefundDialog({
       <DialogContent className="max-w-lg">
         <DialogTitle>استرداد جدية من {t.party_name}</DialogTitle>
         <DialogDescription>
-          الحجز {t.booking_ref} اتلغى. سجّل استلام {formatMoney(t.amount, t.currency)} من المورد.
+          الحجز {t.booking_ref} اتلغى. سجّل استلام {formatMoney(refundDue(t), t.currency)} من
+          المورد.
         </DialogDescription>
         <form
           className="space-y-3"
@@ -1118,8 +1146,13 @@ export function NewRequestDialog({
               {booking ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                   <p>
-                    <b dir="ltr">{booking.ref}</b> · {booking.title} · {booking.customer_name} ·{" "}
-                    {dateAr(booking.start_date)}
+                    <b dir="ltr">{booking.ref}</b> · {booking.title} ·{" "}
+                    <CustomerLink
+                      reservation={booking.reservation_id}
+                      name={booking.customer_name}
+                      newTab
+                    />{" "}
+                    · {dateAr(booking.start_date)}
                     <span className="block text-muted-foreground">
                       المورد: {booking.supplier_name}
                       {booking.remaining !== null &&
@@ -1170,6 +1203,8 @@ export function NewRequestDialog({
                   )}
                 </>
               )}
+              {/* the customer's side before paying the supplier (owner 2026-11-28) */}
+              {booking && <CustomerBriefCard ids={[booking.reservation_id]} />}
             </div>
           )}
 
@@ -1178,7 +1213,10 @@ export function NewRequestDialog({
               {supplier ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                   <p>
-                    المورد: <b>{supplier.name}</b>{" "}
+                    المورد:{" "}
+                    <b>
+                      <SupplierLink id={supplier.id} name={supplier.name} newTab />
+                    </b>{" "}
                     <span dir="ltr" className="text-xs text-muted-foreground">
                       {supplier.code}
                     </span>
@@ -1629,6 +1667,11 @@ export function RequestsSheet({
                     <span className="block text-xs font-normal text-muted-foreground">
                       من {t.approved_account_name || t.source_account_name || "البنك"}
                     </span>
+                    {t.refund_due && (
+                      <span className="block text-xs font-medium text-bad">
+                        يرجع {formatMoney(refundDue(t), t.currency)}
+                      </span>
+                    )}
                   </td>
                   <td className="whitespace-nowrap border-e px-3 py-2 text-xs">
                     {t.requested_by_name ?? "—"}
@@ -1775,6 +1818,60 @@ function GroupRoomNote({ g }: { g: NonNullable<DepositPreview["group"]> }) {
           </p>
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * «ابعتله إن الفلوس اتحولت» (owner 2026-11-25): an executed supplier payment / customer refund told to the party by
+ * email or WhatsApp — the amount, the date, the transfer number; never the transfer's picture.
+ */
+function TransferNotice({ t }: { t: TransferRequest }) {
+  const toSupplier = t.purpose !== "customer_withdrawal";
+  const last4 = (t.payee_account ?? "").replace(/\s+/g, "").slice(-4);
+  const account = [t.payee_bank, last4 ? `حساب ينتهي بـ ${last4}` : ""].filter(Boolean).join(" — ");
+  const amount = formatMoney(t.amount, t.currency);
+  const date = t.executed_at ? dayText(t.executed_at, "ar") : "";
+  const wa = [
+    `${t.party_name ?? ""}`.trim() && `السادة الأفاضل / ${t.party_name}`,
+    `نحيطكم علمًا بأنه تم ${toSupplier ? "تحويل" : "رد"} مبلغ ${amount}${account ? ` إلى حسابكم (${account})` : ""}${date ? ` بتاريخ ${date}` : ""}.`,
+    t.transfer_ref ? `رقم التحويل: ${t.transfer_ref}` : "",
+    t.booking_ref ? `وذلك عن الحجز رقم ${t.booking_ref}.` : "",
+    "نرجو التكرم بتأكيد الاستلام.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-good/20 pt-2">
+      <span className="text-xs text-muted-foreground">
+        بلّغ {toSupplier ? "المورد" : "العميل"} (اختياري):
+      </span>
+      <EmailButton
+        size="sm"
+        req={{
+          kind: toSupplier ? "supplier_payment" : "refund",
+          partyId: t.party_id,
+          reservationId: t.reservation_id || null,
+          docRef: t.ref,
+          context: (lang) => ({
+            amount,
+            transferNo: t.transfer_ref || undefined,
+            date: t.executed_at ? dayText(t.executed_at, lang) : undefined,
+            account:
+              lang === "en"
+                ? [t.payee_bank, last4 ? `account ending ${last4}` : ""]
+                    .filter(Boolean)
+                    .join(" — ") || undefined
+                : account || undefined,
+            ref: t.booking_ref || undefined,
+          }),
+        }}
+      />
+      <Button size="sm" variant="outline" asChild>
+        <a href={`https://wa.me/?text=${encodeURIComponent(wa)}`} target="_blank" rel="noreferrer">
+          <MessageCircle className="size-4" /> واتساب
+        </a>
+      </Button>
     </div>
   );
 }

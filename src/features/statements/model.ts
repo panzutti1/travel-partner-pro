@@ -154,8 +154,17 @@ export function bookingRows(d: StatementDetail): BookingRow[] {
           checkOut: "",
           nights: "",
           meal: "",
-          roomType: "",
-          qty: l.persons ?? "",
+          // what the number counts (owner 2026-11-25: transport = seats, not rooms)
+          roomType:
+            l.service_kind === "hotel"
+              ? ""
+              : ({ transport: "كراسي", flight: "تذاكر", visa: "فيزات" } as Record<string, string>)[
+                  l.service_kind ?? ""
+                ] ?? "أفراد",
+          qty:
+            l.service_kind === "transport"
+              ? Number((l.details as Record<string, unknown> | null)?.["seats"]) || l.persons || ""
+              : (l.persons ?? ""),
           names: (l.names ?? []).filter((n) => n?.trim()).join("، "),
           confirmation: l.confirmation ?? "",
           ...money(),
@@ -169,7 +178,7 @@ export function bookingRows(d: StatementDetail): BookingRow[] {
           checkOut: "",
           nights: "",
           meal: "",
-          roomType: "",
+          roomType: "كراسي",
           qty: l.seats,
           names: b.lead_guest,
           confirmation: l.confirmation ?? "",

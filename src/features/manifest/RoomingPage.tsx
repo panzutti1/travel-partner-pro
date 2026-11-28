@@ -1,6 +1,7 @@
 // «التسكين الفعلي» (owner 2026-11-22): the page a manifest row opens. The booking at a glance (hotel, dates, what
 // was paid and what is left), how many rooms checked in, then the rooms sheet where each room is marked.
 // Payments, adding a service and the discussion sit in tabs next to the rooms.
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -146,7 +147,7 @@ export function RoomingPage({ id, leg }: { id: string; leg?: "go" | "return" }) 
                 </p>
               )}
               {!contracted && svc && (
-                <p className="text-xs text-muted-foreground">{svc.supplier.name}</p>
+                <p className="text-xs text-muted-foreground"><SupplierLink id={svc.supplier.id} name={svc.supplier.name} /></p>
               )}
             </div>
           </div>

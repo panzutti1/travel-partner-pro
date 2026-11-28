@@ -4,8 +4,9 @@
 //    day, what's included / not, pickup points and the options with their prices (and costs).
 //  • TripBooking — one of our trips: pick the trip → the day (seats left) → option → adults /
 //    children / infants → pickup point → names (optional). Priced again on the server.
-//  • TripExternal — another company's trip: company cards (with the trip types they run) → the
-//    trip typed in the same editor with «سعر الشركة» → the same steps; booked as an outside service.
+//  • TripExternal — another company's trip, the simple way (owner 2026-11-28): company → name, date, place,
+//    departure, description → price per person or for the whole group (+ max) and our cost → included /
+//    not included → booked under one name or everybody's names; booked as an outside service.
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useState } from "react";
@@ -31,7 +32,7 @@ import { TextAreaField } from "@/features/master-data/components";
 import { formatMoney, todayIso } from "@/features/operations/model";
 import { serviceSuppliersQuery, servicesOf } from "@/features/hotel-bookings/api";
 import { daytripSeatsQuery, offersQuery, type Offer } from "./api";
-import { syncTrip, type Pax, type ServiceLine } from "./model";
+import { simpleTrip, syncTrip, type Pax, type ServiceLine, onlyPicked } from "./model";
 import { Counter, Price } from "./Pilgrimage";
 import {
   TRIP_CATEGORIES,
@@ -39,14 +40,10 @@ import {
   WEEK,
   daysText,
   emptyTripPick,
-  formTrip,
   newPickup,
   newTripOption,
   runsOn,
   timesText,
-  tripCost,
-  tripForm,
-  tripFormProblem,
   tripFrom,
   tripPersons,
   tripPickText,
@@ -767,10 +764,8 @@ function PickSteps({
                 {cost !== undefined && (
                   <p className="text-xs tabular-nums text-muted-foreground">
                     سعر الشركة {cost !== null ? formatMoney(cost, currency) : "— (اكتبه في الرحلة)"}
-                    {cost !== null && sellN !== null && (
-                      <span className={cn("ms-2", sellN - cost >= 0 ? "text-good" : "text-bad")}>
-                        ربح {formatMoney(sellN - cost, currency)}
-                      </span>
+                    {cost !== null && sellN !== null && sellN < cost && (
+                      <span className="ms-2 text-bad">البيع أقل من سعر الشركة</span>
                     )}
                   </p>
                 )}
@@ -992,18 +987,32 @@ export function TripExternal({
   pax: readonly Pax[];
   onChange: (l: ServiceLine) => void;
 }) {
-  const f = line.extTrip ?? tripForm(null, null);
-  const { trip, cost: tc } = formTrip(f);
-  const pick = line.tripPick ?? emptyTripPick();
+  // the simple shape (owner 2026-11-28): date, name, place, departure, price per person or for the group,
+  // cost, included / not included, the name it is booked under (or everybody's names)
+  const d = line.details;
+  const t = simpleTrip(d);
   const names = line.seatNames ?? [];
-  const title = (line.details["trip"] ?? "").trim();
-  const typedOk = title.length >= 2 && tripFormProblem(f) === null;
-  const [editing, setEditing] = useState(!typedOk);
-  const update = (p: Partial<ServiceLine>) => onChange(syncTrip({ ...line, extTrip: f, ...p }));
+  const name = (d["trip"] ?? "").trim();
+  const namesMode = d["names_mode"] === "all" ? "all" : "one";
+  const lead = pax.find((p) => p.name.trim())?.name.trim() ?? "";
+  const update = (p: Partial<ServiceLine>) => {
+    const next = syncTrip({ ...line, ...p });
+    // booked under the receiver unless another name is typed
+    const ns = next.seatNames ?? [];
+    if (ns.length > 0 && !ns[0]!.trim() && lead && p.seatNames === undefined)
+      onChange({ ...next, seatNames: [lead, ...ns.slice(1)] });
+    else onChange(next);
+  };
+  const setD = (p: Record<string, string>) => update({ details: { ...line.details, ...p } });
+  const setName = (i: number, v: string) => {
+    const next = [...names];
+    next[i] = v;
+    update({ seatNames: next });
+  };
+  const money = (n: number) => formatMoney(n, line.currency);
   const companies = useQuery(
     serviceSuppliersQuery({ kind: "daytrip", q: "", country: "", from: "", to: "" }),
   );
-  const company = companies.data?.find((c) => c.party_id === line.supplierId) ?? null;
 
   return (
     <div className="space-y-5">
@@ -1021,7 +1030,7 @@ export function TripExternal({
           </p>
         ) : (
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 [&>li]:min-w-0">
-            {companies.data.map((c) => {
+            {onlyPicked(companies.data, line.supplierId).map((c) => {
               const on = c.party_id === line.supplierId;
               const what = servicesOf(c)
                 .filter((s) => s.kind === "daytrip")
@@ -1069,7 +1078,7 @@ export function TripExternal({
                         variant={on ? "default" : "outline"}
                         onClick={() => update({ supplierId: on ? "" : c.party_id })}
                       >
-                        {on ? "مختارة" : "اختار"}
+                        {on ? "إلغاء الاختيار" : "اختار"}
                       </Button>
                     </div>
                   </div>
@@ -1082,80 +1091,263 @@ export function TripExternal({
 
       {line.supplierId && (
         <>
-          <Step
-            n={2}
-            title={editing ? "اكتب الرحلة زي ما الشركة قالت" : "الرحلة"}
-            done={!editing && typedOk}
-          >
-            {editing ? (
-              <div className="space-y-4 rounded-xl border bg-muted/20 p-3">
+          <Step n={2} title="الرحلة" done={Boolean(name.length >= 2 && line.date)}>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block sm:col-span-2">
+                <Label>اسم الرحلة</Label>
+                <Input
+                  aria-label="اسم الرحلة"
+                  maxLength={120}
+                  placeholder="رحلة جزيرة الجفتون باليخت"
+                  value={d["trip"] ?? ""}
+                  onChange={(e) => setD({ trip: e.target.value })}
+                />
+              </label>
+              <label className="block">
+                <Label>تاريخ الرحلة</Label>
+                <Input
+                  type="date"
+                  dir="ltr"
+                  aria-label="تاريخ الرحلة"
+                  min={todayIso()}
+                  value={line.date}
+                  onChange={(e) => update({ date: e.target.value })}
+                />
+              </label>
+              <label className="block">
+                <Label>مكان الرحلة</Label>
+                <Input
+                  aria-label="مكان الرحلة"
+                  maxLength={120}
+                  placeholder="الغردقة"
+                  value={d["destination"] ?? ""}
+                  onChange={(e) => setD({ destination: e.target.value })}
+                />
+              </label>
+              <label className="block">
+                <Label>مكان التحرك</Label>
+                <Input
+                  aria-label="مكان التحرك"
+                  maxLength={150}
+                  placeholder="مرسى الممشى السياحي"
+                  value={d["meeting_point"] ?? ""}
+                  onChange={(e) => setD({ meeting_point: e.target.value })}
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-2">
                 <label className="block">
-                  <Label>اسم الرحلة</Label>
+                  <Label>ميعاد التحرك</Label>
                   <Input
-                    aria-label="اسم الرحلة"
-                    maxLength={120}
-                    placeholder="رحلة جزيرة الجفتون باليخت"
-                    value={line.details["trip"] ?? ""}
-                    onChange={(e) => update({ details: { ...line.details, trip: e.target.value } })}
+                    type="time"
+                    dir="ltr"
+                    aria-label="ميعاد التحرك"
+                    value={d["start_time"] ?? ""}
+                    onChange={(e) => setD({ start_time: e.target.value })}
                   />
                 </label>
-                <TripEditor
-                  f={f}
-                  costWord="سعر الشركة"
-                  onChange={(nf) => update({ extTrip: nf })}
-                />
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  {!typedOk && (
-                    <span className="text-xs text-muted-foreground">
-                      {title.length < 2 ? "اكتب اسم الرحلة" : tripFormProblem(f)}
-                    </span>
-                  )}
-                  <Button type="button" disabled={!typedOk} onClick={() => setEditing(false)}>
-                    <Check className="size-4" /> اعرض الرحلة
-                  </Button>
-                </div>
+                <label className="block">
+                  <Label>ميعاد الرجوع</Label>
+                  <Input
+                    type="time"
+                    dir="ltr"
+                    aria-label="ميعاد الرجوع"
+                    value={d["end_time"] ?? ""}
+                    onChange={(e) => setD({ end_time: e.target.value })}
+                  />
+                </label>
               </div>
-            ) : (
-              <TripCard
-                info={{
-                  title,
-                  currency: line.currency,
-                  trip,
-                  supplierName: company?.name ?? "",
-                  supplierPhone: company?.phone ?? null,
-                }}
-                onPick={() => setEditing(true)}
-                action={{ label: "عدّل الرحلة", outline: true, icon: true }}
-              />
-            )}
+              <div className="sm:col-span-2">
+                <TextAreaField
+                  label="وصف الرحلة"
+                  value={d["description"] ?? ""}
+                  onChange={(e) => setD({ description: e.target.value })}
+                />
+              </div>
+            </div>
           </Step>
 
-          {!editing && (
-            <PickSteps
-              n0={3}
-              trip={trip}
-              currency={line.currency}
-              date={line.date}
-              onDate={(d) => update({ date: d })}
-              pick={pick}
-              names={names}
-              pax={pax}
-              listId={`trip-x-names-${line.key}`}
-              agreed={line.details["agreed_sell"] ?? ""}
-              cost={
-                tripPersons(pick) > 0 ? (typedNum(line.cost) ?? tripCost(trip, tc, pick)) : null
-              }
-              onPick={(pk) => update({ tripPick: pk, seatNames: fitTo(names, tripPersons(pk)) })}
-              onNames={(n) => update({ seatNames: n })}
-              onAgreed={(v) => update({ details: { ...line.details, agreed_sell: v } })}
-            />
-          )}
+          <Step n={3} title="السعر" done={line.sell !== "" && line.cost !== ""}>
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="السعر إزاي">
+                {(
+                  [
+                    ["person", "سعر بالفرد"],
+                    ["group", "سعر الرحلة كلها (جروب)"],
+                  ] as const
+                ).map(([v, label]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    role="radio"
+                    aria-checked={t.mode === v}
+                    onClick={() => setD({ price_mode: v })}
+                    className={cn(
+                      "rounded-full border px-4 py-1.5 text-sm font-semibold",
+                      t.mode === v
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "hover:bg-muted",
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <label className="block">
+                  <Label>عدد الأفراد</Label>
+                  <Input
+                    inputMode="numeric"
+                    dir="ltr"
+                    aria-label="عدد الأفراد"
+                    value={d["persons"] ?? ""}
+                    onChange={(e) => setD({ persons: e.target.value.replace(/[^\d٠-٩]/g, "") })}
+                  />
+                </label>
+                <label className="block">
+                  <Label>{t.mode === "person" ? "سعر البيع للفرد" : "سعر البيع للرحلة كلها"}</Label>
+                  <Input
+                    inputMode="decimal"
+                    dir="ltr"
+                    aria-label="سعر البيع"
+                    value={d["unit_sell"] ?? ""}
+                    onChange={(e) => setD({ unit_sell: e.target.value })}
+                  />
+                </label>
+                <label className="block">
+                  <Label>{t.mode === "person" ? "التكلفة علينا للفرد" : "التكلفة علينا للرحلة كلها"}</Label>
+                  <Input
+                    inputMode="decimal"
+                    dir="ltr"
+                    aria-label="التكلفة علينا"
+                    value={d["unit_cost"] ?? ""}
+                    onChange={(e) => setD({ unit_cost: e.target.value })}
+                  />
+                </label>
+                {t.mode === "group" && (
+                  <label className="block">
+                    <Label>أقصى عدد للجروب</Label>
+                    <Input
+                      inputMode="numeric"
+                      dir="ltr"
+                      aria-label="أقصى عدد للجروب"
+                      placeholder="مثلًا 20"
+                      value={d["max_group"] ?? ""}
+                      onChange={(e) => setD({ max_group: e.target.value.replace(/[^\d٠-٩]/g, "") })}
+                    />
+                  </label>
+                )}
+              </div>
+              {t.sell !== null && (
+                <p className="rounded-lg bg-muted/40 px-3 py-2 text-sm">
+                  {t.mode === "person" && t.unitSell !== null
+                    ? `${money(t.unitSell)} × ${t.persons} = `
+                    : ""}
+                  <b className="tabular-nums">{money(t.sell)}</b> سعر البيع
+                  {t.cost !== null && (
+                    <>
+                      {" "}
+                      · التكلفة <b className="tabular-nums">{money(t.cost)}</b> · المكسب{" "}
+                      <b
+                        className={cn(
+                          "tabular-nums",
+                          t.sell < t.cost ? "text-destructive" : "text-emerald-700 dark:text-emerald-400",
+                        )}
+                      >
+                        {money(t.sell - t.cost)}
+                      </b>
+                    </>
+                  )}
+                </p>
+              )}
+              {t.mode === "group" && t.max !== null && t.persons > t.max && (
+                <p className="text-sm text-destructive">
+                  عدد الأفراد أكتر من أقصى عدد للجروب ({t.max})
+                </p>
+              )}
+            </div>
+          </Step>
+
+          <Step n={4} title="الرحلة شاملة إيه" done={Boolean(d["includes"])}>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <TextAreaField
+                label="شاملة (Included)"
+                hint="كل حاجة في سطر: الغدا، المعدات، التصوير"
+                value={d["includes"] ?? ""}
+                onChange={(e) => setD({ includes: e.target.value })}
+              />
+              <TextAreaField
+                label="مش شاملة (Not included)"
+                value={d["excludes"] ?? ""}
+                onChange={(e) => setD({ excludes: e.target.value })}
+              />
+            </div>
+          </Step>
+
+          <Step n={5} title="الحجز باسم مين" done={names.some((n) => n.trim())}>
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="الأسماء">
+                {(
+                  [
+                    ["one", "باسم واحد"],
+                    ["all", "أسماء كل الأفراد"],
+                  ] as const
+                ).map(([v, label]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    role="radio"
+                    aria-checked={namesMode === v}
+                    onClick={() => setD({ names_mode: v })}
+                    className={cn(
+                      "rounded-full border px-4 py-1.5 text-sm font-semibold",
+                      namesMode === v
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "hover:bg-muted",
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {t.persons < 1 ? (
+                <p className="text-sm text-muted-foreground">اكتب عدد الأفراد الأول.</p>
+              ) : namesMode === "one" ? (
+                <label className="block max-w-md">
+                  <Label>الحجز باسم</Label>
+                  <Input
+                    aria-label="الحجز باسم"
+                    list={`trip-x-names-${line.key}`}
+                    placeholder={lead || "اسم العميل"}
+                    value={names[0] ?? ""}
+                    onChange={(e) => setName(0, e.target.value)}
+                  />
+                </label>
+              ) : (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {names.map((n, i) => (
+                    <Input
+                      key={i}
+                      aria-label={`اسم الفرد ${i + 1}`}
+                      list={`trip-x-names-${line.key}`}
+                      placeholder={`الفرد ${i + 1}`}
+                      value={n}
+                      onChange={(e) => setName(i, e.target.value)}
+                    />
+                  ))}
+                </div>
+              )}
+              <datalist id={`trip-x-names-${line.key}`}>
+                {pax
+                  .map((p) => p.name.trim())
+                  .filter(Boolean)
+                  .map((n) => (
+                    <option key={n} value={n} />
+                  ))}
+              </datalist>
+            </div>
+          </Step>
         </>
       )}
-      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <MapPin className="size-3.5" /> رحلات شركتك نفسها بتتسجل مرة واحدة في «العروض والباقات»
-        وتظهر هنا جاهزة.
-      </p>
     </div>
   );
 }

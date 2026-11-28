@@ -175,11 +175,14 @@ export type ExternalHotelLine = {
   key: number;
   type: "external_hotel";
   channel: "direct" | "intermediary";
-  /** registered hotel (direct) */
+  /** registered hotel (direct); empty with a typed name = a new hotel, registered as a supplier when booking */
   hotelId: string;
   hotelName: string;
   city: string;
   address: string;
+  /** a new hotel (direct, not registered yet): who we talk to there (owner 2026-11-27) */
+  contactName?: string;
+  contactPhone?: string;
   checkIn: string;
   checkOut: string;
   meal: string;
@@ -468,7 +471,8 @@ export function draftGroupViews(
       });
     } else if (l.type === "external_hotel") {
       const name = l.hotelName.trim() || (l.hotelId ? hotelName(l.hotelId) : "");
-      const rooms = l.rooms.filter((r) => r.room.trim() && r.qty > 0);
+      // a room whose type isn't written yet is still a room on the sheet (owner 2026-11-28: like a contracted hotel)
+      const rooms = l.rooms.filter((r) => r.qty > 0);
       if (!name || !rooms.length) continue;
       out.push({
         reservation_id: `L${l.key}`,
@@ -486,7 +490,7 @@ export function draftGroupViews(
           room_type_id: `x${i}`,
           code: "",
           name: r.room.trim(),
-          qty: r.room.trim() ? r.qty : 0,
+          qty: r.qty,
           unit_total: 0,
           per_night: 0,
           total: 0,
@@ -501,7 +505,7 @@ export function draftGroupViews(
 
 /**
  * The whole-booking sheet read back in «إنشاء حجز»: names / phones / notes go into each contracted hotel's
- * rooming (`roomInfo`); an outside hotel keeps its names for the booking page (same sheet, after booking).
+ * rooming (`roomInfo`), contracted and outside alike (owner 2026-11-25).
  */
 type HotelPeriod = HotelLine | ExternalHotelLine;
 type SheetRow = {
@@ -557,6 +561,8 @@ export function sharedPeriod(main: HotelPeriod, p: HotelPeriod): HotelPeriod {
       hotelName: main.hotelName,
       city: main.city,
       address: main.address,
+      contactName: main.contactName ?? "",
+      contactPhone: main.contactPhone ?? "",
       supplierId: main.supplierId,
       meal: main.meal,
       currency: main.currency,
@@ -604,7 +610,7 @@ export function applyDraftSheet(
   let added = 0;
   const issues: string[] = [];
   let filled = 0;
-  let outside = 0;
+  const outside = 0;
   let moved = 0;
   type Unit = {
     src: HotelPeriod;
@@ -635,17 +641,15 @@ export function applyDraftSheet(
       }
       if (ci !== l.checkIn || co !== l.checkOut) moved++;
       let info = base.info;
+      // outside hotels too (owner 2026-11-25: «نفس الحاجات اللي في الداخلي تبقى في الخارجي»)
       if (r && (r.name.trim() || r.phone.trim() || r.notes.trim())) {
-        if (l.type === "external_hotel") outside += r.name.trim() ? 1 : 0;
-        else {
-          const cur = info ?? { name: "", phone: "", notes: "" };
-          info = {
-            name: r.name.trim() || cur.name,
-            phone: r.phone.trim() || cur.phone,
-            notes: r.notes.trim() || cur.notes,
-          };
-          if (r.name.trim()) filled++;
-        }
+        const cur = info ?? { name: "", phone: "", notes: "" };
+        info = {
+          name: r.name.trim() || cur.name,
+          phone: r.phone.trim() || cur.phone,
+          notes: r.notes.trim() || cur.notes,
+        };
+        if (r.name.trim()) filled++;
       }
       let pick: RoomPick | undefined;
       let label: string | undefined;
@@ -687,7 +691,7 @@ export function applyDraftSheet(
             src: l,
             typeId: "",
             ext: i,
-            info: undefined,
+            info: l.roomInfo?.[`${r.key}#${n}`],
             kids: r.children?.[n - 1],
           });
       });
@@ -719,13 +723,13 @@ export function applyDraftSheet(
         src,
         typeId: "",
         ext: i < 0 ? 0 : i,
-        info: undefined,
+        info,
         kids: undefined,
         in: ci,
         out: co,
         ...(label ? { label } : {}),
       });
-      if (info.name) outside++;
+      if (info.name) filled++;
     }
     added++;
   }
@@ -787,6 +791,10 @@ export function applyDraftSheet(
     } else {
       const rooms: ExtRoom[] = [];
       const seen = new Map<string, ExtRoom>();
+      const info: Record<string, RoomInfo> = {};
+      const put = (r: ExtRoom, u: Unit) => {
+        if (u.info && (u.info.name || u.info.phone || u.info.notes)) info[`${r.key}#${r.qty}`] = u.info;
+      };
       for (const u of list) {
         if (u.src.type !== "external_hotel") continue;
         const r = u.src.rooms[u.ext];
@@ -796,6 +804,7 @@ export function applyDraftSheet(
         if (cur) {
           cur.qty += 1;
           cur.children = [...(cur.children ?? []), u.kids ?? []];
+          put(cur, u);
         } else {
           // another room type: its own line, prices to be typed by the agent
           const copy: ExtRoom = u.label
@@ -815,10 +824,11 @@ export function applyDraftSheet(
               };
           seen.set(id, copy);
           rooms.push(copy);
+          put(copy, u);
         }
       }
       for (const r of rooms) if (!(r.children ?? []).some((c) => c.length)) delete r.children;
-      next = { ...base, checkIn: ci, checkOut: co, rooms };
+      next = { ...base, checkIn: ci, checkOut: co, rooms, roomInfo: info };
     }
     out.push(next);
   }
@@ -847,7 +857,11 @@ export function sameHotelLine(a: Line, b: Line): boolean {
   if (a.type === "hotel" && b.type === "hotel") return !!a.hotelId && a.hotelId === b.hotelId;
   if (a.type === "external_hotel" && b.type === "external_hotel") {
     if (a.channel !== b.channel) return false;
-    if (a.channel === "direct") return !!a.hotelId && a.hotelId === b.hotelId;
+    if (a.channel === "direct")
+      return a.hotelId || b.hotelId
+        ? !!a.hotelId && a.hotelId === b.hotelId
+        : !!a.hotelName.trim() &&
+            a.hotelName.trim().toLowerCase() === b.hotelName.trim().toLowerCase();
     return (
       !!a.supplierId &&
       a.supplierId === b.supplierId &&
@@ -897,6 +911,47 @@ export const unitField = (l: HotelLine, id: string) => {
 };
 
 export const unitOf = (l: HotelLine, id: string): number | null => num(l.units?.[id] ?? "");
+
+/** A contracted hotel whose discount / agreed price is under the minimum: booked at the full price, the price
+ *  asked of the GM right after (owner 2026-11-28: «يتسجل بالسعر الكامل لحد ما المدير يوافق»). */
+export type DeferredPrice = {
+  index: number;
+  addons: ReturnType<typeof addonsPayload> | null;
+  sold: number | null;
+  units: Record<string, number> | null;
+};
+export function deferBelowHotels(
+  lines: readonly Line[],
+  pax: readonly Pax[],
+  margins: MarginAmounts = {},
+): { send: Line[]; deferred: DeferredPrice[] } {
+  const deferred: DeferredPrice[] = [];
+  const send = lines.map((l, index) => {
+    if (l.type !== "hotel" || linePriceIssues(l, pax, margins).length === 0) return l;
+    const units = hasUnits(l)
+      ? Object.fromEntries(
+          l.rooms
+            .filter((r) => r.qty > 0 && unitOf(l, r.id) !== null)
+            .map((r) => [r.id, unitOf(l, r.id)!]),
+        )
+      : null;
+    deferred.push({
+      index,
+      addons: l.addons ? addonsPayload(l.addons) : null,
+      sold: units ? null : num(l.sold),
+      units,
+    });
+    return {
+      ...l,
+      sold: "",
+      units: {},
+      ...(l.addons
+        ? { addons: { ...l.addons, customerDiscount: "", customerDiscountReason: "" } }
+        : {}),
+    } as Line;
+  });
+  return { send, deferred };
+}
 
 /** One room for the whole stay at the per-night price (cents rounded like the server). */
 export const roomStay = (unit: number, n: number) => Math.round(unit * n * 100) / 100;
@@ -1105,42 +1160,88 @@ export function transportTotals(l: ServiceLine) {
 
 /** Recomputes an outside program line from what was typed: totals, title and the details kept on
     the booking (option, hotels, rooms, route…). */
-/** Recomputes another company's day trip from what was typed: totals, title and details. */
-export function syncTrip(next: ServiceLine): ServiceLine {
-  const f = next.extTrip;
-  if (!f) return next;
-  const { trip, cost } = formTrip(f);
-  const raw = next.tripPick ?? emptyTripPick();
-  const pk = raw.option < trip.options.length ? raw : { ...raw, option: 0 };
-  const opt = trip.options[pk.option];
-  const total = tripTotal(trip, pk);
-  const c = tripCost(trip, cost, pk);
-  const agreed = num(next.details["agreed_sell"] ?? "");
-  const sell = tripPersons(pk) > 0 ? (agreed ?? total) : null;
-  const pickup = trip.pickups.find((p) => p.name === pk.pickup);
-  const details: Record<string, string> = {
-    ...next.details,
-    option: opt?.name ?? "",
-    pax: tripPickText(pk),
-    adults: String(pk.adults),
-    children: String(pk.children),
-    infants: String(pk.infants),
-    pickup: pickup?.name ?? "",
-    pickup_time: pickup?.time ?? "",
-    category: trip.category,
-    destination: trip.destination,
-    start_time: trip.start_time,
-    end_time: trip.end_time,
-    meeting_point: trip.meeting_point,
-    includes: trip.includes.join("، "),
-    excludes: trip.excludes.join("، "),
-  };
-  const withD: ServiceLine = { ...next, extTrip: f, details, tripPick: pk, pax: null };
+/** Another company's day trip, the simple way (owner 2026-11-28: «تاريخ الرحلة، سعرها بالفرد أو الرحلة كلها
+    لجروب، التكلفة، اللي شاملاها وغير شاملاها، الاسم والوصف والمكان ومكان التحرك»). Kept in `details`:
+    trip (name), destination, description, meeting_point, start_time, end_time, price_mode person|group,
+    persons, max_group, unit_sell, unit_cost, includes, excludes, names_mode one|all. */
+export type SimpleTrip = {
+  mode: "person" | "group";
+  persons: number;
+  max: number | null;
+  unitSell: number | null;
+  unitCost: number | null;
+  sell: number | null;
+  cost: number | null;
+};
+export function simpleTrip(d: Readonly<Record<string, string>>): SimpleTrip {
+  const mode = d["price_mode"] === "group" ? "group" : "person";
+  const persons = Math.max(0, Math.floor(num(d["persons"] ?? "") ?? 0));
+  const maxN = num(d["max_group"] ?? "");
+  const max = maxN !== null && maxN > 0 ? Math.floor(maxN) : null;
+  const unitSell = num(d["unit_sell"] ?? "");
+  const unitCost = num(d["unit_cost"] ?? "");
+  const times = (u: number | null) =>
+    u === null ? null : mode === "person" ? Math.round(u * persons * 100) / 100 : u;
   return {
-    ...withD,
-    cost: c === null ? "" : String(c),
-    sell: sell === null ? "" : String(sell),
-    title: transportTotals(withD).title,
+    mode,
+    persons,
+    max,
+    unitSell,
+    unitCost,
+    sell: persons > 0 ? times(unitSell) : null,
+    cost: persons > 0 ? times(unitCost) : null,
+  };
+}
+/** «رحلة الجفتون · الغردقة · 10 أفراد» */
+export function simpleTripTitle(d: Readonly<Record<string, string>>): string {
+  const n = simpleTrip(d).persons;
+  return [
+    (d["trip"] ?? "").trim() || "رحلة",
+    (d["destination"] ?? "").trim(),
+    n > 0 ? `${n} ${n === 1 ? "فرد" : n === 2 ? "فردين" : n <= 10 ? "أفراد" : "فرد"}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+/** What is missing in an outside day trip, or null. */
+export function simpleTripProblem(l: ServiceLine): string | null {
+  const d = l.details;
+  const t = simpleTrip(d);
+  if (!l.supplierId) return "اختار شركة الرحلة";
+  if ((d["trip"] ?? "").trim().length < 2) return "اكتب اسم الرحلة";
+  if (!l.date) return "حدد تاريخ الرحلة";
+  if (t.persons < 1) return "اكتب عدد الأفراد";
+  if (t.mode === "group" && t.max !== null && t.persons > t.max)
+    return `عدد الأفراد (${t.persons}) أكتر من أقصى عدد للجروب (${t.max})`;
+  if (t.unitSell === null) return t.mode === "person" ? "اكتب سعر البيع للفرد" : "اكتب سعر الرحلة كلها";
+  if (t.unitCost === null)
+    return t.mode === "person" ? "اكتب التكلفة علينا للفرد" : "اكتب تكلفة الرحلة كلها علينا";
+  return null;
+}
+/** Recomputes another company's day trip: one seat per person (names optional), totals, title. */
+export function syncTrip(next: ServiceLine): ServiceLine {
+  const d = next.details;
+  const t = simpleTrip(d);
+  const names = (next.seatNames ?? []).slice(0, t.persons);
+  while (names.length < t.persons) names.push("");
+  const details: Record<string, string> = {
+    ...d,
+    pax: t.persons > 0 ? `${t.persons} ${t.persons === 1 ? "فرد" : "أفراد"}` : "",
+    adults: String(t.persons),
+    children: "0",
+    infants: "0",
+    pickup: (d["meeting_point"] ?? "").trim(),
+    pickup_time: (d["start_time"] ?? "").trim(),
+  };
+  return {
+    ...next,
+    details,
+    seatNames: names,
+    tripPick: undefined,
+    pax: null,
+    cost: t.cost === null ? "" : String(t.cost),
+    sell: t.sell === null ? "" : String(t.sell),
+    title: simpleTripTitle(details),
   };
 }
 
@@ -1306,7 +1407,14 @@ export function firstProblem(
     const who =
       p.name.trim() ||
       (p.type === "child" ? `الطفل ${kid}` : i === 0 ? "اسم العميل" : `الفرد ${i + 1}`);
-    if (p.name.trim() && p.name.trim().length < 2) return `اكتب اسم ${who} كامل (أو سيبه فاضي)`;
+    // a one-letter / digit name is a slip (often the child's age typed in the name box): say WHO by place
+    // and what was typed (fix 2026-11-27: «اكتب اسم 5 كامل» named the person by the wrong text)
+    const place = p.type === "child" ? `الطفل ${kid}` : i === 0 ? "مستلم الخدمة" : `الفرد ${i + 1}`;
+    const typed = p.name.trim();
+    if (typed && (typed.length < 2 || /^[\d٠-٩.,]+$/.test(typed)))
+      return /^[\d٠-٩.,]+$/.test(typed)
+        ? `في خانة اسم ${place} مكتوب رقم («${typed}») — اكتب الاسم أو امسحه${p.type === "child" ? "، والسن ليه خانة لوحده" : ""}`
+        : `اسم ${place} («${typed}») قصير — اكتبه كامل أو امسحه`;
     if (p.phone.trim() && !phoneOk(p.phone)) return `تليفون ${who} مش مظبوط (أو سيبه فاضي)`;
     if (p.type === "child") {
       const a = Number(p.age);
@@ -1322,7 +1430,9 @@ export function firstProblem(
       if (!l.rooms.some((r) => r.qty > 0)) return "اختار الغرف";
       if (!l.quoted.ready) return "لسه بنحسب سعر الفندق…";
       if (l.quoted.total === null) return "في غرفة أو طفل مالوش سعر في الفترة دي";
-      const adults = pax.filter((p) => p.type === "adult");
+      // only when there are NAMED adults (owner 2026-11-15); a booked hotel whose rooms carry no names yet comes
+      // back with one empty traveller — a discount or any change must not stop on it (owner 2026-11-25)
+      const adults = pax.filter((p) => p.type === "adult" && p.name.trim() !== "");
       if (adults.length > 0 && !adults.some((p) => l.assign[p.key])) return "سكّن فرد بالغ في غرفة";
       const oneph = l.roomMode === "one" ? (l.oneRoom?.phone.trim() ?? "") : "";
       if (oneph && !phoneOk(oneph)) return "تليفون اسم الغرف مش مظبوط (أو سيبه فاضي)";
@@ -1336,7 +1446,12 @@ export function firstProblem(
       const base = num(l.sold) ?? l.quoted.total ?? 0;
       if (base + addonsTotals(l.addons).sellDelta < 0) return "خصم العميل أكبر من سعر الفندق";
     } else if (l.type === "external_hotel") {
-      if (l.channel === "direct" && !l.hotelId) return "اختار الفندق اللي هنحجز منه مباشر";
+      // a hotel we don't have is typed by name and registered as a supplier when booking (owner 2026-11-27)
+      if (l.channel === "direct" && !l.hotelId) {
+        if (!l.hotelName.trim()) return "اكتب اسم الفندق اللي هنحجز منه مباشر";
+        if (!phoneOk(l.contactPhone ?? ""))
+          return `اكتب تليفون التواصل مع «${l.hotelName.trim()}» (فندق جديد هيتسجل كمورد)`;
+      }
       if (l.channel === "intermediary" && !l.supplierId) return "اختار الشركة الوسيط";
       if (l.hotelName.trim().length < 2) return "اكتب اسم الفندق الخارجي";
       if (!(l.checkOut > l.checkIn)) return "تاريخ المغادرة لازم يكون بعد الوصول";
@@ -1354,6 +1469,10 @@ export function firstProblem(
         if ((r.costWeekend ?? "").trim() && num(r.costWeekend ?? "") === null)
           return `تكلفة ليلة الويك إند لغرفة «${w}» مش مظبوطة`;
       }
+      // a child added on the sheet needs its age (outside hotels price children by age)
+      for (const r of l.rooms)
+        if ((r.children ?? []).slice(0, r.qty).some((u) => u.some((x) => !Number.isFinite(x))))
+          return `اكتب سن كل طفل في غرف «${r.room.trim() || "الغرفة"}»`;
       const anyKids = l.rooms.some((r) => extChildrenPayload(r).some((u) => u.length > 0));
       if (anyKids) {
         if (!l.childPolicy || l.childPolicy.rules.length === 0)
@@ -1379,12 +1498,8 @@ export function firstProblem(
         if (tripTotal(l.offer.trip, pk) === null) return `الاختيار ده مالوش سعر لكل الأفراد (${t})`;
       }
       if (l.source === "manual" && l.kind === "daytrip" && l.extTrip) {
-        const pk = l.tripPick;
-        if (!l.supplierId) return `اختار شركة ${t}`;
-        if ((l.details["trip"] ?? "").trim().length < 2) return `اكتب اسم ${t}`;
-        if (!pk || tripPersons(pk) === 0) return `اختار عدد الأفراد في ${t}`;
-        if (num(l.sell) === null) return `اكتب سعر البيع (${t})`;
-        if (num(l.cost) === null) return `اكتب سعر الشركة (${t})`;
+        const why = simpleTripProblem(l);
+        if (why) return `${why} (${t})`;
       }
       if (l.source === "offer" && l.offer?.program) {
         const pk = l.programPick;
@@ -1477,7 +1592,6 @@ export function marginIssue(l: Line, pax: readonly Pax[], margins: MarginAmounts
   let sell: number | null;
   let persons = Math.max(1, (l.pax ?? pax.map((p) => p.key)).length);
   let nights = 1;
-  let unit = "للفرد";
   if (l.type === "external_hotel") {
     const t = extTotals(l);
     if (!t.complete) return null;
@@ -1490,27 +1604,20 @@ export function marginIssue(l: Line, pax: readonly Pax[], margins: MarginAmounts
       l.rooms.reduce((x, r) => x + Math.max(0, r.qty), 0),
     );
     nights = Math.max(1, extNights(l.checkIn, l.checkOut));
-    unit = "للغرفة في الليلة";
   } else {
     cost = num(l.cost);
     sell = num(l.sell);
     if (l.seatNames?.length) persons = l.seatNames.length;
     if (kind === "other") {
       persons = 1;
-      unit = "للحجز";
     }
   }
   if (cost === null || sell === null) return null;
   const need = Math.round(amount * persons * nights * 100) / 100;
   const profit = Math.round((sell - cost) * 100) / 100;
   if (profit >= need) return null;
-  const how =
-    unit === "للحجز"
-      ? "للحجز"
-      : unit === "للفرد"
-        ? `للفرد × ${persons} فرد`
-        : `للغرفة في الليلة × ${persons} غرفة × ${nights} ليلة`;
-  return `المكسب في ${lineTitle(l)} (${profit} ج) أقل من الحد الأدنى للمكسب (${need} ج — ${amount} ج ${how}): زوّد البيع ${Math.ceil(need - profit)} ج أو اطلب موافقة المدير العام`;
+  // no profit figures on booking screens (owner 2026-11-27): only how much to raise the price
+  return `سعر البيع في ${lineTitle(l)} أقل من المسموح: زوّد البيع ${Math.ceil(need - profit)} ج أو اطلب موافقة المدير العام`;
 }
 
 export function linePriceIssues(
@@ -1527,16 +1634,21 @@ export function linePriceIssues(
     else if (sold !== null && l.quoted.min !== null && sold < l.quoted.min)
       out.push("سعر الفندق أقل من الحد الأدنى للبيع");
     else {
-      // a customer discount under the minimum needs the GM too (owner 2026-11-18); extras count at their price
+      // a customer discount under the minimum needs the GM too (owner 2026-11-18); extras count at their price.
+      // What the hotel takes off our cost lowers the floor by the same amount (owner 2026-11-25: «خصم الفندق
+      // يخصم من التكلفة ويكون ذكي») — the profit the minimum protects is still there.
       const at = addonsTotals(l.addons);
       const base = sold ?? l.quoted.total;
-      if (
-        at.customerDiscount > 0 &&
-        base !== null &&
-        l.quoted.min !== null &&
-        base + at.sellDelta < l.quoted.min + at.extrasSell - 0.001
-      )
-        out.push("بعد خصم العميل سعر الفندق أقل من الحد الأدنى للبيع");
+      if (at.customerDiscount > 0 && base !== null && l.quoted.min !== null) {
+        const r2 = (x: number) => Math.round(x * 100) / 100;
+        const after = r2(base + at.sellDelta);
+        const floor = r2(l.quoted.min + at.extrasSell - at.supplierDiscount);
+        if (after < floor - 0.001)
+          out.push(
+            `بعد خصم العميل سعر الفندق ${after} أقل من الحد الأدنى ${floor}` +
+              (at.supplierDiscount > 0 ? ` (بعد خصم الفندق ${at.supplierDiscount})` : ""),
+          );
+      }
     }
   } else if (l.type === "external_hotel") {
     for (const r of l.rooms) {
@@ -1554,7 +1666,7 @@ export function linePriceIssues(
   } else {
     if (l.source === "manual" && l.kind === "daytrip" && l.extTrip) {
       if (num(l.sell) !== null && num(l.cost) !== null && num(l.sell)! < num(l.cost)!)
-        out.push(`سعر البيع أقل من سعر الشركة (${t})`);
+        out.push(`سعر البيع أقل من التكلفة علينا (${t})`);
     } else if (l.source === "manual") {
       const s = num(l.sell);
       if (s !== null && s < (num(l.cost) ?? 0)) out.push(`سعر بيع ${t} أقل من التكلفة`);
@@ -1753,7 +1865,15 @@ export function buildPayload(args: {
   } as unknown as Json;
 }
 
-const norm = (x: string) => x.trim().toLowerCase().replace(/[أإآ]/g, "ا").replace(/ة/g, "ه");
+// same folding as the server's route search (`ops_private.ar_fold`)
+const norm = (x: string) =>
+  x
+    .trim()
+    .toLowerCase()
+    .replace(/[\u064B-\u0652\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي");
 const near = (a: string, b: string) => {
   const x = norm(a);
   const y = norm(b);
@@ -1840,3 +1960,12 @@ export const isoDay = (d: string) => {
 /** Does this flight fly on that date? (no days = every day; no date yet = yes) */
 export const fliesOn = (f: Pick<FlightSchedule, "days">, date: string) =>
   !date || f.days.length === 0 || f.days.includes(isoDay(date));
+
+/**
+ * Company cards in «إنشاء حجز» (owner 2026-11-25: «لما أختار شركة الباقي يختفي عشان الزحمة، ولو شلت الاختيار
+ * يرجعوا»): once one is picked only that one shows; with none picked (or the picked one not in the list) all of them.
+ */
+export function onlyPicked<T extends { party_id: string }>(list: readonly T[], picked: string): T[] {
+  const one = picked ? list.find((c) => c.party_id === picked) : undefined;
+  return one ? [one] : [...list];
+}

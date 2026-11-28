@@ -203,8 +203,13 @@ describe("one sheet made in «إنشاء حجز» before booking", () => {
     const by = splitGroupRows(read.rows);
     const res = applyDraftSheet([l1, l2, ext], by);
     expect(res.moved).toBe(0);
-    expect(res.filled).toBe(1);
-    expect(res.outside).toBe(1);
+    expect(res.filled).toBe(2);
+    expect(res.outside).toBe(0);
+    const outside = res.lines.find((l) => l.type === "external_hotel")!;
+    expect(
+      outside.type === "external_hotel" &&
+        Object.values(outside.roomInfo ?? {}).map((i) => i.name),
+    ).toEqual(["كريم"]);
     const got = res.lines.find((l) => l.key === 6)!;
     expect(got.type === "hotel" && got.roomInfo?.[`${DBL}#1`]?.name).toBe("منى علي");
 

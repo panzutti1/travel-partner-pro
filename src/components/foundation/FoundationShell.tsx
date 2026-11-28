@@ -1,4 +1,5 @@
 import { fold } from "@/features/new-booking/hotel-search";
+import { looksLikeRef, useGlobalSearch } from "@/features/search/global-search";
 import { cn } from "@/lib/utils";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
@@ -17,6 +18,7 @@ import {
   MessageSquareReply,
   LayoutDashboard,
   Ticket,
+  Mail,
   Users,
   ShieldCheck,
   LogOut,
@@ -223,7 +225,6 @@ const groups: readonly NavGroup[] = [
     tier: "daily",
     items: [
       {
-        section: "متابعة",
         to: "/booking-stages",
         label: "كل الحجوزات",
         icon: TableProperties,
@@ -250,8 +251,24 @@ const groups: readonly NavGroup[] = [
         permissions: ["hotel_bookings.manage"],
       },
       {
+        to: "/email-outbox",
+        label: "سجل الإيميلات",
+        icon: Mail,
+        permissions: ["hotel_bookings.manage"],
+      },
+    ],
+  },
+  // «الوصول والإقامة» its own group under «الحجوزات» (owner 2026-11-25)
+  {
+    key: "arrivals",
+    label: "الوصول والإقامة",
+    short: "الوصول",
+    icon: ClipboardList,
+    tone: ["bg-sky-500/12 text-sky-700 dark:text-sky-300", "bg-sky-600 text-white"],
+    tier: "daily",
+    items: [
+      {
         to: "/manifest",
-        section: "الوصول والإقامة",
         label: "كشف الوصول",
         icon: ClipboardList,
         permissions: ["hotel_bookings.manage"],
@@ -295,6 +312,12 @@ const groups: readonly NavGroup[] = [
         label: "لوحة الحسابات",
         icon: PanelsTopLeft,
         permissions: ["finance.view"],
+      },
+      {
+        to: "/email-outbox",
+        label: "سجل الإيميلات",
+        icon: Mail,
+        permissions: ["finance.view", "receipts.create"],
       },
       {
         section: "فلوس داخلة",
@@ -991,7 +1014,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
     </nav>
   );
   return (
-    <div className="min-h-screen bg-muted">
+    <div className="min-h-screen overflow-x-clip bg-muted">
       {/* the dark top bar: brand, one big search in the middle, the employee's tools and account at the end */}
       <header className="dark sticky top-0 z-40 flex h-14 items-center gap-3 bg-[oklch(0.17_0_0)] px-3 text-foreground print:hidden lg:px-4">
         <Link
@@ -1023,9 +1046,13 @@ export function FoundationShell({ children }: { children: ReactNode }) {
           <PunchBar />
           <ChatBadge />
           <NotificationBell />
-          <CrmReminder />
-          <ThemeSwitch />
-          <LangSwitch />
+          {/* phones: the bar is too narrow for everything (owner's screenshots 2026-11-28 — the page slid
+              sideways); the reminder, theme and language move into the account menu there */}
+          <span className="hidden sm:contents">
+            <CrmReminder />
+            <ThemeSwitch />
+            <LangSwitch />
+          </span>
           <AccountMenu roleNames={roleNames} onLogout={logout} side="bottom" showName />
         </div>
       </header>
@@ -1033,7 +1060,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
         <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] lg:block print:hidden">
           {sidebar}
         </aside>
-        <main className="min-h-[calc(100dvh-3.5rem)] min-w-0 bg-background lg:rounded-ss-2xl">
+        <main className="min-h-[calc(100dvh-3.5rem)] min-w-0 overflow-x-clip bg-background lg:rounded-ss-2xl">
           <div className="mx-auto max-w-[1440px] px-4 pb-28 pt-5 lg:px-6 lg:pb-6">
             {logoutError && (
               <p role="alert" className="mb-4 text-bad">
@@ -1195,6 +1222,10 @@ function AccountMenu({
             )}
           </span>
         </div>
+        <div className="flex items-center justify-center gap-2 border-t py-2 sm:hidden">
+          <ThemeSwitch />
+          <LangSwitch />
+        </div>
         <div className="space-y-0.5 border-t pt-2">
           <Link
             to="/kpis"
@@ -1292,7 +1323,65 @@ function NavSearch({ groups: gs, extra }: { groups: readonly NavGroup[]; extra: 
     where.set(k, g);
     all.push(x);
   }
-  const hits = searchScreens(all, q, (l) => t(l));
+  const screens = searchScreens(all, q, (l) => t(l));
+  // records too (owner 2026-11-25: «رقم حجز يفتح صفحة الحجز، اسم مورد أو عميل يفتح صفحته»)
+  const found = useGlobalSearch(q);
+  type Hit = {
+    key: string;
+    group: string;
+    icon: NavItem["icon"];
+    title: string;
+    sub: string;
+    open: () => void;
+  };
+  const bookingHits: Hit[] = found.bookings.map((b) => ({
+    key: `b:${b.id}`,
+    group: tr("الحجوزات", "Bookings"),
+    icon: CalendarCheck,
+    title: b.ref,
+    sub: [b.customer, b.guest && b.guest !== b.customer ? b.guest : "", b.hotels, b.from ?? ""]
+      .filter(Boolean)
+      .join(" · "),
+    open: () => void navigate({ to: "/booking-stages", search: { open: b.id } } as never),
+  }));
+  const partyHits: Hit[] = found.parties.map((p) => ({
+    key: `p:${p.id}`,
+    group: tr("العملاء والموردين", "Customers & suppliers"),
+    icon: p.customer ? Users : Building2,
+    title: p.name,
+    sub: [
+      p.customer && p.supplier
+        ? tr("عميل ومورد", "Customer & supplier")
+        : p.customer
+          ? tr("عميل", "Customer")
+          : tr("مورد", "Supplier"),
+      p.code,
+      p.phone,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    open: () =>
+      void navigate(
+        (p.customer
+          ? { to: "/customer", search: { id: p.id } }
+          : { to: "/suppliers", search: { id: p.id } }) as never,
+      ),
+  }));
+  const screenHits: Hit[] = screens.map((x) => ({
+    key: `s:${screenKey(x)}`,
+    group: tr("الشاشات", "Screens"),
+    icon: x.icon,
+    title: t(x.label),
+    sub: t(where.get(screenKey(x)) ?? ""),
+    open: () => {
+      const search = itemSearch(x);
+      void navigate({ to: x.to, ...(search ? { search } : {}) } as never);
+    },
+  }));
+  // a booking number puts bookings first; a word puts screens first
+  const hits: Hit[] = looksLikeRef(q)
+    ? [...bookingHits, ...partyHits, ...screenHits]
+    : [...screenHits, ...partyHits, ...bookingHits];
   const box = useRef<HTMLInputElement>(null);
   // Ctrl / ⌘ + K jumps to the search from anywhere
   useEffect(() => {
@@ -1306,11 +1395,10 @@ function NavSearch({ groups: gs, extra }: { groups: readonly NavGroup[]; extra: 
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   useEffect(() => setAt(0), [q]);
-  const go = (x: NavItem) => {
+  const go = (x: Hit) => {
     setQ("");
     box.current?.blur();
-    const search = itemSearch(x);
-    void navigate({ to: x.to, ...(search ? { search } : {}) } as never);
+    x.open();
   };
   return (
     <div className="relative hidden w-full max-w-2xl md:block">
@@ -1338,8 +1426,8 @@ function NavSearch({ groups: gs, extra }: { groups: readonly NavGroup[]; extra: 
               box.current?.blur();
             }
           }}
-          aria-label={tr("ابحث عن شاشة", "Find a screen")}
-          placeholder={tr("ابحث عن أي شاشة…", "Search anything…")}
+          aria-label={tr("ابحث عن أي حاجة", "Search anything")}
+          placeholder={tr("ابحث: رقم حجز، عميل، مورد، تليفون، شاشة…", "Search: booking, customer, supplier, screen…")}
           className="h-full min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/55"
         />
         <kbd
@@ -1350,14 +1438,21 @@ function NavSearch({ groups: gs, extra }: { groups: readonly NavGroup[]; extra: 
         </kbd>
       </label>
       {focus && q.trim() !== "" && (
-        <ul className="absolute inset-x-0 top-12 z-50 overflow-hidden rounded-2xl border bg-card p-1 shadow-lg">
+        <ul className="absolute inset-x-0 top-12 z-50 max-h-[70vh] overflow-y-auto rounded-2xl border bg-card p-1 shadow-lg">
           {hits.length === 0 && (
             <li className="px-3 py-2 text-sm text-muted-foreground">
-              {tr("مفيش شاشة بالاسم ده", "No screen with that name")}
+              {found.loading
+                ? tr("بندوّر…", "Searching…")
+                : tr("مفيش نتيجة — جرّب رقم الحجز أو اسم العميل أو التليفون", "Nothing found")}
             </li>
           )}
           {hits.map((x, i) => (
-            <li key={screenKey(x)}>
+            <li key={x.key}>
+              {(i === 0 || hits[i - 1]!.group !== x.group) && (
+                <p className="px-3 pb-1 pt-2 text-[0.7rem] font-semibold text-muted-foreground">
+                  {x.group}
+                </p>
+              )}
               <button
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
@@ -1369,15 +1464,20 @@ function NavSearch({ groups: gs, extra }: { groups: readonly NavGroup[]; extra: 
                 )}
               >
                 <x.icon className="size-4 shrink-0 text-primary" />
-                <span className="min-w-0 flex-1 truncate">{t(x.label)}</span>
-                {where.get(screenKey(x)) && (
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {t(where.get(screenKey(x)) ?? "")}
-                  </span>
-                )}
+                <span className="min-w-0 flex-1 truncate">
+                  <bdi className="font-medium">{x.title}</bdi>
+                  {x.sub && (
+                    <span className="ms-2 text-xs text-muted-foreground">{x.sub}</span>
+                  )}
+                </span>
               </button>
             </li>
           ))}
+          {hits.length > 0 && found.loading && (
+            <li className="px-3 py-1.5 text-xs text-muted-foreground">
+              {tr("بندوّر في الحجوزات والعملاء…", "Searching records…")}
+            </li>
+          )}
         </ul>
       )}
     </div>

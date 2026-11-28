@@ -56,11 +56,25 @@ for (const theme of ["light", "dark"]) {
     if (w === 1440) {
       await page.screenshot({ path: `${out}/${theme}-${w}-fullpage.png`, fullPage: true });
       // a status card filters the list, «الكل» brings it back
-      await page.getByRole("button", { name: /اتسكن/ }).first().click();
+      const cards = page.locator('section[aria-label="حالة الحجوزات"]');
+      await cards.getByRole("button", { name: /اتنفذ|اتسكن/ }).first().click();
       await page.waitForTimeout(200);
       entry.afterCardIn = (await metrics(page)).count;
       await page.screenshot({ path: `${out}/${theme}-${w}-card-in.png` });
-      await page.getByRole("button", { name: /الكل/ }).first().click();
+      await cards.getByRole("button", { name: /الكل/ }).first().click();
+      // the kind tabs (owner 2026-11-25): each with its words and columns
+      const tabs = page.getByRole("navigation", { name: "نوع الخدمة" });
+      for (const [name, file] of [
+        ["فنادق", "tab-hotels"],
+        ["نقل", "tab-transport"],
+        ["طيران", "tab-flights"],
+      ]) {
+        await tabs.getByRole("button", { name: new RegExp(name) }).click();
+        await page.waitForTimeout(300);
+        entry[file] = (await metrics(page)).count;
+        await page.screenshot({ path: `${out}/${theme}-${w}-${file}.png` });
+      }
+      await tabs.getByRole("button", { name: /الكل/ }).click();
       // search
       await page.getByPlaceholder(/اسم ضيف/).fill("خارجي");
       await page.waitForTimeout(200);

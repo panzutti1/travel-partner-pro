@@ -1,6 +1,9 @@
 // «شيت الحجوزات»: every booking of a stage as one row of a sheet — sortable columns, filters for
 // everything on the row, totals per currency and an Excel (CSV) download. A row opens the booking.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { CustomerLink } from "@/features/customers/CustomerLink";
+import { bookingNo } from "@/features/bookings/number";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useStackLabels } from "@/lib/stack-table";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -307,13 +310,15 @@ const GRID: Col[] = [
     label: "رقم الحجز",
     on: true,
     get: (g) => ({
-      text: g.lead.ref,
-      sort: g.lead.ref,
+      text: bookingNo(g.lead.ref),
+      sort: bookingNo(g.lead.ref),
       node: (
         <span dir="ltr" className="font-bold text-primary">
-          {g.lead.ref}
+          {bookingNo(g.lead.ref)}
           {g.members.length > 1 && (
-            <span className="ms-1 font-normal text-muted-foreground">+{g.members.length - 1}</span>
+            <span className="ms-1 font-normal text-muted-foreground">
+              ({g.members.length} خدمات)
+            </span>
           )}
         </span>
       ),
@@ -357,7 +362,9 @@ const GRID: Col[] = [
       sort: g.lead.customer_name,
       node: (
         <>
-          <bdi className="font-semibold">{g.lead.customer_name}</bdi>
+          <bdi className="font-semibold">
+            <CustomerLink id={g.lead.customer_id} name={g.lead.customer_name} />
+          </bdi>
           {g.lead.customer_mode === "credit" && (
             <span className="ms-1 rounded bg-primary/10 px-1 text-[10px] text-primary">كريديت</span>
           )}
@@ -691,6 +698,8 @@ export function BookingSheet({
       /* private mode: the choice just lasts for this visit */
     }
   };
+  const stackRef = useRef<HTMLDivElement>(null);
+  useStackLabels(stackRef);
   return (
     <section
       aria-label="جدول الحجوزات"
@@ -738,7 +747,8 @@ export function BookingSheet({
         </div>
       </div>
       {panel}
-      <div className="w-full">
+      {/* phones: one card per booking (vx-stack) */}
+      <div className="vx-stack w-full" ref={stackRef}>
         <table className="w-full table-fixed border-collapse text-[13px]">
           <colgroup>
             <col style={{ width: "2.25rem" }} />

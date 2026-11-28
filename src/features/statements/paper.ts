@@ -198,8 +198,9 @@ export function priceLines(l: StayLine | ExtraLine | TransferLine, side: Side): 
 }
 
 // ------------------------------------------------------------------ money in / out
-const DISCOUNT = "خصم من المدير العام";
-export const isDiscount = (m: StatementMove) => m.method === DISCOUNT;
+// the GM's discount method: «خصم» since 2026-11-28 (owner: «لا يظهر خصم بس»), «خصم من المدير العام» before
+const DISCOUNT = new Set(["خصم من المدير العام", "خصم"]);
+export const isDiscount = (m: StatementMove) => DISCOUNT.has(m.method ?? "");
 /** A move that counts on the paper (a customer's transfer only once finance confirmed it; reversed pairs out). */
 export const counts = (m: StatementMove, side: Side) =>
   (m.status === "posted" || m.status === "planned") &&
@@ -208,7 +209,7 @@ export const counts = (m: StatementMove, side: Side) =>
 
 /** How the money came / went, in the customer's or supplier's words. */
 export function payText(m: StatementMove, side: Side): string {
-  if (isDiscount(m)) return "خصم على الحساب";
+  if (isDiscount(m)) return "خصم";
   if (m.method === "مقاصة (عميل/مورد)") return "مقاصة بين حسابين";
   if (m.kind === "direct_payment")
     return side === "customer"
@@ -266,6 +267,10 @@ export type LedgerLine = {
   opening: boolean;
   /** a booking's charge (not money) */
   booking: boolean;
+  /** the GM's «إضافة» on the whole account (a charge, not money) */
+  addition: boolean;
+  /** what he owed before the system («رصيد افتتاحي», a charge, not money) */
+  openingDue: boolean;
 };
 
 export function ledgerLines(rows: readonly StatementRow[], side: Side): LedgerLine[] {
@@ -279,7 +284,9 @@ export function ledgerLines(rows: readonly StatementRow[], side: Side): LedgerLi
           : "تكلفة حجز"
         : r.entry_type === "pool_use"
           ? "خصم من رصيدنا / التأمين"
-          : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type);
+          : r.entry_type === "addition" || r.entry_type === "opening_due"
+            ? ""
+            : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type);
     return {
       date: opening ? "" : r.entry_date,
       text: [what, opening ? "" : r.description].filter(Boolean).join(" — "),
@@ -289,6 +296,8 @@ export function ledgerLines(rows: readonly StatementRow[], side: Side): LedgerLi
       balance: num(r.balance),
       opening,
       booking: r.entry_type === "reservation",
+      addition: r.entry_type === "addition",
+      openingDue: r.entry_type === "opening_due",
     };
   });
 }
@@ -322,6 +331,10 @@ export type PaperModel = {
   charged: number;
   paid: number;
   discounts: number;
+  /** the GM's «إضافة» on the whole account in the period */
+  additions: number;
+  /** «رصيد افتتاحي» owed, dated in the period */
+  openingDue: number;
   closing: number;
   pending: number;
   aging: AgingBucket[];
@@ -342,7 +355,13 @@ export function paperModel(
   // bookings (and their cancellation fees) vs money: a refund is money going back, not a charge
   const bk = body.filter((l) => l.booking);
   const charged = r2(bk.reduce((s, l) => s + l.debit - l.credit, 0));
-  const credit = r2(body.filter((l) => !l.booking).reduce((s, l) => s + l.credit - l.debit, 0));
+  const additions = r2(body.filter((l) => l.addition).reduce((s, l) => s + l.debit - l.credit, 0));
+  const openingDue = r2(body.filter((l) => l.openingDue).reduce((s, l) => s + l.debit - l.credit, 0));
+  const credit = r2(
+    body
+      .filter((l) => !l.booking && !l.addition && !l.openingDue)
+      .reduce((s, l) => s + l.credit - l.debit, 0),
+  );
   const closing = ledger.length ? ledger[ledger.length - 1]!.balance : 0;
   const pending = r2(
     d.moves
@@ -356,6 +375,8 @@ export function paperModel(
     charged,
     paid: r2(credit - discounts),
     discounts,
+    additions,
+    openingDue,
     closing,
     pending,
     aging: aging(d, today),

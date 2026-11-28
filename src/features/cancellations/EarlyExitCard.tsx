@@ -1,5 +1,6 @@
 // The general manager's side of «خروج مبكر»: he may change the two fees, then approve (executes at once on the
 // same booking; a refund transfer request opens by itself when the customer is owed) or reject with a reason.
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
@@ -45,7 +46,8 @@ export function EarlyExitCard({ c }: { c: EarlyExitRequest }) {
     <article className="space-y-3 rounded-2xl border bg-card p-4 text-sm">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-display text-base font-semibold">
-          خروج مبكر — {c.ref} — {c.customer ?? "—"}
+          خروج مبكر — {c.ref} —{" "}
+          {c.customer ? <CustomerLink reservation={c.reservation_id} name={c.customer} /> : "—"}
         </h3>
         <span className="text-xs text-muted-foreground">
           {c.hotel} · {c.room} #{c.unit_idx + 1} · {c.by}

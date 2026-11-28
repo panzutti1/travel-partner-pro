@@ -1,5 +1,6 @@
 // «شركة» form (owner 2026-11-16): one company, many services. Used by «إضافة مورد», the supplier page
 // («عدّل البيانات والخدمات») and «+ شركة مش موجودة» inside every «خارجي» step of a new booking.
+import type React from "react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2, UserPlus } from "lucide-react";
@@ -359,11 +360,14 @@ export function QuickAddCompany({
   preset,
   onAdded,
   className,
+  label,
 }: {
   offer: Offer;
   preset?: Partial<SvcRow>;
   onAdded: (id: string) => void;
   className?: string;
+  /** the button's content (the flight card has its own words) */
+  label?: React.ReactNode;
 }) {
   const { allows } = useAuth();
   const [open, setOpen] = useState(false);
@@ -377,7 +381,11 @@ export function QuickAddCompany({
         className={className}
         onClick={() => setOpen(true)}
       >
-        <UserPlus className="size-4" /> شركة مش موجودة
+        {label ?? (
+          <>
+            <UserPlus className="size-4" /> شركة مش موجودة
+          </>
+        )}
       </Button>
       {open && (
         <CompanyDialog

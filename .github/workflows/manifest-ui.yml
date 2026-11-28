@@ -7,6 +7,11 @@ on:
     branches: [main]
     paths:
       - "src/features/manifest/**"
+      - "src/test/manifest-room-phase.test.ts"
+      - "src/test/supplier-collect-by-room.test.ts"
+      - "src/test/manifest-tabs.test.ts"
+      - "src/features/payments/api.ts"
+      - "src/features/hotel-bookings/Pipeline.tsx"
       - "src/routes/_authenticated/manifest.tsx"
       - "tools/manifest-preview/**"
       - ".github/workflows/manifest-ui.yml"
@@ -40,7 +45,7 @@ jobs:
           F="src/features/manifest/ManifestPage.tsx src/features/manifest/model.ts src/test/manifest-sheet.test.ts src/routes/_authenticated/manifest.tsx"
           bunx prettier --check $F || { bunx prettier --write $F; git diff; git checkout -- $F; }
       - name: Tests (manifest)
-        run: bunx vitest run src/test/manifest.test.ts src/test/manifest-sheet.test.ts src/features/manifest
+        run: bunx vitest run src/test/manifest.test.ts src/test/manifest-sheet.test.ts src/test/manifest-room-phase.test.ts src/test/supplier-collect-by-room.test.ts src/test/manifest-tabs.test.ts src/features/manifest
       - name: Build with the production cPanel SPA settings
         env:
           VX_SPA: "1"

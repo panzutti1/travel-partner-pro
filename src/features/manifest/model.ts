@@ -214,7 +214,8 @@ export function detailText(r: ManifestRow): string {
     const back = [s(d["back_place"]), s(d["back_time"])].filter(Boolean).join(" ");
     return [
       [s(d["from"]), s(d["to"])].filter(Boolean).join(" ← "),
-      go && `التجمع: ${go}`,
+      go && `التحرك: ${go}`,
+      s(d["go_arrive"]) && `الوصول: ${s(d["go_arrive"])}`,
       s(d["return_date"]) && `العودة ${day(d["return_date"])}${back ? ` (${back})` : ""}`,
       s(d["vehicle"]),
     ]
@@ -609,12 +610,20 @@ export function internalLines(r: ManifestRow): (string | number)[][] {
 export type Phase = "arrivals" | "running" | "done";
 /** كشف الوصول → قيد التنفيذ → المكتملة. A hotel with some rooms in shows in both the arrivals (the rooms left) and the running list. */
 export function inPhases(r: ManifestRow, today: string): Phase[] {
+  const out = phasesBase(r, today);
+  // a ride, a flight, a visa or a day trip is over once it happened (owner 2026-11-25: «ركب خلاص … هتروح على
+  // اتنفذ على طول»); hotels and umrah / hajj programs stay «قيد التنفيذ» until their last day
+  return QUICK_TABS.includes(tabOf(r)) ? out.map((p) => (p === "running" ? "done" : p)) : out;
+}
+function phasesBase(r: ManifestRow, today: string): Phase[] {
   if (r.stage === "cancelled" || r.stage === "awaiting")
     return r.stage === "awaiting" ? ["arrivals"] : [];
   // بالوحدة لكل الحجوزات (owner 2026-11-23) — العودة في رحلة رايح جاي بالمرحلة
   const total = r.rooms_total ?? 0;
   const contracted = r.leg !== "return" && total > 0;
-  const inCount = r.rooms_in ?? 0;
+  // a booking checked in as a whole (no room-by-room marks) has every unit in — it used to show on none of
+  // the three pages (fix 2026-11-27)
+  const inCount = r.stage === "checked_in" ? total : (r.rooms_in ?? 0);
   const started = contracted ? inCount > 0 : r.stage === "checked_in";
   const left = contracted ? inCount < total && r.stage !== "checked_in" : !started;
   const out: Phase[] = [];
@@ -648,6 +657,10 @@ export type SheetLine = {
   first: boolean;
 };
 
+/** Hotel rooms (contracted or outside) are counted as rooms; everything else as people. */
+export const unitIsRoom = (r: Pick<ManifestRow, "kind" | "external">) =>
+  r.kind === "hotel" || !!r.external;
+
 /** What one unit of a service is called. */
 export const unitWord = (r: Pick<ManifestRow, "service_kind" | "kind" | "external">) =>
   r.kind === "hotel" || r.external
@@ -675,8 +688,9 @@ export function serviceType(r: ManifestRow): string {
   if (r.service_kind === "transport")
     return (
       [
+        str(d["class"]),
         str(d["trip"]) === "round" ? "ذهاب وعودة" : str(d["trip"]) ? "ذهاب بس" : "",
-        str(d["vehicle"]),
+        str(d["vehicle_type"]) || str(d["vehicle"]),
       ]
         .filter(Boolean)
         .join(" · ") || typeLabel(r.service_kind)
@@ -851,3 +865,360 @@ export const customerKindLabel = (r: Pick<ManifestRow, "customer_kind" | "custom
     : r.customer_kind === "individual" || r.customer_individual
       ? "فرد"
       : "شركة";
+
+// ------------------------------------------------------------------ the kind tabs (owner 2026-11-25)
+// «كشف الوصول جواه مقسوم»: the same manifest, one tab per kind of service with its own words, columns and
+// sheet for the supplier. Nothing about the rules changes: «ركب / سافر / حضر / اتسلمت» is the same mark as
+// «سكن», «ماحضرش» the same as «لم يسكن».
+export type MTab = "all" | "hotel" | "transport" | "flight" | "trip" | "visa" | "pilgrim";
+export type RowTab = Exclude<MTab, "all"> | "other";
+
+export function tabOf(r: Pick<ManifestRow, "kind" | "external" | "service_kind">): RowTab {
+  if (r.kind === "hotel" || r.external || r.service_kind === "hotel") return "hotel";
+  switch (r.service_kind) {
+    case "transport":
+      return "transport";
+    case "flight":
+      return "flight";
+    case "daytrip":
+      return "trip";
+    case "visa":
+      return "visa";
+    case "umrah":
+    case "hajj":
+      return "pilgrim";
+    default:
+      return "other";
+  }
+}
+const QUICK_TABS: RowTab[] = ["transport", "flight", "trip", "visa"];
+
+export const TABS: { id: MTab; label: string }[] = [
+  { id: "all", label: "الكل" },
+  { id: "hotel", label: "فنادق" },
+  { id: "transport", label: "نقل" },
+  { id: "flight", label: "طيران" },
+  { id: "trip", label: "رحلات" },
+  { id: "visa", label: "تأشيرات" },
+  { id: "pilgrim", label: "عمرة وحج" },
+];
+export const inTab = (r: ManifestRow, tab: MTab) => tab === "all" || tabOf(r) === tab;
+
+export type TabWords = {
+  /** the two date columns */
+  start: string;
+  end: string;
+  /** «اسم الخدمة» column */
+  service: string;
+  type: string;
+  /** the extra column (null = none) */
+  info: string | null;
+  /** the mark: button, the done chip, the not-came mark, the unit-by-unit page */
+  act: string;
+  done: string;
+  noShow: string;
+  detail: string;
+  /** what the guest pays at the provider */
+  atProvider: string;
+  /** status cards */
+  today: string;
+  late: string;
+};
+const W = (w: TabWords) => w;
+export const TAB_WORDS: Record<MTab | "other", TabWords> = {
+  all: W({
+    start: "البداية",
+    end: "النهاية",
+    service: "اسم الخدمة",
+    type: "النوع",
+    info: null,
+    act: "تم التنفيذ",
+    done: "اتنفذ",
+    noShow: "لم يسكن",
+    detail: "التنفيذ الفعلي",
+    atProvider: "عند المورد",
+    today: "وصوله النهارده",
+    late: "اتأخر التنفيذ",
+  }),
+  hotel: W({
+    start: "الدخول",
+    end: "الخروج",
+    service: "الفندق",
+    type: "النوع",
+    info: null,
+    act: "تم التسكين",
+    done: "اتسكن",
+    noShow: "لم يسكن",
+    detail: "التسكين الفعلي (غرفة غرفة)",
+    atProvider: "في الفندق",
+    today: "وصوله النهارده",
+    late: "اتأخر التسكين",
+  }),
+  transport: W({
+    start: "الذهاب",
+    end: "العودة",
+    service: "الطريق",
+    type: "الدرجة / السيارة",
+    info: "التحرك والوصول والسائق",
+    act: "ركب",
+    done: "ركب",
+    noShow: "ماحضرش",
+    detail: "الركوب الفعلي (كرسي كرسي)",
+    atProvider: "عند الشركة",
+    today: "رحلات النهارده",
+    late: "اتأخر الركوب",
+  }),
+  flight: W({
+    start: "الإقلاع",
+    end: "العودة",
+    service: "الرحلة",
+    type: "الدرجة",
+    info: "الطيران",
+    act: "سافر",
+    done: "سافر",
+    noShow: "ماسافرش",
+    detail: "السفر الفعلي (تذكرة تذكرة)",
+    atProvider: "عند المورد",
+    today: "سفر النهارده",
+    late: "اتأخر السفر",
+  }),
+  trip: W({
+    start: "يوم الرحلة",
+    end: "الانتهاء",
+    service: "الرحلة",
+    type: "الاختيار",
+    info: "التجمع",
+    act: "حضر",
+    done: "حضر",
+    noShow: "ماحضرش",
+    detail: "الحضور الفعلي (فرد فرد)",
+    atProvider: "عند المورد",
+    today: "رحلات النهارده",
+    late: "اتأخر الحضور",
+  }),
+  visa: W({
+    start: "السفر المتوقع",
+    end: "التسليم",
+    service: "الدولة",
+    type: "نوع التأشيرة",
+    info: "الورق",
+    act: "اتسلمت",
+    done: "اتسلمت",
+    noShow: "اترفضت",
+    detail: "التسليم الفعلي (تأشيرة تأشيرة)",
+    atProvider: "عند المورد",
+    today: "تسليم قريب",
+    late: "اتأخر التسليم",
+  }),
+  pilgrim: W({
+    start: "السفر",
+    end: "العودة",
+    service: "البرنامج",
+    type: "الاختيار",
+    info: "خط السير",
+    act: "سافر",
+    done: "سافر",
+    noShow: "ماسافرش",
+    detail: "السفر الفعلي (فرد فرد)",
+    atProvider: "عند المورد",
+    today: "سفر النهارده",
+    late: "اتأخر السفر",
+  }),
+  other: W({
+    start: "التاريخ",
+    end: "النهاية",
+    service: "اسم الخدمة",
+    type: "النوع",
+    info: null,
+    act: "تم التنفيذ",
+    done: "اتنفذ",
+    noShow: "لم يسكن",
+    detail: "التنفيذ الفعلي (فرد فرد)",
+    atProvider: "عند المورد",
+    today: "النهارده",
+    late: "اتأخر التنفيذ",
+  }),
+};
+export const rowWords = (r: Pick<ManifestRow, "kind" | "external" | "service_kind">) =>
+  TAB_WORDS[tabOf(r)];
+
+/** The extra column of a tab: where and when it leaves and who drives, the flight, the meeting point… */
+export function infoText(r: ManifestRow): string {
+  const d = r.details ?? {};
+  const back = r.leg === "return";
+  switch (tabOf(r)) {
+    case "transport": {
+      const place = back ? s(d["back_place"]) : s(d["go_place"]);
+      const time = back ? s(d["back_time"]) : s(d["go_time"]) || s(d["time"]);
+      const arrive = back ? s(d["back_arrive"]) : s(d["go_arrive"]);
+      const driver = [s(d["driver_name"]), s(d["driver_phone"])].filter(Boolean).join(" ");
+      return [
+        [place && `التحرك ${place}`, time].filter(Boolean).join(" "),
+        arrive && `الوصول ${arrive}`,
+        driver && `السائق ${driver}`,
+        s(d["supervisor_phone"]) && `المسؤول ${s(d["supervisor_phone"])}`,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+    }
+    case "flight":
+      return [
+        back
+          ? [s(d["return_airline"]) || s(d["airline"]), s(d["return_flight_no"])]
+              .filter(Boolean)
+              .join(" ")
+          : [s(d["airline"]), s(d["flight_no"])].filter(Boolean).join(" "),
+        back ? s(d["return_time"]) : s(d["time"]),
+        s(d["pnr"]) && `PNR ${s(d["pnr"])}`,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+    case "trip":
+      return [s(d["pickup"]) || s(d["meeting_point"]), s(d["pickup_time"]) || s(d["start_time"])]
+        .filter(Boolean)
+        .join(" ");
+    case "visa": {
+      const papers = s(d["papers"]).split("|").filter(Boolean);
+      return [s(d["entries"]), s(d["stay"]), papers.length ? `الورق: ${papers.join("، ")}` : ""]
+        .filter(Boolean)
+        .join(" · ");
+    }
+    case "pilgrim":
+      return [s(d["route"]), s(d["airline"]), s(d["hotels"])].filter(Boolean).join(" · ");
+    default:
+      return "";
+  }
+}
+
+/** «اسم الخدمة» as the tab reads it: the route for transport / flights, the country for a visa. */
+export function tabService(r: ManifestRow, fallback: string): string {
+  const d = r.details ?? {};
+  const route = (a: string, b: string) => [a, b].filter(Boolean).join(" ← ");
+  switch (tabOf(r)) {
+    case "transport":
+    case "flight":
+      return (
+        (r.leg === "return" ? route(s(d["to"]), s(d["from"])) : route(s(d["from"]), s(d["to"]))) ||
+        fallback
+      );
+    case "visa":
+      return s(d["country"]) || fallback;
+    default:
+      return fallback;
+  }
+}
+
+// the sheet for the supplier, by kind
+export const TRANSPORT_HEAD = [
+  "اسم الراكب",
+  "التليفون",
+  "الذهاب",
+  "العودة",
+  "الطريق",
+  "عدد الكراسي",
+  "الدرجة",
+  "التحرك والوصول",
+  "السائق / المسؤول",
+  "ملاحظات",
+] as const;
+export const FLIGHT_HEAD = [
+  "اسم المسافر (زي الجواز)",
+  "الإقلاع",
+  "العودة",
+  "الخط",
+  "الرحلة",
+  "التذاكر",
+  "الدرجة",
+  "PNR",
+  "ملاحظات",
+] as const;
+export const SERVICE_HEAD = ["الاسم", "التاريخ", "الخدمة", "العدد", "التفاصيل", "ملاحظات"] as const;
+
+function namesOf(r: ManifestRow): string[] {
+  const n = clean(r.names ?? []).filter(Boolean);
+  return n.length ? n : [guestName(r)];
+}
+
+export function transportLines(r: ManifestRow): string[][] {
+  const d = r.details ?? {};
+  // «مكان التحرك» + «مكان الوصول» each way (owner 2026-11-28)
+  const go = [
+    s(d["go_place"]) && `التحرك ${s(d["go_place"])}`,
+    s(d["go_time"]) || s(d["time"]),
+    s(d["go_arrive"]) && `الوصول ${s(d["go_arrive"])}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const back = [
+    s(d["back_place"]) && `التحرك ${s(d["back_place"])}`,
+    s(d["back_time"]),
+    s(d["back_arrive"]) && `الوصول ${s(d["back_arrive"])}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const who = [
+    [s(d["driver_name"]), s(d["driver_phone"])].filter(Boolean).join(" "),
+    s(d["supervisor_phone"]) && `المسؤول ${s(d["supervisor_phone"])}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const names = namesOf(r);
+  return names.map((n, i) => [
+    n,
+    i === 0 ? (r.customer_phone ?? "") : "",
+    r.leg === "return" ? s(d["return_date"]) : r.start,
+    s(d["return_date"]),
+    [s(d["from"]), s(d["to"])].filter(Boolean).join(" ← "),
+    i === 0 ? String(roomsCount(r)) : "",
+    s(d["class"]),
+    [go, back && `العودة: ${back}`].filter(Boolean).join(" · "),
+    i === 0 ? who : "",
+    i === 0 ? allNotes(r) : "",
+  ]);
+}
+
+export function flightLines(r: ManifestRow): string[][] {
+  const d = r.details ?? {};
+  const flight = [
+    [s(d["airline"]), s(d["flight_no"]), s(d["time"])].filter(Boolean).join(" "),
+    s(d["return_date"]) &&
+      [s(d["return_flight_no"]), s(d["return_time"])].filter(Boolean).join(" "),
+  ]
+    .filter(Boolean)
+    .join(" / ");
+  return namesOf(r).map((n, i) => [
+    n,
+    r.start,
+    s(d["return_date"]),
+    [s(d["from"]), s(d["to"])].filter(Boolean).join(" ← "),
+    flight,
+    i === 0 ? String(roomsCount(r)) : "",
+    s(d["class"]),
+    s(d["pnr"]),
+    i === 0 ? allNotes(r) : "",
+  ]);
+}
+
+export function serviceLines(r: ManifestRow): string[][] {
+  return [
+    [
+      guestName(r),
+      r.start,
+      (r.title ?? "").trim() || typeLabel(r.service_kind),
+      countText(roomsCount(r), unitWord(r)),
+      [infoText(r), detailText(r)].filter(Boolean).join(" · "),
+      allNotes(r),
+    ],
+  ];
+}
+
+/** The columns and rows the supplier gets for a group, by its kind. */
+export function supplierSheet(tab: RowTab): {
+  head: readonly string[];
+  lines: (r: ManifestRow) => string[][];
+} {
+  if (tab === "hotel") return { head: HOTEL_HEAD, lines: hotelLines };
+  if (tab === "transport") return { head: TRANSPORT_HEAD, lines: transportLines };
+  if (tab === "flight") return { head: FLIGHT_HEAD, lines: flightLines };
+  return { head: SERVICE_HEAD, lines: serviceLines };
+}

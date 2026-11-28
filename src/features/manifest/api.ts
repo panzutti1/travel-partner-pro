@@ -96,6 +96,10 @@ export type RoomArrival = {
   // وحدات الخدمات الخارجية (owner 2026-11-23): غرفة فندق خارجي (hotel) أو فرد / مقعد / تذكرة (hotel = false)
   external?: boolean;
   hotel?: boolean;
+  /** the room's live extension: its extra nights are their own period on the booking (owner 2026-11-28) */
+  extended_to?: string | null;
+  extended_ref?: string | null;
+  extended_id?: string | null;
 };
 export type RoomMark = {
   room_type_id: string;
@@ -183,6 +187,50 @@ export const roomSettlementQuery = (id: string) =>
       };
     },
   });
+/** What each room marked «سكن» takes from the customer's money on the booking, and what is left (server). */
+export type MarksPreview = {
+  currency: string;
+  paid: number;
+  used: number;
+  left: number;
+  blocked: number;
+  /** the part agreed at the hotel / supplier not recorded yet, and the share of the rooms marked now */
+  hotel_left?: number;
+  hotel_share?: number;
+  /** these are the last rooms of the booking still to go in */
+  last?: boolean;
+  /** may record what the customer paid at the supplier («تأكيد تحصيل الكاش عند المورد») */
+  can_record?: boolean;
+  rooms: {
+    room_type_id: string;
+    unit_idx: number;
+    name: string;
+    guest: string;
+    required: number;
+    taken: number;
+    short: number;
+    eligible: boolean;
+    coverage: string;
+  }[];
+};
+export async function previewMarks(id: string, marks: RoomMark[]): Promise<MarksPreview | null> {
+  const r = await rpcAny("checkin_marks_preview", { _reservation: id, _marks: marks });
+  if (r.error) return null; // server not updated yet: the save checks anyway
+  return r.data as unknown as MarksPreview;
+}
+
+/** Rooms marked together with what the customer paid at the hotel / supplier for them (one call). */
+export async function markRoomsCollect(id: string, marks: RoomMark[], collected: number, note = "") {
+  const r = await rpcAny("hotel_room_mark_collect", {
+    _reservation: id,
+    _marks: marks,
+    _collected: collected,
+    _note: note,
+  });
+  if (r.error) fail(r.error, "تعذر حفظ التسكين واللي اتدفع عند الفندق.");
+  return r.data;
+}
+
 export async function markRooms(id: string, marks: RoomMark[]) {
   const r = await rpcAny("hotel_room_mark", { _reservation: id, _marks: marks });
   if (r.error) fail(r.error, "تعذر حفظ تسكين الغرف.");

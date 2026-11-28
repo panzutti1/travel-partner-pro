@@ -1,6 +1,6 @@
 // Quick actions on a row of «كشف الوصول» (owner 2026-11-21): «تم التسكين» (with what the customer still owes and
 // when it will be collected), «إلغاء» (the booking's usual cancel dialog: reason, fees, what goes back) and
-// «تعديل» (the hotel editor). Every action needs a written reason or note.
+// «تعديل الحجز كله» (the booking page in a window, owner 2026-11-27). Every action needs a written reason or note.
 import { useState } from "react";
 import { readCollected, SupplierCollectField } from "@/features/payments/SupplierCollect";
 import { useQuery, useQueryClient } from "@tanstack/react-query";

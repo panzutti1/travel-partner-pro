@@ -1,0 +1,44 @@
+# A customer's / supplier's name anywhere opens its page (owner 2026-11-28). Checks only — no deployment, no
+# database access: TypeScript on the files this change touches (the project has older errors elsewhere) + build.
+name: Name links checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/features/**"
+      - "src/routes/_authenticated/**"
+      - ".github/workflows/name-links.yml"
+permissions:
+  contents: read
+jobs:
+  name-links:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Type check (blocking for the files this PR changes)
+        run: |
+          git diff --name-only origin/main...HEAD -- 'src/*.ts' 'src/*.tsx' > /tmp/changed.txt
+          cat /tmp/changed.txt
+          bunx tsc --noEmit > /tmp/tsc.log 2>&1 || true
+          echo "project diagnostics: $(grep -c 'error TS' /tmp/tsc.log || true)"
+          grep 'error TS' /tmp/tsc.log | head -5
+          if grep -F -f /tmp/changed.txt /tmp/tsc.log; then
+            echo "::error::TypeScript errors in files changed by this PR"
+            exit 1
+          fi
+          echo "changed files: no TypeScript errors"
+      - name: ESLint (changed files)
+        run: bunx eslint $(cat /tmp/changed.txt) || echo "::warning::eslint findings (not blocking)"
+      - name: Build with the production cPanel SPA settings
+        env:
+          VX_SPA: "1"
+        run: bunx vite build

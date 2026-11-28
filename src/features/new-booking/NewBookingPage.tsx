@@ -3,9 +3,11 @@
 // The same page is the booking's own page («متابعة الحجز», `follow`): the booked services sit on top as
 // cards (./FollowServices), the customer is the booking's, and the same tiles add another hotel or
 // service to the booking (`into` in the payload — owner's decision 2026-11-14).
+import { bookingNo } from "@/features/bookings/number";
 import { DecorArt, EmptyArt } from "@/features/customers/ProfileArt";
 import { CashReceiptsButton } from "@/features/cash-receipts/CashReceiptsButton";
 import { CashPaymentsButton } from "@/features/cash-payments/CashPaymentsButton";
+import { BookingEmailButton } from "@/features/email/BookingEmail";
 import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
 import { OwnerAssign } from "@/features/hotel-bookings/OwnerAssign";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -32,10 +34,26 @@ import { FormError, TextAreaField } from "@/features/master-data/components";
 import { addDays, formatMoney, todayIso } from "@/features/operations/model";
 import { newKey } from "@/features/finance/model";
 import { useAuth } from "@/lib/auth";
-import { clearDraft, hasContent, loadDraft, maxKey, saveDraft, type BookingDraft } from "./draft";
-import { hbKeys } from "@/features/hotel-bookings/api";
+import {
+  clearDraft,
+  DRAFT_TTL,
+  hasContent,
+  loadDraft,
+  maxKey,
+  saveDraft,
+  type BookingDraft,
+} from "./draft";
+import { hbKeys, setCustomerDue } from "@/features/hotel-bookings/api";
 import { saveCreatedExtNames } from "./ext-rooming-save";
-import { createUnified, type CustomerKind, type FoundCustomer, type UnifiedResult } from "./api";
+import {
+  createUnified,
+  hotelPriceRequest,
+  registerNewHotels,
+  groupPay,
+  type CustomerKind,
+  type FoundCustomer,
+  type UnifiedResult,
+} from "./api";
 import { requestAct, webKeys } from "@/features/website/api";
 import { CustomerSection, kindOf } from "./CustomerSection";
 import {
@@ -46,6 +64,8 @@ import {
   buildPayload,
   firstProblem,
   belowIssues,
+  deferBelowHotels,
+  type DeferredPrice,
   lineTitle,
   lineTotal,
   newPax,
@@ -82,6 +102,8 @@ import type { BookingDetail } from "@/features/hotel-bookings/api";
 import { BookingThread } from "@/features/chat/BookingThread";
 import { marginsQuery } from "@/features/margins/api";
 import { Capsule } from "@/components/app/Capsule";
+import { LineFold } from "./LineFold";
+import { BelowPriceBox } from "./BelowPriceBox";
 import { GroupRoomingPanel } from "@/features/hotel-bookings/GroupRooming";
 import { samePeriodsWaiting } from "@/features/hotel-bookings/rooming";
 import { FollowPay } from "./FollowPay";
@@ -191,6 +213,7 @@ export function NewBookingPage({
     ),
   );
   const [key, setKey] = useState(() => restored?.key ?? newKey());
+  const [payKey, setPayKey] = useState(newKey);
   const [error, setError] = useState("");
   const sentSig = useRef("");
   const [done, setDone] = useState<UnifiedResult | null>(null);
@@ -212,13 +235,34 @@ export function NewBookingPage({
     payNow: pay.now,
     key,
   };
+  // the 20 minutes count from the last change, not from the last save (opening the page is no change)
+  const editedAt = useRef<number>(restored?.savedAt ?? Date.now());
+  const lastSig = useRef("");
   const flush = useRef(() => {});
   flush.current = () => {
     const d = latest.current;
     if (!uid || !d) return;
+    const { savedAt: _at, ...body } = d;
+    const sig = JSON.stringify(body);
+    if (lastSig.current && sig !== lastSig.current) editedAt.current = Date.now();
+    lastSig.current = sig;
     if (done || !hasContent(d)) clearDraft(uid);
-    else saveDraft(uid, { ...d, savedAt: Date.now() });
+    else saveDraft(uid, { ...d, savedAt: editedAt.current });
   };
+  // left open with no change for 20 minutes: the half-made booking goes away by itself
+  const resetRef = useRef(() => {});
+  useEffect(() => {
+    if (!uid) return;
+    const t = window.setInterval(() => {
+      const d = latest.current;
+      if (done || !d || !hasContent(d)) return;
+      if (Date.now() - editedAt.current > DRAFT_TTL) {
+        resetRef.current();
+        toast.info("الحجز اللي كنت بتعمله اتشال — عدّى عليه 20 دقيقة من غير تعديل");
+      }
+    }, 60_000);
+    return () => window.clearInterval(t);
+  }, [uid, done]);
   useEffect(() => {
     const t = window.setTimeout(() => flush.current(), 400);
     return () => window.clearTimeout(t);
@@ -274,8 +318,32 @@ export function NewBookingPage({
   }, [lines]);
   const catalog = useQuery({ ...catalogQuery, enabled: lines.some((l) => l.type === "hotel") });
   const hotelName = (id: string) => catalog.data?.find((h) => h.id === id)?.name ?? "";
+  // «كولابس» (owner 2026-11-25): the cards that are folded. A new service opens alone (the others fold); a card's
+  // header / «اقفل» toggles it; a hotel's periods fold with their card.
+  const [folded, setFolded] = useState<Set<number>>(() => new Set());
+  const foldReady = useRef(false);
+  const mainKeys = (all: readonly Line[]) =>
+    all
+      .filter((x) => !(x.type !== "service" && x.periodOf !== undefined && all.some((y) => y.key === x.periodOf)))
+      .map((x) => x.key);
+  useEffect(() => {
+    // a draft / booking opened with several services: only the last one open
+    if (foldReady.current || lines.length === 0) return;
+    foldReady.current = true;
+    const keys = mainKeys(lines);
+    if (keys.length > 1) setFolded(new Set(keys.slice(0, -1)));
+  }, [lines]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toggleFold = (key: number) =>
+    setFolded((f) => {
+      const n = new Set(f);
+      if (n.has(key)) n.delete(key);
+      else n.add(key);
+      return n;
+    });
   const addLine = (k: NbKind) => {
     const key = nextKey();
+    foldReady.current = true;
+    setFolded(new Set(mainKeys(lines)));
     setLines((l) => [...l, k === "hotel" ? emptyHotel(key) : emptyService(key, k, firstDate)]);
     // Show the new service card's top (owner 2026-11-18: it used to jump to the bottom of the page,
     // past the payment section).
@@ -292,6 +360,11 @@ export function NewBookingPage({
     if (from.type === "service") return;
     const main = from.periodOf ?? from.key;
     const key = nextKey();
+    setFolded((f) => {
+      const n = new Set(f);
+      n.delete(main);
+      return n;
+    });
     setLines((all) => {
       const group = periodGroup(all, main);
       const last = group[group.length - 1] ?? from;
@@ -299,7 +372,7 @@ export function NewBookingPage({
       const out = [...all];
       // the new period starts where the last one ends, for as many nights as that one (the agent adjusts it)
       const fresh = { ...nextPeriod(group[0] ?? from, key), periodOf: main };
-      if (last.type !== "service" && last.checkOut) {
+      if (last.checkOut) {
         const stay = Math.max(1, nightsBetween(last.checkIn, last.checkOut));
         fresh.checkIn = last.checkOut;
         fresh.checkOut = addDays(last.checkOut, stay);
@@ -365,8 +438,37 @@ export function NewBookingPage({
   // ---------------------------------------------------------------- book
   const sum = totals(lines, pax);
   const currency = lines.map((l) => lineTotal(l, pax).currency)[0] ?? "EGP";
+  const foldInfo = (l: Line) => {
+    const group = l.type === "service" ? [l] : periodGroup(lines, l.key);
+    const facts = lineFacts(l, pax, l.type === "hotel" ? hotelName(l.hotelId) : "");
+    const totals = group.map((x) => lineTotal(x, pax));
+    const cur = totals[0]?.currency ?? currency;
+    const known = totals.every((t) => t.amount !== null && t.currency === cur);
+    const amount = totals.reduce((n, t) => n + (t.amount ?? 0), 0);
+    const problem = firstProblem(
+      { mode: "existing", id: "x", name: "x", phone: "" },
+      pax,
+      group,
+      { allowBelow: true },
+    );
+    return {
+      facts,
+      total: known ? formatMoney(amount, cur) : "—",
+      periods: group.length,
+      problem,
+    };
+  };
   const customerId = customer?.mode === "existing" ? customer.id : null;
-  const payment = usePayment(lines, pax, pay, customerId, currency);
+  // adding to a booking (owner 2026-11-25: «يبقى دفع واحد … الحسابات واحدة»): what he already owes on it, in the
+  // new services' currency, is part of the same payment
+  const owedBefore = fb
+    ? Math.round(
+        live
+          .filter((m) => m.stage !== "cancelled" && m.currency === currency)
+          .reduce((n, m) => n + Math.max(0, m.outstanding), 0) * 100,
+      ) / 100
+    : 0;
+  const payment = usePayment(lines, pax, pay, customerId, currency, owedBefore);
   // the GM's minimum profit on outside services, checked as the price is typed (owner 2026-11-19)
   const marginRules = useQuery(marginsQuery());
   const margins = useMemo(
@@ -383,29 +485,96 @@ export function NewBookingPage({
     (needReason && belowReason.trim().length < 3
       ? "السعر أقل من الحد الأدنى أو التكلفة — اكتب السبب للمدير العام"
       : null) ??
-    payProblem(payment.rows, pay, currency, payment.available, payment.fx, todayIso());
+    payProblem(payment.rows, pay, currency, payment.available, payment.fx, todayIso()) ??
+    // adding to a booking: he can't save until the rest has a way (owner 2026-11-25)
+    (fb && payment.summary.rest > 0 && !pay.restWay ? "الدفع: اختار الباقي هيتدفع إزاي" : null);
   const book = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       if (problem) throw new Error(problem);
+      // a hotel typed by name (not registered) is registered as a supplier first (owner 2026-11-27)
+      const ready = await registerNewHotels(lines);
+      if (ready.some((l, i) => l !== lines[i])) setLines(ready);
+      // a contracted hotel under the minimum is booked at the full price; its discount / agreed price goes
+      // to the GM as a request right after (owner 2026-11-28). Not with instalments (their total is fixed).
+      const plan = pay.split
+        ? { send: ready, deferred: [] as DeferredPrice[] }
+        : deferBelowHotels(ready, pax, margins);
+      const pp = payPayload(
+        payment.rows,
+        pay,
+        currency,
+        payment.available,
+        payment.fx,
+        payment.cashMethod,
+      );
+      const g = pp.group as { due_date?: string; rest_way?: string };
+      // adding to a booking: the new services are booked with the date / way only; the money paid now goes on
+      // the WHOLE booking right after (booking_group_pay, earliest service first)
       const payload = buildPayload({
         key,
         currency,
         notes,
         customer: effective!,
         pax,
-        lines,
-        pay: payPayload(
-          payment.rows,
-          pay,
-          currency,
-          payment.available,
-          payment.fx,
-          payment.cashMethod,
-        ),
+        lines: plan.send,
+        pay: fb
+          ? {
+              lines: pp.lines,
+              group: {
+                payments: [],
+                due_date: g.due_date || todayIso(),
+                rest_way: g.rest_way || "",
+              },
+            }
+          : pp,
       }) as Record<string, unknown>;
       if (needReason) payload["below_reason"] = belowReason.trim();
+      // the discount isn't counted yet: what it would leave owed needs a date (today until the GM decides)
+      const root = payload["payment"] as Record<string, unknown> | undefined;
+      if (plan.deferred.length && root && !root["due_date"]) root["due_date"] = todayIso();
       return createUnified((fb ? { ...payload, into: fb.reservation_id } : payload) as never).then(
         async (r) => {
+          if (fb) {
+            const gg = pp.group as Record<string, unknown>;
+            const money =
+              ((gg["payments"] as unknown[] | undefined)?.length ?? 0) > 0 || gg["use_balance"];
+            try {
+              if (money)
+                await groupPay(payKey, fb.reservation_id, {
+                  ...(gg["use_balance"] ? { use_balance: gg["use_balance"] } : {}),
+                  payments: gg["payments"] ?? [],
+                } as never);
+              // the services already owed take the same date / way as the new ones
+              if (payment.summary.rest > 0 && g.due_date)
+                for (const m of live)
+                  if (m.stage !== "cancelled" && m.outstanding > 0)
+                    await setCustomerDue(m.reservation_id, g.due_date, g.rest_way ?? "");
+            } catch (e) {
+              toast.error(
+                `الخدمة اتضافت، بس ${money ? "الدفعة" : "ميعاد الدفع"} ماتسجلش: ${e instanceof Error ? e.message : ""} — سجّلها من «الدفع والمالية»`,
+                { duration: 10000 },
+              );
+            }
+          }
+          let asked = 0;
+          for (const d of plan.deferred) {
+            const b = r.bookings[d.index];
+            if (!b) continue;
+            try {
+              await hotelPriceRequest(b.id, d, belowReason.trim() || "سعر متفق عليه مع العميل");
+              asked++;
+            } catch (e) {
+              toast.error(
+                `${b.ref} اتحجز بالسعر الكامل، بس الخصم ماتبعتش للمدير: ${e instanceof Error ? e.message : ""} — عدّله من صفحة الحجز`,
+                { duration: 10000 },
+              );
+            }
+          }
+          if (asked)
+            toast.warning(
+              "الحجز اتسجل بالسعر الكامل، والخصم اتبعت للمدير العام — لو وافق السعر بيتعدّل لوحده",
+              { duration: 9000 },
+            );
           // the names typed on an outside hotel's sheet go to its rooms once the booking exists
           const n = await saveCreatedExtNames(qc, lines, r.bookings);
           if (n.failed)
@@ -428,6 +597,7 @@ export function NewBookingPage({
         setLines([]);
         setPay(emptyPay());
         setKey(newKey());
+        setPayKey(newKey());
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
@@ -476,6 +646,67 @@ export function NewBookingPage({
     setDone(null);
     setError("");
   };
+  resetRef.current = reset;
+  const cardsBlock = (
+    <>
+        {lines.map((l) =>
+          // a period is shown inside its hotel card
+          l.type !== "service" &&
+          l.periodOf !== undefined &&
+          lines.some((x) => x.key === l.periodOf) ? null : (
+            <div key={l.key} id={`nb-line-${l.key}`} className="scroll-mt-24">
+              <LineFold
+                id={`nb-fold-${l.key}`}
+                open={!folded.has(l.key)}
+                onToggle={() => toggleFold(l.key)}
+                {...foldInfo(l)}
+              >
+              {l.type === "service" ? (
+                <ServiceLineCard
+                  line={l}
+                  pax={pax}
+                  onChange={setLine}
+                  onRemove={() => removeLine(l.key)}
+                />
+              ) : (
+                <HotelLineCard
+                  line={l}
+                  pax={pax}
+                  customerId={customerId}
+                  onPax={(f) => {
+                    paxTouched.current = true;
+                    setPax(f);
+                  }}
+                  customerName={customer?.mode === "existing" ? customer.name : newName}
+                  onChange={setHotelLine}
+                  onRemove={() => removeLine(l.key)}
+                  onAddPeriod={() => addPeriod(l)}
+                  periods={periodGroup(lines, l.key).slice(1)}
+                  onPeriodChange={setHotelLine}
+                  onPeriodRemove={removeLine}
+                  onGroup={(next) => setGroup(l.key, next)}
+                />
+              )}
+              </LineFold>
+            </div>
+          ),
+        )}
+        {lines.length > 0 && (
+          <div id="nb-pay" className="scroll-mt-24">
+            <PaymentSection
+              pay={pay}
+              onPay={setPay}
+              start={tripStart}
+              state={payment}
+              currency={currency}
+              customerName={customer?.mode === "existing" ? customer.name : newName}
+              before={fb ? owedBefore : 0}
+              balanceAllowed={!fb || auth.allows("customer_credit.apply")}
+            />
+          </div>
+        )}
+    </>
+  );
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
@@ -516,7 +747,7 @@ export function NewBookingPage({
         <div className="flex flex-wrap items-end justify-between gap-3 lg:col-span-2">
           <div className="min-w-0">
             <h1 className="font-display text-2xl font-bold">
-              حجز <span dir="ltr">{fb.ref}</span>
+              حجز <span dir="ltr">{bookingNo(fb.ref)}</span>
             </h1>
             <p className="text-sm text-muted-foreground">
               <bdi>{fb.customer.name}</bdi> ·{" "}
@@ -752,8 +983,11 @@ export function NewBookingPage({
           </section>
         )}
 
+        {/* adding services: the new cards sit right under the tiles (owner 2026-11-25: «ما تنزلش تحت خالص»),
+            with ONE payment for the whole booking */}
+        {fb && cardsBlock}
         {/* the booking's page: paying is always right here while money is owed */}
-        {fb && (
+        {fb && lines.length === 0 && (
           <Capsule
             id="nb-collect"
             title="الدفع والمالية"
@@ -853,53 +1087,7 @@ export function NewBookingPage({
           </>
         )}
 
-        {lines.map((l) =>
-          // a period is shown inside its hotel card
-          l.type !== "service" &&
-          l.periodOf !== undefined &&
-          lines.some((x) => x.key === l.periodOf) ? null : (
-            <div key={l.key} id={`nb-line-${l.key}`} className="scroll-mt-24">
-              {l.type === "service" ? (
-                <ServiceLineCard
-                  line={l}
-                  pax={pax}
-                  onChange={setLine}
-                  onRemove={() => removeLine(l.key)}
-                />
-              ) : (
-                <HotelLineCard
-                  line={l}
-                  pax={pax}
-                  customerId={customerId}
-                  onPax={(f) => {
-                    paxTouched.current = true;
-                    setPax(f);
-                  }}
-                  customerName={customer?.mode === "existing" ? customer.name : newName}
-                  onChange={setHotelLine}
-                  onRemove={() => removeLine(l.key)}
-                  onAddPeriod={() => addPeriod(l)}
-                  periods={periodGroup(lines, l.key).slice(1)}
-                  onPeriodChange={setHotelLine}
-                  onPeriodRemove={removeLine}
-                  onGroup={(next) => setGroup(l.key, next)}
-                />
-              )}
-            </div>
-          ),
-        )}
-        {lines.length > 0 && (
-          <div id="nb-pay" className="scroll-mt-24">
-            <PaymentSection
-              pay={pay}
-              onPay={setPay}
-              start={tripStart}
-              state={payment}
-              currency={currency}
-              customerName={customer?.mode === "existing" ? customer.name : newName}
-            />
-          </div>
-        )}
+        {!fb && cardsBlock}
         {fb && (
           <Capsule
             id="nb-follow"
@@ -1094,7 +1282,8 @@ export function NewBookingPage({
       {/* phones: total and «احجز» always in reach */}
       <div
         className={cn(
-          "sticky bottom-0 z-10 -mx-4 flex items-center gap-3 border-t bg-card/95 px-4 py-2.5 backdrop-blur lg:hidden",
+          // above the phones' bottom menu bar (fixed, ~5.3rem), not hidden behind it
+          "sticky bottom-[calc(5.3rem+env(safe-area-inset-bottom))] z-30 -mx-4 flex items-center gap-3 border-t bg-card/95 px-4 py-2.5 backdrop-blur lg:hidden",
           fb && lines.length === 0 && "hidden",
         )}
       >
@@ -1242,6 +1431,7 @@ function FollowDocs({ ids, onBack }: { ids: readonly string[]; onBack: () => voi
       <CashReceiptsButton ids={ids} className="w-full" />
       <CashPaymentsButton ids={ids} className="w-full" />
       <CollectionRequestButton scope={{ kind: "bookings", ids }} className="w-full" />
+      <BookingEmailButton ids={ids} className="w-full" />
       <Button type="button" variant="ghost" className="w-full" onClick={onBack}>
         رجوع للحجوزات
       </Button>
@@ -1321,39 +1511,3 @@ function Done({
 }
 
 /** Under the minimum / under cost: the reason the general manager reads before approving. */
-function BelowPriceBox({
-  issues,
-  reason,
-  onReason,
-}: {
-  issues: string[];
-  reason: string;
-  onReason: (v: string) => void;
-}) {
-  return (
-    <div
-      className="space-y-2 rounded-lg border border-warn/50 bg-warn/10 p-3"
-      aria-label="سعر أقل من الحد الأدنى"
-    >
-      <p className="text-sm font-semibold text-warn">السعر أقل من الحد الأدنى أو من التكلفة</p>
-      {issues.length > 0 && (
-        <ul className="list-disc ps-5 text-xs text-muted-foreground">
-          {issues.map((x) => (
-            <li key={x}>{x}</li>
-          ))}
-        </ul>
-      )}
-      <TextAreaField
-        label="سبب البيع بالسعر ده (للمدير العام)"
-        rows={2}
-        maxLength={500}
-        value={reason}
-        onChange={(e) => onReason(e.target.value)}
-      />
-      <p className="text-[11px] text-muted-foreground">
-        الحجز هيتعمل عادي ويتسجل دفعه، بس مش هيتبعت للفندق / المورد غير لما المدير العام يوافق من
-        مكتبه. لو رفض هيرجعلك تعدّل السعر.
-      </p>
-    </div>
-  );
-}

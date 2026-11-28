@@ -2,6 +2,7 @@
 // check in — the customer paid, the rooms that stayed, the cancelled and the postponed ones at their new price, the
 // fees and what goes back or is still owed. He changes the two fees and approves (it executes at once: the rooms that
 // stayed close, the postponed ones open on the same booking group, the money settles) or rejects with a reason.
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
@@ -72,7 +73,8 @@ export function RoomNoShowCard({ c }: { c: RoomNoShowRequest }) {
     <article className="space-y-3 rounded-2xl border bg-card p-4 text-sm">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-display text-base font-semibold">
-          {c.ref} — {c.customer ?? "—"}
+          {c.ref} —{" "}
+          {c.customer ? <CustomerLink reservation={c.reservation_id} name={c.customer} /> : "—"}
         </h3>
         <span className="text-xs text-muted-foreground">
           {c.hotel} · {dateAr(c.check_in)} ← {dateAr(c.check_out)} · {c.by}

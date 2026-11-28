@@ -1,8 +1,8 @@
 # Strategy Command Center — Official Decision Register
 
-**Status:** all 24 decisions below are **APPROVED** by the Product Owner (S1–S10, T1–T5, H1–H4 on 2026-11-24; J1–J5 in the Phase A approval of 2026-11-24).
+**Status:** all 38 decisions below are **APPROVED** by the Product Owner (S1–S10, T1–T5, H1–H4 on 2026-11-24; J1–J5 in the Phase A approval of 2026-11-24; K1–K6 in the final Phase A approval of 2026-11-28; P1–P8 in the product decisions of 2026-11-28).
 **Phase:** A — documentation only. Nothing in this file is implemented yet unless a line says *Current behaviour*.
-**Ownership:** ChatGPT proposes every page's visual design → the Product Owner approves it → Claude implements it. The Product Owner approves every stage before it starts.
+**Ownership (P1, 2026-11-28):** Claude researches, asks the Product Owner, designs from the owner's design references and implements; the Product Owner approves every step before it starts. ChatGPT is no longer used (it replaces the earlier «ChatGPT designs, Claude implements» split).
 
 Conventions used in every entry:
 
@@ -44,6 +44,20 @@ Related documents: [`kpi-dictionary.md`](kpi-dictionary.md) (the 24 KPIs), [`wor
 | J3 | Minimum measurement coverage 70% of objective weights | Approved |
 | J4 | Manual FX approval: General Manager only, never the request's creator; approved rates feed ledger and strategy | Approved |
 | J5 | Eight official workspaces with final Arabic/English names | Approved |
+| K1 | Booking-level receivables / payables are primary; openings and additions shown apart, with the whole-account total and the difference | Approved |
+| K2 | Three completion labels, never «Completed» alone: مكتمل تشغيلياً / مكتمل مالياً / مكتمل ومسوّى | Approved |
+| K3 | Pending requested prices are not sales; shown apart; details for the General Manager role only | Approved |
+| K4 | No manual FX entry until FX-1 is implemented and approved | Approved |
+| K5 | Operational completion from actual events, not planned end dates | Approved |
+| K6 | Additions are part of the official realized profit, with no separate line; openings never | Approved |
+| P1 | Working model: Claude researches, asks, designs from the owner's references and implements; the Product Owner approves every step; ChatGPT is no longer used | Approved |
+| P2 | Plan content (objectives, weights, targets) is entered and approved by the General Manager inside the system, not fixed in code | Approved |
+| P3 | Plan period chosen by the GM; targets allocated by department, employee, business segment, customer company or service type | Approved |
+| P4 | Business segment comes from the customer's classification; classification mandatory for new customers | Approved |
+| P5 | Sales credit stays with the booking's creator; no fixed account manager; cancelled or supplier-rejected sales leave achievement | Approved |
+| P6 | Four GM-only informational alerts inside the Command Center, thresholds set by the GM | Approved |
+| P7 | Revised targets: achievement measured against the new version, the original stays visible; employees see only their own targets | Approved |
+| P8 | Build order and Executive Leadership design decisions | Approved |
 
 ---
 
@@ -255,3 +269,76 @@ Related documents: [`kpi-dictionary.md`](kpi-dictionary.md) (the 24 KPIs), [`wor
 | 8 | التقارير الاستراتيجية | Strategic Reports |
 
 - **Details:** [`workspaces.md`](workspaces.md).
+
+---
+
+## K1 — Booking-level balances first (SPLIT)
+
+- **Policy:** customer receivables (KPI-14) and supplier payables (KPI-15) are measured per commercial booking and are the primary figures. Opening balances and additions (`party_adjustments`) are shown separately, together with the whole-account total and the difference from the booking-level figure. Unallocated money is never counted twice.
+- **Layers (per party side and currency):** B = booking-level figure; O = openings; A = additions; C = the part of O + A already covered by free money (`fin_private.adj_covered`); N = O + A − C (`fin_private.adj_open`); F = free money left after that cover (customer: `fin_private.confirmed_credit`; supplier: `ops_private.sup_pools(...).balance − adj_covered`, insurance excluded); whole account W = B + N − F; the difference W − B is shown.
+- **Current behaviour (verified 2026-11-28):** one opening, customer side, 427,000 EGP, not covered (N = 427,000, F = 0); no additions; nothing on suppliers.
+- **Verification (Stage B):** each unit of free money appears in exactly one of C or F; a supplier deposit refund due is listed as part of F, never added to it.
+- **Related:** KPI-14, KPI-15, K6, technical notes §8.
+
+## K2 — Three completion labels
+
+- **Policy:** the labels are «مكتمل تشغيلياً» (KPI-09), «مكتمل مالياً» (KPI-10) and «مكتمل ومسوّى» (KPI-11 = both). The word «مكتمل» / «Completed» is never shown alone. Computed for display only; no operational status is written or changed. The states overlap: each is shown as its own share of all bookings, and the shares are never summed (P8).
+- **Related:** H1, K5.
+
+## K3 — Pending requested prices
+
+- **Policy:** a price requested and still pending approval is not a confirmed sale. Confirmed values (the booked `sell_total`) and requested values are shown separately. In the Command Center, requested-price details are visible to the `general_manager` role only (Product Owner, 2026-11-28: not `system_administrator`); existing operational pages and permissions are not changed.
+- **Current behaviour (verified 2026-11-28):** held service lines keep the list price (or 0) and store the asked price in `price_held_sells`; contracted hotels book at full price and the discount waits in `price_approvals`. Both tables have RLS with no policies or grants; access is through RPCs. Operational pages show request details to booking viewers (`hb_can_view`); deciding needs `discounts.approve` (general_manager, system_administrator).
+- **Related:** KPI-01, T5.
+
+## K4 — Manual FX entry stopped
+
+- **Policy:** no manual FX rate is entered until FX-1 (PR #126) is implemented and approved. J4 stays fully approved. FX-1 is deferred (P8); until it is applied, strategy figures use automatic rates only.
+- **Current behaviour (verified 2026-11-28):** 0 manual rates; 0 conversion events; FX-1 not applied.
+- **Related:** H4, J4, technical notes §7.4.
+
+## K5 — Operational completion from actual events
+
+- **Policy:** operational completion reads actual events (stage `checked_in`, `checked_out_at`, `return_in_at`). Planned end dates (the period end used by `hb_end_date` for the manifest's «قيد التنفيذ» / «المكتملة») are not the primary source. The difference from the Arrival Sheet is documented, not changed.
+- **Related:** H1, KPI-09, technical notes §1.
+
+## K6 — Additions and profit
+
+- **Policy (Product Owner, 2026-11-28: «الإضافات بتزيد على الربح عادي لأنها ربح برضو»):** additions are part of the official realized profit, with no separate profit line or category; openings stay outside revenue and profit.
+- **Current behaviour (verified 2026-11-28):** an addition posts Dr customers / Cr `4940` «إيراد إضافات على العملاء» (revenue) or Dr `6960` «مصروفات إضافية للموردين» (expense) / Cr suppliers (`ops_private.party_addition_add`, `transfer_requests.approve` = general_manager only); an opening posts against `3200` (equity).
+- **Consequence:** KPI-05 = booking gross profit + net additions of the period (KPI dictionary). An addition belongs to a party, not to a booking or an employee, so it counts in the company figure only, never in an employee's or a department's profit.
+- **Related:** KPI-05, KPI-06, K1.
+
+## P1 — Working model
+
+- **Policy (Product Owner, 2026-11-28):** ChatGPT is no longer used. Claude researches first, asks the Product Owner (questions on screen), designs from the owner's design references and implements. The Product Owner approves every step before it starts. Large financial work is checked by a separate reviewing agent that did not produce it. This replaces the earlier split («ChatGPT designs, Claude implements»).
+
+## P2 — Design questions vs the company plan
+
+- **Policy:** questions about how the system works are decided here and recorded as decisions. The plan itself — objectives, weights, targets and their allocation — is entered and approved by the General Manager inside the system (Strategy and Goals workspaces, S1, S3, T3) and can change every period without code changes. Owner answers about goals (sales first; B2B the largest line) only set the build priority.
+
+## P3 — Plan periods and allocation
+
+- **Policy:** the GM chooses each plan's period (year, half year, season or custom). Additive targets may be allocated by department and employee (S7) and also by business segment, customer company and service type; the GM chooses the split. A target for a customer company may be on sales value, booking count, profit or collections / debt.
+
+## P4 — Business segment
+
+- **Policy:** the segment of a booking comes from its customer's classification: individual, B2B travel company, or corporate (a company sending its own staff); Hajj and Umrah come from the service type. Classification becomes mandatory for new customers; existing customers are classified once from a simple screen. This is a change in the core system (customer file), separately approved, needed before segment allocation works.
+- **Current behaviour (verified 2026-11-28):** of 33 real customers, 21 are individuals, 1 company, 1 authority and 10 unclassified; no field separates a B2B reseller from a corporate client; every reservation has `source = 'direct'`.
+
+## P5 — Sales credit
+
+- **Policy:** sales stay credited to the booking's creator (S4); there is no fixed account manager per customer company. A sale the supplier rejects or that is cancelled later leaves the employee's achievement and shows only in the cancelled value (T4, KPI-03b).
+
+## P6 — Executive alerts
+
+- **Policy:** four alerts, inside the Command Center only, visible to the General Manager only: a customer company stopped booking; debt over the limit (credit customer above its own credit limit or due date; cash customer past the booking's due date `reservations.customer_due_date`); a delayed target (employee, department or customer); a falling margin. Thresholds are set by the GM from the screen, with defaults. Alerts are informational: they open the underlying details; no task assignment, approval or closing in the first version. Debt alerts use confirmed paid money (`confirmed_paid`), not `cust_paid`.
+
+## P7 — Target revisions and visibility
+
+- **Policy:** when the GM revises a target during the period, achievement is measured against the new version and the original stays visible for comparison (versioned plan). An employee sees only their own targets and achievement; a department manager sees their department.
+
+## P8 — Build order and Executive Leadership design
+
+- **Policy (Product Owner, 2026-11-28):** the first workspace is Executive Leadership. Order (each step separately approved): record the decisions (this PR) → customer classification (P4) → measurement layer → the Executive Leadership page. FX-1 is deferred under K4.
+- **Design:** the owner's dark reference and written specification are the base; the light theme is the same layout with the light tokens; phones use expandable sections. Nine corrections to the reference are approved: no «total sales» card (confirmed and awaiting are parts of commercial sales, H2); the three completion cards each show their own share of all bookings, not summing to 100%; supplier payables and insurance shown, refunds due shown as part of our balance with suppliers; customer accounts as four values (booking receivables, open openings / additions, whole account, difference); demo data from the specification; the page sits inside the existing navigation (no new sidebar); pending decisions are links to the GM Desk; Arabic text exact. Details: the research document of 2026-11-28 §17.

@@ -25,11 +25,13 @@ import {
 } from "@/features/hotel-bookings/api";
 import { STAGE_LABEL } from "@/features/hotel-bookings/model";
 import { bookedDetails } from "@/features/hotel-bookings/booked";
-import { BookingInline } from "@/features/hotel-bookings/Pipeline";
+import { BookingInline, CancelDialog } from "@/features/hotel-bookings/Pipeline";
 import { PriceApprovalBanner } from "@/features/hotel-bookings/PriceApproval";
+import { AmendApprovalBanner } from "./AmendApproval";
 import { HotelDetailsDialog } from "@/features/hotels/HotelDetails";
 import { RoomingTyping } from "@/features/hotel-bookings/RoomingList";
 import { PERIOD_EDGE } from "./HotelLineCard";
+import { SupplierEmailButton, SupplierEmailState } from "@/features/email/SupplierEmail";
 import { NB_LABEL, newPax, type Pax } from "./model";
 import { NB_ICON, NB_TONE } from "./shared";
 
@@ -302,6 +304,7 @@ export function FollowServiceCard({
   const canManage = allows("hotel_bookings.manage");
   const [photos, setPhotos] = useState(false);
   const [amending, setAmending] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [no, setNo] = useState("");
   const [busy, setBusy] = useState(false);
   const k = memberKind(d);
@@ -351,9 +354,27 @@ export function FollowServiceCard({
     >
       {d.stage === "awaiting" && (
         <div className="px-4 pt-4">
-          <PriceApprovalBanner reservation={d.reservation_id} />
+          <PriceApprovalBanner
+            reservation={d.reservation_id}
+            onEdit={() => {
+              if (canAmendHotel(d)) setAmending(true);
+              else if (!open) onToggle();
+            }}
+            onCancel={() => setCancelling(true)}
+          />
+          {cancelling && (
+            <CancelDialog
+              b={d}
+              onDone={() => {
+                setCancelling(false);
+                void qc.invalidateQueries({ queryKey: hbKeys.all });
+              }}
+              onClose={() => setCancelling(false)}
+            />
+          )}
         </div>
       )}
+      {(d.kind === "hotel" || d.service?.kind === "hotel") && <AmendApprovalBanner d={d} />}
       <TransferAlerts d={d} />
       <div className="flex gap-3 p-4">
         {embedded ? null : cover ? (
@@ -437,6 +458,7 @@ export function FollowServiceCard({
           onDone={() => void qc.invalidateQueries({ queryKey: hbKeys.all })}
         />
       </div>
+      {canManage && <SupplierEmailState d={d} />}
       <div className="flex flex-wrap items-center gap-2 border-t bg-muted/25 px-4 py-2.5">
         {hotelId && !embedded && (
           <Button type="button" size="sm" variant="outline" onClick={() => setPhotos(true)}>
@@ -465,6 +487,7 @@ export function FollowServiceCard({
         )}
         {canManage && (waiting || missingNo) && (
           <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+            <SupplierEmailButton d={d} />
             <Input
               aria-label="رقم التأكيد"
               placeholder="رقم التأكيد (اختياري)"
@@ -489,6 +512,7 @@ export function FollowServiceCard({
             </Button>
           </div>
         )}
+        {canManage && !(waiting || missingNo) && <SupplierEmailButton d={d} onlyIfChanged />}
         {canManage && canAmendHotel(d) && !embedded && (
           <Button
             type="button"

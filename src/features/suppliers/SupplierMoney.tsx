@@ -3,6 +3,7 @@
 //   ever goes through a transfer request (the general manager approves, finance pays).
 // - Our balance and our insurance with him are two pools (`pools.ts`): «اخصم من اللي علينا» (all, part
 //   or nothing, on bookings, with a reason) or «رجّعه لحسابنا» — finance / GM (`supplier_payments.create`).
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -284,7 +285,7 @@ export function PoolApplyDialog({
                       {x.ref}
                     </span>
                     <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                      {x.title} · {x.customer}
+                      {x.title} · <CustomerLink reservation={x.reservation_id} name={x.customer} />
                       {x.due_date ? ` · ميعاده ${dateAr(x.due_date)}` : ""}
                     </span>
                     <span className="text-xs tabular-nums">

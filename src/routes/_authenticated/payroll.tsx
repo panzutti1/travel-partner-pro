@@ -1,3 +1,4 @@
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { Fragment, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -173,6 +174,7 @@ function MonthPanel({
   people: StaffRow[];
 }) {
   const qc = useQueryClient();
+  const { allows } = useAuth();
   const data = useQuery(monthQuery(month));
   const [open, setOpen] = useState<string | null>(null);
   const [adjusting, setAdjusting] = useState<string | null>(null);
@@ -360,6 +362,7 @@ function MonthPanel({
                               <LineDetail
                                 l={l}
                                 editable={!approved}
+                                gm={allows("payroll.approve")}
                                 onAdd={() => setAdjusting(l.user_id)}
                                 onChanged={refresh}
                               />
@@ -435,11 +438,14 @@ function MonthPanel({
 function LineDetail({
   l,
   editable,
+  gm,
   onAdd,
   onChanged,
 }: {
   l: PayLine;
   editable: boolean;
+  /** the general manager: bonuses and deductions by hand are his (owner 2026-11-28) */
+  gm: boolean;
   onAdd: () => void;
   onChanged: () => void;
 }) {
@@ -467,7 +473,7 @@ function LineDetail({
                     <span dir="ltr" className="font-medium">
                       {c.ref}
                     </span>{" "}
-                    {c.customer}
+                    <CustomerLink reservation={c.reservation_id} name={c.customer} />
                     {c.adjustment && (
                       <span className="ms-1 rounded bg-sky-500/12 px-1 text-sky-800">تسوية</span>
                     )}
@@ -519,7 +525,7 @@ function LineDetail({
                     v={a.kind === "deduction" ? -a.amount : a.amount}
                     className="font-semibold"
                   />
-                  {editable && (
+                  {editable && (gm || !gmOnly(a)) && (
                     <button
                       type="button"
                       aria-label="إلغاء"
@@ -582,6 +588,11 @@ function Card({
   );
 }
 
+/** a bonus / deduction entered by hand — the general manager's to add and cancel (attendance ones stay finance's) */
+function gmOnly(a: { kind: string; reason: string }) {
+  return (a.kind === "bonus" || a.kind === "deduction") && !a.reason.startsWith("حضور:");
+}
+
 function AdjustDialog({
   month,
   people,
@@ -595,8 +606,10 @@ function AdjustDialog({
   onClose: () => void;
   onDone: () => void;
 }) {
+  const { allows } = useAuth();
+  const gm = allows("payroll.approve");
   const [who, setWho] = useState(user);
-  const [kind, setKind] = useState("bonus");
+  const [kind, setKind] = useState(gm ? "bonus" : "allowance");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -637,9 +650,9 @@ function AdjustDialog({
           ))}
         </SelectField>
         <SelectField label="النوع" value={kind} onChange={(e) => setKind(e.target.value)}>
-          <option value="bonus">مكافأة</option>
+          {gm && <option value="bonus">مكافأة</option>}
           <option value="allowance">بدل (انتقال، سفر…)</option>
-          <option value="deduction">خصم (غياب، جزاء…)</option>
+          {gm && <option value="deduction">خصم (غياب، جزاء…)</option>}
         </SelectField>
         <TextField
           label="المبلغ (جنيه)"

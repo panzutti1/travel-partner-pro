@@ -1,7 +1,9 @@
 // A supplier's full profile («الموردين» → a card): who they are, how to reach and pay them, what they
 // give us (hotels, services, offers, terms, requirements), every booking with them and the money.
 // Costs, payables and balances only show to the people allowed to see them (server decides).
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { OffsetBlock } from "./OffsetBlock";
+import { SupplierActions } from "./SupplierActions";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -68,13 +70,15 @@ import { SupplierAvatar, TAG_TONE } from "./SuppliersPage";
 import { PoolsBlock } from "./SupplierMoney";
 import { PartyDocumentsPanel } from "./SupplierDocs";
 import { StatementView } from "@/features/statements/StatementView";
+import { PartyEmailButton } from "@/features/email/PartyEmail";
 import { PartyDiscounts } from "@/features/discounts/PartyDiscounts";
-import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
 import { discountsQuery } from "@/features/discounts/api";
-import { discountTotals, netProfit } from "@/features/discounts/model";
+import { additionTotals, discountTotals, netProfit } from "@/features/discounts/model";
 import { nextStart, volumeQuery } from "@/features/customers/summary";
 import { DecorArt, EmptyArt, PartyCover, type ArtName } from "@/features/customers/ProfileArt";
 import { PartyNetBar } from "@/features/party-net/PartyNetBar";
+import { PartyAdjustButton } from "@/features/discounts/PartyDiscounts";
+import { OpeningButton, OpeningsStrip } from "@/features/openings/PartyOpenings";
 import { PriceCompareBlock } from "@/features/party-net/PriceCompare";
 
 const copy = (v: string) => {
@@ -582,7 +586,7 @@ function Bookings({ p }: { p: Profile }) {
                       {b.title}
                     </td>
                     <td className="px-2 py-2">
-                      {b.customer}
+                      <CustomerLink reservation={b.reservation_id} name={b.customer} />
                       {b.guest && b.guest !== b.customer && (
                         <span className="block text-xs text-muted-foreground">{b.guest}</span>
                       )}
@@ -739,11 +743,6 @@ function MoneyTab({ p, onStatement }: { p: Profile; onStatement: () => void }) {
           onSent={() => void qc.invalidateQueries({ queryKey: supplierKeys.one(p.party.id) })}
         />
       )}
-      {p.can.money && (
-        <div className="flex justify-end">
-          <CollectionRequestButton scope={{ kind: "supplier", party: p.party.id }} />
-        </div>
-      )}
       {p.can.money && <PartyDiscounts party={p.party.id} side="supplier" />}
       {p.can.money && <PoolsBlock p={p} />}
       {p.balances && (
@@ -833,7 +832,7 @@ function MoneyTab({ p, onStatement }: { p: Profile; onStatement: () => void }) {
                       </span>
                     )}
                     <span className="min-w-0 flex-1 truncate">
-                      {x.title} · {x.customer}
+                      {x.title} · <CustomerLink reservation={x.reservation_id} name={x.customer} />
                     </span>
                     <span className="text-xs text-muted-foreground">
                       {x.due_date ? `ميعاده ${dateAr(x.due_date)}` : ""}
@@ -1183,6 +1182,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
     }
   const paidHim = (p.balances?.supplier ?? []).map((b) => ({ currency: b.currency, v: b.paid }));
   const discounts = discountTotals(disc.data, "supplier");
+  const additions = additionTotals(disc.data, "supplier");
   // Aggregate only the server-authorized (booking-group, supplier, currency) results. One number
   // (owner 2026-11-24): what the customer pays the hotel directly is not ours from day one; «لينا
   // عنده» only from money actually recorded.
@@ -1224,6 +1224,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
       </Link>
 
       <PartyNetBar party={p.party.id} view="supplier" both={p.party.is_customer} />
+      <OpeningsStrip party={p.party.id} side="supplier" />
 
       <header className="vx-card flex flex-wrap items-center gap-4 overflow-hidden rounded-2xl border bg-card p-4 shadow-sm print:hidden">
         <SupplierAvatar
@@ -1276,9 +1277,14 @@ export function SupplierProfilePage({ id }: { id: string }) {
               <Plane className="size-4" /> عدّل البيانات والخدمات
             </Button>
           )}
+          <PartyEmailButton party={p.party.id} side="supplier" />
+          {p.can.money && <PartyAdjustButton party={p.party.id} side="supplier" />}
+          {p.can.money && <OpeningButton party={p.party.id} side="supplier" />}
         </div>
         <PartyCover />
       </header>
+
+      <SupplierActions p={p} phone={phone} onStatement={() => setTab("statement")} />
 
       <div className="space-y-2.5 print:hidden">
         <TileRow title="الحجوزات">
@@ -1363,7 +1369,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
                     "supplier",
                   ),
                 )}
-                hint="الخدمات اللي بدأت: البيع − التكلفة + خصومات المدير العام منه"
+                hint="الخدمات اللي بدأت: البيع − التكلفة + خصومات المدير العام منه − الإضافات له"
                 tone="good"
               />
               {pk("profit_expected").length > 0 && (
@@ -1470,6 +1476,14 @@ export function SupplierProfilePage({ id }: { id: string }) {
               tone="good"
             />
           )}
+          {Object.keys(additions).length > 0 && (
+            <Tile
+              label="إضافات له"
+              icon={<HandCoins />}
+              value={moneyList(Object.entries(additions).map(([c, v]) => ({ currency: c, v })))}
+              hint="إضافة المدير العام على اللي علينا له"
+            />
+          )}
         </TileRow>
       </div>
 
@@ -1552,7 +1566,13 @@ function CollectDirectBlock({ p }: { p: Profile }) {
               >
                 {b.ref}
               </Link>
-              <span className="min-w-0 flex-1 truncate">{b.customer ?? b.title}</span>
+              <span className="min-w-0 flex-1 truncate">
+                {b.customer ? (
+                  <CustomerLink reservation={b.reservation_id} name={b.customer} />
+                ) : (
+                  b.title
+                )}
+              </span>
               <span
                 className={`rounded-full px-2 py-0.5 text-xs ${planned > 0 ? "bg-amber-500/15 text-amber-800 dark:text-amber-200" : "bg-good/10 text-good"}`}
               >

@@ -5,19 +5,37 @@ import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Armchair,
   ArrowLeftRight,
+  BookOpen,
+  Building2,
+  CalendarDays,
+  Calculator,
+  Clock,
+  Coins,
+  Handshake,
+  Info,
+  Luggage,
+  Tag,
+  Ticket,
+  UserRound,
   Check,
+  CheckCircle,
+  ChevronDown,
+  Circle,
+  Mail,
   Minus,
   Phone,
   Plane,
   PlaneLanding,
   PlaneTakeoff,
   Plus,
+  UserRoundPlus,
 } from "lucide-react";
+import type { ReactNode } from "react";
+import { FL_BTN, FL_FOCUS, FlField, FlSection } from "./flight-look";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Loading, NativeSelect } from "@/components/app/ui";
+import { Loading } from "@/components/app/ui";
 import { formatMoney, todayIso } from "@/features/operations/model";
 import {
   serviceSuppliersQuery,
@@ -32,8 +50,8 @@ import {
   transportTotals,
   type Pax,
   type ServiceLine,
+  onlyPicked,
 } from "./model";
-import { Label, Money, Step } from "./trip-parts";
 import { CountInput } from "@/components/app/CountInput";
 
 type D = Record<string, string>;
@@ -102,7 +120,7 @@ function FlightPicks({
 }) {
   if (flights.length === 0) return null;
   return (
-    <div className="col-span-2 flex flex-wrap gap-1.5 sm:col-span-4" role="radiogroup">
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup">
       {flights.map((f, i) => {
         const ok = fliesOn(f, date);
         const on = chosen !== "" && chosen === `${f.flight_no}|${f.time}`;
@@ -116,21 +134,31 @@ function FlightPicks({
             onClick={() => onPick(f)}
             title={ok ? "" : `الرحلة دي مش بتطير اليوم ده (${daysText(f.days)})`}
             className={cn(
-              "rounded-lg border px-2.5 py-1.5 text-start text-xs transition-colors",
+              "flex items-center gap-3 rounded-[14px] border bg-[var(--fl-sug)] px-3 py-2.5 text-start transition-colors",
+              FL_FOCUS,
               on
-                ? "border-primary bg-primary text-primary-foreground"
+                ? "border-2 border-[var(--fl-act)]"
                 : ok
-                  ? "hover:border-primary/50 hover:bg-primary/5"
-                  : "cursor-not-allowed opacity-45",
+                  ? "border-[var(--fl-line)] hover:border-[var(--fl-act)]/60"
+                  : "cursor-not-allowed border-[var(--fl-line)] opacity-45",
             )}
           >
-            <span dir="auto" className="block font-semibold">
-              {flightText(f)}
+            <Plane className="size-6 shrink-0 text-[var(--fl-sky)]" strokeWidth={2} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[14px] font-semibold text-[var(--fl-text)]">
+                {f.airline || "—"}
+              </span>
+              <span dir="ltr" className="block text-end text-[13px] tabular-nums text-[var(--fl-text2)]">
+                {[f.flight_no, f.time ? `${f.time}${f.arrival_time ? ` → ${f.arrival_time}` : ""}` : ""]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+              <span className="block text-[12px] text-[var(--fl-muted)]">
+                {daysText(f.days)}
+                {!ok && " — مش اليوم ده"}
+              </span>
             </span>
-            <span className={cn("block", on ? "opacity-80" : "text-muted-foreground")}>
-              {daysText(f.days)}
-              {!ok && " — مش اليوم ده"}
-            </span>
+            {on && <Check className="size-5 shrink-0 text-[var(--fl-act)]" strokeWidth={2.5} />}
           </button>
         );
       })}
@@ -189,70 +217,55 @@ export function FlightBooking({
     }
     update({ tickets: next });
   };
-  const field = (
-    k: string,
-    label: string,
-    opts: { ph?: string; ltr?: boolean; type?: string; list?: string } = {},
-  ) => (
-    <label>
-      <Label>{label}</Label>
-      <Input
-        aria-label={label}
-        type={opts.type ?? "text"}
-        dir={opts.ltr ? "ltr" : undefined}
-        list={opts.list}
-        placeholder={opts.ph}
-        maxLength={80}
-        value={d[k] ?? ""}
-        onChange={(e) => setD(k, e.target.value)}
-      />
-    </label>
-  );
 
   return (
     <div className="space-y-5">
-      <Step n={1} title="خط الطيران" done={Boolean(d["from"] && d["to"])}>
+      <FlSection
+        n={1}
+        icon={<Plane className="size-6" strokeWidth={2} />}
+        title="خط الطيران"
+        done={Boolean(d["from"] && d["to"])}
+      >
         <datalist id={`airports-${line.key}`}>
           {AIRPORTS.map((a) => (
             <option key={a} value={a} />
           ))}
         </datalist>
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="min-w-36 flex-1">
-            <Label>من مطار</Label>
-            <Input
-              list={`airports-${line.key}`}
-              placeholder="القاهرة (CAI)"
-              aria-label="من مطار"
-              value={d["from"] ?? ""}
-              onChange={(e) => setD("from", e.target.value)}
-            />
-          </label>
-          <Button
+        <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+          <AirportInput
+            label="من مطار"
+            icon={<PlaneTakeoff className="size-6" strokeWidth={2} />}
+            listId={`airports-${line.key}`}
+            placeholder="اكتب المدينة أو كود المطار"
+            value={d["from"] ?? ""}
+            onChange={(v) => setD("from", v)}
+          />
+          <button
             type="button"
-            size="icon"
-            variant="outline"
-            className="mb-0.5 size-9"
-            aria-label="اعكس الاتجاه"
+            aria-label="بدّل المطارين"
+            title="بدّل المطارين"
             onClick={() => update({ details: { from: d["to"] ?? "", to: d["from"] ?? "" } })}
+            className={cn(
+              "mx-auto grid size-[52px] place-items-center rounded-[14px] border border-[var(--fl-line)] bg-[var(--fl-input)] text-[var(--fl-text)] hover:border-[var(--fl-mint)]",
+              FL_FOCUS,
+            )}
           >
-            <ArrowLeftRight className="size-4" />
-          </Button>
-          <label className="min-w-36 flex-1">
-            <Label>إلى مطار</Label>
-            <Input
-              list={`airports-${line.key}`}
-              placeholder="جدة (JED)"
-              aria-label="إلى مطار"
-              value={d["to"] ?? ""}
-              onChange={(e) => setD("to", e.target.value)}
-            />
-          </label>
+            <ArrowLeftRight className="size-6" strokeWidth={2} />
+          </button>
+          <AirportInput
+            label="إلى مطار"
+            icon={<PlaneLanding className="size-6" strokeWidth={2} />}
+            listId={`airports-${line.key}`}
+            placeholder="اكتب المدينة أو كود المطار"
+            value={d["to"] ?? ""}
+            onChange={(v) => setD("to", v)}
+          />
         </div>
-      </Step>
+      </FlSection>
 
-      <Step
+      <FlSection
         n={2}
+        icon={<Building2 className="size-6" strokeWidth={2} />}
         title="شركات الطيران والحجز — اتصل وخد السعر واختار"
         done={Boolean(line.supplierId)}
       >
@@ -260,17 +273,29 @@ export function FlightBooking({
           offer="flight"
           preset={{ from: d["from"] ?? "", to: d["to"] ?? "" }}
           onAdded={(id) => update({ supplierId: id })}
-          className="mb-2"
+          className={cn(
+            "mb-4 h-10 rounded-[14px] border-[var(--fl-mint)] bg-transparent px-4 text-[14px] font-semibold text-[var(--fl-text)] hover:bg-[var(--fl-card)] hover:text-[var(--fl-text)]",
+            FL_FOCUS,
+          )}
+          label={
+            <>
+              <UserRoundPlus className="size-5 text-[var(--fl-mint)]" strokeWidth={2} />
+              شركة غير موجودة؟
+              <span className="inline-flex items-center gap-1 text-[var(--fl-mint)]">
+                <Plus className="size-4" strokeWidth={2} /> إضافة شركة
+              </span>
+            </>
+          }
         />
         {!companies.data ? (
           <Loading label="بندوّر على الشركات" />
         ) : companies.data.length === 0 ? (
-          <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-            مفيش شركات طيران متسجلة — التعاقدات بتضيفها من «إضافة خدمة» أو زرار «شركة مش موجودة».
+          <p className="rounded-[18px] border border-dashed border-[var(--fl-line)] p-4 text-center text-[13px] text-[var(--fl-text2)]">
+            مفيش شركات طيران متسجلة — التعاقدات بتضيفها من «إضافة خدمة» أو زرار «إضافة شركة».
           </p>
         ) : (
-          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 [&>li]:min-w-0">
-            {list.map((c) => {
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>li]:min-w-0">
+            {onlyPicked(list, line.supplierId).map((c) => {
               const on = c.party_id === line.supplierId;
               const fl = from.trim() || to.trim() ? routeFlights(servicesOf(c), from, to).go : [];
               const mine = serves(c);
@@ -281,87 +306,97 @@ export function FlightBooking({
                     s.title || (s.kind === "flight" ? "طيران" : s.kind === "umrah" ? "عمرة" : "حج"),
                 );
               return (
-                <li key={c.party_id}>
+                <li key={c.party_id} className="h-full">
                   <div
                     className={cn(
-                      "flex h-full flex-col gap-2 rounded-xl border p-3 transition-colors",
+                      "flex h-full min-h-[150px] flex-col gap-3 rounded-[18px] p-4",
                       on
-                        ? "border-primary bg-primary/6 ring-1 ring-primary/40"
-                        : "hover:border-primary/40",
+                        ? "border-2 border-[var(--fl-mint)] bg-[var(--fl-card-on)]"
+                        : "border border-[var(--fl-line)] bg-[var(--fl-card)]",
                     )}
                   >
-                    <div className="flex items-start gap-2">
-                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-sky-500/12 text-sky-700 dark:text-sky-300">
-                        <Plane className="size-4" />
+                    <div className="flex items-start gap-3">
+                      <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[var(--fl-sky-bg)] text-[var(--fl-sky)]">
+                        <Plane className="size-6" strokeWidth={2} />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="font-semibold leading-snug">
+                        <p className="text-[18px] font-bold leading-snug text-[var(--fl-text)] [&_a]:text-inherit">
                           <SupplierLink id={c.party_id} name={c.name} newTab />
                         </p>
                         {c.email && (
                           <p
                             dir="ltr"
-                            className="truncate text-end text-[11px] text-muted-foreground rtl:text-start"
+                            className="mt-0.5 flex items-center justify-end gap-1.5 truncate text-[13px] text-[var(--fl-text2)]"
                           >
-                            {c.email}
+                            <span className="truncate">{c.email}</span>
+                            <Mail className="size-4 shrink-0 text-[var(--fl-mint)]" strokeWidth={2} />
                           </p>
                         )}
+                        {what.length > 0 && (
+                          <p className="mt-1 text-[13px] text-[var(--fl-text2)]">
+                            {what.join(" — ")}
+                          </p>
+                        )}
+                        {mine && (
+                          <span className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-[var(--fl-mint)]/50 px-2 py-0.5 text-[12px] font-semibold text-[var(--fl-mint)]">
+                            <Check className="size-3.5" /> على خطك
+                          </span>
+                        )}
                       </div>
-                      {mine && (
-                        <span className="shrink-0 rounded-full bg-good/12 px-2 py-0.5 text-[11px] font-medium text-good">
-                          على خطك
-                        </span>
-                      )}
-                      {on && <Check className="size-5 shrink-0 text-primary" />}
+                      <span className="shrink-0" aria-hidden>
+                        {on ? (
+                          <CheckCircle className="size-7 fill-[var(--fl-mint)] text-[var(--fl-card-on)]" strokeWidth={2} />
+                        ) : (
+                          <Circle className="size-7 text-[var(--fl-text2)]" strokeWidth={2} />
+                        )}
+                      </span>
                     </div>
                     {fl.length > 0 && (
-                      <ul className="space-y-0.5 rounded-md bg-sky-500/6 px-2 py-1.5 text-xs">
+                      <ul className="space-y-1 rounded-[14px] bg-[var(--fl-input)] px-3 py-2 text-[13px] text-[var(--fl-text2)]">
                         {fl.slice(0, 4).map((f, i) => (
                           <li key={i} className="flex items-center gap-1.5">
-                            <PlaneTakeoff className="size-3.5 shrink-0 text-sky-600" />
+                            <PlaneTakeoff className="size-4 shrink-0 text-[var(--fl-sky)]" strokeWidth={2} />
                             <span className="min-w-0 truncate">{flightText(f)}</span>
-                            <span className="ms-auto shrink-0 text-muted-foreground">
+                            <span className="ms-auto shrink-0 text-[var(--fl-muted)]">
                               {daysText(f.days)}
                             </span>
                           </li>
                         ))}
                         {fl.length > 4 && (
-                          <li className="text-muted-foreground">+ {fl.length - 4} رحلات تانية</li>
+                          <li className="text-[var(--fl-muted)]">+ {fl.length - 4} رحلات تانية</li>
                         )}
                       </ul>
                     )}
-                    {what.length > 0 && (
-                      <ul className="flex flex-wrap gap-1">
-                        {what.map((w, i) => (
-                          <li
-                            key={i}
-                            className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground"
-                          >
-                            {w}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    <div className="mt-auto flex items-center gap-2">
+                    <div className="mt-auto flex items-center gap-3">
                       {c.phone ? (
                         <a
                           href={`tel:${c.phone}`}
                           dir="ltr"
-                          className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md border bg-background px-2 text-sm font-medium tabular-nums hover:bg-muted"
+                          className={cn(
+                            "inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-2 rounded-full border border-[var(--fl-line)] bg-[var(--fl-input)] px-3 text-[16px] font-semibold tabular-nums text-[var(--fl-text)] hover:border-[var(--fl-mint)]",
+                            FL_FOCUS,
+                          )}
                         >
-                          <Phone className="size-3.5 text-primary" /> {c.phone}
+                          <Phone className="size-5 text-[var(--fl-mint)]" strokeWidth={2} /> {c.phone}
                         </a>
                       ) : (
-                        <span className="flex-1 text-xs text-muted-foreground">مفيش تليفون</span>
+                        <span className="flex-1 text-[13px] text-[var(--fl-muted)]">مفيش تليفون</span>
                       )}
-                      <Button
+                      <button
                         type="button"
-                        size="sm"
-                        variant={on ? "default" : "outline"}
+                        aria-pressed={on}
                         onClick={() => update({ supplierId: on ? "" : c.party_id })}
+                        title={on ? "دوس تاني عشان تلغي الاختيار" : undefined}
+                        className={cn(
+                          "h-10 w-28 shrink-0 rounded-full text-[15px] font-bold",
+                          FL_FOCUS,
+                          on
+                            ? FL_BTN
+                            : "border border-[var(--fl-text2)]/60 text-[var(--fl-text)] hover:border-[var(--fl-mint)]",
+                        )}
                       >
-                        {on ? "مختارة" : "اختار"}
-                      </Button>
+                        {on ? "مختارة" : "اختيار"}
+                      </button>
                     </div>
                   </div>
                 </li>
@@ -369,24 +404,27 @@ export function FlightBooking({
             })}
           </ul>
         )}
-      </Step>
+      </FlSection>
 
       {line.supplierId && (
         <>
-          <Step
-            n={3}
-            title={`الرحلة${picked ? ` مع ${picked.name}` : ""}`}
-            done={Boolean(line.date)}
-          >
+          {/* the trip with the picked company (owner 2026-11-28, «Flight Details & Ticket Pricing») */}
+          <div className="space-y-3">
+            <p className="flex items-center gap-2.5 text-[22px] font-bold text-[var(--fl-text)]">
+              <span className={cn("grid size-7 place-items-center rounded-full", FL_BTN)}>
+                <Check className="size-4" strokeWidth={3} />
+              </span>
+              الرحلة{picked ? <> مع <bdi>{picked.name}</bdi></> : ""}
+            </p>
             <div className="flex flex-wrap items-end gap-3">
               <div
-                className="inline-flex h-9 rounded-md border p-0.5 text-sm"
+                className="inline-flex h-11 rounded-[12px] border border-[var(--fl-line)] bg-[var(--fl-in2)] p-1"
                 role="radiogroup"
                 aria-label="نوع الرحلة"
               >
                 {(
                   [
-                    ["one_way", "ذهاب بس"],
+                    ["one_way", "ذهاب فقط"],
                     ["round", "ذهاب وعودة"],
                   ] as const
                 ).map(([k, v]) => (
@@ -397,214 +435,306 @@ export function FlightBooking({
                     aria-checked={(d["trip"] ?? "one_way") === k}
                     onClick={() => setD("trip", k)}
                     className={cn(
-                      "rounded px-3",
+                      "rounded-[9px] px-5 text-[14px] font-semibold",
+                      FL_FOCUS,
                       (d["trip"] ?? "one_way") === k
-                        ? "bg-primary text-primary-foreground"
-                        : "hover:bg-muted",
+                        ? FL_BTN
+                        : "text-[var(--fl-text2)] hover:bg-[var(--fl-sug)]",
                     )}
                   >
                     {v}
                   </button>
                 ))}
               </div>
-              <label>
-                <Label>تاريخ السفر</Label>
-                <Input
-                  type="date"
-                  dir="ltr"
-                  aria-label="تاريخ السفر"
-                  min={todayIso()}
-                  value={line.date}
-                  onChange={(e) => update({ date: e.target.value })}
-                />
-              </label>
+              <FlField
+                label="تاريخ السفر"
+                type="date"
+                ltr
+                className="w-48"
+                icon={<CalendarDays className="size-5 text-[var(--fl-sky)]" strokeWidth={2} />}
+                min={todayIso()}
+                value={line.date}
+                onChange={(e) => update({ date: e.target.value })}
+              />
               {round && (
-                <label>
-                  <Label>تاريخ العودة</Label>
-                  <Input
-                    type="date"
-                    dir="ltr"
-                    aria-label="تاريخ العودة"
-                    min={line.date}
-                    value={d["return_date"] ?? ""}
-                    onChange={(e) => setD("return_date", e.target.value)}
-                  />
-                </label>
+                <FlField
+                  label="تاريخ العودة"
+                  type="date"
+                  ltr
+                  className="w-48"
+                  icon={<CalendarDays className="size-5 text-[var(--fl-sky)]" strokeWidth={2} />}
+                  min={line.date}
+                  value={d["return_date"] ?? ""}
+                  onChange={(e) => setD("return_date", e.target.value)}
+                />
               )}
             </div>
-          </Step>
+          </div>
 
-          <Step n={4} title="بيانات الطيران" done={Boolean(d["airline"] && d["time"])}>
+          <FlSection
+            n={3}
+            icon={<Plane className="size-6" strokeWidth={2} />}
+            title="بيانات الطيران"
+            done={Boolean(d["airline"] && d["time"])}
+          >
             <datalist id={`airlines-${line.key}`}>
               {AIRLINES.map((a) => (
                 <option key={a} value={a} />
               ))}
             </datalist>
-            <div className="space-y-2">
-              <div className="grid grid-cols-2 gap-3 rounded-lg border border-dashed p-2.5 sm:grid-cols-4">
-                <p className="col-span-2 flex items-center gap-1.5 text-sm font-medium sm:col-span-4">
-                  <PlaneTakeoff className="size-4 text-sky-600" /> الذهاب — {d["from"] || "…"} ←{" "}
-                  {d["to"] || "…"}
-                </p>
-                <FlightPicks
-                  flights={flights.go}
-                  date={line.date}
-                  chosen={
-                    d["flight_no"] || d["time"] ? `${d["flight_no"] ?? ""}|${d["time"] ?? ""}` : ""
-                  }
-                  onPick={(f) =>
-                    update({
-                      details: {
-                        airline: f.airline,
-                        flight_no: f.flight_no,
-                        time: f.time,
-                        arrival_time: f.arrival_time,
-                      },
-                    })
-                  }
-                />
-                {field("airline", "شركة الطيران", {
-                  ph: "مصر للطيران",
-                  list: `airlines-${line.key}`,
-                })}
-                {field("flight_no", "رقم الرحلة", { ph: "MS 671", ltr: true })}
-                {field("time", "ساعة الإقلاع", { type: "time", ltr: true })}
-                {field("arrival_time", "ساعة الوصول", { type: "time", ltr: true })}
-              </div>
-              {round && (
-                <div className="grid grid-cols-2 gap-3 rounded-lg border border-dashed p-2.5 sm:grid-cols-4">
-                  <p className="col-span-2 flex items-center gap-1.5 text-sm font-medium sm:col-span-4">
-                    <PlaneLanding className="size-4 text-sky-600" /> العودة — {d["to"] || "…"} ←{" "}
-                    {d["from"] || "…"}
+            <div className="space-y-4">
+              {(
+                [
+                  {
+                    k: "go",
+                    title: `الذهاب — ${d["from"] || "…"} ← ${d["to"] || "…"}`,
+                    icon: <PlaneTakeoff className="size-5 text-[var(--fl-sky)]" strokeWidth={2} />,
+                    list: flights.go,
+                    date: line.date,
+                    p: "",
+                    ph: "MS 671",
+                    airlinePh: "مصر للطيران",
+                  },
+                  ...(round
+                    ? [
+                        {
+                          k: "back",
+                          title: `العودة — ${d["to"] || "…"} ← ${d["from"] || "…"}`,
+                          icon: (
+                            <PlaneLanding className="size-5 text-[var(--fl-sky)]" strokeWidth={2} />
+                          ),
+                          list: flights.back,
+                          date: d["return_date"] ?? "",
+                          p: "return_",
+                          ph: "MS 672",
+                          airlinePh: d["airline"] || "نفس الذهاب",
+                        },
+                      ]
+                    : []),
+                ] as const
+              ).map((leg) => (
+                <div
+                  key={leg.k}
+                  className="space-y-3 rounded-[16px] border border-dashed border-[var(--fl-line)] p-3 sm:p-4"
+                >
+                  <p className="flex items-center gap-2 text-[15px] font-semibold text-[var(--fl-text)]">
+                    {leg.icon} {leg.title}
                   </p>
                   <FlightPicks
-                    flights={flights.back}
-                    date={d["return_date"] ?? ""}
+                    flights={leg.list}
+                    date={leg.date}
                     chosen={
-                      d["return_flight_no"] || d["return_time"]
-                        ? `${d["return_flight_no"] ?? ""}|${d["return_time"] ?? ""}`
+                      d[`${leg.p}flight_no`] || d[`${leg.p}time`]
+                        ? `${d[`${leg.p}flight_no`] ?? ""}|${d[`${leg.p}time`] ?? ""}`
                         : ""
                     }
                     onPick={(f) =>
                       update({
                         details: {
-                          return_airline: f.airline,
-                          return_flight_no: f.flight_no,
-                          return_time: f.time,
-                          return_arrival_time: f.arrival_time,
+                          [`${leg.p}airline`]: f.airline,
+                          [`${leg.p}flight_no`]: f.flight_no,
+                          [`${leg.p}time`]: f.time,
+                          [`${leg.p}arrival_time`]: f.arrival_time,
                         },
                       })
                     }
                   />
-                  {field("return_airline", "شركة الطيران", {
-                    ph: d["airline"] || "نفس الذهاب",
-                    list: `airlines-${line.key}`,
-                  })}
-                  {field("return_flight_no", "رقم الرحلة", { ph: "MS 672", ltr: true })}
-                  {field("return_time", "ساعة الإقلاع", { type: "time", ltr: true })}
-                  {field("return_arrival_time", "ساعة الوصول", { type: "time", ltr: true })}
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <FlField
+                      label="شركة الطيران"
+                      icon={<Plane className="size-5 text-[var(--fl-sky)]" strokeWidth={2} />}
+                      list={`airlines-${line.key}`}
+                      maxLength={80}
+                      placeholder={leg.airlinePh}
+                      value={d[`${leg.p}airline`] ?? ""}
+                      onChange={(e) => setD(`${leg.p}airline`, e.target.value)}
+                    />
+                    <FlField
+                      label="رقم الرحلة"
+                      ltr
+                      icon={<Ticket className="size-5 text-[var(--fl-sky)]" strokeWidth={2} />}
+                      maxLength={80}
+                      placeholder={leg.ph}
+                      value={d[`${leg.p}flight_no`] ?? ""}
+                      onChange={(e) => setD(`${leg.p}flight_no`, e.target.value)}
+                    />
+                    <FlField
+                      label="ساعة الإقلاع"
+                      type="time"
+                      ltr
+                      icon={<Clock className="size-5 text-[var(--fl-text2)]" strokeWidth={2} />}
+                      value={d[`${leg.p}time`] ?? ""}
+                      onChange={(e) => setD(`${leg.p}time`, e.target.value)}
+                    />
+                    <FlField
+                      label="ساعة الوصول"
+                      type="time"
+                      ltr
+                      icon={<Clock className="size-5 text-[var(--fl-text2)]" strokeWidth={2} />}
+                      value={d[`${leg.p}arrival_time`] ?? ""}
+                      onChange={(e) => setD(`${leg.p}arrival_time`, e.target.value)}
+                    />
+                  </div>
                 </div>
-              )}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <label>
-                  <Label>الدرجة</Label>
-                  <NativeSelect
-                    aria-label="الدرجة"
-                    className="h-9"
-                    value={d["class"] ?? "سياحية"}
-                    onChange={(e) => setD("class", e.target.value)}
-                  >
-                    {CLASSES.map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </NativeSelect>
+              ))}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <label className="block min-w-0">
+                  <span className="mb-1.5 block text-[14px] font-semibold text-[var(--fl-text)]">
+                    الدرجة
+                  </span>
+                  <span className="relative block">
+                    <Armchair
+                      className="pointer-events-none absolute right-3.5 top-1/2 size-5 -translate-y-1/2 text-[var(--fl-sky)]"
+                      strokeWidth={2}
+                    />
+                    <select
+                      aria-label="الدرجة"
+                      value={d["class"] ?? "سياحية"}
+                      onChange={(e) => setD("class", e.target.value)}
+                      className={cn(
+                        "h-[46px] w-full appearance-none rounded-[12px] border border-[var(--fl-line)] bg-[var(--fl-in2)] pl-10 pr-11 text-[14px] font-medium text-[var(--fl-text)] [color-scheme:dark]",
+                        FL_FOCUS,
+                      )}
+                    >
+                      {CLASSES.map((c) => (
+                        <option key={c}>{c}</option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-[var(--fl-text2)]"
+                      strokeWidth={2}
+                    />
+                  </span>
                 </label>
-                {field("baggage", "الشنط", { ph: "2 × 23 كجم" })}
-                {field("pnr", "رقم الحجز (PNR)", { ph: "ABC123", ltr: true })}
+                <FlField
+                  label="الشنط"
+                  icon={<Luggage className="size-5 text-[var(--fl-sky)]" strokeWidth={2} />}
+                  maxLength={80}
+                  placeholder="2 × 23 كجم"
+                  value={d["baggage"] ?? ""}
+                  onChange={(e) => setD("baggage", e.target.value)}
+                />
+                <FlField
+                  label="رقم الحجز (PNR)"
+                  ltr
+                  icon={<Ticket className="size-5 text-[var(--fl-sky)]" strokeWidth={2} />}
+                  maxLength={80}
+                  placeholder="ABC123"
+                  value={d["pnr"] ?? ""}
+                  onChange={(e) => setD("pnr", e.target.value)}
+                />
               </div>
             </div>
-          </Step>
+          </FlSection>
 
-          <Step n={5} title="التذاكر والأسعار" done={t.ready}>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-              <label>
-                <Label>عدد التذاكر</Label>
-                <div className="flex h-9 items-center gap-1">
-                  <Button
+          <FlSection
+            n={4}
+            icon={<Ticket className="size-6" strokeWidth={2} />}
+            title="التذاكر والأسعار"
+            done={t.ready}
+          >
+            <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[auto_repeat(3,minmax(0,1fr))_minmax(12rem,auto)]">
+              <div>
+                <span className="mb-1.5 block text-[14px] font-semibold text-[var(--fl-text)]">
+                  عدد التذاكر
+                </span>
+                <div className="flex h-[46px] items-center gap-1.5">
+                  <button
                     type="button"
-                    size="icon"
-                    variant="outline"
-                    className="size-9"
-                    aria-label="تذكرة أقل"
-                    disabled={tickets.length <= 1}
-                    onClick={() => setCount(tickets.length - 1)}
+                    aria-label="تذكرة زيادة"
+                    onClick={() => setCount(tickets.length + 1)}
+                    className={cn(
+                      "grid size-11 shrink-0 place-items-center rounded-[12px] border border-[var(--fl-line)] bg-[var(--fl-in2)] text-[var(--fl-text)] hover:border-[var(--fl-act)]",
+                      FL_FOCUS,
+                    )}
                   >
-                    <Minus className="size-4" />
-                  </Button>
+                    <Plus className="size-5" strokeWidth={2} />
+                  </button>
                   <CountInput
                     value={tickets.length}
                     onChange={setCount}
                     min={1}
                     label="عدد التذاكر"
-                    className="h-9"
+                    className="h-11 w-16 rounded-[12px] border-[var(--fl-line)] bg-[var(--fl-in2)] text-center text-[16px] font-bold text-[var(--fl-text)]"
                   />
-                  <Button
+                  <button
                     type="button"
-                    size="icon"
-                    variant="outline"
-                    className="size-9"
-                    aria-label="تذكرة زيادة"
-                    onClick={() => setCount(tickets.length + 1)}
-                  >
-                    <Plus className="size-4" />
-                  </Button>
-                </div>
-              </label>
-              <Money
-                label="سعر التذكرة"
-                hint={round ? "سعر الشركة · ذهاب وعودة" : "سعر الشركة"}
-                value={d["seat_price"] ?? ""}
-                onChange={(v) => setD("seat_price", v)}
-              />
-              <Money
-                label="التذكرة المتفق عليها"
-                hint="فاضي = سعر الشركة"
-                value={d["seat_cost"] ?? ""}
-                placeholder={d["seat_price"] ?? ""}
-                onChange={(v) => setD("seat_cost", v)}
-              />
-              <Money
-                label="سعر البيع للتذكرة"
-                hint="للعميل"
-                value={d["seat_sell"] ?? ""}
-                onChange={(v) => setD("seat_sell", v)}
-              />
-              <div className="col-span-2 rounded-lg bg-muted/60 px-3 py-2 sm:col-span-1">
-                <p className="text-xs text-muted-foreground">
-                  {tickets.length} {tickets.length === 1 ? "تذكرة" : "تذاكر"}
-                </p>
-                <p className="text-xs tabular-nums">
-                  تكلفة {t.costN !== null ? formatMoney(t.costN, line.currency) : "—"}
-                </p>
-                <p className="font-semibold tabular-nums">
-                  بيع {t.sellN !== null ? formatMoney(t.sellN, line.currency) : "—"}
-                </p>
-                {t.costN !== null && t.sellN !== null && (
-                  <p
+                    aria-label="تذكرة أقل"
+                    disabled={tickets.length <= 1}
+                    onClick={() => setCount(tickets.length - 1)}
                     className={cn(
-                      "text-xs tabular-nums",
-                      t.sellN - t.costN >= 0 ? "text-good" : "text-bad",
+                      "grid size-11 shrink-0 place-items-center rounded-[12px] border border-[var(--fl-line)] bg-[var(--fl-in2)] text-[var(--fl-text)] hover:border-[var(--fl-act)] disabled:opacity-40",
+                      FL_FOCUS,
                     )}
                   >
-                    ربح {formatMoney(t.sellN - t.costN, line.currency)}
-                  </p>
+                    <Minus className="size-5" strokeWidth={2} />
+                  </button>
+                </div>
+              </div>
+              <FlField
+                label="سعر التذكرة"
+                ltr
+                type="number"
+                min={0}
+                step="0.01"
+                inputMode="decimal"
+                icon={<Coins className="size-5 text-[var(--fl-gold)]" strokeWidth={2} />}
+                hint={round ? "سعر الشركة · ذهاب وعودة" : "سعر الشركة"}
+                value={d["seat_price"] ?? ""}
+                onChange={(e) => setD("seat_price", e.target.value)}
+              />
+              <FlField
+                label="التذكرة المتفق عليها"
+                ltr
+                type="number"
+                min={0}
+                step="0.01"
+                inputMode="decimal"
+                icon={<Handshake className="size-5 text-[var(--fl-gold)]" strokeWidth={2} />}
+                hint="فاضي = سعر الشركة"
+                placeholder={d["seat_price"] ?? ""}
+                value={d["seat_cost"] ?? ""}
+                onChange={(e) => setD("seat_cost", e.target.value)}
+              />
+              <FlField
+                label="سعر البيع للتذكرة"
+                ltr
+                type="number"
+                min={0}
+                step="0.01"
+                inputMode="decimal"
+                icon={<Tag className="size-5 text-[var(--fl-gold)]" strokeWidth={2} />}
+                hint="للعميل"
+                value={d["seat_sell"] ?? ""}
+                onChange={(e) => setD("seat_sell", e.target.value)}
+              />
+              <div className="rounded-[16px] border border-[var(--fl-act)]/60 bg-[var(--fl-sug)] px-4 py-3 sm:col-span-2 lg:col-span-1">
+                <p className="flex items-center gap-2 text-[13px] text-[var(--fl-text2)]">
+                  <Calculator className="size-5 text-[var(--fl-gold)]" strokeWidth={2} />
+                  {tickets.length} {tickets.length === 1 ? "تذكرة" : "تذاكر"}
+                </p>
+                <p className="mt-1 flex items-baseline justify-between gap-2 text-[13px] text-[var(--fl-text2)]">
+                  التكلفة
+                  <bdi className="tabular-nums text-[var(--fl-text)]">
+                    {t.costN !== null ? formatMoney(t.costN, line.currency) : "—"}
+                  </bdi>
+                </p>
+                <p className="flex items-baseline justify-between gap-2 text-[13px] text-[var(--fl-text2)]">
+                  إجمالي البيع
+                  <bdi className="text-[22px] font-bold tabular-nums text-[var(--fl-text)]">
+                    {t.sellN !== null ? formatMoney(t.sellN, line.currency) : "—"}
+                  </bdi>
+                </p>
+                {t.costN !== null && t.sellN !== null && t.sellN < t.costN && (
+                  <p className="text-[12px] font-semibold text-[var(--fl-req)]">البيع أقل من التكلفة</p>
                 )}
               </div>
             </div>
-          </Step>
+          </FlSection>
 
-          <Step
-            n={6}
+          <FlSection
+            n={5}
+            icon={<BookOpen className="size-6" strokeWidth={2} />}
             title="الأسماء على التذاكر (زي الباسبور)"
             done={tickets.every((n) => n.trim().length >= 2)}
           >
@@ -615,34 +745,89 @@ export function FlightBooking({
                   <option key={p.key} value={p.name.trim()} />
                 ))}
             </datalist>
-            <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <ol className="grid grid-cols-1 gap-3 lg:grid-cols-2">
               {tickets.map((name, i) => (
-                <li key={i} className="flex items-center gap-2">
-                  <span className="grid size-8 shrink-0 place-items-center rounded-md bg-sky-500/12 text-xs font-bold text-sky-800 tabular-nums dark:text-sky-200">
+                <li key={i} className="flex items-center gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--fl-sky-bg)] text-[15px] font-bold tabular-nums text-[var(--fl-text)]">
                     {i + 1}
                   </span>
-                  <Input
-                    aria-label={`اسم تذكرة ${i + 1}`}
-                    list={`ticket-names-${line.key}`}
-                    maxLength={120}
-                    placeholder="الاسم زي الباسبور"
-                    className="h-9"
-                    value={name}
-                    onChange={(e) => {
-                      const next = [...tickets];
-                      next[i] = e.target.value;
-                      update({ tickets: next });
-                    }}
-                  />
+                  <span className="relative block min-w-0 flex-1">
+                    <UserRound
+                      className="pointer-events-none absolute right-3.5 top-1/2 size-5 -translate-y-1/2 text-[var(--fl-text2)]"
+                      strokeWidth={2}
+                    />
+                    <input
+                      aria-label={`اسم تذكرة ${i + 1}`}
+                      list={`ticket-names-${line.key}`}
+                      maxLength={120}
+                      placeholder="الاسم زي الباسبور"
+                      value={name}
+                      onChange={(e) => {
+                        const next = [...tickets];
+                        next[i] = e.target.value;
+                        update({ tickets: next });
+                      }}
+                      className={cn(
+                        "h-[46px] w-full rounded-[12px] border border-[var(--fl-line)] bg-[var(--fl-in2)] pl-3.5 pr-11 text-[14px] font-medium text-[var(--fl-text)] placeholder:text-[var(--fl-muted)]",
+                        FL_FOCUS,
+                      )}
+                    />
+                  </span>
                 </li>
               ))}
             </ol>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-3 flex items-center gap-2 text-[12px] text-[var(--fl-text2)]">
+              <Info className="size-4 shrink-0" strokeWidth={2} />
               اكتب أي اسم — مش لازم يكون من المسافرين أو العميل. راجع الهجاء مع الباسبور.
             </p>
-          </Step>
+          </FlSection>
         </>
       )}
     </div>
+  );
+}
+
+/** «من مطار» / «إلى مطار»: free typing with the airports list (city + IATA code), 52 px. */
+function AirportInput({
+  label,
+  icon,
+  listId,
+  placeholder,
+  value,
+  onChange,
+}: {
+  label: string;
+  icon: ReactNode;
+  listId: string;
+  placeholder: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <label className="block min-w-0">
+      <span className="mb-1.5 block text-[14px] font-semibold text-[var(--fl-text)]">
+        {label} <span className="text-[var(--fl-req)]">*</span>
+      </span>
+      <span className="relative block">
+        <span className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-[var(--fl-text2)]">
+          {icon}
+        </span>
+        <input
+          list={listId}
+          aria-label={label}
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className={cn(
+            "h-[52px] w-full rounded-[14px] border border-[var(--fl-line)] bg-[var(--fl-input)] ps-14 pe-11 text-[18px] text-[var(--fl-text)] placeholder:text-[15px] placeholder:text-[var(--fl-muted)] [&::-webkit-calendar-picker-indicator]:opacity-0",
+            FL_FOCUS,
+          )}
+        />
+        <ChevronDown
+          className="pointer-events-none absolute end-4 top-1/2 size-5 -translate-y-1/2 text-[var(--fl-text2)]"
+          strokeWidth={2}
+        />
+      </span>
+    </label>
   );
 }

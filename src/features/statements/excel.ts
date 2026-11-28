@@ -6,6 +6,8 @@ import type { StatementDetail } from "./api";
 import { CHECK_LABEL, bookingRows, moveLabel, totals } from "./model";
 import {
   WORDS,
+  countsText,
+  countText,
   customerBookings,
   customerFileName,
   customerMoney,
@@ -192,7 +194,11 @@ export async function buildStatementWorkbook(
             : "تكلفة حجز"
           : r.entry_type === "pool_use"
             ? "خصم من رصيدنا / التأمين"
-            : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type),
+            : r.entry_type === "addition"
+              ? "إضافة"
+              : r.entry_type === "opening_due"
+                ? "رصيد افتتاحي"
+              : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type),
       r.description,
       Number(r.charge) || null,
       Number(r.payment) || null,
@@ -241,7 +247,7 @@ export async function buildStatementWorkbook(
     "الخروج",
     "ليالي",
     "الوجبات",
-    "نوع الغرفة",
+    "نوع الغرفة / الوحدة",
     "العدد",
     "أسماء المستلمين",
     "رقم التأكيد",
@@ -375,11 +381,14 @@ function customerWorkbook(
   const discounts = d.moves
     .filter((m) => counts(m, "customer") && isDiscount(m) && m.direction === "in")
     .reduce((x, m) => x + Number(m.amount), 0);
-  const rooms = books.reduce(
-    (x, b) =>
-      x + b.rows.reduce((y, r) => y + (r.rooms && !r.service.includes("ملغي") ? r.rooms : 0), 0),
-    0,
-  );
+  const additions = ledger
+    .filter((r) => r.entry_type === "addition")
+    .reduce((x, r) => x + (Number(r.charge) || 0), 0);
+  const openingDue = ledger
+    .filter((r) => r.entry_type === "opening_due")
+    .reduce((x, r) => x + (Number(r.charge) || 0), 0);
+  // rooms, seats, tickets… each in its own word (owner 2026-11-25)
+  const rooms = countsText(books.flatMap((bk) => bk.rows)) || "0";
   const head = (ws: Worksheet, text: string, cols: number) => {
     ws.mergeCells(1, 1, 1, cols);
     ws.getCell(1, 1).value = `${text} — ${d.party.name}`;
@@ -406,13 +415,15 @@ function customerWorkbook(
     [WORDS.phone, d.party.phone ?? "—", false],
     [WORDS.period, `من ${dmy(p.from)} إلى ${dmy(p.to)}`, false],
     [WORDS.bookings, t.bookings, false],
-    [WORDS.rooms, rooms, false],
+    ["العدد", rooms, false],
     ...(Math.abs(opening) > 0.005
       ? ([[WORDS.opening, opening, true]] as [string, number, boolean][])
       : []),
+    ...(openingDue ? ([[WORDS.openingDue, openingDue, true]] as [string, number, boolean][]) : []),
     [WORDS.charged, t.charged, true],
     [WORDS.paid, t.moneyIn - discounts, true],
     ...(discounts ? ([[WORDS.discounts, discounts, true]] as [string, number, boolean][]) : []),
+    ...(additions ? ([[WORDS.additions, additions, true]] as [string, number, boolean][]) : []),
     [WORDS.refunded, t.moneyOut, true],
     [closing >= -0.005 ? WORDS.owe : WORDS.credit, Math.abs(closing), true],
   ];
@@ -453,8 +464,8 @@ function customerWorkbook(
     "الفندق / الخدمة",
     "تاريخ الدخول",
     "تاريخ الخروج",
-    "نوع الغرفة",
-    "عدد الغرف",
+    "نوع الغرفة / الخدمة",
+    "العدد",
     "عدد الليالي",
     "الوجبات",
     "الإجمالي",
@@ -473,8 +484,8 @@ function customerWorkbook(
     30,
     13,
     13,
+    14,
     12,
-    9,
     9,
     14,
     15,
@@ -502,7 +513,7 @@ function customerWorkbook(
         day(r.checkIn),
         day(r.checkOut),
         r.roomType,
-        r.rooms,
+        countText(r.rooms, r.countWord) || null,
         r.nights,
         r.meal,
         r.total,

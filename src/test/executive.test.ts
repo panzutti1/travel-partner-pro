@@ -83,9 +83,9 @@ describe("executive leadership model", () => {
     );
     expect(c).toHaveLength(30);
     expect(c[0]).toEqual({ day: "2026-11-01", actual: 100, target: 10 });
-    expect(c[2].actual).toBe(175);
-    expect(c[3].actual).toBeNull();
-    expect(c[29].target).toBe(300);
+    expect(c[2]!.actual).toBe(175);
+    expect(c[3]!.actual).toBeNull();
+    expect(c[29]!.target).toBe(300);
     const demo = demoDaily();
     expect(demo.reduce((s, r) => s + (r.egp ?? 0), 0)).toBe(864_000);
   });

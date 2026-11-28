@@ -401,9 +401,9 @@ function Kpi({
   label: string;
   value: string;
   sub?: ReactNode;
-  big?: boolean;
-  icon?: typeof Target;
-  tone?: "good" | "warn" | "bad";
+  big?: boolean | undefined;
+  icon?: typeof Target | undefined;
+  tone?: "good" | "warn" | "bad" | undefined;
   onClick: () => void;
 }) {
   return (

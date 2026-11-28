@@ -16,7 +16,7 @@ export function cairoToday(now = new Date()): string {
 
 /** The period containing `anchor` (yyyy-mm-dd). `to` is the period's end; the page measures up to today. */
 export function periodRange(kind: Exclude<PeriodKind, "custom">, anchor: string): Period {
-  const [y, m] = anchor.split("-").map(Number);
+  const [y = 2026, m = 1] = anchor.split("-").map(Number);
   if (kind === "month")
     return { kind, from: iso(new Date(y, m - 1, 1)), to: iso(new Date(y, m, 0)) };
   if (kind === "quarter") {

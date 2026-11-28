@@ -65,6 +65,14 @@ LANGUAGE sql STABLE SET search_path TO 'public' AS $$
                       WHERE k.document_id = d.id AND k.status IN ('pending', 'rejected'))
 $$;
 
+-- the agreed part the customer pays the hotel / supplier directly, in the plan's own currency only
+CREATE OR REPLACE FUNCTION strat_private.planned_at_supplier(_reservation uuid, _currency text) RETURNS numeric
+LANGUAGE sql STABLE SET search_path TO 'public' AS $$
+  SELECT CASE WHEN EXISTS (SELECT 1 FROM public.reservation_payment_plans pl
+                            WHERE pl.reservation_id = _reservation AND pl.currency = _currency)
+              THEN ops_private.sup_collect_planned(_reservation) ELSE 0 END
+$$;
+
 -- ── customer collections by confirmation day (KPI-12, H3, J1) ──────────────────────────────────────────────
 CREATE OR REPLACE FUNCTION strat_private.collection_facts()
 RETURNS TABLE (document_id uuid, rid uuid, bk uuid, currency text, amount numeric, state text, day date,
@@ -185,17 +193,19 @@ DECLARE
 BEGIN
   IF d0 IS NULL OR d1 IS NULL OR d1 < d0 THEN RAISE EXCEPTION 'الفترة غلط' USING ERRCODE = '22023'; END IF;
 
-  CREATE TEMP TABLE IF NOT EXISTS _sm_lines ON COMMIT DROP AS SELECT * FROM strat_private.line_facts() LIMIT 0;
-  TRUNCATE _sm_lines; INSERT INTO _sm_lines SELECT * FROM strat_private.line_facts();
-  CREATE TEMP TABLE IF NOT EXISTS _sm_money ON COMMIT DROP AS SELECT * FROM strat_private.collection_facts() LIMIT 0;
-  TRUNCATE _sm_money; INSERT INTO _sm_money SELECT * FROM strat_private.collection_facts();
-  CREATE TEMP TABLE IF NOT EXISTS _sm_bk (bk uuid PRIMARY KEY, first_day date, customer uuid, segment text, seller uuid,
-                                          live boolean, ops_done boolean, fin_settled boolean, reasons text[]) ON COMMIT DROP;
-  TRUNCATE _sm_bk;
+  -- fresh scratch tables for each call (never reuse one a caller may have made)
+  DROP TABLE IF EXISTS pg_temp._sm_lines, pg_temp._sm_money, pg_temp._sm_bk;
+  CREATE TEMP TABLE _sm_lines ON COMMIT DROP AS SELECT * FROM strat_private.line_facts();
+  CREATE TEMP TABLE _sm_money ON COMMIT DROP AS SELECT * FROM strat_private.collection_facts();
+  CREATE TEMP TABLE _sm_bk (bk uuid PRIMARY KEY, first_day date, customer uuid, segment text, seller uuid,
+                            live boolean, ops_done boolean, fin_settled boolean, reasons text[]) ON COMMIT DROP;
+  -- a booking dates from its first service that is not cancelled (KPI-08)
   INSERT INTO _sm_bk (bk, first_day, customer, segment, seller, live)
-  SELECT DISTINCT ON (l.bk) l.bk, min(l.created_day) OVER (PARTITION BY l.bk), l.customer, l.segment, l.seller,
-         bool_or(NOT l.cancelled) OVER (PARTITION BY l.bk)
-    FROM _sm_lines l ORDER BY l.bk, l.created_day, l.rid;
+  SELECT DISTINCT ON (l.bk) l.bk,
+         coalesce(min(l.created_day) FILTER (WHERE NOT l.cancelled) OVER (PARTITION BY l.bk), min(l.created_day) OVER (PARTITION BY l.bk)),
+         l.customer, l.segment, l.seller, bool_or(NOT l.cancelled) OVER (PARTITION BY l.bk)
+    FROM _sm_lines l ORDER BY l.bk, l.cancelled, l.created_day, l.rid;
+  ANALYZE _sm_lines; ANALYZE _sm_money;
 
   -- ── commercial (creation day) ──
   WITH cur AS (SELECT * FROM _sm_lines WHERE created_day BETWEEN d0 AND d1)
@@ -236,8 +246,14 @@ BEGIN
 
   -- requested prices still waiting (K3): counts only, General Manager page
   out := out || jsonb_build_object('requested_pending', jsonb_build_object(
-    'held_sells', (SELECT count(*) FROM public.price_held_sells WHERE status = 'pending'),
-    'price_approvals', (SELECT count(*) FROM public.price_approvals WHERE status = 'pending')));
+    'held_sells', (SELECT count(*) FROM public.price_held_sells h JOIN public.reservations r ON r.id = h.reservation_id
+                    JOIN public.parties c ON c.id = r.customer_party_id WHERE h.status = 'held' AND NOT c.is_demo),
+    'price_approvals', (SELECT count(*) FROM public.price_approvals a JOIN public.reservations r ON r.id = a.reservation_id
+                         JOIN public.parties c ON c.id = r.customer_party_id
+                        WHERE a.status = 'pending' AND coalesce(a.kind, '') <> 'amend' AND NOT c.is_demo),
+    'amend_approvals', (SELECT count(*) FROM public.price_approvals a JOIN public.reservations r ON r.id = a.reservation_id
+                         JOIN public.parties c ON c.id = r.customer_party_id
+                        WHERE a.status = 'pending' AND a.kind = 'amend' AND NOT c.is_demo)));
 
   -- ── profit (service start day) ──
   IF _profit THEN
@@ -262,7 +278,8 @@ BEGIN
                                        JOIN public.parties c ON c.id = r.customer_party_id
                                       WHERE cs.status = 'done' AND NOT c.is_demo
                                         AND (cs.decided_at AT TIME ZONE 'Africa/Cairo')::date BETWEEN d0 AND asof), 0),
-      'cancel_pending', (SELECT count(*) FROM public.cancellation_settlements WHERE status = 'pending'),
+      'cancel_pending', (SELECT count(*) FROM public.cancellation_settlements cs JOIN public.reservations r ON r.id = cs.reservation_id
+                          JOIN public.parties c ON c.id = r.customer_party_id WHERE cs.status = 'pending' AND NOT c.is_demo),
       'unconverted', coalesce((SELECT jsonb_agg(jsonb_build_object('currency', currency, 'amount', a))
                                  FROM (SELECT currency, sum(sell) a FROM (SELECT * FROM rec UNION ALL SELECT * FROM exp) z
                                         WHERE rate_s IS NULL GROUP BY 1) u), '[]'::jsonb)
@@ -278,8 +295,8 @@ BEGIN
       'revenue_recognized', coalesce((SELECT sum(sell * rate_s) FROM _sm_lines WHERE NOT cancelled AND sdate BETWEEN d0 AND asof), 0),
       'collections_confirmed', coalesce((SELECT sum(amount * strat_private.fx_on(currency, day)) FROM _sm_money
                                           WHERE state = 'confirmed' AND day BETWEEN d0 AND asof), 0),
-      'pending_transfer', coalesce((SELECT sum(amount) FROM _sm_money WHERE state = 'pending_transfer'), 0),
-      'pending_cashbox', coalesce((SELECT sum(amount) FROM _sm_money WHERE state = 'pending_cashbox'), 0),
+      'pending_transfer', coalesce((SELECT sum(amount * strat_private.fx_on(currency, asof)) FROM _sm_money WHERE state = 'pending_transfer'), 0),
+      'pending_cashbox', coalesce((SELECT sum(amount * strat_private.fx_on(currency, asof)) FROM _sm_money WHERE state = 'pending_cashbox'), 0),
       'collection_rate', (
         SELECT jsonb_build_object('collected', n, 'owed_to_us', dd,
                                   'rate', CASE WHEN dd > 0 THEN round(100 * n / dd, 1) END)
@@ -291,19 +308,22 @@ BEGIN
                                                           JOIN public.fin_documents d ON d.id = al.document_id
                                                          WHERE al.reservation_id = z.rid AND al.currency::text = z.currency
                                                            AND al.status = 'active' AND al.side = 'direct' AND d.status = 'posted'), 0)
-                                             - ops_private.sup_collect_planned(z.rid)) * strat_private.fx_on(z.currency, z.created_day))
+                                             - strat_private.planned_at_supplier(z.rid, z.currency)) * strat_private.fx_on(z.currency, z.created_day))
                                   FROM (SELECT DISTINCT l.rid, l.currency, l.created_day FROM _sm_lines l JOIN _sm_bk b ON b.bk = l.bk
-                                         WHERE b.live AND b.first_day BETWEEN d0 AND d1) z), 0) AS dd) q)
+                                         WHERE b.live AND b.first_day BETWEEN d0 AND d1
+                                           AND coalesce(ops_private.cancel_state(l.rid), 'approved') = 'approved') z), 0) AS dd) q)
     ) INTO sec;
     out := out || jsonb_build_object('finance', sec);
 
     -- customer receivables now (KPI-14) and the whole account (K1)
-    WITH per AS (
+    -- a cancelled service whose fee is not approved yet is not owed (T4): left out, its fee listed apart
+    WITH fx AS (SELECT DISTINCT rid, bk, currency, coalesce(ops_private.cancel_state(rid), 'approved') AS cst FROM _sm_lines),
+    per AS (
       SELECT l.bk, l.currency,
              sum(fin_private.cust_due(l.rid, l.currency)) AS due,
              sum(strat_private.confirmed_paid(l.rid, l.currency)) AS paid,
-             sum(ops_private.sup_collect_planned(l.rid)) AS planned
-        FROM (SELECT DISTINCT rid, bk, currency FROM _sm_lines) l GROUP BY 1, 2),
+             sum(strat_private.planned_at_supplier(l.rid, l.currency)) AS planned
+        FROM fx l WHERE l.cst = 'approved' GROUP BY 1, 2),
     acct AS (
       SELECT p.id, z.cur,
              coalesce((SELECT sum(a.amount) FROM public.party_adjustments a WHERE a.party_id = p.id AND a.side = 'customer'
@@ -321,6 +341,8 @@ BEGIN
       'as_of', (now() AT TIME ZONE 'Africa/Cairo')::date,
       'booking_level', coalesce((SELECT sum(greatest(due - paid - planned, 0) * strat_private.fx_on(currency, asof)) FROM per), 0),
       'paid_at_supplier_planned', coalesce((SELECT sum(planned * strat_private.fx_on(currency, asof)) FROM per), 0),
+      'fees_not_approved', coalesce((SELECT sum(fin_private.cust_due(rid, currency) * strat_private.fx_on(currency, asof))
+                                       FROM fx WHERE cst <> 'approved'), 0),
       'openings_open', coalesce((SELECT sum(least(o, n) * strat_private.fx_on(cur, asof)) FROM acct), 0),
       'additions_open', coalesce((SELECT sum((n - least(o, n)) * strat_private.fx_on(cur, asof)) FROM acct), 0),
       'openings', coalesce((SELECT sum(o * strat_private.fx_on(cur, asof)) FROM acct), 0),
@@ -377,11 +399,13 @@ BEGIN
       'free_balance', coalesce((SELECT sum((balance - c) * strat_private.fx_on(cur, asof)) FROM pool), 0),
       'insurance', coalesce((SELECT sum(insurance * strat_private.fx_on(cur, asof)) FROM pool), 0),
       'refunds_due', coalesce((SELECT sum(ops_private.tr_refund_amount(q) * strat_private.fx_on(q.currency::text, asof))
-                                 FROM public.transfer_requests q WHERE ops_private.tr_refund_due(q)), 0),
+                                 FROM public.transfer_requests q JOIN public.parties p ON p.id = q.party_id
+                                WHERE ops_private.tr_refund_due(q) AND NOT p.is_demo), 0),
       'adjustments_open', coalesce((SELECT sum(n * strat_private.fx_on(cur, asof)) FROM pool), 0),
       'payments_pending', coalesce((SELECT sum(d.amount * strat_private.fx_on(d.currency::text, asof)) FROM public.fin_documents d
                                       JOIN public.fin_transfer_checks t ON t.document_id = d.id
-                                     WHERE d.kind = 'supplier_payment' AND d.status = 'posted' AND t.status = 'pending'), 0)
+                                      JOIN public.parties p ON p.id = d.party_id
+                                     WHERE d.kind = 'supplier_payment' AND d.status = 'posted' AND t.status = 'pending' AND NOT p.is_demo), 0)
     ) INTO sec;
     sec := sec || jsonb_build_object(
       'whole_account', (sec->>'booking_level')::numeric + (sec->>'adjustments_open')::numeric - (sec->>'free_balance')::numeric);
@@ -429,9 +453,17 @@ BEGIN
                                WHERE NOT cancelled AND created_day BETWEEN d0 AND d1 GROUP BY 1, 2 ORDER BY 3 DESC NULLS LAST LIMIT 10) t
                         JOIN public.parties pa ON pa.id = t.customer));
 
+  -- every currency met with no rate of its day (collections by their day, balances by the reporting day)
+  out := out || jsonb_build_object('fx_missing', coalesce((SELECT jsonb_agg(DISTINCT jsonb_build_object('currency', c, 'day', d)) FROM (
+      SELECT currency c, day d FROM _sm_money WHERE state = 'confirmed' AND day BETWEEN d0 AND asof
+      UNION SELECT currency, asof FROM _sm_lines
+      UNION SELECT currency::text, asof FROM public.cash_accounts WHERE is_active AND NOT is_demo AND code NOT LIKE 'NET-%'
+      UNION SELECT currency, entry_date FROM public.party_adjustments WHERE kind = 'addition' AND cancelled_at IS NULL AND entry_date BETWEEN d0 AND asof
+    ) m WHERE strat_private.fx_on(c, d) IS NULL), '[]'::jsonb));
   RETURN jsonb_build_object('from', d0, 'to', d1, 'as_of', asof,
                             'data_since', (SELECT min(created_day) FROM _sm_lines),
                             'quality', CASE WHEN jsonb_array_length(out->'unconverted') > 0
+                                              OR jsonb_array_length(out->'fx_missing') > 0
                                               OR jsonb_array_length(coalesce(out->'profit'->'unconverted', '[]')) > 0
                                               OR coalesce((out->'profit'->>'missing_cost_lines')::int, 0) > 0
                                             THEN 'partial' ELSE 'complete' END) || out;
@@ -458,7 +490,10 @@ LANGUAGE sql VOLATILE SET search_path TO 'public' AS $$
                                (date_trunc('month', _month) + interval '1 month - 1 day')::date, true, true)
 $$;
 
--- every closed month (Cairo) since the first real booking gets version 1 once; safe to run any time
+-- every closed month (Cairo) since the first real booking gets version 1 once; safe to run any time.
+-- Balances in a snapshot (receivables, payables, cash, completion, pending counts) are as of the moment it was
+-- taken (`receivables.as_of`, `frozen_at`), not as of the month end — the flows (sales, revenue, profit,
+-- collections) are the month's own. A restatement months later therefore carries that day's balances.
 CREATE OR REPLACE FUNCTION strat_private.freeze_due() RETURNS int
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
 DECLARE m date; first_m date; this_m date := date_trunc('month', now() AT TIME ZONE 'Africa/Cairo')::date; n int := 0;
@@ -520,22 +555,35 @@ BEGIN
   IF NOT gm THEN out := out - 'requested_pending'; END IF;
 
   -- the last 12 months: closed months from their snapshot, the others live
+  -- the last 12 months, five numbers each: closed months from their snapshot, the others from the facts once
+  WITH lf AS (SELECT * FROM strat_private.line_facts()),
+       mf AS (SELECT * FROM strat_private.collection_facts() WHERE state = 'confirmed'),
+       bk AS (SELECT bk, min(created_day) FILTER (WHERE NOT cancelled) AS f FROM lf GROUP BY bk),
+       ad AS (SELECT a.entry_date, CASE WHEN a.side = 'customer' THEN 1 ELSE -1 END * a.amount * strat_private.fx_on(a.currency, a.entry_date) AS egp
+                FROM public.party_adjustments a JOIN public.parties p ON p.id = a.party_id
+               WHERE a.kind = 'addition' AND a.cancelled_at IS NULL AND NOT p.is_demo),
+       ms AS (SELECT g::date AS mo, (g + interval '1 month - 1 day')::date AS me
+                FROM generate_series(date_trunc('month', d1) - interval '11 months', date_trunc('month', d1), interval '1 month') g)
   SELECT jsonb_agg(x ORDER BY x->>'month') INTO trend FROM (
-    SELECT jsonb_build_object('month', mo, 'source', CASE WHEN s.data IS NOT NULL THEN 'snapshot' ELSE 'live' END,
-             'sales', coalesce(f->>'commercial_sales', '0')::numeric,
-             'bookings', coalesce(f->>'bookings_count', '0')::int,
-             'profit_realized', CASE WHEN see_profit THEN (f->'profit'->>'profit_realized')::numeric END,
-             'revenue', CASE WHEN see_fin THEN (f->'finance'->>'revenue_recognized')::numeric END,
-             'collections', CASE WHEN see_fin THEN (f->'finance'->>'collections_confirmed')::numeric END) AS x
-      FROM generate_series(date_trunc('month', d1) - interval '11 months', date_trunc('month', d1), interval '1 month') g
-      CROSS JOIN LATERAL (SELECT g::date AS mo) mm
-      LEFT JOIN LATERAL (SELECT data FROM public.strat_snapshots WHERE month = mm.mo ORDER BY version DESC LIMIT 1) s ON true
-      CROSS JOIN LATERAL (SELECT CASE WHEN s.data IS NOT NULL THEN s.data
-                                      WHEN mm.mo > today THEN NULL
-                                      WHEN mm.mo < coalesce((SELECT date_trunc('month', min(created_day))::date FROM strat_private.line_facts()), mm.mo) THEN NULL
-                                      ELSE strat_private.measure(mm.mo, (mm.mo + interval '1 month - 1 day')::date,
-                                                                 least((mm.mo + interval '1 month - 1 day')::date, today), see_profit, see_fin) END AS f) ff
-     WHERE ff.f IS NOT NULL) t;
+    SELECT CASE WHEN s.data IS NOT NULL THEN jsonb_build_object('month', ms.mo, 'source', 'snapshot',
+                  'sales', (s.data->>'commercial_sales')::numeric, 'bookings', (s.data->>'bookings_count')::int,
+                  'profit_realized', CASE WHEN see_profit THEN (s.data->'profit'->>'profit_realized')::numeric END,
+                  'revenue', CASE WHEN see_fin THEN (s.data->'finance'->>'revenue_recognized')::numeric END,
+                  'collections', CASE WHEN see_fin THEN (s.data->'finance'->>'collections_confirmed')::numeric END)
+           ELSE jsonb_build_object('month', ms.mo, 'source', 'live',
+                  'sales', coalesce((SELECT sum(sell * rate_c) FROM lf WHERE NOT cancelled AND created_day BETWEEN ms.mo AND ms.me), 0),
+                  'bookings', (SELECT count(*) FROM bk WHERE f BETWEEN ms.mo AND ms.me),
+                  'profit_realized', CASE WHEN see_profit THEN
+                      coalesce((SELECT sum((sell - cost) * rate_s) FROM lf WHERE NOT cancelled AND cost IS NOT NULL
+                                 AND sdate BETWEEN ms.mo AND least(ms.me, today)), 0)
+                    + coalesce((SELECT sum(egp) FROM ad WHERE entry_date BETWEEN ms.mo AND least(ms.me, today)), 0) END,
+                  'revenue', CASE WHEN see_fin THEN coalesce((SELECT sum(sell * rate_s) FROM lf WHERE NOT cancelled
+                                 AND sdate BETWEEN ms.mo AND least(ms.me, today)), 0) END,
+                  'collections', CASE WHEN see_fin THEN coalesce((SELECT sum(amount * strat_private.fx_on(currency, day)) FROM mf
+                                 WHERE day BETWEEN ms.mo AND least(ms.me, today)), 0) END) END AS x
+      FROM ms
+      LEFT JOIN LATERAL (SELECT data FROM public.strat_snapshots WHERE month = ms.mo ORDER BY version DESC LIMIT 1) s ON true
+     WHERE ms.mo <= today AND (s.data IS NOT NULL OR ms.me >= (SELECT min(created_day) FROM lf))) t;
   RETURN out || jsonb_build_object('trend', coalesce(trend, '[]'::jsonb),
                                    'viewer', jsonb_build_object('profit', see_profit, 'finance', see_fin, 'general_manager', gm));
 END $$;
@@ -592,13 +640,17 @@ BEGIN
     $a$      'done', (SELECT count(DISTINCT bk) FROM res WHERE bk IN (SELECT bk FROM comp WHERE ops_done AND fin_settled)),
       'ops_done', (SELECT count(DISTINCT bk) FROM res WHERE bk IN (SELECT bk FROM comp WHERE ops_done)),
       'fin_settled', (SELECT count(DISTINCT bk) FROM res WHERE bk IN (SELECT bk FROM comp WHERE fin_settled)),$a$);
+  n := replace(n, $a$      'open', (SELECT count(DISTINCT bk) FROM res WHERE status NOT IN ('cancelled', 'completed')),$a$,
+    $a$      'open', (SELECT count(DISTINCT bk) FROM res WHERE status <> 'cancelled'
+                 AND bk NOT IN (SELECT bk FROM comp WHERE ops_done AND fin_settled)),$a$);
   n := replace(n, $a$FROM res_all WHERE status = 'completed' AND date_trunc$a$,
                   $a$FROM res_all WHERE bk IN (SELECT bk FROM comp WHERE ops_done AND fin_settled) AND date_trunc$a$);
   n := replace(n, $a$WHERE rstatus = 'completed' AND currency = 'EGP'$a$,
                   $a$WHERE bk IN (SELECT bk FROM comp WHERE ops_done AND fin_settled) AND currency = 'EGP'$a$);
   IF position('comp AS (' in n) = 0 OR position($a$'ops_done', (SELECT$a$ in n) = 0
      OR position('rstatus = ''completed''' in n) > 0 OR position('status = ''completed''),' in n) > 0
-     OR position('FROM res_all WHERE status = ''completed''' in n) > 0 THEN
+     OR position('FROM res_all WHERE status = ''completed''' in n) > 0
+     OR position($a$FROM res WHERE status NOT IN ('cancelled', 'completed')$a$ in n) > 0 THEN
     RAISE EXCEPTION 'staff_overview not patched';
   END IF;
   EXECUTE n;

@@ -6,7 +6,7 @@ DECLARE
                WHERE a.role_code = 'general_manager' AND NOT p.is_demo ORDER BY p.created_at LIMIT 1);
   d0 date := date_trunc('month', now() AT TIME ZONE 'Africa/Cairo')::date;
   d1 date := (now() AT TIME ZONE 'Africa/Cairo')::date;
-  o jsonb; x numeric; y numeric; n int; s jsonb; ok text[] := '{}';
+  o jsonb; x numeric; y numeric; n int; s jsonb; bkx uuid; ok text[] := '{}';
 BEGIN
   -- 1. nobody without strategy.view
   PERFORM set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000000","role":"authenticated"}', true);
@@ -58,6 +58,7 @@ BEGIN
       FROM public.reservations r JOIN public.parties c ON c.id = r.customer_party_id
       LEFT JOIN public.profiles sp ON sp.id = coalesce(r.sold_by, r.created_by)
      WHERE r.status <> 'draft' AND NOT c.is_demo AND NOT coalesce(sp.is_demo, false)
+       AND coalesce(ops_private.cancel_state(r.id), 'approved') = 'approved'
        AND EXISTS (SELECT 1 FROM public.reservation_line_totals t WHERE t.reservation_id = r.id AND t.currency = 'EGP')
      GROUP BY 1) q;
   IF abs((o->'receivables'->>'booking_level')::numeric - x) > 0.005 THEN RAISE EXCEPTION 'T7 % vs %', o->'receivables'->>'booking_level', x; END IF;
@@ -95,11 +96,46 @@ BEGIN
     RAISE EXCEPTION 'T11 keys'; END IF;
   ok := ok || 'T11'::text;
 
-  -- 12. nothing financial written by any call above
-  IF EXISTS (SELECT 1 FROM public.fin_documents WHERE created_at > now() - interval '1 minute' AND created_at = now()) THEN RAISE EXCEPTION 'T12'; END IF;
-  ok := ok || 'T12'::text;
+  -- 12. KPI-10 / J1: a settled booking whose receipt goes back to «pending cashbox» is no longer settled, and its
+  --     money is no longer confirmed (existing balances keep counting it — documented discrepancy)
+  SELECT b.bk INTO bkx FROM (SELECT DISTINCT bk FROM strat_private.line_facts()) b(bk)
+   CROSS JOIN LATERAL strat_private.booking_completion(b.bk) c WHERE c.fin_settled LIMIT 1;
+  IF bkx IS NOT NULL THEN
+    DECLARE bkid uuid := bkx; doc uuid; rid uuid; before numeric; after numeric; BEGIN
+      SELECT al.document_id, al.reservation_id INTO doc, rid FROM public.fin_allocations al
+        JOIN public.fin_documents d ON d.id = al.document_id JOIN public.reservations r ON r.id = al.reservation_id
+       WHERE coalesce(r.group_id, r.id) = bkid AND al.side = 'customer' AND al.status = 'active' AND d.kind = 'receipt' LIMIT 1;
+      IF doc IS NOT NULL THEN
+        before := strat_private.confirmed_paid(rid, 'EGP');
+        IF EXISTS (SELECT 1 FROM public.fin_transfer_checks WHERE document_id = doc) THEN
+          UPDATE public.fin_transfer_checks SET status = 'pending', kind = 'cashbox', reviewed_at = NULL WHERE document_id = doc;
+        ELSE
+          INSERT INTO public.fin_transfer_checks (document_id, reservation_id, status, kind) VALUES (doc, rid, 'pending', 'cashbox');
+        END IF;
+        after := strat_private.confirmed_paid(rid, 'EGP');
+        IF after >= before THEN RAISE EXCEPTION 'T12 confirmed paid % → %', before, after; END IF;
+        IF (SELECT fin_settled FROM strat_private.booking_completion(bkid)) THEN RAISE EXCEPTION 'T12 still settled'; END IF;
+        IF NOT (SELECT 'pending_check' = ANY(open_reasons) FROM strat_private.booking_completion(bkid)) THEN RAISE EXCEPTION 'T12 reason'; END IF;
+        ok := ok || 'T12'::text;
+      END IF;
+    END;
+  END IF;
 
-  RAISE EXCEPTION 'R:ok % | sales % bookings % completion % profit % recv % pay % cash %', ok,
+  -- 13. staff report: open + done = live bookings (no booking in both)
+  FOR s IN SELECT ops_private.staff_overview(u.seller, NULL, NULL, false)
+             FROM (SELECT DISTINCT r.created_by AS seller FROM public.reservations r WHERE r.status <> 'draft' AND r.created_by IS NOT NULL) u LOOP
+    IF (s->'bookings'->>'open')::int + (s->'bookings'->>'done')::int <> (s->'bookings'->>'live')::int THEN
+      RAISE EXCEPTION 'T13 % + % <> %', s->'bookings'->>'open', s->'bookings'->>'done', s->'bookings'->>'live';
+    END IF;
+  END LOOP;
+  ok := ok || 'T13'::text;
+
+  -- 14. nothing financial written by any call above
+  IF EXISTS (SELECT 1 FROM public.fin_documents WHERE created_at = now()) OR EXISTS (SELECT 1 FROM public.fin_allocations WHERE created_at = now())
+     OR EXISTS (SELECT 1 FROM public.fin_cash_movements WHERE created_at = now()) THEN RAISE EXCEPTION 'T14'; END IF;
+  ok := ok || 'T14'::text;
+
+  RAISE EXCEPTION 'R:ok % | sales % bookings % completion % profit % recv % pay % cash % req % trend % q %', ok,
     o->>'commercial_sales', o->>'bookings_count', o->'completion', o->'profit'->>'profit_realized',
-    o->'receivables'->>'booking_level', o->'payables'->>'booking_level', o->'cash'->>'confirmed';
+    o->'receivables'->>'booking_level', o->'payables'->>'booking_level', o->'cash'->>'confirmed', o->'requested_pending', o->'trend', o->>'quality';
 END $t$;

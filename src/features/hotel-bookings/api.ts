@@ -984,8 +984,10 @@ export async function updateServiceBooking(args: {
   cost: number;
   sell: number;
   reason: string;
-}) {
-  const r = await supabase.rpc("service_booking_update", {
+  /** the customer's refund account + pledge when the new price leaves him overpaid (owner 2026-11-28) */
+  refund?: unknown;
+}): Promise<{ refund_request?: string | null; refund_amount?: number | null } | null> {
+  const params = {
     _reservation: args.id,
     _service_date: args.date,
     _details: args.details as unknown as Json,
@@ -994,8 +996,14 @@ export async function updateServiceBooking(args: {
     _cost: args.cost,
     _sell: args.sell,
     _reason: args.reason,
-  });
+    ...(args.refund ? { _refund: args.refund as Json } : {}),
+  };
+  const r = await supabase.rpc("service_booking_update", params as never);
   if (r.error) fail(r.error, "تعذر حفظ التعديل.");
+  return (r.data ?? null) as {
+    refund_request?: string | null;
+    refund_amount?: number | null;
+  } | null;
 }
 
 export type Assignee = { id: string; name: string; job_title: string | null };

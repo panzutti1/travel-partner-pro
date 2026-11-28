@@ -90,9 +90,11 @@ export function SupplierCollectStrip({
   // recording what the hotel / supplier ACTUALLY collected (owner 2026-11-24): its own permission
   const cashOk = useAuth().allows("checkin.supplier_cash_confirm");
   if (s.kind === "hidden") return null;
-  if (s.kind === "recorded")
+  if (s.kind === "recorded") {
+    // after an increase (more nights, a room…) he may pay the rest there too: parts add up (owner 2026-11-28)
+    const more = canEdit && cashOk && b.outstanding > 0.005 && SENT.includes(b.stage);
     return (
-      <p className="flex flex-wrap items-center gap-1.5 rounded-lg bg-good/10 px-3 py-2 text-xs">
+      <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-good/10 px-3 py-2 text-xs">
         <CheckCircle2 className="size-3.5 text-good" />
         العميل دفع عند {word} <b className="tabular-nums">{formatMoney(s.amount, b.currency)}</b> —
         اتسجل في حساب {word}
@@ -101,8 +103,34 @@ export function SupplierCollectStrip({
             ({s.ref})
           </span>
         ) : null}
-      </p>
+        {more && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="ms-auto h-7 px-2 text-xs"
+            onClick={() => setOpen(true)}
+          >
+            دفع تاني عند {word}
+          </Button>
+        )}
+        {open && (
+          <CollectDialog
+            b={b}
+            word={word}
+            planned={0}
+            canRecord
+            canPlan={false}
+            onClose={() => setOpen(false)}
+            onDone={() => {
+              setOpen(false);
+              onDone();
+            }}
+          />
+        )}
+      </div>
     );
+  }
   if (!canEdit && s.kind === "none") return null;
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-xs">

@@ -1,4 +1,11 @@
 // Booking pipeline: انتظار التأكيد → تأكيد من الفندق → حجز مؤكد تحصيل / حجز مؤكد → تسكين → (مطلوب رد)
+import {
+  RefundPanel,
+  emptyRefund,
+  refundPayload,
+  refundProblem,
+  type RefundInput,
+} from "@/features/new-booking/RefundPanel";
 import { serviceEnd, stillEditable, stillRunning } from "./running";
 import { CustomerLink } from "@/features/customers/CustomerLink";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
@@ -2227,6 +2234,9 @@ function ServiceEditor({
   const [sell, setSell] = useState(String(sv?.sell ?? ""));
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
+  // a lower price than what he paid: the money goes back with a refund request, like a hotel (owner 2026-11-28)
+  const [refundNeed, setRefundNeed] = useState<number | null>(null);
+  const [refund, setRefund] = useState<RefundInput>(emptyRefund);
   const save = useMutation({
     mutationFn: async () => {
       const c = parseAmount(cost);
@@ -2238,7 +2248,11 @@ function ServiceEditor({
       if (p === null || p <= 0) throw new Error("أدخل سعر البيع");
       if (p < c) throw new Error("سعر البيع لا يمكن أن يكون أقل من التكلفة");
       if (b.stage !== "awaiting" && !reason.trim()) throw new Error("اكتب سبب التعديل");
-      await updateServiceBooking({
+      if (refundNeed !== null) {
+        const why = refundProblem(refund);
+        if (why) throw new Error(why);
+      }
+      return updateServiceBooking({
         id: b.reservation_id,
         date,
         details,
@@ -2250,15 +2264,32 @@ function ServiceEditor({
         cost: c,
         sell: p,
         reason: reason.trim(),
+        ...(refundNeed !== null ? { refund: refundPayload(refund) } : {}),
       });
     },
-    onSuccess: () => {
-      toast.success("تم حفظ التعديل");
+    onSuccess: (r) => {
+      toast.success(
+        r?.refund_request
+          ? `تم حفظ التعديل — اتفتح طلب رد ${r.refund_request} بمبلغ ${formatMoney(Number(r.refund_amount ?? 0), b.currency)} للمدير العام`
+          : "تم حفظ التعديل",
+      );
       setEditing(false);
       setReason("");
+      setRefundNeed(null);
+      setRefund(emptyRefund);
       onSaved();
     },
-    onError: (e) => setError(e instanceof Error ? e.message : "تعذر الحفظ"),
+    onError: (e) => {
+      const msg = e instanceof Error ? e.message : "تعذر الحفظ";
+      // the server says the new price gives money back: ask for the customer's account, then save again
+      if (msg.includes("اختار حساب الرد")) {
+        const m = /([\d.,]+)\s/.exec(msg.replace(/^[^\d]*/, ""));
+        setRefundNeed(m ? Number(m[1]!.replace(/,/g, "")) : 0);
+        setError("السعر الجديد أقل من اللي العميل دفعه — اكتب حساب الرد تحت وأكّد التعهد، وبعدين احفظ تاني.");
+        return;
+      }
+      setError(msg);
+    },
   });
   if (!sv) return null;
   const fields = SERVICE_FIELDS[(sv.kind in SERVICE_FIELDS ? sv.kind : "other") as ServiceKindKey];
@@ -2396,10 +2427,19 @@ function ServiceEditor({
               required
             />
           )}
+          {refundNeed !== null && (
+            <RefundPanel
+              customerId={b.customer.id}
+              amount={refundNeed || null}
+              currency={b.currency}
+              value={refund}
+              onChange={setRefund}
+            />
+          )}
           <FormError message={error} />
           <div className="flex gap-2">
             <Button type="submit" disabled={save.isPending}>
-              حفظ
+              {refundNeed !== null ? "احفظ التعديل واطلب الرد" : "حفظ"}
             </Button>
             <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
               إلغاء

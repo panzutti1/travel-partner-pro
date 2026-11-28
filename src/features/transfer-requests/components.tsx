@@ -1,5 +1,6 @@
 // Transfer requests: the request card (full detail + actions), GM approval, paying, refunds and the
 // new-request form — shared by «طلبات التحويل» and «التحويلات».
+import { CustomerBriefCard } from "@/features/finance-desk/CustomerBrief";
 import { CustomerLink } from "@/features/customers/CustomerLink";
 import { NettingHint } from "@/features/party-net/NettingHint";
 import { EmailButton } from "@/features/email/EmailComposer";
@@ -200,6 +201,12 @@ export function RequestCard({
             {t.booking_stage === "cancelled" && <span className="text-bad">(الحجز ملغى)</span>}
           </Row>
         )}
+        {/* the GM / finance see where the customer stands before approving or paying (owner 2026-11-28) */}
+        {t.purpose === "supplier_deposit" &&
+          t.reservation_id &&
+          (t.status === "pending" || t.status === "approved") && (
+            <CustomerBriefCard ids={[t.reservation_id]} />
+          )}
         {(String(t.purpose) === "supplier_insurance" || String(t.purpose) === "supplier_balance") &&
           t.party_id && (
             <Row icon={<FileText className="size-3.5" />}>
@@ -1196,6 +1203,8 @@ export function NewRequestDialog({
                   )}
                 </>
               )}
+              {/* the customer's side before paying the supplier (owner 2026-11-28) */}
+              {booking && <CustomerBriefCard ids={[booking.reservation_id]} />}
             </div>
           )}
 

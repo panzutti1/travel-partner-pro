@@ -68,21 +68,28 @@ export function RoomEditPanel({
   }, [mine?.phone, mine?.room_no]); // eslint-disable-line react-hooks/exhaustive-deps
   // فرد في خدمة خارجية (مقعد / تذكرة / تأشيرة…): تاريخ واحد، من غير ليالي ولا خروج مبكر
   const person = room.hotel === false;
+  // a room already checked in («قيد التنفيذ», owner 2026-11-28): its arrival stays; a later check-out is an
+  // extension from the old check-out (same booking), an earlier one is «خروج مبكر» (below, GM approval)
+  const inRoom = room.status === "in" && !person;
+  const inMoved = inRoom && from !== checkIn && from < checkOut;
+  const shorter = inRoom && !inMoved && to < checkOut;
+  const extend = inRoom && !inMoved && to > checkOut && from <= checkOut;
+  const start = extend ? checkOut : from;
   const end = person ? from : to;
   const moved = person ? from !== checkIn : from !== checkIn || to !== checkOut;
-  const ready = moved && from && end && (person || end > from);
+  const ready = moved && !inMoved && !shorter && start && end && (person || end > start);
   useEffect(() => {
     setQuote(null);
     setQErr("");
     if (!ready) return;
     let live = true;
-    roomMoveQuote(id, room.room_type_id, room.unit_idx, from, end)
+    roomMoveQuote(id, room.room_type_id, room.unit_idx, start, end)
       .then((q) => live && setQuote(q))
       .catch((e: unknown) => live && setQErr(e instanceof Error ? e.message : "تعذر حساب السعر"));
     return () => {
       live = false;
     };
-  }, [ready, from, end, id, room.room_type_id, room.unit_idx]);
+  }, [ready, start, end, id, room.room_type_id, room.unit_idx]);
   const same = quote && quote.nights === quote.old_nights;
   const kept =
     quote && same && quote.list_sell !== null && Math.abs(quote.list_sell - quote.old_sell) < 0.01;
@@ -125,7 +132,7 @@ export function RoomEditPanel({
         id,
         room_type_id: room.room_type_id,
         unit: room.unit_idx,
-        from,
+        from: start,
         to: end,
         sell: priceTyped,
         customerFee: Number(custFee || 0),
@@ -185,14 +192,17 @@ export function RoomEditPanel({
           )}
           {room.status === "in" && !person && (
             <div className="space-y-1 rounded-lg bg-muted/40 p-2 text-xs">
-              <p>الغرفة دي اتسكنت: التمديد بس متاح (فترة جديدة بعد تاريخ الخروج).</p>
+              <p>
+                الغرفة دي اتسكنت يوم {dateAr(checkIn)}: أخّر تاريخ الخروج للتمديد (الليالي الزيادة بتتضاف على
+                نفس الحجز)، ولتقصيرها استخدم «خروج مبكر» تحت.
+              </p>
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => {
-                  const d = new Date(`${checkOut}T00:00:00Z`);
+                  const d = new Date(`${(to > checkOut ? to : checkOut)}T00:00:00Z`);
                   d.setUTCDate(d.getUTCDate() + 1);
-                  setFrom(checkOut);
+                  setFrom(checkIn);
                   setTo(d.toISOString().slice(0, 10));
                 }}
               >
@@ -218,6 +228,21 @@ export function RoomEditPanel({
             </label>
             )}
           </div>
+          {inMoved && (
+            <p className="text-sm text-bad">
+              الغرفة اتسكنت يوم {dateAr(checkIn)} — تاريخ الدخول مايتغيرش، غيّر تاريخ الخروج بس.
+            </p>
+          )}
+          {shorter && (
+            <p className="text-sm text-warn">
+              خروج قبل {dateAr(checkOut)} = «خروج مبكر»: سجّله من «خروج مبكر» تحت (بيروح للمدير العام).
+            </p>
+          )}
+          {extend && (
+            <p className="text-sm font-medium">
+              تمديد من {dateAr(checkOut)} لـ {dateAr(to)} — السعر تحت للّيالي الزيادة بس.
+            </p>
+          )}
           {ready && qErr && <p className="text-sm text-bad">{qErr}</p>}
           {ready && quote && (
             <div className="space-y-2 rounded-lg bg-muted/40 p-2 text-sm">
@@ -291,7 +316,9 @@ export function RoomEditPanel({
                 <Input value={reason} onChange={(e) => setReason(e.target.value)} />
               </label>
               <p className="text-xs text-muted-foreground">
-                من {dateAr(checkIn)} لـ {dateAr(from)} — {person ? "باقي الأفراد" : "الغرف التانية"} في الحجز مش بتتأثر، والتغيير
+                {extend
+                  ? `الليالي من ${dateAr(checkOut)} لـ ${dateAr(to)} بتتضاف على نفس الحجز —`
+                  : `من ${dateAr(checkIn)} لـ ${dateAr(from)} —`} {person ? "باقي الأفراد" : "الغرف التانية"} في الحجز مش بتتأثر، والتغيير
                 من غير موافقة المدير العام.
               </p>
               <Button onClick={() => void saveMove()} disabled={busy}>

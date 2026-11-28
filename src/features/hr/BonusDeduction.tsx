@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ErrorBox, Loading } from "@/components/app/ui";
 import { todayCairo } from "@/features/finance/model";
 import { monthLabel, shiftMonth } from "@/features/kpis/model";
@@ -17,9 +18,18 @@ import { ADJ_LABEL } from "@/features/payroll/model";
 
 type Kind = "bonus" | "deduction";
 
-export function BonusDeduction({ userId, name }: { userId: string; name: string }) {
+export function BonusDeduction({
+  userId,
+  name,
+  startMonth,
+}: {
+  userId: string;
+  name: string;
+  /** YYYY-MM-01 to open on (default: this month) */
+  startMonth?: string;
+}) {
   const qc = useQueryClient();
-  const [month, setMonth] = useState(`${todayCairo().slice(0, 7)}-01`);
+  const [month, setMonth] = useState(startMonth ?? `${todayCairo().slice(0, 7)}-01`);
   const [kind, setKind] = useState<Kind>("bonus");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
@@ -190,5 +200,29 @@ export function BonusDeduction({ userId, name }: { userId: string; name: string 
         بتدخل مرتب الشهر المختار وتظهر في «المرتبات». المكافأة والخصم للمدير العام بس.
       </p>
     </section>
+  );
+}
+
+/** «مكافأة / خصم» from the attendance & payroll tab (owner 2026-11-28: «اعمله زرار في قسم الحضور والمرتبات»). */
+export function BonusDeductionDialog({
+  userId,
+  name,
+  startMonth,
+  onClose,
+}: {
+  userId: string;
+  name: string;
+  startMonth?: string;
+  onClose: () => void;
+}) {
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>مكافأة / خصم — {name}</DialogTitle>
+        </DialogHeader>
+        <BonusDeduction userId={userId} name={name} {...(startMonth ? { startMonth } : {})} />
+      </DialogContent>
+    </Dialog>
   );
 }

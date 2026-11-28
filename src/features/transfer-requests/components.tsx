@@ -228,7 +228,7 @@ export function RequestCard({
             <b>البنك (الحسابات تحدد الحساب)</b>
           )}
         </Row>
-        {t.available !== null && (
+        {t.available !== null && !t.refund_due && (
           <Row icon={<Wallet className="size-3.5" />}>
             {t.purpose === "customer_withdrawal"
               ? "رصيد العميل المتاح الآن"
@@ -300,7 +300,9 @@ export function RequestCard({
       {t.refund_due && (
         <p className="flex items-center gap-2 rounded-md bg-bad/10 p-2 text-sm text-bad">
           <Undo2 className="size-4" /> الحجز اتلغى بعد تحويل الجدية — الحسابات تطالب المورد برد{" "}
-          {formatMoney(t.amount, t.currency)}
+          {formatMoney(refundDue(t), t.currency)}
+          {refundDue(t) < t.amount - 0.005 &&
+            ` (من ${formatMoney(t.amount, t.currency)} — الباقي غرامة المورد أو اتخصم لحجوزات تانية)`}
         </p>
       )}
       {t.refund_ref && (
@@ -767,6 +769,10 @@ export function ExecuteDialog({
   );
 }
 
+/** what is still due back on a cancelled booking's deposit: the server's amount (deposit − his fee − spent elsewhere) */
+export const refundDue = (t: TransferRequest) =>
+  t.refund_due && t.available !== null ? Number(t.available) : Number(t.amount);
+
 export function RefundDialog({
   t,
   onClose,
@@ -827,7 +833,8 @@ export function RefundDialog({
       <DialogContent className="max-w-lg">
         <DialogTitle>استرداد جدية من {t.party_name}</DialogTitle>
         <DialogDescription>
-          الحجز {t.booking_ref} اتلغى. سجّل استلام {formatMoney(t.amount, t.currency)} من المورد.
+          الحجز {t.booking_ref} اتلغى. سجّل استلام {formatMoney(refundDue(t), t.currency)} من
+          المورد.
         </DialogDescription>
         <form
           className="space-y-3"
@@ -1651,6 +1658,11 @@ export function RequestsSheet({
                     <span className="block text-xs font-normal text-muted-foreground">
                       من {t.approved_account_name || t.source_account_name || "البنك"}
                     </span>
+                    {t.refund_due && (
+                      <span className="block text-xs font-medium text-bad">
+                        يرجع {formatMoney(refundDue(t), t.currency)}
+                      </span>
+                    )}
                   </td>
                   <td className="whitespace-nowrap border-e px-3 py-2 text-xs">
                     {t.requested_by_name ?? "—"}

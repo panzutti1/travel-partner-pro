@@ -7,7 +7,8 @@ import { useAuth } from "@/lib/auth";
 import { Input } from "@/components/ui/input";
 import { ErrorBox, Loading, PageHeader } from "@/components/app/ui";
 import { NoAccess, useDebounced } from "@/features/master-data/components";
-import { requestsQuery } from "@/features/transfer-requests/api";
+import { requestsQuery, supplierBalancesQuery } from "@/features/transfer-requests/api";
+import { SupplierBalances } from "@/features/transfer-requests/SupplierBalances";
 import { RequestsSheet } from "@/features/transfer-requests/components";
 
 // «التحويلات»: the transfer officer's desk — approved requests to send, money suppliers owe back,
@@ -49,13 +50,14 @@ function TransfersPage() {
     enabled: canSee,
   });
   const all = useQuery({ ...requestsQuery("all", q), enabled: canSee && tab === "done" });
+  const balances = useQuery({ ...supplierBalancesQuery, enabled: canSee });
   if (!canSee) return <NoAccess what="التحويلات" />;
   const list = tab === "todo" ? todo : tab === "refunds" ? refunds : all;
   const rows =
     tab === "done" ? (list.data ?? []).filter((t) => t.status === "executed") : (list.data ?? []);
   const counts: Record<Tab, number> = {
     todo: todo.data?.length ?? 0,
-    refunds: refunds.data?.length ?? 0,
+    refunds: (refunds.data?.length ?? 0) + (balances.data?.length ?? 0),
     done: 0,
   };
 
@@ -108,6 +110,7 @@ function TransfersPage() {
           />
         </label>
       </div>
+      {tab === "refunds" && <SupplierBalances refunds={refunds.data ?? []} />}
       {list.error ? (
         <ErrorBox error={list.error} />
       ) : !list.data ? (
@@ -117,7 +120,9 @@ function TransfersPage() {
           {tab === "todo"
             ? "مفيش تحويلات مستنية — كل اللي وافق عليه المدير اتحوّل."
             : tab === "refunds"
-              ? "مفيش فلوس مستحقة على الموردين."
+              ? (balances.data?.length ?? 0) > 0
+                ? "مفيش جديات حجوزات ملغية مستنية ترجع."
+                : "مفيش فلوس مستحقة على الموردين."
               : "لسه مفيش تحويلات."}
         </p>
       ) : (

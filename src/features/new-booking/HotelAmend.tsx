@@ -3,6 +3,7 @@
 // from the booking page or the arrivals manifest. Nights already booked keep their agreed price; a
 // confirmed booking whose hotel-facing details change goes back to «مستني المورد»; another hotel is
 // cancel (no fees) + a new booking in the same booking, with the paid money moved over.
+import { stillEditable } from "@/features/hotel-bookings/running";
 import { useMemo, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, LoaderCircle, Plus, Save, Trash2, X } from "lucide-react";
@@ -67,7 +68,6 @@ import {
   type Pax,
 } from "./model";
 
-const STAGES_OK = ["awaiting", "hotel_confirmation", "confirmed"];
 /** «عدّل الخصم» after the GM refused: the editor opens with what was asked (owner 2026-11-25). */
 export type AmendSeed = { reservationId: string; addons: AddonsPayload };
 /** The hotel's name on a booked hotel (contracted or outside). */
@@ -76,8 +76,9 @@ export const hotelTitle = (d: BookingDetail) =>
     ? d.hotel.name
     : String(((d.service?.details ?? {}) as Record<string, unknown>)["hotel_name"] ?? "") || d.ref;
 
-export const canAmendHotel = (d: Pick<BookingDetail, "stage" | "kind" | "service">) =>
-  STAGES_OK.includes(d.stage) && (d.kind === "hotel" || d.service?.kind === "hotel");
+/** before check-in, or checked in and still running («قيد التنفيذ», owner 2026-11-28) */
+export const canAmendHotel = (d: Pick<BookingDetail, "stage" | "kind" | "service" | "check_out">) =>
+  stillEditable(d) && (d.kind === "hotel" || d.service?.kind === "hotel");
 
 /** Loads the booking, then opens the editor (for places that only know the id, like the manifest). */
 export function HotelAmendById({

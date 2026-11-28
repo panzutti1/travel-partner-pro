@@ -1,4 +1,5 @@
 // Booking pipeline: انتظار التأكيد → تأكيد من الفندق → حجز مؤكد تحصيل / حجز مؤكد → تسكين → (مطلوب رد)
+import { serviceEnd, stillEditable, stillRunning } from "./running";
 import { CustomerLink } from "@/features/customers/CustomerLink";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -699,7 +700,8 @@ function BookingBody({
   const canManage = allows("hotel_bookings.manage");
   const canPay = canManage || allows("receipts.create");
   const canRefund = allows("receipts.create");
-  const editable = canManage && ["awaiting", "hotel_confirmation", "confirmed"].includes(b.stage);
+  // before check-in, or checked in and still running — «قيد التنفيذ» (owner 2026-11-28)
+  const editable = canManage && stillEditable(b);
   const refresh = () => void qc.invalidateQueries({ queryKey: hbKeys.all });
   const [cancelOpen, setCancelOpen] = useState(false);
   const [checkInOpen, setCheckInOpen] = useState(false);
@@ -1967,11 +1969,14 @@ function StageActions({
     );
   }
   if (b.stage === "checked_in") {
+    const running = stillRunning(b);
     return (
       <p className="flex items-center gap-2 rounded-lg border border-good/40 bg-good/5 p-3 text-sm">
         <CheckCircle2 className="size-4 text-good" />
-        {w.doneDone} {b.checked_in_at ? `في ${dateTimeAr(b.checked_in_at)}` : ""} — لا يمكن تعديل
-        الحجز.
+        {w.doneDone} {b.checked_in_at ? `في ${dateTimeAr(b.checked_in_at)}` : ""} —{" "}
+        {running
+          ? `قيد التنفيذ: التعديل متاح لحد ${dateAr(serviceEnd(b))}.`
+          : "الخدمة خلصت (مكتملة) — لا يمكن تعديل الحجز."}
         {b.outstanding < 0 && " مطلوب رد الزيادة للعميل من الحسابات."}
         {b.outstanding > 0 && " متبقي تحصيل من العميل."}
         {b.outstanding === 0 && " الحساب مسدد بالكامل — حجز مكتمل."}

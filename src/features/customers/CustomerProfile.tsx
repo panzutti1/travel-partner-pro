@@ -340,9 +340,7 @@ export function CustomerProfilePage({
             {p.party.category ? ` · ${p.party.category}` : ""}
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
-              {kindText(p.party)}
-            </span>
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs">{kindText(p.party)}</span>
             <span
               className={cn(
                 "rounded-full px-2 py-0.5 text-xs font-medium",

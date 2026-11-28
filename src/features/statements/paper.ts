@@ -198,8 +198,9 @@ export function priceLines(l: StayLine | ExtraLine | TransferLine, side: Side): 
 }
 
 // ------------------------------------------------------------------ money in / out
-const DISCOUNT = "خصم من المدير العام";
-export const isDiscount = (m: StatementMove) => m.method === DISCOUNT;
+// the GM's discount method: «خصم» since 2026-11-28 (owner: «لا يظهر خصم بس»), «خصم من المدير العام» before
+const DISCOUNT = new Set(["خصم من المدير العام", "خصم"]);
+export const isDiscount = (m: StatementMove) => DISCOUNT.has(m.method ?? "");
 /** A move that counts on the paper (a customer's transfer only once finance confirmed it; reversed pairs out). */
 export const counts = (m: StatementMove, side: Side) =>
   (m.status === "posted" || m.status === "planned") &&
@@ -208,7 +209,7 @@ export const counts = (m: StatementMove, side: Side) =>
 
 /** How the money came / went, in the customer's or supplier's words. */
 export function payText(m: StatementMove, side: Side): string {
-  if (isDiscount(m)) return "خصم على الحساب";
+  if (isDiscount(m)) return "خصم";
   if (m.method === "مقاصة (عميل/مورد)") return "مقاصة بين حسابين";
   if (m.kind === "direct_payment")
     return side === "customer"

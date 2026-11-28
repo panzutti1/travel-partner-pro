@@ -76,6 +76,7 @@ import { discountTotals, netProfit } from "@/features/discounts/model";
 import { nextStart, volumeQuery } from "@/features/customers/summary";
 import { DecorArt, EmptyArt, PartyCover, type ArtName } from "@/features/customers/ProfileArt";
 import { PartyNetBar } from "@/features/party-net/PartyNetBar";
+import { PartyAdjustButton } from "@/features/discounts/PartyDiscounts";
 import { PriceCompareBlock } from "@/features/party-net/PriceCompare";
 
 const copy = (v: string) => {
@@ -1273,6 +1274,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
             </Button>
           )}
           <PartyEmailButton party={p.party.id} side="supplier" />
+          {p.can.money && <PartyAdjustButton party={p.party.id} side="supplier" />}
         </div>
         <PartyCover />
       </header>

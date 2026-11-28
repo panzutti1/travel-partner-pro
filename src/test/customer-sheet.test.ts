@@ -101,7 +101,7 @@ describe("customer Excel statement", () => {
     expect(shortWay({ ...m, method_kind: "cash" }, true)).toBe("نقدًا بخزينة الشركة");
     expect(shortWay({ ...m, kind: "direct_payment" }, true)).toBe("سداد في الفندق");
     expect(shortWay({ ...m, kind: "direct_payment" }, false)).toBe("سداد لدى مقدم الخدمة");
-    expect(shortWay({ ...m, method: "خصم من المدير العام" }, true)).toBe("خصم على الحساب");
+    expect(shortWay({ ...m, method: "خصم من المدير العام" }, true)).toBe("خصم");
     expect(shortWay({ ...m, direction: "out" }, true)).toBe("استرداد — تحويل بنكي");
     const [a] = customerBookings(d);
     expect(a!.due).toBe("2026-11-19");
@@ -137,7 +137,7 @@ describe("customer Excel statement", () => {
       ["CR26-00003", "سند صرف", "استرداد", "بنك CIB"],
       ["RC-G", "إشعار خصم", "خصم", ""],
     ]);
-    expect(rows[2]!.way).toBe("خصم على الحساب");
+    expect(rows[2]!.way).toBe("خصم");
   });
 });
 

@@ -113,7 +113,7 @@ export function PartyDiscounts({
   );
 }
 
-function DiscountDialog({
+export function DiscountDialog({
   party,
   side,
   owed,
@@ -155,7 +155,23 @@ function DiscountDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md">
-        <DialogTitle>خصم على الحساب</DialogTitle>
+        <DialogTitle>خصم / إضافة على الحساب</DialogTitle>
+        <div className="flex gap-2" role="tablist" aria-label="نوع الحركة">
+          <Button size="sm" type="button" role="tab" aria-selected>
+            خصم
+          </Button>
+          <Button
+            size="sm"
+            type="button"
+            role="tab"
+            aria-selected={false}
+            variant="outline"
+            disabled
+            title="الإضافة على الحساب جاية في التحديث الجاي"
+          >
+            إضافة (قريب)
+          </Button>
+        </div>
         <DialogDescription>
           بيتخصم من {side === "customer" ? "اللي على العميل" : "اللي علينا للمورد"} على الحجوزات
           المفتوحة، الأقدم الأول، ويظهر سطر لوحده في كشف الحساب بالسبب. أسعار الحجوزات وعمولات
@@ -211,5 +227,29 @@ function DiscountDialog({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** «خصم / إضافة» at the top of a customer's / supplier's page — the general manager only (owner 2026-11-27). */
+export function PartyAdjustButton({ party, side }: { party: string; side: DiscountSide }) {
+  const q = useQuery(discountsQuery(party));
+  const [open, setOpen] = useState(false);
+  const d = q.data;
+  if (!d?.can_add) return null;
+  const owed = d.owed.filter((o) => o.side === side && o.owed > 0);
+  return (
+    <>
+      <Button
+        variant="outline"
+        onClick={() => setOpen(true)}
+        disabled={!owed.length}
+        title={owed.length ? undefined : WORDS[side].none}
+      >
+        <BadgePercent className="size-4" /> خصم / إضافة
+      </Button>
+      {open && (
+        <DiscountDialog party={party} side={side} owed={owed} onClose={() => setOpen(false)} />
+      )}
+    </>
   );
 }

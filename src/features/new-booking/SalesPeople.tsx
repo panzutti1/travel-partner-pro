@@ -1,5 +1,6 @@
 // «مين باع ومين جاب الحجز» (owner 2026-11-28: «يزود سكشن يقوله مين من المبيعات اللي باع ده … ومين اللي جاب الحجز
-// … عشان تتسجل في KPIs الموظفين وأداءهم»). Both required, any active employee. The seller takes the booking KPIs
+// … عشان تتسجل في KPIs الموظفين وأداءهم»). Since 2026-11-29: the seller is optional (empty = the employee creating
+// the booking), and «مين جاب الحجز» is no longer asked — it is always whoever creates the booking (server `ub_people`). The seller takes the booking KPIs
 // and the commission; whoever brought it gets «حجوزات جابها» / «قيمة الحجوزات اللي جابها». Afterwards only the GM /
 // reservations manager changes them (`BookingPeople`).
 import { useState } from "react";
@@ -7,7 +8,6 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import { toast } from "sonner";
 import { Handshake, Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,7 +43,7 @@ function StaffSelect({
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>
-        {label} <span className="text-bad">*</span>
+        {label} <span className="text-xs font-normal text-muted-foreground">(اختياري)</span>
       </Label>
       <select
         id={id}
@@ -54,7 +54,7 @@ function StaffSelect({
           missing && "border-bad/60 bg-bad/5",
         )}
       >
-        <option value="">— اختار الموظف —</option>
+        <option value="">— أنا (اللي بعمل الحجز) —</option>
         {staff.map((s) => (
           <option key={s.id} value={s.id}>
             {s.full_name}
@@ -66,75 +66,39 @@ function StaffSelect({
   );
 }
 
-/** «إنشاء حجز»: the two questions. */
-export function SalesPeople({
-  soldBy,
-  sourcedBy,
-  onSold,
-  onSourced,
-  showMissing,
-}: {
-  soldBy: string;
-  sourcedBy: string;
-  onSold: (v: string) => void;
-  onSourced: (v: string) => void;
-  showMissing: boolean;
-}) {
-  const { profile } = useAuth();
+/** «إنشاء حجز»: who sold it (optional — empty = me). Who brought it = whoever creates the booking (owner 2026-11-29). */
+export function SalesPeople({ soldBy, onSold }: { soldBy: string; onSold: (v: string) => void }) {
   const staff = useQuery(bookingStaffQuery);
-  const me = profile?.id ?? "";
   const list = staff.data ?? [];
   return (
     <section
       id="nb-sales"
-      aria-label="مين باع ومين جاب الحجز"
+      aria-label="مين باع الحجز"
       className="vx-card scroll-mt-24 rounded-2xl border border-primary/15 bg-card p-5 shadow-sm"
     >
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
           <Handshake className="size-4" />
         </span>
-        <h2 className="font-semibold">مين باع ومين جاب الحجز</h2>
-        {me && list.some((s) => s.id === me) && (!soldBy || !sourcedBy) && (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="ms-auto h-7 text-xs"
-            onClick={() => {
-              if (!soldBy) onSold(me);
-              if (!sourcedBy) onSourced(me);
-            }}
-          >
-            أنا الاتنين
-          </Button>
-        )}
+        <h2 className="font-semibold">مين باع الحجز</h2>
       </div>
       {staff.error ? (
         <p className="text-sm text-bad">تعذر تحميل الموظفين.</p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="max-w-md">
           <StaffSelect
             id="nb-sold-by"
             label="مين من المبيعات باع الحجز ده"
             value={soldBy}
             onChange={onSold}
             staff={list}
-            missing={showMissing && !soldBy}
-          />
-          <StaffSelect
-            id="nb-sourced-by"
-            label="مين جاب الحجز"
-            value={sourcedBy}
-            onChange={onSourced}
-            staff={list}
-            missing={showMissing && !sourcedBy}
+            missing={false}
           />
         </div>
       )}
       <p className="mt-2 text-xs text-muted-foreground">
-        اللي باع بيتحسبله الحجز في مؤشراته وعمولته، واللي جاب الحجز بيتحسبله في «حجوزات جابها». ممكن
-        يبقوا نفس الشخص.
+        اللي بيعمل الحجز هو اللي جابه. لو سبت «باع» فاضي يتحسب ليك إنت كمان. اللي باع بيتحسبله الحجز في
+        مؤشراته وعمولته.
       </p>
     </section>
   );
@@ -182,7 +146,7 @@ export function BookingPeople({ reservation }: { reservation: string }) {
       if (r.error) throw new Error(r.error.message || "تعذر الحفظ.");
     },
     onSuccess: () => {
-      toast.success("اتغيّر اللي باع / اللي جاب على الحجز كله");
+      toast.success("اتغيّر اللي باع على الحجز كله");
       setEdit(false);
       void qc.invalidateQueries({ queryKey: ["booking-people"] });
     },
@@ -197,7 +161,8 @@ export function BookingPeople({ reservation }: { reservation: string }) {
           <span className="text-muted-foreground">باعه:</span> <b>{p.sold_name ?? "—"}</b>
         </span>
         <span>
-          <span className="text-muted-foreground">جابه:</span> <b>{p.sourced_name ?? "—"}</b>
+          <span className="text-muted-foreground">جابه (عمل الحجز):</span>{" "}
+          <b>{p.sourced_name ?? p.created_name ?? "—"}</b>
         </span>
         {p.can_edit && (
           <Button
@@ -229,14 +194,6 @@ export function BookingPeople({ reservation }: { reservation: string }) {
           staff={list}
           missing={!sold}
         />
-        <StaffSelect
-          id="bp-sourced"
-          label="مين جاب الحجز"
-          value={sourced}
-          onChange={setSourced}
-          staff={list}
-          missing={!sourced}
-        />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="bp-note">السبب (اختياري)</Label>
@@ -251,7 +208,7 @@ export function BookingPeople({ reservation }: { reservation: string }) {
         <Button
           type="button"
           size="sm"
-          disabled={!sold || !sourced || save.isPending}
+          disabled={!sold || save.isPending}
           onClick={() => save.mutate()}
         >
           {save.isPending ? "جارٍ الحفظ…" : "احفظ"}

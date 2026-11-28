@@ -208,16 +208,8 @@ export function NewBookingPage({
     web ? (web.line ? [web.line] : []) : (restored?.lines ?? []),
   );
   const [notes, setNotes] = useState(web?.notes ?? restored?.notes ?? "");
-  // who sold it / who brought it (owner 2026-11-28): required on a new booking, for the staff KPIs
+  // who sold it / who brought it (owner 2026-11-28), optional since 2026-11-29: left empty = whoever books it
   const [soldBy, setSoldBy] = useState("");
-  const [sourcedBy, setSourcedBy] = useState("");
-  const peopleProblem = fb
-    ? null
-    : !soldBy
-      ? "اختار مين من المبيعات باع الحجز"
-      : !sourcedBy
-        ? "اختار مين جاب الحجز"
-        : null;
   // «الدفع مش دلوقتي» (a date) by default; «العميل هيدفع دلوقتي» = any amount + the rest's way and date
   const [pay, setPay] = useState<PayState>(() =>
     restorePay(
@@ -494,7 +486,6 @@ export function NewBookingPage({
   const needReason = below.length > 0 || (!stale && /محتاج موافقة المدير العام/.test(error));
   const problem =
     firstProblem(effective, pax, lines, { allowBelow: true }) ??
-    peopleProblem ??
     (needReason && belowReason.trim().length < 3
       ? "السعر أقل من الحد الأدنى أو التكلفة — اكتب السبب للمدير العام"
       : null) ??
@@ -543,8 +534,8 @@ export function NewBookingPage({
       }) as Record<string, unknown>;
       if (needReason) payload["below_reason"] = belowReason.trim();
       if (!fb) {
-        payload["sold_by"] = soldBy;
-        payload["sourced_by"] = sourcedBy;
+        // whoever creates the booking is the one who brought it (owner 2026-11-29); the seller is optional
+        if (soldBy) payload["sold_by"] = soldBy;
       }
       // the discount isn't counted yet: what it would leave owed needs a date (today until the GM decides)
       const root = payload["payment"] as Record<string, unknown> | undefined;
@@ -1101,10 +1092,7 @@ export function NewBookingPage({
             />
             <SalesPeople
               soldBy={soldBy}
-              sourcedBy={sourcedBy}
               onSold={setSoldBy}
-              onSourced={setSourcedBy}
-              showMissing={problem === peopleProblem && peopleProblem !== null}
             />
             <ReceiverSection
               pax={pax}

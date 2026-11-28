@@ -4,7 +4,8 @@
 import { CustomerLink } from "@/features/customers/CustomerLink";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { OffscreenStage } from "@/components/app/OffscreenStage";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useStackLabels } from "@/lib/stack-table";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -336,6 +337,9 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
   const company = useCompany();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  // phones: the sheet becomes one card per row (vx-stack)
+  const stackRef = useRef<HTMLDivElement>(null);
+  useStackLabels(stackRef);
   const today = todayCairo();
   const [from, setFrom] = useState(
     phase === "done" ? addDays(today, -30) : phase === "running" ? addDays(today, -14) : today,
@@ -1063,7 +1067,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
         ) : (
           // the sheet of «كل الحجوزات»: one row per guest + room type, sortable columns, header
           // under the top bar from xl; narrower screens scroll inside the card, never the page
-          <div className="overflow-x-auto xl:overflow-visible">
+          <div className="vx-stack overflow-x-auto xl:overflow-visible" ref={stackRef}>
             <table className="w-full min-w-[1180px] table-fixed border-collapse text-[13px] xl:min-w-0">
               <colgroup>
                 <col style={{ width: "1.75rem" }} />

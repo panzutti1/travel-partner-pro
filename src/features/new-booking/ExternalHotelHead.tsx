@@ -55,6 +55,9 @@ const CSS = `
 .vx-card:has(.vxh-skin)>header [role=radiogroup] button{border-radius:999px;padding:6px 18px;font-weight:600;color:var(--h-tx2)}
 .vx-card:has(.vxh-skin)>header [role=radiogroup] button[aria-checked=true]{background:var(--h-mint);color:var(--h-on)}
 .vx-card:has(.vxh-skin)>header [role=radiogroup] button:focus-visible{outline:2px solid var(--h-act);outline-offset:2px}
+@media(max-width:639px){.vx-card:has(.vxh-skin)>div{padding:14px}.vx-card:has(.vxh-skin)>header h3{font-size:20px}
+.vxh{gap:16px}.vxh-sec,.vxh-card{padding:16px}.vxh-way{min-height:72px;padding:12px 14px}.vxh-way[aria-checked=true]{padding:11px 13px}
+.vxh-day{height:36px;padding:0 14px}.vxh-money b{font-size:17px}}
 .vxh-rooms{gap:16px}
 .vxh-rh{display:flex;align-items:center;gap:10px;margin:0;font-size:18px;font-weight:700}
 .vxh-rh svg{color:var(--h-mint)}

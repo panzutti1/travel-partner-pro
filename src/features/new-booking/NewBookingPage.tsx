@@ -1282,7 +1282,8 @@ export function NewBookingPage({
       {/* phones: total and «احجز» always in reach */}
       <div
         className={cn(
-          "sticky bottom-0 z-10 -mx-4 flex items-center gap-3 border-t bg-card/95 px-4 py-2.5 backdrop-blur lg:hidden",
+          // above the phones' bottom menu bar (fixed, ~5.3rem), not hidden behind it
+          "sticky bottom-[calc(5.3rem+env(safe-area-inset-bottom))] z-30 -mx-4 flex items-center gap-3 border-t bg-card/95 px-4 py-2.5 backdrop-blur lg:hidden",
           fb && lines.length === 0 && "hidden",
         )}
       >

@@ -2,7 +2,8 @@
 // everything on the row, totals per currency and an Excel (CSV) download. A row opens the booking.
 import { CustomerLink } from "@/features/customers/CustomerLink";
 import { bookingNo } from "@/features/bookings/number";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useStackLabels } from "@/lib/stack-table";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -697,6 +698,8 @@ export function BookingSheet({
       /* private mode: the choice just lasts for this visit */
     }
   };
+  const stackRef = useRef<HTMLDivElement>(null);
+  useStackLabels(stackRef);
   return (
     <section
       aria-label="جدول الحجوزات"
@@ -744,7 +747,8 @@ export function BookingSheet({
         </div>
       </div>
       {panel}
-      <div className="w-full">
+      {/* phones: one card per booking (vx-stack) */}
+      <div className="vx-stack w-full" ref={stackRef}>
         <table className="w-full table-fixed border-collapse text-[13px]">
           <colgroup>
             <col style={{ width: "2.25rem" }} />

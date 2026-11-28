@@ -83,6 +83,7 @@ import {
 import { HotelLineCard, emptyHotel, nextPeriod } from "./HotelLineCard";
 import { nightsBetween } from "@/lib/format";
 import { ReceiverSection } from "./ReceiverSection";
+import { SalesPeople } from "./SalesPeople";
 import { ServiceLineCard, emptyService } from "./ServiceLineCard";
 import { NB_ICON, NB_TONE } from "./shared";
 import { StepNav as Stepper } from "@/components/app/StepNav";
@@ -206,6 +207,16 @@ export function NewBookingPage({
     web ? (web.line ? [web.line] : []) : (restored?.lines ?? []),
   );
   const [notes, setNotes] = useState(web?.notes ?? restored?.notes ?? "");
+  // who sold it / who brought it (owner 2026-11-28): required on a new booking, for the staff KPIs
+  const [soldBy, setSoldBy] = useState("");
+  const [sourcedBy, setSourcedBy] = useState("");
+  const peopleProblem = fb
+    ? null
+    : !soldBy
+      ? "اختار مين من المبيعات باع الحجز"
+      : !sourcedBy
+        ? "اختار مين جاب الحجز"
+        : null;
   // «الدفع مش دلوقتي» (a date) by default; «العميل هيدفع دلوقتي» = any amount + the rest's way and date
   const [pay, setPay] = useState<PayState>(() =>
     restorePay(
@@ -482,6 +493,7 @@ export function NewBookingPage({
   const needReason = below.length > 0 || (!stale && /محتاج موافقة المدير العام/.test(error));
   const problem =
     firstProblem(effective, pax, lines, { allowBelow: true }) ??
+    peopleProblem ??
     (needReason && belowReason.trim().length < 3
       ? "السعر أقل من الحد الأدنى أو التكلفة — اكتب السبب للمدير العام"
       : null) ??
@@ -529,6 +541,10 @@ export function NewBookingPage({
           : pp,
       }) as Record<string, unknown>;
       if (needReason) payload["below_reason"] = belowReason.trim();
+      if (!fb) {
+        payload["sold_by"] = soldBy;
+        payload["sourced_by"] = sourcedBy;
+      }
       // the discount isn't counted yet: what it would leave owed needs a date (today until the GM decides)
       const root = payload["payment"] as Record<string, unknown> | undefined;
       if (plan.deferred.length && root && !root["due_date"]) root["due_date"] = todayIso();
@@ -1075,6 +1091,13 @@ export function NewBookingPage({
               onPick={pickCustomer}
               onClear={clearCustomer}
               amount={sum.by[Object.keys(sum.by)[0] ?? "EGP"] ?? 0}
+            />
+            <SalesPeople
+              soldBy={soldBy}
+              sourcedBy={sourcedBy}
+              onSold={setSoldBy}
+              onSourced={setSourcedBy}
+              showMissing={problem === peopleProblem && peopleProblem !== null}
             />
             <ReceiverSection
               pax={pax}

@@ -30,6 +30,7 @@ jobs:
           cat /tmp/changed.txt
           bunx tsc --noEmit > /tmp/tsc.log 2>&1 || true
           echo "project diagnostics: $(grep -c 'error TS' /tmp/tsc.log || true)"
+          grep 'error TS' /tmp/tsc.log | head -5
           if grep -F -f /tmp/changed.txt /tmp/tsc.log; then
             echo "::error::TypeScript errors in files changed by this PR"
             exit 1

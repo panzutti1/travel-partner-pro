@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { Loading, PageHeader } from "@/components/app/ui";
 import { NoAccess } from "@/features/master-data/components";
 import { NewBookingPage, type WebStart } from "@/features/new-booking/NewBookingPage";
+import { StartOverSlot } from "@/features/new-booking/StartOver";
 import { customerProfileQuery } from "@/features/customers/api";
 import { newPax, nextKey } from "@/features/new-booking/model";
 import { emptyHotel } from "@/features/new-booking/HotelLineCard";
@@ -45,6 +46,7 @@ function NewBookingRoute() {
       <PageHeader
         title="حجز جديد"
         description="اختار الخدمة ← العميل ← المسافرين ← احجز. كل خدمة بتنزل حجز في المتابعة والحسابات."
+        actions={<StartOverSlot />}
       />
       {web ? (
         <FromWebRequest id={web} />

@@ -99,6 +99,7 @@ import {
   inPhase,
   manifestFileName,
   unitIsRoom,
+  manifestBreakdown,
   typeLabel,
   typeOf,
   type DateMode,
@@ -526,6 +527,8 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
   // hotels count rooms, the rest count people: never add the two into one number — only the rows shown
   const roomsAll = sheetRows.reduce((n, x) => n + (unitIsRoom(x.r) ? x.l.count : 0), 0);
   const peopleAll = sheetRows.reduce((n, x) => n + (unitIsRoom(x.r) ? 0 : x.l.count), 0);
+  // the rows shown, in words (owner 2026-11-29): rooms, room-nights, rooms by type; seats, tickets, visas…
+  const breakdown = manifestBreakdown(sheetRows);
   const one = groups.length === 1 ? groups[0]! : null;
   const fileBase = manifestFileName(one ? one.provider : "كل الفنادق", from, to);
   const kpis: [keyof typeof KPI_TONE, string, number, typeof DoorOpen][] = [
@@ -1453,6 +1456,16 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                 · متبقي <b className="text-bad">{formatMoney(t.outstanding, c)}</b>
               </span>
             ))}
+            {breakdown.length > 0 && (
+              <div className="w-full space-y-1 border-t border-border/40 pt-1.5 leading-relaxed">
+                {breakdown.map((b) => (
+                  <p key={b.tab}>
+                    <b className="text-foreground">{b.label}:</b> {b.summary}
+                    {b.parts.length > 0 && <> — {b.parts.join("، ")}</>}
+                  </p>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </section>

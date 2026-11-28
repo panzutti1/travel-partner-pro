@@ -1222,3 +1222,79 @@ export function supplierSheet(tab: RowTab): {
   if (tab === "flight") return { head: FLIGHT_HEAD, lines: flightLines };
   return { head: SERVICE_HEAD, lines: serviceLines };
 }
+
+// ------------------------------------------------------------------ breakdown under the table
+/**
+ * The rows shown, in words (owner 2026-11-29: «بريك داون … كلام مش شارتس», following the filters and dates):
+ * hotels — rooms, room-nights and rooms by type; every other kind — its units (seats, tickets, visas, people)
+ * and by route / country / program. A round trip's return row is the same people: counted once.
+ */
+export type BreakdownSection = { tab: RowTab; label: string; summary: string; parts: string[] };
+
+const TAB_TITLE: Record<RowTab, string> = {
+  hotel: "الفنادق",
+  transport: "النقل",
+  flight: "الطيران",
+  trip: "الرحلات",
+  visa: "التأشيرات",
+  pilgrim: "العمرة والحج",
+  other: "خدمات تانية",
+};
+const TAB_UNIT: Record<RowTab, string> = {
+  hotel: "غرفة",
+  transport: "كرسي",
+  flight: "تذكرة",
+  trip: "فرد",
+  visa: "تأشيرة",
+  pilgrim: "فرد",
+  other: "فرد",
+};
+const ORDER: RowTab[] = ["hotel", "transport", "flight", "trip", "visa", "pilgrim", "other"];
+
+const add = (m: Map<string, number>, k: string, n: number) => m.set(k, (m.get(k) ?? 0) + n);
+const sorted = (m: Map<string, number>) =>
+  [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ar"));
+
+export function manifestBreakdown(
+  items: readonly { r: ManifestRow; l: Pick<SheetLine, "count" | "type" | "units"> }[],
+): BreakdownSection[] {
+  const acc = new Map<
+    RowTab,
+    { units: number; nights: number; bookings: Set<string>; by: Map<string, number> }
+  >();
+  for (const { r, l } of items) {
+    if (r.leg === "return") continue;
+    const tab = tabOf(r);
+    const a = acc.get(tab) ?? { units: 0, nights: 0, bookings: new Set(), by: new Map() };
+    acc.set(tab, a);
+    a.units += l.count;
+    a.bookings.add(r.reservation_id);
+    if (tab === "hotel") {
+      a.nights += l.count * Math.max(0, r.nights || 0);
+      if (l.units.length) for (const u of l.units) add(a.by, u.name || "غير محدد", 1);
+      else add(a.by, l.type || "غير محدد", l.count);
+    } else {
+      const d = r.details ?? {};
+      const key =
+        tab === "transport" || tab === "flight"
+          ? [s(d["from"]), s(d["to"])].filter(Boolean).join(" ← ") +
+            (s(d["return_date"]) || s(d["trip"]) === "round" ? " (ذهاب وعودة)" : "")
+          : tab === "visa"
+            ? s(d["country"])
+            : (r.title ?? "").trim();
+      add(a.by, key || typeLabel(r.service_kind, r.external), l.count);
+    }
+  }
+  return ORDER.filter((t) => acc.has(t)).map((t) => {
+    const a = acc.get(t)!;
+    const n = a.bookings.size;
+    const head = [`${a.units} ${TAB_UNIT[t]}`, `${n} ${n === 1 ? "حجز" : "حجوزات"}`];
+    if (t === "hotel") head.splice(1, 0, `${a.nights} ليلة غرفة`);
+    return {
+      tab: t,
+      label: TAB_TITLE[t],
+      summary: head.join(" · "),
+      parts: sorted(a.by).map(([k, c]) => (t === "hotel" ? `${c} ${k}` : `${k}: ${c} ${TAB_UNIT[t]}`)),
+    };
+  });
+}

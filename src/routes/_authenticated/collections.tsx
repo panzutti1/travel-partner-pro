@@ -15,6 +15,7 @@ import { todayCairo } from "@/features/finance/model";
 import { BookingDialog } from "@/features/hotel-bookings/Pipeline";
 import { lateInstallmentsQuery } from "@/features/hotel-bookings/api";
 import { LateInstallmentsList } from "@/features/hotel-bookings/LateInstallments";
+import { OpeningDues } from "@/features/finance-desk/OpeningDues";
 import { allBookingsQuery } from "@/features/finance-desk/api";
 import { MoneyLines } from "@/features/finance-desk/components";
 import {
@@ -151,6 +152,7 @@ function CollectionsPage() {
         <MoneyLines totals={totals} className="text-xl font-bold" empty="مفيش" />
       </div>
 
+      {tab === "due" && <OpeningDues q={q} />}
       {tab !== "refund" && <LateInstallmentsList rows={lateInst.data ?? []} onOpen={setOpen} />}
 
       {list.error ? (

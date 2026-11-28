@@ -1,5 +1,6 @@
 // «مين باع ومين جاب الحجز» (owner 2026-11-28: «يزود سكشن يقوله مين من المبيعات اللي باع ده … ومين اللي جاب الحجز
-// … عشان تتسجل في KPIs الموظفين وأداءهم»). Both required, any active employee. The seller takes the booking KPIs
+// … عشان تتسجل في KPIs الموظفين وأداءهم»). Optional since 2026-11-29 («ما تلزمش دي إجباري»): left empty = the
+// employee who creates the booking (server `ub_people`). Any active employee. The seller takes the booking KPIs
 // and the commission; whoever brought it gets «حجوزات جابها» / «قيمة الحجوزات اللي جابها». Afterwards only the GM /
 // reservations manager changes them (`BookingPeople`).
 import { useState } from "react";
@@ -43,7 +44,7 @@ function StaffSelect({
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>
-        {label} <span className="text-bad">*</span>
+        {label} <span className="text-xs font-normal text-muted-foreground">(اختياري)</span>
       </Label>
       <select
         id={id}
@@ -54,7 +55,7 @@ function StaffSelect({
           missing && "border-bad/60 bg-bad/5",
         )}
       >
-        <option value="">— اختار الموظف —</option>
+        <option value="">— أنا (اللي بعمل الحجز) —</option>
         {staff.map((s) => (
           <option key={s.id} value={s.id}>
             {s.full_name}
@@ -133,8 +134,8 @@ export function SalesPeople({
         </div>
       )}
       <p className="mt-2 text-xs text-muted-foreground">
-        اللي باع بيتحسبله الحجز في مؤشراته وعمولته، واللي جاب الحجز بيتحسبله في «حجوزات جابها». ممكن
-        يبقوا نفس الشخص.
+        لو سبتهم فاضيين، الاتنين بيتحسبوا ليك إنت (اللي بتعمل الحجز). اللي باع بيتحسبله الحجز في
+        مؤشراته وعمولته، واللي جاب الحجز بيتحسبله في «حجوزات جابها».
       </p>
     </section>
   );

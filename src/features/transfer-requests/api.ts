@@ -38,6 +38,28 @@ export function requestsQuery(scope: RequestScope, q: string) {
   });
 }
 
+/** «رصيدنا عند الموردين»: money we paid suppliers above what their bookings cost now (owner 2026-11-28). */
+export type SupplierBalance = {
+  supplier_id: string;
+  supplier: string;
+  currency: string;
+  balance: number;
+  insurance: number;
+  last_offset: string | null;
+};
+export const supplierBalancesQuery = queryOptions({
+  queryKey: ["tr", "supplier-balances"] as const,
+  queryFn: async (): Promise<SupplierBalance[]> => {
+    const r = await supabase.rpc("supplier_balances_due" as never);
+    if (r.error) fail(r.error, "تعذر تحميل رصيدنا عند الموردين.");
+    return ((r.data ?? []) as unknown as SupplierBalance[]).map((x) => ({
+      ...x,
+      balance: Number(x.balance),
+      insurance: Number(x.insurance),
+    }));
+  },
+});
+
 export const sourcesQuery = queryOptions({
   queryKey: ["tr", "sources"] as const,
   queryFn: async () => {

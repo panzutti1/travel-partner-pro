@@ -214,7 +214,8 @@ export function detailText(r: ManifestRow): string {
     const back = [s(d["back_place"]), s(d["back_time"])].filter(Boolean).join(" ");
     return [
       [s(d["from"]), s(d["to"])].filter(Boolean).join(" ← "),
-      go && `التجمع: ${go}`,
+      go && `التحرك: ${go}`,
+      s(d["go_arrive"]) && `الوصول: ${s(d["go_arrive"])}`,
       s(d["return_date"]) && `العودة ${day(d["return_date"])}${back ? ` (${back})` : ""}`,
       s(d["vehicle"]),
     ]
@@ -958,7 +959,7 @@ export const TAB_WORDS: Record<MTab | "other", TabWords> = {
     end: "العودة",
     service: "الطريق",
     type: "الدرجة / السيارة",
-    info: "التحرك والسائق",
+    info: "التحرك والوصول والسائق",
     act: "ركب",
     done: "ركب",
     noShow: "ماحضرش",
@@ -1049,9 +1050,11 @@ export function infoText(r: ManifestRow): string {
     case "transport": {
       const place = back ? s(d["back_place"]) : s(d["go_place"]);
       const time = back ? s(d["back_time"]) : s(d["go_time"]) || s(d["time"]);
+      const arrive = back ? s(d["back_arrive"]) : s(d["go_arrive"]);
       const driver = [s(d["driver_name"]), s(d["driver_phone"])].filter(Boolean).join(" ");
       return [
-        [place, time].filter(Boolean).join(" "),
+        [place && `التحرك ${place}`, time].filter(Boolean).join(" "),
+        arrive && `الوصول ${arrive}`,
         driver && `السائق ${driver}`,
         s(d["supervisor_phone"]) && `المسؤول ${s(d["supervisor_phone"])}`,
       ]
@@ -1114,7 +1117,7 @@ export const TRANSPORT_HEAD = [
   "الطريق",
   "عدد الكراسي",
   "الدرجة",
-  "مكان وميعاد التحرك",
+  "التحرك والوصول",
   "السائق / المسؤول",
   "ملاحظات",
 ] as const;
@@ -1138,8 +1141,21 @@ function namesOf(r: ManifestRow): string[] {
 
 export function transportLines(r: ManifestRow): string[][] {
   const d = r.details ?? {};
-  const go = [s(d["go_place"]), s(d["go_time"]) || s(d["time"])].filter(Boolean).join(" ");
-  const back = [s(d["back_place"]), s(d["back_time"])].filter(Boolean).join(" ");
+  // «مكان التحرك» + «مكان الوصول» each way (owner 2026-11-28)
+  const go = [
+    s(d["go_place"]) && `التحرك ${s(d["go_place"])}`,
+    s(d["go_time"]) || s(d["time"]),
+    s(d["go_arrive"]) && `الوصول ${s(d["go_arrive"])}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const back = [
+    s(d["back_place"]) && `التحرك ${s(d["back_place"])}`,
+    s(d["back_time"]),
+    s(d["back_arrive"]) && `الوصول ${s(d["back_arrive"])}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
   const who = [
     [s(d["driver_name"]), s(d["driver_phone"])].filter(Boolean).join(" "),
     s(d["supervisor_phone"]) && `المسؤول ${s(d["supervisor_phone"])}`,

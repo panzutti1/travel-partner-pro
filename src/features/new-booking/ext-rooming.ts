@@ -79,7 +79,9 @@ export function retypeExtRoom(
   const [k = 0, n = 0] = slot.split("#").map(Number);
   const r = l.rooms.find((x) => x.key === k);
   if (!name || !r || r.room.trim() === name) return l;
-  if (r.qty <= 1) return { ...l, rooms: l.rooms.map((x) => (x.key === k ? { ...x, room: name } : x)) };
+  // one room, or rooms whose type isn't written yet: the whole line takes the type
+  if (r.qty <= 1 || !r.room.trim())
+    return { ...l, rooms: l.rooms.map((x) => (x.key === k ? { ...x, room: name } : x)) };
   const kids = r.children?.[n - 1];
   const info = l.roomInfo?.[slot];
   const dropped = dropSlot(l.rooms, l.roomInfo, slot);

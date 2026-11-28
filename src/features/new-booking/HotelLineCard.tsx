@@ -1997,15 +1997,23 @@ function RoomRow({
                   ضيف
                 </button>
               </span>
-            ) : types && onRetype && typeId ? (
+            ) : types && onRetype && (typeId || newType) ? (
               <select
-                className="h-6 max-w-full rounded border bg-background px-1 text-[11px] text-foreground"
+                className={cn(
+                  "h-6 max-w-full rounded border bg-background px-1 text-[11px] text-foreground",
+                  !typeId && "border-warn text-warn",
+                )}
                 aria-label={`نوع غرفة ${k + 1}`}
                 value={typeId}
                 onChange={(e) =>
                   e.target.value === "__new__" ? setTyping("") : onRetype(slot, e.target.value)
                 }
               >
+                {!typeId && (
+                  <option value="" disabled>
+                    اختار نوع الغرفة…
+                  </option>
+                )}
                 {types.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
@@ -2653,9 +2661,9 @@ function ExternalHotel({
       </li>
     </RowsList>
   );
+  // the sheet shows as soon as there is a room, its type picked on the row if not written yet (owner 2026-11-28)
   const sheet =
     slots.length > 0 &&
-    line.rooms.every((r) => r.room.trim()) &&
     (extCtx ? (
       extRows
     ) : (

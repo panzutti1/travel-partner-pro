@@ -51,6 +51,10 @@ const CSS = `
 .vx-card:has(.vxh-skin) .rounded-xl.border,.vx-card:has(.vxh-skin) .rounded-lg.border{border-color:var(--h-line);border-radius:16px}
 .vx-card:has(.vxh-skin) section[aria-label="شيت التسكين"]{border:1px solid var(--h-line);border-radius:20px;background:var(--h-sec);padding:20px}
 .vx-card:has(.vxh-skin) section[aria-label="شيت التسكين"]>p:first-child{font-size:18px;font-weight:700}
+.vx-card:has(.vxh-skin)>header [role=radiogroup]{border-radius:999px;border-color:var(--h-line);background:var(--h-in);padding:4px;font-size:14px}
+.vx-card:has(.vxh-skin)>header [role=radiogroup] button{border-radius:999px;padding:6px 18px;font-weight:600;color:var(--h-tx2)}
+.vx-card:has(.vxh-skin)>header [role=radiogroup] button[aria-checked=true]{background:var(--h-mint);color:var(--h-on)}
+.vx-card:has(.vxh-skin)>header [role=radiogroup] button:focus-visible{outline:2px solid var(--h-act);outline-offset:2px}
 .vxh-rooms{gap:16px}
 .vxh-rh{display:flex;align-items:center;gap:10px;margin:0;font-size:18px;font-weight:700}
 .vxh-rh svg{color:var(--h-mint)}

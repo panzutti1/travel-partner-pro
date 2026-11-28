@@ -96,6 +96,10 @@ export type RoomArrival = {
   // وحدات الخدمات الخارجية (owner 2026-11-23): غرفة فندق خارجي (hotel) أو فرد / مقعد / تذكرة (hotel = false)
   external?: boolean;
   hotel?: boolean;
+  /** the room's live extension: its extra nights are their own period on the booking (owner 2026-11-28) */
+  extended_to?: string | null;
+  extended_ref?: string | null;
+  extended_id?: string | null;
 };
 export type RoomMark = {
   room_type_id: string;

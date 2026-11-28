@@ -368,6 +368,12 @@ export function RoomArrivalsBody({
                       </span>
                       <span className="tabular-nums">
                         {detail.data ? dateAr(detail.data.check_out) : "—"}
+                        {r.extended_to && (
+                          <span className="mt-0.5 block text-[11px] font-medium text-primary">
+                            ممددة لحد {dateAr(r.extended_to)}
+                            {r.extended_ref ? ` · ${r.extended_ref}` : ""}
+                          </span>
+                        )}
                       </span>
                       <span className="tabular-nums">{r.nights}</span>
                       <span className="tabular-nums leading-tight">

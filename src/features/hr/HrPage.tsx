@@ -35,6 +35,7 @@ import {
 } from "./api";
 import { ProcessesTab, ReviewsTab } from "./Lifecycle";
 import { PunchCard } from "./PunchButton";
+import { BonusDeduction } from "./BonusDeduction";
 import {
   CONTRACT_LABEL,
   LEAVE_LABEL,
@@ -402,6 +403,7 @@ function Staff({ list, loading, error }: { list: Employee[]; loading: boolean; e
 
 function EmployeeDialog({ e, all, onClose }: { e: Employee; all: Employee[]; onClose: () => void }) {
   const qc = useQueryClient();
+  const { allows } = useAuth();
   const [f, setF] = useState({
     employee_no: e.employee_no ?? "", hire_date: e.hire_date ?? "", manager_id: e.manager_id ?? "", department: e.department,
     phone: e.phone, emergency_name: e.emergency_name, emergency_phone: e.emergency_phone, contract_type: e.contract_type,
@@ -460,6 +462,8 @@ function EmployeeDialog({ e, all, onClose }: { e: Employee; all: Employee[]; onC
         <div className="space-y-1.5 sm:col-span-2"><Label>ملاحظات</Label><Textarea rows={2} value={f.notes} onChange={(ev) => set("notes", ev.target.value)} /></div>
       </div>
       <p className="mt-2 text-xs text-muted-foreground">رصيد الإجازة السنوية بيتحسب من تاريخ التعيين (15 / 21 / 30 يوم حسب سنين الخدمة).</p>
+      {/* مكافأة / خصم — the general manager only (owner 2026-11-28) */}
+      {allows("payroll.approve") && <BonusDeduction userId={e.user_id} name={e.name} />}
     </FormDialog>
   );
 }

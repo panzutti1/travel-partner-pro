@@ -386,17 +386,30 @@ function Detail({ c }: { c: CustomerDebt }) {
             </thead>
             <tbody>
               {c.bookings.map((b) => (
-                <tr key={b.reservation_id} className="border-t border-dashed">
+                <tr
+                  key={b.reservation_id ?? `opening-${b.currency}`}
+                  className="border-t border-dashed"
+                >
                   <td className="py-1.5">
-                    <Link
-                      to="/booking-stages"
-                      search={{ open: b.reservation_id } as never}
-                      dir="ltr"
-                      className="font-medium hover:text-primary"
-                    >
-                      {b.ref}
-                    </Link>{" "}
+                    {b.reservation_id ? (
+                      <Link
+                        to="/booking-stages"
+                        search={{ open: b.reservation_id } as never}
+                        dir="ltr"
+                        className="font-medium hover:text-primary"
+                      >
+                        {b.ref}
+                      </Link>
+                    ) : (
+                      // the opening balance / additions (no booking): paid as a deposit on the customer
+                      <span className="font-medium text-bad">{b.ref}</span>
+                    )}{" "}
                     · {b.title}
+                    {!b.reservation_id && (
+                      <span className="ms-1 text-xs text-muted-foreground">
+                        (بيتحصل كإيداع من صفحة العميل)
+                      </span>
+                    )}
                     {b.status === "pending_confirmation" && (
                       <span className="ms-1 text-xs text-amber-700">تحت التأكيد</span>
                     )}

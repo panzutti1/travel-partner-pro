@@ -210,7 +210,6 @@ export function NewBookingPage({
   const [notes, setNotes] = useState(web?.notes ?? restored?.notes ?? "");
   // who sold it / who brought it (owner 2026-11-28), optional since 2026-11-29: left empty = whoever books it
   const [soldBy, setSoldBy] = useState("");
-  const [sourcedBy, setSourcedBy] = useState("");
   // «الدفع مش دلوقتي» (a date) by default; «العميل هيدفع دلوقتي» = any amount + the rest's way and date
   const [pay, setPay] = useState<PayState>(() =>
     restorePay(
@@ -535,8 +534,8 @@ export function NewBookingPage({
       }) as Record<string, unknown>;
       if (needReason) payload["below_reason"] = belowReason.trim();
       if (!fb) {
+        // whoever creates the booking is the one who brought it (owner 2026-11-29); the seller is optional
         if (soldBy) payload["sold_by"] = soldBy;
-        if (sourcedBy) payload["sourced_by"] = sourcedBy;
       }
       // the discount isn't counted yet: what it would leave owed needs a date (today until the GM decides)
       const root = payload["payment"] as Record<string, unknown> | undefined;
@@ -1093,10 +1092,7 @@ export function NewBookingPage({
             />
             <SalesPeople
               soldBy={soldBy}
-              sourcedBy={sourcedBy}
               onSold={setSoldBy}
-              onSourced={setSourcedBy}
-              showMissing={false}
             />
             <ReceiverSection
               pax={pax}

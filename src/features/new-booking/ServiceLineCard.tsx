@@ -11,6 +11,7 @@ import { SERVICE_FIELDS } from "@/features/hotel-bookings/model";
 import { offersQuery, type Offer } from "./api";
 import { NB_LABEL, transportTotals, type NbKind, type Pax, type ServiceLine } from "./model";
 import { TransportStepper } from "./transport-look";
+import { HEAD_CSS } from "./ExternalHotelHead";
 import { LineCard, PaxChips, SupplierConfirmBox, Toggle } from "./shared";
 import { TransportBooking } from "./TransportBooking";
 import { FlightBooking } from "./FlightBooking";
@@ -177,6 +178,14 @@ export function ServiceLineCard({
         />
       }
     >
+      {/* visa, umrah / hajj, day trips and other services take the hotel card's look (owner 2026-11-28: «نفس هوية
+          الـ UX … على كل أنواع الحجوزات»); flight and transport keep their own */}
+      {line.kind !== "flight" && line.kind !== "transport" && (
+        <>
+          <span className="vxh-skin hidden" aria-hidden="true" />
+          <style>{HEAD_CSS}</style>
+        </>
+      )}
       {pilgrimage && (
         <div
           role="radiogroup"

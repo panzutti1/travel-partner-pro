@@ -401,7 +401,7 @@ export function CustomerProfilePage({
         <OpeningButton party={p.party.id} side="customer" />
         {p.can.deposit && a && (
           <Button variant="outline" onClick={() => setDialog("deposit")}>
-            <Wallet className="size-4" /> اشحن رصيده
+            <Wallet className="size-4" /> تسجيل دفع
           </Button>
         )}
         {canApply && unspent.length > 0 && (

@@ -277,6 +277,8 @@ export type SupplierProfile = {
   } | null;
   /** one entry per commercial booking × currency (owner 2026-11-24; server: supplier_group_payables_core) */
   payables: SupplierPayable[] | null;
+  /** our opening balance / additions to him still owed (owner 2026-11-29) */
+  opening?: { currency: string; total: number; owed: number }[] | null;
   /** insurance / advance with the supplier per currency, and what he got above the cost of bookings */
   insurance: { currency: string; balance: number; overpaid: number }[] | null;
   /** our money with him per currency, in two pools: balance (to spend) and insurance (guarantee) */

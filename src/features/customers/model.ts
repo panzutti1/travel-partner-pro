@@ -174,6 +174,8 @@ export type CustomerProfile = {
     is_primary: boolean;
     notes: string;
   }[];
+  /** his opening balance / additions still owed (owner 2026-11-29) */
+  opening?: { currency: string; total: number; owed: number }[];
   credit: {
     mode: string;
     currency: string;

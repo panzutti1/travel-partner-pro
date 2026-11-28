@@ -1201,18 +1201,24 @@ export function SupplierProfilePage({ id }: { id: string }) {
       Number(x.our_credit ?? x.our_credit_confirmed ?? 0);
   }
   for (const cur of incompleteCurrencies) delete groupedOwed[cur];
-  const owedText = !p.bookings.length
-    ? "—"
-    : groupSettlements.isPending
-      ? "جار حساب المستحق…"
-      : groupSettlements.isError
-        ? "تعذر حساب المستحق"
-        : moneyList(
-            Object.entries(groupedOwed).map(([currency, v]) => ({
-              currency,
-              v: Math.max(0, v),
-            })),
-          );
+  // + what we still owe him of the opening balance / additions (owner 2026-11-29)
+  const opening = p.opening ?? [];
+  for (const o of opening)
+    if (!incompleteCurrencies.has(o.currency))
+      groupedOwed[o.currency] = (groupedOwed[o.currency] ?? 0) + Number(o.owed);
+  const owedText =
+    !p.bookings.length && !opening.length
+      ? "—"
+      : p.bookings.length && groupSettlements.isPending
+        ? "جار حساب المستحق…"
+        : groupSettlements.isError
+          ? "تعذر حساب المستحق"
+          : moneyList(
+              Object.entries(groupedOwed).map(([currency, v]) => ({
+                currency,
+                v: Math.max(0, v),
+              })),
+            );
 
   return (
     <div className="space-y-4">

@@ -1294,7 +1294,9 @@ export function manifestBreakdown(
       tab: t,
       label: TAB_TITLE[t],
       summary: head.join(" · "),
-      parts: sorted(a.by).map(([k, c]) => (t === "hotel" ? `${c} ${k}` : `${k}: ${c} ${TAB_UNIT[t]}`)),
+      parts: sorted(a.by).map(([k, c]) =>
+        t === "hotel" ? `${c} ${k}` : `${k}: ${c} ${TAB_UNIT[t]}`,
+      ),
     };
   });
 }

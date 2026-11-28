@@ -4,6 +4,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { dbErrorMessage } from "@/features/master-data/model";
+import type { AlertKind, Alerts } from "./alerts";
 
 export type Segment =
   | "travel_agency"
@@ -208,4 +209,31 @@ export function explainQuery(
     enabled: !!metric,
     staleTime: 60_000,
   });
+}
+
+// ── executive alerts (P6): GM only (`strategy.alerts`); informational, thresholds set by the GM ──
+export function alertsQuery(asOf: string, enabled = true) {
+  return queryOptions({
+    queryKey: ["strategy", "alerts", asOf] as const,
+    queryFn: async (): Promise<Alerts> => {
+      const r = await supabase.rpc("strategy_alerts" as never, { _to: asOf } as never);
+      if (r.error) fail(r.error, "تعذر تحميل التنبيهات.");
+      return r.data as unknown as Alerts;
+    },
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export async function saveAlertSettings(
+  kind: AlertKind,
+  settings: Record<string, number>,
+  enabled: boolean,
+) {
+  const r = await supabase.rpc(
+    "strategy_alert_settings_save" as never,
+    { _kind: kind, _settings: settings, _enabled: enabled } as never,
+  );
+  if (r.error) fail(r.error, "تعذر حفظ حدود التنبيه.");
+  return r.data;
 }

@@ -1,4 +1,4 @@
--- Rollback-only checks for 20261128100000_customer_company_type (decision P4, owner 2026-11-28).
+-- Rollback-only checks for 20261128160000_customer_company_type (decision P4, owner 2026-11-28).
 -- Run inside a transaction: BEGIN; \i supabase/tests/customer_company_type.sql; ROLLBACK;
 -- Needs a booking-team user (`hotel_bookings.manage`, `customers.create`) and a General Manager
 -- (`customers.classify`); set `request.jwt.claims` / the session role the way the other tests do.

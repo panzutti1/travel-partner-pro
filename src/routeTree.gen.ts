@@ -62,6 +62,7 @@ import { Route as AuthenticatedFixedAssetsRouteImport } from './routes/_authenti
 import { Route as AuthenticatedGmDeskRouteImport } from './routes/_authenticated/gm-desk'
 import { Route as AuthenticatedExecutiveRouteImport } from './routes/_authenticated/executive'
 import { Route as AuthenticatedStrategyPlanRouteImport } from './routes/_authenticated/strategy-plan'
+import { Route as AuthenticatedCustomersAnalysisRouteImport } from './routes/_authenticated/customers-analysis'
 import { Route as AuthenticatedHotelRouteImport } from './routes/_authenticated/hotel'
 import { Route as AuthenticatedHotelBookingsRouteImport } from './routes/_authenticated/hotel-bookings'
 import { Route as AuthenticatedHotelSearchRouteImport } from './routes/_authenticated/hotel-search'
@@ -404,6 +405,11 @@ const AuthenticatedExecutiveRoute = AuthenticatedExecutiveRouteImport.update({
 const AuthenticatedStrategyPlanRoute = AuthenticatedStrategyPlanRouteImport.update({
   id: '/strategy-plan',
   path: '/strategy-plan',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedCustomersAnalysisRoute = AuthenticatedCustomersAnalysisRouteImport.update({
+  id: '/customers-analysis',
+  path: '/customers-analysis',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedHotelRoute = AuthenticatedHotelRouteImport.update({
@@ -782,6 +788,7 @@ export interface FileRoutesByFullPath {
   '/gm-desk': typeof AuthenticatedGmDeskRoute
   '/executive': typeof AuthenticatedExecutiveRoute
   '/strategy-plan': typeof AuthenticatedStrategyPlanRoute
+  '/customers-analysis': typeof AuthenticatedCustomersAnalysisRoute
   '/hotel': typeof AuthenticatedHotelRoute
   '/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/hotel-search': typeof AuthenticatedHotelSearchRoute
@@ -895,6 +902,7 @@ export interface FileRoutesByTo {
   '/gm-desk': typeof AuthenticatedGmDeskRoute
   '/executive': typeof AuthenticatedExecutiveRoute
   '/strategy-plan': typeof AuthenticatedStrategyPlanRoute
+  '/customers-analysis': typeof AuthenticatedCustomersAnalysisRoute
   '/hotel': typeof AuthenticatedHotelRoute
   '/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/hotel-search': typeof AuthenticatedHotelSearchRoute
@@ -1011,6 +1019,7 @@ export interface FileRoutesById {
   '/_authenticated/gm-desk': typeof AuthenticatedGmDeskRoute
   '/_authenticated/executive': typeof AuthenticatedExecutiveRoute
   '/_authenticated/strategy-plan': typeof AuthenticatedStrategyPlanRoute
+  '/_authenticated/customers-analysis': typeof AuthenticatedCustomersAnalysisRoute
   '/_authenticated/hotel': typeof AuthenticatedHotelRoute
   '/_authenticated/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/_authenticated/hotel-search': typeof AuthenticatedHotelSearchRoute
@@ -1126,6 +1135,7 @@ export interface FileRouteTypes {
     | '/gm-desk'
     | '/executive'
     | '/strategy-plan'
+    | '/customers-analysis'
     | '/hotel'
     | '/hotel-bookings'
     | '/hotel-search'
@@ -1239,6 +1249,7 @@ export interface FileRouteTypes {
     | '/gm-desk'
     | '/executive'
     | '/strategy-plan'
+    | '/customers-analysis'
     | '/hotel'
     | '/hotel-bookings'
     | '/hotel-search'
@@ -1354,6 +1365,7 @@ export interface FileRouteTypes {
     | '/_authenticated/gm-desk'
     | '/_authenticated/executive'
     | '/_authenticated/strategy-plan'
+    | '/_authenticated/customers-analysis'
     | '/_authenticated/hotel'
     | '/_authenticated/hotel-bookings'
     | '/_authenticated/hotel-search'
@@ -1798,6 +1810,13 @@ declare module '@tanstack/react-router' {
       path: '/strategy-plan'
       fullPath: '/strategy-plan'
       preLoaderRoute: typeof AuthenticatedStrategyPlanRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/customers-analysis': {
+      id: '/_authenticated/customers-analysis'
+      path: '/customers-analysis'
+      fullPath: '/customers-analysis'
+      preLoaderRoute: typeof AuthenticatedCustomersAnalysisRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/hotel': {
@@ -2259,6 +2278,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedGmDeskRoute: typeof AuthenticatedGmDeskRoute
   AuthenticatedExecutiveRoute: typeof AuthenticatedExecutiveRoute
   AuthenticatedStrategyPlanRoute: typeof AuthenticatedStrategyPlanRoute
+  AuthenticatedCustomersAnalysisRoute: typeof AuthenticatedCustomersAnalysisRoute
   AuthenticatedHotelRoute: typeof AuthenticatedHotelRoute
   AuthenticatedHotelBookingsRoute: typeof AuthenticatedHotelBookingsRoute
   AuthenticatedHotelSearchRoute: typeof AuthenticatedHotelSearchRoute
@@ -2344,6 +2364,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedGmDeskRoute: AuthenticatedGmDeskRoute,
   AuthenticatedExecutiveRoute: AuthenticatedExecutiveRoute,
   AuthenticatedStrategyPlanRoute: AuthenticatedStrategyPlanRoute,
+  AuthenticatedCustomersAnalysisRoute: AuthenticatedCustomersAnalysisRoute,
   AuthenticatedHotelRoute: AuthenticatedHotelRoute,
   AuthenticatedHotelBookingsRoute: AuthenticatedHotelBookingsRoute,
   AuthenticatedHotelSearchRoute: AuthenticatedHotelSearchRoute,

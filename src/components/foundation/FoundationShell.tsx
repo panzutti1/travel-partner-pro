@@ -74,6 +74,7 @@ import {
   Archive,
   Lock,
   Target,
+  UsersRound,
   Plus,
   Handshake,
   Camera,
@@ -433,6 +434,12 @@ const groups: readonly NavGroup[] = [
         label: "الأهداف والتوزيع",
         icon: Target,
         permissions: ["strategy.view"],
+      },
+      {
+        to: "/customers-analysis",
+        label: "تحليل العملاء",
+        icon: UsersRound,
+        permissions: ["strategy.customers"],
       },
       {
         to: "/gm-desk",

@@ -986,7 +986,12 @@ export async function updateServiceBooking(args: {
   reason: string;
   /** the customer's refund account + pledge when the new price leaves him overpaid (owner 2026-11-28) */
   refund?: unknown;
-}): Promise<{ refund_request?: string | null; refund_amount?: number | null } | null> {
+}): Promise<{
+  back_to_customer?: number | null;
+  refund_request?: string | null;
+  refund_amount?: number | null;
+  refund_netted?: number | null;
+} | null> {
   const params = {
     _reservation: args.id,
     _service_date: args.date,
@@ -1001,8 +1006,10 @@ export async function updateServiceBooking(args: {
   const r = await supabase.rpc("service_booking_update", params as never);
   if (r.error) fail(r.error, "تعذر حفظ التعديل.");
   return (r.data ?? null) as {
+    back_to_customer?: number | null;
     refund_request?: string | null;
     refund_amount?: number | null;
+    refund_netted?: number | null;
   } | null;
 }
 

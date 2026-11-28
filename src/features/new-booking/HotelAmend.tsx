@@ -3,6 +3,7 @@
 // from the booking page or the arrivals manifest. Nights already booked keep their agreed price; a
 // confirmed booking whose hotel-facing details change goes back to «مستني المورد»; another hotel is
 // cancel (no fees) + a new booking in the same booking, with the paid money moved over.
+import { refundOutcomeText } from "./refund-text";
 import { stillEditable } from "@/features/hotel-bookings/running";
 import { useMemo, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -325,11 +326,7 @@ function Editor({
               (r.stage === "hotel_confirmation" && d.stage === "confirmed"
                 ? " — الحجز رجع «مستني المورد» لحد ما الفندق يأكد"
                 : "") +
-              (r.refund_request
-                ? ` — اتفتح طلب رد ${r.refund_request} بمبلغ ${formatMoney(r.refund_amount ?? 0, r.currency ?? d.currency)} للمدير العام`
-                : r.back_to_customer
-                  ? ` — ${formatMoney(r.back_to_customer, r.currency ?? d.currency)} رجعت لرصيد العميل`
-                  : ""),
+              refundOutcomeText(r, r.currency ?? d.currency),
             { duration: 8000 },
           );
       }

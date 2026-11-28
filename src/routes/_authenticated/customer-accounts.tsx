@@ -58,7 +58,7 @@ export const Route = createFileRoute("/_authenticated/customer-accounts")({
       {
         name: "description",
         content:
-          "رصيد كل عميل، الحد الائتماني، شحن الرصيد، موافقات تجاوز الحد والمقاصة مع العملاء الموردين.",
+          "رصيد كل عميل، الحد الائتماني، تسجيل الدفع، موافقات تجاوز الحد والمقاصة مع العملاء الموردين.",
       },
     ],
   }),
@@ -216,7 +216,7 @@ function AccountCard({
   const credit = a.payment_mode === "credit";
   const cells: [string, number, string | undefined][] = [
     ["الرصيد", a.balance, a.balance > 0 ? "text-good" : undefined],
-    ["شحن بانتظار التأكيد", a.pending_deposits, undefined],
+    ["دفع مستني التأكيد", a.pending_deposits, undefined],
     ...(credit
       ? ([
           ["الحد الائتماني", a.credit_limit ?? 0, undefined],
@@ -272,7 +272,7 @@ function AccountCard({
       <div className="mt-auto flex flex-wrap gap-2">
         {canDeposit && (
           <Button size="sm" onClick={() => setDialog("deposit")}>
-            <Wallet className="size-4" /> شحن رصيد
+            <Wallet className="size-4" /> تسجيل دفع
           </Button>
         )}
         {isFinance && (

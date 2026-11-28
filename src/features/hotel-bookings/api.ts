@@ -824,8 +824,10 @@ export async function customerDeposit(args: {
   receiver: string;
   date: string;
   notes: string;
+  /** «تسجيل دفع» (owner 2026-11-29): stays as his balance, or pays his open bookings once confirmed */
+  purpose: "balance" | "debt";
 }) {
-  const r = await supabase.rpc("customer_deposit", {
+  const r = await supabase.rpc("customer_payment_record" as never, {
     _key: args.key,
     _party: args.party,
     _amount: args.amount,
@@ -835,8 +837,9 @@ export async function customerDeposit(args: {
     _receiver: args.receiver,
     _doc_date: args.date,
     _notes: args.notes,
-  });
-  if (r.error) fail(r.error, "تعذر شحن الرصيد.");
+    _purpose: args.purpose,
+  } as never);
+  if (r.error) fail(r.error, "تعذر تسجيل الدفع.");
   return r.data as unknown as { id: string; ref: string };
 }
 

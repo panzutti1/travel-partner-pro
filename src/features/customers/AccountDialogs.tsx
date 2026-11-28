@@ -64,6 +64,7 @@ export function DepositDialog({ a, onClose }: { a: CustomerAccount; onClose: () 
   const [receiver, setReceiver] = useState("");
   const [date, setDate] = useState(todayCairo());
   const [notes, setNotes] = useState("");
+  const [purpose, setPurpose] = useState<"" | "balance" | "debt">("");
   const [error, setError] = useState("");
   const acc = accounts.find((x) => x.id === account);
   const kind = paymentKind(acc?.kind);
@@ -72,6 +73,7 @@ export function DepositDialog({ a, onClose }: { a: CustomerAccount; onClose: () 
   const save = useMutation({
     mutationFn: async () => {
       const v = parseAmount(amount);
+      if (!purpose) throw new Error("اختار الدفع ده إيه: سداد مديونية ولا رصيد");
       if (v === null || v <= 0) throw new Error("اكتب المبلغ");
       if (!acc) throw new Error("اختر الحساب أو الخزينة");
       const m = kind === "cash" ? cash?.id : method;
@@ -88,24 +90,27 @@ export function DepositDialog({ a, onClose }: { a: CustomerAccount; onClose: () 
         receiver: kind === "cash" ? receiver.trim() : "",
         date,
         notes: notes.trim(),
+        purpose,
       });
     },
     onSuccess: (r) => {
       toast.success(
-        kind === "transfer"
-          ? `تم تسجيل الشحن ${r.ref} — يُضاف للرصيد بعد تأكيد الحسابات للتحويل`
-          : `تم شحن الرصيد ${r.ref}`,
+        `تم تسجيل الدفع ${r.ref} — مش هيتحسب غير لما ${
+          kind === "cash" ? "أمين الخزينة أو الحسابات يأكدوا استلامه" : "الحسابات تأكد وصول التحويل"
+        }${purpose === "debt" ? "، وبعدها يتخصم من حجوزاته اللي عليها فلوس" : ""}`,
+        { duration: 8000 },
       );
       done();
     },
-    onError: (e) => setError(e instanceof Error ? e.message : "تعذر شحن الرصيد"),
+    onError: (e) => setError(e instanceof Error ? e.message : "تعذر تسجيل الدفع"),
   });
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-xl">
-        <DialogTitle>شحن رصيد — {a.name}</DialogTitle>
+        <DialogTitle>تسجيل دفع — {a.name}</DialogTitle>
         <DialogDescription>
-          التحويل لا يُحتسب في الرصيد إلا بعد أن تؤكد الحسابات وصوله من «تأكيد التحويلات».
+          الدفع مش بيتحسب غير بعد تأكيد إن الفلوس وصلت: التحويل تأكده الحسابات، والكاش يأكده أمين الخزينة
+          أو الحسابات.
         </DialogDescription>
         {loadError ? (
           <ErrorBox error={loadError} />
@@ -121,6 +126,34 @@ export function DepositDialog({ a, onClose }: { a: CustomerAccount; onClose: () 
             }}
           >
             <div className="grid gap-3 sm:grid-cols-2">
+              <fieldset className="space-y-1.5 sm:col-span-2">
+                <legend className="mb-1 text-sm font-medium">الدفع ده إيه؟</legend>
+                <div className="grid gap-2 sm:grid-cols-2" role="radiogroup">
+                  {(
+                    [
+                      ["debt", "سداد مديونية", "يتخصم من حجوزاته اللي عليها فلوس، الأقرب ميعادًا الأول"],
+                      ["balance", "رصيد ليه", "يفضل رصيد عندنا لحد ما حد يخصمه على حجز"],
+                    ] as const
+                  ).map(([v, t, h]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      role="radio"
+                      aria-checked={purpose === v}
+                      onClick={() => setPurpose(v)}
+                      className={cn(
+                        "rounded-xl border p-3 text-start transition-colors",
+                        purpose === v
+                          ? "border-primary bg-primary/8 ring-1 ring-primary/40"
+                          : "hover:bg-muted",
+                      )}
+                    >
+                      <span className="block text-sm font-semibold">{t}</span>
+                      <span className="block text-xs text-muted-foreground">{h}</span>
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
               <TextField
                 label={`المبلغ (${a.currency})`}
                 inputMode="decimal"
@@ -138,7 +171,7 @@ export function DepositDialog({ a, onClose }: { a: CustomerAccount; onClose: () 
                 required
               />
               <SelectField
-                label="الدفع تم على"
+                label="اتحوّل / اتدفع فين"
                 value={account}
                 onChange={(e) => setAccount(e.target.value)}
                 className="sm:col-span-2"
@@ -201,7 +234,7 @@ export function DepositDialog({ a, onClose }: { a: CustomerAccount; onClose: () 
                 إلغاء
               </Button>
               <Button type="submit" disabled={save.isPending}>
-                شحن الرصيد
+                سجّل الدفع
               </Button>
             </div>
           </form>

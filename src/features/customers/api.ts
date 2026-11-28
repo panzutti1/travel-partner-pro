@@ -25,8 +25,10 @@ export const customerDirectoryQuery = queryOptions({
   },
 });
 
-/** «شركة» ⇄ «هيئة» (an individual stays an individual). */
-export async function setCustomerKind(party: string, kind: "company" | "authority") {
+/** Kind / type of an existing customer — General Manager only (`customers.classify`, owner 2026-11-28):
+ * «شركة سياحة» / «شركة لموظفيها» (stored as company + type) or «هيئة». An individual stays an individual. */
+export type ClassifyKind = "travel_agency" | "staff_travel" | "authority";
+export async function setCustomerKind(party: string, kind: ClassifyKind) {
   const r = await supabase.rpc(
     "customer_set_kind" as never,
     { _party: party, _kind: kind } as never,

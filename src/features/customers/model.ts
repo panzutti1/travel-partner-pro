@@ -12,6 +12,25 @@ export const CUST_KIND_LABEL: Record<CustKind, string> = {
   authority: "هيئة",
   individual: "فرد",
 };
+/** A company's type under «شركة» (owner 2026-11-28, decision P4). */
+export type CompanyType = "travel_agency" | "staff_travel";
+export const COMPANY_TYPE_TEXT: Record<CompanyType, string> = {
+  travel_agency: "شركة سياحة",
+  staff_travel: "شركة لموظفيها",
+};
+/** «شركة · شركة سياحة», «شركة · لسه ماتحددش نوعها», «هيئة», «فرد». */
+export const kindText = (r: {
+  is_individual: boolean;
+  kind?: string | null;
+  company_type?: string | null;
+}): string => {
+  const k = custKind(r);
+  if (k !== "company") return CUST_KIND_LABEL[k];
+  const t = r.company_type as CompanyType | null | undefined;
+  return t && t in COMPANY_TYPE_TEXT
+    ? `${CUST_KIND_LABEL.company} · ${COMPANY_TYPE_TEXT[t]}`
+    : `${CUST_KIND_LABEL.company} · لسه ماتحددش نوعها`;
+};
 /** The kind of a customer (older rows: individual or company). */
 export const custKind = (r: { is_individual: boolean; kind?: string | null }): CustKind =>
   r.is_individual
@@ -26,6 +45,7 @@ export type CustomerRow = {
   name: string;
   is_individual: boolean;
   kind?: CustKind;
+  company_type?: CompanyType | null;
   is_supplier: boolean;
   status: string;
   is_demo: boolean;
@@ -130,6 +150,7 @@ export type CustomerProfile = {
     category: string | null;
     is_individual: boolean;
     kind?: CustKind;
+    company_type?: CompanyType | null;
     is_supplier: boolean;
     status: string;
     is_demo: boolean;

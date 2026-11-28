@@ -420,6 +420,18 @@ export async function saveHotelAgent(args: {
 // ------------------------------------------------------------------ customer: company or individual
 /** «شركة» / «هيئة» / «فرد» (owner 2026-11-19; `parties.org_kind`, null = company) */
 export type CustomerKind = "company" | "authority" | "individual";
+/** A company's type under «شركة» (owner 2026-11-28, decision P4; `parties.company_type`). */
+export type CompanyType = "travel_agency" | "staff_travel";
+export const COMPANY_TYPE_LABEL: Record<CompanyType, string> = {
+  travel_agency: "شركة سياحة",
+  staff_travel: "شركة لموظفيها",
+};
+export const COMPANY_TYPE_HINT: Record<CompanyType, string> = {
+  travel_agency: "بتشتري مننا وتبيع لعملائها (B2B)",
+  staff_travel: "شركة أو بنك أو نادي بيسفّر موظفيه أو أعضاءه",
+};
+/** Business segment used by the strategy work (`ops_private.customer_segment`). */
+export type CustomerSegment = "individual" | "authority" | CompanyType | "unclassified";
 export type FoundCustomer = {
   id: string;
   name: string;
@@ -427,8 +439,13 @@ export type FoundCustomer = {
   phone: string;
   is_individual: boolean;
   kind?: CustomerKind;
+  company_type?: CompanyType | null;
+  segment?: CustomerSegment;
   existed?: boolean;
 };
+/** What goes to the server as the kind: a company is sent as its type (a new company needs one). */
+export const kindForServer = (kind: CustomerKind, companyType?: CompanyType | null): string =>
+  kind === "company" && companyType ? companyType : kind;
 
 /** Customers of one kind by name, code or phone digits (booking team). */
 export async function findCustomers(kind: CustomerKind, q: string): Promise<FoundCustomer[]> {
@@ -444,9 +461,10 @@ export async function createCustomer(
   name: string,
   phone: string,
   extra: Record<string, string>,
+  companyType?: CompanyType | null,
 ): Promise<FoundCustomer> {
   const r = await supabase.rpc("customer_create", {
-    _kind: kind,
+    _kind: kindForServer(kind, companyType),
     _name: name,
     _phone: phone,
     _extra: extra,
@@ -460,8 +478,13 @@ export async function addCustomer(
   kind: CustomerKind,
   name: string,
   phone: string,
+  companyType?: CompanyType | null,
 ): Promise<FoundCustomer> {
-  const r = await supabase.rpc("booking_customer_add", { _kind: kind, _name: name, _phone: phone });
+  const r = await supabase.rpc("booking_customer_add", {
+    _kind: kindForServer(kind, companyType),
+    _name: name,
+    _phone: phone,
+  });
   if (r.error) fail(r.error, "تعذر تسجيل العميل.");
   return r.data as unknown as FoundCustomer;
 }

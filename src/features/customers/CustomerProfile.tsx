@@ -71,7 +71,7 @@ import { ApplyBalanceDialog } from "./ApplyBalanceDialog";
 import { useAuth } from "@/lib/auth";
 import { CreditDialog, DepositDialog, NettingDialog } from "./AccountDialogs";
 import { ContactDialog, PartyDialog } from "./PartyForms";
-import { customerKeys, customerProfileQuery, setCustomerKind } from "./api";
+import { customerKeys, customerProfileQuery, setCustomerKind, type ClassifyKind } from "./api";
 import {
   ACT_FILTERS,
   BOOK_KIND,
@@ -84,8 +84,10 @@ import {
   type ActFilter,
   type CBookFilter,
   type CustomerProfile,
+  COMPANY_TYPE_TEXT,
   CUST_KIND_LABEL,
   custKind,
+  kindText,
 } from "./model";
 
 export type CustomerTab = "overview" | "bookings" | "money" | "statement" | "activity" | "data";
@@ -338,9 +340,7 @@ export function CustomerProfilePage({
             {p.party.category ? ` · ${p.party.category}` : ""}
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
-              {CUST_KIND_LABEL[custKind(p.party)]}
-            </span>
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs">{kindText(p.party)}</span>
             <span
               className={cn(
                 "rounded-full px-2 py-0.5 text-xs font-medium",
@@ -1381,12 +1381,16 @@ function ActivityTab({ p }: { p: CustomerProfile }) {
   );
 }
 
-/** «شركة» ⇄ «هيئة» on the customer's data (owner 2026-11-19); an individual stays «فرد». */
+/** The customer's kind on his data: «شركة · شركة سياحة» / «شركة · شركة لموظفيها» / «هيئة» / «فرد».
+ * Changing it is for the General Manager only (owner 2026-11-28, `customers.classify`); an individual stays «فرد». */
 function KindPick({ p }: { p: CustomerProfile }) {
   const qc = useQueryClient();
+  const { allows } = useAuth();
   const kind = custKind(p.party);
+  const current: ClassifyKind | null =
+    kind === "authority" ? "authority" : (p.party.company_type ?? null);
   const save = useMutation({
-    mutationFn: (k: "company" | "authority") => setCustomerKind(p.party.id, k),
+    mutationFn: (k: ClassifyKind) => setCustomerKind(p.party.id, k),
     onSuccess: () => {
       toast.success("اتغير نوع العميل");
       void qc.invalidateQueries({ queryKey: customerKeys.one(p.party.id) });
@@ -1394,25 +1398,31 @@ function KindPick({ p }: { p: CustomerProfile }) {
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "تعذر تغيير النوع"),
   });
-  if (kind === "individual" || !(p.can.edit || p.can.book)) return <>{CUST_KIND_LABEL[kind]}</>;
+  if (kind === "individual" || !allows("customers.classify")) return <>{kindText(p.party)}</>;
+  const opts: [ClassifyKind, string][] = [
+    ["travel_agency", COMPANY_TYPE_TEXT.travel_agency],
+    ["staff_travel", COMPANY_TYPE_TEXT.staff_travel],
+    ["authority", CUST_KIND_LABEL.authority],
+  ];
   return (
-    <span className="inline-flex gap-1" role="radiogroup" aria-label="نوع العميل">
-      {(["company", "authority"] as const).map((k) => (
+    <span className="inline-flex flex-wrap gap-1" role="radiogroup" aria-label="نوع العميل">
+      {opts.map(([k, label]) => (
         <button
           key={k}
           type="button"
           role="radio"
-          aria-checked={kind === k}
+          aria-checked={current === k}
           disabled={save.isPending}
-          onClick={() => kind !== k && save.mutate(k)}
+          onClick={() => current !== k && save.mutate(k)}
           className={cn(
             "rounded-full border px-2.5 py-0.5 text-xs",
-            kind === k ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+            current === k ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
           )}
         >
-          {CUST_KIND_LABEL[k]}
+          {label}
         </button>
       ))}
+      {!current && <span className="text-xs text-warn">لسه ماتحددش نوعها</span>}
     </span>
   );
 }

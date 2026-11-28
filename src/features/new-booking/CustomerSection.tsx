@@ -18,7 +18,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormError, useDebounced } from "@/features/master-data/components";
 import { CustomerCreditHint } from "@/features/hotel-bookings/CustomerCredit";
-import { createCustomer, findCustomers, type CustomerKind, type FoundCustomer } from "./api";
+import {
+  createCustomer,
+  findCustomers,
+  type CompanyType,
+  type CustomerKind,
+  type FoundCustomer,
+} from "./api";
+import { COMPANY_TYPE_MISSING, CompanyTypePick } from "@/features/customers/CompanyTypePick";
 import { CustomerExtraFields } from "@/features/customers/CustomerExtraFields";
 import {
   EMPTY_EXTRA,
@@ -92,7 +99,7 @@ export function CustomerSection(p: Props) {
 
 function KindPick({ onKind }: { onKind: (k: CustomerKind) => void }) {
   const opts: { k: CustomerKind; hint: string; Icon: typeof Building2 }[] = [
-    { k: "company", hint: "شركة سياحة، بنك، شركة خاصة", Icon: Building2 },
+    { k: "company", hint: "شركة سياحة، أو شركة بتسفّر موظفيها", Icon: Building2 },
     { k: "authority", hint: "هيئة أو جهة حكومية، نقابة، جمعية، جامعة", Icon: Landmark },
     { k: "individual", hint: "شخص بيحجز لنفسه أو لعيلته", Icon: UserRound },
   ];
@@ -194,10 +201,22 @@ function Results({
 function useAdd(kind: CustomerKind, onPick: (c: FoundCustomer) => void) {
   const [error, setError] = useState("");
   const m = useMutation({
-    mutationFn: (v: { name: string; phone: string; extra: CustomerExtra }) => {
+    mutationFn: (v: {
+      name: string;
+      phone: string;
+      extra: CustomerExtra;
+      ctype?: CompanyType | null;
+    }) => {
+      if (kind === "company" && !v.ctype) throw new Error(COMPANY_TYPE_MISSING);
       const bad = extraProblem(kind, v.extra);
       if (bad) throw new Error(bad);
-      return createCustomer(kind, v.name.trim(), v.phone.trim(), extraPayload(kind, v.extra));
+      return createCustomer(
+        kind,
+        v.name.trim(),
+        v.phone.trim(),
+        extraPayload(kind, v.extra),
+        v.ctype,
+      );
     },
     onSuccess: (c) => {
       setError("");
@@ -252,6 +271,7 @@ function CompanyFind({
   });
   const [adding, setAdding] = useState(false);
   const [extra, setExtra] = useState<CustomerExtra>(EMPTY_EXTRA);
+  const [ctype, setCtype] = useState<CompanyType | null>(null);
   const { add, error } = useAdd(org, onPick);
   const list = found.data ?? [];
   const searched = q.length >= 2 && Boolean(found.data);
@@ -279,12 +299,13 @@ function CompanyFind({
           className="space-y-2 rounded-xl border border-dashed border-primary/40 bg-primary/5 p-3"
           onSubmit={(e) => {
             e.preventDefault();
-            add.mutate({ name, phone, extra });
+            add.mutate({ name, phone, extra, ctype });
           }}
         >
           <p className="flex items-center gap-2 text-sm font-medium">
             <Building2 className="size-4 text-primary" /> {w.new}
           </p>
+          {org === "company" && <CompanyTypePick value={ctype} onChange={setCtype} compact />}
           <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)]">
             <Input
               aria-label={`اسم ${w.one}`}
@@ -302,7 +323,12 @@ function CompanyFind({
             <Button
               type="submit"
               size="sm"
-              disabled={add.isPending || name.trim().length < 2 || !phoneOk(phone)}
+              disabled={
+                add.isPending ||
+                name.trim().length < 2 ||
+                !phoneOk(phone) ||
+                (org === "company" && !ctype)
+              }
             >
               {add.isPending ? (
                 <Loader2 className="size-4 animate-spin" />

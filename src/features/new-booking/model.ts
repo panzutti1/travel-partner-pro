@@ -1159,42 +1159,88 @@ export function transportTotals(l: ServiceLine) {
 
 /** Recomputes an outside program line from what was typed: totals, title and the details kept on
     the booking (option, hotels, rooms, route…). */
-/** Recomputes another company's day trip from what was typed: totals, title and details. */
-export function syncTrip(next: ServiceLine): ServiceLine {
-  const f = next.extTrip;
-  if (!f) return next;
-  const { trip, cost } = formTrip(f);
-  const raw = next.tripPick ?? emptyTripPick();
-  const pk = raw.option < trip.options.length ? raw : { ...raw, option: 0 };
-  const opt = trip.options[pk.option];
-  const total = tripTotal(trip, pk);
-  const c = tripCost(trip, cost, pk);
-  const agreed = num(next.details["agreed_sell"] ?? "");
-  const sell = tripPersons(pk) > 0 ? (agreed ?? total) : null;
-  const pickup = trip.pickups.find((p) => p.name === pk.pickup);
-  const details: Record<string, string> = {
-    ...next.details,
-    option: opt?.name ?? "",
-    pax: tripPickText(pk),
-    adults: String(pk.adults),
-    children: String(pk.children),
-    infants: String(pk.infants),
-    pickup: pickup?.name ?? "",
-    pickup_time: pickup?.time ?? "",
-    category: trip.category,
-    destination: trip.destination,
-    start_time: trip.start_time,
-    end_time: trip.end_time,
-    meeting_point: trip.meeting_point,
-    includes: trip.includes.join("، "),
-    excludes: trip.excludes.join("، "),
-  };
-  const withD: ServiceLine = { ...next, extTrip: f, details, tripPick: pk, pax: null };
+/** Another company's day trip, the simple way (owner 2026-11-28: «تاريخ الرحلة، سعرها بالفرد أو الرحلة كلها
+    لجروب، التكلفة، اللي شاملاها وغير شاملاها، الاسم والوصف والمكان ومكان التحرك»). Kept in `details`:
+    trip (name), destination, description, meeting_point, start_time, end_time, price_mode person|group,
+    persons, max_group, unit_sell, unit_cost, includes, excludes, names_mode one|all. */
+export type SimpleTrip = {
+  mode: "person" | "group";
+  persons: number;
+  max: number | null;
+  unitSell: number | null;
+  unitCost: number | null;
+  sell: number | null;
+  cost: number | null;
+};
+export function simpleTrip(d: Readonly<Record<string, string>>): SimpleTrip {
+  const mode = d["price_mode"] === "group" ? "group" : "person";
+  const persons = Math.max(0, Math.floor(num(d["persons"] ?? "") ?? 0));
+  const maxN = num(d["max_group"] ?? "");
+  const max = maxN !== null && maxN > 0 ? Math.floor(maxN) : null;
+  const unitSell = num(d["unit_sell"] ?? "");
+  const unitCost = num(d["unit_cost"] ?? "");
+  const times = (u: number | null) =>
+    u === null ? null : mode === "person" ? Math.round(u * persons * 100) / 100 : u;
   return {
-    ...withD,
-    cost: c === null ? "" : String(c),
-    sell: sell === null ? "" : String(sell),
-    title: transportTotals(withD).title,
+    mode,
+    persons,
+    max,
+    unitSell,
+    unitCost,
+    sell: persons > 0 ? times(unitSell) : null,
+    cost: persons > 0 ? times(unitCost) : null,
+  };
+}
+/** «رحلة الجفتون · الغردقة · 10 أفراد» */
+export function simpleTripTitle(d: Readonly<Record<string, string>>): string {
+  const n = simpleTrip(d).persons;
+  return [
+    (d["trip"] ?? "").trim() || "رحلة",
+    (d["destination"] ?? "").trim(),
+    n > 0 ? `${n} ${n === 1 ? "فرد" : n === 2 ? "فردين" : n <= 10 ? "أفراد" : "فرد"}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+/** What is missing in an outside day trip, or null. */
+export function simpleTripProblem(l: ServiceLine): string | null {
+  const d = l.details;
+  const t = simpleTrip(d);
+  if (!l.supplierId) return "اختار شركة الرحلة";
+  if ((d["trip"] ?? "").trim().length < 2) return "اكتب اسم الرحلة";
+  if (!l.date) return "حدد تاريخ الرحلة";
+  if (t.persons < 1) return "اكتب عدد الأفراد";
+  if (t.mode === "group" && t.max !== null && t.persons > t.max)
+    return `عدد الأفراد (${t.persons}) أكتر من أقصى عدد للجروب (${t.max})`;
+  if (t.unitSell === null) return t.mode === "person" ? "اكتب سعر البيع للفرد" : "اكتب سعر الرحلة كلها";
+  if (t.unitCost === null)
+    return t.mode === "person" ? "اكتب التكلفة علينا للفرد" : "اكتب تكلفة الرحلة كلها علينا";
+  return null;
+}
+/** Recomputes another company's day trip: one seat per person (names optional), totals, title. */
+export function syncTrip(next: ServiceLine): ServiceLine {
+  const d = next.details;
+  const t = simpleTrip(d);
+  const names = (next.seatNames ?? []).slice(0, t.persons);
+  while (names.length < t.persons) names.push("");
+  const details: Record<string, string> = {
+    ...d,
+    pax: t.persons > 0 ? `${t.persons} ${t.persons === 1 ? "فرد" : "أفراد"}` : "",
+    adults: String(t.persons),
+    children: "0",
+    infants: "0",
+    pickup: (d["meeting_point"] ?? "").trim(),
+    pickup_time: (d["start_time"] ?? "").trim(),
+  };
+  return {
+    ...next,
+    details,
+    seatNames: names,
+    tripPick: undefined,
+    pax: null,
+    cost: t.cost === null ? "" : String(t.cost),
+    sell: t.sell === null ? "" : String(t.sell),
+    title: simpleTripTitle(details),
   };
 }
 
@@ -1451,12 +1497,8 @@ export function firstProblem(
         if (tripTotal(l.offer.trip, pk) === null) return `الاختيار ده مالوش سعر لكل الأفراد (${t})`;
       }
       if (l.source === "manual" && l.kind === "daytrip" && l.extTrip) {
-        const pk = l.tripPick;
-        if (!l.supplierId) return `اختار شركة ${t}`;
-        if ((l.details["trip"] ?? "").trim().length < 2) return `اكتب اسم ${t}`;
-        if (!pk || tripPersons(pk) === 0) return `اختار عدد الأفراد في ${t}`;
-        if (num(l.sell) === null) return `اكتب سعر البيع (${t})`;
-        if (num(l.cost) === null) return `اكتب سعر الشركة (${t})`;
+        const why = simpleTripProblem(l);
+        if (why) return `${why} (${t})`;
       }
       if (l.source === "offer" && l.offer?.program) {
         const pk = l.programPick;
@@ -1623,7 +1665,7 @@ export function linePriceIssues(
   } else {
     if (l.source === "manual" && l.kind === "daytrip" && l.extTrip) {
       if (num(l.sell) !== null && num(l.cost) !== null && num(l.sell)! < num(l.cost)!)
-        out.push(`سعر البيع أقل من سعر الشركة (${t})`);
+        out.push(`سعر البيع أقل من التكلفة علينا (${t})`);
     } else if (l.source === "manual") {
       const s = num(l.sell);
       if (s !== null && s < (num(l.cost) ?? 0)) out.push(`سعر بيع ${t} أقل من التكلفة`);

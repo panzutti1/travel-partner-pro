@@ -22,7 +22,6 @@ import {
   tripPickText,
   tripTotal,
   type Trip,
-  type TripForm,
 } from "@/features/new-booking/trip";
 
 const trip: Trip = {
@@ -136,9 +135,6 @@ describe("day trips: booking lines", () => {
   });
 
   it("another company's trip: priced on the page, sent as an outside service", () => {
-    const f: TripForm = tripForm(trip, {
-      options: [{ adult: 750, child: 350, infant: 0 }, { group: 12000 }],
-    });
     const base: ServiceLine = {
       ...ours(),
       source: "manual",
@@ -146,20 +142,25 @@ describe("day trips: booking lines", () => {
       offer: null,
       supplierId: "s5",
       title: "",
-      details: { trip: "سفاري" },
-      extTrip: f,
+      date: "2026-12-10",
+      details: {
+        trip: "سفاري",
+        destination: "الغردقة",
+        meeting_point: "الشيراتون",
+        start_time: "08:00",
+        persons: "3",
+        unit_sell: "800",
+        unit_cost: "600",
+      },
+      extTrip: tripForm(trip, null),
     };
-    const l = syncTrip({
-      ...base,
-      tripPick: { ...emptyTripPick(), adults: 2, children: 1, pickup: "الشيراتون" },
-      seatNames: ["", "", ""],
-    });
-    expect(l.sell).toBe("2500");
-    expect(l.cost).toBe("1850");
+    const l = syncTrip({ ...base, seatNames: [] });
+    expect(l.sell).toBe("2400");
+    expect(l.cost).toBe("1800");
+    expect(l.seatNames).toHaveLength(3);
     expect(l.details["pickup_time"]).toBe("08:00");
-    expect(l.title).toBe("سفاري · بدون نقل · 2 كبار + 1 طفل");
+    expect(l.title).toBe("سفاري · الغردقة · 3 أفراد");
     expect(firstProblem(customer, [], [l])).toBeNull();
-    expect(syncTrip({ ...l, details: { ...l.details, agreed_sell: "2400" } }).sell).toBe("2400");
     const p = buildPayload({
       key: "k",
       currency: "EGP",
@@ -173,10 +174,9 @@ describe("day trips: booking lines", () => {
     expect(p.lines[0]).toMatchObject({
       kind: "daytrip",
       supplier_id: "s5",
-      cost: 1850,
-      sell: 2500,
+      cost: 1800,
+      sell: 2400,
     });
-    expect((p.lines[0]!["seat_names"] as string[]).length).toBe(3);
   });
 });
 
@@ -189,5 +189,23 @@ describe("«حج وعمرة» is one tile", () => {
     expect(onTile("pilgrim", line("umrah"))).toBe(true);
     expect(onTile("daytrip", line("daytrip"))).toBe(true);
     expect(onTile("pilgrim", line("visa"))).toBe(false);
+  });
+});
+
+describe("outside day trip, the simple way (owner 2026-11-28)", () => {
+  it("prices per person: unit × persons", async () => {
+    const { simpleTrip, simpleTripTitle } = await import("@/features/new-booking/model");
+    const d = { trip: "رحلة الجفتون", destination: "الغردقة", persons: "10", unit_sell: "100", unit_cost: "70" };
+    const t = simpleTrip(d);
+    expect(t.sell).toBe(1000);
+    expect(t.cost).toBe(700);
+    expect(simpleTripTitle(d)).toBe("رحلة الجفتون · الغردقة · 10 أفراد");
+  });
+  it("prices the whole group once, and knows the group's maximum", async () => {
+    const { simpleTrip } = await import("@/features/new-booking/model");
+    const t = simpleTrip({ price_mode: "group", persons: "12", max_group: "15", unit_sell: "8000", unit_cost: "6000" });
+    expect(t.sell).toBe(8000);
+    expect(t.cost).toBe(6000);
+    expect(t.max).toBe(15);
   });
 });

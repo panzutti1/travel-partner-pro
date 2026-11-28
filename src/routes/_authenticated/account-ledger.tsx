@@ -1,3 +1,4 @@
+import { PartyLink } from "@/features/party-net/PartyLink";
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -252,7 +253,7 @@ function LedgerPage() {
                       )}
                     </td>
                     <td className="px-3 py-1.5 text-xs">
-                      {r.party_name ?? ""}
+                      {r.party_name ? <PartyLink id={r.party_id} name={r.party_name} /> : ""}
                       {r.reservation_ref && (
                         <span dir="ltr" className="block text-muted-foreground">
                           {r.reservation_ref}

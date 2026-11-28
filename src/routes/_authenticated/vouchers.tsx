@@ -1,3 +1,4 @@
+import { PartyLink } from "@/features/party-net/PartyLink";
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -244,7 +245,7 @@ function Vouchers() {
                 header: "الطرف",
                 cell: (r) => (
                   <span>
-                    {r.party_name ?? "—"}
+                    {r.party_name ? <PartyLink id={r.party_id} name={r.party_name} /> : "—"}
                     {r.supplier_name && (
                       <span className="block text-xs text-muted-foreground">
                         إلى {r.supplier_name}

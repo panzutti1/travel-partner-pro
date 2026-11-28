@@ -1,6 +1,7 @@
 // «كشف الوصول»: every booking that isn't cancelled by hotel / company and date, as a sheet grouped by
 // hotel or company. Search by anything, export Excel / PDF for the hotel (no selling prices), send it
 // on WhatsApp, and mark «تأكيد التسكين» or «لم يسكن» from the arrival day.
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { OffscreenStage } from "@/components/app/OffscreenStage";
 import { useMemo, useState } from "react";
@@ -1203,7 +1204,9 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                       {/* حجز تابع لـ */}
                       <td className="px-1.5 py-1.5 leading-tight" title={r.customer}>
                         <div className="line-clamp-2 break-words">
-                          <bdi className="font-medium">{r.customer}</bdi>
+                          <bdi className="font-medium">
+                            <CustomerLink reservation={r.reservation_id} name={r.customer} />
+                          </bdi>
                         </div>
                         <span className="text-[11px] text-muted-foreground">
                           {customerKindLabel(r)}

@@ -1,3 +1,4 @@
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { Fragment, useState } from "react";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -145,7 +146,11 @@ function BillsPage() {
                       </Link>{" "}
                       · {l.title}
                       <span className="block text-xs text-muted-foreground">
-                        {l.customer_name ?? l.lead_guest}
+                        {l.customer_name ? (
+                          <CustomerLink reservation={l.reservation_id} name={l.customer_name} />
+                        ) : (
+                          l.lead_guest
+                        )}
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2">{dateAr(l.end_date)}</td>
@@ -321,7 +326,11 @@ function BillsPage() {
                                       </Link>{" "}
                                       · {l.title}
                                       <span className="block text-xs text-muted-foreground">
-                                        {l.customer_name} · {dateAr(l.start_date)}
+                                        <CustomerLink
+                                          reservation={l.reservation_id}
+                                          name={l.customer_name}
+                                        />{" "}
+                                        · {dateAr(l.start_date)}
                                       </span>
                                     </td>
                                     <td className="py-1.5 text-end">

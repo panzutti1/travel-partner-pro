@@ -1,4 +1,5 @@
 // «مستحقات الدفع»: what we owe each hotel / service supplier, booking by booking, and by when.
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { PoolApplyDialog } from "@/features/suppliers/SupplierMoney";
 import { supplierPoolsQuery } from "@/features/suppliers/pools";
@@ -362,7 +363,8 @@ function PayablesPage() {
                               </p>
                             )}
                             <p className="text-xs text-muted-foreground">
-                              {r.title} · {r.customer_name}
+                              {r.title} ·{" "}
+                              <CustomerLink reservation={r.reservation_id} name={r.customer_name} />
                               {r.is_demo && (
                                 <span className="ms-1 rounded bg-muted px-1">تجريبي</span>
                               )}

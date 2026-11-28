@@ -1,6 +1,7 @@
 // «اطلب استثناء من المدير العام» at check-in (owner 2026-11-27): a check-in refused for money becomes a request
 // on the GM desk with the very check-in that was tried (the rooms or the whole booking, the note); approved →
 // the server checks them in at once; refused → nothing changes and the booking stays in «كشف الوصول».
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { useState } from "react";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldAlert, ShieldX } from "lucide-react";
@@ -326,7 +327,7 @@ export function CheckinExCard({ x }: { x: CheckinEx }) {
           <p className="text-xs text-muted-foreground">
             {x.ref} · {x.title ?? "—"}
           </p>
-          <p className="font-semibold">{x.customer ?? "—"}</p>
+          <p className="font-semibold">{x.customer ? <CustomerLink reservation={x.reservation_id} name={x.customer} /> : "—"}</p>
         </div>
         <p className="text-xs text-muted-foreground">
           {x.by ?? "—"} · {dateTimeAr(x.at)}

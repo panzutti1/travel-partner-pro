@@ -1,3 +1,4 @@
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -225,7 +226,8 @@ function ArrivalCard({ r, today }: { r: ArrivalRow; today: string }) {
       </header>
       <p className="flex flex-wrap items-center gap-x-3 rounded-lg bg-muted/40 px-3 py-2 text-sm">
         <span className="flex items-center gap-1">
-          <User className="size-3.5 text-muted-foreground" /> {r.customer}
+          <User className="size-3.5 text-muted-foreground" />{" "}
+          <CustomerLink reservation={r.reservation_id} name={r.customer} />
         </span>
         {r.phone && (
           <a href={`tel:${r.phone}`} dir="ltr" className="flex items-center gap-1 text-primary">

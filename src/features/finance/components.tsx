@@ -1,3 +1,5 @@
+import { PartyLink } from "@/features/party-net/PartyLink";
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -870,9 +872,21 @@ function DocumentDetailBody({ id }: { id: string }) {
 
       <Dl
         items={[
-          ["الطرف", d.party_name ? `${d.party_code ?? ""} — ${d.party_name}` : "—"],
+          [
+            "الطرف",
+            d.party_name ? (
+              <PartyLink id={d.party_id}>{`${d.party_code ?? ""} — ${d.party_name}`}</PartyLink>
+            ) : (
+              "—"
+            ),
+          ],
           ...(d.supplier_name
-            ? ([["الفندق/المورد المستلم", d.supplier_name]] as [string, ReactNode][])
+            ? ([
+                [
+                  "الفندق/المورد المستلم",
+                  <SupplierLink id={d.supplier_party_id} name={d.supplier_name} />,
+                ],
+              ] as [string, ReactNode][])
             : []),
           [
             "الخزينة/الحساب",

@@ -1,5 +1,6 @@
 // «دفعات فات ميعادها»: customer instalments past their date and not fully paid — a warning only
 // (owner 2026-11-18), shown in «تحصيل الحجوزات» and the GM desk. Data: public.installments_late().
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { AlarmClock } from "lucide-react";
 import { formatMoney } from "@/features/operations/model";
 import { restWayLabel } from "@/features/new-booking/payment";
@@ -32,7 +33,13 @@ export function LateInstallmentsList({
               className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2 text-start text-sm hover:bg-bad/10"
             >
               <span className="font-mono text-xs">{r.ref}</span>
-              <span className="font-medium">{r.customer ?? "—"}</span>
+              <span className="font-medium">
+                {r.customer ? (
+                  <CustomerLink reservation={r.reservation_id} name={r.customer} />
+                ) : (
+                  "—"
+                )}
+              </span>
               <span className="text-muted-foreground">
                 {r.late_count === 1 ? "دفعة" : `${r.late_count} دفعات`} · ميعادها{" "}
                 {shortDay(r.first_date)} ({lateDays(r.days)}) · {restWayLabel(r.way)}

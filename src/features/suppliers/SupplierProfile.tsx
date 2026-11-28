@@ -1,6 +1,7 @@
 // A supplier's full profile («الموردين» → a card): who they are, how to reach and pay them, what they
 // give us (hotels, services, offers, terms, requirements), every booking with them and the money.
 // Costs, payables and balances only show to the people allowed to see them (server decides).
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { OffsetBlock } from "./OffsetBlock";
 import { SupplierActions } from "./SupplierActions";
 import { useMemo, useState } from "react";
@@ -584,7 +585,7 @@ function Bookings({ p }: { p: Profile }) {
                       {b.title}
                     </td>
                     <td className="px-2 py-2">
-                      {b.customer}
+                      <CustomerLink reservation={b.reservation_id} name={b.customer} />
                       {b.guest && b.guest !== b.customer && (
                         <span className="block text-xs text-muted-foreground">{b.guest}</span>
                       )}
@@ -830,7 +831,7 @@ function MoneyTab({ p, onStatement }: { p: Profile; onStatement: () => void }) {
                       </span>
                     )}
                     <span className="min-w-0 flex-1 truncate">
-                      {x.title} · {x.customer}
+                      {x.title} · <CustomerLink reservation={x.reservation_id} name={x.customer} />
                     </span>
                     <span className="text-xs text-muted-foreground">
                       {x.due_date ? `ميعاده ${dateAr(x.due_date)}` : ""}
@@ -1553,7 +1554,13 @@ function CollectDirectBlock({ p }: { p: Profile }) {
               >
                 {b.ref}
               </Link>
-              <span className="min-w-0 flex-1 truncate">{b.customer ?? b.title}</span>
+              <span className="min-w-0 flex-1 truncate">
+                {b.customer ? (
+                  <CustomerLink reservation={b.reservation_id} name={b.customer} />
+                ) : (
+                  b.title
+                )}
+              </span>
               <span
                 className={`rounded-full px-2 py-0.5 text-xs ${planned > 0 ? "bg-amber-500/15 text-amber-800 dark:text-amber-200" : "bg-good/10 text-good"}`}
               >

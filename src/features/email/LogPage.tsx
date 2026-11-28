@@ -1,5 +1,6 @@
 // «سجل الإيميلات»: every email prepared from the documents («إيميل» buttons) and opened in the employee's own
 // mailbox (who, to whom, what was attached, Outlook / Gmail / mail program).
+import { PartyLink } from "@/features/party-net/PartyLink";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Building2, CheckCircle2, Inbox, LoaderCircle, MailX, Paperclip, Search, Settings2, User } from "lucide-react";
@@ -98,7 +99,7 @@ export function LogPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <b className="text-sm">{KIND_LABEL[r.kind] ?? r.kind}</b>
-                      <span className="text-sm">— {r.hotel_name ?? r.party_name ?? "—"}</span>
+                      <span className="text-sm">— <PartyLink id={r.party_id}>{r.hotel_name ?? r.party_name ?? "—"}</PartyLink></span>
                       {r.ref && (
                         <span dir="ltr" className="text-xs text-muted-foreground">
                           {r.ref}

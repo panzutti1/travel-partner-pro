@@ -1,5 +1,6 @@
 // Transfer requests: the request card (full detail + actions), GM approval, paying, refunds and the
 // new-request form — shared by «طلبات التحويل» and «التحويلات».
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { NettingHint } from "@/features/party-net/NettingHint";
 import { EmailButton } from "@/features/email/EmailComposer";
 import { dayText } from "@/features/email/context";
@@ -175,7 +176,10 @@ export function RequestCard({
       <div className="grid gap-1 text-sm">
         {t.purpose === "customer_withdrawal" && (
           <Row icon={<User className="size-3.5" />}>
-            العميل: <b>{t.party_name}</b>
+            العميل:{" "}
+            <b>
+              <CustomerLink id={t.party_id} name={t.party_name} />
+            </b>
           </Row>
         )}
         {t.purpose === "supplier_deposit" && (
@@ -1128,8 +1132,13 @@ export function NewRequestDialog({
               {booking ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                   <p>
-                    <b dir="ltr">{booking.ref}</b> · {booking.title} · {booking.customer_name} ·{" "}
-                    {dateAr(booking.start_date)}
+                    <b dir="ltr">{booking.ref}</b> · {booking.title} ·{" "}
+                    <CustomerLink
+                      reservation={booking.reservation_id}
+                      name={booking.customer_name}
+                      newTab
+                    />{" "}
+                    · {dateAr(booking.start_date)}
                     <span className="block text-muted-foreground">
                       المورد: {booking.supplier_name}
                       {booking.remaining !== null &&
@@ -1188,7 +1197,10 @@ export function NewRequestDialog({
               {supplier ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                   <p>
-                    المورد: <b>{supplier.name}</b>{" "}
+                    المورد:{" "}
+                    <b>
+                      <SupplierLink id={supplier.id} name={supplier.name} newTab />
+                    </b>{" "}
                     <span dir="ltr" className="text-xs text-muted-foreground">
                       {supplier.code}
                     </span>

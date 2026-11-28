@@ -1,3 +1,4 @@
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -350,7 +351,15 @@ function RequestDetail({ request: r }: { request: PricingRequestRow }) {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-medium">
                       {sell?.accommodation?.name ?? "—"}
-                      {cost?.supplier ? ` — عبر ${cost.supplier.name}` : ""}
+                      {cost?.supplier ? (
+                        <>
+                          {" "}
+                          — عبر{" "}
+                          <SupplierLink id={cost.supplier_party_id} name={cost.supplier.name} />
+                        </>
+                      ) : (
+                        ""
+                      )}
                     </p>
                     <span className={expired ? "text-bad" : "text-muted-foreground"}>
                       صالح حتى {dateAr(o.offer_valid_until)}

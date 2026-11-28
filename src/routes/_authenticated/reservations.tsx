@@ -1,3 +1,4 @@
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -196,7 +197,7 @@ function Reservations() {
                 header: "العميل",
                 cell: (r) => (
                   <div>
-                    {r.customer_name}
+                    <CustomerLink id={r.customer_party_id} name={r.customer_name} />
                     {r.lead_guest && (
                       <div className="text-xs text-muted-foreground">{r.lead_guest}</div>
                     )}

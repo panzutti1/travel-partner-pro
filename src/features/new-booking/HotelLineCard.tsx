@@ -365,6 +365,7 @@ export function HotelLineCard({
       <LineCard
         kind="hotel"
         title={line.type === "hotel" ? "فندق" : "فندق خارجي"}
+
         aside={
           <>
             {onAddPeriod && named && (
@@ -383,6 +384,9 @@ export function HotelLineCard({
         }
         onRemove={onRemove}
       >
+        {/* one look for the hotel card, contracted or outside (owner 2026-11-28): card-scoped styles */}
+        <span className="vxh-skin hidden" aria-hidden="true" />
+        <style>{HEAD_CSS}</style>
         {line.type === "hotel" ? (
           <ContractedHotel
             line={line}
@@ -1760,17 +1764,31 @@ function SheetSection({
 }) {
   const ctx = useRoomSheet();
   const show = (ctx?.grid.total ?? 0) > 0;
+  // opens and closes as the agent likes (owner 2026-11-28); closed rows stay mounted, nothing typed is lost
+  const [open, setOpen] = useState(true);
   return (
     <section
       className={cn("space-y-2", !show && "hidden has-[[data-sheet]]:block")}
       aria-label="شيت التسكين"
     >
-      <p className="text-sm font-medium">
-        شيت التسكين
-        <span className="ms-2 text-xs font-normal text-muted-foreground">
-          اختياري — كل الفترات في شيت واحد: الاسم، التليفون، تاريخ كل غرفة، الأطفال وملاحظة للفندق
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center gap-2 text-start text-sm font-medium"
+      >
+        <span>
+          شيت التسكين
+          <span className="ms-2 text-xs font-normal text-muted-foreground">
+            اختياري — كل الفترات في شيت واحد: الاسم، التليفون، تاريخ كل غرفة، الأطفال وملاحظة للفندق
+          </span>
         </span>
-      </p>
+        <span className="ms-auto inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+          {open ? "اقفل" : `افتح${ctx?.grid.total ? ` (${ctx.grid.total} غرفة)` : ""}`}
+          <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
+        </span>
+      </button>
+      <div className={cn("space-y-2", !open && "hidden")}>
       <SheetSummary />
       <RoomSheetTable
         cols={ctx?.hasPrice ? ROOM_COLS_PRICE : ROOM_COLS}
@@ -1782,6 +1800,7 @@ function SheetSection({
         </Button>
       )}
       <div ref={setHost} className="flex flex-col gap-2" data-host />
+      </div>
     </section>
   );
 }

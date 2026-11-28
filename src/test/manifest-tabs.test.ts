@@ -87,7 +87,7 @@ describe("manifest tabs by kind (owner 2026-11-25)", () => {
     expect(lines[0]![0]).toBe("أحمد");
     expect(lines[0]![4]).toBe("القاهرة ← الغردقة");
     expect(lines[0]![6]).toBe("VIP");
-    expect(lines[0]![7]).toBe("التحرير 06:00");
+    expect(lines[0]![7]).toBe("التحرك التحرير 06:00");
     expect(lines[0]![8]).toContain("حسن 01112223334");
     expect(lines[1]![8]).toBe("");
   });

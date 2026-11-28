@@ -14,7 +14,7 @@ import { ActionDialog } from "@/features/operations/components";
 import { dateAr } from "@/features/operations/model";
 import { checkIn, hbKeys } from "@/features/hotel-bookings/api";
 import { checkOut, inhouseKeys } from "./api";
-import { OP_LABEL, OP_TONE, type InHouseBooking } from "./model";
+import { OP_LABEL, OP_TONE, roomTypeCounts, typesText, type InHouseBooking } from "./model";
 
 const SUPPLIER: Record<InHouseBooking["supplier_status"], string> = {
   pending: "مستني المورد",
@@ -59,7 +59,7 @@ export function BookingsTable({
         <table className="w-full min-w-[56rem] text-sm">
           <thead className="bg-muted/40 text-xs text-muted-foreground">
             <tr className="text-start">
-              {["الفندق", "الحجز", "العميل", "نوع الغرف", "غرف", "ضيوف", "دخول", "خروج", "الحالة", ...(showSupplier ? ["المورد"] : []), ""].map(
+              {["الفندق", "الحجز", "العميل", "نوع الغرف", "غرف", "دخول", "خروج", "الحالة", ...(showSupplier ? ["المورد"] : []), ""].map(
                 (h, i) => (
                   <th key={i} className="whitespace-nowrap px-3 py-2 text-start font-medium">
                     {h}
@@ -78,9 +78,8 @@ export function BookingsTable({
                   </Link>
                 </td>
                 <td className="px-3 py-2">{b.customer_name ? <CustomerLink reservation={b.reservation_id} name={b.customer_name} /> : (b.lead_guest ?? "—")}</td>
-                <td className="px-3 py-2 text-xs text-muted-foreground">{b.room_types || "—"}</td>
+                <td className="px-3 py-2 text-xs text-muted-foreground">{typesText(roomTypeCounts(b.room_types)) || b.room_types || "—"}</td>
                 <td className="px-3 py-2 tabular-nums">{b.rooms}</td>
-                <td className="px-3 py-2 tabular-nums">{b.guests}</td>
                 <td className="whitespace-nowrap px-3 py-2">
                   {dateAr(b.in_date ?? b.check_in)}
                   {b.in_date && b.in_date !== b.check_in ? <span className="block text-[10px] text-muted-foreground">فعلي</span> : null}
@@ -127,7 +126,7 @@ export function BookingsTable({
       {dlg?.kind === "out" && (
         <ActionDialog
           title={`تسجيل مغادرة ${dlg.b.ref}`}
-          description="الضيف غادر قبل موعده: الغرف والضيوف يخرجوا من الساكنين من اليوم. (المغادرة في موعدها بتتسجل لوحدها.)"
+          description="الضيف غادر قبل موعده: الغرف تخرج من الساكنة من اليوم. (المغادرة في موعدها بتتسجل لوحدها.)"
           submitLabel="سجّل المغادرة"
           reasonLabel="ملاحظة (اختياري)"
           onClose={() => setDlg(null)}
@@ -159,7 +158,7 @@ function InDialog({
   return (
     <ActionDialog
       title={`تسكين ${b.ref}`}
-      description="الضيوف وصلوا وتم تسكينهم: الغرف والضيوف هتتحسب ساكنين من اليوم."
+      description="الضيوف وصلوا وتم تسكينهم: الغرف هتتحسب ساكنة من اليوم."
       submitLabel="أكّد التسكين"
       reasonLabel="ملاحظة (اختياري)"
       submitDisabled={!guard.gate.ok}

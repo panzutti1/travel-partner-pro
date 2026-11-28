@@ -34,7 +34,6 @@ export function NoShowPage() {
     void qc.invalidateQueries({ queryKey: ["manifest"] });
   };
   const rows = list.data ?? [];
-  const guests = rows.reduce((s, b) => s + b.guests, 0);
   const roomsN = rows.reduce((s, b) => s + b.rooms, 0);
   return (
     <div className="space-y-4">
@@ -45,7 +44,7 @@ export function NoShowPage() {
         <span className="text-xs text-muted-foreground">إلى</span>
         <Input type="date" aria-label="إلى" className="h-9 w-36" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} />
         <span className="ms-auto rounded-full bg-rose-500/12 px-3 py-1 text-rose-700 dark:text-rose-300">
-          {rows.length.toLocaleString("ar-EG")} حجز · {roomsN.toLocaleString("ar-EG")} غرفة · {guests.toLocaleString("ar-EG")} ضيف
+          {rows.length.toLocaleString("ar-EG")} حجز · {roomsN.toLocaleString("ar-EG")} غرفة
         </span>
       </div>
       <p className="text-sm text-muted-foreground">

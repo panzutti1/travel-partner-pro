@@ -1,3 +1,4 @@
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { Fragment, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -467,7 +468,7 @@ function LineDetail({
                     <span dir="ltr" className="font-medium">
                       {c.ref}
                     </span>{" "}
-                    {c.customer}
+                    <CustomerLink reservation={c.reservation_id} name={c.customer} />
                     {c.adjustment && (
                       <span className="ms-1 rounded bg-sky-500/12 px-1 text-sky-800">تسوية</span>
                     )}

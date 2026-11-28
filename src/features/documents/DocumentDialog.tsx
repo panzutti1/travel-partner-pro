@@ -1,4 +1,5 @@
 // Preview of a customer document with «واتساب», «تنزيل PDF» and «طباعة».
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { useEffect, useLayoutEffect, useState } from "react";
 import {
   Download,
@@ -178,7 +179,7 @@ function PaperDialog({
               </span>
             </DialogTitle>
             <DialogDescription className="text-xs">
-              {b.customer.name}
+              <CustomerLink id={b.customer.id} name={b.customer.name} />
               {phone ? (
                 <>
                   {" · "}

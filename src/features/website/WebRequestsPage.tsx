@@ -1,6 +1,7 @@
 // «طلبات الموقع»: booking requests sent from the B2B site. Whoever presses «استلمه» follows the request;
 // «حوّله لحجز» opens «إنشاء حجز» filled from it (/new-booking?web=<id>) and the booking made there is
 // linked back. A request is never a booking by itself, and nothing is deleted (rejected = with a reason).
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -184,7 +185,7 @@ function RequestCard({ r }: { r: WebRequest }) {
         )}
         {r.party_name ? (
           <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-700 dark:text-emerald-300">
-            عميل عندنا: {r.party_name}
+            عميل عندنا: <CustomerLink id={r.party_id} name={r.party_name} />
           </span>
         ) : (
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">

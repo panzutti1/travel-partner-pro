@@ -1,3 +1,4 @@
+import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -131,7 +132,9 @@ export function ReservationPayments({
                     className="flex flex-wrap items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm"
                   >
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-                      <span className="font-medium">{s.supplier}</span>
+                      <span className="font-medium">
+                        <SupplierLink id={s.supplier_id} name={s.supplier} />
+                      </span>
                       {s.cost_pending ? (
                         <span className="text-[oklch(0.45_0.11_65)]">
                           التكلفة غير مسجلة بالكامل

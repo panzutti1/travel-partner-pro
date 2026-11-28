@@ -1,6 +1,7 @@
 // «مكتب المدير العام» (owner 2026-11-18): everything that waits for the general manager, on one page, decided
 // where it stands. Transfer requests, supplier bills above the cost, leaves and attendance are approved or
 // refused inline (existing RPCs); budgets, payroll and the year close open their own pages.
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { NettingHint } from "@/features/party-net/NettingHint";
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -779,7 +780,10 @@ function CheckGroupCard({ rows }: { rows: readonly InboxCheck[] }) {
       </div>
       <Facts
         items={[
-          ["من العميل", c.customer],
+          [
+            "من العميل",
+            c.customer && <CustomerLink reservation={c.reservation_id} name={c.customer} />,
+          ],
           ["على حساب", c.account],
           ["رقم التحويل", <span dir="ltr">{c.transfer_ref}</span>],
           ["بتاريخ", dateAr(c.doc_date)],
@@ -836,7 +840,10 @@ function CheckCard({ c }: { c: InboxCheck }) {
       </div>
       <Facts
         items={[
-          ["من العميل", c.customer],
+          [
+            "من العميل",
+            c.customer && <CustomerLink reservation={c.reservation_id} name={c.customer} />,
+          ],
           ["على حساب", c.account],
           ["رقم التحويل", c.transfer_ref ? <span dir="ltr">{c.transfer_ref}</span> : null],
           ["بتاريخ", dateAr(c.doc_date)],
@@ -869,7 +876,7 @@ function PriceCard({ p }: { p: PriceApproval }) {
             {p.start ? ` · ${dateAr(p.start)}` : ""}
           </p>
           <p className="font-semibold">
-            {p.customer ?? "—"}
+            {p.customer ? <CustomerLink reservation={p.reservation_id} name={p.customer} /> : "—"}
             {p.kind === "amend" && (
               <span className="ms-2 rounded-full bg-warn/15 px-2 py-0.5 text-xs font-normal text-warn">
                 تعديل على حجز
@@ -908,7 +915,9 @@ function CreditCard_({ c }: { c: InboxCredit }) {
           <p className="text-xs text-muted-foreground">
             <BookingRef id={c.reservation_id} refNo={c.ref} /> · {c.title ?? "—"}
           </p>
-          <p className="font-semibold">{c.customer}</p>
+          <p className="font-semibold">
+            <CustomerLink reservation={c.reservation_id} name={c.customer} />
+          </p>
         </div>
         <div className="space-y-1 text-end">
           <WhoCan also="الحسابات" />

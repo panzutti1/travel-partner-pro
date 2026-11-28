@@ -1,4 +1,5 @@
 // Booking pipeline: انتظار التأكيد → تأكيد من الفندق → حجز مؤكد تحصيل / حجز مؤكد → تسكين → (مطلوب رد)
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -771,7 +772,7 @@ function BookingBody({
   const partyLine = (
     <>
       {w.party}
-      {service && b.service ? ` (${b.service.supplier?.name ?? "—"})` : ""}:{" "}
+      {service && b.service ? <> (<SupplierLink id={b.service.supplier?.id} name={b.service.supplier?.name ?? "—"} />)</> : ""}:{" "}
       <a href={`tel:${b.hotel.phone}`} dir="ltr" className="text-primary hover:underline">
         {b.hotel.phone || "—"}
       </a>
@@ -1165,7 +1166,7 @@ function BookingBody({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <span className="inline-flex items-center gap-1.5">
               <User className="size-4 text-muted-foreground" />
-              <bdi className="font-medium">{b.customer.name}</bdi>
+              <bdi className="font-medium"><CustomerLink id={b.customer.id} name={b.customer.name} /></bdi>
               {b.customer.mode === "credit" && (
                 <span className="rounded-full bg-primary/10 px-1.5 text-xs text-primary">
                   كريديت
@@ -1349,7 +1350,7 @@ function BookingBody({
                 <div>
                   <dt className="text-xs text-muted-foreground">الاسم</dt>
                   <dd className="font-medium">
-                    <bdi>{b.customer.name}</bdi>{" "}
+                    <bdi><CustomerLink id={b.customer.id} name={b.customer.name} /></bdi>{" "}
                     <span dir="ltr" className="text-xs text-muted-foreground">
                       {b.customer.code}
                     </span>
@@ -1522,7 +1523,7 @@ function BookingBody({
                 <div className="flex justify-between gap-2">
                   <dt className="text-muted-foreground">العميل</dt>
                   <dd className="truncate font-medium">
-                    <bdi>{b.customer.name}</bdi>
+                    <bdi><CustomerLink id={b.customer.id} name={b.customer.name} /></bdi>
                     {b.customer.mode === "credit" && (
                       <span className="ms-1 rounded-full bg-primary/10 px-1.5 text-xs text-primary">
                         كريديت
@@ -1648,7 +1649,7 @@ function BookingBody({
         <div className="absolute inset-x-5 bottom-3 flex flex-wrap items-end justify-between gap-2 text-white">
           <div>
             <DialogTitle className="text-xl font-bold text-white">
-              <span dir="ltr">{b.ref}</span> · {b.customer.name}
+              <span dir="ltr">{b.ref}</span> · <CustomerLink id={b.customer.id} name={b.customer.name} />
             </DialogTitle>
             <DialogDescription className="text-sm text-white/85">{subtitle}</DialogDescription>
           </div>

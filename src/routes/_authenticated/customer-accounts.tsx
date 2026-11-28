@@ -171,7 +171,7 @@ function HoldRow({ r, canApprove }: { r: BoardRow; canApprove: boolean }) {
           >
             {r.ref}
           </Link>{" "}
-          · {r.customer_name}
+          · <CustomerLink id={r.customer_id} name={r.customer_name} />
         </p>
         <p className="text-xs text-muted-foreground">
           {r.title} · {dateAr(r.start_date)} · المطلوب {formatMoney(r.outstanding, r.currency)}

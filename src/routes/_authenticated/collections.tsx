@@ -1,5 +1,6 @@
 // «تحصيل الحجوزات»: finance's view of money customers still owe (hotels and services together),
 // what is already late, and overpayments waiting to be returned.
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -200,7 +201,9 @@ function CollectionsPage() {
                       <p className="text-xs text-muted-foreground">{r.title}</p>
                     </td>
                     <td className="px-3 py-2.5">
-                      <p className="font-medium">{r.customer_name}</p>
+                      <p className="font-medium">
+                        <CustomerLink id={r.customer_id} name={r.customer_name} />
+                      </p>
                       {r.customer_phone && (
                         <a
                           href={`tel:${r.customer_phone}`}

@@ -1,5 +1,6 @@
 // A table of in-house bookings with the row actions (check-in, early check-out). Used by the day
 // breakdown, the lists tab and the «لم يسكن» page.
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { CheckInGuardPanel, restNote, useCheckInGuard } from "@/features/hotel-bookings/CheckInGuard";
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -76,7 +77,7 @@ export function BookingsTable({
                     {b.ref}
                   </Link>
                 </td>
-                <td className="px-3 py-2">{b.customer_name ?? b.lead_guest ?? "—"}</td>
+                <td className="px-3 py-2">{b.customer_name ? <CustomerLink reservation={b.reservation_id} name={b.customer_name} /> : (b.lead_guest ?? "—")}</td>
                 <td className="px-3 py-2 text-xs text-muted-foreground">{b.room_types || "—"}</td>
                 <td className="px-3 py-2 tabular-nums">{b.rooms}</td>
                 <td className="px-3 py-2 tabular-nums">{b.guests}</td>

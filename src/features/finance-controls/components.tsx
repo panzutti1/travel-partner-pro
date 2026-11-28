@@ -1,4 +1,5 @@
 // Finance controls: dialogs and panels for expenses, supplier bills and the bank statement.
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { monthCheckQuery } from "@/features/budgets/api";
 import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -695,7 +696,12 @@ export function BillDialog({
                         </span>{" "}
                         · {l.title}
                         <span className="block text-xs text-muted-foreground">
-                          {l.customer_name ?? l.lead_guest ?? ""} · {dateAr(l.start_date)}
+                          {l.customer_name ? (
+                            <CustomerLink reservation={l.reservation_id} name={l.customer_name} />
+                          ) : (
+                            (l.lead_guest ?? "")
+                          )}{" "}
+                          · {dateAr(l.start_date)}
                           {l.line_status === "cancelled" ? " · ملغي (رسوم إلغاء)" : ""}
                         </span>
                       </td>

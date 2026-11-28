@@ -1,3 +1,4 @@
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -213,7 +214,8 @@ function TransferGroupCard({ rows }: { rows: readonly TransferCheck[] }) {
 
       <div className="grid gap-1 rounded-lg bg-muted/40 p-3 text-sm">
         <p className="flex flex-wrap items-center gap-x-2">
-          <User className="size-3.5 text-muted-foreground" /> {t.customer_name}
+          <User className="size-3.5 text-muted-foreground" />{" "}
+          <CustomerLink reservation={t.reservation_id} name={t.customer_name} />
           {t.customer_phone && (
             <span dir="ltr" className="inline-flex items-center gap-1 text-muted-foreground">
               <Phone className="size-3" /> {t.customer_phone}
@@ -395,7 +397,8 @@ function TransferCard({ t }: { t: TransferCheck }) {
           )}
         </p>
         <p className="flex flex-wrap items-center gap-x-2">
-          <User className="size-3.5 text-muted-foreground" /> {t.customer_name}
+          <User className="size-3.5 text-muted-foreground" />{" "}
+          <CustomerLink reservation={t.reservation_id} name={t.customer_name} />
           {t.customer_phone && (
             <span dir="ltr" className="inline-flex items-center gap-1 text-muted-foreground">
               <Phone className="size-3" /> {t.customer_phone}

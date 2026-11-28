@@ -1,3 +1,4 @@
+import { PartyLink } from "@/features/party-net/PartyLink";
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -661,7 +662,11 @@ function Revaluation({
               {rows.map((r) => (
                 <tr key={`${r.account_id}-${r.party_id ?? ""}-${r.currency}`} className="border-t">
                   <td className="px-3 py-2">
-                    {r.party_name ?? r.account_name}
+                    {r.party_name ? (
+                      <PartyLink id={r.party_id} name={r.party_name} />
+                    ) : (
+                      r.account_name
+                    )}
                     {r.party_name && (
                       <span className="block text-xs text-muted-foreground">{r.account_name}</span>
                     )}

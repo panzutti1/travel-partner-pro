@@ -1,3 +1,4 @@
+import { PartyLink } from "@/features/party-net/PartyLink";
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -231,7 +232,14 @@ function JournalPage() {
                         {dr.map((l) => (
                           <span key={l.code + (l.party_name ?? "")} className="block">
                             من حـ/ {l.name}
-                            {l.party_name ? ` — ${l.party_name}` : ""}
+                            {l.party_name ? (
+                              <>
+                                {" "}
+                                — <PartyLink id={l.party_id} name={l.party_name} />
+                              </>
+                            ) : (
+                              ""
+                            )}
                           </span>
                         ))}
                       </div>
@@ -239,7 +247,14 @@ function JournalPage() {
                         {cr.map((l) => (
                           <span key={l.code + (l.party_name ?? "")} className="block">
                             إلى حـ/ {l.name}
-                            {l.party_name ? ` — ${l.party_name}` : ""}
+                            {l.party_name ? (
+                              <>
+                                {" "}
+                                — <PartyLink id={l.party_id} name={l.party_name} />
+                              </>
+                            ) : (
+                              ""
+                            )}
                           </span>
                         ))}
                       </div>

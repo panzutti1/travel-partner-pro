@@ -1,5 +1,6 @@
 // «شيت الحجوزات»: every booking of a stage as one row of a sheet — sortable columns, filters for
 // everything on the row, totals per currency and an Excel (CSV) download. A row opens the booking.
+import { CustomerLink } from "@/features/customers/CustomerLink";
 import { bookingNo } from "@/features/bookings/number";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -360,7 +361,9 @@ const GRID: Col[] = [
       sort: g.lead.customer_name,
       node: (
         <>
-          <bdi className="font-semibold">{g.lead.customer_name}</bdi>
+          <bdi className="font-semibold">
+            <CustomerLink id={g.lead.customer_id} name={g.lead.customer_name} />
+          </bdi>
           {g.lead.customer_mode === "credit" && (
             <span className="ms-1 rounded bg-primary/10 px-1 text-[10px] text-primary">كريديت</span>
           )}

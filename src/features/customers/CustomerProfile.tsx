@@ -267,12 +267,11 @@ export function CustomerProfilePage({
   const a = acct.data?.[0];
   const phone = p.contacts.find((c) => c.phone)?.phone ?? "";
   const money = p.stats.money;
-  // what he owes on his bookings + what is left of his opening balance / additions (owner 2026-11-29: «الافتتاحي …
-  // لازم يتسمّع في كل حاجة»)
+  // what he owes: the server's `stats.money[].owes` ALREADY includes what is left of his opening balance / additions
+  // (`ops_private.customer_profile` adds `adj_open`), so it is not added again here (2026-11-29: a 50,000 opening
+  // balance showed as 100,000 — «100k دي جت منين؟ هو عليه 50k بس»)
   const owedBy: Record<string, number> = {};
   for (const m of money) if (Number(m.owes) > 0) owedBy[m.currency] = Number(m.owes);
-  for (const o of p.opening ?? [])
-    owedBy[o.currency] = Math.round(((owedBy[o.currency] ?? 0) + Number(o.owed)) * 100) / 100;
   const owes = Object.entries(owedBy)
     .filter(([, v]) => v > 0)
     .map(([currency, v]) => ({ currency, v }));

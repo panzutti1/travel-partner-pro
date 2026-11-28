@@ -135,9 +135,9 @@ export function lineFacts(l: Line, pax: readonly Pax[], hotelName = ""): LineFac
       kind,
       title: l.source === "offer" ? l.title.trim() || kind : (d["trip"] ?? "").trim() || kind,
       rows: [
-        join([l.date ? shortDay(l.date) : "", opt]),
+        join([l.date ? shortDay(l.date) : "", opt, l.source === "offer" ? "" : d["destination"]]),
         pk ? tripPickText(pk) : (d["pax"] ?? ""),
-        pickup ? `التجمع: ${pickup}` : "",
+        pickup ? `التحرك: ${pickup}${d["start_time"] && !pk ? ` ${d["start_time"]}` : ""}` : "",
       ].filter(Boolean),
     };
   }

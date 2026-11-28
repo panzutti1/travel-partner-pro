@@ -483,6 +483,8 @@ function tourBlocks(
               }
             />
             <Field k={label("duration", lang)} v={str(x.duration) || detail(l, "duration")} />
+            <Field k={label("backTime", lang)} v={detail(l, "end_time")} />
+            <Field k={label("tripPlace", lang)} v={detail(l, "destination")} />
             <Field
               k={label("participants", lang)}
               v={num(l.service?.persons ?? (l.adults + l.children || null))}
@@ -501,6 +503,7 @@ function tourBlocks(
               }
             />
           </Grid>
+          <Para k={label("tripAbout", lang)} v={detail(l, "description")} />
           <Para
             k={label("included", lang)}
             v={

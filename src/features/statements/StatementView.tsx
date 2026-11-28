@@ -675,6 +675,8 @@ function Ledger({
                       ? "خصم من رصيدنا / التأمين"
                       : r.entry_type === "addition"
                         ? "إضافة"
+                        : r.entry_type === "opening_due"
+                          ? "رصيد افتتاحي"
                         : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type)}
                 <p className="text-xs text-muted-foreground">{r.description}</p>
               </td>

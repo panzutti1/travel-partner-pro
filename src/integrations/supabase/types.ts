@@ -11871,6 +11871,21 @@ export type Database = {
         Args: { _id: string; _kind: string; _reason: string }
         Returns: Json
       }
+      party_opening_add: {
+        Args: {
+          _amount: number
+          _currency: string
+          _date: string
+          _key: string
+          _kind: string
+          _note: string
+          _party: string
+          _side: string
+        }
+        Returns: Json
+      }
+      party_opening_cancel: { Args: { _id: string; _reason: string }; Returns: Json }
+      party_openings_list: { Args: { _party: string }; Returns: Json }
       party_discount_add: {
         Args: {
           _amount: number

@@ -28,6 +28,7 @@ import { dateAr, formatMoney } from "@/features/operations/model";
 import { SupplierAvatar } from "@/features/suppliers/SuppliersPage";
 import { customerDirectoryQuery } from "./api";
 import { CustomerCreateDialog } from "./CustomerCreateDialog";
+import { ClassifyButton, ClassifyCompaniesDialog } from "./ClassifyCompanies";
 import {
   CUST_FILTERS,
   CUST_SORTS,
@@ -198,6 +199,7 @@ export function CustomersPage() {
   const { allows } = useAuth();
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
+  const [classifying, setClassifying] = useState(false);
   const list = useQuery(customerDirectoryQuery);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<CustFilter>("all");
@@ -212,6 +214,7 @@ export function CustomersPage() {
   const counts = useMemo(() => custCounts(rows, demo), [rows, demo]);
   return (
     <div className="space-y-2.5">
+      {classifying && <ClassifyCompaniesDialog onClose={() => setClassifying(false)} />}
       {creating && (
         <CustomerCreateDialog
           onClose={() => setCreating(false)}
@@ -270,6 +273,7 @@ export function CustomersPage() {
             <UserPlus className="size-4" /> عميل جديد
           </Button>
         )}
+        {allows("customers.classify") && <ClassifyButton onOpen={() => setClassifying(true)} />}
         {allows("hotel_bookings.manage") && (
           <Button asChild variant="outline" className="h-10">
             <Link to={"/new-booking" as never}>

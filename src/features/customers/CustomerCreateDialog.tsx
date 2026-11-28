@@ -12,15 +12,17 @@ import { FormError, useDebounced } from "@/features/master-data/components";
 import {
   createCustomer,
   findCustomers,
+  type CompanyType,
   type CustomerKind,
   type FoundCustomer,
 } from "@/features/new-booking/api";
+import { COMPANY_TYPE_MISSING, CompanyTypePick } from "./CompanyTypePick";
 import { KIND_LABEL } from "@/features/new-booking/CustomerSection";
 import { CustomerExtraFields } from "./CustomerExtraFields";
 import { EMPTY_EXTRA, extraPayload, extraProblem, type CustomerExtra } from "./create";
 
 const KINDS: { k: CustomerKind; hint: string; Icon: typeof Building2 }[] = [
-  { k: "company", hint: "شركة سياحة، بنك، شركة خاصة", Icon: Building2 },
+  { k: "company", hint: "شركة سياحة، أو شركة بتسفّر موظفيها", Icon: Building2 },
   { k: "authority", hint: "جهة حكومية، نقابة، جمعية، جامعة", Icon: Landmark },
   { k: "individual", hint: "شخص بيحجز لنفسه أو لعيلته", Icon: UserRound },
 ];
@@ -34,6 +36,7 @@ export function CustomerCreateDialog({
 }) {
   const qc = useQueryClient();
   const [kind, setKind] = useState<CustomerKind | null>(null);
+  const [ctype, setCtype] = useState<CompanyType | null>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [extra, setExtra] = useState<CustomerExtra>(EMPTY_EXTRA);
@@ -50,11 +53,12 @@ export function CustomerCreateDialog({
   const save = useMutation({
     mutationFn: async () => {
       if (!kind) throw new Error("اختار نوع العميل: شركة / هيئة / فرد");
+      if (kind === "company" && !ctype) throw new Error(COMPANY_TYPE_MISSING);
       if (name.trim().length < 2) throw new Error("اكتب الاسم");
       if (phone.replace(/\D/g, "").length < 7) throw new Error("اكتب رقم تليفون صحيح");
       const bad = extraProblem(kind, extra);
       if (bad) throw new Error(bad);
-      return createCustomer(kind, name.trim(), phone.trim(), extraPayload(kind, extra));
+      return createCustomer(kind, name.trim(), phone.trim(), extraPayload(kind, extra), ctype);
     },
     onSuccess: (c) => {
       toast.success(c.existed ? "العميل كان متسجل — اتكملت بياناته" : "اتسجل العميل");
@@ -106,6 +110,7 @@ export function CustomerCreateDialog({
           </button>
         ))}
       </div>
+      {kind === "company" && <CompanyTypePick value={ctype} onChange={setCtype} />}
       {kind && (
         <>
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)]">

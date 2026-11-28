@@ -715,7 +715,10 @@ function ObjectiveCard({
             className="vxe-btn h-9 px-3 text-sm"
             onClick={() => {
               const n = readNum(total);
-              if (n == null || Number.isNaN(n) || n < 0) return toast.error("اكتب رقم صح");
+              if (n == null || Number.isNaN(n) || n < 0) {
+                toast.error("اكتب رقم صح");
+                return;
+              }
               onChange({ ...o, months: spread(n, months, o.metric) });
             }}
           >

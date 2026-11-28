@@ -45,7 +45,6 @@ CREATE TABLE IF NOT EXISTS public.party_openings (
 CREATE INDEX IF NOT EXISTS party_openings_party ON public.party_openings(party_id);
 ALTER TABLE public.party_openings ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.party_openings FROM anon, authenticated;
-DROP TRIGGER IF EXISTS party_openings_guard ON public.party_openings;
 CREATE TRIGGER party_openings_guard BEFORE UPDATE OR DELETE ON public.party_openings
   FOR EACH ROW EXECUTE FUNCTION ops_private.party_adjust_guard();
 

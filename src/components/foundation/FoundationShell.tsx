@@ -423,6 +423,12 @@ const groups: readonly NavGroup[] = [
     tier: "daily",
     items: [
       {
+        to: "/executive",
+        label: "القيادة التنفيذية",
+        icon: Gauge,
+        permissions: ["strategy.view"],
+      },
+      {
         to: "/gm-desk",
         label: "كل اللي مستنيك",
         icon: Crown,

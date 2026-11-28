@@ -138,7 +138,17 @@ export function PriceDecide({ p, onDone }: { p: PriceApproval; onDone?: () => vo
 }
 
 /** On the booking page: where the price approval stands. Nothing when there is none. */
-export function PriceApprovalBanner({ reservation }: { reservation: string }) {
+export function PriceApprovalBanner({
+  reservation,
+  onEdit,
+  onCancel,
+}: {
+  reservation: string;
+  /** refused: open the service's editor to change the price (owner 2026-11-28) */
+  onEdit?: () => void;
+  /** refused: cancel the booking the usual way (fees, refund) */
+  onCancel?: () => void;
+}) {
   const { allows } = useAuth();
   const q = useQuery(priceApprovalQuery(reservation));
   const [reason, setReason] = useState("");
@@ -189,6 +199,10 @@ export function PriceApprovalBanner({ reservation }: { reservation: string }) {
             : "المدير العام رفض السعر"}
       </p>
       {p.issues && <p className="text-xs text-muted-foreground">{p.issues}</p>}
+      <p className="text-xs">
+        السعر ده مش محسوب على العميل، والفاوتشر وبيان الحساب وعرض السعر مش بيطلعوا لحد ما المدير
+        العام يوافق.
+      </p>
       <PriceFacts p={p} />
       <p className="text-xs">
         <span className="text-muted-foreground">سبب الموظف:</span> {p.reason}
@@ -203,6 +217,20 @@ export function PriceApprovalBanner({ reservation }: { reservation: string }) {
         </p>
       )}
       {pending && p.can_decide && <PriceDecide p={p} />}
+      {p.hold === "rejected" && allows("hotel_bookings.manage") && (onEdit || onCancel) && (
+        <div className="flex flex-wrap gap-2">
+          {onEdit && (
+            <Button size="sm" className="h-9" onClick={onEdit}>
+              عدّل السعر
+            </Button>
+          )}
+          {onCancel && (
+            <Button size="sm" variant="outline" className="h-9 text-bad" onClick={onCancel}>
+              إلغي الحجز
+            </Button>
+          )}
+        </div>
+      )}
       {p.hold === "rejected" && allows("hotel_bookings.manage") && (
         <div className="flex flex-wrap gap-2">
           <Input

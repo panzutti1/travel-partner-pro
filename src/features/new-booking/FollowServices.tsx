@@ -25,7 +25,7 @@ import {
 } from "@/features/hotel-bookings/api";
 import { STAGE_LABEL } from "@/features/hotel-bookings/model";
 import { bookedDetails } from "@/features/hotel-bookings/booked";
-import { BookingInline } from "@/features/hotel-bookings/Pipeline";
+import { BookingInline, CancelDialog } from "@/features/hotel-bookings/Pipeline";
 import { PriceApprovalBanner } from "@/features/hotel-bookings/PriceApproval";
 import { AmendApprovalBanner } from "./AmendApproval";
 import { HotelDetailsDialog } from "@/features/hotels/HotelDetails";
@@ -304,6 +304,7 @@ export function FollowServiceCard({
   const canManage = allows("hotel_bookings.manage");
   const [photos, setPhotos] = useState(false);
   const [amending, setAmending] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [no, setNo] = useState("");
   const [busy, setBusy] = useState(false);
   const k = memberKind(d);
@@ -353,7 +354,24 @@ export function FollowServiceCard({
     >
       {d.stage === "awaiting" && (
         <div className="px-4 pt-4">
-          <PriceApprovalBanner reservation={d.reservation_id} />
+          <PriceApprovalBanner
+            reservation={d.reservation_id}
+            onEdit={() => {
+              if (canAmendHotel(d)) setAmending(true);
+              else if (!open) onToggle();
+            }}
+            onCancel={() => setCancelling(true)}
+          />
+          {cancelling && (
+            <CancelDialog
+              b={d}
+              onDone={() => {
+                setCancelling(false);
+                void qc.invalidateQueries({ queryKey: hbKeys.all });
+              }}
+              onClose={() => setCancelling(false)}
+            />
+          )}
         </div>
       )}
       {(d.kind === "hotel" || d.service?.kind === "hotel") && <AmendApprovalBanner d={d} />}

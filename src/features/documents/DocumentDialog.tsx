@@ -17,6 +17,7 @@ import { useCompany } from "@/features/company/api";
 import { DocSheet, GroupInvoiceSheet, shortDate } from "./Sheets";
 import { TripVoucherSheet } from "./TripVoucher";
 import { VoucherDialog } from "@/features/vouchers/VoucherDialog";
+import { PriceWaitGate } from "./PriceWaitGate";
 import { readDocs } from "@/features/booking-docs/api";
 import { buildPack, nameFile } from "@/features/booking-docs/pack";
 import {
@@ -50,15 +51,25 @@ export function DocumentDialog(props: {
   group?: readonly BookingDetail[] | undefined;
   onClose: () => void;
 }) {
-  if (props.doc.kind === "voucher")
-    return (
-      <VoucherDialog
-        reservationId={props.b.reservation_id}
-        whole={!!props.group && props.group.length > 1}
-        onClose={props.onClose}
-      />
-    );
-  return <PaperDialog {...props} />;
+  // a receipt is money that came in: always available; the rest waits for the GM's price (owner 2026-11-28)
+  if (props.doc.kind === "receipt") return <PaperDialog {...props} />;
+  const ids =
+    props.group && props.group.length > 1 && (props.doc.whole || props.doc.kind === "voucher")
+      ? props.group.map((x) => x.reservation_id)
+      : [props.b.reservation_id];
+  return (
+    <PriceWaitGate ids={ids} onClose={props.onClose}>
+      {props.doc.kind === "voucher" ? (
+        <VoucherDialog
+          reservationId={props.b.reservation_id}
+          whole={!!props.group && props.group.length > 1}
+          onClose={props.onClose}
+        />
+      ) : (
+        <PaperDialog {...props} />
+      )}
+    </PriceWaitGate>
+  );
 }
 
 function PaperDialog({

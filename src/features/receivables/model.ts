@@ -1,7 +1,8 @@
 // «متابعة التحصيل» and «توقع الكاش»: pure helpers (aging, reminder text, weekly forecast).
 
 export type Receivable = {
-  reservation_id: string;
+  /** null = the customer's opening balance / additions still owed (no booking) */
+  reservation_id: string | null;
   ref: string;
   customer_id: string | null;
   customer_name: string | null;
@@ -133,7 +134,11 @@ export function reminderText(
   banks: readonly { bank: string; number: string; iban?: string; currency?: string }[],
   dateText: (d: string) => string,
 ): string {
-  const lines = [`أهلاً ${c.name}،`, `ده تذكير ودي من ${company} بالمبالغ المتبقية على حجوزاتك:`];
+  const onlyBookings = c.bookings.every((b) => b.reservation_id);
+  const lines = [
+    `أهلاً ${c.name}،`,
+    `ده تذكير ودي من ${company} بالمبالغ المتبقية ${onlyBookings ? "على حجوزاتك" : "عليك"}:`,
+  ];
   for (const b of c.bookings)
     lines.push(
       `• ${b.ref}${b.title ? ` — ${b.title}` : ""}${b.start_date ? ` (${dateText(b.start_date)})` : ""}: ${money(b.outstanding, b.currency)}`,

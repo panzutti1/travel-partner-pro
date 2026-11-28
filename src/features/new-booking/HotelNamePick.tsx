@@ -2,7 +2,7 @@
 // على طول … يظهر إنه يحط تليفون تواصل واسم … ويكمّل بياناته بعدين»): the agent types the hotel's name. A registered
 // hotel is offered as he types and picked; any other name is a new hotel — a contact name and phone show, and it is
 // registered as a supplier when the booking is saved (`registerNewHotels`).
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { BadgeCheck, Building2, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -47,6 +47,10 @@ export function HotelNamePick({
   contactPhone = "",
   loading = false,
   onChange,
+  bare = false,
+  icon,
+  inputClassName,
+  labelClassName,
 }: {
   hotels: readonly PickHotel[];
   hotelId: string;
@@ -55,6 +59,11 @@ export function HotelNamePick({
   contactPhone?: string | undefined;
   loading?: boolean;
   onChange: (p: NamePatch) => void;
+  /** only the name field (the outside hotel card shows the new hotel's contact and the notes itself) */
+  bare?: boolean;
+  icon?: ReactNode;
+  inputClassName?: string;
+  labelClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const picked = hotelId ? (hotels.find((h) => h.id === hotelId) ?? null) : null;
@@ -71,10 +80,13 @@ export function HotelNamePick({
   };
 
   return (
-    <div className="space-y-2 sm:col-span-2">
+    <div className={bare ? "min-w-0" : "space-y-2 sm:col-span-2"}>
       <label className="block">
-        <span className="mb-1 block text-xs text-muted-foreground">اسم الفندق</span>
+        <span className={labelClassName ?? "mb-1 block text-xs text-muted-foreground"}>
+          اسم الفندق{bare && <b aria-hidden="true"> *</b>}
+        </span>
         <div className="relative">
+          {icon}
           <Input
             value={hotelName}
             maxLength={200}
@@ -91,7 +103,7 @@ export function HotelNamePick({
               );
               setOpen(true);
             }}
-            className={cn(picked && "border-good/60 pe-9")}
+            className={cn(inputClassName, picked && "border-good/60 pe-9")}
             aria-autocomplete="list"
           />
           {picked && (
@@ -131,14 +143,14 @@ export function HotelNamePick({
         </div>
       </label>
 
-      {picked && (
+      {!bare && picked && (
         <p className="flex items-center gap-1.5 text-xs text-good">
           <BadgeCheck className="size-4" /> متسجل عندنا{picked.city ? ` — ${picked.city}` : ""}.
           الحساب بيروح لحساب الفندق ده كمورد.
         </p>
       )}
 
-      {isNew && (
+      {!bare && isNew && (
         <div className="space-y-2 rounded-lg border border-warn/40 bg-warn/5 p-3">
           <p className="flex items-start gap-1.5 text-xs">
             <Building2 className="mt-0.5 size-4 shrink-0 text-warn" />
@@ -171,6 +183,53 @@ export function HotelNamePick({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** A new hotel's contact (name optional, phone needed) — registered with the hotel when the booking is saved. */
+export function NewHotelContact({
+  contactName = "",
+  contactPhone = "",
+  onChange,
+  inputClassName,
+  labelClassName,
+}: {
+  contactName?: string | undefined;
+  contactPhone?: string | undefined;
+  onChange: (p: NamePatch) => void;
+  inputClassName?: string;
+  labelClassName?: string;
+}) {
+  const phoneBad = contactPhone.replace(/\D/g, "").length < 7;
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <label className="block">
+        <span className={labelClassName ?? "mb-1 block text-xs text-muted-foreground"}>
+          اسم المسؤول هناك
+        </span>
+        <Input
+          value={contactName}
+          maxLength={120}
+          placeholder="مثلًا: أستاذ أحمد — الحجوزات"
+          className={inputClassName}
+          onChange={(e) => onChange({ contactName: e.target.value })}
+        />
+      </label>
+      <label className="block">
+        <span className={labelClassName ?? "mb-1 block text-xs text-muted-foreground"}>
+          تليفون التواصل <b aria-hidden="true">*</b>
+        </span>
+        <Input
+          dir="ltr"
+          inputMode="tel"
+          value={contactPhone}
+          maxLength={40}
+          aria-invalid={phoneBad && contactPhone ? true : undefined}
+          onChange={(e) => onChange({ contactPhone: e.target.value })}
+          className={cn(inputClassName, phoneBad && contactPhone && "border-bad")}
+        />
+      </label>
     </div>
   );
 }

@@ -34,8 +34,14 @@ export function BonusDeduction({ userId, name }: { userId: string; name: string 
 
   const add = async () => {
     const v = Number(amount.replace(/,/g, ""));
-    if (!(v > 0)) return toast.error("اكتب المبلغ");
-    if (!reason.trim()) return toast.error("اكتب السبب");
+    if (!(v > 0)) {
+      toast.error("اكتب المبلغ");
+      return;
+    }
+    if (!reason.trim()) {
+      toast.error("اكتب السبب");
+      return;
+    }
     setBusy(true);
     try {
       await addAdjustment({ user: userId, month, kind, amount: v, reason: reason.trim() });

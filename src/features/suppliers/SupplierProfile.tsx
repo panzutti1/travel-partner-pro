@@ -72,7 +72,7 @@ import { StatementView } from "@/features/statements/StatementView";
 import { PartyEmailButton } from "@/features/email/PartyEmail";
 import { PartyDiscounts } from "@/features/discounts/PartyDiscounts";
 import { discountsQuery } from "@/features/discounts/api";
-import { discountTotals, netProfit } from "@/features/discounts/model";
+import { additionTotals, discountTotals, netProfit } from "@/features/discounts/model";
 import { nextStart, volumeQuery } from "@/features/customers/summary";
 import { DecorArt, EmptyArt, PartyCover, type ArtName } from "@/features/customers/ProfileArt";
 import { PartyNetBar } from "@/features/party-net/PartyNetBar";
@@ -1180,6 +1180,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
     }
   const paidHim = (p.balances?.supplier ?? []).map((b) => ({ currency: b.currency, v: b.paid }));
   const discounts = discountTotals(disc.data, "supplier");
+  const additions = additionTotals(disc.data, "supplier");
   // Aggregate only the server-authorized (booking-group, supplier, currency) results. One number
   // (owner 2026-11-24): what the customer pays the hotel directly is not ours from day one; «لينا
   // عنده» only from money actually recorded.
@@ -1364,7 +1365,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
                     "supplier",
                   ),
                 )}
-                hint="الخدمات اللي بدأت: البيع − التكلفة + خصومات المدير العام منه"
+                hint="الخدمات اللي بدأت: البيع − التكلفة + خصومات المدير العام منه − الإضافات له"
                 tone="good"
               />
               {pk("profit_expected").length > 0 && (
@@ -1469,6 +1470,14 @@ export function SupplierProfilePage({ id }: { id: string }) {
               value={moneyList(Object.entries(discounts).map(([c, v]) => ({ currency: c, v })))}
               hint="خصم المدير العام على حسابنا عنده"
               tone="good"
+            />
+          )}
+          {Object.keys(additions).length > 0 && (
+            <Tile
+              label="إضافات له"
+              icon={<HandCoins />}
+              value={moneyList(Object.entries(additions).map(([c, v]) => ({ currency: c, v })))}
+              hint="إضافة المدير العام على اللي علينا له"
             />
           )}
         </TileRow>

@@ -626,6 +626,14 @@ export function StatementPaper({
         <span>
           {cust ? "قيمة الحجوزات" : "المستحق للمورد"} <b className="ltr">{money(m.charged)}</b>
         </span>
+        {m.additions > 0.005 && (
+          <>
+            <span>+</span>
+            <span>
+              الإضافات <b className="ltr">{money(m.additions)}</b>
+            </span>
+          </>
+        )}
         <span>−</span>
         <span>
           {cust ? "المسدد" : "المدفوع"} <b className="ltr">{money(m.paid)}</b>
@@ -750,6 +758,7 @@ export function StatementPaper({
       )}
       <div className="cards">
         {fig(W.charged, W.chargedEn, m.charged)}
+        {m.additions > 0.005 && fig("إضافات على الحساب", "Additions", m.additions)}
         {fig(W.paid, W.paidEn, m.paid)}
         {fig(W.disc, "Adjustments", m.discounts)}
         {fig(W.balance, W.balanceEn, Math.abs(m.closing), true)}

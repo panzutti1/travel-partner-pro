@@ -194,7 +194,9 @@ export async function buildStatementWorkbook(
             : "تكلفة حجز"
           : r.entry_type === "pool_use"
             ? "خصم من رصيدنا / التأمين"
-            : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type),
+            : r.entry_type === "addition"
+              ? "إضافة"
+              : (DOC_KINDS[r.entry_type as keyof typeof DOC_KINDS] ?? r.entry_type),
       r.description,
       Number(r.charge) || null,
       Number(r.payment) || null,
@@ -377,6 +379,9 @@ function customerWorkbook(
   const discounts = d.moves
     .filter((m) => counts(m, "customer") && isDiscount(m) && m.direction === "in")
     .reduce((x, m) => x + Number(m.amount), 0);
+  const additions = ledger
+    .filter((r) => r.entry_type === "addition")
+    .reduce((x, r) => x + (Number(r.charge) || 0), 0);
   // rooms, seats, tickets… each in its own word (owner 2026-11-25)
   const rooms = countsText(books.flatMap((bk) => bk.rows)) || "0";
   const head = (ws: Worksheet, text: string, cols: number) => {
@@ -412,6 +417,7 @@ function customerWorkbook(
     [WORDS.charged, t.charged, true],
     [WORDS.paid, t.moneyIn - discounts, true],
     ...(discounts ? ([[WORDS.discounts, discounts, true]] as [string, number, boolean][]) : []),
+    ...(additions ? ([[WORDS.additions, additions, true]] as [string, number, boolean][]) : []),
     [WORDS.refunded, t.moneyOut, true],
     [closing >= -0.005 ? WORDS.owe : WORDS.credit, Math.abs(closing), true],
   ];

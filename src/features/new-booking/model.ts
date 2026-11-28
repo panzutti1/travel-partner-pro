@@ -1360,7 +1360,14 @@ export function firstProblem(
     const who =
       p.name.trim() ||
       (p.type === "child" ? `الطفل ${kid}` : i === 0 ? "اسم العميل" : `الفرد ${i + 1}`);
-    if (p.name.trim() && p.name.trim().length < 2) return `اكتب اسم ${who} كامل (أو سيبه فاضي)`;
+    // a one-letter / digit name is a slip (often the child's age typed in the name box): say WHO by place
+    // and what was typed (fix 2026-11-27: «اكتب اسم 5 كامل» named the person by the wrong text)
+    const place = p.type === "child" ? `الطفل ${kid}` : i === 0 ? "مستلم الخدمة" : `الفرد ${i + 1}`;
+    const typed = p.name.trim();
+    if (typed && (typed.length < 2 || /^[\d٠-٩.,]+$/.test(typed)))
+      return /^[\d٠-٩.,]+$/.test(typed)
+        ? `في خانة اسم ${place} مكتوب رقم («${typed}») — اكتب الاسم أو امسحه${p.type === "child" ? "، والسن ليه خانة لوحده" : ""}`
+        : `اسم ${place} («${typed}») قصير — اكتبه كامل أو امسحه`;
     if (p.phone.trim() && !phoneOk(p.phone)) return `تليفون ${who} مش مظبوط (أو سيبه فاضي)`;
     if (p.type === "child") {
       const a = Number(p.age);

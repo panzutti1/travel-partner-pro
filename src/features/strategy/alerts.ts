@@ -22,6 +22,8 @@ export type DebtAlert = {
   mode: "cash" | "credit";
   credit_limit: number | null;
   owed: number | null;
+  /** part of `owed` that is the opening balance / additions still unpaid */
+  opening_owed?: number;
   overdue: number;
   oldest_due: string | null;
   overdue_bookings: number;

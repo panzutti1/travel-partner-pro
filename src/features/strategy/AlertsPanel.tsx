@@ -141,6 +141,12 @@ function Group({
                     · الحد <span className="vxe-num">{fmtMoney(d.credit_limit)}</span>
                   </>
                 ) : null}
+                {d.opening_owed ? (
+                  <>
+                    {" "}
+                    · منها رصيد افتتاحي <span className="vxe-num">{fmtMoney(d.opening_owed)}</span>
+                  </>
+                ) : null}
                 {d.overdue ? (
                   <>
                     {" "}

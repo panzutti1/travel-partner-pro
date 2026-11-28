@@ -155,6 +155,7 @@ describe("segments, mix, sort, filter, movers, totals", () => {
       owed_as_of: "2026-11-29",
       previous: { from: "2026-10-01", to: "2026-10-29" },
       data_since: "2026-11-01",
+      fx_missing: [],
       customers: rows,
       mix: [],
       supplier_additions: -2,

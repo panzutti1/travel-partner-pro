@@ -8,7 +8,9 @@
 --   profit     = booking profit (lines with a cost) + the customer's net additions by entry day (KPI-05, K6)
 --   collections= confirmed customer money by confirmation day (KPI-12, J1)
 --   owed       = booking-level receivables now (KPI-14, per booking and currency, clamped) + opening / additions
---                still owed (ops_private.customer_adj_owed), shown apart
+--                still owed (ops_private.customer_adj_owed, customers only), shown apart — at TODAY's rate (it is
+--                «عليهم دلوقتي»), so a past custom period still shows what is owed today
+-- Amounts with no automatic rate of their day are left out, as on the executive page, and listed in `fx_missing`.
 -- Supplier-side additions belong to no customer: returned apart so the customers' total + them = the executive profit.
 -- Read only: no table, balance or existing function changes.
 
@@ -59,7 +61,7 @@ BEGIN
            sum(sell * rate_s) FILTER (WHERE NOT cancelled AND sdate BETWEEN p0 AND p1) AS revenue_prev,
            sum((sell - cost) * rate_s) FILTER (WHERE NOT cancelled AND cost IS NOT NULL AND sdate BETWEEN d0 AND asof) AS pb,
            sum((sell - cost) * rate_s) FILTER (WHERE NOT cancelled AND cost IS NOT NULL AND sdate BETWEEN p0 AND p1) AS pb_prev,
-           count(*) FILTER (WHERE NOT cancelled AND cost IS NULL AND sdate BETWEEN d0 AND asof) AS missing_cost,
+           count(*) FILTER (WHERE NOT cancelled AND cost IS NULL AND sell <> 0 AND sdate BETWEEN d0 AND asof) AS missing_cost,
            min(created_day) FILTER (WHERE NOT cancelled) AS first_booking,
            max(created_day) FILTER (WHERE NOT cancelled AND created_day <= asof) AS last_booking
       FROM _pl_lines GROUP BY customer),
@@ -88,6 +90,7 @@ BEGIN
                 sum(ops_private.customer_adj_owed(z.party_id, z.currency) * strat_private.fx_on(z.currency, today)) AS opening
            FROM (SELECT DISTINCT a.party_id, a.currency::text AS currency FROM public.party_adjustments a
                   WHERE a.side = 'customer' AND a.cancelled_at IS NULL) z
+           JOIN public.parties pp ON pp.id = z.party_id AND pp.is_customer
           GROUP BY 1),
   ids AS (SELECT customer FROM ln UNION SELECT customer FROM ad UNION SELECT customer FROM co
           UNION SELECT customer FROM rc UNION SELECT customer FROM op)
@@ -113,6 +116,7 @@ BEGIN
      WHERE coalesce(ln.sales, 0) <> 0 OR coalesce(ln.sales_prev, 0) <> 0 OR coalesce(ln.revenue, 0) <> 0
         OR coalesce(ln.revenue_prev, 0) <> 0 OR coalesce(ad.a_now, 0) <> 0 OR coalesce(ad.a_prev, 0) <> 0
         OR coalesce(co.c, 0) <> 0 OR coalesce(co.c_prev, 0) <> 0
+        OR coalesce(ln.pb, 0) <> 0 OR coalesce(ln.pb_prev, 0) <> 0 OR coalesce(nb.n, 0) <> 0 OR coalesce(nb.n_prev, 0) <> 0
         OR abs(coalesce(rc.owed, 0) + coalesce(op.opening, 0)) >= 0.01) z;
 
   -- segments × services in the period (booking profit only: additions belong to the account, not to a service)
@@ -120,7 +124,8 @@ BEGIN
            'bookings', n, 'revenue', round(r, 2), 'profit_booking', round(p, 2)) ORDER BY s DESC), '[]'::jsonb) INTO mix
     FROM (SELECT segment, service,
                  coalesce(sum(sell * rate_c) FILTER (WHERE created_day BETWEEN d0 AND asof), 0) AS s,
-                 count(DISTINCT bk) FILTER (WHERE created_day BETWEEN d0 AND asof) AS n,
+                 count(DISTINCT bk) FILTER (WHERE bk IN (SELECT b.bk FROM _pl_lines b WHERE NOT b.cancelled
+                                                          GROUP BY b.bk HAVING min(b.created_day) BETWEEN d0 AND asof)) AS n,
                  coalesce(sum(sell * rate_s) FILTER (WHERE sdate BETWEEN d0 AND asof), 0) AS r,
                  coalesce(sum((sell - cost) * rate_s) FILTER (WHERE cost IS NOT NULL AND sdate BETWEEN d0 AND asof), 0) AS p
             FROM _pl_lines WHERE NOT cancelled GROUP BY 1, 2) v
@@ -135,6 +140,18 @@ BEGIN
 
   RETURN jsonb_build_object('from', d0, 'to', d1, 'as_of', asof, 'owed_as_of', today,
            'previous', jsonb_build_object('from', p0, 'to', p1),
+           -- every currency met with no automatic rate of its day: those amounts are left out (as on the executive page)
+           'fx_missing', coalesce((SELECT jsonb_agg(DISTINCT jsonb_build_object('currency', c, 'day', d)) FROM (
+               SELECT currency AS c, created_day AS d FROM _pl_lines WHERE NOT cancelled AND rate_c IS NULL
+                  AND (created_day BETWEEN d0 AND asof OR created_day BETWEEN p0 AND p1)
+               UNION SELECT currency, sdate FROM _pl_lines WHERE NOT cancelled AND rate_s IS NULL
+                  AND (sdate BETWEEN d0 AND asof OR sdate BETWEEN p0 AND p1)
+               UNION SELECT currency, day FROM _pl_money WHERE state = 'confirmed'
+                  AND (day BETWEEN d0 AND asof OR day BETWEEN p0 AND p1) AND strat_private.fx_on(currency, day) IS NULL
+               UNION SELECT DISTINCT currency, today FROM _pl_lines WHERE strat_private.fx_on(currency, today) IS NULL
+               UNION SELECT currency::text, entry_date FROM public.party_adjustments WHERE kind = 'addition' AND cancelled_at IS NULL
+                  AND (entry_date BETWEEN d0 AND asof OR entry_date BETWEEN p0 AND p1)
+                  AND strat_private.fx_on(currency::text, entry_date) IS NULL) m), '[]'::jsonb),
            'data_since', (SELECT min(created_day) FROM _pl_lines),
            'customers', rows, 'mix', mix,
            'supplier_additions', round(-sa, 2), 'supplier_additions_prev', round(-sa_prev, 2));
@@ -153,6 +170,7 @@ BEGIN
     RAISE EXCEPTION 'تحليل العملاء للمدير العام بس' USING ERRCODE = '42501';
   END IF;
   IF d1 < d0 THEN RAISE EXCEPTION 'الفترة غلط' USING ERRCODE = '22023'; END IF;
+  IF d1 - d0 > 731 THEN RAISE EXCEPTION 'أقصى فترة سنتين' USING ERRCODE = '22023'; END IF;
   SELECT * INTO c FROM public.parties WHERE id = _customer AND NOT is_demo;
   IF c.id IS NULL THEN RAISE EXCEPTION 'العميل مش موجود' USING ERRCODE = 'P0002'; END IF;
   asof := least(d1, today);
@@ -191,9 +209,9 @@ BEGIN
 
   -- how fast he pays: days from the booking's creation to the confirmed money, weighted by amount, last 12 months
   SELECT jsonb_build_object('days', round(sum(m.egp * greatest(m.day - b.f, 0)) / nullif(sum(m.egp), 0)),
-                            'payments', count(*), 'since', (asof - 365))
+                            'payments', count(DISTINCT m.document_id), 'since', (asof - 365))
     INTO pay
-    FROM (SELECT bk, day, amount * strat_private.fx_on(currency, day) AS egp FROM _pl_money
+    FROM (SELECT document_id, bk, day, amount * strat_private.fx_on(currency, day) AS egp FROM _pl_money
            WHERE state = 'confirmed' AND day BETWEEN asof - 365 AND asof) m
     JOIN (SELECT bk, min(created_day) AS f FROM _pl_lines GROUP BY bk) b ON b.bk = m.bk;
 

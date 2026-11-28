@@ -6,7 +6,9 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
+  ArrowDown,
   ArrowDownRight,
+  ArrowUp,
   ArrowUpRight,
   CalendarDays,
   ChevronDown,
@@ -89,7 +91,9 @@ export function CustomersPage() {
       ? { kind, from: custom.from, to: custom.to < custom.from ? custom.from : custom.to }
       : periodRange(kind, today);
   const asOf = asOfDate(period, today);
-  const q = useQuery(customersQuery(period.from, period.to));
+  const validDates =
+    /^\d{4}-\d{2}-\d{2}$/.test(period.from) && /^\d{4}-\d{2}-\d{2}$/.test(period.to);
+  const q = useQuery(customersQuery(period.from, period.to, validDates));
   const openRow = q.data?.customers.find((c) => c.id === open) ?? null;
 
   return (
@@ -167,7 +171,9 @@ export function CustomersPage() {
         ) : null}
       </div>
 
-      {q.error ? (
+      {!validDates ? (
+        <div className="vxe-card text-[var(--e-muted)]">اختار تاريخ البداية والنهاية.</div>
+      ) : q.error ? (
         <div className="vxe-card vxe-bad">{(q.error as Error).message}</div>
       ) : !q.data ? (
         <div className="vxe-card text-[var(--e-muted)]">بيحمّل العملاء…</div>
@@ -191,6 +197,14 @@ function Body({ d, onOpen }: { d: CustomersData; onOpen: (id: string) => void })
         <div className="vxe-card vxe-sub text-sm text-[var(--e-tx2)]">
           البيانات في النظام بادئة من <bdi className="vxe-num">{dayText(d.data_since)}</bdi>،
           فالمقارنة بالفترة اللي فاتت لسه مش كاملة: أي عميل اشترى دلوقتي هيبان «جديد» أو «رجع يحجز».
+        </div>
+      ) : null}
+
+      {d.fx_missing?.length ? (
+        <div className="vxe-card vxe-warn text-sm">
+          فيه بيانات ناقصة: مبالغ بعملة مالهاش سعر صرف تلقائي في يومها (
+          {d.fx_missing.map((f) => `${f.currency} ${dayText(f.day)}`).join("، ")}) — مش محسوبة في
+          الأرقام لحد ما السعر يتسجل، زي «القيادة التنفيذية».
         </div>
       ) : null}
 
@@ -226,7 +240,7 @@ function Body({ d, onOpen }: { d: CustomersData; onOpen: (id: string) => void })
 
       <section className="grid gap-4 lg:grid-cols-2">
         <ConcentrationCard c={conc} onOpen={onOpen} />
-        <MoversCard m={mv} onOpen={onOpen} />
+        <MoversCard key={`${d.from}|${d.to}`} m={mv} onOpen={onOpen} />
       </section>
 
       <SegmentsCard d={d} />
@@ -312,6 +326,9 @@ function ConcentrationCard({
           value={c.top5Profit == null ? "—" : `${c.top5Profit}%`}
         />
       </div>
+      <p className="text-xs text-[var(--e-muted)]">
+        نسب الربح من ربح العملاء اللي كسّبونا بس (العميل اللي ربحه بالسالب مش داخل فيها).
+      </p>
       {c.customers ? (
         <p className="text-sm text-[var(--e-tx2)]">
           <bdi className="vxe-num font-semibold">{c.to80}</bdi> من{" "}
@@ -448,7 +465,9 @@ function SegmentsCard({ d }: { d: CustomersData }) {
                   <td className="p-2 font-semibold">{SEGMENT_LABEL[s.segment]}</td>
                   <td className="vxe-num p-2">{s.customers}</td>
                   <td className="vxe-num p-2">{money(s.sales)}</td>
-                  <td className="vxe-num p-2">{pct(s.sales, all) ?? "—"}%</td>
+                  <td className="vxe-num p-2">
+                    {pct(s.sales, all) == null ? "—" : `${pct(s.sales, all)}%`}
+                  </td>
                   <td className="vxe-num p-2">{c == null ? "—" : `${c > 0 ? "+" : ""}${c}%`}</td>
                   <td className="vxe-num p-2">{money(s.profit)}</td>
                   <td className="vxe-num p-2">{m == null ? "—" : `${m}%`}</td>
@@ -603,6 +622,27 @@ function RankingCard({
             ))}
           </select>
         </label>
+        <label className="grid gap-1 text-xs font-semibold text-[var(--e-tx2)] md:hidden">
+          رتّب بـ
+          <select
+            className="vxe-field"
+            value={`${key}:${dir}`}
+            onChange={(e) => {
+              const [k, dd] = e.target.value.split(":");
+              setKey(k as SortKey);
+              setDir(dd === "asc" ? "asc" : "desc");
+            }}
+          >
+            {COLS.flatMap(([k, l]) => [
+              <option key={`${k}:desc`} value={`${k}:desc`}>
+                {l} (الأكبر الأول)
+              </option>,
+              <option key={`${k}:asc`} value={`${k}:asc`}>
+                {l} (الأصغر الأول)
+              </option>,
+            ])}
+          </select>
+        </label>
         <span className="text-xs text-[var(--e-muted)]">
           <bdi className="vxe-num">{rows.length}</bdi> عميل — دوس على أي عنوان عمود للترتيب
         </span>
@@ -614,7 +654,11 @@ function RankingCard({
               <th className="p-2 text-start">#</th>
               <th className="p-2 text-start">العميل</th>
               {COLS.map(([k, l]) => (
-                <th key={k} className="p-2 text-start">
+                <th
+                  key={k}
+                  className="p-2 text-start"
+                  aria-sort={key === k ? (dir === "desc" ? "descending" : "ascending") : "none"}
+                >
                   <button
                     type="button"
                     className={cn(
@@ -622,10 +666,15 @@ function RankingCard({
                       key === k && "text-[var(--e-accent)]",
                     )}
                     onClick={() => sortBy(k)}
-                    aria-sort={key === k ? (dir === "desc" ? "descending" : "ascending") : "none"}
                   >
                     {l}
-                    {key === k ? (dir === "desc" ? "↓" : "↑") : ""}
+                    {key === k ? (
+                      dir === "desc" ? (
+                        <ArrowDown className="size-3" aria-hidden />
+                      ) : (
+                        <ArrowUp className="size-3" aria-hidden />
+                      )
+                    ) : null}
                   </button>
                 </th>
               ))}
@@ -740,7 +789,7 @@ function CustomerPanel({
           {row ? (
             <div className="grid grid-cols-2 gap-2">
               <Fact label="المبيعات في الفترة" value={money(row.sales)} />
-              <Fact label="عن الفترة اللي قبلها" value={money(row.sales_prev)} />
+              <Fact label="مبيعات الفترة اللي قبلها" value={money(row.sales_prev)} />
               <Fact label="مجمل الربح المحقق" value={money(row.profit)} />
               <Fact label="الهامش" value={m == null ? "—" : `${m}%`} />
               <Fact label="التحصيل المؤكد" value={money(row.collections)} />

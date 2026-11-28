@@ -1,6 +1,7 @@
 // «تحليل العملاء» — pure helpers over public.strategy_customers / strategy_customer_detail (owner 2026-11-29):
 // ranking, concentration and risk, who grows / shrinks vs the period just before, segments and services.
 import type { Segment } from "./api";
+import { fold } from "@/features/new-booking/hotel-search";
 
 export type CustomerRow = {
   id: string;
@@ -44,6 +45,8 @@ export type CustomersData = {
   owed_as_of: string;
   previous: { from: string; to: string };
   data_since: string | null;
+  /** currencies with no automatic rate of their day: those amounts are left out */
+  fx_missing: { currency: string; day: string }[];
   customers: CustomerRow[];
   mix: MixRow[];
   supplier_additions: number;
@@ -145,7 +148,8 @@ export function concentration(rows: CustomerRow[]): Concentration {
   const buyers = rows.filter((r) => r.sales > 0).sort((a, b) => b.sales - a.sales);
   const total = buyers.reduce((s, r) => s + r.sales, 0);
   const byProfit = rows.filter((r) => r.profit > 0).sort((a, b) => b.profit - a.profit);
-  const totalProfit = rows.reduce((s, r) => s + r.profit, 0);
+  // shares of the profit made by the customers who made one (losses would push a share above 100%)
+  const totalProfit = byProfit.reduce((s, r) => s + r.profit, 0);
   const sum = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
   let acc = 0;
   let to80 = 0;
@@ -282,10 +286,10 @@ export function filterRows(
   f: { q: string; segment: Segment | ""; move: Move | "" },
   from: string,
 ): CustomerRow[] {
-  const q = f.q.trim();
+  const q = fold(f.q.trim());
   return rows.filter(
     (r) =>
-      (!q || r.name.includes(q)) &&
+      (!q || fold(r.name).includes(q)) &&
       (!f.segment || r.segment === f.segment) &&
       (!f.move || moveOf(r, from) === f.move),
   );

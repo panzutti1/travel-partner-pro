@@ -369,7 +369,7 @@ export const planApi = {
 };
 
 // «تحليل العملاء» (owner 2026-11-29): GM only on the server (`strategy.customers`)
-export function customersQuery(from: string, to: string) {
+export function customersQuery(from: string, to: string, enabled = true) {
   return queryOptions({
     queryKey: ["strategy", "customers", from, to] as const,
     queryFn: async (): Promise<CustomersData> => {
@@ -380,6 +380,7 @@ export function customersQuery(from: string, to: string) {
       if (r.error) fail(r.error, "تعذر تحميل تحليل العملاء.");
       return r.data as unknown as CustomersData;
     },
+    enabled,
     staleTime: 60_000,
   });
 }

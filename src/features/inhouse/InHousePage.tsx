@@ -10,7 +10,6 @@ import {
   ChevronLeft,
   ChevronRight,
   LogIn,
-  Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -25,6 +24,9 @@ import { HotelPicker } from "./HotelPicker";
 import {
   WEEKDAYS,
   addDays,
+  addTypes,
+  bookingsOnDay,
+  typesText,
   dayLabel,
   monthEnd,
   monthGrid,
@@ -34,6 +36,7 @@ import {
   weekStart,
   type CalView,
   type DayRow,
+  type InHouseBooking,
   type Preset,
 } from "./model";
 
@@ -73,24 +76,25 @@ function Kpi({
   );
 }
 
-/** One card with the grand total: rooms and guests, actual + waiting for the supplier. */
-function TotalCard({ label, rooms, guests, pendingRooms, pendingGuests }: { label: string; rooms: number; guests: number; pendingRooms: number; pendingGuests: number }) {
+/** One card with the grand total: rooms and their types, actual + waiting for the supplier (no guests —
+ *  owner 2026-11-29). */
+function TotalCard({ label, rooms, types, pendingRooms }: { label: string; rooms: number; types: string; pendingRooms: number }) {
   return (
     <div className="vx-card relative overflow-hidden rounded-2xl border border-primary/40 bg-primary/5 p-4">
       <div className="flex items-center gap-3">
         <span className="grid size-10 place-items-center rounded-xl bg-primary/15 text-primary">
-          <Users className="size-5" />
+          <BedDouble className="size-5" />
         </span>
         <div className="min-w-0">
           <p className="text-xs text-muted-foreground">{label}</p>
           <p className="font-display text-2xl font-semibold tabular-nums leading-tight">
-            {n(rooms)} <span className="text-sm font-normal text-muted-foreground">غرفة</span> · {n(guests)}{" "}
-            <span className="text-sm font-normal text-muted-foreground">ضيف</span>
+            {n(rooms)} <span className="text-sm font-normal text-muted-foreground">غرفة</span>
           </p>
+          {types && <p className="text-sm font-medium">{types}</p>}
         </div>
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
-        شامل {n(pendingRooms)} غرفة · {n(pendingGuests)} ضيف مستنيين تأكيد المورد
+        شامل {n(pendingRooms)} غرفة مستنية تأكيد المورد
       </p>
     </div>
   );
@@ -120,6 +124,8 @@ export function InHousePage() {
     return [g[0]!, g[g.length - 1]!];
   }, [view, anchor]);
   const calQ = useQuery(overviewQuery(cFrom, cTo, hotel));
+  // room types per day come from the bookings of the calendar's window (owner 2026-11-29)
+  const calB = useQuery(bookingsQuery(cFrom, cTo, hotel, ""));
 
   // The grand total follows the period and the hotel: every booking that touches the period
   // (seated, coming, or waiting for the supplier), once each — never counted per day.
@@ -128,8 +134,14 @@ export function InHousePage() {
     // every booking that isn't cancelled counts (owner 2026-11-27): coming, not checked in, in, finished
     const live = totalQ.data ?? [];
     const pend = live.filter((b) => b.op_status === "pending_supplier" || b.op_status === "awaiting");
-    const sum = (xs: typeof live, key: "rooms" | "guests") => xs.reduce((a, b) => a + b[key], 0);
-    return { rooms: sum(live, "rooms"), guests: sum(live, "guests"), pRooms: sum(pend, "rooms"), pGuests: sum(pend, "guests") };
+    const sum = (xs: typeof live) => xs.reduce((a, b) => a + b.rooms, 0);
+    const nowIn = live.filter((b) => b.op_status === "in_house" && bookingsOnDay([b], today).length > 0);
+    return {
+      rooms: sum(live),
+      types: typesText(addTypes(live)),
+      pRooms: sum(pend),
+      nowTypes: typesText(addTypes(nowIn)),
+    };
   }, [totalQ.data]);
   const k = kpiQ.data?.kpi;
   const hotels = kpiQ.data?.hotels ?? calQ.data?.hotels ?? [];
@@ -187,18 +199,16 @@ export function InHousePage() {
       ) : !k ? (
         <Loading label="جارٍ التحميل" />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <TotalCard
             label={from === to ? (from === today ? "المجموع الكلي النهارده" : `المجموع الكلي ${dayLabel(from)}`) : "المجموع الكلي في الفترة"}
             rooms={tot.rooms}
-            guests={tot.guests}
+            types={tot.types}
             pendingRooms={tot.pRooms}
-            pendingGuests={tot.pGuests}
           />
-          <Kpi icon={BedDouble} label="غرف ساكنة فعلًا" value={k.rooms_now} tone="bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" hint="اللي اتسكّن بس" />
-          <Kpi icon={Users} label="ضيوف ساكنين فعلًا" value={k.guests_now} tone="bg-teal-500/12 text-teal-700 dark:text-teal-300" hint={`${n(k.departures_today)} مغادرة النهارده`} />
-          <Kpi icon={LogIn} label="وصول متوقع" value={k.arrivals_expected} tone="bg-sky-500/12 text-sky-700 dark:text-sky-300" hint={`${n(k.arrivals_expected_rooms)} غرفة · ${n(k.arrivals_expected_guests)} ضيف (مؤكد من المورد)`} />
-          <Kpi icon={Building2} label="فنادق فيها ضيوف" value={k.hotels_now} tone="bg-violet-500/12 text-violet-700 dark:text-violet-300" hint={k.no_show > 0 ? `${n(k.no_show)} حجز لم يسكن في الفترة` : undefined} />
+          <Kpi icon={BedDouble} label="غرف ساكنة فعلًا" value={k.rooms_now} tone="bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" hint={`${tot.nowTypes || "اللي اتسكّن بس"} · ${n(k.departures_today)} مغادرة النهارده`} />
+          <Kpi icon={LogIn} label="وصول متوقع" value={k.arrivals_expected} tone="bg-sky-500/12 text-sky-700 dark:text-sky-300" hint={`${n(k.arrivals_expected_rooms)} غرفة (مؤكد من المورد)`} />
+          <Kpi icon={Building2} label="فنادق فيها غرف ساكنة" value={k.hotels_now} tone="bg-violet-500/12 text-violet-700 dark:text-violet-300" hint={k.no_show > 0 ? `${n(k.no_show)} حجز لم يسكن في الفترة` : undefined} />
         </div>
       )}
 
@@ -282,6 +292,7 @@ export function InHousePage() {
               today={today}
               tall={view === "week"}
               onOpen={setOpenDay}
+              bookings={calB.data ?? []}
             />
           )}
           <Legend />
@@ -318,6 +329,7 @@ function CalendarGrid({
   today,
   tall,
   onOpen,
+  bookings,
 }: {
   days: DayRow[];
   cells: string[];
@@ -325,8 +337,14 @@ function CalendarGrid({
   today: string;
   tall: boolean;
   onOpen: (d: string) => void;
+  /** the window's bookings, for the room types of each day */
+  bookings: readonly InHouseBooking[];
 }) {
   const by = useMemo(() => new Map(days.map((d) => [d.day, d])), [days]);
+  const typesBy = useMemo(
+    () => new Map(cells.map((d) => [d, typesText(addTypes(bookingsOnDay(bookings, d)))])),
+    [cells, bookings],
+  );
   return (
     <div>
       <div className="grid grid-cols-7 gap-1.5 pb-1.5 text-center text-xs text-muted-foreground">
@@ -339,7 +357,7 @@ function CalendarGrid({
           const r = by.get(d);
           const future = d > today;
           const rooms = r ? (future || (d === today && r.rooms === 0) ? Math.max(r.rooms, r.exp_rooms) : r.rooms) + r.pending_rooms : 0;
-          const guests = r ? (future || (d === today && r.guests === 0) ? Math.max(r.guests, r.exp_guests) : r.guests) + r.pending_guests : 0;
+          const types = typesBy.get(d) ?? "";
           const arrivals = r ? r.arrivals + r.exp_arrivals : 0;
           const outside = d.slice(0, 7) !== month && !tall;
           const expected = future || (d === today && r !== undefined && r.rooms === 0 && r.exp_rooms > 0);
@@ -359,10 +377,10 @@ function CalendarGrid({
               <span className="flex items-center justify-between text-xs">
                 <span className="font-medium tabular-nums">{Number(d.slice(8))}</span>
               </span>
-              {r && (rooms > 0 || guests > 0) ? (
+              {r && rooms > 0 ? (
                 <span className={cn("space-y-0.5 text-[11px] leading-tight", expected ? "text-sky-700 dark:text-sky-300" : "text-emerald-700 dark:text-emerald-300")}>
                   <span className="block"><b className="tabular-nums">{n(rooms)}</b> غرفة</span>
-                  <span className="block"><b className="tabular-nums">{n(guests)}</b> ضيف</span>
+                  {types && <span className="block text-[10.5px] opacity-90">{types}</span>}
                 </span>
               ) : null}
               {arrivals > 0 && <span className="mt-auto text-[10px] text-muted-foreground">وصول {n(arrivals)}</span>}
@@ -382,12 +400,17 @@ function DayDetail({ day, hotel, today }: { day: string; hotel: string; today: s
   const d = day1.data?.days[0];
   const future = day > today;
   const rows = q.data;
+  const dayTypes = typesText(addTypes(bookingsOnDay(rows, day)));
   return (
     <div className="space-y-3">
       {d && (
         <div className="flex flex-wrap gap-2 text-sm">
           <Chip tone="emerald" label={future ? "غرف متوقعة" : "غرف مشغولة"} value={(future ? d.exp_rooms : d.rooms) + d.pending_rooms} />
-          <Chip tone="teal" label={future ? "ضيوف متوقعين" : "ضيوف ساكنين"} value={(future ? d.exp_guests : d.guests) + d.pending_guests} />
+          {dayTypes && (
+            <span className="rounded-full bg-teal-500/12 px-3 py-1 text-teal-700 dark:text-teal-300">
+              {dayTypes}
+            </span>
+          )}
           <Chip tone="sky" label="وصول" value={d.arrivals + d.exp_arrivals} />
           <Chip tone="slate" label="مغادرة" value={d.departures} />
           <Chip tone="amber" label={`منهم مستنيين المورد (${n(d.pending_rooms)} غرفة)`} value={d.pending} />
@@ -455,7 +478,7 @@ function Lists({ from, to, hotel, today }: { from: string; to: string; hotel: st
         <BookingsTable rows={notIn} today={today} empty="مفيش حجوزات عدّى ميعادها ولسه ماسكنتش." />
       </Section>
       <Section title="ساكنين دلوقتي" count={inHouse.length}>
-        <BookingsTable rows={inHouse} today={today} empty="مفيش ضيوف ساكنين في الفترة دي." />
+        <BookingsTable rows={inHouse} today={today} empty="مفيش غرف ساكنة في الفترة دي." />
       </Section>
       <Section title="خلصت إقامتهم" count={finished.length}>
         <BookingsTable rows={finished} today={today} empty="مفيش حجوزات خلصت في الفترة دي." showSupplier={false} />
@@ -486,7 +509,7 @@ function Reports({ from, to, hotel, today }: { from: string; to: string; hotel: 
     { rn: 0, gn: 0, ern: 0, egn: 0, arr: 0, dep: 0, pend: 0, ns: 0 },
   );
   const avg = (v: number) => (r.actual_days > 0 ? (v / r.actual_days).toLocaleString("ar-EG", { maximumFractionDigits: 1 }) : "—");
-  const head = ["الفندق", "ليالي غرف (فعلي)", "ليالي ضيوف (فعلي)", "متوسط غرف يوميًا", "متوسط ضيوف يوميًا", "ليالي غرف (متوقع)", "ليالي ضيوف (متوقع)", "وصول", "مغادرة", "مستني المورد", "لم يسكن"];
+  const head = ["الفندق", "ليالي غرف (فعلي)", "متوسط غرف يوميًا", "ليالي غرف (متوقع)", "وصول", "مغادرة", "مستني المورد", "لم يسكن"];
   return (
     <section className="vx-card space-y-3 rounded-2xl border p-4">
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -497,7 +520,7 @@ function Reports({ from, to, hotel, today }: { from: string; to: string; hotel: 
         <p className="rounded-lg border border-dashed py-8 text-center text-sm text-muted-foreground">مفيش حركة في الفترة دي.</p>
       ) : (
         <div className="vx-scroll overflow-x-auto rounded-xl border">
-          <table className="w-full min-w-[60rem] text-sm">
+          <table className="w-full min-w-[44rem] text-sm">
             <thead className="bg-muted/40 text-xs text-muted-foreground">
               <tr>
                 {head.map((h) => (
@@ -512,11 +535,8 @@ function Reports({ from, to, hotel, today }: { from: string; to: string; hotel: 
                 <tr key={h.hotel_id}>
                   <td className="px-3 py-2 font-medium">{h.hotel}</td>
                   <td className="px-3 py-2">{n(h.room_nights)}</td>
-                  <td className="px-3 py-2">{n(h.guest_nights)}</td>
                   <td className="px-3 py-2">{n(h.avg_rooms)}</td>
-                  <td className="px-3 py-2">{n(h.avg_guests)}</td>
                   <td className="px-3 py-2 text-sky-700 dark:text-sky-300">{n(h.exp_room_nights)}</td>
-                  <td className="px-3 py-2 text-sky-700 dark:text-sky-300">{n(h.exp_guest_nights)}</td>
                   <td className="px-3 py-2">{n(h.arrivals)}</td>
                   <td className="px-3 py-2">{n(h.departures)}</td>
                   <td className="px-3 py-2">{n(h.pending)}</td>
@@ -526,11 +546,8 @@ function Reports({ from, to, hotel, today }: { from: string; to: string; hotel: 
               <tr className="bg-muted/30 font-semibold">
                 <td className="px-3 py-2">الإجمالي</td>
                 <td className="px-3 py-2">{n(t.rn)}</td>
-                <td className="px-3 py-2">{n(t.gn)}</td>
                 <td className="px-3 py-2">{avg(t.rn)}</td>
-                <td className="px-3 py-2">{avg(t.gn)}</td>
                 <td className="px-3 py-2 text-sky-700 dark:text-sky-300">{n(t.ern)}</td>
-                <td className="px-3 py-2 text-sky-700 dark:text-sky-300">{n(t.egn)}</td>
                 <td className="px-3 py-2">{n(t.arr)}</td>
                 <td className="px-3 py-2">{n(t.dep)}</td>
                 <td className="px-3 py-2">{n(t.pend)}</td>

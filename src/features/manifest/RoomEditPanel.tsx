@@ -73,11 +73,14 @@ export function RoomEditPanel({
   const inRoom = room.status === "in" && !person;
   const inMoved = inRoom && from !== checkIn && from < checkOut;
   const shorter = inRoom && !inMoved && to < checkOut;
-  const extend = inRoom && !inMoved && to > checkOut && from <= checkOut;
-  const start = extend ? checkOut : from;
+  // already extended: a new extension starts where the last one ends (owner 2026-11-28)
+  const base = room.extended_to && room.extended_to > checkOut ? room.extended_to : checkOut;
+  const already = inRoom && !inMoved && to > checkOut && to <= base;
+  const extend = inRoom && !inMoved && to > base && from <= checkOut;
+  const start = extend ? base : from;
   const end = person ? from : to;
   const moved = person ? from !== checkIn : from !== checkIn || to !== checkOut;
-  const ready = moved && !inMoved && !shorter && start && end && (person || end > start);
+  const ready = moved && !inMoved && !shorter && !already && start && end && (person || end > start);
   useEffect(() => {
     setQuote(null);
     setQErr("");
@@ -200,7 +203,7 @@ export function RoomEditPanel({
                 size="sm"
                 variant="outline"
                 onClick={() => {
-                  const d = new Date(`${(to > checkOut ? to : checkOut)}T00:00:00Z`);
+                  const d = new Date(`${to > base ? to : base}T00:00:00Z`);
                   d.setUTCDate(d.getUTCDate() + 1);
                   setFrom(checkIn);
                   setTo(d.toISOString().slice(0, 10));
@@ -238,9 +241,20 @@ export function RoomEditPanel({
               خروج قبل {dateAr(checkOut)} = «خروج مبكر»: سجّله من «خروج مبكر» تحت (بيروح للمدير العام).
             </p>
           )}
+          {room.extended_to && (
+            <p className="text-sm text-primary">
+              الغرفة ممددة بالفعل لحد {dateAr(room.extended_to)}
+              {room.extended_ref ? ` (${room.extended_ref})` : ""}.
+            </p>
+          )}
+          {already && (
+            <p className="text-sm text-warn">
+              الليالي دي ممددة بالفعل — اختار خروج بعد {dateAr(base)} لو عايز تمدد أكتر.
+            </p>
+          )}
           {extend && (
             <p className="text-sm font-medium">
-              تمديد من {dateAr(checkOut)} لـ {dateAr(to)} — السعر تحت للّيالي الزيادة بس.
+              تمديد من {dateAr(base)} لـ {dateAr(to)} — السعر تحت للّيالي الزيادة بس.
             </p>
           )}
           {ready && qErr && <p className="text-sm text-bad">{qErr}</p>}
@@ -317,7 +331,7 @@ export function RoomEditPanel({
               </label>
               <p className="text-xs text-muted-foreground">
                 {extend
-                  ? `الليالي من ${dateAr(checkOut)} لـ ${dateAr(to)} بتتضاف على نفس الحجز —`
+                  ? `الليالي من ${dateAr(base)} لـ ${dateAr(to)} بتتضاف على نفس الحجز —`
                   : `من ${dateAr(checkIn)} لـ ${dateAr(from)} —`} {person ? "باقي الأفراد" : "الغرف التانية"} في الحجز مش بتتأثر، والتغيير
                 من غير موافقة المدير العام.
               </p>

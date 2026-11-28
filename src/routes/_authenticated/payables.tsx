@@ -1,4 +1,9 @@
 // «مستحقات الدفع»: what we owe each hotel / service supplier, booking by booking, and by when.
+import {
+  CustomerBriefLine,
+  customerBriefQuery,
+  mergeBriefs,
+} from "@/features/finance-desk/CustomerBrief";
 import { CustomerLink } from "@/features/customers/CustomerLink";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { PoolApplyDialog } from "@/features/suppliers/SupplierMoney";
@@ -82,6 +87,13 @@ function PayablesPage() {
     enabled: canSee && Boolean(list.data?.length),
   });
   const refunds = useQuery({ ...requestsQuery("refunds", ""), enabled: canExecute });
+  // where each booking's customer stands, before asking for a transfer (owner 2026-11-28)
+  const briefs = useQuery({
+    ...customerBriefQuery(
+      (list.data ?? []).flatMap((r) => r.reservation_ids ?? [r.reservation_id]),
+    ),
+    enabled: canSee && Boolean(list.data?.length),
+  });
   const [search, setSearch] = useState("");
   const q = useDebounced(search, 200).trim().toLowerCase();
   const [open, setOpen] = useState<string | null>(null);
@@ -369,6 +381,9 @@ function PayablesPage() {
                                 <span className="ms-1 rounded bg-muted px-1">تجريبي</span>
                               )}
                             </p>
+                            <CustomerBriefLine
+                              b={mergeBriefs(briefs.data, r.reservation_ids ?? [r.reservation_id])}
+                            />
                           </td>
                           <td className="whitespace-nowrap px-3 py-2">{dateAr(r.start_date)}</td>
                           <td className="whitespace-nowrap px-3 py-2">

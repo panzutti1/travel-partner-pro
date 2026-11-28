@@ -15,6 +15,9 @@ import {
 } from "@/components/app/ui";
 import { FormDialog } from "@/components/app/FormDialog";
 import { setCustodian, staffQuery } from "@/features/payments/api";
+import { accountSummaryQuery, finKeys, openingBalance } from "@/features/finance/api";
+import { newKey, todayCairo } from "@/features/finance/model";
+import { readOpening } from "@/features/master-data/opening";
 import {
   cashAccountsQuery,
   currenciesQuery,
@@ -187,17 +190,37 @@ function CashAccountDialog({
   const [custodian, setCustodianId] = useState(row?.custodian_id ?? "");
   const staff = useQuery({ ...staffQuery, enabled: Boolean(row) && f.kind === "cashbox" });
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((s) => ({ ...s, [k]: v }));
+  // الرصيد الافتتاحي (owner 2026-11-28): a new account, or one with no movement yet; recorded once, never edited
+  const summary = useQuery({ ...accountSummaryQuery, enabled: Boolean(row) });
+  const canOpen = !row || summary.data?.find((a) => a.id === row.id)?.movements === 0;
+  const [opening, setOpening] = useState("");
+  const [openingDate, setOpeningDate] = useState(todayCairo());
+  const [openKey] = useState(newKey);
   const save = useMutation({
     mutationFn: async () => {
       const parsed = cashAccountSchema.safeParse(f);
       if (!parsed.success) throw new Error(firstIssue(parsed.error));
-      await saveCashAccount(parsed.data, row?.id);
+      const amount = canOpen ? readOpening(opening) : 0;
+      if (Number.isNaN(amount)) throw new Error("الرصيد الافتتاحي لازم يكون رقم أكبر من صفر");
+      if (amount > 0 && !openingDate) throw new Error("اكتب تاريخ الرصيد الافتتاحي");
+      const id = await saveCashAccount(parsed.data, row?.id);
+      if (amount > 0) {
+        try {
+          await openingBalance({ key: openKey, account: id, amount, date: openingDate, notes: "رصيد افتتاحي" });
+        } catch (e) {
+          void qc.invalidateQueries({ queryKey: cashAccountsQuery.queryKey });
+          throw new Error(
+            `الحساب اتحفظ، لكن الرصيد الافتتاحي ماتسجلش: ${e instanceof Error ? e.message : ""} — افتح الحساب وجرّب تاني`,
+          );
+        }
+      }
       if (row && f.kind === "cashbox" && custodian !== (row.custodian_id ?? ""))
         await setCustodian(row.id, custodian || null);
     },
     onSuccess: () => {
       toast.success("تم الحفظ");
       void qc.invalidateQueries({ queryKey: cashAccountsQuery.queryKey });
+      void qc.invalidateQueries({ queryKey: finKeys.all });
       onClose();
     },
     onError: (e) => setError(e instanceof Error ? e.message : "تعذر الحفظ"),
@@ -318,6 +341,25 @@ function CashAccountDialog({
           </SelectField>
         )}
       </div>
+      {canOpen && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField
+            label={`الرصيد الافتتاحي (${f.currency})`}
+            dir="ltr"
+            inputMode="decimal"
+            value={opening}
+            onChange={(e) => setOpening(e.target.value)}
+            hint="اختياري — الفلوس اللي في الخزنة / الحساب وإنت بتبدأ عليه في السيستم. بيتسجل مرة واحدة ومابيتعدلش (الغلط يتعكس بسبب)."
+          />
+          <TextField
+            label="بتاريخ"
+            type="date"
+            dir="ltr"
+            value={openingDate}
+            onChange={(e) => setOpeningDate(e.target.value)}
+          />
+        </div>
+      )}
       <TextAreaField
         label="ملاحظات"
         value={f.notes}

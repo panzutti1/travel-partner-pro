@@ -12,7 +12,6 @@ import {
 } from "@/features/rooming-grid/RoomGrid";
 import { perNight as perNightOf } from "@/features/rooming-grid/grid";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
-import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
@@ -53,7 +52,7 @@ import { Field, Loading, NativeSelect, SelectField, TextField } from "@/componen
 import { roomTypesQuery } from "@/features/master-data/api";
 import { useAuth } from "@/lib/auth";
 import { amendQuote, bookingSourcesQuery } from "./api";
-import { HotelNamePick } from "./HotelNamePick";
+import { ExternalHotelHead } from "./ExternalHotelHead";
 import { currenciesListQuery } from "@/features/finance/api";
 import {
   MEAL_PLANS,
@@ -77,7 +76,6 @@ import {
 } from "@/features/hotel-bookings/api";
 import { HotelCover, Stars } from "@/features/hotel-bookings/HotelCatalog";
 import { HotelDetailsDialog } from "@/features/hotels/HotelDetails";
-import { ChannelPick } from "@/features/hotels/ChannelPick";
 import {
   NO_FILTERS,
   activeFilters,
@@ -2470,16 +2468,6 @@ function RoomingFields({
 }
 
 // ------------------------------------------------------------------ external hotel
-/** Week days for the weekend picker (ISO number, Saturday first as in Egypt). */
-const WEEK_DAYS: [number, string][] = [
-  [6, "السبت"],
-  [7, "الحد"],
-  [1, "الاتنين"],
-  [2, "التلات"],
-  [3, "الأربع"],
-  [4, "الخميس"],
-  [5, "الجمعة"],
-];
 /** A new outside hotel line (kept dates / meal / currency when switching from a contracted one). */
 export const emptyExternal = (
   key: number,
@@ -2684,159 +2672,19 @@ function ExternalHotel({
   return (
     <>
       {isCard && (
-        <>
-          <p className="rounded-md bg-sky-500/10 px-3 py-2 text-xs text-sky-800 dark:text-sky-200">
-            فندق مش متعاقدين معاه (قطاعي): اختار بنحجز منه مباشر ولا عن طريق شركة، واكتب سعر الليلة
-            لكل غرفة. السيستم بيحسب الإجمالي، والحساب بيروح للفندق أو للشركة.
-          </p>
-          <ChannelPick
-            label="بنحجز إزاي؟"
-            value={line.channel}
-            onChange={(v) =>
-              set(
-                v === "direct"
-                  ? { channel: "direct", supplierId: "" }
-                  : { channel: "intermediary", hotelId: "" },
-              )
-            }
-          />
-          <div className="grid gap-3 sm:grid-cols-4">
-            {line.channel === "direct" ? (
-              <HotelNamePick
-                hotels={hotels}
-                hotelId={line.hotelId}
-                hotelName={line.hotelName}
-                contactName={line.contactName}
-                contactPhone={line.contactPhone}
-                loading={sources.isLoading}
-                onChange={(p) => set(p)}
-              />
-            ) : (
-              <>
-                <SelectField
-                  label="الشركة الوسيط"
-                  value={line.supplierId}
-                  hint={
-                    sources.isLoading
-                      ? "جارٍ التحميل…"
-                      : companies.length
-                        ? "الحساب بيروح لحساب الشركة دي"
-                        : "مفيش شركات وسيط مسجلة لسه"
-                  }
-                  onChange={(e) => set({ supplierId: e.target.value })}
-                >
-                  <option value="">اختار الشركة…</option>
-                  {companies.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </SelectField>
-                <QuickAddCompany
-                  offer="agent"
-                  onAdded={(id) => set({ supplierId: id })}
-                  className="self-start"
-                />
-                <TextField
-                  label="اسم الفندق"
-                  value={line.hotelName}
-                  maxLength={150}
-                  onChange={(e) => set({ hotelName: e.target.value })}
-                />
-              </>
-            )}
-            <TextField
-              label="المدينة"
-              value={line.city}
-              maxLength={80}
-              onChange={(e) => set({ city: e.target.value })}
-            />
-            <TextField
-              label="المكان / العنوان"
-              placeholder="مثلًا: طريق الجونة، جنب المارينا"
-              value={line.address}
-              maxLength={300}
-              onChange={(e) => set({ address: e.target.value })}
-            />
-            {periodNo === undefined && (
-              <Dates checkIn={line.checkIn} checkOut={line.checkOut} onChange={(d) => set(d)} />
-            )}
-            <SelectField
-              label="الوجبات"
-              value={line.meal}
-              onChange={(e) => set({ meal: e.target.value })}
-            >
-              {(Object.keys(MEAL_PLANS) as (keyof typeof MEAL_PLANS)[]).map((m) => (
-                <option key={m || "none"} value={m}>
-                  {mealLabel(m)}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField
-              label="العملة"
-              value={line.currency}
-              onChange={(e) => set({ currency: e.target.value })}
-            >
-              {(currencies.data ?? [{ code: "EGP", name_ar: "" }]).map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.code}
-                </option>
-              ))}
-            </SelectField>
-          </div>
-          {canRegister && line.channel === "intermediary" && (
-            <p className="text-xs text-muted-foreground">
-              مش لاقي الشركة؟{" "}
-              <a
-                href="/add-supplier?type=agent"
-                target="_blank"
-                rel="noreferrer"
-                className="font-medium text-primary underline-offset-2 hover:underline"
-              >
-                سجّل الشركة في تبويب جديد
-              </a>{" "}
-              وارجع اختاره.
-            </p>
-          )}
-
-          <div className="space-y-1.5 rounded-xl border p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-medium">أيام الويك إند في الفندق ده</p>
-              <p className="text-xs text-muted-foreground">
-                {t.nights
-                  ? `${t.nights} ليالي: ${t.nights - t.weekendNights} عادي + ${t.weekendNights} ويك إند`
-                  : "حدد الوصول والمغادرة"}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="أيام الويك إند">
-              {WEEK_DAYS.map(([d, name]) => {
-                const on = (line.weekendDays ?? EXT_WEEKEND).includes(d);
-                return (
-                  <button
-                    key={d}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => {
-                      const cur = line.weekendDays ?? [...EXT_WEEKEND];
-                      set({ weekendDays: on ? cur.filter((x) => x !== d) : [...cur, d].sort() });
-                    }}
-                    className={cn(
-                      "rounded-full border px-3 py-1 text-sm",
-                      on
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "text-muted-foreground",
-                    )}
-                  >
-                    {name}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              ليلة اليوم المختار تتحسب بسعر الويك إند. لو الويك إند بنفس السعر سيب خاناته فاضية.
-            </p>
-          </div>
-        </>
+        <ExternalHotelHead
+          line={line}
+          set={set}
+          hotels={hotels}
+          companies={companies}
+          currencies={currencies.data ?? []}
+          loading={sources.isLoading}
+          nights={t.nights}
+          weekendNights={t.weekendNights}
+          showDates={periodNo === undefined}
+          canRegister={canRegister}
+          weekendDefault={EXT_WEEKEND}
+        />
       )}
       {periodNo !== undefined && (
         <>

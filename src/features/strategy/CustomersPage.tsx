@@ -1144,7 +1144,6 @@ function RankingCard({
   );
 }
 
-
 /* Kept for «أداء الموظفين» (StaffPage imports these) — unchanged. */
 export function Kpi({
   icon,

@@ -7,6 +7,7 @@ import { dbErrorMessage } from "@/features/master-data/model";
 import type { AlertKind, Alerts } from "./alerts";
 import type { ObjectiveProgress, PlanContent, PlanProgress } from "./plan";
 import type { CustomerDetail, CustomersData } from "./customers";
+import type { StaffData, StaffDetail } from "./staff";
 
 export type Segment =
   | "travel_agency"
@@ -397,6 +398,36 @@ export function customerDetailQuery(customer: string | null, from: string, to: s
       return r.data as unknown as CustomerDetail;
     },
     enabled: !!customer,
+    staleTime: 60_000,
+  });
+}
+
+// «أداء الموظفين» (owner 2026-11-29): GM only on the server (`strategy.staff`)
+export function staffQuery(from: string, to: string, enabled = true) {
+  return queryOptions({
+    queryKey: ["strategy", "staff", from, to] as const,
+    queryFn: async (): Promise<StaffData> => {
+      const r = await supabase.rpc("strategy_staff" as never, { _from: from, _to: to } as never);
+      if (r.error) fail(r.error, "تعذر تحميل أداء الموظفين.");
+      return r.data as unknown as StaffData;
+    },
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function staffDetailQuery(user: string | null, from: string, to: string) {
+  return queryOptions({
+    queryKey: ["strategy", "staff-detail", user, from, to] as const,
+    queryFn: async (): Promise<StaffDetail> => {
+      const r = await supabase.rpc(
+        "strategy_staff_detail" as never,
+        { _user: user, _from: from, _to: to } as never,
+      );
+      if (r.error) fail(r.error, "تعذر تحميل تحليل الموظف.");
+      return r.data as unknown as StaffDetail;
+    },
+    enabled: !!user,
     staleTime: 60_000,
   });
 }

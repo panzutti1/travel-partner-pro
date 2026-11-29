@@ -63,6 +63,7 @@ import { Route as AuthenticatedGmDeskRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedExecutiveRouteImport } from './routes/_authenticated/executive'
 import { Route as AuthenticatedStrategyPlanRouteImport } from './routes/_authenticated/strategy-plan'
 import { Route as AuthenticatedCustomersAnalysisRouteImport } from './routes/_authenticated/customers-analysis'
+import { Route as AuthenticatedStaffPerformanceRouteImport } from './routes/_authenticated/staff-performance'
 import { Route as AuthenticatedHotelRouteImport } from './routes/_authenticated/hotel'
 import { Route as AuthenticatedHotelBookingsRouteImport } from './routes/_authenticated/hotel-bookings'
 import { Route as AuthenticatedHotelSearchRouteImport } from './routes/_authenticated/hotel-search'
@@ -410,6 +411,11 @@ const AuthenticatedStrategyPlanRoute = AuthenticatedStrategyPlanRouteImport.upda
 const AuthenticatedCustomersAnalysisRoute = AuthenticatedCustomersAnalysisRouteImport.update({
   id: '/customers-analysis',
   path: '/customers-analysis',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedStaffPerformanceRoute = AuthenticatedStaffPerformanceRouteImport.update({
+  id: '/staff-performance',
+  path: '/staff-performance',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedHotelRoute = AuthenticatedHotelRouteImport.update({
@@ -789,6 +795,7 @@ export interface FileRoutesByFullPath {
   '/executive': typeof AuthenticatedExecutiveRoute
   '/strategy-plan': typeof AuthenticatedStrategyPlanRoute
   '/customers-analysis': typeof AuthenticatedCustomersAnalysisRoute
+  '/staff-performance': typeof AuthenticatedStaffPerformanceRoute
   '/hotel': typeof AuthenticatedHotelRoute
   '/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/hotel-search': typeof AuthenticatedHotelSearchRoute
@@ -903,6 +910,7 @@ export interface FileRoutesByTo {
   '/executive': typeof AuthenticatedExecutiveRoute
   '/strategy-plan': typeof AuthenticatedStrategyPlanRoute
   '/customers-analysis': typeof AuthenticatedCustomersAnalysisRoute
+  '/staff-performance': typeof AuthenticatedStaffPerformanceRoute
   '/hotel': typeof AuthenticatedHotelRoute
   '/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/hotel-search': typeof AuthenticatedHotelSearchRoute
@@ -1020,6 +1028,7 @@ export interface FileRoutesById {
   '/_authenticated/executive': typeof AuthenticatedExecutiveRoute
   '/_authenticated/strategy-plan': typeof AuthenticatedStrategyPlanRoute
   '/_authenticated/customers-analysis': typeof AuthenticatedCustomersAnalysisRoute
+  '/_authenticated/staff-performance': typeof AuthenticatedStaffPerformanceRoute
   '/_authenticated/hotel': typeof AuthenticatedHotelRoute
   '/_authenticated/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/_authenticated/hotel-search': typeof AuthenticatedHotelSearchRoute
@@ -1136,6 +1145,7 @@ export interface FileRouteTypes {
     | '/executive'
     | '/strategy-plan'
     | '/customers-analysis'
+    | '/staff-performance'
     | '/hotel'
     | '/hotel-bookings'
     | '/hotel-search'
@@ -1250,6 +1260,7 @@ export interface FileRouteTypes {
     | '/executive'
     | '/strategy-plan'
     | '/customers-analysis'
+    | '/staff-performance'
     | '/hotel'
     | '/hotel-bookings'
     | '/hotel-search'
@@ -1366,6 +1377,7 @@ export interface FileRouteTypes {
     | '/_authenticated/executive'
     | '/_authenticated/strategy-plan'
     | '/_authenticated/customers-analysis'
+    | '/_authenticated/staff-performance'
     | '/_authenticated/hotel'
     | '/_authenticated/hotel-bookings'
     | '/_authenticated/hotel-search'
@@ -1817,6 +1829,13 @@ declare module '@tanstack/react-router' {
       path: '/customers-analysis'
       fullPath: '/customers-analysis'
       preLoaderRoute: typeof AuthenticatedCustomersAnalysisRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/staff-performance': {
+      id: '/_authenticated/staff-performance'
+      path: '/staff-performance'
+      fullPath: '/staff-performance'
+      preLoaderRoute: typeof AuthenticatedStaffPerformanceRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/hotel': {
@@ -2279,6 +2298,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedExecutiveRoute: typeof AuthenticatedExecutiveRoute
   AuthenticatedStrategyPlanRoute: typeof AuthenticatedStrategyPlanRoute
   AuthenticatedCustomersAnalysisRoute: typeof AuthenticatedCustomersAnalysisRoute
+  AuthenticatedStaffPerformanceRoute: typeof AuthenticatedStaffPerformanceRoute
   AuthenticatedHotelRoute: typeof AuthenticatedHotelRoute
   AuthenticatedHotelBookingsRoute: typeof AuthenticatedHotelBookingsRoute
   AuthenticatedHotelSearchRoute: typeof AuthenticatedHotelSearchRoute
@@ -2365,6 +2385,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedExecutiveRoute: AuthenticatedExecutiveRoute,
   AuthenticatedStrategyPlanRoute: AuthenticatedStrategyPlanRoute,
   AuthenticatedCustomersAnalysisRoute: AuthenticatedCustomersAnalysisRoute,
+  AuthenticatedStaffPerformanceRoute: AuthenticatedStaffPerformanceRoute,
   AuthenticatedHotelRoute: AuthenticatedHotelRoute,
   AuthenticatedHotelBookingsRoute: AuthenticatedHotelBookingsRoute,
   AuthenticatedHotelSearchRoute: AuthenticatedHotelSearchRoute,

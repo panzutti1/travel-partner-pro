@@ -1337,12 +1337,13 @@ export function manifestBreakdown(
             byNights: [...a.byN]
               .sort((x, y) => x[0] - y[0])
               .map(([n, c]) => `${roomsWord(c)} × ${nightsWord(n)}`),
-            byHotel:
-              a.hotels.size > 1
-                ? [...a.hotels]
+            ...(a.hotels.size > 1
+              ? {
+                  byHotel: [...a.hotels]
                     .sort((x, y) => y[1].rooms - x[1].rooms || x[0].localeCompare(y[0], "ar"))
-                    .map(([k, h]) => `${k}: ${roomsWord(h.rooms)} · ${h.nights} ليلة غرفة`)
-                : undefined,
+                    .map(([k, h]) => `${k}: ${roomsWord(h.rooms)} · ${h.nights} ليلة غرفة`),
+                }
+              : {}),
           }
         : {}),
     };

@@ -1,3 +1,5 @@
+import { dailySeries, overviewCsv, overviewRows } from "@/features/strategy/exec-look";
+import { cumulative as cum2, demoOverview as demo2 } from "@/features/strategy/model";
 import {
   emptyObjective,
   monthName,
@@ -184,5 +186,52 @@ describe("strategy plan model", () => {
     expect(readNum("١٬٢٠٠")).toBe(1200);
     expect(readNum("")).toBeNull();
     expect(readNum("x")).toBeNaN();
+  });
+});
+
+// ---------------------------------------------------------------- the new look (owner 2026-11-29)
+
+describe("dailySeries", () => {
+  const rows = [
+    { day: "2026-11-02", egp: 100 },
+    { day: "2026-11-02", egp: 50 },
+    { day: "2026-11-04", egp: 30 },
+  ];
+  it("each day on its own, empty days 0, null after the as-of day", () => {
+    const s = dailySeries(rows, "2026-11-01", "2026-11-04", "2026-11-05");
+    expect(s.map((x) => x.actual)).toEqual([0, 150, 0, 30, null]);
+  });
+  it("adds up to the cumulative line's last value", () => {
+    const s = dailySeries(rows, "2026-11-01", "2026-11-04");
+    const c = cum2(rows, "2026-11-01", "2026-11-04");
+    expect(s.reduce((t, x) => t + (x.actual ?? 0), 0)).toBe(c[c.length - 1]?.actual);
+  });
+});
+
+describe("overviewCsv", () => {
+  const d = demo2();
+  it("keeps every money figure, collections and liquidity apart", () => {
+    const labels = overviewRows(d).map((r) => r[1]);
+    for (const l of [
+      "المبيعات التجارية",
+      "التحصيل المؤكد",
+      "نسبة التحصيل %",
+      "مستحق الحجوزات",
+      "افتتاحي وإضافات مفتوحة",
+      "إجمالي حساب العملاء",
+      "الفرق عن مستحق الحجوزات",
+      "مستحق للموردين",
+      "تأمين عند الموردين",
+      "السيولة المؤكدة",
+      "مكتمل تشغيلياً",
+      "مكتمل مالياً",
+      "مكتمل ومسوّى",
+    ])
+      expect(labels).toContain(l);
+  });
+  it("BOM + header; values are the overview's own", () => {
+    const csv = overviewCsv(d);
+    expect(csv.startsWith("﻿القسم,البند,القيمة")).toBe(true);
+    expect(csv).toContain(`المبيعات,المبيعات التجارية,${d.commercial_sales}`);
   });
 });

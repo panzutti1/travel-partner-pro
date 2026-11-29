@@ -107,6 +107,8 @@ export function overviewCsv(d: Overview): string {
     const s = v == null ? "" : String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const lines = [["القسم", "البند", "القيمة"], ...overviewRows(d)].map((r) => r.map(cell).join(","));
+  const lines = [["القسم", "البند", "القيمة"], ...overviewRows(d)].map((r) =>
+    r.map(cell).join(","),
+  );
   return "﻿" + lines.join("\n");
 }

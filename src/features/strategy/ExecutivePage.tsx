@@ -819,10 +819,7 @@ function Sales({
   const [mode, setMode] = useState<"cum" | "day">("cum");
   const avg = d.bookings_count ? Math.round(d.commercial_sales / d.bookings_count) : null;
   const target = demo ? 900_000 : null;
-  const rows = useMemo(
-    () => daily.map((r) => ({ day: r.day ?? null, egp: r.egp ?? 0 })),
-    [daily],
-  );
+  const rows = useMemo(() => daily.map((r) => ({ day: r.day ?? null, egp: r.egp ?? 0 })), [daily]);
   const curve = useMemo(
     () =>
       mode === "cum"
@@ -892,7 +889,9 @@ function Sales({
             className="vxx-total w-full"
             onClick={() => open({ key: "commercial_sales", value: money(d.commercial_sales) })}
           >
-            <div className="text-xs font-semibold text-[var(--e-tx2)]">إجمالي المبيعات التجارية</div>
+            <div className="text-xs font-semibold text-[var(--e-tx2)]">
+              إجمالي المبيعات التجارية
+            </div>
             <div className="v">{money(d.commercial_sales)}</div>
           </button>
           <button
@@ -1291,97 +1290,97 @@ function Money({ d, open, className }: { d: Overview; open: Open; className?: st
         />
       </Group>
       <div className="grid gap-3 2xl:grid-cols-2">
-      <Group title="مستحقات العملاء" icon={UsersRound}>
-        <Kpi
-          label="مستحق الحجوزات"
-          value={money(r.booking_level)}
-          sub={
-            r.fees_not_approved
-              ? `ورسوم إلغاء مستنية قرار ${money(r.fees_not_approved)} (مش داخلة)`
-              : undefined
-          }
-          onClick={() => open({ key: "receivables", value: money(r.booking_level) })}
-        />
-        <Kpi
-          label="افتتاحي وإضافات مفتوحة"
-          value={money(r.adjustments_open)}
-          sub={`افتتاحي ${money(r.openings_open)} · إضافات ${money(r.additions_open)}`}
-          onClick={() =>
-            open({
-              key: "adjustments_open",
-              value: money(r.adjustments_open),
-              inputs: [
-                ["الأرصدة الافتتاحية", money(r.openings)],
-                ["الإضافات", money(r.additions)],
-                ["اتغطى من رصيد العميل", money(r.covered)],
-              ],
-            })
-          }
-        />
-        <Kpi
-          label="إجمالي حساب العملاء"
-          value={money(r.whole_account)}
-          sub={r.free_credit ? `بعد خصم رصيد العملاء ${money(r.free_credit)}` : undefined}
-          onClick={() =>
-            open({
-              key: "whole_account",
-              value: money(r.whole_account),
-              inputs: [
-                ["مستحق الحجوزات", money(r.booking_level)],
-                ["+ افتتاحي وإضافات مفتوحة", money(r.adjustments_open)],
-                ["− رصيد العملاء", money(r.free_credit)],
-              ],
-            })
-          }
-        />
-        <Kpi
-          label="الفرق عن مستحق الحجوزات"
-          value={money(r.difference)}
-          onClick={() =>
-            open({
-              key: "difference",
-              value: money(r.difference),
-              inputs: [
-                ["إجمالي الحساب", money(r.whole_account)],
-                ["− مستحق الحجوزات", money(r.booking_level)],
-              ],
-            })
-          }
-        />
-      </Group>
-      {s ? (
-        <Group title="مستحقات الموردين" icon={Building2}>
+        <Group title="مستحقات العملاء" icon={UsersRound}>
           <Kpi
-            tone="bad"
-            label="مستحق للموردين"
-            value={money(s.booking_level)}
+            label="مستحق الحجوزات"
+            value={money(r.booking_level)}
             sub={
-              s.incomplete_cost || s.mixed_customers
-                ? `${s.incomplete_cost + s.mixed_customers} حجز مش متجمع (تكلفة ناقصة)`
+              r.fees_not_approved
+                ? `ورسوم إلغاء مستنية قرار ${money(r.fees_not_approved)} (مش داخلة)`
                 : undefined
             }
-            onClick={() => open({ key: "payables", value: money(s.booking_level) })}
+            onClick={() => open({ key: "receivables", value: money(r.booking_level) })}
           />
           <Kpi
-            label="رصيدنا عند الموردين"
-            value={money(s.free_balance)}
-            sub={s.refunds_due ? `منه جديات راجعة ${money(s.refunds_due)}` : undefined}
+            label="افتتاحي وإضافات مفتوحة"
+            value={money(r.adjustments_open)}
+            sub={`افتتاحي ${money(r.openings_open)} · إضافات ${money(r.additions_open)}`}
             onClick={() =>
               open({
-                key: "free_balance",
-                value: money(s.free_balance),
-                inputs: [["منه جديات راجعة", money(s.refunds_due)]],
+                key: "adjustments_open",
+                value: money(r.adjustments_open),
+                inputs: [
+                  ["الأرصدة الافتتاحية", money(r.openings)],
+                  ["الإضافات", money(r.additions)],
+                  ["اتغطى من رصيد العميل", money(r.covered)],
+                ],
               })
             }
           />
           <Kpi
-            label="تأمين عند الموردين"
-            value={money(s.insurance)}
-            sub="منفصل ومش داخل في أي صافي"
-            onClick={() => open({ key: "insurance", value: money(s.insurance) })}
+            label="إجمالي حساب العملاء"
+            value={money(r.whole_account)}
+            sub={r.free_credit ? `بعد خصم رصيد العملاء ${money(r.free_credit)}` : undefined}
+            onClick={() =>
+              open({
+                key: "whole_account",
+                value: money(r.whole_account),
+                inputs: [
+                  ["مستحق الحجوزات", money(r.booking_level)],
+                  ["+ افتتاحي وإضافات مفتوحة", money(r.adjustments_open)],
+                  ["− رصيد العملاء", money(r.free_credit)],
+                ],
+              })
+            }
+          />
+          <Kpi
+            label="الفرق عن مستحق الحجوزات"
+            value={money(r.difference)}
+            onClick={() =>
+              open({
+                key: "difference",
+                value: money(r.difference),
+                inputs: [
+                  ["إجمالي الحساب", money(r.whole_account)],
+                  ["− مستحق الحجوزات", money(r.booking_level)],
+                ],
+              })
+            }
           />
         </Group>
-      ) : null}
+        {s ? (
+          <Group title="مستحقات الموردين" icon={Building2}>
+            <Kpi
+              tone="bad"
+              label="مستحق للموردين"
+              value={money(s.booking_level)}
+              sub={
+                s.incomplete_cost || s.mixed_customers
+                  ? `${s.incomplete_cost + s.mixed_customers} حجز مش متجمع (تكلفة ناقصة)`
+                  : undefined
+              }
+              onClick={() => open({ key: "payables", value: money(s.booking_level) })}
+            />
+            <Kpi
+              label="رصيدنا عند الموردين"
+              value={money(s.free_balance)}
+              sub={s.refunds_due ? `منه جديات راجعة ${money(s.refunds_due)}` : undefined}
+              onClick={() =>
+                open({
+                  key: "free_balance",
+                  value: money(s.free_balance),
+                  inputs: [["منه جديات راجعة", money(s.refunds_due)]],
+                })
+              }
+            />
+            <Kpi
+              label="تأمين عند الموردين"
+              value={money(s.insurance)}
+              sub="منفصل ومش داخل في أي صافي"
+              onClick={() => open({ key: "insurance", value: money(s.insurance) })}
+            />
+          </Group>
+        ) : null}
       </div>
     </Section>
   );
@@ -1583,12 +1582,7 @@ function Decisions({
         {tabs.map((t) => {
           const n = tabCount(inbox.data, t.tab);
           return (
-            <Link
-              key={t.tab}
-              to="/gm-desk"
-              search={{ tab: t.tab } as never}
-              className="vxx-link"
-            >
+            <Link key={t.tab} to="/gm-desk" search={{ tab: t.tab } as never} className="vxx-link">
               <span className="flex items-center gap-2">
                 <ArrowUpRight className="size-4 text-[var(--e-accent)]" aria-hidden />
                 {t.label}
@@ -1640,8 +1634,7 @@ function Departments({ className }: { className?: string }) {
         </Link>
         <Link to="/booking-completion" className="vxx-link">
           <span className="flex items-center gap-2">
-            <ClipboardCheck className="size-4 text-[var(--e-accent)]" aria-hidden /> اكتمال
-            الحجوزات
+            <ClipboardCheck className="size-4 text-[var(--e-accent)]" aria-hidden /> اكتمال الحجوزات
           </span>
           <ArrowUpRight className="size-4" aria-hidden />
         </Link>

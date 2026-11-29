@@ -5,25 +5,38 @@
 // «منه») + insurance apart, customer accounts as four values, real data by default (the specification's demo
 // figures only behind «بيانات تجريبية»), inside the existing menu, pending decisions = links to the GM desk.
 // Every figure opens «إزاي اتحسب؟» (ExplainDrawer). Executive alerts: AlertsPanel (P6, GM only).
+// Look (owner 2026-11-29, «master-reference» + UI kit + tokens.json): hero header, six KPI cards, sales with the
+// cumulative / daily chart, two donuts and the top customers, then profit · money · booking status, then alerts ·
+// goals · decisions (links to the GM desk) · departments. Same figures, filters and drawers; nothing invented.
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
+  ArrowUpRight,
   Banknote,
+  Building2,
   CalendarDays,
+  ChartNoAxesColumnIncreasing,
   ChevronDown,
   CircleCheck,
+  CircleX,
+  ClipboardCheck,
+  Coins,
   Crown,
+  Download,
   Gauge,
+  Gavel,
+  Home,
   Hourglass,
   Landmark,
-  ListChecks,
+  Layers,
+  Percent,
   RefreshCw,
-  ShoppingBag,
   Target,
   TrendingUp,
-  Users,
+  Trophy,
+  UsersRound,
   Wallet,
   XCircle,
 } from "lucide-react";
@@ -46,6 +59,7 @@ import { explainQuery, overviewQuery, planProgressQuery, type Overview } from ".
 import { METRIC, fmtTarget, pctTone, type PlanProgress } from "./plan";
 import { AlertsPanel } from "./AlertsPanel";
 import { ExplainDrawer, type DrawerTarget } from "./ExplainDrawer";
+import { dailySeries, overviewCsv } from "./exec-look";
 import {
   DEMO_GOALS,
   SEGMENT_LABEL,
@@ -108,104 +122,6 @@ background:var(--e-sub);color:var(--e-tx2);border:1px solid var(--e-line)}
 @media (max-width:640px){.vxe{padding:12px;gap:16px}.vxe-card{padding:14px}.vxe-kpi.big .v{font-size:30px}.vxe-kpi .v{font-size:22px}}
 `;
 
-const SEG_COLORS = [
-  "var(--e-accent)",
-  "var(--e-info)",
-  "var(--e-good)",
-  "var(--e-warn)",
-  "var(--e-muted)",
-];
-
-export function ExecutivePage() {
-  const today = cairoToday();
-  const [kind, setKind] = useState<PeriodKind>("month");
-  const [custom, setCustom] = useState({ from: today.slice(0, 8) + "01", to: today });
-  const [demo, setDemo] = useState(false);
-  const [drawer, setDrawer] = useState<DrawerTarget | null>(null);
-
-  const period: Period = demo
-    ? { kind: "month", from: "2026-11-01", to: "2026-11-30" }
-    : kind === "custom"
-      ? { kind, from: custom.from, to: custom.to < custom.from ? custom.from : custom.to }
-      : periodRange(kind, today);
-  const asOf = demo ? "2026-11-28" : asOfDate(period, today);
-
-  const live = useQuery({ ...overviewQuery(period.from, asOf), enabled: !demo });
-  const salesRows = useQuery({
-    ...explainQuery(demo ? null : "sales", period.from, asOf),
-    enabled: !demo,
-  });
-  const data: Overview | undefined = demo ? demoOverview() : live.data;
-
-  const partial = useMemo(() => partialNotes(data), [data]);
-  const open = (t: DrawerTarget) => setDrawer(t);
-
-  return (
-    <div className="vxe" dir="rtl">
-      <style>{EXEC_CSS}</style>
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--e-accent)]">
-            <Crown className="size-4" aria-hidden /> مركز القيادة الاستراتيجية
-          </div>
-          <h1 className="vxe-h1">القيادة التنفيذية</h1>
-          <p className="text-sm text-[var(--e-tx2)]">
-            لوحة قرار للمدير العام. كل رقم بيفتح «إزاي اتحسب؟» بالحجوزات والمستندات اللي وراه.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {demo ? <span className="vxe-chip vxe-warn">بيانات تجريبية (Demo Data)</span> : null}
-          {data?.source === "snapshot" ? (
-            <span className="vxe-chip">شهر مقفول — نسخة {data.version}</span>
-          ) : null}
-          {data && data.quality === "partial" ? (
-            <span className="vxe-chip vxe-warn">فيه بيانات ناقصة</span>
-          ) : null}
-        </div>
-      </header>
-
-      <FilterBar
-        kind={kind}
-        setKind={setKind}
-        custom={custom}
-        setCustom={setCustom}
-        asOf={asOf}
-        demo={demo}
-        setDemo={setDemo}
-        fetching={live.isFetching}
-        refresh={() => {
-          void live.refetch();
-          void salesRows.refetch();
-        }}
-      />
-
-      {!demo && live.error ? (
-        <div className="vxe-card vxe-bad">{(live.error as Error).message}</div>
-      ) : !data ? (
-        <div className="vxe-card text-[var(--e-muted)]">بيحمّل الأرقام…</div>
-      ) : (
-        <Body
-          d={data}
-          demo={demo}
-          period={period}
-          asOf={asOf}
-          daily={demo ? demoDaily() : (salesRows.data?.rows ?? [])}
-          open={open}
-        />
-      )}
-
-      <ExplainDrawer
-        target={drawer}
-        period={period}
-        asOf={asOf}
-        demo={demo}
-        partial={partial}
-        onClose={() => setDrawer(null)}
-      />
-    </div>
-  );
-}
-
 function partialNotes(d: Overview | undefined): string[] {
   if (!d) return [];
   const out: string[] = [];
@@ -215,185 +131,6 @@ function partialNotes(d: Overview | undefined): string[] {
   if (d.cancelled_without_value)
     out.push(`${d.cancelled_without_value} إلغاء قديم من غير قيمة متسجلة`);
   return out;
-}
-
-// ── filters ────────────────────────────────────────────────────────────────────────────────────────────
-function FilterBar(p: {
-  kind: PeriodKind;
-  setKind: (k: PeriodKind) => void;
-  custom: { from: string; to: string };
-  setCustom: (c: { from: string; to: string }) => void;
-  asOf: string;
-  demo: boolean;
-  setDemo: (v: boolean) => void;
-  fetching: boolean;
-  refresh: () => void;
-}) {
-  const plan = useQuery(planProgressQuery(null, p.asOf, !p.demo));
-  const kinds: [PeriodKind, string][] = [
-    ["month", "الشهر الحالي"],
-    ["quarter", "الربع الحالي"],
-    ["year", "السنة الحالية"],
-    ["custom", "فترة مخصصة / موسم"],
-  ];
-  return (
-    <div className="vxe-card sticky top-14 z-10 flex flex-wrap items-end gap-3 shadow-sm">
-      <label className="grid gap-1 text-xs font-semibold text-[var(--e-tx2)]">
-        الفترة
-        <span className="relative">
-          <select
-            className="vxe-field appearance-none pe-8"
-            value={p.kind}
-            disabled={p.demo}
-            onChange={(e) => p.setKind(e.target.value as PeriodKind)}
-          >
-            {kinds.map(([k, l]) => (
-              <option key={k} value={k}>
-                {l}
-              </option>
-            ))}
-          </select>
-          <ChevronDown className="pointer-events-none absolute end-2 top-3.5 size-4" aria-hidden />
-        </span>
-      </label>
-      {p.kind === "custom" && !p.demo ? (
-        <>
-          <label className="grid gap-1 text-xs font-semibold text-[var(--e-tx2)]">
-            من
-            <input
-              type="date"
-              className="vxe-field vxe-num"
-              value={p.custom.from}
-              onChange={(e) => p.setCustom({ ...p.custom, from: e.target.value })}
-            />
-          </label>
-          <label className="grid gap-1 text-xs font-semibold text-[var(--e-tx2)]">
-            إلى
-            <input
-              type="date"
-              className="vxe-field vxe-num"
-              value={p.custom.to}
-              onChange={(e) => p.setCustom({ ...p.custom, to: e.target.value })}
-            />
-          </label>
-        </>
-      ) : null}
-      <div className="grid gap-1 text-xs font-semibold text-[var(--e-tx2)]">
-        حتى تاريخ
-        <span className="vxe-field vxe-num inline-flex items-center gap-2">
-          <CalendarDays className="size-4" aria-hidden />
-          {p.asOf}
-        </span>
-      </div>
-      <label className="grid gap-1 text-xs font-semibold text-[var(--e-tx2)]">
-        النطاق
-        <select className="vxe-field" disabled title="الإدارات لسه متسجلتش في النظام">
-          <option>الشركة كلها</option>
-        </select>
-      </label>
-      <div className="grid gap-1 text-xs font-semibold text-[var(--e-tx2)]">
-        حالة الخطة
-        <span className="vxe-field inline-flex items-center">
-          {p.demo
-            ? "خطة معتمدة (تجريبي)"
-            : plan.data
-              ? `${plan.data.name} — نسخة ${plan.data.version}`
-              : "مفيش خطة معتمدة"}
-        </span>
-      </div>
-      <div className="ms-auto flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          className={cn("vxe-btn", p.demo && "on")}
-          aria-pressed={p.demo}
-          onClick={() => p.setDemo(!p.demo)}
-        >
-          بيانات تجريبية
-        </button>
-        <button type="button" className="vxe-btn" onClick={p.refresh} disabled={p.demo}>
-          <RefreshCw className={cn("size-4", p.fetching && "animate-spin")} aria-hidden />
-          تحديث البيانات
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// ── the page body ───────────────────────────────────────────────────────────────────────────────────────
-type Open = (t: DrawerTarget) => void;
-
-function Body({
-  d,
-  demo,
-  period,
-  asOf,
-  daily,
-  open,
-}: {
-  d: Overview;
-  demo: boolean;
-  period: Period;
-  asOf: string;
-  daily: { day?: string | null; egp?: number | null }[];
-  open: Open;
-}) {
-  const plan = useQuery(planProgressQuery(null, asOf, !demo));
-  const noData =
-    !d.data_since ||
-    (d.commercial_sales === 0 && d.bookings_count === 0 && !d.finance?.collections_confirmed);
-  return (
-    <>
-      <Achievement demo={demo} plan={plan.data ?? null} />
-      {noData ? (
-        <div className="vxe-card text-sm text-[var(--e-tx2)]">
-          مفيش حجوزات في الفترة دي.{" "}
-          {d.data_since ? (
-            <>
-              أول بيانات حقيقية من <span className="vxe-num">{d.data_since}</span>.
-            </>
-          ) : null}
-        </div>
-      ) : null}
-      <Sales d={d} period={period} asOf={asOf} daily={daily} demo={demo} open={open} />
-      <div className="grid gap-6 xl:grid-cols-[1fr_1.6fr]">
-        <Profit d={d} open={open} />
-        <Money d={d} open={open} />
-      </div>
-      <div className="grid gap-6 xl:grid-cols-3">
-        <Completion d={d} open={open} />
-        <Goals demo={demo} plan={plan.data ?? null} />
-        <AlertsPanel asOf={asOf} demo={demo} open={open} />
-      </div>
-      <Decisions requested={d.requested_pending} />
-    </>
-  );
-}
-
-function Section({
-  icon: Icon,
-  title,
-  children,
-  className,
-  aside,
-}: {
-  icon: typeof Target;
-  title: string;
-  children: ReactNode;
-  className?: string;
-  aside?: ReactNode;
-}) {
-  return (
-    <section className={cn("vxe-card space-y-4", className)}>
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="vxe-h2 flex items-center gap-2">
-          <Icon className="size-6 text-[var(--e-accent)]" strokeWidth={1.75} aria-hidden />
-          {title}
-        </h2>
-        {aside}
-      </div>
-      {children}
-    </section>
-  );
 }
 
 function Kpi({
@@ -447,150 +184,620 @@ function Kpi({
 
 const money = (v: number | null | undefined) => fmtMoney(v ?? null);
 
-// ── achievement ─────────────────────────────────────────────────────────────────────────────────────────
-function Achievement({ demo, plan }: { demo: boolean; plan: PlanProgress | null }) {
-  if (!demo && plan) {
-    const st = plan.status;
-    const tone =
-      st === "on_track"
-        ? "vxe-good"
-        : st === "at_risk"
-          ? "vxe-warn"
-          : st === "behind"
-            ? "vxe-bad"
-            : "";
-    return (
-      <Section
-        icon={Target}
-        title="الإنجاز العام"
-        aside={
-          <Link to="/strategy-plan" className="vxe-chip">
-            {plan.name} · نسخة <span className="vxe-num">{plan.version}</span>
-          </Link>
-        }
-      >
-        <div className="grid gap-4 md:grid-cols-4">
-          <Ring label="الإنجاز الموزون" value={plan.achievement} />
-          <Ring label="تغطية القياس" value={plan.coverage} />
-          <div className="vxe-sub grid content-center gap-2 rounded-xl p-4">
-            <div className="text-sm font-semibold text-[var(--e-tx2)]">حالة الأداء</div>
-            <span className={cn("vxe-chip w-fit text-base", tone)}>{STATUS_LABEL[st]}</span>
-            <span className="text-xs text-[var(--e-muted)]">كل هدف محسوب بحد أقصى 100%.</span>
-          </div>
-          <div className="vxe-sub rounded-xl p-4">
-            <div className="text-sm font-semibold text-[var(--e-tx2)]">أهداف فوق 100%</div>
-            {plan.over.length ? (
-              <ul className="mt-2 space-y-1 text-sm">
-                {plan.over.map((o) => (
-                  <li key={o.metric} className="flex justify-between">
-                    {o.title || METRIC[o.metric].label}{" "}
-                    <span className="vxe-num font-semibold text-[var(--e-good)]">{o.pct}%</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-2 text-sm text-[var(--e-muted)]">مفيش.</p>
-            )}
-          </div>
-        </div>
-      </Section>
-    );
-  }
-  if (!demo)
-    return (
-      <Section icon={Target} title="الإنجاز العام">
-        <div className="grid gap-4 md:grid-cols-3">
-          <div className="vxe-sub rounded-xl p-4">
-            <div className="text-sm font-semibold text-[var(--e-tx2)]">الإنجاز الموزون</div>
-            <div className="mt-1 text-[26px] font-bold">—</div>
-            <div className="text-xs text-[var(--e-muted)]">
-              مفيش خطة معتمدة للفترة دي — بنعرض الأرقام الفعلية من غير نسب إنجاز.{" "}
-              <Link to="/strategy-plan" className="underline">
-                اعمل الخطة
-              </Link>
-            </div>
-          </div>
-          <div className="vxe-sub rounded-xl p-4">
-            <div className="text-sm font-semibold text-[var(--e-tx2)]">تغطية القياس</div>
-            <div className="mt-1 text-[26px] font-bold">—</div>
-            <div className="text-xs text-[var(--e-muted)]">
-              بتتحسب من أوزان الأهداف لما الخطة تتعتمد.
-            </div>
-          </div>
-          <div className="vxe-sub rounded-xl p-4">
-            <div className="text-sm font-semibold text-[var(--e-tx2)]">حالة الأداء</div>
-            <div className="mt-1 text-[26px] font-bold">—</div>
-            <div className="text-xs text-[var(--e-muted)]">
-              على المسار ≥ 95% · مهدد 80–95% · متأخر أقل من 80%.
-            </div>
-          </div>
-        </div>
-      </Section>
-    );
-  const a = achievement(DEMO_GOALS);
-  const tone =
-    a.status === "on_track" ? "vxe-good" : a.status === "at_risk" ? "vxe-warn" : "vxe-bad";
-  return (
-    <Section
-      icon={Target}
-      title="الإنجاز العام"
-      aside={<span className="vxe-chip vxe-warn">تجريبي</span>}
-    >
-      <div className="grid gap-4 md:grid-cols-4">
-        <Ring label="الإنجاز الموزون" value={a.achievement} />
-        <Ring label="تغطية القياس" value={a.coverage} />
-        <div className="vxe-sub grid content-center gap-2 rounded-xl p-4">
-          <div className="text-sm font-semibold text-[var(--e-tx2)]">حالة الأداء</div>
-          <span className={cn("vxe-chip w-fit text-base", tone)}>{STATUS_LABEL[a.status]}</span>
-          <span className="text-xs text-[var(--e-muted)]">كل هدف محسوب بحد أقصى 100%.</span>
-        </div>
-        <div className="vxe-sub rounded-xl p-4">
-          <div className="text-sm font-semibold text-[var(--e-tx2)]">أهداف فوق 100%</div>
-          {a.over.length ? (
-            <ul className="mt-2 space-y-1 text-sm">
-              {a.over.map((o) => (
-                <li key={o.name} className="flex justify-between">
-                  {o.name}{" "}
-                  <span className="vxe-num font-semibold text-[var(--e-good)]">{o.pct}%</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-2 text-sm text-[var(--e-muted)]">مفيش.</p>
-          )}
-        </div>
-      </div>
-    </Section>
-  );
-}
+// The owner's tokens (tokens.json): dark under `.dark`, light by default; scoped to this page (`.vxx`), on top of
+// EXEC_CSS which the other strategy pages share unchanged.
+const LOOK_CSS = `
+.vxx{--e-bg:#F3F6F7;--e-card:#FFFFFF;--e-sub:#EAF1F2;--e-in:#FFFFFF;--e-line:#DCE6E7;--e-accent:#087D76;
+--e-tx:#142C32;--e-tx2:#52686D;--e-muted:#52686D;--e-good:#15774C;--e-warn:#956200;--e-bad:#C43B4A;--e-info:#2F67C2;
+--x-head:#E1EFF0;--x-track:#DCE6E7;--x-grad:linear-gradient(145deg,#FFFFFF,#F1F7F7);--x-fade:#F3F6F7;
+--x-c1:#087D76;--x-c2:#B07A00;--x-c3:#7E4FC0;--x-c4:#2F67C2;--x-c5:#6A57C0;--x-c6:#7C9497;
+--x-shadow:0 4px 16px rgba(5,40,45,.07);gap:16px;padding:20px}
+.dark .vxx{--e-bg:#031C20;--e-card:#05272B;--e-sub:#0A3338;--e-in:#052428;--e-line:#176269;--e-accent:#00D9CB;
+--e-tx:#F3FAFA;--e-tx2:#B1CBCB;--e-muted:#81A4A7;--e-good:#32D69A;--e-warn:#FFD04D;--e-bad:#E97980;--e-info:#649CEC;
+--x-head:#0D383D;--x-track:#10464B;--x-grad:linear-gradient(145deg,#0A393E 0%,#041E22 100%);--x-fade:#031C20;
+--x-c1:#00D9CB;--x-c2:#FFD04D;--x-c3:#B983EB;--x-c4:#649CEC;--x-c5:#8B78DA;--x-c6:#52777B;--x-shadow:0 4px 16px rgba(0,0,0,.2)}
+.vxx .vxe-card{background:var(--x-grad);border-radius:14px;padding:16px;box-shadow:var(--x-shadow)}
+.vxx .vxe-h2{font-size:18px;font-weight:700}
+.vxx .vxe-field,.vxx .vxe-btn{min-height:44px;height:44px;border-radius:8px}
+.vxx .vxe-kpi{background:var(--e-sub);border-radius:12px;padding:12px;gap:4px;min-height:44px}
+.vxx .vxe-kpi .l{font-size:13px}
+.vxx .vxe-kpi .v{font-size:20px}
+.vxx .vxe-kpi.big .v{font-size:28px}
+.vxx .vxe-row{min-height:44px;align-items:center}
+.vxx-grid{display:grid;gap:12px;grid-template-columns:repeat(12,minmax(0,1fr))}
+.vxx-grid>*{grid-column:1/-1;min-width:0}
+@media(min-width:768px){.vxx .md-6{grid-column:span 6}}
+@media(min-width:1280px){.vxx .xl-3{grid-column:span 3}.vxx .xl-4{grid-column:span 4}.vxx .xl-5{grid-column:span 5}.vxx .xl-6{grid-column:span 6}.vxx .xl-7{grid-column:span 7}.vxx .xl-8{grid-column:span 8}.vxx .xl-12{grid-column:span 12}}
+/* header */
+.vxx-hero{position:relative;overflow:hidden;min-height:100px;border-radius:14px;border:1px solid var(--e-line);background:var(--e-card);display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;flex-wrap:wrap}
+.vxx-hero .art{position:absolute;inset-block:0;left:0;width:min(60%,720px);pointer-events:none}
+.vxx-hero .art img{width:100%;height:100%;object-fit:cover;object-position:left center}
+.vxx-hero .art::after{content:"";position:absolute;inset:0;background:linear-gradient(to right,transparent 0%,color-mix(in oklab,var(--x-fade) 25%,transparent) 35%,var(--x-fade) 75%)}
+.vxx-hero .art .lt{display:block}.vxx-hero .art .dk{display:none}
+.dark .vxx-hero .art .lt{display:none}.dark .vxx-hero .art .dk{display:block}
+.vxx-hero>*:not(.art){position:relative}
+.vxx-title{display:flex;align-items:center;gap:10px;font-size:28px;font-weight:800;line-height:1.25}
+.vxx-title svg{width:30px;height:30px;color:#FFC928}
+.vxx-brand{font-family:"Inter",var(--font-sans);font-weight:800;font-size:22px;letter-spacing:-.02em;line-height:1}
+.vxx-brand b{color:var(--e-accent)}.vxx-brand small{display:block;font-size:9px;letter-spacing:.35em;font-weight:600;margin-top:2px;color:var(--e-tx2)}
+.vxx-act{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--e-line);background:color-mix(in oklab,var(--e-card) 70%,transparent);color:var(--e-tx);font-size:13px;font-weight:600;backdrop-filter:blur(4px)}
+.vxx-act:hover{border-color:var(--e-accent)}.vxx-act svg{width:18px;height:18px;color:var(--e-accent)}
+.vxx-act:disabled{opacity:.6}
+.vxx-act.on{background:color-mix(in oklab,var(--e-accent) 18%,transparent);border-color:var(--e-accent)}
+/* KPI row: 6 / 3 / 2 */
+.vxx-kpis{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:768px){.vxx-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1280px){.vxx-kpis{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.vxx-top{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-height:110px;padding:14px;border-radius:14px;border:1px solid var(--e-line);background:var(--x-grad);box-shadow:var(--x-shadow);min-width:0}
+.vxx-top:hover{border-color:var(--e-accent)}
+.vxx-top:focus-visible{outline:2px solid var(--e-accent);outline-offset:2px}
+.vxx-top .l{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:600}
+.vxx-top .l svg{width:22px;height:22px;color:var(--e-accent);flex:none}
+.vxx-top .v{font-family:"Inter",var(--font-sans);direction:ltr;unicode-bidi:isolate;text-align:center;font-size:26px;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vxx-top .s{font-size:12px;color:var(--e-tx2);text-align:center}
+.vxx-ach{flex-direction:row;align-items:center}
+.vxx-pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;border:1px solid var(--e-line);color:var(--e-tx2)}
+.vxx-pill.good{color:var(--e-good);border-color:color-mix(in oklab,var(--e-good) 45%,transparent);background:color-mix(in oklab,var(--e-good) 12%,transparent)}
+.vxx-pill.warn{color:var(--e-warn);border-color:color-mix(in oklab,var(--e-warn) 50%,transparent);background:color-mix(in oklab,var(--e-warn) 12%,transparent)}
+.vxx-pill.bad{color:var(--e-bad);border-color:color-mix(in oklab,var(--e-bad) 45%,transparent);background:color-mix(in oklab,var(--e-bad) 12%,transparent)}
+/* sales */
+.vxx-tabs{display:inline-flex;gap:4px;padding:4px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-in)}
+.vxx-tabs button{border-radius:8px;min-height:36px;padding:0 18px;font-size:13px;font-weight:600;color:var(--e-tx2)}
+.vxx-tabs button[aria-selected=true]{background:var(--e-sub);color:var(--e-tx);box-shadow:inset 0 0 0 1px var(--e-line)}
+.vxx-total{border-radius:12px;border:1px solid var(--e-line);background:var(--e-sub);padding:14px;text-align:center}
+.vxx-total .v{font-family:"Inter",var(--font-sans);direction:ltr;unicode-bidi:isolate;font-size:28px;font-weight:800}
+.vxx-line{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:0 14px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-sub);font-size:14px;font-weight:600;width:100%}
+.vxx-line:hover{border-color:var(--e-accent)}.vxx-line:focus-visible{outline:2px solid var(--e-accent)}
+.vxx-line svg{width:20px;height:20px;flex:none}
+.vxx-bar{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.6fr) 3.2rem auto;align-items:center;gap:10px;min-height:44px;padding:0 6px;border-radius:8px;width:100%;font-size:13px}
+.vxx-bar:hover{background:color-mix(in oklab,var(--e-accent) 8%,transparent)}
+.vxx-bar:focus-visible{outline:2px solid var(--e-accent)}
+.vxx-track{height:10px;border-radius:999px;background:var(--x-track);overflow:hidden}
+.vxx-track i{display:block;height:100%;border-radius:999px;background:var(--e-accent)}
+.vxx-legend button{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;border-radius:6px;padding:0 4px;font-size:13px}
+.vxx-legend button:hover{background:color-mix(in oklab,var(--e-accent) 8%,transparent)}
+.vxx-legend i{width:10px;height:10px;border-radius:999px;flex:none}
+/* groups inside «النقد والتحصيل» */
+.vxx-grp{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr))}
+.vxx-sub{border-radius:12px;border:1px solid var(--e-line);padding:10px;display:grid;gap:8px;background:color-mix(in oklab,var(--e-sub) 45%,transparent)}
+.vxx-sub>h3{font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px}
+.vxx-sub>h3 svg{width:18px;height:18px;color:var(--e-accent)}
+.vxx-link{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:0 14px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-sub);font-size:14px;font-weight:600}
+.vxx-link:hover{border-color:var(--e-accent)}
+@media(max-width:767px){.vxx{padding:12px}.vxx-title{font-size:22px}.vxx-top .v{font-size:20px}.vxx-hero .art{width:100%;opacity:.45}
+.vxx-bar{grid-template-columns:minmax(0,1fr) auto auto;row-gap:2px}.vxx-bar .vxx-track{grid-column:1/-1;order:9}}
+`;
 
-function Ring({ label, value }: { label: string; value: number | null }) {
-  const v = value ?? 0;
-  const c = 2 * Math.PI * 34;
+const SEG_COLORS = [
+  "var(--x-c1)",
+  "var(--x-c2)",
+  "var(--x-c3)",
+  "var(--x-c4)",
+  "var(--x-c5)",
+  "var(--x-c6)",
+];
+
+export function ExecutivePage() {
+  const today = cairoToday();
+  const [kind, setKind] = useState<PeriodKind>("month");
+  const [custom, setCustom] = useState({ from: today.slice(0, 8) + "01", to: today });
+  const [demo, setDemo] = useState(false);
+  const [drawer, setDrawer] = useState<DrawerTarget | null>(null);
+
+  const period: Period = demo
+    ? { kind: "month", from: "2026-11-01", to: "2026-11-30" }
+    : kind === "custom"
+      ? { kind, from: custom.from, to: custom.to < custom.from ? custom.from : custom.to }
+      : periodRange(kind, today);
+  const asOf = demo ? "2026-11-28" : asOfDate(period, today);
+
+  const live = useQuery({ ...overviewQuery(period.from, asOf), enabled: !demo });
+  const salesRows = useQuery({
+    ...explainQuery(demo ? null : "sales", period.from, asOf),
+    enabled: !demo,
+  });
+  const data: Overview | undefined = demo ? demoOverview() : live.data;
+
+  const partial = useMemo(() => partialNotes(data), [data]);
+  const open = (t: DrawerTarget) => setDrawer(t);
+  const exportReport = () => {
+    if (!data) return;
+    const blob = new Blob([overviewCsv(data)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `القيادة التنفيذية ${data.from} - ${data.as_of}${demo ? " (تجريبي)" : ""}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
-    <div className="vxe-sub flex items-center gap-4 rounded-xl p-4">
-      <svg viewBox="0 0 80 80" className="size-20 -rotate-90" aria-hidden>
-        <circle cx="40" cy="40" r="34" fill="none" stroke="var(--e-line)" strokeWidth="8" />
-        <circle
-          cx="40"
-          cy="40"
-          r="34"
-          fill="none"
-          stroke="var(--e-accent)"
-          strokeWidth="8"
-          strokeLinecap="round"
-          strokeDasharray={`${(c * Math.min(v, 100)) / 100} ${c}`}
+    <div className="vxe vxx" dir="rtl">
+      <style>{EXEC_CSS}</style>
+      <style>{LOOK_CSS}</style>
+      <header className="vxx-hero">
+        <div className="art" aria-hidden="true">
+          <img className="dk" src="/brand/executive-hero-dark.webp" alt="" />
+          <img className="lt" src="/brand/executive-hero-light.webp" alt="" />
+        </div>
+        <div className="min-w-0 space-y-1">
+          <nav
+            className="flex items-center gap-1.5 text-xs font-semibold text-[var(--e-accent)]"
+            aria-label="مكانك"
+          >
+            <Link
+              to="/workspace"
+              aria-label="الرئيسية"
+              className="inline-grid size-6 place-items-center rounded hover:underline"
+            >
+              <Home className="size-4" aria-hidden />
+            </Link>
+            <span aria-hidden>‹</span>
+            مركز القيادة الاستراتيجية
+          </nav>
+          <h1 className="vxx-title">
+            <Crown aria-hidden /> القيادة التنفيذية
+          </h1>
+          <p className="max-w-[62ch] text-sm text-[var(--e-tx2)]">
+            لوحة قرار للمدير العام: المبيعات والربح والتحصيل والحجوزات. كل رقم بيفتح «إزاي اتحسب؟»
+            بالحجوزات والمستندات اللي وراه.
+          </p>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {demo ? <span className="vxx-pill warn">بيانات تجريبية (Demo Data)</span> : null}
+            {data?.source === "snapshot" ? (
+              <span className="vxx-pill">شهر مقفول — نسخة {data.version}</span>
+            ) : null}
+            {data && data.quality === "partial" ? (
+              <span className="vxx-pill warn">فيه بيانات ناقصة</span>
+            ) : null}
+          </div>
+        </div>
+        <div className="flex flex-col items-end gap-3">
+          <div className="vxx-brand hidden sm:block" aria-hidden="true">
+            Valley<b>X</b>
+            <small>TRAVEL</small>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="vxx-act"
+              onClick={() => {
+                void live.refetch();
+                void salesRows.refetch();
+              }}
+              disabled={demo || live.isFetching}
+            >
+              <RefreshCw className={cn(live.isFetching && "animate-spin")} aria-hidden />
+              تحديث البيانات
+            </button>
+            <button type="button" className="vxx-act" onClick={exportReport} disabled={!data}>
+              <Download aria-hidden />
+              تصدير التقرير
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <FilterBar
+        kind={kind}
+        setKind={setKind}
+        custom={custom}
+        setCustom={setCustom}
+        asOf={asOf}
+        demo={demo}
+        setDemo={setDemo}
+      />
+
+      {!demo && live.error ? (
+        <div className="vxe-card vxe-bad">{(live.error as Error).message}</div>
+      ) : !data ? (
+        <div className="vxe-card text-[var(--e-muted)]">بيحمّل الأرقام…</div>
+      ) : (
+        <Body
+          d={data}
+          demo={demo}
+          period={period}
+          asOf={asOf}
+          daily={demo ? demoDaily() : (salesRows.data?.rows ?? [])}
+          open={open}
         />
-      </svg>
-      <div>
-        <div className="text-sm font-semibold text-[var(--e-tx2)]">{label}</div>
-        <div className="vxe-num text-[28px] font-bold">{fmtPct(value)}</div>
-      </div>
+      )}
+
+      <ExplainDrawer
+        target={drawer}
+        period={period}
+        asOf={asOf}
+        demo={demo}
+        partial={partial}
+        onClose={() => setDrawer(null)}
+      />
     </div>
   );
 }
 
-// ── sales (the biggest section) ─────────────────────────────────────────────────────────────────────────
+// ── filters ────────────────────────────────────────────────────────────────────────────────────────────
+function FilterBar(p: {
+  kind: PeriodKind;
+  setKind: (k: PeriodKind) => void;
+  custom: { from: string; to: string };
+  setCustom: (c: { from: string; to: string }) => void;
+  asOf: string;
+  demo: boolean;
+  setDemo: (v: boolean) => void;
+}) {
+  const plan = useQuery(planProgressQuery(null, p.asOf, !p.demo));
+  const kinds: [PeriodKind, string][] = [
+    ["month", "الشهر الحالي"],
+    ["quarter", "الربع الحالي"],
+    ["year", "السنة الحالية"],
+    ["custom", "فترة مخصصة / موسم"],
+  ];
+  const label = "grid min-w-[10rem] flex-1 gap-1 text-xs font-semibold text-[var(--e-tx2)]";
+  return (
+    <div className="vxe-card sticky top-14 z-10 flex flex-wrap items-end gap-3 !py-3">
+      <label className={label}>
+        الفترة
+        <span className="relative">
+          <select
+            className="vxe-field w-full appearance-none pe-8"
+            value={p.kind}
+            disabled={p.demo}
+            onChange={(e) => p.setKind(e.target.value as PeriodKind)}
+          >
+            {kinds.map(([k, l]) => (
+              <option key={k} value={k}>
+                {l}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute end-2 top-3.5 size-4" aria-hidden />
+        </span>
+      </label>
+      {p.kind === "custom" && !p.demo ? (
+        <>
+          <label className={label}>
+            من
+            <input
+              type="date"
+              className="vxe-field vxe-num"
+              value={p.custom.from}
+              onChange={(e) => p.setCustom({ ...p.custom, from: e.target.value })}
+            />
+          </label>
+          <label className={label}>
+            إلى
+            <input
+              type="date"
+              className="vxe-field vxe-num"
+              value={p.custom.to}
+              onChange={(e) => p.setCustom({ ...p.custom, to: e.target.value })}
+            />
+          </label>
+        </>
+      ) : null}
+      <div className={label}>
+        حتى تاريخ
+        <span className="vxe-field vxe-num inline-flex items-center justify-between gap-2">
+          {p.asOf}
+          <CalendarDays className="size-4 text-[var(--e-accent)]" aria-hidden />
+        </span>
+      </div>
+      <label className={label}>
+        النطاق
+        <span className="relative">
+          <select
+            className="vxe-field w-full appearance-none pe-8"
+            disabled
+            title="الإدارات لسه متسجلتش في النظام"
+          >
+            <option>الشركة كلها</option>
+          </select>
+          <Layers
+            className="pointer-events-none absolute end-2 top-3.5 size-4 text-[var(--e-accent)]"
+            aria-hidden
+          />
+        </span>
+      </label>
+      <div className={label}>
+        حالة الخطة
+        <span className="vxe-field inline-flex items-center gap-2">
+          {p.demo || plan.data ? (
+            <CircleCheck className="size-4 shrink-0 text-[var(--e-good)]" aria-hidden />
+          ) : null}
+          <span className="truncate">
+            {p.demo
+              ? "خطة معتمدة (تجريبي)"
+              : plan.data
+                ? `${plan.data.name} — نسخة ${plan.data.version}`
+                : "مفيش خطة معتمدة"}
+          </span>
+        </span>
+      </div>
+      <button
+        type="button"
+        className={cn("vxx-act", p.demo && "on")}
+        aria-pressed={p.demo}
+        onClick={() => p.setDemo(!p.demo)}
+      >
+        <ChartNoAxesColumnIncreasing aria-hidden />
+        بيانات تجريبية
+      </button>
+    </div>
+  );
+}
+
+// ── the page body ───────────────────────────────────────────────────────────────────────────────────────
+type Open = (t: DrawerTarget) => void;
+
+function Body({
+  d,
+  demo,
+  period,
+  asOf,
+  daily,
+  open,
+}: {
+  d: Overview;
+  demo: boolean;
+  period: Period;
+  asOf: string;
+  daily: { day?: string | null; egp?: number | null }[];
+  open: Open;
+}) {
+  const plan = useQuery(planProgressQuery(null, asOf, !demo));
+  const noData =
+    !d.data_since ||
+    (d.commercial_sales === 0 && d.bookings_count === 0 && !d.finance?.collections_confirmed);
+  return (
+    <>
+      <TopKpis d={d} demo={demo} plan={plan.data ?? null} open={open} />
+      {noData ? (
+        <div className="vxe-card text-sm text-[var(--e-tx2)]">
+          مفيش حجوزات في الفترة دي.{" "}
+          {d.data_since ? (
+            <>
+              أول بيانات حقيقية من <span className="vxe-num">{d.data_since}</span>.
+            </>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="vxx-grid">
+        <Sales
+          d={d}
+          period={period}
+          asOf={asOf}
+          daily={daily}
+          demo={demo}
+          open={open}
+          className="xl-7"
+        />
+        <div className="vxx-grid xl-5 content-start">
+          <Donut
+            className="md-6"
+            title="توزيع المبيعات حسب نوع العميل"
+            total={d.commercial_sales}
+            items={d.by_segment
+              .filter((s) => s.sales > 0)
+              .map((s) => ({ key: s.segment, label: SEGMENT_LABEL[s.segment], value: s.sales }))}
+            onPick={(k, l, v) =>
+              open({ key: "commercial_sales", value: money(v), filter: { segment: k }, slice: l })
+            }
+          />
+          <Donut
+            className="md-6"
+            title="توزيع المبيعات حسب نوع الخدمة"
+            total={d.commercial_sales}
+            items={d.by_service
+              .filter((s) => s.sales > 0)
+              .map((s) => ({ key: s.service, label: serviceLabel(s.service), value: s.sales }))}
+            onPick={(k, l, v) =>
+              open({ key: "commercial_sales", value: money(v), filter: { service: k }, slice: l })
+            }
+          />
+          <TopCustomers d={d} open={open} />
+        </div>
+      </div>
+      <div className="vxx-grid">
+        <Profit d={d} open={open} className="md-6 xl-3" />
+        <Money d={d} open={open} className="xl-6" />
+        <Completion d={d} open={open} className="md-6 xl-3" />
+      </div>
+      <div className="vxx-grid">
+        <div className="md-6 xl-3 min-w-0">
+          <AlertsPanel asOf={asOf} demo={demo} open={open} />
+        </div>
+        <Goals demo={demo} plan={plan.data ?? null} className="md-6 xl-3" />
+        <Decisions requested={d.requested_pending} className="md-6 xl-3" />
+        <Departments className="md-6 xl-3" />
+      </div>
+    </>
+  );
+}
+
+function Section({
+  icon: Icon,
+  title,
+  children,
+  className,
+  aside,
+}: {
+  icon: typeof Target;
+  title: string;
+  children: ReactNode;
+  className?: string | undefined;
+  aside?: ReactNode;
+}) {
+  return (
+    <section className={cn("vxe-card min-w-0 space-y-3", className)}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="vxe-h2 flex items-center gap-2">
+          <Icon className="size-[22px] text-[var(--e-accent)]" strokeWidth={2} aria-hidden />
+          {title}
+        </h2>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+// ── the six KPI cards ───────────────────────────────────────────────────────────────────────────────────
+function TopKpi({
+  icon,
+  label,
+  value,
+  sub,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  sub?: ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="vxx-top"
+      onClick={onClick}
+      aria-label={`${label}: ${value} — إزاي اتحسب؟`}
+    >
+      <span className="l">
+        {label}
+        {icon}
+      </span>
+      <span className="v" title={value}>
+        {value}
+      </span>
+      {sub ? <span className="s">{sub}</span> : null}
+    </button>
+  );
+}
+
+function TopKpis({
+  d,
+  demo,
+  plan,
+  open,
+}: {
+  d: Overview;
+  demo: boolean;
+  plan: PlanProgress | null;
+  open: Open;
+}) {
+  const p = d.profit;
+  const f = d.finance;
+  const margin = p ? share(p.profit_realized, f?.revenue_recognized ?? null) : null;
+  return (
+    <section className="vxx-kpis" aria-label="المؤشرات الرئيسية">
+      <AchievementKpi demo={demo} plan={plan} />
+      <TopKpi
+        icon={<CalendarDays aria-hidden />}
+        label="عدد الحجوزات"
+        value={String(d.bookings_count)}
+        sub={`${d.services_count} خدمة · ${d.new_customers} عميل جديد`}
+        onClick={() => open({ key: "bookings_count", value: String(d.bookings_count) })}
+      />
+      <TopKpi
+        icon={<Coins aria-hidden />}
+        label="المبيعات التجارية"
+        value={money(d.commercial_sales)}
+        sub="حسب يوم إنشاء الحجز"
+        onClick={() => open({ key: "commercial_sales", value: money(d.commercial_sales) })}
+      />
+      <TopKpi
+        icon={<Wallet aria-hidden />}
+        label="التحصيل المؤكد"
+        value={f ? money(f.collections_confirmed) : "—"}
+        sub={f ? "فلوس اتأكدت في الفترة" : "للحسابات والمدير العام"}
+        onClick={() =>
+          open({
+            key: "collections_confirmed",
+            value: f ? money(f.collections_confirmed) : "—",
+          })
+        }
+      />
+      <TopKpi
+        icon={<ChartNoAxesColumnIncreasing aria-hidden />}
+        label="الربح المحقق"
+        value={p ? money(p.profit_realized) : "—"}
+        sub={p ? "مجمل — خدمات بدأت في الفترة" : "محتاج صلاحية رؤية التكلفة"}
+        onClick={() =>
+          open({
+            key: "profit_realized",
+            value: p ? money(p.profit_realized) : "—",
+            ...(p
+              ? {
+                  inputs: [
+                    ["ربح الحجوزات", money(p.profit_booking)],
+                    ["صافي الإضافات", money(p.additions_net)],
+                  ] as [string, string][],
+                }
+              : {}),
+          })
+        }
+      />
+      <TopKpi
+        icon={<Percent aria-hidden />}
+        label="هامش الربح"
+        value={fmtPct(margin)}
+        sub="على الإيراد المعترف به"
+        onClick={() =>
+          open({
+            key: "margin",
+            value: fmtPct(margin),
+            ...(p
+              ? {
+                  inputs: [
+                    ["مجمل الربح المحقق", money(p.profit_realized)],
+                    ["الإيراد المعترف به", money(f?.revenue_recognized)],
+                  ] as [string, string][],
+                }
+              : {}),
+          })
+        }
+      />
+    </section>
+  );
+}
+
+/** the plan's weighted achievement — never the collection rate; no approved plan → dashes */
+function AchievementKpi({ demo, plan }: { demo: boolean; plan: PlanProgress | null }) {
+  const a = demo ? achievement(DEMO_GOALS) : plan;
+  const tone = !a
+    ? ""
+    : a.status === "on_track"
+      ? "good"
+      : a.status === "at_risk"
+        ? "warn"
+        : a.status === "behind"
+          ? "bad"
+          : "";
+  return (
+    <Link to="/strategy-plan" className="vxx-top vxx-ach" aria-label="الإنجاز العام — الخطة">
+      <Ring value={a ? a.achievement : null} />
+      <span className="grid min-w-0 flex-1 gap-1.5">
+        <span className="l">
+          الإنجاز العام
+          <Target aria-hidden />
+        </span>
+        <span className="text-xs text-[var(--e-tx2)]">
+          نسبة التغطية: <bdi className="vxe-num">{a ? fmtPct(a.coverage) : "—"}</bdi>
+        </span>
+        {a ? (
+          <span className={cn("vxx-pill w-fit", tone)}>
+            {STATUS_LABEL[a.status]}
+            {demo ? " · تجريبي" : ""}
+          </span>
+        ) : (
+          <span className="text-xs text-[var(--e-muted)]">مفيش خطة معتمدة — اعمل الخطة</span>
+        )}
+      </span>
+    </Link>
+  );
+}
+
+// ── sales ───────────────────────────────────────────────────────────────────────────────────────────────
 function Sales({
   d,
   period,
@@ -598,6 +805,7 @@ function Sales({
   daily,
   demo,
   open,
+  className,
 }: {
   d: Overview;
   period: Period;
@@ -605,75 +813,90 @@ function Sales({
   daily: { day?: string | null; egp?: number | null }[];
   demo: boolean;
   open: Open;
+  className?: string;
 }) {
+  const [mode, setMode] = useState<"cum" | "day">("cum");
   const avg = d.bookings_count ? Math.round(d.commercial_sales / d.bookings_count) : null;
   const target = demo ? 900_000 : null;
+  const rows = useMemo(
+    () => daily.map((r) => ({ day: r.day ?? null, egp: r.egp ?? 0 })),
+    [daily],
+  );
   const curve = useMemo(
     () =>
-      cumulative(
-        daily.map((r) => ({ day: r.day ?? null, egp: r.egp ?? 0 })),
-        period.from,
-        asOf,
-        target,
-        period.to,
-      ),
-    [daily, period.from, period.to, asOf, target],
+      mode === "cum"
+        ? cumulative(rows, period.from, asOf, target, period.to)
+        : dailySeries(rows, period.from, asOf, period.to).map((x) => ({ ...x, target: null })),
+    [rows, mode, period.from, period.to, asOf, target],
   );
-  const segs = d.by_segment.filter((s) => s.sales > 0);
-  const svcs = d.by_service.filter((s) => s.sales > 0);
+  const lines: {
+    key: "supplier_confirmed_sales" | "sales_pending_supplier" | "sales_cancelled";
+    label: string;
+    v: number;
+    icon: ReactNode;
+    sub?: string;
+  }[] = [
+    {
+      key: "supplier_confirmed_sales",
+      label: "مؤكد من المورد",
+      v: d.supplier_confirmed_sales,
+      icon: <CircleCheck className="text-[var(--e-good)]" aria-hidden />,
+      sub: fmtPct(share(d.supplier_confirmed_sales, d.commercial_sales)),
+    },
+    {
+      key: "sales_pending_supplier",
+      label: "مستني تأكيد المورد",
+      v: d.sales_pending_supplier,
+      icon: <Hourglass className="text-[var(--e-warn)]" aria-hidden />,
+      sub: fmtPct(share(d.sales_pending_supplier, d.commercial_sales)),
+    },
+    {
+      key: "sales_cancelled",
+      label: "قيمة الملغي (لوحده)",
+      v: d.sales_cancelled,
+      icon: <CircleX className="text-[var(--e-bad)]" aria-hidden />,
+      sub: `${d.cancelled_services} خدمة${d.cancelled_without_value ? ` · ${d.cancelled_without_value} من غير قيمة` : ""}`,
+    },
+  ];
   return (
-    <Section icon={ShoppingBag} title="المبيعات">
-      <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-          <div className="col-span-2 md:col-span-3">
-            <Kpi
-              big
-              icon={TrendingUp}
-              label="المبيعات التجارية"
-              value={money(d.commercial_sales)}
-              sub={`${d.bookings_count} حجز · ${d.services_count} خدمة · حسب يوم إنشاء الحجز`}
-              onClick={() => open({ key: "commercial_sales", value: money(d.commercial_sales) })}
-            />
-          </div>
-          <Kpi
-            icon={CircleCheck}
-            tone="good"
-            label="مؤكد من المورد"
-            value={money(d.supplier_confirmed_sales)}
-            sub={`${fmtPct(share(d.supplier_confirmed_sales, d.commercial_sales))} من المبيعات`}
-            onClick={() =>
-              open({ key: "supplier_confirmed_sales", value: money(d.supplier_confirmed_sales) })
-            }
-          />
-          <Kpi
-            icon={Hourglass}
-            tone="warn"
-            label="مستني تأكيد المورد"
-            value={money(d.sales_pending_supplier)}
-            sub={`${fmtPct(share(d.sales_pending_supplier, d.commercial_sales))} من المبيعات`}
-            onClick={() =>
-              open({ key: "sales_pending_supplier", value: money(d.sales_pending_supplier) })
-            }
-          />
-          <Kpi
-            icon={XCircle}
-            tone="bad"
-            label="قيمة الملغي (لوحده)"
-            value={money(d.sales_cancelled)}
-            sub={`${d.cancelled_services} خدمة اتلغت${d.cancelled_without_value ? ` · ${d.cancelled_without_value} من غير قيمة متسجلة` : ""}`}
-            onClick={() => open({ key: "sales_cancelled", value: money(d.sales_cancelled) })}
-          />
-          <Kpi
-            icon={ListChecks}
-            label="عدد الحجوزات"
-            value={String(d.bookings_count)}
-            sub={`${d.new_customers} عميل جديد`}
-            onClick={() => open({ key: "bookings_count", value: String(d.bookings_count) })}
-          />
-          <Kpi
-            icon={Gauge}
-            label="متوسط قيمة الحجز"
-            value={money(avg)}
+    <Section
+      icon={TrendingUp}
+      title="المبيعات التجارية"
+      className={className}
+      aside={
+        <div className="vxx-tabs" role="tablist" aria-label="شكل الرسم">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "cum"}
+            onClick={() => setMode("cum")}
+          >
+            تراكمي
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "day"}
+            onClick={() => setMode("day")}
+          >
+            يومي
+          </button>
+        </div>
+      }
+    >
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
+        <div className="grid content-start gap-2">
+          <button
+            type="button"
+            className="vxx-total w-full"
+            onClick={() => open({ key: "commercial_sales", value: money(d.commercial_sales) })}
+          >
+            <div className="text-xs font-semibold text-[var(--e-tx2)]">إجمالي المبيعات التجارية</div>
+            <div className="v">{money(d.commercial_sales)}</div>
+          </button>
+          <button
+            type="button"
+            className="vxx-line"
             onClick={() =>
               open({
                 key: "avg_booking",
@@ -684,16 +907,43 @@ function Sales({
                 ],
               })
             }
-          />
+          >
+            <span className="flex items-center gap-2">
+              <Gauge className="text-[var(--e-accent)]" aria-hidden /> متوسط قيمة الحجز
+            </span>
+            <bdi className="vxe-num">{money(avg)}</bdi>
+          </button>
+          {lines.map((l) => (
+            <button
+              key={l.key}
+              type="button"
+              className="vxx-line"
+              onClick={() => open({ key: l.key, value: money(l.v) })}
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                {l.icon}
+                <span className="min-w-0">
+                  {l.label}
+                  {l.sub ? (
+                    <span className="block text-[11px] font-normal text-[var(--e-muted)]">
+                      {l.sub}
+                    </span>
+                  ) : null}
+                </span>
+              </span>
+              <bdi className="vxe-num">{money(l.v)}</bdi>
+            </button>
+          ))}
         </div>
-        <div className="vxe-sub rounded-xl p-4">
-          <div className="mb-2 flex items-center justify-between text-sm font-semibold">
-            <span>المبيعات التراكمية{target ? " مقابل المستهدف" : ""}</span>
-            {!target ? (
-              <span className="text-xs font-normal text-[var(--e-muted)]">مفيش مستهدف معتمد</span>
-            ) : null}
+        <div className="min-w-0">
+          <div className="mb-1 flex items-center justify-between text-xs text-[var(--e-muted)]">
+            <span>
+              {mode === "cum" ? "المبيعات التراكمية" : "المبيعات كل يوم"}
+              {target && mode === "cum" ? " مقابل المستهدف" : ""}
+            </span>
+            {!target ? <span>مفيش مستهدف معتمد</span> : null}
           </div>
-          <div className="h-56" dir="ltr">
+          <div className="h-64" dir="ltr">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
                 data={curve}
@@ -701,8 +951,8 @@ function Sales({
                 margin={{ left: 0, right: 8, top: 8, bottom: 0 }}
               >
                 <defs>
-                  <linearGradient id="vxeArea" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--e-accent)" stopOpacity={0.35} />
+                  <linearGradient id="vxxArea" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--e-accent)" stopOpacity={0.4} />
                     <stop offset="100%" stopColor="var(--e-accent)" stopOpacity={0} />
                   </linearGradient>
                 </defs>
@@ -720,7 +970,7 @@ function Sales({
                 <Tooltip
                   formatter={(v, n) => [
                     fmtMoney(Number(v)),
-                    n === "actual" ? "الفعلي" : "المستهدف",
+                    n === "actual" ? (mode === "cum" ? "الفعلي" : "مبيعات اليوم") : "المستهدف",
                   ]}
                   labelFormatter={(l) => String(l)}
                   contentStyle={{
@@ -733,11 +983,11 @@ function Sales({
                   type="monotone"
                   dataKey="actual"
                   stroke="var(--e-accent)"
-                  strokeWidth={2}
-                  fill="url(#vxeArea)"
+                  strokeWidth={2.5}
+                  fill="url(#vxxArea)"
                   connectNulls={false}
                 />
-                {target ? (
+                {target && mode === "cum" ? (
                   <Line
                     type="linear"
                     dataKey="target"
@@ -751,67 +1001,6 @@ function Sales({
           </div>
         </div>
       </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Donut
-          title="حسب نوع العميل"
-          total={d.commercial_sales}
-          items={segs.map((s) => ({
-            key: s.segment,
-            label: SEGMENT_LABEL[s.segment],
-            value: s.sales,
-          }))}
-          onPick={(k, l, v) =>
-            open({ key: "commercial_sales", value: money(v), filter: { segment: k }, slice: l })
-          }
-        />
-        <Donut
-          title="حسب نوع الخدمة"
-          total={d.commercial_sales}
-          items={svcs.map((s) => ({
-            key: s.service,
-            label: serviceLabel(s.service),
-            value: s.sales,
-          }))}
-          onPick={(k, l, v) =>
-            open({ key: "commercial_sales", value: money(v), filter: { service: k }, slice: l })
-          }
-        />
-        <div className="vxe-sub rounded-xl p-4">
-          <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
-            <Users className="size-4" aria-hidden /> أكبر العملاء
-          </div>
-          {d.top_customers.length ? (
-            <div>
-              {d.top_customers.slice(0, 6).map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  className="vxe-row w-full"
-                  onClick={() =>
-                    open({
-                      key: "commercial_sales",
-                      value: money(c.sales),
-                      filter: { customer: c.id },
-                      slice: c.name,
-                    })
-                  }
-                >
-                  <span className="min-w-0 truncate">
-                    {c.name}
-                    <span className="block text-xs text-[var(--e-muted)]">
-                      {SEGMENT_LABEL[c.segment]} · {c.bookings} حجز
-                    </span>
-                  </span>
-                  <span className="vxe-num font-semibold">{money(c.sales)}</span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-[var(--e-muted)]">مفيش مبيعات في الفترة.</p>
-          )}
-        </div>
-      </div>
     </Section>
   );
 }
@@ -821,27 +1010,32 @@ function Donut({
   total,
   items,
   onPick,
+  className,
 }: {
   title: string;
   total: number;
   items: { key: string; label: string; value: number }[];
   onPick: (key: string, label: string, value: number) => void;
+  className?: string;
 }) {
   return (
-    <div className="vxe-sub rounded-xl p-4">
-      <div className="mb-2 text-sm font-semibold">{title}</div>
+    <section className={cn("vxe-card min-w-0", className)}>
+      <h2 className="mb-2 text-sm font-bold">{title}</h2>
       {items.length ? (
         <div className="flex items-center gap-3">
-          <div className="size-32 shrink-0" dir="ltr">
+          <div className="relative size-32 shrink-0" dir="ltr">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={items}
                   dataKey="value"
                   nameKey="label"
-                  innerRadius="62%"
+                  innerRadius="66%"
                   outerRadius="100%"
+                  startAngle={90}
+                  endAngle={-270}
                   stroke="none"
+                  isAnimationActive={false}
                 >
                   {items.map((it, i) => (
                     <Cell
@@ -854,25 +1048,20 @@ function Donut({
                 </Pie>
               </PieChart>
             </ResponsiveContainer>
+            <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
+              <span className="vxe-num text-[10px] text-[var(--e-tx2)]">EGP</span>
+              <span className="vxe-num text-sm font-bold">{fmtCompact(total)}</span>
+            </div>
           </div>
-          <ul className="min-w-0 flex-1 space-y-1 text-sm">
+          <ul className="vxx-legend min-w-0 flex-1">
             {items.map((it, i) => (
               <li key={it.key}>
-                <button
-                  type="button"
-                  className="flex w-full items-center justify-between gap-2 rounded px-1 hover:bg-[var(--e-card)]"
-                  onClick={() => onPick(it.key, it.label, it.value)}
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span
-                      className="size-2.5 shrink-0 rounded-full"
-                      style={{ background: SEG_COLORS[i % SEG_COLORS.length] }}
-                    />
-                    <span className="truncate">{it.label}</span>
-                  </span>
-                  <span className="vxe-num text-xs text-[var(--e-tx2)]">
+                <button type="button" onClick={() => onPick(it.key, it.label, it.value)}>
+                  <i style={{ background: SEG_COLORS[i % SEG_COLORS.length] }} aria-hidden />
+                  <span className="min-w-0 flex-1 truncate text-start">{it.label}</span>
+                  <bdi className="vxe-num text-xs font-semibold">
                     {fmtPct(share(it.value, total))}
-                  </span>
+                  </bdi>
                 </button>
               </li>
             ))}
@@ -881,23 +1070,67 @@ function Donut({
       ) : (
         <p className="text-sm text-[var(--e-muted)]">مفيش مبيعات في الفترة.</p>
       )}
-    </div>
+    </section>
+  );
+}
+
+function TopCustomers({ d, open }: { d: Overview; open: Open }) {
+  const top = d.top_customers.slice(0, 5);
+  return (
+    <Section icon={Trophy} title="أكبر العملاء (حسب قيمة البيع)">
+      {top.length ? (
+        <div>
+          {top.map((c) => {
+            const pct = share(c.sales, d.commercial_sales);
+            return (
+              <button
+                key={c.id}
+                type="button"
+                className="vxx-bar"
+                onClick={() =>
+                  open({
+                    key: "commercial_sales",
+                    value: money(c.sales),
+                    filter: { customer: c.id },
+                    slice: c.name,
+                  })
+                }
+              >
+                <span className="min-w-0 truncate font-semibold" title={c.name}>
+                  {c.name}
+                  <span className="block text-[11px] font-normal text-[var(--e-muted)]">
+                    {SEGMENT_LABEL[c.segment]} · {c.bookings} حجز
+                  </span>
+                </span>
+                <span className="vxx-track" aria-hidden>
+                  <i style={{ width: `${Math.max(2, Math.min(100, pct ?? 0))}%` }} />
+                </span>
+                <bdi className="vxe-num text-xs text-[var(--e-tx2)]">{fmtPct(pct)}</bdi>
+                <bdi className="vxe-num text-xs font-semibold">{money(c.sales)}</bdi>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="text-sm text-[var(--e-muted)]">مفيش مبيعات في الفترة.</p>
+      )}
+    </Section>
   );
 }
 
 // ── profit ──────────────────────────────────────────────────────────────────────────────────────────────
-function Profit({ d, open }: { d: Overview; open: Open }) {
+function Profit({ d, open, className }: { d: Overview; open: Open; className?: string }) {
   const p = d.profit;
   if (!p)
     return (
-      <Section icon={TrendingUp} title="الربح والهامش">
+      <Section icon={TrendingUp} title="الربح والهامش" className={className}>
         <p className="text-sm text-[var(--e-muted)]">أرقام الربح محتاجة صلاحية رؤية التكلفة.</p>
       </Section>
     );
   const revenue = d.finance?.revenue_recognized ?? null;
   const margin = share(p.profit_realized, revenue);
   return (
-    <Section icon={TrendingUp} title="الربح والهامش">
+    <Section icon={TrendingUp} title="الربح والهامش" className={className}>
       <div className="grid grid-cols-2 gap-3">
         <Kpi
           icon={Banknote}
@@ -971,19 +1204,58 @@ function Profit({ d, open }: { d: Overview; open: Open }) {
 }
 
 // ── money: collections, customer and supplier accounts, liquidity ───────────────────────────────────────
-function Money({ d, open }: { d: Overview; open: Open }) {
+function Money({ d, open, className }: { d: Overview; open: Open; className?: string }) {
   const f = d.finance;
   const r = d.receivables;
   const s = d.payables;
   if (!f || !r)
     return (
-      <Section icon={Wallet} title="النقد والتحصيل والحسابات">
+      <Section icon={Wallet} title="النقد والتحصيل والحسابات" className={className}>
         <p className="text-sm text-[var(--e-muted)]">الأرقام المالية للحسابات والمدير العام.</p>
       </Section>
     );
   return (
-    <Section icon={Wallet} title="النقد والتحصيل والحسابات">
-      <Group title="التحصيل">
+    <Section icon={Wallet} title="النقد والتحصيل والحسابات" className={className}>
+      <Group title="السيولة والتحصيل" icon={Landmark}>
+        <Kpi
+          icon={Landmark}
+          tone="good"
+          label="السيولة المؤكدة"
+          value={money(d.cash?.confirmed)}
+          sub="خزن وبنوك بعد استبعاد المعلق"
+          onClick={() =>
+            open({
+              key: "cash_confirmed",
+              value: money(d.cash?.confirmed),
+              inputs: [
+                ["الرصيد الدفتري", money(d.cash?.accounting)],
+                [
+                  "− تحويلات مستنية تأكيد",
+                  money((d.cash?.accounting ?? 0) - (d.cash?.operational ?? 0)),
+                ],
+                ["− نقدية مستنية تأكيد الخزنة", money(d.cash?.pending_cashbox)],
+              ],
+            })
+          }
+        />
+        <Kpi
+          icon={Gauge}
+          label="نسبة التحصيل"
+          value={fmtPct(f.collection_rate.rate)}
+          sub="من حجوزات الفترة"
+          onClick={() =>
+            open({
+              key: "collection_rate",
+              value: fmtPct(f.collection_rate.rate),
+              inputs: [
+                ["اتحصل مؤكد", money(f.collection_rate.collected)],
+                ["مدينلنا بيه", money(f.collection_rate.owed_to_us)],
+              ],
+            })
+          }
+        />
+      </Group>
+      <Group title="التحصيل" icon={Wallet}>
         <Kpi
           icon={CircleCheck}
           tone="good"
@@ -1017,7 +1289,8 @@ function Money({ d, open }: { d: Overview; open: Open }) {
           }
         />
       </Group>
-      <Group title="حسابات العملاء">
+      <div className="grid gap-3 2xl:grid-cols-2">
+      <Group title="مستحقات العملاء" icon={UsersRound}>
         <Kpi
           label="مستحق الحجوزات"
           value={money(r.booking_level)}
@@ -1076,7 +1349,7 @@ function Money({ d, open }: { d: Overview; open: Open }) {
         />
       </Group>
       {s ? (
-        <Group title="حسابات الموردين">
+        <Group title="مستحقات الموردين" icon={Building2}>
           <Kpi
             tone="bad"
             label="مستحق للموردين"
@@ -1108,60 +1381,13 @@ function Money({ d, open }: { d: Overview; open: Open }) {
           />
         </Group>
       ) : null}
-      <Group title="السيولة">
-        <Kpi
-          icon={Landmark}
-          tone="good"
-          label="السيولة المؤكدة"
-          value={money(d.cash?.confirmed)}
-          sub="خزن وبنوك بعد استبعاد المعلق"
-          onClick={() =>
-            open({
-              key: "cash_confirmed",
-              value: money(d.cash?.confirmed),
-              inputs: [
-                ["الرصيد الدفتري", money(d.cash?.accounting)],
-                [
-                  "− تحويلات مستنية تأكيد",
-                  money((d.cash?.accounting ?? 0) - (d.cash?.operational ?? 0)),
-                ],
-                ["− نقدية مستنية تأكيد الخزنة", money(d.cash?.pending_cashbox)],
-              ],
-            })
-          }
-        />
-        <Kpi
-          icon={Gauge}
-          label="نسبة التحصيل"
-          value={fmtPct(f.collection_rate.rate)}
-          sub="من حجوزات الفترة"
-          onClick={() =>
-            open({
-              key: "collection_rate",
-              value: fmtPct(f.collection_rate.rate),
-              inputs: [
-                ["اتحصل مؤكد", money(f.collection_rate.collected)],
-                ["مدينلنا بيه", money(f.collection_rate.owed_to_us)],
-              ],
-            })
-          }
-        />
-      </Group>
+      </div>
     </Section>
   );
 }
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="space-y-2">
-      <div className="text-sm font-semibold text-[var(--e-tx2)]">{title}</div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{children}</div>
-    </div>
-  );
-}
-
 // ── booking status: three labels, each its own share, never summed (K2) ────────────────────────────────
-function Completion({ d, open }: { d: Overview; open: Open }) {
+function Completion({ d, open, className }: { d: Overview; open: Open; className?: string }) {
   const c = d.completion;
   const cards: { key: string; label: string; n: number | null | undefined }[] = [
     { key: "ops_done", label: "مكتمل تشغيلياً", n: c.ops_done },
@@ -1169,7 +1395,7 @@ function Completion({ d, open }: { d: Overview; open: Open }) {
     { key: "completed", label: "مكتمل ومسوّى", n: c.completed },
   ];
   return (
-    <Section icon={CircleCheck} title="حالة الحجوزات">
+    <Section icon={CalendarDays} title="حالة الحجوزات" className={className}>
       <div className="grid grid-cols-3 gap-2">
         {cards.map((x) => (
           <Kpi
@@ -1195,11 +1421,20 @@ function Completion({ d, open }: { d: Overview; open: Open }) {
 }
 
 // ── goals ───────────────────────────────────────────────────────────────────────────────────────────────
-function Goals({ demo, plan }: { demo: boolean; plan: PlanProgress | null }) {
+function Goals({
+  demo,
+  plan,
+  className,
+}: {
+  demo: boolean;
+  plan: PlanProgress | null;
+  className?: string;
+}) {
   return (
     <Section
       icon={Target}
       title="الأهداف"
+      className={className}
       aside={demo ? <span className="vxe-chip vxe-warn">تجريبي</span> : undefined}
     >
       {demo ? (
@@ -1287,19 +1522,77 @@ function Goals({ demo, plan }: { demo: boolean; plan: PlanProgress | null }) {
   );
 }
 
-// ── pending decisions: links to the GM desk only ────────────────────────────────────────────────────────
-function Decisions({ requested }: { requested?: Overview["requested_pending"] }) {
+function Ring({ value }: { value: number | null }) {
+  const v = value ?? 0;
+  const c = 2 * Math.PI * 34;
+  return (
+    <span className="relative inline-grid size-[84px] shrink-0 place-items-center">
+      <svg viewBox="0 0 80 80" className="absolute inset-0 size-full -rotate-90" aria-hidden>
+        <circle cx="40" cy="40" r="34" fill="none" stroke="var(--x-track)" strokeWidth="8" />
+        {value != null ? (
+          <circle
+            cx="40"
+            cy="40"
+            r="34"
+            fill="none"
+            stroke="var(--e-accent)"
+            strokeWidth="8"
+            strokeLinecap="round"
+            strokeDasharray={`${(c * Math.min(v, 100)) / 100} ${c}`}
+          />
+        ) : null}
+      </svg>
+      <bdi className="vxe-num text-lg font-bold">{fmtPct(value)}</bdi>
+    </span>
+  );
+}
+
+function Group({
+  title,
+  icon: Icon,
+  children,
+}: {
+  title: string;
+  icon: typeof Target;
+  children: ReactNode;
+}) {
+  return (
+    <div className="vxx-sub">
+      <h3>
+        <Icon aria-hidden /> {title}
+      </h3>
+      <div className="vxx-grp">{children}</div>
+    </div>
+  );
+}
+
+// ── pending decisions: links to the GM desk only (no checkboxes, nothing decided here) ──────────────────
+function Decisions({
+  requested,
+  className,
+}: {
+  requested?: Overview["requested_pending"] | undefined;
+  className?: string;
+}) {
   const inbox = useQuery(gmInboxQuery);
   const tabs = DESK_TABS.filter((t) => t.tab !== "");
   return (
-    <Section icon={ListChecks} title="القرارات المعلقة والأولويات">
-      <div className="flex flex-wrap gap-2">
+    <Section icon={Gavel} title="قرارات ومعاينات" className={className}>
+      <div className="grid gap-2">
         {tabs.map((t) => {
           const n = tabCount(inbox.data, t.tab);
           return (
-            <Link key={t.tab} to="/gm-desk" search={{ tab: t.tab } as never} className="vxe-btn">
-              {t.label}
-              <span className={cn("vxe-chip vxe-num", n ? "vxe-warn" : "")}>
+            <Link
+              key={t.tab}
+              to="/gm-desk"
+              search={{ tab: t.tab } as never}
+              className="vxx-link"
+            >
+              <span className="flex items-center gap-2">
+                <ArrowUpRight className="size-4 text-[var(--e-accent)]" aria-hidden />
+                {t.label}
+              </span>
+              <span className={cn("vxx-pill vxe-num", n ? "warn" : "")}>
                 {inbox.data ? n : "…"}
               </span>
             </Link>
@@ -1319,6 +1612,39 @@ function Decisions({ requested }: { requested?: Overview["requested_pending"] })
           — مش محسوبة في المبيعات، وتفاصيلها في مكتب المدير العام.
         </p>
       ) : null}
+    </Section>
+  );
+}
+
+// ── departments: not registered in the system yet — no figures are made up ─────────────────────────────
+function Departments({ className }: { className?: string }) {
+  return (
+    <Section icon={Building2} title="أداء الإدارات (مختصر)" className={className}>
+      <p className="text-sm leading-7 text-[var(--e-tx2)]">
+        الإدارات لسه متسجلتش في النظام، فمفيش أرقام بالإدارة. الأرقام المتاحة دلوقتي بالموظف
+        والعميل:
+      </p>
+      <div className="grid gap-2">
+        <Link to="/staff-performance" className="vxx-link">
+          <span className="flex items-center gap-2">
+            <UsersRound className="size-4 text-[var(--e-accent)]" aria-hidden /> أداء الموظفين
+          </span>
+          <ArrowUpRight className="size-4" aria-hidden />
+        </Link>
+        <Link to="/customers-analysis" className="vxx-link">
+          <span className="flex items-center gap-2">
+            <Coins className="size-4 text-[var(--e-accent)]" aria-hidden /> تحليل العملاء
+          </span>
+          <ArrowUpRight className="size-4" aria-hidden />
+        </Link>
+        <Link to="/booking-completion" className="vxx-link">
+          <span className="flex items-center gap-2">
+            <ClipboardCheck className="size-4 text-[var(--e-accent)]" aria-hidden /> اكتمال
+            الحجوزات
+          </span>
+          <ArrowUpRight className="size-4" aria-hidden />
+        </Link>
+      </div>
     </Section>
   );
 }

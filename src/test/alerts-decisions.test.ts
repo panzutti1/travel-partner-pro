@@ -36,8 +36,8 @@ const dec = (p: Partial<Decision>): Decision => ({
 });
 
 describe("alerts and decisions", () => {
-  it("lists eight alerts, each with its thresholds and defaults", () => {
-    expect(ALL_KINDS).toHaveLength(8);
+  it("lists nine alerts, each with its thresholds and defaults", () => {
+    expect(ALL_KINDS).toHaveLength(9);
     for (const k of ALL_KINDS) {
       expect(ALERT_FIELDS[k].length).toBeGreaterThan(0);
       for (const f of ALERT_FIELDS[k]) expect(ALERT_DEFAULTS[k][f.key]).toBeTypeOf("number");

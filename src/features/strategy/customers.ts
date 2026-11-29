@@ -333,3 +333,110 @@ export function totals(d: CustomersData) {
     buyers_prev: d.customers.filter((r) => r.sales_prev > 0).length,
   };
 }
+
+// ---------------------------------------------------------------- the page's look (owner 2026-11-29 redesign)
+
+export type PerfMetric = "sales" | "profit" | "collections" | "bookings";
+export const PERF_LABEL: Record<PerfMetric, string> = {
+  sales: "حسب المبيعات",
+  profit: "حسب الربح",
+  collections: "حسب التحصيل",
+  bookings: "حسب عدد الحجوزات",
+};
+
+/** «أداء العملاء وقيمتهم»: the biggest customers by one real metric, each with its share of that metric
+ * (only positive values count, as in the concentration figures). */
+export function perfBars(rows: CustomerRow[], metric: PerfMetric, limit = 8) {
+  const pos = rows.filter((r) => r[metric] > 0).sort((a, b) => b[metric] - a[metric]);
+  const total = pos.reduce((s, r) => s + r[metric], 0);
+  return {
+    total,
+    count: pos.length,
+    bars: pos.slice(0, limit).map((r) => ({
+      id: r.id,
+      name: r.name,
+      segment: r.segment,
+      value: r[metric],
+      share: pct(r[metric], total) ?? 0,
+    })),
+  };
+}
+
+export const DONUT_COLORS = ["#00D9CB", "#FFD04D", "#B983EB", "#649CEC", "#8B78DA"] as const;
+export const DONUT_OTHER = "#52777B";
+
+/** The sales donut: the top five + «باقي العملاء», shares that add up to exactly 100. */
+export function donutSlices(c: Concentration) {
+  const top = c.top.map((t, i) => ({
+    id: t.id,
+    name: t.name,
+    share: t.share ?? 0,
+    color: DONUT_COLORS[i] ?? DONUT_OTHER,
+  }));
+  const used = Math.round(top.reduce((s, t) => s + t.share, 0) * 10) / 10;
+  const rest = Math.max(0, Math.round((100 - used) * 10) / 10);
+  return c.customers > top.length && rest > 0
+    ? [...top, { id: "rest", name: `باقي العملاء (${c.customers - top.length})`, share: rest, color: DONUT_OTHER }]
+    : top;
+}
+
+/** «ملاحظات سريعة»: facts read straight from the figures, nothing guessed. */
+export function quickInsights(d: CustomersData): string[] {
+  const c = concentration(d.customers);
+  const mv = movers(d.customers, d.from);
+  const out: string[] = [];
+  if (c.customers && c.to80)
+    out.push(`${c.to80} من ${c.customers} عميل بيعملوا 80% من المبيعات.`);
+  if (c.top[0] && c.top1 != null) out.push(`«${c.top[0].name}» لوحده ${c.top1}% من المبيعات.`);
+  const t = totals(d);
+  const revPrev = d.customers.reduce((s, r) => s + r.revenue_prev, 0);
+  const mPrev = margin(t.profit_prev, revPrev);
+  if (t.margin != null && mPrev != null)
+    out.push(`هامش الربح ${t.margin}% (الفترة اللي قبلها ${mPrev}%).`);
+  const moves = [
+    mv.growing.length ? `${mv.growing.length} بيكبر` : "",
+    mv.declining.length ? `${mv.declining.length} بيقل` : "",
+    mv.stopped.length ? `${mv.stopped.length} وقف` : "",
+    mv.new.length ? `${mv.new.length} جديد` : "",
+  ].filter(Boolean);
+  if (moves.length) out.push(`عن الفترة اللي قبلها: ${moves.join("، ")}.`);
+  const over = d.customers.filter(
+    (r) => r.mode === "credit" && (r.credit_limit ?? 0) > 0 && r.owed > (r.credit_limit ?? 0),
+  ).length;
+  if (over) out.push(`${over} عميل كريديت فوق الحد بتاعه.`);
+  const noCost = d.customers.filter((r) => r.missing_cost > 0).length;
+  if (noCost) out.push(`${noCost} عميل عندهم خدمات من غير تكلفة — ربحهم ناقص.`);
+  return out;
+}
+
+/** The ranking as a CSV the GM can open in Excel (BOM, Arabic headers, the rows as filtered and sorted). */
+export function rankingCsv(rows: CustomerRow[], from: string, segLabel: (s: Segment) => string): string {
+  const head = [
+    "#", "العميل", "النوع", "الدفع", "المبيعات", "عن قبلها %", "الحجوزات", "الربح", "الهامش %",
+    "التحصيل", "عليه دلوقتي", "آخر حجز", "الحالة",
+  ];
+  const cell = (v: unknown) => {
+    const s = v == null ? "" : String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const lines = rows.map((r, i) =>
+    [
+      i + 1,
+      r.name,
+      segLabel(r.segment),
+      r.mode === "credit" ? "كريديت" : "كاش",
+      r.sales,
+      change(r.sales, r.sales_prev) ?? "",
+      r.bookings,
+      r.profit,
+      margin(r.profit, r.revenue) ?? "",
+      r.collections,
+      r.owed,
+      r.last_booking ?? "",
+      MOVE_LABEL[moveOf(r, from)],
+    ]
+      .map(cell)
+      .join(","),
+  );
+  return "﻿" + [head.join(","), ...lines].join("\n");
+}

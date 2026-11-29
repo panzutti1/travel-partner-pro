@@ -8,6 +8,7 @@ import type { AlertKind, Alerts } from "./alerts";
 import type { ObjectiveProgress, PlanContent, PlanProgress } from "./plan";
 import type { CustomerDetail, CustomersData } from "./customers";
 import type { StaffData, StaffDetail } from "./staff";
+import type { CompletionData } from "./completion";
 
 export type Segment =
   | "travel_agency"
@@ -428,6 +429,19 @@ export function staffDetailQuery(user: string | null, from: string, to: string) 
       return r.data as unknown as StaffDetail;
     },
     enabled: !!user,
+    staleTime: 60_000,
+  });
+}
+
+// «اكتمال الحجوزات» (owner 2026-11-29): GM only on the server (`strategy.completion`)
+export function completionQuery() {
+  return queryOptions({
+    queryKey: ["strategy", "completion"] as const,
+    queryFn: async (): Promise<CompletionData> => {
+      const r = await supabase.rpc("strategy_completion" as never);
+      if (r.error) fail(r.error, "تعذر تحميل اكتمال الحجوزات.");
+      return r.data as unknown as CompletionData;
+    },
     staleTime: 60_000,
   });
 }

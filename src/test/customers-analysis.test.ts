@@ -3,6 +3,10 @@ import {
   bySegment,
   change,
   concentration,
+  donutSlices,
+  perfBars,
+  quickInsights,
+  rankingCsv,
   filterRows,
   mixGrid,
   moveOf,
@@ -167,5 +171,96 @@ describe("segments, mix, sort, filter, movers, totals", () => {
     expect(t.buyers).toBe(2);
     expect(t.buyers_prev).toBe(2);
     expect(change(t.sales, t.sales_prev)).toBe(33.3);
+  });
+});
+
+// ---------------------------------------------------------------- the redesigned page's helpers
+
+const data = (customers: CustomerRow[]): CustomersData => ({
+  from: FROM,
+  to: "2026-11-30",
+  as_of: "2026-11-29",
+  owed_as_of: "2026-11-29",
+  previous: { from: "2026-10-01", to: "2026-10-30" },
+  data_since: null,
+  fx_missing: [],
+  customers,
+  mix: [],
+  supplier_additions: 0,
+  supplier_additions_prev: 0,
+});
+
+describe("perfBars", () => {
+  const rows = [
+    row({ id: "a", sales: 600, profit: 50, bookings: 1 }),
+    row({ id: "b", sales: 300, profit: -20, bookings: 4 }),
+    row({ id: "c", sales: 100, profit: 150, bookings: 0 }),
+  ];
+  it("ranks by the chosen metric with its share of that metric", () => {
+    const s = perfBars(rows, "sales");
+    expect(s.bars.map((b) => b.id)).toEqual(["a", "b", "c"]);
+    expect(s.bars.map((b) => b.share)).toEqual([60, 30, 10]);
+    expect(perfBars(rows, "bookings").bars.map((b) => b.id)).toEqual(["b", "a"]);
+  });
+  it("negative profit is left out of the shares", () => {
+    const p = perfBars(rows, "profit");
+    expect(p.bars.map((b) => b.id)).toEqual(["c", "a"]);
+    expect(p.total).toBe(200);
+    expect(p.bars[0]?.share).toBe(75);
+  });
+  it("limit keeps the count of everyone", () => {
+    const p = perfBars(rows, "sales", 2);
+    expect(p.bars).toHaveLength(2);
+    expect(p.count).toBe(3);
+  });
+});
+
+describe("donutSlices", () => {
+  it("top five + the rest add up to 100", () => {
+    const rows = [700, 100, 50, 40, 30, 20, 20, 20, 10, 10].map((s, i) =>
+      row({ id: `c${i}`, sales: s }),
+    );
+    const sl = donutSlices(concentration(rows));
+    expect(sl).toHaveLength(6);
+    expect(sl[5]?.id).toBe("rest");
+    expect(Math.round(sl.reduce((t, x) => t + x.share, 0) * 10) / 10).toBe(100);
+  });
+  it("no «rest» slice with five customers or fewer", () => {
+    const sl = donutSlices(concentration([row({ id: "a", sales: 1 }), row({ id: "b", sales: 3 })]));
+    expect(sl.map((x) => x.id)).toEqual(["b", "a"]);
+  });
+});
+
+describe("quickInsights", () => {
+  it("only facts from the figures", () => {
+    const n = quickInsights(
+      data([
+        row({
+          id: "big",
+          name: "الكبير",
+          sales: 900,
+          sales_prev: 500,
+          mode: "credit",
+          credit_limit: 100,
+          owed: 300,
+        }),
+        row({ id: "s", sales: 100, sales_prev: 200, missing_cost: 2 }),
+      ]),
+    );
+    expect(n.some((x) => x.includes("«الكبير» لوحده 90%"))).toBe(true);
+    expect(n.some((x) => x.includes("1 بيكبر") && x.includes("1 بيقل"))).toBe(true);
+    expect(n.some((x) => x.includes("فوق الحد"))).toBe(true);
+    expect(n.some((x) => x.includes("من غير تكلفة"))).toBe(true);
+  });
+  it("nothing to say with no sales", () => {
+    expect(quickInsights(data([]))).toEqual([]);
+  });
+});
+
+describe("rankingCsv", () => {
+  it("BOM, Arabic header, quotes commas", () => {
+    const csv = rankingCsv([row({ id: "x", name: "شركة, وادي", sales: 10 })], FROM, () => "B2B");
+    expect(csv.startsWith("\uFEFF#,العميل")).toBe(true);
+    expect(csv).toContain('"شركة, وادي"');
   });
 });

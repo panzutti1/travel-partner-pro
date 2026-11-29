@@ -148,7 +148,8 @@ const CUST_CSS = `
 /* main grid */
 .vxc-main{display:grid;gap:16px;grid-template-columns:1fr}
 @media(min-width:1280px){.vxc-main{grid-template-columns:minmax(0,62fr) minmax(0,38fr)}}
-.vxc-col{display:grid;gap:16px;align-content:start;min-width:0}
+.vxc-col{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start;min-width:0}
+.vxc-col>*,.vxc-main>*{min-width:0;max-width:100%}
 .vxc-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-in);width:max-content;max-width:100%}
 .vxc-tabs button{border-radius:999px;padding:6px 16px;font-size:13px;font-weight:600;color:var(--e-tx2)}
 .vxc-tabs button[aria-selected=true]{background:linear-gradient(90deg,#00C5B8,#38F0DE);color:#03262A;box-shadow:0 0 12px rgba(0,217,203,.12)}
@@ -183,7 +184,8 @@ const CUST_CSS = `
 .vxc-ins li::before{content:"•";color:var(--e-accent);margin-inline-end:6px}
 /* tables */
 .vxc-table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;font-weight:500}
-.vxc-table th{background:var(--c-head);height:44px;padding:0 12px;text-align:start;font-size:12px;font-weight:700;color:var(--e-tx2);white-space:nowrap;position:sticky;top:0;z-index:1}
+.vxc-table th{background:var(--c-head);height:44px;padding:0 12px;text-align:start;font-size:12px;font-weight:700;color:var(--e-tx2);white-space:nowrap}
+.vxc-scroll .vxc-table th{position:sticky;top:0;z-index:1}
 .vxc-table th:first-child{border-start-start-radius:10px}.vxc-table th:last-child{border-start-end-radius:10px}
 .vxc-table td{height:50px;padding:0 12px;border-bottom:1px solid var(--c-div);white-space:nowrap}
 .vxc-table tbody tr{background:var(--e-card)}

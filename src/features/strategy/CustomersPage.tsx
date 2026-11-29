@@ -67,8 +67,9 @@ import {
   type PeriodKind,
 } from "./model";
 
-const money = (v: number | null | undefined) => fmtMoney(v ?? null);
-const dayText = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "—");
+export const money = (v: number | null | undefined) => fmtMoney(v ?? null);
+export const dayText = (d: string | null | undefined) =>
+  d ? d.split("-").reverse().join("/") : "—";
 
 const MOVE_TONE: Record<Move, string> = {
   new: "vxe-good",
@@ -249,7 +250,7 @@ function Body({ d, onOpen }: { d: CustomersData; onOpen: (id: string) => void })
   );
 }
 
-function Kpi({
+export function Kpi({
   icon,
   label,
   value,
@@ -272,7 +273,7 @@ function Kpi({
   );
 }
 
-function Delta({ now, prev, count }: { now: number; prev: number; count?: boolean }) {
+export function Delta({ now, prev, count }: { now: number; prev: number; count?: boolean }) {
   const c = change(now, prev);
   if (c == null) return <span>{prev ? "" : "مفيش أرقام في الفترة اللي فاتت"}</span>;
   const up = c >= 0;
@@ -364,7 +365,7 @@ function ConcentrationCard({
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+export function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div className="vxe-sub rounded-xl p-3">
       <div className="text-xs text-[var(--e-tx2)]">{label}</div>

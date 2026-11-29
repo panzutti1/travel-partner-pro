@@ -1236,8 +1236,6 @@ export type BreakdownSection = {
   parts: string[];
   /** hotels: how many rooms for how many nights («3 غرف × ليلتين») — owner 2026-11-29 */
   byNights?: string[];
-  /** hotels: each hotel's rooms / room-nights, when the sheet has more than one */
-  byHotel?: string[];
 };
 
 const roomsWord = (n: number) =>
@@ -1280,7 +1278,6 @@ export function manifestBreakdown(
       bookings: Set<string>;
       by: Map<string, number>;
       byN: Map<number, number>;
-      hotels: Map<string, { rooms: number; nights: number }>;
     }
   >();
   for (const { r, l } of items) {
@@ -1292,7 +1289,6 @@ export function manifestBreakdown(
       bookings: new Set(),
       by: new Map(),
       byN: new Map(),
-      hotels: new Map(),
     };
     acc.set(tab, a);
     a.units += l.count;
@@ -1301,11 +1297,6 @@ export function manifestBreakdown(
       const n = Math.max(0, r.nights || 0);
       a.nights += l.count * n;
       a.byN.set(n, (a.byN.get(n) ?? 0) + l.count);
-      const hk = (r.provider ?? "").trim() || "فندق غير محدد";
-      const h = a.hotels.get(hk) ?? { rooms: 0, nights: 0 };
-      h.rooms += l.count;
-      h.nights += l.count * n;
-      a.hotels.set(hk, h);
       if (l.units.length) for (const u of l.units) add(a.by, u.name || "غير محدد", 1);
       else add(a.by, l.type || "غير محدد", l.count);
     } else {
@@ -1324,7 +1315,8 @@ export function manifestBreakdown(
     const a = acc.get(t)!;
     const n = a.bookings.size;
     const head = [`${a.units} ${TAB_UNIT[t]}`, `${n} ${n === 1 ? "حجز" : "حجوزات"}`];
-    if (t === "hotel") head.splice(1, 0, `${a.nights} ليلة غرفة`);
+    // hotels (owner 2026-11-29): the number of rooms, then rooms × nights, then the room types — nothing else
+    if (t === "hotel") head.splice(0, head.length, `عدد الغرف ${a.units}`);
     return {
       tab: t,
       label: TAB_TITLE[t],
@@ -1337,13 +1329,6 @@ export function manifestBreakdown(
             byNights: [...a.byN]
               .sort((x, y) => x[0] - y[0])
               .map(([n, c]) => `${roomsWord(c)} × ${nightsWord(n)}`),
-            ...(a.hotels.size > 1
-              ? {
-                  byHotel: [...a.hotels]
-                    .sort((x, y) => y[1].rooms - x[1].rooms || x[0].localeCompare(y[0], "ar"))
-                    .map(([k, h]) => `${k}: ${roomsWord(h.rooms)} · ${h.nights} ليلة غرفة`),
-                }
-              : {}),
           }
         : {}),
     };

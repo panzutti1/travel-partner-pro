@@ -1460,27 +1460,20 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
               <div className="w-full space-y-1 border-t border-border/40 pt-1.5 leading-relaxed">
                 {breakdown.map((b) =>
                   b.tab === "hotel" ? (
-                    // owner 2026-11-29: total rooms, then by nights, then by room type (and by hotel)
+                    // owner 2026-11-29: the number of rooms, then rooms × nights, then the room types
                     <div key={b.tab} className="space-y-0.5">
                       <p>
                         <b className="text-foreground">{b.label}:</b> {b.summary}
                       </p>
                       {b.byNights && b.byNights.length > 0 && (
                         <p className="ps-3">
-                          <span className="text-foreground">حسب الليالي:</span>{" "}
+                          <span className="text-foreground">الغرف بالليالي:</span>{" "}
                           {b.byNights.join("، ")}
                         </p>
                       )}
                       {b.parts.length > 0 && (
                         <p className="ps-3">
-                          <span className="text-foreground">حسب نوع الغرفة:</span>{" "}
-                          {b.parts.join("، ")}
-                        </p>
-                      )}
-                      {b.byHotel && (
-                        <p className="ps-3">
-                          <span className="text-foreground">حسب الفندق:</span>{" "}
-                          {b.byHotel.join("، ")}
+                          <span className="text-foreground">أنواع الغرف:</span> {b.parts.join("، ")}
                         </p>
                       )}
                     </div>

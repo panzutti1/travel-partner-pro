@@ -206,7 +206,7 @@ describe("perfBars", () => {
     const p = perfBars(rows, "profit");
     expect(p.bars.map((b) => b.id)).toEqual(["c", "a"]);
     expect(p.total).toBe(200);
-    expect(p.bars[0].share).toBe(75);
+    expect(p.bars[0]?.share).toBe(75);
   });
   it("limit keeps the count of everyone", () => {
     const p = perfBars(rows, "sales", 2);
@@ -222,7 +222,7 @@ describe("donutSlices", () => {
     );
     const sl = donutSlices(concentration(rows));
     expect(sl).toHaveLength(6);
-    expect(sl[5].id).toBe("rest");
+    expect(sl[5]?.id).toBe("rest");
     expect(Math.round(sl.reduce((t, x) => t + x.share, 0) * 10) / 10).toBe(100);
   });
   it("no «rest» slice with five customers or fewer", () => {

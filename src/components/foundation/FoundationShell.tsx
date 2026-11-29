@@ -448,6 +448,12 @@ const groups: readonly NavGroup[] = [
         permissions: ["strategy.staff"],
       },
       {
+        to: "/booking-completion",
+        label: "اكتمال الحجوزات",
+        icon: ListChecks,
+        permissions: ["strategy.completion"],
+      },
+      {
         to: "/gm-desk",
         label: "كل اللي مستنيك",
         icon: Crown,

@@ -13,6 +13,8 @@ export type Receivable = {
   due: number;
   paid: number;
   outstanding: number;
+  /** planned to be paid to the hotel / supplier directly: not ours to collect (owner 2026-11-29) */
+  at_supplier?: number;
   start_date: string | null;
   end_date: string | null;
   status: string;
@@ -245,4 +247,16 @@ export function weekly(
 /** First week the balance goes below zero (or null). */
 export function firstShortfall(weeks: readonly Week[]): Week | null {
   return weeks.find((w) => w.closing < 0) ?? null;
+}
+
+/**
+ * A booking still waiting for the hotel's / supplier's confirmation after its start day (owner 2026-11-29):
+ * either someone forgot to mark it confirmed, or the guest never went — it needs a look, not collection.
+ */
+export function overdueUnconfirmed(
+  status: string | null | undefined,
+  start: string | null | undefined,
+  today: string,
+): boolean {
+  return status === "pending_confirmation" && !!start && start < today;
 }

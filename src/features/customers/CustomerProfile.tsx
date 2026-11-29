@@ -290,7 +290,13 @@ export function CustomerProfilePage({
   // applying unallocated credit is finance's / the GM's (owner decision 5, 2026-11-22; checked in the RPC too)
   const canApply = allows("customer_credit.apply");
   const pick = (
-    k: "pending" | "expected" | "penalties" | "penalties_unapproved" | "profit_expected",
+    k:
+      | "pending"
+      | "expected"
+      | "penalties"
+      | "penalties_unapproved"
+      | "profit_expected"
+      | "at_supplier",
   ) =>
     money
       .filter((m) => Number(m[k] ?? 0) > 0)
@@ -554,7 +560,9 @@ export function CustomerProfilePage({
             value={owesText}
             icon={<ArrowUpFromLine />}
             hint={
-              expectedText
+              pick("at_supplier").length
+                ? `من غير ${moneyList(pick("at_supplier"))} هيدفعها للفندق / المورد مباشرة (مش لينا)`
+                : expectedText
                 ? `مؤكد · لو التحويلات المستنية اتأكدت يفضل عليه ${expectedText} (مؤقت)`
                 : afterText
                   ? `على حجوزاته — وعنده رصيد لسه ما اتخصمش، بعد خصمه ${afterText}`

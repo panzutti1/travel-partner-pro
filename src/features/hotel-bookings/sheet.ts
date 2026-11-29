@@ -346,3 +346,19 @@ export function sheetCsv(rows: readonly SheetRow[]): string {
   );
   return "﻿" + [head.map(cell).join(","), ...lines].join("\r\n");
 }
+
+/**
+ * Services whose start day has passed while still waiting for the hotel / supplier (owner 2026-11-29):
+ * either nobody marked the confirmation, or the guest never went (cancel / no-show).
+ */
+export function staleUnconfirmed(
+  members: readonly Pick<BoardRow, "stage" | "start_date">[],
+  today: string,
+): number {
+  return members.filter(
+    (m) =>
+      (m.stage === "awaiting" || m.stage === "hotel_confirmation") &&
+      !!m.start_date &&
+      m.start_date < today,
+  ).length;
+}

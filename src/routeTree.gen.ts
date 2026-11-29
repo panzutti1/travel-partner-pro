@@ -64,6 +64,7 @@ import { Route as AuthenticatedExecutiveRouteImport } from './routes/_authentica
 import { Route as AuthenticatedStrategyPlanRouteImport } from './routes/_authenticated/strategy-plan'
 import { Route as AuthenticatedCustomersAnalysisRouteImport } from './routes/_authenticated/customers-analysis'
 import { Route as AuthenticatedStaffPerformanceRouteImport } from './routes/_authenticated/staff-performance'
+import { Route as AuthenticatedBookingCompletionRouteImport } from './routes/_authenticated/booking-completion'
 import { Route as AuthenticatedHotelRouteImport } from './routes/_authenticated/hotel'
 import { Route as AuthenticatedHotelBookingsRouteImport } from './routes/_authenticated/hotel-bookings'
 import { Route as AuthenticatedHotelSearchRouteImport } from './routes/_authenticated/hotel-search'
@@ -416,6 +417,11 @@ const AuthenticatedCustomersAnalysisRoute = AuthenticatedCustomersAnalysisRouteI
 const AuthenticatedStaffPerformanceRoute = AuthenticatedStaffPerformanceRouteImport.update({
   id: '/staff-performance',
   path: '/staff-performance',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedBookingCompletionRoute = AuthenticatedBookingCompletionRouteImport.update({
+  id: '/booking-completion',
+  path: '/booking-completion',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedHotelRoute = AuthenticatedHotelRouteImport.update({
@@ -796,6 +802,7 @@ export interface FileRoutesByFullPath {
   '/strategy-plan': typeof AuthenticatedStrategyPlanRoute
   '/customers-analysis': typeof AuthenticatedCustomersAnalysisRoute
   '/staff-performance': typeof AuthenticatedStaffPerformanceRoute
+  '/booking-completion': typeof AuthenticatedBookingCompletionRoute
   '/hotel': typeof AuthenticatedHotelRoute
   '/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/hotel-search': typeof AuthenticatedHotelSearchRoute
@@ -911,6 +918,7 @@ export interface FileRoutesByTo {
   '/strategy-plan': typeof AuthenticatedStrategyPlanRoute
   '/customers-analysis': typeof AuthenticatedCustomersAnalysisRoute
   '/staff-performance': typeof AuthenticatedStaffPerformanceRoute
+  '/booking-completion': typeof AuthenticatedBookingCompletionRoute
   '/hotel': typeof AuthenticatedHotelRoute
   '/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/hotel-search': typeof AuthenticatedHotelSearchRoute
@@ -1029,6 +1037,7 @@ export interface FileRoutesById {
   '/_authenticated/strategy-plan': typeof AuthenticatedStrategyPlanRoute
   '/_authenticated/customers-analysis': typeof AuthenticatedCustomersAnalysisRoute
   '/_authenticated/staff-performance': typeof AuthenticatedStaffPerformanceRoute
+  '/_authenticated/booking-completion': typeof AuthenticatedBookingCompletionRoute
   '/_authenticated/hotel': typeof AuthenticatedHotelRoute
   '/_authenticated/hotel-bookings': typeof AuthenticatedHotelBookingsRoute
   '/_authenticated/hotel-search': typeof AuthenticatedHotelSearchRoute
@@ -1146,6 +1155,7 @@ export interface FileRouteTypes {
     | '/strategy-plan'
     | '/customers-analysis'
     | '/staff-performance'
+    | '/booking-completion'
     | '/hotel'
     | '/hotel-bookings'
     | '/hotel-search'
@@ -1261,6 +1271,7 @@ export interface FileRouteTypes {
     | '/strategy-plan'
     | '/customers-analysis'
     | '/staff-performance'
+    | '/booking-completion'
     | '/hotel'
     | '/hotel-bookings'
     | '/hotel-search'
@@ -1378,6 +1389,7 @@ export interface FileRouteTypes {
     | '/_authenticated/strategy-plan'
     | '/_authenticated/customers-analysis'
     | '/_authenticated/staff-performance'
+    | '/_authenticated/booking-completion'
     | '/_authenticated/hotel'
     | '/_authenticated/hotel-bookings'
     | '/_authenticated/hotel-search'
@@ -1836,6 +1848,13 @@ declare module '@tanstack/react-router' {
       path: '/staff-performance'
       fullPath: '/staff-performance'
       preLoaderRoute: typeof AuthenticatedStaffPerformanceRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/booking-completion': {
+      id: '/_authenticated/booking-completion'
+      path: '/booking-completion'
+      fullPath: '/booking-completion'
+      preLoaderRoute: typeof AuthenticatedBookingCompletionRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/hotel': {
@@ -2299,6 +2318,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedStrategyPlanRoute: typeof AuthenticatedStrategyPlanRoute
   AuthenticatedCustomersAnalysisRoute: typeof AuthenticatedCustomersAnalysisRoute
   AuthenticatedStaffPerformanceRoute: typeof AuthenticatedStaffPerformanceRoute
+  AuthenticatedBookingCompletionRoute: typeof AuthenticatedBookingCompletionRoute
   AuthenticatedHotelRoute: typeof AuthenticatedHotelRoute
   AuthenticatedHotelBookingsRoute: typeof AuthenticatedHotelBookingsRoute
   AuthenticatedHotelSearchRoute: typeof AuthenticatedHotelSearchRoute
@@ -2386,6 +2406,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedStrategyPlanRoute: AuthenticatedStrategyPlanRoute,
   AuthenticatedCustomersAnalysisRoute: AuthenticatedCustomersAnalysisRoute,
   AuthenticatedStaffPerformanceRoute: AuthenticatedStaffPerformanceRoute,
+  AuthenticatedBookingCompletionRoute: AuthenticatedBookingCompletionRoute,
   AuthenticatedHotelRoute: AuthenticatedHotelRoute,
   AuthenticatedHotelBookingsRoute: AuthenticatedHotelBookingsRoute,
   AuthenticatedHotelSearchRoute: AuthenticatedHotelSearchRoute,

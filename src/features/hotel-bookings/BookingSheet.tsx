@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/app/ui";
 import { dateAr } from "@/features/operations/model";
+import { todayCairo } from "@/features/finance/model";
 import { sheetExtraQuery, type BoardRow, type SheetExtra } from "./api";
 import { PROCESS, tabOf } from "./model";
 import {
@@ -37,6 +38,7 @@ import {
   groupPay,
   sheetCsv,
   sheetTotals,
+  staleUnconfirmed,
   type BookingPriority,
   typeLabel,
   typeOf,
@@ -332,22 +334,33 @@ const GRID: Col[] = [
     get: (g, _x, showStage) => {
       const tab = tabOf(g.section);
       const label = tab === "cancelled" ? "ملغي" : PROCESS[tab].label;
+      const stale = staleUnconfirmed(g.members, todayCairo());
+      const base =
+        showStage || tab === "cancelled" ? (
+          <span
+            className={cn(
+              "inline-block rounded-full px-2 py-0.5 text-[11px] font-medium leading-tight",
+              STAGE_TONE[tab] ?? "bg-muted",
+            )}
+          >
+            {label}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">{label}</span>
+        );
       return {
-        text: label,
+        text: stale ? `${label} — ميعاده فات ولسه مستني تأكيد` : label,
         sort: label,
-        node:
-          showStage || tab === "cancelled" ? (
-            <span
-              className={cn(
-                "inline-block rounded-full px-2 py-0.5 text-[11px] font-medium leading-tight",
-                STAGE_TONE[tab] ?? "bg-muted",
-              )}
-            >
-              {label}
+        node: stale ? (
+          <span className="flex flex-col items-start gap-0.5">
+            {base}
+            <span className="rounded bg-bad/10 px-1.5 text-[11px] font-medium text-bad">
+              ميعاده فات ولسه مستني تأكيد{stale > 1 ? ` (${stale} خدمات)` : ""}
             </span>
-          ) : (
-            <span className="text-muted-foreground">{label}</span>
-          ),
+          </span>
+        ) : (
+          base
+        ),
       };
     },
   },

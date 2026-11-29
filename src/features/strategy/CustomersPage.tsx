@@ -270,8 +270,8 @@ export function CustomersPage() {
             <UsersRound aria-hidden /> تحليل العملاء
           </h1>
           <p className="max-w-[62ch] text-sm text-[var(--e-tx2)]">
-            مين بيشتري، مين بيكسّبنا، مين بيكبر ومين بيقل، والشركة معتمدة على مين. نفس أرقام «القيادة
-            التنفيذية».
+            مين بيشتري، مين بيكسّبنا، مين بيكبر ومين بيقل، والشركة معتمدة على مين. نفس أرقام
+            «القيادة التنفيذية».
           </p>
         </div>
         <div className="flex flex-col items-end gap-3">
@@ -1012,10 +1012,7 @@ function RankingCard({
           </label>
           <label className="relative grid gap-1 text-xs font-semibold text-[var(--e-tx2)]">
             <span className="sr-only">دوّر</span>
-            <Search
-              className="pointer-events-none absolute start-3 bottom-3 size-4"
-              aria-hidden
-            />
+            <Search className="pointer-events-none absolute start-3 bottom-3 size-4" aria-hidden />
             <input
               className="vxe-field w-56 max-w-full ps-9"
               value={f.q}

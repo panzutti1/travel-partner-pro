@@ -235,7 +235,15 @@ describe("quickInsights", () => {
   it("only facts from the figures", () => {
     const n = quickInsights(
       data([
-        row({ id: "big", name: "الكبير", sales: 900, sales_prev: 500, mode: "credit", credit_limit: 100, owed: 300 }),
+        row({
+          id: "big",
+          name: "الكبير",
+          sales: 900,
+          sales_prev: 500,
+          mode: "credit",
+          credit_limit: 100,
+          owed: 300,
+        }),
         row({ id: "s", sales: 100, sales_prev: 200, missing_cost: 2 }),
       ]),
     );

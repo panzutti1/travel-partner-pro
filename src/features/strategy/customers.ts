@@ -376,7 +376,15 @@ export function donutSlices(c: Concentration) {
   const used = Math.round(top.reduce((s, t) => s + t.share, 0) * 10) / 10;
   const rest = Math.max(0, Math.round((100 - used) * 10) / 10);
   return c.customers > top.length && rest > 0
-    ? [...top, { id: "rest", name: `باقي العملاء (${c.customers - top.length})`, share: rest, color: DONUT_OTHER }]
+    ? [
+        ...top,
+        {
+          id: "rest",
+          name: `باقي العملاء (${c.customers - top.length})`,
+          share: rest,
+          color: DONUT_OTHER,
+        },
+      ]
     : top;
 }
 
@@ -385,8 +393,7 @@ export function quickInsights(d: CustomersData): string[] {
   const c = concentration(d.customers);
   const mv = movers(d.customers, d.from);
   const out: string[] = [];
-  if (c.customers && c.to80)
-    out.push(`${c.to80} من ${c.customers} عميل بيعملوا 80% من المبيعات.`);
+  if (c.customers && c.to80) out.push(`${c.to80} من ${c.customers} عميل بيعملوا 80% من المبيعات.`);
   if (c.top[0] && c.top1 != null) out.push(`«${c.top[0].name}» لوحده ${c.top1}% من المبيعات.`);
   const t = totals(d);
   const revPrev = d.customers.reduce((s, r) => s + r.revenue_prev, 0);
@@ -410,10 +417,25 @@ export function quickInsights(d: CustomersData): string[] {
 }
 
 /** The ranking as a CSV the GM can open in Excel (BOM, Arabic headers, the rows as filtered and sorted). */
-export function rankingCsv(rows: CustomerRow[], from: string, segLabel: (s: Segment) => string): string {
+export function rankingCsv(
+  rows: CustomerRow[],
+  from: string,
+  segLabel: (s: Segment) => string,
+): string {
   const head = [
-    "#", "العميل", "النوع", "الدفع", "المبيعات", "عن قبلها %", "الحجوزات", "الربح", "الهامش %",
-    "التحصيل", "عليه دلوقتي", "آخر حجز", "الحالة",
+    "#",
+    "العميل",
+    "النوع",
+    "الدفع",
+    "المبيعات",
+    "عن قبلها %",
+    "الحجوزات",
+    "الربح",
+    "الهامش %",
+    "التحصيل",
+    "عليه دلوقتي",
+    "آخر حجز",
+    "الحالة",
   ];
   const cell = (v: unknown) => {
     const s = v == null ? "" : String(v);

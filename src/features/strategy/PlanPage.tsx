@@ -524,7 +524,7 @@ function Editor({
 
   return (
     <>
-      <section className="vxe-card flex flex-wrap items-center justify-between gap-3">
+      <section className="vxe-card sticky top-2 z-10 flex flex-wrap items-center justify-between gap-3 shadow-lg">
         <div className="text-sm">
           نسخة <span className="vxe-num">{v.version}</span> ·{" "}
           <span className={cn("vxe-chip", v.status === "approved" && "vxe-good")}>
@@ -671,34 +671,35 @@ function ObjectiveCard({
   onRemove: () => void;
 }) {
   const meta = METRIC[o.metric];
+  const isSum = meta.kind === "sum";
   const [total, setTotal] = useState("");
   const gaps = splitGaps(o, months);
   const dims = [...new Set(o.allocations.map((a) => a.dim))];
-  const setAlloc = (k: number, a: Allocation) =>
-    onChange({ ...o, allocations: o.allocations.map((x, j) => (j === k ? a : x)) });
+  const [dimTab, setDimTab] = useState<PlanDim | null>(dims[0] ?? null);
+  const activeDim = dimTab && dims.includes(dimTab) ? dimTab : (dims[0] ?? null);
+  const filled = months.filter((m) => o.months[m] != null).length;
+  const periodTotal = sumMonths(o.months);
 
   return (
-    <section className="vxe-card space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="vxe-h2">{meta.label}</h2>
-          <p className="text-xs text-[var(--e-muted)]">{meta.hint}</p>
+    <section className="vxe-card space-y-5">
+      {/* the objective */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="vxe-h2 flex flex-wrap items-center gap-2">
+            {o.title || meta.label}
+            {o.title ? (
+              <span className="text-sm font-normal text-[var(--e-muted)]">· {meta.label}</span>
+            ) : null}
+          </h2>
+          <p className="mt-1 text-xs text-[var(--e-muted)]">{meta.hint}</p>
         </div>
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="grid gap-1 text-xs">
-            <span className="text-[var(--e-tx2)]">اسم الهدف (اختياري)</span>
-            <input
-              className="vxe-field h-9 w-48"
-              disabled={!editable}
-              value={o.title ?? ""}
-              onChange={(e) => onChange({ ...o, title: e.target.value })}
-            />
-          </label>
+        <div className="flex items-end gap-2">
           <label className="grid gap-1 text-xs">
             <span className="text-[var(--e-tx2)]">الوزن %</span>
             <NumCell
               value={o.weight}
               disabled={!editable}
+              className="w-20"
               onChange={(n) => onChange({ ...o, weight: n ?? 0 })}
             />
           </label>
@@ -708,6 +709,7 @@ function ObjectiveCard({
               className="vxe-btn h-9 px-3"
               onClick={onRemove}
               aria-label="شيل الهدف"
+              title="شيل الهدف"
             >
               <Trash2 className="size-4" aria-hidden />
             </button>
@@ -715,235 +717,407 @@ function ObjectiveCard({
         </div>
       </div>
 
-      {editable ? (
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <input
-            className="vxe-field vxe-num h-9 w-40"
-            inputMode="decimal"
-            placeholder={meta.kind === "sum" ? "إجمالي الفترة" : "نفس الرقم"}
-            value={total}
-            onChange={(e) => setTotal(e.target.value)}
-          />
-          <button
-            type="button"
-            className="vxe-btn h-9 px-3 text-sm"
-            onClick={() => {
-              const n = readNum(total);
-              if (n == null || Number.isNaN(n) || n < 0) {
-                toast.error("اكتب رقم صح");
-                return;
-              }
-              onChange({ ...o, months: spread(n, months, o.metric) });
-            }}
-          >
-            {meta.kind === "sum" ? "وزّعه بالتساوي على الشهور" : "حطه في كل الشهور"}
-          </button>
-          <span className="text-xs text-[var(--e-muted)]">وبعدين عدّل أي شهر بإيدك.</span>
-        </div>
-      ) : null}
-
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-max text-sm">
-          <thead>
-            <tr className="text-xs text-[var(--e-muted)]">
-              <th className="p-1 text-start font-semibold">الشهر</th>
-              {months.map((m) => (
-                <th key={m} className="p-1 text-start font-semibold">
-                  {monthName(m)}
-                </th>
-              ))}
-              {meta.kind === "sum" ? (
-                <th className="p-1 text-start font-semibold">الإجمالي</th>
-              ) : null}
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td className="p-1 font-semibold">الشركة</td>
-              {months.map((m) => (
-                <td key={m} className="p-1">
-                  <NumCell
-                    value={o.months[m]}
-                    disabled={!editable}
-                    onChange={(n) => {
-                      const next = { ...o.months };
-                      if (n == null) delete next[m];
-                      else next[m] = n;
-                      onChange({ ...o, months: next });
-                    }}
-                  />
-                </td>
-              ))}
-              {meta.kind === "sum" ? (
-                <td className="vxe-num p-1 font-semibold">
-                  {fmtTarget(sumMonths(o.months), o.metric)}
-                </td>
-              ) : null}
-            </tr>
-            {dims.map((d) => (
-              <DimRows
-                key={d}
-                dim={d}
-                o={o}
-                months={months}
-                editable={editable}
-                setAlloc={setAlloc}
-                onRemove={(k) =>
-                  onChange({ ...o, allocations: o.allocations.filter((_, j) => j !== k) })
-                }
-                onAdd={() =>
-                  onChange({
-                    ...o,
-                    allocations: [...o.allocations, { dim: d, ref: "", months: {} }],
-                  })
-                }
-              />
-            ))}
-          </tbody>
-        </table>
+      <div className="flex flex-wrap gap-2 text-sm">
+        {isSum ? (
+          <span className="vxe-chip">
+            هدف الفترة <b className="vxe-num">{fmtTarget(periodTotal, o.metric)}</b>
+          </span>
+        ) : null}
+        <span className={cn("vxe-chip", filled === months.length ? "vxe-good" : "vxe-warn")}>
+          الشهور المكتوبة{" "}
+          <b className="vxe-num">
+            {filled}/{months.length}
+          </b>
+        </span>
+        {dims.length ? (
+          <span className={cn("vxe-chip", gaps.length ? "vxe-bad" : "vxe-good")}>
+            {gaps.length
+              ? `التوزيع مش مظبوط في ${new Set(gaps.map((g) => g.month)).size} شهر`
+              : "التوزيع مظبوط ✓"}
+          </span>
+        ) : null}
+        {editable ? (
+          <label className="vxe-chip">
+            اسم مختصر
+            <input
+              className="w-36 bg-transparent outline-none"
+              placeholder="اختياري"
+              value={o.title ?? ""}
+              onChange={(e) => onChange({ ...o, title: e.target.value })}
+            />
+          </label>
+        ) : null}
       </div>
 
-      {editable ? (
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-[var(--e-tx2)]">وزّعه على:</span>
-          {meta.dims
-            .filter((d) => !dims.includes(d))
-            .map((d) => (
+      {/* step 1: the company's target, month by month */}
+      <div className="vxe-sub space-y-3 rounded-xl p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-bold">١. هدف الشركة لكل شهر</h3>
+          {editable ? (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <input
+                className="vxe-field vxe-num h-9 w-40"
+                inputMode="decimal"
+                placeholder={isSum ? "إجمالي الفترة" : "نفس الرقم"}
+                value={total}
+                onChange={(e) => setTotal(e.target.value)}
+              />
               <button
-                key={d}
                 type="button"
                 className="vxe-btn h-9 px-3 text-sm"
-                onClick={() =>
-                  onChange({
-                    ...o,
-                    allocations: [...o.allocations, { dim: d, ref: "", months: {} }],
-                  })
-                }
+                onClick={() => {
+                  const n = readNum(total);
+                  if (n == null || Number.isNaN(n) || n < 0) {
+                    toast.error("اكتب رقم صح");
+                    return;
+                  }
+                  onChange({ ...o, months: spread(n, months, o.metric) });
+                  setTotal("");
+                }}
               >
-                <Plus className="size-4" aria-hidden /> {DIM_LABEL[d]}
+                {isSum ? "وزّعه بالتساوي على الشهور" : "حطه في كل الشهور"}
               </button>
-            ))}
-          {meta.kind === "sum" ? (
-            <span className="text-xs text-[var(--e-muted)]">
-              كل توزيع لازم مجموعه يساوي هدف الشركة في كل شهر قبل الاعتماد.
-            </span>
-          ) : (
-            <span className="text-xs text-[var(--e-muted)]">
-              النسب والأرصدة مش لازم مجموعها يساوي حاجة.
-            </span>
-          )}
+            </div>
+          ) : null}
         </div>
-      ) : null}
-      {gaps.length && editable ? (
-        <p className="vxe-warn text-xs">
-          التوزيع مش مساوي للهدف في <span className="vxe-num">{gaps.length}</span> خانة — شوف سطر
-          «الفرق».
-        </p>
-      ) : null}
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+          {months.map((m) => (
+            <label key={m} className="grid gap-1 rounded-lg bg-[var(--e-card)] p-2 text-xs">
+              <span className="font-semibold text-[var(--e-tx2)]">{monthName(m)}</span>
+              <NumCell
+                value={o.months[m]}
+                disabled={!editable}
+                className="w-full"
+                onChange={(n) => {
+                  const next = { ...o.months };
+                  if (n == null) delete next[m];
+                  else next[m] = n;
+                  onChange({ ...o, months: next });
+                }}
+              />
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {/* step 2: the split */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="font-bold">٢. التوزيع</h3>
+          {dims.map((d) => (
+            <button
+              key={d}
+              type="button"
+              className={cn("vxe-btn h-9 px-3 text-sm", d === activeDim && "on")}
+              onClick={() => setDimTab(d)}
+            >
+              {DIM_LABEL[d]}
+              <span className="vxe-num text-xs opacity-80">
+                {o.allocations.filter((a) => a.dim === d).length}
+              </span>
+            </button>
+          ))}
+          {editable
+            ? meta.dims
+                .filter((d) => !dims.includes(d))
+                .map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    className="vxe-btn h-9 border-dashed px-3 text-sm"
+                    onClick={() => {
+                      onChange({
+                        ...o,
+                        allocations: [...o.allocations, { dim: d, ref: "", months: {} }],
+                      });
+                      setDimTab(d);
+                    }}
+                  >
+                    <Plus className="size-4" aria-hidden /> {DIM_LABEL[d]}
+                  </button>
+                ))
+            : null}
+        </div>
+        {!activeDim ? (
+          <p className="text-sm text-[var(--e-muted)]">
+            {editable
+              ? `مش لازم. لو عايز تقسّم الهدف دوس على اللي تحب توزّع عليه.${isSum ? " كل توزيع لازم مجموعه يساوي هدف الشركة في كل شهر." : ""}`
+              : "من غير توزيع."}
+          </p>
+        ) : (
+          <DimPanel
+            key={activeDim}
+            dim={activeDim}
+            o={o}
+            months={months}
+            editable={editable}
+            onChange={onChange}
+          />
+        )}
+      </div>
     </section>
   );
 }
 
-function DimRows({
+/** One split (employees / customer types / customers / services): who, his share, then the months in detail. */
+function DimPanel({
   dim,
   o,
   months,
   editable,
-  setAlloc,
-  onRemove,
-  onAdd,
+  onChange,
 }: {
   dim: PlanDim;
   o: Objective;
   months: string[];
   editable: boolean;
-  setAlloc: (k: number, a: Allocation) => void;
-  onRemove: (k: number) => void;
-  onAdd: () => void;
+  onChange: (o: Objective) => void;
 }) {
+  const isSum = METRIC[o.metric].kind === "sum";
   const rows = o.allocations.map((a, k) => ({ a, k })).filter((x) => x.a.dim === dim);
-  const sum = METRIC[o.metric].kind === "sum";
   const taken = new Set(rows.map((x) => x.a.ref));
+  const company = sumMonths(o.months);
+  const [pct, setPct] = useState<Record<number, string>>(() =>
+    Object.fromEntries(
+      rows.map(({ a, k }) => [
+        k,
+        company > 0 && sumMonths(a.months) > 0
+          ? String(Math.round((10000 * sumMonths(a.months)) / company) / 100)
+          : "",
+      ]),
+    ),
+  );
+  const [open, setOpen] = useState(false);
+  const pctSum =
+    Math.round(rows.reduce((s, { k }) => s + (readNum(pct[k] ?? "") || 0), 0) * 100) / 100;
+  const setAlloc = (k: number, a: Allocation) =>
+    onChange({ ...o, allocations: o.allocations.map((x, j) => (j === k ? a : x)) });
+  const gapOf = (m: string) =>
+    Math.round((rows.reduce((x, r) => x + (r.a.months[m] ?? 0), 0) - (o.months[m] ?? 0)) * 100) /
+    100;
+  const bad = isSum && rows.length > 0 ? months.filter((m) => gapOf(m) !== 0).length : 0;
+
+  // every month = the company's month × his share; the last line takes the rounding so the sum is exact
+  const applyShares = () => {
+    if (Math.abs(pctSum - 100) >= 0.01) {
+      toast.error(`مجموع النسب ${pctSum}% ولازم يكون 100%`);
+      return;
+    }
+    const next = o.allocations.map((a) => ({ ...a, months: { ...a.months } }));
+    for (const m of months) {
+      const c = o.months[m] ?? 0;
+      let given = 0;
+      rows.forEach(({ k }, i) => {
+        const v =
+          i === rows.length - 1
+            ? Math.round((c - given) * 100) / 100
+            : Math.round(c * (readNum(pct[k] ?? "") || 0)) / 100;
+        given += v;
+        next[k]!.months[m] = v;
+      });
+    }
+    onChange({ ...o, allocations: next });
+    toast.success("اتوزّع على كل الشهور — تقدر تعدّل أي شهر من «تفاصيل الشهور»");
+  };
+  const equalShares = () => {
+    if (!rows.length) return;
+    const each = Math.floor(10000 / rows.length) / 100;
+    setPct(
+      Object.fromEntries(
+        rows.map(({ k }, i) => [
+          k,
+          String(
+            i === rows.length - 1 ? Math.round((100 - each * (rows.length - 1)) * 100) / 100 : each,
+          ),
+        ]),
+      ),
+    );
+  };
+  const sameAsCompany = () =>
+    onChange({
+      ...o,
+      allocations: o.allocations.map((a) =>
+        a.dim === dim ? { ...a, months: { ...o.months } } : a,
+      ),
+    });
+
   return (
-    <>
-      <tr>
-        <td
-          colSpan={months.length + 2}
-          className="pt-3 text-xs font-semibold text-[var(--e-accent)]"
-        >
-          {DIM_LABEL[dim]}
-        </td>
-      </tr>
-      {rows.map(({ a, k }) => (
-        <tr key={k}>
-          <td className="p-1">
-            <div className="flex items-center gap-1">
-              <RefPick
-                dim={dim}
-                value={a}
-                disabled={!editable}
-                taken={taken}
-                onPick={(ref, label) => setAlloc(k, { ...a, ref, label })}
-              />
-              {editable ? (
-                <button
-                  type="button"
-                  className="vxe-btn h-8 px-2"
-                  onClick={() => onRemove(k)}
-                  aria-label="شيل"
-                >
-                  <Trash2 className="size-3.5" aria-hidden />
-                </button>
-              ) : null}
-            </div>
-          </td>
-          {months.map((m) => (
-            <td key={m} className="p-1">
-              <NumCell
-                value={a.months[m]}
-                disabled={!editable}
-                onChange={(n) => {
-                  const next = { ...a.months };
-                  if (n == null) delete next[m];
-                  else next[m] = n;
-                  setAlloc(k, { ...a, months: next });
-                }}
-              />
-            </td>
-          ))}
-          {sum ? <td className="vxe-num p-1">{fmtTarget(sumMonths(a.months), o.metric)}</td> : null}
-        </tr>
-      ))}
-      {sum && rows.length ? (
-        <tr className="text-xs">
-          <td className="p-1 text-[var(--e-muted)]">الفرق عن هدف الشركة</td>
-          {months.map((m) => {
-            const gap =
-              Math.round(
-                (rows.reduce((x, r) => x + (r.a.months[m] ?? 0), 0) - (o.months[m] ?? 0)) * 100,
-              ) / 100;
-            return (
-              <td
-                key={m}
-                className={cn("vxe-num p-1 font-semibold", gap === 0 ? "vxe-good" : "vxe-bad")}
+    <div className="vxe-sub min-w-0 space-y-3 rounded-xl p-4">
+      <ul className="space-y-2">
+        {rows.map(({ a, k }) => (
+          <li
+            key={k}
+            className="flex flex-wrap items-center gap-2 rounded-lg bg-[var(--e-card)] p-2"
+          >
+            <RefPick
+              dim={dim}
+              value={a}
+              disabled={!editable}
+              taken={taken}
+              onPick={(ref, label) => setAlloc(k, { ...a, ref, label })}
+            />
+            {isSum ? (
+              <label className="flex items-center gap-1 text-xs text-[var(--e-tx2)]">
+                نسبته
+                <input
+                  className="vxe-field vxe-num h-9 w-20 px-2"
+                  inputMode="decimal"
+                  disabled={!editable}
+                  value={pct[k] ?? ""}
+                  onChange={(e) => setPct((p) => ({ ...p, [k]: e.target.value }))}
+                />
+                %
+              </label>
+            ) : null}
+            <span className="text-xs text-[var(--e-muted)]">
+              {isSum ? "هدفه في الفترة " : "متوسط هدفه "}
+              <b className="vxe-num text-[var(--e-tx)]">
+                {fmtTarget(
+                  isSum
+                    ? sumMonths(a.months)
+                    : Object.keys(a.months).length
+                      ? sumMonths(a.months) / Object.keys(a.months).length
+                      : null,
+                  o.metric,
+                )}
+              </b>
+            </span>
+            {editable ? (
+              <button
+                type="button"
+                className="vxe-btn ms-auto h-8 px-2"
+                onClick={() =>
+                  onChange({ ...o, allocations: o.allocations.filter((_, j) => j !== k) })
+                }
+                aria-label="شيل"
+                title="شيل"
               >
-                {gap === 0 ? "✓" : `${gap > 0 ? "+" : "−"}${fmtTarget(Math.abs(gap), o.metric)}`}
-              </td>
-            );
-          })}
-          <td />
-        </tr>
-      ) : null}
+                <Trash2 className="size-3.5" aria-hidden />
+              </button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+
       {editable ? (
-        <tr>
-          <td colSpan={months.length + 2} className="p-1">
-            <button type="button" className="vxe-btn h-8 px-3 text-xs" onClick={onAdd}>
-              <Plus className="size-3.5" aria-hidden /> سطر {DIM_LABEL[dim]}
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <button
+            type="button"
+            className="vxe-btn h-9 px-3 text-sm"
+            onClick={() =>
+              onChange({ ...o, allocations: [...o.allocations, { dim, ref: "", months: {} }] })
+            }
+          >
+            <Plus className="size-4" aria-hidden /> ضيف{" "}
+            {DIM_LABEL[dim] === "الموظفين" ? "موظف" : "سطر"}
+          </button>
+          {isSum ? (
+            <>
+              <button type="button" className="vxe-btn h-9 px-3 text-sm" onClick={equalShares}>
+                نسب متساوية
+              </button>
+              <button
+                type="button"
+                className="vxe-btn on h-9 px-3 text-sm"
+                disabled={!rows.length}
+                onClick={applyShares}
+              >
+                وزّع بالنسب على كل الشهور
+              </button>
+              <span
+                className={cn(
+                  "vxe-num text-xs",
+                  Math.abs(pctSum - 100) < 0.01 ? "vxe-good" : "vxe-warn",
+                )}
+              >
+                مجموع النسب {pctSum}%
+              </span>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="vxe-btn h-9 px-3 text-sm"
+              disabled={!rows.length}
+              onClick={sameAsCompany}
+            >
+              نفس هدف الشركة للكل
             </button>
-          </td>
-        </tr>
+          )}
+        </div>
       ) : null}
-    </>
+
+      {rows.length ? (
+        <div className="space-y-2">
+          <button
+            type="button"
+            className="text-sm font-semibold text-[var(--e-accent)]"
+            onClick={() => setOpen((x) => !x)}
+          >
+            {open ? "▾" : "◂"} تفاصيل الشهور
+            {bad ? <span className="vxe-bad"> — {bad} شهر مش مظبوط</span> : null}
+          </button>
+          {open ? (
+            <div className="min-w-0 overflow-x-auto rounded-lg border border-[var(--e-line)] bg-[var(--e-card)]">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-xs text-[var(--e-muted)]">
+                    <th className="sticky start-0 bg-[var(--e-card)] p-2 text-start">الشهر</th>
+                    <th className="p-2 text-start">الشركة</th>
+                    {rows.map(({ a, k }) => (
+                      <th key={k} className="max-w-[9rem] truncate p-2 text-start">
+                        {refLabel(a) === "—" ? "…" : refLabel(a)}
+                      </th>
+                    ))}
+                    {isSum ? <th className="p-2 text-start">الفرق</th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {months.map((m) => {
+                    const gap = gapOf(m);
+                    return (
+                      <tr key={m} className="border-t border-[var(--e-line)]">
+                        <td className="sticky start-0 whitespace-nowrap bg-[var(--e-card)] p-2 text-xs font-semibold">
+                          {monthName(m)}
+                        </td>
+                        <td className="vxe-num whitespace-nowrap p-2 text-[var(--e-tx2)]">
+                          {fmtTarget(o.months[m], o.metric)}
+                        </td>
+                        {rows.map(({ a, k }) => (
+                          <td key={k} className="p-1">
+                            <NumCell
+                              value={a.months[m]}
+                              disabled={!editable}
+                              onChange={(n) => {
+                                const next = { ...a.months };
+                                if (n == null) delete next[m];
+                                else next[m] = n;
+                                setAlloc(k, { ...a, months: next });
+                              }}
+                            />
+                          </td>
+                        ))}
+                        {isSum ? (
+                          <td
+                            className={cn(
+                              "vxe-num whitespace-nowrap p-2 font-semibold",
+                              gap === 0 ? "vxe-good" : "vxe-bad",
+                            )}
+                          >
+                            {gap === 0
+                              ? "✓"
+                              : `${gap > 0 ? "زيادة " : "ناقص "}${fmtTarget(Math.abs(gap), o.metric)}`}
+                          </td>
+                        ) : null}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -951,17 +1125,19 @@ function NumCell({
   value,
   disabled,
   onChange,
+  className,
 }: {
   value: number | undefined;
   disabled: boolean;
   onChange: (n: number | null) => void;
+  className?: string;
 }) {
   const [raw, setRaw] = useState(value == null ? "" : String(value));
   useEffect(() => setRaw(value == null ? "" : String(value)), [value]);
   const n = readNum(raw);
   return (
     <input
-      className={cn("vxe-field vxe-num h-9 w-28 px-2", Number.isNaN(n) && "vxe-bad")}
+      className={cn("vxe-field vxe-num h-9 w-28 px-2", className, Number.isNaN(n) && "vxe-bad")}
       inputMode="decimal"
       disabled={disabled}
       value={raw}

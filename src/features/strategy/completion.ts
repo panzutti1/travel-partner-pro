@@ -33,7 +33,10 @@ export type CompletionRow = {
   fin_settled: boolean;
   reasons: string[];
   sales: number;
+  /** what he still owes us on it, per currency floored at 0, in EGP */
   customer_owed: number;
+  /** where he paid more than due (another currency), in EGP — never netted */
+  customer_credit: number;
   customer_by_currency: { currency: string; owed: number }[];
   customer_due_date: string | null;
   pending: number;
@@ -44,7 +47,12 @@ export type CompletionRow = {
   missing_cost: number;
 };
 
-export type CompletionData = { as_of: string; computed_at: string; bookings: CompletionRow[] };
+export type CompletionData = {
+  as_of: string;
+  computed_at: string;
+  data_since: string | null;
+  bookings: CompletionRow[];
+};
 
 /** why a booking is not «مكتمل مالياً» yet (strat_private.booking_completion.open_reasons) */
 export const OPEN_REASON: Record<string, string> = {
@@ -57,6 +65,7 @@ export const OPEN_REASON: Record<string, string> = {
   cancellation_pending: "إلغاء مستني قرار",
   request_open: "طلب تحويل مفتوح",
   supplier_refund_due: "فلوس عند المورد مستحقة لينا",
+  no_supplier_services: "خدمة لسه ماتبعتتش للمورد",
 };
 export const reasonLabel = (r: string) => OPEN_REASON[r] ?? r;
 
@@ -144,22 +153,24 @@ export function groupRows(rows: CompletionRow[], by: GroupBy, today: string): Gr
   const add = (key: string, label: string, r: CompletionRow) => {
     const g = map.get(key) ?? { key, label, rows: [], customerOwed: 0, supplierPayable: 0 };
     g.rows.push(r);
-    g.customerOwed += Math.max(0, r.customer_owed);
+    g.customerOwed += r.customer_owed;
     g.supplierPayable += r.supplier_payable;
     map.set(key, g);
   };
   for (const r of rows) {
     if (by === "reason") {
-      if (!r.reasons.length) add("none", "مفيش سبب — مقفولة مالياً", r);
-      for (const x of r.reasons) add(x, reasonLabel(x), r);
+      const reasons = [...new Set(r.reasons)];
+      if (!reasons.length) add("none", "مفيش سبب — مقفولة مالياً", r);
+      for (const x of reasons) add(x, reasonLabel(x), r);
     } else if (by === "seller") add(r.seller_id ?? "-", r.seller ?? "مش معروف", r);
     else if (by === "customer") add(r.customer_id ?? "-", r.customer ?? "مش معروف", r);
     else if (by === "supplier") {
       const open = r.suppliers.filter(
         (s) => s.payable > 0.005 || s.our_credit > 0.005 || s.planned > 0.005 || s.status !== "ok",
       );
-      if (!open.length) add("-", "حساب المورد مقفول", r);
-      for (const s of open) add(s.supplier_id, s.supplier, r);
+      const seen = new Map(open.map((s) => [s.supplier_id, s.supplier] as const));
+      if (!seen.size) add("-", "حساب المورد مقفول", r);
+      for (const [id, name] of seen) add(id, name, r);
     } else {
       const b = ageBucket(r, today);
       add(b, AGE_LABEL[b], r);
@@ -176,7 +187,7 @@ export function groupRows(rows: CompletionRow[], by: GroupBy, today: string): Gr
 /** totals of a list: what customers still owe us (positive part only), what we owe suppliers, money waiting a check */
 export function moneyOf(rows: CompletionRow[]) {
   return {
-    customerOwed: rows.reduce((s, r) => s + Math.max(0, r.customer_owed), 0),
+    customerOwed: rows.reduce((s, r) => s + r.customer_owed, 0),
     supplierPayable: rows.reduce((s, r) => s + r.supplier_payable, 0),
     pending: rows.reduce((s, r) => s + r.pending, 0),
   };

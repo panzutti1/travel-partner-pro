@@ -26,6 +26,7 @@ const row = (p: Partial<CompletionRow> & { bk: string }): CompletionRow => ({
   reasons: [],
   sales: 0,
   customer_owed: 0,
+  customer_credit: 0,
   customer_by_currency: [],
   customer_due_date: null,
   pending: 0,
@@ -49,7 +50,12 @@ const rows = [
   }),
   row({ bk: "b", ops_done: true, fin_settled: true, last_day: "2026-09-15" }),
   row({ bk: "c", fin_settled: true, last_day: "2026-12-10" }),
-  row({ bk: "d", reasons: ["customer_balance"], customer_owed: -20, last_day: null }),
+  row({
+    bk: "d",
+    reasons: ["customer_balance", "customer_balance"],
+    customer_credit: 20,
+    last_day: null,
+  }),
 ];
 
 describe("booking completion", () => {
@@ -77,6 +83,26 @@ describe("booking completion", () => {
     expect(g[0]).toMatchObject({ key: "customer_balance", customerOwed: 100 });
     expect(g[0]!.rows.map((r) => r.bk)).toEqual(["a", "d"]);
     expect(g.find((x) => x.key === "supplier_balance")!.supplierPayable).toBe(80);
+  });
+  it("a reason repeated by the server counts the booking once", () => {
+    const g = groupRows([rows[3]!], "reason", TODAY);
+    expect(g[0]!.rows.length).toBe(1);
+  });
+  it("one supplier in two currencies is one group entry", () => {
+    const s = (cur: string) => ({
+      supplier_id: "x",
+      supplier: "مورد",
+      currency: cur,
+      status: "ok",
+      payable: 10,
+      our_credit: 0,
+      planned: 0,
+      cost: 0,
+      paid: 0,
+    });
+    const g = groupRows([row({ bk: "e", suppliers: [s("EGP"), s("USD")] })], "supplier", TODAY);
+    expect(g).toHaveLength(1);
+    expect(g[0]!.rows).toHaveLength(1);
   });
   it("money ignores credits", () => {
     expect(moneyOf(rows)).toEqual({ customerOwed: 100, supplierPayable: 80, pending: 0 });

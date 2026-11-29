@@ -27,6 +27,7 @@ import {
 import { SEGMENT_LABEL, cairoToday, fmtMoney, serviceLabel } from "./model";
 
 const TABS: Tab[] = ["done_open", "running", "closed"];
+const ageText = (d: number) => (d === 0 ? "النهارده" : `من ${d} يوم`);
 
 export function CompletionPage() {
   const today = cairoToday();
@@ -35,7 +36,7 @@ export function CompletionPage() {
   const [by, setBy] = useState<GroupBy>("reason");
   const [open, setOpen] = useState<string | null>(null);
 
-  const all = q.data?.bookings ?? [];
+  const all = useMemo(() => q.data?.bookings ?? [], [q.data]);
   const st = useMemo(() => states(all), [all]);
   const rows = useMemo(() => all.filter((r) => tabOf(r) === tab), [all, tab]);
   const groups = useMemo(() => groupRows(rows, by, today), [rows, by, today]);
@@ -52,8 +53,8 @@ export function CompletionPage() {
           </div>
           <h1 className="vxe-h1">اكتمال الحجوزات</h1>
           <p className="text-sm text-[var(--e-tx2)]">
-            كل حجز حي: اتنفذ ولا لأ، فلوسه اتقفلت ولا لأ، ولو مش مقفول — ليه وبكام. نفس حالات
-            «القيادة التنفيذية».
+            كل حجز حي من أول ما بدأنا: اتنفذ ولا لأ، فلوسه اتقفلت ولا لأ، ولو مش مقفول — ليه وبكام.
+            نفس قواعد «القيادة التنفيذية» (هناك بتتعد حجوزات الفترة بس).
           </p>
         </div>
         <button
@@ -98,8 +99,8 @@ export function CompletionPage() {
           </section>
           <p className="text-xs text-[var(--e-muted)]">
             كل رقم نسبته من كل الحجوزات لوحده — مش بيتجمعوا. «مكتمل تشغيلياً» = الخدمة اتنفذت فعلاً
-            (خرج من الفندق / رجع من الرحلة / اتسكّن). «مكتمل مالياً» = العميل دفع كله مؤكد وحساب كل
-            مورد على الحجز مقفول ومفيش حاجة مستنية.
+            (خرج من الفندق / رجع من الرحلة / الخدمة اتعلّمت إنها اتنفذت). «مكتمل مالياً» = العميل
+            دفع كله مؤكد وحساب كل مورد على الحجز مقفول ومفيش حاجة مستنية.
           </p>
 
           <div className="vxe-card flex flex-wrap items-end gap-3">
@@ -200,11 +201,11 @@ function RowLine({
             {r.services.map(serviceLabel).join(" + ")} · {r.seller ?? "—"} ·{" "}
             {age == null
               ? `لسه — ${dayText(r.first_day)}`
-              : `آخر يوم ${dayText(r.last_day)} (من ${age} يوم)`}
+              : `آخر يوم ${dayText(r.last_day)} (${ageText(age)})`}
           </span>
           {r.reasons.length ? (
             <span className="mt-1 flex flex-wrap gap-1">
-              {r.reasons.map((x) => (
+              {[...new Set(r.reasons)].map((x) => (
                 <span key={x} className="vxe-chip vxe-warn">
                   {reasonLabel(x)}
                 </span>
@@ -216,8 +217,8 @@ function RowLine({
           {r.customer_owed > 0.005 ? (
             <span className="block">عليه {money(r.customer_owed)}</span>
           ) : null}
-          {r.customer_owed < -0.005 ? (
-            <span className="block">ليه عندنا {money(-r.customer_owed)}</span>
+          {r.customer_credit > 0.005 ? (
+            <span className="block">ليه عندنا {money(r.customer_credit)}</span>
           ) : null}
           {r.supplier_payable > 0.005 ? (
             <span className="block">للمورد {money(r.supplier_payable)}</span>
@@ -281,11 +282,11 @@ function BookingPanel({
                 label="آخر يوم في الخدمة"
                 value={
                   row.last_day
-                    ? `${dayText(row.last_day)}${age == null ? "" : ` (من ${age} يوم)`}`
+                    ? `${dayText(row.last_day)}${age == null ? "" : ` (${ageText(age)})`}`
                     : "—"
                 }
               />
-              <Fact label="العميل لسه عليه" value={money(Math.max(0, row.customer_owed))} />
+              <Fact label="العميل لسه عليه" value={money(row.customer_owed)} />
               <Fact label="علينا للموردين" value={money(row.supplier_payable)} />
             </div>
 
@@ -293,7 +294,7 @@ function BookingPanel({
               <section className="space-y-2">
                 <h3 className="font-semibold">ليه مش مقفول</h3>
                 <ul className="space-y-1 text-sm">
-                  {row.reasons.map((x) => (
+                  {[...new Set(row.reasons)].map((x) => (
                     <li key={x}>• {reasonLabel(x)}</li>
                   ))}
                 </ul>

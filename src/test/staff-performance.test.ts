@@ -80,7 +80,7 @@ describe("staff performance", () => {
     expect(t.profit).toBe(200);
     expect(t.margin).toBe(14.3);
     expect(t.new_customers).toBe(2);
-    expect(t.sellers).toBe(3);
+    expect(t.sellers).toBe(2);
     expect(shareOf(rows[1]!, rows)).toBe(21.4);
   });
 });

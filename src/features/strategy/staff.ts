@@ -170,7 +170,8 @@ export function staffTotals(d: StaffData) {
     collections: sum("collections"),
     owed: sum("owed"),
     new_customers: sum("new_customers"),
-    sellers: d.staff.filter((r) => r.sales > 0).length,
+    /** sales staff who sold (the general managers apart) */
+    sellers: d.staff.filter((r) => !r.management && r.sales > 0).length,
   };
 }
 

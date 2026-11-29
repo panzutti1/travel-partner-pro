@@ -5,7 +5,9 @@
 -- (coalesce(sold_by, created_by) — the executive / plan rule). Clicking an employee opens a side analysis.
 -- GM only (new permission `strategy.staff`). Read only.
 --   sales / bookings / revenue / booking profit / collections / new customers = KPI-01, 08, 04, 05, 12, 16 for the seller
---   owed = booking-level receivables now on the bookings he sold (KPI-14, per booking and currency, clamped)
+--   a booking (key) belongs to the seller of its first live line, as on «القيادة التنفيذية» (`_sm_bk`): his bookings
+--   count and its owed (KPI-14, per booking and currency, clamped) are his, even when a colleague added a service to it
+--   (that colleague still gets the sales / profit of the line he sold)
 --   manual additions (K6) belong to an account, never to an employee: returned apart (`additions`) so
 --   Σ employees' booking profit + additions = the executive realized profit.
 
@@ -65,9 +67,10 @@ BEGIN
            count(DISTINCT customer) FILTER (WHERE NOT cancelled AND created_day BETWEEN d0 AND asof) AS customers,
            max(created_day) FILTER (WHERE NOT cancelled AND created_day <= asof) AS last_sale
       FROM _pl_lines GROUP BY seller),
-  bk AS (SELECT seller, bk, min(created_day) AS f FROM _pl_lines WHERE NOT cancelled GROUP BY seller, bk),
-  nb AS (SELECT seller, count(*) FILTER (WHERE f BETWEEN d0 AND asof) AS n,
-                count(*) FILTER (WHERE f BETWEEN p0 AND p1) AS n_prev FROM bk GROUP BY seller),
+  own AS (SELECT DISTINCT ON (bk) bk, seller, NOT cancelled AS live, created_day AS f FROM _pl_lines
+           ORDER BY bk, cancelled, created_day, rid),
+  nb AS (SELECT seller, count(*) FILTER (WHERE live AND f BETWEEN d0 AND asof) AS n,
+                count(*) FILTER (WHERE live AND f BETWEEN p0 AND p1) AS n_prev FROM own GROUP BY seller),
   nc AS (SELECT seller, count(*) FILTER (WHERE created_day BETWEEN d0 AND asof) AS n,
                 count(*) FILTER (WHERE created_day BETWEEN p0 AND p1) AS n_prev
            FROM (SELECT DISTINCT ON (customer) customer, seller, created_day FROM _pl_lines
@@ -79,18 +82,20 @@ BEGIN
                 sum(amount * strat_private.fx_on(currency, day)) FILTER (WHERE day BETWEEN d0 AND asof) AS c,
                 sum(amount * strat_private.fx_on(currency, day)) FILTER (WHERE day BETWEEN p0 AND p1) AS c_prev
            FROM _pl_money WHERE state = 'confirmed' GROUP BY seller),
-  rc AS (SELECT z.seller, sum(greatest(z.due - z.paid - z.pl, 0) * strat_private.fx_on(z.currency, today)) AS owed,
-                count(*) FILTER (WHERE z.due - z.paid - z.pl > 0.005 AND z.late) AS late_bookings
-           FROM (SELECT l.seller, l.bk, l.currency, sum(fin_private.cust_due(l.rid, l.currency)) AS due,
-                        sum(strat_private.confirmed_paid(l.rid, l.currency)) AS paid,
-                        sum(strat_private.planned_at_supplier(l.rid, l.currency)) AS pl,
-                        bool_or(r.customer_due_date < today) AS late
-                   FROM (SELECT DISTINCT rid, bk, currency, seller FROM _pl_lines) l
-                   JOIN public.reservations r ON r.id = l.rid
-                  WHERE coalesce(ops_private.cancel_state(l.rid), 'approved') = 'approved'
-                  GROUP BY 1, 2, 3) z
-          GROUP BY 1),
-  ids AS (SELECT seller FROM ln UNION SELECT seller FROM co UNION SELECT seller FROM rc)
+  -- owed per booking and currency (clamped, like the company figure), credited to the booking's owner; late = a
+  -- reservation that still owes is past its own due date
+  rr AS (SELECT l.rid, l.bk, l.currency,
+                fin_private.cust_due(l.rid, l.currency) - strat_private.confirmed_paid(l.rid, l.currency)
+                  - strat_private.planned_at_supplier(l.rid, l.currency) AS owed, r.customer_due_date AS due
+           FROM (SELECT DISTINCT rid, bk, currency FROM _pl_lines) l JOIN public.reservations r ON r.id = l.rid
+          WHERE coalesce(ops_private.cancel_state(l.rid), 'approved') = 'approved'),
+  rb AS (SELECT bk, currency, sum(owed) AS owed, bool_or(owed > 0.005 AND due < today) AS late FROM rr GROUP BY 1, 2),
+  rc AS (SELECT o.seller, sum(greatest(rb.owed, 0) * strat_private.fx_on(rb.currency, today)) AS owed,
+                count(DISTINCT rb.bk) FILTER (WHERE rb.owed > 0.005 AND rb.late) AS late_bookings
+           FROM rb JOIN own o ON o.bk = rb.bk GROUP BY 1),
+  ids AS (SELECT seller FROM ln UNION SELECT seller FROM co UNION SELECT seller FROM rc
+          UNION SELECT k::uuid FROM jsonb_object_keys(coalesce(plan->'by_employee', '{}'::jsonb)) k
+                 JOIN public.profiles pp ON pp.id = k::uuid AND NOT coalesce(pp.is_demo, false))
   SELECT coalesce(jsonb_agg(x ORDER BY (x->>'sales')::numeric DESC, x->>'name'), '[]'::jsonb) INTO rows FROM (
     SELECT jsonb_build_object(
              'id', ids.seller, 'name', coalesce(pr.full_name, 'مش معروف'), 'avatar', pr.avatar_path, 'job_title', pr.job_title,
@@ -138,7 +143,10 @@ BEGIN
                   AND (sdate BETWEEN d0 AND asof OR sdate BETWEEN p0 AND p1)
                UNION SELECT currency, day FROM _pl_money WHERE state = 'confirmed'
                   AND (day BETWEEN d0 AND asof OR day BETWEEN p0 AND p1) AND strat_private.fx_on(currency, day) IS NULL
-               UNION SELECT DISTINCT currency, today FROM _pl_lines WHERE strat_private.fx_on(currency, today) IS NULL) m), '[]'::jsonb),
+               UNION SELECT DISTINCT currency, today FROM _pl_lines WHERE strat_private.fx_on(currency, today) IS NULL
+               UNION SELECT currency::text, entry_date FROM public.party_adjustments WHERE kind = 'addition' AND cancelled_at IS NULL
+                  AND (entry_date BETWEEN d0 AND asof OR entry_date BETWEEN p0 AND p1)
+                  AND strat_private.fx_on(currency::text, entry_date) IS NULL) m), '[]'::jsonb),
            'plan', CASE WHEN plan IS NULL THEN NULL ELSE plan - 'by_employee' END,
            'staff', rows, 'additions', round(ad, 2), 'additions_prev', round(ad_prev, 2));
 END $$;
@@ -151,6 +159,7 @@ DECLARE
   d0 date := coalesce(_from, date_trunc('month', today)::date);
   d1 date := coalesce(_to, today);
   asof date; pr public.profiles; months jsonb; customers jsonb; services jsonb; open jsonb; plan jsonb; firsts jsonb;
+  mine jsonb;
 BEGIN
   IF NOT public.access_can('strategy.staff') THEN
     RAISE EXCEPTION 'أداء الموظفين للمدير العام بس' USING ERRCODE = '42501';
@@ -160,8 +169,32 @@ BEGIN
   SELECT * INTO pr FROM public.profiles WHERE id = _user;
   IF pr.id IS NULL THEN RAISE EXCEPTION 'الموظف مش موجود' USING ERRCODE = 'P0002'; END IF;
   asof := least(d1, today);
+  IF asof < d0 THEN RAISE EXCEPTION 'الفترة لسه مابدأتش' USING ERRCODE = '22023'; END IF;
   PERFORM strat_private.plan_load();
   plan := strat_private.staff_plan(asof);
+  -- his bookings = the keys whose first live line he sold (everybody's lines needed), with their customer and first day
+  SELECT coalesce(jsonb_agg(jsonb_build_object('bk', bk, 'customer', customer, 'day', created_day)), '[]'::jsonb) INTO mine
+    FROM (SELECT DISTINCT ON (bk) bk, seller, customer, cancelled, created_day FROM _pl_lines
+           ORDER BY bk, cancelled, created_day, rid) o WHERE o.seller = _user AND NOT o.cancelled;
+  -- what is still owed on the bookings he owns, per booking and currency (all their lines, whoever sold them)
+  SELECT coalesce(jsonb_agg(x ORDER BY x->>'due_date' NULLS LAST, (x->>'owed')::numeric DESC), '[]'::jsonb) INTO open FROM (
+    SELECT jsonb_build_object('rid', f.rid, 'ref', f.ref, 'customer', p.name, 'currency', z.currency, 'owed', round(z.owed, 2),
+             'due_date', z.due_date, 'days_late', CASE WHEN z.due_date < today THEN today - z.due_date END) AS x
+      FROM (SELECT y.bk, y.currency, min(y.customer::text)::uuid AS customer, sum(y.owed) AS owed,
+                   min(y.due) FILTER (WHERE y.owed > 0.005) AS due_date
+              FROM (SELECT l.bk, l.currency, l.customer,
+                           fin_private.cust_due(l.rid, l.currency) - strat_private.confirmed_paid(l.rid, l.currency)
+                             - strat_private.planned_at_supplier(l.rid, l.currency) AS owed, r.customer_due_date AS due
+                      FROM (SELECT DISTINCT rid, bk, currency, customer FROM _pl_lines) l
+                      JOIN public.reservations r ON r.id = l.rid
+                     WHERE coalesce(ops_private.cancel_state(l.rid), 'approved') = 'approved'
+                       AND l.bk IN (SELECT o.bk FROM (SELECT DISTINCT ON (bk) bk, seller FROM _pl_lines
+                                                       ORDER BY bk, cancelled, created_day, rid) o WHERE o.seller = _user)) y
+             GROUP BY 1, 2) z
+      JOIN public.parties p ON p.id = z.customer
+      CROSS JOIN LATERAL (SELECT r2.id AS rid, r2.ref FROM public.reservations r2
+                           WHERE coalesce(r2.group_id, r2.id) = z.bk ORDER BY r2.created_at, r2.ref LIMIT 1) f
+     WHERE z.owed > 0.005) q;
   -- new customers need everybody's lines (who booked the customer first); keep them before narrowing
   SELECT coalesce(jsonb_agg(jsonb_build_object('customer', customer, 'day', created_day)), '[]'::jsonb) INTO firsts
     FROM (SELECT DISTINCT ON (customer) customer, seller, created_day FROM _pl_lines
@@ -170,11 +203,10 @@ BEGIN
   DELETE FROM _pl_money WHERE seller IS DISTINCT FROM _user;
 
   WITH ms AS (SELECT g::date AS mo, least((g + interval '1 month - 1 day')::date, today) AS me
-                FROM generate_series(date_trunc('month', asof) - interval '11 months', date_trunc('month', asof), interval '1 month') g),
-       bk AS (SELECT bk, min(created_day) AS f FROM _pl_lines WHERE NOT cancelled GROUP BY bk)
+                FROM generate_series(date_trunc('month', asof) - interval '11 months', date_trunc('month', asof), interval '1 month') g)
   SELECT jsonb_agg(jsonb_build_object('month', ms.mo,
            'sales', round(coalesce((SELECT sum(sell * rate_c) FROM _pl_lines WHERE NOT cancelled AND created_day BETWEEN ms.mo AND ms.me), 0), 2),
-           'bookings', (SELECT count(*) FROM bk WHERE f BETWEEN ms.mo AND ms.me),
+           'bookings', (SELECT count(*) FROM jsonb_array_elements(mine) e WHERE (e->>'day')::date BETWEEN ms.mo AND ms.me),
            'profit', round(coalesce((SELECT sum((sell - cost) * rate_s) FROM _pl_lines WHERE NOT cancelled AND cost IS NOT NULL
                                        AND sdate BETWEEN ms.mo AND ms.me), 0), 2),
            'collections', round(coalesce((SELECT sum(amount * strat_private.fx_on(currency, day)) FROM _pl_money
@@ -190,8 +222,9 @@ BEGIN
            ORDER BY v.s DESC), '[]'::jsonb) INTO customers
     FROM (SELECT customer, coalesce(sum(sell * rate_c) FILTER (WHERE created_day BETWEEN d0 AND asof), 0) AS s,
                  coalesce(sum((sell - cost) * rate_s) FILTER (WHERE cost IS NOT NULL AND sdate BETWEEN d0 AND asof), 0) AS pb,
-                 count(DISTINCT bk) FILTER (WHERE created_day BETWEEN d0 AND asof) AS n
-            FROM _pl_lines WHERE NOT cancelled GROUP BY 1) v
+                 (SELECT count(*) FROM jsonb_array_elements(mine) e
+                   WHERE e->>'customer' = l.customer::text AND (e->>'day')::date BETWEEN d0 AND asof) AS n
+            FROM _pl_lines l WHERE NOT cancelled GROUP BY 1) v
     JOIN public.parties p ON p.id = v.customer
    WHERE v.s <> 0 OR v.pb <> 0;
 
@@ -201,21 +234,6 @@ BEGIN
                  coalesce(sum(sell * rate_s) FILTER (WHERE sdate BETWEEN d0 AND asof), 0) AS r,
                  coalesce(sum((sell - cost) * rate_s) FILTER (WHERE cost IS NOT NULL AND sdate BETWEEN d0 AND asof), 0) AS p
             FROM _pl_lines WHERE NOT cancelled GROUP BY 1) v WHERE s <> 0 OR r <> 0 OR p <> 0;
-
-  SELECT coalesce(jsonb_agg(x ORDER BY x->>'due_date' NULLS LAST, (x->>'owed')::numeric DESC), '[]'::jsonb) INTO open FROM (
-    SELECT jsonb_build_object('rid', f.rid, 'ref', f.ref, 'customer', p.name, 'currency', z.currency, 'owed', round(z.owed, 2),
-             'due_date', z.due_date, 'days_late', CASE WHEN z.due_date < today THEN today - z.due_date END) AS x
-      FROM (SELECT l.bk, l.currency, min(l.customer::text)::uuid AS customer,
-                   sum(fin_private.cust_due(l.rid, l.currency)) - sum(strat_private.confirmed_paid(l.rid, l.currency))
-                     - sum(strat_private.planned_at_supplier(l.rid, l.currency)) AS owed,
-                   min(r.customer_due_date) AS due_date
-              FROM (SELECT DISTINCT rid, bk, currency, customer FROM _pl_lines) l JOIN public.reservations r ON r.id = l.rid
-             WHERE coalesce(ops_private.cancel_state(l.rid), 'approved') = 'approved'
-             GROUP BY 1, 2) z
-      JOIN public.parties p ON p.id = z.customer
-      CROSS JOIN LATERAL (SELECT r2.id AS rid, r2.ref FROM public.reservations r2
-                           WHERE coalesce(r2.group_id, r2.id) = z.bk ORDER BY r2.created_at, r2.ref LIMIT 1) f
-     WHERE z.owed > 0.005) q;
 
   RETURN jsonb_build_object('id', pr.id, 'name', pr.full_name, 'avatar', pr.avatar_path, 'active', pr.is_active,
            'management', EXISTS (SELECT 1 FROM public.access_assignments a WHERE a.user_id = _user AND a.role_code = 'general_manager'),

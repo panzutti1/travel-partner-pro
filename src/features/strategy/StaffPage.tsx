@@ -91,8 +91,8 @@ export function StaffPage() {
         </div>
         <h1 className="vxe-h1">أداء الموظفين</h1>
         <p className="text-sm text-[var(--e-tx2)]">
-          كل موظف باع قد إيه وكسّب قد إيه وحصّل قد إيه، وماشي إزاي في أهدافه. المبيعة لللي باع، ولو
-          مش مكتوب فلللي عمل الحجز. نفس أرقام «القيادة التنفيذية».
+          كل موظف باع قد إيه وكسّب قد إيه وحصّل قد إيه، وماشي إزاي في أهدافه. المبيعة للي باع، ولو
+          مش مكتوب فللي عمل الحجز. نفس أرقام «القيادة التنفيذية».
         </p>
       </header>
 
@@ -205,7 +205,7 @@ function Body({ d, onOpen }: { d: StaffData; onOpen: (id: string) => void }) {
       <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Kpi
           icon={<Users className="size-4" aria-hidden />}
-          label="موظفين باعوا"
+          label="موظفين مبيعات باعوا"
           value={String(t.sellers)}
         />
         <Kpi
@@ -258,7 +258,7 @@ const COLS: [StaffSortKey, string][] = [
   ["profit", "الربح"],
   ["margin", "الهامش"],
   ["collections", "التحصيل"],
-  ["owed", "على عملاءه"],
+  ["owed", "على عملائه"],
   ["new_customers", "عملاء جدد"],
   ["target", "الأهداف"],
 ];
@@ -436,12 +436,12 @@ function TargetsList({ t }: { t: StaffTarget[] }) {
     );
   return (
     <ul className="space-y-2">
-      {t.map((x) => {
+      {t.map((x, i) => {
         const metric = x.metric as PlanMetric;
         const label = x.title || METRIC[metric]?.label || x.metric;
         const pct = x.state === "measured" ? x.pct : null;
         return (
-          <li key={x.metric} className="space-y-1">
+          <li key={`${x.metric}-${i}`} className="space-y-1">
             <div className="flex items-center justify-between gap-2 text-sm">
               <span className="font-semibold">{label}</span>
               <span className="vxe-num text-[var(--e-tx2)]">
@@ -517,7 +517,7 @@ function StaffPanel({
               <Fact label="مجمل ربح حجوزاته" value={money(row.profit)} />
               <Fact label="الهامش" value={m == null ? "—" : `${m}%`} />
               <Fact label="التحصيل المؤكد" value={money(row.collections)} />
-              <Fact label="على عملاءه دلوقتي" value={money(row.owed)} />
+              <Fact label="على عملائه دلوقتي" value={money(row.owed)} />
             </div>
           ) : null}
 
@@ -582,7 +582,7 @@ function StaffPanel({
               </section>
 
               <section className="space-y-2">
-                <h3 className="font-semibold">عملاءه في الفترة</h3>
+                <h3 className="font-semibold">عملائه في الفترة</h3>
                 {d.customers.length ? (
                   <ul>
                     {d.customers.slice(0, 10).map((c) => (

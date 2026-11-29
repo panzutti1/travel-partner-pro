@@ -4,7 +4,7 @@
 // its own share of all bookings (never summed), supplier payables + our balance with suppliers (refunds due shown
 // «منه») + insurance apart, customer accounts as four values, real data by default (the specification's demo
 // figures only behind «بيانات تجريبية»), inside the existing menu, pending decisions = links to the GM desk.
-// Every figure opens «إزاي اتحسب؟» (ExplainDrawer). Executive alerts: AlertsPanel (P6, GM only).
+// Every figure opens «إزاي اتحسب؟» (ExplainDrawer). Alerts: AlertsPanel = a summary + link to «التنبيهات والقرارات» (GM only).
 // Look (owner 2026-11-29, «master-reference» + UI kit + tokens.json): hero header, six KPI cards, sales with the
 // cumulative / daily chart, two donuts and the top customers, then profit · money · booking status, then alerts ·
 // goals · decisions (links to the GM desk) · departments. Same figures, filters and drawers; nothing invented.
@@ -91,7 +91,8 @@ import "@fontsource/inter/700.css";
 export const EXEC_CSS = `
 .vxe{--e-bg:#F3F6F7;--e-card:#FFFFFF;--e-sub:#EAF1F2;--e-in:#FFFFFF;--e-line:#DCE6E7;--e-accent:#087D76;
 --e-tx:#142C32;--e-tx2:#52686D;--e-muted:#60777C;--e-good:#15774C;--e-warn:#956200;--e-bad:#C43B4A;--e-info:#216C9E;
-font-family:"Cairo",var(--font-sans);color:var(--e-tx);background:var(--e-bg);border-radius:16px;padding:24px;display:grid;gap:24px}
+font-family:"Cairo",var(--font-sans);color:var(--e-tx);background:var(--e-bg);border-radius:16px;padding:24px;display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
+.vxe>*{min-width:0}
 .dark .vxe,.dark .vxe-drawer{--e-bg:#041A1E;--e-card:#0B2C31;--e-sub:#10373C;--e-in:#062428;--e-line:#25474C;--e-accent:#43D9C6;
 --e-tx:#F1F8F7;--e-tx2:#ADC5C5;--e-muted:#89A7A9;--e-good:#46D6A0;--e-warn:#E7B64B;--e-bad:#F07880;--e-info:#78C8F2}
 .vxe-drawer{--e-bg:#F3F6F7;--e-card:#FFFFFF;--e-in:#FFFFFF;--e-info:#216C9E;--e-sub:#EAF1F2;--e-line:#DCE6E7;--e-accent:#087D76;--e-tx:#142C32;--e-tx2:#52686D;
@@ -604,7 +605,7 @@ function Body({
       </div>
       <div className="vxx-grid">
         <div className="md-6 xl-3 min-w-0">
-          <AlertsPanel asOf={asOf} demo={demo} open={open} />
+          <AlertsPanel asOf={asOf} demo={demo} />
         </div>
         <Goals demo={demo} plan={plan.data ?? null} className="md-6 xl-3" />
         <Decisions requested={d.requested_pending} className="md-6 xl-3" />

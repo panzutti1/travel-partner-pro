@@ -63,3 +63,58 @@ export async function decideCancellation(a: {
   if (r.error) fail(r.error, "تعذر حفظ تسوية الإلغاء.");
   return readCancellation(r.data as Record<string, unknown>);
 }
+
+/** Money a customer gets back because a paid booking went down — waits for finance (owner 2026-11-29). */
+export type Overpaid = {
+  id: string;
+  reservation_id: string;
+  ref: string;
+  customer_id: string;
+  customer: string;
+  currency: string;
+  amount: number;
+  reason: string;
+  status: "pending" | "balance" | "refund";
+  refund_amount: number | null;
+  request_ref: string | null;
+  note: string;
+  at: string;
+  by: string | null;
+  decided_at: string | null;
+  decided_by: string | null;
+  open_withdrawal: string | null;
+};
+
+export const overpaidKeys = {
+  list: (status: "pending" | "done") => ["hb", "overpaid", status] as const,
+};
+
+export function overpaidQuery(status: "pending" | "done") {
+  return queryOptions({
+    queryKey: overpaidKeys.list(status),
+    queryFn: async (): Promise<Overpaid[]> => {
+      const r = await supabase.rpc("booking_overpaid_list" as never, { _status: status } as never);
+      if (r.error) fail(r.error, "تعذر تحميل فروق تعديل الحجوزات.");
+      return ((r.data as unknown as Overpaid[] | null) ?? []).map((x) => ({
+        ...x,
+        amount: Number(x.amount) || 0,
+        refund_amount: x.refund_amount === null ? null : Number(x.refund_amount),
+      }));
+    },
+    staleTime: 20_000,
+  });
+}
+
+export async function decideOverpaid(a: {
+  id: string;
+  way: "balance" | "refund";
+  refund: Record<string, unknown>;
+  note: string;
+}): Promise<{ way: string; request_ref: string | null }> {
+  const r = await supabase.rpc(
+    "booking_overpaid_decide" as never,
+    { _id: a.id, _way: a.way, _refund: a.refund, _note: a.note } as never,
+  );
+  if (r.error) fail(r.error, "تعذر حفظ القرار.");
+  return r.data as unknown as { way: string; request_ref: string | null };
+}

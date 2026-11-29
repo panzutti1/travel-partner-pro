@@ -220,6 +220,8 @@ export type CustomerProfile = {
       sold_realized?: number;
       /** planned to be paid to the hotel / supplier directly — not owed to us (owner 2026-11-29) */
       at_supplier?: number;
+      /** back from a booking that went down, waiting for finance (balance or refund) */
+      held_for_finance?: number;
     }[];
     bookings_total?: number;
   };

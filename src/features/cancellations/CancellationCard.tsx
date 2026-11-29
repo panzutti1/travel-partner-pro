@@ -301,7 +301,7 @@ function SettleForm_({ c }: { c: Cancellation }) {
   );
 }
 
-function WayButton({
+export function WayButton({
   on,
   icon: Icon,
   title,

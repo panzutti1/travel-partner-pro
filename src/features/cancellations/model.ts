@@ -164,3 +164,44 @@ export function settlePayload(f: SettleForm) {
     note: f.note.trim(),
   };
 }
+
+/** finance's decision on money back from a paid booking that went down (owner 2026-11-29) */
+export type OverpaidForm = {
+  way: "" | "balance" | "refund";
+  refund: string;
+  source: "bank" | "cashbox";
+  cashbox: string;
+  payeeName: string;
+  payeeBank: string;
+  payeeAccount: string;
+  note: string;
+};
+
+export function overpaidProblem(
+  o: { amount: number; open_withdrawal: string | null },
+  f: OverpaidForm,
+  hasPayee: boolean,
+): string {
+  if (!f.way) return "اختار الفلوس دي تفضل رصيد ولا ترجع للعميل";
+  if (f.way === "balance") return "";
+  const amt = parseFee(f.refund);
+  if (amt === null || amt <= 0) return "اكتب المبلغ اللي يرجع";
+  if (amt > o.amount + 0.005) return "المبلغ أكبر من اللي رجع للعميل من التعديل";
+  if (o.open_withdrawal) return `فيه طلب سحب مفتوح للعميل (${o.open_withdrawal})`;
+  if (f.source === "cashbox" && !f.cashbox) return "اختار الخزينة";
+  if (f.source === "bank" && !hasPayee && !f.payeeAccount.trim())
+    return "اكتب حساب العميل اللي هيتحوّل عليه";
+  return "";
+}
+
+export function overpaidRefund(f: OverpaidForm): Record<string, unknown> {
+  if (f.way !== "refund") return {};
+  return {
+    amount: parseFee(f.refund) ?? 0,
+    source_kind: f.source,
+    source_account: f.source === "cashbox" ? f.cashbox : "",
+    payee_name: f.payeeName.trim(),
+    payee_bank: f.payeeBank.trim(),
+    payee_account: f.payeeAccount.trim(),
+  };
+}

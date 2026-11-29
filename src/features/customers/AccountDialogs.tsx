@@ -53,7 +53,16 @@ export function useDone(onClose: () => void) {
   };
 }
 
-export function DepositDialog({ a, onClose }: { a: CustomerAccount; onClose: () => void }) {
+export function DepositDialog({
+  a,
+  onClose,
+  defaultPurpose = "",
+}: {
+  a: Pick<CustomerAccount, "id" | "name" | "currency">;
+  onClose: () => void;
+  /** «متابعة التحصيل» opens it as «سداد مديونية» */
+  defaultPurpose?: "" | "balance" | "debt";
+}) {
   const done = useDone(onClose);
   const { accounts, methods, error: loadError, loading } = useAccountsFor(a.currency);
   const [key] = useState(newKey);
@@ -64,7 +73,7 @@ export function DepositDialog({ a, onClose }: { a: CustomerAccount; onClose: () 
   const [receiver, setReceiver] = useState("");
   const [date, setDate] = useState(todayCairo());
   const [notes, setNotes] = useState("");
-  const [purpose, setPurpose] = useState<"" | "balance" | "debt">("");
+  const [purpose, setPurpose] = useState<"" | "balance" | "debt">(defaultPurpose);
   const [error, setError] = useState("");
   const acc = accounts.find((x) => x.id === account);
   const kind = paymentKind(acc?.kind);

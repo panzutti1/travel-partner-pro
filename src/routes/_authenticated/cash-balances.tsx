@@ -78,7 +78,7 @@ function CashBalances() {
     <>
       <PageHeader
         title="أرصدة الخزائن والحسابات"
-        description="الرصيد محسوب من الحركات الفعلية فقط، والتحويلات اللي لسه الحسابات ما أكدتش وصولها مش محسوبة فيه. الدفع المباشر للفندق لا يظهر هنا لأنه لم يدخل حسابات الشركة."
+        description="الرصيد محسوب من الحركات الفعلية فقط: التحويلات اللي لسه الحسابات ما أكدتش وصولها والكاش اللي لسه أمين الخزنة ما أكدش استلامه مش محسوبين فيه. الدفع المباشر للفندق لا يظهر هنا لأنه لم يدخل حسابات الشركة."
         actions={
           <Button variant="outline" onClick={() => setChecking((v) => !v)}>
             <ShieldAlert className="size-4" />
@@ -152,7 +152,7 @@ function CashBalances() {
                 {pending.data?.get(a.id) && (
                   <div className="mt-2 rounded-md bg-amber-500/10 px-2 py-1 text-xs">
                     + {formatMoney(pending.data.get(a.id)!.amount, a.currency)} مستني تأكيد الحسابات
-                    ({pending.data.get(a.id)!.transfers} تحويل) — مش محسوب في الرصيد
+                    ({pending.data.get(a.id)!.transfers} حركة) — مش محسوب في الرصيد
                   </div>
                 )}
               </button>

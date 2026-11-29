@@ -771,6 +771,25 @@ function MoneyTab({ p, onStatement }: { p: Profile; onStatement: () => void }) {
                       </span>
                     }
                   />
+                  {Number(s.at_supplier ?? 0) > 0 && (
+                    <>
+                      <Row
+                        k="منها يحصّلها من العميل مباشرة"
+                        v={formatMoney(Number(s.at_supplier), s.currency)}
+                      />
+                      <Row
+                        k="الباقي علينا فعلاً"
+                        v={
+                          <span className="font-semibold text-bad">
+                            {formatMoney(
+                              Math.max(0, Number(s.remaining) - Number(s.at_supplier)),
+                              s.currency,
+                            )}
+                          </span>
+                        }
+                      />
+                    </>
+                  )}
                 </dl>
               </div>
             ))}
@@ -788,6 +807,12 @@ function MoneyTab({ p, onStatement }: { p: Profile; onStatement: () => void }) {
                       </span>
                     }
                   />
+                  {Number(c.at_supplier ?? 0) > 0 && (
+                    <Row
+                      k="منها يدفعها للفندق / المورد مباشرة"
+                      v={formatMoney(Number(c.at_supplier), c.currency)}
+                    />
+                  )}
                 </dl>
               </div>
             ))}

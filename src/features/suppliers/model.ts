@@ -266,6 +266,8 @@ export type SupplierProfile = {
       received: number;
       remaining: number;
       net_balance: number;
+      /** he will pay the hotel / supplier directly (planned): not owed to us */
+      at_supplier?: number;
     }[];
     supplier: {
       currency: string;
@@ -273,6 +275,8 @@ export type SupplierProfile = {
       paid: number;
       remaining: number;
       net_balance: number;
+      /** the hotel / supplier collects this from the customer directly (planned): not ours to pay */
+      at_supplier?: number;
     }[];
   } | null;
   /** one entry per commercial booking × currency (owner 2026-11-24; server: supplier_group_payables_core) */

@@ -52,7 +52,8 @@ export function PlanPage() {
   const plans = useQuery(plansQuery);
   const [planId, setPlanId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const list = plans.data ?? [];
+  // a plan whose only draft was cancelled (and never approved) leaves the list
+  const list = (plans.data ?? []).filter((p) => (p.versions ?? []).length > 0);
   const plan = list.find((p) => p.id === planId) ?? list[0] ?? null;
 
   return (
@@ -508,7 +509,7 @@ function Editor({
   const discard = useMutation({
     mutationFn: () => planApi.discard(v.id),
     onSuccess: () => {
-      toast.success("اتلغت المسودة");
+      toast.success(v.version > 1 ? "اتلغت المسودة" : "اتلغت الخطة");
       onDiscarded();
       refresh();
     },
@@ -637,16 +638,22 @@ function Editor({
             >
               {approve.isPending ? "بيعتمد…" : "اعتمد الخطة"}
             </button>
-            {v.version > 1 ? (
-              <button
-                type="button"
-                className="vxe-btn"
-                disabled={discard.isPending}
-                onClick={() => discard.mutate()}
-              >
-                سيب المسودة (النسخة المعتمدة تفضل زي ما هي)
-              </button>
-            ) : null}
+            <button
+              type="button"
+              className="vxe-btn"
+              disabled={discard.isPending}
+              onClick={() => {
+                const msg =
+                  v.version > 1
+                    ? "تلغي التعديلات دي؟ النسخة المعتمدة هتفضل زي ما هي."
+                    : "تلغي الخطة دي؟ هتختفي من القايمة (بتفضل في السجل)، وتقدر تعمل خطة جديدة.";
+                if (window.confirm(msg)) discard.mutate();
+              }}
+            >
+              {v.version > 1
+                ? "سيب المسودة (النسخة المعتمدة تفضل زي ما هي)"
+                : "الغي الخطة دي (مسودة)"}
+            </button>
           </div>
           {!v.can_approve ? (
             <p className="text-xs text-[var(--e-muted)]">الاعتماد للمدير العام بس.</p>

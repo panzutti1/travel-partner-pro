@@ -3,7 +3,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarCheck,
+  CalendarRange,
   ChevronDown,
+  HandCoins,
   Download,
   MessageCircle,
   Search,
@@ -23,7 +25,14 @@ import { useCompany } from "@/features/company/api";
 import { waLink, waNumber } from "@/features/documents/model";
 import { Amount } from "@/features/ledger/components";
 import { downloadText, toCsv } from "@/features/ledger/model";
-import { logCollection, notesQuery, rcvKeys, receivablesQuery } from "@/features/receivables/api";
+import {
+  debtPlansQuery,
+  logCollection,
+  notesQuery,
+  rcvKeys,
+  receivablesQuery,
+} from "@/features/receivables/api";
+import { PayDebtDialog, PlanDialog, PlanRows } from "@/features/receivables/DebtPlan";
 import {
   BUCKETS,
   agingTotals,
@@ -60,6 +69,11 @@ function ReceivablesPage() {
   const [noTentative, setNoTentative] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ c: CustomerDebt; kind: "promise" | "note" } | null>(null);
+  // instalments of the whole debt + «تسجيل الدفع» (owner 2026-11-29)
+  const plans = useQuery({ ...debtPlansQuery, enabled: can });
+  const planOf = (c: CustomerDebt) =>
+    plans.data?.find((p) => p.party_id === c.customer_id && p.currency === c.currency);
+  const [action, setAction] = useState<{ c: CustomerDebt; kind: "plan" | "pay" } | null>(null);
   const list = useMemo(() => {
     const q = search.trim().toLowerCase();
     const filtered = (rows.data ?? []).filter(
@@ -321,7 +335,23 @@ function ReceivablesPage() {
                         )}
                       </td>
                       <td className="px-3 py-2">
-                        <div className="flex justify-end gap-1">
+                        <div className="flex flex-wrap justify-end gap-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setAction({ c, kind: "pay" })}
+                            disabled={!c.customer_id}
+                          >
+                            <HandCoins className="size-4" /> تسجيل الدفع
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setAction({ c, kind: "plan" })}
+                            disabled={!c.customer_id}
+                          >
+                            <CalendarRange className="size-4" /> {planOf(c) ? "عدّل الأقساط" : "قسّط"}
+                          </Button>
                           <Button
                             size="sm"
                             onClick={() => sendReminder(c)}
@@ -354,6 +384,7 @@ function ReceivablesPage() {
                         </div>
                       </td>
                     </tr>
+                    {planOf(c) && <PlanRows plan={planOf(c)!} colSpan={BUCKETS.length + 5} />}
                     {isOpen && <Detail c={c} />}
                   </Fragment>
                 );
@@ -363,6 +394,24 @@ function ReceivablesPage() {
         </div>
       )}
       {dialog && <NoteDialog c={dialog.c} kind={dialog.kind} onClose={() => setDialog(null)} />}
+      {action?.kind === "plan" && action.c.customer_id && (
+        <PlanDialog
+          party={action.c.customer_id}
+          name={action.c.name}
+          currency={action.c.currency}
+          total={action.c.total}
+          plan={planOf(action.c)}
+          onClose={() => setAction(null)}
+        />
+      )}
+      {action?.kind === "pay" && action.c.customer_id && (
+        <PayDebtDialog
+          party={action.c.customer_id}
+          name={action.c.name}
+          currency={action.c.currency}
+          onClose={() => setAction(null)}
+        />
+      )}
     </>
   );
 }

@@ -78,3 +78,65 @@ export async function logCollection(a: {
   if (r.error) fail(r.error, "تعذر الحفظ.");
   return r.data;
 }
+
+// ── instalments of a customer's whole debt (owner 2026-11-29) ──
+export type PlanItem = {
+  seq: number;
+  date: string;
+  amount: number;
+  paid: number;
+  left: number;
+  state: "paid" | "partial" | "due" | "late" | "upcoming";
+};
+export type DebtPlan = {
+  id: string;
+  party_id: string;
+  currency: string;
+  total: number;
+  paid: number;
+  owed_now: number;
+  note: string;
+  created_at: string;
+  items: PlanItem[];
+};
+
+export const debtPlansQuery = queryOptions({
+  queryKey: [...rcvKeys.all, "plans"] as const,
+  queryFn: async (): Promise<DebtPlan[]> => {
+    const r = await supabase.rpc("customer_debt_plans" as never);
+    if (r.error) fail(r.error, "تعذر تحميل الأقساط.");
+    return ((r.data as unknown as DebtPlan[] | null) ?? []).map((p) => ({
+      ...p,
+      total: num(p.total),
+      paid: num(p.paid),
+      owed_now: num(p.owed_now),
+      items: (p.items ?? []).map((i) => ({
+        ...i,
+        amount: num(i.amount),
+        paid: num(i.paid),
+        left: num(i.left),
+      })),
+    }));
+  },
+});
+
+export async function setDebtPlan(
+  party: string,
+  currency: string,
+  items: { date: string; amount: number }[],
+  note: string,
+) {
+  const r = await supabase.rpc(
+    "customer_debt_plan_set" as never,
+    { _party: party, _currency: currency, _items: items, _note: note } as never,
+  );
+  if (r.error) fail(r.error, "تعذر حفظ الأقساط.");
+}
+
+export async function endDebtPlan(party: string, currency: string) {
+  const r = await supabase.rpc(
+    "customer_debt_plan_end" as never,
+    { _party: party, _currency: currency } as never,
+  );
+  if (r.error) fail(r.error, "تعذر إلغاء التقسيط.");
+}

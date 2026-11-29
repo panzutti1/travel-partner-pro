@@ -40,6 +40,7 @@ import {
 } from "@/features/kpis/model";
 import type { Unit } from "@/features/kpis/api";
 import { MyTargets } from "@/features/strategy/MyTargets";
+import { MyDecisions } from "@/features/strategy/MyDecisions";
 
 type SearchParams = { dept?: Dept };
 
@@ -113,6 +114,7 @@ function KpisPage() {
           </div>
         }
       />
+      <MyDecisions />
       <MyTargets />
       {tabs.length > 1 && (
         <nav

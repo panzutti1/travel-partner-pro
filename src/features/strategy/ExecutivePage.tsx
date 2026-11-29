@@ -4,7 +4,7 @@
 // its own share of all bookings (never summed), supplier payables + our balance with suppliers (refunds due shown
 // «منه») + insurance apart, customer accounts as four values, real data by default (the specification's demo
 // figures only behind «بيانات تجريبية»), inside the existing menu, pending decisions = links to the GM desk.
-// Every figure opens «إزاي اتحسب؟» (ExplainDrawer). Executive alerts: AlertsPanel (P6, GM only).
+// Every figure opens «إزاي اتحسب؟» (ExplainDrawer). Alerts: AlertsPanel = a summary + link to «التنبيهات والقرارات» (GM only).
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -362,7 +362,7 @@ function Body({
       <div className="grid gap-6 xl:grid-cols-3">
         <Completion d={d} open={open} />
         <Goals demo={demo} plan={plan.data ?? null} />
-        <AlertsPanel asOf={asOf} demo={demo} open={open} />
+        <AlertsPanel asOf={asOf} demo={demo} />
       </div>
       <Decisions requested={d.requested_pending} />
     </>

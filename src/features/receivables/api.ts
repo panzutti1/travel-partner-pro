@@ -29,6 +29,7 @@ export const receivablesQuery = queryOptions({
       due: num(x.due),
       paid: num(x.paid),
       outstanding: num(x.outstanding),
+      at_supplier: num(x.at_supplier),
       days_late: x.days_late === null ? null : num(x.days_late),
     }));
   },

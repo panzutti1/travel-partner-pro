@@ -546,6 +546,8 @@ export type PartyBalances = {
     refunded: number;
     remaining: number;
     net_balance: number;
+    /** he will pay the hotel / supplier directly (planned): not owed to us (owner 2026-11-29) */
+    at_supplier?: number;
   }>;
   supplier: Array<{
     currency: string;
@@ -557,6 +559,8 @@ export type PartyBalances = {
     refunded: number;
     remaining: number;
     net_balance: number;
+    /** the hotel / supplier collects this from the customer directly (planned): not ours to pay */
+    at_supplier?: number;
   }> | null;
 };
 export function partyBalancesQuery(id: string) {

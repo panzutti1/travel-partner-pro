@@ -218,6 +218,8 @@ export type CustomerProfile = {
       profit_expected?: number | null;
       profit_penalties?: number | null;
       sold_realized?: number;
+      /** planned to be paid to the hotel / supplier directly — not owed to us (owner 2026-11-29) */
+      at_supplier?: number;
     }[];
     bookings_total?: number;
   };

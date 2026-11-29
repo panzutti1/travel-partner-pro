@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorBox, Loading, PageHeader, TextField } from "@/components/app/ui";
 import { FormDialog } from "@/components/app/FormDialog";
 import { FormError, NoAccess } from "@/features/master-data/components";
-import { dateAr, dateTimeAr } from "@/features/operations/model";
+import { dateAr, dateTimeAr, formatMoney } from "@/features/operations/model";
 import { todayCairo } from "@/features/finance/model";
 import { useCompany } from "@/features/company/api";
 import { waLink, waNumber } from "@/features/documents/model";
@@ -38,6 +38,7 @@ import {
   agingTotals,
   bucketOf,
   groupCustomers,
+  overdueUnconfirmed,
   reminderText,
   type BucketKey,
   type CustomerDebt,
@@ -459,8 +460,19 @@ function Detail({ c }: { c: CustomerDebt }) {
                         (بيتحصل كإيداع من صفحة العميل)
                       </span>
                     )}
-                    {b.status === "pending_confirmation" && (
-                      <span className="ms-1 text-xs text-amber-700">تحت التأكيد</span>
+                    {b.status === "pending_confirmation" &&
+                      (overdueUnconfirmed(b.status, b.start_date, todayCairo()) ? (
+                        <span className="ms-1 rounded bg-bad/10 px-1 text-xs font-medium text-bad">
+                          ميعاده فات ولسه مستني تأكيد الفندق
+                        </span>
+                      ) : (
+                        <span className="ms-1 text-xs text-amber-700">تحت التأكيد</span>
+                      ))}
+                    {(b.at_supplier ?? 0) > 0 && (
+                      <span className="ms-1 text-xs text-muted-foreground">
+                        (+ {formatMoney(b.at_supplier ?? 0, b.currency)} هيدفعها في الفندق / للمورد — مش
+                        محسوبة هنا)
+                      </span>
                     )}
                   </td>
                   <td

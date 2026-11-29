@@ -47,6 +47,7 @@ import {
   type UnclosedAlert,
 } from "./alerts";
 import { reasonLabel } from "./completion";
+import type { Segment } from "./api";
 import type { DrawerTarget } from "./ExplainDrawer";
 import { SEGMENT_LABEL, fmtMoney } from "./model";
 import { METRIC, fmtTarget, refLabel } from "./plan";
@@ -62,7 +63,8 @@ export const ALERT_ICON: Record<AlertKind, typeof UserX> = {
   cost_loss: CircleDollarSign,
 };
 
-const segName = (s: string) => (s === "company" ? "الشركة كلها" : (SEGMENT_LABEL[s] ?? s));
+const segName = (s: string) =>
+  s === "company" ? "الشركة كلها" : (SEGMENT_LABEL[s as Segment] ?? s);
 
 // ── /executive: the summary ─────────────────────────────────────────────────────────────────────────
 export function AlertsPanel({ asOf, demo }: { asOf: string; demo: boolean }) {
@@ -156,8 +158,8 @@ export function AlertGroups({
 }: {
   data: Alerts;
   kinds?: AlertKind[];
-  open?: (t: DrawerTarget) => void;
-  slot?: Slot;
+  open?: ((t: DrawerTarget) => void) | undefined;
+  slot?: Slot | undefined;
 }) {
   return (
     <div className="space-y-5">
@@ -176,8 +178,8 @@ function Group({
 }: {
   kind: AlertKind;
   data: Alerts;
-  open?: (t: DrawerTarget) => void;
-  slot?: Slot;
+  open?: ((t: DrawerTarget) => void) | undefined;
+  slot?: Slot | undefined;
 }) {
   const Icon = ALERT_ICON[kind];
   const off = data.settings[kind]?.enabled === false;
@@ -232,7 +234,7 @@ function Item({
 }: {
   kind: AlertKind;
   it: Record<string, unknown>;
-  open?: (t: DrawerTarget) => void;
+  open?: ((t: DrawerTarget) => void) | undefined;
 }) {
   if (kind === "debt") {
     const d = it as unknown as DebtAlert;
@@ -442,6 +444,12 @@ function Item({
                 </span>
               </>
             ) : null}
+            {s.fx_missing?.length ? (
+              <span className="vxe-warn">
+                {" "}
+                · مفيش سعر صرف النهارده لـ {s.fx_missing.join("، ")} (مش محسوبة في المبلغ)
+              </span>
+            ) : null}
           </span>
         </span>
         <span className="vxe-num vxe-bad font-semibold">{fmtMoney(s.owed)}</span>
@@ -560,7 +568,7 @@ export function SettingsDialog({ data, onClose }: { data: Alerts; onClose: () =>
           </p>
         ) : kind === "unclosed_booking" || kind === "supplier_owed" ? (
           <p className="text-xs text-[var(--e-muted)]">
-            بيتحسب من «اكتمال الحجوزات» لحد النهارده، من آخر يوم في الخدمة (الخروج من الفندق).
+            بيتحسب من «اكتمال الحجوزات» لحد النهارده، من آخر يوم في الحجز.
           </p>
         ) : kind === "cost_loss" ? (
           <p className="text-xs text-[var(--e-muted)]">

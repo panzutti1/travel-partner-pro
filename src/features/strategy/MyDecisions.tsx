@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ClipboardCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { myDecisionsQuery } from "./api";
-import { KIND_WORD } from "./alerts";
+import { TOPIC_WORD } from "./alerts";
 
 export function MyDecisions() {
   const q = useQuery(myDecisionsQuery);
@@ -23,7 +23,7 @@ export function MyDecisions() {
             className={cn("space-y-1 rounded-xl border p-3", d.late && "border-red-500/60")}
           >
             <p className="text-xs text-muted-foreground">
-              {KIND_WORD[d.kind]}
+              {TOPIC_WORD[d.topic] ?? "قرار"}
               {d.label ? ` · ${d.label}` : ""}
             </p>
             <p className="font-semibold">{d.decision}</p>

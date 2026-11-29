@@ -62,6 +62,8 @@ describe("alerts and decisions", () => {
     expect(decisionTone(dec({}))).toBe("open");
     expect(decisionTone(dec({ late: true }))).toBe("late");
     expect(decisionTone(dec({ late: true, alert_active: false }))).toBe("solved");
+    // an alert switched off says nothing: still late
+    expect(decisionTone(dec({ late: true, alert_active: null }))).toBe("late");
     expect(decisionTone(dec({ kind: "general", alert_active: false, late: true }))).toBe("late");
     expect(decisionTone(dec({ status: "closed" }))).toBe("done");
     expect(

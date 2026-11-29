@@ -37,6 +37,8 @@ import {
   type Decision,
 } from "./alerts";
 import { EXEC_CSS } from "./ExecutivePage";
+import { ExplainDrawer, type DrawerTarget } from "./ExplainDrawer";
+import { cairoToday, periodRange } from "./model";
 import { Kpi, dayText } from "./CustomersPage";
 
 type Tab = "alerts" | "decisions";
@@ -51,6 +53,9 @@ export function AlertsDecisionsPage() {
   const [edit, setEdit] = useState(false);
   const [target, setTarget] = useState<Target | null>(null);
   const [closing, setClosing] = useState<{ d: Decision; cancel: boolean } | null>(null);
+  const [drawer, setDrawer] = useState<DrawerTarget | null>(null);
+  const today = cairoToday();
+  const month = useMemo(() => periodRange("month", today), [today]);
 
   const data = q.data;
   const counts = useMemo(() => decisionCounts(data?.decisions ?? []), [data]);
@@ -172,6 +177,7 @@ export function AlertsDecisionsPage() {
               <AlertGroups
                 data={data}
                 kinds={only === "all" ? ALL_KINDS : [only]}
+                open={setDrawer}
                 slot={(kind, it) => (
                   <DecisionSlot
                     board={data}
@@ -234,6 +240,14 @@ export function AlertsDecisionsPage() {
       {data && target ? (
         <DecisionDialog board={data} target={target} onClose={() => setTarget(null)} />
       ) : null}
+      <ExplainDrawer
+        target={drawer}
+        period={month}
+        asOf={today}
+        demo={false}
+        partial={[]}
+        onClose={() => setDrawer(null)}
+      />
       {closing ? (
         <CloseDialog d={closing.d} cancel={closing.cancel} onClose={() => setClosing(null)} />
       ) : null}
@@ -348,7 +362,7 @@ function DecisionCard({ d, onClose }: { d: Decision; onClose: (cancel: boolean) 
             <CheckCircle2 className="size-3.5" aria-hidden /> اقفله بالنتيجة
           </button>
           <button type="button" className="vxe-btn h-8 px-3 text-xs" onClick={() => onClose(true)}>
-            <XCircle className="size-3.5" aria-hidden /> اتعمل غلط — إلغيه
+            <XCircle className="size-3.5" aria-hidden /> اتعمل غلط — الغيه
           </button>
         </div>
       )}
@@ -538,7 +552,7 @@ function CloseDialog({
             disabled={text.trim().length < 2 || close.isPending}
             onClick={() => close.mutate()}
           >
-            {close.isPending ? "بيحفظ…" : cancel ? "إلغيه" : "اقفله"}
+            {close.isPending ? "بيحفظ…" : cancel ? "الغيه" : "اقفله"}
           </button>
         </div>
       </DialogContent>

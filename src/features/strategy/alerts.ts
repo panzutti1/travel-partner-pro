@@ -99,6 +99,8 @@ export type SupplierOwedAlert = {
   supplier: string;
   owed: number;
   by_currency: { currency: string; amount: number }[];
+  /** currencies with no automatic rate today (left out of `owed`) */
+  fx_missing?: string[];
   bookings: number;
   oldest_end: string;
   days: number;
@@ -168,8 +170,8 @@ export type Decision = {
   by: string | null;
   closed_at: string | null;
   closed_by: string | null;
-  /** the alert it was made on is still there */
-  alert_active: boolean;
+  /** the alert it was made on is still there (null = that alert is switched off / not active: unknown) */
+  alert_active: boolean | null;
   /** open and the review date passed */
   late: boolean;
 };
@@ -187,9 +189,28 @@ export type AlertBoard = Alerts & {
 };
 
 /** an employee's own open decisions (public.my_strategy_decisions): no amounts */
+export type DecisionTopic =
+  | "collection"
+  | "customer"
+  | "booking"
+  | "supplier"
+  | "sales"
+  | "target"
+  | "general";
+/** the employee's word for a decision (never the alert's name: no «خسارة» / «هامش») */
+export const TOPIC_WORD: Record<DecisionTopic, string> = {
+  collection: "متابعة تحصيل",
+  customer: "متابعة عميل",
+  booking: "متابعة حجز",
+  supplier: "متابعة مورد",
+  sales: "متابعة مبيعات",
+  target: "متابعة هدف",
+  general: "قرار",
+};
+
 export type MyDecision = {
   id: string;
-  kind: AlertKind | "general";
+  topic: DecisionTopic;
   label: string;
   decision: string;
   review_on: string;
@@ -315,7 +336,7 @@ export function openDecision(ds: Decision[], kind: AlertKind, key: string | unde
  *  solved = the alert is gone (the GM closes it with the outcome); else on its way */
 export function decisionTone(d: Decision): "late" | "solved" | "open" | "done" {
   if (d.status !== "open") return "done";
-  if (d.kind !== "general" && !d.alert_active) return "solved";
+  if (d.kind !== "general" && d.alert_active === false) return "solved";
   if (d.late) return "late";
   return "open";
 }

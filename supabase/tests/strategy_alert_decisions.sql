@@ -37,30 +37,32 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- K3 on the first supplier alert (there is one with the threshold at 0), else a general decision
-  IF jsonb_array_length(b->'supplier_owed') > 0 THEN
-    d := public.strategy_decision_save('supplier_owed', b->'supplier_owed'->0->>'key', b->'supplier_owed'->0->>'supplier',
-           b->'supplier_owed'->0, 'نحول له الأسبوع ده', emp, today + 3);
-  ELSE
-    d := public.strategy_decision_save('general', '', 'متابعة', NULL, 'نراجع الحسابات', emp, today + 3);
-  END IF;
+  -- K3 on the first supplier alert (threshold at 0, so there is one): one open decision per item, shown with the alert,
+  --    «unknown» (null) once that alert is switched off, the employee sees a neutral topic only, closed once, audited
+  d := public.strategy_decision_save('supplier_owed', b->'supplier_owed'->0->>'key', b->'supplier_owed'->0->>'supplier',
+         b->'supplier_owed'->0, 'نحول له الأسبوع ده', emp, today + 3);
   did := (d->>'id')::uuid;
+  ok := false;
+  BEGIN PERFORM public.strategy_decision_save('supplier_owed', b->'supplier_owed'->0->>'key', 'x', NULL, 'قرار تاني', NULL, today);
+  EXCEPTION WHEN invalid_parameter_value THEN ok := true; END;
+  IF NOT ok THEN RAISE EXCEPTION 'K3 two open decisions'; END IF;
   b := public.strategy_alert_board(NULL);
   SELECT x INTO m FROM jsonb_array_elements(b->'decisions') x WHERE x->>'id' = did::text;
-  IF m IS NULL OR m->>'status' <> 'open' OR (m->>'late')::boolean
-     OR ((d->>'alert_kind') = 'supplier_owed' AND NOT (m->>'alert_active')::boolean) THEN
+  IF m IS NULL OR m->>'status' <> 'open' OR (m->>'late')::boolean OR NOT (m->>'alert_active')::boolean THEN
     RAISE EXCEPTION 'K3 board %', m;
   END IF;
+  PERFORM public.strategy_alert_settings_save('supplier_owed', '{}'::jsonb, false);
+  b := public.strategy_alert_board(NULL);
+  SELECT x INTO m FROM jsonb_array_elements(b->'decisions') x WHERE x->>'id' = did::text;
+  IF m->'alert_active' <> 'null'::jsonb THEN RAISE EXCEPTION 'K3 switched off %', m->'alert_active'; END IF;
   PERFORM set_config('request.jwt.claims', json_build_object('sub', emp, 'role', 'authenticated')::text, true);
   m := public.my_strategy_decisions();
-  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(m) x WHERE x->>'id' = did::text) THEN RAISE EXCEPTION 'K3 employee %', m; END IF;
-  IF EXISTS (SELECT 1 FROM jsonb_array_elements(m) x WHERE x ? 'snapshot' OR x ? 'outcome') THEN RAISE EXCEPTION 'K3 employee sees amounts'; END IF;
-  ok := false;
-  BEGIN PERFORM public.strategy_alert_board(NULL); EXCEPTION WHEN insufficient_privilege THEN ok := true; END;
-  IF NOT ok AND NOT public.access_can('strategy.alerts') THEN RAISE EXCEPTION 'K4 board not refused'; END IF;
-  ok := false;
-  BEGIN PERFORM public.strategy_decision_close(did, 'تم', false); EXCEPTION WHEN insufficient_privilege THEN ok := true; END;
-  IF NOT ok AND NOT public.access_can('strategy.alerts') THEN RAISE EXCEPTION 'K4 close not refused'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(m) x WHERE x->>'id' = did::text AND x->>'topic' = 'supplier') THEN
+    RAISE EXCEPTION 'K3 employee %', m;
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(m) x WHERE x ? 'snapshot' OR x ? 'outcome' OR x ? 'kind') THEN
+    RAISE EXCEPTION 'K3 employee sees too much';
+  END IF;
   PERFORM set_config('request.jwt.claims', json_build_object('sub', gm, 'role', 'authenticated')::text, true);
   d := public.strategy_decision_close(did, 'اتحول له المبلغ', false);
   IF d->>'status' <> 'closed' THEN RAISE EXCEPTION 'K3 close %', d; END IF;
@@ -70,6 +72,10 @@ BEGIN
   SELECT count(*) INTO n2 FROM public.audit_log WHERE entity = 'strat_decisions' AND entity_id = did;
   IF n2 <> 2 THEN RAISE EXCEPTION 'K3 audit %', n2; END IF;
 
+  -- K4
+  ok := false;
+  BEGIN PERFORM public.strategy_decision_save('oops', 'k', 'x', NULL, 'قرار', NULL, today); EXCEPTION WHEN invalid_parameter_value THEN ok := true; END;
+  IF NOT ok THEN RAISE EXCEPTION 'K4 unknown kind'; END IF;
   ok := false;
   BEGIN PERFORM public.strategy_decision_save('general', '', 'x', NULL, 'قرار قديم', NULL, today - 1);
   EXCEPTION WHEN invalid_parameter_value THEN ok := true; END;
@@ -80,10 +86,13 @@ BEGIN
   IF NOT ok THEN RAISE EXCEPTION 'K4 unknown key'; END IF;
   PERFORM set_config('request.jwt.claims', json_build_object('sub', gen_random_uuid(), 'role', 'authenticated')::text, true);
   ok := false;
+  BEGIN PERFORM public.strategy_alert_board(NULL); EXCEPTION WHEN insufficient_privilege THEN ok := true; END;
+  IF NOT ok THEN RAISE EXCEPTION 'K4 board not refused'; END IF;
+  ok := false;
   BEGIN PERFORM public.strategy_decision_save('general', '', 'x', NULL, 'قرار', NULL, today); EXCEPTION WHEN insufficient_privilege THEN ok := true; END;
   IF NOT ok THEN RAISE EXCEPTION 'K4 save not refused'; END IF;
   IF jsonb_array_length(public.my_strategy_decisions()) <> 0 THEN RAISE EXCEPTION 'K4 stranger sees decisions'; END IF;
 
-  RAISE EXCEPTION 'R:K1-K5 ok | unclosed %, supplier_owed % (%), cost_loss %, falling_sales %, decision %',
-    n, jsonb_array_length(b->'supplier_owed'), s2, jsonb_array_length(b->'cost_loss'), jsonb_array_length(b->'falling_sales'), d->>'alert_kind';
+  RAISE EXCEPTION 'R:K1-K5 ok | unclosed %, supplier_owed (%), cost_loss %, falling_sales %',
+    n, s2, jsonb_array_length(b->'cost_loss'), jsonb_array_length(b->'falling_sales');
 END $t$;

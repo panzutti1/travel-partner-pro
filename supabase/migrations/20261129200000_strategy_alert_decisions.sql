@@ -44,7 +44,9 @@ CREATE TABLE IF NOT EXISTS public.strat_decisions (
 COMMENT ON TABLE public.strat_decisions IS 'قرارات المدير العام على التنبيهات (مسؤول + موعد مراجعة + النتيجة). مش بتغيّر فلوس ولا حجوزات.';
 ALTER TABLE public.strat_decisions ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.strat_decisions FROM PUBLIC, anon, authenticated;
-CREATE INDEX IF NOT EXISTS strat_decisions_open ON public.strat_decisions (alert_kind, subject_key) WHERE status = 'open';
+-- one open decision per alert item (a general decision can repeat)
+CREATE UNIQUE INDEX IF NOT EXISTS strat_decisions_open ON public.strat_decisions (alert_kind, subject_key)
+  WHERE status = 'open' AND alert_kind <> 'general';
 CREATE INDEX IF NOT EXISTS strat_decisions_assignee ON public.strat_decisions (assignee) WHERE status = 'open';
 
 -- the four new alerts (same window rules as strat_private.alerts)
@@ -59,6 +61,7 @@ DECLARE
   board jsonb := '[]'::jsonb;
   s5 jsonb := '[]'::jsonb; s6 jsonb; s7 jsonb := '[]'::jsonb; s8 jsonb;
   ub_days int; dp numeric; ms numeric; so_days int; so_min numeric; cl_min numeric; cl_back int;
+  loaded boolean := false;
 BEGIN
   IF NOT public.access_can('strategy.alerts') THEN
     RAISE EXCEPTION 'التنبيهات التنفيذية للمدير العام بس' USING ERRCODE = '42501';
@@ -74,6 +77,7 @@ BEGIN
   -- 5 + 7 read the completion board (as of today); it is GM only too
   IF public.access_can('strategy.completion') THEN
     board := coalesce(strat_private.completion_board()->'bookings', '[]'::jsonb);
+    loaded := true;  -- completion_board() filled _pl_lines just now
 
     SELECT coalesce(jsonb_agg(x ORDER BY (x->>'days')::int DESC), '[]'::jsonb) INTO s5 FROM (
       SELECT jsonb_build_object('bk', b->>'bk', 'rid', b->>'rid', 'ref', b->>'ref',
@@ -92,18 +96,21 @@ BEGIN
        WHERE b->>'last_day' IS NOT NULL AND today - (b->>'last_day')::date >= so_days
          AND (x->>'payable')::numeric > 0.005),
     c AS (SELECT sup, cur, sum(payable) AS amt FROM s GROUP BY 1, 2),
+    -- a currency with no automatic rate today is listed apart (fx_missing), never dropped
     g AS (SELECT s.sup, min(s.name) AS name, count(DISTINCT s.bk) AS bookings, min(s.last_day) AS oldest,
-                 (SELECT sum(c.amt * strat_private.fx_on(c.cur, today)) FROM c WHERE c.sup = s.sup) AS owed,
+                 (SELECT coalesce(sum(c.amt * strat_private.fx_on(c.cur, today)), 0) FROM c WHERE c.sup = s.sup) AS owed,
+                 (SELECT jsonb_agg(c.cur ORDER BY c.cur) FROM c WHERE c.sup = s.sup AND strat_private.fx_on(c.cur, today) IS NULL) AS fx_missing,
                  (SELECT jsonb_agg(jsonb_build_object('currency', c.cur, 'amount', round(c.amt, 2)) ORDER BY c.cur)
                     FROM c WHERE c.sup = s.sup) AS by_cur
             FROM s GROUP BY s.sup)
     SELECT coalesce(jsonb_agg(x ORDER BY (x->>'owed')::numeric DESC), '[]'::jsonb) INTO s7 FROM (
       SELECT jsonb_build_object('supplier_id', g.sup, 'supplier', g.name, 'owed', round(g.owed, 2),
-               'by_currency', g.by_cur, 'bookings', g.bookings, 'oldest_end', g.oldest, 'days', today - g.oldest) AS x
-        FROM g WHERE g.owed >= so_min) z;
+               'by_currency', g.by_cur, 'fx_missing', coalesce(g.fx_missing, '[]'::jsonb),
+               'bookings', g.bookings, 'oldest_end', g.oldest, 'days', today - g.oldest) AS x
+        FROM g WHERE g.owed >= so_min OR g.fx_missing IS NOT NULL) z;
   END IF;
 
-  PERFORM strat_private.plan_load();
+  IF NOT loaded THEN PERFORM strat_private.plan_load(); END IF;
 
   -- 6. falling sales: booked month to date vs the previous month to the same day, company and per segment
   WITH cur AS (SELECT segment, sum(sell * rate_c) AS s FROM _pl_lines
@@ -118,13 +125,15 @@ BEGIN
       FROM prv p LEFT JOIN cur c ON c.segment IS NOT DISTINCT FROM p.segment
      WHERE p.s >= ms AND p.s > 0 AND 100 * (p.s - coalesce(c.s, 0)) / p.s >= dp) z;
 
-  -- 8. a live service with no cost, or sold under its cost (booked in the last `days_back` days)
+  -- 8. a live service with no cost, or sold under its cost (booked in the last `days_back` days); a booking whose price
+  --    waits for the GM (or was refused) is in the GM desk, not here
   WITH l AS (
     SELECT l.* FROM _pl_lines l
      WHERE NOT l.cancelled AND l.created_day BETWEEN asof - cl_back AND asof
        AND NOT EXISTS (SELECT 1 FROM public.price_held_sells h
-                        WHERE h.status = 'held' AND l.line_kind = 'extra' AND h.extra_id = l.line_id)),
-  b AS (SELECT bk, min(rid::text)::uuid AS any_rid,
+                        WHERE h.status = 'held' AND l.line_kind = 'extra' AND h.extra_id = l.line_id)
+       AND NOT ops_private.price_waiting(l.rid)),
+  b AS (SELECT bk,
                count(*) FILTER (WHERE cost IS NULL AND sell <> 0) AS missing,
                sum((cost - sell) * rate_c) FILTER (WHERE cost IS NOT NULL AND cost > sell) AS loss,
                (array_agg(customer))[1] AS customer, (array_agg(seller ORDER BY created_day, rid))[1] AS seller,
@@ -158,8 +167,8 @@ LANGUAGE sql IMMUTABLE SET search_path TO 'public' AS $$
     WHEN 'stopped_customer' THEN x->>'customer_id'
     WHEN 'debt' THEN x->>'customer_id'
     WHEN 'delayed_target' THEN concat_ws(':', x->>'metric', coalesce(x->>'dim', ''), coalesce(x->>'ref', ''))
-    WHEN 'falling_margin' THEN x->>'segment'
-    WHEN 'falling_sales' THEN x->>'segment'
+    WHEN 'falling_margin' THEN concat_ws(':', x->>'segment', x->>'from')
+    WHEN 'falling_sales' THEN concat_ws(':', x->>'segment', x->>'from')
     WHEN 'unclosed_booking' THEN x->>'bk'
     WHEN 'cost_loss' THEN x->>'bk'
     WHEN 'supplier_owed' THEN x->>'supplier_id' END
@@ -170,7 +179,7 @@ CREATE OR REPLACE FUNCTION strat_private.alert_board(_to date) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
 DECLARE
   today date := (now() AT TIME ZONE 'Africa/Cairo')::date;
-  a jsonb; k text; keyed jsonb := '{}'::jsonb; live text[] := '{}';
+  a jsonb; k text; keyed jsonb := '{}'::jsonb; live text[] := '{}'; off text[];
   kinds text[] := ARRAY['stopped_customer', 'debt', 'delayed_target', 'falling_margin',
                         'unclosed_booking', 'falling_sales', 'supplier_owed', 'cost_loss'];
 BEGIN
@@ -178,6 +187,10 @@ BEGIN
     RAISE EXCEPTION 'التنبيهات والقرارات للمدير العام بس' USING ERRCODE = '42501';
   END IF;
   a := strat_private.alerts(_to) || strat_private.alerts_more(_to);
+  -- an alert switched off (or the plan alert with no approved plan) says nothing about its decisions
+  off := ARRAY(SELECT kind FROM public.strat_alert_settings WHERE NOT enabled)
+         || CASE WHEN coalesce((a->>'delayed_target_active')::boolean, false) THEN '{}'::text[] ELSE ARRAY['delayed_target'] END
+         || CASE WHEN public.access_can('strategy.completion') THEN '{}'::text[] ELSE ARRAY['unclosed_booking', 'supplier_owed'] END;
   FOREACH k IN ARRAY kinds LOOP
     keyed := keyed || jsonb_build_object(k, (
       SELECT coalesce(jsonb_agg(x || jsonb_build_object('key', strat_private.alert_key(k, x)) ORDER BY o), '[]'::jsonb)
@@ -191,7 +204,7 @@ BEGIN
         'decision', d.decision, 'assignee_id', d.assignee, 'assignee', pa.full_name, 'review_on', d.review_on,
         'status', d.status, 'outcome', d.outcome, 'created_at', d.created_at, 'by', pc.full_name,
         'closed_at', d.closed_at, 'closed_by', px.full_name,
-        'alert_active', (d.alert_kind || '|' || d.subject_key) = ANY(live),
+        'alert_active', CASE WHEN d.alert_kind = ANY(off) THEN NULL ELSE (d.alert_kind || '|' || d.subject_key) = ANY(live) END,
         'late', d.status = 'open' AND d.review_on < today)
         ORDER BY (d.status = 'open') DESC, d.review_on, d.created_at), '[]'::jsonb)
       FROM public.strat_decisions d
@@ -211,6 +224,14 @@ DECLARE today date := (now() AT TIME ZONE 'Africa/Cairo')::date; r public.strat_
 BEGIN
   IF NOT public.access_can('strategy.alerts') THEN
     RAISE EXCEPTION 'القرارات للمدير العام بس' USING ERRCODE = '42501';
+  END IF;
+  IF _kind IS NULL OR _kind NOT IN ('stopped_customer', 'debt', 'delayed_target', 'falling_margin', 'unclosed_booking',
+                                     'falling_sales', 'supplier_owed', 'cost_loss', 'general') THEN
+    RAISE EXCEPTION 'تنبيه غير معروف' USING ERRCODE = '22023';
+  END IF;
+  IF _kind <> 'general' AND EXISTS (SELECT 1 FROM public.strat_decisions
+                                     WHERE alert_kind = _kind AND subject_key = coalesce(_key, '') AND status = 'open') THEN
+    RAISE EXCEPTION 'فيه قرار مفتوح على التنبيه ده — اقفله الأول' USING ERRCODE = '22023';
   END IF;
   IF length(btrim(coalesce(_decision, ''))) < 3 THEN RAISE EXCEPTION 'اكتب القرار' USING ERRCODE = '22023'; END IF;
   IF _review_on IS NULL OR _review_on < today THEN
@@ -256,10 +277,16 @@ BEGIN
   RETURN to_jsonb(r);
 END $$;
 
--- an employee: his own open decisions only (no amounts, no alert numbers)
+-- an employee: his own open decisions only (no amounts, no alert numbers, no alert kind)
 CREATE OR REPLACE FUNCTION strat_private.my_decisions() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
-  SELECT coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'kind', d.alert_kind, 'label', d.subject_label,
+  -- `topic` is a neutral word (no «خسارة» / «هامش»): the employee never learns profit from it
+  SELECT coalesce(jsonb_agg(jsonb_build_object('id', d.id,
+           'topic', CASE d.alert_kind WHEN 'debt' THEN 'collection' WHEN 'stopped_customer' THEN 'customer'
+                      WHEN 'unclosed_booking' THEN 'booking' WHEN 'cost_loss' THEN 'booking' WHEN 'supplier_owed' THEN 'supplier'
+                      WHEN 'falling_sales' THEN 'sales' WHEN 'falling_margin' THEN 'sales' WHEN 'delayed_target' THEN 'target'
+                      ELSE 'general' END,
+           'label', d.subject_label,
            'decision', d.decision, 'review_on', d.review_on, 'created_at', d.created_at, 'by', p.full_name,
            'late', d.review_on < (now() AT TIME ZONE 'Africa/Cairo')::date) ORDER BY d.review_on, d.created_at), '[]'::jsonb)
     FROM public.strat_decisions d LEFT JOIN public.profiles p ON p.id = d.created_by

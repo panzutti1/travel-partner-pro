@@ -1,4 +1,4 @@
-// «التنبيهات والقرارات» — Strategy Command Center (owner 2026-11-29, on screen): the eight alerts with every item,
+// «التنبيهات والقرارات» — Strategy Command Center (owner 2026-11-29, on screen): the nine alerts with every item,
 // and a decision on any of them — what, who is responsible, when to look again — closed later with the outcome.
 // An item with an open decision stays on the list with its mark; red once the review date passed and the alert is
 // still there; when the alert goes away the GM closes the decision. Nothing here changes money or bookings.
@@ -76,8 +76,8 @@ export function AlertsDecisionsPage() {
           </div>
           <h1 className="vxe-h1">التنبيهات والقرارات</h1>
           <p className="text-sm text-[var(--e-tx2)]">
-            كل تنبيه بتفاصيله، وتقدر تاخد عليه قرار: مين مسؤول وإمتى تراجعه، وتقفله بالنتيجة.
-            القرارات مش بتغيّر أي فلوس ولا حجز.
+            كل تنبيه بتفاصيله، وتقدر تاخد عليه قرار: مين مسؤول وإمتى تراجعه، وتقفله بالنتيجة. الموظف
+            المسؤول بيجيله إشعار في الجرس. القرارات مش بتغيّر أي فلوس ولا حجز.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -196,8 +196,8 @@ export function AlertsDecisionsPage() {
                 )}
               />
               <p className="text-xs text-[var(--e-muted)]">
-                «حجز خلص ومش مقفول» و«مورد ليه عندنا فلوس كتير» بيتحسبوا من «اكتمال الحجوزات» لحد
-                النهارده.
+                «حجز خلص ومش مقفول» و«ميعاده عدّى ولسه ما اتسجلش إنه اتنفذ» و«مورد ليه عندنا فلوس
+                كتير» بيتحسبوا من «اكتمال الحجوزات» لحد النهارده.
               </p>
             </section>
           ) : (
@@ -453,7 +453,8 @@ function DecisionDialog({
               ))}
             </select>
             <span className="text-xs text-[var(--e-muted)]">
-              الموظف هيشوف القرار ده بس (من غير أرقام) في «مؤشرات الأداء».
+              لو اخترت موظف هيجيله إشعار في الجرس، ويشوف القرار ده بس (من غير أرقام) في «مؤشرات
+              الأداء»، وإشعار تاني لو موعد المراجعة عدّى والقرار لسه مفتوح.
             </span>
           </label>
           <div className="grid gap-1">

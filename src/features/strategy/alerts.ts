@@ -11,6 +11,7 @@ export type AlertKind =
   | "delayed_target"
   | "falling_margin"
   | "unclosed_booking"
+  | "not_executed"
   | "falling_sales"
   | "supplier_owed"
   | "cost_loss";
@@ -18,6 +19,7 @@ export type AlertKind =
 /** every alert, in the order the page shows them (money first) */
 export const ALL_KINDS: AlertKind[] = [
   "debt",
+  "not_executed",
   "unclosed_booking",
   "supplier_owed",
   "cost_loss",
@@ -94,6 +96,32 @@ export type UnclosedAlert = {
   pending: number;
 };
 
+/** a live booking whose last day passed and that is still not recorded as executed */
+export type NotExecutedAlert = {
+  bk: string;
+  rid: string | null;
+  ref: string | null;
+  customer_id: string;
+  customer: string | null;
+  seller_id: string | null;
+  seller: string | null;
+  last_day: string;
+  days: number;
+  /** why: stage of each service not executed (awaiting / hotel_confirmation / confirmed / checkout_missing / return_missing / no_stage) */
+  stages: string[];
+};
+
+/** what is missing for a booking to count as executed */
+export const STAGE_MISSING: Record<string, string> = {
+  awaiting: "لسه ما اتبعتش للمورد",
+  hotel_confirmation: "مستني تأكيد المورد",
+  confirmed: "ما اتسجلش التسكين / التنفيذ",
+  checkout_missing: "الخروج من الفندق ما اتسجلش",
+  return_missing: "رحلة العودة ما اتسجلتش",
+  no_stage: "مالوش متابعة",
+  no_show: "اتسجل «لم يسكن»",
+};
+
 export type SupplierOwedAlert = {
   supplier_id: string;
   supplier: string;
@@ -148,6 +176,7 @@ export type Alerts = {
   falling_margin: MarginAlert[];
   // the four of «التنبيهات والقرارات» (only from strategy_alert_board)
   unclosed_booking?: UnclosedAlert[];
+  not_executed?: NotExecutedAlert[];
   falling_sales?: SalesAlert[];
   supplier_owed?: SupplierOwedAlert[];
   cost_loss?: CostLossAlert[];
@@ -177,9 +206,10 @@ export type Decision = {
 };
 export type StaffPick = { id: string; name: string; job: string | null };
 
-/** public.strategy_alert_board: the eight alerts (every item with its `key`), decisions and the staff list */
+/** public.strategy_alert_board: the nine alerts (every item with its `key`), decisions and the staff list */
 export type AlertBoard = Alerts & {
   unclosed_booking: UnclosedAlert[];
+  not_executed: NotExecutedAlert[];
   falling_sales: SalesAlert[];
   supplier_owed: SupplierOwedAlert[];
   cost_loss: CostLossAlert[];
@@ -225,6 +255,7 @@ export const ALERT_TITLE: Record<AlertKind, string> = {
   delayed_target: "هدف متأخر",
   falling_margin: "هامش ربح نازل",
   unclosed_booking: "حجز خلص ومش مقفول",
+  not_executed: "ميعاده عدّى ولسه ما اتسجلش إنه اتنفذ",
   falling_sales: "مبيعات نازلة",
   supplier_owed: "مورد ليه عندنا فلوس كتير",
   cost_loss: "حجز من غير تكلفة أو بخسارة",
@@ -237,6 +268,7 @@ export const KIND_WORD: Record<AlertKind | "general", string> = {
   delayed_target: "هدف متأخر",
   falling_margin: "هامش نازل",
   unclosed_booking: "حجز مش مقفول",
+  not_executed: "حجز ما اتسجلش تنفيذه",
   falling_sales: "مبيعات نازلة",
   supplier_owed: "مستحق لمورد",
   cost_loss: "تكلفة / خسارة",
@@ -266,6 +298,9 @@ export const ALERT_FIELDS: Record<AlertKind, SettingField[]> = {
   unclosed_booking: [
     { key: "after_days", label: "نبّهني بعد آخر يوم في الخدمة بـ", unit: "يوم", min: 0 },
   ],
+  not_executed: [
+    { key: "after_days", label: "نبّهني بعد آخر يوم في الحجز بـ", unit: "يوم", min: 0 },
+  ],
   falling_sales: [
     { key: "drop_pct", label: "المبيعات نزلت", unit: "% أو أكتر", min: 0, max: 100 },
     { key: "min_sales", label: "ومبيعات الشهر اللي فات على الأقل", unit: "جنيه", min: 0 },
@@ -286,6 +321,7 @@ export const ALERT_DEFAULTS: Record<AlertKind, Record<string, number>> = {
   delayed_target: { below_pct: 80 },
   falling_margin: { drop_points: 5, min_revenue: 50000 },
   unclosed_booking: { after_days: 7 },
+  not_executed: { after_days: 1 },
   falling_sales: { drop_pct: 15, min_sales: 50000 },
   supplier_owed: { after_days: 7, min_amount: 5000 },
   cost_loss: { min_loss: 0, days_back: 90 },
@@ -364,6 +400,7 @@ export function subjectLabel(kind: AlertKind, it: Record<string, unknown>): stri
     case "falling_sales":
       return seg(str("segment"));
     case "unclosed_booking":
+    case "not_executed":
     case "cost_loss":
       return [str("ref"), str("customer")].filter(Boolean).join(" — ");
     case "delayed_target": {
@@ -411,6 +448,7 @@ export function demoAlerts(): Alerts {
       delayed_target: s("delayed_target"),
       falling_margin: s("falling_margin"),
       unclosed_booking: s("unclosed_booking"),
+      not_executed: s("not_executed"),
       falling_sales: s("falling_sales"),
       supplier_owed: s("supplier_owed"),
       cost_loss: s("cost_loss"),

@@ -17,6 +17,7 @@ import {
   UserX,
   Wallet,
   Hourglass,
+  CalendarX,
   BarChart3,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -30,6 +31,7 @@ import {
   ALL_KINDS,
   DEBT_REASON,
   LOSS_REASON,
+  STAGE_MISSING,
   alertCount,
   decisionCounts,
   demoAlerts,
@@ -40,6 +42,7 @@ import {
   type CostLossAlert,
   type DebtAlert,
   type MarginAlert,
+  type NotExecutedAlert,
   type SalesAlert,
   type StoppedAlert,
   type SupplierOwedAlert,
@@ -58,6 +61,7 @@ export const ALERT_ICON: Record<AlertKind, typeof UserX> = {
   delayed_target: Target,
   falling_margin: TrendingDown,
   unclosed_booking: Hourglass,
+  not_executed: CalendarX,
   falling_sales: BarChart3,
   supplier_owed: Truck,
   cost_loss: CircleDollarSign,
@@ -420,6 +424,24 @@ function Item({
       </div>
     );
   }
+  if (kind === "not_executed") {
+    const u = it as unknown as NotExecutedAlert;
+    return (
+      <div className="vxe-row">
+        <span className="min-w-0">
+          <BookingLink rid={u.rid} label={u.ref} />
+          <span className="block text-xs text-[var(--e-muted)]">
+            {u.customer ?? "—"} · {u.seller ?? "—"} · آخر يوم{" "}
+            <span className="vxe-num">{u.last_day}</span> ·{" "}
+            {u.stages.map((s) => STAGE_MISSING[s] ?? s).join("، ")}
+          </span>
+        </span>
+        <span className="vxe-num vxe-warn font-semibold">
+          {u.days === 0 ? "النهارده" : `من ${u.days} يوم`}
+        </span>
+      </div>
+    );
+  }
   if (kind === "supplier_owed") {
     const s = it as unknown as SupplierOwedAlert;
     return (
@@ -565,6 +587,11 @@ export function SettingsDialog({ data, onClose }: { data: Alerts; onClose: () =>
         {kind === "delayed_target" ? (
           <p className="text-xs text-[var(--e-muted)]">
             بيقارن الفعلي بهدف الخطة المعتمدة لحد النهارده — للشركة ولكل توزيع.
+          </p>
+        ) : kind === "not_executed" ? (
+          <p className="text-xs text-[var(--e-muted)]">
+            صاحب الحجز (اللي باعه) بيجيله إشعار واحد في الجرس إنه يسجّل التنفيذ، من غير أرقام — لو
+            آخر يوم فيه في آخر 30 يوم ومش «لم يسكن».
           </p>
         ) : kind === "unclosed_booking" || kind === "supplier_owed" ? (
           <p className="text-xs text-[var(--e-muted)]">

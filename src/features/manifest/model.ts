@@ -1229,7 +1229,21 @@ export function supplierSheet(tab: RowTab): {
  * hotels — rooms, room-nights and rooms by type; every other kind — its units (seats, tickets, visas, people)
  * and by route / country / program. A round trip's return row is the same people: counted once.
  */
-export type BreakdownSection = { tab: RowTab; label: string; summary: string; parts: string[] };
+export type BreakdownSection = {
+  tab: RowTab;
+  label: string;
+  summary: string;
+  parts: string[];
+  /** hotels: how many rooms for how many nights («3 غرف × ليلتين») — owner 2026-11-29 */
+  byNights?: string[];
+  /** hotels: each hotel's rooms / room-nights, when the sheet has more than one */
+  byHotel?: string[];
+};
+
+const roomsWord = (n: number) =>
+  n === 1 ? "غرفة" : n === 2 ? "غرفتين" : n <= 10 ? `${n} غرف` : `${n} غرفة`;
+const nightsWord = (n: number) =>
+  n === 1 ? "ليلة" : n === 2 ? "ليلتين" : n <= 10 ? `${n} ليالي` : `${n} ليلة`;
 
 const TAB_TITLE: Record<RowTab, string> = {
   hotel: "الفنادق",
@@ -1260,17 +1274,38 @@ export function manifestBreakdown(
 ): BreakdownSection[] {
   const acc = new Map<
     RowTab,
-    { units: number; nights: number; bookings: Set<string>; by: Map<string, number> }
+    {
+      units: number;
+      nights: number;
+      bookings: Set<string>;
+      by: Map<string, number>;
+      byN: Map<number, number>;
+      hotels: Map<string, { rooms: number; nights: number }>;
+    }
   >();
   for (const { r, l } of items) {
     if (r.leg === "return") continue;
     const tab = tabOf(r);
-    const a = acc.get(tab) ?? { units: 0, nights: 0, bookings: new Set(), by: new Map() };
+    const a = acc.get(tab) ?? {
+      units: 0,
+      nights: 0,
+      bookings: new Set(),
+      by: new Map(),
+      byN: new Map(),
+      hotels: new Map(),
+    };
     acc.set(tab, a);
     a.units += l.count;
     a.bookings.add(r.reservation_id);
     if (tab === "hotel") {
-      a.nights += l.count * Math.max(0, r.nights || 0);
+      const n = Math.max(0, r.nights || 0);
+      a.nights += l.count * n;
+      a.byN.set(n, (a.byN.get(n) ?? 0) + l.count);
+      const hk = (r.provider ?? "").trim() || "فندق غير محدد";
+      const h = a.hotels.get(hk) ?? { rooms: 0, nights: 0 };
+      h.rooms += l.count;
+      h.nights += l.count * n;
+      a.hotels.set(hk, h);
       if (l.units.length) for (const u of l.units) add(a.by, u.name || "غير محدد", 1);
       else add(a.by, l.type || "غير محدد", l.count);
     } else {
@@ -1297,6 +1332,19 @@ export function manifestBreakdown(
       parts: sorted(a.by).map(([k, c]) =>
         t === "hotel" ? `${c} ${k}` : `${k}: ${c} ${TAB_UNIT[t]}`,
       ),
+      ...(t === "hotel"
+        ? {
+            byNights: [...a.byN]
+              .sort((x, y) => x[0] - y[0])
+              .map(([n, c]) => `${roomsWord(c)} × ${nightsWord(n)}`),
+            byHotel:
+              a.hotels.size > 1
+                ? [...a.hotels]
+                    .sort((x, y) => y[1].rooms - x[1].rooms || x[0].localeCompare(y[0], "ar"))
+                    .map(([k, h]) => `${k}: ${roomsWord(h.rooms)} · ${h.nights} ليلة غرفة`)
+                : undefined,
+          }
+        : {}),
     };
   });
 }

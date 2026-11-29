@@ -296,7 +296,8 @@ export function CustomerProfilePage({
       | "penalties"
       | "penalties_unapproved"
       | "profit_expected"
-      | "at_supplier",
+      | "at_supplier"
+      | "held_for_finance",
   ) =>
     money
       .filter((m) => Number(m[k] ?? 0) > 0)
@@ -579,7 +580,9 @@ export function CustomerProfilePage({
             icon={<Wallet />}
             value={moneyList(p.balances.map((b) => ({ currency: b.currency, v: b.balance })))}
             hint={
-              p.credit && Number(p.credit.pending_deposits) > 0
+              pick("held_for_finance").length
+                ? `+ ${moneyList(pick("held_for_finance"))} رجعتله من تعديل حجز — مستنية قرار الحسابات (رصيد ولا تترد)`
+                : p.credit && Number(p.credit.pending_deposits) > 0
                 ? `+ ${formatMoney(Number(p.credit.pending_deposits), p.credit.currency)} مستني تأكيد`
                 : unspent.length
                   ? "لسه ما اتخصمش من حجوزاته المفتوحة — «اخصم من رصيده»"

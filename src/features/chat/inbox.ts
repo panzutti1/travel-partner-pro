@@ -5,7 +5,7 @@ export const KIND_LABEL: Record<InboxKind, string> = {
   mention: "ذكرك",
   comment: "تعليق",
   booking_update: "تحديث حجز",
-  assigned: "اتنقل لك",
+  assigned: "مطلوب منك",
   leave_request: "طلب إجازة",
   leave_decision: "قرار إجازة",
 };

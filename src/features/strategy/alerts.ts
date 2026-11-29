@@ -119,6 +119,7 @@ export const STAGE_MISSING: Record<string, string> = {
   checkout_missing: "الخروج من الفندق ما اتسجلش",
   return_missing: "رحلة العودة ما اتسجلتش",
   no_stage: "مالوش متابعة",
+  no_show: "اتسجل «لم يسكن»",
 };
 
 export type SupplierOwedAlert = {
@@ -205,7 +206,7 @@ export type Decision = {
 };
 export type StaffPick = { id: string; name: string; job: string | null };
 
-/** public.strategy_alert_board: the eight alerts (every item with its `key`), decisions and the staff list */
+/** public.strategy_alert_board: the nine alerts (every item with its `key`), decisions and the staff list */
 export type AlertBoard = Alerts & {
   unclosed_booking: UnclosedAlert[];
   not_executed: NotExecutedAlert[];

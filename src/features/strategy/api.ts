@@ -242,7 +242,7 @@ export async function saveAlertSettings(
   return r.data;
 }
 
-// ── «التنبيهات والقرارات»: the eight alerts + the GM's decisions (strategy.alerts); an employee's own decisions ──
+// ── «التنبيهات والقرارات»: the nine alerts + the GM's decisions (strategy.alerts); an employee's own decisions ──
 export function alertBoardQuery(asOf?: string, enabled = true) {
   return queryOptions({
     queryKey: ["strategy", "alerts", "board", asOf ?? "today"] as const,

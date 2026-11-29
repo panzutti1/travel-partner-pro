@@ -2,11 +2,12 @@
 --  * a fifth new alert `not_executed`: a live booking whose last day (last service start, or the supplier's end —
 --    hotel check-out) is `after_days` (1) behind and that is not executed yet (strat_private.booking_completion:
 --    hotel checked out, round trip back, others checked in). Shown to the GM with the other alerts; the seller of the
---    booking (owner of its first live line) gets ONE bell notice per booking (no amounts) asking to record it.
+--    booking (owner of its first live line) gets ONE bell notice per booking (no amounts) asking to record it — only
+--    for a last day within 30 days, never for a no-show (`no_show_at`, shown to the GM as «اتسجل لم يسكن»).
 --  * a decision with a responsible employee rings his bell at once («مطلوب منك»), and once more when its review date
 --    passed while it is still open. Wording only: never the alert's amounts or name.
 -- Notices go through ops_private.notify (inbox_items, kinds 'assigned' / 'booking_update'); a daily job
--- (vx-strategy-notify, 07:10 Cairo) sends the reminders, each once (strat_notices). Nothing touches money or bookings.
+-- (vx-strategy-notify, 05:10 UTC) sends the reminders, each once (strat_notices). Nothing touches money or bookings.
 
 ALTER TABLE public.strat_alert_settings DROP CONSTRAINT IF EXISTS strat_alert_settings_kind_check;
 ALTER TABLE public.strat_alert_settings ADD CONSTRAINT strat_alert_settings_kind_check CHECK (kind IN (
@@ -36,31 +37,33 @@ REVOKE ALL ON public.strat_notices FROM PUBLIC, anon, authenticated;
 CREATE OR REPLACE FUNCTION strat_private.not_executed(_after int) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path TO 'public' AS $$
   WITH t AS (SELECT (now() AT TIME ZONE 'Africa/Cairo')::date AS today),
-  lf AS (SELECT * FROM strat_private.line_facts() WHERE NOT cancelled),
+  -- live reservations not executed yet — the same rule as strat_private.booking_completion's `ops_done` (hotel checked
+  -- out, round trip back, others checked in); filtered first so the heavier work below runs on these keys only
+  ne AS (SELECT coalesce(r.group_id, r.id) AS bk,
+                CASE WHEN b.no_show_at IS NOT NULL THEN 'no_show'
+                     WHEN b.stage IS NULL THEN 'no_stage'
+                     WHEN b.stage <> 'checked_in' THEN b.stage
+                     WHEN nullif(e.details->>'return_date', '') IS NOT NULL AND b.return_in_at IS NULL THEN 'return_missing'
+                     ELSE 'checkout_missing' END AS why
+           FROM public.reservations r
+           LEFT JOIN public.hotel_bookings b ON b.reservation_id = r.id
+           LEFT JOIN public.reservation_extras e ON e.id = b.extra_id
+          WHERE r.status NOT IN ('draft', 'cancelled') AND coalesce(b.stage, '') <> 'cancelled'
+            AND NOT coalesce(b.stage = 'checked_in' AND CASE
+                  WHEN b.kind = 'hotel' OR e.service_kind = 'hotel' THEN b.checked_out_at IS NOT NULL AND b.checked_out_at <= now()
+                  WHEN nullif(e.details->>'return_date', '') IS NOT NULL THEN b.return_in_at IS NOT NULL
+                  ELSE true END, false)),
+  why AS (SELECT bk, array_agg(DISTINCT why ORDER BY why) AS stages FROM ne GROUP BY bk),
+  lf AS (SELECT * FROM strat_private.line_facts() WHERE NOT cancelled AND bk IN (SELECT bk FROM why)),
   own AS (SELECT DISTINCT ON (bk) bk, seller, customer FROM lf ORDER BY bk, created_day, rid),
   cand AS (SELECT bk, max(sdate) AS last_start FROM lf GROUP BY bk
             HAVING max(sdate) <= (SELECT today FROM t) - greatest(_after, 0)),
-  en AS (SELECT c.bk, greatest(c.last_start,
-                  (SELECT max(nullif(ops_private.group_settle_core(c.bk, x.supplier, x.currency)->>'end', '')::date)
-                     FROM (SELECT DISTINCT supplier, currency FROM lf WHERE lf.bk = c.bk AND supplier IS NOT NULL) x)) AS last_day
-           FROM cand c),
-  st AS (SELECT e.bk, e.last_day FROM en e CROSS JOIN LATERAL strat_private.booking_completion(e.bk) bc
-          WHERE e.last_day <= (SELECT today FROM t) - greatest(_after, 0) AND bc.live AND NOT bc.ops_done),
-  why AS (SELECT coalesce(r.group_id, r.id) AS bk,
-                 array_agg(DISTINCT CASE WHEN b.stage IS NULL THEN 'no_stage'
-                                         WHEN b.stage <> 'checked_in' THEN b.stage
-                                         WHEN nullif(e.details->>'return_date', '') IS NOT NULL AND b.return_in_at IS NULL THEN 'return_missing'
-                                         ELSE 'checkout_missing' END) AS stages
-            FROM public.reservations r
-            LEFT JOIN public.hotel_bookings b ON b.reservation_id = r.id
-            LEFT JOIN public.reservation_extras e ON e.id = b.extra_id
-           WHERE r.status NOT IN ('draft', 'cancelled') AND coalesce(b.stage, '') <> 'cancelled'
-             AND coalesce(r.group_id, r.id) IN (SELECT bk FROM st)
-             AND NOT coalesce(b.stage = 'checked_in' AND CASE
-                   WHEN b.kind = 'hotel' OR e.service_kind = 'hotel' THEN b.checked_out_at IS NOT NULL AND b.checked_out_at <= now()
-                   WHEN nullif(e.details->>'return_date', '') IS NOT NULL THEN b.return_in_at IS NOT NULL
-                   ELSE true END, false)
-           GROUP BY 1),
+  st AS (SELECT * FROM (
+           SELECT c.bk, greatest(c.last_start,
+                    (SELECT max(nullif(ops_private.group_settle_core(c.bk, x.supplier, x.currency)->>'end', '')::date)
+                       FROM (SELECT DISTINCT supplier, currency FROM lf WHERE lf.bk = c.bk AND supplier IS NOT NULL) x)) AS last_day
+             FROM cand c) z
+          WHERE z.last_day <= (SELECT today FROM t) - greatest(_after, 0)),
   rf AS (SELECT coalesce(r.group_id, r.id) AS bk,
                 (array_agg(r.id ORDER BY (r.status = 'cancelled'), r.created_at, r.ref))[1] AS rid,
                 (array_agg(r.ref ORDER BY (r.status = 'cancelled'), r.created_at, r.ref))[1] AS ref
@@ -75,7 +78,8 @@ LANGUAGE sql STABLE SET search_path TO 'public' AS $$
     LEFT JOIN public.parties c ON c.id = o.customer LEFT JOIN public.profiles p ON p.id = o.seller
 $$;
 
--- the daily job: the seller of each overdue booking (once), and the employee of each decision past its review date (once)
+-- the daily job: the seller of each overdue booking (once; only bookings whose last day is within 30 days, so an old
+-- backlog doesn't flood anyone, and never a no-show), and the employee of each decision past its review date (once)
 CREATE OR REPLACE FUNCTION strat_private.notify_due() RETURNS int
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
 DECLARE x jsonb; d record; n int := 0; seller uuid;
@@ -84,11 +88,11 @@ BEGIN
     FOR x IN SELECT * FROM jsonb_array_elements(
                strat_private.not_executed(strat_private.alert_setting('not_executed', 'after_days', 1)::int)) LOOP
       seller := nullif(x->>'seller_id', '')::uuid;
-      CONTINUE WHEN seller IS NULL
+      CONTINUE WHEN seller IS NULL OR (x->>'days')::int > 30 OR x->'stages' ? 'no_show'
         OR EXISTS (SELECT 1 FROM public.strat_notices WHERE kind = 'not_executed' AND key = x->>'bk' AND user_id = seller);
       PERFORM ops_private.notify(ARRAY[seller], NULL, 'booking_update', 'حجز محتاج يتسجل إنه اتنفذ',
-        format('الحجز %s (%s) آخر يوم فيه %s، ولسه ما اتسجلش إنه اتنفذ. افتحه وسجّل التسكين أو الخروج أو العودة.',
-               coalesce(x->>'ref', ''), coalesce(x->>'customer', ''), x->>'last_day'),
+        concat_ws(' ', 'الحجز', nullif(x->>'ref', ''), CASE WHEN coalesce(x->>'customer', '') <> '' THEN '(' || (x->>'customer') || ')' END,
+                  'آخر يوم فيه', x->>'last_day' || '، ولسه ما اتسجلش إنه اتنفذ. افتحه وسجّل التسكين أو الخروج أو العودة.'),
         '/booking-stages?open=' || coalesce(x->>'rid', ''), nullif(x->>'rid', '')::uuid);
       INSERT INTO public.strat_notices (kind, key, user_id) VALUES ('not_executed', x->>'bk', seller) ON CONFLICT DO NOTHING;
       n := n + 1;
@@ -98,7 +102,7 @@ BEGIN
             WHERE status = 'open' AND assignee IS NOT NULL AND review_on < (now() AT TIME ZONE 'Africa/Cairo')::date
               AND NOT EXISTS (SELECT 1 FROM public.strat_notices s
                                WHERE s.kind = 'decision_late' AND s.key = strat_decisions.id::text AND s.user_id = strat_decisions.assignee) LOOP
-    PERFORM ops_private.notify(ARRAY[d.assignee], NULL, 'assigned', 'فات موعد مراجعة مطلوب منك',
+    PERFORM ops_private.notify(ARRAY[d.assignee], NULL, 'assigned', 'فات موعد مراجعة قرار مطلوب منك',
       concat_ws(' — ', nullif(d.subject_label, ''), d.decision, 'كان موعده ' || to_char(d.review_on, 'YYYY-MM-DD')), '/kpis', NULL);
     INSERT INTO public.strat_notices (kind, key, user_id) VALUES ('decision_late', d.id::text, d.assignee) ON CONFLICT DO NOTHING;
     n := n + 1;

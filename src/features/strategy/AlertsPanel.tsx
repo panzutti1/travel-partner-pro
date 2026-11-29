@@ -590,7 +590,8 @@ export function SettingsDialog({ data, onClose }: { data: Alerts; onClose: () =>
           </p>
         ) : kind === "not_executed" ? (
           <p className="text-xs text-[var(--e-muted)]">
-            صاحب الحجز (اللي باعه) بيجيله إشعار واحد في الجرس إنه يسجّل التنفيذ، من غير أرقام.
+            صاحب الحجز (اللي باعه) بيجيله إشعار واحد في الجرس إنه يسجّل التنفيذ، من غير أرقام — لو
+            آخر يوم فيه في آخر 30 يوم ومش «لم يسكن».
           </p>
         ) : kind === "unclosed_booking" || kind === "supplier_owed" ? (
           <p className="text-xs text-[var(--e-muted)]">

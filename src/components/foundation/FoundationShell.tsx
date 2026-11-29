@@ -454,6 +454,12 @@ const groups: readonly NavGroup[] = [
         permissions: ["strategy.completion"],
       },
       {
+        to: "/alerts-decisions",
+        label: "التنبيهات والقرارات",
+        icon: BellRing,
+        permissions: ["strategy.alerts"],
+      },
+      {
         to: "/gm-desk",
         label: "كل اللي مستنيك",
         icon: Crown,

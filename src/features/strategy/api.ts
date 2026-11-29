@@ -4,7 +4,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { dbErrorMessage } from "@/features/master-data/model";
-import type { AlertKind, Alerts } from "./alerts";
+import type { AlertBoard, AlertKind, Alerts, MyDecision } from "./alerts";
 import type { ObjectiveProgress, PlanContent, PlanProgress } from "./plan";
 import type { CustomerDetail, CustomersData } from "./customers";
 import type { StaffData, StaffDetail } from "./staff";
@@ -241,6 +241,64 @@ export async function saveAlertSettings(
   if (r.error) fail(r.error, "تعذر حفظ حدود التنبيه.");
   return r.data;
 }
+
+// ── «التنبيهات والقرارات»: the eight alerts + the GM's decisions (strategy.alerts); an employee's own decisions ──
+export function alertBoardQuery(asOf?: string, enabled = true) {
+  return queryOptions({
+    queryKey: ["strategy", "alerts", "board", asOf ?? "today"] as const,
+    queryFn: async (): Promise<AlertBoard> => {
+      const r = await supabase.rpc("strategy_alert_board" as never, { _to: asOf ?? null } as never);
+      if (r.error) fail(r.error, "تعذر تحميل التنبيهات والقرارات.");
+      return r.data as unknown as AlertBoard;
+    },
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export async function saveDecision(d: {
+  kind: AlertKind | "general";
+  key: string;
+  label: string;
+  snapshot: unknown;
+  decision: string;
+  assignee: string | null;
+  review_on: string;
+}) {
+  const r = await supabase.rpc(
+    "strategy_decision_save" as never,
+    {
+      _kind: d.kind,
+      _key: d.key,
+      _label: d.label,
+      _snapshot: d.snapshot ?? null,
+      _decision: d.decision.trim(),
+      _assignee: d.assignee,
+      _review_on: d.review_on,
+    } as never,
+  );
+  if (r.error) fail(r.error, "تعذر حفظ القرار.");
+  return r.data;
+}
+
+export async function closeDecision(id: string, outcome: string, cancel = false) {
+  const r = await supabase.rpc(
+    "strategy_decision_close" as never,
+    { _id: id, _outcome: outcome.trim(), _cancel: cancel } as never,
+  );
+  if (r.error) fail(r.error, cancel ? "تعذر إلغاء القرار." : "تعذر قفل القرار.");
+  return r.data;
+}
+
+export const myDecisionsQuery = queryOptions({
+  queryKey: ["strategy", "my-decisions"] as const,
+  queryFn: async (): Promise<MyDecision[]> => {
+    const r = await supabase.rpc("my_strategy_decisions" as never);
+    if (r.error) fail(r.error, "تعذر تحميل المطلوب منك.");
+    return (r.data as unknown as MyDecision[]) ?? [];
+  },
+  staleTime: 60_000,
+});
 
 // ── strategy plan «الأهداف والتوزيع» (S1, S7, T3, P2, P3, P7) ──
 export type PlanVersionRow = {

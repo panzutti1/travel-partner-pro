@@ -12,8 +12,24 @@ describe("manifest breakdown under the table", () => {
       { r: row({ reservation_id: "b", kind: "hotel", nights: 3 }), l: { count: 1, type: "", units: unit("دبل", 1) } },
     ]);
     expect(b).toEqual([
-      { tab: "hotel", label: "الفنادق", summary: "4 غرفة · 9 ليلة غرفة · 2 حجوزات", parts: ["3 دبل", "1 تربل"] },
+      {
+        tab: "hotel",
+        label: "الفنادق",
+        summary: "عدد الغرف 4",
+        parts: ["3 دبل", "1 تربل"],
+        byNights: ["3 غرف × ليلتين", "غرفة × 3 ليالي"],
+      },
     ]);
+  });
+
+  it("hotels: rooms by nights and by type", () => {
+    const b = manifestBreakdown([
+      { r: row({ reservation_id: "a", kind: "hotel", nights: 2, provider: "فندق أ" }), l: { count: 3, type: "دبل", units: [] } },
+      { r: row({ reservation_id: "b", kind: "hotel", nights: 2, provider: "فندق ب" }), l: { count: 2, type: "تربل", units: [] } },
+      { r: row({ reservation_id: "c", kind: "hotel", nights: 4, provider: "فندق أ" }), l: { count: 4, type: "فاميلي", units: [] } },
+    ]);
+    expect(b[0]!.byNights).toEqual(["5 غرف × ليلتين", "4 غرف × 4 ليالي"]);
+    expect(b[0]!.parts).toEqual(["4 فاميلي", "3 دبل", "2 تربل"]);
   });
 
   it("services by route / country, a round trip's return counted once", () => {

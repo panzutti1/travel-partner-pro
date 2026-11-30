@@ -4,6 +4,7 @@ import {
   emptyFilters,
   filterItems,
   forGm,
+  forScope,
   impactOf,
   kpis,
   priorityOf,
@@ -235,5 +236,7 @@ describe("approval center: only what waits for the general manager", () => {
     const got = forGm(toItems(d));
     expect(got.map((x) => x.cat)).toEqual(["transfers", "bills"]);
     expect(catCounts(got).all).toBe(2);
+    const fin = forScope(toItems(d), "finance");
+    expect(fin.map((x) => x.cat)).toEqual(["cashbox", "bills", "bills"]);
   });
 });

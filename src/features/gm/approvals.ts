@@ -48,7 +48,21 @@ export const CATS: { key: CatKey; label: string; group: CatGroup; warn?: boolean
   { key: "admin", label: "المرتبات والموازنة وقفل السنة", group: "staff" },
 ];
 
+/** «الحسابات» tab (owner 2026-11-30: the same page with the finance words): exactly the queues that tab already
+ *  shows — transfer checks, cashbox collections, supplier bills (all of them) and the budget / payroll / year close
+ *  approvals. Nothing added. */
+export const FIN_CATS: { key: CatKey; label: string; group: CatGroup; warn?: boolean }[] = [
+  { key: "checks", label: "تأكيد التحويلات", group: "money" },
+  { key: "cashbox", label: "تحصيل الخزنة", group: "money" },
+  { key: "bills", label: "فواتير الموردين", group: "money" },
+  { key: "admin", label: "الموازنة والمرتبات وقفل السنة", group: "staff" },
+];
+
+export type Scope = "gm" | "finance";
+export const scopeCats = (scope: Scope) => (scope === "finance" ? FIN_CATS : CATS);
+
 const GM_CATS = new Set<CatKey>(CATS.map((c) => c.key));
+const FIN_SET = new Set<CatKey>(FIN_CATS.map((c) => c.key));
 
 /** Keep only the requests that wait for the general manager (bills: only the ones above the booking cost). */
 export function forGm(items: readonly ApprovalItem[]): ApprovalItem[] {
@@ -57,6 +71,11 @@ export function forGm(items: readonly ApprovalItem[]): ApprovalItem[] {
       GM_CATS.has(it.cat) &&
       (it.cat !== "bills" || Boolean((it.raw as { gm_only?: boolean } | null)?.gm_only)),
   );
+}
+
+/** The requests of a page: the GM's own, or the finance tab's queues. */
+export function forScope(items: readonly ApprovalItem[], scope: Scope): ApprovalItem[] {
+  return scope === "finance" ? items.filter((it) => FIN_SET.has(it.cat)) : forGm(items);
 }
 
 export type Priority = "urgent" | "medium" | "normal";
@@ -488,8 +507,11 @@ export function sortItems(
 }
 
 /** Per category how many wait (every category shown, 0 included). Alerts are counted apart. */
-export function catCounts(items: readonly ApprovalItem[]): Record<CatKey | "all", number> {
-  const out = Object.fromEntries(CATS.map((c) => [c.key, 0])) as Record<CatKey | "all", number>;
+export function catCounts(
+  items: readonly ApprovalItem[],
+  cats: readonly { key: CatKey }[] = CATS,
+): Record<CatKey | "all", number> {
+  const out = Object.fromEntries(cats.map((c) => [c.key, 0])) as Record<CatKey | "all", number>;
   out.all = 0;
   for (const it of items) {
     out[it.cat] = (out[it.cat] ?? 0) + 1;

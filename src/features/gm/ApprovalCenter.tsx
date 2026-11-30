@@ -75,15 +75,17 @@ import { confirmCashbox } from "@/features/payments/api";
 import { gmInboxQuery, gmKeys, type InboxCheck } from "./api";
 import {
   CATS,
+  FIN_CATS,
   PRIORITY_LABEL,
   STATUS_BADGE,
   catCounts,
   emptyFilters,
   filterItems,
-  forGm,
+  forScope,
   impactOf,
   kpis,
   priorityOf,
+  scopeCats,
   sortItems,
   toItems,
   vsYesterday,
@@ -91,6 +93,7 @@ import {
   type CatKey,
   type Filters,
   type Priority,
+  type Scope,
 } from "./approvals";
 
 // ------------------------------------------------------------------ look (the reference's own tokens)
@@ -426,8 +429,10 @@ function deciderOf(it: ApprovalItem): Decider {
 }
 
 // ------------------------------------------------------------------ page
-export function ApprovalCenter() {
+export function ApprovalCenter({ scope = "gm" }: { scope?: Scope } = {}) {
   const { tr } = useI18n();
+  const cats = scopeCats(scope);
+  const fin = scope === "finance";
   const inbox = useQuery(gmInboxQuery);
   const over = useQuery({ ...overpaidQuery("pending"), retry: false });
   const decided = useQuery(decisionsQuery);
@@ -442,14 +447,14 @@ export function ApprovalCenter() {
   const today = todayCairo();
   const [now] = useState(() => Date.now());
   const items = useMemo(
-    () => (inbox.data ? forGm(toItems(inbox.data, (over.data ?? []) as Overpaid[])) : []),
-    [inbox.data, over.data],
+    () => (inbox.data ? forScope(toItems(inbox.data, (over.data ?? []) as Overpaid[]), scope) : []),
+    [inbox.data, over.data, scope],
   );
   const pri = useMemo(() => {
     const m = new Map(items.map((it) => [it.key, priorityOf(it, today, now)]));
     return (it: ApprovalItem): Priority => m.get(it.key) ?? "normal";
   }, [items, today, now]);
-  const counts = useMemo(() => catCounts(items), [items]);
+  const counts = useMemo(() => catCounts(items, cats), [items, cats]);
   const k = useMemo(() => kpis(items, pri), [items, pri]);
   const shown = useMemo(
     () => sortItems(filterItems(items, f, pri), "priority", "asc", pri),
@@ -500,12 +505,21 @@ export function ApprovalCenter() {
       <header className="vxa-title">
         <ShieldCheck className="ic size-9" strokeWidth={1.8} />
         <div>
-          <h1>{tr("مركز الموافقات", "Approval Center")}</h1>
+          <h1>
+            {fin
+              ? tr("موافقات الحسابات", "Finance approvals")
+              : tr("مركز الموافقات", "Approval Center")}
+          </h1>
           <p>
-            {tr(
-              "جميع الطلبات التي تنتظر مراجعتك واتخاذ القرار بشأنها.",
-              "Every request waiting for your review and decision.",
-            )}
+            {fin
+              ? tr(
+                  "تأكيد التحويلات وتحصيل الخزنة وفواتير الموردين واعتمادات الموازنة والمرتبات اللي مستنية قرارك.",
+                  "Transfer checks, cashbox collections, supplier bills and budget / payroll approvals waiting for you.",
+                )
+              : tr(
+                  "جميع الطلبات التي تنتظر مراجعتك واتخاذ القرار بشأنها.",
+                  "Every request waiting for your review and decision.",
+                )}
           </p>
         </div>
       </header>
@@ -603,7 +617,7 @@ export function ApprovalCenter() {
                   onChange={(v) => set({ cat: (v || "all") as Filters["cat"] })}
                   options={[
                     ["", tr("نوع الطلب", "Type")],
-                    ...CATS.map((c) => [c.key, c.label] as [string, string]),
+                    ...cats.map((c) => [c.key, c.label] as [string, string]),
                   ]}
                 />
                 <Sel
@@ -797,7 +811,7 @@ export function ApprovalCenter() {
                   on={f.cat === "all"}
                   onClick={() => set({ cat: "all" })}
                 />
-                {CATS.map((c) => (
+                {cats.map((c) => (
                   <Cat
                     key={c.key}
                     icon={CAT_ICON[c.key]}
@@ -959,7 +973,7 @@ function Details({
     );
 
   const Icon = CAT_ICON[it.cat];
-  const cat = CATS.find((c) => c.key === it.cat);
+  const cat = [...CATS, ...FIN_CATS].find((c) => c.key === it.cat);
   const imp = impactOf(it);
   const d = deciderOf(it);
   const refresh = () =>

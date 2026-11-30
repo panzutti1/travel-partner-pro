@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { Navigate, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
   Bar,
@@ -71,7 +71,7 @@ function KpisPage() {
   const params = Route.useSearch();
   const navigate = Route.useNavigate();
   const all = allows("kpis.view_all");
-  const mine = useQuery(myDeptQuery);
+  const mine = useQuery({ ...myDeptQuery, enabled: all });
   const max = monthStart();
   const [month, setMonth] = useState(max);
   const [demo, setDemo] = useState(true);
@@ -83,7 +83,7 @@ function KpisPage() {
       : [];
   const dept: Dept | null =
     params.dept && tabs.includes(params.dept) ? params.dept : (tabs[0] ?? null);
-  const team = useQuery({ ...teamQuery(dept, month, demo), enabled: !!dept });
+  const team = useQuery({ ...teamQuery(dept, month, demo), enabled: all && !!dept });
   const rows = team.data ?? [];
   const scored = rows.filter((r) => r.score !== null);
   const avg = scored.length
@@ -91,6 +91,9 @@ function KpisPage() {
     : null;
   const onTarget = scored.filter((r) => (r.score ?? 0) >= 90).length;
   const canOpen = (id: string) => all || id === profile?.id;
+
+  // an employee sees only himself, on «الرئيسية» (owner 2026-11-30); the server refuses kpi_team to him too
+  if (!all) return <Navigate to="/workspace" replace />;
 
   return (
     <>

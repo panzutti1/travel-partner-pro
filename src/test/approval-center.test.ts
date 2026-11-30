@@ -3,6 +3,7 @@ import {
   catCounts,
   emptyFilters,
   filterItems,
+  impactOf,
   kpis,
   priorityOf,
   sortItems,
@@ -60,5 +61,13 @@ describe("approval center", () => {
   it("compares with yesterday only when yesterday had decisions", () => {
     expect(vsYesterday(6, 5)).toBe(20);
     expect(vsYesterday(6, 0)).toBeNull();
+  });
+
+  it("financial impact uses each queue's own figures", () => {
+    expect(impactOf(items[0]!)).toEqual({
+      currency: "EGP",
+      rows: [{ label: "المبلغ المطلوب الآن", value: 15000, tone: "good" }],
+    });
+    expect(impactOf(items[4]!)).toBeNull(); // a leave has no money
   });
 });

@@ -1,48 +1,57 @@
-// «مركز الموافقات» = «كل اللي مستنيك» (owner 2026-11-30, reference screenshot + specification): KPI cards,
-// the real queues as categories, one table of every request and a details panel that keeps the existing
-// decision card of each queue (its own RPC, note and rules — nothing decided on the client).
+// «مركز الموافقات» = «كل اللي مستنيك» (owner 2026-11-30): a copy of the owner's reference screenshot — title,
+// four KPI cards, the details panel on the right from the KPI row down, the requests table in the middle and the
+// categories on the left. Every figure is real; every decision goes through the queue's existing RPC (the
+// complex ones — fees, refunds — open the queue's own card). Approving never pays anything by itself.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlarmClock,
   AlertTriangle,
-  ArrowDown,
   ArrowLeftRight,
-  ArrowUp,
   Ban,
-  Banknote,
+  BarChart3,
   BookCheck,
+  Building2,
   CalendarCheck,
   CalendarClock,
+  CalendarDays,
   CalendarOff,
+  Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
-  Coins,
   CreditCard,
+  Database,
   DoorOpen,
   ExternalLink,
   FileText,
   Filter,
+  HelpCircle,
   Inbox,
+  Layers,
   LogOut,
+  Maximize2,
+  PencilLine,
   Search,
   ShieldAlert,
   ShieldCheck,
+  Tag,
   Undo2,
+  User,
+  Users,
   Vault,
   X,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { toast } from "sonner";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { ErrorBox, Loading } from "@/components/app/ui";
 import { cn } from "@/lib/utils";
-import { money } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
-import { dateAr, dateTimeAr } from "@/features/operations/model";
+import { dateTimeAr } from "@/features/operations/model";
 import { todayCairo } from "@/features/finance/model";
 import { supabase } from "@/integrations/supabase/client";
 import { overpaidQuery, type Overpaid } from "@/features/cancellations/api";
@@ -50,57 +59,170 @@ import { OverpaidCard } from "@/features/cancellations/OverpaidCard";
 import { RoomNoShowCard } from "@/features/cancellations/RoomNoShowCard";
 import { EarlyExitCard } from "@/features/cancellations/EarlyExitCard";
 import { CancellationCard } from "@/features/cancellations/CancellationCard";
-import { CheckinExCard, type CheckinEx } from "@/features/hotel-bookings/CheckinException";
-import type { LateInstallment, PriceApproval } from "@/features/hotel-bookings/api";
 import type { Cancellation } from "@/features/cancellations/model";
-import type { EarlyExitRequest, RoomNoShowRequest } from "@/features/manifest/api";
-import { shortDay } from "@/features/new-booking/facts";
-import { lateDays } from "@/features/hotel-bookings/LateInstallments";
+import { decideCheckinEx } from "@/features/hotel-bookings/CheckinException";
+import { creditApprove, priceDecide, verifyTransfer } from "@/features/hotel-bookings/api";
 import {
-  AttendanceCard,
-  BillCard,
-  CheckCard,
-  CheckGroupCard,
-  CreditCard_,
-  GoCard,
-  LeaveCard,
-  PriceCard,
-  TransferCard,
-  monthName,
-} from "./GmDesk";
-import {
-  gmInboxQuery,
-  gmKeys,
-  type InboxAttendance,
-  type InboxBill,
-  type InboxCheck,
-  type InboxCredit,
-  type InboxLeave,
-  type InboxTransfer,
-} from "./api";
+  decideEarlyExit,
+  decideRoomNoShow,
+  type EarlyExitRequest,
+  type RoomNoShowRequest,
+} from "@/features/manifest/api";
+import { decideRequest, trKeys } from "@/features/transfer-requests/api";
+import { decideBillLine, fcKeys } from "@/features/finance-controls/api";
+import { decideAttendance, decideLeave, hrKeys } from "@/features/hr/api";
+import { confirmCashbox } from "@/features/payments/api";
+import { gmInboxQuery, gmKeys, type InboxCheck } from "./api";
 import {
   CATS,
-  GROUP_LABEL,
   PRIORITY_LABEL,
-  STATUS_LABEL,
+  STATUS_BADGE,
   catCounts,
   emptyFilters,
   filterItems,
+  impactOf,
   kpis,
   priorityOf,
   sortItems,
   toItems,
   vsYesterday,
   type ApprovalItem,
-  type CatGroup,
   type CatKey,
   type Filters,
   type Priority,
-  type SortKey,
 } from "./approvals";
 
+// ------------------------------------------------------------------ look (the reference's own tokens)
+const CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@500;600;700&display=swap');
+.vxa{--a-bg:#001416;--a-bg2:#031C1F;--a-card:#06272A;--a-up:#083035;--a-pri:#00DCCB;--a-pri2:#13BFAE;--a-line:#12464A;
+--a-tx:#F0F7F6;--a-tx2:#91ADAA;--a-mute:#668582;--a-good:#10B981;--a-warn:#F5B82E;--a-bad:#EF4444;--a-info:#0EA5E9;
+font-family:"Cairo",var(--font-sans);color:var(--a-tx);border-radius:18px;padding:18px;
+background:radial-gradient(900px 420px at 85% -10%,rgba(0,220,203,.10),transparent 60%),radial-gradient(700px 380px at 0% 100%,rgba(0,220,203,.06),transparent 60%),var(--a-bg)}
+.vxa *{border-color:var(--a-line)}
+.vxa .num{font-family:"Inter",var(--font-sans);direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+.vxa-title{display:flex;align-items:center;gap:12px;margin:0 0 16px}
+.vxa-title h1{font-size:28px;font-weight:800;line-height:1.2;margin:0}
+.vxa-title p{font-size:15px;color:var(--a-tx2);margin:2px 0 0}
+.vxa-title .ic{color:var(--a-pri);filter:drop-shadow(0 0 8px rgba(0,220,203,.35))}
+.vxa-grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) minmax(400px,33%);align-items:start}
+.vxa-left{display:grid;gap:16px;min-width:0}
+.vxa-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.vxa-kpi{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;min-height:82px;padding:14px 18px;border:1px solid var(--a-line);border-radius:14px;background:linear-gradient(180deg,var(--a-up),var(--a-card))}
+.vxa-kpi .lb{font-size:15px;font-weight:700;color:var(--a-tx);margin:0}
+.vxa-kpi .lb small{font-size:12px;font-weight:500;color:var(--a-tx2)}
+.vxa-kpi .v{font-size:28px;font-weight:700;line-height:1.1;margin:6px 0 0}
+.vxa-kpi .ic{width:34px;height:34px;flex:none}
+.vxa-kpi.on{border:2px solid var(--a-pri);box-shadow:0 0 0 1px rgba(0,220,203,.25),0 0 22px rgba(0,220,203,.25)}
+.vxa-main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) 250px;align-items:start}
+.vxa-panel{border:1px solid var(--a-line);border-radius:16px;background:linear-gradient(180deg,var(--a-bg2),var(--a-bg))}
+.vxa-cats{padding:14px}
+.vxa-cats h2{display:flex;align-items:center;gap:8px;font-size:19px;font-weight:800;margin:2px 4px 12px}
+.vxa-cats h2 svg{color:var(--a-pri)}
+.vxa-cat{display:flex;width:100%;align-items:center;gap:10px;padding:9px 10px;border:1px solid transparent;border-bottom-color:var(--a-line);text-align:start;font-size:15px;font-weight:600;color:var(--a-tx);background:transparent;cursor:pointer;transition:background .15s}
+.vxa-cat:hover{background:rgba(0,220,203,.06)}
+.vxa-cat .ic{color:var(--a-tx2);flex:none}
+.vxa-cat .nm{flex:1;min-width:0}
+.vxa-cat .ct{display:grid;place-items:center;min-width:30px;height:30px;padding:0 6px;border-radius:999px;font-size:13px;font-weight:700;background:var(--a-up);border:1px solid var(--a-line);color:var(--a-tx)}
+.vxa-cat.on{border:1px solid var(--a-pri);border-radius:12px;background:linear-gradient(90deg,rgba(0,220,203,.18),rgba(0,220,203,.06));box-shadow:0 0 14px rgba(0,220,203,.15)}
+.vxa-cat.on .ct{background:var(--a-pri2);color:#002a27;border-color:var(--a-pri)}
+.vxa-cat.on .ic{color:var(--a-pri)}
+.vxa-cat.warn .ct{color:var(--a-warn)}
+.vxa-table{min-width:0;padding:12px}
+.vxa-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.vxa-search{position:relative;flex:1 1 220px}
+.vxa-search input{width:100%;height:40px;padding:0 38px 0 12px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-bg);color:var(--a-tx);font-size:14px;outline:none}
+.vxa-search input:focus,.vxa-sel:focus-within{border-color:var(--a-pri)}
+.vxa-search svg{position:absolute;inset-inline-start:12px;top:50%;transform:translateY(-50%);color:var(--a-tx2)}
+.vxa-sel{position:relative;display:flex;align-items:center;gap:6px;height:40px;padding:0 10px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-card);font-size:14px;font-weight:600;color:var(--a-tx);cursor:pointer}
+.vxa-sel.on{border-color:var(--a-pri)}
+.vxa-sel select,.vxa-sel input{appearance:none;background:transparent;border:0;color:inherit;font:inherit;outline:none;padding-inline-end:18px;cursor:pointer;color-scheme:dark}
+.vxa-sel select option{background:var(--a-card);color:var(--a-tx)}
+.vxa-sel .cv{position:absolute;inset-inline-end:8px;pointer-events:none;color:var(--a-tx2)}
+.vxa-ibtn{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-card);color:var(--a-pri);cursor:pointer}
+.vxa-ibtn.on{border-color:var(--a-pri);background:rgba(0,220,203,.12)}
+.vxa-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
+.vxa-tbl thead th{background:var(--a-card);color:var(--a-tx2);font-size:13px;font-weight:700;padding:11px 10px;text-align:start;white-space:nowrap;border-bottom:1px solid var(--a-line)}
+.vxa-tbl thead th:first-child{border-start-start-radius:10px}.vxa-tbl thead th:last-child{border-start-end-radius:10px}
+.vxa-tbl tbody td{padding:9px 10px;border-bottom:1px solid var(--a-line);vertical-align:middle}
+.vxa-tbl tbody tr{cursor:pointer;transition:background .15s;outline:none}
+.vxa-tbl tbody tr:hover,.vxa-tbl tbody tr:focus-visible{background:rgba(0,220,203,.05)}
+.vxa-tbl tbody tr.on{background:linear-gradient(90deg,rgba(0,220,203,.16),rgba(0,220,203,.08));box-shadow:inset 0 0 0 1px rgba(0,220,203,.55)}
+.vxa-tbl .ty{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;white-space:nowrap}
+.vxa-tbl .ty svg{color:var(--a-pri);flex:none}
+.vxa-tbl .who b{display:block;font-weight:700}
+.vxa-tbl .who span{display:block;font-size:12px;color:var(--a-tx2)}
+.vxa-tbl .amt{font-weight:700;white-space:nowrap}
+.vxa-chk{display:grid;place-items:center;width:20px;height:20px;border:1.5px solid var(--a-tx2);border-radius:5px}
+.vxa-chk.on{background:var(--a-pri2);border-color:var(--a-pri);color:#002a27}
+.vxa-badge{display:inline-flex;align-items:center;justify-content:center;min-width:56px;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid;white-space:nowrap}
+.vxa-badge.bad{color:#FCA5A5;background:rgba(239,68,68,.16);border-color:rgba(239,68,68,.55)}
+.vxa-badge.warn{color:#FCD34D;background:rgba(245,184,46,.15);border-color:rgba(245,184,46,.6)}
+.vxa-badge.good{color:#6EE7B7;background:rgba(16,185,129,.15);border-color:rgba(16,185,129,.55)}
+.vxa-badge.info{color:#7DD3FC;background:rgba(14,165,233,.15);border-color:rgba(14,165,233,.55)}
+.vxa-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:14px 6px 4px;font-size:14px;color:var(--a-tx2)}
+.vxa-pages{display:flex;align-items:center;gap:6px}
+.vxa-pages button{display:grid;place-items:center;min-width:34px;height:34px;padding:0 6px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--a-tx);font-weight:600;cursor:pointer}
+.vxa-pages button:hover:not(:disabled){border-color:var(--a-line);background:var(--a-card)}
+.vxa-pages button.on{background:var(--a-pri);color:#002a27;box-shadow:0 0 12px rgba(0,220,203,.4)}
+.vxa-pages button:disabled{opacity:.35;cursor:default}
+.vxa-det{display:flex;flex-direction:column;position:sticky;top:4.5rem;max-height:calc(100dvh - 5.5rem);overflow:hidden}
+.vxa-det-h{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--a-line)}
+.vxa-det-h h2{display:flex;align-items:center;gap:8px;font-size:19px;font-weight:800;margin:0}
+.vxa-det-h h2 svg{color:var(--a-pri)}
+.vxa-det-h button{color:var(--a-tx2);background:none;border:0;cursor:pointer}
+.vxa-det-b{flex:1;overflow-y:auto;padding:14px 16px;display:grid;gap:14px;align-content:start}
+.vxa-head{display:flex;align-items:flex-start;gap:10px}
+.vxa-head .ic{color:var(--a-pri);flex:none;margin-top:4px}
+.vxa-head h3{font-size:19px;font-weight:800;margin:0;line-height:1.35}
+.vxa-head .rf{font-size:13px;color:var(--a-tx2);margin:0}
+.vxa-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.vxa-fact{display:flex;align-items:center;gap:8px;min-width:0;padding:9px 10px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-card)}
+.vxa-fact svg{color:var(--a-pri);flex:none}
+.vxa-fact small{display:block;font-size:12px;color:var(--a-tx2)}
+.vxa-fact b{display:block;font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vxa-sec h4{display:flex;align-items:center;gap:6px;font-size:16px;font-weight:800;margin:0 0 8px}
+.vxa-sec h4 svg{color:var(--a-pri)}
+.vxa-box{padding:10px 12px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-card);font-size:14px;line-height:1.7;white-space:pre-line;max-height:9rem;overflow-y:auto}
+.vxa-impact{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border:1px solid var(--a-line);border-radius:10px;background:var(--a-card)}
+.vxa-impact div{padding:10px 12px;text-align:center}
+.vxa-impact div+div{border-inline-start:1px solid var(--a-line)}
+.vxa-impact small{display:block;font-size:12px;color:var(--a-tx2)}
+.vxa-impact b{display:block;font-size:17px;font-weight:700;margin-top:2px}
+.vxa-impact b.good{color:var(--a-good)}.vxa-impact b.bad{color:var(--a-bad)}
+.vxa-hist{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-card)}
+.vxa-hist .dot{width:14px;height:14px;margin-top:4px;border-radius:50%;background:var(--a-pri);box-shadow:0 0 0 4px rgba(0,220,203,.2),0 0 12px rgba(0,220,203,.6);flex:none}
+.vxa-hist b{display:block;font-size:14px}
+.vxa-hist small{font-size:13px;color:var(--a-tx2)}
+.vxa-link{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--a-pri);background:none;border:0;cursor:pointer;padding:0;margin-top:6px}
+.vxa-note{width:100%;min-height:72px;padding:10px 12px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-bg);color:var(--a-tx);font:inherit;font-size:14px;resize:vertical;outline:none}
+.vxa-note:focus{border-color:var(--a-pri)}
+.vxa-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px 16px;border-top:1px solid var(--a-line)}
+.vxa-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:46px;border-radius:10px;font-size:16px;font-weight:800;cursor:pointer;border:1px solid;transition:filter .15s,transform .05s}
+.vxa-btn:active:not(:disabled){transform:translateY(1px)}
+.vxa-btn:disabled{opacity:.4;cursor:not-allowed}
+.vxa-btn.ok{background:linear-gradient(180deg,#19E6D5,#00C9B8);border-color:var(--a-pri);color:#00302c}
+.vxa-btn.ok:hover:not(:disabled){filter:brightness(1.08)}
+.vxa-btn.no{background:#7A1F25;border-color:#B4383F;color:#fff}
+.vxa-btn.no:hover:not(:disabled){filter:brightness(1.12)}
+.vxa-btn.ask{background:transparent;border-color:var(--a-pri2);color:var(--a-tx)}
+.vxa-empty{padding:56px 16px;text-align:center;color:var(--a-tx2);font-size:14px}
+@media (max-width:1279px){.vxa-grid{grid-template-columns:minmax(0,1fr) minmax(360px,36%)}.vxa-main{grid-template-columns:minmax(0,1fr) 220px}}
+@media (max-width:1023px){
+.vxa{padding:12px}.vxa-grid,.vxa-main{grid-template-columns:minmax(0,1fr)}
+.vxa-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+.vxa-main .vxa-cats{order:-1}
+.vxa-cats .list{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.vxa-cat{width:auto;flex:none;border:1px solid var(--a-line);border-radius:999px;padding:6px 10px;white-space:nowrap}
+.vxa-tbl thead{display:none}.vxa-tbl,.vxa-tbl tbody,.vxa-tbl td{display:block;width:100%}
+.vxa-tbl tbody tr{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:10px;border-bottom:1px solid var(--a-line)}
+.vxa-tbl tbody td{padding:0;border:0}.vxa-tbl td.chk{display:none}
+.vxa-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+.vxa-det{position:static;max-height:none}}
+`;
+
 const CAT_ICON: Record<CatKey | "all", typeof Inbox> = {
-  all: ShieldCheck,
+  all: Layers,
   transfers: ArrowLeftRight,
   checks: CheckCircle2,
   cashbox: Vault,
@@ -118,13 +240,17 @@ const CAT_ICON: Record<CatKey | "all", typeof Inbox> = {
   admin: BookCheck,
 };
 
-const PAGE = 10;
+const PAGE = 8;
+const fmt = (v: number) =>
+  new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
+const cur = (v: number, c: string) => `${c} ${fmt(v)}`;
+const ymd = (iso: string) => iso.slice(0, 10);
 
 const decisionsQuery = {
   queryKey: [...gmKeys.inbox, "decided-today"] as const,
   queryFn: async (): Promise<{ today: number; yesterday: number } | null> => {
     const r = await supabase.rpc("gm_decisions_today");
-    if (r.error) return null; // not installed yet / no right: the card shows a dash
+    if (r.error) return null;
     const d = (r.data ?? {}) as Record<string, unknown>;
     return { today: Number(d["today"]) || 0, yesterday: Number(d["yesterday"]) || 0 };
   },
@@ -132,7 +258,6 @@ const decisionsQuery = {
   refetchInterval: 120_000,
 };
 
-/** Desktop = three columns; under 1024 px the details open in a sheet. */
 function useWide() {
   const [wide, setWide] = useState(true);
   useEffect(() => {
@@ -145,6 +270,154 @@ function useWide() {
   return wide;
 }
 
+// ------------------------------------------------------------------ how each queue is decided
+type Decider =
+  | {
+      kind: "simple";
+      /** what «موافقة» / «رفض» mean for this request (shown in the confirmation) */
+      yes: string;
+      no: string | null;
+      noteOn: "no" | "both" | "none";
+      run: (ok: boolean, note: string) => Promise<unknown>;
+    }
+  | { kind: "card"; reject: ((note: string) => Promise<unknown>) | null }
+  | { kind: "link"; label: string; to: string; search: Record<string, unknown> };
+
+function deciderOf(it: ApprovalItem): Decider {
+  const r = it.raw as Record<string, unknown>;
+  const id = String(r["id"] ?? "");
+  switch (it.cat) {
+    case "transfers":
+      return {
+        kind: "simple",
+        yes: "الموافقة على طلب التحويل (التحويل نفسه بتعمله الحسابات بعد كده)",
+        no: "رفض طلب التحويل",
+        noteOn: "no",
+        run: (ok, note) => decideRequest(id, ok, null, note),
+      };
+    case "checks":
+    case "cashbox": {
+      const rows = it.raw as InboxCheck[];
+      return {
+        kind: "simple",
+        yes: "الفلوس وصلت فعلًا",
+        no: "الفلوس موصلتش (الإيصال بيتلغي والفلوس بترجع على العميل)",
+        noteOn: "no",
+        run: async (ok, note) => {
+          for (const c of rows)
+            await (c.kind === "cashbox"
+              ? confirmCashbox(c.doc, ok, note)
+              : verifyTransfer(c.doc, ok, note));
+        },
+      };
+    }
+    case "bills":
+      return {
+        kind: "simple",
+        yes: "قبول الفاتورة (تكلفة الحجز تتظبط عليها)",
+        no: "الاعتراض على الفاتورة",
+        noteOn: "both",
+        run: (ok, note) => decideBillLine(id, ok ? "accept" : "dispute", note),
+      };
+    case "prices":
+      return {
+        kind: "simple",
+        yes:
+          r["kind"] === "amend"
+            ? "الموافقة على التعديل (بيتنفذ والحساب يتغير)"
+            : "الموافقة على السعر (الحجز بيتبعت للمورد على طول)",
+        no: "رفض السعر (بيرجع للموظف يعدّل)",
+        noteOn: "no",
+        run: (ok, note) => priceDecide(id, ok, note),
+      };
+    case "credit":
+      return {
+        kind: "simple",
+        yes: "الموافقة وبعت الحجز للمورد",
+        no: null,
+        noteOn: "none",
+        run: (_ok, note) => creditApprove(String(r["reservation_id"]), note),
+      };
+    case "checkin_ex":
+      return {
+        kind: "simple",
+        yes: "الموافقة على التسكين من غير ما يدفع",
+        no: "رفض الاستثناء",
+        noteOn: "no",
+        run: (ok, note) => decideCheckinEx(id, ok, note),
+      };
+    case "leaves":
+      return {
+        kind: "simple",
+        yes: "الموافقة على الإجازة",
+        no: "رفض الإجازة",
+        noteOn: "no",
+        run: (ok, note) => decideLeave(id, ok, note),
+      };
+    case "attendance":
+      return {
+        kind: "simple",
+        yes: "اعتماد التسجيل",
+        no: "رفض التسجيل",
+        noteOn: "no",
+        run: (ok, note) => decideAttendance(id, ok, note),
+      };
+    case "rooms": {
+      const x = it.raw as RoomNoShowRequest;
+      return {
+        kind: "card",
+        reject: (note) =>
+          decideRoomNoShow({
+            id: x.id,
+            approve: false,
+            hotelFee: x.hotel_fee,
+            customerFee: x.customer_fee,
+            note,
+            payDate: null,
+          }),
+      };
+    }
+    case "early_exits": {
+      const x = it.raw as EarlyExitRequest;
+      return {
+        kind: "card",
+        reject: (note) =>
+          decideEarlyExit({
+            id: x.id,
+            approve: false,
+            hotelFee: x.hotel_fee,
+            customerFee: x.customer_fee,
+            note,
+          }),
+      };
+    }
+    case "cancels":
+    case "overpaid":
+      return { kind: "card", reject: null };
+    case "late_pay":
+      return {
+        kind: "link",
+        label: "افتح الحجز",
+        to: "/booking-stages",
+        search: { open: it.reservationId },
+      };
+    case "admin": {
+      const a = r as { kind?: string; year?: number; month?: string };
+      return a.kind === "budget"
+        ? { kind: "link", label: "راجع الموازنة", to: "/budgets", search: { year: a.year } }
+        : a.kind === "payroll"
+          ? {
+              kind: "link",
+              label: "راجع المرتبات",
+              to: "/payroll",
+              search: { tab: "month", month: a.month },
+            }
+          : { kind: "link", label: "افتح قفل السنة", to: "/year-close", search: { year: a.year } };
+    }
+  }
+}
+
+// ------------------------------------------------------------------ page
 export function ApprovalCenter() {
   const { tr } = useI18n();
   const inbox = useQuery(gmInboxQuery);
@@ -152,17 +425,14 @@ export function ApprovalCenter() {
   const decided = useQuery(decisionsQuery);
   const wide = useWide();
   const [f, setF] = useState<Filters>(emptyFilters);
-  const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({
-    key: "priority",
-    dir: "asc",
-  });
+  const [showDates, setShowDates] = useState(false);
   const [page, setPage] = useState(0);
   const [sel, setSel] = useState<string | null>(null);
   const [sheet, setSheet] = useState(false);
-  const [showFilters, setShowFilters] = useState(false);
+  const [big, setBig] = useState(false);
 
   const today = todayCairo();
-  const now = Date.now();
+  const [now] = useState(() => Date.now());
   const items = useMemo(
     () => (inbox.data ? toItems(inbox.data, (over.data ?? []) as Overpaid[]) : []),
     [inbox.data, over.data],
@@ -170,59 +440,60 @@ export function ApprovalCenter() {
   const pri = useMemo(() => {
     const m = new Map(items.map((it) => [it.key, priorityOf(it, today, now)]));
     return (it: ApprovalItem): Priority => m.get(it.key) ?? "normal";
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, today]);
+  }, [items, today, now]);
   const counts = useMemo(() => catCounts(items), [items]);
   const k = useMemo(() => kpis(items, pri), [items, pri]);
   const shown = useMemo(
-    () => sortItems(filterItems(items, f, pri), sort.key, sort.dir, pri),
-    [items, f, sort, pri],
+    () => sortItems(filterItems(items, f, pri), "priority", "asc", pri),
+    [items, f, pri],
   );
   const pages = Math.max(1, Math.ceil(shown.length / PAGE));
-  const cur = Math.min(page, pages - 1);
-  const rows = shown.slice(cur * PAGE, cur * PAGE + PAGE);
+  const pg = Math.min(page, pages - 1);
+  const rows = shown.slice(pg * PAGE, pg * PAGE + PAGE);
   const selected = items.find((it) => it.key === sel) ?? null;
+  const first = rows[0]?.key ?? null;
 
-  // after a decision the request leaves the list: the next one of the page takes its place
+  // the details panel always shows a request on desktop; after a decision the next one takes its place
   useEffect(() => {
-    if (sel && !selected) setSel(wide ? (rows[0]?.key ?? null) : null);
-    if (!sel && wide && rows[0]) setSel(rows[0].key);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items.length, sel, selected, wide]);
-  // the «approved today» card follows every decision
+    if (wide && (!sel || !selected)) setSel(first);
+    if (!wide && sel && !selected) setSel(null);
+  }, [wide, sel, selected, first]);
+  const n = items.length;
+  const refetchDecided = decided.refetch;
   useEffect(() => {
-    void decided.refetch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items.length]);
+    void refetchDecided();
+  }, [n, refetchDecided]);
 
   const set = (p: Partial<Filters>) => {
     setF((x) => ({ ...x, ...p }));
     setPage(0);
+    if (wide) setSel(null);
   };
   const pick = (key: string) => {
     setSel(key);
     if (!wide) setSheet(true);
   };
-  const sortBy = (key: SortKey) =>
-    setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" }));
 
   if (inbox.error) return <ErrorBox error={inbox.error} />;
   if (!inbox.data) return <Loading label={tr("بنجمع اللي مستنيك", "Loading your approvals")} />;
 
   const pct = decided.data ? vsYesterday(decided.data.today, decided.data.yesterday) : null;
-  const valueRows = Object.entries(k.value).sort((a, b) =>
+  const values = Object.entries(k.value).sort((a, b) =>
     a[0] === "EGP" ? -1 : b[0] === "EGP" ? 1 : a[0].localeCompare(b[0]),
+  );
+  const filtered = !!(f.q || f.status || f.priority || f.from || f.to);
+  const details = (
+    <Details it={selected} pri={selected ? pri(selected) : "normal"} onBig={() => setBig(true)} />
   );
 
   return (
-    <div className="vxa space-y-4">
-      <header className="flex flex-wrap items-center gap-3">
-        <span className="grid size-11 place-items-center rounded-xl border border-primary/40 bg-primary/10 text-primary">
-          <ShieldCheck className="size-6" />
-        </span>
+    <div className="vxa" dir="rtl">
+      <style>{CSS}</style>
+      <header className="vxa-title">
+        <ShieldCheck className="ic size-9" strokeWidth={1.8} />
         <div>
-          <h1 className="font-display text-2xl font-bold">{tr("مركز الموافقات", "Approval Center")}</h1>
-          <p className="text-sm text-muted-foreground">
+          <h1>{tr("مركز الموافقات", "Approval Center")}</h1>
+          <p>
             {tr(
               "جميع الطلبات التي تنتظر مراجعتك واتخاذ القرار بشأنها.",
               "Every request waiting for your review and decision.",
@@ -231,76 +502,289 @@ export function ApprovalCenter() {
         </div>
       </header>
 
-      {/* KPI cards */}
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Kpi
-          icon={Inbox}
-          label={tr("بانتظار موافقتك", "Waiting for you")}
-          tone="primary"
-          active
-        >
-          <b className="text-3xl tabular-nums text-primary">{k.pending}</b>
-        </Kpi>
-        <Kpi icon={Coins} label={tr("إجمالي القيمة (قيد الموافقة)", "Total value (pending)")}>
-          {valueRows.length === 0 ? (
-            <b className="text-xl">—</b>
-          ) : (
-            <span className="flex flex-col">
-              {valueRows.map(([c, v], i) => (
-                <b
-                  key={c}
-                  dir="ltr"
-                  className={cn("tabular-nums", i === 0 ? "text-xl" : "text-sm text-muted-foreground")}
-                >
-                  {money(v, c)}
-                </b>
-              ))}
-            </span>
-          )}
-        </Kpi>
-        <Kpi icon={AlertTriangle} label={tr("طلبات عاجلة", "Urgent")} tone="bad">
-          <b className="text-3xl tabular-nums text-bad">{k.urgent}</b>
-        </Kpi>
-        <Kpi icon={CalendarCheck} label={tr("تمت الموافقة اليوم", "Approved today")} tone="good">
-          <span className="flex items-baseline gap-2">
-            <b className="text-3xl tabular-nums">{decided.data ? decided.data.today : "—"}</b>
-            {pct !== null && (
-              <span
-                className={cn(
-                  "inline-flex items-center text-xs font-medium",
-                  pct >= 0 ? "text-good" : "text-bad",
-                )}
-                title={tr("مقارنة بإمبارح", "vs yesterday")}
-              >
-                {pct >= 0 ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />}
-                {Math.abs(pct)}%
-              </span>
-            )}
-          </span>
-        </Kpi>
-      </div>
+      <div className="vxa-grid">
+        {/* right: the details panel, from the KPI row down */}
+        {wide && <aside className="vxa-panel vxa-det">{details}</aside>}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(13rem,17%)_minmax(0,1fr)_minmax(20rem,32%)]">
-        {/* categories (start side in RTL = right; the design shows them on the left: details first, then table) */}
-        <aside className="vx-card rounded-2xl border bg-card p-3 lg:order-3">
-          <h2 className="mb-2 flex items-center gap-2 px-1 font-semibold">
-            <BookCheck className="size-4 text-primary" /> {tr("الفئات", "Categories")}
-          </h2>
-          <div className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:gap-0.5 lg:overflow-visible">
-            <CatButton
-              icon={CAT_ICON.all}
-              label={tr("الكل", "All")}
-              n={counts.all}
-              on={f.cat === "all"}
-              onClick={() => set({ cat: "all" })}
-            />
-            {(Object.keys(GROUP_LABEL) as CatGroup[]).map((g) => (
-              <div key={g} className="contents lg:block">
-                <p className="hidden px-2 pb-1 pt-3 text-[0.7rem] font-medium text-muted-foreground lg:block">
-                  {GROUP_LABEL[g]}
+        <div className="vxa-left">
+          <div className="vxa-kpis">
+            <div className="vxa-kpi on">
+              <div>
+                <p className="lb">{tr("بانتظار موافقتك", "Waiting for you")}</p>
+                <p className="v num" style={{ color: "var(--a-pri)" }}>
+                  {k.pending}
                 </p>
-                {CATS.filter((c) => c.group === g).map((c) => (
-                  <CatButton
+              </div>
+              <Inbox className="ic" style={{ color: "var(--a-pri)" }} strokeWidth={1.6} />
+            </div>
+            <div className="vxa-kpi">
+              <div className="min-w-0">
+                <p className="lb">
+                  {tr("إجمالي القيمة", "Total value")}{" "}
+                  <small>{tr("(قيد الموافقة)", "(pending)")}</small>
+                </p>
+                {values.length === 0 ? (
+                  <p className="v num">—</p>
+                ) : (
+                  values.map(([c, v], i) => (
+                    <p
+                      key={c}
+                      className="v num"
+                      style={
+                        i
+                          ? { fontSize: 14, color: "var(--a-tx2)", marginTop: 2 }
+                          : { fontSize: 24 }
+                      }
+                    >
+                      {cur(v, c)}
+                    </p>
+                  ))
+                )}
+              </div>
+              <Database className="ic" style={{ color: "var(--a-pri)" }} strokeWidth={1.6} />
+            </div>
+            <div className="vxa-kpi">
+              <div>
+                <p className="lb">{tr("طلبات عاجلة", "Urgent")}</p>
+                <p className="v num" style={{ color: "var(--a-bad)" }}>
+                  {k.urgent}
+                </p>
+              </div>
+              <AlertTriangle className="ic" style={{ color: "var(--a-bad)" }} strokeWidth={1.6} />
+            </div>
+            <div className="vxa-kpi">
+              <div>
+                <p className="lb">{tr("تمت الموافقة اليوم", "Approved today")}</p>
+                <p className="v" style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+                  <span className="num">{decided.data ? decided.data.today : "—"}</span>
+                  {pct !== null && (
+                    <span
+                      className="num"
+                      style={{
+                        fontSize: 14,
+                        fontWeight: 700,
+                        color: pct >= 0 ? "var(--a-good)" : "var(--a-bad)",
+                      }}
+                      title={tr("مقارنة بإمبارح", "vs yesterday")}
+                    >
+                      {pct >= 0 ? "↑ +" : "↓ −"}
+                      {Math.abs(pct)}%
+                    </span>
+                  )}
+                </p>
+              </div>
+              <CalendarCheck className="ic" style={{ color: "var(--a-pri)" }} strokeWidth={1.6} />
+            </div>
+          </div>
+
+          <div className="vxa-main">
+            {/* center: the requests */}
+            <section className="vxa-panel vxa-table">
+              <div className="vxa-filters">
+                <label className="vxa-search">
+                  <Search className="size-4" />
+                  <input
+                    value={f.q}
+                    onChange={(e) => set({ q: e.target.value })}
+                    placeholder={tr("بحث برقم الطلب أو المورد أو العميل…", "Search…")}
+                    aria-label={tr("بحث", "Search")}
+                  />
+                </label>
+                <Sel
+                  value={f.cat === "all" ? "" : f.cat}
+                  onChange={(v) => set({ cat: (v || "all") as Filters["cat"] })}
+                  options={[
+                    ["", tr("نوع الطلب", "Type")],
+                    ...CATS.map((c) => [c.key, c.label] as [string, string]),
+                  ]}
+                />
+                <Sel
+                  value={f.status}
+                  onChange={(v) => set({ status: v as Filters["status"] })}
+                  options={[
+                    ["", tr("الحالة", "Status")],
+                    ["pending", STATUS_BADGE.pending.label],
+                    ["disputed", STATUS_BADGE.disputed.label],
+                    ["warning", STATUS_BADGE.warning.label],
+                  ]}
+                />
+                <Sel
+                  value={f.priority}
+                  onChange={(v) => set({ priority: v as Filters["priority"] })}
+                  options={[
+                    ["", tr("الأولوية", "Priority")],
+                    ["urgent", PRIORITY_LABEL.urgent],
+                    ["medium", PRIORITY_LABEL.medium],
+                    ["normal", PRIORITY_LABEL.normal],
+                  ]}
+                />
+                <button
+                  type="button"
+                  className={cn("vxa-sel", (f.from || f.to) && "on")}
+                  onClick={() => setShowDates((v) => !v)}
+                  aria-expanded={showDates}
+                >
+                  <CalendarDays className="size-4" style={{ color: "var(--a-tx2)" }} />
+                  {f.from || f.to ? `${f.from || "…"} ← ${f.to || "…"}` : tr("الفترة", "Period")}
+                  <ChevronDown className="size-4" style={{ color: "var(--a-tx2)" }} />
+                </button>
+                <button
+                  type="button"
+                  className={cn("vxa-ibtn", filtered && "on")}
+                  onClick={() => {
+                    set({ ...emptyFilters(), cat: f.cat });
+                    setShowDates(false);
+                  }}
+                  title={tr("امسح الفلاتر", "Clear filters")}
+                  aria-label={tr("امسح الفلاتر", "Clear filters")}
+                >
+                  <Filter className="size-4" />
+                </button>
+              </div>
+              {showDates && (
+                <div className="vxa-filters">
+                  <label className="vxa-sel">
+                    {tr("من", "From")}
+                    <input
+                      type="date"
+                      value={f.from}
+                      onChange={(e) => set({ from: e.target.value })}
+                    />
+                  </label>
+                  <label className="vxa-sel">
+                    {tr("لحد", "To")}
+                    <input type="date" value={f.to} onChange={(e) => set({ to: e.target.value })} />
+                  </label>
+                </div>
+              )}
+
+              {shown.length === 0 ? (
+                <p className="vxa-empty">
+                  {items.length === 0
+                    ? tr("مفيش حاجة مستنياك دلوقتي.", "Nothing is waiting for you.")
+                    : tr("مفيش طلبات بالفلاتر دي.", "No requests match these filters.")}
+                </p>
+              ) : (
+                <div style={{ overflowX: "auto" }}>
+                  <table className="vxa-tbl">
+                    <thead>
+                      <tr>
+                        <th>{tr("نوع الطلب", "Type")}</th>
+                        <th>{tr("مقدم الطلب / الجهة", "Requester")}</th>
+                        <th>{tr("رقم المرجع", "Ref")}</th>
+                        <th>{tr("القيمة المالية", "Amount")}</th>
+                        <th>{tr("تاريخ الطلب", "Date")}</th>
+                        <th>{tr("الأولوية", "Priority")}</th>
+                        <th>{tr("الحالة", "Status")}</th>
+                        <th aria-label={tr("تحديد", "Select")} />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((it) => {
+                        const Icon = CAT_ICON[it.cat];
+                        const on = it.key === sel;
+                        const st = STATUS_BADGE[it.status];
+                        return (
+                          <tr
+                            key={it.key}
+                            className={cn(on && "on")}
+                            onClick={() => pick(it.key)}
+                            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && pick(it.key)}
+                            tabIndex={0}
+                            aria-selected={on}
+                          >
+                            <td>
+                              <span className="ty">
+                                <Icon className="size-5" strokeWidth={1.7} />
+                                {it.type}
+                              </span>
+                            </td>
+                            <td className="who">
+                              <b>{it.by ?? it.party ?? "—"}</b>
+                              {it.party && it.by && it.party !== it.by && <span>{it.party}</span>}
+                            </td>
+                            <td className="num" style={{ fontSize: 13 }}>
+                              {it.ref ?? "—"}
+                            </td>
+                            <td className="amt num">
+                              {it.amount && it.currency ? cur(it.amount, it.currency) : "—"}
+                            </td>
+                            <td className="num" style={{ fontSize: 13 }}>
+                              {ymd(it.at)}
+                            </td>
+                            <td>
+                              <Pri p={pri(it)} />
+                            </td>
+                            <td>
+                              <span className={cn("vxa-badge", st.tone)}>{st.label}</span>
+                            </td>
+                            <td className="chk">
+                              <span className={cn("vxa-chk", on && "on")}>
+                                {on && <Check className="size-3.5" strokeWidth={3} />}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {shown.length > 0 && (
+                <div className="vxa-foot">
+                  <span>
+                    {tr(
+                      `عرض ${rows.length} من ${shown.length} طلب`,
+                      `Showing ${rows.length} of ${shown.length}`,
+                    )}
+                  </span>
+                  <span className="vxa-pages">
+                    <button
+                      type="button"
+                      disabled={pg === 0}
+                      onClick={() => setPage(pg - 1)}
+                      aria-label={tr("اللي قبل", "Previous")}
+                    >
+                      <ChevronRight className="size-4 ltr:rotate-180" />
+                    </button>
+                    {Array.from({ length: pages }, (_, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        className={cn("num", i === pg && "on")}
+                        onClick={() => setPage(i)}
+                      >
+                        {i + 1}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      disabled={pg >= pages - 1}
+                      onClick={() => setPage(pg + 1)}
+                      aria-label={tr("اللي بعد", "Next")}
+                    >
+                      <ChevronLeft className="size-4 ltr:rotate-180" />
+                    </button>
+                  </span>
+                </div>
+              )}
+            </section>
+
+            {/* left: the categories */}
+            <aside className="vxa-panel vxa-cats">
+              <h2>
+                <Layers className="size-5" /> {tr("الفئات", "Categories")}
+              </h2>
+              <div className="list">
+                <Cat
+                  icon={CAT_ICON.all}
+                  label={tr("الكل", "All")}
+                  n={counts.all}
+                  on={f.cat === "all"}
+                  onClick={() => set({ cat: "all" })}
+                />
+                {CATS.map((c) => (
+                  <Cat
                     key={c.key}
                     icon={CAT_ICON[c.key]}
                     label={c.label}
@@ -311,261 +795,63 @@ export function ApprovalCenter() {
                   />
                 ))}
               </div>
-            ))}
+            </aside>
           </div>
-        </aside>
-
-        {/* requests table */}
-        <section className="vx-card min-w-0 rounded-2xl border bg-card lg:order-2">
-          <div className="flex flex-wrap items-center gap-2 border-b p-3">
-            <div className="relative min-w-[12rem] flex-1">
-              <Search className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={f.q}
-                onChange={(e) => set({ q: e.target.value })}
-                placeholder={tr("بحث برقم الطلب أو مقدمه أو العميل / المورد…", "Search…")}
-                className="ps-8"
-                aria-label={tr("بحث", "Search")}
-              />
-            </div>
-            <Button
-              variant={showFilters ? "default" : "outline"}
-              size="icon"
-              onClick={() => setShowFilters((v) => !v)}
-              aria-label={tr("فلاتر", "Filters")}
-            >
-              <Filter className="size-4" />
-            </Button>
-          </div>
-          {showFilters && (
-            <div className="grid gap-2 border-b p-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
-              <Select
-                label={tr("الأولوية", "Priority")}
-                value={f.priority}
-                onChange={(v) => set({ priority: v as Filters["priority"] })}
-                options={[
-                  ["", tr("الكل", "All")],
-                  ["urgent", PRIORITY_LABEL.urgent],
-                  ["medium", PRIORITY_LABEL.medium],
-                  ["normal", PRIORITY_LABEL.normal],
-                ]}
-              />
-              <Select
-                label={tr("الحالة", "Status")}
-                value={f.status}
-                onChange={(v) => set({ status: v as Filters["status"] })}
-                options={[
-                  ["", tr("الكل", "All")],
-                  ["pending", STATUS_LABEL.pending],
-                  ["disputed", STATUS_LABEL.disputed],
-                  ["warning", STATUS_LABEL.warning],
-                ]}
-              />
-              <label className="space-y-1">
-                <span className="text-xs text-muted-foreground">{tr("من يوم", "From")}</span>
-                <Input type="date" value={f.from} onChange={(e) => set({ from: e.target.value })} />
-              </label>
-              <label className="space-y-1">
-                <span className="text-xs text-muted-foreground">{tr("لحد يوم", "To")}</span>
-                <Input type="date" value={f.to} onChange={(e) => set({ to: e.target.value })} />
-              </label>
-              {(f.priority || f.status || f.from || f.to || f.q) && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="justify-self-start"
-                  onClick={() => set({ ...emptyFilters(), cat: f.cat })}
-                >
-                  <X className="size-4" /> {tr("امسح الفلاتر", "Clear filters")}
-                </Button>
-              )}
-            </div>
-          )}
-
-          {shown.length === 0 ? (
-            <p className="px-4 py-12 text-center text-sm text-muted-foreground">
-              {items.length === 0
-                ? tr("مفيش حاجة مستنياك دلوقتي.", "Nothing is waiting for you.")
-                : tr("مفيش طلبات بالفلاتر دي.", "No requests match these filters.")}
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="text-xs text-muted-foreground">
-                  <tr className="border-b">
-                    <Th onClick={() => sortBy("type")} on={sort.key === "type"} dir={sort.dir}>
-                      {tr("نوع الطلب", "Type")}
-                    </Th>
-                    <th className="px-3 py-2 text-start font-medium">
-                      {tr("مقدم الطلب / الجهة", "Requester / party")}
-                    </th>
-                    <th className="px-3 py-2 text-start font-medium">{tr("رقم المرجع", "Ref")}</th>
-                    <Th onClick={() => sortBy("amount")} on={sort.key === "amount"} dir={sort.dir}>
-                      {tr("القيمة المالية", "Amount")}
-                    </Th>
-                    <Th onClick={() => sortBy("at")} on={sort.key === "at"} dir={sort.dir}>
-                      {tr("تاريخ الطلب", "Date")}
-                    </Th>
-                    <Th onClick={() => sortBy("priority")} on={sort.key === "priority"} dir={sort.dir}>
-                      {tr("الأولوية", "Priority")}
-                    </Th>
-                    <th className="px-3 py-2 text-start font-medium">{tr("الحالة", "Status")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((it) => {
-                    const Icon = CAT_ICON[it.cat];
-                    const on = it.key === sel;
-                    return (
-                      <tr
-                        key={it.key}
-                        onClick={() => pick(it.key)}
-                        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && pick(it.key)}
-                        tabIndex={0}
-                        aria-selected={on}
-                        className={cn(
-                          "cursor-pointer border-b border-border/60 outline-none transition-colors hover:bg-muted/40 focus-visible:bg-muted/50",
-                          on && "bg-primary/10 hover:bg-primary/10",
-                        )}
-                      >
-                        <td className="px-3 py-2.5">
-                          <span className="flex items-center gap-2 font-medium">
-                            <Icon className="size-4 shrink-0 text-primary" />
-                            {it.type}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <p className="font-medium">{it.by ?? "—"}</p>
-                          {it.party && it.party !== it.by && (
-                            <p className="text-xs text-muted-foreground">{it.party}</p>
-                          )}
-                        </td>
-                        <td className="px-3 py-2.5 font-mono text-xs" dir="ltr">
-                          {it.ref ?? "—"}
-                        </td>
-                        <td className="px-3 py-2.5 font-medium tabular-nums" dir="ltr">
-                          {it.amount && it.currency ? money(it.amount, it.currency) : "—"}
-                        </td>
-                        <td className="px-3 py-2.5 text-xs tabular-nums">{dateAr(it.at.slice(0, 10))}</td>
-                        <td className="px-3 py-2.5">
-                          <PriorityBadge p={pri(it)} />
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <StatusBadge s={it.status} />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {shown.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 p-3 text-xs text-muted-foreground">
-              <span>
-                {tr(
-                  `عرض ${rows.length} من ${shown.length} طلب`,
-                  `Showing ${rows.length} of ${shown.length}`,
-                )}
-              </span>
-              {pages > 1 && (
-                <span className="flex items-center gap-1">
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    disabled={cur === 0}
-                    onClick={() => setPage(cur - 1)}
-                    aria-label={tr("اللي قبل", "Previous")}
-                  >
-                    <ChevronRight className="size-4 ltr:rotate-180" />
-                  </Button>
-                  {Array.from({ length: pages }, (_, i) => (
-                    <Button
-                      key={i}
-                      size="sm"
-                      variant={i === cur ? "default" : "ghost"}
-                      className="size-8 p-0 tabular-nums"
-                      onClick={() => setPage(i)}
-                    >
-                      {i + 1}
-                    </Button>
-                  ))}
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    disabled={cur >= pages - 1}
-                    onClick={() => setPage(cur + 1)}
-                    aria-label={tr("اللي بعد", "Next")}
-                  >
-                    <ChevronLeft className="size-4 ltr:rotate-180" />
-                  </Button>
-                </span>
-              )}
-            </div>
-          )}
-        </section>
-
-        {/* details */}
-        {wide && (
-          <aside className="vx-card self-start rounded-2xl border bg-card lg:sticky lg:top-[4.5rem] lg:order-1 lg:max-h-[calc(100dvh-5.5rem)] lg:overflow-y-auto">
-            <Details it={selected} pri={selected ? pri(selected) : "normal"} />
-          </aside>
-        )}
+        </div>
       </div>
 
       {!wide && (
         <Sheet open={sheet && !!selected} onOpenChange={setSheet}>
-          <SheetContent side="bottom" className="max-h-[92dvh] overflow-y-auto p-0">
+          <SheetContent side="bottom" className="max-h-[92dvh] overflow-y-auto border-0 p-0">
             <SheetTitle className="sr-only">{tr("تفاصيل الطلب", "Request details")}</SheetTitle>
-            <Details it={selected} pri={selected ? pri(selected) : "normal"} />
+            <div className="vxa" dir="rtl" style={{ borderRadius: 0, padding: 0 }}>
+              <style>{CSS}</style>
+              <div className="vxa-panel vxa-det" style={{ borderRadius: 0 }}>
+                {details}
+              </div>
+            </div>
           </SheetContent>
         </Sheet>
       )}
+      <Dialog open={big && !!selected} onOpenChange={setBig}>
+        <DialogContent className="max-h-[94dvh] max-w-4xl overflow-y-auto border-0 p-0">
+          <DialogTitle className="sr-only">{tr("تفاصيل الطلب", "Request details")}</DialogTitle>
+          <div className="vxa" dir="rtl" style={{ borderRadius: 12, padding: 0 }}>
+            <style>{CSS}</style>
+            <div className="vxa-panel vxa-det" style={{ position: "static", maxHeight: "none" }}>
+              <Details it={selected} pri={selected ? pri(selected) : "normal"} />
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
-function Kpi({
-  icon: Icon,
-  label,
-  tone,
-  active,
-  children,
+function Sel({
+  value,
+  onChange,
+  options,
 }: {
-  icon: typeof Inbox;
-  label: string;
-  tone?: "primary" | "bad" | "good" | undefined;
-  active?: boolean | undefined;
-  children: ReactNode;
+  value: string;
+  onChange: (v: string) => void;
+  options: [string, string][];
 }) {
   return (
-    <div
-      className={cn(
-        "vx-card flex items-center gap-3 rounded-2xl border bg-card p-4",
-        active && "border-primary/60 ring-1 ring-primary/30",
-      )}
-    >
-      <span
-        className={cn(
-          "grid size-11 shrink-0 place-items-center rounded-xl",
-          tone === "bad"
-            ? "bg-bad/10 text-bad"
-            : tone === "good"
-              ? "bg-good/10 text-good"
-              : "bg-primary/10 text-primary",
-        )}
-      >
-        <Icon className="size-5" />
-      </span>
-      <div className="min-w-0">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        {children}
-      </div>
-    </div>
+    <label className={cn("vxa-sel", value && "on")}>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map(([v, l]) => (
+          <option key={v} value={v}>
+            {l}
+          </option>
+        ))}
+      </select>
+      <ChevronDown className="cv size-4" />
+    </label>
   );
 }
 
-function CatButton({
+function Cat({
   icon: Icon,
   label,
   n,
@@ -583,298 +869,410 @@ function CatButton({
   return (
     <button
       type="button"
+      className={cn("vxa-cat", on && "on", warn && "warn")}
       onClick={onClick}
       aria-pressed={on}
-      className={cn(
-        "flex shrink-0 items-center gap-2 rounded-xl border border-transparent px-2.5 py-2 text-start text-sm transition-colors hover:bg-muted/50",
-        on && "border-primary/50 bg-primary/10 font-semibold",
-      )}
     >
-      <Icon className={cn("size-4 shrink-0", on ? "text-primary" : "text-muted-foreground")} />
-      <span className="min-w-0 flex-1 whitespace-nowrap lg:whitespace-normal">{label}</span>
-      <span
-        className={cn(
-          "min-w-6 rounded-full px-1.5 text-center text-xs tabular-nums",
-          n === 0
-            ? "bg-muted text-muted-foreground"
-            : warn
-              ? "bg-warn/15 text-warn"
-              : on
-                ? "bg-primary text-primary-foreground"
-                : "bg-primary/15 text-primary",
-        )}
-      >
-        {n}
-      </span>
+      <Icon className="ic size-5" strokeWidth={1.7} />
+      <span className="nm">{label}</span>
+      <span className="ct num">{n}</span>
     </button>
   );
 }
 
-function Th({
-  children,
-  onClick,
-  on,
-  dir,
-}: {
-  children: ReactNode;
-  onClick: () => void;
-  on: boolean;
-  dir: "asc" | "desc";
-}) {
+function Pri({ p }: { p: Priority }) {
   return (
-    <th className="px-3 py-2 text-start font-medium">
-      <button type="button" onClick={onClick} className="inline-flex items-center gap-1 hover:text-foreground">
-        {children}
-        {on && (dir === "asc" ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
-      </button>
-    </th>
-  );
-}
-
-function Select({
-  label,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  options: [string, string][];
-}) {
-  return (
-    <label className="space-y-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <select
-        className="h-9 w-full rounded-md border bg-background px-2"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {options.map(([v, l]) => (
-          <option key={v} value={v}>
-            {l}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-export function PriorityBadge({ p }: { p: Priority }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex rounded-full border px-2 py-0.5 text-xs font-medium",
-        p === "urgent"
-          ? "border-bad/40 bg-bad/10 text-bad"
-          : p === "medium"
-            ? "border-warn/40 bg-warn/10 text-warn"
-            : "border-good/40 bg-good/10 text-good",
-      )}
-    >
+    <span className={cn("vxa-badge", p === "urgent" ? "bad" : p === "medium" ? "warn" : "good")}>
       {PRIORITY_LABEL[p]}
     </span>
   );
 }
 
-function StatusBadge({ s }: { s: ApprovalItem["status"] }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex rounded-full border px-2 py-0.5 text-xs font-medium",
-        s === "pending"
-          ? "border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-sky-300"
-          : "border-warn/40 bg-warn/10 text-warn",
-      )}
-    >
-      {STATUS_LABEL[s]}
-    </span>
-  );
-}
-
-function Fact({ k, v }: { k: string; v: ReactNode }) {
+function Fact({ icon: Icon, k, v }: { icon: typeof Inbox; k: string; v: ReactNode }) {
   if (v === null || v === undefined || v === "") return null;
   return (
-    <div className="rounded-xl border bg-muted/30 px-3 py-2">
-      <p className="text-[0.7rem] text-muted-foreground">{k}</p>
-      <div className="min-w-0 break-words text-sm font-medium">{v}</div>
+    <div className="vxa-fact">
+      <Icon className="size-5" strokeWidth={1.6} />
+      <div className="min-w-0">
+        <small>{k}</small>
+        <b>{v}</b>
+      </div>
     </div>
   );
 }
 
-function Details({ it, pri }: { it: ApprovalItem | null; pri: Priority }) {
+// ------------------------------------------------------------------ details + decision
+function Details({
+  it,
+  pri,
+  onBig,
+}: {
+  it: ApprovalItem | null;
+  pri: Priority;
+  onBig?: (() => void) | undefined;
+}) {
   const { tr } = useI18n();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [note, setNote] = useState("");
+  const [ask, setAsk] = useState<null | "yes" | "no">(null);
+  const [card, setCard] = useState(false);
+  const key = it?.key;
+  useEffect(() => {
+    setNote("");
+    setAsk(null);
+    setCard(false);
+  }, [key]);
+
+  const head = (
+    <div className="vxa-det-h">
+      <h2>
+        <Layers className="size-5" /> {tr("تفاصيل الطلب", "Request details")}
+      </h2>
+      {onBig && it && (
+        <button type="button" onClick={onBig} aria-label={tr("كبّر", "Expand")}>
+          <Maximize2 className="size-5" />
+        </button>
+      )}
+    </div>
+  );
   if (!it)
     return (
-      <p className="px-4 py-16 text-center text-sm text-muted-foreground">
-        {tr("اختار طلب من الجدول عشان تشوف تفاصيله.", "Pick a request to see its details.")}
-      </p>
+      <>
+        {head}
+        <p className="vxa-empty">{tr("اختار طلب من الجدول.", "Pick a request.")}</p>
+      </>
     );
+
   const Icon = CAT_ICON[it.cat];
   const cat = CATS.find((c) => c.key === it.cat);
+  const imp = impactOf(it);
+  const d = deciderOf(it);
+  const refresh = () =>
+    Promise.all(
+      [gmKeys.inbox, ["hb"], trKeys.all, fcKeys.all, hrKeys.all].map((k) =>
+        qc.invalidateQueries({ queryKey: k as readonly unknown[] }),
+      ),
+    );
+  const onYes = () => {
+    if (d.kind === "link") void navigate({ to: d.to as never, search: d.search as never });
+    else if (d.kind === "card") setCard(true);
+    else setAsk("yes");
+  };
+  const canNo = d.kind === "simple" ? !!d.no : d.kind === "card" ? !!d.reject : false;
+
   return (
-    <div className="space-y-4 p-4">
-      <header className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-          <Icon className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-xs text-muted-foreground">{tr("تفاصيل الطلب", "Request details")}</p>
-          <h2 className="font-display text-lg font-bold leading-snug">
+    <>
+      {head}
+      <div className="vxa-det-b">
+        <div className="vxa-head">
+          <Icon className="ic size-6" strokeWidth={1.7} />
+          <div className="min-w-0 flex-1">
+            <h3>
+              {it.type}
+              {it.party ? ` - ${it.party}` : ""}
+            </h3>
+            {it.ref && <p className="rf num">{it.ref}</p>}
+          </div>
+          <Pri p={pri} />
+        </div>
+
+        <div className="vxa-facts">
+          <Fact
+            icon={User}
+            k={tr("مقدم الطلب", "Requested by")}
+            v={it.by ?? tr("السيستم", "System")}
+          />
+          <Fact icon={Users} k={tr("الفئة", "Category")} v={cat?.label} />
+          <Fact
+            icon={Database}
+            k={tr("القيمة المطلوبة", "Amount")}
+            v={
+              it.amount && it.currency ? (
+                <span className="num">{cur(it.amount, it.currency)}</span>
+              ) : null
+            }
+          />
+          <Fact icon={Tag} k={tr("نوع الطلب", "Type")} v={it.type} />
+          <Fact
+            icon={CalendarDays}
+            k={tr("تاريخ الطلب", "Date")}
+            v={<span className="num">{ymd(it.at)}</span>}
+          />
+          <Fact
+            icon={Building2}
+            k={tr("العميل / المورد / الموظف", "Party")}
+            v={it.party && it.party !== it.by ? it.party : null}
+          />
+        </div>
+
+        {it.reason && (
+          <div className="vxa-sec">
+            <h4>
+              <FileText className="size-5" /> {tr("سبب الطلب", "Reason")}
+            </h4>
+            <div className="vxa-box">{it.reason}</div>
+          </div>
+        )}
+
+        {imp && (
+          <div className="vxa-sec">
+            <h4>
+              <BarChart3 className="size-5" /> {tr("الأثر المالي", "Financial impact")}
+            </h4>
+            <div className="vxa-impact">
+              {imp.rows.map((r) => (
+                <div key={r.label}>
+                  <small>{r.label}</small>
+                  <b className={cn("num", r.tone)}>{cur(r.value, imp.currency)}</b>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="vxa-sec">
+          <h4>
+            <Clock className="size-5" /> {tr("سجل الطلب", "History")}
+          </h4>
+          <div className="vxa-hist">
+            <span className="dot" />
+            <div>
+              <b>
+                {it.status === "warning"
+                  ? tr("ميعاد الدفع فات", "Payment date passed")
+                  : tr("تم إنشاء الطلب", "Request created")}
+              </b>
+              <small>
+                {it.by ? `${tr("بواسطة", "by")} ${it.by} • ` : ""}
+                <span className="num">{dateTimeAr(it.at)}</span>
+              </small>
+            </div>
+          </div>
+          {it.reservationId && (
+            <button
+              type="button"
+              className="vxa-link"
+              onClick={() =>
+                void navigate({
+                  to: "/booking-stages",
+                  search: { open: it.reservationId } as never,
+                })
+              }
+            >
+              <ExternalLink className="size-3.5" />{" "}
+              {tr("افتح الحجز وسجله كامل", "Open the booking")}
+            </button>
+          )}
+        </div>
+
+        {d.kind !== "link" && (
+          <div className="vxa-sec">
+            <h4>
+              <PencilLine className="size-5" /> {tr("ملاحظات المدير", "Manager notes")}{" "}
+              <span style={{ fontWeight: 500, fontSize: 13, color: "var(--a-tx2)" }}>
+                {tr("(اختياري)", "(optional)")}
+              </span>
+            </h4>
+            <textarea
+              className="vxa-note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder={tr("أضف ملاحظاتك على الطلب...", "Add your notes…")}
+              maxLength={300}
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="vxa-acts">
+        <button type="button" className="vxa-btn ok" onClick={onYes}>
+          <Check className="size-5" strokeWidth={2.6} />
+          {d.kind === "link" ? d.label : tr("موافقة", "Approve")}
+        </button>
+        <button
+          type="button"
+          className="vxa-btn no"
+          disabled={!canNo}
+          onClick={() => setAsk("no")}
+        >
+          <X className="size-5" strokeWidth={2.6} /> {tr("رفض", "Reject")}
+        </button>
+        <button
+          type="button"
+          className="vxa-btn ask"
+          disabled
+          title={tr("طلب التوضيح لسه مش متاح في السيستم", "Not available yet")}
+        >
+          <HelpCircle className="size-5" /> {tr("طلب توضيح", "Ask")}
+        </button>
+      </div>
+
+      {ask && d.kind !== "link" && (
+        <ConfirmDialog
+          it={it}
+          approve={ask === "yes"}
+          text={
+            d.kind === "simple"
+              ? ask === "yes"
+                ? d.yes
+                : (d.no ?? "")
+              : tr("رفض الطلب", "Reject the request")
+          }
+          noteRequired={
+            d.kind === "simple"
+              ? d.noteOn === "both" || (d.noteOn === "no" && ask === "no")
+              : ask === "no"
+          }
+          note={note}
+          onClose={() => setAsk(null)}
+          run={async (n) => {
+            if (d.kind === "simple") await d.run(ask === "yes", n);
+            else if (d.reject) await d.reject(n);
+            await refresh();
+          }}
+        />
+      )}
+      {card && (
+        <Dialog
+          open
+          onOpenChange={(o) => {
+            if (!o) {
+              setCard(false);
+              void refresh();
+            }
+          }}
+        >
+          <DialogContent className="max-h-[92dvh] max-w-2xl overflow-y-auto">
+            <DialogTitle>
+              {it.type}
+              {it.ref ? ` — ${it.ref}` : ""}
+            </DialogTitle>
+            <DialogDescription>
+              {tr(
+                "القرار ده محتاج تحدد المبالغ أو طريقة رجوع الفلوس — راجعها واختار من هنا.",
+                "This decision needs amounts — review them here.",
+              )}
+            </DialogDescription>
+            {it.cat === "rooms" && <RoomNoShowCard c={it.raw as RoomNoShowRequest} />}
+            {it.cat === "early_exits" && <EarlyExitCard c={it.raw as EarlyExitRequest} />}
+            {it.cat === "cancels" && <CancellationCard c={it.raw as Cancellation} />}
+            {it.cat === "overpaid" && <OverpaidCard o={it.raw as Overpaid} />}
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+function ConfirmDialog({
+  it,
+  approve,
+  text,
+  noteRequired,
+  note: initial,
+  onClose,
+  run,
+}: {
+  it: ApprovalItem;
+  approve: boolean;
+  text: string;
+  noteRequired: boolean;
+  note: string;
+  onClose: () => void;
+  run: (note: string) => Promise<void>;
+}) {
+  const { tr } = useI18n();
+  const [note, setNote] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const imp = impactOf(it);
+  const go = async () => {
+    if (busy) return;
+    if (noteRequired && note.trim().length < 2) {
+      setError(
+        approve
+          ? tr("اكتب السبب الأول.", "Write the reason first.")
+          : tr("اكتب سبب الرفض الأول.", "Write the reason first."),
+      );
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await run(note.trim());
+      toast.success(approve ? tr("اتوافق عليه", "Approved") : tr("اترفض", "Rejected"));
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogTitle>
+          {approve ? tr("تأكيد الموافقة", "Confirm approval") : tr("تأكيد الرفض", "Confirm rejection")}
+        </DialogTitle>
+        <DialogDescription>{text}</DialogDescription>
+        <div className="space-y-1 rounded-lg border p-3 text-sm">
+          <p className="font-semibold">
             {it.type}
             {it.party ? ` — ${it.party}` : ""}
-          </h2>
+          </p>
           {it.ref && (
-            <p className="font-mono text-xs text-muted-foreground" dir="ltr">
+            <p className="text-xs text-muted-foreground" dir="ltr">
               {it.ref}
             </p>
           )}
+          {imp?.rows.map((r) => (
+            <p key={r.label} className="flex justify-between gap-2">
+              <span className="text-muted-foreground">{r.label}</span>
+              <b dir="ltr" className="tabular-nums">
+                {cur(r.value, imp.currency)}
+              </b>
+            </p>
+          ))}
         </div>
-        <PriorityBadge p={pri} />
-      </header>
-
-      <div className="grid grid-cols-2 gap-2">
-        <Fact k={tr("مقدم الطلب", "Requested by")} v={it.by} />
-        <Fact k={tr("الفئة", "Category")} v={cat?.label} />
-        <Fact k={tr("العميل / المورد / الموظف", "Party")} v={it.party !== it.by ? it.party : null} />
-        <Fact k={tr("تاريخ الطلب", "Requested")} v={dateTimeAr(it.at)} />
-        <Fact k={tr("يوم الخدمة", "Service day")} v={it.day ? dateAr(it.day) : null} />
-        <Fact
-          k={tr("القيمة", "Amount")}
-          v={
-            it.amount && it.currency ? (
-              <span dir="ltr" className="tabular-nums">
-                {money(it.amount, it.currency)}
-              </span>
-            ) : null
-          }
-        />
-      </div>
-
-      {it.reason && (
-        <section className="space-y-1">
-          <h3 className="flex items-center gap-1.5 text-sm font-semibold">
-            <FileText className="size-4 text-primary" /> {tr("سبب الطلب", "Reason")}
-          </h3>
-          <p className="max-h-40 overflow-y-auto whitespace-pre-line rounded-xl border bg-muted/30 p-3 text-sm leading-relaxed">
-            {it.reason}
-          </p>
-        </section>
-      )}
-
-      <section className="space-y-1">
-        <h3 className="flex items-center gap-1.5 text-sm font-semibold">
-          <Clock className="size-4 text-primary" /> {tr("سجل الطلب", "History")}
-        </h3>
-        <ol className="space-y-1 border-s-2 border-primary/30 ps-3 text-sm">
-          <li>
-            <p className="font-medium">
-              {it.status === "warning" ? tr("ميعاد الدفع", "Due") : tr("اتقدّم الطلب", "Requested")}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {it.by ? `${it.by} · ` : ""}
-              {dateTimeAr(it.at)}
-            </p>
-          </li>
-        </ol>
-        {it.reservationId && (
-          <Link
-            to="/booking-stages"
-            search={{ open: it.reservationId } as never}
-            className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+        <label className="block space-y-1 text-sm">
+          <span>
+            {noteRequired
+              ? approve
+                ? tr("السبب (لازم)", "Reason (required)")
+                : tr("سبب الرفض (لازم)", "Reason (required)")
+              : tr("ملاحظة (اختياري)", "Note (optional)")}
+          </span>
+          <textarea
+            className="min-h-20 w-full rounded-md border bg-background p-2"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={300}
+          />
+        </label>
+        {error && <p className="text-sm text-bad">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            className="rounded-md px-3 py-2 text-sm"
+            onClick={onClose}
+            disabled={busy}
           >
-            <ExternalLink className="size-3" /> {tr("افتح الحجز وسجله كامل", "Open the booking")}
-          </Link>
-        )}
-      </section>
-
-      <section className="space-y-2">
-        <h3 className="flex items-center gap-1.5 text-sm font-semibold">
-          <ShieldCheck className="size-4 text-primary" /> {tr("القرار", "Decision")}
-        </h3>
-        <DecisionCard it={it} />
-      </section>
-    </div>
+            {tr("رجوع", "Back")}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void go()}
+            className={cn(
+              "rounded-md px-4 py-2 text-sm font-bold disabled:opacity-50",
+              approve ? "bg-primary text-primary-foreground" : "bg-bad text-white",
+            )}
+          >
+            {busy ? tr("لحظة…", "Wait…") : approve ? tr("موافقة", "Approve") : tr("رفض", "Reject")}
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
-}
-
-/** The queue's own card: its facts, financial impact, note and buttons — the existing RPC decides. */
-function DecisionCard({ it }: { it: ApprovalItem }) {
-  switch (it.cat) {
-    case "transfers":
-      return <TransferCard t={it.raw as InboxTransfer} />;
-    case "checks":
-    case "cashbox": {
-      const g = it.raw as InboxCheck[];
-      return g.length > 1 ? <CheckGroupCard rows={g} /> : <CheckCard c={g[0]!} />;
-    }
-    case "bills":
-      return <BillCard b={it.raw as InboxBill} />;
-    case "overpaid":
-      return <OverpaidCard o={it.raw as Overpaid} />;
-    case "prices":
-      return <PriceCard p={it.raw as PriceApproval} />;
-    case "credit":
-      return <CreditCard_ c={it.raw as InboxCredit} />;
-    case "checkin_ex":
-      return <CheckinExCard x={it.raw as CheckinEx} />;
-    case "rooms":
-      return <RoomNoShowCard c={it.raw as RoomNoShowRequest} />;
-    case "early_exits":
-      return <EarlyExitCard c={it.raw as EarlyExitRequest} />;
-    case "cancels":
-      return <CancellationCard c={it.raw as Cancellation} />;
-    case "leaves":
-      return <LeaveCard l={it.raw as InboxLeave} />;
-    case "attendance":
-      return <AttendanceCard a={it.raw as InboxAttendance} />;
-    case "late_pay": {
-      const r = it.raw as LateInstallment;
-      return (
-        <GoCard
-          icon={AlarmClock}
-          title={`${r.customer ?? "عميل"} — ${money(Number(r.late_amount), r.currency)} فات ميعادها`}
-          text={`${r.ref} · ${r.late_count === 1 ? "دفعة" : `${r.late_count} دفعات`} ميعادها ${shortDay(r.first_date)} (${lateDays(Number(r.days))}) · تنبيه بس، الحجز ماشي`}
-          to="/booking-stages"
-          search={{ open: r.reservation_id }}
-          action="افتح الحجز"
-        />
-      );
-    }
-    case "admin": {
-      const r = it.raw as { kind: string; year?: number; month?: string; at?: string; notes?: string };
-      if (r.kind === "budget")
-        return (
-          <GoCard
-            icon={Banknote}
-            title={`موازنة سنة ${r.year} مستنية اعتمادك`}
-            text={`آخر تعديل ${dateTimeAr(r.at ?? "")}${r.notes ? ` — ${r.notes}` : ""}`}
-            to="/budgets"
-            search={{ year: r.year }}
-            action="راجعها واعتمدها"
-          />
-        );
-      if (r.kind === "payroll")
-        return (
-          <GoCard
-            icon={Coins}
-            title={`مرتبات ${monthName(r.month ?? "")} لسه مااتعتمدتش`}
-            text="المرتبات والعمولات والسلف — بعد الاعتماد الحسابات تقدر تصرف."
-            to="/payroll"
-            search={{ tab: "month", month: r.month }}
-            action="راجع المرتبات"
-          />
-        );
-      return (
-        <GoCard
-          icon={BookCheck}
-          title={`سنة ${r.year} المالية لسه ماتقفلتش`}
-          text="قفل السنة بيرحّل الأرباح ويقفل القيود على اللي فات."
-          to="/year-close"
-          search={{ year: r.year }}
-          action="افتح قفل السنة"
-        />
-      );
-    }
-  }
 }

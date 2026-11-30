@@ -83,7 +83,13 @@ import {
   type Cheque,
 } from "@/features/cheques/api";
 import { ChequeActions } from "@/features/cheques/ChequeActions";
-import { decideSupplierCheque, scqKeys, supplierChequesGmQuery } from "@/features/cheques/supplier-api";
+import {
+  decideSupplierCheque,
+  scqKeys,
+  supplierChequesGmQuery,
+  type SupplierCheque,
+} from "@/features/cheques/supplier-api";
+import { SupplierChequeActions } from "@/features/cheques/SupplierCheques";
 import {
   BOOK_CATS,
   CATS,
@@ -421,6 +427,8 @@ function deciderOf(it: ApprovalItem): Decider {
     case "overpaid":
       return { kind: "card", reject: null };
     case "cheques": {
+      if (it.key.startsWith("sq:") && (it.raw as SupplierCheque).status === "bounced")
+        return { kind: "card", reject: null };
       if (it.key.startsWith("sq:"))
         return {
           kind: "simple",
@@ -1257,6 +1265,9 @@ function Details({
             {it.cat === "overpaid" && <OverpaidCard o={it.raw as Overpaid} />}
             {it.cat === "cheques" && !it.key.startsWith("sq:") && (
               <ChequeActions c={it.raw as Cheque} size="default" />
+            )}
+            {it.cat === "cheques" && it.key.startsWith("sq:") && (
+              <SupplierChequeActions s={it.raw as SupplierCheque} size="default" />
             )}
           </DialogContent>
         </Dialog>

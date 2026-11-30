@@ -11,8 +11,15 @@ import { useStackLabels } from "@/lib/stack-table";
 import { chequesQuery, chequesSummaryQuery, type Cheque } from "./api";
 import { ChequeActions, useChequeRights } from "./ChequeActions";
 import { ReceiveChequesDialog } from "./ReceiveCheques";
-import { ChequesAging, ChequesCalendar } from "./ChequesCalendar";
+import {
+  ChequesAging,
+  ChequesCalendar,
+  SupplierChequesAging,
+  SupplierChequesCalendar,
+} from "./ChequesCalendar";
 import { ChequeBooksView, SupplierChequesView, useSupplierChequeRights } from "./SupplierCheques";
+import { supplierChequesQuery } from "./supplier-api";
+import { ChequesReportButton } from "./ChequesReport";
 import { ALERT_LABEL, STATUS_LABEL, STATUS_TONE } from "./model";
 
 export const CHEQUE_TABS: { key: string; label: string }[] = [
@@ -48,9 +55,19 @@ export function ChequesPage({
   const [search, setSearch] = useState("");
   const q = useDebounced(search, 300).trim();
   const [view, setView] = useState<"list" | "calendar" | "aging">("list");
-  const list = useQuery({ ...chequesQuery(status, "", q), enabled: can && view === "list" });
-  const alive = useQuery({ ...chequesQuery("", "", ""), enabled: can && view !== "list" });
+  const list = useQuery({
+    ...chequesQuery(status, "", q),
+    enabled: can && view === "list" && side === "customers",
+  });
+  const alive = useQuery({
+    ...chequesQuery("", "", ""),
+    enabled: can && view !== "list" && side === "customers",
+  });
   const sum = useQuery({ ...chequesSummaryQuery, enabled: can });
+  const scqLive = useQuery({
+    ...supplierChequesQuery(""),
+    enabled: scq.view && side === "suppliers" && view !== "list",
+  });
   const [replace, setReplace] = useState<Cheque | null>(null);
   const tableRef = useRef<HTMLTableElement>(null);
   useStackLabels(tableRef);
@@ -84,6 +101,7 @@ export function ChequesPage({
       <PageHeader
         title="الشيكات"
         description="شيكات العملاء من الاستلام للصرف. المديونية بتقل لما الشيك يتصرف بس. الشيكات بتتسجل من صفحة العميل («استلام شيكات»)."
+        actions={<ChequesReportButton />}
       />
       {scq.view && (
         <nav
@@ -112,7 +130,20 @@ export function ChequesPage({
         </nav>
       )}
       {side === "suppliers" ? (
-        <SupplierChequesView />
+        <>
+          <ViewSwitch view={view} onView={setView} />
+          {view === "list" ? (
+            <SupplierChequesView />
+          ) : scqLive.error ? (
+            <ErrorBox error={scqLive.error} />
+          ) : !scqLive.data ? (
+            <Loading label="بنجيب الشيكات" />
+          ) : view === "calendar" ? (
+            <SupplierChequesCalendar list={scqLive.data} />
+          ) : (
+            <SupplierChequesAging list={scqLive.data} />
+          )}
+        </>
       ) : side === "books" ? (
         <ChequeBooksView />
       ) : (
@@ -157,30 +188,7 @@ export function ChequesPage({
             ))}
           </div>
 
-          <nav
-            className="mb-3 flex w-fit gap-1 rounded-xl border bg-card p-1"
-            aria-label="طريقة العرض"
-          >
-            {(
-              [
-                ["list", "القائمة"],
-                ["calendar", "التقويم"],
-                ["aging", "الأعمار"],
-              ] as const
-            ).map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setView(k)}
-                className={cn(
-                  "rounded-lg px-3 py-1.5 text-sm",
-                  view === k ? "bg-primary text-primary-foreground" : "hover:bg-muted",
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </nav>
+          <ViewSwitch view={view} onView={setView} />
 
           {view !== "list" ? (
             alive.error ? (
@@ -356,5 +364,32 @@ export function ChequesPage({
         />
       )}
     </>
+  );
+}
+
+type View = "list" | "calendar" | "aging";
+function ViewSwitch({ view, onView }: { view: View; onView: (v: View) => void }) {
+  return (
+    <nav className="mb-3 flex w-fit gap-1 rounded-xl border bg-card p-1" aria-label="طريقة العرض">
+      {(
+        [
+          ["list", "القائمة"],
+          ["calendar", "التقويم"],
+          ["aging", "الأعمار"],
+        ] as const
+      ).map(([k, label]) => (
+        <button
+          key={k}
+          type="button"
+          onClick={() => onView(k)}
+          className={cn(
+            "rounded-lg px-3 py-1.5 text-sm",
+            view === k ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </nav>
   );
 }

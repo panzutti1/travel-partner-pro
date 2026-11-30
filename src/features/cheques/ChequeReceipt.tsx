@@ -18,7 +18,7 @@ const dateAr = (v: string | null) => {
   return d.toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" });
 };
 
-const CSS = `
+export const CHEQUE_PAPER_CSS = `
 .vxq{--navy:#101B32;--ink:#243149;--muted:#66758A;--line:#DFE5ED;--pale:#F5F7FA;width:794px;min-height:600px;padding:0 32px 0;
   background:#fff;color:var(--ink);display:flex;flex-direction:column;box-sizing:border-box;
   font-family:"Readex Pro Variable","Readex Pro","IBM Plex Sans Arabic","Noto Sans Arabic",Tahoma,sans-serif;line-height:1.5;
@@ -72,7 +72,7 @@ export function ChequeReceiptPaper({ r, company }: { r: BatchReceipt; company: C
       className="vx-paper vxq"
       style={{ "--brand": brand } as React.CSSProperties}
     >
-      <style>{CSS}</style>
+      <style>{CHEQUE_PAPER_CSS}</style>
       <div className="rule" />
       <header className="head">
         <div className="id">

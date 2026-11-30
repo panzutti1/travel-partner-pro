@@ -57,9 +57,17 @@ export type SupplierCheque = {
   document: string | null;
   by: string | null;
   at: string;
+  /** how many times it bounced, the last bounce and the GM's decision on it (2026-12-01) */
+  bounce_count: number;
+  bounced_on: string | null;
+  bounce_way: BounceWay | null;
+  bounce_note: string | null;
   days: number;
   alert: "to_approve" | "fund_it" | "bounced" | null;
 };
+
+/** The GM's decision on OUR bounced cheque (owner 2026-12-01): present it again, replace it, pay by transfer, close. */
+export type BounceWay = "represent" | "replace" | "transfer" | "close";
 
 export type ChequeBook = {
   id: string;
@@ -99,6 +107,10 @@ const clean = (s: SupplierCheque): SupplierCheque => ({
   ...s,
   amount: num(s.amount),
   days: num(s.days),
+  bounce_count: num(s.bounce_count),
+  bounced_on: s.bounced_on ?? null,
+  bounce_way: s.bounce_way ?? null,
+  bounce_note: s.bounce_note ?? null,
 });
 
 export function supplierChequesQuery(status = "", party = "", q = "") {
@@ -246,3 +258,14 @@ export const bounceSupplierCheque = (id: string, reason: string, date: string | 
   call("supplier_cheque_bounce", { _id: id, _reason: reason, _date: date }, "تعذر تسجيل الارتداد.");
 export const cancelSupplierCheque = (id: string, reason: string) =>
   call("supplier_cheque_cancel", { _id: id, _reason: reason }, "تعذر إلغاء الشيك.");
+export const decideSupplierBounce = (
+  id: string,
+  way: BounceWay,
+  due: string | null,
+  note: string,
+) =>
+  call(
+    "supplier_cheque_bounce_decide",
+    { _id: id, _way: way, _due: due, _note: note },
+    "تعذر حفظ القرار.",
+  );

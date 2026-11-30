@@ -3,7 +3,18 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Ban, BookOpen, CheckCircle2, Plus, RotateCcw, Search, XCircle } from "lucide-react";
+import {
+  Ban,
+  BookOpen,
+  CheckCircle2,
+  FileText,
+  Gavel,
+  Plus,
+  Printer,
+  RotateCcw,
+  Search,
+  XCircle,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +34,7 @@ import {
   chequeBooksQuery,
   clearSupplierCheque,
   closeChequeBook,
+  decideSupplierBounce,
   decideSupplierCheque,
   endorseCheque,
   findSuppliers,
@@ -31,11 +43,13 @@ import {
   supplierChequesQuery,
   supplierTargetsQuery,
   voidLeaf,
+  type BounceWay,
   type ChequeBook,
   type SupplierCheque,
   type SupplierChequeStatus,
 } from "./supplier-api";
-import { bookRoom, SCQ_STATUS_LABEL, SCQ_STATUS_TONE } from "./model";
+import { BOUNCE_WAY_LABEL, bookRoom, SCQ_STATUS_LABEL, SCQ_STATUS_TONE } from "./model";
+import { ChequeLeafDialog, HandoverReceiptDialog } from "./SupplierChequePrint";
 
 const TONE: Record<string, string> = {
   info: "bg-sky-500/12 text-sky-700 dark:text-sky-300",
@@ -340,7 +354,7 @@ export function SupplierChequeButton({ party }: { party: { id: string; name: str
 }
 
 // ------------------------------------------------------------------ one supplier cheque's buttons
-type Kind = "approve" | "reject" | "clear" | "bounce" | "cancel";
+type Kind = "approve" | "reject" | "clear" | "bounce" | "cancel" | "decide" | "leaf" | "handover";
 
 export function SupplierChequeActions({
   s,
@@ -368,8 +382,15 @@ export function SupplierChequeActions({
     btns.push(b("approve", "وافق", CheckCircle2, "default"), b("reject", "ارفض", XCircle));
   if (s.status === "issued" && r.manage)
     btns.push(b("clear", "اتصرف", CheckCircle2, "default"), b("bounce", "ارتد", RotateCcw));
-  if ((s.status === "pending" || s.status === "issued" || s.status === "bounced") && r.manage)
+  // a bounced cheque is the GM's to decide (owner 2026-12-01): present again / replace / transfer / close
+  if (s.status === "bounced" && r.gm) btns.push(b("decide", "قرار الارتداد", Gavel, "default"));
+  if ((s.status === "pending" || s.status === "issued") && r.manage)
     btns.push(b("cancel", s.kind === "endorsed" ? "رجع لينا" : "إلغاء", Ban, "ghost"));
+  // the leaf printed on the bank's form (only once the GM approved it), and the paper the supplier signs when he takes it
+  if (s.kind === "own" && s.status === "issued" && r.manage)
+    btns.push(b("leaf", "اطبع الشيك", Printer, "ghost"));
+  if ((s.status === "issued" || s.status === "cleared") && (r.manage || r.gm))
+    btns.push(b("handover", "إيصال تسليم", FileText, "ghost"));
   const money = formatMoney(s.amount, s.currency);
   const dateField = (label: string) => (
     <label className="block space-y-1 text-sm">
@@ -432,7 +453,7 @@ export function SupplierChequeActions({
           title={`${s.cheque_no} ارتد`}
           description={
             s.kind === "own"
-              ? "مفيش حاجة بتتسجل — اللي علينا للمورد بيفضل زي ما هو، والمدير العام بيوصله."
+              ? "مفيش حاجة بتتسجل — اللي علينا للمورد بيفضل زي ما هو، والمدير العام بيقرر: يتقدّم تاني، شيك بديل، تحويل، أو يتقفل."
               : "شيك العميل بيرجعلنا «مرتد» والمدير العام بيقرر فيه؛ مديونية العميل واللي علينا للمورد بيفضلوا زي ما هما."
           }
           submitLabel="ارتد"
@@ -471,7 +492,77 @@ export function SupplierChequeActions({
           onClose={() => setOpen(null)}
         />
       )}
+      {open === "decide" && <BounceDecideDialog s={s} onClose={() => setOpen(null)} />}
+      {open === "leaf" && <ChequeLeafDialog s={s} onClose={() => setOpen(null)} />}
+      {open === "handover" && <HandoverReceiptDialog s={s} onClose={() => setOpen(null)} />}
     </>
+  );
+}
+
+const WAY_HINT: Record<BounceWay, string> = {
+  represent:
+    "نفس الشيك يتقدّم للبنك تاني (اختار التاريخ). لازم الفلوس تكون في الحساب — هيظهر في «توقع الكاش» يومها.",
+  replace: "الشيك ده يتقفل، والحسابات تكتب شيك جديد من الدفتر (بيجيلك للموافقة زي أي شيك).",
+  transfer: "الشيك يتقفل، والحسابات تعمل طلب تحويل للمورد بالمبلغ ده.",
+  close: "الشيك يتقفل ومفيش بديل دلوقتي — اللي علينا للمورد بيفضل زي ما هو.",
+};
+
+/** The GM's decision on a bounced cheque (ours, or a customer's we endorsed). */
+export function BounceDecideDialog({ s, onClose }: { s: SupplierCheque; onClose: () => void }) {
+  const refresh = useRefresh();
+  const ways: BounceWay[] =
+    s.kind === "own"
+      ? ["represent", "replace", "transfer", "close"]
+      : ["replace", "transfer", "close"];
+  const [way, setWay] = useState<BounceWay>(ways[0] as BounceWay);
+  const [date, setDate] = useState(todayCairo());
+  return (
+    <ActionDialog
+      title={`الشيك ${s.cheque_no} ارتد — قرارك`}
+      description={`${s.party} — ${formatMoney(s.amount, s.currency)}${s.booking ? ` — الحجز ${s.booking}` : ""}${s.status_note ? ` — السبب: ${s.status_note}` : ""}${s.bounce_count > 1 ? ` — ارتد ${s.bounce_count} مرات` : ""}. مفيش فلوس اتحركت؛ اللي علينا للمورد لسه زي ما هو.`}
+      submitLabel="احفظ القرار"
+      needReason={false}
+      reasonLabel="ملاحظة (اختياري)"
+      extra={
+        <div className="space-y-2 text-sm">
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            {ways.map((w) => (
+              <button
+                key={w}
+                type="button"
+                onClick={() => setWay(w)}
+                className={cn(
+                  "rounded-lg border p-2 text-start",
+                  way === w ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted",
+                )}
+              >
+                <b>{BOUNCE_WAY_LABEL[w]}</b>
+              </button>
+            ))}
+          </div>
+          <p className="rounded-lg bg-muted/50 p-2 text-xs text-muted-foreground">
+            {WAY_HINT[way]}
+          </p>
+          {s.kind === "endorsed" && (
+            <p className="text-xs text-muted-foreground">
+              شيك العميل نفسه رجع «مرتد» وقراره من صفحة الشيكات (شيكات العملاء).
+            </p>
+          )}
+          {way === "represent" && (
+            <label className="block space-y-1">
+              <span>يتقدّم يوم</span>
+              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            </label>
+          )}
+        </div>
+      }
+      onSubmit={async (n) => {
+        await decideSupplierBounce(s.id, way, way === "represent" ? date || null : null, n);
+        toast.success(`اتسجل: ${BOUNCE_WAY_LABEL[way]}`);
+        await refresh();
+      }}
+      onClose={onClose}
+    />
   );
 }
 
@@ -609,6 +700,13 @@ export function SupplierChequesView() {
                   )}
                 </p>
                 {s.status_note && <p className="text-xs text-muted-foreground">{s.status_note}</p>}
+                {s.bounce_count > 0 && (
+                  <p className="text-xs text-red-600">
+                    ارتد {s.bounce_count > 1 ? `${s.bounce_count} مرات` : "مرة"}
+                    {s.bounced_on ? ` · آخر مرة ${dateAr(s.bounced_on)}` : ""}
+                    {s.status === "bounced" ? " · مستني قرار المدير" : ""}
+                  </p>
+                )}
                 {s.document && (
                   <p className="num text-xs text-muted-foreground">سند {s.document}</p>
                 )}

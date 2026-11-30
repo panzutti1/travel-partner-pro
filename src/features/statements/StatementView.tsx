@@ -28,7 +28,10 @@ import { DOC_KINDS } from "@/features/finance/model";
 import { statementQuery, type PartyKind, type StatementRow } from "@/features/finance/api";
 import { StatementPdfDialog } from "./StatementPdfDialog";
 import { useCompany } from "@/features/company/api";
-import { StatementChequesBox } from "@/features/cheques/StatementCheques";
+import {
+  StatementChequesBox,
+  SupplierStatementChequesBox,
+} from "@/features/cheques/StatementCheques";
 import { statementDetailQuery, type StatementBooking, type StatementDetail } from "./api";
 import {
   CHECK_LABEL,
@@ -273,7 +276,11 @@ export function StatementView({
             />
           </div>
 
-          {cust && <StatementChequesBox party={party} currency={currency} />}
+          {cust ? (
+            <StatementChequesBox party={party} currency={currency} />
+          ) : (
+            <SupplierStatementChequesBox party={party} currency={currency} />
+          )}
 
           <nav
             className="flex gap-1 border-y bg-muted/30 px-5 print:hidden"

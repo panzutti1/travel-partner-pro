@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus } from "lucide-react";
+import { Ban, Pencil, Plus, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
+import { supabase } from "@/integrations/supabase/client";
+import { dbErrorMessage } from "@/features/master-data/model";
+import { ActionDialog } from "@/features/operations/components";
 import { Button } from "@/components/ui/button";
 import {
   DataTable,
@@ -31,13 +34,7 @@ import {
   type CashAccountKind,
 } from "@/features/master-data/model";
 import { cashAccountSchema, firstIssue } from "@/features/master-data/validation";
-import {
-  ActiveBadge,
-  CheckField,
-  FormError,
-  NoAccess,
-  TextAreaField,
-} from "@/features/master-data/components";
+import { ActiveBadge, FormError, NoAccess, TextAreaField } from "@/features/master-data/components";
 
 export const Route = createFileRoute("/_authenticated/cash-accounts")({
   head: () => ({
@@ -60,8 +57,17 @@ function CashAccounts() {
   const { allows } = useAuth();
   const canView = allows("cash_accounts.view");
   const canManage = allows("cash_accounts.manage");
+  // «إلغاء الخزينة» is the general manager's only (owner 2026-11-30)
+  const isGm = allows("transfer_requests.approve");
   const list = useQuery({ ...cashAccountsQuery, enabled: canView });
   const [editing, setEditing] = useState<{ row?: CashAccount } | null>(null);
+  const [closing, setClosing] = useState<CashAccount | null>(null);
+  const [reopening, setReopening] = useState<CashAccount | null>(null);
+  const qc = useQueryClient();
+  const refresh = async () => {
+    await qc.invalidateQueries({ queryKey: cashAccountsQuery.queryKey });
+    await qc.invalidateQueries({ queryKey: finKeys.all });
+  };
   if (!canView) return <NoAccess what="الخزن والحسابات" />;
   return (
     <>
@@ -123,27 +129,143 @@ function CashAccounts() {
                   "—"
                 ),
             },
-            { key: "active", header: "الحالة", cell: (a) => <ActiveBadge active={a.is_active} /> },
+            {
+              key: "active",
+              header: "الحالة",
+              cell: (a) => {
+                const why = (a as CashAccount & { close_reason?: string }).close_reason;
+                return a.is_active ? (
+                  <ActiveBadge active />
+                ) : (
+                  <span className="inline-flex flex-col gap-0.5">
+                    <span className="w-fit rounded-full bg-red-500/10 px-2 py-0.5 text-xs font-medium text-red-700 dark:text-red-300">
+                      ملغية
+                    </span>
+                    {why && <span className="text-xs text-muted-foreground">{why}</span>}
+                  </span>
+                );
+              },
+            },
             {
               key: "actions",
               header: "",
-              cell: (a) =>
-                canManage && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`تعديل: ${a.name}`}
-                    onClick={() => setEditing({ row: a })}
-                  >
-                    <Pencil className="size-4" />
-                  </Button>
-                ),
+              cell: (a) => (
+                <span className="flex items-center gap-1">
+                  {canManage && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`تعديل: ${a.name}`}
+                      onClick={() => setEditing({ row: a })}
+                    >
+                      <Pencil className="size-4" />
+                    </Button>
+                  )}
+                  {isGm && !a.code.startsWith("NET-") && a.is_active && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-red-600 hover:text-red-700"
+                      onClick={() => setClosing(a)}
+                    >
+                      <Ban className="size-4" /> إلغاء الخزينة
+                    </Button>
+                  )}
+                  {isGm && !a.is_active && (
+                    <Button variant="ghost" size="sm" onClick={() => setReopening(a)}>
+                      <RotateCcw className="size-4" /> رجّعها
+                    </Button>
+                  )}
+                </span>
+              ),
             },
           ]}
         />
       )}
       {editing && <CashAccountDialog row={editing.row} onClose={() => setEditing(null)} />}
+      {closing && (
+        <CloseAccountDialog row={closing} onDone={refresh} onClose={() => setClosing(null)} />
+      )}
+      {reopening && (
+        <ActionDialog
+          title={`ترجّع «${reopening.name}» تشتغل تاني؟`}
+          description="هترجع تظهر في التحصيل والصرف الجديد."
+          submitLabel="رجّعها"
+          needReason={false}
+          onSubmit={async () => {
+            const { error } = await supabase.rpc(
+              "cash_account_reopen" as never,
+              { _id: reopening.id } as never,
+            );
+            if (error) throw new Error(dbErrorMessage(error, "تعذر الرجوع"));
+            toast.success("الخزينة رجعت تشتغل");
+            await refresh();
+          }}
+          onClose={() => setReopening(null)}
+        />
+      )}
     </>
+  );
+}
+
+/** «إلغاء الخزينة» — the general manager only; refused while money or anything open still sits on it. */
+function CloseAccountDialog({
+  row,
+  onDone,
+  onClose,
+}: {
+  row: CashAccount;
+  onDone: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const check = useQuery({
+    queryKey: ["cash-account-close-check", row.id],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc(
+        "cash_account_close_check" as never,
+        { _id: row.id } as never,
+      );
+      if (error) throw new Error(dbErrorMessage(error, "تعذر التحقق"));
+      return ((data as string[] | null) ?? []) as string[];
+    },
+  });
+  const blockers = check.data ?? [];
+  return (
+    <ActionDialog
+      title={`إلغاء «${row.name}»`}
+      description="الخزينة مش هتتمسح: هتتوقف ومش هتظهر في التحصيل والصرف الجديد، وكل حركاتها القديمة تفضل في الكشوف والتقارير. تقدر ترجّعها بعدين."
+      submitLabel="إلغاء الخزينة"
+      destructive
+      needReason
+      reasonLabel="سبب الإلغاء"
+      submitDisabled={!check.data || blockers.length > 0}
+      extra={
+        check.isLoading ? (
+          <p className="text-sm text-muted-foreground">بنشوف لو فيه حاجة لسه عليها…</p>
+        ) : blockers.length > 0 ? (
+          <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-sm">
+            <p className="mb-1 font-semibold text-red-700 dark:text-red-300">
+              مش هينفع تتلغي دلوقتي:
+            </p>
+            <ul className="list-inside list-disc space-y-0.5">
+              {blockers.map((b) => (
+                <li key={b}>{b}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null
+      }
+      onSubmit={async (reason) => {
+        const { error } = await supabase.rpc(
+          "cash_account_close" as never,
+          { _id: row.id, _reason: reason } as never,
+        );
+        if (error) throw new Error(dbErrorMessage(error, "تعذر الإلغاء"));
+        toast.success("الخزينة اتلغت");
+        await onDone();
+      }}
+      onClose={onClose}
+    />
   );
 }
 
@@ -206,7 +328,13 @@ function CashAccountDialog({
       const id = await saveCashAccount(parsed.data, row?.id);
       if (amount > 0) {
         try {
-          await openingBalance({ key: openKey, account: id, amount, date: openingDate, notes: "رصيد افتتاحي" });
+          await openingBalance({
+            key: openKey,
+            account: id,
+            amount,
+            date: openingDate,
+            notes: "رصيد افتتاحي",
+          });
         } catch (e) {
           void qc.invalidateQueries({ queryKey: cashAccountsQuery.queryKey });
           throw new Error(
@@ -367,14 +495,6 @@ function CashAccountDialog({
         maxLength={1000}
         rows={2}
       />
-      {row && (
-        <CheckField
-          label="نشط"
-          hint="الحساب الموقوف لا يظهر في التحصيل والصرف الجديد، ويبقى في التقارير."
-          checked={f.is_active}
-          onChange={(v) => set("is_active", v)}
-        />
-      )}
       <FormError message={error} />
     </FormDialog>
   );

@@ -3,6 +3,9 @@
 import { CustomerBriefCard } from "@/features/finance-desk/CustomerBrief";
 import { CustomerLink } from "@/features/customers/CustomerLink";
 import { NettingHint } from "@/features/party-net/NettingHint";
+import { setRequestWht, whtQuoteQuery } from "@/features/wht/api";
+import { WhtTick } from "@/features/wht/WhtTick";
+import { RequestWhtLine, WhtNetNote } from "@/features/wht/RequestWht";
 import { EmailButton } from "@/features/email/EmailComposer";
 import { dayText } from "@/features/email/context";
 import { applyPool } from "@/features/suppliers/pools";
@@ -220,6 +223,7 @@ export function RequestCard({
           (t.status === "pending" || t.status === "approved") && (
             <NettingHint party={t.party_id} currency={t.currency} amount={Number(t.amount)} />
           )}
+        <RequestWhtLine t={t} />
         <Row icon={<Banknote className="size-3.5" />}>
           المستفيد: <b>{t.payee_name || "—"}</b>
           {t.payee_bank && <span>· {t.payee_bank}</span>}
@@ -613,6 +617,7 @@ export function ExecuteDialog({
           {t.payee_account && ` (${t.payee_bank} ${t.payee_account})`}. الفلوس تخرج من الحساب فور
           الحفظ.
         </DialogDescription>
+        <WhtNetNote t={t} />
         {sources.error || methods.error ? (
           <ErrorBox error={sources.error ?? methods.error} />
         ) : !sources.data || !methods.data ? (
@@ -1020,6 +1025,13 @@ export function NewRequestDialog({
 
   const poolBal = deposit ? Number(preview.data?.pool?.balance ?? 0) : 0;
   const take = poolBal > 0 ? Math.max(parseAmount(fromBal) ?? 0, 0) : 0;
+  // «اخصم 3% تحت حساب الضريبة» (owner 2026-11-30): never forced; ticked by default from the supplier's setting
+  const whtGross = Math.max(Math.round(((parseAmount(amountDebounced) ?? 0) - take) * 100) / 100, 0);
+  const whtQ = useQuery({
+    ...whtQuoteQuery(deposit && cur === "EGP" ? (preview.data?.supplier_id ?? null) : null, cur, whtGross),
+  });
+  const [whtOn, setWhtOn] = useState<boolean | null>(null);
+  const wht = deposit && cur === "EGP" && (whtOn ?? whtQ.data?.apply_default ?? false);
   const save = useMutation({
     mutationFn: async () => {
       const v = parseAmount(amount);
@@ -1051,7 +1063,7 @@ export function NewRequestDialog({
         });
         if (rest <= 0.005) return null;
       }
-      return createRequest({
+      const made = await createRequest({
         purpose,
         amount: rest,
         description: description.trim(),
@@ -1072,6 +1084,16 @@ export function NewRequestDialog({
         payeeBank: useSaved ? "" : payeeBank.trim(),
         payeeAccount: useSaved ? "" : payeeAccount.trim(),
       });
+      if (purpose === "supplier_deposit" && wht) {
+        try {
+          await setRequestWht(made.id, true);
+        } catch (e) {
+          toast.error(
+            `الطلب ${made.ref} اتبعت، بس الخصم 3% ماتسجلش عليه: ${e instanceof Error ? e.message : ""} — علّمه من الطلب نفسه`,
+          );
+        }
+      }
+      return made;
     },
     onSuccess: (r) => {
       if (take > 0) {
@@ -1329,6 +1351,16 @@ export function NewRequestDialog({
               party={deposit ? preview.data?.supplier_id : supplier?.id}
               currency={cur}
               amount={parseAmount(amount) ?? undefined}
+            />
+          )}
+          {deposit && cur === "EGP" && whtQ.data && (
+            <WhtTick
+              on={wht}
+              onChange={setWhtOn}
+              rate={Number(whtQ.data.rate)}
+              vat={whtQ.data.vat_inclusive}
+              gross={whtGross}
+              cur={cur}
             />
           )}
           {deposit && poolBal > 0 && (

@@ -53,6 +53,7 @@ import {
   type TransferRequest,
 } from "./api";
 import { categoryLabel, purposeLabel } from "./model";
+import { RequestWhtLine } from "@/features/wht/RequestWht";
 import {
   STATUS_LOOK,
   cairoDay,
@@ -871,6 +872,7 @@ function Details({ t }: { t: TransferRequest }) {
       {t.purpose.startsWith("supplier_") && pending ? (
         <NettingHint party={t.party_id} currency={t.currency} amount={Number(t.amount)} />
       ) : null}
+      <RequestWhtLine t={t} />
 
       <Attachments t={t} />
 

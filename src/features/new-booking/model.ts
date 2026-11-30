@@ -123,6 +123,9 @@ export type HotelLine = {
   oneRoom?: { name: string; phone: string };
   /** one name: «في غرف فيها أطفال؟» answered yes */
   kidsRooms?: boolean;
+  /** the rooms' travellers were placed by hand (the customer's request put children in given rooms) —
+   *  the card keeps the assignment instead of re-spreading it (owner 2026-11-30) */
+  manualAssign?: boolean;
   /** «فترة تانية لنفس الفندق»: the key of the hotel card this period belongs to (shown inside it) */
   periodOf?: number;
 } & SupplierConfirm;

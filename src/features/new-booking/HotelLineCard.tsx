@@ -67,6 +67,7 @@ import {
   todayIso,
 } from "@/features/operations/model";
 import { DraftGroupRooming } from "./DraftGroupRooming";
+import { HotelRequestBar } from "./HotelRequestDialog";
 import { roomSummary } from "@/features/operations/api";
 import {
   catalogQuery,
@@ -387,6 +388,16 @@ export function HotelLineCard({
         {/* one look for the hotel card, contracted or outside (owner 2026-11-28): card-scoped styles */}
         <span className="vxh-skin hidden" aria-hidden="true" />
         <style>{HEAD_CSS}</style>
+        {/* «نموذج طلب الفندق» (owner 2026-11-30): while booking / adding a service only */}
+        {onGroup && !amend && (
+          <HotelRequestBar
+            line={line}
+            pax={paxFor ? paxFor(line.key) : pax}
+            onGroup={onGroup}
+            onPax={onPax}
+            makeExternal={(from) => emptyExternal(line.key, from)}
+          />
+        )}
         {line.type === "hotel" ? (
           <ContractedHotel
             line={line}
@@ -993,10 +1004,11 @@ function ContractedHotel({
   const paxSig = pax.map((p) => `${p.key}:${p.type}`).join(",");
   const roomSig = line.rooms.map((r) => `${r.id}:${r.qty}`).join(",");
   useEffect(() => {
-    const next = manual ? keepAssign(line.assign, line.rooms) : autoAssign(pax, line.rooms);
+    const byHand = manual || Boolean(line.manualAssign);
+    const next = byHand ? keepAssign(line.assign, line.rooms) : autoAssign(pax, line.rooms);
     if (JSON.stringify(next) !== JSON.stringify(line.assign)) set({ assign: next });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paxSig, roomSig, manual]);
+  }, [paxSig, roomSig, manual, line.manualAssign]);
 
   const n = nights(line.checkIn, line.checkOut);
   const valid = Boolean(hotel) && n > 0 && n <= 60;
@@ -1243,8 +1255,16 @@ function ContractedHotel({
             onChange={(v) => set({ roomMode: v })}
           />
         )}
-        {manual && (
-          <Button type="button" size="sm" variant="ghost" onClick={() => setManual(false)}>
+        {(manual || line.manualAssign) && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setManual(false);
+              if (line.manualAssign) set({ manualAssign: undefined });
+            }}
+          >
             <Wand2 className="size-4" /> توزيع تلقائي
           </Button>
         )}

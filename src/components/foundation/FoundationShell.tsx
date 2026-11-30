@@ -159,11 +159,13 @@ const home: NavItem = {
   icon: LayoutDashboard,
   permissions: ["workspace.view"],
 };
+// every department and every employee: the general manager only (owner 2026-11-30: «هو ما يشوفش شغل موظفين تانيين،
+// هو بس وشغله بس») — an employee's own performance is his «الرئيسية».
 const kpis: NavItem = {
   to: "/kpis",
   label: "مؤشرات الأداء",
   icon: Gauge,
-  permissions: ["workspace.view"],
+  permissions: ["kpis.view_all"],
 };
 
 const WEB_ICON: Record<WebSection, LucideIcon> = {
@@ -1229,7 +1231,7 @@ function AccountMenu({
   /** the name beside the photo (top bar on wide screens) */
   showName?: boolean;
 }) {
-  const { profile, refresh } = useAuth();
+  const { profile, refresh, allows } = useAuth();
   const { t } = useI18n();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -1337,7 +1339,7 @@ function AccountMenu({
         </div>
         <div className="space-y-0.5 border-t pt-2">
           <Link
-            to="/kpis"
+            to={allows("kpis.view_all") ? "/kpis" : "/workspace"}
             onClick={() => setOpen(false)}
             className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-muted"
           >

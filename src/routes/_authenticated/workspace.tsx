@@ -1,20 +1,15 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { ChevronLeft } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { Loading } from "@/components/app/ui";
 import { CompanyDashboard } from "@/features/kpis/CompanyDashboard";
 import { HomeTop } from "@/features/home/HomeTop";
-import {
-  Card,
-  Leaderboard,
-  MonthPicker,
-  PersonPanel,
-  PersonSheet,
-} from "@/features/kpis/components";
-import { myDeptQuery, teamQuery } from "@/features/kpis/api";
+import { Card, MonthPicker, PersonPanel } from "@/features/kpis/components";
+import { myDeptQuery } from "@/features/kpis/api";
+import { MyTargets } from "@/features/strategy/MyTargets";
+import { MyDecisions } from "@/features/strategy/MyDecisions";
 import { deptLabel, monthLabel, monthStart } from "@/features/kpis/model";
 
 export const Route = createFileRoute("/_authenticated/workspace")({
@@ -38,17 +33,19 @@ function Workspace() {
   );
 }
 
+/** An employee's home: his own performance only — no colleagues, no ranking, no department figures (owner 2026-11-30:
+ *  «هو ما يشوفش شغل موظفين تانيين، هو بس وشغله بس»). What the GM asks of him and his plan targets sit on top. */
 function MyDashboard() {
   const { profile } = useAuth();
   const { tr } = useI18n();
   const max = monthStart();
   const [month, setMonth] = useState(max);
-  const [open, setOpen] = useState<string | null>(null);
   const dept = useQuery(myDeptQuery);
-  const team = useQuery({ ...teamQuery(dept.data ?? null, month, true), enabled: !!dept.data });
   const first = (profile?.full_name ?? "").split(/\s+/)[0];
   return (
     <div className="space-y-5">
+      <MyDecisions />
+      <MyTargets />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="font-display text-xl font-semibold leading-tight">
@@ -73,35 +70,10 @@ function MyDashboard() {
           </p>
         </Card>
       ) : (
-        <div className="grid gap-5 xl:grid-cols-12">
-          <div className="vx-card xl:col-span-8">
-            <PersonPanel userId={null} month={month} />
-          </div>
-          <Card
-            title={tr(`ترتيب ${deptLabel(dept.data)}`, `${deptLabel(dept.data)} ranking`)}
-            className="xl:col-span-4"
-            action={
-              <Link
-                to="/kpis"
-                className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
-              >
-                {tr("الإدارة", "Department")} <ChevronLeft className="size-4 ltr:rotate-180" />
-              </Link>
-            }
-          >
-            {team.data ? (
-              <Leaderboard
-                rows={team.data}
-                onOpen={(id) => id === profile?.id && setOpen(id)}
-                limit={10}
-              />
-            ) : (
-              <Loading label={tr("جارٍ التحميل", "Loading")} />
-            )}
-          </Card>
+        <div className="vx-card">
+          <PersonPanel userId={null} month={month} />
         </div>
       )}
-      {open && <PersonSheet userId={open} month={month} onClose={() => setOpen(null)} />}
     </div>
   );
 }

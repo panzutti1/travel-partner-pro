@@ -67,13 +67,26 @@ export const BOOK_CATS: { key: CatKey; label: string; group: CatGroup; warn?: bo
   { key: "late_pay", label: "دفعات متأخرة", group: "bookings", warn: true },
 ];
 
-export type Scope = "gm" | "finance" | "bookings";
+/** «الموظفين» tab: leave requests and attendance to confirm — the queues that tab already shows. */
+export const HR_CATS: { key: CatKey; label: string; group: CatGroup; warn?: boolean }[] = [
+  { key: "leaves", label: "الإجازات", group: "staff" },
+  { key: "attendance", label: "الحضور والانصراف", group: "staff" },
+];
+
+export type Scope = "gm" | "finance" | "bookings" | "hr";
 export const scopeCats = (scope: Scope) =>
-  scope === "finance" ? FIN_CATS : scope === "bookings" ? BOOK_CATS : CATS;
+  scope === "finance"
+    ? FIN_CATS
+    : scope === "bookings"
+      ? BOOK_CATS
+      : scope === "hr"
+        ? HR_CATS
+        : CATS;
 
 const GM_CATS = new Set<CatKey>(CATS.map((c) => c.key));
 const FIN_SET = new Set<CatKey>(FIN_CATS.map((c) => c.key));
 const BOOK_SET = new Set<CatKey>(BOOK_CATS.map((c) => c.key));
+const HR_SET = new Set<CatKey>(HR_CATS.map((c) => c.key));
 
 /** Keep only the requests that wait for the general manager (bills: only the ones above the booking cost). */
 export function forGm(items: readonly ApprovalItem[]): ApprovalItem[] {
@@ -88,6 +101,7 @@ export function forGm(items: readonly ApprovalItem[]): ApprovalItem[] {
 export function forScope(items: readonly ApprovalItem[], scope: Scope): ApprovalItem[] {
   if (scope === "finance") return items.filter((it) => FIN_SET.has(it.cat));
   if (scope === "bookings") return items.filter((it) => BOOK_SET.has(it.cat));
+  if (scope === "hr") return items.filter((it) => HR_SET.has(it.cat));
   return forGm(items);
 }
 

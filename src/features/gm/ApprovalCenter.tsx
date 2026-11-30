@@ -77,6 +77,7 @@ import {
   BOOK_CATS,
   CATS,
   FIN_CATS,
+  HR_CATS,
   PRIORITY_LABEL,
   STATUS_BADGE,
   catCounts,
@@ -447,6 +448,12 @@ const TITLES: Record<Scope, { h: string; p: string; hEn: string; pEn: string }> 
     pEn: "Check-in exceptions, prices under the minimum, credit over the limit and late payments waiting for you.",
     h: "موافقات الحجوزات",
     p: "استثناءات التسكين وأسعار البيع تحت الحد وتجاوز حد الائتمان والدفعات المتأخرة اللي مستنية قرارك.",
+  },
+  hr: {
+    hEn: "Staff approvals",
+    pEn: "Leave requests and attendance waiting for your decision.",
+    h: "موافقات الموظفين",
+    p: "طلبات الإجازات وتسجيلات الحضور والانصراف اللي مستنية قرارك.",
   },
 };
 
@@ -980,7 +987,7 @@ function Details({
     );
 
   const Icon = CAT_ICON[it.cat];
-  const cat = [...CATS, ...FIN_CATS, ...BOOK_CATS].find((c) => c.key === it.cat);
+  const cat = [...CATS, ...FIN_CATS, ...BOOK_CATS, ...HR_CATS].find((c) => c.key === it.cat);
   const imp = impactOf(it);
   const d = deciderOf(it);
   const refresh = () =>

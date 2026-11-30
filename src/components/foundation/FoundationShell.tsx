@@ -1,3 +1,4 @@
+import { overpaidQuery } from "@/features/cancellations/api";
 import { fold } from "@/features/new-booking/hotel-search";
 import { looksLikeRef, useGlobalSearch } from "@/features/search/global-search";
 import { cn } from "@/lib/utils";
@@ -824,6 +825,12 @@ export function FoundationShell({ children }: { children: ReactNode }) {
     ...gmInboxQuery,
     enabled: ready && GM_DESK_PERMISSIONS.some((p) => allows(p)),
   });
+  // «فلوس زيادة للعميل» is a category of «مركز الموافقات» too (owner 2026-11-30)
+  const gmOverpaid = useQuery({
+    ...overpaidQuery("pending"),
+    enabled: ready && GM_DESK_PERMISSIONS.some((p) => allows(p)),
+    retry: false,
+  });
   const { t, tr, lang } = useI18n();
   const [logoutError, setLogoutError] = useState("");
   const navigate = useNavigate();
@@ -880,7 +887,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
     .map((g) => ({ ...g, items: g.items.filter((x) => x.permissions.some((p) => allows(p))) }))
     .filter((g) => g.items.length > 0);
   const groupActive = (g: NavGroup) => g.items.some((x) => matches(x, path, tab));
-  const gmCount = inboxCount(gmInbox.data);
+  const gmCount = inboxCount(gmInbox.data) + (gmOverpaid.data?.length ?? 0);
   // Mobile-only bottom nav retains the existing group actions, permissions and badges.
   const pickMobile = (g: (typeof visibleGroups)[number]) => {
     const only = g.items.length === 1 ? g.items[0] : undefined;
@@ -1654,7 +1661,8 @@ function useGmCount(tab: DeskTab | undefined): number {
   const { allows } = useAuth();
   const on = tab !== undefined && GM_DESK_PERMISSIONS.some((p) => allows(p));
   const q = useQuery({ ...gmInboxQuery, enabled: on });
-  return on ? tabCount(q.data, tab) : 0;
+  const over = useQuery({ ...overpaidQuery("pending"), enabled: on && tab === "", retry: false });
+  return on ? tabCount(q.data, tab) + (tab === "" ? (over.data?.length ?? 0) : 0) : 0;
 }
 
 /** How many bookings wait in a stage (shared, cached board query). */

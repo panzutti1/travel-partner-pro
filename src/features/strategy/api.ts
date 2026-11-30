@@ -428,6 +428,31 @@ export const planApi = {
     call<null>("strategy_plan_discard", { _version: version }, "تعذر إلغاء المسودة."),
 };
 
+// company vision / mission / values — ONE for the whole company (owner 2026-11-30), step 1 of the plan wizard
+export type CompanyVision = {
+  vision: string;
+  mission: string;
+  values: string[];
+  updated_at: string | null;
+  updated_by: string | null;
+  can_manage: boolean;
+};
+export const visionQuery = queryOptions({
+  queryKey: ["strategy", "vision"] as const,
+  queryFn: async (): Promise<CompanyVision> => {
+    const r = await supabase.rpc("strategy_vision" as never);
+    if (r.error) fail(r.error, "تعذر تحميل رؤية الشركة.");
+    return r.data as unknown as CompanyVision;
+  },
+  staleTime: 60_000,
+});
+export const saveVision = (vision: string, mission: string, values: string[]) =>
+  call<CompanyVision>(
+    "strategy_vision_save",
+    { _vision: vision, _mission: mission, _values: values },
+    "تعذر حفظ رؤية الشركة.",
+  );
+
 // «تحليل العملاء» (owner 2026-11-29): GM only on the server (`strategy.customers`)
 export function customersQuery(from: string, to: string, enabled = true) {
   return queryOptions({

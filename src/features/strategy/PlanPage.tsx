@@ -1,50 +1,29 @@
 // «الأهداف والتوزيع» (owner 2026-11-29; S1, S7, T3, J3, P2, P3, P7): the General Manager writes the plan —
-// objectives with weights, a target for every month, split on employees / customer types / customers / services —
-// approves it, and follows its achievement. A revision is a new version; the first approved targets stay visible.
-// Same look as «القيادة التنفيذية» (EXEC_CSS). Every rule is checked again by the server.
-import { useEffect, useMemo, useState } from "react";
+// objectives with weights, a target for every month, split on business areas (services) / employees / customer
+// types / customers — approves it, and follows its achievement. A revision is a new version; the first approved
+// targets stay visible. Redesigned 2026-11-30 as a four-step journey (PlanWizard.tsx) from the owner's references;
+// every rule is checked again by the server.
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CheckCircle2, Crown, FilePlus2, History, Plus, Target, Trash2 } from "lucide-react";
+import { FilePlus2, History, Target } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { partySearchQuery } from "@/features/master-data/api";
-import { staffQuery } from "@/features/payments/api";
-import {
-  planApi,
-  planProgressQuery,
-  plansQuery,
-  planVersionQuery,
-  type PlanRow,
-  type PlanVersion,
-} from "./api";
+import { planApi, planProgressQuery, plansQuery, planVersionQuery, type PlanRow } from "./api";
 import { EXEC_CSS } from "./ExecutivePage";
-import { cairoToday, SEGMENT_LABEL, SERVICE_LABEL, STATUS_LABEL } from "./model";
+import { cairoToday, STATUS_LABEL } from "./model";
 import {
   DIM_LABEL,
   METRIC,
-  METRIC_ORDER,
-  SEGMENT_REFS,
-  SERVICE_REFS,
-  emptyObjective,
   fmtTarget,
-  monthName,
   pctTone,
   planMonths,
-  planProblems,
-  readNum,
   refLabel,
-  splitGaps,
-  spread,
-  sumMonths,
-  type Allocation,
-  type Objective,
-  type PlanContent,
-  type PlanDim,
-  type PlanMetric,
   type PlanProgress,
   STATE_WORD,
 } from "./plan";
+import { presetEnd } from "./plan-wizard";
+import { PLAN_CSS, PlanWizard, leaveOk } from "./PlanWizard";
 
 const STATUS_WORD = { draft: "مسودة", approved: "معتمدة", superseded: "نسخة قديمة" } as const;
 
@@ -57,24 +36,44 @@ export function PlanPage() {
   const plan = list.find((p) => p.id === planId) ?? list[0] ?? null;
 
   return (
-    <div className="vxe" dir="rtl">
+    <div className="vxe vxp" dir="rtl">
       <style>{EXEC_CSS}</style>
+      <style>{PLAN_CSS}</style>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--e-accent)]">
-            <Crown className="size-4" aria-hidden /> مركز القيادة الاستراتيجية
-          </div>
-          <h1 className="vxe-h1">الأهداف والتوزيع</h1>
-          <p className="text-sm text-[var(--e-tx2)]">
-            إنت بتكتب الأهداف وأوزانها وهدف كل شهر وتوزّعه، وبعدين تعتمد. الإنجاز بيتحسب من الأرقام
-            الحقيقية لوحده.
+          <h1 className="vxp-h1">
+            <Target className="size-7" aria-hidden /> الأهداف والتوزيع
+          </h1>
+          <p className="vxp-sub">
+            بناء خطة استراتيجية متكاملة للشركة وتوزيع الأهداف على مجالات العمل والفرق — الإنجاز
+            بيتحسب من الأرقام الحقيقية لوحده بعد الاعتماد.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to="/executive" className="vxe-btn">
+        <div className="flex flex-wrap items-center gap-2">
+          {list.length > 1 ? (
+            <select
+              className="vxp-field h-11 w-auto py-1"
+              aria-label="الخطة"
+              value={plan?.id ?? ""}
+              onChange={(e) => leaveOk() && setPlanId(e.target.value)}
+            >
+              {list.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.from.slice(0, 7)} → {p.to.slice(0, 7)})
+                </option>
+              ))}
+            </select>
+          ) : plan ? (
+            <span className="vxp-chip text-sm">{plan.name}</span>
+          ) : null}
+          <Link to="/executive" className="vxp-btn sm">
             القيادة التنفيذية
           </Link>
-          <button type="button" className="vxe-btn on" onClick={() => setCreating(true)}>
+          <button
+            type="button"
+            className="vxp-btn sm pri"
+            onClick={() => leaveOk() && setCreating(true)}
+          >
             <FilePlus2 className="size-4" aria-hidden /> خطة جديدة
           </button>
         </div>
@@ -90,34 +89,17 @@ export function PlanPage() {
       ) : null}
 
       {plans.isError ? (
-        <div className="vxe-card vxe-bad">{(plans.error as Error).message}</div>
+        <div className="vxp-card vxp-err">{(plans.error as Error).message}</div>
       ) : plans.isLoading ? (
-        <div className="vxe-card text-[var(--e-muted)]">بيحمّل الخطط…</div>
+        <div className="vxp-card vxp-mu">بيحمّل الخطط…</div>
       ) : !plan ? (
-        <div className="vxe-card text-sm text-[var(--e-tx2)]">
-          مفيش خطة لسه. اضغط «خطة جديدة» واختار فترتها.
-        </div>
+        creating ? null : (
+          <div className="vxp-card text-sm vxp-mu">
+            مفيش خطة لسه. اضغط «خطة جديدة» واختار فترتها.
+          </div>
+        )
       ) : (
-        <>
-          {list.length > 1 ? (
-            <div className="flex flex-wrap gap-2">
-              {list.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className={cn("vxe-btn h-9 px-3 text-sm", p.id === plan.id && "on")}
-                  onClick={() => setPlanId(p.id)}
-                >
-                  {p.name}
-                  <span className="vxe-num text-xs opacity-80">
-                    {p.from.slice(0, 7)} → {p.to.slice(0, 7)}
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : null}
-          <PlanView key={plan.id} plan={plan} />
-        </>
+        <PlanView key={plan.id} plan={plan} />
       )}
     </div>
   );
@@ -128,8 +110,14 @@ function NewPlan({ onDone }: { onDone: (planId: string | null) => void }) {
   const now = cairoToday().slice(0, 7);
   const [name, setName] = useState("");
   const [from, setFrom] = useState(now);
-  const [to, setTo] = useState(`${now.slice(0, 4)}-12`);
+  const [to, setTo] = useState(presetEnd(now, "annual"));
   const n = planMonths(`${from}-01`, `${to}-01`).length;
+  const kind =
+    to === presetEnd(from, "annual")
+      ? "annual"
+      : to === presetEnd(from, "quarter")
+        ? "quarter"
+        : "custom";
   const problem =
     name.trim().length < 2
       ? "اكتب اسم الخطة"
@@ -141,58 +129,83 @@ function NewPlan({ onDone }: { onDone: (planId: string | null) => void }) {
   const create = useMutation({
     mutationFn: () => planApi.create(name.trim(), `${from}-01`, `${to}-01`),
     onSuccess: (r) => {
-      toast.success("اتعملت الخطة — اكتب أهدافها");
+      toast.success("اتعملت الخطة — ابدأ برؤية الشركة");
       void qc.invalidateQueries({ queryKey: ["strategy", "plans"] });
       onDone(r.plan_id);
     },
     onError: (e) => toast.error((e as Error).message),
   });
   return (
-    <section className="vxe-card space-y-3">
-      <h2 className="vxe-h2">خطة جديدة</h2>
+    <section className="vxp-card space-y-4">
+      <h2 className="vxp-h2">
+        <FilePlus2 className="size-5" aria-hidden /> خطة جديدة
+      </h2>
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-sm">
-          <span className="text-[var(--e-tx2)]">اسم الخطة</span>
+          <span className="vxp-mu">اسم الخطة</span>
           <input
-            className="vxe-field w-64"
+            className="vxp-field h-11 w-64 py-1"
             value={name}
             placeholder="مثلاً: خطة 2027"
             onChange={(e) => setName(e.target.value)}
           />
         </label>
+        <div className="grid gap-1 text-sm">
+          <span className="vxp-mu">نوع الخطة</span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className={cn("vxp-btn sm h-11", kind === "annual" && "pri")}
+              onClick={() => setTo(presetEnd(from, "annual"))}
+            >
+              سنوية
+            </button>
+            <button
+              type="button"
+              className={cn("vxp-btn sm h-11", kind === "quarter" && "pri")}
+              onClick={() => setTo(presetEnd(from, "quarter"))}
+            >
+              ربع سنوية
+            </button>
+          </div>
+        </div>
         <label className="grid gap-1 text-sm">
-          <span className="text-[var(--e-tx2)]">من شهر</span>
+          <span className="vxp-mu">من شهر</span>
           <input
             type="month"
-            className="vxe-field vxe-num"
+            className="vxp-field vxp-num h-11 py-1"
             value={from}
-            onChange={(e) => setFrom(e.target.value)}
+            onChange={(e) => {
+              const f = e.target.value;
+              setFrom(f);
+              if (kind !== "custom" && f) setTo(presetEnd(f, kind));
+            }}
           />
         </label>
         <label className="grid gap-1 text-sm">
-          <span className="text-[var(--e-tx2)]">لحد شهر</span>
+          <span className="vxp-mu">لحد شهر</span>
           <input
             type="month"
-            className="vxe-field vxe-num"
+            className="vxp-field vxp-num h-11 py-1"
             value={to}
             onChange={(e) => setTo(e.target.value)}
           />
         </label>
-        <span className="text-sm text-[var(--e-muted)]">
-          <span className="vxe-num">{n}</span> شهر — سنة، نص سنة، موسم أو أي فترة.
+        <span className="text-sm vxp-mu">
+          <span className="vxp-num">{n}</span> شهر — سنة، ربع سنة، موسم أو أي فترة.
         </span>
       </div>
-      {problem ? <p className="vxe-warn text-sm">{problem}</p> : null}
+      {problem ? <p className="vxp-warn text-sm">{problem}</p> : null}
       <div className="flex gap-2">
         <button
           type="button"
-          className="vxe-btn on"
+          className="vxp-btn pri"
           disabled={!!problem || create.isPending}
           onClick={() => create.mutate()}
         >
           اعمل الخطة
         </button>
-        <button type="button" className="vxe-btn" onClick={() => onDone(null)}>
+        <button type="button" className="vxp-btn" onClick={() => onDone(null)}>
           إلغاء
         </button>
       </div>
@@ -205,7 +218,9 @@ function PlanView({ plan }: { plan: PlanRow }) {
   const versions = plan.versions ?? [];
   const draft = versions.find((v) => v.status === "draft");
   const approved = versions.find((v) => v.status === "approved");
-  const [tab, setTab] = useState<"progress" | "plan" | "history">(approved ? "progress" : "plan");
+  const [tab, setTab] = useState<"progress" | "plan" | "history">(
+    approved && !draft ? "progress" : "plan",
+  );
   const [shown, setShown] = useState<string | null>(null);
   const versionId = shown ?? draft?.id ?? approved?.id ?? versions[0]?.id ?? null;
   const v = useQuery(planVersionQuery(versionId));
@@ -224,18 +239,9 @@ function PlanView({ plan }: { plan: PlanRow }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        {approved ? (
-          <button
-            type="button"
-            className={cn("vxe-btn h-9 px-3 text-sm", tab === "progress" && "on")}
-            onClick={() => setTab("progress")}
-          >
-            <Target className="size-4" aria-hidden /> الإنجاز
-          </button>
-        ) : null}
         <button
           type="button"
-          className={cn("vxe-btn h-9 px-3 text-sm", tab === "plan" && "on")}
+          className={cn("vxp-btn sm", tab === "plan" && "on")}
           onClick={() => {
             setShown(null);
             setTab("plan");
@@ -243,35 +249,33 @@ function PlanView({ plan }: { plan: PlanRow }) {
         >
           {draft ? "المسودة" : "الخطة"}
         </button>
-        <button
-          type="button"
-          className={cn("vxe-btn h-9 px-3 text-sm", tab === "history" && "on")}
-          onClick={() => setTab("history")}
-        >
-          <History className="size-4" aria-hidden /> النسخ
-          <span className="vxe-chip vxe-num">{versions.length}</span>
-        </button>
-        {approved && !draft && v.data?.can_manage ? (
+        {approved ? (
           <button
             type="button"
-            className="vxe-btn h-9 px-3 text-sm"
-            disabled={revise.isPending}
-            onClick={() => revise.mutate()}
+            className={cn("vxp-btn sm", tab === "progress" && "on")}
+            onClick={() => leaveOk() && setTab("progress")}
           >
-            عدّل الخطة (نسخة جديدة)
+            <Target className="size-4" aria-hidden /> الإنجاز
           </button>
         ) : null}
-        <span className="text-xs text-[var(--e-muted)]">
-          {plan.name} · <span className="vxe-num">{plan.from.slice(0, 7)}</span> →{" "}
-          <span className="vxe-num">{plan.to.slice(0, 7)}</span>
-        </span>
+        <button
+          type="button"
+          className={cn("vxp-btn sm", tab === "history" && "on")}
+          onClick={() => leaveOk() && setTab("history")}
+        >
+          <History className="size-4" aria-hidden /> النسخ
+          <span className="vxp-chip vxp-num">{versions.length}</span>
+        </button>
+        {shown && shown !== (draft?.id ?? approved?.id) ? (
+          <span className="vxp-chip warn">بتشوف نسخة قديمة</span>
+        ) : null}
       </div>
 
       {tab === "progress" ? (
         progress.isError ? (
-          <div className="vxe-card vxe-bad">{(progress.error as Error).message}</div>
+          <div className="vxp-card vxp-err">{(progress.error as Error).message}</div>
         ) : !progress.data ? (
-          <div className="vxe-card text-[var(--e-muted)]">بيحسب الإنجاز…</div>
+          <div className="vxp-card vxp-mu">بيحسب الإنجاز…</div>
         ) : (
           <ProgressView p={progress.data} />
         )
@@ -310,18 +314,26 @@ function PlanView({ plan }: { plan: PlanRow }) {
           ))}
         </section>
       ) : v.isError ? (
-        <div className="vxe-card vxe-bad">{(v.error as Error).message}</div>
+        <div className="vxp-card vxp-err">{(v.error as Error).message}</div>
       ) : !v.data ? (
-        <div className="vxe-card text-[var(--e-muted)]">بيحمّل الخطة…</div>
+        <div className="vxp-card vxp-mu">بيحمّل الخطة…</div>
       ) : (
-        <Editor
-          key={`${v.data.id}:${v.data.updated_at}`}
+        <PlanWizard
+          key={v.data.id}
+          plan={plan}
           v={v.data}
+          progress={v.data.status === "approved" ? progress.data : null}
           onApproved={() => {
             setShown(null);
             setTab("progress");
           }}
           onDiscarded={() => setShown(null)}
+          onRevise={
+            v.data.status === "approved" && !draft && v.data.can_manage
+              ? () => revise.mutate()
+              : null
+          }
+          revising={revise.isPending}
         />
       )}
     </>
@@ -445,861 +457,6 @@ function Bar({ pct }: { pct: number | undefined }) {
         className="h-full rounded-full bg-[var(--e-accent)]"
         style={{ width: `${Math.min(pct ?? 0, 100)}%` }}
       />
-    </div>
-  );
-}
-
-// ── editor ────────────────────────────────────────────────────────────────────────────────────────────────
-function Editor({
-  v,
-  onApproved,
-  onDiscarded,
-}: {
-  v: PlanVersion;
-  onApproved: () => void;
-  onDiscarded: () => void;
-}) {
-  const qc = useQueryClient();
-  const editable = v.status === "draft" && v.can_manage;
-  const [content, setContent] = useState<PlanContent>(() => ({
-    objectives: (v.content.objectives ?? []).map((o) => ({
-      ...o,
-      allocations: o.allocations ?? [],
-      months: o.months ?? {},
-    })),
-  }));
-  const [dirty, setDirty] = useState(false);
-  const [reason, setReason] = useState("");
-  const months = v.months;
-  const problems = useMemo(() => planProblems(content, months), [content, months]);
-  const used = new Set(content.objectives.map((o) => o.metric));
-  const weights = content.objectives.reduce((a, o) => a + (o.weight || 0), 0);
-
-  const change = (i: number, o: Objective) => {
-    setContent((c) => ({ objectives: c.objectives.map((x, j) => (j === i ? o : x)) }));
-    setDirty(true);
-  };
-  const refresh = () => {
-    void qc.invalidateQueries({ queryKey: ["strategy", "plans"] });
-    void qc.invalidateQueries({ queryKey: ["strategy", "plan"] });
-    void qc.invalidateQueries({ queryKey: ["strategy", "plan-progress"] });
-    void qc.invalidateQueries({ queryKey: ["strategy", "alerts"] });
-  };
-  const save = useMutation({
-    mutationFn: () => planApi.save(v.id, content, null),
-    onSuccess: () => {
-      setDirty(false);
-      toast.success("اتحفظت المسودة");
-      refresh();
-    },
-    onError: (e) => toast.error((e as Error).message),
-  });
-  const approve = useMutation({
-    mutationFn: async () => {
-      if (dirty) await planApi.save(v.id, content, null);
-      return planApi.approve(v.id, reason.trim() || null);
-    },
-    onSuccess: () => {
-      toast.success("اتعتمدت الخطة — الإنجاز بيتحسب من دلوقتي");
-      refresh();
-      onApproved();
-    },
-    onError: (e) => toast.error((e as Error).message),
-  });
-  const discard = useMutation({
-    mutationFn: () => planApi.discard(v.id),
-    onSuccess: () => {
-      toast.success(v.version > 1 ? "اتلغت المسودة" : "اتلغت الخطة");
-      onDiscarded();
-      refresh();
-    },
-    onError: (e) => toast.error((e as Error).message),
-  });
-
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
-
-  return (
-    <>
-      <section className="vxe-card sticky top-2 z-10 flex flex-wrap items-center justify-between gap-3 shadow-lg">
-        <div className="text-sm">
-          نسخة <span className="vxe-num">{v.version}</span> ·{" "}
-          <span className={cn("vxe-chip", v.status === "approved" && "vxe-good")}>
-            {v.status === "discarded" ? "اتلغت" : STATUS_WORD[v.status]}
-          </span>{" "}
-          · مجموع الأوزان{" "}
-          <span
-            className={cn(
-              "vxe-num font-semibold",
-              Math.abs(weights - 100) < 0.01 ? "vxe-good" : "vxe-warn",
-            )}
-          >
-            {weights}%
-          </span>
-          {!editable ? (
-            <span className="block text-xs text-[var(--e-muted)]">
-              {v.status === "draft"
-                ? "للقراءة بس."
-                : "النسخة المعتمدة مابتتعدّلش — «عدّل الخطة» بيفتح نسخة جديدة والقديمة بتفضل ظاهرة."}
-            </span>
-          ) : null}
-        </div>
-        {editable ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              className="vxe-field"
-              value=""
-              onChange={(e) => {
-                const m = e.target.value as PlanMetric;
-                if (!m) return;
-                setContent((c) => ({ objectives: [...c.objectives, emptyObjective(m)] }));
-                setDirty(true);
-              }}
-            >
-              <option value="">+ ضيف هدف…</option>
-              {METRIC_ORDER.filter((m) => !used.has(m)).map((m) => (
-                <option key={m} value={m}>
-                  {METRIC[m].label}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              className="vxe-btn"
-              disabled={!dirty || save.isPending}
-              onClick={() => save.mutate()}
-            >
-              {save.isPending ? "بيحفظ…" : dirty ? "احفظ المسودة" : "محفوظة"}
-            </button>
-          </div>
-        ) : null}
-      </section>
-
-      {content.objectives.length === 0 ? (
-        <section className="vxe-card text-sm text-[var(--e-tx2)]">
-          {editable ? "ضيف أول هدف من «+ ضيف هدف…» فوق." : "النسخة دي فاضية."}
-        </section>
-      ) : null}
-
-      {content.objectives.map((o, i) => (
-        <ObjectiveCard
-          key={o.metric}
-          o={o}
-          months={months}
-          editable={editable}
-          onChange={(x) => change(i, x)}
-          onRemove={() => {
-            setContent((c) => ({ objectives: c.objectives.filter((_, j) => j !== i) }));
-            setDirty(true);
-          }}
-        />
-      ))}
-
-      {editable ? (
-        <section className="vxe-card space-y-3">
-          <h2 className="vxe-h2 flex items-center gap-2">
-            <CheckCircle2 className="size-5 text-[var(--e-accent)]" aria-hidden /> الاعتماد
-          </h2>
-          {problems.length ? (
-            <ul className="list-disc space-y-1 ps-5 text-sm text-[var(--e-warn)]">
-              {problems.slice(0, 12).map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-              {problems.length > 12 ? <li>و{problems.length - 12} حاجة كمان…</li> : null}
-            </ul>
-          ) : (
-            <p className="vxe-good text-sm">كله تمام — الأوزان 100% وكل توزيع مساوي لهدفه.</p>
-          )}
-          {v.version > 1 ? (
-            <label className="grid gap-1 text-sm">
-              <span className="text-[var(--e-tx2)]">سبب التعديل (لازم)</span>
-              <input
-                className="vxe-field"
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-              />
-            </label>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="vxe-btn on"
-              disabled={
-                !v.can_approve ||
-                problems.length > 0 ||
-                approve.isPending ||
-                (v.version > 1 && !reason.trim())
-              }
-              onClick={() => approve.mutate()}
-            >
-              {approve.isPending ? "بيعتمد…" : "اعتمد الخطة"}
-            </button>
-            <button
-              type="button"
-              className="vxe-btn"
-              disabled={discard.isPending}
-              onClick={() => {
-                const msg =
-                  v.version > 1
-                    ? "تلغي التعديلات دي؟ النسخة المعتمدة هتفضل زي ما هي."
-                    : "تلغي الخطة دي؟ هتختفي من القايمة (بتفضل في السجل)، وتقدر تعمل خطة جديدة.";
-                if (window.confirm(msg)) discard.mutate();
-              }}
-            >
-              {v.version > 1
-                ? "سيب المسودة (النسخة المعتمدة تفضل زي ما هي)"
-                : "الغي الخطة دي (مسودة)"}
-            </button>
-          </div>
-          {!v.can_approve ? (
-            <p className="text-xs text-[var(--e-muted)]">الاعتماد للمدير العام بس.</p>
-          ) : null}
-        </section>
-      ) : null}
-    </>
-  );
-}
-
-function ObjectiveCard({
-  o,
-  months,
-  editable,
-  onChange,
-  onRemove,
-}: {
-  o: Objective;
-  months: string[];
-  editable: boolean;
-  onChange: (o: Objective) => void;
-  onRemove: () => void;
-}) {
-  const meta = METRIC[o.metric];
-  const isSum = meta.kind === "sum";
-  const [total, setTotal] = useState("");
-  const gaps = splitGaps(o, months);
-  const dims = [...new Set(o.allocations.map((a) => a.dim))];
-  const [dimTab, setDimTab] = useState<PlanDim | null>(dims[0] ?? null);
-  const activeDim = dimTab && dims.includes(dimTab) ? dimTab : (dims[0] ?? null);
-  const filled = months.filter((m) => o.months[m] != null).length;
-  const periodTotal = sumMonths(o.months);
-
-  return (
-    <section className="vxe-card space-y-5">
-      {/* the objective */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="vxe-h2 flex flex-wrap items-center gap-2">
-            {o.title || meta.label}
-            {o.title ? (
-              <span className="text-sm font-normal text-[var(--e-muted)]">· {meta.label}</span>
-            ) : null}
-          </h2>
-          <p className="mt-1 text-xs text-[var(--e-muted)]">{meta.hint}</p>
-        </div>
-        <div className="flex items-end gap-2">
-          <label className="grid gap-1 text-xs">
-            <span className="text-[var(--e-tx2)]">الوزن %</span>
-            <NumCell
-              value={o.weight}
-              disabled={!editable}
-              className="w-20"
-              onChange={(n) => onChange({ ...o, weight: n ?? 0 })}
-            />
-          </label>
-          {editable ? (
-            <button
-              type="button"
-              className="vxe-btn h-9 px-3"
-              onClick={onRemove}
-              aria-label="شيل الهدف"
-              title="شيل الهدف"
-            >
-              <Trash2 className="size-4" aria-hidden />
-            </button>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2 text-sm">
-        {isSum ? (
-          <span className="vxe-chip">
-            هدف الفترة <b className="vxe-num">{fmtTarget(periodTotal, o.metric)}</b>
-          </span>
-        ) : null}
-        <span className={cn("vxe-chip", filled === months.length ? "vxe-good" : "vxe-warn")}>
-          الشهور المكتوبة{" "}
-          <b className="vxe-num">
-            {filled}/{months.length}
-          </b>
-        </span>
-        {dims.length ? (
-          <span className={cn("vxe-chip", gaps.length ? "vxe-bad" : "vxe-good")}>
-            {gaps.length
-              ? `التوزيع مش مظبوط في ${new Set(gaps.map((g) => g.month)).size} شهر`
-              : "التوزيع مظبوط ✓"}
-          </span>
-        ) : null}
-        {editable ? (
-          <label className="vxe-chip">
-            اسم مختصر
-            <input
-              className="w-36 bg-transparent outline-none"
-              placeholder="اختياري"
-              value={o.title ?? ""}
-              onChange={(e) => onChange({ ...o, title: e.target.value })}
-            />
-          </label>
-        ) : null}
-      </div>
-
-      {/* step 1: the company's target, month by month */}
-      <div className="vxe-sub space-y-3 rounded-xl p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-bold">١. هدف الشركة لكل شهر</h3>
-          {editable ? (
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <input
-                className="vxe-field vxe-num h-9 w-40"
-                inputMode="decimal"
-                placeholder={isSum ? "إجمالي الفترة" : "نفس الرقم"}
-                value={total}
-                onChange={(e) => setTotal(e.target.value)}
-              />
-              <button
-                type="button"
-                className="vxe-btn h-9 px-3 text-sm"
-                onClick={() => {
-                  const n = readNum(total);
-                  if (n == null || Number.isNaN(n) || n < 0) {
-                    toast.error("اكتب رقم صح");
-                    return;
-                  }
-                  onChange({ ...o, months: spread(n, months, o.metric) });
-                  setTotal("");
-                }}
-              >
-                {isSum ? "وزّعه بالتساوي على الشهور" : "حطه في كل الشهور"}
-              </button>
-            </div>
-          ) : null}
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-          {months.map((m) => (
-            <label key={m} className="grid gap-1 rounded-lg bg-[var(--e-card)] p-2 text-xs">
-              <span className="font-semibold text-[var(--e-tx2)]">{monthName(m)}</span>
-              <NumCell
-                value={o.months[m]}
-                disabled={!editable}
-                className="w-full"
-                onChange={(n) => {
-                  const next = { ...o.months };
-                  if (n == null) delete next[m];
-                  else next[m] = n;
-                  onChange({ ...o, months: next });
-                }}
-              />
-            </label>
-          ))}
-        </div>
-      </div>
-
-      {/* step 2: the split */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="font-bold">٢. التوزيع</h3>
-          {dims.map((d) => (
-            <button
-              key={d}
-              type="button"
-              className={cn("vxe-btn h-9 px-3 text-sm", d === activeDim && "on")}
-              onClick={() => setDimTab(d)}
-            >
-              {DIM_LABEL[d]}
-              <span className="vxe-num text-xs opacity-80">
-                {o.allocations.filter((a) => a.dim === d).length}
-              </span>
-            </button>
-          ))}
-          {editable
-            ? meta.dims
-                .filter((d) => !dims.includes(d))
-                .map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    className="vxe-btn h-9 border-dashed px-3 text-sm"
-                    onClick={() => {
-                      onChange({
-                        ...o,
-                        allocations: [...o.allocations, { dim: d, ref: "", months: {} }],
-                      });
-                      setDimTab(d);
-                    }}
-                  >
-                    <Plus className="size-4" aria-hidden /> {DIM_LABEL[d]}
-                  </button>
-                ))
-            : null}
-        </div>
-        {!activeDim ? (
-          <p className="text-sm text-[var(--e-muted)]">
-            {editable
-              ? `مش لازم. لو عايز تقسّم الهدف دوس على اللي تحب توزّع عليه.${isSum ? " كل توزيع لازم مجموعه يساوي هدف الشركة في كل شهر." : ""}`
-              : "من غير توزيع."}
-          </p>
-        ) : (
-          <DimPanel
-            key={activeDim}
-            dim={activeDim}
-            o={o}
-            months={months}
-            editable={editable}
-            onChange={onChange}
-          />
-        )}
-      </div>
-    </section>
-  );
-}
-
-/** One split (employees / customer types / customers / services): who, his share, then the months in detail. */
-function DimPanel({
-  dim,
-  o,
-  months,
-  editable,
-  onChange,
-}: {
-  dim: PlanDim;
-  o: Objective;
-  months: string[];
-  editable: boolean;
-  onChange: (o: Objective) => void;
-}) {
-  const isSum = METRIC[o.metric].kind === "sum";
-  const rows = o.allocations.map((a, k) => ({ a, k })).filter((x) => x.a.dim === dim);
-  const taken = new Set(rows.map((x) => x.a.ref));
-  const company = sumMonths(o.months);
-  const [pct, setPct] = useState<Record<number, string>>(() =>
-    Object.fromEntries(
-      rows.map(({ a, k }) => [
-        k,
-        company > 0 && sumMonths(a.months) > 0
-          ? String(Math.round((10000 * sumMonths(a.months)) / company) / 100)
-          : "",
-      ]),
-    ),
-  );
-  const [open, setOpen] = useState(false);
-  const pctSum =
-    Math.round(rows.reduce((s, { k }) => s + (readNum(pct[k] ?? "") || 0), 0) * 100) / 100;
-  const setAlloc = (k: number, a: Allocation) =>
-    onChange({ ...o, allocations: o.allocations.map((x, j) => (j === k ? a : x)) });
-  const gapOf = (m: string) =>
-    Math.round((rows.reduce((x, r) => x + (r.a.months[m] ?? 0), 0) - (o.months[m] ?? 0)) * 100) /
-    100;
-  const bad = isSum && rows.length > 0 ? months.filter((m) => gapOf(m) !== 0).length : 0;
-
-  // every month = the company's month × his share; the last line takes the rounding so the sum is exact
-  const applyShares = () => {
-    if (Math.abs(pctSum - 100) >= 0.01) {
-      toast.error(`مجموع النسب ${pctSum}% ولازم يكون 100%`);
-      return;
-    }
-    const next = o.allocations.map((a) => ({ ...a, months: { ...a.months } }));
-    for (const m of months) {
-      const c = o.months[m] ?? 0;
-      let given = 0;
-      rows.forEach(({ k }, i) => {
-        const v =
-          i === rows.length - 1
-            ? Math.round((c - given) * 100) / 100
-            : Math.round(c * (readNum(pct[k] ?? "") || 0)) / 100;
-        given += v;
-        next[k]!.months[m] = v;
-      });
-    }
-    onChange({ ...o, allocations: next });
-    toast.success("اتوزّع على كل الشهور — تقدر تعدّل أي شهر من «تفاصيل الشهور»");
-  };
-  const equalShares = () => {
-    if (!rows.length) return;
-    const each = Math.floor(10000 / rows.length) / 100;
-    setPct(
-      Object.fromEntries(
-        rows.map(({ k }, i) => [
-          k,
-          String(
-            i === rows.length - 1 ? Math.round((100 - each * (rows.length - 1)) * 100) / 100 : each,
-          ),
-        ]),
-      ),
-    );
-  };
-  const sameAsCompany = () =>
-    onChange({
-      ...o,
-      allocations: o.allocations.map((a) =>
-        a.dim === dim ? { ...a, months: { ...o.months } } : a,
-      ),
-    });
-
-  return (
-    <div className="vxe-sub min-w-0 space-y-3 rounded-xl p-4">
-      <ul className="space-y-2">
-        {rows.map(({ a, k }) => (
-          <li
-            key={k}
-            className="flex flex-wrap items-center gap-2 rounded-lg bg-[var(--e-card)] p-2"
-          >
-            <RefPick
-              dim={dim}
-              value={a}
-              disabled={!editable}
-              taken={taken}
-              onPick={(ref, label) => setAlloc(k, { ...a, ref, label })}
-            />
-            {isSum ? (
-              <label className="flex items-center gap-1 text-xs text-[var(--e-tx2)]">
-                نسبته
-                <input
-                  className="vxe-field vxe-num h-9 w-20 px-2"
-                  inputMode="decimal"
-                  disabled={!editable}
-                  value={pct[k] ?? ""}
-                  onChange={(e) => setPct((p) => ({ ...p, [k]: e.target.value }))}
-                />
-                %
-              </label>
-            ) : null}
-            <span className="text-xs text-[var(--e-muted)]">
-              {isSum ? "هدفه في الفترة " : "متوسط هدفه "}
-              <b className="vxe-num text-[var(--e-tx)]">
-                {fmtTarget(
-                  isSum
-                    ? sumMonths(a.months)
-                    : Object.keys(a.months).length
-                      ? sumMonths(a.months) / Object.keys(a.months).length
-                      : null,
-                  o.metric,
-                )}
-              </b>
-            </span>
-            {editable ? (
-              <button
-                type="button"
-                className="vxe-btn ms-auto h-8 px-2"
-                onClick={() =>
-                  onChange({ ...o, allocations: o.allocations.filter((_, j) => j !== k) })
-                }
-                aria-label="شيل"
-                title="شيل"
-              >
-                <Trash2 className="size-3.5" aria-hidden />
-              </button>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-
-      {editable ? (
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <button
-            type="button"
-            className="vxe-btn h-9 px-3 text-sm"
-            onClick={() =>
-              onChange({ ...o, allocations: [...o.allocations, { dim, ref: "", months: {} }] })
-            }
-          >
-            <Plus className="size-4" aria-hidden /> ضيف{" "}
-            {DIM_LABEL[dim] === "الموظفين" ? "موظف" : "سطر"}
-          </button>
-          {isSum ? (
-            <>
-              <button type="button" className="vxe-btn h-9 px-3 text-sm" onClick={equalShares}>
-                نسب متساوية
-              </button>
-              <button
-                type="button"
-                className="vxe-btn on h-9 px-3 text-sm"
-                disabled={!rows.length}
-                onClick={applyShares}
-              >
-                وزّع بالنسب على كل الشهور
-              </button>
-              <span
-                className={cn(
-                  "vxe-num text-xs",
-                  Math.abs(pctSum - 100) < 0.01 ? "vxe-good" : "vxe-warn",
-                )}
-              >
-                مجموع النسب {pctSum}%
-              </span>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="vxe-btn h-9 px-3 text-sm"
-              disabled={!rows.length}
-              onClick={sameAsCompany}
-            >
-              نفس هدف الشركة للكل
-            </button>
-          )}
-        </div>
-      ) : null}
-
-      {rows.length ? (
-        <div className="space-y-2">
-          <button
-            type="button"
-            className="text-sm font-semibold text-[var(--e-accent)]"
-            onClick={() => setOpen((x) => !x)}
-          >
-            {open ? "▾" : "◂"} تفاصيل الشهور
-            {bad ? <span className="vxe-bad"> — {bad} شهر مش مظبوط</span> : null}
-          </button>
-          {open ? (
-            <div className="min-w-0 overflow-x-auto rounded-lg border border-[var(--e-line)] bg-[var(--e-card)]">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-xs text-[var(--e-muted)]">
-                    <th className="sticky start-0 bg-[var(--e-card)] p-2 text-start">الشهر</th>
-                    <th className="p-2 text-start">الشركة</th>
-                    {rows.map(({ a, k }) => (
-                      <th key={k} className="max-w-[9rem] truncate p-2 text-start">
-                        {refLabel(a) === "—" ? "…" : refLabel(a)}
-                      </th>
-                    ))}
-                    {isSum ? <th className="p-2 text-start">الفرق</th> : null}
-                  </tr>
-                </thead>
-                <tbody>
-                  {months.map((m) => {
-                    const gap = gapOf(m);
-                    return (
-                      <tr key={m} className="border-t border-[var(--e-line)]">
-                        <td className="sticky start-0 whitespace-nowrap bg-[var(--e-card)] p-2 text-xs font-semibold">
-                          {monthName(m)}
-                        </td>
-                        <td className="vxe-num whitespace-nowrap p-2 text-[var(--e-tx2)]">
-                          {fmtTarget(o.months[m], o.metric)}
-                        </td>
-                        {rows.map(({ a, k }) => (
-                          <td key={k} className="p-1">
-                            <NumCell
-                              value={a.months[m]}
-                              disabled={!editable}
-                              onChange={(n) => {
-                                const next = { ...a.months };
-                                if (n == null) delete next[m];
-                                else next[m] = n;
-                                setAlloc(k, { ...a, months: next });
-                              }}
-                            />
-                          </td>
-                        ))}
-                        {isSum ? (
-                          <td
-                            className={cn(
-                              "vxe-num whitespace-nowrap p-2 font-semibold",
-                              gap === 0 ? "vxe-good" : "vxe-bad",
-                            )}
-                          >
-                            {gap === 0
-                              ? "✓"
-                              : `${gap > 0 ? "زيادة " : "ناقص "}${fmtTarget(Math.abs(gap), o.metric)}`}
-                          </td>
-                        ) : null}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function NumCell({
-  value,
-  disabled,
-  onChange,
-  className,
-}: {
-  value: number | undefined;
-  disabled: boolean;
-  onChange: (n: number | null) => void;
-  className?: string;
-}) {
-  const [raw, setRaw] = useState(value == null ? "" : String(value));
-  useEffect(() => setRaw(value == null ? "" : String(value)), [value]);
-  const n = readNum(raw);
-  return (
-    <input
-      className={cn("vxe-field vxe-num h-9 w-28 px-2", className, Number.isNaN(n) && "vxe-bad")}
-      inputMode="decimal"
-      disabled={disabled}
-      value={raw}
-      onChange={(e) => setRaw(e.target.value)}
-      onBlur={() => {
-        const x = readNum(raw);
-        if (x == null) onChange(null);
-        else if (!Number.isNaN(x) && x >= 0) onChange(x);
-        else setRaw(value == null ? "" : String(value));
-      }}
-    />
-  );
-}
-
-function RefPick({
-  dim,
-  value,
-  disabled,
-  taken,
-  onPick,
-}: {
-  dim: PlanDim;
-  value: Allocation;
-  disabled: boolean;
-  taken: Set<string>;
-  onPick: (ref: string, label: string) => void;
-}) {
-  if (dim === "segment" || dim === "service") {
-    const refs = dim === "segment" ? SEGMENT_REFS : SERVICE_REFS;
-    const label = (r: string) =>
-      dim === "segment" ? SEGMENT_LABEL[r as keyof typeof SEGMENT_LABEL] : (SERVICE_LABEL[r] ?? r);
-    return (
-      <select
-        className="vxe-field h-9 w-48"
-        disabled={disabled}
-        value={value.ref}
-        onChange={(e) => onPick(e.target.value, label(e.target.value))}
-      >
-        <option value="">اختار…</option>
-        {refs
-          .filter((r) => r === value.ref || !taken.has(r))
-          .map((r) => (
-            <option key={r} value={r}>
-              {label(r)}
-            </option>
-          ))}
-      </select>
-    );
-  }
-  if (dim === "employee")
-    return <StaffPick value={value} disabled={disabled} taken={taken} onPick={onPick} />;
-  return <CustomerPick value={value} disabled={disabled} onPick={onPick} />;
-}
-
-function StaffPick({
-  value,
-  disabled,
-  taken,
-  onPick,
-}: {
-  value: Allocation;
-  disabled: boolean;
-  taken: Set<string>;
-  onPick: (ref: string, label: string) => void;
-}) {
-  const staff = useQuery(staffQuery);
-  const rows = staff.data ?? [];
-  return (
-    <select
-      className="vxe-field h-9 w-48"
-      disabled={disabled}
-      value={value.ref}
-      onChange={(e) =>
-        onPick(e.target.value, rows.find((r) => r.id === e.target.value)?.full_name ?? "")
-      }
-    >
-      <option value="">{staff.isLoading ? "بيحمّل…" : "اختار الموظف…"}</option>
-      {value.ref && !rows.some((r) => r.id === value.ref) ? (
-        <option value={value.ref}>{value.label || "موظف"}</option>
-      ) : null}
-      {rows
-        .filter((r) => r.id === value.ref || !taken.has(r.id))
-        .map((r) => (
-          <option key={r.id} value={r.id}>
-            {r.full_name}
-          </option>
-        ))}
-    </select>
-  );
-}
-
-function CustomerPick({
-  value,
-  disabled,
-  onPick,
-}: {
-  value: Allocation;
-  disabled: boolean;
-  onPick: (ref: string, label: string) => void;
-}) {
-  const [q, setQ] = useState("");
-  const [open, setOpen] = useState(false);
-  const found = useQuery({
-    ...partySearchQuery({
-      q: q.trim(),
-      kind: "customer",
-      category: null,
-      status: "active",
-      page: 1,
-    }),
-    enabled: open && q.trim().length >= 2,
-  });
-  if (!open || disabled)
-    return (
-      <button
-        type="button"
-        className="vxe-field h-9 w-48 truncate text-start"
-        disabled={disabled}
-        onClick={() => setOpen(true)}
-      >
-        {value.ref ? value.label || "عميل" : "اختار العميل…"}
-      </button>
-    );
-  return (
-    <div className="relative w-48">
-      <input
-        autoFocus
-        className="vxe-field h-9 w-full"
-        placeholder="اسم الشركة…"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
-      />
-      {q.trim().length >= 2 ? (
-        <div className="vxe-card absolute z-20 mt-1 max-h-60 w-64 overflow-y-auto p-1">
-          {(found.data?.rows ?? []).map((r) => (
-            <button
-              key={r.id}
-              type="button"
-              className="block w-full rounded px-2 py-1.5 text-start text-sm hover:bg-[var(--e-sub)]"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                onPick(r.id, r.name);
-                setOpen(false);
-                setQ("");
-              }}
-            >
-              {r.name} <span className="vxe-num text-xs text-[var(--e-muted)]">{r.code}</span>
-            </button>
-          ))}
-          {found.data && !found.data.rows.length ? (
-            <p className="p-2 text-xs text-[var(--e-muted)]">مفيش عميل بالاسم ده.</p>
-          ) : null}
-        </div>
-      ) : null}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { chequesGmQuery } from "@/features/cheques/api";
 import { overpaidQuery } from "@/features/cancellations/api";
 import { fold } from "@/features/new-booking/hotel-search";
 import { looksLikeRef, useGlobalSearch } from "@/features/search/global-search";
@@ -88,6 +89,7 @@ import {
   Plane,
   Inbox,
   type LucideIcon,
+  ScrollText,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
@@ -436,6 +438,12 @@ const groups: readonly NavGroup[] = [
         label: "تأكيد التحويلات",
         icon: BadgeCheck,
         permissions: ["transfers.verify"],
+      },
+      {
+        to: "/cheques",
+        label: "الشيكات",
+        icon: ScrollText,
+        permissions: ["transfers.verify", "receipts.create", "finance.view", "hotel_bookings.manage"],
       },
       {
         to: "/receivables",
@@ -827,6 +835,12 @@ export function FoundationShell({ children }: { children: ReactNode }) {
     enabled: ready && GM_DESK_PERMISSIONS.some((p) => allows(p)),
     retry: false,
   });
+  // the GM's cheque decisions (early deposit, bounced) count on the desk too
+  const gmCheques = useQuery({
+    ...chequesGmQuery,
+    enabled: ready && GM_DESK_PERMISSIONS.some((p) => allows(p)),
+    retry: false,
+  });
   const { t, tr, lang } = useI18n();
   const [logoutError, setLogoutError] = useState("");
   const navigate = useNavigate();
@@ -883,7 +897,8 @@ export function FoundationShell({ children }: { children: ReactNode }) {
     .map((g) => ({ ...g, items: g.items.filter((x) => x.permissions.some((p) => allows(p))) }))
     .filter((g) => g.items.length > 0);
   const groupActive = (g: NavGroup) => g.items.some((x) => matches(x, path, tab));
-  const gmCount = inboxCount(gmInbox.data) + (gmOverpaid.data?.length ?? 0);
+  const gmCount =
+    inboxCount(gmInbox.data) + (gmOverpaid.data?.length ?? 0) + (gmCheques.data?.length ?? 0);
   // Mobile-only bottom nav retains the existing group actions, permissions and badges.
   const pickMobile = (g: (typeof visibleGroups)[number]) => {
     const only = g.items.length === 1 ? g.items[0] : undefined;

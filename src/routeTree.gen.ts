@@ -87,6 +87,7 @@ import { Route as AuthenticatedPayablesRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedPayrollRouteImport } from './routes/_authenticated/payroll'
 import { Route as AuthenticatedPricingRequestsRouteImport } from './routes/_authenticated/pricing-requests'
 import { Route as AuthenticatedRatesRouteImport } from './routes/_authenticated/rates'
+import { Route as AuthenticatedChequesRouteImport } from './routes/_authenticated/cheques'
 import { Route as AuthenticatedReceivablesRouteImport } from './routes/_authenticated/receivables'
 import { Route as AuthenticatedReferenceDataRouteImport } from './routes/_authenticated/reference-data'
 import { Route as AuthenticatedRequestRepliesRouteImport } from './routes/_authenticated/request-replies'
@@ -545,6 +546,12 @@ const AuthenticatedRatesRoute = AuthenticatedRatesRouteImport.update({
   path: '/rates',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedChequesRoute =
+  AuthenticatedChequesRouteImport.update({
+    id: '/cheques',
+    path: '/cheques',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedReceivablesRoute =
   AuthenticatedReceivablesRouteImport.update({
     id: '/receivables',
@@ -837,6 +844,7 @@ export interface FileRoutesByFullPath {
   '/payroll': typeof AuthenticatedPayrollRoute
   '/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/rates': typeof AuthenticatedRatesRoute
+  '/cheques': typeof AuthenticatedChequesRoute
   '/receivables': typeof AuthenticatedReceivablesRoute
   '/reference-data': typeof AuthenticatedReferenceDataRoute
   '/request-replies': typeof AuthenticatedRequestRepliesRoute
@@ -954,6 +962,7 @@ export interface FileRoutesByTo {
   '/payroll': typeof AuthenticatedPayrollRoute
   '/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/rates': typeof AuthenticatedRatesRoute
+  '/cheques': typeof AuthenticatedChequesRoute
   '/receivables': typeof AuthenticatedReceivablesRoute
   '/reference-data': typeof AuthenticatedReferenceDataRoute
   '/request-replies': typeof AuthenticatedRequestRepliesRoute
@@ -1074,6 +1083,7 @@ export interface FileRoutesById {
   '/_authenticated/payroll': typeof AuthenticatedPayrollRoute
   '/_authenticated/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/_authenticated/rates': typeof AuthenticatedRatesRoute
+  '/_authenticated/cheques': typeof AuthenticatedChequesRoute
   '/_authenticated/receivables': typeof AuthenticatedReceivablesRoute
   '/_authenticated/reference-data': typeof AuthenticatedReferenceDataRoute
   '/_authenticated/request-replies': typeof AuthenticatedRequestRepliesRoute
@@ -1193,6 +1203,7 @@ export interface FileRouteTypes {
     | '/payroll'
     | '/pricing-requests'
     | '/rates'
+    | '/cheques'
     | '/receivables'
     | '/reference-data'
     | '/request-replies'
@@ -1310,6 +1321,7 @@ export interface FileRouteTypes {
     | '/payroll'
     | '/pricing-requests'
     | '/rates'
+    | '/cheques'
     | '/receivables'
     | '/reference-data'
     | '/request-replies'
@@ -1429,6 +1441,7 @@ export interface FileRouteTypes {
     | '/_authenticated/payroll'
     | '/_authenticated/pricing-requests'
     | '/_authenticated/rates'
+    | '/_authenticated/cheques'
     | '/_authenticated/receivables'
     | '/_authenticated/reference-data'
     | '/_authenticated/request-replies'
@@ -2029,6 +2042,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRatesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/cheques': {
+      id: '/_authenticated/cheques'
+      path: '/cheques'
+      fullPath: '/cheques'
+      preLoaderRoute: typeof AuthenticatedChequesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/receivables': {
       id: '/_authenticated/receivables'
       path: '/receivables'
@@ -2366,6 +2386,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPayrollRoute: typeof AuthenticatedPayrollRoute
   AuthenticatedPricingRequestsRoute: typeof AuthenticatedPricingRequestsRoute
   AuthenticatedRatesRoute: typeof AuthenticatedRatesRoute
+  AuthenticatedChequesRoute: typeof AuthenticatedChequesRoute
   AuthenticatedReceivablesRoute: typeof AuthenticatedReceivablesRoute
   AuthenticatedReferenceDataRoute: typeof AuthenticatedReferenceDataRoute
   AuthenticatedRequestRepliesRoute: typeof AuthenticatedRequestRepliesRoute
@@ -2455,6 +2476,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPayrollRoute: AuthenticatedPayrollRoute,
   AuthenticatedPricingRequestsRoute: AuthenticatedPricingRequestsRoute,
   AuthenticatedRatesRoute: AuthenticatedRatesRoute,
+  AuthenticatedChequesRoute: AuthenticatedChequesRoute,
   AuthenticatedReceivablesRoute: AuthenticatedReceivablesRoute,
   AuthenticatedReferenceDataRoute: AuthenticatedReferenceDataRoute,
   AuthenticatedRequestRepliesRoute: AuthenticatedRequestRepliesRoute,

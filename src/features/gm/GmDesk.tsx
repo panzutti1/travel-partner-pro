@@ -37,6 +37,7 @@ import type { PriceApproval } from "@/features/hotel-bookings/api";
 import { decideRequest, trKeys } from "@/features/transfer-requests/api";
 import { purposeLabel } from "@/features/transfer-requests/model";
 import { TransferApprovalsPage } from "@/features/transfer-requests/ApprovalsPage";
+import { CancelDeskPage } from "@/features/cancellations/CancelDeskPage";
 import { decideBillLine, fcKeys } from "@/features/finance-controls/api";
 import { decideAttendance, decideLeave, hrKeys } from "@/features/hr/api";
 import { creditApprove, verifyTransfer } from "@/features/hotel-bookings/api";
@@ -137,6 +138,8 @@ export function GmDeskPage({ tab = "" }: { tab?: DeskTab }) {
   if (!tab) return <ApprovalCenter />;
   // «طلبات التحويل» has its own page in the owner's look (2026-11-30): table + details + decisions
   if (tab === "requests") return <TransferApprovalsPage />;
+  // «الإلغاء» in the same look (owner 2026-11-30)
+  if (tab === "cancels") return <CancelDeskPage />;
   if (tab === "finance") return <ApprovalCenter scope="finance" />;
   if (tab === "bookings") return <ApprovalCenter scope="bookings" />;
   if (tab === "hr") return <ApprovalCenter scope="hr" />;

@@ -68,7 +68,7 @@ import {
 } from "./approvals";
 
 /* The approved design's palette (dark) and a light mapping; scoped to this page and its dialogs. */
-const TR_CSS = `
+export const TR_CSS = `
 .vxt,.vxt-modal{--t-bg:#F3F6F7;--t-in:#FFFFFF;--t-card:#FFFFFF;--t-card2:#F7FAFA;--t-up:#EEF5F5;--t-head:#E4EFEF;--t-sel:#DDF3F0;
 --t-acc:#087D76;--t-acc2:#0A9A8C;--t-tx:#142C32;--t-tx2:#52686D;--t-line:#D5E3E4;--t-row:#E3ECEC;
 --t-warn:#956200;--t-bad:#C43B4A;--t-good:#15774C;--t-info:#216C9E;--t-glow:rgba(8,125,118,.12);--t-okfg:#FFFFFF;

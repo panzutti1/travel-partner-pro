@@ -203,6 +203,9 @@ export type CustWhtRow = {
   gross: number;
   base: number;
   amount: number;
+  /** entries whose customer notice arrived */
+  received: number;
+  amount_received: number;
   bookings: string | null;
 };
 export type CustWhtQuarter = {
@@ -212,8 +215,12 @@ export type CustWhtQuarter = {
   to: string;
   rows: CustWhtRow[];
   total: number;
-  /** what the tax authority holds for us on 1270, every quarter */
+  /** of the quarter's total, the customers' notices that arrived */
+  received: number;
+  /** what customers withheld for us, all quarters, minus what was used in a return */
   ledger_balance: number;
+  withheld_all: number;
+  offsets: { id: string; date: string; amount: number; period: string; notes: string; ref: string; by: string | null }[];
 };
 
 export function custWhtQuarterQuery(year: number, quarter: number, enabled: boolean) {
@@ -226,9 +233,14 @@ export function custWhtQuarterQuery(year: number, quarter: number, enabled: bool
       return {
         ...f,
         total: Number(f.total),
+        received: Number(f.received ?? 0),
         ledger_balance: Number(f.ledger_balance),
+        withheld_all: Number(f.withheld_all ?? 0),
+        offsets: (f.offsets ?? []).map((o) => ({ ...o, amount: Number(o.amount) })),
         rows: (f.rows ?? []).map((x) => ({
           ...x,
+          received: Number(x.received ?? 0),
+          amount_received: Number(x.amount_received ?? 0),
           count: Number(x.count),
           gross: Number(x.gross),
           base: Number(x.base),
@@ -251,6 +263,7 @@ export const CUST_WHT_HEAD = [
   "القيمة قبل الضريبة",
   "نسبة الخصم",
   "المبلغ المخصوم لصالحنا",
+  "الإشعارات اللي وصلت",
   "الحجوزات",
 ];
 export function custWhtLines(f: CustWhtQuarter): (string | number)[][] {
@@ -264,6 +277,7 @@ export function custWhtLines(f: CustWhtQuarter): (string | number)[][] {
     r.base,
     r.rate == null ? "متعدد" : `${r.rate}%`,
     r.amount,
+    `${r.received} من ${r.count}`,
     r.bookings ?? "",
   ]);
 }
@@ -310,7 +324,37 @@ export async function custWhtXlsx(f: CustWhtQuarter, company: Company): Promise<
   t.getCell(9).value = f.total;
   [6, 7, 9].forEach((i) => (t.getCell(i).numFmt = "#,##0.00"));
   t.font = { bold: true };
-  [5, 34, 16, 30, 10, 16, 16, 10, 18, 30].forEach((w, i) => (ws.getColumn(i + 1).width = w));
+  [5, 34, 16, 30, 10, 16, 16, 10, 18, 14, 30].forEach((w, i) => (ws.getColumn(i + 1).width = w));
   const buf = await wb.xlsx.writeBuffer();
   return new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+
+// ------------------------------------------------------------------ the executive «الضرائب» card + 1270 in the return
+export type StrategyTax = {
+  supplier_withheld: number;
+  supplier_held: number;
+  remitted: number;
+  customer_withheld: number;
+  customer_balance: number;
+  notices_missing: number;
+  offset: number;
+};
+export function strategyTaxQuery(from: string, to: string) {
+  return queryOptions({
+    queryKey: ["wht", "strategy-tax", from, to] as const,
+    queryFn: async (): Promise<StrategyTax> => {
+      const r = await supabase.rpc("strategy_tax" as never, { _from: from, _to: to } as never);
+      if (r.error) fail(r.error, "تعذر تحميل الضرائب.");
+      const t = r.data as unknown as Record<keyof StrategyTax, number>;
+      return Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Number(v)])) as StrategyTax;
+    },
+    retry: false,
+  });
+}
+export async function recordOffset(a: { key: string; amount: number; date: string; period: string; notes: string }) {
+  const r = await supabase.rpc("wht_offset_record" as never, {
+    _key: a.key, _amount: a.amount, _date: a.date, _period: a.period, _notes: a.notes,
+  } as never);
+  if (r.error) fail(r.error, "تعذر تسجيل التسوية.");
+  return r.data as unknown as { left: number; duplicate: boolean };
 }

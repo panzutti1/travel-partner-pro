@@ -40,6 +40,7 @@ import { cn } from "@/lib/utils";
 import { getLang } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { KeyContactsCard } from "@/features/customers/KeyContacts";
 import { Empty, ErrorBox, Loading } from "@/components/app/ui";
 import { CONTACT_DEPARTMENTS } from "@/features/master-data/model";
 import { STAGE_LABEL } from "@/features/hotel-bookings/model";
@@ -1553,7 +1554,9 @@ export function SupplierProfilePage({ id }: { id: string }) {
         <TabsContent value="statement" className="mt-4">
           <StatementTab p={p} />
         </TabsContent>
-        <TabsContent value="data" className="mt-4">
+        <TabsContent value="data" className="mt-4 space-y-4">
+          {/* «المدير العام · مسؤول الحجوزات · المحاسب» (owner 2026-11-30) */}
+          {!p.party.is_individual && <KeyContactsCard party={p.party.id} canEdit={p.can.edit} />}
           <DataTab p={p} />
         </TabsContent>
       </Tabs>

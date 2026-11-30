@@ -1,5 +1,6 @@
 // «حجز جديد» and the offers catalog: thin wrappers over public.unified_booking_create,
 // public.customer_by_phone, public.service_offers_list and public.service_offer_save.
+import { toast } from "sonner";
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
@@ -470,7 +471,41 @@ export async function createCustomer(
     _extra: extra,
   });
   if (r.error) fail(r.error, "تعذر تسجيل العميل.");
-  return r.data as unknown as FoundCustomer;
+  const c = r.data as unknown as FoundCustomer;
+  // «المدير العام · مسؤول الحجوزات · المحاسب» (owner 2026-11-30): saved on the new customer right after
+  const people = kind === "individual" ? null : keysFromExtra(extra);
+  if (people) {
+    const k = await supabase.rpc(
+      "party_key_contacts_save" as never,
+      {
+        _party: c.id,
+        _contacts: people,
+        _hotel: null,
+      } as never,
+    );
+    if (k.error)
+      toast.warning("العميل اتسجل، بس أرقام المسؤولين ماتحفظتش", {
+        description: `${k.error.message} — كمّلها من صفحة العميل.`,
+      });
+  }
+  return c;
+}
+
+/** the three people typed in a new customer's extra data (none typed = null) */
+function keysFromExtra(
+  x: Record<string, string>,
+): Record<string, { name: string; phone: string }> | null {
+  const out: Record<string, { name: string; phone: string }> = {};
+  for (const [role, n, p] of [
+    ["gm", "gm_name", "gm_phone"],
+    ["reservations_head", "rh_name", "rh_phone"],
+    ["accountant", "acc_name", "acc_phone"],
+  ] as const) {
+    const name = (x[n] ?? "").trim();
+    const phone = (x[p] ?? "").trim();
+    if (name || phone) out[role] = { name, phone };
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 /** Registers a company / organisation or an individual with a name and a phone, right away. */

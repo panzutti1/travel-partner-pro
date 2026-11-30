@@ -1,9 +1,11 @@
 // The optional data of a new customer (owner 2026-11-19): numbers, e-mail, address; for a company / an
-// authority also its legal name, tax / CR numbers and the person we deal with.
+// authority also its legal name, tax / CR numbers, the person we deal with and «المدير العام · مسؤول الحجوزات ·
+// المحاسب» (owner 2026-11-30).
 import { TextField } from "@/components/app/ui";
 import { TextAreaField } from "@/features/master-data/components";
 import type { CustomerKind } from "@/features/new-booking/api";
-import type { CustomerExtra } from "./create";
+import { extraKeys, type CustomerExtra } from "./create";
+import { KeyContactsFields } from "./KeyContacts";
 
 export function CustomerExtraFields({
   kind,
@@ -76,6 +78,20 @@ export function CustomerExtraFields({
               />
             </div>
           </fieldset>
+          <KeyContactsFields
+            value={extraKeys(kind, value)}
+            onChange={(k) =>
+              onChange({
+                ...value,
+                gm_name: k.gm.name,
+                gm_phone: k.gm.phone,
+                rh_name: k.reservations_head.name,
+                rh_phone: k.reservations_head.phone,
+                acc_name: k.accountant.name,
+                acc_phone: k.accountant.phone,
+              })
+            }
+          />
           <div className="grid gap-3 sm:grid-cols-3">
             <TextField
               label={`الاسم القانوني لـ${who}`}

@@ -41,7 +41,7 @@ export const DECISION_LABEL: Record<Decision, string> = {
 export const alive = (s: ChequeStatus) =>
   s === "registered" || s === "in_hand" || s === "deposited" || s === "bounced" || s === "legal";
 
-/** Per currency: what live cheques cover, and how much of it bounced. */
+/** Per currency: what live cheques cover, and (apart, not covering) what bounced. */
 export function covered(list: readonly Cheque[]) {
   const out = new Map<
     string,
@@ -50,9 +50,12 @@ export function covered(list: readonly Cheque[]) {
   for (const c of list) {
     if (!alive(c.status)) continue;
     const x = out.get(c.currency) ?? { amount: 0, count: 0, bounced: 0, next: null };
-    x.amount = r2(x.amount + c.amount);
-    x.count += 1;
+    // a bounced cheque (or one in legal action) no longer covers the debt — shown apart (owner 2026-11-30)
     if (c.status === "bounced" || c.status === "legal") x.bounced = r2(x.bounced + c.amount);
+    else {
+      x.amount = r2(x.amount + c.amount);
+      x.count += 1;
+    }
     if (
       (c.status === "in_hand" || c.status === "registered") &&
       (!x.next || c.due_date < x.next.due_date)

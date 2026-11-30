@@ -146,6 +146,10 @@ $$;
 -- what the cheque is still covering (alive = not cleared, not given back, not cancelled)
 CREATE OR REPLACE FUNCTION ops_private.chq_alive(_status text) RETURNS boolean
 LANGUAGE sql IMMUTABLE AS $$ SELECT _status IN ('registered', 'in_hand', 'deposited', 'bounced', 'legal') $$;
+-- what still COVERS the debt (owner 2026-11-30: a bounced cheque or one in legal action no longer covers it — it shows
+-- apart as bounced, and the customer may give new cheques for that money)
+CREATE OR REPLACE FUNCTION ops_private.chq_covering(_status text) RETURNS boolean
+LANGUAGE sql IMMUTABLE AS $$ SELECT _status IN ('registered', 'in_hand', 'deposited') $$;
 
 -- what the target still owes: the booking (due − paid) or the whole debt
 CREATE OR REPLACE FUNCTION ops_private.chq_owed(_party uuid, _reservation uuid, _currency text) RETURNS numeric
@@ -237,7 +241,7 @@ BEGIN
   -- what live cheques already cover: on the whole debt every cheque of the customer counts; on a booking that
   -- booking's cheques (and below, every cheque against all his open bookings)
   SELECT coalesce(sum(amount), 0) INTO covered FROM public.customer_cheques
-   WHERE party_id = p.id AND currency = cur AND ops_private.chq_alive(status) AND id IS DISTINCT FROM _replaces
+   WHERE party_id = p.id AND currency = cur AND ops_private.chq_covering(status) AND id IS DISTINCT FROM _replaces
      AND (_reservation IS NULL OR reservation_id = _reservation);
   IF owed <= 0.005 THEN
     RAISE EXCEPTION '%', CASE WHEN _reservation IS NULL THEN 'العميل مش عليه فلوس بالعملة دي'
@@ -249,11 +253,11 @@ BEGIN
   END IF;
   IF _reservation IS NOT NULL THEN
     SELECT coalesce(sum(amount), 0) INTO covered FROM public.customer_cheques
-     WHERE party_id = p.id AND currency = cur AND ops_private.chq_alive(status) AND id IS DISTINCT FROM _replaces;
+     WHERE party_id = p.id AND currency = cur AND ops_private.chq_covering(status) AND id IS DISTINCT FROM _replaces;
     IF covered + tot > (SELECT coalesce(sum(o.owed), 0) FROM ops_private.customer_open_dues(p.id, cur) o)
                        + coalesce((SELECT sum(amount) FROM public.customer_cheques
                                     WHERE party_id = p.id AND currency = cur AND reservation_id IS NULL
-                                      AND ops_private.chq_alive(status)), 0) + 0.009 THEN
+                                      AND ops_private.chq_covering(status)), 0) + 0.009 THEN
       RAISE EXCEPTION 'شيكات العميل كلها (% %) هتبقى أكتر من اللي عليه على حجوزاته', covered + tot, cur USING ERRCODE = '23514';
     END IF;
   END IF;
@@ -831,7 +835,7 @@ REVOKE ALL ON FUNCTION ops_private.perm_users(text), ops_private.chq_event(uuid,
   ops_private.chq_owed(uuid, uuid, text), ops_private.chq_make_plan(uuid), ops_private.chq_booking_installments(uuid, jsonb, text), ops_private.chq_json(public.customer_cheques),
   ops_private.cheques_notify_due() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION ops_private.chq_can_register(), ops_private.chq_can_manage(), ops_private.chq_is_gm(),
-  ops_private.chq_can_view(), ops_private.chq_alive(text), ops_private.chq_workdays(date, date) TO authenticated;
+  ops_private.chq_can_view(), ops_private.chq_alive(text), ops_private.chq_covering(text), ops_private.chq_workdays(date, date) TO authenticated;
 
 DO $$
 DECLARE f text;

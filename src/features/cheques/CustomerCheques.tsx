@@ -117,14 +117,14 @@ export function ChequesStrip({ party }: { party: string }) {
             {x.bounced > 0 && (
               <span className="text-red-600">
                 {" "}
-                · منها مرتد {formatMoney(x.bounced, x.currency)}
+                · وشيكات مرتدة (مش محسوبة) {formatMoney(x.bounced, x.currency)}
               </span>
             )}
           </li>
         ))}
       </ul>
       <p className="mt-1 text-xs text-muted-foreground">
-        المديونية فوق لسه شاملاهم — بتقل لما كل شيك يتصرف.
+        المديونية فوق لسه شاملاهم — بتقل لما كل شيك يتصرف. الشيك المرتد مش بيتحسب تغطية.
       </p>
       {urgent.length > 0 && (
         <ul className="mt-1 text-xs text-amber-700 dark:text-amber-300">

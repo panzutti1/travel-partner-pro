@@ -78,7 +78,7 @@ describe("cheques", () => {
     expect(rowsProblem([{ ...rows[0]!, date: "2026-01-01" }], "2026-11-30")).toMatch(/6 شهور/);
   });
 
-  it("covered = live cheques only, bounced shown apart", () => {
+  it("covered = cheques still to come only; bounced shown apart, not covering", () => {
     const c = covered([
       chq({ id: "1", amount: 1000 }),
       chq({ id: "2", amount: 500, status: "bounced" }),
@@ -88,8 +88,8 @@ describe("cheques", () => {
     expect(c).toEqual([
       {
         currency: "EGP",
-        amount: 1500,
-        count: 2,
+        amount: 1000,
+        count: 1,
         bounced: 500,
         next: expect.objectContaining({ id: "1" }),
       },

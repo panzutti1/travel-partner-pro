@@ -53,9 +53,10 @@ END $$;
 
 CREATE OR REPLACE FUNCTION ops_private.wht_cancel_booking(_reservation uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
-DECLARE why text := 'الحجز اتلغى — الخصم اتشال'; e record; dd record; o record; n uuid;
-        cust_back numeric := 0; sup_back numeric := 0; v numeric; others numeric; nd public.fin_documents; np uuid;
-        acc public.cash_accounts; rkey uuid; party uuid; r public.reservations;
+DECLARE why text := 'الحجز اتلغى — الخصم اتشال'; e record; dd record; o record; n uuid; doc public.fin_documents;
+        cust_back numeric := 0; sup_back numeric := 0; v numeric; mine numeric; new_amt numeric; lft numeric; x numeric;
+        nd public.fin_documents; np uuid; rkey uuid; r public.reservations; keep jsonb; released jsonb := '[]';
+        q record; warn jsonb := '[]';
 BEGIN
   SELECT * INTO r FROM public.reservations WHERE id = _reservation;
   -- customer: one document per booking — undo the asset first (money back into the internal account), then the receipt
@@ -63,45 +64,69 @@ BEGIN
     SELECT coalesce(sum(amount), 0) INTO v FROM public.fin_allocations
      WHERE document_id = e.document_id AND reservation_id = _reservation AND status = 'active';
     cust_back := cust_back + v;
+    -- the receipt spent on another booking (after a release) stops paying it: logged on that booking
+    FOR o IN SELECT al.reservation_id, sum(al.amount) AS amount FROM public.fin_allocations al
+              WHERE al.document_id = e.document_id AND al.status = 'active' AND al.reservation_id <> _reservation GROUP BY 1 LOOP
+      released := released || jsonb_build_object('reservation_id', o.reservation_id, 'amount', o.amount, 'side', 'customer');
+      PERFORM ops_private.res_event(o.reservation_id, 'wht_payment_released', NULL, NULL, why,
+        jsonb_build_object('amount', o.amount, 'cancelled', r.ref, 'side', 'customer'));
+    END LOOP;
     PERFORM ops_private.wht_doc_undo(md5(e.pair_document_id::text || ':wht-undo')::uuid, e.pair_document_id, why);
     PERFORM ops_private.wht_doc_undo(md5(e.document_id::text || ':wht-undo')::uuid, e.document_id, why);
+    IF fin_private.customer_credit(e.party_id, 'EGP') < 0 THEN
+      RAISE EXCEPTION 'خصم العميل على الحجز ده اترد له كفلوس قبل كده — راجع الحسابات قبل الإلغاء' USING ERRCODE = '23514';
+    END IF;
     INSERT INTO public.wht_removed(side, reservation_id, entry, reason) VALUES ('customer', _reservation, to_jsonb(e), why);
     DELETE FROM public.cust_wht_entries WHERE id = e.id;
   END LOOP;
 
-  -- supplier: a document may cover other bookings too (a period, a group transfer)
+  -- supplier: a document may cover other bookings too (a period, a group transfer, or its unplaced tax spent later)
   FOR dd IN SELECT DISTINCT we.document_id, we.pair_document_id, we.party_id, we.currency
               FROM public.wht_entries we WHERE we.reservation_id = _reservation LOOP
-    party := dd.party_id;
+    SELECT * INTO doc FROM public.fin_documents WHERE id = dd.document_id;
+    CONTINUE WHEN doc.status <> 'posted';
     SELECT coalesce(sum(amount), 0) INTO v FROM public.fin_allocations
      WHERE document_id = dd.document_id AND reservation_id = _reservation AND status = 'active';
     sup_back := sup_back + v;
-    -- the other bookings' share, kept to book again
-    CREATE TEMP TABLE IF NOT EXISTS _wht_keep(reservation_id uuid, amount numeric) ON COMMIT DROP;
-    DELETE FROM _wht_keep;
-    INSERT INTO _wht_keep SELECT a.reservation_id, sum(a.amount) FROM public.fin_allocations a
-      WHERE a.document_id = dd.document_id AND a.status = 'active' AND a.reservation_id <> _reservation GROUP BY 1;
-    SELECT coalesce(sum(amount), 0) INTO others FROM public.wht_entries
-     WHERE document_id = dd.document_id AND reservation_id <> _reservation;
+    SELECT coalesce(sum(amount), 0) INTO mine FROM public.wht_entries WHERE document_id = dd.document_id AND reservation_id = _reservation;
+    new_amt := greatest(doc.amount - mine, 0);
+    -- what the document pays on other bookings: bookings with their own entry first
+    SELECT coalesce(jsonb_agg(jsonb_build_object('reservation_id', k.reservation_id, 'amount', k.amount) ORDER BY k.has_entry DESC, k.reservation_id), '[]')
+      INTO keep
+      FROM (SELECT al.reservation_id, sum(al.amount) AS amount,
+                   EXISTS (SELECT 1 FROM public.wht_entries w2 WHERE w2.document_id = dd.document_id AND w2.reservation_id = al.reservation_id) AS has_entry
+              FROM public.fin_allocations al
+             WHERE al.document_id = dd.document_id AND al.status = 'active' AND al.reservation_id <> _reservation
+             GROUP BY al.reservation_id) k;
     -- undo the supplier payment first (money back into the internal account), then its 2210 pair
     PERFORM ops_private.wht_doc_undo(md5(dd.document_id::text || ':wht-undo')::uuid, dd.document_id, why);
     IF dd.pair_document_id IS NOT NULL THEN
       PERFORM ops_private.wht_doc_undo(md5(dd.pair_document_id::text || ':wht-undo')::uuid, dd.pair_document_id, why);
     END IF;
-    IF others > 0 THEN
+    lft := new_amt;
+    IF new_amt > 0 THEN
       rkey := md5(dd.document_id::text || ':wht-rebook:' || _reservation::text)::uuid;
-      nd := ops_private.wht_book(rkey, party, dd.currency, others, ops_private.hb_today(),
-              'إعادة تسجيل الخصم بعد إلغاء حجز ' || coalesce(r.ref, '') || ' (كان على ' ||
-              (SELECT ref FROM public.fin_documents WHERE id = dd.document_id) || ')');
+      nd := ops_private.wht_book(rkey, dd.party_id, dd.currency, new_amt, ops_private.hb_today(),
+              'إعادة تسجيل الخصم بعد إلغاء حجز ' || coalesce(r.ref, '') || ' (كان على ' || doc.ref || ')');
       SELECT id INTO np FROM public.fin_documents WHERE idempotency_key = md5(rkey::text || ':wht-pair')::uuid;
-      PERFORM set_config('vx.sys_alloc', 'on', true);
-      FOR o IN SELECT * FROM _wht_keep WHERE amount > 0 LOOP
-        PERFORM fin_private.alloc(nd, o.reservation_id, o.amount, 'خصم تحت حساب الضريبة');
-      END LOOP;
       UPDATE public.wht_entries SET document_id = nd.id, pair_document_id = np
        WHERE document_id = dd.document_id AND reservation_id <> _reservation;
       UPDATE public.transfer_requests SET wht_document_id = nd.id WHERE wht_document_id = dd.document_id;
     END IF;
+    PERFORM set_config('vx.sys_alloc', 'on', true);
+    FOR o IN SELECT (j->>'reservation_id')::uuid AS reservation_id, (j->>'amount')::numeric AS amount FROM jsonb_array_elements(keep) j LOOP
+      x := least(o.amount, lft);
+      IF x > 0 THEN
+        PERFORM fin_private.alloc(nd, o.reservation_id, x, 'خصم تحت حساب الضريبة');
+        lft := lft - x;
+      END IF;
+      -- the cancelled booking's tax had been spent on this booking: it stops paying it, logged on it
+      IF o.amount - x > 0 THEN
+        released := released || jsonb_build_object('reservation_id', o.reservation_id, 'amount', o.amount - x, 'side', 'supplier');
+        PERFORM ops_private.res_event(o.reservation_id, 'wht_payment_released', NULL, NULL, why,
+          jsonb_build_object('amount', o.amount - x, 'cancelled', r.ref, 'side', 'supplier'));
+      END IF;
+    END LOOP;
   END LOOP;
   -- a notice of this booking is voided (other bookings on it are freed and can be issued again)
   FOR n IN SELECT DISTINCT notice_id FROM public.wht_entries WHERE reservation_id = _reservation AND notice_id IS NOT NULL LOOP
@@ -115,18 +140,67 @@ BEGIN
     INSERT INTO public.wht_removed(side, reservation_id, entry, reason) VALUES ('supplier', _reservation, to_jsonb(e), why);
     DELETE FROM public.wht_entries WHERE id = e.id;
   END LOOP;
+  -- already paid to the tax authority / used in a return (owner: should not happen before a booking is done): flagged
+  FOR q IN SELECT DISTINCT extract(year FROM (w->'entry'->>'doc_date')::date)::int AS y, extract(quarter FROM (w->'entry'->>'doc_date')::date)::int AS qq
+             FROM (SELECT to_jsonb(wr) AS w FROM public.wht_removed wr WHERE wr.reservation_id = _reservation AND wr.side = 'supplier'
+                     AND wr.removed_at = now()) z LOOP
+    IF (SELECT coalesce(sum(amount), 0) FROM public.wht_remittances WHERE year = q.y AND quarter = q.qq)
+       > (SELECT coalesce(sum(amount), 0) FROM public.wht_entries WHERE extract(year FROM doc_date) = q.y AND extract(quarter FROM doc_date) = q.qq) THEN
+      warn := warn || jsonb_build_object('kind', 'remitted', 'year', q.y, 'quarter', q.qq);
+    END IF;
+  END LOOP;
+  IF ops_private.wht_receivable_left() < 0 THEN
+    warn := warn || jsonb_build_object('kind', 'offset', 'left', ops_private.wht_receivable_left());
+  END IF;
   -- the cancellation counts only the money really paid
-  IF cust_back > 0 OR sup_back > 0 THEN
+  IF cust_back > 0 OR sup_back > 0 OR jsonb_array_length(released) > 0 OR jsonb_array_length(warn) > 0 THEN
     UPDATE public.cancellation_settlements SET paid = paid - cust_back, supplier_paid = supplier_paid - sup_back
      WHERE reservation_id = _reservation AND status = 'pending';
     PERFORM ops_private.res_event(_reservation, 'wht_removed', NULL, NULL, why,
-      jsonb_build_object('customer', cust_back, 'supplier', sup_back));
+      jsonb_build_object('customer', cust_back, 'supplier', sup_back, 'released', released, 'warnings', warn));
     INSERT INTO public.audit_log(actor_id, action, entity, entity_id, details)
     VALUES (auth.uid(), 'wht_cancel_booking', 'reservations', _reservation,
-            jsonb_build_object('customer', cust_back, 'supplier', sup_back));
+            jsonb_build_object('customer', cust_back, 'supplier', sup_back, 'released', released, 'warnings', warn));
   END IF;
-  RETURN jsonb_build_object('customer', cust_back, 'supplier', sup_back);
+  RETURN jsonb_build_object('customer', cust_back, 'supplier', sup_back, 'released', released, 'warnings', warn);
 END $$;
+
+-- no withholding is recorded on a cancelled booking (the cancel removed it; a later one would stay forever) — a
+-- transfer after the cancel (the supplier's approved fee) may still carry its own
+CREATE OR REPLACE FUNCTION ops_private.wht_entry_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+BEGIN
+  IF NEW.source IN ('booking', 'period')
+     AND EXISTS (SELECT 1 FROM public.reservations rr WHERE rr.id = NEW.reservation_id AND rr.status = 'cancelled') THEN
+    RAISE EXCEPTION 'الحجز % ملغي — مينفعش يتسجل عليه خصم 3%%', (SELECT ref FROM public.reservations WHERE id = NEW.reservation_id)
+      USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER wht_entry_guard BEFORE INSERT ON public.wht_entries
+  FOR EACH ROW EXECUTE FUNCTION ops_private.wht_entry_guard();
+CREATE OR REPLACE FUNCTION ops_private.cust_wht_entry_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.reservations rr WHERE rr.id = NEW.reservation_id AND rr.status = 'cancelled') THEN
+    RAISE EXCEPTION 'الحجز % ملغي — مينفعش يتسجل عليه خصم 3%%', (SELECT ref FROM public.reservations WHERE id = NEW.reservation_id)
+      USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER cust_wht_entry_guard BEFORE INSERT ON public.cust_wht_entries
+  FOR EACH ROW EXECUTE FUNCTION ops_private.cust_wht_entry_guard();
+-- a period leaves cancelled bookings out
+DO $mig$
+DECLARE def text := pg_get_functiondef('ops_private.wht_period_rows'::regproc);
+        old text := 'WHERE x.due IS NOT NULL AND x.due > 0 AND r.status <> ''draft''';
+        new text := 'WHERE x.due IS NOT NULL AND x.due > 0 AND r.status NOT IN (''draft'', ''cancelled'')';
+BEGIN
+  IF (length(def) - length(replace(def, old, ''))) / length(old) <> 1 THEN
+    RAISE EXCEPTION 'wht_period_rows changed — check the cancelled filter by hand';
+  END IF;
+  EXECUTE replace(def, old, new);
+END $mig$;
 
 CREATE OR REPLACE FUNCTION ops_private.wht_on_cancel() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
@@ -137,7 +211,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
-CREATE OR REPLACE TRIGGER wht_on_cancel AFTER UPDATE OF stage ON public.hotel_bookings
+CREATE TRIGGER wht_on_cancel AFTER UPDATE OF stage ON public.hotel_bookings
   FOR EACH ROW WHEN (NEW.stage = 'cancelled' AND OLD.stage IS DISTINCT FROM 'cancelled')
   EXECUTE FUNCTION ops_private.wht_on_cancel();
 
@@ -197,6 +271,8 @@ BEGIN
   IF tax_acc IS NULL THEN RAISE EXCEPTION 'حساب 2200 «ضرائب مستحقة» مش موجود' USING ERRCODE = '23503'; END IF;
   IF btrim(coalesce(_period, '')) = '' THEN RAISE EXCEPTION 'اكتب الإقرار (مثلًا إقرار 2026)' USING ERRCODE = '23514'; END IF;
   PERFORM pg_advisory_xact_lock(hashtext('wht_offsets'));
+  SELECT * INTO ex FROM public.wht_offsets WHERE idempotency_key = _key;
+  IF ex.id IS NOT NULL THEN RETURN to_jsonb(ex) || jsonb_build_object('duplicate', true); END IF;
   lft := ops_private.wht_receivable_left();
   IF amt <= 0 OR amt > lft THEN
     RAISE EXCEPTION 'المبلغ لازم يكون أكبر من صفر ومش أكتر من رصيدنا عند الضرايب (% ج)', lft USING ERRCODE = '23514';
@@ -385,7 +461,7 @@ REVOKE ALL ON FUNCTION ops_private.wht_doc_undo(uuid, uuid, text), ops_private.w
   public.cust_wht_notice_set(uuid, boolean), public.wht_offset_record(uuid, numeric, date, text, text), public.strategy_tax(date, date)
   FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION ops_private.wht_doc_undo(uuid, uuid, text), ops_private.wht_cancel_booking(uuid), ops_private.wht_on_cancel(),
-  ops_private.wht_receivable_left() FROM authenticated;
+  ops_private.wht_receivable_left(), ops_private.wht_entry_guard(), ops_private.cust_wht_entry_guard() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION ops_private.cust_wht_notice_set(uuid, boolean), ops_private.wht_offset_record(uuid, numeric, date, text, text),
   ops_private.strategy_tax(date, date), public.cust_wht_notice_set(uuid, boolean),
   public.wht_offset_record(uuid, numeric, date, text, text), public.strategy_tax(date, date) TO authenticated;

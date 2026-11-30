@@ -39,6 +39,10 @@ BEGIN
   IF fin_private.customer_credit(cust, 'EGP') <> cc0 + c0 THEN RAISE EXCEPTION 'A customer credit % vs %', fin_private.customer_credit(cust, 'EGP'), cc0 + c0; END IF;
   IF fin_private.supplier_advance(sup, 'EGP') <> sa0 + s0 THEN RAISE EXCEPTION 'A supplier advance'; END IF;
   IF fin_private.account_balance(net) <> 0 THEN RAISE EXCEPTION 'NET not 0 after cancel'; END IF;
+  BEGIN PERFORM public.booking_cust_wht_apply(gen_random_uuid(), a, 3, true); RAISE EXCEPTION 'tax on a cancelled booking';
+  EXCEPTION WHEN sqlstate '23514' THEN NULL; END;
+  BEGIN PERFORM public.booking_wht_apply(gen_random_uuid(), a); RAISE EXCEPTION 'tax on a cancelled booking (supplier)';
+  EXCEPTION WHEN sqlstate '23514' THEN NULL; END;
   IF EXISTS (SELECT 1 FROM public.fin_allocations al JOIN public.fin_documents d ON d.id = al.document_id
              WHERE al.reservation_id = a AND al.status = 'active' AND d.payment_method_id IN (fin_private.wht_method(), fin_private.cust_wht_method())) THEN
     RAISE EXCEPTION 'A tax allocation left';

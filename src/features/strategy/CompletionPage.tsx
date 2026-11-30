@@ -2,7 +2,7 @@
 // reference screenshot 2026-11-30). Every live booking since the first: executed or not, money closed or not, and if
 // not — why and how much. The three labels come from strat_private.booking_completion (H1 / K5), the same as
 // «القيادة التنفيذية», each as its own share (never summed). GM only (public.strategy_completion). UI only.
-import { useMemo, useState, type ReactNode } from "react";
+import { Suspense, lazy, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
@@ -48,6 +48,10 @@ import {
 import { SEGMENT_LABEL, cairoToday, fmtMoney, serviceLabel } from "./model";
 
 const PAGE = 10;
+// the booking itself, opened inside this page (owner 2026-11-30: «لما ادوس على رقم الحجز … اشوف الحجز نفسه»)
+const BookingDialog = lazy(() =>
+  import("@/features/hotel-bookings/Pipeline").then((m) => ({ default: m.BookingDialog })),
+);
 const ageText = (d: number) => (d === 0 ? "خلصت النهارده" : `خلصت من ${d} يوم`);
 
 /* the owner's palette (dark, reference 2026-11-30); a light mapping by default */
@@ -123,6 +127,7 @@ export function CompletionPage() {
   const [reason, setReason] = useState("all");
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<string | null>(null);
+  const [booking, setBooking] = useState<string | null>(null);
 
   const all = useMemo(() => q.data?.bookings ?? [], [q.data]);
   const st = useMemo(() => states(all), [all]);
@@ -330,6 +335,7 @@ export function CompletionPage() {
                   today={today}
                   open={open === r.bk}
                   onToggle={() => setOpen(open === r.bk ? null : r.bk)}
+                  onBooking={setBooking}
                 />
               ))}
             </section>
@@ -382,6 +388,11 @@ export function CompletionPage() {
           </footer>
         </>
       )}
+      {booking ? (
+        <Suspense fallback={null}>
+          <BookingDialog id={booking} onClose={() => setBooking(null)} />
+        </Suspense>
+      ) : null}
     </div>
   );
 }
@@ -504,11 +515,13 @@ function BookingCard({
   today,
   open,
   onToggle,
+  onBooking,
 }: {
   r: CompletionRow;
   today: string;
   open: boolean;
   onToggle: () => void;
+  onBooking: (rid: string) => void;
 }) {
   const age = ageDays(r, today);
   const costs = costByCurrency(r);
@@ -526,7 +539,19 @@ function BookingCard({
             </h3>
           </div>
           <div className="text-base font-bold">
-            رقم الحجز: <span className="vxa-num text-[var(--a-acc)]">{r.ref ?? "—"}</span>
+            رقم الحجز:{" "}
+            {r.rid ? (
+              <button
+                type="button"
+                className="vxa-num text-[var(--a-acc)] underline-offset-4 hover:underline"
+                title="افتح الحجز هنا"
+                onClick={() => onBooking(r.rid!)}
+              >
+                {r.ref ?? "—"}
+              </button>
+            ) : (
+              <span className="vxa-num text-[var(--a-acc)]">{r.ref ?? "—"}</span>
+            )}
             {r.refs.length > 1 ? (
               <span className="vxa-mu text-xs"> (+{r.refs.length - 1} خدمة)</span>
             ) : null}
@@ -606,12 +631,12 @@ function BookingCard({
         </button>
       </div>
 
-      {open ? <Details r={r} /> : null}
+      {open ? <Details r={r} onBooking={onBooking} /> : null}
     </article>
   );
 }
 
-function Details({ r }: { r: CompletionRow }) {
+function Details({ r, onBooking }: { r: CompletionRow; onBooking: (rid: string) => void }) {
   return (
     <div className="grid gap-5 border-t border-[var(--a-line)] px-6 py-4 md:grid-cols-2">
       <section className="space-y-2">
@@ -664,13 +689,22 @@ function Details({ r }: { r: CompletionRow }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="font-extrabold">حساب الموردين</h4>
           {r.rid ? (
-            <Link
-              to="/booking-stages"
-              search={{ open: r.rid } as never}
-              className="inline-flex items-center gap-1 text-sm font-bold text-[var(--a-acc)] hover:underline"
-            >
-              افتح الحجز <ExternalLink className="size-3.5" aria-hidden />
-            </Link>
+            <span className="flex items-center gap-3">
+              <button
+                type="button"
+                className="text-sm font-bold text-[var(--a-acc)] hover:underline"
+                onClick={() => onBooking(r.rid!)}
+              >
+                افتح الحجز
+              </button>
+              <Link
+                to="/booking-stages"
+                search={{ open: r.rid } as never}
+                className="inline-flex items-center gap-1 text-xs vxa-mu hover:underline"
+              >
+                في صفحته <ExternalLink className="size-3" aria-hidden />
+              </Link>
+            </span>
           ) : null}
         </div>
         {r.suppliers.length ? (

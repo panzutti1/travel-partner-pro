@@ -74,6 +74,7 @@ import { decideAttendance, decideLeave, hrKeys } from "@/features/hr/api";
 import { confirmCashbox } from "@/features/payments/api";
 import { gmInboxQuery, gmKeys, type InboxCheck } from "./api";
 import {
+  BOOK_CATS,
   CATS,
   FIN_CATS,
   PRIORITY_LABEL,
@@ -428,11 +429,31 @@ function deciderOf(it: ApprovalItem): Decider {
   }
 }
 
+const TITLES: Record<Scope, { h: string; p: string; hEn: string; pEn: string }> = {
+  gm: {
+    hEn: "Approval Center",
+    pEn: "Every request waiting for your review and decision.",
+    h: "مركز الموافقات",
+    p: "جميع الطلبات التي تنتظر مراجعتك واتخاذ القرار بشأنها.",
+  },
+  finance: {
+    hEn: "Finance approvals",
+    pEn: "Transfer checks, cashbox collections, supplier bills and budget / payroll approvals waiting for you.",
+    h: "موافقات الحسابات",
+    p: "تأكيد التحويلات وتحصيل الخزنة وفواتير الموردين واعتمادات الموازنة والمرتبات اللي مستنية قرارك.",
+  },
+  bookings: {
+    hEn: "Booking approvals",
+    pEn: "Check-in exceptions, prices under the minimum, credit over the limit and late payments waiting for you.",
+    h: "موافقات الحجوزات",
+    p: "استثناءات التسكين وأسعار البيع تحت الحد وتجاوز حد الائتمان والدفعات المتأخرة اللي مستنية قرارك.",
+  },
+};
+
 // ------------------------------------------------------------------ page
 export function ApprovalCenter({ scope = "gm" }: { scope?: Scope } = {}) {
   const { tr } = useI18n();
   const cats = scopeCats(scope);
-  const fin = scope === "finance";
   const inbox = useQuery(gmInboxQuery);
   const over = useQuery({ ...overpaidQuery("pending"), retry: false });
   const decided = useQuery(decisionsQuery);
@@ -505,22 +526,8 @@ export function ApprovalCenter({ scope = "gm" }: { scope?: Scope } = {}) {
       <header className="vxa-title">
         <ShieldCheck className="ic size-9" strokeWidth={1.8} />
         <div>
-          <h1>
-            {fin
-              ? tr("موافقات الحسابات", "Finance approvals")
-              : tr("مركز الموافقات", "Approval Center")}
-          </h1>
-          <p>
-            {fin
-              ? tr(
-                  "تأكيد التحويلات وتحصيل الخزنة وفواتير الموردين واعتمادات الموازنة والمرتبات اللي مستنية قرارك.",
-                  "Transfer checks, cashbox collections, supplier bills and budget / payroll approvals waiting for you.",
-                )
-              : tr(
-                  "جميع الطلبات التي تنتظر مراجعتك واتخاذ القرار بشأنها.",
-                  "Every request waiting for your review and decision.",
-                )}
-          </p>
+          <h1>{tr(TITLES[scope].h, TITLES[scope].hEn)}</h1>
+          <p>{tr(TITLES[scope].p, TITLES[scope].pEn)}</p>
         </div>
       </header>
 
@@ -973,7 +980,7 @@ function Details({
     );
 
   const Icon = CAT_ICON[it.cat];
-  const cat = [...CATS, ...FIN_CATS].find((c) => c.key === it.cat);
+  const cat = [...CATS, ...FIN_CATS, ...BOOK_CATS].find((c) => c.key === it.cat);
   const imp = impactOf(it);
   const d = deciderOf(it);
   const refresh = () =>

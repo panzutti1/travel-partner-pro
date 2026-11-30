@@ -238,5 +238,6 @@ describe("approval center: only what waits for the general manager", () => {
     expect(catCounts(got).all).toBe(2);
     const fin = forScope(toItems(d), "finance");
     expect(fin.map((x) => x.cat)).toEqual(["cashbox", "bills", "bills"]);
+    expect(forScope(toItems(d), "bookings")).toEqual([]);
   });
 });

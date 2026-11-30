@@ -58,11 +58,22 @@ export const FIN_CATS: { key: CatKey; label: string; group: CatGroup; warn?: boo
   { key: "admin", label: "الموازنة والمرتبات وقفل السنة", group: "staff" },
 ];
 
-export type Scope = "gm" | "finance";
-export const scopeCats = (scope: Scope) => (scope === "finance" ? FIN_CATS : CATS);
+/** «الحجوزات» tab: the queues that tab already shows — check-in exceptions, prices under the minimum / amendments,
+ *  credit customers over the limit and the late instalments (an alert). Nothing added. */
+export const BOOK_CATS: { key: CatKey; label: string; group: CatGroup; warn?: boolean }[] = [
+  { key: "checkin_ex", label: "استثناء تسكين", group: "arrival" },
+  { key: "prices", label: "موافقات الأسعار", group: "bookings" },
+  { key: "credit", label: "تجاوز حد الائتمان", group: "bookings" },
+  { key: "late_pay", label: "دفعات متأخرة", group: "bookings", warn: true },
+];
+
+export type Scope = "gm" | "finance" | "bookings";
+export const scopeCats = (scope: Scope) =>
+  scope === "finance" ? FIN_CATS : scope === "bookings" ? BOOK_CATS : CATS;
 
 const GM_CATS = new Set<CatKey>(CATS.map((c) => c.key));
 const FIN_SET = new Set<CatKey>(FIN_CATS.map((c) => c.key));
+const BOOK_SET = new Set<CatKey>(BOOK_CATS.map((c) => c.key));
 
 /** Keep only the requests that wait for the general manager (bills: only the ones above the booking cost). */
 export function forGm(items: readonly ApprovalItem[]): ApprovalItem[] {
@@ -73,9 +84,11 @@ export function forGm(items: readonly ApprovalItem[]): ApprovalItem[] {
   );
 }
 
-/** The requests of a page: the GM's own, or the finance tab's queues. */
+/** The requests of a page: the GM's own, or one desk tab's queues. */
 export function forScope(items: readonly ApprovalItem[], scope: Scope): ApprovalItem[] {
-  return scope === "finance" ? items.filter((it) => FIN_SET.has(it.cat)) : forGm(items);
+  if (scope === "finance") return items.filter((it) => FIN_SET.has(it.cat));
+  if (scope === "bookings") return items.filter((it) => BOOK_SET.has(it.cat));
+  return forGm(items);
 }
 
 export type Priority = "urgent" | "medium" | "normal";

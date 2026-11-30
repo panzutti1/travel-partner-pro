@@ -53,13 +53,12 @@ describe("kpis", () => {
     expect(k.rejectedToday).toBe(1);
   });
   it("the KPI filters show the same rows", () => {
-    expect(filterRows(rows, { ...none, status: "approved_today" }, TODAY).map((r) => r.ref)).toEqual([
-      "d",
-      "e",
-    ]);
-    expect(filterRows(rows, { ...none, status: "rejected_today" }, TODAY).map((r) => r.ref)).toEqual([
-      "g",
-    ]);
+    expect(
+      filterRows(rows, { ...none, status: "approved_today" }, TODAY).map((r) => r.ref),
+    ).toEqual(["d", "e"]);
+    expect(
+      filterRows(rows, { ...none, status: "rejected_today" }, TODAY).map((r) => r.ref),
+    ).toEqual(["g"]);
     expect(filterRows(rows, { ...none, status: "pending" }, TODAY)).toHaveLength(3);
   });
 });
@@ -76,9 +75,9 @@ describe("filters", () => {
       "a",
       "b",
     ]);
-    expect(filterRows(rows, { ...none, department: "الحسابات" }, TODAY).map((r) => r.ref)).toEqual(
-      ["b"],
-    );
+    expect(filterRows(rows, { ...none, department: "الحسابات" }, TODAY).map((r) => r.ref)).toEqual([
+      "b",
+    ]);
     expect(periodRange("week", TODAY, { from: "", to: "" })).toEqual({
       from: "2026-11-24",
       to: TODAY,

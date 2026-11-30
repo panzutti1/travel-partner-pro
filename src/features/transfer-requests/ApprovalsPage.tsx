@@ -77,28 +77,35 @@ background:radial-gradient(60% 40% at 85% 0%,rgba(25,220,199,.06),transparent 70
 .vxt>*{min-width:0}
 .vxt .num{font-family:"Inter",var(--font-sans);direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
 .vxt-card{background:var(--t-card);border:1px solid var(--t-line);border-radius:16px}
-.vxt-title{display:flex;align-items:center;gap:12px;font-size:28px;font-weight:800;line-height:1.2}
+.vxt-title{display:flex;align-items:center;gap:14px;font-size:30px;font-weight:800;line-height:1.2}
 .vxt-title svg{width:34px;height:34px;color:var(--t-acc)}
 .vxt-kpis{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(min-width:1024px){.vxt-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.vxt-kpi{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:92px;padding:16px 20px;border-radius:14px;border:1px solid var(--t-line);background:var(--t-card)}
+.vxt-kpi{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:10px;min-height:96px;padding:16px 20px;border-radius:14px;border:1px solid var(--t-line);background:var(--t-card);min-width:0}
+.vxt-kpi .head{display:flex;align-items:center;gap:12px}
 .vxt-kpi:hover{border-color:var(--t-acc2)}
 .vxt-kpi:focus-visible{outline:2px solid var(--t-acc);outline-offset:2px}
 .vxt-kpi[aria-pressed=true]{border:2px solid var(--t-acc);background:color-mix(in oklab,var(--t-acc) 9%,var(--t-card));box-shadow:0 0 18px var(--t-glow)}
 .vxt-kpi .t{font-size:14px;font-weight:700}
-.vxt-kpi .v{font-size:24px;font-weight:800;margin-top:6px}
+.vxt-kpi .v{font-size:26px;font-weight:800;text-align:start}
 .vxt-kpi svg{width:30px;height:30px;flex:none}
 .vxt-main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:1280px){.vxt-main{grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start}}
+.vxt-main>aside{order:2}
+@media(min-width:1280px){.vxt-main{grid-template-columns:minmax(0,34fr) minmax(0,66fr);align-items:stretch}.vxt-main>aside{order:0}}
+.vxt-left{display:flex;flex-direction:column;gap:16px;min-width:0}
+.vxt-list{flex:1;display:flex;flex-direction:column;padding:16px;min-width:0}
+.vxt-tablewrap{flex:1;overflow-x:auto}
+@media(min-width:1280px){.vxt-tablewrap{overflow-x:visible}}
 .vxt-in{height:44px;border-radius:10px;border:1px solid var(--t-line);background:var(--t-bg2);color:var(--t-tx);font-size:13px;padding:0 12px}
 .vxt-in:focus-visible{outline:2px solid var(--t-acc);outline-offset:1px}
 .vxt-ico{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:10px;border:1px solid var(--t-acc);background:color-mix(in oklab,var(--t-acc) 14%,transparent);color:var(--t-acc)}
 .vxt-ico[aria-pressed=false]{border-color:var(--t-line);background:var(--t-bg2);color:var(--t-tx2)}
-.vxt-table{width:100%;border-collapse:separate;border-spacing:0 6px;font-size:13.5px}
-.vxt-table th{height:44px;padding:0 12px;text-align:start;font-size:13px;font-weight:700;color:var(--t-tx);background:var(--t-up);white-space:nowrap}
+.vxt-table{width:100%;border-collapse:separate;border-spacing:0 6px;font-size:13.5px;table-layout:auto}
+.vxt-table th{height:52px;padding:0 10px;text-align:start;font-size:13px;font-weight:700;color:var(--t-tx);background:var(--t-up);white-space:nowrap}
 .vxt-table th:first-child{border-start-start-radius:10px;border-end-start-radius:10px}
 .vxt-table th:last-child{border-start-end-radius:10px;border-end-end-radius:10px}
-.vxt-table td{height:52px;padding:0 12px;white-space:nowrap;border-block:1px solid transparent}
+.vxt-table td{height:58px;padding:0 10px;white-space:nowrap;border-block:1px solid transparent}
+.vxt-table td.cut{max-width:11rem;overflow:hidden;text-overflow:ellipsis}
 .vxt-table td:first-child{border-inline-start:1px solid transparent;border-start-start-radius:10px;border-end-start-radius:10px}
 .vxt-table td:last-child{border-inline-end:1px solid transparent;border-start-end-radius:10px;border-end-end-radius:10px}
 .vxt-table tbody tr{cursor:pointer}
@@ -121,16 +128,21 @@ background:radial-gradient(60% 40% at 85% 0%,rgba(25,220,199,.06),transparent 70
 .vxt-page{display:inline-grid;place-items:center;min-width:40px;height:40px;border-radius:10px;border:1px solid var(--t-line);background:var(--t-bg2);font-weight:700}
 .vxt-page[aria-current=true]{background:var(--t-acc);border-color:var(--t-acc);color:var(--t-bg)}
 .vxt-page:disabled{opacity:.4}
-.vxt-panel{padding:18px;display:grid;gap:14px}
-@media(min-width:1280px){.vxt-panel{position:sticky;top:4.5rem;max-height:calc(100dvh - 5.5rem);overflow:auto}}
+.vxt-panel{padding:20px;display:flex;flex-direction:column;gap:16px;min-width:0}
 .vxt-h{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800}
 .vxt-h svg{width:22px;height:22px;color:var(--t-acc)}
-.vxt-facts{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr))}
-.vxt-fact{border-radius:12px;border:1px solid var(--t-line);background:var(--t-up);padding:10px 12px;display:grid;gap:2px;min-width:0}
+.vxt-facts{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:480px){.vxt-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.vxt-fact{border-radius:12px;border:1px solid var(--t-line);background:var(--t-up);padding:10px 12px;display:grid;gap:4px;min-width:0;align-content:start}
 .vxt-fact .k{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--t-tx2)}
 .vxt-fact .k svg{width:16px;height:16px;color:var(--t-acc)}
 .vxt-fact .v{font-size:14px;font-weight:700;overflow-wrap:anywhere}
 .vxt-box{border-radius:12px;border:1px solid var(--t-line);background:var(--t-up);padding:12px 14px;font-size:14px;line-height:1.8;white-space:pre-line}
+.vxt-meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--t-tx2)}
+.vxt-meta span{display:inline-flex;align-items:center;gap:5px}
+.vxt-meta svg{width:15px;height:15px;color:var(--t-acc)}
+.vxt-hist summary{list-style:none}.vxt-hist summary::-webkit-details-marker{display:none}
+.vxt-actions{margin-top:auto;padding-top:16px;border-top:1px solid var(--t-line);display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .vxt-file{display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:12px;border:1px solid var(--t-line);background:var(--t-up);padding:10px 12px}
 .vxt-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:12px;padding:0 16px;font-size:15px;font-weight:800;border:1px solid}
 .vxt-btn:focus-visible{outline:2px solid var(--t-acc);outline-offset:2px}
@@ -147,6 +159,9 @@ background:radial-gradient(60% 40% at 85% 0%,rgba(25,220,199,.06),transparent 70
 .vxt-table tbody tr[aria-selected=true]{border-color:var(--t-acc)}
 .vxt-table td{height:auto;padding:3px 10px;border:0!important}
 .vxt-table td[data-label]::before{content:attr(data-label) ": ";color:var(--t-tx2);font-size:12px}
+.vxt-table td.cut{max-width:none;white-space:normal}
+.vxt-table tbody tr[aria-selected=true]{background:color-mix(in oklab,var(--t-acc) 12%,transparent)}
+.vxt-table tbody tr td{background:transparent!important}
 .vxt-table th.pick{display:none}}
 `;
 
@@ -227,9 +242,9 @@ export function TransferApprovalsPage() {
   return (
     <div className="vxt" dir="rtl">
       <style>{TR_CSS}</style>
-      <header className="space-y-1">
+      <header className="space-y-1 pb-1">
         <h1 className="vxt-title">
-          <ArrowLeftRight aria-hidden /> طلبات التحويل
+          طلبات التحويل <ArrowLeftRight aria-hidden />
         </h1>
         <p className="text-sm text-[var(--t-tx2)]">
           مراجعة واعتماد طلبات تحويل الأموال قبل تنفيذها في الحسابات. الاعتماد مش تحويل: الطلب
@@ -237,328 +252,7 @@ export function TransferApprovalsPage() {
         </p>
       </header>
 
-      <section className="vxt-kpis" aria-label="ملخص الطلبات">
-        <Kpi
-          icon={<Inbox aria-hidden className="text-[var(--t-acc)]" />}
-          title="بانتظار الموافقة"
-          value={all.data ? String(k.pending) : null}
-          on={f.status === "pending"}
-          onClick={() => setFilter({ status: "pending" })}
-        />
-        <Kpi
-          icon={<Coins aria-hidden className="text-[var(--t-acc)]" />}
-          title="إجمالي قيمة الطلبات"
-          sub="اللي بانتظار الموافقة"
-          value={all.data ? valueText : null}
-          on={false}
-          onClick={() => setFilter({ status: "pending" })}
-        />
-        <Kpi
-          icon={<CalendarCheck aria-hidden className="text-[var(--t-good)]" />}
-          title="معتمد اليوم"
-          value={all.data ? String(k.approvedToday) : null}
-          on={f.status === "approved_today"}
-          onClick={() => setFilter({ status: "approved_today" })}
-        />
-        <Kpi
-          icon={<CircleX aria-hidden className="text-[var(--t-bad)]" />}
-          title="مرفوض اليوم"
-          value={all.data ? String(k.rejectedToday) : null}
-          on={f.status === "rejected_today"}
-          onClick={() => setFilter({ status: "rejected_today" })}
-        />
-      </section>
-
-      {all.error ? (
-        <div className="vxt-card p-4 text-[var(--t-bad)]">
-          تعذر تحميل الطلبات. جرّب تاني بعد شوية.
-        </div>
-      ) : null}
-
       <div className="vxt-main">
-        <section className="vxt-card min-w-0 p-3 sm:p-4" aria-label="الطلبات">
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="relative min-w-[14rem] flex-[2]">
-              <span className="sr-only">بحث</span>
-              <Search
-                className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-[var(--t-tx2)]"
-                aria-hidden
-              />
-              <input
-                className="vxt-in w-full ps-9 pe-9"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="ابحث برقم الطلب أو اسم المستفيد أو مقدم الطلب…"
-                aria-label="ابحث برقم الطلب أو اسم المستفيد"
-              />
-              {search ? (
-                <button
-                  type="button"
-                  className="absolute end-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-[var(--t-tx2)]"
-                  onClick={() => setSearch("")}
-                  aria-label="امسح البحث"
-                >
-                  <X className="size-4" />
-                </button>
-              ) : null}
-            </label>
-            <select
-              className="vxt-in flex-1"
-              value={f.period}
-              onChange={(e) => setFilter({ period: e.target.value as Period })}
-              aria-label="الفترة"
-            >
-              <option value="">الفترة: كل التواريخ</option>
-              <option value="today">النهارده</option>
-              <option value="week">آخر 7 أيام</option>
-              <option value="month">الشهر ده</option>
-              <option value="custom">من … إلى …</option>
-            </select>
-            <select
-              className="vxt-in flex-1"
-              value={f.status}
-              onChange={(e) => setFilter({ status: e.target.value as StatusFilter })}
-              aria-label="الحالة"
-            >
-              <option value="">الحالة: الكل</option>
-              {Object.entries(STATUS_LOOK).map(([s, l]) => (
-                <option key={s} value={s}>
-                  {l.label}
-                </option>
-              ))}
-              <option value="approved_today">معتمد اليوم</option>
-              <option value="rejected_today">مرفوض اليوم</option>
-            </select>
-            <button
-              type="button"
-              className="vxt-ico"
-              aria-pressed={showFilters || !!f.department}
-              aria-label="فلاتر تانية"
-              onClick={() => setShowFilters((v) => !v)}
-            >
-              <Filter className="size-5" />
-            </button>
-          </div>
-          {showFilters || f.period === "custom" || f.department ? (
-            <div className="mt-2 flex flex-wrap items-end gap-2">
-              <label className="grid min-w-[10rem] flex-1 gap-1 text-xs text-[var(--t-tx2)]">
-                جهة الطلب
-                <select
-                  className="vxt-in"
-                  value={f.department}
-                  onChange={(e) => setFilter({ department: e.target.value })}
-                >
-                  <option value="">كل الجهات</option>
-                  {departments.map((d) => (
-                    <option key={d} value={d === DEPTS_FALLBACK ? "" : d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {f.period === "custom" ? (
-                <>
-                  <label className="grid gap-1 text-xs text-[var(--t-tx2)]">
-                    من
-                    <input
-                      type="date"
-                      className="vxt-in num"
-                      value={f.custom.from}
-                      onChange={(e) => setFilter({ custom: { ...f.custom, from: e.target.value } })}
-                    />
-                  </label>
-                  <label className="grid gap-1 text-xs text-[var(--t-tx2)]">
-                    إلى
-                    <input
-                      type="date"
-                      className="vxt-in num"
-                      value={f.custom.to}
-                      onChange={(e) => setFilter({ custom: { ...f.custom, to: e.target.value } })}
-                    />
-                  </label>
-                </>
-              ) : null}
-            </div>
-          ) : null}
-
-          {chosenRows.length ? (
-            <div className="vxt-bulk mt-3" role="status">
-              <span>
-                مختار <span className="num font-bold">{chosenRows.length}</span> طلب —{" "}
-                <span className="num font-bold">{totalsText(chosenRows)}</span>
-              </span>
-              <span className="flex gap-2">
-                <button type="button" className="vxt-mini" onClick={() => setChosen(new Set())}>
-                  الغي الاختيار
-                </button>
-                <button type="button" className="vxt-btn ok !min-h-10" onClick={() => setBulk(true)}>
-                  <Check className="size-4" aria-hidden /> اعتمد المختار
-                </button>
-              </span>
-            </div>
-          ) : null}
-
-          <div className="mt-3 overflow-x-auto">
-            {loading ? (
-              <div className="grid gap-2 py-2" aria-label="جاري التحميل">
-                {[0, 1, 2, 3].map((i) => (
-                  <div key={i} className="vxt-sk h-12" />
-                ))}
-              </div>
-            ) : !rows.length ? (
-              <p className="py-14 text-center text-[var(--t-tx2)]">
-                {q || f.department || f.period
-                  ? "لم يتم العثور على طلبات مطابقة لبحثك."
-                  : f.status === "pending"
-                    ? "لا توجد طلبات تحويل بانتظار الموافقة حالياً."
-                    : "مفيش طلبات بالحالة دي."}
-              </p>
-            ) : (
-              <table className="vxt-table min-w-[760px] md:min-w-0">
-                <thead>
-                  <tr>
-                    <th>
-                      <SortHead k="ref" s={sort} on={sortBy}>
-                        رقم الطلب
-                      </SortHead>
-                    </th>
-                    <th>
-                      <SortHead k="amount" s={sort} on={sortBy}>
-                        المبلغ
-                      </SortHead>
-                    </th>
-                    <th>
-                      <SortHead k="payee" s={sort} on={sortBy}>
-                        المستفيد
-                      </SortHead>
-                    </th>
-                    <th>جهة الطلب</th>
-                    <th>الغرض من التحويل</th>
-                    <th>
-                      <SortHead k="date" s={sort} on={sortBy}>
-                        تاريخ الطلب
-                      </SortHead>
-                    </th>
-                    <th>الحالة</th>
-                    <th className="pick">
-                      <input
-                        type="checkbox"
-                        className="vxt-check"
-                        checked={allOnPage}
-                        disabled={!pagePending.length}
-                        onChange={() =>
-                          setChosen((c) => {
-                            const n = new Set(c);
-                            for (const t of pagePending) {
-                              if (allOnPage) n.delete(t.id);
-                              else n.add(t.id);
-                            }
-                            return n;
-                          })
-                        }
-                        aria-label="اختار كل الطلبات اللي بانتظار الموافقة في الصفحة دي"
-                      />
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pg.rows.map((t) => {
-                    const sel = t.id === current?.id;
-                    return (
-                      <tr
-                        key={t.id}
-                        aria-selected={sel}
-                        tabIndex={0}
-                        onClick={() => setPicked(t.id)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            setPicked(t.id);
-                          }
-                        }}
-                      >
-                        <td className="num font-semibold" data-label="رقم الطلب">
-                          {t.ref}
-                        </td>
-                        <td className="num font-bold" data-label="المبلغ">
-                          {money(t)}
-                        </td>
-                        <td className="max-w-[12rem] truncate" data-label="المستفيد">
-                          {payeeOf(t)}
-                        </td>
-                        <td data-label="جهة الطلب">{t.department || "—"}</td>
-                        <td className="max-w-[12rem] truncate" data-label="الغرض">
-                          {purposeLabel(t.purpose)}
-                        </td>
-                        <td className="num" data-label="تاريخ الطلب">
-                          {cairoDay(t.created_at)}
-                        </td>
-                        <td>
-                          <StatusChip s={t.status} />
-                        </td>
-                        <td className="pick" onClick={(e) => e.stopPropagation()}>
-                          {t.status === "pending" ? (
-                            <input
-                              type="checkbox"
-                              className="vxt-check"
-                              checked={chosen.has(t.id)}
-                              onChange={() => toggle(t.id)}
-                              aria-label={`اختار ${t.ref} للاعتماد مع غيره`}
-                            />
-                          ) : null}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-          </div>
-
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--t-line)] pt-3">
-            <span className="text-sm text-[var(--t-tx2)]">
-              عرض <span className="num">{pg.rows.length}</span> من{" "}
-              <span className="num">{rows.length}</span> طلبات
-            </span>
-            <nav className="flex items-center gap-1.5" aria-label="الصفحات">
-              <button
-                type="button"
-                className="vxt-page"
-                disabled={pg.page <= 1}
-                onClick={() => setPage(pg.page - 1)}
-                aria-label="الصفحة اللي قبلها"
-              >
-                <ChevronRight className="size-4" />
-              </button>
-              {Array.from({ length: pg.pages }, (_, i) => i + 1)
-                .filter((n) => Math.abs(n - pg.page) <= 2 || n === 1 || n === pg.pages)
-                .map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    className="vxt-page num"
-                    aria-current={n === pg.page}
-                    onClick={() => setPage(n)}
-                  >
-                    {n}
-                  </button>
-                ))}
-              <button
-                type="button"
-                className="vxt-page"
-                disabled={pg.page >= pg.pages}
-                onClick={() => setPage(pg.page + 1)}
-                aria-label="الصفحة اللي بعدها"
-              >
-                <ChevronLeft className="size-4" />
-              </button>
-            </nav>
-          </div>
-        </section>
-
         <aside className="vxt-card vxt-panel" aria-label="تفاصيل طلب التحويل">
           {loading && !current ? (
             <div className="grid gap-3">
@@ -573,6 +267,332 @@ export function TransferApprovalsPage() {
             <p className="py-10 text-center text-[var(--t-tx2)]">اختار طلب من الجدول.</p>
           )}
         </aside>
+        <div className="vxt-left">
+          <section className="vxt-kpis" aria-label="ملخص الطلبات">
+            <Kpi
+              icon={<Inbox aria-hidden className="text-[var(--t-acc)]" />}
+              title="بانتظار الموافقة"
+              value={all.data ? String(k.pending) : null}
+              on={f.status === "pending"}
+              onClick={() => setFilter({ status: "pending" })}
+            />
+            <Kpi
+              icon={<Coins aria-hidden className="text-[var(--t-acc)]" />}
+              title="إجمالي قيمة الطلبات"
+              sub="اللي بانتظار الموافقة"
+              value={all.data ? valueText : null}
+              on={false}
+              onClick={() => setFilter({ status: "pending" })}
+            />
+            <Kpi
+              icon={<CalendarCheck aria-hidden className="text-[var(--t-good)]" />}
+              title="معتمد اليوم"
+              value={all.data ? String(k.approvedToday) : null}
+              on={f.status === "approved_today"}
+              onClick={() => setFilter({ status: "approved_today" })}
+            />
+            <Kpi
+              icon={<CircleX aria-hidden className="text-[var(--t-bad)]" />}
+              title="مرفوض اليوم"
+              value={all.data ? String(k.rejectedToday) : null}
+              on={f.status === "rejected_today"}
+              onClick={() => setFilter({ status: "rejected_today" })}
+            />
+          </section>
+          {all.error ? (
+            <div className="vxt-card p-4 text-[var(--t-bad)]">
+              تعذر تحميل الطلبات. جرّب تاني بعد شوية.
+            </div>
+          ) : null}
+          <section className="vxt-card vxt-list" aria-label="الطلبات">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="relative min-w-[14rem] flex-[2]">
+                <span className="sr-only">بحث</span>
+                <Search
+                  className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-[var(--t-tx2)]"
+                  aria-hidden
+                />
+                <input
+                  className="vxt-in w-full ps-9 pe-9"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="ابحث برقم الطلب أو اسم المستفيد أو مقدم الطلب…"
+                  aria-label="ابحث برقم الطلب أو اسم المستفيد"
+                />
+                {search ? (
+                  <button
+                    type="button"
+                    className="absolute end-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-[var(--t-tx2)]"
+                    onClick={() => setSearch("")}
+                    aria-label="امسح البحث"
+                  >
+                    <X className="size-4" />
+                  </button>
+                ) : null}
+              </label>
+              <select
+                className="vxt-in flex-1"
+                value={f.period}
+                onChange={(e) => setFilter({ period: e.target.value as Period })}
+                aria-label="الفترة"
+              >
+                <option value="">الفترة: كل التواريخ</option>
+                <option value="today">النهارده</option>
+                <option value="week">آخر 7 أيام</option>
+                <option value="month">الشهر ده</option>
+                <option value="custom">من … إلى …</option>
+              </select>
+              <select
+                className="vxt-in flex-1"
+                value={f.status}
+                onChange={(e) => setFilter({ status: e.target.value as StatusFilter })}
+                aria-label="الحالة"
+              >
+                <option value="">الحالة: الكل</option>
+                {Object.entries(STATUS_LOOK).map(([s, l]) => (
+                  <option key={s} value={s}>
+                    {l.label}
+                  </option>
+                ))}
+                <option value="approved_today">معتمد اليوم</option>
+                <option value="rejected_today">مرفوض اليوم</option>
+              </select>
+              <button
+                type="button"
+                className="vxt-ico"
+                aria-pressed={showFilters || !!f.department}
+                aria-label="فلاتر تانية"
+                onClick={() => setShowFilters((v) => !v)}
+              >
+                <Filter className="size-5" />
+              </button>
+            </div>
+            {showFilters || f.period === "custom" || f.department ? (
+              <div className="mt-2 flex flex-wrap items-end gap-2">
+                <label className="grid min-w-[10rem] flex-1 gap-1 text-xs text-[var(--t-tx2)]">
+                  جهة الطلب
+                  <select
+                    className="vxt-in"
+                    value={f.department}
+                    onChange={(e) => setFilter({ department: e.target.value })}
+                  >
+                    <option value="">كل الجهات</option>
+                    {departments.map((d) => (
+                      <option key={d} value={d === DEPTS_FALLBACK ? "" : d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {f.period === "custom" ? (
+                  <>
+                    <label className="grid gap-1 text-xs text-[var(--t-tx2)]">
+                      من
+                      <input
+                        type="date"
+                        className="vxt-in num"
+                        value={f.custom.from}
+                        onChange={(e) =>
+                          setFilter({ custom: { ...f.custom, from: e.target.value } })
+                        }
+                      />
+                    </label>
+                    <label className="grid gap-1 text-xs text-[var(--t-tx2)]">
+                      إلى
+                      <input
+                        type="date"
+                        className="vxt-in num"
+                        value={f.custom.to}
+                        onChange={(e) => setFilter({ custom: { ...f.custom, to: e.target.value } })}
+                      />
+                    </label>
+                  </>
+                ) : null}
+              </div>
+            ) : null}
+
+            {chosenRows.length ? (
+              <div className="vxt-bulk mt-3" role="status">
+                <span>
+                  مختار <span className="num font-bold">{chosenRows.length}</span> طلب —{" "}
+                  <span className="num font-bold">{totalsText(chosenRows)}</span>
+                </span>
+                <span className="flex gap-2">
+                  <button type="button" className="vxt-mini" onClick={() => setChosen(new Set())}>
+                    الغي الاختيار
+                  </button>
+                  <button
+                    type="button"
+                    className="vxt-btn ok !min-h-10"
+                    onClick={() => setBulk(true)}
+                  >
+                    <Check className="size-4" aria-hidden /> اعتمد المختار
+                  </button>
+                </span>
+              </div>
+            ) : null}
+
+            <div className="vxt-tablewrap mt-3">
+              {loading ? (
+                <div className="grid gap-2 py-2" aria-label="جاري التحميل">
+                  {[0, 1, 2, 3].map((i) => (
+                    <div key={i} className="vxt-sk h-12" />
+                  ))}
+                </div>
+              ) : !rows.length ? (
+                <p className="py-14 text-center text-[var(--t-tx2)]">
+                  {q || f.department || f.period
+                    ? "لم يتم العثور على طلبات مطابقة لبحثك."
+                    : f.status === "pending"
+                      ? "لا توجد طلبات تحويل بانتظار الموافقة حالياً."
+                      : "مفيش طلبات بالحالة دي."}
+                </p>
+              ) : (
+                <table className="vxt-table">
+                  <thead>
+                    <tr>
+                      <th>
+                        <SortHead k="ref" s={sort} on={sortBy}>
+                          رقم الطلب
+                        </SortHead>
+                      </th>
+                      <th>
+                        <SortHead k="amount" s={sort} on={sortBy}>
+                          المبلغ
+                        </SortHead>
+                      </th>
+                      <th>
+                        <SortHead k="payee" s={sort} on={sortBy}>
+                          المستفيد
+                        </SortHead>
+                      </th>
+                      <th>جهة الطلب</th>
+                      <th>الغرض من التحويل</th>
+                      <th>
+                        <SortHead k="date" s={sort} on={sortBy}>
+                          تاريخ الطلب
+                        </SortHead>
+                      </th>
+                      <th>الحالة</th>
+                      <th className="pick">
+                        <input
+                          type="checkbox"
+                          className="vxt-check"
+                          checked={allOnPage}
+                          disabled={!pagePending.length}
+                          onChange={() =>
+                            setChosen((c) => {
+                              const n = new Set(c);
+                              for (const t of pagePending) {
+                                if (allOnPage) n.delete(t.id);
+                                else n.add(t.id);
+                              }
+                              return n;
+                            })
+                          }
+                          aria-label="اختار كل الطلبات اللي بانتظار الموافقة في الصفحة دي"
+                        />
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pg.rows.map((t) => {
+                      const sel = t.id === current?.id;
+                      return (
+                        <tr
+                          key={t.id}
+                          aria-selected={sel}
+                          tabIndex={0}
+                          onClick={() => setPicked(t.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setPicked(t.id);
+                            }
+                          }}
+                        >
+                          <td className="font-semibold" data-label="رقم الطلب">
+                            <span className="num">{t.ref}</span>
+                          </td>
+                          <td className="font-bold" data-label="المبلغ">
+                            <span className="num">{money(t)}</span>
+                          </td>
+                          <td className="cut" data-label="المستفيد">
+                            {payeeOf(t)}
+                          </td>
+                          <td data-label="جهة الطلب">{t.department || "—"}</td>
+                          <td className="cut" data-label="الغرض">
+                            {purposeLabel(t.purpose)}
+                          </td>
+                          <td data-label="تاريخ الطلب">
+                            <span className="num">{cairoDay(t.created_at)}</span>
+                          </td>
+                          <td>
+                            <StatusChip s={t.status} short />
+                          </td>
+                          <td className="pick" onClick={(e) => e.stopPropagation()}>
+                            {t.status === "pending" ? (
+                              <input
+                                type="checkbox"
+                                className="vxt-check"
+                                checked={chosen.has(t.id)}
+                                onChange={() => toggle(t.id)}
+                                aria-label={`اختار ${t.ref} للاعتماد مع غيره`}
+                              />
+                            ) : null}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--t-line)] pt-3">
+              <span className="text-sm text-[var(--t-tx2)]">
+                عرض <span className="num">{pg.rows.length}</span> من{" "}
+                <span className="num">{rows.length}</span> طلبات
+              </span>
+              <nav className="flex items-center gap-1.5" aria-label="الصفحات">
+                <button
+                  type="button"
+                  className="vxt-page"
+                  disabled={pg.page <= 1}
+                  onClick={() => setPage(pg.page - 1)}
+                  aria-label="الصفحة اللي قبلها"
+                >
+                  <ChevronRight className="size-4" />
+                </button>
+                {Array.from({ length: pg.pages }, (_, i) => i + 1)
+                  .filter((n) => Math.abs(n - pg.page) <= 2 || n === 1 || n === pg.pages)
+                  .map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      className="vxt-page num"
+                      aria-current={n === pg.page}
+                      onClick={() => setPage(n)}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                <button
+                  type="button"
+                  className="vxt-page"
+                  disabled={pg.page >= pg.pages}
+                  onClick={() => setPage(pg.page + 1)}
+                  aria-label="الصفحة اللي بعدها"
+                >
+                  <ChevronLeft className="size-4" />
+                </button>
+              </nav>
+            </div>
+          </section>
+        </div>
       </div>
       {bulk ? (
         <BulkApproveModal
@@ -735,18 +755,20 @@ function Kpi({
 }) {
   return (
     <button type="button" className="vxt-kpi" aria-pressed={on} onClick={onClick}>
-      <span className="min-w-0">
-        <span className="t block">{title}</span>
-        {sub ? <span className="block text-[11px] text-[var(--t-tx2)]">{sub}</span> : null}
-        {value == null ? (
-          <span className="vxt-sk mt-2 block h-7 w-24" />
-        ) : (
-          <span className="v num block truncate" title={value}>
-            {value}
-          </span>
-        )}
+      <span className="head">
+        <span className="min-w-0">
+          <span className="t block">{title}</span>
+          {sub ? <span className="block text-[11px] text-[var(--t-tx2)]">{sub}</span> : null}
+        </span>
+        {icon}
       </span>
-      {icon}
+      {value == null ? (
+        <span className="vxt-sk block h-7 w-24" />
+      ) : (
+        <span className="v num block truncate" title={value}>
+          {value}
+        </span>
+      )}
     </button>
   );
 }
@@ -778,9 +800,9 @@ function SortHead({
   );
 }
 
-function StatusChip({ s }: { s: string }) {
-  const l = STATUS_LOOK[s] ?? { label: s, tone: "mute" as const };
-  return <span className={cn("vxt-chip", l.tone)}>{l.label}</span>;
+function StatusChip({ s, short }: { s: string; short?: boolean }) {
+  const l = STATUS_LOOK[s] ?? { label: s, short: s, tone: "mute" as const };
+  return <span className={cn("vxt-chip", l.tone)}>{short ? l.short : l.label}</span>;
 }
 
 function Fact({ icon, k, v }: { icon: ReactNode; k: string; v: ReactNode }) {
@@ -840,33 +862,6 @@ function Details({ t }: { t: TransferRequest }) {
           k="تاريخ الطلب"
           v={<span className="num">{cairoDay(t.created_at)}</span>}
         />
-        <Fact
-          icon={<Landmark aria-hidden />}
-          k="التحويل من"
-          v={
-            t.approved_account_name ||
-            t.source_account_name ||
-            (t.source_kind === "cashbox" ? "خزينة" : "البنك — تحدده الحسابات")
-          }
-        />
-        {t.booking_ref ? (
-          <Fact
-            icon={<FileText aria-hidden />}
-            k="الحجز"
-            v={
-              <Link
-                to="/booking-stages"
-                search={{ open: t.reservation_id } as never}
-                className="num text-[var(--t-acc)] underline-offset-2 hover:underline"
-              >
-                {t.booking_ref}
-              </Link>
-            }
-          />
-        ) : null}
-        {t.party_name && t.party_name !== payeeOf(t) ? (
-          <Fact icon={<Building2 aria-hidden />} k="المورد / العميل" v={t.party_name} />
-        ) : null}
       </div>
 
       <section className="space-y-2">
@@ -877,6 +872,31 @@ function Details({ t }: { t: TransferRequest }) {
           {purposeLabel(t.purpose)}
           {category ? ` — ${category}` : ""}
           {t.booking_title ? `\n${t.booking_title}` : ""}
+        </div>
+        <div className="vxt-meta">
+          <span>
+            <Landmark aria-hidden /> التحويل من:{" "}
+            {t.approved_account_name ||
+              t.source_account_name ||
+              (t.source_kind === "cashbox" ? "خزينة" : "البنك — تحدده الحسابات")}
+          </span>
+          {t.booking_ref ? (
+            <span>
+              <FileText aria-hidden /> الحجز:{" "}
+              <Link
+                to="/booking-stages"
+                search={{ open: t.reservation_id } as never}
+                className="num text-[var(--t-acc)] underline-offset-2 hover:underline"
+              >
+                {t.booking_ref}
+              </Link>
+            </span>
+          ) : null}
+          {t.party_name && t.party_name !== payeeOf(t) ? (
+            <span>
+              <Building2 aria-hidden /> {t.party_name}
+            </span>
+          ) : null}
         </div>
       </section>
 
@@ -898,7 +918,7 @@ function Details({ t }: { t: TransferRequest }) {
       <HistoryBlock t={t} />
 
       {pending || canReject ? (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="vxt-actions">
           {pending ? (
             <button type="button" className="vxt-btn ok" onClick={() => setDialog("approve")}>
               <Check className="size-5" aria-hidden /> اعتماد التحويل
@@ -1020,11 +1040,11 @@ function HistoryBlock({ t }: { t: TransferRequest }) {
   ];
   const done = steps.filter(([, at]) => !!at);
   return (
-    <section className="space-y-2">
-      <h3 className="vxt-h">
+    <details className="vxt-hist">
+      <summary className="vxt-h cursor-pointer">
         <History aria-hidden /> سجل القرار
-      </h3>
-      <ol className="vxt-box grid gap-2 !whitespace-normal">
+      </summary>
+      <ol className="vxt-box mt-2 grid gap-2 !whitespace-normal">
         {done.map(([what, at, by, note]) => (
           <li key={what} className="text-sm">
             <span className="font-bold">{what}</span>{" "}
@@ -1038,7 +1058,7 @@ function HistoryBlock({ t }: { t: TransferRequest }) {
           <li className="text-sm text-[var(--t-acc)]">مستني الحسابات تحوّله في «التحويلات».</li>
         ) : null}
       </ol>
-    </section>
+    </details>
   );
 }
 
@@ -1060,9 +1080,19 @@ function Summary({ t }: { t: TransferRequest }) {
     <dl className="grid grid-cols-2 gap-2 rounded-xl border p-3 text-sm">
       {(
         [
-          ["رقم الطلب", <span key="r" className="num">{t.ref}</span>],
+          [
+            "رقم الطلب",
+            <span key="r" className="num">
+              {t.ref}
+            </span>,
+          ],
           ["المستفيد", payeeOf(t)],
-          ["المبلغ", <span key="a" className="num font-bold">{money(t)}</span>],
+          [
+            "المبلغ",
+            <span key="a" className="num font-bold">
+              {money(t)}
+            </span>,
+          ],
           ["جهة الطلب", t.department || "—"],
         ] as [string, ReactNode][]
       ).map(([k, v]) => (
@@ -1249,4 +1279,3 @@ function RejectModal({ t, onClose }: { t: TransferRequest; onClose: () => void }
     </Dialog>
   );
 }
-

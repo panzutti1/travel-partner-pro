@@ -8,14 +8,16 @@ export type SortKey = "ref" | "amount" | "payee" | "date";
 export type Period = "" | "today" | "week" | "month" | "custom";
 
 /** status words and tone — approval is NOT payment: approved = waiting for finance to transfer */
-export const STATUS_LOOK: Record<string, { label: string; tone: "warn" | "act" | "good" | "bad" | "mute" }> =
-  {
-    pending: { label: "بانتظار الموافقة", tone: "warn" },
-    approved: { label: "معتمد — بانتظار التنفيذ المالي", tone: "act" },
-    executed: { label: "تم التحويل", tone: "good" },
-    rejected: { label: "مرفوض", tone: "bad" },
-    cancelled: { label: "ملغي", tone: "mute" },
-  };
+export const STATUS_LOOK: Record<
+  string,
+  { label: string; short: string; tone: "warn" | "act" | "good" | "bad" | "mute" }
+> = {
+  pending: { label: "بانتظار الموافقة", short: "بانتظار الموافقة", tone: "warn" },
+  approved: { label: "معتمد — بانتظار التنفيذ المالي", short: "بانتظار التنفيذ", tone: "act" },
+  executed: { label: "تم التحويل", short: "تم التحويل", tone: "good" },
+  rejected: { label: "مرفوض", short: "مرفوض", tone: "bad" },
+  cancelled: { label: "ملغي", short: "ملغي", tone: "mute" },
+};
 
 /** the calendar day (Cairo) of a timestamp, YYYY-MM-DD */
 export function cairoDay(ts: string | null | undefined): string {
@@ -73,7 +75,12 @@ export function filterRows(rows: readonly TransferRequest[], f: Filters, today: 
   return rows.filter((t) => {
     if (f.status === "approved_today" ? !approvedOn(t, today) : false) return false;
     if (f.status === "rejected_today" ? !rejectedOn(t, today) : false) return false;
-    if (f.status && f.status !== "approved_today" && f.status !== "rejected_today" && t.status !== f.status)
+    if (
+      f.status &&
+      f.status !== "approved_today" &&
+      f.status !== "rejected_today" &&
+      t.status !== f.status
+    )
       return false;
     if (f.department && (t.department || "") !== f.department) return false;
     if (range) {
@@ -98,7 +105,10 @@ export function sortRows(rows: readonly TransferRequest[], key: SortKey, dir: "a
   return [...rows].sort((a, b) => {
     const x = val(a);
     const y = val(b);
-    const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "ar");
+    const c =
+      typeof x === "number" && typeof y === "number"
+        ? x - y
+        : String(x).localeCompare(String(y), "ar");
     return c * s;
   });
 }

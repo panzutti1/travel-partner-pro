@@ -11,7 +11,7 @@ import type {
   TransferLine,
 } from "./api";
 import { meal, serviceKind } from "./model";
-import { counts, isDiscount, priceLines } from "./paper";
+import { counts, isDiscount, isWht, priceLines, WHT_WORD } from "./paper";
 
 /** The words of the customer's statement — one place to change them. */
 export const WORDS = {
@@ -26,6 +26,7 @@ export const WORDS = {
   charged: "إجمالي قيمة الحجوزات",
   paid: "إجمالي المبالغ المسددة",
   discounts: "خصومات على الحساب",
+  wht: "خصم تحت حساب الضريبة (3%)",
   additions: "إضافات على الحساب",
   openingDue: "رصيد افتتاحي مستحق",
   refunded: "إجمالي المبالغ المستردة",
@@ -352,6 +353,7 @@ export function shortWay(
   side: StatementDetail["side"] = "customer",
 ): string {
   if (isDiscount(m)) return "خصم";
+  if (isWht(m)) return "خصم ضريبة 3%";
   if (m.method === "مقاصة (عميل/مورد)") return "مقاصة";
   if (m.kind === "direct_payment" || m.method_kind === "hotel_direct")
     return hotel
@@ -430,6 +432,7 @@ export function customerMoney(d: StatementDetail): CustMoneyRow[] {
       const refund = isRefund(m, d.side);
       const netting = m.method === "مقاصة (عميل/مورد)";
       const discount = isDiscount(m);
+      const wht = isWht(m);
       const internal =
         !m.account || m.account.startsWith("NET-") || /مقاصة|الداخلي/.test(m.account);
       return {
@@ -437,23 +440,27 @@ export function customerMoney(d: StatementDetail): CustMoneyRow[] {
         ref: m.ref,
         doc: discount
           ? "إشعار خصم"
-          : netting
+          : wht
+            ? "إشعار خصم ضريبة"
+            : netting
             ? "مقاصة"
             : m.kind === "direct_payment" || m.method_kind === "hotel_direct"
               ? "تحصيل لدى مقدم الخدمة"
               : (m.direction === "in") === true
                 ? "سند قبض"
                 : "سند صرف",
-        move: discount ? "خصم" : netting ? "مقاصة" : refund ? "استرداد" : "سداد",
+        move: discount ? "خصم" : wht ? "خصم ضريبة" : netting ? "مقاصة" : refund ? "استرداد" : "سداد",
         amount: num(m.amount),
         way: discount
           ? "خصم"
-          : netting
+          : wht
+            ? WHT_WORD
+            : netting
             ? "مقاصة بين حسابين"
             : m.kind === "direct_payment" || m.method_kind === "hotel_direct"
               ? "سداد مباشر لدى الفندق / مقدم الخدمة"
               : (m.method ?? ""),
-        account: discount || netting || internal ? "" : (m.account ?? ""),
+        account: discount || wht || netting || internal ? "" : (m.account ?? ""),
         transferRef: m.transfer_ref || "",
         notes: m.notes || "",
         refund,

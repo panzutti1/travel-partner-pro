@@ -15,7 +15,7 @@ import type {
   StayLine,
   TransferLine,
 } from "./api";
-import { guestsOf, meal, roomsText, serviceKind } from "./model";
+import { guestsOf, isWht, meal, roomsText, serviceKind, WHT_WORD } from "./model";
 
 export type Side = StatementDetail["side"];
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -201,6 +201,7 @@ export function priceLines(l: StayLine | ExtraLine | TransferLine, side: Side): 
 // the GM's discount method: «خصم» since 2026-11-28 (owner: «لا يظهر خصم بس»), «خصم من المدير العام» before
 const DISCOUNT = new Set(["خصم من المدير العام", "خصم"]);
 export const isDiscount = (m: StatementMove) => DISCOUNT.has(m.method ?? "");
+export { isWht, WHT_WORD };
 /** A move that counts on the paper (a customer's transfer only once finance confirmed it; reversed pairs out). */
 export const counts = (m: StatementMove, side: Side) =>
   (m.status === "posted" || m.status === "planned") &&
@@ -210,6 +211,7 @@ export const counts = (m: StatementMove, side: Side) =>
 /** How the money came / went, in the customer's or supplier's words. */
 export function payText(m: StatementMove, side: Side): string {
   if (isDiscount(m)) return "خصم";
+  if (isWht(m)) return `${WHT_WORD} (إشعار خصم)`;
   if (m.method === "مقاصة (عميل/مورد)") return "مقاصة بين حسابين";
   if (m.kind === "direct_payment")
     return side === "customer"
@@ -331,6 +333,8 @@ export type PaperModel = {
   charged: number;
   paid: number;
   discounts: number;
+  /** the 3% withholding in the period (its own figure, not in `paid`) */
+  wht: number;
   /** the GM's «إضافة» on the whole account in the period */
   additions: number;
   /** «رصيد افتتاحي» owed, dated in the period */
@@ -352,6 +356,9 @@ export function paperModel(
   const body = ledger.filter((l) => !l.opening);
   const moves = d.moves.filter((m) => counts(m, d.side));
   const discounts = r2(moves.filter(isDiscount).reduce((s, m) => s + num(m.amount), 0));
+  const sign = (m: StatementMove) =>
+    (d.side === "customer") === (m.direction === "in") ? num(m.amount) : -num(m.amount);
+  const wht = r2(moves.filter(isWht).reduce((s, m) => s + sign(m), 0));
   // bookings (and their cancellation fees) vs money: a refund is money going back, not a charge
   const bk = body.filter((l) => l.booking);
   const charged = r2(bk.reduce((s, l) => s + l.debit - l.credit, 0));
@@ -373,8 +380,9 @@ export function paperModel(
     number: `ST-${d.party.code || "X"}-${ymd}`,
     opening,
     charged,
-    paid: r2(credit - discounts),
+    paid: r2(credit - discounts - wht),
     discounts,
+    wht,
     additions,
     openingDue,
     closing,

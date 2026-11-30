@@ -14,7 +14,7 @@ import {
   dmy,
   period,
 } from "./customer-sheet";
-import { isDiscount, counts } from "./paper";
+import { isDiscount, isWht, counts } from "./paper";
 
 const GREEN = "FF1F4A33";
 const LIME = "FFF1F9D2";
@@ -381,6 +381,9 @@ function customerWorkbook(
   const discounts = d.moves
     .filter((m) => counts(m, "customer") && isDiscount(m) && m.direction === "in")
     .reduce((x, m) => x + Number(m.amount), 0);
+  const wht = d.moves
+    .filter((m) => counts(m, "customer") && isWht(m) && m.direction === "in")
+    .reduce((x, m) => x + Number(m.amount), 0);
   const additions = ledger
     .filter((r) => r.entry_type === "addition")
     .reduce((x, r) => x + (Number(r.charge) || 0), 0);
@@ -421,8 +424,9 @@ function customerWorkbook(
       : []),
     ...(openingDue ? ([[WORDS.openingDue, openingDue, true]] as [string, number, boolean][]) : []),
     [WORDS.charged, t.charged, true],
-    [WORDS.paid, t.moneyIn - discounts, true],
+    [WORDS.paid, t.moneyIn - discounts - wht, true],
     ...(discounts ? ([[WORDS.discounts, discounts, true]] as [string, number, boolean][]) : []),
+    ...(wht ? ([[WORDS.wht, wht, true]] as [string, number, boolean][]) : []),
     ...(additions ? ([[WORDS.additions, additions, true]] as [string, number, boolean][]) : []),
     [WORDS.refunded, t.moneyOut, true],
     [closing >= -0.005 ? WORDS.owe : WORDS.credit, Math.abs(closing), true],

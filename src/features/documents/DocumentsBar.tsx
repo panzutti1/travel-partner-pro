@@ -80,6 +80,9 @@ export function ReceiptButton({
   // no receipt for a transfer finance hasn't confirmed (it may never arrive)
   if (p.method === "خصم من المدير العام" || p.method === "خصم")
     return <span className="text-xs text-muted-foreground">خصم</span>;
+  // the 3% withholding: a tax notice, never a receipt (owner 2026-11-30)
+  if (p.method === "خصم تحت حساب الضريبة" || p.method === "خصم 3% من العميل (تحت حساب الضريبة)")
+    return <span className="text-xs text-muted-foreground">خصم 3% تحت حساب الضريبة</span>;
   if (p.check === "pending")
     return (
       <span className="text-xs text-muted-foreground">

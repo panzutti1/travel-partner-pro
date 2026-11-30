@@ -616,6 +616,7 @@ export function StatementPaper({
       <div className="cards">
         {fig(W.paid, W.paidEn, m.paid)}
         {fig(W.disc, "Adjustments & discounts", m.discounts)}
+        {m.wht > 0.005 && fig("خصم تحت حساب الضريبة", "Withholding tax", m.wht)}
         {fig(W.balance, W.balanceEn, Math.abs(m.closing), true)}
       </div>
       <div className="formula">
@@ -650,6 +651,14 @@ export function StatementPaper({
         <span>
           الخصومات <b className="ltr">{money(m.discounts)}</b>
         </span>
+        {m.wht > 0.005 && (
+          <>
+            <span>−</span>
+            <span>
+              خصم تحت حساب الضريبة <b className="ltr">{money(m.wht)}</b>
+            </span>
+          </>
+        )}
         <span>=</span>
         <span>
           الرصيد الختامي{" "}
@@ -770,6 +779,7 @@ export function StatementPaper({
         {m.additions > 0.005 && fig("إضافات على الحساب", "Additions", m.additions)}
         {fig(W.paid, W.paidEn, m.paid)}
         {fig(W.disc, "Adjustments", m.discounts)}
+        {m.wht > 0.005 && fig("خصم تحت حساب الضريبة", "Withholding tax", m.wht)}
         {fig(W.balance, W.balanceEn, Math.abs(m.closing), true)}
       </div>
       <div className="split">
@@ -891,6 +901,7 @@ export function StatementPaper({
         <div className="payHighlights">
           {fig(W.paid, W.paidEn, m.paid)}
           {fig(W.disc, "Adjustments & discounts", m.discounts)}
+        {m.wht > 0.005 && fig("خصم تحت حساب الضريبة", "Withholding tax", m.wht)}
           {fig(W.balance, W.balanceEn, Math.abs(m.closing), true)}
         </div>
         {pays.length === 0 ? (
@@ -958,6 +969,7 @@ export function StatementPaper({
               <div className="payHighlights">
                 {fig(W.paid, W.paidEn, m.paid)}
                 {fig(W.disc, "Adjustments & discounts", m.discounts)}
+        {m.wht > 0.005 && fig("خصم تحت حساب الضريبة", "Withholding tax", m.wht)}
                 {fig(W.balance, W.balanceEn, Math.abs(m.closing), true)}
               </div>
               <table className="ledgerTable">

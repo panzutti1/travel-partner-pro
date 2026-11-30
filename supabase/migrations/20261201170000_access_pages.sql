@@ -1,8 +1,7 @@
 -- Pages per role, chosen by the general manager (owner 2026-11-30, phase 1 of «الصلاحيات»).
 -- Every side-menu page has a key (`<menu group>:<path>[?tab]`, the same as `pageKey` in FoundationShell.tsx).
--- (the general manager's own menu keeps following his permissions; nobody can change his pages here)
 -- A role sees the pages ticked for it; on top of that one employee can be ALLOWED a page from another department or
--- DENIED a page of his role. The general manager role always sees everything and cannot be changed here.
+-- DENIED a page of his role. The general manager role cannot be changed here (his menu keeps following his permissions).
 -- Allowing a page also grants the one permission that page reads its data with (`access_pages.grants`), checked by
 -- access_can — the owner's explicit authorization to extend access_private.access_can (an extra OR, nothing taken away).
 -- Denying a page hides it from the menu and blocks its address; its information may still show on another page the

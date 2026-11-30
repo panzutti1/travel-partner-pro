@@ -4,18 +4,34 @@
 // مديونية»), so once finance confirms it the bookings, the opening balance, the customer page and these instalments
 // all move together.
 import { useMemo, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus, Trash2 } from "lucide-react";
+import { CalendarRange, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useAuth } from "@/lib/auth";
 import { FormError } from "@/features/master-data/components";
 import { dateAr, formatMoney } from "@/features/operations/model";
 import { todayCairo } from "@/features/finance/model";
 import { DepositDialog } from "@/features/customers/AccountDialogs";
-import { endDebtPlan, rcvKeys, setDebtPlan, type DebtPlan, type PlanItem } from "./api";
+import {
+  debtPlansQuery,
+  endDebtPlan,
+  rcvKeys,
+  receivablesQuery,
+  setDebtPlan,
+  type DebtPlan,
+  type PlanItem,
+} from "./api";
+import { groupCustomers } from "./model";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -72,7 +88,9 @@ export function PlanRows({ plan, colSpan }: { plan: DebtPlan; colSpan: number })
       <td colSpan={colSpan - 1} className="px-3 pb-3 pt-0">
         <div className="rounded-xl border bg-background/60 p-2">
           <p className="mb-1.5 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
-            <span className="font-semibold text-foreground">مقسّطة على {plan.items.length} أقساط</span>
+            <span className="font-semibold text-foreground">
+              مقسّطة على {plan.items.length} أقساط
+            </span>
             <span>
               من {formatMoney(plan.total, plan.currency)} · اتدفع منها{" "}
               {formatMoney(plan.paid, plan.currency)}
@@ -106,7 +124,12 @@ export function PlanRows({ plan, colSpan }: { plan: DebtPlan; colSpan: number })
                     {i.state === "partial" && ` · فاضل ${formatMoney(i.left, plan.currency)}`}
                   </span>
                 </span>
-                <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", STATE_TONE[i.state])}>
+                <span
+                  className={cn(
+                    "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium",
+                    STATE_TONE[i.state],
+                  )}
+                >
                   {STATE_LABEL[i.state]}
                 </span>
               </li>
@@ -186,8 +209,8 @@ export function PlanDialog({
       <DialogContent className="max-w-2xl">
         <DialogTitle>قسّط مديونية {name}</DialogTitle>
         <DialogDescription>
-          كل اللي عليه دلوقتي {formatMoney(total, currency)} (حجوزاته ورصيده الافتتاحي). الأقساط بتتسدد
-          بـ«تسجيل الدفع»، وبتتحسب مدفوعة بعد ما الحسابات تأكد وصول الفلوس.
+          كل اللي عليه دلوقتي {formatMoney(total, currency)} (حجوزاته ورصيده الافتتاحي). الأقساط
+          بتتسدد بـ«تسجيل الدفع»، وبتتحسب مدفوعة بعد ما الحسابات تأكد وصول الفلوس.
           {plan && " التقسيط الجديد هيحل محل القديم."}
         </DialogDescription>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -297,7 +320,9 @@ export function PlanDialog({
             المجموع {formatMoney(sum, currency)}
             {Math.abs(diff) > 0.009 && (
               <b className="ms-2 text-bad">
-                {diff > 0 ? `ناقص ${formatMoney(diff, currency)}` : `زيادة ${formatMoney(-diff, currency)}`}
+                {diff > 0
+                  ? `ناقص ${formatMoney(diff, currency)}`
+                  : `زيادة ${formatMoney(-diff, currency)}`}
               </b>
             )}
           </span>
@@ -356,5 +381,80 @@ export function PayDebtDialog({
         onClose();
       }}
     />
+  );
+}
+
+/** «تقسيط المديونية» on the customer page (owner 2026-11-30: «في صفحة العملاء … مع الزراير … نقدر نعمل تقسيط
+ *  للمديونية منه»). The same plan as «متابعة التحصيل»: same people (finance / GM — `rcv_can` on the server), same
+ *  debt per currency (the receivables rows of this customer), same dialog. Hidden for anyone else. */
+export function DebtPlanButton({ party, name }: { party: string; name: string }) {
+  const { allows } = useAuth();
+  const can = allows("finance.view") || allows("receipts.create");
+  const today = todayCairo();
+  const rows = useQuery({ ...receivablesQuery, enabled: can });
+  const plans = useQuery({ ...debtPlansQuery, enabled: can });
+  const [cur, setCur] = useState<string | null>(null);
+  const debts = useMemo(
+    () =>
+      groupCustomers(
+        (rows.data ?? []).filter((r) => r.customer_id === party),
+        [],
+        today,
+      ).filter((c) => c.total > 0.009),
+    [rows.data, party, today],
+  );
+  if (!can) return null;
+  const planOf = (c: string) => plans.data?.find((p) => p.party_id === party && p.currency === c);
+  const hasPlan = debts.some((d) => planOf(d.currency));
+  const label = hasPlan ? "تعديل تقسيط المديونية" : "تقسيط المديونية";
+  const open = debts.find((d) => d.currency === cur);
+  const none = debts.length === 0;
+  return (
+    <>
+      {debts.length > 1 ? (
+        <DropdownMenu dir="rtl">
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline">
+              <CalendarRange className="size-4" /> {label}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {debts.map((d) => (
+              <DropdownMenuItem key={d.currency} onSelect={() => setCur(d.currency)}>
+                <span className="num">{formatMoney(d.total, d.currency)}</span>
+                {planOf(d.currency) && (
+                  <span className="text-xs text-muted-foreground"> — متقسّطة</span>
+                )}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : (
+        <Button
+          variant="outline"
+          disabled={none}
+          title={
+            none
+              ? rows.isLoading
+                ? "بنحسب المديونية…"
+                : "مفيش مديونية على العميل دلوقتي"
+              : undefined
+          }
+          onClick={() => setCur(debts[0]!.currency)}
+        >
+          <CalendarRange className="size-4" /> {label}
+        </Button>
+      )}
+      {open && (
+        <PlanDialog
+          party={party}
+          name={name}
+          currency={open.currency}
+          total={open.total}
+          plan={planOf(open.currency)}
+          onClose={() => setCur(null)}
+        />
+      )}
+    </>
   );
 }

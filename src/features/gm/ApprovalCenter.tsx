@@ -83,6 +83,7 @@ import {
   type Cheque,
 } from "@/features/cheques/api";
 import { ChequeActions } from "@/features/cheques/ChequeActions";
+import { decideSupplierCheque, scqKeys, supplierChequesGmQuery } from "@/features/cheques/supplier-api";
 import {
   BOOK_CATS,
   CATS,
@@ -420,6 +421,14 @@ function deciderOf(it: ApprovalItem): Decider {
     case "overpaid":
       return { kind: "card", reject: null };
     case "cheques": {
+      if (it.key.startsWith("sq:"))
+        return {
+          kind: "simple",
+          yes: "الموافقة على الشيك (الحسابات تسلّمه للمورد، واللي علينا بيقل لما يتصرف)",
+          no: "رفض الشيك",
+          noteOn: "no",
+          run: (ok, note) => decideSupplierCheque(it.key.slice(3), ok, note),
+        };
       const c = it.raw as Cheque;
       return c.status === "in_hand"
         ? {
@@ -498,6 +507,7 @@ export function ApprovalCenter({ scope = "gm" }: { scope?: Scope } = {}) {
   const inbox = useQuery(gmInboxQuery);
   const over = useQuery({ ...overpaidQuery("pending"), retry: false });
   const chqGm = useQuery({ ...chequesGmQuery, enabled: scope === "gm", retry: false });
+  const scqGm = useQuery({ ...supplierChequesGmQuery, enabled: scope === "gm", retry: false });
   const chqIn = useQuery({
     ...chequesQuery("registered"),
     enabled: scope === "finance",
@@ -521,11 +531,12 @@ export function ApprovalCenter({ scope = "gm" }: { scope?: Scope } = {}) {
             toItems(inbox.data, (over.data ?? []) as Overpaid[], {
               queue: chqGm.data ?? [],
               registered: chqIn.data ?? [],
+              supplier: scqGm.data ?? [],
             }),
             scope,
           )
         : [],
-    [inbox.data, over.data, chqGm.data, chqIn.data, scope],
+    [inbox.data, over.data, chqGm.data, chqIn.data, scqGm.data, scope],
   );
   const pri = useMemo(() => {
     const m = new Map(items.map((it) => [it.key, priorityOf(it, today, now)]));
@@ -1041,7 +1052,7 @@ function Details({
   const d = deciderOf(it);
   const refresh = () =>
     Promise.all(
-      [gmKeys.inbox, ["hb"], trKeys.all, fcKeys.all, hrKeys.all, chqKeys.all].map((k) =>
+      [gmKeys.inbox, ["hb"], trKeys.all, fcKeys.all, hrKeys.all, chqKeys.all, scqKeys.all].map((k) =>
         qc.invalidateQueries({ queryKey: k as readonly unknown[] }),
       ),
     );
@@ -1244,7 +1255,9 @@ function Details({
             {it.cat === "early_exits" && <EarlyExitCard c={it.raw as EarlyExitRequest} />}
             {it.cat === "cancels" && <CancellationCard c={it.raw as Cancellation} />}
             {it.cat === "overpaid" && <OverpaidCard o={it.raw as Overpaid} />}
-            {it.cat === "cheques" && <ChequeActions c={it.raw as Cheque} size="default" />}
+            {it.cat === "cheques" && !it.key.startsWith("sq:") && (
+              <ChequeActions c={it.raw as Cheque} size="default" />
+            )}
           </DialogContent>
         </Dialog>
       )}

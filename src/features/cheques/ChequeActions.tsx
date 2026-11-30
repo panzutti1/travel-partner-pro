@@ -13,6 +13,7 @@ import {
   Image as ImageIcon,
   Landmark,
   RotateCcw,
+  Send,
   Undo2,
   XCircle,
 } from "lucide-react";
@@ -43,6 +44,7 @@ import {
 } from "./api";
 import { DECISION_LABEL } from "./model";
 import { ChequeReceiptDialog } from "./ChequeReceipt";
+import { EndorseDialog } from "./SupplierCheques";
 
 type Kind =
   | "confirm"
@@ -57,7 +59,8 @@ type Kind =
   | "return"
   | "decide"
   | "fee"
-  | "receipt";
+  | "receipt"
+  | "endorse";
 
 export function useChequeRights() {
   const { allows } = useAuth();
@@ -66,6 +69,7 @@ export function useChequeRights() {
     gm: allows("transfer_requests.approve"),
     register: allows("hotel_bookings.manage") || allows("receipts.create"),
     debt: allows("finance.view") || allows("receipts.create"),
+    endorse: allows("supplier_payments.create"),
   };
 }
 
@@ -125,6 +129,7 @@ export function ChequeActions({
       );
     if ((r.manage || (r.register && c.mine)) && early && c.early_status !== "approved")
       btns.push(b("early", "اطلب إيداع بدري", Clock));
+    if (r.endorse) btns.push(b("endorse", "ظهّره لمورد", Send));
     if (r.manage) btns.push(b("return", "رجّعه للعميل", Undo2, "ghost"));
   }
   if (c.status === "deposited" && r.manage)
@@ -240,6 +245,7 @@ export function ChequeActions({
       {open === "decide" && <DecideDialog c={c} onDone={refresh} onClose={() => setOpen(null)} />}
       {open === "fee" && <FeeDialog c={c} onDone={refresh} onClose={() => setOpen(null)} />}
       {open === "receipt" && <ChequeReceiptDialog c={c} onClose={() => setOpen(null)} />}
+      {open === "endorse" && <EndorseDialog c={c} onClose={() => setOpen(null)} />}
     </>
   );
 }

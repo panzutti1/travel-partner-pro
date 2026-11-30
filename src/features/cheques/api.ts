@@ -16,6 +16,7 @@ export type ChequeStatus =
   | "registered"
   | "in_hand"
   | "deposited"
+  | "endorsed"
   | "cleared"
   | "bounced"
   | "legal"

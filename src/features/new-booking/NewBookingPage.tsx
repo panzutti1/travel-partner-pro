@@ -16,6 +16,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { catalogQuery } from "@/features/hotel-bookings/api";
 import { Link } from "@tanstack/react-router";
 import {
+  ChevronLeft,
+  FilePenLine,
+  Info,
+  Layers,
+  UserRoundCheck,
   CheckCircle2,
   ExternalLink,
   FileText,
@@ -25,13 +30,12 @@ import {
   History,
   RotateCcw,
   Ticket,
-  Search,
   UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { FormError, TextAreaField } from "@/features/master-data/components";
+import { FormError } from "@/features/master-data/components";
 import { addDays, formatMoney, todayIso } from "@/features/operations/model";
 import { newKey } from "@/features/finance/model";
 import { useAuth } from "@/lib/auth";
@@ -87,7 +91,7 @@ import { ReceiverSection } from "./ReceiverSection";
 import { SalesPeople } from "./SalesPeople";
 import { ServiceLineCard, emptyService } from "./ServiceLineCard";
 import { NB_ICON, NB_TONE } from "./shared";
-import { StepNav as Stepper } from "@/components/app/StepNav";
+import { NB_CSS, NbCheck, NbHead, NbSteps } from "./nb-look";
 import { GroupDocDialog } from "@/features/documents/GroupDocDialog";
 import { PaymentSection, usePayment } from "./PaymentSection";
 import {
@@ -739,7 +743,8 @@ export function NewBookingPage({
   return (
     // one column that never grows past the screen on phones (2026-11-30: without it the column took the widest
     // child's width, ~451px on a 375px phone, and the left side was cut off)
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="vnb grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <style>{NB_CSS}</style>
       {web && (
         <div className="rounded-xl border border-gold/50 bg-gold/10 p-3 text-sm lg:col-span-2">
           <p className="font-semibold">
@@ -782,7 +787,7 @@ export function NewBookingPage({
           onStart={reset}
         />
       )}
-      <Stepper
+      <NbSteps
         className="lg:col-span-2"
         steps={[
           {
@@ -917,10 +922,8 @@ export function NewBookingPage({
               }
             >
               <section aria-label="إضافة خدمة">
-                <p className="mb-3 px-1 font-semibold">
-                  {fb ? "ضيف خدمة على الحجز" : lines.length ? "ضيف خدمة تانية" : "اختار الخدمة"}
-                </p>
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                <NbHead icon={Layers}>ضيف خدمة على الحجز</NbHead>
+                <div className="vnb-tiles">
                   {NB_TILES.map((k) => {
                     const Icon = NB_ICON[tileKind(k)];
                     const count = lines.filter((l) => onTile(k, l)).length;
@@ -928,26 +931,15 @@ export function NewBookingPage({
                       <button
                         key={k}
                         type="button"
+                        className="vnb-tile"
+                        aria-pressed={count > 0}
                         onClick={() => addLine(tileKind(k))}
-                        className={cn(
-                          "group relative flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl border bg-muted/20 p-3 text-sm font-semibold transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary/5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary",
-                          count > 0 && "border-primary bg-primary/10",
-                        )}
                       >
-                        <span
-                          className={cn(
-                            "grid size-12 place-items-center rounded-2xl",
-                            NB_TONE[tileKind(k)],
-                          )}
-                        >
-                          <Icon className="size-6" />
+                        {count > 0 ? <NbCheck n={count} /> : null}
+                        <span className={cn("ib", NB_TONE[tileKind(k)])}>
+                          <Icon />
                         </span>
                         {NB_TILE_LABEL[k]}
-                        {count > 0 && (
-                          <span className="absolute end-1.5 top-1.5 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] text-primary-foreground tabular-nums">
-                            {count}
-                          </span>
-                        )}
                       </button>
                     );
                   })}
@@ -959,12 +951,10 @@ export function NewBookingPage({
           <section
             id="nb-services"
             aria-label="الخدمات"
-            className="vx-card scroll-mt-24 rounded-2xl border border-primary/15 bg-card p-5 shadow-sm"
+            className="vnb-card scroll-mt-24"
           >
-            <p className="mb-3 px-1 font-semibold">
-              {fb ? "ضيف خدمة على الحجز" : lines.length ? "ضيف خدمة تانية" : "اختار الخدمة"}
-            </p>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+            <NbHead icon={Layers}>1. إختر الخدمات المطلوبة</NbHead>
+            <div className="vnb-tiles">
               {NB_TILES.map((k) => {
                 const Icon = NB_ICON[tileKind(k)];
                 const count = lines.filter((l) => onTile(k, l)).length;
@@ -972,26 +962,15 @@ export function NewBookingPage({
                   <button
                     key={k}
                     type="button"
+                    className="vnb-tile"
+                    aria-pressed={count > 0}
                     onClick={() => addLine(tileKind(k))}
-                    className={cn(
-                      "group relative flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl border bg-muted/20 p-3 text-sm font-semibold transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary/5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary",
-                      count > 0 && "border-primary bg-primary/10",
-                    )}
                   >
-                    <span
-                      className={cn(
-                        "grid size-12 place-items-center rounded-2xl",
-                        NB_TONE[tileKind(k)],
-                      )}
-                    >
-                      <Icon className="size-6" />
+                    {count > 0 ? <NbCheck n={count} /> : null}
+                    <span className={cn("ib", NB_TONE[tileKind(k)])}>
+                      <Icon />
                     </span>
                     {NB_TILE_LABEL[k]}
-                    {count > 0 && (
-                      <span className="absolute end-1.5 top-1.5 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] text-primary-foreground tabular-nums">
-                        {count}
-                      </span>
-                    )}
                   </button>
                 );
               })}
@@ -1134,11 +1113,12 @@ export function NewBookingPage({
           </Capsule>
         )}
         {!fb && lines.length === 0 && (
-          <div className="rounded-xl border border-dashed py-6 text-sm text-muted-foreground">
+          <div className="vnb-empty">
             <EmptyArt name="booking-luggage-passport" />
-            <p className="flex items-center justify-center gap-2">
-              <Search className="size-4" /> اختار خدمة من فوق عشان تبدأ
-            </p>
+            <b>ابدأ باختيار خدمة من الأعلى لإضافة تفاصيل الحجز</b>
+            <span>
+              يمكنك إضافة أكثر من خدمة في نفس الحجز (فندق، طيران، نقل، تأشيرة، حج وعمرة، رحلات).
+            </span>
           </div>
         )}
       </div>
@@ -1146,32 +1126,27 @@ export function NewBookingPage({
       {/* summary */}
       {/* a summary taller than the screen scrolls by itself (owner 2026-11-23) */}
       <aside className="vx-scroll lg:sticky lg:top-[4.5rem] lg:max-h-[calc(100dvh-5.5rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain">
-        <div className="vx-card space-y-3 rounded-2xl border border-primary/20 bg-gradient-to-b from-primary/5 to-card p-5 shadow-sm">
-          <div
-            className="relative -mx-5 -mt-5 mb-1 h-24 overflow-hidden rounded-t-2xl"
-            aria-hidden="true"
-          >
-            <DecorArt name="booking-summary-header" className="inset-0 size-full opacity-90" />
-            <div className="absolute inset-0 bg-gradient-to-t from-card via-card/20 to-transparent" />
+        <div className="vnb-sum">
+          <div className="ban" aria-hidden="true">
+            <DecorArt name="booking-summary-header" className="inset-0 size-full" />
+            <span className="f" />
           </div>
-          <h2 className="border-b border-primary/20 pb-2 font-display text-lg font-semibold">
-            ملخص الحجز
+          <h2>
+            <UserRoundCheck aria-hidden /> ملخص الحجز
           </h2>
           {fb && <FollowSummary members={live} />}
-          <dl className="space-y-1.5 text-sm">
-            <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">حجز تابع لـ</dt>
-              <dd className="truncate font-medium">
-                {customer?.mode === "existing" ? customer.name : newName.trim() || "—"}
-              </dd>
+          <dl className="vnb-dl">
+            <div>
+              <dt>حجز تابع لـ</dt>
+              <dd>{customer?.mode === "existing" ? customer.name : newName.trim() || "—"}</dd>
             </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">اسم العميل</dt>
-              <dd className="truncate font-medium">{pax[0]?.name.trim() || "—"}</dd>
+            <div>
+              <dt>اسم العميل</dt>
+              <dd>{pax[0]?.name.trim() || "—"}</dd>
             </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">الأفراد</dt>
-              <dd className="tabular-nums">
+            <div>
+              <dt>الأفراد</dt>
+              <dd className="num">
                 {pax.filter((p) => p.type === "adult").length} بالغ
                 {pax.some((p) => p.type === "child")
                   ? ` · ${pax.filter((p) => p.type === "child").length} طفل`
@@ -1211,19 +1186,22 @@ export function NewBookingPage({
             </ul>
           )}
           {(!fb || lines.length > 0) && (
-            <div className="rounded-lg border border-primary/25 bg-primary/8 px-3 py-2.5">
-              <p className="text-xs font-medium text-muted-foreground">
-                {fb ? "إجمالي الإضافة" : "الإجمالي"}
-              </p>
-              {Object.keys(sum.by).length === 0 ? (
-                <p className="text-2xl font-bold">—</p>
-              ) : (
-                Object.entries(sum.by).map(([c, v]) => (
-                  <p key={c} className="text-2xl font-bold tabular-nums">
-                    {formatMoney(v, c)}
-                  </p>
-                ))
-              )}
+            <div className="vnb-total">
+              <Layers aria-hidden />
+              <div className="t text-end">
+                <span>{fb ? "إجمالي الإضافة" : "الاجمالي المتوقع"}</span>
+                {Object.keys(sum.by).length === 0 ? (
+                  <b className="num" dir="ltr">
+                    {formatMoney(0, currency)}
+                  </b>
+                ) : (
+                  Object.entries(sum.by).map(([c, v]) => (
+                    <b key={c} className="num" dir="ltr">
+                      {formatMoney(v, c)}
+                    </b>
+                  ))
+                )}
+              </div>
             </div>
           )}
           {lines.length > 0 && (
@@ -1254,39 +1232,42 @@ export function NewBookingPage({
           )}
           {(!fb || lines.length > 0) && (
             <>
-              <TextAreaField
-                label="ملاحظات (اختياري)"
-                rows={2}
-                maxLength={2000}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
+              <label className="vnb-notes">
+                <span>
+                  <FilePenLine aria-hidden /> ملاحظات <small>(اختياري)</small>
+                </span>
+                <textarea
+                  rows={3}
+                  maxLength={2000}
+                  placeholder="اكتب أي ملاحظات على الحجز..."
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
+              </label>
               {(below.length > 0 || needReason) && (
                 <BelowPriceBox issues={below} reason={belowReason} onReason={setBelowReason} />
               )}
               <FormError message={stale ? "" : error} />
               {problem && (!error || stale) && (
-                <p
-                  className={cn(
-                    "rounded-lg px-3 py-2 text-sm",
-                    why
-                      ? "border border-bad/40 bg-bad/10 font-semibold text-bad"
-                      : "bg-amber-500/10 text-amber-900 dark:text-amber-200",
-                  )}
-                >
-                  ناقص: {problem}
-                </p>
+                <div className={cn("vnb-tip", why && "bad")} role="status">
+                  <b>
+                    <Info aria-hidden /> نقطة مهمة
+                  </b>
+                  <p>{problem}</p>
+                </div>
               )}
-              <Button
+              <button
                 type="button"
-                className="h-12 w-full text-base bg-amber-400 font-semibold text-slate-950 shadow-sm hover:bg-amber-300 disabled:bg-muted disabled:text-muted-foreground"
+                className="vnb-go"
                 disabled={book.isPending}
                 onClick={submit}
               >
                 {book.isPending ? "جارٍ الحجز…" : fb ? "ضيف على الحجز" : "احجز"}
-              </Button>
-              <p className="text-center text-[11px] text-muted-foreground">
-                Ctrl + Enter · كل خدمة بتتبعت للفندق / المورد على طول
+                <ChevronLeft aria-hidden />
+              </button>
+              <p className="vnb-hint">
+                يمكنك استخدام الاختصار <span className="num">Ctrl + Enter</span> للحجز · كل خدمة
+                بتتبعت للفندق / المورد على طول
               </p>
             </>
           )}

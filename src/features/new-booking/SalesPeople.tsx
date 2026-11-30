@@ -6,7 +6,7 @@
 import { useState } from "react";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Handshake, Pencil } from "lucide-react";
+import { ChevronDown, Layers, ListFilter, Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -70,36 +70,36 @@ function StaffSelect({
 export function SalesPeople({ soldBy, onSold }: { soldBy: string; onSold: (v: string) => void }) {
   const staff = useQuery(bookingStaffQuery);
   const list = staff.data ?? [];
+  // one row as in the reference (owner 2026-11-30); the list is still the staff (empty = me)
   return (
-    <section
-      id="nb-sales"
-      aria-label="مين باع الحجز"
-      className="vx-card scroll-mt-24 rounded-2xl border border-primary/15 bg-card p-5 shadow-sm"
-    >
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
-          <Handshake className="size-4" />
-        </span>
-        <h2 className="font-semibold">مين باع الحجز</h2>
+    <section id="nb-sales" aria-label="مين باع الحجز" className="vnb-card vnb-row scroll-mt-24">
+      <h2 className="vnb-h">
+        <Layers aria-hidden /> مين باع الحجز
+      </h2>
+      <div className="body">
+        {staff.error ? (
+          <p className="text-sm text-bad">تعذر تحميل الموظفين.</p>
+        ) : (
+          <label className="vnb-sel">
+            <span className="sr-only">مين من المبيعات باع الحجز ده (اختياري)</span>
+            <ListFilter className="s" aria-hidden />
+            <select id="nb-sold-by" value={soldBy} onChange={(e) => onSold(e.target.value)}>
+              <option value="">أنا (اللي بعمل الحجز) (اختياري)</option>
+              {list.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.full_name}
+                  {x.job ? ` — ${x.job}` : ""}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="e" aria-hidden />
+          </label>
+        )}
+        <p className="vnb-note">
+          اللي بيعمل الحجز هو اللي جابه. لو سبته فاضي يتحسب ليك إنت؛ اللي باع بيتحسبله الحجز في
+          مؤشراته وعمولته.
+        </p>
       </div>
-      {staff.error ? (
-        <p className="text-sm text-bad">تعذر تحميل الموظفين.</p>
-      ) : (
-        <div className="max-w-md">
-          <StaffSelect
-            id="nb-sold-by"
-            label="مين من المبيعات باع الحجز ده"
-            value={soldBy}
-            onChange={onSold}
-            staff={list}
-            missing={false}
-          />
-        </div>
-      )}
-      <p className="mt-2 text-xs text-muted-foreground">
-        اللي بيعمل الحجز هو اللي جابه. لو سبت «باع» فاضي يتحسب ليك إنت كمان. اللي باع بيتحسبله الحجز في
-        مؤشراته وعمولته.
-      </p>
     </section>
   );
 }

@@ -2,51 +2,47 @@
 // are with him and the children's ages. The customer (a company or a person) is a separate section.
 // Names of the people with him are optional; hotels price children by age, so a child needs one.
 import { useState } from "react";
-import { Baby, ChevronDown, Minus, Plus, UserRound } from "lucide-react";
+import { ChevronDown, Minus, Phone, Plus, UserRound, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CountInput } from "@/components/app/CountInput";
 import { partySize, phoneOk, type Pax } from "./model";
 
+/** «معاه كام فرد بالغ؟» / «أطفال»: label over a − n + pill, as in the reference (owner 2026-11-30) */
 function Counter({
   label,
+  hint,
   value,
   onChange,
   icon,
 }: {
   label: string;
+  hint?: string;
   value: number;
   onChange: (n: number) => void;
   icon: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-2 rounded-lg border px-2.5 py-1.5">
-      <span className="text-muted-foreground">{icon}</span>
-      <span className="text-sm">{label}</span>
-      <div className="ms-auto flex items-center gap-1">
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="size-7"
-          aria-label={`أقل — ${label}`}
-          disabled={value <= 0}
-          onClick={() => onChange(value - 1)}
-        >
-          <Minus className="size-3.5" />
-        </Button>
-        <CountInput value={value} onChange={onChange} label={label} />
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="size-7"
-          aria-label={`أكتر — ${label}`}
-          onClick={() => onChange(value + 1)}
-        >
-          <Plus className="size-3.5" />
-        </Button>
+    <div className="vnb-f">
+      <span className="lb">
+        {label} {hint ? <small>{hint}</small> : null}
+      </span>
+      <div className="vnb-cnt">
+        {icon}
+        <div className="vnb-step">
+          <button
+            type="button"
+            aria-label={`أقل — ${label}`}
+            disabled={value <= 0}
+            onClick={() => onChange(value - 1)}
+          >
+            <Minus className="size-4" />
+          </button>
+          <CountInput value={value} onChange={onChange} label={label} />
+          <button type="button" aria-label={`أكتر — ${label}`} onClick={() => onChange(value + 1)}>
+            <Plus className="size-4" />
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -71,59 +67,62 @@ export function ReceiverSection({
   const total = pax.filter((p) => p.type === "adult").length;
 
   return (
-    <section
-      id="nb-pax"
-      className="vx-card scroll-mt-24 rounded-2xl border border-primary/15 bg-card p-5 shadow-sm"
-      aria-label="اسم العميل"
-    >
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
-          <UserRound className="size-4" />
-        </span>
-        <h2 className="font-semibold">اسم العميل</h2>
-        <span className="text-xs text-muted-foreground">
-          {total} بالغ{kids.length ? ` · ${kids.length} طفل` : ""}
-        </span>
+    <section id="nb-pax" className="vnb-card scroll-mt-24" aria-label="بيانات العميل">
+      <div className="vnb-row">
+        <h2 className="vnb-h">
+          <UserRound aria-hidden /> بيانات العميل
+        </h2>
+        <div className="body vnb-fields">
+          <label className="vnb-f">
+            <span className="lb">اسم العميل</span>
+            <span className="vnb-in">
+              <UserRound aria-hidden />
+              <input
+                aria-label="اسم العميل"
+                placeholder="أدخل اسم العميل"
+                maxLength={120}
+                value={receiver?.name ?? ""}
+                onChange={(e) => receiver && set(receiver.key, { name: e.target.value })}
+              />
+            </span>
+          </label>
+          <label className="vnb-f">
+            <span className="lb">
+              رقم الهاتف <small>(اختياري)</small>
+            </span>
+            <span className="vnb-in">
+              <Phone aria-hidden />
+              <input
+                aria-label="تليفون العميل"
+                placeholder="+20 1XXXXXXXXX"
+                dir="ltr"
+                inputMode="tel"
+                maxLength={40}
+                className="num text-end"
+                aria-invalid={!!receiver?.phone && !phoneOk(receiver.phone)}
+                value={receiver?.phone ?? ""}
+                onChange={(e) => receiver && set(receiver.key, { phone: e.target.value })}
+              />
+            </span>
+          </label>
+          <Counter
+            label="معاه كام فرد بالغ؟"
+            icon={<UserRound aria-hidden />}
+            value={adults.length}
+            onChange={(n) => onPax(partySize(pax, n, kids.length))}
+          />
+          <Counter
+            label="أطفال"
+            hint="(اختياري)"
+            icon={<Users aria-hidden />}
+            value={kids.length}
+            onChange={(n) => onPax(partySize(pax, adults.length, n))}
+          />
+        </div>
       </div>
-
-      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]">
-        <Input
-          aria-label="اسم العميل"
-          placeholder="اسم العميل"
-          maxLength={120}
-          className="h-10"
-          value={receiver?.name ?? ""}
-          onChange={(e) => receiver && set(receiver.key, { name: e.target.value })}
-        />
-        <Input
-          aria-label="تليفون العميل"
-          placeholder="تليفونه (اختياري)"
-          dir="ltr"
-          inputMode="tel"
-          maxLength={40}
-          className={cn(
-            "h-10 tabular-nums",
-            receiver?.phone && !phoneOk(receiver.phone) && "border-bad",
-          )}
-          value={receiver?.phone ?? ""}
-          onChange={(e) => receiver && set(receiver.key, { phone: e.target.value })}
-        />
-      </div>
-
-      <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <Counter
-          label="معاه كام فرد بالغ"
-          icon={<Plus className="size-4" />}
-          value={adults.length}
-          onChange={(n) => onPax(partySize(pax, n, kids.length))}
-        />
-        <Counter
-          label="أطفال"
-          icon={<Baby className="size-4" />}
-          value={kids.length}
-          onChange={(n) => onPax(partySize(pax, adults.length, n))}
-        />
-      </div>
+      <span className="sr-only">
+        {total} بالغ{kids.length ? ` · ${kids.length} طفل` : ""}
+      </span>
 
       {kids.length > 0 && (
         <ol className="mt-3 grid gap-2 sm:grid-cols-2" aria-label="الأطفال">
@@ -201,11 +200,11 @@ export function ReceiverSection({
         </div>
       )}
 
-      <p className="mt-3 text-xs text-muted-foreground">
-        {following
-          ? "دول ناس الحجز — أي خدمة تضيفها بتاخدهم من هنا."
-          : "اسم العميل هو اللي بيظهر في الفاوتشر — ممكن يكون غير الجهة اللي الحجز تابع ليها (الشركة أو الفرد اللي فوق). الأسماء اختياري، وسن كل طفل لازم عشان سعر الفندق."}
-      </p>
+      {following ? (
+        <p className="vnb-note">دول ناس الحجز — أي خدمة تضيفها بتاخدهم من هنا.</p>
+      ) : kids.length > 0 ? (
+        <p className="vnb-note">سن كل طفل لازم عشان سعر الفندق.</p>
+      ) : null}
     </section>
   );
 }

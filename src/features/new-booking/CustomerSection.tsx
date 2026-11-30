@@ -35,6 +35,7 @@ import {
   type CustomerExtra,
 } from "@/features/customers/create";
 import { digits, phoneOk, type CustomerState } from "./model";
+import { NbCheck, NbHead } from "./nb-look";
 
 export const KIND_LABEL: Record<CustomerKind, string> = {
   company: "شركة",
@@ -63,63 +64,59 @@ type Props = {
 };
 
 export function CustomerSection(p: Props) {
+  // the reference look (owner 2026-11-30): the three kinds stay on screen with the picked one checked,
+  // the search / the picked customer under them
   return (
-    <section
-      id="nb-customer"
-      className="vx-card scroll-mt-24 rounded-2xl border border-primary/15 bg-card p-5 shadow-sm"
-      aria-label="حجز تابع لـ"
-    >
-      <div className="mb-3 flex items-center gap-2">
-        <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
-          <UserRound className="size-4" />
-        </span>
-        <h2 className="font-semibold">حجز تابع لـ</h2>
-        {p.kind && p.customer?.mode !== "existing" && (
-          <button
-            type="button"
-            className="ms-auto text-xs text-primary hover:underline"
-            onClick={() => p.onKind(null)}
-          >
-            غيّر النوع
-          </button>
-        )}
-      </div>
+    <section id="nb-customer" className="vnb-card scroll-mt-24" aria-label="حجز تابع لـ">
+      <NbHead icon={UserRound}>2. حجز تابع لـ</NbHead>
+      <KindPick value={p.kind} onKind={(k) => k !== p.kind && p.onKind(k)} />
       {p.customer?.mode === "existing" ? (
-        <Picked {...p} customer={p.customer} />
-      ) : !p.kind ? (
-        <KindPick onKind={p.onKind} />
-      ) : p.kind !== "individual" ? (
-        <CompanyFind key={p.kind} {...p} org={p.kind} />
-      ) : (
-        <IndividualFind {...p} />
+        <div className="mt-3">
+          <Picked {...p} customer={p.customer} />
+        </div>
+      ) : !p.kind ? null : (
+        <div className="mt-3">
+          {p.kind !== "individual" ? (
+            <CompanyFind key={p.kind} {...p} org={p.kind} />
+          ) : (
+            <IndividualFind {...p} />
+          )}
+        </div>
       )}
     </section>
   );
 }
 
-function KindPick({ onKind }: { onKind: (k: CustomerKind) => void }) {
+function KindPick({
+  value,
+  onKind,
+}: {
+  value: CustomerKind | null;
+  onKind: (k: CustomerKind) => void;
+}) {
   const opts: { k: CustomerKind; hint: string; Icon: typeof Building2 }[] = [
     { k: "company", hint: "شركة سياحة، أو شركة بتسفّر موظفيها", Icon: Building2 },
     { k: "authority", hint: "هيئة أو جهة حكومية، نقابة، جمعية، جامعة", Icon: Landmark },
     { k: "individual", hint: "شخص بيحجز لنفسه أو لعيلته", Icon: UserRound },
   ];
   return (
-    <div role="radiogroup" aria-label="نوع العميل" className="grid gap-2 sm:grid-cols-3">
+    <div role="radiogroup" aria-label="نوع العميل" className="vnb-kinds">
       {opts.map(({ k, hint, Icon }) => (
         <button
           key={k}
           type="button"
           role="radio"
-          aria-checked={false}
+          aria-checked={value === k}
           onClick={() => onKind(k)}
-          className="flex items-center gap-3 rounded-xl border bg-muted/20 p-4 text-start transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:bg-primary/5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary"
+          className="vnb-kind"
         >
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-            <Icon className="size-5" />
+          {value === k ? <NbCheck /> : null}
+          <span className="ib">
+            <Icon />
           </span>
           <span className="min-w-0">
-            <span className="block font-semibold">عميل {KIND_LABEL[k]}</span>
-            <span className="block text-xs text-muted-foreground">{hint}</span>
+            <b>عميل {KIND_LABEL[k]}</b>
+            <span className="h">{hint}</span>
           </span>
         </button>
       ))}

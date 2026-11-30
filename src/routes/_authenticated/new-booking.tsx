@@ -1,11 +1,11 @@
-import { SectionBanner } from "@/features/customers/ProfileArt";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
-import { Loading, PageHeader } from "@/components/app/ui";
+import { Loading } from "@/components/app/ui";
 import { NoAccess } from "@/features/master-data/components";
 import { NewBookingPage, type WebStart } from "@/features/new-booking/NewBookingPage";
 import { StartOverSlot } from "@/features/new-booking/StartOver";
+import { NbHero } from "@/features/new-booking/nb-look";
 import { customerProfileQuery } from "@/features/customers/api";
 import { newPax, nextKey } from "@/features/new-booking/model";
 import { emptyHotel } from "@/features/new-booking/HotelLineCard";
@@ -42,12 +42,8 @@ function NewBookingRoute() {
   if (!allows("hotel_bookings.manage")) return <NoAccess what="حجز جديد" />;
   return (
     <>
-      <SectionBanner name="booking-banner-wing" />
-      <PageHeader
-        title="حجز جديد"
-        description="اختار الخدمة ← العميل ← المسافرين ← احجز. كل خدمة بتنزل حجز في المتابعة والحسابات."
-        actions={<StartOverSlot />}
-      />
+      {/* the reference's hero (owner 2026-11-30): picture, icon, title; «ابدأ حجز جديد» keeps its slot */}
+      <NbHero actions={<StartOverSlot />} />
       {web ? (
         <FromWebRequest id={web} />
       ) : customer ? (

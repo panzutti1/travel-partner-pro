@@ -29,24 +29,35 @@ export const GROUP_LABEL: Record<CatGroup, string> = {
   staff: "الموظفين والإدارة",
 };
 
-/** The sidebar, in order. `warn` = an alert to follow, nothing to approve. */
+/** The sidebar, in order: only what waits for the general manager himself (owner 2026-11-30: «الطلبات اللي
+ *  معمولة للمدير العام بس»). Found in the data: transfer requests, check-in exceptions, prices under the minimum
+ *  and price amendments, payroll / budget / year close are GM-only; cancels, no-show rooms, early exits, credit
+ *  over the limit and the customer's extra money are decided by the GM (or finance); a supplier bill above the
+ *  booking cost is the GM's. Transfer checks, cashbox, ordinary bills, late payments (an alert) and HR's leaves /
+ *  attendance are other people's work and stay on their own pages. */
 export const CATS: { key: CatKey; label: string; group: CatGroup; warn?: boolean }[] = [
   { key: "transfers", label: "طلبات التحويل", group: "money" },
-  { key: "checks", label: "تأكيد التحويلات", group: "money" },
-  { key: "cashbox", label: "تحصيل الخزنة", group: "money" },
-  { key: "bills", label: "فواتير الموردين", group: "money" },
-  { key: "overpaid", label: "فلوس زيادة للعميل", group: "money" },
-  { key: "prices", label: "أسعار تحت الحد", group: "bookings" },
-  { key: "credit", label: "تجاوز حد الائتمان", group: "bookings" },
-  { key: "late_pay", label: "دفعات متأخرة", group: "bookings", warn: true },
+  { key: "prices", label: "موافقات الأسعار", group: "bookings" },
+  { key: "cancels", label: "طلبات الإلغاء", group: "arrival" },
   { key: "checkin_ex", label: "استثناء تسكين", group: "arrival" },
   { key: "rooms", label: "غرف لم تسكن", group: "arrival" },
   { key: "early_exits", label: "خروج مبكر", group: "arrival" },
-  { key: "cancels", label: "الإلغاء", group: "arrival" },
-  { key: "leaves", label: "الإجازات", group: "staff" },
-  { key: "attendance", label: "الحضور والانصراف", group: "staff" },
-  { key: "admin", label: "المرتبات والسلف والموازنة", group: "staff" },
+  { key: "credit", label: "تجاوز حد الائتمان", group: "bookings" },
+  { key: "overpaid", label: "فلوس زيادة للعميل", group: "money" },
+  { key: "bills", label: "فواتير فوق التكلفة", group: "money" },
+  { key: "admin", label: "المرتبات والموازنة وقفل السنة", group: "staff" },
 ];
+
+const GM_CATS = new Set<CatKey>(CATS.map((c) => c.key));
+
+/** Keep only the requests that wait for the general manager (bills: only the ones above the booking cost). */
+export function forGm(items: readonly ApprovalItem[]): ApprovalItem[] {
+  return items.filter(
+    (it) =>
+      GM_CATS.has(it.cat) &&
+      (it.cat !== "bills" || Boolean((it.raw as { gm_only?: boolean } | null)?.gm_only)),
+  );
+}
 
 export type Priority = "urgent" | "medium" | "normal";
 export const PRIORITY_LABEL: Record<Priority, string> = {
@@ -400,7 +411,11 @@ const addDays = (ymd: string, n: number) =>
  * Priority (owner's choice 2026-11-30, «السيستم يحسبها»): urgent = its day is today / tomorrow / already passed,
  * or it has waited 2 days or more; medium = its day within a week, or it has waited a day; normal = the rest.
  */
-export function priorityOf(it: Pick<ApprovalItem, "at" | "day">, today: string, now: number): Priority {
+export function priorityOf(
+  it: Pick<ApprovalItem, "at" | "day">,
+  today: string,
+  now: number,
+): Priority {
   const waited = now - Date.parse(it.at.length === 10 ? `${it.at}T00:00:00Z` : it.at);
   if ((it.day && it.day <= addDays(today, 1)) || waited >= 2 * DAY) return "urgent";
   if ((it.day && it.day <= addDays(today, 7)) || waited >= DAY) return "medium";
@@ -415,7 +430,14 @@ export type Filters = {
   from: string;
   to: string;
 };
-export const emptyFilters = (): Filters => ({ cat: "all", q: "", priority: "", status: "", from: "", to: "" });
+export const emptyFilters = (): Filters => ({
+  cat: "all",
+  q: "",
+  priority: "",
+  status: "",
+  from: "",
+  to: "",
+});
 
 const fold = (s: string) =>
   s
@@ -470,7 +492,7 @@ export function catCounts(items: readonly ApprovalItem[]): Record<CatKey | "all"
   const out = Object.fromEntries(CATS.map((c) => [c.key, 0])) as Record<CatKey | "all", number>;
   out.all = 0;
   for (const it of items) {
-    out[it.cat] += 1;
+    out[it.cat] = (out[it.cat] ?? 0) + 1;
     out.all += 1;
   }
   return out;
@@ -531,7 +553,9 @@ export function impactOf(it: ApprovalItem): { currency: string; rows: ImpactRow[
       break;
     }
     case "prices": {
-      const p = (r["kind"] === "amend" ? (r["proposed"] ?? r["snapshot"]) : r["snapshot"]) as Record<string, unknown>;
+      const p = (
+        r["kind"] === "amend" ? (r["proposed"] ?? r["snapshot"]) : r["snapshot"]
+      ) as Record<string, unknown>;
       rows = [
         { label: "السعر المطلوب", value: n(p?.["sell"]), tone: "good" },
         { label: "الحد الأدنى", value: n(p?.["min"]) },

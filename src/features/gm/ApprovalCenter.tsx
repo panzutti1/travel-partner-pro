@@ -80,6 +80,7 @@ import {
   catCounts,
   emptyFilters,
   filterItems,
+  forGm,
   impactOf,
   kpis,
   priorityOf,
@@ -105,16 +106,17 @@ background:radial-gradient(900px 420px at 85% -10%,rgba(0,220,203,.10),transpare
 .vxa-title h1{font-size:28px;font-weight:800;line-height:1.2;margin:0}
 .vxa-title p{font-size:15px;color:var(--a-tx2);margin:2px 0 0}
 .vxa-title .ic{color:var(--a-pri);filter:drop-shadow(0 0 8px rgba(0,220,203,.35))}
-.vxa-grid{display:grid;gap:16px;grid-template-columns:minmax(400px,33%) minmax(0,1fr);align-items:start}
+.vxa-grid{display:grid;gap:16px;grid-template-columns:minmax(360px,30%) minmax(0,1fr);align-items:start}
 .vxa-left{display:grid;gap:16px;min-width:0}
 .vxa-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .vxa-kpi{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;min-height:82px;padding:14px 18px;border:1px solid var(--a-line);border-radius:14px;background:linear-gradient(180deg,var(--a-up),var(--a-card))}
 .vxa-kpi .lb{font-size:15px;font-weight:700;color:var(--a-tx);margin:0}
 .vxa-kpi .lb small{font-size:12px;font-weight:500;color:var(--a-tx2)}
-.vxa-kpi .v{font-size:28px;font-weight:700;line-height:1.1;margin:6px 0 0;white-space:nowrap}
+.vxa-kpi>div{min-width:0}
+.vxa-kpi .v{font-size:clamp(20px,1.7vw,28px);font-weight:700;line-height:1.15;margin:6px 0 0;overflow-wrap:anywhere}
 .vxa-kpi .ic{width:34px;height:34px;flex:none}
 .vxa-kpi.on{border:2px solid var(--a-pri);box-shadow:0 0 0 1px rgba(0,220,203,.25),0 0 22px rgba(0,220,203,.25)}
-.vxa-main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) 250px;align-items:start}
+.vxa-main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) 220px;align-items:start}
 .vxa-panel{border:1px solid var(--a-line);border-radius:16px;background:linear-gradient(180deg,var(--a-bg2),var(--a-bg))}
 .vxa-cats{padding:14px}
 .vxa-cats h2{display:flex;align-items:center;gap:8px;font-size:19px;font-weight:800;margin:2px 4px 12px}
@@ -141,20 +143,22 @@ background:radial-gradient(900px 420px at 85% -10%,rgba(0,220,203,.10),transpare
 .vxa-sel .cv{position:absolute;inset-inline-end:8px;pointer-events:none;color:var(--a-tx2)}
 .vxa-ibtn{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-card);color:var(--a-pri);cursor:pointer}
 .vxa-ibtn.on{border-color:var(--a-pri);background:rgba(0,220,203,.12)}
-.vxa-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px}
-.vxa-tbl thead th{background:var(--a-card);color:var(--a-tx2);font-size:13px;font-weight:700;padding:11px 5px;text-align:start;white-space:nowrap;border-bottom:1px solid var(--a-line)}
+.vxa-tbl{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:13.5px}
+.vxa-tbl td{overflow-wrap:anywhere}
+.vxa-tbl .rf{display:block;font-size:11.5px;color:var(--a-tx2);font-weight:500;margin-top:2px}
+.vxa-tbl thead th{background:var(--a-card);color:var(--a-tx2);font-size:13px;font-weight:700;padding:11px 5px;text-align:start;white-space:normal;line-height:1.3;border-bottom:1px solid var(--a-line)}
 .vxa-tbl thead th:first-child{border-start-start-radius:10px}.vxa-tbl thead th:last-child{border-start-end-radius:10px}
-.vxa-tbl tbody td{padding:8px 5px;border-bottom:1px solid var(--a-line);vertical-align:middle}
-.vxa-tbl td.num{white-space:nowrap;font-size:12.5px}
-.vxa-tbl .who{max-width:9.5rem}
+.vxa-tbl tbody td{padding:8px 6px;border-bottom:1px solid var(--a-line);vertical-align:middle}
+.vxa-tbl td.num{white-space:nowrap;font-size:12px}
+
 .vxa-tbl tbody tr{cursor:pointer;transition:background .15s;outline:none}
 .vxa-tbl tbody tr:hover,.vxa-tbl tbody tr:focus-visible{background:rgba(0,220,203,.05)}
 .vxa-tbl tbody tr.on{background:linear-gradient(90deg,rgba(0,220,203,.16),rgba(0,220,203,.08));box-shadow:inset 0 0 0 1px rgba(0,220,203,.55)}
-.vxa-tbl .ty{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px;line-height:1.35;min-width:6.5rem}
+.vxa-tbl .ty{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px;line-height:1.35}
 .vxa-tbl .ty svg{color:var(--a-pri);flex:none}
 .vxa-tbl .who b{display:block;font-weight:700}
 .vxa-tbl .who span{display:block;font-size:12px;color:var(--a-tx2)}
-.vxa-tbl .amt{font-weight:700;white-space:nowrap;font-size:13px !important}
+.vxa-tbl .amt{font-weight:700;white-space:nowrap;font-size:12.5px !important}
 .vxa-chk{display:grid;place-items:center;width:20px;height:20px;border:1.5px solid var(--a-tx2);border-radius:5px}
 .vxa-chk.on{background:var(--a-pri2);border-color:var(--a-pri);color:#002a27}
 .vxa-badge{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:24px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid;white-space:nowrap}
@@ -178,11 +182,12 @@ background:radial-gradient(900px 420px at 85% -10%,rgba(0,220,203,.10),transpare
 .vxa-head .ic{color:var(--a-pri);flex:none;margin-top:4px}
 .vxa-head h3{font-size:19px;font-weight:800;margin:0;line-height:1.35}
 .vxa-head .rf{font-size:13px;color:var(--a-tx2);margin:0}
-.vxa-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.vxa-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .vxa-fact{display:flex;align-items:center;gap:8px;min-width:0;padding:9px 10px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-card)}
 .vxa-fact svg{color:var(--a-pri);flex:none}
 .vxa-fact small{display:block;font-size:12px;color:var(--a-tx2)}
-.vxa-fact b{display:block;font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vxa-fact>div{min-width:0}
+.vxa-fact b{display:block;font-size:14px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
 .vxa-sec h4{display:flex;align-items:center;gap:6px;font-size:16px;font-weight:800;margin:0 0 8px}
 .vxa-sec h4 svg{color:var(--a-pri)}
 .vxa-box{padding:10px 12px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-card);font-size:14px;line-height:1.7;white-space:pre-line;max-height:9rem;overflow-y:auto}
@@ -200,7 +205,7 @@ background:radial-gradient(900px 420px at 85% -10%,rgba(0,220,203,.10),transpare
 .vxa-note{width:100%;min-height:72px;padding:10px 12px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-bg);color:var(--a-tx);font:inherit;font-size:14px;resize:vertical;outline:none}
 .vxa-note:focus{border-color:var(--a-pri)}
 .vxa-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px 16px;border-top:1px solid var(--a-line)}
-.vxa-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:46px;border-radius:10px;font-size:16px;font-weight:800;cursor:pointer;border:1px solid;transition:filter .15s,transform .05s}
+.vxa-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;overflow:hidden;height:46px;padding:0 8px;white-space:nowrap;border-radius:10px;font-size:15px;font-weight:800;cursor:pointer;border:1px solid;transition:filter .15s,transform .05s}
 .vxa-btn:active:not(:disabled){transform:translateY(1px)}
 .vxa-btn:disabled{opacity:.4;cursor:not-allowed}
 .vxa-btn.ok{background:linear-gradient(180deg,#19E6D5,#00C9B8);border-color:var(--a-pri);color:#00302c}
@@ -209,7 +214,8 @@ background:radial-gradient(900px 420px at 85% -10%,rgba(0,220,203,.10),transpare
 .vxa-btn.no:hover:not(:disabled){filter:brightness(1.12)}
 .vxa-btn.ask{background:transparent;border-color:var(--a-pri2);color:var(--a-tx)}
 .vxa-empty{padding:56px 16px;text-align:center;color:var(--a-tx2);font-size:14px}
-@media (max-width:1279px){.vxa-grid{grid-template-columns:minmax(360px,36%) minmax(0,1fr)}.vxa-main{grid-template-columns:minmax(0,1fr) 220px}}
+@media (max-width:1439px){.vxa-main{grid-template-columns:minmax(0,1fr)}.vxa-main .vxa-cats{order:-1}.vxa-cats .list{display:flex;flex-wrap:wrap;gap:6px}.vxa-cats .vxa-cat{width:auto;flex:none;border:1px solid var(--a-line);border-radius:999px;padding:5px 10px;white-space:nowrap}}
+@media (max-width:1279px){.vxa-grid{grid-template-columns:minmax(340px,34%) minmax(0,1fr)}}
 @media (max-width:1023px){
 .vxa{padding:12px}.vxa-grid,.vxa-main{grid-template-columns:minmax(0,1fr)}
 .vxa-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -436,7 +442,7 @@ export function ApprovalCenter() {
   const today = todayCairo();
   const [now] = useState(() => Date.now());
   const items = useMemo(
-    () => (inbox.data ? toItems(inbox.data, (over.data ?? []) as Overpaid[]) : []),
+    () => (inbox.data ? forGm(toItems(inbox.data, (over.data ?? []) as Overpaid[])) : []),
     [inbox.data, over.data],
   );
   const pri = useMemo(() => {
@@ -535,7 +541,7 @@ export function ApprovalCenter() {
                       style={
                         i
                           ? { fontSize: 14, color: "var(--a-tx2)", marginTop: 2 }
-                          : { fontSize: 22 }
+                          : { fontSize: "clamp(16px,1.25vw,22px)" }
                       }
                     >
                       {cur(v, c)}
@@ -667,13 +673,21 @@ export function ApprovalCenter() {
                     : tr("مفيش طلبات بالفلاتر دي.", "No requests match these filters.")}
                 </p>
               ) : (
-                <div style={{ overflowX: "auto" }}>
+                <div>
                   <table className="vxa-tbl">
+                    <colgroup>
+                      <col style={{ width: "24%" }} />
+                      <col style={{ width: "20%" }} />
+                      <col style={{ width: "18%" }} />
+                      <col style={{ width: "13%" }} />
+                      <col style={{ width: "10%" }} />
+                      <col style={{ width: "11%" }} />
+                      <col style={{ width: "4%" }} />
+                    </colgroup>
                     <thead>
                       <tr>
                         <th>{tr("نوع الطلب", "Type")}</th>
                         <th>{tr("مقدم الطلب / الجهة", "Requester")}</th>
-                        <th>{tr("رقم المرجع", "Ref")}</th>
                         <th>{tr("القيمة المالية", "Amount")}</th>
                         <th>{tr("تاريخ الطلب", "Date")}</th>
                         <th>{tr("الأولوية", "Priority")}</th>
@@ -698,22 +712,20 @@ export function ApprovalCenter() {
                             <td>
                               <span className="ty">
                                 <Icon className="size-5" strokeWidth={1.7} />
-                                {it.type}
+                                <span className="min-w-0">
+                                  {it.type}
+                                  {it.ref && <span className="rf num">{it.ref}</span>}
+                                </span>
                               </span>
                             </td>
                             <td className="who">
                               <b>{it.by ?? it.party ?? "—"}</b>
                               {it.party && it.by && it.party !== it.by && <span>{it.party}</span>}
                             </td>
-                            <td className="num">
-                              {it.ref ?? "—"}
-                            </td>
                             <td className="amt num">
                               {it.amount && it.currency ? cur(it.amount, it.currency) : "—"}
                             </td>
-                            <td className="num">
-                              {ymd(it.at)}
-                            </td>
+                            <td className="num">{ymd(it.at)}</td>
                             <td>
                               <Pri p={pri(it)} />
                             </td>
@@ -1092,12 +1104,7 @@ function Details({
           <Check className="size-5" strokeWidth={2.6} />
           {d.kind === "link" ? d.label : tr("موافقة", "Approve")}
         </button>
-        <button
-          type="button"
-          className="vxa-btn no"
-          disabled={!canNo}
-          onClick={() => setAsk("no")}
-        >
+        <button type="button" className="vxa-btn no" disabled={!canNo} onClick={() => setAsk("no")}>
           <X className="size-5" strokeWidth={2.6} /> {tr("رفض", "Reject")}
         </button>
         <button
@@ -1215,7 +1222,9 @@ function ConfirmDialog({
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="max-w-md">
         <DialogTitle>
-          {approve ? tr("تأكيد الموافقة", "Confirm approval") : tr("تأكيد الرفض", "Confirm rejection")}
+          {approve
+            ? tr("تأكيد الموافقة", "Confirm approval")
+            : tr("تأكيد الرفض", "Confirm rejection")}
         </DialogTitle>
         <DialogDescription>{text}</DialogDescription>
         <div className="space-y-1 rounded-lg border p-3 text-sm">

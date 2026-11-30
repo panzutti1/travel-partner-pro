@@ -16,6 +16,9 @@ import {
   visionProblems,
   withCompanyMonths,
   addArea,
+  allocate,
+  withCompanyMonth,
+  extraProblems,
 } from "@/features/strategy/plan-wizard";
 import { planProblems, sumMonths, type Objective } from "@/features/strategy/plan";
 
@@ -46,8 +49,8 @@ describe("plan wizard — distribution", () => {
   it("equal distribution keeps the total exactly", () => {
     const d = distribute(1000, M, "sales");
     expect(sumMonths(d)).toBe(1000);
-    expect(d["2027-01"]).toBe(333);
-    expect(d["2027-03"]).toBe(334);
+    expect(d["2027-01"]).toBe(334);
+    expect(d["2027-03"]).toBe(333);
   });
   it("weighted distribution follows the weights and keeps the total", () => {
     const d = distribute(1000, M, "sales", { "2027-01": 1, "2027-02": 1, "2027-03": 2 });
@@ -122,5 +125,97 @@ describe("plan wizard — checklist", () => {
     expect(readyToApprove(good)).toBe(true);
     // areas are optional: a warning, not a blocker
     expect(good.find((c) => c.key === "areas")?.blocking).toBe(false);
+  });
+});
+
+describe("plan wizard — review fixes", () => {
+  it("allocation never goes negative and always adds up", () => {
+    expect(allocate(11, [1, 1, 0], "sales")).toEqual([6, 5, 0]);
+    expect(distribute(5, M, "bookings", { "2027-01": 1, "2027-02": 1, "2027-03": 0 })).toEqual({
+      "2027-01": 3,
+      "2027-02": 2,
+      "2027-03": 0,
+    });
+    let o = sales({ "2027-01": 11, "2027-02": 11, "2027-03": 11 });
+    o = setAreaShares(addArea(addArea(addArea(o, "hotel"), "transport"), "visa"), {
+      0: 50,
+      1: 50,
+      2: 0,
+    });
+    for (const a of o.allocations)
+      for (const v of Object.values(a.months)) expect(v >= 0).toBe(true);
+    expect(planProblems({ objectives: [o] }, M)).toEqual([]);
+  });
+  it("a new total spreads equally when only some months were typed", () => {
+    const o = setObjectiveTotal(sales({ "2027-01": 100000 }), 300000, M);
+    expect(o.months).toEqual({ "2027-01": 100000, "2027-02": 100000, "2027-03": 100000 });
+  });
+  it("one month typed by hand keeps the other months of the splits", () => {
+    let o = sales({ "2027-01": 100, "2027-02": 100, "2027-03": 100 });
+    o = {
+      ...o,
+      allocations: [
+        { dim: "employee", ref: "a", months: { "2027-01": 100, "2027-02": 0, "2027-03": 50 } },
+        { dim: "employee", ref: "b", months: { "2027-01": 0, "2027-02": 100, "2027-03": 50 } },
+      ],
+    };
+    const o2 = withCompanyMonth(o, "2027-03", 200);
+    expect(o2.allocations[0]!.months).toEqual({ "2027-01": 100, "2027-02": 0, "2027-03": 100 });
+    expect(o2.allocations[1]!.months).toEqual({ "2027-01": 0, "2027-02": 100, "2027-03": 100 });
+    const o3 = withCompanyMonth(o, "2027-03", null);
+    expect(o3.allocations[0]!.months["2027-03"]).toBeUndefined();
+    expect(planProblems({ objectives: [o3] }, ["2027-01", "2027-02"])).toEqual([]);
+  });
+  it("bulk changes drop months the company no longer has", () => {
+    let o = sales({ "2027-01": 100, "2027-02": 100, "2027-03": 100 });
+    o = setAreaShares(addArea(o, "hotel"), { 0: 100 });
+    const o2 = withCompanyMonths(o, { "2027-01": 100, "2027-02": 100 });
+    expect(o2.allocations[0]!.months["2027-03"]).toBeUndefined();
+  });
+  it("areas are not complete while company months are missing; margin areas need every month", () => {
+    let o = sales({ "2027-01": 100 });
+    o = setAreaShares(addArea(o, "hotel"), { 0: 100 });
+    expect(areaState(o, M).complete).toBe(false);
+    const m: Objective = {
+      metric: "margin",
+      weight: 0,
+      months: { "2027-01": 10 },
+      allocations: [],
+    };
+    const m2 = { ...m, allocations: [{ dim: "service" as const, ref: "hotel", months: {} }] };
+    expect(areaState(m2, M).complete).toBe(false);
+  });
+  it("server rules mirrored: margin ≤ 100, weights 0–100, no repeated line", () => {
+    const xs = extraProblems({
+      objectives: [
+        { metric: "margin", weight: 120, months: { "2027-01": 130 }, allocations: [] },
+        {
+          ...sales({}),
+          allocations: [
+            { dim: "service", ref: "hotel", months: {} },
+            { dim: "service", ref: "hotel", months: {} },
+          ],
+        },
+      ],
+    });
+    expect(xs.length).toBe(3);
+  });
+  it("loading history says nothing about missing data; the seasonality check stays inside the plan months", () => {
+    const t = Array.from({ length: 12 }, (_, i) => ({
+      month: `2026-${String(i + 1).padStart(2, "0")}-01`,
+      sales: i === 6 || i === 7 ? 1000 : 100,
+      bookings: 1,
+    }));
+    const o = sales({ "2027-01": 100, "2027-02": 100, "2027-03": 100 });
+    expect(
+      insights({ objectives: [o] }, M, undefined, [], "loading").some(
+        (x) => x.kind === "missing" && x.source === "data",
+      ),
+    ).toBe(false);
+    const xs = insights({ objectives: [o] }, M, t, [], "ready");
+    expect(xs.some((x) => x.what.includes("يوليو"))).toBe(false);
+    expect(insights({ objectives: [] }, M, t, [], "ready").some((x) => x.kind === "missing")).toBe(
+      false,
+    );
   });
 });

@@ -7,7 +7,6 @@ import {
   METRIC,
   fmtTarget,
   monthName,
-  planProblems,
   sumMonths,
   splitGaps,
   type Allocation,
@@ -99,6 +98,35 @@ function roundFor(metric: PlanMetric, v: number): number {
   return METRIC[metric].unit === "pct" ? Math.round(v * 100) / 100 : Math.round(v);
 }
 
+/**
+ * split `total` by `weights` in the metric's unit, never below 0, adding up to `total` exactly
+ * (largest remainder; any fraction below one unit goes to the biggest weight).
+ */
+export function allocate(total: number, weights: number[], metric: PlanMetric): number[] {
+  const unit = METRIC[metric].unit === "pct" ? 0.01 : 1;
+  const w = weights.map((x) => (Number.isFinite(x) && x > 0 ? x : 0));
+  const sw = w.reduce((a, x) => a + x, 0);
+  if (!w.length) return [];
+  if (total <= 0 || sw <= 0) return w.map(() => 0);
+  const units = Math.floor(total / unit + 1e-9);
+  const raw = w.map((x) => (units * x) / sw);
+  const out = raw.map((x) => Math.floor(x + 1e-9));
+  let left = units - out.reduce((a, x) => a + x, 0);
+  const order = raw
+    .map((x, i) => ({ i, f: x - Math.floor(x + 1e-9), w: w[i] ?? 0 }))
+    .filter((x) => x.w > 0)
+    .sort((a, b) => b.f - a.f || b.w - a.w);
+  for (let k = 0; left > 0 && order.length; k = (k + 1) % order.length, left -= 1)
+    out[order[k]!.i]! += 1;
+  const res = out.map((x) => Math.round(x * unit * 100) / 100);
+  const rest = Math.round((total - res.reduce((a, x) => a + x, 0)) * 100) / 100;
+  if (rest > 0) {
+    const big = w.indexOf(Math.max(...w));
+    res[big] = Math.round(((res[big] ?? 0) + rest) * 100) / 100;
+  }
+  return res;
+}
+
 /** spread a total over the months by weights (equal when none); the last month takes the rounding */
 export function distribute(
   total: number,
@@ -112,16 +140,13 @@ export function distribute(
     for (const m of months) out[m] = total;
     return out;
   }
-  const w = months.map((m) => Math.max(0, weights?.[m] ?? 1));
-  const sw = w.reduce((a, x) => a + x, 0) || months.length;
-  let given = 0;
+  const parts = allocate(
+    total,
+    months.map((m) => Math.max(0, weights?.[m] ?? 1)),
+    metric,
+  );
   months.forEach((m, i) => {
-    if (i === months.length - 1) out[m] = roundFor(metric, total - given);
-    else {
-      const v = roundFor(metric, (total * (w[i] ?? 1)) / sw);
-      out[m] = v;
-      given += v;
-    }
+    out[m] = parts[i] ?? 0;
   });
   return out;
 }
@@ -129,38 +154,86 @@ export function distribute(
 /** a new period total for an objective keeps the current monthly shape when there is one */
 export function setObjectiveTotal(o: Objective, total: number, months: string[]): Objective {
   const cur = objectiveTotal(o);
-  const shaped = METRIC[o.metric].kind === "sum" && cur && cur > 0 ? o.months : null;
+  const full = months.every((m) => o.months[m] != null);
+  const shaped = METRIC[o.metric].kind === "sum" && full && cur && cur > 0 ? o.months : null;
   return withCompanyMonths(o, distribute(total, months, o.metric, shaped));
 }
 
 /**
- * the company's months change → every split of an additive metric keeps its share of the period
- * (same share each month; the last line of a split takes the rounding so the split stays balanced).
- * Ratio / stock splits are free targets and stay as typed.
+ * the company's months change in bulk → every split of an additive metric keeps its share of the period
+ * (same share each month, balanced exactly, never below 0); months the company no longer has are removed
+ * from the splits too. Ratio / stock splits are free targets and stay as typed.
  */
 export function withCompanyMonths(o: Objective, next: Months): Objective {
   if (METRIC[o.metric].kind !== "sum") return { ...o, months: next };
   const before = sumMonths(o.months);
-  const dims = [...new Set(o.allocations.map((a) => a.dim))];
-  const allocations = o.allocations.map((a) => ({ ...a, months: { ...a.months } }));
-  for (const dim of dims) {
+  const allocations = o.allocations.map((a) => {
+    const months: Months = {};
+    for (const [m, v] of Object.entries(a.months)) if (m in next) months[m] = v;
+    return { ...a, months };
+  });
+  for (const dim of [...new Set(o.allocations.map((a) => a.dim))]) {
     const idx = allocations.map((a, i) => (a.dim === dim ? i : -1)).filter((i) => i >= 0);
-    const shares = idx.map((i) => (before > 0 ? sumMonths(allocations[i]!.months) / before : 0));
+    const shares = idx.map((i) => (before > 0 ? sumMonths(o.allocations[i]!.months) / before : 0));
     const full = Math.abs(shares.reduce((a, x) => a + x, 0) - 1) < 0.0001;
     for (const m of Object.keys(next)) {
       const c = next[m] ?? 0;
-      let given = 0;
+      const parts = full
+        ? allocate(c, shares, o.metric)
+        : shares.map((x) => Math.max(0, roundFor(o.metric, c * x)));
       idx.forEach((i, j) => {
-        const v =
-          full && j === idx.length - 1
-            ? roundFor(o.metric, c - given)
-            : roundFor(o.metric, c * (shares[j] ?? 0));
-        given += v;
-        allocations[i]!.months[m] = v;
+        allocations[i]!.months[m] = parts[j] ?? 0;
       });
     }
   }
   return { ...o, months: next, allocations };
+}
+
+/**
+ * ONE company month typed by hand → only that month of each split follows, by that month's own split
+ * (or the period shares when the month had nothing); the other months keep what was typed.
+ */
+export function withCompanyMonth(o: Objective, month: string, value: number | null): Objective {
+  const months = { ...o.months };
+  if (value == null) delete months[month];
+  else months[month] = value;
+  if (METRIC[o.metric].kind !== "sum")
+    return value == null
+      ? {
+          ...o,
+          months,
+          allocations: o.allocations.map((a) => {
+            const m = { ...a.months };
+            delete m[month];
+            return { ...a, months: m };
+          }),
+        }
+      : { ...o, months };
+  const before = sumMonths(o.months);
+  const allocations = o.allocations.map((a) => ({ ...a, months: { ...a.months } }));
+  for (const dim of [...new Set(o.allocations.map((a) => a.dim))]) {
+    const idx = allocations.map((a, i) => (a.dim === dim ? i : -1)).filter((i) => i >= 0);
+    if (value == null) {
+      idx.forEach((i) => delete allocations[i]!.months[month]);
+      continue;
+    }
+    const own = idx.map((i) => o.allocations[i]!.months[month] ?? 0);
+    const ownSum = own.reduce((a, x) => a + x, 0);
+    const shares =
+      ownSum > 0 && Math.abs(ownSum - (o.months[month] ?? 0)) < 0.01
+        ? own
+        : idx.map((i) => (before > 0 ? sumMonths(o.allocations[i]!.months) / before : 0));
+    const sw = shares.reduce((a, x) => a + x, 0);
+    const full =
+      ownSum > 0 ? Math.abs(ownSum - (o.months[month] ?? 0)) < 0.01 : Math.abs(sw - 1) < 0.0001;
+    const parts = full
+      ? allocate(value, shares, o.metric)
+      : shares.map((x) => Math.max(0, roundFor(o.metric, value * x)));
+    idx.forEach((i, j) => {
+      allocations[i]!.months[month] = parts[j] ?? 0;
+    });
+  }
+  return { ...o, months, allocations };
 }
 
 // ── business areas («مجالات العمل» = the service split) ──
@@ -201,14 +274,12 @@ export function setAreaShares(o: Objective, shares: Record<number, number>): Obj
   const allocations = o.allocations.map((a) => ({ ...a, months: { ...a.months } }));
   for (const m of Object.keys(o.months)) {
     const c = o.months[m] ?? 0;
-    let given = 0;
+    const w = rows.map(({ i }) => shares[i] ?? 0);
+    const parts = full
+      ? allocate(c, w, o.metric)
+      : w.map((x) => Math.max(0, roundFor(o.metric, (c * x) / 100)));
     rows.forEach(({ i }, j) => {
-      const v =
-        full && j === rows.length - 1
-          ? roundFor(o.metric, c - given)
-          : roundFor(o.metric, (c * (shares[i] ?? 0)) / 100);
-      given += v;
-      allocations[i]!.months[m] = v;
+      allocations[i]!.months[m] = parts[j] ?? 0;
     });
   }
   return { ...o, allocations };
@@ -256,10 +327,13 @@ export function areaState(o: Objective, months: string[]): AreaState {
     { ...o, allocations: o.allocations.filter((a) => a.dim === "service") },
     months,
   );
+  const service = o.allocations.filter((a) => a.dim === "service");
+  const allMonths = months.every((m) => o.months[m] != null);
   const complete =
     METRIC[o.metric].kind === "sum"
-      ? rows.length > 0 && total > 0 && gaps.length === 0 && rows.every((r) => !!r.ref)
-      : rows.length > 0 && rows.every((r) => !!r.ref);
+      ? rows.length > 0 && total > 0 && allMonths && gaps.length === 0 && rows.every((r) => !!r.ref)
+      : rows.length > 0 &&
+        service.every((a) => !!a.ref && months.every((m) => a.months[m] != null));
   const pct =
     METRIC[o.metric].kind !== "sum"
       ? complete
@@ -420,6 +494,13 @@ export function checklist(c: PlanContent, months: string[], vision: Vision | nul
         : {}),
     },
     {
+      key: "rules",
+      label: "القيم في حدودها (الأوزان، الهامش، من غير تكرار)",
+      ok: extraProblems(c).length === 0,
+      blocking: true,
+      ...(extraProblems(c).length ? { detail: extraProblems(c).join(" · ") } : {}),
+    },
+    {
       key: "areas",
       label: "الأهداف موزّعة على مجالات العمل",
       ok: noAreas.length === 0,
@@ -438,8 +519,29 @@ export function checklist(c: PlanContent, months: string[], vision: Vision | nul
   ];
 }
 
-/** the server's own rule list (blocking) — same words as `strat_private.plan_check` */
-export const blockingProblems = planProblems;
+/** server rules `planProblems` doesn't mirror: margin ≤ 100, weights 0–100, a split line chosen twice */
+export function extraProblems(c: PlanContent): string[] {
+  const out: string[] = [];
+  for (const o of c.objectives) {
+    const name = o.title || METRIC[o.metric].label;
+    if (o.weight < 0 || o.weight > 100) out.push(`«${name}»: الوزن لازم بين 0 و100`);
+    if (o.metric === "margin") {
+      const vals = [
+        ...Object.values(o.months),
+        ...o.allocations.flatMap((a) => Object.values(a.months)),
+      ];
+      if (vals.some((v) => v > 100)) out.push(`«${name}»: الهامش مايزيدش عن 100%`);
+    }
+    const seen = new Set<string>();
+    for (const a of o.allocations) {
+      const k = `${a.dim}:${a.ref}`;
+      if (a.ref && seen.has(k))
+        out.push(`«${name}»: «${a.label || a.ref}» متكرر في ${DIM_LABEL[a.dim]}`);
+      seen.add(k);
+    }
+  }
+  return out;
+}
 
 export const readyToApprove = (checks: Check[]) => checks.every((c) => c.ok || !c.blocking);
 
@@ -459,16 +561,37 @@ export function insights(
   months: string[],
   trend: TrendRow[] | undefined,
   byService: { service: string; sales: number }[] | undefined,
+  history: "ready" | "loading" | "error" = "ready",
 ): Insight[] {
   const out: Insight[] = [];
+  if (history === "error")
+    out.push({
+      kind: "missing",
+      source: "data",
+      title: "تعذر تحميل أرقام آخر 12 شهر",
+      what: "مقدرناش نجيب الأداء الفعلي دلوقتي، فمفيش مقارنة بأرقامك.",
+      why: "التوصيات المبنية على أرقامك محتاجاها.",
+      action: "حدّث الصفحة بعد شوية.",
+    });
   const sales = c.objectives.find((o) => o.metric === "sales");
   const profit = c.objectives.find((o) => o.metric === "profit");
   const margin = c.objectives.find((o) => o.metric === "margin");
   const salesHist = historyByMonth(trend, "sales");
   const histMonths = Object.keys(salesHist).length;
 
-  // data: plan vs the last 12 months
-  if (sales && histMonths >= HISTORY_MIN_MONTHS) {
+  // data: plan vs the last 12 months (nothing while loading or failed)
+  if (history !== "ready") {
+    // said above (error) or still loading
+  } else if (histMonths < HISTORY_MIN_MONTHS) {
+    out.push({
+      kind: "missing",
+      source: "data",
+      title: "مفيش بيانات فعلية كفاية للمقارنة",
+      what: `فيه ${histMonths} شهر بس بمبيعات فعلية في آخر 12 شهر (محتاجين ${HISTORY_MIN_MONTHS} على الأقل).`,
+      why: "من غيرها مانقدرش نقول إن الهدف واقعي ولا نوزّعه حسب موسمك الحقيقي.",
+      action: "وزّع بالتساوي أو بالشكل الإرشادي للموسم، وراجع الخطة لما يتجمّع تاريخ.",
+    });
+  } else if (sales) {
     const last = Object.values(salesHist).reduce((a, x) => a + x, 0);
     const planYear = (sumMonths(sales.months) / Math.max(1, months.length)) * 12;
     if (last > 0 && planYear > 0) {
@@ -492,9 +615,17 @@ export function insights(
       });
     }
     // seasonality: the two strongest months of last year vs their share in the plan
-    const sorted = Object.entries(salesHist).sort((a, b) => b[1] - a[1]);
-    const top = sorted.slice(0, 2).map(([mm]) => mm);
-    const histShare = top.reduce((a, mm) => a + (salesHist[mm] ?? 0), 0) / last;
+    const inPlan = new Set(months.map((m) => m.slice(5, 7)));
+    const histIn = Object.entries(salesHist).filter(([mm]) => inPlan.has(mm));
+    const histInTotal = histIn.reduce((a, [, v]) => a + v, 0);
+    const top = [...histIn]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 2)
+      .map(([mm]) => mm);
+    const histShare =
+      histIn.length > 2 && histInTotal > 0
+        ? top.reduce((a, mm) => a + (salesHist[mm] ?? 0), 0) / histInTotal
+        : 0;
     const total = sumMonths(sales.months);
     const planShare =
       total > 0
@@ -502,30 +633,21 @@ export function insights(
             .filter((m) => top.includes(m.slice(5, 7)))
             .reduce((a, m) => a + (sales.months[m] ?? 0), 0) / total
         : 0;
-    if (total > 0 && histShare - planShare > 0.05) {
+    if (total > 0 && histShare > 0 && histShare - planShare > 0.05) {
       out.push({
         kind: "strategy",
         source: "data",
         title: "الشهور القوية عندك متوزّع عليها أقل من حجمها",
-        what: `${top.map((mm) => monthName(`2000-${mm}`).replace(" 2000", "")).join(" و")} كانوا ${Math.round(histShare * 100)}% من مبيعاتك — وفي الخطة ${Math.round(planShare * 100)}%.`,
+        what: `${top.map((mm) => monthName(`2000-${mm}`).replace(" 2000", "")).join(" و")} كانوا ${Math.round(histShare * 100)}% من مبيعاتك في نفس شهور الخطة — وفي الخطة ${Math.round(planShare * 100)}%.`,
         why: "التوزيع اللي بيمشي مع موسمك بيخلي متابعة الشهور أدق.",
         action: "جرّب «حسب أداء آخر 12 شهر» في التوزيع الشهري.",
       });
     }
-  } else {
-    out.push({
-      kind: "missing",
-      source: "data",
-      title: "مفيش بيانات فعلية كفاية للمقارنة",
-      what: `فيه ${histMonths} شهر بس بمبيعات فعلية في آخر 12 شهر (محتاجين ${HISTORY_MIN_MONTHS} على الأقل).`,
-      why: "من غيرها مانقدرش نقول إن الهدف واقعي ولا نوزّعه حسب موسمك الحقيقي.",
-      action: "وزّع بالتساوي أو بالشكل الإرشادي للموسم، وراجع الخطة لما يتجمّع تاريخ.",
-    });
   }
 
   // data: plan areas vs the actual service mix of the last 12 months
   const mixTotal = (byService ?? []).reduce((a, s) => a + (s.sales || 0), 0);
-  if (sales && mixTotal > 0 && histMonths >= HISTORY_MIN_MONTHS) {
+  if (history === "ready" && sales && mixTotal > 0 && histMonths >= HISTORY_MIN_MONTHS) {
     const rows = areaRows(sales);
     const planTotal = sumMonths(sales.months);
     if (rows.length && planTotal > 0) {

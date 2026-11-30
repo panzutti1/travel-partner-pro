@@ -11,6 +11,7 @@ DECLARE gm uuid := (SELECT a.user_id FROM public.access_assignments a JOIN publi
                LIMIT 1);
   r jsonb; ok boolean; n int;
 BEGIN
+  IF gm IS NULL THEN RAISE EXCEPTION 'setup: no active general manager'; END IF;
   PERFORM set_config('request.jwt.claims', json_build_object('sub', gm, 'role', 'authenticated')::text, true);
   r := public.strategy_vision();
   IF NOT (r->>'can_manage')::boolean THEN RAISE EXCEPTION 'V1 can_manage'; END IF;
@@ -32,6 +33,9 @@ BEGIN
 
   IF emp IS NOT NULL THEN
     PERFORM set_config('request.jwt.claims', json_build_object('sub', emp, 'role', 'authenticated')::text, true);
+  END IF;
+  -- an employee holding strategy.manage by a concrete grant is not a refusal case
+  IF emp IS NOT NULL AND NOT public.access_can('strategy.manage') THEN
     ok := false; BEGIN PERFORM public.strategy_vision_save('x', 'y', '{}'); EXCEPTION WHEN insufficient_privilege THEN ok := true; END;
     IF NOT ok THEN RAISE EXCEPTION 'V3 employee save'; END IF;
     IF NOT public.access_can('strategy.view') THEN

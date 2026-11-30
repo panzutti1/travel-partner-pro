@@ -3,8 +3,8 @@
 -- written by `strategy.manage` (GM), every change audited. Plans and their versions are untouched.
 CREATE TABLE IF NOT EXISTS public.strat_vision (
   id boolean PRIMARY KEY DEFAULT true CHECK (id),
-  vision text NOT NULL DEFAULT '' CHECK (char_length(vision) <= 400),
-  mission text NOT NULL DEFAULT '' CHECK (char_length(mission) <= 600),
+  vision text NOT NULL DEFAULT '' CHECK (char_length(vision) <= 200),
+  mission text NOT NULL DEFAULT '' CHECK (char_length(mission) <= 300),
   "values" text[] NOT NULL DEFAULT '{}' CHECK (cardinality("values") <= 12),
   updated_at timestamptz NOT NULL DEFAULT now(),
   updated_by uuid

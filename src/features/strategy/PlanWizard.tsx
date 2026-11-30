@@ -34,7 +34,7 @@ import {
   Info,
   Layers,
   Lightbulb,
-  MoreVertical,
+  EllipsisVertical,
   Pencil,
   Percent,
   Plus,
@@ -104,6 +104,7 @@ import {
   areaState,
   checklist,
   distribute,
+  extraProblems,
   historyByMonth,
   historyReliable,
   historyWeights,
@@ -119,6 +120,7 @@ import {
   sharesOf,
   supportsAreas,
   visionProblems,
+  withCompanyMonth,
   withCompanyMonths,
   type Insight,
   type Step,
@@ -204,12 +206,18 @@ background:var(--p-el);border:1px solid var(--p-line);color:var(--p-tx2)}
 .vxp-ready.no{background:color-mix(in oklab,var(--p-warn) 10%,var(--p-card));border:1px solid color-mix(in oklab,var(--p-warn) 40%,transparent)}
 .vxp-foot{position:sticky;bottom:8px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;
 background:color-mix(in oklab,var(--p-card) 94%,transparent);backdrop-filter:blur(8px);border:1px solid var(--p-line);border-radius:16px}
+@media (max-width:1023px){.vxp-foot{bottom:calc(5.3rem + env(safe-area-inset-bottom))}}
 .vxp-mgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 @media (max-width:1024px){.vxp-mgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (max-width:767px){.vxp-steps{grid-template-columns:repeat(4,auto);gap:4px;padding:10px;justify-content:space-between}
 .vxp-step{flex-direction:column;gap:4px;font-size:11px;text-align:center}.vxp-step .ln{display:none}
 .vxp-mgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.vxp-h1{font-size:21px}.vxp-card{padding:14px}.vxp-obj .big{font-size:23px}}
 `;
+
+/** in-app guard: PlanPage / PlanView ask before leaving the wizard with unsaved edits */
+export const unsavedPlan = { current: false };
+export const leaveOk = () =>
+  !unsavedPlan.current || window.confirm("فيه تعديلات مش محفوظة في الخطة. تسيبها؟");
 
 const METRIC_ICON: Record<PlanMetric, typeof Target> = {
   sales: BarChart3,
@@ -356,18 +364,35 @@ export function PlanWizard({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty, visionDirty]);
+  useEffect(() => {
+    unsavedPlan.current = dirty || visionDirty;
+    return () => {
+      unsavedPlan.current = false;
+    };
+  }, [dirty, visionDirty]);
 
   const checks = useMemo(() => checklist(content, months, vision), [content, months, vision]);
-  const serverProblems = useMemo(() => planProblems(content, months), [content, months]);
+  const serverProblems = useMemo(
+    () => [
+      ...new Set([
+        ...planProblems(content, months),
+        ...extraProblems(content),
+        // the server's own answer for what is saved (employees / customers that no longer exist…)
+        ...(dirty ? [] : (v.check?.errors ?? [])),
+      ]),
+    ],
+    [content, months, dirty, v.check],
+  );
+  const histState = hist.isError ? "error" : hist.isLoading ? "loading" : "ready";
   const ins = useMemo(
-    () => insights(content, months, trend, hist.data?.by_service),
-    [content, months, trend, hist.data?.by_service],
+    () => insights(content, months, trend, hist.data?.by_service, histState),
+    [content, months, trend, hist.data?.by_service, histState],
   );
   const ready = readyToApprove(checks) && serverProblems.length === 0;
   const busy = save.isPending || approve.isPending;
 
   const go = (to: Step) => {
-    if (to > 1 && step === 1 && editable && vision && visionEditable) {
+    if (to > 1 && step === 1 && vision && visionEditable && visionDirty) {
       const p = visionProblems(vision);
       if (p.length) {
         toast.error(p.join(" · "));
@@ -385,8 +410,8 @@ export function PlanWizard({
     v.status === "approved" ? (
       <span className="vxp-chip ok">معتمدة</span>
     ) : v.status === "draft" ? (
-      <span className="vxp-chip ok">
-        <span className="size-2 rounded-full bg-[var(--p-ok)]" /> مسودة
+      <span className="vxp-chip warn">
+        <span className="size-2 rounded-full bg-[var(--p-warn)]" /> مسودة
       </span>
     ) : (
       <span className="vxp-chip">{v.status === "superseded" ? "نسخة قديمة" : "اتلغت"}</span>
@@ -405,6 +430,7 @@ export function PlanWizard({
           months={months}
           vision={vision}
           loading={visionQ.isLoading}
+          error={visionQ.isError ? (visionQ.error as Error).message : null}
           editable={visionEditable}
           onChange={(x) => {
             setVision(x);
@@ -499,7 +525,7 @@ export function PlanWizard({
             <ArrowRight className="size-4" aria-hidden /> السابق: {STEPS[step - 2]?.label}
           </button>
         ) : null}
-        {editable || (step === 1 && visionEditable) ? (
+        {editable || visionEditable ? (
           <button
             type="button"
             className="vxp-btn gold"
@@ -666,9 +692,11 @@ function TopSummary({
         <div className="max-w-[70%]">
           <div className="text-sm font-bold text-[#22D3C5]">رؤيتنا</div>
           <p className="mt-1 line-clamp-2 text-sm leading-7">
-            {vision?.vision.trim()
-              ? vision.vision
-              : "لسه مافيش رؤية مكتوبة — اكتبها في «رؤية الشركة»."}
+            {vision == null
+              ? "…"
+              : vision.vision.trim()
+                ? vision.vision
+                : "لسه مافيش رؤية مكتوبة — اكتبها في «رؤية الشركة»."}
           </p>
         </div>
       </div>
@@ -974,6 +1002,7 @@ function VisionStep({
   months,
   vision,
   loading,
+  error,
   editable,
   onChange,
 }: {
@@ -981,11 +1010,13 @@ function VisionStep({
   months: string[];
   vision: Vision | null;
   loading: boolean;
+  error: string | null;
   editable: boolean;
   onChange: (v: Vision) => void;
 }) {
   const [draft, setDraft] = useState("");
   const [open, setOpen] = useState<"vision" | "mission" | "values" | null>(null);
+  if (error) return <section className="vxp-card vxp-err">تعذر تحميل رؤية الشركة: {error}</section>;
   if (loading || !vision) return <section className="vxp-card vxp-mu">بيحمّل رؤية الشركة…</section>;
   const kind =
     months.length === 12 ? "سنوية" : months.length === 3 ? "ربع سنوية" : `${months.length} شهور`;
@@ -1562,7 +1593,7 @@ function ObjectiveCard({
                 aria-label="خيارات الهدف"
                 onClick={(e) => e.stopPropagation()}
               >
-                <MoreVertical className="size-4" aria-hidden />
+                <EllipsisVertical className="size-4" aria-hidden />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" dir="rtl">
@@ -1881,7 +1912,7 @@ function MonthlyDistribution({
           k: "history",
           label: "حسب أداء آخر 12 شهر",
           hint: reliable
-            ? "من أرقامك الفعلية"
+            ? "من أرقامك الفعلية (شهر من غير تاريخ = المتوسط)"
             : histLoading
               ? "بيحمّل…"
               : "مفيش بيانات فعلية كفاية",
@@ -1951,11 +1982,8 @@ function MonthlyDistribution({
                 disabled={!editable}
                 className="w-full"
                 onChange={(n) => {
-                  const next = { ...o.months };
-                  if (n == null) delete next[m];
-                  else next[m] = n;
                   setMode("manual");
-                  onChange(withCompanyMonths(o, next));
+                  onChange(withCompanyMonth(o, m, n));
                 }}
               />
             </label>
@@ -2088,7 +2116,11 @@ function BusinessAreas({
                         </span>
                       ) : (
                         <NumCell
-                          value={r.value || undefined}
+                          value={
+                            Object.keys(o.allocations[r.index]?.months ?? {}).length
+                              ? r.value
+                              : undefined
+                          }
                           disabled={!editable}
                           className="h-9 w-24"
                           onChange={(n) => onChange(setAreaFlat(o, r.index, n))}
@@ -2261,7 +2293,7 @@ function AdvancedSplits({
           </div>
           {active && used.includes(active) ? (
             <DimPanel
-              key={active}
+              key={`${active}:${o.allocations.map((a, i) => (a.dim === active ? i : "")).join(",")}`}
               dim={active}
               o={o}
               months={months}

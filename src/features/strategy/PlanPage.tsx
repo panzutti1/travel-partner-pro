@@ -23,7 +23,7 @@ import {
   STATE_WORD,
 } from "./plan";
 import { presetEnd } from "./plan-wizard";
-import { PLAN_CSS, PlanWizard } from "./PlanWizard";
+import { PLAN_CSS, PlanWizard, leaveOk } from "./PlanWizard";
 
 const STATUS_WORD = { draft: "مسودة", approved: "معتمدة", superseded: "نسخة قديمة" } as const;
 
@@ -55,7 +55,7 @@ export function PlanPage() {
               className="vxp-field h-11 w-auto py-1"
               aria-label="الخطة"
               value={plan?.id ?? ""}
-              onChange={(e) => setPlanId(e.target.value)}
+              onChange={(e) => leaveOk() && setPlanId(e.target.value)}
             >
               {list.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -69,7 +69,11 @@ export function PlanPage() {
           <Link to="/executive" className="vxp-btn sm">
             القيادة التنفيذية
           </Link>
-          <button type="button" className="vxp-btn sm pri" onClick={() => setCreating(true)}>
+          <button
+            type="button"
+            className="vxp-btn sm pri"
+            onClick={() => leaveOk() && setCreating(true)}
+          >
             <FilePlus2 className="size-4" aria-hidden /> خطة جديدة
           </button>
         </div>
@@ -249,7 +253,7 @@ function PlanView({ plan }: { plan: PlanRow }) {
           <button
             type="button"
             className={cn("vxp-btn sm", tab === "progress" && "on")}
-            onClick={() => setTab("progress")}
+            onClick={() => leaveOk() && setTab("progress")}
           >
             <Target className="size-4" aria-hidden /> الإنجاز
           </button>
@@ -257,7 +261,7 @@ function PlanView({ plan }: { plan: PlanRow }) {
         <button
           type="button"
           className={cn("vxp-btn sm", tab === "history" && "on")}
-          onClick={() => setTab("history")}
+          onClick={() => leaveOk() && setTab("history")}
         >
           <History className="size-4" aria-hidden /> النسخ
           <span className="vxp-chip vxp-num">{versions.length}</span>
@@ -315,7 +319,7 @@ function PlanView({ plan }: { plan: PlanRow }) {
         <div className="vxp-card vxp-mu">بيحمّل الخطة…</div>
       ) : (
         <PlanWizard
-          key={`${v.data.id}:${v.data.updated_at}`}
+          key={v.data.id}
           plan={plan}
           v={v.data}
           progress={v.data.status === "approved" ? progress.data : null}

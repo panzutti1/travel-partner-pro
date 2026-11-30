@@ -74,6 +74,7 @@ import { ApplyBalanceDialog } from "./ApplyBalanceDialog";
 import { useAuth } from "@/lib/auth";
 import { CreditDialog, DepositDialog, NettingDialog } from "./AccountDialogs";
 import { ContactDialog, PartyDialog } from "./PartyForms";
+import { CustomerWhtTile } from "@/features/wht/CustomerWhtTile";
 import { customerKeys, customerProfileQuery, setCustomerKind, type ClassifyKind } from "./api";
 import {
   ACT_FILTERS,
@@ -521,6 +522,7 @@ export function CustomerProfilePage({
           />
         </TileRow>
         <TileRow title="الفلوس">
+          <CustomerWhtTile party={p.party.id} />
           <BalanceHero
             value={owesText}
             after={

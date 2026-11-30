@@ -8,6 +8,7 @@ import { CashPaymentsButton } from "@/features/cash-payments/CashPaymentsButton"
 import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
 import { BookingEmailButton } from "@/features/email/BookingEmail";
 import { BookingWhtButton } from "@/features/wht/BookingWhtButton";
+import { CustomerWhtButton } from "@/features/wht/CustomerWhtButton";
 
 export function DocumentsBar({ b, onOpen }: { b: BookingDetail; onOpen: (d: DocRequest) => void }) {
   const confirmed = ["confirmed", "checked_in"].includes(b.stage) && !!b.hotel_confirmation_no;
@@ -32,6 +33,7 @@ export function DocumentsBar({ b, onOpen }: { b: BookingDetail; onOpen: (d: DocR
       <CashPaymentsButton ids={[b.reservation_id]} />
       <CollectionRequestButton scope={{ kind: "bookings", ids: [b.reservation_id] }} />
       <BookingWhtButton reservation={b.reservation_id} />
+      <CustomerWhtButton reservation={b.reservation_id} />
       <BookingEmailButton
         ids={b.group && b.group.members.length > 1 ? b.group.members.map((m) => m.reservation_id) : [b.reservation_id]}
       />

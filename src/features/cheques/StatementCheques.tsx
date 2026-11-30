@@ -64,6 +64,7 @@ const num = (n: number) =>
 const STATUS_FORMAL: Partial<Record<Cheque["status"], string>> = {
   in_hand: "تحت التحصيل",
   deposited: "مودع بالبنك",
+  endorsed: "تحت التحصيل",
   bounced: "مرتد",
   legal: "مرتد — إجراء قانوني",
 };

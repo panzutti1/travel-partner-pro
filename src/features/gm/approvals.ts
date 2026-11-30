@@ -4,6 +4,7 @@
 import type { Overpaid } from "@/features/cancellations/api";
 import type { GmInbox, InboxCheck } from "./api";
 import type { Cheque } from "@/features/cheques/api";
+import type { SupplierCheque } from "@/features/cheques/supplier-api";
 
 export type CatKey =
   | "transfers"
@@ -175,9 +176,34 @@ export function groupChecks(rows: readonly InboxCheck[]): InboxCheck[][] {
 export function toItems(
   d: GmInbox,
   overpaid: readonly Overpaid[] = [],
-  chq: { queue?: readonly Cheque[]; registered?: readonly Cheque[] } = {},
+  chq: {
+    queue?: readonly Cheque[];
+    registered?: readonly Cheque[];
+    supplier?: readonly SupplierCheque[];
+  } = {},
 ): ApprovalItem[] {
   const out: ApprovalItem[] = [];
+  // phase 2 (owner 2026-11-30): our cheques to suppliers and endorsements wait for the GM
+  for (const s of chq.supplier ?? [])
+    out.push({
+      key: `sq:${s.id}`,
+      cat: "cheques",
+      type: s.kind === "endorsed" ? "تظهير شيك عميل لمورد" : "شيك لمورد",
+      by: s.by,
+      ref: s.ref,
+      party: s.party,
+      amount: s.amount,
+      currency: s.currency,
+      at: s.at,
+      day: s.due_date,
+      reason:
+        s.kind === "endorsed"
+          ? `شيك العميل ${s.customer ?? ""} رقم ${s.cheque_no} (${s.bank}) تاريخه ${s.due_date}${s.booking ? ` — حجز ${s.booking}` : " — حساب المورد"}${s.note ? `\n${s.note}` : ""}`
+          : `شيك ${s.cheque_no} من ${s.account ?? ""} تاريخه ${s.due_date}، يُصرف لأمر ${s.payee}${s.booking ? ` — حجز ${s.booking}` : " — حساب المورد"}${s.note ? `\n${s.note}` : ""}`,
+      status: "pending",
+      reservationId: s.reservation_id,
+      raw: s,
+    });
   // «الشيكات» (owner 2026-11-30): the GM's early deposits and bounced cheques; finance's cheques to receive (one
   // request per handover = batch)
   for (const c of chq.queue ?? [])

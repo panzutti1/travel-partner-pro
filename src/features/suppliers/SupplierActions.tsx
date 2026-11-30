@@ -16,6 +16,7 @@ import { waNumber } from "@/features/documents/model";
 import { setPaymentDays } from "@/features/finance-desk/api";
 import { NewRequestDialog } from "@/features/transfer-requests/components";
 import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
+import { SupplierChequeButton } from "@/features/cheques/SupplierCheques";
 import { supplierKeys } from "./api";
 import type { SupplierProfile, SupplierPayable } from "./model";
 
@@ -113,6 +114,7 @@ export function SupplierActions({
       {p.can.money && (
         <CollectionRequestButton scope={{ kind: "supplier", party: p.party.id }} size="default" />
       )}
+      <SupplierChequeButton party={{ id: p.party.id, name: p.party.name }} />
       {wa && (
         <Button asChild variant="outline">
           <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">

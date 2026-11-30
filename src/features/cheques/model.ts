@@ -1,10 +1,12 @@
 // Pure helpers of «الشيكات»: words, the quick split of a set of cheques, what still covers a debt.
 import type { Cheque, ChequeAlert, ChequeStatus, Decision } from "./api";
+import type { ChequeBook, SupplierChequeStatus } from "./supplier-api";
 
 export const STATUS_LABEL: Record<ChequeStatus, string> = {
   registered: "مستني تأكيد الحسابات",
   in_hand: "في الحافظة",
   deposited: "اتودع البنك",
+  endorsed: "مظهّر لمورد",
   cleared: "اتصرف",
   bounced: "ارتد",
   legal: "إجراء قانوني",
@@ -15,6 +17,7 @@ export const STATUS_TONE: Record<ChequeStatus, "info" | "warn" | "good" | "bad" 
   registered: "warn",
   in_hand: "info",
   deposited: "info",
+  endorsed: "info",
   cleared: "good",
   bounced: "bad",
   legal: "bad",
@@ -39,7 +42,12 @@ export const DECISION_LABEL: Record<Decision, string> = {
 
 /** Still covering the debt: not cleared, not given back, not cancelled. */
 export const alive = (s: ChequeStatus) =>
-  s === "registered" || s === "in_hand" || s === "deposited" || s === "bounced" || s === "legal";
+  s === "registered" ||
+  s === "in_hand" ||
+  s === "deposited" ||
+  s === "endorsed" ||
+  s === "bounced" ||
+  s === "legal";
 
 /** Per currency: what live cheques cover, and (apart, not covering) what bounced. */
 export function covered(list: readonly Cheque[]) {
@@ -264,9 +272,30 @@ export function statementCheques(list: readonly Cheque[], currency: string) {
         c.currency === currency &&
         (c.status === "in_hand" ||
           c.status === "deposited" ||
+          c.status === "endorsed" ||
           c.status === "bounced" ||
           c.status === "legal"),
     )
     .sort((a, b) => a.due_date.localeCompare(b.due_date) || a.ref.localeCompare(b.ref));
 }
 
+
+// ------------------------------------------------------------------ phase 2: our cheques to suppliers
+export const SCQ_STATUS_LABEL: Record<SupplierChequeStatus, string> = {
+  pending: "مستني المدير العام",
+  issued: "مع المورد",
+  cleared: "اتصرف",
+  bounced: "ارتد",
+  cancelled: "اتلغى",
+  rejected: "اترفض",
+};
+export const SCQ_STATUS_TONE: Record<SupplierChequeStatus, "info" | "warn" | "good" | "bad" | "muted"> = {
+  pending: "warn",
+  issued: "info",
+  cleared: "good",
+  bounced: "bad",
+  cancelled: "muted",
+  rejected: "muted",
+};
+/** What the book's account can still pay: its confirmed balance less our cheques not cleared yet. */
+export const bookRoom = (b: Pick<ChequeBook, "balance" | "outstanding">) => r2(b.balance - b.outstanding);

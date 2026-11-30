@@ -33,19 +33,19 @@ export const GROUP_LABEL: Record<CatGroup, string> = {
 export const CATS: { key: CatKey; label: string; group: CatGroup; warn?: boolean }[] = [
   { key: "transfers", label: "طلبات التحويل", group: "money" },
   { key: "checks", label: "تأكيد التحويلات", group: "money" },
-  { key: "cashbox", label: "تأكيد تحصيل الخزنة", group: "money" },
+  { key: "cashbox", label: "تحصيل الخزنة", group: "money" },
   { key: "bills", label: "فواتير الموردين", group: "money" },
   { key: "overpaid", label: "فلوس زيادة للعميل", group: "money" },
-  { key: "prices", label: "أسعار تحت الحد / تعديل سعر", group: "bookings" },
-  { key: "credit", label: "عملاء كريديت عدّوا الحد", group: "bookings" },
-  { key: "late_pay", label: "دفعات عملاء متأخرة", group: "bookings", warn: true },
+  { key: "prices", label: "أسعار تحت الحد", group: "bookings" },
+  { key: "credit", label: "تجاوز حد الائتمان", group: "bookings" },
+  { key: "late_pay", label: "دفعات متأخرة", group: "bookings", warn: true },
   { key: "checkin_ex", label: "استثناء تسكين", group: "arrival" },
-  { key: "rooms", label: "غرف لم تسكن / تأجيل", group: "arrival" },
+  { key: "rooms", label: "غرف لم تسكن", group: "arrival" },
   { key: "early_exits", label: "خروج مبكر", group: "arrival" },
   { key: "cancels", label: "الإلغاء", group: "arrival" },
   { key: "leaves", label: "الإجازات", group: "staff" },
   { key: "attendance", label: "الحضور والانصراف", group: "staff" },
-  { key: "admin", label: "الموازنة والمرتبات والسلف وقفل السنة", group: "staff" },
+  { key: "admin", label: "المرتبات والسلف والموازنة", group: "staff" },
 ];
 
 export type Priority = "urgent" | "medium" | "normal";
@@ -494,4 +494,85 @@ export function kpis(items: readonly ApprovalItem[], pri: (it: ApprovalItem) => 
 export function vsYesterday(today: number, yesterday: number): number | null {
   if (!yesterday) return null;
   return Math.round(((today - yesterday) / yesterday) * 100);
+}
+
+/** The status badge: every request in the inbox is new, a disputed bill is under review, a late instalment an alert. */
+export const STATUS_BADGE: Record<ItemStatus, { label: string; tone: "info" | "warn" }> = {
+  pending: { label: "مستجد", tone: "info" },
+  disputed: { label: "قيد المراجعة", tone: "warn" },
+  warning: { label: "تنبيه", tone: "warn" },
+};
+
+export type ImpactRow = { label: string; value: number; tone?: "good" | "bad" };
+/**
+ * «الأثر المالي»: each queue its own figures, from the request itself (never another type's calculation);
+ * null when the request carries no money.
+ */
+export function impactOf(it: ApprovalItem): { currency: string; rows: ImpactRow[] } | null {
+  const r = it.raw as Record<string, unknown>;
+  const n = (v: unknown) => Number(v) || 0;
+  const cur = it.currency ?? (typeof r["currency"] === "string" ? (r["currency"] as string) : null);
+  if (!cur) return null;
+  let rows: ImpactRow[] = [];
+  switch (it.cat) {
+    case "transfers":
+    case "checks":
+    case "cashbox":
+    case "overpaid":
+      rows = [{ label: "المبلغ المطلوب الآن", value: it.amount ?? 0, tone: "good" }];
+      break;
+    case "bills": {
+      const cost = r["cost"] == null ? null : n(r["cost"]);
+      rows = [
+        { label: "المورد كاتب", value: n(r["billed"]) },
+        ...(cost === null ? [] : [{ label: "المتسجل عندنا", value: cost }]),
+        { label: "الفرق", value: n(r["over"]), tone: n(r["over"]) > 0 ? "bad" : "good" },
+      ];
+      break;
+    }
+    case "prices": {
+      const p = (r["kind"] === "amend" ? (r["proposed"] ?? r["snapshot"]) : r["snapshot"]) as Record<string, unknown>;
+      rows = [
+        { label: "السعر المطلوب", value: n(p?.["sell"]), tone: "good" },
+        { label: "الحد الأدنى", value: n(p?.["min"]) },
+        ...(p?.["cost"] != null ? [{ label: "التكلفة", value: n(p["cost"]) }] : []),
+      ];
+      break;
+    }
+    case "credit":
+      rows = [
+        { label: "قيمة الحجز", value: n(r["due"]) },
+        { label: "المدفوع", value: n(r["paid"]) },
+        { label: "الباقي عليه", value: Math.max(0, n(r["due"]) - n(r["paid"])), tone: "bad" },
+      ];
+      break;
+    case "cancels":
+      rows = [
+        { label: "دفع قبل الإلغاء", value: n(r["paid"]) },
+        { label: "غرامة العميل", value: n(r["customer_fee"]) },
+        { label: "فلوسه عندنا", value: n(r["kept"]), tone: "good" },
+      ];
+      break;
+    case "rooms":
+    case "early_exits":
+      rows = [
+        { label: "المدفوع", value: n(r["paid"]) },
+        { label: "غرامة العميل", value: n(r["customer_fee"]) },
+        { label: "يرجع للعميل", value: n(r["refund_amount"]), tone: "good" },
+      ];
+      break;
+    case "checkin_ex":
+      if (r["short"] == null) return null;
+      rows = [{ label: "الناقص على العميل", value: n(r["short"]), tone: "bad" }];
+      break;
+    case "late_pay":
+      rows = [
+        { label: "فات ميعاده", value: n(r["late_amount"]), tone: "bad" },
+        { label: "الباقي كله", value: n(r["left"]) },
+      ];
+      break;
+    default:
+      return null;
+  }
+  return { currency: cur, rows };
 }

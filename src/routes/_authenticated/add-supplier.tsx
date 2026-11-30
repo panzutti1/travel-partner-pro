@@ -41,6 +41,13 @@ import { DestinationOptions } from "@/features/operations/hotel-components";
 import { uploadPartyDocument } from "@/features/suppliers/SupplierDocs";
 import { saveCompany } from "@/features/suppliers/api";
 import { CompanyFields } from "@/features/suppliers/CompanyForm";
+import { KeyContactsFields, saveKeyContacts } from "@/features/customers/KeyContacts";
+import {
+  emptyKeys,
+  keysProblem,
+  typedKeys,
+  type KeyContacts,
+} from "@/features/customers/key-contacts";
 import { PayoutAccountsPanel } from "@/features/hotels/PayoutAccounts";
 import {
   OFFERS,
@@ -113,6 +120,8 @@ function AddSupplierPage() {
   const [savedParty, setSavedParty] = useState<string | null>(null);
   const [files, setFiles] = useState<Partial<Record<HotelDocKind, File>>>({});
   const [terms, setTerms] = useState<TermsForm>(() => toTermsForm(null));
+  // «المدير العام · مسؤول الحجوزات · المحاسب» (owner 2026-11-30), optional
+  const [keys, setKeys] = useState<KeyContacts>(emptyKeys);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
@@ -142,6 +151,8 @@ function AddSupplierPage() {
         ? dataProblem("hotel", d, docs, REQUIRED_HOTEL_DOCS.length)
         : companyProblem(co);
       if (bad) return setError(bad);
+      const keyBad = keysProblem(keys);
+      if (keyBad) return setError(keyBad);
       for (const k of REQUIRED_HOTEL_DOCS) {
         if (!files[k]) continue; // papers are optional
         const fileBad = checkHotelFile(files[k]);
@@ -225,6 +236,17 @@ function AddSupplierPage() {
         }
         if (failed.length)
           toast.error(`المورد اتسجل بس متعرفش أرفع: ${failed.join("، ")}. ارفعها من صفحة المورد.`);
+      }
+      const people = typedKeys(keys);
+      if (people) {
+        try {
+          if ("party_id" in target) await saveKeyContacts(target.party_id, people);
+          else await saveKeyContacts(null, people, target.accommodation_id);
+        } catch (e) {
+          toast.error(
+            `${word} اتسجل، بس أرقام المسؤولين ماتحفظتش: ${e instanceof Error ? e.message : ""}`,
+          );
+        }
       }
       if (canTerms && termsChosen(terms)) {
         try {
@@ -480,6 +502,11 @@ function AddSupplierPage() {
               />
             </div>
           )}
+          <KeyContactsFields
+            value={keys}
+            onChange={setKeys}
+            title={`المسؤولين في ${hotel ? "الفندق" : "الشركة"} (اختياري)`}
+          />
           <fieldset className="space-y-2 rounded-lg border p-3">
             <legend className="flex items-center gap-1.5 px-1 text-sm font-medium">
               <FileCheck2 className="size-4 text-primary" />{" "}

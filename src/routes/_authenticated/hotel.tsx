@@ -23,6 +23,7 @@ import { HotelWebExtraEditor } from "@/features/hotels/HotelWebExtra";
 import { HotelDetailsDialog } from "@/features/hotels/HotelDetails";
 import { HotelStatusActions, HotelStatusBadge } from "@/features/hotels/HotelStatusActions";
 import { TermsEditor } from "@/features/payments/TermsEditor";
+import { KeyContactsCard } from "@/features/customers/KeyContacts";
 import { RequirementsEditor } from "@/features/booking-docs/RequirementsEditor";
 import { PaymentTermsField } from "@/features/finance-desk/components";
 
@@ -206,6 +207,11 @@ function HotelPage() {
         </TabsContent>
 
         <TabsContent value="details" className="space-y-4">
+          {/* «المدير العام · مسؤول الحجوزات · المحاسب» of the hotel (owner 2026-11-30) */}
+          <KeyContactsCard
+            hotel={h.id}
+            canEdit={allows("hotels.manage") || allows("suppliers.edit")}
+          />
           {(allows("finance.view") ||
             allows("suppliers.edit") ||
             allows("hotels.manage") ||

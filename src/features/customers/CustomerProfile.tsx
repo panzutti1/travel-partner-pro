@@ -39,6 +39,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Empty, ErrorBox, Loading } from "@/components/app/ui";
 import { FormError } from "@/features/master-data/components";
 import { contactsQuery, partyQuery } from "@/features/master-data/api";
+import { KeyContactsCard } from "./KeyContacts";
 import { dateAr, dateTimeAr, formatMoney } from "@/features/operations/model";
 import { DOC_KINDS, parseAmount, todayCairo } from "@/features/finance/model";
 import { STAGE_LABEL, eventNote } from "@/features/hotel-bookings/model";
@@ -699,7 +700,9 @@ export function CustomerProfilePage({
         <TabsContent value="activity" className="mt-4">
           <ActivityTab p={p} />
         </TabsContent>
-        <TabsContent value="data" className="mt-4">
+        <TabsContent value="data" className="mt-4 space-y-4">
+          {/* «المدير العام · مسؤول الحجوزات · المحاسب» (owner 2026-11-30), companies / authorities only */}
+          {!p.party.is_individual && <KeyContactsCard party={p.party.id} canEdit={p.can.edit} />}
           <DataTab p={p} />
         </TabsContent>
       </Tabs>

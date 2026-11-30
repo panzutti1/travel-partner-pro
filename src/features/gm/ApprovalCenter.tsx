@@ -534,8 +534,8 @@ function Kpi({
 }: {
   icon: typeof Inbox;
   label: string;
-  tone?: "primary" | "bad" | "good";
-  active?: boolean;
+  tone?: "primary" | "bad" | "good" | undefined;
+  active?: boolean | undefined;
   children: ReactNode;
 }) {
   return (
@@ -577,7 +577,7 @@ function CatButton({
   label: string;
   n: number;
   on: boolean;
-  warn?: boolean;
+  warn?: boolean | undefined;
   onClick: () => void;
 }) {
   return (

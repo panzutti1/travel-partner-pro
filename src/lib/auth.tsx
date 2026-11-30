@@ -13,6 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { clearAllDrafts } from "@/features/new-booking/draft";
 import { hasPermission, isAccessRole, type AccessRole } from "@/features/access/model";
+import { readMyPages, type MyPages } from "@/features/access/pages";
 
 export type Role =
   | "owner"
@@ -57,6 +58,8 @@ type AuthState = {
   roles: Role[];
   accessRoles: AccessRole[];
   permissions: string[];
+  /** the pages the general manager chose for this employee (null = not loaded: the menu keeps its old rule) */
+  pages: MyPages | null;
   error: string | null;
   allows: (permission: string) => boolean;
   can: (...roles: Role[]) => boolean;
@@ -76,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [roles, setRoles] = useState<Role[]>([]);
   const [accessRoles, setAccessRoles] = useState<AccessRole[]>([]);
   const [permissions, setPermissions] = useState<string[]>([]);
+  const [pages, setPages] = useState<MyPages | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // The user whose profile and permissions are on screen (null = none loaded).
@@ -90,6 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(null);
       setAccessRoles([]);
       setPermissions([]);
+      setPages(null);
       loaded.current = null;
     }
     if (!s) return;
@@ -99,7 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (quiet) throw new Error("unverified");
         return;
       }
-      const [p, a, g] = await Promise.all([
+      const [p, a, g, pg] = await Promise.all([
         supabase
           .from("profiles")
           .select("id,full_name,email,is_active,avatar_path,job_title")
@@ -107,16 +112,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .maybeSingle(),
         supabase.from("access_assignments").select("role_code").eq("user_id", s.user.id),
         supabase.from("access_permissions").select("role_code,permission"),
+        // pages per role + this employee's exceptions; a failure keeps the old menu rule (never blocks the sign-in)
+        supabase.rpc("access_my_pages" as never).then(
+          (r) => (r.error ? null : readMyPages(r.data)),
+          () => null,
+        ),
       ]);
       if (p.error || a.error || g.error) throw new Error("تعذر تحميل صلاحيات الحساب.");
       const assigned = (a.data ?? []).map((x) => x.role_code).filter(isAccessRole);
       setProfile(p.data);
       setAccessRoles(assigned);
-      setPermissions(
-        (g.data ?? [])
-          .filter((x) => assigned.some((r) => r === x.role_code))
-          .map((x) => x.permission),
-      );
+      const own = (g.data ?? []).filter((x) => assigned.some((r) => r === x.role_code)).map((x) => x.permission);
+      // a page the general manager allowed brings the permission it reads with (the server checks the same)
+      setPermissions([...new Set([...own, ...(pg?.extra ?? [])])]);
+      setPages(pg);
       setError(null);
       loaded.current = s.user.id;
     } catch {
@@ -164,6 +173,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       roles,
       accessRoles,
       permissions,
+      pages,
       error,
       allows: (permission) => hasPermission(profile?.is_active === true, permissions, permission),
       can: (...want: Role[]) => want.some((r) => roles.includes(r)),
@@ -176,7 +186,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await auth.signOut();
       },
     }),
-    [ready, session, profile, roles, accessRoles, permissions, error, loadUser, qc],
+    [ready, session, profile, roles, accessRoles, permissions, pages, error, loadUser, qc],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

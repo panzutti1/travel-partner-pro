@@ -49,6 +49,7 @@ import { Route as AuthenticatedCashForecastRouteImport } from './routes/_authent
 import { Route as AuthenticatedCashPaymentsRouteImport } from './routes/_authenticated/cash-payments'
 import { Route as AuthenticatedCashReceiptsRouteImport } from './routes/_authenticated/cash-receipts'
 import { Route as AuthenticatedWhtForm41RouteImport } from './routes/_authenticated/wht-form41'
+import { Route as AuthenticatedPermissionsRouteImport } from './routes/_authenticated/permissions'
 import { Route as AuthenticatedChartOfAccountsRouteImport } from './routes/_authenticated/chart-of-accounts'
 import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
 import { Route as AuthenticatedCollectionsRouteImport } from './routes/_authenticated/collections'
@@ -340,6 +341,11 @@ const AuthenticatedCashReceiptsRoute =
 const AuthenticatedWhtForm41Route = AuthenticatedWhtForm41RouteImport.update({
   id: '/wht-form41',
   path: '/wht-form41',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPermissionsRoute = AuthenticatedPermissionsRouteImport.update({
+  id: '/permissions',
+  path: '/permissions',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedChartOfAccountsRoute =
@@ -812,6 +818,7 @@ export interface FileRoutesByFullPath {
   '/cash-payments': typeof AuthenticatedCashPaymentsRoute
   '/cash-receipts': typeof AuthenticatedCashReceiptsRoute
   '/wht-form41': typeof AuthenticatedWhtForm41Route
+  '/permissions': typeof AuthenticatedPermissionsRoute
   '/chart-of-accounts': typeof AuthenticatedChartOfAccountsRoute
   '/chat': typeof AuthenticatedChatRoute
   '/collections': typeof AuthenticatedCollectionsRoute
@@ -931,6 +938,7 @@ export interface FileRoutesByTo {
   '/cash-payments': typeof AuthenticatedCashPaymentsRoute
   '/cash-receipts': typeof AuthenticatedCashReceiptsRoute
   '/wht-form41': typeof AuthenticatedWhtForm41Route
+  '/permissions': typeof AuthenticatedPermissionsRoute
   '/chart-of-accounts': typeof AuthenticatedChartOfAccountsRoute
   '/chat': typeof AuthenticatedChatRoute
   '/collections': typeof AuthenticatedCollectionsRoute
@@ -1053,6 +1061,7 @@ export interface FileRoutesById {
   '/_authenticated/cash-payments': typeof AuthenticatedCashPaymentsRoute
   '/_authenticated/cash-receipts': typeof AuthenticatedCashReceiptsRoute
   '/_authenticated/wht-form41': typeof AuthenticatedWhtForm41Route
+  '/_authenticated/permissions': typeof AuthenticatedPermissionsRoute
   '/_authenticated/chart-of-accounts': typeof AuthenticatedChartOfAccountsRoute
   '/_authenticated/chat': typeof AuthenticatedChatRoute
   '/_authenticated/collections': typeof AuthenticatedCollectionsRoute
@@ -1174,6 +1183,7 @@ export interface FileRouteTypes {
     | '/cash-payments'
     | '/cash-receipts'
     | '/wht-form41'
+    | '/permissions'
     | '/chart-of-accounts'
     | '/chat'
     | '/collections'
@@ -1293,6 +1303,7 @@ export interface FileRouteTypes {
     | '/cash-payments'
     | '/cash-receipts'
     | '/wht-form41'
+    | '/permissions'
     | '/chart-of-accounts'
     | '/chat'
     | '/collections'
@@ -1414,6 +1425,7 @@ export interface FileRouteTypes {
     | '/_authenticated/cash-payments'
     | '/_authenticated/cash-receipts'
     | '/_authenticated/wht-form41'
+    | '/_authenticated/permissions'
     | '/_authenticated/chart-of-accounts'
     | '/_authenticated/chat'
     | '/_authenticated/collections'
@@ -1786,6 +1798,13 @@ declare module '@tanstack/react-router' {
       path: '/wht-form41'
       fullPath: '/wht-form41'
       preLoaderRoute: typeof AuthenticatedWhtForm41RouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/permissions': {
+      id: '/_authenticated/permissions'
+      path: '/permissions'
+      fullPath: '/permissions'
+      preLoaderRoute: typeof AuthenticatedPermissionsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/chart-of-accounts': {
@@ -2367,6 +2386,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCashPaymentsRoute: typeof AuthenticatedCashPaymentsRoute
   AuthenticatedCashReceiptsRoute: typeof AuthenticatedCashReceiptsRoute
   AuthenticatedWhtForm41Route: typeof AuthenticatedWhtForm41Route
+  AuthenticatedPermissionsRoute: typeof AuthenticatedPermissionsRoute
   AuthenticatedChartOfAccountsRoute: typeof AuthenticatedChartOfAccountsRoute
   AuthenticatedChatRoute: typeof AuthenticatedChatRoute
   AuthenticatedCollectionsRoute: typeof AuthenticatedCollectionsRoute
@@ -2458,6 +2478,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCashPaymentsRoute: AuthenticatedCashPaymentsRoute,
   AuthenticatedCashReceiptsRoute: AuthenticatedCashReceiptsRoute,
   AuthenticatedWhtForm41Route: AuthenticatedWhtForm41Route,
+  AuthenticatedPermissionsRoute: AuthenticatedPermissionsRoute,
   AuthenticatedChartOfAccountsRoute: AuthenticatedChartOfAccountsRoute,
   AuthenticatedChatRoute: AuthenticatedChatRoute,
   AuthenticatedCollectionsRoute: AuthenticatedCollectionsRoute,

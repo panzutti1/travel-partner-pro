@@ -50,15 +50,54 @@ BEGIN
   RETURN jsonb_build_object('id', pid, 'total', owed, 'count', n);
 END $function$;
 
--- The plan of one target (a booking's group, or the whole debt) from its live cheques. What they don't cover: up to
--- `_now` is due TODAY (a cheque that stopped covering, a bounce charge), the rest stays on `_rest_date` after the last
--- cheque (the date agreed with the batch). Returns {status: made | skipped, note}. Never raises.
+-- The plan the cheques made for one target (a booking's group, or the whole debt): what was agreed for the rest (its
+-- date, way and the amount still unpaid) and which plan it is, so a later change never rebuilds a plan someone else
+-- set since (independent review 2026-11-30). One row per target.
+CREATE TABLE IF NOT EXISTS public.customer_cheque_plans (
+  party_id uuid NOT NULL REFERENCES public.parties(id),
+  anchor uuid NOT NULL,                       -- the booking group's anchor, or the party id for the whole debt
+  reservation_id uuid REFERENCES public.reservations(id),
+  currency text NOT NULL,
+  rest_date date,
+  rest_way text,
+  rest_amount numeric(14,2) NOT NULL DEFAULT 0,
+  debt_plan_id uuid,                          -- whole debt: the customer_debt_plans row it wrote
+  inst_at timestamptz,                        -- booking: when it wrote the instalments (their created_at)
+  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY (party_id, anchor, currency)
+);
+ALTER TABLE public.customer_cheque_plans ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.customer_cheque_plans FROM anon, authenticated;
+
+CREATE OR REPLACE FUNCTION ops_private.chq_anchor(_party uuid, _reservation uuid) RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public'
+AS $$ SELECT CASE WHEN _reservation IS NULL THEN _party ELSE ops_private.inst_anchor(_reservation) END $$;
+
+-- is the plan the cheques made still the live one?
+CREATE OR REPLACE FUNCTION ops_private.chq_plan_live(_p public.customer_cheque_plans) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public'
+AS $$
+  SELECT CASE WHEN _p.party_id IS NULL THEN false
+              WHEN _p.reservation_id IS NULL THEN
+                EXISTS (SELECT 1 FROM public.customer_debt_plans d WHERE d.id = _p.debt_plan_id AND d.replaced_at IS NULL)
+              ELSE _p.inst_at IS NOT NULL
+                   AND NOT EXISTS (SELECT 1 FROM public.customer_installments i
+                                    WHERE i.anchor_id = _p.anchor AND i.replaced_at IS NULL AND i.created_at > _p.inst_at)
+         END
+$$;
+
+-- The plan of one target from its live cheques. What they don't cover: the agreed rest still unpaid (`_agreed`, null =
+-- all of it) stays on `_rest_date` after the last cheque; anything above it (a cheque that stopped covering, a bounce
+-- charge) is due TODAY — only when `_allow_now`, else the plan is skipped as before. Payments go against the part due
+-- now first. Returns {status: made | skipped, note, later, debt_plan}. Never raises.
 CREATE OR REPLACE FUNCTION ops_private.chq_replan(_party uuid, _reservation uuid, _currency text, _rest_date date,
-                                                 _rest_way text, _now numeric, _now_way text, _now_note text, _note text)
+                                                 _rest_way text, _agreed numeric, _allow_now boolean, _now_way text,
+                                                 _now_note text, _note text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
 AS $function$
-DECLARE items jsonb := '[]'; tot numeric := 0; owed numeric; rest numeric; today date := ops_private.hb_today();
-        last_d date; c record; msg text; st jsonb; rids uuid[]; now_amt numeric;
+DECLARE items jsonb := '[]'; tot numeric := 0; owed numeric; rest numeric := 0; today date := ops_private.hb_today();
+        last_d date; c record; msg text; st jsonb; rids uuid[]; later numeric := 0; now_amt numeric := 0;
+        debt jsonb; a uuid; one jsonb;
 BEGIN
   FOR c IN SELECT * FROM public.customer_cheques
             WHERE party_id = _party AND currency = _currency
@@ -72,65 +111,94 @@ BEGIN
     owed := ops_private.chq_owed(_party, NULL, _currency);
   ELSE
     -- a booking's instalments cover its whole group (the services booked together), like «جدول الدفعات»
-    st := ops_private.inst_state(ops_private.inst_anchor(_reservation));
+    a := ops_private.inst_anchor(_reservation);
+    st := ops_private.inst_state(a);
     IF st IS NOT NULL THEN
       SELECT array_agg((x #>> '{}')::uuid) INTO rids FROM jsonb_array_elements(st->'reservations') x;
     ELSE
       SELECT array_agg(r.id) INTO rids FROM public.reservations r
         LEFT JOIN public.hotel_bookings hb ON hb.reservation_id = r.id
-       WHERE coalesce(r.group_id, r.id) = ops_private.inst_anchor(_reservation)
-         AND coalesce(hb.stage, '') <> 'cancelled' AND r.status <> 'cancelled'
+       WHERE coalesce(r.group_id, r.id) = a AND coalesce(hb.stage, '') <> 'cancelled' AND r.status <> 'cancelled'
          AND (SELECT greatest(0, m.due - m.paid) FROM ops_private.hb_money(r.id) m) > 0;
     END IF;
     owed := coalesce(ops_private.inst_outstanding(rids), 0);
   END IF;
   IF owed <= 0.009 THEN
-    RETURN jsonb_build_object('status', 'skipped', 'note', 'مفيش فلوس باقية — الأقساط ما اتغيرتش');
+    RETURN jsonb_build_object('status', 'skipped', 'note', 'مفيش فلوس باقية — الأقساط ما اتغيرتش', 'later', 0);
   END IF;
   rest := round(owed - tot, 2);
+  IF rest < -0.009 THEN
+    RETURN jsonb_build_object('status', 'skipped', 'note', 'الشيكات بقت أكتر من اللي عليه دلوقتي — الأقساط ما اتعملتش', 'later', 0);
+  END IF;
   IF rest > 0.009 THEN
-    now_amt := least(rest, greatest(round(coalesce(_now, 0), 2), 0));
-    -- nothing agreed for the rest: all of it is due now (only after a cheque stopped covering)
-    IF _rest_date IS NULL AND now_amt > 0 THEN now_amt := rest; END IF;
-    IF now_amt < rest - 0.009 THEN
-      IF _rest_date IS NULL THEN
-        RETURN jsonb_build_object('status', 'skipped',
-          'note', 'الشيكات أقل من اللي عليه بـ ' || rest || ' ' || _currency || ' ومفيش ميعاد للباقي — الأقساط ما اتعملتش');
-      END IF;
-      items := items || jsonb_build_object('date', greatest(_rest_date, coalesce(last_d, today)), 'amount', rest - now_amt,
+    later := CASE WHEN _agreed IS NULL THEN rest ELSE least(rest, greatest(round(_agreed, 2), 0)) END;
+    IF _rest_date IS NULL THEN later := 0; END IF;
+    now_amt := rest - later;
+    IF now_amt > 0.009 AND NOT _allow_now THEN
+      RETURN jsonb_build_object('status', 'skipped', 'later', 0,
+        'note', 'الشيكات أقل من اللي عليه بـ ' || rest || ' ' || _currency || ' ومفيش ميعاد للباقي — الأقساط ما اتعملتش');
+    END IF;
+    IF later > 0.009 THEN
+      items := items || jsonb_build_object('date', greatest(_rest_date, coalesce(last_d, today)), 'amount', later,
                                            'way', coalesce(_rest_way, 'transfer'), 'note', 'الباقي بعد الشيكات');
     END IF;
     IF now_amt > 0.009 THEN
       items := jsonb_build_array(jsonb_build_object('date', today, 'amount', now_amt, 'way', coalesce(_now_way, 'transfer'),
-                                                    'note', left(coalesce(_now_note, ''), 200))) || items;
+                                                    'note', left(coalesce(_now_note, 'مستحق دلوقتي'), 200))) || items;
     END IF;
-  ELSIF rest < -0.009 THEN
-    RETURN jsonb_build_object('status', 'skipped', 'note', 'الشيكات بقت أكتر من اللي عليه دلوقتي — الأقساط ما اتعملتش');
   END IF;
   IF jsonb_array_length(items) = 0 THEN
-    RETURN jsonb_build_object('status', 'skipped', 'note', 'مفيش شيكات');
+    RETURN jsonb_build_object('status', 'skipped', 'note', 'مفيش شيكات', 'later', 0);
   END IF;
   BEGIN
     IF _reservation IS NOT NULL THEN
-      IF jsonb_array_length(items) < 2 THEN
-        RETURN jsonb_build_object('status', 'skipped', 'note', 'دفعة واحدة بكل الباقي — مفيش تقسيط');
+      IF jsonb_array_length(items) = 1 THEN
+        -- one payment left: no instalments — the cheque-made ones end, the booking keeps one due date (like «تاريخ الدفع»)
+        one := items->0;
+        PERFORM pg_advisory_xact_lock(hashtext('inst:' || a::text));
+        UPDATE public.customer_installments SET replaced_at = now(), replaced_by = auth.uid()
+         WHERE anchor_id = a AND replaced_at IS NULL
+           AND id NOT IN (SELECT (e->>'id')::uuid FROM jsonb_array_elements(coalesce(st->'items', '[]')) e
+                           WHERE e->>'status' = 'paid' AND e->>'id' IS NOT NULL);
+        UPDATE public.reservations r SET customer_due_date = (one->>'date')::date, customer_pay_way = one->>'way'
+         WHERE r.id = ANY(coalesce(rids, ARRAY[_reservation]));
+        PERFORM ops_private.res_event(x, 'installments_set', NULL, NULL, left(btrim(coalesce(_note, '')), 300),
+          jsonb_build_object('items', items, 'single', true)) FROM unnest(coalesce(rids, ARRAY[_reservation])) x;
+      ELSE
+        PERFORM ops_private.chq_booking_installments(_reservation, items, _note);
       END IF;
-      PERFORM ops_private.chq_booking_installments(_reservation, items, _note);
     ELSE
-      PERFORM ops_private.chq_debt_plan_write(_party, _currency, items, _note);
+      debt := ops_private.chq_debt_plan_write(_party, _currency, items, _note);
     END IF;
-    RETURN jsonb_build_object('status', 'made', 'note', jsonb_array_length(items) || ' قسط');
+    RETURN jsonb_build_object('status', 'made', 'note', jsonb_array_length(items) || ' قسط', 'later', later,
+                              'debt_plan', debt->>'id');
   EXCEPTION WHEN others THEN
     GET STACKED DIAGNOSTICS msg = MESSAGE_TEXT;
-    RETURN jsonb_build_object('status', 'skipped', 'note', left('الأقساط ما اتعملتش: ' || msg, 300));
+    RETURN jsonb_build_object('status', 'skipped', 'note', left('الأقساط ما اتعملتش: ' || msg, 300), 'later', 0);
   END;
 END $function$;
 
--- (same as 2026-11-30, through chq_replan)
+-- remember the plan the cheques just wrote
+CREATE OR REPLACE FUNCTION ops_private.chq_plan_save(_party uuid, _reservation uuid, _currency text, _rest_date date,
+                                                    _rest_way text, _res jsonb) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path TO 'public'
+AS $$
+  INSERT INTO public.customer_cheque_plans AS p (party_id, anchor, reservation_id, currency, rest_date, rest_way,
+                                                 rest_amount, debt_plan_id, inst_at)
+  VALUES (_party, ops_private.chq_anchor(_party, _reservation), _reservation, _currency, _rest_date, _rest_way,
+          coalesce((_res->>'later')::numeric, 0), nullif(_res->>'debt_plan', '')::uuid,
+          CASE WHEN _reservation IS NULL THEN NULL ELSE now() END)
+  ON CONFLICT (party_id, anchor, currency) DO UPDATE
+     SET reservation_id = excluded.reservation_id, rest_date = excluded.rest_date, rest_way = excluded.rest_way,
+         rest_amount = excluded.rest_amount, debt_plan_id = excluded.debt_plan_id, inst_at = excluded.inst_at,
+         updated_at = clock_timestamp()
+$$;
+
+-- finance confirmed a batch: the cheques become the plan of their target
 CREATE OR REPLACE FUNCTION ops_private.chq_make_plan(_batch uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
 AS $function$
-DECLARE bt public.customer_cheque_batches; res jsonb;
+DECLARE bt public.customer_cheque_batches; res jsonb; pl public.customer_cheque_plans; repl boolean; d date; w text;
 BEGIN
   SELECT * INTO bt FROM public.customer_cheque_batches WHERE id = _batch FOR UPDATE;
   IF NOT EXISTS (SELECT 1 FROM public.customer_cheques
@@ -138,35 +206,58 @@ BEGIN
                     AND reservation_id IS NOT DISTINCT FROM bt.reservation_id AND status IN ('in_hand', 'deposited')) THEN
     RETURN;
   END IF;
-  res := ops_private.chq_replan(bt.party_id, bt.reservation_id, bt.currency, bt.rest_date, bt.rest_way, 0, NULL, NULL,
-                                'أقساط من الشيكات');
+  SELECT * INTO pl FROM public.customer_cheque_plans
+   WHERE party_id = bt.party_id AND anchor = ops_private.chq_anchor(bt.party_id, bt.reservation_id) AND currency = bt.currency;
+  repl := EXISTS (SELECT 1 FROM public.customer_cheques WHERE batch_id = _batch AND replaces IS NOT NULL);
+  IF bt.rest_date IS NOT NULL THEN
+    -- a new date for the rest: what the cheques don't cover is the agreed rest
+    d := bt.rest_date; w := bt.rest_way;
+    res := ops_private.chq_replan(bt.party_id, bt.reservation_id, bt.currency, d, w, NULL, false, NULL, NULL, 'أقساط من الشيكات');
+  ELSE
+    -- no date with this batch: the rest agreed before keeps its date and amount; a replacement cheque may leave the
+    -- rest of a bounced one due now
+    d := pl.rest_date; w := pl.rest_way;
+    res := ops_private.chq_replan(bt.party_id, bt.reservation_id, bt.currency, d, w, coalesce(pl.rest_amount, 0), repl,
+                                  'transfer', 'الباقي من الشيك المرتد — مستحق دلوقتي', 'أقساط من الشيكات');
+    IF pl.party_id IS NULL AND res->>'status' = 'skipped' THEN
+      -- nothing agreed before: the old message (rest with no date)
+      res := ops_private.chq_replan(bt.party_id, bt.reservation_id, bt.currency, NULL, NULL, NULL, false, NULL, NULL, 'أقساط من الشيكات');
+    END IF;
+  END IF;
+  IF res->>'status' = 'made' THEN
+    PERFORM ops_private.chq_plan_save(bt.party_id, bt.reservation_id, bt.currency, d, w, res);
+  END IF;
   UPDATE public.customer_cheque_batches SET plan_status = res->>'status', plan_note = res->>'note' WHERE id = _batch;
 END $function$;
 
--- after a cheque stops covering (GM decision / given back / a bounce charge): rebuild the plan only if the cheques made
--- it. Due TODAY = every cheque of the target that stopped covering and wasn't replaced (bounced, legal, given back) and,
--- on the whole debt, the bounce charges — at most what is still owed; the batch's rest keeps its agreed date.
-CREATE OR REPLACE FUNCTION ops_private.chq_follow(_cheque uuid, _way text, _why text) RETURNS jsonb
+-- after a cheque stops covering (GM decision / given back) or a bounce charge: rebuild the target's plan, only while
+-- the plan the cheques made is still the live one (else just noted on the cheque)
+CREATE OR REPLACE FUNCTION ops_private.chq_follow_target(_party uuid, _reservation uuid, _currency text, _cheque uuid,
+                                                        _way text, _why text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
 AS $function$
-DECLARE c public.customer_cheques; bt public.customer_cheque_batches; res jsonb; due_now numeric;
+DECLARE pl public.customer_cheque_plans; res jsonb;
 BEGIN
-  SELECT * INTO c FROM public.customer_cheques WHERE id = _cheque;
-  SELECT * INTO bt FROM public.customer_cheque_batches b
-   WHERE b.party_id = c.party_id AND b.currency = c.currency
-     AND b.reservation_id IS NOT DISTINCT FROM c.reservation_id AND b.plan_status = 'made'
-   ORDER BY b.confirmed_at DESC NULLS LAST LIMIT 1;
-  IF bt.id IS NULL THEN RETURN NULL; END IF;
-  SELECT coalesce(sum(x.amount) FILTER (WHERE x.status IN ('bounced', 'legal', 'returned') AND x.replaced_by IS NULL), 0)
-         + CASE WHEN c.reservation_id IS NULL THEN coalesce(sum(x.bounce_fee), 0) ELSE 0 END
-    INTO due_now
-    FROM public.customer_cheques x
-   WHERE x.party_id = c.party_id AND x.currency = c.currency AND x.reservation_id IS NOT DISTINCT FROM c.reservation_id;
-  res := ops_private.chq_replan(c.party_id, c.reservation_id, c.currency, bt.rest_date, bt.rest_way, due_now, _way, _why,
-                                'الأقساط اتظبطت بعد ' || _why);
+  SELECT * INTO pl FROM public.customer_cheque_plans
+   WHERE party_id = _party AND anchor = ops_private.chq_anchor(_party, _reservation) AND currency = _currency;
+  IF pl.party_id IS NULL THEN RETURN NULL; END IF;
+  IF NOT ops_private.chq_plan_live(pl) THEN
+    PERFORM ops_private.chq_event(_cheque, 'plan_kept', 'الأقساط اتغيرت من بعد الشيكات — ما اتظبطتش لوحدها', '{}');
+    RETURN NULL;
+  END IF;
+  res := ops_private.chq_replan(_party, _reservation, _currency, pl.rest_date, pl.rest_way, pl.rest_amount, true, _way,
+                                _why || ' — مستحق دلوقتي', 'الأقساط اتظبطت بعد ' || _why);
+  IF res->>'status' = 'made' THEN
+    PERFORM ops_private.chq_plan_save(_party, _reservation, _currency, pl.rest_date, pl.rest_way, res);
+  END IF;
   PERFORM ops_private.chq_event(_cheque, 'replanned', res->>'note', res);
   RETURN res;
 END $function$;
+
+CREATE OR REPLACE FUNCTION ops_private.chq_follow(_cheque uuid, _way text, _why text) RETURNS jsonb
+LANGUAGE sql SECURITY DEFINER SET search_path TO 'public'
+AS $$ SELECT ops_private.chq_follow_target(c.party_id, c.reservation_id, c.currency, c.id, _way, _why)
+        FROM public.customer_cheques c WHERE c.id = _cheque $$;
 
 -- ------------------------------------------------------------------ the GM's decision (+ the instalments follow)
 CREATE OR REPLACE FUNCTION ops_private.cheque_decide_bounce(_id uuid, _decision text, _note text)
@@ -255,7 +346,8 @@ BEGIN
          updated_at = clock_timestamp() WHERE id = _id;
   PERFORM ops_private.chq_event(_id, 'fee_charged', _note, jsonb_build_object('amount', amt, 'currency', c.currency));
   -- a plan of the whole debt the cheques made now owes the charge too
-  IF c.reservation_id IS NULL THEN PERFORM ops_private.chq_follow(_id, 'transfer', 'مصاريف ارتداد الشيك ' || c.cheque_no); END IF;
+  -- the charge is on the whole debt: a whole-debt plan the cheques made owes it too (due now)
+  PERFORM ops_private.chq_follow_target(c.party_id, NULL, c.currency, c.id, 'transfer', 'مصاريف ارتداد الشيك ' || c.cheque_no);
   RETURN jsonb_build_object('fee', amt, 'again', false);
 END $function$;
 
@@ -298,7 +390,9 @@ $$;
 
 -- ------------------------------------------------------------------ grants + wrapper
 REVOKE ALL ON FUNCTION ops_private.chq_debt_plan_write(uuid, text, jsonb, text),
-  ops_private.chq_replan(uuid, uuid, text, date, text, numeric, text, text, text), ops_private.chq_follow(uuid, text, text),
+  ops_private.chq_replan(uuid, uuid, text, date, text, numeric, boolean, text, text, text), ops_private.chq_follow(uuid, text, text),
+  ops_private.chq_follow_target(uuid, uuid, text, uuid, text, text), ops_private.chq_plan_save(uuid, uuid, text, date, text, jsonb),
+  ops_private.chq_anchor(uuid, uuid), ops_private.chq_plan_live(public.customer_cheque_plans),
   ops_private.chq_make_plan(uuid), ops_private.chq_json(public.customer_cheques) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION ops_private.cheque_bounce_fee(uuid, numeric, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION ops_private.cheque_bounce_fee(uuid, numeric, text) TO authenticated;

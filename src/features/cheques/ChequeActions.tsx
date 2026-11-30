@@ -414,10 +414,19 @@ function DecideDialog({
       submitDisabled={feeN > c.amount}
       onSubmit={async (n) => {
         await decideBounce(c.id, d, n);
-        if (feeN > 0) await chargeBounceFee(c.id, feeN, n);
-        toast.success(
-          `القرار: ${DECISION_LABEL[d]}${feeN > 0 ? ` — واتحمّل ${formatMoney(feeN, c.currency)} مصاريف` : ""}`,
-        );
+        let fee = "";
+        if (feeN > 0) {
+          try {
+            await chargeBounceFee(c.id, feeN, n);
+            fee = ` — واتحمّل ${formatMoney(feeN, c.currency)} مصاريف`;
+          } catch (e) {
+            // the decision is saved already: the charge can be retried alone
+            toast.error(
+              `القرار اتحفظ، بس المصاريف ما اتحمّلتش (${(e as Error).message}) — حمّلها من «مصاريف الارتداد»`,
+            );
+          }
+        }
+        toast.success(`القرار: ${DECISION_LABEL[d]}${fee}`);
         await onDone();
       }}
       onClose={onClose}

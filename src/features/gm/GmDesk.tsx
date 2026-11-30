@@ -46,6 +46,7 @@ import { RoomNoShowCard } from "@/features/cancellations/RoomNoShowCard";
 import { EarlyExitCard } from "@/features/cancellations/EarlyExitCard";
 import { CancellationCard } from "@/features/cancellations/CancellationCard";
 import { CheckinExCard } from "@/features/hotel-bookings/CheckinException";
+import { ApprovalCenter } from "./ApprovalCenter";
 import {
   DESK_TABS,
   gmInboxQuery,
@@ -131,6 +132,12 @@ export function deskLayout(d: GmInbox, tab: DeskTab) {
 }
 
 export function GmDeskPage({ tab = "" }: { tab?: DeskTab }) {
+  // «كل اللي مستنيك» is the approval center (owner 2026-11-30); the department tabs keep their cards
+  if (!tab) return <ApprovalCenter />;
+  return <DeskTabPage tab={tab} />;
+}
+
+function DeskTabPage({ tab }: { tab: DeskTab }) {
   const q = useQuery(gmInboxQuery);
   const d = q.data;
   const title = tab ? (DESK_TABS.find((x) => x.tab === tab)?.label ?? "") : "كل اللي مستنيك";
@@ -579,7 +586,7 @@ function BookingRef({ id, refNo }: { id: string | null; refNo: string | null }) 
   );
 }
 
-function TransferCard({ t }: { t: InboxTransfer }) {
+export function TransferCard({ t }: { t: InboxTransfer }) {
   return (
     <Card>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -622,7 +629,7 @@ function TransferCard({ t }: { t: InboxTransfer }) {
   );
 }
 
-function BillCard({ b }: { b: InboxBill }) {
+export function BillCard({ b }: { b: InboxBill }) {
   return (
     <Card>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -672,7 +679,7 @@ function BillCard({ b }: { b: InboxBill }) {
   );
 }
 
-function LeaveCard({ l }: { l: InboxLeave }) {
+export function LeaveCard({ l }: { l: InboxLeave }) {
   return (
     <Card>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -702,7 +709,7 @@ function LeaveCard({ l }: { l: InboxLeave }) {
   );
 }
 
-function AttendanceCard({ a }: { a: InboxAttendance }) {
+export function AttendanceCard({ a }: { a: InboxAttendance }) {
   const part = (at: string | null, reason: string | null, dist: number | null) =>
     at
       ? `${new Date(at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}${
@@ -757,7 +764,7 @@ function groupChecks(rows: readonly InboxCheck[]): InboxCheck[][] {
   return out;
 }
 
-function CheckGroupCard({ rows }: { rows: readonly InboxCheck[] }) {
+export function CheckGroupCard({ rows }: { rows: readonly InboxCheck[] }) {
   const c = rows[0]!;
   const total = rows.reduce((s, r) => s + Number(r.amount), 0);
   return (
@@ -818,7 +825,7 @@ function CheckGroupCard({ rows }: { rows: readonly InboxCheck[] }) {
   );
 }
 
-function CheckCard({ c }: { c: InboxCheck }) {
+export function CheckCard({ c }: { c: InboxCheck }) {
   const cashbox = c.kind === "cashbox";
   return (
     <Card>
@@ -866,7 +873,7 @@ function CheckCard({ c }: { c: InboxCheck }) {
   );
 }
 
-function PriceCard({ p }: { p: PriceApproval }) {
+export function PriceCard({ p }: { p: PriceApproval }) {
   return (
     <Card>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -907,7 +914,7 @@ function PriceCard({ p }: { p: PriceApproval }) {
   );
 }
 
-function CreditCard_({ c }: { c: InboxCredit }) {
+export function CreditCard_({ c }: { c: InboxCredit }) {
   return (
     <Card>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -947,7 +954,7 @@ function CreditCard_({ c }: { c: InboxCredit }) {
   );
 }
 
-function GoCard({
+export function GoCard({
   icon: Icon,
   title,
   text,

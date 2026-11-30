@@ -11242,6 +11242,7 @@ export type Database = {
           status: Database["public"]["Enums"]["journal_status"]
         }[]
       }
+      gm_decisions_today: { Args: never; Returns: Json }
       gm_inbox: { Args: never; Returns: Json }
       has_any_role: {
         Args: { _roles: Database["public"]["Enums"]["app_role"][] }

@@ -42,7 +42,11 @@ function cleanLine(l: PayLine): PayLine {
   return x;
 }
 
-export function monthQuery(month: string) {
+/** «2026-10» (links from the GM desk) → «2026-10-01»: payroll_month takes a date */
+export const monthStart = (m: string) => (/^\d{4}-\d{2}$/.test(m) ? `${m}-01` : m);
+
+export function monthQuery(raw: string) {
+  const month = monthStart(raw);
   return queryOptions({
     queryKey: payrollKeys.month(month),
     queryFn: async (): Promise<PayMonth> => {

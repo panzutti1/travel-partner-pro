@@ -96,7 +96,7 @@ border:1px solid color-mix(in oklab,var(--a-acc) 26%,transparent)}
 border:1px solid var(--a-line);background:var(--a-in);color:var(--a-tx)}
 .vxa-tab.on{background:linear-gradient(90deg,var(--a-acc),var(--a-acc2));color:var(--a-on);border-color:transparent}
 .vxa-lbl{font-size:12px;font-weight:700;color:var(--a-tx2)}
-.vxa-sel{position:relative;display:flex;align-items:center;height:40px;border-radius:9px;border:1px solid var(--a-line);background:var(--a-in);
+.vxa-sel{position:relative;display:flex;width:100%;align-items:center;height:40px;border-radius:9px;border:1px solid var(--a-line);background:var(--a-in);
 padding:0 12px;gap:8px;font-weight:700;font-size:14px;color:var(--a-tx)}
 .vxa-sel select{all:unset;flex:1;min-width:0;cursor:pointer}
 .vxa-sel:focus-within{border-color:var(--a-acc)}
@@ -265,7 +265,7 @@ export function CompletionPage() {
                 </button>
               ))}
             </div>
-            <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3 lg:max-w-[700px]">
+            <div className="grid w-full flex-1 grid-cols-1 gap-3 sm:grid-cols-3 lg:w-auto lg:max-w-[700px]">
               <Select
                 label="الموظف"
                 value={seller}

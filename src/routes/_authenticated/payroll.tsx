@@ -37,6 +37,7 @@ import {
   cancelMonth,
   giveAdvance,
   monthQuery,
+  monthStart,
   payLine,
   payrollKeys,
   savePay,
@@ -91,7 +92,7 @@ function PayrollPage() {
   const navigate = Route.useNavigate();
   const today = todayCairo();
   const tab: Tab = s.tab ?? "month";
-  const month = s.month ?? `${today.slice(0, 7)}-01`;
+  const month = monthStart(s.month ?? `${today.slice(0, 7)}-01`);
   const go = (p: Record<string, string | undefined>) =>
     void navigate({ search: (o) => ({ ...o, ...p }) });
   const staff = useQuery({ ...staffQuery, enabled: can });

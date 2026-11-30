@@ -483,6 +483,12 @@ const groups: readonly NavGroup[] = [
         permissions: ["receipts.create", "finance.view"],
       },
       {
+        to: "/wht-form41",
+        label: "نموذج 41 — الخصم 3%",
+        icon: Landmark,
+        permissions: ["supplier_payments.create"],
+      },
+      {
         to: "/cancellations",
         label: "الإلغاء",
         icon: Ban,

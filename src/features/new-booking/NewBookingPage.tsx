@@ -737,7 +737,9 @@ export function NewBookingPage({
     (m) => m.outstanding > 0 && m.customer_due?.date && m.customer_due.date < todayIso(),
   );
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    // one column that never grows past the screen on phones (2026-11-30: without it the column took the widest
+    // child's width, ~451px on a 375px phone, and the left side was cut off)
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
       {web && (
         <div className="rounded-xl border border-gold/50 bg-gold/10 p-3 text-sm lg:col-span-2">
           <p className="font-semibold">

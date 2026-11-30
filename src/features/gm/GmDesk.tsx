@@ -36,6 +36,7 @@ import { PriceDecide, PriceFacts } from "@/features/hotel-bookings/PriceApproval
 import type { PriceApproval } from "@/features/hotel-bookings/api";
 import { decideRequest, trKeys } from "@/features/transfer-requests/api";
 import { purposeLabel } from "@/features/transfer-requests/model";
+import { TransferApprovalsPage } from "@/features/transfer-requests/ApprovalsPage";
 import { decideBillLine, fcKeys } from "@/features/finance-controls/api";
 import { decideAttendance, decideLeave, hrKeys } from "@/features/hr/api";
 import { creditApprove, verifyTransfer } from "@/features/hotel-bookings/api";
@@ -134,6 +135,8 @@ export function deskLayout(d: GmInbox, tab: DeskTab) {
 export function GmDeskPage({ tab = "" }: { tab?: DeskTab }) {
   // «كل اللي مستنيك» is the approval center (owner 2026-11-30); the department tabs keep their cards
   if (!tab) return <ApprovalCenter />;
+  // «طلبات التحويل» has its own page in the owner's look (2026-11-30): table + details + decisions
+  if (tab === "requests") return <TransferApprovalsPage />;
   return <DeskTabPage tab={tab} />;
 }
 

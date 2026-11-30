@@ -63,6 +63,10 @@ function CashAccounts() {
   const [editing, setEditing] = useState<{ row?: CashAccount } | null>(null);
   const [closing, setClosing] = useState<CashAccount | null>(null);
   const [reopening, setReopening] = useState<CashAccount | null>(null);
+  // cancelled accounts are hidden (owner 2026-11-30: «مش عايزها تظهر»); the GM can still show them to bring one back
+  const [showClosed, setShowClosed] = useState(false);
+  const closedCount = (list.data ?? []).filter((a) => !a.is_active).length;
+  const rows = (list.data ?? []).filter((a) => a.is_active || showClosed);
   const qc = useQueryClient();
   const refresh = async () => {
     await qc.invalidateQueries({ queryKey: cashAccountsQuery.queryKey });
@@ -88,99 +92,110 @@ function CashAccounts() {
       ) : !list.data ? (
         <Loading label="جارٍ التحميل" />
       ) : (
-        <DataTable
-          rows={list.data}
-          search={(a) => `${a.code} ${a.name} ${a.bank_name}`}
-          empty={
-            <p className="rounded-lg border border-dashed py-10 text-center text-muted-foreground">
-              لم تتم إضافة خزن أو حسابات بعد. أضف مثلًا: الخزينة الرئيسية، Cash-B، CIB-924،
-              MISR-1841، فودافون كاش، إنستاباي، ماكينة الفيزا.
-            </p>
-          }
-          columns={[
-            {
-              key: "code",
-              header: "الكود",
-              cell: (a) => <span dir="ltr">{a.code}</span>,
-              sortValue: (a) => a.code,
-            },
-            { key: "name", header: "الاسم", cell: (a) => a.name, sortValue: (a) => a.name },
-            {
-              key: "kind",
-              header: "النوع",
-              cell: (a) => label(CASH_ACCOUNT_KINDS, a.kind),
-              sortValue: (a) => a.kind,
-            },
-            { key: "currency", header: "العملة", cell: (a) => a.currency },
-            {
-              key: "bank",
-              header: "البنك / الرقم",
-              cell: (a) =>
-                a.bank_name || a.account_number ? (
-                  <span>
-                    {a.bank_name}
-                    {a.account_number && (
-                      <span dir="ltr" className="ms-1 text-muted-foreground">
-                        {maskAccount(a.account_number)}
+        <>
+          {closedCount > 0 && (
+            <button
+              type="button"
+              className="mb-2 text-xs text-muted-foreground underline"
+              onClick={() => setShowClosed((v) => !v)}
+            >
+              {showClosed ? "اخفي الملغية" : `اعرض الملغية (${closedCount})`}
+            </button>
+          )}
+          <DataTable
+            rows={rows}
+            search={(a) => `${a.code} ${a.name} ${a.bank_name}`}
+            empty={
+              <p className="rounded-lg border border-dashed py-10 text-center text-muted-foreground">
+                لم تتم إضافة خزن أو حسابات بعد. أضف مثلًا: الخزينة الرئيسية، Cash-B، CIB-924،
+                MISR-1841، فودافون كاش، إنستاباي، ماكينة الفيزا.
+              </p>
+            }
+            columns={[
+              {
+                key: "code",
+                header: "الكود",
+                cell: (a) => <span dir="ltr">{a.code}</span>,
+                sortValue: (a) => a.code,
+              },
+              { key: "name", header: "الاسم", cell: (a) => a.name, sortValue: (a) => a.name },
+              {
+                key: "kind",
+                header: "النوع",
+                cell: (a) => label(CASH_ACCOUNT_KINDS, a.kind),
+                sortValue: (a) => a.kind,
+              },
+              { key: "currency", header: "العملة", cell: (a) => a.currency },
+              {
+                key: "bank",
+                header: "البنك / الرقم",
+                cell: (a) =>
+                  a.bank_name || a.account_number ? (
+                    <span>
+                      {a.bank_name}
+                      {a.account_number && (
+                        <span dir="ltr" className="ms-1 text-muted-foreground">
+                          {maskAccount(a.account_number)}
+                        </span>
+                      )}
+                    </span>
+                  ) : (
+                    "—"
+                  ),
+              },
+              {
+                key: "active",
+                header: "الحالة",
+                cell: (a) => {
+                  const why = (a as CashAccount & { close_reason?: string }).close_reason;
+                  return a.is_active ? (
+                    <ActiveBadge active />
+                  ) : (
+                    <span className="inline-flex flex-col gap-0.5">
+                      <span className="w-fit rounded-full bg-red-500/10 px-2 py-0.5 text-xs font-medium text-red-700 dark:text-red-300">
+                        ملغية
                       </span>
+                      {why && <span className="text-xs text-muted-foreground">{why}</span>}
+                    </span>
+                  );
+                },
+              },
+              {
+                key: "actions",
+                header: "",
+                cell: (a) => (
+                  <span className="flex items-center gap-1">
+                    {canManage && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`تعديل: ${a.name}`}
+                        onClick={() => setEditing({ row: a })}
+                      >
+                        <Pencil className="size-4" />
+                      </Button>
+                    )}
+                    {isGm && !a.code.startsWith("NET-") && a.is_active && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-red-600 hover:text-red-700"
+                        onClick={() => setClosing(a)}
+                      >
+                        <Ban className="size-4" /> إلغاء الخزينة
+                      </Button>
+                    )}
+                    {isGm && !a.is_active && (
+                      <Button variant="ghost" size="sm" onClick={() => setReopening(a)}>
+                        <RotateCcw className="size-4" /> رجّعها
+                      </Button>
                     )}
                   </span>
-                ) : (
-                  "—"
                 ),
-            },
-            {
-              key: "active",
-              header: "الحالة",
-              cell: (a) => {
-                const why = (a as CashAccount & { close_reason?: string }).close_reason;
-                return a.is_active ? (
-                  <ActiveBadge active />
-                ) : (
-                  <span className="inline-flex flex-col gap-0.5">
-                    <span className="w-fit rounded-full bg-red-500/10 px-2 py-0.5 text-xs font-medium text-red-700 dark:text-red-300">
-                      ملغية
-                    </span>
-                    {why && <span className="text-xs text-muted-foreground">{why}</span>}
-                  </span>
-                );
               },
-            },
-            {
-              key: "actions",
-              header: "",
-              cell: (a) => (
-                <span className="flex items-center gap-1">
-                  {canManage && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`تعديل: ${a.name}`}
-                      onClick={() => setEditing({ row: a })}
-                    >
-                      <Pencil className="size-4" />
-                    </Button>
-                  )}
-                  {isGm && !a.code.startsWith("NET-") && a.is_active && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-red-600 hover:text-red-700"
-                      onClick={() => setClosing(a)}
-                    >
-                      <Ban className="size-4" /> إلغاء الخزينة
-                    </Button>
-                  )}
-                  {isGm && !a.is_active && (
-                    <Button variant="ghost" size="sm" onClick={() => setReopening(a)}>
-                      <RotateCcw className="size-4" /> رجّعها
-                    </Button>
-                  )}
-                </span>
-              ),
-            },
-          ]}
-        />
+            ]}
+          />
+        </>
       )}
       {editing && <CashAccountDialog row={editing.row} onClose={() => setEditing(null)} />}
       {closing && (

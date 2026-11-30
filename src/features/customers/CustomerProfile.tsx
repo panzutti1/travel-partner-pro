@@ -59,6 +59,7 @@ import { DecorArt, EmptyArt, PartyCover, type ArtName } from "./ProfileArt";
 import { PartyNetBar } from "@/features/party-net/PartyNetBar";
 import { PartyAdjustButton } from "@/features/discounts/PartyDiscounts";
 import { OpeningButton, OpeningsStrip } from "@/features/openings/PartyOpenings";
+import { DebtPlanButton } from "@/features/receivables/DebtPlan";
 import {
   asList,
   customerSince,
@@ -411,6 +412,7 @@ export function CustomerProfilePage({
         )}
         <PartyAdjustButton party={p.party.id} side="customer" />
         <OpeningButton party={p.party.id} side="customer" />
+        <DebtPlanButton party={p.party.id} name={p.party.name} />
         {p.can.deposit && a && (
           <Button variant="outline" onClick={() => setDialog("deposit")}>
             <Wallet className="size-4" /> تسجيل دفع

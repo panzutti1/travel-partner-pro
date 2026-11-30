@@ -6,7 +6,7 @@ import { CompletionPage } from "@/features/strategy/CompletionPage";
 export const Route = createFileRoute("/_authenticated/booking-completion")({
   head: () => ({
     meta: [
-      { title: "اكتمال الحجوزات — Valley X" },
+      { title: "كشف الحجوزات — Valley X" },
       { name: "description", content: "الحجوزات اللي اتنفذت ولسه فلوسها مش مقفولة، وليه." },
     ],
   }),
@@ -16,6 +16,6 @@ export const Route = createFileRoute("/_authenticated/booking-completion")({
 function BookingCompletion() {
   const { allows } = useAuth();
   // the server checks `strategy.completion` on every call (GM only)
-  if (!allows("strategy.completion")) return <NoAccess what="اكتمال الحجوزات" />;
+  if (!allows("strategy.completion")) return <NoAccess what="كشف الحجوزات" />;
   return <CompletionPage />;
 }

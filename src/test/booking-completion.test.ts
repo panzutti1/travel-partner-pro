@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  auditCsv,
+  auditFilter,
+  costByCurrency,
+  headline,
   ageBucket,
   groupRows,
   moneyOf,
@@ -106,5 +110,68 @@ describe("booking completion", () => {
   });
   it("money ignores credits", () => {
     expect(moneyOf(rows)).toEqual({ customerOwed: 100, supplierPayable: 80, pending: 0 });
+  });
+});
+
+describe("«كشف الحجوزات» look (2026-11-30)", () => {
+  const xs = [
+    row({
+      bk: "a",
+      ops_done: true,
+      fin_settled: false,
+      reasons: ["customer_balance"],
+      customer_owed: 100,
+      seller_id: "s1",
+    }),
+    row({ bk: "b", ops_done: true, fin_settled: true, reasons: [] }),
+    row({
+      bk: "c",
+      ops_done: false,
+      fin_settled: false,
+      reasons: ["supplier_balance"],
+      supplier_payable: 50,
+      seller_id: "s2",
+    }),
+  ];
+  it("tabs, employee, money state and reason filters", () => {
+    const f = { tab: "all" as const, seller: "all", money: "all" as const, reason: "all" };
+    expect(auditFilter(xs, f).length).toBe(3);
+    expect(auditFilter(xs, { ...f, tab: "done_open" }).map((r) => r.bk)).toEqual(["a"]);
+    expect(auditFilter(xs, { ...f, seller: "s2" }).map((r) => r.bk)).toEqual(["c"]);
+    expect(auditFilter(xs, { ...f, money: "supplier" }).map((r) => r.bk)).toEqual(["c"]);
+    expect(auditFilter(xs, { ...f, money: "settled" }).map((r) => r.bk)).toEqual(["b"]);
+    expect(auditFilter(xs, { ...f, reason: "none" }).map((r) => r.bk)).toEqual(["b"]);
+  });
+  it("headline, costs per currency and the CSV", () => {
+    expect(headline(xs[0]!)).toBe("العميل لسه عليه فلوس");
+    const r = row({
+      bk: "d",
+      suppliers: [
+        {
+          supplier_id: "x",
+          supplier: "X",
+          currency: "EGP",
+          status: "ok",
+          payable: 0,
+          our_credit: 0,
+          planned: 0,
+          cost: 10,
+          paid: 10,
+        },
+        {
+          supplier_id: "y",
+          supplier: "Y",
+          currency: "EGP",
+          status: "ok",
+          payable: 0,
+          our_credit: 0,
+          planned: 0,
+          cost: 5,
+          paid: 5,
+        },
+      ],
+    });
+    expect(costByCurrency(r)).toEqual([{ currency: "EGP", cost: 15 }]);
+    expect(auditCsv(xs).split("\n").length).toBe(4);
   });
 });

@@ -13238,6 +13238,7 @@ export type Database = {
         Returns: Json
       }
       installments_late: { Args: never; Returns: Json }
+      is_active_member: { Args: never; Returns: boolean }
       is_staff: { Args: never; Returns: boolean }
       kpi_my_dept: { Args: never; Returns: string }
       kpi_person: {

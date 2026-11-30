@@ -7,6 +7,7 @@ import { bookingNo } from "@/features/bookings/number";
 import { DecorArt, EmptyArt } from "@/features/customers/ProfileArt";
 import { CashReceiptsButton } from "@/features/cash-receipts/CashReceiptsButton";
 import { CashPaymentsButton } from "@/features/cash-payments/CashPaymentsButton";
+import { BookingWhtButton } from "@/features/wht/BookingWhtButton";
 import { BookingEmailButton } from "@/features/email/BookingEmail";
 import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
 import { OwnerAssign } from "@/features/hotel-bookings/OwnerAssign";
@@ -1491,13 +1492,17 @@ function Done({
                   {b.ref}
                 </span>
               </span>
-              <Link
-                to="/booking-stages"
-                search={{ open: b.id }}
-                className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
-              >
-                افتح <ExternalLink className="size-3.5" />
-              </Link>
+              <span className="flex items-center gap-2">
+                {/* «طبّق الخصم 3%» right after booking (owner 2026-11-30) */}
+                <BookingWhtButton reservation={b.id} label="الخصم 3%" />
+                <Link
+                  to="/booking-stages"
+                  search={{ open: b.id }}
+                  className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+                >
+                  افتح <ExternalLink className="size-3.5" />
+                </Link>
+              </span>
             </li>
           );
         })}

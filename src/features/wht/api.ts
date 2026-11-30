@@ -33,7 +33,7 @@ export type SupplierWhtEntry = {
   base: number;
   rate: number;
   amount: number;
-  source: "transfer" | "period";
+  source: "transfer" | "period" | "booking";
   request: string | null;
   document: string;
   notice: string | null;
@@ -61,6 +61,8 @@ export type SupplierWht = {
   can_void: boolean;
   entries: SupplierWhtEntry[];
   notices: SupplierWhtNoticeRow[];
+  /** paid to the tax authority for him vs still to pay (each quarter's payments shared over its entries) */
+  remit?: { remitted: number; pending: number; total: number };
 };
 export function supplierWhtQuery(party: string) {
   return queryOptions({
@@ -74,6 +76,10 @@ export type BookingWht = {
   supplier_id: string | null;
   supplier?: string;
   can_cost?: boolean;
+  /** a transfer request is open on the booking: the 3% is ticked there, not here */
+  open_request?: boolean;
+  /** may record the 3% right now (booking team / finance) */
+  can_now?: boolean;
   tax_id?: string;
   ref?: string;
   settings?: WhtSettings;
@@ -190,3 +196,11 @@ export const issueNotice = (party: string, scope: "booking" | "period", reservat
 export const getNotice = (id: string) => rpc<WhtNotice>("wht_notice_get", { _id: id }, "تعذر فتح الإشعار.");
 export const voidNotice = (id: string, reason: string) =>
   rpc<WhtNotice>("wht_notice_void", { _id: id, _reason: reason }, "تعذر إلغاء الإشعار.");
+
+/** «طبّق الخصم 3%» on a booking now (owner 2026-11-30: «يسجل الخصم فوراً») — idempotent by key */
+export const applyBookingWht = (key: string, reservation: string) =>
+  rpc<{ ref: string; amount: number; gross: number; net: number; rate: number; duplicate: boolean }>(
+    "booking_wht_apply",
+    { _key: key, _reservation: reservation },
+    "تعذر تسجيل الخصم على الحجز.",
+  );

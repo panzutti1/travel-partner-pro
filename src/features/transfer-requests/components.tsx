@@ -3,7 +3,7 @@
 import { CustomerBriefCard } from "@/features/finance-desk/CustomerBrief";
 import { CustomerLink } from "@/features/customers/CustomerLink";
 import { NettingHint } from "@/features/party-net/NettingHint";
-import { setRequestWht, whtQuoteQuery } from "@/features/wht/api";
+import { bookingWhtQuery, setRequestWht, whtQuoteQuery } from "@/features/wht/api";
 import { WhtTick } from "@/features/wht/WhtTick";
 import { RequestWhtLine, WhtNetNote, useRequestNet } from "@/features/wht/RequestWht";
 import { EmailButton } from "@/features/email/EmailComposer";
@@ -1034,11 +1034,17 @@ export function NewRequestDialog({
   const whtQ = useQuery({
     ...whtQuoteQuery(deposit && cur === "EGP" ? (preview.data?.supplier_id ?? null) : null, cur, whtGross),
   });
+  // a booking already withheld («طبّق الخصم» on the booking, or a period): no tick — the supplier is owed the net already
+  const bookingWht = useQuery({
+    ...bookingWhtQuery(deposit && cur === "EGP" ? (booking?.reservation_id ?? "") : ""),
+    enabled: deposit && cur === "EGP" && !!booking?.reservation_id,
+  });
+  const whtDone = !!bookingWht.data && !bookingWht.data.preliminary && Number(bookingWht.data.withheld_gross ?? 0) > 0;
   const [whtOn, setWhtOn] = useState<{ party: string; on: boolean } | null>(null);
   const whtParty = preview.data?.supplier_id ?? "";
   const whtDefault = whtQ.data && whtQ.data.party_id === whtParty ? whtQ.data.apply_default : false;
   const wht =
-    deposit && cur === "EGP" && (whtOn && whtOn.party === whtParty ? whtOn.on : whtDefault);
+    deposit && cur === "EGP" && !whtDone && (whtOn && whtOn.party === whtParty ? whtOn.on : whtDefault);
   const save = useMutation({
     mutationFn: async () => {
       const v = parseAmount(amount);
@@ -1360,7 +1366,12 @@ export function NewRequestDialog({
               amount={parseAmount(amount) ?? undefined}
             />
           )}
-          {deposit && cur === "EGP" && whtQ.data && (
+          {deposit && cur === "EGP" && whtDone && (
+            <p className="rounded-lg border border-sky-500/30 p-2 text-xs text-muted-foreground">
+              الخصم 3% اتسجل على الحجز ده قبل كده — المطلوب للمورد هو الصافي بعد الخصم.
+            </p>
+          )}
+          {deposit && cur === "EGP" && !whtDone && whtQ.data && (
             <WhtTick
               on={wht}
               onChange={(v) => setWhtOn({ party: whtParty, on: v })}

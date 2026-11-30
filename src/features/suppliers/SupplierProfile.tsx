@@ -71,6 +71,7 @@ import {
 import { SupplierAvatar, TAG_TONE } from "./SuppliersPage";
 import { PoolsBlock } from "./SupplierMoney";
 import { SupplierWhtBlock } from "@/features/wht/SupplierWhtBlock";
+import { WhtRemitTile } from "@/features/wht/WhtRemitTile";
 import { PartyDocumentsPanel } from "./SupplierDocs";
 import { StatementView } from "@/features/statements/StatementView";
 import { PartyEmailButton } from "@/features/email/PartyEmail";
@@ -1366,6 +1367,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
           />
         </TileRow>
         <TileRow title="الفلوس">
+          <WhtRemitTile party={p.party.id} />
           {p.can.money && (
             <BalanceHero
               value={owedText}

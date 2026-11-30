@@ -476,7 +476,7 @@ export function SupplierWhtBlock({ party, phone = "" }: { party: string; phone?:
                   <td className="p-1" dir="ltr">{e.ref ?? "—"}</td>
                   <td className="p-1 text-center" dir="ltr">{egp(Number(e.gross))}</td>
                   <td className="p-1 text-center" dir="ltr">{egp(Number(e.amount))} ({Number(e.rate)}%)</td>
-                  <td className="p-1 text-center">{e.source === "transfer" ? `طلب ${e.request ?? ""}` : "خصم فترة"}</td>
+                  <td className="p-1 text-center">{e.source === "transfer" ? `طلب ${e.request ?? ""}` : e.source === "booking" ? "مع الحجز" : "خصم فترة"}</td>
                   <td className="p-1 text-center" dir="ltr">{e.notice ?? "—"}</td>
                 </tr>
               ))}

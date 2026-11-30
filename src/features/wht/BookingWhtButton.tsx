@@ -6,16 +6,28 @@ import { LoaderCircle, ReceiptText } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { bookingWhtQuery, getNotice, issueNotice, whtKeys } from "./api";
+import { applyBookingWht, bookingWhtQuery, getNotice, issueNotice, whtKeys } from "./api";
+import { newKey } from "@/features/finance/model";
 import { WhtNoticeDialog } from "./WhtNoticeDialog";
 import { egp, noticeData, type NoticePaperData } from "./model";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
 
-export function BookingWhtButton({ reservation }: { reservation: string }) {
+export function BookingWhtButton({ reservation, label = "إشعار خصم" }: { reservation: string; label?: string }) {
   const qc = useQueryClient();
   const q = useQuery({ ...bookingWhtQuery(reservation) });
   const [open, setOpen] = useState(false);
+  const [key] = useState(newKey);
+  // «طبّق الخصم 3%» now (owner 2026-11-30): the tax is booked on the booking at once, then the final notice follows
+  const now = useMutation({
+    mutationFn: () => applyBookingWht(key, reservation),
+    onSuccess: async (r) => {
+      toast.success(`اتسجل خصم ${egp(Number(r.amount))} ج — المورد ليه ${egp(Number(r.net))} على الحجز ده`);
+      await qc.invalidateQueries({ queryKey: whtKeys.all });
+      void qc.invalidateQueries({ queryKey: ["suppliers"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const [show, setShow] = useState<NoticePaperData | null>(null);
   const w = q.data;
   const issue = useMutation({
@@ -59,7 +71,7 @@ export function BookingWhtButton({ reservation }: { reservation: string }) {
   return (
     <>
       <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-        <ReceiptText className="size-4" /> إشعار خصم
+        <ReceiptText className="size-4" /> {label}
       </Button>
       {open && (
         <Dialog open onOpenChange={(o) => !o && setOpen(false)}>
@@ -86,6 +98,18 @@ export function BookingWhtButton({ reservation }: { reservation: string }) {
                   </span>
                 </Button>
               ))}
+              {w.can_now && pre && Number(pre.amount) > 0 && (
+                w.open_request ? (
+                  <p className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+                    فيه طلب تحويل مفتوح للمورد على الحجز ده — علّم «اخصم {Number(pre.rate)}%» على الطلب نفسه.
+                  </p>
+                ) : (
+                  <Button className="w-full" disabled={now.isPending} onClick={() => now.mutate()}>
+                    {now.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <ReceiptText className="size-4" />}
+                    طبّق الخصم {Number(pre.rate)}% دلوقتي ({egp(Number(pre.amount))} ج)
+                  </Button>
+                )
+              )}
               {pending.length > 0 && (
                 <Button className="w-full" disabled={issue.isPending} onClick={() => issue.mutate()}>
                   {issue.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <ReceiptText className="size-4" />}
@@ -98,8 +122,8 @@ export function BookingWhtButton({ reservation }: { reservation: string }) {
                 </Button>
               )}
               <p className="text-xs text-muted-foreground">
-                الخصم نفسه بيتسجل لما الحسابات تحوّل طلب تحويل متعلّم عليه «اخصم»، أو من صفحة المورد على فترة. الإشعار
-                المبدئي للمراجعة بس ومالوش رقم.
+                «طبّق الخصم» بيسجّله على الحجز فورًا: المورد ليه الصافي بس، والخصم بيبقى أمانة لصالحه لحد ما يتورّد
+                للضرايب — مش مصروف ولا مديونية على الشركة. وبعدها «طلّع إشعار نهائي». الإشعار المبدئي للمراجعة بس ومالوش رقم.
               </p>
             </div>
           </DialogContent>

@@ -137,6 +137,7 @@ export function GmDeskPage({ tab = "" }: { tab?: DeskTab }) {
   if (!tab) return <ApprovalCenter />;
   // «طلبات التحويل» has its own page in the owner's look (2026-11-30): table + details + decisions
   if (tab === "requests") return <TransferApprovalsPage />;
+  if (tab === "finance") return <ApprovalCenter scope="finance" />;
   return <DeskTabPage tab={tab} />;
 }
 

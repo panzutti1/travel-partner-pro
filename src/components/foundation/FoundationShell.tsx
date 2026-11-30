@@ -88,7 +88,6 @@ import {
   Plane,
   Inbox,
   type LucideIcon,
-  UserSearch,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
@@ -425,47 +424,12 @@ const groups: readonly NavGroup[] = [
     tier: "daily",
     items: [
       {
-        to: "/executive",
-        label: "القيادة التنفيذية",
-        icon: Gauge,
-        permissions: ["strategy.view"],
-      },
-      {
-        to: "/strategy-plan",
-        label: "الأهداف والتوزيع",
-        icon: Target,
-        permissions: ["strategy.view"],
-      },
-      {
-        to: "/customers-analysis",
-        label: "تحليل العملاء",
-        icon: UsersRound,
-        permissions: ["strategy.customers"],
-      },
-      {
-        to: "/staff-performance",
-        label: "أداء الموظفين",
-        icon: BadgeCheck,
-        permissions: ["strategy.staff"],
-      },
-      {
-        to: "/booking-completion",
-        label: "كشف الحجوزات",
-        icon: ListChecks,
-        permissions: ["strategy.completion"],
-      },
-      {
-        to: "/alerts-decisions",
-        label: "التنبيهات والقرارات",
-        icon: BellRing,
-        permissions: ["strategy.alerts"],
-      },
-      {
         to: "/gm-desk",
         label: "كل اللي مستنيك",
         icon: Crown,
         permissions: GM_DESK_PERMISSIONS,
         gmTab: "",
+        section: "مستني قرارك",
       },
       {
         to: "/gm-desk",
@@ -503,17 +467,49 @@ const groups: readonly NavGroup[] = [
         gmTab: "hr",
       },
       {
-        to: "/staff-report",
-        label: "تقرير الموظفين",
-        icon: UserSearch,
-        permissions: ["kpis.view_all", "crm.manage"],
+        to: "/executive",
+        label: "القيادة التنفيذية",
+        icon: Gauge,
+        permissions: ["strategy.view"],
+        section: "مركز القيادة الاستراتيجية",
+      },
+      {
+        to: "/strategy-plan",
+        label: "الأهداف والتوزيع",
+        icon: Target,
+        permissions: ["strategy.view"],
+      },
+      {
+        to: "/customers-analysis",
+        label: "تحليل العملاء",
+        icon: UsersRound,
+        permissions: ["strategy.customers"],
+      },
+      {
+        to: "/staff-performance",
+        label: "أداء الموظفين",
+        icon: BadgeCheck,
+        permissions: ["strategy.staff"],
+        also: ["/staff-report"],
+      },
+      {
+        to: "/booking-completion",
+        label: "كشف الحجوزات",
+        icon: ListChecks,
+        permissions: ["strategy.completion"],
+      },
+      {
+        to: "/alerts-decisions",
+        label: "التنبيهات والقرارات",
+        icon: BellRing,
+        permissions: ["strategy.alerts"],
       },
       {
         to: "/sell-pricing",
         label: "تسعير البيع",
         icon: BadgePercent,
         permissions: GM_DESK_PERMISSIONS,
-        section: "التسعير",
+        section: "التسعير والسياسات",
       },
       {
         to: "/margins",

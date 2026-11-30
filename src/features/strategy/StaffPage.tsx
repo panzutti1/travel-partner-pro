@@ -157,9 +157,18 @@ export function StaffPage() {
       <style>{EXEC_CSS}</style>
       <style>{STAFF_CSS}</style>
       <header className="space-y-2">
-        <h1 className="vxs-h1">
-          <Users className="size-8" aria-hidden /> أداء الموظفين
-        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="vxs-h1">
+            <Users className="size-8" aria-hidden /> أداء الموظفين
+          </h1>
+          {/* «تقرير الموظفين» left the menu (owner 2026-11-30): it opens from here and from each employee's panel */}
+          <Link
+            to="/staff-report"
+            className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-[var(--s-line)] px-4 text-sm font-bold hover:border-[var(--s-acc)]"
+          >
+            <UserRound className="size-4 text-[var(--s-acc)]" aria-hidden /> تقرير الموظفين بالتفصيل
+          </Link>
+        </div>
         <p className="vxs-sub">
           تابع أداء موظفيك في المبيعات والإدارة، وقارن النتائج مع الأهداف المحددة لتحسين الإنتاجية
           ورفع الكفاءة.

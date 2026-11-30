@@ -109,8 +109,9 @@ background:radial-gradient(60% 40% at 85% 0%,rgba(25,220,199,.06),transparent 70
 .vxt-sort svg{width:13px;height:13px;opacity:.6}
 .vxt-sort[data-on=true]{color:var(--t-acc)}
 .vxt-sort[data-on=true] svg{opacity:1}
-.vxt-pick{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;border:1.5px solid var(--t-tx2)}
-tr[aria-selected=true] .vxt-pick{border-color:var(--t-acc);background:var(--t-acc);color:var(--t-bg)}
+.vxt-check{width:20px;height:20px;accent-color:var(--t-acc);cursor:pointer}
+.vxt-table td.pick,.vxt-table th.pick{width:44px;text-align:center}
+.vxt-bulk{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-radius:12px;border:1px solid var(--t-acc);background:color-mix(in oklab,var(--t-acc) 10%,var(--t-card));padding:8px 12px;font-size:14px}
 .vxt-chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 12px;font-size:12px;font-weight:700;border:1px solid}
 .vxt-chip.warn{color:var(--t-warn);border-color:color-mix(in oklab,var(--t-warn) 60%,transparent);background:color-mix(in oklab,var(--t-warn) 14%,transparent)}
 .vxt-chip.act{color:var(--t-acc);border-color:color-mix(in oklab,var(--t-acc) 55%,transparent);background:color-mix(in oklab,var(--t-acc) 12%,transparent)}
@@ -146,7 +147,7 @@ tr[aria-selected=true] .vxt-pick{border-color:var(--t-acc);background:var(--t-ac
 .vxt-table tbody tr[aria-selected=true]{border-color:var(--t-acc)}
 .vxt-table td{height:auto;padding:3px 10px;border:0!important}
 .vxt-table td[data-label]::before{content:attr(data-label) ": ";color:var(--t-tx2);font-size:12px}
-.vxt-table td.pick{display:none}}
+.vxt-table th.pick{display:none}}
 `;
 
 const PAGE = 10;
@@ -176,6 +177,8 @@ export function TransferApprovalsPage() {
   const [page, setPage] = useState(1);
   const [picked, setPicked] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [bulk, setBulk] = useState(false);
 
   const base = q ? found.data : all.data;
   const loading = !all.data || (!!q && !found.data);
@@ -189,6 +192,16 @@ export function TransferApprovalsPage() {
     () => [...new Set((all.data ?? []).map((t) => t.department || DEPTS_FALLBACK))].sort(),
     [all.data],
   );
+  const chosenRows = (all.data ?? []).filter((t) => chosen.has(t.id) && t.status === "pending");
+  const pagePending = pg.rows.filter((t) => t.status === "pending");
+  const allOnPage = pagePending.length > 0 && pagePending.every((t) => chosen.has(t.id));
+  const toggle = (id: string) =>
+    setChosen((c) => {
+      const n = new Set(c);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
   const current =
     rows.find((t) => t.id === picked) ?? (all.data ?? []).find((t) => t.id === picked) ?? null;
 
@@ -371,6 +384,23 @@ export function TransferApprovalsPage() {
             </div>
           ) : null}
 
+          {chosenRows.length ? (
+            <div className="vxt-bulk mt-3" role="status">
+              <span>
+                مختار <span className="num font-bold">{chosenRows.length}</span> طلب —{" "}
+                <span className="num font-bold">{totalsText(chosenRows)}</span>
+              </span>
+              <span className="flex gap-2">
+                <button type="button" className="vxt-mini" onClick={() => setChosen(new Set())}>
+                  الغي الاختيار
+                </button>
+                <button type="button" className="vxt-btn ok !min-h-10" onClick={() => setBulk(true)}>
+                  <Check className="size-4" aria-hidden /> اعتمد المختار
+                </button>
+              </span>
+            </div>
+          ) : null}
+
           <div className="mt-3 overflow-x-auto">
             {loading ? (
               <div className="grid gap-2 py-2" aria-label="جاري التحميل">
@@ -413,7 +443,25 @@ export function TransferApprovalsPage() {
                       </SortHead>
                     </th>
                     <th>الحالة</th>
-                    <th className="pick" aria-label="المختار" />
+                    <th className="pick">
+                      <input
+                        type="checkbox"
+                        className="vxt-check"
+                        checked={allOnPage}
+                        disabled={!pagePending.length}
+                        onChange={() =>
+                          setChosen((c) => {
+                            const n = new Set(c);
+                            for (const t of pagePending) {
+                              if (allOnPage) n.delete(t.id);
+                              else n.add(t.id);
+                            }
+                            return n;
+                          })
+                        }
+                        aria-label="اختار كل الطلبات اللي بانتظار الموافقة في الصفحة دي"
+                      />
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -451,10 +499,16 @@ export function TransferApprovalsPage() {
                         <td>
                           <StatusChip s={t.status} />
                         </td>
-                        <td className="pick">
-                          <span className="vxt-pick" aria-hidden>
-                            {sel ? <Check className="size-4" /> : null}
-                          </span>
+                        <td className="pick" onClick={(e) => e.stopPropagation()}>
+                          {t.status === "pending" ? (
+                            <input
+                              type="checkbox"
+                              className="vxt-check"
+                              checked={chosen.has(t.id)}
+                              onChange={() => toggle(t.id)}
+                              aria-label={`اختار ${t.ref} للاعتماد مع غيره`}
+                            />
+                          ) : null}
                         </td>
                       </tr>
                     );
@@ -520,7 +574,147 @@ export function TransferApprovalsPage() {
           )}
         </aside>
       </div>
+      {bulk ? (
+        <BulkApproveModal
+          rows={chosenRows}
+          onClose={() => setBulk(false)}
+          onDone={(ok) =>
+            setChosen((c) => {
+              const n = new Set(c);
+              for (const id of ok) n.delete(id);
+              return n;
+            })
+          }
+        />
+      ) : null}
     </div>
+  );
+}
+
+const totalsText = (rows: readonly TransferRequest[]) => {
+  const by: Record<string, number> = {};
+  for (const t of rows) by[t.currency] = (by[t.currency] ?? 0) + Number(t.amount);
+  return Object.entries(by)
+    .map(([c, v]) => formatMoney(v, c))
+    .join(" + ");
+};
+
+/** «اعتمد المختار»: one decision per request through the same RPC; each one checked by the server on its own */
+function BulkApproveModal({
+  rows,
+  onClose,
+  onDone,
+}: {
+  rows: readonly TransferRequest[];
+  onClose: () => void;
+  onDone: (approved: string[]) => void;
+}) {
+  const done = useDone();
+  const [note, setNote] = useState("");
+  const [failed, setFailed] = useState<{ ref: string; why: string }[]>([]);
+  const save = useMutation({
+    mutationFn: async () => {
+      const ok: string[] = [];
+      const bad: { ref: string; why: string }[] = [];
+      for (const t of rows) {
+        try {
+          await decideRequest(t.id, true, null, note.trim());
+          ok.push(t.id);
+        } catch (e) {
+          bad.push({ ref: t.ref, why: e instanceof Error ? e.message : "تعذر الاعتماد" });
+        }
+      }
+      return { ok, bad };
+    },
+    onSuccess: ({ ok, bad }) => {
+      done();
+      onDone(ok);
+      if (ok.length)
+        toast.success(`اتعتمد ${ok.length} طلب — عند الحسابات في «التحويلات» عشان يتحوّلوا`);
+      if (bad.length) setFailed(bad);
+      else onClose();
+    },
+  });
+  return (
+    <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
+      <DialogContent className="max-w-xl" dir="rtl">
+        <DialogTitle>هل أنت متأكد من اعتماد {rows.length} طلب تحويل؟</DialogTitle>
+        <DialogDescription>
+          كل طلب بيتعتمد لوحده بنفس شروطه، والتحويل من الحساب اللي في الطلب أو اللي تحدده الحسابات.
+          الاعتماد مش تحويل.
+        </DialogDescription>
+        {failed.length ? (
+          <div className="space-y-2">
+            <p className="font-semibold text-destructive">الطلبات دي ما اتعتمدتش:</p>
+            <ul className="space-y-1 text-sm">
+              {failed.map((f) => (
+                <li key={f.ref} className="rounded-lg bg-destructive/10 p-2">
+                  <span className="num font-bold">{f.ref}</span> — {f.why}
+                </li>
+              ))}
+            </ul>
+            <div className="flex justify-end">
+              <button type="button" className="h-11 rounded-lg border px-4" onClick={onClose}>
+                تمام
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              save.mutate();
+            }}
+          >
+            <div className="max-h-64 overflow-auto rounded-xl border">
+              <table className="w-full text-sm">
+                <tbody>
+                  {rows.map((t) => (
+                    <tr key={t.id} className="border-b last:border-0">
+                      <td className="num p-2 font-semibold">{t.ref}</td>
+                      <td className="p-2">{payeeOf(t)}</td>
+                      <td className="p-2">{t.department || "—"}</td>
+                      <td className="num p-2 text-end font-bold">{money(t)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-sm">
+              الإجمالي: <span className="num font-bold">{totalsText(rows)}</span>
+            </p>
+            <label className="grid gap-1 text-sm font-medium">
+              ملاحظة على الاعتماد (اختياري، على كل الطلبات)
+              <textarea
+                className="min-h-16 rounded-lg border bg-background p-3"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                maxLength={1000}
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                className="h-11 rounded-lg border px-4"
+                onClick={onClose}
+                disabled={save.isPending}
+              >
+                رجوع
+              </button>
+              <button
+                type="submit"
+                className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 font-bold text-primary-foreground disabled:opacity-60"
+                disabled={save.isPending || !rows.length}
+              >
+                <Check className="size-4" aria-hidden />
+                {save.isPending ? "بيتعتمد…" : `اعتمد ${rows.length} طلب`}
+              </button>
+            </div>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 

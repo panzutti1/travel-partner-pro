@@ -11,6 +11,7 @@ import { useStackLabels } from "@/lib/stack-table";
 import { chequesQuery, chequesSummaryQuery, type Cheque } from "./api";
 import { ChequeActions, useChequeRights } from "./ChequeActions";
 import { ReceiveChequesDialog } from "./ReceiveCheques";
+import { ChequesAging, ChequesCalendar } from "./ChequesCalendar";
 import { ALERT_LABEL, STATUS_LABEL, STATUS_TONE } from "./model";
 
 export const CHEQUE_TABS: { key: string; label: string }[] = [
@@ -42,7 +43,9 @@ export function ChequesPage({
   const can = rights.register || rights.manage || rights.gm || rights.debt;
   const [search, setSearch] = useState("");
   const q = useDebounced(search, 300).trim();
-  const list = useQuery({ ...chequesQuery(status, "", q), enabled: can });
+  const [view, setView] = useState<"list" | "calendar" | "aging">("list");
+  const list = useQuery({ ...chequesQuery(status, "", q), enabled: can && view === "list" });
+  const alive = useQuery({ ...chequesQuery("", "", ""), enabled: can && view !== "list" });
   const sum = useQuery({ ...chequesSummaryQuery, enabled: can });
   const [replace, setReplace] = useState<Cheque | null>(null);
   const tableRef = useRef<HTMLTableElement>(null);
@@ -83,7 +86,10 @@ export function ChequesPage({
           <button
             key={c.key}
             type="button"
-            onClick={() => onStatus(c.key)}
+            onClick={() => {
+              setView("list");
+              onStatus(c.key);
+            }}
             className={cn(
               "rounded-xl border bg-card p-3 text-start transition hover:border-primary",
               status === c.key && "border-primary ring-1 ring-primary",
@@ -111,141 +117,177 @@ export function ChequesPage({
         ))}
       </div>
 
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <nav
-          className="flex flex-wrap gap-1 rounded-xl border bg-card p-1"
-          aria-label="حالة الشيكات"
-        >
-          {CHEQUE_TABS.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => onStatus(t.key)}
-              className={cn(
-                "rounded-lg px-3 py-1.5 text-sm",
-                t.key === status ? "bg-primary text-primary-foreground" : "hover:bg-muted",
-              )}
-            >
-              {t.label}
-            </button>
-          ))}
-        </nav>
-        <label className="relative min-w-56 flex-1">
-          <Search className="absolute start-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            className="ps-8"
-            placeholder="رقم الشيك، البنك، العميل، الحجز…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </label>
-      </div>
+      <nav className="mb-3 flex w-fit gap-1 rounded-xl border bg-card p-1" aria-label="طريقة العرض">
+        {(
+          [
+            ["list", "القائمة"],
+            ["calendar", "التقويم"],
+            ["aging", "الأعمار"],
+          ] as const
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setView(k)}
+            className={cn(
+              "rounded-lg px-3 py-1.5 text-sm",
+              view === k ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
 
-      {list.error ? (
-        <ErrorBox error={list.error} />
-      ) : !list.data ? (
-        <Loading label="بنجيب الشيكات" />
-      ) : list.data.length === 0 ? (
-        <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-          مفيش شيكات هنا.
-        </p>
+      {view !== "list" ? (
+        alive.error ? (
+          <ErrorBox error={alive.error} />
+        ) : !alive.data ? (
+          <Loading label="بنجيب الشيكات" />
+        ) : view === "calendar" ? (
+          <ChequesCalendar list={alive.data} />
+        ) : (
+          <ChequesAging list={alive.data} />
+        )
       ) : (
-        <div className="overflow-x-auto rounded-xl border bg-card">
-          <table ref={tableRef} className="vx-stack w-full text-sm">
-            <thead className="bg-muted/50 text-muted-foreground">
-              <tr>
-                <th className="p-2 text-start">الشيك</th>
-                <th className="p-2 text-start">العميل / الحجز</th>
-                <th className="p-2 text-start">المبلغ</th>
-                <th className="p-2 text-start">تاريخ الشيك</th>
-                <th className="p-2 text-start">الحالة</th>
-                <th className="p-2 text-start">إجراء</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.data.map((c) => (
-                <tr key={c.id} className="border-t align-top">
-                  <td className="p-2">
-                    <b className="num">{c.cheque_no}</b> · {c.bank}
-                    {c.crossed && (
-                      <span className="ms-1 rounded bg-muted px-1.5 text-xs">مسطّر</span>
-                    )}
-                    <p className="num text-xs text-muted-foreground">{c.ref}</p>
-                    {c.drawer && (
-                      <p className="text-xs text-muted-foreground">الساحب: {c.drawer}</p>
-                    )}
-                  </td>
-                  <td className="p-2">
-                    {c.party}
-                    <p className="num text-xs text-muted-foreground">
-                      {c.booking ?? "المديونية كلها"}
-                    </p>
-                  </td>
-                  <td className="num p-2 font-semibold">{formatMoney(c.amount, c.currency)}</td>
-                  <td className="p-2">
-                    {dateAr(c.due_date)}
-                    {c.status === "in_hand" && (
-                      <p
-                        className={cn(
-                          "text-xs",
-                          c.days <= 0
-                            ? "text-red-600"
-                            : c.days <= 3
-                              ? "text-amber-600"
-                              : "text-muted-foreground",
-                        )}
-                      >
-                        {c.days > 0
-                          ? `بعد ${c.days} يوم`
-                          : c.days === 0
-                            ? "النهارده"
-                            : `من ${-c.days} يوم`}
-                      </p>
-                    )}
-                  </td>
-                  <td className="p-2">
-                    <span
-                      className={cn(
-                        "rounded-full px-2 py-0.5 text-xs font-medium",
-                        TONE[STATUS_TONE[c.status]],
-                      )}
-                    >
-                      {STATUS_LABEL[c.status]}
-                    </span>
-                    {c.alert && c.alert !== "to_confirm" && (
-                      <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">
-                        {ALERT_LABEL[c.alert]}
-                      </p>
-                    )}
-                    {c.account && c.status === "deposited" && (
-                      <p className="text-xs text-muted-foreground">
-                        {c.account} · {dateAr(c.deposited_on)}
-                      </p>
-                    )}
-                    {c.receipt && (
-                      <p className="num text-xs text-muted-foreground">سند {c.receipt}</p>
-                    )}
-                    {c.bounce_reason && (c.status === "bounced" || c.status === "legal") && (
-                      <p className="text-xs text-red-600">{c.bounce_reason}</p>
-                    )}
-                    {c.status_note && (
-                      <p className="text-xs text-muted-foreground">{c.status_note}</p>
-                    )}
-                    {c.replaced_by && (
-                      <p className="num text-xs text-muted-foreground">بديله {c.replaced_by}</p>
-                    )}
-                    {c.status === "registered" && c.plan_status === "pending" && c.by && (
-                      <p className="text-xs text-muted-foreground">سجّله {c.by}</p>
-                    )}
-                  </td>
-                  <td className="p-2">
-                    <ChequeActions c={c} onReplace={setReplace} />
-                  </td>
-                </tr>
+        <>
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <nav
+              className="flex flex-wrap gap-1 rounded-xl border bg-card p-1"
+              aria-label="حالة الشيكات"
+            >
+              {CHEQUE_TABS.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => onStatus(t.key)}
+                  className={cn(
+                    "rounded-lg px-3 py-1.5 text-sm",
+                    t.key === status ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                  )}
+                >
+                  {t.label}
+                </button>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </nav>
+            <label className="relative min-w-56 flex-1">
+              <Search className="absolute start-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                className="ps-8"
+                placeholder="رقم الشيك، البنك، العميل، الحجز…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </label>
+          </div>
+
+          {list.error ? (
+            <ErrorBox error={list.error} />
+          ) : !list.data ? (
+            <Loading label="بنجيب الشيكات" />
+          ) : list.data.length === 0 ? (
+            <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+              مفيش شيكات هنا.
+            </p>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border bg-card">
+              <table ref={tableRef} className="vx-stack w-full text-sm">
+                <thead className="bg-muted/50 text-muted-foreground">
+                  <tr>
+                    <th className="p-2 text-start">الشيك</th>
+                    <th className="p-2 text-start">العميل / الحجز</th>
+                    <th className="p-2 text-start">المبلغ</th>
+                    <th className="p-2 text-start">تاريخ الشيك</th>
+                    <th className="p-2 text-start">الحالة</th>
+                    <th className="p-2 text-start">إجراء</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.data.map((c) => (
+                    <tr key={c.id} className="border-t align-top">
+                      <td className="p-2">
+                        <b className="num">{c.cheque_no}</b> · {c.bank}
+                        {c.crossed && (
+                          <span className="ms-1 rounded bg-muted px-1.5 text-xs">مسطّر</span>
+                        )}
+                        <p className="num text-xs text-muted-foreground">{c.ref}</p>
+                        {c.drawer && (
+                          <p className="text-xs text-muted-foreground">الساحب: {c.drawer}</p>
+                        )}
+                      </td>
+                      <td className="p-2">
+                        {c.party}
+                        <p className="num text-xs text-muted-foreground">
+                          {c.booking ?? "المديونية كلها"}
+                        </p>
+                      </td>
+                      <td className="num p-2 font-semibold">{formatMoney(c.amount, c.currency)}</td>
+                      <td className="p-2">
+                        {dateAr(c.due_date)}
+                        {c.status === "in_hand" && (
+                          <p
+                            className={cn(
+                              "text-xs",
+                              c.days <= 0
+                                ? "text-red-600"
+                                : c.days <= 3
+                                  ? "text-amber-600"
+                                  : "text-muted-foreground",
+                            )}
+                          >
+                            {c.days > 0
+                              ? `بعد ${c.days} يوم`
+                              : c.days === 0
+                                ? "النهارده"
+                                : `من ${-c.days} يوم`}
+                          </p>
+                        )}
+                      </td>
+                      <td className="p-2">
+                        <span
+                          className={cn(
+                            "rounded-full px-2 py-0.5 text-xs font-medium",
+                            TONE[STATUS_TONE[c.status]],
+                          )}
+                        >
+                          {STATUS_LABEL[c.status]}
+                        </span>
+                        {c.alert && c.alert !== "to_confirm" && (
+                          <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+                            {ALERT_LABEL[c.alert]}
+                          </p>
+                        )}
+                        {c.account && c.status === "deposited" && (
+                          <p className="text-xs text-muted-foreground">
+                            {c.account} · {dateAr(c.deposited_on)}
+                          </p>
+                        )}
+                        {c.receipt && (
+                          <p className="num text-xs text-muted-foreground">سند {c.receipt}</p>
+                        )}
+                        {c.bounce_reason && (c.status === "bounced" || c.status === "legal") && (
+                          <p className="text-xs text-red-600">{c.bounce_reason}</p>
+                        )}
+                        {c.status_note && (
+                          <p className="text-xs text-muted-foreground">{c.status_note}</p>
+                        )}
+                        {c.replaced_by && (
+                          <p className="num text-xs text-muted-foreground">بديله {c.replaced_by}</p>
+                        )}
+                        {c.status === "registered" && c.plan_status === "pending" && c.by && (
+                          <p className="text-xs text-muted-foreground">سجّله {c.by}</p>
+                        )}
+                      </td>
+                      <td className="p-2">
+                        <ChequeActions c={c} onReplace={setReplace} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
       {replace && (
         <ReceiveChequesDialog

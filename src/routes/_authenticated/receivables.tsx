@@ -44,6 +44,8 @@ import {
   type CustomerDebt,
 } from "@/features/receivables/model";
 import { CustomerLink } from "@/features/customers/CustomerLink";
+import { chequesQuery } from "@/features/cheques/api";
+import { coverByParty } from "@/features/cheques/model";
 
 // «متابعة التحصيل»: who owes us, how late (aging), reminders on WhatsApp and promises to pay.
 export const Route = createFileRoute("/_authenticated/receivables")({
@@ -72,6 +74,9 @@ function ReceivablesPage() {
   const [dialog, setDialog] = useState<{ c: CustomerDebt; kind: "promise" | "note" } | null>(null);
   // instalments of the whole debt + «تسجيل الدفع» (owner 2026-11-29)
   const plans = useQuery({ ...debtPlansQuery, enabled: can });
+  // what his cheques cover (the debt itself goes down only when one clears — owner 2026-11-30)
+  const cheques = useQuery({ ...chequesQuery(""), enabled: can });
+  const cover = useMemo(() => coverByParty(cheques.data ?? []), [cheques.data]);
   const planOf = (c: CustomerDebt) =>
     plans.data?.find((p) => p.party_id === c.customer_id && p.currency === c.currency);
   const [action, setAction] = useState<{ c: CustomerDebt; kind: "plan" | "pay" } | null>(null);
@@ -320,6 +325,24 @@ function ReceivablesPage() {
                       ))}
                       <td className="px-3 py-2 text-end font-semibold">
                         <Amount v={c.total} />
+                        {(() => {
+                          const x = cover.get(`${c.customer_id}|${c.currency}`);
+                          if (!x) return null;
+                          return (
+                            <span className="block text-xs font-normal">
+                              {x.amount > 0 && (
+                                <span className="block text-sky-700 dark:text-sky-300">
+                                  مغطاة بشيكات {x.amount.toLocaleString("en-EG")} ({x.count})
+                                </span>
+                              )}
+                              {x.bounced > 0 && (
+                                <span className="block text-bad">
+                                  شيكات مرتدة {x.bounced.toLocaleString("en-EG")}
+                                </span>
+                              )}
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td className="px-3 py-2 text-xs">
                         {c.promise ? (

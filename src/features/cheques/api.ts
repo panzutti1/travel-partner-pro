@@ -62,6 +62,9 @@ export type Cheque = {
   bounce_count: number;
   bounced_on: string | null;
   bounce_reason: string | null;
+  /** bounce charges put on the customer so far, and whether the last bounce has none yet */
+  bounce_fee: number;
+  fee_due: boolean;
   decision: Decision | null;
   decision_note: string | null;
   decided_at: string | null;
@@ -72,6 +75,8 @@ export type Cheque = {
   mine: boolean;
   plan_status: "pending" | "made" | "skipped";
   plan_note: string;
+  /** when finance confirmed the batch (the cheques' receipt date) */
+  batch_at: string | null;
   days: number;
   alert: ChequeAlert | null;
 };
@@ -104,6 +109,9 @@ const clean = (c: Cheque): Cheque => ({
   amount: num(c.amount),
   days: num(c.days),
   bounce_count: num(c.bounce_count),
+  bounce_fee: num(c.bounce_fee),
+  fee_due: !!c.fee_due,
+  batch_at: c.batch_at ?? null,
 });
 
 export function chequesQuery(status = "", party = "", q = "") {
@@ -222,6 +230,13 @@ export const bounceCheque = (id: string, reason: string, date: string | null) =>
   call("cheque_bounce", { _id: id, _reason: reason, _date: date }, "تعذر تسجيل الارتداد.");
 export const decideBounce = (id: string, decision: Decision, note: string) =>
   call("cheque_decide_bounce", { _id: id, _decision: decision, _note: note }, "تعذر حفظ القرار.");
+/** GM: the bank's bounce charges on the customer (an ordinary «إضافة على حساب العميل»), once per bounce. */
+export const chargeBounceFee = (id: string, amount: number, note: string) =>
+  call<{ fee: number; again: boolean }>(
+    "cheque_bounce_fee",
+    { _id: id, _amount: amount, _note: note },
+    "تعذر تحميل المصاريف.",
+  );
 export const returnCheque = (id: string, note: string) =>
   call("cheque_return", { _id: id, _note: note }, "تعذر تسجيل رجوع الشيك.");
 

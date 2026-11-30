@@ -7,6 +7,8 @@ import {
   BadgeCheck,
   CheckCircle2,
   Clock,
+  Coins,
+  FileText,
   Gavel,
   Image as ImageIcon,
   Landmark,
@@ -26,6 +28,7 @@ import { gmKeys } from "@/features/gm/api";
 import {
   bounceCheque,
   cancelCheque,
+  chargeBounceFee,
   chequeImageUrl,
   chqKeys,
   clearCheque,
@@ -39,6 +42,7 @@ import {
   type Decision,
 } from "./api";
 import { DECISION_LABEL } from "./model";
+import { ChequeReceiptDialog } from "./ChequeReceipt";
 
 type Kind =
   | "confirm"
@@ -51,7 +55,9 @@ type Kind =
   | "clear"
   | "bounce"
   | "return"
-  | "decide";
+  | "decide"
+  | "fee"
+  | "receipt";
 
 export function useChequeRights() {
   const { allows } = useAuth();
@@ -125,6 +131,10 @@ export function ChequeActions({
     btns.push(b("clear", "اتصرف", CheckCircle2, "default"), b("bounce", "ارتد", RotateCcw));
   if ((c.status === "bounced" || c.status === "legal") && r.gm)
     btns.push(b("decide", "قرارك", Gavel, "default"));
+  if (r.gm && c.bounce_count > 0 && c.fee_due && c.status !== "cleared")
+    btns.push(b("fee", "مصاريف الارتداد", Coins, "ghost"));
+  if (c.batch_at && c.status !== "registered" && c.status !== "cancelled")
+    btns.push(b("receipt", "إيصال الاستلام", FileText, "ghost"));
   if (c.decision === "replace" && !c.replaced_by && r.register && onReplace)
     btns.push(
       <Button key="rep" size={size} onClick={() => onReplace(c)}>
@@ -228,6 +238,8 @@ export function ChequeActions({
         />
       )}
       {open === "decide" && <DecideDialog c={c} onDone={refresh} onClose={() => setOpen(null)} />}
+      {open === "fee" && <FeeDialog c={c} onDone={refresh} onClose={() => setOpen(null)} />}
+      {open === "receipt" && <ChequeReceiptDialog c={c} onClose={() => setOpen(null)} />}
     </>
   );
 }
@@ -363,6 +375,8 @@ function DecideDialog({
     (d) => !(c.status === "legal" && d === "legal"),
   );
   const [d, setD] = useState<Decision>(opts[0]!);
+  const [fee, setFee] = useState("");
+  const feeN = Number(fee) || 0;
   return (
     <ActionDialog
       title={`قرارك في الشيك المرتد ${c.ref}`}
@@ -381,11 +395,68 @@ function DecideDialog({
               {DECISION_LABEL[x]}
             </label>
           ))}
+          {c.fee_due && (
+            <label className="space-y-1 text-sm sm:col-span-2">
+              <span>مصاريف الارتداد على العميل ({c.currency}) — اختياري</span>
+              <Input
+                inputMode="decimal"
+                value={fee}
+                onChange={(e) => setFee(e.target.value.replace(/[^\d.]/g, ""))}
+                placeholder="0"
+              />
+              <span className="block text-xs text-muted-foreground">
+                بتتسجل «إضافة على حساب العميل» وبتزود مديونيته.
+              </span>
+            </label>
+          )}
         </div>
       }
+      submitDisabled={feeN > c.amount}
       onSubmit={async (n) => {
         await decideBounce(c.id, d, n);
-        toast.success(`القرار: ${DECISION_LABEL[d]}`);
+        if (feeN > 0) await chargeBounceFee(c.id, feeN, n);
+        toast.success(
+          `القرار: ${DECISION_LABEL[d]}${feeN > 0 ? ` — واتحمّل ${formatMoney(feeN, c.currency)} مصاريف` : ""}`,
+        );
+        await onDone();
+      }}
+      onClose={onClose}
+    />
+  );
+}
+
+function FeeDialog({
+  c,
+  onDone,
+  onClose,
+}: {
+  c: Cheque;
+  onDone: () => Promise<unknown>;
+  onClose: () => void;
+}) {
+  const [fee, setFee] = useState("");
+  const n = Number(fee) || 0;
+  return (
+    <ActionDialog
+      title={`مصاريف ارتداد ${c.ref} على العميل`}
+      description={`${c.party} — الشيك ${formatMoney(c.amount, c.currency)}. المبلغ بيتسجل «إضافة على حساب العميل» وبيزود مديونيته (مرة واحدة لكل ارتداد).`}
+      submitLabel="حمّلها على العميل"
+      needReason={false}
+      reasonLabel="ملاحظة (اختياري)"
+      submitDisabled={n <= 0 || n > c.amount}
+      extra={
+        <label className="block space-y-1 text-sm">
+          <span>المبلغ ({c.currency})</span>
+          <Input
+            inputMode="decimal"
+            value={fee}
+            onChange={(e) => setFee(e.target.value.replace(/[^\d.]/g, ""))}
+          />
+        </label>
+      }
+      onSubmit={async (note) => {
+        const x = await chargeBounceFee(c.id, n, note);
+        toast.success(x.again ? "المصاريف اتحمّلت قبل كده" : "المصاريف اتحمّلت على العميل");
         await onDone();
       }}
       onClose={onClose}

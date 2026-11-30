@@ -139,3 +139,134 @@ export function addDays(d: string, n: number): string {
   t.setUTCDate(t.getUTCDate() + n);
   return t.toISOString().slice(0, 10);
 }
+
+// ------------------------------------------------------------------ the receipt of one batch
+export type BatchReceipt = {
+  number: string;
+  date: string | null;
+  party: string;
+  booking: string | null;
+  currency: string;
+  total: number;
+  cheques: Cheque[];
+};
+
+/** Every cheque finance confirmed with that batch (cancelled = never received), by date. */
+export function batchReceipt(list: readonly Cheque[], batch: string): BatchReceipt | null {
+  const cs = list
+    .filter((c) => c.batch_id === batch && c.status !== "cancelled" && c.status !== "registered")
+    .sort((a, b) => a.due_date.localeCompare(b.due_date) || a.ref.localeCompare(b.ref));
+  const first = cs[0];
+  if (!first) return null;
+  const refs = [...cs].sort((a, b) => a.ref.localeCompare(b.ref));
+  return {
+    number: refs.length > 1 ? `${refs[0]!.ref}-${refs.length}` : refs[0]!.ref,
+    date: first.batch_at,
+    party: first.party,
+    booking: first.booking,
+    currency: first.currency,
+    total: r2(cs.reduce((s, c) => s + c.amount, 0)),
+    cheques: cs,
+  };
+}
+
+// ------------------------------------------------------------------ what is coming (in hand / deposited)
+/** Cheques still to be cashed: in hand or at the bank. */
+export const coming = (c: Cheque) => c.status === "in_hand" || c.status === "deposited";
+
+export type AgingKey = "late" | "w1" | "m1" | "m2" | "m3" | "later";
+export const AGING: { key: AgingKey; label: string }[] = [
+  { key: "late", label: "ميعادها جه / فات" },
+  { key: "w1", label: "خلال 7 أيام" },
+  { key: "m1", label: "8 – 30 يوم" },
+  { key: "m2", label: "31 – 60 يوم" },
+  { key: "m3", label: "61 – 90 يوم" },
+  { key: "later", label: "بعد 90 يوم" },
+];
+export function agingKey(days: number): AgingKey {
+  if (days <= 0) return "late";
+  if (days <= 7) return "w1";
+  if (days <= 30) return "m1";
+  if (days <= 60) return "m2";
+  if (days <= 90) return "m3";
+  return "later";
+}
+
+/** Per currency: what is coming in each period (deposited cheques count as «due» already: the bank has them). */
+export function aging(list: readonly Cheque[]) {
+  const out = new Map<string, Record<AgingKey, { amount: number; count: number }>>();
+  for (const c of list) {
+    if (!coming(c)) continue;
+    const row =
+      out.get(c.currency) ??
+      (Object.fromEntries(AGING.map((a) => [a.key, { amount: 0, count: 0 }])) as Record<
+        AgingKey,
+        { amount: number; count: number }
+      >);
+    const k = c.status === "deposited" ? "late" : agingKey(c.days);
+    row[k] = { amount: r2(row[k].amount + c.amount), count: row[k].count + 1 };
+    out.set(c.currency, row);
+  }
+  return [...out.entries()].map(([currency, buckets]) => ({ currency, buckets }));
+}
+
+/** The month grid of a calendar: weeks (Saturday first, as in Egypt) of ISO dates, null outside the month. */
+export function monthGrid(month: string): (string | null)[][] {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const first = new Date(Date.UTC(y, m - 1, 1));
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  // JS: 0 = Sunday … 6 = Saturday; Saturday-first offset
+  const lead = (first.getUTCDay() + 1) % 7;
+  const cells: (string | null)[] = Array.from({ length: lead }, () => null);
+  for (let d = 1; d <= days; d++) cells.push(`${month}-${String(d).padStart(2, "0")}`);
+  while (cells.length % 7) cells.push(null);
+  const weeks: (string | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
+}
+
+export const shiftMonth = (month: string, n: number) => addMonths(`${month}-01`, n).slice(0, 7);
+
+/** Cheques by due date (in hand / deposited / registered — what the calendar shows). */
+export function byDay(list: readonly Cheque[]) {
+  const m = new Map<string, Cheque[]>();
+  for (const c of list) {
+    if (!(coming(c) || c.status === "registered")) continue;
+    const a = m.get(c.due_date) ?? [];
+    a.push(c);
+    m.set(c.due_date, a);
+  }
+  return m;
+}
+
+/** Per customer and currency (the collections page): what live cheques cover, what bounced. */
+export function coverByParty(list: readonly Cheque[]) {
+  const m = new Map<string, { amount: number; count: number; bounced: number }>();
+  for (const c of list) {
+    if (!alive(c.status)) continue;
+    const k = `${c.party_id}|${c.currency}`;
+    const x = m.get(k) ?? { amount: 0, count: 0, bounced: 0 };
+    if (c.status === "bounced" || c.status === "legal") x.bounced = r2(x.bounced + c.amount);
+    else {
+      x.amount = r2(x.amount + c.amount);
+      x.count += 1;
+    }
+    m.set(k, x);
+  }
+  return m;
+}
+
+/** Cheques of this customer in this currency still to cash, or bounced (oldest date first). */
+export function statementCheques(list: readonly Cheque[], currency: string) {
+  return list
+    .filter(
+      (c) =>
+        c.currency === currency &&
+        (c.status === "in_hand" ||
+          c.status === "deposited" ||
+          c.status === "bounced" ||
+          c.status === "legal"),
+    )
+    .sort((a, b) => a.due_date.localeCompare(b.due_date) || a.ref.localeCompare(b.ref));
+}
+

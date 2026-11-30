@@ -1,4 +1,5 @@
 // Booking pipeline: انتظار التأكيد → تأكيد من الفندق → حجز مؤكد تحصيل / حجز مؤكد → تسكين → (مطلوب رد)
+import { applyCustWht, bookingCustWhtQuery, CUST_RATES, custTax, type CustRate } from "@/features/wht/customer";
 import { refundOutcomeText } from "@/features/new-booking/refund-text";
 import {
   RefundPanel,
@@ -2892,6 +2893,16 @@ export function PaymentForm({
   const [receiver, setReceiver] = useState("");
   const [date, setDate] = useState(todayCairo());
   const [error, setError] = useState("");
+  // «العميل خصم 3%» (owner 2026-11-30): he pays the net, the tax closes the rest of the booking at once
+  const custWht = useQuery({
+    ...bookingCustWhtQuery(b.reservation_id),
+    enabled: b.currency === "EGP",
+  });
+  const [whtOn, setWhtOn] = useState(false);
+  const [whtRate, setWhtRate] = useState<CustRate>(3);
+  const [whtKey, setWhtKey] = useState(newKey);
+  const whtAllowed = b.currency === "EGP" && !!custWht.data?.can_apply && Number(custWht.data?.gross ?? 0) > 0;
+  const whtTax = whtOn && whtAllowed ? custTax(custWht.data, whtRate) : 0;
   const acc = accounts.find((a) => a.id === account);
   const kind = paymentKind(acc?.kind);
   const transferMethods = methods.filter((m) => m.kind !== "cash" && m.kind !== "hotel_direct");
@@ -2916,7 +2927,9 @@ export function PaymentForm({
       if (!acc) throw new Error("اختر الحساب أو الخزينة");
       if (crossed && !(rate > 0))
         throw new Error("مفيش سعر صرف للعملة دي النهارده — اسأل الحسابات");
-      if (inBooking(v) > ours.ours + (crossed ? 0.05 : 0))
+      if (whtTax > 0 && whtTax > ours.ours)
+        throw new Error(`الباقي على الحجز أقل من الخصم (${formatMoney(whtTax, b.currency)}) — العميل دافع أكتر من الصافي`);
+      if (inBooking(v) > ours.ours - whtTax + (crossed ? 0.05 : 0))
         throw new Error(
           ours.atSupplier > 0
             ? `المبلغ أكبر من المتبقي عندنا (${formatMoney(ours.ours, b.currency)}) — ${formatMoney(ours.atSupplier, b.currency)} بيحصّلها المورد من العميل`
@@ -2928,6 +2941,8 @@ export function PaymentForm({
       if (!m) throw new Error("اختر طريقة التحويل");
       if (kind === "transfer" && !ref.trim()) throw new Error("اكتب رقم التحويل");
       if (kind === "cash" && !receiver.trim()) throw new Error("اكتب اسم مستلم المبلغ في الخزينة");
+      // the customer's withholding first: it lowers what is left, so the net payment fits
+      if (whtTax > 0) await applyCustWht(whtKey, b.reservation_id, whtRate);
       await recordPayment({
         key,
         id: b.reservation_id,
@@ -2948,6 +2963,8 @@ export function PaymentForm({
           : "تم تسجيل الدفعة",
       );
       setKey(newKey());
+      setWhtKey(newKey());
+      setWhtOn(false);
       onDone();
     },
     onError: (e) => {
@@ -2959,7 +2976,7 @@ export function PaymentForm({
   if (loadError) return <ErrorBox error={loadError} />;
   if (loading) return <Loading label="جارٍ تحميل الحسابات" />;
   const quick = [
-    { label: "المبلغ كامل", v: b.outstanding },
+    { label: whtTax > 0 ? "الصافي كامل" : "المبلغ كامل", v: Math.round((b.outstanding - whtTax) * 100) / 100 },
     { label: "مقدم 50%", v: Math.round((b.outstanding / 2) * 100) / 100 },
     { label: "مقدم 25%", v: Math.round((b.outstanding / 4) * 100) / 100 },
   ].map((q) => ({ ...q, v: crossed && rate > 0 ? toAccount(q.v, rate) : q.v }));
@@ -2988,6 +3005,46 @@ export function PaymentForm({
         </p>
       ) : (
         <>
+          {whtAllowed && (
+            <div className="space-y-2 rounded-md border border-sky-500/30 p-2 text-sm">
+              <label className="flex items-center gap-2 font-medium">
+                <input
+                  type="checkbox"
+                  checked={whtOn}
+                  onChange={(e) => {
+                    setWhtOn(e.target.checked);
+                    const t = e.target.checked ? custTax(custWht.data, whtRate) : 0;
+                    setAmount(String(Math.round((Math.min(ours.ours, b.outstanding) - t) * 100) / 100));
+                  }}
+                />
+                العميل خصم ضريبة من المنبع (خصم تحت حساب الضريبة)
+              </label>
+              {whtOn && (
+                <>
+                  <div className="flex gap-2">
+                    {CUST_RATES.map((r) => (
+                      <Button
+                        key={r}
+                        type="button"
+                        size="sm"
+                        variant={r === whtRate ? "default" : "outline"}
+                        onClick={() => {
+                          setWhtRate(r);
+                          setAmount(String(Math.round((Math.min(ours.ours, b.outstanding) - custTax(custWht.data, r)) * 100) / 100));
+                        }}
+                      >
+                        {r}%
+                      </Button>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    الخصم {formatMoney(whtTax, b.currency)} من {formatMoney(Number(custWht.data?.gross ?? 0), b.currency)} (شامل
+                    14%) — بيقفل الجزء ده من الحجز فورًا ويتسجل «لينا عند الضرايب». اكتب تحت اللي العميل حوّله فعلًا.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             {quick.map((q) => (
               <Button

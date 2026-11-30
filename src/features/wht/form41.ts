@@ -190,3 +190,127 @@ export async function form41Xlsx(f: Form41, company: Company): Promise<Blob> {
   const buf = await wb.xlsx.writeBuffer();
   return new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }
+
+// ------------------------------------------------------------------ customers who withheld 3% from us (owner 2026-11-30)
+export type CustWhtRow = {
+  party_id: string;
+  code: string;
+  name: string;
+  tax_id: string;
+  address: string;
+  rate: number | null;
+  count: number;
+  gross: number;
+  base: number;
+  amount: number;
+  bookings: string | null;
+};
+export type CustWhtQuarter = {
+  year: number;
+  quarter: number;
+  from: string;
+  to: string;
+  rows: CustWhtRow[];
+  total: number;
+  /** what the tax authority holds for us on 1270, every quarter */
+  ledger_balance: number;
+};
+
+export function custWhtQuarterQuery(year: number, quarter: number, enabled: boolean) {
+  return queryOptions({
+    queryKey: ["wht", "cust-quarter", year, quarter] as const,
+    queryFn: async (): Promise<CustWhtQuarter> => {
+      const r = await supabase.rpc("cust_wht_quarter" as never, { _year: year, _q: quarter } as never);
+      if (r.error) fail(r.error, "تعذر تحميل خصومات العملاء.");
+      const f = r.data as unknown as CustWhtQuarter;
+      return {
+        ...f,
+        total: Number(f.total),
+        ledger_balance: Number(f.ledger_balance),
+        rows: (f.rows ?? []).map((x) => ({
+          ...x,
+          count: Number(x.count),
+          gross: Number(x.gross),
+          base: Number(x.base),
+          amount: Number(x.amount),
+          rate: x.rate == null ? null : Number(x.rate),
+        })),
+      };
+    },
+    enabled,
+  });
+}
+
+export const CUST_WHT_HEAD = [
+  "م",
+  "اسم العميل",
+  "الرقم الضريبي",
+  "العنوان",
+  "عدد التعاملات",
+  "إجمالي التعاملات",
+  "القيمة قبل الضريبة",
+  "نسبة الخصم",
+  "المبلغ المخصوم لصالحنا",
+  "الحجوزات",
+];
+export function custWhtLines(f: CustWhtQuarter): (string | number)[][] {
+  return f.rows.map((r, i) => [
+    i + 1,
+    r.name,
+    r.tax_id || "—",
+    r.address || "",
+    r.count,
+    r.gross,
+    r.base,
+    r.rate == null ? "متعدد" : `${r.rate}%`,
+    r.amount,
+    r.bookings ?? "",
+  ]);
+}
+
+export async function custWhtXlsx(f: CustWhtQuarter, company: Company): Promise<Blob> {
+  const ExcelJS = (await import("exceljs")).default;
+  const wb = new ExcelJS.Workbook();
+  wb.creator = company.name;
+  const ws = wb.addWorksheet(`خصم العملاء - ${f.quarter}-${f.year}`, { views: [{ rightToLeft: true, state: "frozen", ySplit: 5 }] });
+  const n = CUST_WHT_HEAD.length;
+  const brand = (company.brand_color || "#1F4A33").replace("#", "");
+  ws.mergeCells(1, 1, 1, n);
+  ws.getCell(1, 1).value = `${company.legal_name?.trim() || company.name} — خصم تحت حساب الضريبة خصمه العملاء لصالحنا`;
+  ws.getCell(1, 1).font = { bold: true, size: 14, color: { argb: `FF${brand}` } };
+  ws.mergeCells(2, 1, 2, n);
+  ws.getCell(2, 1).value =
+    `${QUARTER_NAMES[f.quarter]} ${f.year} · من ${f.from} إلى ${f.to}` +
+    (company.tax_id ? ` · ب.ض ${company.tax_id}` : "") +
+    (company.commercial_registration ? ` · س.ت ${company.commercial_registration}` : "");
+  ws.mergeCells(3, 1, 3, n);
+  ws.getCell(3, 1).value = `إجمالي اللي اتخصم مننا في الربع ${f.total.toFixed(2)} — رصيد لينا عند مصلحة الضرائب (يتخصم من ضرايبنا)`;
+  const head = ws.getRow(5);
+  CUST_WHT_HEAD.forEach((h, i) => {
+    const c = head.getCell(i + 1);
+    c.value = h;
+    c.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: `FF${brand}` } };
+    c.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+  });
+  let row = 6;
+  for (const line of custWhtLines(f)) {
+    const r = ws.getRow(row++);
+    line.forEach((v, i) => {
+      const c = r.getCell(i + 1);
+      c.value = v;
+      if (typeof v === "number" && i >= 5) c.numFmt = "#,##0.00";
+    });
+  }
+  const t = ws.getRow(row);
+  t.getCell(2).value = "الإجمالي";
+  t.getCell(5).value = f.rows.reduce((s, r) => s + r.count, 0);
+  t.getCell(6).value = f.rows.reduce((s, r) => s + r.gross, 0);
+  t.getCell(7).value = f.rows.reduce((s, r) => s + r.base, 0);
+  t.getCell(9).value = f.total;
+  [6, 7, 9].forEach((i) => (t.getCell(i).numFmt = "#,##0.00"));
+  t.font = { bold: true };
+  [5, 34, 16, 30, 10, 16, 16, 10, 18, 30].forEach((w, i) => (ws.getColumn(i + 1).width = w));
+  const buf = await wb.xlsx.writeBuffer();
+  return new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}

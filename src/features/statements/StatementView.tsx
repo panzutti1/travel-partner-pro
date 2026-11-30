@@ -239,12 +239,15 @@ export function StatementView({
             />
             <Figure
               label={cust ? "اتحول منه لينا" : "اتحول مننا له"}
-              hint={
+              hint={[
+                t.wht > 0.005 ? `+ خصم 3% تحت حساب الضريبة ${formatMoney(t.wht, currency)} (إشعار خصم)` : "",
                 t.pending > 0
                   ? `ومستني تأكيد الحسابات ${formatMoney(t.pending, currency)} (مش محسوب)`
-                  : `${d.moves.filter((m) => m.direction === (cust ? "in" : "out")).length} حركة`
-              }
-              value={formatMoney(cust ? t.moneyIn : t.moneyOut, currency)}
+                  : `${d.moves.filter((m) => m.direction === (cust ? "in" : "out")).length} حركة`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              value={formatMoney((cust ? t.moneyIn : t.moneyOut) - t.wht, currency)}
               icon={
                 cust ? <ArrowDownLeft className="size-4" /> : <ArrowUpRight className="size-4" />
               }

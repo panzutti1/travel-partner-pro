@@ -40,6 +40,12 @@ export const CHECK_LABEL: Record<string, string> = {
 };
 
 /** Totals of the statement. Positive balance: they owe us (customer) / we owe them (supplier). */
+// the 3% withholding («خصم تحت حساب الضريبة», owner 2026-11-30: its own line and figure, never «مدفوع»): the
+// supplier's (we withheld it) or the customer's (he withheld it from us). It settles the account like a payment.
+const WHT = new Set(["خصم تحت حساب الضريبة", "خصم 3% من العميل (تحت حساب الضريبة)"]);
+export const isWht = (m: { method: string | null }) => WHT.has(m.method ?? "");
+export const WHT_WORD = "خصم 3% تحت حساب الضريبة";
+
 export function totals(d: StatementDetail) {
   const charged = d.bookings.reduce((s, b) => s + Number(b.amount), 0);
   const allocated = d.bookings.reduce((s, b) => s + Number(b.paid), 0);
@@ -56,6 +62,10 @@ export function totals(d: StatementDetail) {
     .reduce((s, m) => s + Number(m.amount), 0);
   // customer: what they paid us is "in"; supplier: what we paid them is "out"
   const paid = d.side === "customer" ? moneyIn - moneyOut : moneyOut - moneyIn;
+  // the 3% withholding, inside moneyIn / moneyOut but shown apart (owner 2026-11-30)
+  const wht = counted
+    .filter((m) => isWht(m) && m.direction === (d.side === "customer" ? "in" : "out"))
+    .reduce((s, m) => s + Number(m.amount), 0);
   return {
     charged,
     allocated,
@@ -63,6 +73,7 @@ export function totals(d: StatementDetail) {
     moneyOut,
     pending,
     paid,
+    wht,
     balance: charged - paid,
     bookings: d.bookings.length,
     rooms: d.bookings.reduce(

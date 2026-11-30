@@ -16,6 +16,7 @@ import { methodsQuery } from "@/features/hotel-bookings/api";
 import { sourcesQuery } from "@/features/transfer-requests/api";
 import { downloadBlob } from "@/features/documents/pdf";
 import { egp, slashDate } from "./model";
+import { CustomersWhtTab } from "./CustomersWhtTab";
 import {
   QUARTER_NAMES,
   form41Query,
@@ -132,7 +133,9 @@ export function Form41Page() {
   const [quarter, setQuarter] = useState(start.quarter);
   const [remit, setRemit] = useState(false);
   const [busy, setBusy] = useState(false);
-  const q = useQuery(form41Query(year, quarter, can));
+  // two sides of the same tax (owner 2026-11-30): what we withheld from suppliers / what customers withheld from us
+  const [side, setSide] = useState<"suppliers" | "customers">("suppliers");
+  const q = useQuery(form41Query(year, quarter, can && side === "suppliers"));
   if (!can) return <NoAccess what="نموذج 41" />;
   const f = q.data;
   const left = f ? Math.round((f.total - f.remitted) * 100) / 100 : 0;
@@ -175,7 +178,15 @@ export function Form41Page() {
             ))}
           </NativeSelect>
         </label>
-        <div className="ms-auto flex flex-wrap gap-2">
+        <div className="flex gap-1 rounded-lg border p-1">
+          <Button size="sm" variant={side === "suppliers" ? "default" : "ghost"} onClick={() => setSide("suppliers")}>
+            خصمنا من الموردين
+          </Button>
+          <Button size="sm" variant={side === "customers" ? "default" : "ghost"} onClick={() => setSide("customers")}>
+            العملاء خصموا مننا
+          </Button>
+        </div>
+        <div className={side === "suppliers" ? "ms-auto flex flex-wrap gap-2" : "hidden"}>
           <Button variant="outline" onClick={() => void excel()} disabled={!f || busy || f.rows.length === 0}>
             {busy ? <LoaderCircle className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />} Excel للمحاسب
           </Button>
@@ -185,7 +196,9 @@ export function Form41Page() {
         </div>
       </div>
 
-      {q.isLoading ? (
+      {side === "customers" ? (
+        <CustomersWhtTab year={year} quarter={quarter} />
+      ) : q.isLoading ? (
         <Loading label="بيحمّل نموذج 41" />
       ) : q.error ? (
         <ErrorBox error={q.error} />

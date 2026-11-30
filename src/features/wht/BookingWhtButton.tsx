@@ -67,8 +67,14 @@ export function BookingWhtButton({ reservation }: { reservation: string }) {
             <DialogHeader>
               <DialogTitle>إشعار خصم — {w.supplier}</DialogTitle>
               <DialogDescription>
-                تكلفة الحجز <span dir="ltr">{egp(Number(w.cost ?? 0))}</span> ج · اتخصم عليه قبل كده{" "}
-                <span dir="ltr">{egp(Number(w.withheld_gross ?? 0))}</span>
+                {w.can_cost ? (
+                  <>
+                    تكلفة الحجز <span dir="ltr">{egp(Number(w.cost ?? 0))}</span> ج · اتخصم عليه قبل كده{" "}
+                    <span dir="ltr">{egp(Number(w.withheld_gross ?? 0))}</span>
+                  </>
+                ) : (
+                  "إشعار الخصم تحت حساب الضريبة للمورد على الحجز ده"
+                )}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-2 text-sm">

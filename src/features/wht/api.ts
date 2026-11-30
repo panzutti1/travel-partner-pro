@@ -25,6 +25,8 @@ export const whtKeys = {
 export type SupplierWhtEntry = {
   id: string;
   date: string;
+  /** the booking's service start — notices «عن الفترة» go by it */
+  service_date: string;
   ref: string | null;
   reservation_id: string | null;
   gross: number;
@@ -71,6 +73,7 @@ export function supplierWhtQuery(party: string) {
 export type BookingWht = {
   supplier_id: string | null;
   supplier?: string;
+  can_cost?: boolean;
   tax_id?: string;
   ref?: string;
   settings?: WhtSettings;

@@ -19,9 +19,15 @@ SELECT '2210', 'ضرائب خصم تحت حساب الضريبة مستحقة (�
        'الخصم 1% / 3% / 5% من مدفوعات الموردين — بيتورد لمصلحة الضرائب كل ربع سنة'
 FROM public.ledger_accounts a
 WHERE a.code = '2200' AND NOT EXISTS (SELECT 1 FROM public.ledger_accounts WHERE system_key = 'wht_payable');
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.ledger_accounts WHERE system_key = 'wht_payable') THEN
+    RAISE EXCEPTION 'ledger account 2200 missing — 2210 was not created';
+  END IF;
+END $$;
 
 INSERT INTO public.payment_methods(code, kind, name_ar, is_active, sort_order)
-SELECT 'wht', 'other', 'خصم تحت حساب الضريبة', true, 97
+-- inactive = never offered in a payment form (like «رصيد افتتاحي»); only wht_book uses it
+SELECT 'wht', 'other', 'خصم تحت حساب الضريبة', false, 97
 WHERE NOT EXISTS (SELECT 1 FROM public.payment_methods WHERE code = 'wht');
 
 CREATE OR REPLACE FUNCTION fin_private.wht_method() RETURNS uuid
@@ -85,6 +91,8 @@ CREATE TABLE IF NOT EXISTS public.wht_entries (
   request_id uuid REFERENCES public.transfer_requests(id),
   source text NOT NULL CHECK (source IN ('transfer', 'period')),
   doc_date date NOT NULL,
+  -- the booking's service start: notices «عن عام / شهر / الفترة» are chosen by the dealings, not the payment day
+  service_date date,
   notice_id uuid REFERENCES public.wht_notices(id),
   created_at timestamptz NOT NULL DEFAULT now(),
   created_by uuid
@@ -119,6 +127,25 @@ CREATE OR REPLACE FUNCTION ops_private.wht_settings(_party uuid) RETURNS public.
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
   SELECT coalesce((SELECT w FROM public.party_wht w WHERE w.party_id = _party),
                   ROW(_party, false, 3, true, 'booking', now(), NULL)::public.party_wht)
+$$;
+
+-- a booking's service start (hotel check-in / service day)
+CREATE OR REPLACE FUNCTION ops_private.wht_start(_reservation uuid) RETURNS date
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  SELECT min(coalesce(s.check_in, e.service_date))
+  FROM public.hotel_bookings hb
+  LEFT JOIN public.reservation_stays s ON s.id = hb.stay_id
+  LEFT JOIN public.reservation_extras e ON e.id = hb.extra_id
+  WHERE hb.reservation_id = _reservation
+$$;
+-- what open supplier requests (pending / approved) still ask on a booking: all of it, and the ticked part
+CREATE OR REPLACE FUNCTION ops_private.wht_open_requests(_reservation uuid, _except uuid DEFAULT NULL)
+RETURNS TABLE(asked numeric, ticked numeric)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  SELECT coalesce(sum(q.amount), 0), coalesce(sum(q.amount) FILTER (WHERE q.wht_amount > 0), 0)
+  FROM public.transfer_requests q
+  WHERE q.reservation_id = _reservation AND q.purpose = 'supplier_deposit' AND q.status IN ('pending', 'approved')
+    AND q.id IS DISTINCT FROM _except
 $$;
 
 -- 4. booking the tax (internal pair) --------------------------------------------------------------------------------
@@ -171,15 +198,27 @@ DECLARE q public.transfer_requests; w public.party_wht; t numeric := 0;
 BEGIN
   SELECT * INTO q FROM public.transfer_requests WHERE id = _id FOR UPDATE;
   IF q.id IS NULL THEN RAISE EXCEPTION 'الطلب غير موجود' USING ERRCODE = '23503'; END IF;
-  -- the employee who asked, while it waits for the GM; the GM / finance until it is paid
-  IF NOT ((q.requested_by = auth.uid() AND q.status = 'pending')
-          OR public.access_can('transfer_requests.approve') OR public.access_can('transfer_requests.execute')) THEN
-    RAISE EXCEPTION 'الخصم على الطلب بعد موافقة المدير العام للحسابات أو المدير العام' USING ERRCODE = '42501';
+  -- only while the request waits for the GM (the GM approves the net that finance will wire): the employee who
+  -- asked, the GM or finance. After approval it is fixed (review: the wired amount must match what was approved).
+  IF NOT (q.requested_by = auth.uid() OR public.access_can('transfer_requests.approve') OR public.access_can('transfer_requests.execute')) THEN
+    RAISE EXCEPTION 'ليس لديك صلاحية' USING ERRCODE = '42501';
   END IF;
-  IF q.status NOT IN ('pending', 'approved') THEN RAISE EXCEPTION 'الطلب اتنفذ أو اتقفل' USING ERRCODE = '23514'; END IF;
+  IF q.status <> 'pending' THEN
+    RAISE EXCEPTION 'الخصم بيتعلّم قبل موافقة المدير العام بس — ارفض الطلب واعمل واحد جديد لو محتاج تغيّره' USING ERRCODE = '23514';
+  END IF;
   IF coalesce(_apply, false) THEN
     IF q.purpose <> 'supplier_deposit' THEN RAISE EXCEPTION 'الخصم تحت حساب الضريبة على تحويلات الحجوزات للموردين بس' USING ERRCODE = '23514'; END IF;
     IF q.currency <> 'EGP' THEN RAISE EXCEPTION 'الخصم تحت حساب الضريبة بالجنيه المصري بس' USING ERRCODE = '23514'; END IF;
+    -- never twice on the same money: what a period / an earlier transfer already withheld on this booking
+    -- (over the whole booking group, like the transfer itself)
+    IF q.amount > (SELECT coalesce(sum(coalesce(fin_private.sup_due(g.id, q.party_id, 'EGP'), 0)
+                                       - coalesce((SELECT sum(we.gross) FROM public.wht_entries we WHERE we.reservation_id = g.id AND we.party_id = q.party_id), 0)
+                                       - (SELECT o.ticked FROM ops_private.wht_open_requests(g.id, q.id) o)), 0)
+                   FROM public.reservations g
+                   WHERE coalesce(g.group_id, g.id) = (SELECT coalesce(r0.group_id, r0.id) FROM public.reservations r0 WHERE r0.id = q.reservation_id)
+                     AND coalesce(ops_private.cancel_state(g.id), 'approved') = 'approved') + 0.005 THEN
+      RAISE EXCEPTION 'الخصم اتعمل قبل كده على جزء من تكلفة الحجز ده — المبلغ أكبر من اللي لسه ما اتخصمش عليه' USING ERRCODE = '23514';
+    END IF;
     w := ops_private.wht_settings(q.party_id);
     t := ops_private.wht_calc(q.amount, w.rate, w.vat_inclusive);
     IF t <= 0 THEN RAISE EXCEPTION 'المبلغ صغير على الخصم' USING ERRCODE = '23514'; END IF;
@@ -200,8 +239,8 @@ CREATE OR REPLACE FUNCTION ops_private.tr_wht(_ids uuid[]) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
   SELECT coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'rate', q.wht_rate, 'amount', q.wht_amount,
            'net', q.amount - q.wht_amount, 'document', d.ref,
-           'can_set', q.status IN ('pending', 'approved') AND q.purpose = 'supplier_deposit' AND q.currency = 'EGP'
-                      AND ((q.requested_by = auth.uid() AND q.status = 'pending') OR public.access_can('transfer_requests.approve')
+           'can_set', q.status = 'pending' AND q.purpose = 'supplier_deposit' AND q.currency = 'EGP'
+                      AND (q.requested_by = auth.uid() OR public.access_can('transfer_requests.approve')
                            OR public.access_can('transfer_requests.execute')))), '[]')
   FROM public.transfer_requests q LEFT JOIN public.fin_documents d ON d.id = q.wht_document_id
   WHERE q.id = ANY (_ids) AND auth.uid() IS NOT NULL AND (ops_private.tr_manager() OR q.requested_by = auth.uid())
@@ -218,6 +257,7 @@ DECLARE q public.transfer_requests; a public.cash_accounts; m public.payment_met
         acc uuid; avail numeric; room numeric; k text; ref text := btrim(coalesce(_transfer_ref, '')); rcv text := btrim(coalesce(_receiver, ''));
         path text := btrim(coalesce(_receipt_path, '')); fx numeric; acur text; fee text; sk text;
         tax numeric; net numeric; wd public.fin_documents; wkey uuid := md5(_key::text || ':wht')::uuid;
+        wused jsonb; wpair uuid; wx record; wleft_g numeric; wn int; wi int := 0; wg numeric;
 BEGIN
   IF NOT public.access_can('transfer_requests.execute') THEN
     RAISE EXCEPTION 'تنفيذ طلبات التحويل للحسابات' USING ERRCODE = '42501';
@@ -294,14 +334,24 @@ BEGIN
     IF tax > 0 THEN
       wd := ops_private.wht_book(wkey, q.party_id, q.currency, tax, d.doc_date,
               'طلب تحويل ' || q.ref || ' — ' || q.wht_rate || '% من ' || q.amount);
-      PERFORM ops_private.sup_group_spread(wd.id, q.reservation_id, q.party_id, q.currency::text, tax,
+      wused := ops_private.sup_group_spread(wd.id, q.reservation_id, q.party_id, q.currency::text, tax,
               'خصم تحت حساب الضريبة — ' || q.ref);
-      INSERT INTO public.wht_entries(party_id, reservation_id, currency, gross, base, rate, vat_inclusive, amount, document_id,
-                                     pair_document_id, request_id, source, doc_date, created_by)
-      VALUES (q.party_id, q.reservation_id, q.currency, q.amount, ops_private.wht_base(q.amount, q.wht_vat_inclusive), q.wht_rate,
-              coalesce(q.wht_vat_inclusive, true), tax, wd.id,
-              (SELECT id FROM public.fin_documents WHERE idempotency_key = md5(wkey::text || ':wht-pair')::uuid),
-              q.id, 'transfer', d.doc_date, auth.uid());
+      SELECT id INTO wpair FROM public.fin_documents WHERE idempotency_key = md5(wkey::text || ':wht-pair')::uuid;
+      -- one entry per booking of the group the tax landed on, its share of the gross in proportion (the last takes the rest)
+      wleft_g := q.amount;
+      wn := jsonb_array_length(wused);
+      FOR wx IN SELECT r.id AS rid, (u->>'amount')::numeric AS amt
+                FROM jsonb_array_elements(wused) WITH ORDINALITY AS t(u, ord)
+                JOIN public.reservations r ON r.ref = u->>'ref' ORDER BY ord LOOP
+        wi := wi + 1;
+        wg := CASE WHEN wi = wn THEN wleft_g ELSE round(q.amount * wx.amt / tax, 2) END;
+        wleft_g := wleft_g - wg;
+        INSERT INTO public.wht_entries(party_id, reservation_id, currency, gross, base, rate, vat_inclusive, amount, document_id,
+                                       pair_document_id, request_id, source, doc_date, service_date, created_by)
+        VALUES (q.party_id, wx.rid, q.currency, wg, ops_private.wht_base(wg, q.wht_vat_inclusive), q.wht_rate,
+                coalesce(q.wht_vat_inclusive, true), wx.amt, wd.id, wpair, q.id, 'transfer', d.doc_date,
+                ops_private.wht_start(wx.rid), auth.uid());
+      END LOOP;
     END IF;
     PERFORM ops_private.res_event(q.reservation_id, 'deposit_paid', NULL, NULL, '',
       jsonb_build_object('request', q.ref, 'document', d.ref, 'amount', q.amount, 'currency', q.currency)
@@ -350,7 +400,8 @@ RETURNS TABLE(reservation_id uuid, ref text, start_date date, title text, gross 
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
   SELECT x.rid, r.ref, x.sd, x.title, x.due,
          coalesce((SELECT sum(we.gross) FROM public.wht_entries we WHERE we.reservation_id = x.rid AND we.party_id = _party), 0),
-         greatest(x.due - coalesce((SELECT sum(we.gross) FROM public.wht_entries we WHERE we.reservation_id = x.rid AND we.party_id = _party), 0), 0),
+         greatest(x.due - coalesce((SELECT sum(we.gross) FROM public.wht_entries we WHERE we.reservation_id = x.rid AND we.party_id = _party), 0)
+                  - (SELECT o.ticked FROM ops_private.wht_open_requests(x.rid) o), 0),
          fin_private.sup_paid(x.rid, _party, 'EGP')
   FROM (
     SELECT t.reservation_id AS rid, fin_private.sup_due(t.reservation_id, _party, 'EGP') AS due,
@@ -361,7 +412,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
     LEFT JOIN public.reservation_stays s ON s.id = hb.stay_id
     LEFT JOIN public.accommodations a ON a.id = s.accommodation_id
     LEFT JOIN public.reservation_extras e ON e.id = hb.extra_id
-    WHERE t.supplier_party_id = _party AND t.currency = 'EGP'
+    WHERE t.supplier_party_id = _party AND t.currency = 'EGP' AND coalesce(hb.stage, '') <> 'awaiting'
     GROUP BY t.reservation_id
   ) x
   JOIN public.reservations r ON r.id = x.rid
@@ -394,17 +445,22 @@ BEGIN
     RAISE EXCEPTION 'الخصم على فترة للحسابات أو المدير العام' USING ERRCODE = '42501';
   END IF;
   d := fin_private.existing(_key, 'supplier_payment');
-  IF d.id IS NOT NULL THEN RETURN jsonb_build_object('ref', d.ref, 'amount', d.amount, 'duplicate', true); END IF;
+  IF d.id IS NOT NULL THEN
+    RETURN jsonb_build_object('ref', d.ref, 'amount', d.amount, 'duplicate', true,
+      'bookings', (SELECT count(*) FROM public.wht_entries WHERE document_id = d.id),
+      'gross', (SELECT sum(gross) FROM public.wht_entries WHERE document_id = d.id),
+      'balance', d.amount - fin_private.doc_allocated(d.id));
+  END IF;
   IF _from IS NULL OR _to IS NULL OR _to < _from THEN RAISE EXCEPTION 'اختر الفترة' USING ERRCODE = '22023'; END IF;
   PERFORM fin_private.lock_party(_party, 'supplier');
-  FOR it IN SELECT (e->>'reservation_id')::uuid AS rid, round((e->>'gross')::numeric, 2) AS g
-            FROM jsonb_array_elements(coalesce(_items, '[]')) e LOOP
+  FOR it IN SELECT (e->>'reservation_id')::uuid AS rid, round(sum((e->>'gross')::numeric), 2) AS g
+            FROM jsonb_array_elements(coalesce(_items, '[]')) e GROUP BY 1 LOOP
     SELECT * INTO rw FROM ops_private.wht_period_rows(_party, _from, _to) r WHERE r.reservation_id = it.rid;
     IF rw.reservation_id IS NULL THEN RAISE EXCEPTION 'حجز مش من حجوزات المورد في الفترة دي' USING ERRCODE = '23514'; END IF;
     IF it.g IS NULL OR it.g <= 0 OR it.g > rw.open_gross THEN
       RAISE EXCEPTION 'المبلغ على الحجز % أكبر من اللي لسه ماتخصمش عليه (% جنيه)', rw.ref, rw.open_gross USING ERRCODE = '23514';
     END IF;
-    lines := lines || jsonb_build_object('rid', it.rid, 'ref', rw.ref, 'gross', it.g);
+    lines := lines || jsonb_build_object('rid', it.rid, 'ref', rw.ref, 'gross', it.g, 'start', rw.start_date);
     tot_gross := tot_gross + it.g;
     IF it.g > bigg THEN bigg := it.g; big := it.rid; END IF;
   END LOOP;
@@ -423,15 +479,17 @@ BEGIN
     give := least(give, left_tax);
     CONTINUE WHEN give <= 0;
     left_tax := left_tax - give;
-    room := fin_private.sup_due((x->>'rid')::uuid, _party, 'EGP') - fin_private.sup_paid((x->>'rid')::uuid, _party, 'EGP');
+    -- what the booking still owes, after the transfers already asked (their room stays theirs)
+    room := fin_private.sup_due((x->>'rid')::uuid, _party, 'EGP') - fin_private.sup_paid((x->>'rid')::uuid, _party, 'EGP')
+            - (SELECT o.asked FROM ops_private.wht_open_requests((x->>'rid')::uuid) o);
     -- what the booking still owes is settled; the rest stays our balance with him (comes off the next transfers)
     IF least(give, greatest(room, 0)) > 0 THEN
       PERFORM fin_private.alloc(d, (x->>'rid')::uuid, least(give, greatest(room, 0)), 'خصم تحت حساب الضريبة');
     END IF;
     INSERT INTO public.wht_entries(party_id, reservation_id, currency, gross, base, rate, vat_inclusive, amount, document_id,
-                                   pair_document_id, source, doc_date, created_by)
+                                   pair_document_id, source, doc_date, service_date, created_by)
     VALUES (_party, (x->>'rid')::uuid, 'EGP', (x->>'gross')::numeric, ops_private.wht_base((x->>'gross')::numeric, w.vat_inclusive),
-            w.rate, w.vat_inclusive, give, d.id, pair, 'period', day, auth.uid());
+            w.rate, w.vat_inclusive, give, d.id, pair, 'period', day, (x->>'start')::date, auth.uid());
     n := n + 1;
   END LOOP;
   acc_left := d.amount - fin_private.doc_allocated(d.id);
@@ -473,7 +531,8 @@ BEGIN
     INTO ids, g, b, t, rates
   FROM public.wht_entries we
   WHERE we.party_id = _party AND we.notice_id IS NULL
-    AND CASE WHEN _scope = 'booking' THEN we.reservation_id = _reservation ELSE we.doc_date BETWEEN _from AND _to END;
+    AND CASE WHEN _scope = 'booking' THEN we.reservation_id = _reservation
+             ELSE coalesce(we.service_date, we.doc_date) BETWEEN _from AND _to END;
   IF ids IS NULL THEN
     RAISE EXCEPTION '%', CASE WHEN _scope = 'booking' THEN 'مفيش خصم اتسجل على الحجز ده لسه من غير إشعار — اطبع الإشعار المبدئي'
                               ELSE 'مفيش خصم اتسجل في الفترة دي لسه من غير إشعار' END USING ERRCODE = '23514';
@@ -533,7 +592,8 @@ BEGIN
     'can_settings', public.access_can('suppliers.edit') OR public.access_can('supplier_payments.create'),
     'can_apply', public.access_can('supplier_payments.create'),
     'can_void', public.access_can('supplier_payments.create'),
-    'entries', coalesce((SELECT jsonb_agg(jsonb_build_object('id', we.id, 'date', we.doc_date, 'ref', r.ref, 'reservation_id', we.reservation_id,
+    'entries', coalesce((SELECT jsonb_agg(jsonb_build_object('id', we.id, 'date', we.doc_date,
+                 'service_date', coalesce(we.service_date, we.doc_date), 'ref', r.ref, 'reservation_id', we.reservation_id,
                  'gross', we.gross, 'base', we.base, 'rate', we.rate, 'amount', we.amount, 'source', we.source,
                  'request', q.ref, 'document', d.ref, 'notice', n.no, 'notice_id', we.notice_id) ORDER BY we.doc_date DESC, we.created_at DESC)
                FROM public.wht_entries we LEFT JOIN public.reservations r ON r.id = we.reservation_id
@@ -564,6 +624,7 @@ BEGIN
   SELECT coalesce(sum(gross), 0) INTO done FROM public.wht_entries WHERE reservation_id = _reservation AND party_id = sup;
   RETURN jsonb_build_object('supplier_id', sup, 'supplier', coalesce(nullif(btrim(p.legal_name), ''), p.name),
     'tax_id', coalesce(p.tax_id, ''), 'ref', r.ref, 'settings', to_jsonb(w),
+    'can_cost', public.access_can('supplier_costs.view') OR public.access_can('finance.view'),
     'cost', due, 'withheld_gross', done,
     'preliminary', CASE WHEN coalesce(due, 0) - done > 0 THEN jsonb_build_object('gross', due - done,
         'base', ops_private.wht_base(due - done, w.vat_inclusive), 'amount', ops_private.wht_calc(due - done, w.rate, w.vat_inclusive),
@@ -573,7 +634,8 @@ BEGIN
                FROM public.wht_entries we LEFT JOIN public.wht_notices n ON n.id = we.notice_id
                WHERE we.reservation_id = _reservation AND we.party_id = sup), '[]'),
     'notices', coalesce((SELECT jsonb_agg(jsonb_build_object('id', n.id, 'no', n.no, 'amount', n.amount, 'status', n.status) ORDER BY n.issued_at)
-               FROM public.wht_notices n WHERE n.party_id = sup AND n.id IN (SELECT notice_id FROM public.wht_entries WHERE reservation_id = _reservation)
+               FROM public.wht_notices n WHERE n.party_id = sup
+                 AND (n.reservation_id = _reservation OR n.id IN (SELECT notice_id FROM public.wht_entries WHERE reservation_id = _reservation))
                  ), '[]'),
     'company', (SELECT jsonb_build_object('name', c.name, 'legal_name', c.legal_name, 'name_en', c.name_en, 'tax_id', c.tax_id,
                   'commercial_registration', c.commercial_registration, 'address', c.address, 'phone', c.phone,
@@ -607,6 +669,7 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public' AS $$ SELECT op
 REVOKE ALL ON FUNCTION
   fin_private.wht_method(), ops_private.wht_base(numeric, boolean), ops_private.wht_calc(numeric, numeric, boolean),
   ops_private.wht_settings(uuid), ops_private.wht_book(uuid, uuid, text, numeric, date, text),
+  ops_private.wht_start(uuid), ops_private.wht_open_requests(uuid, uuid),
   ops_private.wht_quote(uuid, text, numeric), ops_private.tr_wht_set(uuid, boolean), ops_private.tr_wht(uuid[]),
   ops_private.wht_can_see(), ops_private.wht_settings_save(uuid, boolean, numeric, boolean, text),
   ops_private.wht_period_rows(uuid, date, date), ops_private.wht_period_preview(uuid, date, date),
@@ -630,3 +693,8 @@ GRANT EXECUTE ON FUNCTION
   public.wht_notice_issue(uuid, text, uuid, date, date), public.wht_notice_get(uuid), public.wht_notice_void(uuid, text),
   public.booking_wht(uuid)
 TO authenticated;
+
+-- internal helpers: never callable from the app (only through the functions above)
+REVOKE ALL ON FUNCTION ops_private.wht_book(uuid, uuid, text, numeric, date, text), ops_private.wht_period_rows(uuid, date, date),
+  ops_private.wht_start(uuid), ops_private.wht_open_requests(uuid, uuid), ops_private.wht_settings(uuid),
+  ops_private.wht_notice_json(public.wht_notices), fin_private.wht_method() FROM authenticated;

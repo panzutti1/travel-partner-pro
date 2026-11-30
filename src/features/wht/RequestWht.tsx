@@ -13,6 +13,16 @@ export function useRequestWht(t: Req) {
   return on ? (q.data?.get(t.id) ?? null) : null;
 }
 
+/** for paying: null = nothing to wait for; `ready` false while the tax on the request is not known yet */
+export function useRequestNet(t: Req): { ready: boolean; net: number; tax: number } {
+  const on = t.purpose === "supplier_deposit" && t.currency === "EGP";
+  const q = useQuery({ ...requestsWhtQuery(on ? [t.id] : []) });
+  const w = q.data?.get(t.id);
+  if (!on) return { ready: true, net: Number(t.amount), tax: 0 };
+  if (!w) return { ready: false, net: Number(t.amount), tax: 0 };
+  return { ready: true, net: w.net, tax: w.amount };
+}
+
 /** «حوّل للمورد X بس» for finance — null when nothing is withheld */
 export function WhtNetNote({ t }: { t: Req }) {
   const w = useRequestWht(t);
@@ -47,7 +57,12 @@ export function RequestWhtLine({ t }: { t: Req }) {
         {w.document ? <span dir="ltr"> · {w.document}</span> : null}
       </p>
     ) : null;
-  if (!w.can_set) return w.amount > 0 ? <WhtNetNote t={t} /> : null;
+  if (!w.can_set)
+    return w.amount > 0 ? (
+      <WhtNetNote t={t} />
+    ) : t.status === "pending" ? null : (
+      <p className="text-xs text-muted-foreground">من غير خصم تحت حساب الضريبة — المورد ياخد المبلغ كامل</p>
+    );
   const rate = w.amount > 0 ? w.rate : quote.data?.rate;
   return (
     <label className="flex flex-wrap items-center gap-2 rounded-lg border border-sky-500/30 p-2 text-sm">

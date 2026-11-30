@@ -5,7 +5,7 @@ import { CustomerLink } from "@/features/customers/CustomerLink";
 import { NettingHint } from "@/features/party-net/NettingHint";
 import { setRequestWht, whtQuoteQuery } from "@/features/wht/api";
 import { WhtTick } from "@/features/wht/WhtTick";
-import { RequestWhtLine, WhtNetNote } from "@/features/wht/RequestWht";
+import { RequestWhtLine, WhtNetNote, useRequestNet } from "@/features/wht/RequestWht";
 import { EmailButton } from "@/features/email/EmailComposer";
 import { dayText } from "@/features/email/context";
 import { applyPool } from "@/features/suppliers/pools";
@@ -556,11 +556,14 @@ export function ExecuteDialog({
   const chosen = (sources.data ?? []).find((a) => a.id === account);
   const crossed = !!chosen && chosen.currency !== t.currency;
   const transferMethods = (methods.data ?? []).filter(
-    (m) => m.kind !== "cash" && m.kind !== "hotel_direct",
+    (m) => m.kind !== "cash" && m.kind !== "hotel_direct" && m.code !== "wht",
   );
   const cash = (methods.data ?? []).find((m) => m.kind === "cash");
+  // withholding tax: finance wires the NET, and only once it is known (review 2026-11-30)
+  const due = useRequestNet(t);
   const save = useMutation({
     mutationFn: async () => {
+      if (!due.ready) throw new Error("استنى لحظة — بيحمّل الخصم تحت حساب الضريبة على الطلب");
       if (!account)
         throw new Error(cashbox ? "اختر الخزينة اللي هتصرف منها" : "اختر الحساب الذي يُحوَّل منه");
       const m = cashbox ? cash?.id : method;
@@ -618,6 +621,7 @@ export function ExecuteDialog({
           الحفظ.
         </DialogDescription>
         <WhtNetNote t={t} />
+        {!due.ready && <Loading label="بيحمّل الخصم تحت حساب الضريبة" />}
         {sources.error || methods.error ? (
           <ErrorBox error={sources.error ?? methods.error} />
         ) : !sources.data || !methods.data ? (
@@ -718,7 +722,7 @@ export function ExecuteDialog({
               )}
               {crossed && chosen && (
                 <CrossAmount
-                  amount={t.amount}
+                  amount={due.net}
                   currency={t.currency}
                   accountCurrency={chosen.currency}
                   value={paid}
@@ -1030,8 +1034,11 @@ export function NewRequestDialog({
   const whtQ = useQuery({
     ...whtQuoteQuery(deposit && cur === "EGP" ? (preview.data?.supplier_id ?? null) : null, cur, whtGross),
   });
-  const [whtOn, setWhtOn] = useState<boolean | null>(null);
-  const wht = deposit && cur === "EGP" && (whtOn ?? whtQ.data?.apply_default ?? false);
+  const [whtOn, setWhtOn] = useState<{ party: string; on: boolean } | null>(null);
+  const whtParty = preview.data?.supplier_id ?? "";
+  const whtDefault = whtQ.data && whtQ.data.party_id === whtParty ? whtQ.data.apply_default : false;
+  const wht =
+    deposit && cur === "EGP" && (whtOn && whtOn.party === whtParty ? whtOn.on : whtDefault);
   const save = useMutation({
     mutationFn: async () => {
       const v = parseAmount(amount);
@@ -1356,7 +1363,7 @@ export function NewRequestDialog({
           {deposit && cur === "EGP" && whtQ.data && (
             <WhtTick
               on={wht}
-              onChange={setWhtOn}
+              onChange={(v) => setWhtOn({ party: whtParty, on: v })}
               rate={Number(whtQ.data.rate)}
               vat={whtQ.data.vat_inclusive}
               gross={whtGross}

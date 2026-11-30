@@ -153,7 +153,7 @@ function IssueDialog({
   onClose: () => void;
   onIssued: (d: NoticePaperData) => void;
 }) {
-  const open = w.entries.filter((e) => !e.notice_id);
+  const open = useMemo(() => w.entries.filter((e) => !e.notice_id), [w.entries]);
   const bookings = useMemo(() => {
     const m = new Map<string, { id: string; ref: string; amount: number }>();
     for (const e of open) {
@@ -167,7 +167,8 @@ function IssueDialog({
   const [scope, setScope] = useState<"booking" | "period">(w.settings.notice_mode);
   const [res, setRes] = useState(bookings[0]?.id ?? "");
   const [[from, to], setRange] = useState(presetRange("month"));
-  const inRange = open.filter((e) => e.date >= from && e.date <= to);
+  // by the booking's service start, not the day the tax was booked (review)
+  const inRange = open.filter((e) => e.service_date >= from && e.service_date <= to);
   const sum = (scope === "booking" ? open.filter((e) => e.reservation_id === res) : inRange).reduce((s, e) => s + Number(e.amount), 0);
   const qc = useQueryClient();
   const go = useMutation({
@@ -210,7 +211,7 @@ function IssueDialog({
             <>
               <RangePick from={from} to={to} onChange={(f, t) => setRange([f, t])} />
               <p className="text-xs text-muted-foreground">
-                {periodWords(from, to)} — {inRange.length} خصم من غير إشعار
+                {periodWords(from, to)} (حسب تاريخ الخدمة) — {inRange.length} خصم من غير إشعار
               </p>
             </>
           )}

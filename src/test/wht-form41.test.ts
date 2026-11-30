@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { form41Lines, missingTax, previousQuarter, quarterOf, type Form41 } from "@/features/wht/form41";
+import { form41Lines, missingTax, previousQuarter, quarterOf, quarterRange, type Form41 } from "@/features/wht/form41";
 
 describe("نموذج 41", () => {
   it("quarters", () => {
@@ -7,6 +7,10 @@ describe("نموذج 41", () => {
     expect(quarterOf("2026-01-01")).toEqual({ year: 2026, quarter: 1 });
     expect(previousQuarter({ year: 2026, quarter: 1 })).toEqual({ year: 2025, quarter: 4 });
     expect(previousQuarter({ year: 2026, quarter: 4 })).toEqual({ year: 2026, quarter: 3 });
+    expect(quarterRange(2026, 1)).toEqual({ from: "2026-01-01", to: "2026-03-31" });
+    expect(quarterRange(2028, 1)).toEqual({ from: "2028-01-01", to: "2028-03-31" });
+    expect(quarterRange(2026, 2)).toEqual({ from: "2026-04-01", to: "2026-06-30" });
+    expect(quarterRange(2026, 4)).toEqual({ from: "2026-10-01", to: "2026-12-31" });
   });
   it("rows for the accountant", () => {
     const f = {

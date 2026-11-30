@@ -112,6 +112,13 @@ export function quarterOf(day: string): { year: number; quarter: number } {
 export function previousQuarter(q: { year: number; quarter: number }) {
   return q.quarter === 1 ? { year: q.year - 1, quarter: 4 } : { year: q.year, quarter: q.quarter - 1 };
 }
+/** the first and last day of a quarter, for a period notice (owner 2026-11-30: by the stay's start day) */
+export function quarterRange(year: number, quarter: number): { from: string; to: string } {
+  const m = (quarter - 1) * 3 + 1;
+  const last = new Date(Date.UTC(year, m + 2, 0)).getUTCDate();
+  const mm = (n: number) => String(n).padStart(2, "0");
+  return { from: `${year}-${mm(m)}-01`, to: `${year}-${mm(m + 2)}-${last}` };
+}
 export const QUARTER_NAMES = ["", "الربع الأول (يناير – مارس)", "الربع التاني (أبريل – يونيو)", "الربع التالت (يوليو – سبتمبر)", "الربع الرابع (أكتوبر – ديسمبر)"];
 
 export const FORM41_HEAD = [

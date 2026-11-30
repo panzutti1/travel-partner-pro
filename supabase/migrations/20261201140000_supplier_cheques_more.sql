@@ -116,7 +116,7 @@ BEGIN
   IF way = 'represent' THEN
     IF s.kind <> 'own' THEN RAISE EXCEPTION 'شيك العميل المظهّر ما ينفعش يتقدّم تاني من هنا' USING ERRCODE = '23514'; END IF;
     SELECT * INTO a FROM public.cash_accounts WHERE id = s.account_id;
-    IF NOT a.is_active THEN RAISE EXCEPTION 'حساب البنك بتاع الشيك موقوف' USING ERRCODE = '23514'; END IF;
+    IF a.id IS NULL OR NOT a.is_active THEN RAISE EXCEPTION 'حساب البنك بتاع الشيك موقوف' USING ERRCODE = '23514'; END IF;
     due := coalesce(_due, today);
     IF due < today OR due > today + 366 THEN RAISE EXCEPTION 'اكتب تاريخ التقديم الجديد صح' USING ERRCODE = '22023'; END IF;
     -- still within what we owe (the dues may have been paid another way since it bounced)

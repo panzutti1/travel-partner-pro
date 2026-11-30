@@ -260,7 +260,8 @@ export type ForecastCheque = {
   customer: string | null;
 };
 
-/** Take `amount` off the matching items (earliest first) — never below zero, never flipping the sign. */
+/** Take `amount` off the matching items (earliest first) — never below zero, never flipping the sign.
+ *  Returns what could not be taken (those dues fall after the horizon, in «beyond»). */
 function shave(items: ForecastItem[], match: (x: ForecastItem) => boolean, amount: number) {
   let left = amount;
   for (const x of items) {
@@ -271,6 +272,7 @@ function shave(items: ForecastItem[], match: (x: ForecastItem) => boolean, amoun
     x.amount = r2(Math.sign(x.amount) * (size - take));
     left = r2(left - take);
   }
+  return left;
 }
 
 /**
@@ -294,11 +296,19 @@ export function withSupplierCheques(f: Forecast, cheques: readonly ForecastChequ
       x.kind === "supplier" &&
       x.currency === c.currency &&
       (c.reservation_id ? x.id === c.reservation_id : x.label === c.party);
-    shave(sorted, supplier, c.amount);
+    // dues the cheque pays that fall after the horizon are in «beyond» (outflows are negative there)
+    const supLeft = shave(sorted, supplier, c.amount);
+    if (supLeft > 0 && (beyond[c.currency] ?? 0) < 0)
+      beyond[c.currency] = r2(Math.min(0, (beyond[c.currency] ?? 0) + supLeft));
     if (c.kind === "endorsed") {
+      // matched by the customer's name (the forecast items carry no party id)
       shave(
         sorted,
-        (x) => x.kind === "customer" && x.currency === c.currency && !!c.customer && x.label === c.customer,
+        (x) =>
+          x.kind === "customer" &&
+          x.currency === c.currency &&
+          !!c.customer &&
+          x.label === c.customer,
         c.amount,
       );
       continue;

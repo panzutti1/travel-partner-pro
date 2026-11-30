@@ -386,8 +386,8 @@ export function SupplierChequeActions({
   if (s.status === "bounced" && r.gm) btns.push(b("decide", "قرار الارتداد", Gavel, "default"));
   if ((s.status === "pending" || s.status === "issued") && r.manage)
     btns.push(b("cancel", s.kind === "endorsed" ? "رجع لينا" : "إلغاء", Ban, "ghost"));
-  // the leaf printed on the bank's form, and the paper the supplier signs when he takes it
-  if (s.kind === "own" && (s.status === "pending" || s.status === "issued") && r.manage)
+  // the leaf printed on the bank's form (only once the GM approved it), and the paper the supplier signs when he takes it
+  if (s.kind === "own" && s.status === "issued" && r.manage)
     btns.push(b("leaf", "اطبع الشيك", Printer, "ghost"));
   if ((s.status === "issued" || s.status === "cleared") && (r.manage || r.gm))
     btns.push(b("handover", "إيصال تسليم", FileText, "ghost"));
@@ -521,6 +521,7 @@ export function BounceDecideDialog({ s, onClose }: { s: SupplierCheque; onClose:
       title={`الشيك ${s.cheque_no} ارتد — قرارك`}
       description={`${s.party} — ${formatMoney(s.amount, s.currency)}${s.booking ? ` — الحجز ${s.booking}` : ""}${s.status_note ? ` — السبب: ${s.status_note}` : ""}${s.bounce_count > 1 ? ` — ارتد ${s.bounce_count} مرات` : ""}. مفيش فلوس اتحركت؛ اللي علينا للمورد لسه زي ما هو.`}
       submitLabel="احفظ القرار"
+      needReason={false}
       reasonLabel="ملاحظة (اختياري)"
       extra={
         <div className="space-y-2 text-sm">

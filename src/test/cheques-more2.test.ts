@@ -161,6 +161,13 @@ describe("cheques — what was missing", () => {
     expect(f.items.some((x) => x.kind === "cheque")).toBe(false);
   });
 
+  it("forecast: dues after the horizon a cheque pays come off «beyond»", () => {
+    const base = { ...fc(), items: [], beyond: { EGP: -9000 } };
+    const f = withSupplierCheques(base, [scq({ amount: 4000, due_date: "2026-12-15" })]);
+    expect(f.beyond.EGP).toBe(-5000);
+    expect(f.items.find((x) => x.kind === "cheque")?.amount).toBe(-4000);
+  });
+
   it("supplier statement: paper shows what he holds, screen also what waits for the GM", () => {
     const list = [
       scq({ id: "p", status: "pending", due_date: "2026-12-09" }),

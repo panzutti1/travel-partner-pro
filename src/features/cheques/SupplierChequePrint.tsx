@@ -83,6 +83,8 @@ function Num({
         step="0.5"
         value={value}
         onChange={(e) => {
+          // an emptied box keeps the last number (Number("") would be 0 mm)
+          if (e.target.value.trim() === "") return;
           const n = Number(e.target.value);
           if (Number.isFinite(n)) onChange(n);
         }}
@@ -96,17 +98,20 @@ export function ChequeLeafDialog({ s, onClose }: { s: SupplierCheque; onClose: (
   const [crossed, setCrossed] = useState(true);
   const [more, setMore] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
-  const preview = useMemo(() => leafHtml(s, l, { crossed, guide: true }), [s, l, crossed]);
+  // every number checked the same way as a saved layout (no 0 mm leaf, no field off the page)
+  const safe = useMemo(() => readLayout(JSON.stringify(l)), [l]);
+  const preview = useMemo(() => leafHtml(s, safe, { crossed, guide: true }), [s, safe, crossed]);
   const set = (patch: Partial<LeafLayout>) => setL((x) => ({ ...x, ...patch }));
   const print = () => {
-    saveLayout(s.account_id, l);
+    saveLayout(s.account_id, safe);
     const f = frame.current;
     if (!f) return;
-    f.srcdoc = leafHtml(s, l, { crossed, guide: false });
     f.onload = () => {
+      f.onload = null;
       f.contentWindow?.focus();
       f.contentWindow?.print();
     };
+    f.srcdoc = leafHtml(s, safe, { crossed, guide: false });
   };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -121,7 +126,7 @@ export function ChequeLeafDialog({ s, onClose }: { s: SupplierCheque; onClose: (
             title="معاينة الشيك"
             srcDoc={preview}
             className="mx-auto block border-0 bg-white"
-            style={{ width: `${l.width}mm`, height: `${l.height}mm` }}
+            style={{ width: `${safe.width}mm`, height: `${safe.height}mm` }}
           />
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -196,7 +201,13 @@ export function ChequeLeafDialog({ s, onClose }: { s: SupplierCheque; onClose: (
             <Printer className="size-4" /> اطبع على الورقة
           </Button>
         </div>
-        <iframe ref={frame} title="طباعة الشيك" className="hidden" />
+        <iframe
+          ref={frame}
+          title="طباعة الشيك"
+          aria-hidden
+          tabIndex={-1}
+          style={{ position: "fixed", left: -9999, top: 0, width: 0, height: 0, border: 0 }}
+        />
       </DialogContent>
     </Dialog>
   );

@@ -27,9 +27,11 @@ export type BookingCustWht = {
   gross: number;
   /** tax at 1 / 3 / 5 % on `gross`, prices incl. 14% VAT */
   quote: Record<"1" | "3" | "5", number>;
-  entries: { date: string; gross: number; amount: number; rate: number; document: string }[];
+  /** may mark the customer's notice as arrived */
+  can_notice?: boolean;
+  entries: { id: string; date: string; gross: number; amount: number; rate: number; document: string; notice_received: boolean }[];
 };
-export type CustomerWht = { total: number; gross: number; count: number; bookings: number };
+export type CustomerWht = { total: number; gross: number; count: number; bookings: number; received?: number; pending?: number };
 
 export const custWhtKeys = {
   booking: (id: string) => [...whtKeys.all, "cust-booking", id] as const,
@@ -61,3 +63,7 @@ export const applyCustWht = (key: string, reservation: string, rate: CustRate) =
 
 /** tax the customer keeps at this rate, 0 when nothing is left to withhold on */
 export const custTax = (w: BookingCustWht | undefined, rate: CustRate) => Number(w?.quote?.[String(rate) as "3"] ?? 0);
+
+/** the customer's notice arrived or not (owner 2026-11-30: «وصل ولا لأ بس») */
+export const setCustNotice = (entry: string, received: boolean) =>
+  rpc<{ id: string; notice_received: boolean }>("cust_wht_notice_set", { _entry: entry, _received: received }, "تعذر الحفظ.");

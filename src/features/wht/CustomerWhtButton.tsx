@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { newKey } from "@/features/finance/model";
 import { egp } from "./model";
-import { applyCustWht, bookingCustWhtQuery, CUST_RATES, custTax, type CustRate } from "./customer";
+import { applyCustWht, bookingCustWhtQuery, CUST_RATES, custTax, setCustNotice, type CustRate } from "./customer";
 
 export function CustomerWhtButton({ reservation }: { reservation: string }) {
   const qc = useQueryClient();
@@ -29,6 +29,11 @@ export function CustomerWhtButton({ reservation }: { reservation: string }) {
     },
     onError: (e: Error) => toast.error(e.message),
   });
+  const notice = useMutation({
+    mutationFn: (a: { id: string; on: boolean }) => setCustNotice(a.id, a.on),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["wht"] }),
+    onError: (e: Error) => toast.error(e.message),
+  });
   if (!w || (Number(w.due) <= 0 && w.entries.length === 0)) return null;
   const done = w.entries.reduce((s, e) => s + Number(e.amount), 0);
   return (
@@ -47,9 +52,21 @@ export function CustomerWhtButton({ reservation }: { reservation: string }) {
           </DialogHeader>
           <div className="space-y-3 text-sm">
             {w.entries.map((e) => (
-              <p key={e.document} className="rounded-lg border p-2">
-                {e.date} — {Number(e.rate)}% من {egp(Number(e.gross))} = <b>{egp(Number(e.amount))} ج</b> ({e.document})
-              </p>
+              <div key={e.document} className="space-y-1 rounded-lg border p-2">
+                <p>
+                  {e.date} — {Number(e.rate)}% من {egp(Number(e.gross))} = <b>{egp(Number(e.amount))} ج</b> ({e.document})
+                </p>
+                <label className="flex items-center gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={!!e.notice_received}
+                    disabled={!w.can_notice || notice.isPending}
+                    onChange={(ev) => notice.mutate({ id: e.id, on: ev.target.checked })}
+                  />
+                  إشعار الخصم وصلنا من العميل
+                  {!e.notice_received && <span className="text-amber-600">(لسه)</span>}
+                </label>
+              </div>
             ))}
             {Number(w.gross) > 0 && w.can_apply ? (
               <>

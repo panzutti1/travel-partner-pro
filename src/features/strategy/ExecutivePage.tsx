@@ -10,7 +10,7 @@
 // goals · decisions (links to the GM desk) · departments. Same figures, filters and drawers; nothing invented.
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -58,6 +58,7 @@ import { gmInboxQuery, tabCount, DESK_TABS } from "@/features/gm/api";
 import { explainQuery, overviewQuery, planProgressQuery, type Overview } from "./api";
 import { METRIC, fmtTarget, pctTone, type PlanProgress } from "./plan";
 import { AlertsPanel } from "./AlertsPanel";
+import { strategyTaxQuery } from "@/features/wht/form41";
 import { ExplainDrawer, type DrawerTarget } from "./ExplainDrawer";
 import { dailySeries, overviewCsv } from "./exec-look";
 import {
@@ -603,6 +604,11 @@ function Body({
         <Money d={d} open={open} className="xl-6" />
         <Completion d={d} open={open} className="md-6 xl-3" />
       </div>
+      {!demo && (
+        <div className="vxx-grid">
+          <TaxCard from={period.from} to={asOf} className="xl-6" />
+        </div>
+      )}
       <div className="vxx-grid">
         <div className="md-6 xl-3 min-w-0">
           <AlertsPanel asOf={asOf} demo={demo} />
@@ -1415,6 +1421,40 @@ function Completion({ d, open, className }: { d: Overview; open: Open; className
       </div>
       <p className="text-xs text-[var(--e-muted)]">
         كل نسبة من إجمالي حجوزات الفترة لوحدها، والنسب مش بتتجمع: «مكتمل ومسوّى» جزء من التانيين.
+      </p>
+    </Section>
+  );
+}
+
+// ── the 3% withholding (owner 2026-11-30: «حوار الضرائب ده خليه يتسمع في كل حاجة») ─────────────────────────────────
+function TaxCard({ from, to, className }: { from: string; to: string; className?: string }) {
+  const q = useQuery(strategyTaxQuery(from, to));
+  const go = useNavigate();
+  const t = q.data;
+  if (!t) return null;
+  const toForm = () => void go({ to: "/wht-form41" });
+  return (
+    <Section icon={Landmark} title="الضرائب — الخصم تحت حساب الضريبة" className={className}>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Kpi label="خصمناه من الموردين" value={money(t.supplier_withheld)} sub="في الفترة" onClick={toForm} />
+        <Kpi
+          label="أمانات لسه ما اتوردتش"
+          value={money(t.supplier_held)}
+          sub="فلوس الموردين للضرايب — مش علينا"
+          tone={t.supplier_held > 0 ? "warn" : undefined}
+          onClick={toForm}
+        />
+        <Kpi label="العملاء خصموه مننا" value={money(t.customer_withheld)} sub="في الفترة — محسوب في التحصيل" onClick={toForm} />
+        <Kpi
+          label="رصيدنا عند الضرايب"
+          value={money(t.customer_balance)}
+          sub={t.notices_missing > 0 ? `إشعارات لسه ما وصلتش ${money(t.notices_missing)}` : "بيتخصم من إقرار الشركة"}
+          tone={t.notices_missing > 0 ? "warn" : "good"}
+          onClick={toForm}
+        />
+      </div>
+      <p className="text-xs text-[var(--e-muted)]">
+        مش مصروف ولا إيراد: الموردين بنوردلهم الخصم، والعملاء بيوردوه لحسابنا. خصم العميل بيتحسب في التحصيل لكن مش في السيولة.
       </p>
     </Section>
   );

@@ -19,6 +19,9 @@ export function CustomerWhtTile({ party }: { party: string }) {
       <p className="text-[11px] text-muted-foreground">
         على {c.bookings} حجز · من {egp(Number(c.gross))} — لينا عند الضرايب، مش خسارة
       </p>
+      {Number(c.pending ?? 0) > 0 && (
+        <p className="text-[11px] text-amber-600">إشعارات لسه ما وصلتش: {egp(Number(c.pending))}</p>
+      )}
     </div>
   );
 }

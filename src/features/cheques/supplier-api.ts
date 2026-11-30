@@ -148,13 +148,19 @@ export function supplierTargetsQuery(party: string) {
     queryKey: scqKeys.targets(party),
     enabled: !!party,
     queryFn: async () => {
-      const r = await call<{ name: string; items: SupplierTarget[] } | []>(
-        "supplier_cheque_targets",
-        { _party: party },
-        "تعذر تحميل اللي علينا للمورد.",
-      );
+      const r = await call<
+        { name: string; items: SupplierTarget[]; whole?: Record<string, number> } | []
+      >("supplier_cheque_targets", { _party: party }, "تعذر تحميل اللي علينا للمورد.");
       const items = Array.isArray(r) ? [] : (r.items ?? []);
-      return items.map((x) => ({ ...x, owed: num(x.owed), room: num(x.room) }));
+      const whole = Array.isArray(r) ? {} : (r.whole ?? {});
+      return {
+        items: items.map((x) => ({ ...x, owed: num(x.owed), room: num(x.room) })),
+        /** what may still be paid by cheque on his whole account, per currency */
+        whole: Object.fromEntries(Object.entries(whole).map(([k, v]) => [k, num(v)])) as Record<
+          string,
+          number
+        >,
+      };
     },
   });
 }

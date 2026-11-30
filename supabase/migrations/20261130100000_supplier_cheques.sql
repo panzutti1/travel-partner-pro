@@ -218,15 +218,22 @@ RETURNS numeric LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'pub
 AS $function$
 DECLARE owed numeric; live numeric; all_owed numeric; all_live numeric;
 BEGIN
+  -- live = our cheques not cleared + supplier-deposit transfer requests still open (never pay the same money twice)
   SELECT coalesce(sum(o.owed), 0) INTO all_owed FROM ops_private.supplier_open_dues(_party, _currency) o;
   SELECT coalesce(sum(amount), 0) INTO all_live FROM public.supplier_cheques
    WHERE party_id = _party AND currency = _currency AND status IN ('pending', 'issued') AND id IS DISTINCT FROM _except;
+  all_live := all_live + coalesce((SELECT sum(t.amount) FROM public.transfer_requests t
+                                    WHERE t.purpose = 'supplier_deposit' AND t.party_id = _party AND t.currency = _currency
+                                      AND t.status IN ('pending', 'approved')), 0);
   IF _reservation IS NULL THEN RETURN greatest(0, all_owed - all_live); END IF;
   SELECT coalesce(sum(o.owed), 0) INTO owed FROM ops_private.supplier_open_dues(_party, _currency) o
    WHERE o.reservation_id = _reservation;
   SELECT coalesce(sum(amount), 0) INTO live FROM public.supplier_cheques
    WHERE party_id = _party AND currency = _currency AND reservation_id = _reservation AND status IN ('pending', 'issued')
      AND id IS DISTINCT FROM _except;
+  live := live + coalesce((SELECT sum(t.amount) FROM public.transfer_requests t
+                            WHERE t.purpose = 'supplier_deposit' AND t.party_id = _party AND t.currency = _currency
+                              AND t.reservation_id = _reservation AND t.status IN ('pending', 'approved')), 0);
   RETURN greatest(0, least(owed - live, all_owed - all_live));
 END $function$;
 
@@ -234,7 +241,7 @@ END $function$;
 CREATE OR REPLACE FUNCTION ops_private.supplier_cheque_targets(_party uuid)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public'
 AS $function$
-DECLARE cur text; out jsonb := '[]';
+DECLARE cur text; out jsonb := '[]'; whole jsonb := '{}';
 BEGIN
   IF NOT (ops_private.scq_can_manage() OR ops_private.chq_is_gm()) THEN RETURN '[]'; END IF;
   FOR cur IN SELECT code FROM public.currencies LOOP
@@ -242,8 +249,9 @@ BEGIN
       SELECT jsonb_agg(jsonb_build_object('reservation', o.reservation_id, 'ref', o.ref, 'currency', cur, 'owed', o.owed,
                                           'room', ops_private.scq_room(_party, o.reservation_id, cur, NULL)))
         FROM ops_private.supplier_open_dues(_party, cur) o WHERE o.owed > 0.009), '[]');
+    whole := whole || jsonb_build_object(cur, ops_private.scq_room(_party, NULL, cur, NULL));
   END LOOP;
-  RETURN jsonb_build_object('name', (SELECT name FROM public.parties WHERE id = _party), 'items', out);
+  RETURN jsonb_build_object('name', (SELECT name FROM public.parties WHERE id = _party), 'items', out, 'whole', whole);
 END $function$;
 
 -- ------------------------------------------------------------------ our cheque to a supplier (finance → GM)
@@ -335,6 +343,10 @@ BEGIN
   EXCEPTION WHEN unique_violation THEN
     RAISE EXCEPTION 'الشيك ده فيه طلب تظهير قبل كده' USING ERRCODE = '23505';
   END;
+  -- it leaves the wallet at once: nobody deposits, returns or asks early for it while the GM decides
+  UPDATE public.customer_cheques SET status = 'endorsed', endorsed_to = id_, early_status = NULL,
+         status_note = 'مستني موافقة المدير على التظهير لـ ' || p.name, updated_at = clock_timestamp()
+   WHERE id = c.id;
   PERFORM ops_private.scq_event(id_, 'requested', _note, jsonb_build_object('customer_cheque', c.ref));
   PERFORM ops_private.chq_event(c.id, 'endorse_requested', _note, jsonb_build_object('supplier', p.name, 'ref', ref_));
   PERFORM ops_private.notify(ops_private.gm_users(), auth.uid(), 'booking_update', 'تظهير شيك لمورد مستني موافقتك',
@@ -354,24 +366,34 @@ BEGIN
   IF NOT _approve AND btrim(coalesce(_note, '')) = '' THEN RAISE EXCEPTION 'اكتب سبب الرفض' USING ERRCODE = '22023'; END IF;
   SELECT * INTO s FROM public.supplier_cheques WHERE id = _id;
   IF s.id IS NULL THEN RAISE EXCEPTION 'الشيك مش موجود' USING ERRCODE = '23503'; END IF;
-  PERFORM fin_private.lock_party(s.party_id, NULL);
+  IF s.kind = 'endorsed' THEN SELECT * INTO c FROM public.customer_cheques WHERE id = s.customer_cheque_id; END IF;
+  IF c.id IS NOT NULL AND c.party_id < s.party_id THEN
+    PERFORM fin_private.lock_party(c.party_id, NULL); PERFORM fin_private.lock_party(s.party_id, NULL);
+  ELSE
+    PERFORM fin_private.lock_party(s.party_id, NULL);
+    IF c.id IS NOT NULL THEN PERFORM fin_private.lock_party(c.party_id, NULL); END IF;
+  END IF;
   SELECT * INTO s FROM public.supplier_cheques WHERE id = _id FOR UPDATE;
   IF s.status <> 'pending' THEN RAISE EXCEPTION 'الشيك ده اتقرر فيه قبل كده' USING ERRCODE = '23514'; END IF;
+  IF s.kind = 'endorsed' THEN SELECT * INTO c FROM public.customer_cheques WHERE id = s.customer_cheque_id FOR UPDATE; END IF;
   IF _approve THEN
     -- still within what we owe (dues may have moved since the request)
     IF s.amount > ops_private.scq_room(s.party_id, s.reservation_id, s.currency, s.id) + 0.009 THEN
       RAISE EXCEPTION 'الشيك بقى أكتر من اللي لسه علينا للمورد — ارفضه' USING ERRCODE = '23514';
     END IF;
     IF s.kind = 'endorsed' THEN
-      SELECT * INTO c FROM public.customer_cheques WHERE id = s.customer_cheque_id FOR UPDATE;
-      IF c.status <> 'in_hand' THEN
-        RAISE EXCEPTION 'شيك العميل ما بقاش في الحافظة — ارفض التظهير' USING ERRCODE = '23514';
+      IF c.status <> 'endorsed' OR c.endorsed_to IS DISTINCT FROM s.id THEN
+        RAISE EXCEPTION 'شيك العميل ما بقاش مستني التظهير ده — ارفضه' USING ERRCODE = '23514';
       END IF;
-      UPDATE public.customer_cheques SET status = 'endorsed', endorsed_to = s.id, early_status = NULL,
-             status_note = 'مظهّر لـ ' || (SELECT name FROM public.parties WHERE id = s.party_id), updated_at = clock_timestamp()
-       WHERE id = c.id;
+      UPDATE public.customer_cheques SET status_note = 'مظهّر لـ ' || (SELECT name FROM public.parties WHERE id = s.party_id),
+             updated_at = clock_timestamp() WHERE id = c.id;
       PERFORM ops_private.chq_event(c.id, 'endorsed', _note, jsonb_build_object('supplier_cheque', s.ref));
     END IF;
+  ELSIF s.kind = 'endorsed' AND c.status = 'endorsed' AND c.endorsed_to = s.id THEN
+    -- refused: the customer cheque goes back to the wallet
+    UPDATE public.customer_cheques SET status = 'in_hand', endorsed_to = NULL, status_note = NULL, updated_at = clock_timestamp()
+     WHERE id = c.id;
+    PERFORM ops_private.chq_event(c.id, 'endorse_refused', _note, jsonb_build_object('supplier_cheque', s.ref));
   END IF;
   UPDATE public.supplier_cheques SET status = CASE WHEN _approve THEN 'issued' ELSE 'rejected' END, decided_by = auth.uid(),
          decided_at = now(), decision_note = left(btrim(coalesce(_note, '')), 500), updated_at = clock_timestamp()
@@ -434,8 +456,18 @@ BEGIN
     RETURN jsonb_build_object('document', (SELECT ref FROM public.fin_documents WHERE id = s.document_id), 'again', true);
   END IF;
   IF s.status <> 'issued' THEN RAISE EXCEPTION 'الشيك لازم يكون اتسلّم للمورد عشان يتصرف' USING ERRCODE = '23514'; END IF;
+  IF s.kind = 'endorsed' THEN
+    SELECT * INTO c FROM public.customer_cheques WHERE id = s.customer_cheque_id FOR UPDATE;
+    IF c.status <> 'endorsed' OR c.endorsed_to IS DISTINCT FROM s.id THEN
+      RAISE EXCEPTION 'شيك العميل مش مظهّر للمورد ده' USING ERRCODE = '23514';
+    END IF;
+    IF c.crossed AND dt < c.due_date THEN
+      RAISE EXCEPTION 'شيك العميل مسطّر — ما بيتصرفش قبل تاريخه (%)', c.due_date USING ERRCODE = '22023';
+    END IF;
+  END IF;
   IF dt > ops_private.hb_today() THEN RAISE EXCEPTION 'تاريخ الصرف لسه ماجاش' USING ERRCODE = '22023'; END IF;
   IF dt < s.created_at::date - 1 THEN RAISE EXCEPTION 'تاريخ الصرف قبل ما الشيك يتكتب' USING ERRCODE = '22023'; END IF;
+  IF c.reservation_id IS NOT NULL THEN PERFORM 1 FROM public.reservations WHERE id = c.reservation_id FOR UPDATE; END IF;
   IF s.reservation_id IS NOT NULL THEN PERFORM 1 FROM public.reservations WHERE id = s.reservation_id FOR UPDATE; END IF;
   SELECT * INTO m FROM public.payment_methods WHERE code = 'cheque';
   why := 'شيك ' || s.cheque_no || ' (' || s.ref || ')';
@@ -449,11 +481,6 @@ BEGIN
     PERFORM fin_private.move(sp.id, a, (-1)::smallint, sp.amount, sp.doc_date);
     PERFORM ops_private.scq_pay_supplier(sp, s.party_id, s.reservation_id, why);
   ELSE
-    SELECT * INTO c FROM public.customer_cheques WHERE id = s.customer_cheque_id FOR UPDATE;
-    IF c.status <> 'endorsed' OR c.endorsed_to IS DISTINCT FROM s.id THEN
-      RAISE EXCEPTION 'شيك العميل مش مظهّر للمورد ده' USING ERRCODE = '23514';
-    END IF;
-    IF c.reservation_id IS NOT NULL THEN PERFORM 1 FROM public.reservations WHERE id = c.reservation_id FOR UPDATE; END IF;
     net := ops_private.net_account(s.currency);
     -- the customer paid (his cheque was cashed by the supplier) …
     rc := fin_private.insert_doc(c.clear_key, 'receipt', 'posted', c.party_id, NULL, net.id, NULL, m.id, net.currency, c.amount, dt,
@@ -487,7 +514,7 @@ BEGIN
            updated_at = clock_timestamp() WHERE id = c.id;
     PERFORM ops_private.chq_event(c.id, 'cleared', 'اتصرف عند المورد', jsonb_build_object('document', rc.ref, 'date', dt, 'supplier_cheque', s.ref));
     -- … and with the same money we paid the supplier
-    net := fin_private.lock_account(net.id);
+    SELECT * INTO net FROM public.cash_accounts WHERE id = net.id;
     sp := fin_private.insert_doc(s.clear_key, 'supplier_payment', 'posted', s.party_id, NULL, net.id, NULL, m.id, net.currency,
                                  s.amount, dt, 'شيك ' || s.cheque_no, s.payee,
                                  btrim('تظهير شيك العميل ' || c.cheque_no || ' — ' || c.bank_name || ' (' || c.ref || ')'), '', '[]', NULL);
@@ -527,6 +554,9 @@ BEGIN
   PERFORM ops_private.scq_event(_id, 'bounced', _reason, jsonb_build_object('date', dt));
   IF s.kind = 'endorsed' THEN
     SELECT * INTO c FROM public.customer_cheques WHERE id = s.customer_cheque_id FOR UPDATE;
+    IF c.status <> 'endorsed' OR c.endorsed_to IS DISTINCT FROM s.id THEN
+      RAISE EXCEPTION 'شيك العميل مش مظهّر للمورد ده' USING ERRCODE = '23514';
+    END IF;
     UPDATE public.customer_cheques SET status = 'bounced', bounce_count = bounce_count + 1, bounced_on = dt,
            bounce_reason = left('ارتد عند المورد: ' || btrim(_reason), 500), decision = NULL, decision_note = NULL,
            decided_by = NULL, decided_at = NULL, early_status = NULL, endorsed_to = NULL, status_note = NULL,

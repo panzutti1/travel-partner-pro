@@ -137,8 +137,9 @@ function TargetPick({
   onChange: (v: string) => void;
 }) {
   const t = useQuery(supplierTargetsQuery(party));
-  const items = (t.data ?? []).filter((x) => !currency || x.currency === currency);
-  const all = items.reduce((s, x) => s + x.room, 0);
+  const items = (t.data?.items ?? []).filter((x) => !currency || x.currency === currency);
+  const cur = currency ?? items[0]?.currency ?? "";
+  const all = t.data?.whole[cur] ?? 0;
   if (t.isLoading) return <Loading label="بنجيب اللي علينا للمورد" />;
   if (items.length === 0)
     return (
@@ -154,9 +155,7 @@ function TargetPick({
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >
-        <option value="">
-          حساب المورد كله (أقدم حجز الأول) — متاح {formatMoney(all, currency ?? items[0]!.currency)}
-        </option>
+        <option value="">حساب المورد كله (أقدم حجز الأول) — متاح {formatMoney(all, cur)}</option>
         {items.map((x) => (
           <option key={x.reservation} value={x.reservation}>
             الحجز {x.ref} — علينا {formatMoney(x.owed, x.currency)} · متاح بشيك{" "}
@@ -208,7 +207,10 @@ export function NewSupplierChequeDialog({
                 <select
                   className="h-9 w-full rounded-md border bg-background px-2"
                   value={book?.id ?? ""}
-                  onChange={(e) => setBookId(e.target.value)}
+                  onChange={(e) => {
+                    setBookId(e.target.value);
+                    setTarget("");
+                  }}
                 >
                   {active.map((b) => (
                     <option key={b.id} value={b.id}>

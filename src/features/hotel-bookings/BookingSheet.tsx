@@ -22,6 +22,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/app/ui";
@@ -74,6 +75,8 @@ export function SheetFilterBar({
   shown: number;
   onDownload: () => void;
 }) {
+  // filtering by employee = seeing a colleague's work: the general manager only (owner 2026-11-30)
+  const byStaff = useAuth().allows("kpis.view_all");
   const types = useMemo(() => [...new Set(all.map(typeOf))], [all]);
   const staff = useMemo(
     () => [...new Set(all.map((r) => r.created_by_name ?? "").filter(Boolean))].sort(),
@@ -195,16 +198,18 @@ export function SheetFilterBar({
               <option value="credit">كريديت</option>
             </NativeSelect>
           </Filter>
-          <Filter label="الموظف المسؤول">
-            <NativeSelect value={f.staff} onChange={(e) => set({ staff: e.target.value })}>
-              <option value="">كل الموظفين</option>
-              {staff.map((x) => (
-                <option key={x} value={x}>
-                  {x}
-                </option>
-              ))}
-            </NativeSelect>
-          </Filter>
+          {byStaff ? (
+            <Filter label="الموظف المسؤول">
+              <NativeSelect value={f.staff} onChange={(e) => set({ staff: e.target.value })}>
+                <option value="">كل الموظفين</option>
+                {staff.map((x) => (
+                  <option key={x} value={x}>
+                    {x}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Filter>
+          ) : null}
           <Filter label="التنبيهات">
             <NativeSelect
               value={f.alert}

@@ -210,7 +210,7 @@ background:color-mix(in oklab,var(--p-card) 94%,transparent);backdrop-filter:blu
 .vxp-mgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 @media (max-width:1024px){.vxp-mgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (max-width:767px){.vxp-steps{grid-template-columns:repeat(4,auto);gap:4px;padding:10px;justify-content:space-between}
-.vxp-step{flex-direction:column;gap:4px;font-size:11px;text-align:center}.vxp-step .ln{display:none}
+.vxp-step{flex-direction:column;gap:4px;font-size:12px;text-align:center}.vxp-step .ln{display:none}.vxp-step:not(.cur)>span:nth-child(2){display:none}.vxp-foot{padding:8px 10px;gap:6px}.vxp-foot .vxp-btn{height:38px;padding:0 10px;font-size:13px}.vxp-foot>span.ms-auto{width:100%;font-size:11px}.vxp-foot>span.ms-auto:empty{display:none}
 .vxp-mgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.vxp-h1{font-size:21px}.vxp-card{padding:14px}.vxp-obj .big{font-size:23px}}
 `;
 

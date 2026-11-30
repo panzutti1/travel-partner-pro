@@ -181,3 +181,61 @@ export function shareOf(r: StaffRow, rows: StaffRow[]): number | null {
   if (!all) return null;
   return Math.round((1000 * r.sales) / all) / 10;
 }
+
+// ── page filters (owner 2026-11-30, reference «أداء الموظفين»): department + employee, on the server's answer ──
+export type StaffDept = "all" | "sales" | "management";
+export const DEPT_LABEL: Record<StaffDept, string> = {
+  all: "جميع الأقسام",
+  sales: "المبيعات",
+  management: "الإدارة",
+};
+
+export function filterStaff(rows: StaffRow[], dept: StaffDept, employee: string): StaffRow[] {
+  return rows.filter(
+    (r) =>
+      (dept === "all" || (dept === "management" ? r.management : !r.management)) &&
+      (employee === "all" || r.id === employee),
+  );
+}
+
+/**
+ * the six cards of the reference over the shown employees. The additions on the accounts belong to no employee,
+ * so they count only when nobody is filtered out (then profit / margin = «القيادة التنفيذية»).
+ */
+export function cardTotals(rows: StaffRow[], additions: { now: number; prev: number } | null) {
+  const sum = (
+    k:
+      | "sales"
+      | "sales_prev"
+      | "revenue"
+      | "revenue_prev"
+      | "profit"
+      | "profit_prev"
+      | "collections"
+      | "collections_prev"
+      | "new_customers"
+      | "new_customers_prev",
+  ) => rows.reduce((s, r) => s + r[k], 0);
+  const profit = sum("profit") + (additions?.now ?? 0);
+  const profitPrev = sum("profit_prev") + (additions?.prev ?? 0);
+  const m = margin(profit, sum("revenue"));
+  const mPrev = margin(profitPrev, sum("revenue_prev"));
+  const scores = rows.map((r) => targetScore(r.targets)).filter((x): x is number => x != null);
+  return {
+    sellers: rows.filter((r) => !r.management).length,
+    sales: sum("sales"),
+    sales_prev: sum("sales_prev"),
+    /** plain average of the employees who have measured targets in the approved plan; null = nobody */
+    target: scores.length
+      ? Math.round((10 * scores.reduce((a, x) => a + x, 0)) / scores.length) / 10
+      : null,
+    targeted: scores.length,
+    margin: m,
+    /** change in points (not %) */
+    margin_points: m != null && mPrev != null ? Math.round((m - mPrev) * 10) / 10 : null,
+    collections: sum("collections"),
+    collections_prev: sum("collections_prev"),
+    new_customers: sum("new_customers"),
+    new_customers_prev: sum("new_customers_prev"),
+  };
+}

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  cardTotals,
+  filterStaff,
   shareOf,
   sortStaff,
   splitStaff,
@@ -57,7 +59,14 @@ describe("staff performance", () => {
       targetScore([
         { metric: "sales", title: null, target_cum: 10, actual: 15, pct: 150, state: "measured" },
         { metric: "profit", title: null, target_cum: 10, actual: 6, pct: 60, state: "measured" },
-        { metric: "margin", title: null, target_cum: 10, actual: null, pct: null, state: "no_data" },
+        {
+          metric: "margin",
+          title: null,
+          target_cum: 10,
+          actual: null,
+          pct: null,
+          state: "no_data",
+        },
       ]),
     ).toBe(80);
     expect(targetScore([])).toBeNull();
@@ -82,5 +91,49 @@ describe("staff performance", () => {
     expect(t.new_customers).toBe(2);
     expect(t.sellers).toBe(2);
     expect(shareOf(rows[1]!, rows)).toBe(21.4);
+  });
+});
+
+describe("staff page filters and cards (reference 2026-11-30)", () => {
+  const t = (pct: number) => ({
+    metric: "sales",
+    title: null,
+    target_cum: 1,
+    actual: 1,
+    pct,
+    state: "measured",
+  });
+  const rows = [
+    row({
+      id: "a",
+      sales: 100,
+      sales_prev: 50,
+      revenue: 100,
+      revenue_prev: 100,
+      profit: 10,
+      profit_prev: 5,
+      collections: 40,
+      collections_prev: 20,
+      new_customers: 2,
+      new_customers_prev: 1,
+      targets: [t(80)],
+    }),
+    row({ id: "b", sales: 300, revenue: 300, profit: 30, targets: [t(120)] }),
+    row({ id: "g", management: true, sales: 1000, revenue: 1000, profit: 100 }),
+  ];
+  it("department and employee filters", () => {
+    expect(filterStaff(rows, "sales", "all").map((r) => r.id)).toEqual(["a", "b"]);
+    expect(filterStaff(rows, "management", "all").map((r) => r.id)).toEqual(["g"]);
+    expect(filterStaff(rows, "all", "b").map((r) => r.id)).toEqual(["b"]);
+  });
+  it("cards: sellers, target average (each ≤ 100), margin points, additions only for the whole company", () => {
+    const c = cardTotals(filterStaff(rows, "sales", "all"), null);
+    expect(c.sellers).toBe(2);
+    expect(c.sales).toBe(400);
+    expect(c.target).toBe(90);
+    expect(c.margin).toBe(10);
+    const w = cardTotals(rows, { now: 140, prev: 0 });
+    expect(w.margin).toBe(20);
+    expect(cardTotals([], null).target).toBeNull();
   });
 });

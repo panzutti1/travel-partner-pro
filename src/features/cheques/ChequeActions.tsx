@@ -117,7 +117,7 @@ export function ChequeActions({
         b("early_ok", "وافق على الإيداع بدري", CheckCircle2, "default"),
         b("early_no", "ارفض", XCircle),
       );
-    if ((r.manage || r.register) && early && c.early_status !== "approved")
+    if ((r.manage || (r.register && c.mine)) && early && c.early_status !== "approved")
       btns.push(b("early", "اطلب إيداع بدري", Clock));
     if (r.manage) btns.push(b("return", "رجّعه للعميل", Undo2, "ghost"));
   }

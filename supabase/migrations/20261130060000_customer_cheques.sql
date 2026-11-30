@@ -191,10 +191,11 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.currencies WHERE code = cur) THEN
     RAISE EXCEPTION 'اختار العملة' USING ERRCODE = '22023';
   END IF;
-  IF jsonb_typeof(_items) <> 'array' OR jsonb_array_length(_items) < 1 THEN
+  IF coalesce(jsonb_typeof(_items), '') <> 'array' OR jsonb_array_length(_items) < 1 THEN
     RAISE EXCEPTION 'اكتب الشيكات' USING ERRCODE = '22023';
   END IF;
-  IF jsonb_array_length(_items) > 36 THEN RAISE EXCEPTION 'أقصى حاجة 36 شيك مرة واحدة' USING ERRCODE = '22023'; END IF;
+  -- 24 = the most instalments a plan takes (ops_private.inst_clean)
+  IF jsonb_array_length(_items) > 24 THEN RAISE EXCEPTION 'أقصى حاجة 24 شيك مرة واحدة' USING ERRCODE = '22023'; END IF;
   IF _rest_way IS NOT NULL AND _rest_way NOT IN ('transfer', 'cash') THEN
     RAISE EXCEPTION 'الباقي هيتدفع إزاي؟' USING ERRCODE = '22023';
   END IF;
@@ -202,6 +203,9 @@ BEGIN
     SELECT * INTO old FROM public.customer_cheques WHERE id = _replaces FOR UPDATE;
     IF old.id IS NULL OR old.party_id <> p.id OR old.decision IS DISTINCT FROM 'replace' OR old.replaced_by IS NOT NULL THEN
       RAISE EXCEPTION 'الشيك المرتد ده مش مستني شيك بديل' USING ERRCODE = '23514';
+    END IF;
+    IF old.reservation_id IS DISTINCT FROM _reservation OR old.currency <> cur THEN
+      RAISE EXCEPTION 'الشيك البديل لازم يكون على نفس الحجز وبنفس العملة' USING ERRCODE = '23514';
     END IF;
   END IF;
 
@@ -230,9 +234,11 @@ BEGIN
 
   -- never cover more than what is owed (what is already covered by live cheques counts)
   owed := ops_private.chq_owed(p.id, _reservation, cur);
+  -- what live cheques already cover: on the whole debt every cheque of the customer counts; on a booking that
+  -- booking's cheques (and below, every cheque against all his open bookings)
   SELECT coalesce(sum(amount), 0) INTO covered FROM public.customer_cheques
-   WHERE party_id = p.id AND currency = cur AND ops_private.chq_alive(status)
-     AND reservation_id IS NOT DISTINCT FROM _reservation AND id IS DISTINCT FROM _replaces;
+   WHERE party_id = p.id AND currency = cur AND ops_private.chq_alive(status) AND id IS DISTINCT FROM _replaces
+     AND (_reservation IS NULL OR reservation_id = _reservation);
   IF owed <= 0.005 THEN
     RAISE EXCEPTION '%', CASE WHEN _reservation IS NULL THEN 'العميل مش عليه فلوس بالعملة دي'
                               ELSE 'مفيش فلوس باقية على الحجز ده' END USING ERRCODE = '23514';
@@ -240,6 +246,16 @@ BEGIN
   IF covered + tot > owed + 0.009 THEN
     RAISE EXCEPTION 'الشيكات (% %) أكتر من اللي عليه (% %)%', tot, cur, owed, cur,
       CASE WHEN covered > 0 THEN ' — وفيه شيكات قبلها بـ ' || covered || ' ' || cur ELSE '' END USING ERRCODE = '23514';
+  END IF;
+  IF _reservation IS NOT NULL THEN
+    SELECT coalesce(sum(amount), 0) INTO covered FROM public.customer_cheques
+     WHERE party_id = p.id AND currency = cur AND ops_private.chq_alive(status) AND id IS DISTINCT FROM _replaces;
+    IF covered + tot > (SELECT coalesce(sum(o.owed), 0) FROM ops_private.customer_open_dues(p.id, cur) o)
+                       + coalesce((SELECT sum(amount) FROM public.customer_cheques
+                                    WHERE party_id = p.id AND currency = cur AND reservation_id IS NULL
+                                      AND ops_private.chq_alive(status)), 0) + 0.009 THEN
+      RAISE EXCEPTION 'شيكات العميل كلها (% %) هتبقى أكتر من اللي عليه على حجوزاته', covered + tot, cur USING ERRCODE = '23514';
+    END IF;
   END IF;
 
   INSERT INTO public.customer_cheque_batches(party_id, reservation_id, currency, rest_date, rest_way, note)
@@ -450,6 +466,9 @@ BEGIN
   END IF;
   SELECT * INTO c FROM public.customer_cheques WHERE id = _id FOR UPDATE;
   IF c.id IS NULL THEN RAISE EXCEPTION 'الشيك مش موجود' USING ERRCODE = '23503'; END IF;
+  IF NOT ops_private.chq_can_manage() AND c.created_by IS DISTINCT FROM auth.uid() THEN
+    RAISE EXCEPTION 'تطلب الإيداع بدري للشيكات اللي إنت سجلتها بس' USING ERRCODE = '42501';
+  END IF;
   IF c.status <> 'in_hand' THEN RAISE EXCEPTION 'الشيك لازم يكون في الحافظة' USING ERRCODE = '23514'; END IF;
   IF c.crossed THEN
     RAISE EXCEPTION 'الشيك مسطّر — البنك مش هيصرفه قبل تاريخه' USING ERRCODE = '23514';
@@ -527,19 +546,25 @@ CREATE OR REPLACE FUNCTION ops_private.cheque_clear(_id uuid, _date date)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
 AS $function$
 DECLARE c public.customer_cheques; a public.cash_accounts; d public.fin_documents; m public.payment_methods;
-        dt date := coalesce(_date, ops_private.hb_today()); used numeric := 0; mon record;
+        dt date := coalesce(_date, ops_private.hb_today()); left_ numeric; take numeric; o record; first_ numeric := 0;
 BEGIN
   IF NOT ops_private.chq_can_manage() THEN RAISE EXCEPTION 'صرف الشيكات للحسابات' USING ERRCODE = '42501'; END IF;
   SELECT * INTO c FROM public.customer_cheques WHERE id = _id;
   IF c.id IS NULL THEN RAISE EXCEPTION 'الشيك مش موجود' USING ERRCODE = '23503'; END IF;
+  -- lock order: party → cheque / document → reservation → account
   PERFORM fin_private.lock_party(c.party_id, NULL);
   SELECT * INTO c FROM public.customer_cheques WHERE id = _id FOR UPDATE;
+  -- a retry after a time-out gets the first answer
+  IF c.status = 'cleared' AND c.receipt_document_id IS NOT NULL THEN
+    RETURN jsonb_build_object('document', (SELECT ref FROM public.fin_documents WHERE id = c.receipt_document_id),
+                              'amount', c.amount, 'again', true);
+  END IF;
   IF c.status <> 'deposited' THEN RAISE EXCEPTION 'الشيك لازم يكون متودع عشان يتصرف' USING ERRCODE = '23514'; END IF;
   IF dt < c.deposited_on THEN RAISE EXCEPTION 'تاريخ الصرف قبل تاريخ الإيداع' USING ERRCODE = '22023'; END IF;
   IF dt > ops_private.hb_today() THEN RAISE EXCEPTION 'تاريخ الصرف لسه ماجاش' USING ERRCODE = '22023'; END IF;
+  IF c.reservation_id IS NOT NULL THEN PERFORM 1 FROM public.reservations WHERE id = c.reservation_id FOR UPDATE; END IF;
   a := fin_private.lock_account(c.deposit_account_id);
   SELECT * INTO m FROM public.payment_methods WHERE code = 'cheque';
-  IF c.reservation_id IS NOT NULL THEN PERFORM 1 FROM public.reservations WHERE id = c.reservation_id FOR UPDATE; END IF;
   -- ONE ordinary customer receipt into the bank, already confirmed (finance saw the money: that IS the check)
   d := fin_private.insert_doc(c.clear_key, 'receipt', 'posted', c.party_id, NULL, a.id, NULL, m.id, a.currency, c.amount, dt,
                               c.ref || ' #' || c.cheque_no, nullif(c.drawer_name, ''),
@@ -548,23 +573,38 @@ BEGIN
   PERFORM fin_private.move(d.id, a, 1::smallint, d.amount, d.doc_date);
   INSERT INTO public.fin_transfer_checks(document_id, reservation_id, party_id, kind, status, reviewed_at, reviewed_by, note)
   VALUES (d.id, NULL, c.party_id, 'transfer', 'confirmed', now(), auth.uid(), 'شيك اتصرف — ' || c.ref);
-  INSERT INTO public.customer_payment_purpose(document_id, purpose) VALUES (d.id, 'debt')
-  ON CONFLICT (document_id) DO NOTHING;
-  -- the booking it was given for first, then whatever else he owes (bookings, opening balance)
+  -- the cheque pays from ITS OWN receipt only (never the customer's older free balance): the booking it was given
+  -- for first — if it is owed (an unapproved cancellation fee is not) — then his other open bookings, oldest first;
+  -- what is left stays on the receipt and nets his opening balance / additions (confirmed_credit), like any debt payment
+  left_ := d.amount;
+  PERFORM set_config('vx.sys_alloc', 'on', true);
   IF c.reservation_id IS NOT NULL THEN
-    SELECT * INTO mon FROM ops_private.hb_money(c.reservation_id);
-    IF mon.currency = c.currency THEN
-      PERFORM set_config('vx.sys_alloc', 'on', true);
-      used := ops_private.pay_use_balance(c.reservation_id, c.amount);
-      PERFORM set_config('vx.sys_alloc', 'off', true);
-      IF used > 0 THEN
-        PERFORM ops_private.res_event(c.reservation_id, 'cheque_cleared', NULL, NULL, 'شيك ' || c.cheque_no,
-          jsonb_build_object('amount', used, 'currency', c.currency, 'document', d.ref, 'cheque', c.ref));
-      END IF;
+    SELECT x.owed INTO take FROM ops_private.customer_open_dues(c.party_id, c.currency) x WHERE x.reservation_id = c.reservation_id;
+    take := least(left_, coalesce(take, 0));
+    IF take > 0.005 THEN
+      PERFORM fin_private.alloc(d, c.reservation_id, take, 'شيك ' || c.cheque_no || ' (' || c.ref || ')');
+      left_ := left_ - take; first_ := take;
+      PERFORM ops_private.res_event(c.reservation_id, 'cheque_cleared', NULL, NULL, 'شيك ' || c.cheque_no,
+        jsonb_build_object('amount', take, 'currency', c.currency, 'document', d.ref, 'cheque', c.ref));
     END IF;
   END IF;
-  PERFORM ops_private.apply_customer_balance(c.party_id, c.currency);
-  PERFORM ops_private.deposit_pay_debts(d.id);
+  FOR o IN SELECT * FROM ops_private.customer_open_dues(c.party_id, c.currency) LOOP
+    EXIT WHEN left_ <= 0.005;
+    CONTINUE WHEN o.reservation_id IS NULL OR o.reservation_id IS NOT DISTINCT FROM c.reservation_id;
+    take := least(left_, o.owed);
+    CONTINUE WHEN take <= 0.005;
+    SELECT * INTO d FROM public.fin_documents WHERE id = d.id;
+    PERFORM fin_private.alloc(d, o.reservation_id, take, 'شيك ' || c.cheque_no || ' (' || c.ref || ')');
+    left_ := left_ - take;
+    INSERT INTO public.reservation_events (reservation_id, event, reason, details, actor_id)
+    VALUES (o.reservation_id, 'balance_used', 'سداد مديونية — ' || d.ref,
+            jsonb_build_object('amount', take, 'currency', d.currency, 'document', d.ref), auth.uid());
+  END LOOP;
+  PERFORM set_config('vx.sys_alloc', 'off', true);
+  -- recorded as an applied debt payment, so nothing spends it a second time
+  INSERT INTO public.customer_payment_purpose(document_id, purpose, applied_at, applied_amount)
+  VALUES (d.id, 'debt', now(), round(d.amount - left_, 2))
+  ON CONFLICT (document_id) DO NOTHING;
   UPDATE public.customer_cheques SET status = 'cleared', cleared_on = dt, receipt_document_id = d.id,
          status_note = NULL, updated_at = clock_timestamp()
    WHERE id = _id;
@@ -595,9 +635,11 @@ BEGIN
     PERFORM ops_private.res_event(c.reservation_id, 'cheque_bounced', NULL, NULL, btrim(_reason),
       jsonb_build_object('cheque', c.ref, 'amount', c.amount, 'currency', c.currency));
   END IF;
-  PERFORM ops_private.notify(ops_private.gm_users() || ARRAY[c.created_by], auth.uid(), 'booking_update', 'شيك ارتد',
+  PERFORM ops_private.notify(ops_private.gm_users(), auth.uid(), 'booking_update', 'شيك ارتد — مستني قرارك',
     (SELECT name FROM public.parties WHERE id = c.party_id) || ' — ' || c.ref || ' — '
       || to_char(c.amount, 'FM999,999,990.00') || ' ' || c.currency || ' — ' || btrim(_reason), '/gm-desk', c.reservation_id);
+  PERFORM ops_private.notify(ARRAY[c.created_by], auth.uid(), 'booking_update', 'شيك ارتد',
+    (SELECT name FROM public.parties WHERE id = c.party_id) || ' — ' || c.ref || ' — ' || btrim(_reason), '/cheques', c.reservation_id);
 END $function$;
 
 -- the GM decides what happens to a bounced cheque
@@ -704,7 +746,11 @@ BEGIN
                            WHEN 'legal' THEN 4 ELSE 5 END, c.due_date, c.ref)
       FROM public.customer_cheques c
      WHERE (_party IS NULL OR c.party_id = _party)
-       AND (st = 'all' OR (st = '' AND ops_private.chq_alive(c.status)) OR c.status = st)
+       AND (c.reservation_id IS NOT NULL OR ops_private.rcv_can() OR ops_private.chq_can_manage() OR ops_private.chq_is_gm())
+       AND (st = 'all'
+            OR (st = '' AND (ops_private.chq_alive(c.status)
+                             OR (c.status = 'returned' AND c.decision = 'replace' AND c.replaced_by IS NULL)))
+            OR c.status = st)
        AND (q = '' OR lower(c.ref || ' ' || c.cheque_no || ' ' || c.bank_name || ' ' || c.drawer_name || ' '
                             || coalesce((SELECT name FROM public.parties WHERE id = c.party_id), '') || ' '
                             || coalesce((SELECT ref FROM public.reservations WHERE id = c.reservation_id), '')) LIKE '%' || q || '%')

@@ -443,7 +443,7 @@ const groups: readonly NavGroup[] = [
         to: "/cheques",
         label: "الشيكات",
         icon: ScrollText,
-        permissions: ["transfers.verify", "receipts.create", "finance.view"],
+        permissions: ["transfers.verify", "receipts.create", "finance.view", "hotel_bookings.manage"],
       },
       {
         to: "/receivables",

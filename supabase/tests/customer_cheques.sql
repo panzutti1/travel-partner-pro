@@ -81,8 +81,15 @@ BEGIN
   PERFORM public.cheque_deposit(c1, bank, NULL);
   BEGIN PERFORM public.cheque_deposit(c1, bank, NULL); out := out || '4 DOUBLE DEPOSIT!; ';
   EXCEPTION WHEN others THEN out := out || '4 double deposit refused; '; END;
+  RESET ROLE;
+  owed1 := fin_private.confirmed_credit(party, 'EGP');
+  SET LOCAL ROLE authenticated;
   r := public.cheque_clear(c1, NULL);
   RESET ROLE;
+  out := out || '4a free balance before=' || owed1 || ' after=' || fin_private.confirmed_credit(party, 'EGP')
+         || ' allocated from the cheque=' || (SELECT coalesce(sum(al.amount), 0) FROM public.fin_allocations al
+                                              JOIN public.customer_cheques c ON c.receipt_document_id = al.document_id
+                                             WHERE c.id = c1 AND al.status = 'active') || '; ';
   SELECT m.paid INTO paid1 FROM ops_private.hb_money(res) m;
   owed1 := ops_private.customer_owed_now(party, 'EGP');
   out := out || '4b cleared doc=' || (r->>'document') || ' booking paid +' || (paid1 - paid0) || ' owed -' || (owed0 - owed1) || '; ';
@@ -90,8 +97,8 @@ BEGIN
    WHERE c.id = c1 AND t.status = 'confirmed';
   out := out || '4c confirmed check=' || n || '; ';
   SET LOCAL ROLE authenticated;
-  BEGIN PERFORM public.cheque_clear(c1, NULL); out := out || '4d DOUBLE CLEAR!; ';
-  EXCEPTION WHEN others THEN out := out || '4d double clear refused; '; END;
+  r := public.cheque_clear(c1, NULL);
+  out := out || '4d retry returns the first answer=' || coalesce(r->>'again', 'NO') || '; ';
 
   -- 5. c2: early ok, deposit, bounce → GM decides «replace», sales registers the replacement
   PERFORM public.cheque_request_early(c2, 'تجربة');

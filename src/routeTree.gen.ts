@@ -552,35 +552,6 @@ const AuthenticatedChequesRoute =
     path: '/cheques',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedReferenceDataRoute =
-  AuthenticatedReferenceDataRouteImport.update({
-    id: '/reference-data',
-    path: '/reference-data',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedRequestRepliesRoute =
-  AuthenticatedRequestRepliesRouteImport.update({
-    id: '/request-replies',
-    path: '/request-replies',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedReservationRoute =
-  AuthenticatedReservationRouteImport.update({
-    id: '/reservation',
-    path: '/reservation',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedReservationsRoute =
-  AuthenticatedReservationsRouteImport.update({
-    id: '/reservations',
-    path: '/reservations',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedRoomingRoute = AuthenticatedRoomingRouteImport.update({
-  id: '/rooming',
-  path: '/rooming',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedReceivablesRoute =
   AuthenticatedReceivablesRouteImport.update({
     id: '/receivables',

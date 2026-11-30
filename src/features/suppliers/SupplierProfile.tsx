@@ -32,6 +32,7 @@ import {
   MapPin,
   Phone,
   Plane,
+  ReceiptText,
   Star,
   Wallet,
 } from "lucide-react";
@@ -69,6 +70,7 @@ import {
 } from "./model";
 import { SupplierAvatar, TAG_TONE } from "./SuppliersPage";
 import { PoolsBlock } from "./SupplierMoney";
+import { SupplierWhtBlock } from "@/features/wht/SupplierWhtBlock";
 import { PartyDocumentsPanel } from "./SupplierDocs";
 import { StatementView } from "@/features/statements/StatementView";
 import { PartyEmailButton } from "@/features/email/PartyEmail";
@@ -1537,6 +1539,9 @@ export function SupplierProfilePage({ id }: { id: string }) {
               <FileText aria-hidden="true" className="size-4" /> كشف الحساب
             </TabsTrigger>
           )}
+          <TabsTrigger value="wht" className={TAB_CLS}>
+            <ReceiptText aria-hidden="true" className="size-4" /> الخصم 3% والإشعارات
+          </TabsTrigger>
           <TabsTrigger value="data" className={TAB_CLS}>
             <UserRound aria-hidden="true" className="size-4" /> البيانات والتواصل
           </TabsTrigger>
@@ -1553,6 +1558,12 @@ export function SupplierProfilePage({ id }: { id: string }) {
         </TabsContent>
         <TabsContent value="statement" className="mt-4">
           <StatementTab p={p} />
+        </TabsContent>
+        <TabsContent value="wht" className="mt-4">
+          {/* «الخصم تحت حساب الضريبة» + «إشعار خصم» (owner 2026-11-30) */}
+          <Block title="الخصم تحت حساب الضريبة وإشعارات الخصم" icon={<ReceiptText className="size-4" />}>
+            <SupplierWhtBlock party={p.party.id} />
+          </Block>
         </TabsContent>
         <TabsContent value="data" className="mt-4 space-y-4">
           {/* «المدير العام · مسؤول الحجوزات · المحاسب» (owner 2026-11-30) */}

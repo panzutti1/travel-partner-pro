@@ -240,4 +240,38 @@ describe("approval center: only what waits for the general manager", () => {
     expect(fin.map((x) => x.cat)).toEqual(["cashbox", "bills", "bills"]);
     expect(forScope(toItems(d), "bookings")).toEqual([]);
   });
+
+  it("the staff tab keeps leaves and attendance only", () => {
+    const d = {
+      transfers: [
+        {
+          id: "t1",
+          ref: "TQ-1",
+          amount: 100,
+          currency: "EGP",
+          by: "x",
+          party: "p",
+          payee: null,
+          description: "",
+          at: "2026-11-30T08:00:00Z",
+          reservation_id: null,
+        },
+      ],
+      leaves: [
+        {
+          id: "l1",
+          kind: "annual",
+          from: "2026-12-20",
+          to: "2026-12-22",
+          days: 3,
+          reason: "سفر",
+          who: "كريم",
+          user_id: "u",
+          at: "2026-11-30T09:30:00Z",
+          manager: null,
+        },
+      ],
+    } as unknown as GmInbox;
+    expect(forScope(toItems(d), "hr").map((x) => x.cat)).toEqual(["leaves"]);
+  });
 });

@@ -6,6 +6,7 @@ import {
   pageKey,
   pageState,
   pageVisible,
+  pageBlocked,
   pagesDiff,
   readMyPages,
 } from "@/features/access/pages";
@@ -38,7 +39,18 @@ describe("what an employee sees", () => {
     expect(pageVisible(mine, "b", true)).toBe(false);
     expect(pageVisible(mine, "z", true)).toBe(true);
     expect(pageVisible(null, "b", true)).toBe(true);
-    expect(pageVisible({ ...mine, all: true }, "b", false)).toBe(true);
+    expect(pageVisible({ ...mine, all: true }, "b", false)).toBe(false);
+    expect(pageVisible({ ...mine, all: true }, "b", true)).toBe(true);
+  });
+  it("blocks only a page the employee had and lost", () => {
+    const can = (p: string) => p === "x.view";
+    expect(pageBlocked([{ key: "b", perms: ["x.view"] }], mine, can)).toBe(true);
+    // never in his menu (reached by a link): the page keeps its own check
+    expect(pageBlocked([{ key: "b", perms: ["y.manage"] }], mine, can)).toBe(false);
+    // one entry of the address still visible, or an unknown page
+    expect(pageBlocked([{ key: "b", perms: ["x.view"] }, { key: "a", perms: [] }], mine, can)).toBe(false);
+    expect(pageBlocked([{ key: "z", perms: ["x.view"] }], mine, can)).toBe(false);
+    expect(pageBlocked([{ key: "b", perms: ["x.view"] }], { ...mine, all: true }, can)).toBe(false);
   });
   it("reads the server's answer defensively", () => {
     expect(readMyPages(null)).toBeNull();

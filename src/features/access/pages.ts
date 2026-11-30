@@ -22,10 +22,23 @@ export function pageKey(group: string, item: MenuItemLike): string {
   return `${group}:${item.to}${tab}`;
 }
 
-/** Shown in the menu? Pages the database knows follow the general manager's choice; any other page keeps its old rule. */
+/** Shown in the menu? Pages the database knows follow the general manager's choice; any other page keeps its old rule,
+ *  and so does the general manager himself (his menu follows his permissions, as before). */
 export function pageVisible(pages: MyPages | null, key: string, oldRule: boolean): boolean {
-  if (!pages || !pages.known.has(key)) return oldRule;
-  return pages.all || pages.visible.has(key);
+  if (!pages || pages.all || !pages.known.has(key)) return oldRule;
+  return pages.visible.has(key);
+}
+
+/** Is this address taken away from the employee? Only when one of its menu entries was his by the old rule (or the
+ *  general manager denied it to him) and none is visible now; an address he never had in the menu keeps its own check. */
+export function pageBlocked(
+  entries: { key: string; perms: readonly string[] }[],
+  pages: MyPages,
+  allows: (p: string) => boolean,
+): boolean {
+  if (pages.all || entries.length === 0) return false;
+  if (entries.some((e) => !pages.known.has(e.key) || pages.visible.has(e.key))) return false;
+  return entries.some((e) => e.perms.some((p) => allows(p)));
 }
 
 export function readMyPages(v: unknown): MyPages | null {

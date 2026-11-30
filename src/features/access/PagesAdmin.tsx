@@ -29,7 +29,8 @@ function useMenu(d: PagesAdmin | undefined) {
       .filter((g) => g.pages.length > 0);
     for (const g of groups) for (const p of g.pages) label.set(p.key, `${g.label} ← ${p.label}`);
     const acts = (key: string) => (known.get(key) ?? []).some(isActionPermission);
-    return { groups, label, acts };
+    const grants = (key: string) => known.get(key) ?? [];
+    return { groups, label, acts, grants };
   }, [d]);
 }
 
@@ -105,7 +106,7 @@ function RolesTab({ d }: { d: PagesAdmin }) {
         </div>
       </div>
       <p className="flex items-center gap-1.5 rounded-lg border bg-muted/40 p-2 text-xs text-muted-foreground">
-        <Lock className="size-3.5" aria-hidden="true" /> دور «المدير العام» بيشوف كل الصفحات دايمًا ومش بيتعدّل هنا.
+        <Lock className="size-3.5" aria-hidden="true" /> دور «المدير العام» مش بيتعدّل هنا. وعلامة «هتتفتح فاضية» = الدور مالوش الصلاحية اللي الصفحة بتشتغل بيها (اديها لموظف بعينه بـ «زوّد»).
       </p>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {menu.groups.map((g) => {
@@ -139,6 +140,14 @@ function RolesTab({ d }: { d: PagesAdmin }) {
                         <Checkbox checked={is} onCheckedChange={(v) => toggle(p.key, v === true)} />
                         <span className={cn(was !== is && "font-semibold text-primary")}>{p.label}</span>
                         {was !== is && <span className="text-[11px] text-primary">{is ? "هتتضاف" : "هتتشال"}</span>}
+                        {is && !menu.grants(p.key).some((x) => role.perms.includes(x)) && (
+                          <span
+                            className="inline-flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-400"
+                            title="الدور ده مالوش الصلاحية اللي الصفحة بتشتغل بيها، فهتتفتح فاضية أو مقفولة. اديها لموظف بعينه بـ «زوّد» من تبويب الموظفين."
+                          >
+                            <AlertTriangle className="size-3" aria-hidden="true" /> هتتفتح فاضية
+                          </span>
+                        )}
                       </label>
                     </li>
                   );
@@ -248,7 +257,7 @@ function PeopleTab({ d }: { d: PagesAdmin }) {
         <p className="py-6 text-muted-foreground">اختار موظف.</p>
       ) : user.roles.includes(GM) ? (
         <p className="flex items-center gap-1.5 py-6 text-muted-foreground">
-          <Lock className="size-4" aria-hidden="true" /> {user.name} مدير عام — بيشوف كل الصفحات.
+          <Lock className="size-4" aria-hidden="true" /> {user.name} مدير عام — صفحاته مش بتتعدّل هنا.
         </p>
       ) : (
         <div className="space-y-3">

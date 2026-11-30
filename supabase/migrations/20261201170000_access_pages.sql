@@ -1,5 +1,6 @@
 -- Pages per role, chosen by the general manager (owner 2026-11-30, phase 1 of «الصلاحيات»).
 -- Every side-menu page has a key (`<menu group>:<path>[?tab]`, the same as `pageKey` in FoundationShell.tsx).
+-- (the general manager's own menu keeps following his permissions; nobody can change his pages here)
 -- A role sees the pages ticked for it; on top of that one employee can be ALLOWED a page from another department or
 -- DENIED a page of his role. The general manager role always sees everything and cannot be changed here.
 -- Allowing a page also grants the one permission that page reads its data with (`access_pages.grants`), checked by
@@ -49,8 +50,8 @@ INSERT INTO public.access_pages(key, grants, show_perms) VALUES
   ('gm:/staff-performance', ARRAY['strategy.staff']::text[], ARRAY['strategy.staff']::text[]),
   ('gm:/booking-completion', ARRAY['strategy.completion']::text[], ARRAY['strategy.completion']::text[]),
   ('gm:/alerts-decisions', ARRAY['strategy.alerts']::text[], ARRAY['strategy.alerts']::text[]),
-  ('gm:/sell-pricing', ARRAY['transfer_requests.approve']::text[], ARRAY['transfer_requests.approve']::text[]),
-  ('gm:/margins', ARRAY['transfer_requests.approve']::text[], ARRAY['transfer_requests.approve']::text[]),
+  ('gm:/sell-pricing', ARRAY['sell_prices.manage']::text[], ARRAY['transfer_requests.approve']::text[]),
+  ('gm:/margins', ARRAY['sell_prices.manage']::text[], ARRAY['transfer_requests.approve']::text[]),
   ('sales:/new-booking', ARRAY['hotel_bookings.manage']::text[], ARRAY['hotel_bookings.manage']::text[]),
   ('sales:/booking-stages?offers', ARRAY['hotel_bookings.manage']::text[], ARRAY['hotel_bookings.manage']::text[]),
   ('sales:/crm', ARRAY['crm.use']::text[], ARRAY['crm.use','crm.manage']::text[]),
@@ -178,6 +179,8 @@ BEGIN
                 FROM public.access_pages pg),
     'roles', (SELECT coalesce(jsonb_agg(jsonb_build_object(
                 'code', r.code, 'label', r.label_ar,
+                'perms', (SELECT coalesce(jsonb_agg(g.permission ORDER BY g.permission), '[]'::jsonb)
+                            FROM public.access_permissions g WHERE g.role_code = r.code),
                 'pages', (SELECT coalesce(jsonb_agg(rp.page_key ORDER BY rp.page_key), '[]'::jsonb)
                             FROM public.access_role_pages rp WHERE rp.role_code = r.code),
                 'users', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.full_name) ORDER BY p.full_name), '[]'::jsonb)
@@ -204,7 +207,7 @@ END $$;
 -- a role's pages, replaced as a whole
 CREATE OR REPLACE FUNCTION public.access_role_pages_set(_role text, _pages text[]) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
-DECLARE want text[] := coalesce(_pages, '{}'); added text[]; removed text[]; n int; bad text;
+DECLARE want text[] := array_remove(coalesce(_pages, '{}'), NULL); added text[]; removed text[]; n int; bad text;
 BEGIN
   IF NOT access_private.page_admin() THEN RAISE EXCEPTION 'الصلاحيات دي للمدير العام بس' USING ERRCODE = '42501'; END IF;
   IF _role = 'general_manager' THEN

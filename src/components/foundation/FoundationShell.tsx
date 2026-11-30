@@ -101,7 +101,7 @@ import { PunchBar } from "@/features/hr/PunchButton";
 import { NotificationBell } from "@/features/chat/NotificationBell";
 import { ChatBadge } from "@/features/chat/ChatBadge";
 import { ACCESS_ROLES } from "@/features/access/model";
-import { pageKey, pageVisible } from "@/features/access/pages";
+import { pageBlocked, pageKey, pageVisible } from "@/features/access/pages";
 import { WEB_SECTIONS, type WebSection } from "@/features/website/model";
 import {
   GM_DESK_PERMISSIONS,
@@ -827,6 +827,16 @@ const matches = (item: NavItem, path: string, tab?: string) =>
           ? path === "/booking-stages" && (tab ?? "awaiting") === item.stage
           : item.to === path || (item.also ?? []).includes(path);
 
+/** The menu entries of an address: the offers studio and a booking stage count only for their own entry. */
+function here(path: string, tab: string | undefined, offers: unknown) {
+  const all = groups.flatMap((g) => g.items.map((x) => ({ g, x })));
+  if (path === "/booking-stages" && (offers === "1" || offers === 1))
+    return all.filter(({ x }) => x.to === path && x.offers).map(({ g, x }) => ({ key: pageKey(g.key, x), perms: x.permissions }));
+  const hit = all.filter(({ x }) => matches(x, path, tab));
+  const staged = hit.filter(({ x }) => x.stage);
+  return (staged.length ? staged : hit).map(({ g, x }) => ({ key: pageKey(g.key, x), perms: x.permissions }));
+}
+
 /** Every side-menu page with its key, for the general manager's «الصلاحيات» screen (its own page left out). */
 export function menuPages() {
   return groups.map((g) => ({
@@ -872,6 +882,9 @@ export function FoundationShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const tab = useRouterState({
     select: (s) => (s.location.search as { tab?: string } | undefined)?.tab,
+  });
+  const offersOpen = useRouterState({
+    select: (s) => (s.location.search as { offers?: unknown } | undefined)?.offers,
   });
   const found = locate(path, tab);
   // Only one desktop accordion group is expanded at a time; mobile retains the bottom Sheet.
@@ -927,13 +940,9 @@ export function FoundationShell({ children }: { children: ReactNode }) {
     }))
     .filter((g) => g.items.length > 0);
   const groupActive = (g: NavGroup) => g.items.some((x) => matches(x, path, tab));
-  // a page the general manager took away from this employee (every menu entry of this address is known and hidden)
-  const hereKeys = groups.flatMap((g) => g.items.filter((x) => matches(x, path, tab)).map((x) => pageKey(g.key, x)));
-  const blocked =
-    Boolean(myPages) &&
-    !myPages!.all &&
-    hereKeys.length > 0 &&
-    hereKeys.every((k) => myPages!.known.has(k) && !myPages!.visible.has(k));
+  // a page the general manager took away from this employee: blocked only when it was his by the old rule (or denied
+  // to him) and no menu entry of this address is visible now — pages reached by a link keep their own check
+  const blocked = Boolean(myPages) && !myPages!.all && pageBlocked(here(path, tab, offersOpen), myPages!, allows);
   const gmCount =
     inboxCount(gmInbox.data) + (gmOverpaid.data?.length ?? 0) + (gmCheques.data?.length ?? 0) +
     (gmSupplierCheques.data?.length ?? 0);

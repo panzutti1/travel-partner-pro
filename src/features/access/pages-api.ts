@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 export type PagesAdmin = {
   pages: { key: string; grants: string[] }[];
-  roles: { code: string; label: string; pages: string[]; users: { id: string; name: string }[] }[];
+  roles: { code: string; label: string; perms: string[]; pages: string[]; users: { id: string; name: string }[] }[];
   users: { id: string; name: string; job: string | null; roles: string[]; allow: string[]; deny: string[] }[];
   log: { at: string; by: string | null; action: string; details: Record<string, unknown> }[];
 };

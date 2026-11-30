@@ -188,7 +188,12 @@ export function toItems(
     out.push({
       key: `sq:${s.id}`,
       cat: "cheques",
-      type: s.kind === "endorsed" ? "تظهير شيك عميل لمورد" : "شيك لمورد",
+      type:
+        s.status === "bounced"
+          ? "شيك لمورد ارتد — قرارك"
+          : s.kind === "endorsed"
+            ? "تظهير شيك عميل لمورد"
+            : "شيك لمورد",
       by: s.by,
       ref: s.ref,
       party: s.party,
@@ -197,7 +202,9 @@ export function toItems(
       at: s.at,
       day: s.due_date,
       reason:
-        s.kind === "endorsed"
+        s.status === "bounced"
+          ? `${s.kind === "endorsed" ? `شيك العميل ${s.customer ?? ""} المظهّر` : `شيكنا من ${s.account ?? ""}`} رقم ${s.cheque_no} ارتد${s.bounced_on ? ` يوم ${s.bounced_on}` : ""}${s.status_note ? ` — ${s.status_note}` : ""}${s.bounce_count > 1 ? ` (المرة ${s.bounce_count})` : ""}${s.booking ? ` — حجز ${s.booking}` : " — حساب المورد"}`
+          : s.kind === "endorsed"
           ? `شيك العميل ${s.customer ?? ""} رقم ${s.cheque_no} (${s.bank}) تاريخه ${s.due_date}${s.booking ? ` — حجز ${s.booking}` : " — حساب المورد"}${s.note ? `\n${s.note}` : ""}`
           : `شيك ${s.cheque_no} من ${s.account ?? ""} تاريخه ${s.due_date}، يُصرف لأمر ${s.payee}${s.booking ? ` — حجز ${s.booking}` : " — حساب المورد"}${s.note ? `\n${s.note}` : ""}`,
       status: "pending",

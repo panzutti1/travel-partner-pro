@@ -15,7 +15,12 @@ import { paperModel } from "./paper";
 import { customerFileName, period } from "./customer-sheet";
 import { EmailButton } from "@/features/email/EmailComposer";
 import { dayText } from "@/features/email/context";
-import { chequesTail, useStatementCheques } from "@/features/cheques/StatementCheques";
+import {
+  chequesTail,
+  supplierChequesTail,
+  useStatementCheques,
+  useSupplierStatementCheques,
+} from "@/features/cheques/StatementCheques";
 
 const W = PAGE_W;
 
@@ -37,7 +42,14 @@ export function StatementPdfDialog({
   const cust = d.side === "customer";
   // cheques not cleared yet: one more page, outside the balance (owner 2026-11-30)
   const cheques = useStatementCheques(d.party.id, d.currency, cust);
-  const tail = cust && cheques.length > 0 ? chequesTail(cheques, d.party.name, d.currency) : undefined;
+  // the supplier's: our cheques he holds (owner 2026-12-01)
+  const ours = useSupplierStatementCheques(d.party.id, d.currency, !cust, true);
+  const tail =
+    cust && cheques.length > 0
+      ? chequesTail(cheques, d.party.name, d.currency)
+      : !cust && ours.length > 0
+        ? supplierChequesTail(ours, d.party.name, d.currency)
+        : undefined;
   const number = paperModel(d, rows, today).number;
   const fileName = customerFileName(d, today, "pdf");
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);

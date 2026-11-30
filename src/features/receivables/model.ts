@@ -160,7 +160,7 @@ export function reminderText(
 
 export type ForecastItem = {
   date: string;
-  kind: "customer" | "supplier" | "request" | "expense";
+  kind: "customer" | "supplier" | "request" | "expense" | "cheque";
   amount: number;
   currency: string;
   ref: string;
@@ -183,6 +183,7 @@ export const KIND_LABEL: Record<ForecastItem["kind"], string> = {
   supplier: "للموردين",
   request: "طلبات تحويل متوافق عليها",
   expense: "مصروفات ثابتة",
+  cheque: "شيكاتنا للموردين",
 };
 
 const addDays = (d: string, n: number) => {
@@ -221,7 +222,7 @@ export function weekly(
         x.date <= end &&
         (opts.tentative || !x.tentative),
     );
-    const byKind = { customer: 0, supplier: 0, request: 0, expense: 0 };
+    const byKind = { customer: 0, supplier: 0, request: 0, expense: 0, cheque: 0 };
     let inflow = 0;
     let outflow = 0;
     for (const x of items) {
@@ -242,6 +243,87 @@ export function weekly(
     });
   }
   return out;
+}
+
+/** Our cheques to suppliers as the forecast needs them (a structural slice of `SupplierCheque`). */
+export type ForecastCheque = {
+  id: string;
+  kind: "own" | "endorsed";
+  status: string;
+  party: string;
+  reservation_id: string | null;
+  currency: string;
+  amount: number;
+  due_date: string;
+  cheque_no: string;
+  account: string | null;
+  customer: string | null;
+};
+
+/** Take `amount` off the matching items (earliest first) — never below zero, never flipping the sign. */
+function shave(items: ForecastItem[], match: (x: ForecastItem) => boolean, amount: number) {
+  let left = amount;
+  for (const x of items) {
+    if (left <= 0.004) break;
+    if (!match(x)) continue;
+    const size = Math.abs(x.amount);
+    const take = Math.min(size, left);
+    x.amount = r2(Math.sign(x.amount) * (size - take));
+    left = r2(left - take);
+  }
+}
+
+/**
+ * The forecast with our cheques to suppliers (owner 2026-12-01, «توقع الكاش بيحسب شيكاتنا»). The server's
+ * forecast keeps each supplier's dues on his payment schedule until a cheque CLEARS; a cheque already written moves
+ * that money to the cheque's own date:
+ * - our own cheque (pending the GM or with the supplier) → one outflow on its date (today when the date passed),
+ *   and the same amount off that supplier's scheduled dues (the booking's first, else his name's, earliest first);
+ * - a customer's cheque endorsed to a supplier → no money leaves our bank: off the supplier's dues AND off that
+ *   customer's expected money (it goes to the supplier, not to us).
+ * Bounced, cleared, cancelled and rejected cheques change nothing. Items left at 0 are dropped.
+ */
+export function withSupplierCheques(f: Forecast, cheques: readonly ForecastCheque[]): Forecast {
+  const items = f.items.map((x) => ({ ...x }));
+  const added: ForecastItem[] = [];
+  const beyond = { ...f.beyond };
+  const sorted = [...items].sort((a, b) => a.date.localeCompare(b.date));
+  for (const c of cheques) {
+    if (c.status !== "pending" && c.status !== "issued") continue;
+    const supplier = (x: ForecastItem) =>
+      x.kind === "supplier" &&
+      x.currency === c.currency &&
+      (c.reservation_id ? x.id === c.reservation_id : x.label === c.party);
+    shave(sorted, supplier, c.amount);
+    if (c.kind === "endorsed") {
+      shave(
+        sorted,
+        (x) => x.kind === "customer" && x.currency === c.currency && !!c.customer && x.label === c.customer,
+        c.amount,
+      );
+      continue;
+    }
+    const date = c.due_date < f.today ? f.today : c.due_date;
+    if (date > f.horizon) {
+      beyond[c.currency] = r2((beyond[c.currency] ?? 0) - c.amount);
+      continue;
+    }
+    added.push({
+      date,
+      kind: "cheque",
+      amount: -c.amount,
+      currency: c.currency,
+      ref: c.cheque_no,
+      label: `${c.party}${c.account ? ` — ${c.account}` : ""}${c.status === "pending" ? " (مستني المدير)" : ""}`,
+      late: false,
+      promised: false,
+      id: c.id,
+    });
+  }
+  const all = [...items.filter((x) => Math.abs(x.amount) > 0.004), ...added].sort(
+    (a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind),
+  );
+  return { ...f, items: all, beyond };
 }
 
 /** First week the balance goes below zero (or null). */

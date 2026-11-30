@@ -20,10 +20,12 @@ import { dateAr } from "@/features/operations/model";
 import { Amount } from "@/features/ledger/components";
 import { fmt0 } from "@/features/ledger/model";
 import { forecastQuery } from "@/features/receivables/api";
+import { supplierChequesQuery } from "@/features/cheques/supplier-api";
 import {
   KIND_LABEL,
   firstShortfall,
   weekly,
+  withSupplierCheques,
   type ForecastItem,
 } from "@/features/receivables/model";
 
@@ -46,7 +48,14 @@ const short = (d: string) => {
 function ForecastPage() {
   const { allows } = useAuth();
   const can = allows("finance.view");
-  const data = useQuery({ ...forecastQuery(84), enabled: can });
+  const raw = useQuery({ ...forecastQuery(84), enabled: can });
+  // our cheques to suppliers move their money to the cheque's own date (owner 2026-12-01)
+  const scq = useQuery({ ...supplierChequesQuery(""), enabled: can, retry: false });
+  const merged = useMemo(
+    () => (raw.data ? withSupplierCheques(raw.data, scq.data ?? []) : undefined),
+    [raw.data, scq.data],
+  );
+  const data = { data: merged, error: raw.error };
   const [cur, setCur] = useState("EGP");
   const [tentative, setTentative] = useState(true);
   const [open, setOpen] = useState<string | null>(null);
@@ -81,7 +90,7 @@ function ForecastPage() {
     <>
       <PageHeader
         title="توقع الكاش"
-        description="من رصيد الخزن والبنوك النهارده: الداخل من العملاء (يوم الخدمة، أو اليوم اللي العميل وعد فيه) والخارج للموردين (أقساط جدول الدفع) والمصروفات الثابتة وطلبات التحويل اللي المدير وافق عليها — أسبوع بأسبوع لـ12 أسبوع."
+        description="من رصيد الخزن والبنوك النهارده: الداخل من العملاء (يوم الخدمة، أو اليوم اللي العميل وعد فيه) والخارج للموردين (أقساط جدول الدفع) والمصروفات الثابتة وطلبات التحويل اللي المدير وافق عليها وشيكاتنا للموردين في تاريخها — أسبوع بأسبوع لـ12 أسبوع."
       />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {currencies.length > 1 && (
@@ -178,6 +187,7 @@ function ForecastPage() {
                   <th className="px-3 py-2 text-end font-medium">{KIND_LABEL.supplier}</th>
                   <th className="px-3 py-2 text-end font-medium">{KIND_LABEL.expense}</th>
                   <th className="px-3 py-2 text-end font-medium">{KIND_LABEL.request}</th>
+                  <th className="px-3 py-2 text-end font-medium">{KIND_LABEL.cheque}</th>
                   <th className="px-3 py-2 text-end font-medium">الصافي</th>
                   <th className="px-3 py-2 text-end font-medium">الرصيد آخر الأسبوع</th>
                 </tr>
@@ -220,6 +230,9 @@ function ForecastPage() {
                         <td className="px-3 py-2 text-end">
                           <Amount v={w.byKind.request} zero="" />
                         </td>
+                        <td className="px-3 py-2 text-end">
+                          <Amount v={w.byKind.cheque} zero="" />
+                        </td>
                         <td className="px-3 py-2 text-end font-medium">
                           <Amount v={w.net} zero="0" />
                         </td>
@@ -235,7 +248,7 @@ function ForecastPage() {
                       {isOpen && (
                         <tr className="bg-muted/20">
                           <td />
-                          <td colSpan={7} className="px-3 pb-3">
+                          <td colSpan={8} className="px-3 pb-3">
                             <Items items={w.items} />
                           </td>
                         </tr>

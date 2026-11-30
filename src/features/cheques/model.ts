@@ -1,6 +1,6 @@
 // Pure helpers of «الشيكات»: words, the quick split of a set of cheques, what still covers a debt.
 import type { Cheque, ChequeAlert, ChequeStatus, Decision } from "./api";
-import type { ChequeBook, SupplierChequeStatus } from "./supplier-api";
+import type { BounceWay, ChequeBook, SupplierCheque, SupplierChequeStatus } from "./supplier-api";
 
 export const STATUS_LABEL: Record<ChequeStatus, string> = {
   registered: "مستني تأكيد الحسابات",
@@ -279,7 +279,6 @@ export function statementCheques(list: readonly Cheque[], currency: string) {
     .sort((a, b) => a.due_date.localeCompare(b.due_date) || a.ref.localeCompare(b.ref));
 }
 
-
 // ------------------------------------------------------------------ phase 2: our cheques to suppliers
 export const SCQ_STATUS_LABEL: Record<SupplierChequeStatus, string> = {
   pending: "مستني المدير العام",
@@ -289,7 +288,10 @@ export const SCQ_STATUS_LABEL: Record<SupplierChequeStatus, string> = {
   cancelled: "اتلغى",
   rejected: "اترفض",
 };
-export const SCQ_STATUS_TONE: Record<SupplierChequeStatus, "info" | "warn" | "good" | "bad" | "muted"> = {
+export const SCQ_STATUS_TONE: Record<
+  SupplierChequeStatus,
+  "info" | "warn" | "good" | "bad" | "muted"
+> = {
   pending: "warn",
   issued: "info",
   cleared: "good",
@@ -298,4 +300,151 @@ export const SCQ_STATUS_TONE: Record<SupplierChequeStatus, "info" | "warn" | "go
   rejected: "muted",
 };
 /** What the book's account can still pay: its confirmed balance less our cheques not cleared yet. */
-export const bookRoom = (b: Pick<ChequeBook, "balance" | "outstanding">) => r2(b.balance - b.outstanding);
+export const bookRoom = (b: Pick<ChequeBook, "balance" | "outstanding">) =>
+  r2(b.balance - b.outstanding);
+
+// ------------------------------------------------------------------ what was still missing (owner 2026-12-01, «كله»)
+export const BOUNCE_WAY_LABEL: Record<BounceWay, string> = {
+  represent: "يتقدّم تاني",
+  replace: "شيك بديل",
+  transfer: "يتدفع تحويل",
+  close: "يتقفل والفلوس تفضل علينا",
+};
+
+/** Our cheques to this supplier in this currency not cleared yet — the supplier statement's memo (oldest first).
+ *  `paper`: what the supplier himself has (handed over or bounced), never a request still waiting for the GM. */
+export function supplierStatementCheques(
+  list: readonly SupplierCheque[],
+  currency: string,
+  paper = false,
+) {
+  return list
+    .filter(
+      (s) =>
+        s.currency === currency &&
+        (s.status === "issued" || s.status === "bounced" || (!paper && s.status === "pending")),
+    )
+    .sort((a, b) => a.due_date.localeCompare(b.due_date) || a.ref.localeCompare(b.ref));
+}
+
+/** One shape for the calendar / aging of both sides: a dated amount and whether it is late. */
+export type DueItem = {
+  id: string;
+  due_date: string;
+  amount: number;
+  currency: string;
+  /** days to the date (negative = passed) */
+  days: number;
+  /** counts in «الأعمار» (money still to move) */
+  coming: boolean;
+  /** shown in red on the calendar */
+  late: boolean;
+};
+export const customerDue = (c: Cheque): DueItem => ({
+  id: c.id,
+  due_date: c.due_date,
+  amount: c.amount,
+  currency: c.currency,
+  days: c.status === "deposited" ? 0 : c.days,
+  coming: coming(c),
+  late: c.status === "in_hand" && c.days < 0,
+});
+/** Our cheques: what will leave the bank (own, approved or waiting) and endorsed ones still with the supplier. */
+export const supplierDue = (s: SupplierCheque): DueItem => ({
+  id: s.id,
+  due_date: s.due_date,
+  amount: s.amount,
+  currency: s.currency,
+  days: s.days,
+  coming: s.status === "issued" || s.status === "pending",
+  late: s.status === "bounced" || (s.status === "issued" && s.kind === "own" && s.days < 0),
+});
+
+/** Per currency: the coming amounts by period (any side). */
+export function agingOf(list: readonly DueItem[]) {
+  const out = new Map<string, Record<AgingKey, { amount: number; count: number }>>();
+  for (const c of list) {
+    if (!c.coming) continue;
+    const row =
+      out.get(c.currency) ??
+      (Object.fromEntries(AGING.map((a) => [a.key, { amount: 0, count: 0 }])) as Record<
+        AgingKey,
+        { amount: number; count: number }
+      >);
+    const k = agingKey(c.days);
+    row[k] = { amount: r2(row[k].amount + c.amount), count: row[k].count + 1 };
+    out.set(c.currency, row);
+  }
+  return [...out.entries()].map(([currency, buckets]) => ({ currency, buckets }));
+}
+
+/** Items by date (any side). */
+export function dueByDay<T extends { due_date: string }>(list: readonly T[]) {
+  const m = new Map<string, T[]>();
+  for (const c of list) {
+    const a = m.get(c.due_date) ?? [];
+    a.push(c);
+    m.set(c.due_date, a);
+  }
+  return m;
+}
+
+// ------------------------------------------------------------------ printing the leaf (2026-12-01)
+/** «30/11/2026» — how a date is written on an Egyptian cheque. */
+export const chequeDate = (iso: string) => {
+  const [y, m, d] = iso.slice(0, 10).split("-");
+  return `${d}/${m}/${y}`;
+};
+/** «#12,500.00#» — the figures box, guarded on both sides so nothing can be added. */
+export const chequeFigures = (n: number) =>
+  `#${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}#`;
+
+/** Where each thing sits on the leaf (mm from the leaf's top-right corner) + the printer's shift. */
+export type LeafLayout = {
+  width: number;
+  height: number;
+  /** shift of everything (printers feed a little off): + = left / down */
+  dx: number;
+  dy: number;
+  date: { right: number; top: number };
+  payee: { right: number; top: number; width: number };
+  words: { right: number; top: number; width: number };
+  figures: { right: number; top: number };
+};
+/** A common Egyptian bank leaf (17.5 × 8 cm). Everything moves with dx / dy, saved per bank account. */
+export const LEAF_DEFAULT: LeafLayout = {
+  width: 175,
+  height: 80,
+  dx: 0,
+  dy: 0,
+  date: { right: 128, top: 9 },
+  payee: { right: 30, top: 26, width: 110 },
+  words: { right: 30, top: 37, width: 110 },
+  figures: { right: 140, top: 35 },
+};
+/** A saved layout, checked: anything missing or odd falls back to the default (never throws). */
+export function readLayout(raw: string | null | undefined): LeafLayout {
+  if (!raw) return LEAF_DEFAULT;
+  try {
+    const v = JSON.parse(raw) as Partial<LeafLayout>;
+    const n = (x: unknown, lo: number, hi: number, d: number) =>
+      typeof x === "number" && Number.isFinite(x) && x >= lo && x <= hi ? x : d;
+    const pt = (p: unknown, d: { right: number; top: number }) => {
+      const o = (p ?? {}) as Record<string, unknown>;
+      return { right: n(o.right, 0, 250, d.right), top: n(o.top, 0, 150, d.top) };
+    };
+    const D = LEAF_DEFAULT;
+    return {
+      width: n(v.width, 100, 250, D.width),
+      height: n(v.height, 50, 150, D.height),
+      dx: n(v.dx, -30, 30, 0),
+      dy: n(v.dy, -30, 30, 0),
+      date: pt(v.date, D.date),
+      payee: { ...pt(v.payee, D.payee), width: n(v.payee?.width, 30, 200, D.payee.width) },
+      words: { ...pt(v.words, D.words), width: n(v.words?.width, 30, 200, D.words.width) },
+      figures: pt(v.figures, D.figures),
+    };
+  } catch {
+    return LEAF_DEFAULT;
+  }
+}

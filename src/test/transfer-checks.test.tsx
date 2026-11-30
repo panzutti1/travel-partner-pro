@@ -43,6 +43,7 @@ vi.mock("@/lib/auth", () => ({
   useAuth: () => ({ allows: (p: string) => p === "transfers.verify" }),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+vi.mock("@/features/gm/api", () => ({ gmKeys: { inbox: ["gm", "inbox"] } }));
 vi.mock("@/features/hotel-bookings/api", () => ({
   hbKeys: { all: ["hb"] },
   verifyTransfer: async () => undefined,
@@ -76,9 +77,11 @@ describe("transfer verification page", () => {
         <RouterProvider router={router as never} />
       </QueryClientProvider>,
     );
-    expect(await screen.findByText("TR-777")).toBeTruthy();
-    expect(screen.getAllByText("Palm").length).toBe(2);
-    expect(screen.getAllByRole("button", { name: /وصل التحويل/ }).length).toBe(2);
-    expect(screen.getAllByRole("button", { name: "لم يصل" }).length).toBe(2);
+    // the «طلبات التحويل» look: both transfers in the table, the picked one in the panel with its two answers
+    expect((await screen.findAllByText("TR-777")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("TR-OWN").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Palm").length).toBe(1);
+    expect(screen.getAllByRole("button", { name: /وصل التحويل/ }).length).toBe(1);
+    expect(screen.getAllByRole("button", { name: /لم يصل/ }).length).toBe(1);
   });
 });

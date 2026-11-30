@@ -3,6 +3,7 @@
 // queues of the system (owner: «لو في حاجات مش موجودة في الفئات … زودها»), not the names of the design.
 import type { Overpaid } from "@/features/cancellations/api";
 import type { GmInbox, InboxCheck } from "./api";
+import type { Cheque } from "@/features/cheques/api";
 
 export type CatKey =
   | "transfers"
@@ -19,7 +20,9 @@ export type CatKey =
   | "late_pay"
   | "leaves"
   | "attendance"
-  | "admin";
+  | "admin"
+  | "cheques"
+  | "cheque_in";
 
 export type CatGroup = "money" | "bookings" | "arrival" | "staff";
 export const GROUP_LABEL: Record<CatGroup, string> = {
@@ -46,6 +49,7 @@ export const CATS: { key: CatKey; label: string; group: CatGroup; warn?: boolean
   { key: "overpaid", label: "فلوس زيادة للعميل", group: "money" },
   { key: "bills", label: "فواتير فوق التكلفة", group: "money" },
   { key: "admin", label: "المرتبات والموازنة وقفل السنة", group: "staff" },
+  { key: "cheques", label: "قرارات الشيكات", group: "money" },
 ];
 
 /** «الحسابات» tab (owner 2026-11-30: the same page with the finance words): exactly the queues that tab already
@@ -54,6 +58,7 @@ export const CATS: { key: CatKey; label: string; group: CatGroup; warn?: boolean
 export const FIN_CATS: { key: CatKey; label: string; group: CatGroup; warn?: boolean }[] = [
   { key: "checks", label: "تأكيد التحويلات", group: "money" },
   { key: "cashbox", label: "تحصيل الخزنة", group: "money" },
+  { key: "cheque_in", label: "استلام الشيكات", group: "money" },
   { key: "bills", label: "فواتير الموردين", group: "money" },
   { key: "admin", label: "الموازنة والمرتبات وقفل السنة", group: "staff" },
 ];
@@ -167,8 +172,62 @@ export function groupChecks(rows: readonly InboxCheck[]): InboxCheck[][] {
 }
 
 /** Every request of the inbox (+ finance's overpaid queue) as one row. */
-export function toItems(d: GmInbox, overpaid: readonly Overpaid[] = []): ApprovalItem[] {
+export function toItems(
+  d: GmInbox,
+  overpaid: readonly Overpaid[] = [],
+  chq: { queue?: readonly Cheque[]; registered?: readonly Cheque[] } = {},
+): ApprovalItem[] {
   const out: ApprovalItem[] = [];
+  // «الشيكات» (owner 2026-11-30): the GM's early deposits and bounced cheques; finance's cheques to receive (one
+  // request per handover = batch)
+  for (const c of chq.queue ?? [])
+    out.push({
+      key: `cq:${c.id}`,
+      cat: "cheques",
+      type: c.status === "in_hand" ? "إيداع شيك قبل ميعاده" : "شيك مرتد — قرارك",
+      by: c.status === "in_hand" ? c.early_by : c.by,
+      ref: c.ref,
+      party: c.party,
+      amount: c.amount,
+      currency: c.currency,
+      at: (c.status === "in_hand" ? c.early_at : c.bounced_on) ?? c.at,
+      day: c.status === "in_hand" ? null : c.due_date,
+      reason:
+        c.status === "in_hand"
+          ? `شيك ${c.cheque_no} (${c.bank}) تاريخه ${c.due_date}${c.booking ? ` — حجز ${c.booking}` : ""}\n${c.early_reason ?? ""}`
+          : `شيك ${c.cheque_no} (${c.bank}) ارتد ${c.bounce_count} مرة: ${c.bounce_reason ?? ""}${c.booking ? ` — حجز ${c.booking}` : ""}`,
+      status: c.status === "in_hand" ? "pending" : "disputed",
+      reservationId: c.reservation_id,
+      raw: c,
+    });
+  const batches = new Map<string, Cheque[]>();
+  for (const c of chq.registered ?? []) {
+    if (c.status !== "registered") continue;
+    const g = batches.get(c.batch_id);
+    if (g) g.push(c);
+    else batches.set(c.batch_id, [c]);
+  }
+  for (const g of batches.values()) {
+    const c = g[0]!;
+    out.push({
+      key: `ci:${c.batch_id}`,
+      cat: "cheque_in",
+      type: g.length > 1 ? `استلام ${g.length} شيكات` : "استلام شيك",
+      by: c.by,
+      ref: g.map((x) => x.ref).join(" + "),
+      party: c.party,
+      amount: Math.round(g.reduce((s, x) => s + x.amount, 0) * 100) / 100,
+      currency: c.currency,
+      at: c.at,
+      day: null,
+      reason: g
+        .map((x) => `شيك ${x.cheque_no} (${x.bank}) — ${x.amount} — ${x.due_date}`)
+        .join("\n"),
+      status: "pending",
+      reservationId: c.reservation_id,
+      raw: g,
+    });
+  }
   for (const t of d.transfers ?? [])
     out.push({
       key: `tr:${t.id}`,
@@ -590,6 +649,8 @@ export function impactOf(it: ApprovalItem): { currency: string; rows: ImpactRow[
     case "checks":
     case "cashbox":
     case "overpaid":
+    case "cheques":
+    case "cheque_in":
       rows = [{ label: "المبلغ المطلوب الآن", value: it.amount ?? 0, tone: "good" }];
       break;
     case "bills": {

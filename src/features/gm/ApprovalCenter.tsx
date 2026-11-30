@@ -44,6 +44,7 @@ import {
   Users,
   Vault,
   X,
+  ScrollText,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -73,6 +74,15 @@ import { decideBillLine, fcKeys } from "@/features/finance-controls/api";
 import { decideAttendance, decideLeave, hrKeys } from "@/features/hr/api";
 import { confirmCashbox } from "@/features/payments/api";
 import { gmInboxQuery, gmKeys, type InboxCheck } from "./api";
+import {
+  chequesGmQuery,
+  chequesQuery,
+  chqKeys,
+  confirmCheques,
+  decideEarly,
+  type Cheque,
+} from "@/features/cheques/api";
+import { ChequeActions } from "@/features/cheques/ChequeActions";
 import {
   BOOK_CATS,
   CATS,
@@ -251,6 +261,8 @@ const CAT_ICON: Record<CatKey | "all", typeof Inbox> = {
   leaves: CalendarOff,
   attendance: Clock,
   admin: BookCheck,
+  cheques: ScrollText,
+  cheque_in: ScrollText,
 };
 
 const PAGE = 8;
@@ -407,6 +419,28 @@ function deciderOf(it: ApprovalItem): Decider {
     case "cancels":
     case "overpaid":
       return { kind: "card", reject: null };
+    case "cheques": {
+      const c = it.raw as Cheque;
+      return c.status === "in_hand"
+        ? {
+            kind: "simple",
+            yes: "الموافقة على إيداع الشيك قبل ميعاده (الحسابات تقدر تودعه)",
+            no: "رفض الإيداع بدري (يستنى ميعاده)",
+            noteOn: "no",
+            run: (ok, note) => decideEarly(c.id, ok, note),
+          }
+        : { kind: "card", reject: null };
+    }
+    case "cheque_in": {
+      const g = it.raw as Cheque[];
+      return {
+        kind: "simple",
+        yes: "الحسابات استلمت الشيكات (بتدخل الحافظة وكل شيك بيبقى قسط)",
+        no: "ما استلمتهاش (الشيكات بتتلغي والموظف بيوصله السبب)",
+        noteOn: "no",
+        run: (ok, note) => confirmCheques(g[0]!.batch_id, ok, note),
+      };
+    }
     case "late_pay":
       return {
         kind: "link",
@@ -463,6 +497,12 @@ export function ApprovalCenter({ scope = "gm" }: { scope?: Scope } = {}) {
   const cats = scopeCats(scope);
   const inbox = useQuery(gmInboxQuery);
   const over = useQuery({ ...overpaidQuery("pending"), retry: false });
+  const chqGm = useQuery({ ...chequesGmQuery, enabled: scope === "gm", retry: false });
+  const chqIn = useQuery({
+    ...chequesQuery("registered"),
+    enabled: scope === "finance",
+    retry: false,
+  });
   const decided = useQuery(decisionsQuery);
   const wide = useWide();
   const [f, setF] = useState<Filters>(emptyFilters);
@@ -475,8 +515,17 @@ export function ApprovalCenter({ scope = "gm" }: { scope?: Scope } = {}) {
   const today = todayCairo();
   const [now] = useState(() => Date.now());
   const items = useMemo(
-    () => (inbox.data ? forScope(toItems(inbox.data, (over.data ?? []) as Overpaid[]), scope) : []),
-    [inbox.data, over.data, scope],
+    () =>
+      inbox.data
+        ? forScope(
+            toItems(inbox.data, (over.data ?? []) as Overpaid[], {
+              queue: chqGm.data ?? [],
+              registered: chqIn.data ?? [],
+            }),
+            scope,
+          )
+        : [],
+    [inbox.data, over.data, chqGm.data, chqIn.data, scope],
   );
   const pri = useMemo(() => {
     const m = new Map(items.map((it) => [it.key, priorityOf(it, today, now)]));
@@ -992,7 +1041,7 @@ function Details({
   const d = deciderOf(it);
   const refresh = () =>
     Promise.all(
-      [gmKeys.inbox, ["hb"], trKeys.all, fcKeys.all, hrKeys.all].map((k) =>
+      [gmKeys.inbox, ["hb"], trKeys.all, fcKeys.all, hrKeys.all, chqKeys.all].map((k) =>
         qc.invalidateQueries({ queryKey: k as readonly unknown[] }),
       ),
     );
@@ -1195,6 +1244,7 @@ function Details({
             {it.cat === "early_exits" && <EarlyExitCard c={it.raw as EarlyExitRequest} />}
             {it.cat === "cancels" && <CancellationCard c={it.raw as Cancellation} />}
             {it.cat === "overpaid" && <OverpaidCard o={it.raw as Overpaid} />}
+            {it.cat === "cheques" && <ChequeActions c={it.raw as Cheque} size="default" />}
           </DialogContent>
         </Dialog>
       )}

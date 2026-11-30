@@ -60,6 +60,7 @@ import { PartyNetBar } from "@/features/party-net/PartyNetBar";
 import { PartyAdjustButton } from "@/features/discounts/PartyDiscounts";
 import { OpeningButton, OpeningsStrip } from "@/features/openings/PartyOpenings";
 import { DebtPlanButton } from "@/features/receivables/DebtPlan";
+import { ChequesButton, ChequesStrip } from "@/features/cheques/CustomerCheques";
 import {
   asList,
   customerSince,
@@ -342,6 +343,7 @@ export function CustomerProfilePage({
 
       <PartyNetBar party={p.party.id} view="customer" both={p.party.is_supplier} />
       <OpeningsStrip party={p.party.id} side="customer" />
+      <ChequesStrip party={p.party.id} />
 
       <header className="vx-card flex flex-wrap items-center gap-4 overflow-hidden rounded-2xl border bg-card p-4 shadow-sm print:hidden">
         <SupplierAvatar name={p.party.name} cover={null} className="size-20 text-2xl" />
@@ -413,6 +415,7 @@ export function CustomerProfilePage({
         <PartyAdjustButton party={p.party.id} side="customer" />
         <OpeningButton party={p.party.id} side="customer" />
         <DebtPlanButton party={p.party.id} name={p.party.name} />
+        <ChequesButton party={p.party.id} name={p.party.name} bookings={p.bookings} />
         {p.can.deposit && a && (
           <Button variant="outline" onClick={() => setDialog("deposit")}>
             <Wallet className="size-4" /> تسجيل دفع

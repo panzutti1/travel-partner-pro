@@ -1363,7 +1363,7 @@ function ObjectivesStep({
                   <Plus className="size-4" aria-hidden /> إضافة هدف
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" dir="rtl">
+              <DropdownMenuContent align="end">
                 {free.map((m) => {
                   const Icon = METRIC_ICON[m];
                   return (
@@ -1596,7 +1596,7 @@ function ObjectiveCard({
                 <EllipsisVertical className="size-4" aria-hidden />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" dir="rtl">
+            <DropdownMenuContent align="start">
               <DropdownMenuItem onSelect={() => setRename(true)}>
                 <Pencil className="size-4" aria-hidden /> اسم مختصر للهدف
               </DropdownMenuItem>

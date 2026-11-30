@@ -42,7 +42,7 @@ export const auth = {
   },
 };
 
-type AuthErr = { message?: string; code?: string; status?: number };
+type AuthErr = { message?: string | undefined; code?: string | undefined; status?: number | undefined };
 
 /** Arabic message for a failed email / password sign-in (owner 2026-11-25). */
 export function signInMessage(e: AuthErr) {

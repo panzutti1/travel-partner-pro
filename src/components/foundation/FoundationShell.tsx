@@ -91,6 +91,7 @@ import {
   Inbox,
   type LucideIcon,
   ScrollText,
+  KeyRound,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
@@ -100,6 +101,7 @@ import { PunchBar } from "@/features/hr/PunchButton";
 import { NotificationBell } from "@/features/chat/NotificationBell";
 import { ChatBadge } from "@/features/chat/ChatBadge";
 import { ACCESS_ROLES } from "@/features/access/model";
+import { pageBlocked, pageKey, pageVisible } from "@/features/access/pages";
 import { WEB_SECTIONS, type WebSection } from "@/features/website/model";
 import {
   GM_DESK_PERMISSIONS,
@@ -808,6 +810,8 @@ const groups: readonly NavGroup[] = [
       },
       { to: "/accounts", label: "المستخدمون والأدوار", icon: Users, permissions: ["users.view"] },
       { to: "/audit", label: "سجل التدقيق", icon: ShieldCheck, permissions: ["audit.view"] },
+      // the general manager's own screen: never in public.access_pages, so nobody can be given it
+      { to: "/permissions", label: "الصلاحيات", icon: KeyRound, permissions: ["access.manage"] },
     ],
   },
 ];
@@ -823,6 +827,25 @@ const matches = (item: NavItem, path: string, tab?: string) =>
           ? path === "/booking-stages" && (tab ?? "awaiting") === item.stage
           : item.to === path || (item.also ?? []).includes(path);
 
+/** The menu entries of an address: the offers studio and a booking stage count only for their own entry. */
+function here(path: string, tab: string | undefined, offers: unknown) {
+  const all = groups.flatMap((g) => g.items.map((x) => ({ g, x })));
+  if (path === "/booking-stages" && (offers === "1" || offers === 1))
+    return all.filter(({ x }) => x.to === path && x.offers).map(({ g, x }) => ({ key: pageKey(g.key, x), perms: x.permissions }));
+  const hit = all.filter(({ x }) => matches(x, path, tab));
+  const staged = hit.filter(({ x }) => x.stage);
+  return (staged.length ? staged : hit).map(({ g, x }) => ({ key: pageKey(g.key, x), perms: x.permissions }));
+}
+
+/** Every side-menu page with its key, for the general manager's «الصلاحيات» screen (its own page left out). */
+export function menuPages() {
+  return groups.map((g) => ({
+    key: g.key,
+    label: g.label,
+    pages: g.items.filter((x) => x.to !== "/permissions").map((x) => ({ key: pageKey(g.key, x), label: x.label })),
+  }));
+}
+
 /** Page title for the breadcrumb: group › item (› detail). */
 function locate(path: string, tab?: string) {
   for (const g of groups)
@@ -831,7 +854,7 @@ function locate(path: string, tab?: string) {
 }
 
 export function FoundationShell({ children }: { children: ReactNode }) {
-  const { ready, profile, accessRoles, allows, error, reload, signOut } = useAuth();
+  const { ready, profile, accessRoles, allows, pages: myPages, error, reload, signOut } = useAuth();
   const gmInbox = useQuery({
     ...gmInboxQuery,
     enabled: ready && GM_DESK_PERMISSIONS.some((p) => allows(p)),
@@ -859,6 +882,9 @@ export function FoundationShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const tab = useRouterState({
     select: (s) => (s.location.search as { tab?: string } | undefined)?.tab,
+  });
+  const offersOpen = useRouterState({
+    select: (s) => (s.location.search as { offers?: unknown } | undefined)?.offers,
   });
   const found = locate(path, tab);
   // Only one desktop accordion group is expanded at a time; mobile retains the bottom Sheet.
@@ -906,9 +932,17 @@ export function FoundationShell({ children }: { children: ReactNode }) {
     );
   const roleNames = accessRoles.map((r) => t(ACCESS_ROLES[r])).join(lang === "ar" ? "، " : ", ");
   const visibleGroups = groups
-    .map((g) => ({ ...g, items: g.items.filter((x) => x.permissions.some((p) => allows(p))) }))
+    .map((g) => ({
+      ...g,
+      items: g.items.filter((x) =>
+        pageVisible(myPages ?? null, pageKey(g.key, x), x.permissions.some((p) => allows(p))),
+      ),
+    }))
     .filter((g) => g.items.length > 0);
   const groupActive = (g: NavGroup) => g.items.some((x) => matches(x, path, tab));
+  // a page the general manager took away from this employee: blocked only when it was his by the old rule (or denied
+  // to him) and no menu entry of this address is visible now — pages reached by a link keep their own check
+  const blocked = Boolean(myPages) && !myPages!.all && pageBlocked(here(path, tab, offersOpen), myPages!, allows);
   const gmCount =
     inboxCount(gmInbox.data) + (gmOverpaid.data?.length ?? 0) + (gmCheques.data?.length ?? 0) +
     (gmSupplierCheques.data?.length ?? 0);
@@ -1136,7 +1170,14 @@ export function FoundationShell({ children }: { children: ReactNode }) {
               </p>
             )}
             {breadcrumb}
-            {children}
+            {blocked ? (
+              <div role="alert" className="mx-auto mt-10 max-w-md rounded-xl border bg-card p-6 text-center">
+                <p className="font-semibold">{t("الصفحة دي مش ضمن صلاحياتك")}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{t("لو محتاجها كلّم المدير العام يفتحهالك.")}</p>
+              </div>
+            ) : (
+              children
+            )}
           </div>
         </main>
       </div>

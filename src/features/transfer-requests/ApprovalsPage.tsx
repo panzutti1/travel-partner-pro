@@ -1,35 +1,37 @@
-// «طلبات التحويل» in the GM desk (`/gm-desk?tab=requests`) — the owner's reference screenshot + specification
-// (2026-11-30): four KPI cards, the requests table (search, status / department / period filters, sorting, pages)
-// and the selected request's details with «اعتماد التحويل» / «رفض الطلب». Same data and rules as before:
+// «طلبات التحويل» in the GM desk (`/gm-desk?tab=requests`) — the owner's approved design (2026-11-30, preview
+// «transfer-requests-preview»): title, four KPI cards over the requests table on the left, the selected request's
+// details on the right with «اعتماد التحويل» / «رفض الطلب» pinned at its bottom. Same data and rules as before:
 // `transfer_requests_list('all')`, decisions through `transfer_request_decide` (GM only, checked by the server).
-// Approval never pays: an approved request waits for finance in «التحويلات».
+// Approval never pays: an approved request waits for finance in «التحويلات». No «طلب توضيح» (owner's choice).
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
-  ArrowUpDown,
   Building2,
   CalendarCheck,
   CalendarDays,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CircleCheck,
   CircleX,
-  Coins,
+  Database,
   Download,
   Eye,
   FileText,
   Filter,
   History,
   Inbox,
+  Info,
   Landmark,
+  Network,
   NotebookPen,
   Paperclip,
   Search,
   Target,
   User,
-  Users,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -65,104 +67,165 @@ import {
   type StatusFilter,
 } from "./approvals";
 
-/* The owner's palette (dark) and a light mapping; scoped to this page. */
+/* The approved design's palette (dark) and a light mapping; scoped to this page and its dialogs. */
 const TR_CSS = `
-.vxt{--t-bg:#F3F6F7;--t-bg2:#EAF1F2;--t-card:#FFFFFF;--t-up:#F1F7F7;--t-acc:#087D76;--t-acc2:#0A9A8C;--t-tx:#142C32;--t-tx2:#52686D;
---t-line:#D5E3E4;--t-warn:#956200;--t-bad:#C43B4A;--t-good:#15774C;--t-info:#216C9E;--t-glow:rgba(8,125,118,.08);
-font-family:"Cairo",var(--font-sans);color:var(--t-tx);background:var(--t-bg);border-radius:16px;padding:20px;display:grid;gap:16px;
-grid-template-columns:minmax(0,1fr)}
-.dark .vxt{--t-bg:#001316;--t-bg2:#031D20;--t-card:#062729;--t-up:#0A3032;--t-acc:#19DCC7;--t-acc2:#10B9A8;--t-tx:#F1F7F6;--t-tx2:#91AEAA;
---t-line:#12474A;--t-warn:#F2B832;--t-bad:#F04450;--t-good:#13C98B;--t-info:#39B8E9;--t-glow:rgba(25,220,199,.10);
-background:radial-gradient(60% 40% at 85% 0%,rgba(25,220,199,.06),transparent 70%),var(--t-bg)}
+.vxt,.vxt-modal{--t-bg:#F3F6F7;--t-in:#FFFFFF;--t-card:#FFFFFF;--t-card2:#F7FAFA;--t-up:#EEF5F5;--t-head:#E4EFEF;--t-sel:#DDF3F0;
+--t-acc:#087D76;--t-acc2:#0A9A8C;--t-tx:#142C32;--t-tx2:#52686D;--t-line:#D5E3E4;--t-row:#E3ECEC;
+--t-warn:#956200;--t-bad:#C43B4A;--t-good:#15774C;--t-info:#216C9E;--t-glow:rgba(8,125,118,.12);--t-okfg:#FFFFFF;
+--t-nobg:#FBECEE;--t-nofg:#9B2733;--t-shadow:0 6px 20px rgba(5,40,45,.08)}
+.dark .vxt,.dark .vxt-modal{--t-bg:#021316;--t-in:#041D20;--t-card:#05252A;--t-card2:#041F23;--t-up:#0A3135;--t-head:#08292D;--t-sel:#0B3D40;
+--t-acc:#19DCC7;--t-acc2:#10B9A8;--t-tx:#F1F7F6;--t-tx2:#91AEAA;--t-line:#12464A;--t-row:#0C3337;
+--t-warn:#F2B832;--t-bad:#F04450;--t-good:#13C98B;--t-info:#39B8E9;--t-glow:rgba(25,220,199,.18);--t-okfg:#032A2C;
+--t-nobg:#3A1519;--t-nofg:#F3D6D8;--t-shadow:0 10px 30px rgba(0,0,0,.25)}
+.vxt{font-family:"Cairo",var(--font-sans);color:var(--t-tx);background:var(--t-bg);border-radius:16px;padding:16px 16px 24px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 .vxt>*{min-width:0}
-.vxt .num{font-family:"Inter",var(--font-sans);direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
-.vxt-card{background:var(--t-card);border:1px solid var(--t-line);border-radius:16px}
-.vxt-title{display:flex;align-items:center;gap:14px;font-size:30px;font-weight:800;line-height:1.2}
-.vxt-title svg{width:34px;height:34px;color:var(--t-acc)}
-.vxt-kpis{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.vxt .num,.vxt-modal .num{font-family:"Inter",var(--font-sans);direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+.vxt svg{flex:none}
+.vxt-title{display:flex;align-items:center;gap:16px;font-size:26px;font-weight:800;line-height:1.2;padding-inline-start:8px}
+.vxt-title svg{width:36px;height:36px;color:var(--t-acc)}
+.vxt-sub{font-size:13px;color:var(--t-tx2);padding-inline-start:20px}
+.vxt-main{display:grid;gap:21px;grid-template-columns:minmax(0,1fr)}
+.vxt-main>aside{order:2}
+@media(min-width:1280px){.vxt-main{grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:stretch}.vxt-main>aside{order:0;margin-top:37px}}
+.vxt-left{display:flex;flex-direction:column;gap:27px;min-width:0}
+.vxt-kpis{display:grid;gap:15px;grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(min-width:1024px){.vxt-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.vxt-kpi{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:10px;min-height:96px;padding:16px 20px;border-radius:14px;border:1px solid var(--t-line);background:var(--t-card);min-width:0}
-.vxt-kpi .head{display:flex;align-items:center;gap:12px}
+.vxt-kpi{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:8px;min-height:82px;padding:14px 18px;border-radius:12px;border:1px solid var(--t-line);background:linear-gradient(180deg,var(--t-card),var(--t-card2));min-width:0}
 .vxt-kpi:hover{border-color:var(--t-acc2)}
 .vxt-kpi:focus-visible{outline:2px solid var(--t-acc);outline-offset:2px}
-.vxt-kpi[aria-pressed=true]{border:2px solid var(--t-acc);background:color-mix(in oklab,var(--t-acc) 9%,var(--t-card));box-shadow:0 0 18px var(--t-glow)}
-.vxt-kpi .t{font-size:14px;font-weight:700}
-.vxt-kpi .v{font-size:26px;font-weight:800;text-align:start}
-.vxt-kpi svg{width:30px;height:30px;flex:none}
-.vxt-main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
-.vxt-main>aside{order:2}
-@media(min-width:1280px){.vxt-main{grid-template-columns:minmax(0,34fr) minmax(0,66fr);align-items:stretch}.vxt-main>aside{order:0}}
-.vxt-left{display:flex;flex-direction:column;gap:16px;min-width:0}
-.vxt-list{flex:1;display:flex;flex-direction:column;padding:16px;min-width:0}
-.vxt-tablewrap{flex:1;overflow-x:auto}
-@media(min-width:1280px){.vxt-tablewrap{overflow-x:visible}}
-.vxt-in{height:44px;border-radius:10px;border:1px solid var(--t-line);background:var(--t-bg2);color:var(--t-tx);font-size:13px;padding:0 12px}
+.vxt-kpi[aria-pressed=true]{border:1.5px solid var(--t-acc);background:color-mix(in oklab,var(--t-acc) 12%,var(--t-card));box-shadow:0 0 18px var(--t-glow)}
+.vxt-kpi .h{display:flex;align-items:center;gap:12px;min-width:0}
+.vxt-kpi .h b{font-size:13px;font-weight:700}
+.vxt-kpi .h svg{width:26px;height:26px;stroke-width:1.7}
+.vxt-kpi .sub{display:block;font-size:10.5px;font-weight:500;color:var(--t-tx2)}
+.vxt-kpi .v{font-size:21px;font-weight:800;text-align:center;padding-inline-start:38px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vxt-list{flex:1;display:flex;flex-direction:column;border-radius:14px;border:1px solid var(--t-line);background:linear-gradient(180deg,var(--t-card),var(--t-card2));padding:15px 8px;min-width:0}
+.vxt-bar{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:0 8px}
+.vxt-srch{position:relative;flex:1;min-width:14rem}
+.vxt-srch>svg{position:absolute;inset-inline-start:12px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:var(--t-tx2)}
+.vxt-in{height:36px;border-radius:9px;border:1px solid var(--t-line);background:var(--t-in);color:var(--t-tx);font-size:12.5px;padding:0 12px;width:100%}
 .vxt-in:focus-visible{outline:2px solid var(--t-acc);outline-offset:1px}
-.vxt-ico{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:10px;border:1px solid var(--t-acc);background:color-mix(in oklab,var(--t-acc) 14%,transparent);color:var(--t-acc)}
-.vxt-ico[aria-pressed=false]{border-color:var(--t-line);background:var(--t-bg2);color:var(--t-tx2)}
-.vxt-table{width:100%;border-collapse:separate;border-spacing:0 6px;font-size:13.5px;table-layout:auto}
-.vxt-table th{height:52px;padding:0 10px;text-align:start;font-size:13px;font-weight:700;color:var(--t-tx);background:var(--t-up);white-space:nowrap}
-.vxt-table th:first-child{border-start-start-radius:10px;border-end-start-radius:10px}
+.vxt-srch .vxt-in{padding-inline-start:38px;padding-inline-end:34px}
+.vxt-sel{position:relative;width:145px}
+.vxt-sel select{appearance:none;padding-inline-start:34px;padding-inline-end:28px}
+.vxt-sel>svg{position:absolute;top:50%;transform:translateY(-50%);width:16px;height:16px;pointer-events:none;color:var(--t-tx2)}
+.vxt-sel>svg.s{inset-inline-start:11px;color:var(--t-tx)}
+.vxt-sel>svg.e{inset-inline-end:9px}
+.vxt-funnel{display:inline-grid;place-items:center;width:41px;height:36px;border-radius:9px;border:1px solid var(--t-acc);background:color-mix(in oklab,var(--t-acc) 16%,transparent);color:var(--t-acc)}
+.vxt-funnel svg{width:17px;height:17px;fill:currentColor}
+.vxt-funnel[aria-pressed=false]{border-color:var(--t-line);background:var(--t-in);color:var(--t-tx2)}
+.vxt-funnel[aria-pressed=false] svg{fill:none}
+.vxt-tablewrap{margin-top:18px;flex:1;overflow-x:auto}
+@media(min-width:1280px){.vxt-tablewrap{overflow-x:visible}}
+.vxt-table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.vxt-table th{height:49px;background:var(--t-head);font-size:12.5px;font-weight:700;text-align:center;white-space:nowrap;padding:0 8px}
+.vxt-table th:first-child{border-start-start-radius:10px;border-end-start-radius:10px;text-align:start;padding-inline-start:20px}
 .vxt-table th:last-child{border-start-end-radius:10px;border-end-end-radius:10px}
-.vxt-table td{height:58px;padding:0 10px;white-space:nowrap;border-block:1px solid transparent}
+.vxt-table td{height:50px;text-align:center;white-space:nowrap;border-bottom:1px solid var(--t-row);padding:0 8px}
+.vxt-table td:first-child{text-align:start;padding-inline-start:20px}
 .vxt-table td.cut{max-width:11rem;overflow:hidden;text-overflow:ellipsis}
-.vxt-table td:first-child{border-inline-start:1px solid transparent;border-start-start-radius:10px;border-end-start-radius:10px}
-.vxt-table td:last-child{border-inline-end:1px solid transparent;border-start-end-radius:10px;border-end-end-radius:10px}
 .vxt-table tbody tr{cursor:pointer}
 .vxt-table tbody tr:hover td{background:color-mix(in oklab,var(--t-acc) 5%,transparent)}
-.vxt-table tbody tr[aria-selected=true] td{background:color-mix(in oklab,var(--t-acc) 12%,transparent);border-color:var(--t-acc)}
 .vxt-table tbody tr:focus-visible{outline:2px solid var(--t-acc);outline-offset:-2px}
+.vxt-table tbody tr[aria-selected=true] td{background:var(--t-sel);border-top:1.5px solid var(--t-acc);border-bottom:1.5px solid var(--t-acc)}
+.vxt-table tbody tr[aria-selected=true] td:first-child{border-inline-start:1.5px solid var(--t-acc);border-start-start-radius:9px;border-end-start-radius:9px}
+.vxt-table tbody tr[aria-selected=true] td:last-child{border-inline-end:1.5px solid var(--t-acc);border-start-end-radius:9px;border-end-end-radius:9px}
+.vxt-table td.pick,.vxt-table th.pick{width:58px}
 .vxt-sort{display:inline-flex;align-items:center;gap:4px}
-.vxt-sort svg{width:13px;height:13px;opacity:.6}
-.vxt-sort[data-on=true]{color:var(--t-acc)}
-.vxt-sort[data-on=true] svg{opacity:1}
-.vxt-check{width:20px;height:20px;accent-color:var(--t-acc);cursor:pointer}
-.vxt-table td.pick,.vxt-table th.pick{width:44px;text-align:center}
-.vxt-bulk{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-radius:12px;border:1px solid var(--t-acc);background:color-mix(in oklab,var(--t-acc) 10%,var(--t-card));padding:8px 12px;font-size:14px}
-.vxt-chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 12px;font-size:12px;font-weight:700;border:1px solid}
-.vxt-chip.warn{color:var(--t-warn);border-color:color-mix(in oklab,var(--t-warn) 60%,transparent);background:color-mix(in oklab,var(--t-warn) 14%,transparent)}
-.vxt-chip.act{color:var(--t-acc);border-color:color-mix(in oklab,var(--t-acc) 55%,transparent);background:color-mix(in oklab,var(--t-acc) 12%,transparent)}
-.vxt-chip.good{color:var(--t-good);border-color:color-mix(in oklab,var(--t-good) 55%,transparent);background:color-mix(in oklab,var(--t-good) 12%,transparent)}
-.vxt-chip.bad{color:var(--t-bad);border-color:color-mix(in oklab,var(--t-bad) 55%,transparent);background:color-mix(in oklab,var(--t-bad) 12%,transparent)}
+.vxt-sort svg{width:12px;height:12px;color:var(--t-tx2)}
+.vxt-sort[data-on=true]{color:var(--t-acc)}.vxt-sort[data-on=true] svg{color:var(--t-acc)}
+.vxt-check{width:18px;height:18px;accent-color:var(--t-acc);cursor:pointer;vertical-align:middle}
+.vxt-chip{display:inline-flex;align-items:center;height:24px;padding:0 11px;border-radius:999px;font-size:11.5px;font-weight:700;border:1px solid;white-space:nowrap}
+.vxt-chip.warn{color:var(--t-warn);border-color:color-mix(in oklab,var(--t-warn) 75%,transparent);background:color-mix(in oklab,var(--t-warn) 15%,transparent)}
+.vxt-chip.act{color:var(--t-acc);border-color:color-mix(in oklab,var(--t-acc) 60%,transparent);background:color-mix(in oklab,var(--t-acc) 12%,transparent)}
+.vxt-chip.good{color:var(--t-good);border-color:color-mix(in oklab,var(--t-good) 60%,transparent);background:color-mix(in oklab,var(--t-good) 12%,transparent)}
+.vxt-chip.bad{color:var(--t-bad);border-color:color-mix(in oklab,var(--t-bad) 60%,transparent);background:color-mix(in oklab,var(--t-bad) 12%,transparent)}
 .vxt-chip.mute{color:var(--t-tx2);border-color:var(--t-line)}
-.vxt-page{display:inline-grid;place-items:center;min-width:40px;height:40px;border-radius:10px;border:1px solid var(--t-line);background:var(--t-bg2);font-weight:700}
-.vxt-page[aria-current=true]{background:var(--t-acc);border-color:var(--t-acc);color:var(--t-bg)}
-.vxt-page:disabled{opacity:.4}
-.vxt-panel{padding:20px;display:flex;flex-direction:column;gap:16px;min-width:0}
-.vxt-h{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800}
-.vxt-h svg{width:22px;height:22px;color:var(--t-acc)}
-.vxt-facts{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
-@media(max-width:480px){.vxt-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.vxt-fact{border-radius:12px;border:1px solid var(--t-line);background:var(--t-up);padding:10px 12px;display:grid;gap:4px;min-width:0;align-content:start}
-.vxt-fact .k{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--t-tx2)}
-.vxt-fact .k svg{width:16px;height:16px;color:var(--t-acc)}
-.vxt-fact .v{font-size:14px;font-weight:700;overflow-wrap:anywhere}
-.vxt-box{border-radius:12px;border:1px solid var(--t-line);background:var(--t-up);padding:12px 14px;font-size:14px;line-height:1.8;white-space:pre-line}
-.vxt-meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--t-tx2)}
+.vxt-bulk{margin:12px 8px 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-radius:10px;border:1px solid var(--t-acc);background:color-mix(in oklab,var(--t-acc) 10%,var(--t-card));padding:8px 12px;font-size:13px}
+.vxt-foot{margin-top:auto;border-top:1px solid var(--t-row);padding:16px 16px 0 25px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.vxt-foot>span{font-size:13px;font-weight:600}
+.vxt-pg{display:flex;gap:12px}
+.vxt-page{display:inline-grid;place-items:center;min-width:34px;height:31px;border-radius:7px;border:1px solid var(--t-line);background:var(--t-up);font-weight:700;font-size:13px}
+.vxt-page[aria-current=true]{background:var(--t-acc);border-color:var(--t-acc);color:var(--t-okfg)}
+.vxt-page:disabled{opacity:.45}
+.vxt-page svg{width:15px;height:15px}
+.vxt-panel{border-radius:14px;border:1px solid var(--t-line);background:linear-gradient(180deg,var(--t-card),var(--t-card2));display:flex;flex-direction:column;gap:16px;padding:18px 14px 26px;box-shadow:var(--t-shadow);min-width:0}
+.vxt-ph{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 0}
+.vxt-ph h2{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:800}
+.vxt-ph h2 svg{width:24px;height:24px;color:var(--t-acc)}
+.vxt-ref{display:flex;align-items:center;gap:6px;padding:0 6px;margin-top:-6px;font-size:21px;font-weight:800}
+.vxt-ref svg{width:12px;height:12px;color:var(--t-tx2)}
+.vxt-facts{display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:-4px}
+.vxt-fact{min-height:58px;border-radius:10px;background:var(--t-up);border:1px solid color-mix(in oklab,var(--t-line) 70%,transparent);display:flex;align-items:center;gap:8px;padding:6px 10px;min-width:0;overflow:hidden}
+.vxt-fact>svg{width:22px;height:22px;color:var(--t-acc);stroke-width:1.8}
+.vxt-fact .t{display:grid;gap:2px;line-height:1.3;min-width:0}
+.vxt-fact .k{font-size:11.5px;color:var(--t-tx2);white-space:nowrap}
+.vxt-fact .v{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vxt-fact .x{font-size:11px;color:var(--t-tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vxt-fact.wide{grid-column:span 2;justify-content:center}
+.vxt-fact.mid{justify-content:center}
+@media(max-width:480px){.vxt-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.vxt-fact.wide{grid-column:1/-1}}
+.vxt-sec{display:grid;gap:8px}
+.vxt-sec h3{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800;padding:0 6px}
+.vxt-sec h3 svg{width:22px;height:22px;color:var(--t-acc)}
+.vxt-box{border-radius:10px;background:var(--t-up);border:1px solid color-mix(in oklab,var(--t-line) 70%,transparent);min-height:44px;display:flex;align-items:center;padding:10px 14px;font-size:13.5px;line-height:1.7;white-space:pre-line}
+.vxt-meta{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 6px;font-size:12px;color:var(--t-tx2)}
 .vxt-meta span{display:inline-flex;align-items:center;gap:5px}
-.vxt-meta svg{width:15px;height:15px;color:var(--t-acc)}
-.vxt-hist summary{list-style:none}.vxt-hist summary::-webkit-details-marker{display:none}
-.vxt-actions{margin-top:auto;padding-top:16px;border-top:1px solid var(--t-line);display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
-.vxt-file{display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:12px;border:1px solid var(--t-line);background:var(--t-up);padding:10px 12px}
-.vxt-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:12px;padding:0 16px;font-size:15px;font-weight:800;border:1px solid}
+.vxt-meta svg{width:14px;height:14px;color:var(--t-acc)}
+.vxt-files{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.vxt-file{min-height:54px;border-radius:10px;background:var(--t-up);border:1px solid color-mix(in oklab,var(--t-line) 70%,transparent);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;min-width:0}
+.vxt-file .n{display:flex;align-items:center;gap:8px;min-width:0}
+.vxt-file .n b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vxt-file .n span{font-size:11px;color:var(--t-tx2)}
+.vxt-doc{width:24px;height:28px;border-radius:3px;background:#D23A3A;color:#fff;display:grid;place-items:end center;padding-bottom:4px;font:700 7px/1 "Inter",sans-serif;flex:none}
+.vxt-see{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border-radius:999px;background:color-mix(in oklab,var(--t-acc) 14%,transparent);color:var(--t-acc);font-size:12px;font-weight:700}
+.vxt-see svg{width:15px;height:15px}
+.vxt-dl{display:inline-grid;place-items:center;width:28px;height:28px;color:var(--t-acc)}
+.vxt-dl svg{width:17px;height:17px}
+.vxt-hist summary{list-style:none;cursor:pointer}.vxt-hist summary::-webkit-details-marker{display:none}
+.vxt-actions{margin-top:auto;border-top:1px solid var(--t-line);padding-top:20px;display:grid;gap:15px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.vxt-btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;border-radius:10px;padding:0 16px;font-size:14px;font-weight:800;border:1px solid}
+.vxt-btn svg{width:18px;height:18px}
 .vxt-btn:focus-visible{outline:2px solid var(--t-acc);outline-offset:2px}
 .vxt-btn:disabled{opacity:.55}
-.vxt-btn.ok{background:linear-gradient(90deg,#19DCC7,#10B9A8);border-color:transparent;color:#03262A}
-.vxt-btn.no{background:color-mix(in oklab,var(--t-bad) 16%,var(--t-card));border-color:var(--t-bad);color:var(--t-bad)}
-.vxt-btn.ghost{background:var(--t-bg2);border-color:var(--t-acc);color:var(--t-tx)}
-.vxt-mini{display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:0 10px;border-radius:999px;border:1px solid var(--t-line);font-size:12px;font-weight:700;color:var(--t-acc)}
-.vxt-sk{border-radius:10px;background:linear-gradient(90deg,var(--t-up),var(--t-bg2),var(--t-up));background-size:200% 100%;animation:vxtsk 1.2s infinite}
+.vxt-btn.ok{background:linear-gradient(90deg,#1FE3CF,#14C4B4);border-color:transparent;color:#032A2C;box-shadow:0 0 16px var(--t-glow)}
+.vxt-btn.no{background:var(--t-nobg);border-color:color-mix(in oklab,var(--t-bad) 70%,transparent);color:var(--t-nofg)}
+.vxt-btn.no svg{color:var(--t-bad)}
+.vxt-btn.ghost{background:transparent;border-color:var(--t-line);color:var(--t-tx);min-width:96px}
+.vxt-sk{border-radius:10px;background:linear-gradient(90deg,var(--t-up),var(--t-card),var(--t-up));background-size:200% 100%;animation:vxtsk 1.2s infinite}
 @keyframes vxtsk{to{background-position:-200% 0}}
+.vxt-modal{font-family:"Cairo",var(--font-sans);color:var(--t-tx);border:1px solid var(--t-line)!important;background:linear-gradient(180deg,var(--t-card),var(--t-card2))!important;border-radius:16px!important}
+.vxt-modal .mh{display:flex;align-items:center;gap:12px}
+.vxt-modal .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;flex:none}
+.vxt-modal .ic svg{width:22px;height:22px}
+.vxt-modal .ic.ok{background:color-mix(in oklab,var(--t-acc) 14%,transparent);color:var(--t-acc)}
+.vxt-modal .ic.no{background:color-mix(in oklab,var(--t-bad) 14%,transparent);color:var(--t-bad)}
+.vxt-modal .sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.vxt-modal .sum div{border-radius:10px;background:var(--t-up);border:1px solid color-mix(in oklab,var(--t-line) 70%,transparent);padding:9px 12px;min-width:0}
+.vxt-modal .sum dt{font-size:11.5px;color:var(--t-tx2)}
+.vxt-modal .sum dd{font-size:13.5px;font-weight:700;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vxt-modal .fld{display:grid;gap:6px;font-size:13px;font-weight:700}
+.vxt-modal .fld .lb{display:flex;gap:4px;align-items:baseline}
+.vxt-modal .fld small{font-weight:500;color:var(--t-tx2);font-size:11.5px}
+.vxt-modal .in{min-height:42px;border-radius:9px;border:1px solid var(--t-line);background:var(--t-in);padding:9px 12px;font-weight:500;font-size:13px;color:var(--t-tx);width:100%}
+.vxt-modal textarea.in{min-height:74px}
+.vxt-modal .in:focus-visible{outline:2px solid var(--t-acc);outline-offset:1px}
+.vxt-modal .in[aria-invalid=true]{border-color:var(--t-bad);box-shadow:0 0 0 3px color-mix(in oklab,var(--t-bad) 15%,transparent)}
+.vxt-modal .err{color:var(--t-bad);font-weight:600;font-size:12px}
+.vxt-modal .flow{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--t-tx2);flex-wrap:wrap}
+.vxt-modal .flow b{padding:3px 9px;border-radius:999px;border:1px solid var(--t-line);font-weight:600}
+.vxt-modal .flow b.now{border-color:var(--t-acc);color:var(--t-acc);background:color-mix(in oklab,var(--t-acc) 10%,transparent)}
+.vxt-modal .flow svg{width:12px;height:12px}
+.vxt-modal .mf{display:flex;gap:10px;flex-wrap:wrap}
+.vxt-modal .mf .vxt-btn{min-width:150px}
 @media(max-width:767px){.vxt{padding:12px}.vxt-title{font-size:22px}
 .vxt-table thead{display:none}.vxt-table,.vxt-table tbody,.vxt-table tr,.vxt-table td{display:block;width:100%}
 .vxt-table tbody tr{border:1px solid var(--t-line);border-radius:12px;margin-bottom:8px;padding:8px 4px}
-.vxt-table tbody tr[aria-selected=true]{border-color:var(--t-acc)}
-.vxt-table td{height:auto;padding:3px 10px;border:0!important}
+.vxt-table tbody tr[aria-selected=true]{border-color:var(--t-acc);background:var(--t-sel)}
+.vxt-table td,.vxt-table tbody tr[aria-selected=true] td{height:auto;padding:3px 10px;border:0!important;text-align:start;background:transparent!important}
 .vxt-table td[data-label]::before{content:attr(data-label) ": ";color:var(--t-tx2);font-size:12px}
 .vxt-table td.cut{max-width:none;white-space:normal}
-.vxt-table tbody tr[aria-selected=true]{background:color-mix(in oklab,var(--t-acc) 12%,transparent)}
-.vxt-table tbody tr td{background:transparent!important}
-.vxt-table th.pick{display:none}}
+.vxt-sel{flex:1}.vxt-files{grid-template-columns:minmax(0,1fr)}}
 `;
 
 const PAGE = 10;
@@ -234,30 +297,31 @@ export function TransferApprovalsPage() {
   };
   const sortBy = (key: SortKey) =>
     setSort((s) => ({ key, dir: s.key === key && s.dir === "desc" ? "asc" : "desc" }));
-  const valueText =
-    Object.entries(k.value)
-      .map(([c, v]) => formatMoney(v, c))
-      .join(" + ") || formatMoney(0, "EGP");
+  const pick = (id: string) => {
+    setPicked(id);
+    // on narrow screens the details sit under the table: bring them into view
+    if (typeof window !== "undefined" && window.innerWidth < 1280)
+      document
+        .getElementById("vxt-details")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <div className="vxt" dir="rtl">
       <style>{TR_CSS}</style>
-      <header className="space-y-1 pb-1">
+      <header className="space-y-1.5">
         <h1 className="vxt-title">
           طلبات التحويل <ArrowLeftRight aria-hidden />
         </h1>
-        <p className="text-sm text-[var(--t-tx2)]">
-          مراجعة واعتماد طلبات تحويل الأموال قبل تنفيذها في الحسابات. الاعتماد مش تحويل: الطلب
-          المعتمد بيروح للحسابات في «التحويلات» عشان تحوّله.
-        </p>
+        <p className="vxt-sub">مراجعة واعتماد طلبات تحويل الأموال قبل تنفيذها في الحسابات.</p>
       </header>
 
       <div className="vxt-main">
-        <aside className="vxt-card vxt-panel" aria-label="تفاصيل طلب التحويل">
+        <aside id="vxt-details" className="vxt-panel" aria-label="تفاصيل طلب التحويل">
           {loading && !current ? (
             <div className="grid gap-3">
               <div className="vxt-sk h-8 w-2/3" />
-              <div className="vxt-sk h-24" />
+              <div className="vxt-sk h-28" />
               <div className="vxt-sk h-16" />
               <div className="vxt-sk h-16" />
             </div>
@@ -267,6 +331,7 @@ export function TransferApprovalsPage() {
             <p className="py-10 text-center text-[var(--t-tx2)]">اختار طلب من الجدول.</p>
           )}
         </aside>
+
         <div className="vxt-left">
           <section className="vxt-kpis" aria-label="ملخص الطلبات">
             <Kpi
@@ -277,15 +342,21 @@ export function TransferApprovalsPage() {
               onClick={() => setFilter({ status: "pending" })}
             />
             <Kpi
-              icon={<Coins aria-hidden className="text-[var(--t-acc)]" />}
+              icon={<Database aria-hidden className="text-[var(--t-acc)]" />}
               title="إجمالي قيمة الطلبات"
               sub="اللي بانتظار الموافقة"
-              value={all.data ? valueText : null}
+              value={
+                all.data
+                  ? Object.entries(k.value)
+                      .map(([c, v]) => formatMoney(v, c))
+                      .join(" + ") || formatMoney(0, "EGP")
+                  : null
+              }
               on={false}
               onClick={() => setFilter({ status: "pending" })}
             />
             <Kpi
-              icon={<CalendarCheck aria-hidden className="text-[var(--t-good)]" />}
+              icon={<CircleCheck aria-hidden className="text-[var(--t-acc)]" />}
               title="معتمد اليوم"
               value={all.data ? String(k.approvedToday) : null}
               on={f.status === "approved_today"}
@@ -299,33 +370,31 @@ export function TransferApprovalsPage() {
               onClick={() => setFilter({ status: "rejected_today" })}
             />
           </section>
+
           {all.error ? (
-            <div className="vxt-card p-4 text-[var(--t-bad)]">
+            <div className="vxt-box text-[var(--t-bad)]">
               تعذر تحميل الطلبات. جرّب تاني بعد شوية.
             </div>
           ) : null}
-          <section className="vxt-card vxt-list" aria-label="الطلبات">
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="relative min-w-[14rem] flex-[2]">
-                <span className="sr-only">بحث</span>
-                <Search
-                  className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-[var(--t-tx2)]"
-                  aria-hidden
-                />
+
+          <section className="vxt-list" aria-label="الطلبات">
+            <div className="vxt-bar">
+              <label className="vxt-srch">
+                <span className="sr-only">ابحث برقم الطلب أو اسم المستفيد</span>
+                <Search aria-hidden />
                 <input
-                  className="vxt-in w-full ps-9 pe-9"
+                  className="vxt-in"
                   value={search}
                   onChange={(e) => {
                     setSearch(e.target.value);
                     setPage(1);
                   }}
-                  placeholder="ابحث برقم الطلب أو اسم المستفيد أو مقدم الطلب…"
-                  aria-label="ابحث برقم الطلب أو اسم المستفيد"
+                  placeholder="ابحث برقم الطلب أو اسم المستفيد..."
                 />
                 {search ? (
                   <button
                     type="button"
-                    className="absolute end-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-[var(--t-tx2)]"
+                    className="absolute end-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-[var(--t-tx2)]"
                     onClick={() => setSearch("")}
                     aria-label="امسح البحث"
                   >
@@ -333,45 +402,53 @@ export function TransferApprovalsPage() {
                   </button>
                 ) : null}
               </label>
-              <select
-                className="vxt-in flex-1"
-                value={f.period}
-                onChange={(e) => setFilter({ period: e.target.value as Period })}
-                aria-label="الفترة"
-              >
-                <option value="">الفترة: كل التواريخ</option>
-                <option value="today">النهارده</option>
-                <option value="week">آخر 7 أيام</option>
-                <option value="month">الشهر ده</option>
-                <option value="custom">من … إلى …</option>
-              </select>
-              <select
-                className="vxt-in flex-1"
-                value={f.status}
-                onChange={(e) => setFilter({ status: e.target.value as StatusFilter })}
-                aria-label="الحالة"
-              >
-                <option value="">الحالة: الكل</option>
-                {Object.entries(STATUS_LOOK).map(([s, l]) => (
-                  <option key={s} value={s}>
-                    {l.label}
-                  </option>
-                ))}
-                <option value="approved_today">معتمد اليوم</option>
-                <option value="rejected_today">مرفوض اليوم</option>
-              </select>
+              <label className="vxt-sel">
+                <span className="sr-only">الفترة</span>
+                <CalendarDays className="s" aria-hidden />
+                <select
+                  className="vxt-in"
+                  value={f.period}
+                  onChange={(e) => setFilter({ period: e.target.value as Period })}
+                >
+                  <option value="">الفترة</option>
+                  <option value="today">النهارده</option>
+                  <option value="week">آخر 7 أيام</option>
+                  <option value="month">الشهر ده</option>
+                  <option value="custom">من … إلى …</option>
+                </select>
+                <ChevronDown className="e" aria-hidden />
+              </label>
+              <label className="vxt-sel">
+                <span className="sr-only">الحالة</span>
+                <ChevronDown className="s" aria-hidden />
+                <select
+                  className="vxt-in"
+                  value={f.status}
+                  onChange={(e) => setFilter({ status: e.target.value as StatusFilter })}
+                >
+                  <option value="">الحالة: الكل</option>
+                  {Object.entries(STATUS_LOOK).map(([s, l]) => (
+                    <option key={s} value={s}>
+                      {l.short}
+                    </option>
+                  ))}
+                  <option value="approved_today">معتمد اليوم</option>
+                  <option value="rejected_today">مرفوض اليوم</option>
+                </select>
+                <ChevronDown className="e" aria-hidden />
+              </label>
               <button
                 type="button"
-                className="vxt-ico"
+                className="vxt-funnel"
                 aria-pressed={showFilters || !!f.department}
                 aria-label="فلاتر تانية"
                 onClick={() => setShowFilters((v) => !v)}
               >
-                <Filter className="size-5" />
+                <Filter />
               </button>
             </div>
             {showFilters || f.period === "custom" || f.department ? (
-              <div className="mt-2 flex flex-wrap items-end gap-2">
+              <div className="mt-3 flex flex-wrap items-end gap-2 px-2">
                 <label className="grid min-w-[10rem] flex-1 gap-1 text-xs text-[var(--t-tx2)]">
                   جهة الطلب
                   <select
@@ -415,29 +492,33 @@ export function TransferApprovalsPage() {
             ) : null}
 
             {chosenRows.length ? (
-              <div className="vxt-bulk mt-3" role="status">
+              <div className="vxt-bulk" role="status">
                 <span>
                   مختار <span className="num font-bold">{chosenRows.length}</span> طلب —{" "}
                   <span className="num font-bold">{totalsText(chosenRows)}</span>
                 </span>
                 <span className="flex gap-2">
-                  <button type="button" className="vxt-mini" onClick={() => setChosen(new Set())}>
+                  <button
+                    type="button"
+                    className="vxt-btn ghost !min-h-9"
+                    onClick={() => setChosen(new Set())}
+                  >
                     الغي الاختيار
                   </button>
                   <button
                     type="button"
-                    className="vxt-btn ok !min-h-10"
+                    className="vxt-btn ok !min-h-9"
                     onClick={() => setBulk(true)}
                   >
-                    <Check className="size-4" aria-hidden /> اعتمد المختار
+                    <Check aria-hidden /> اعتمد المختار
                   </button>
                 </span>
               </div>
             ) : null}
 
-            <div className="vxt-tablewrap mt-3">
+            <div className="vxt-tablewrap">
               {loading ? (
-                <div className="grid gap-2 py-2" aria-label="جاري التحميل">
+                <div className="grid gap-2 px-2" aria-label="جاري التحميل">
                   {[0, 1, 2, 3].map((i) => (
                     <div key={i} className="vxt-sk h-12" />
                   ))}
@@ -499,65 +580,62 @@ export function TransferApprovalsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {pg.rows.map((t) => {
-                      const sel = t.id === current?.id;
-                      return (
-                        <tr
-                          key={t.id}
-                          aria-selected={sel}
-                          tabIndex={0}
-                          onClick={() => setPicked(t.id)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              setPicked(t.id);
-                            }
-                          }}
-                        >
-                          <td className="font-semibold" data-label="رقم الطلب">
-                            <span className="num">{t.ref}</span>
-                          </td>
-                          <td className="font-bold" data-label="المبلغ">
-                            <span className="num">{money(t)}</span>
-                          </td>
-                          <td className="cut" data-label="المستفيد">
-                            {payeeOf(t)}
-                          </td>
-                          <td data-label="جهة الطلب">{t.department || "—"}</td>
-                          <td className="cut" data-label="الغرض">
-                            {purposeLabel(t.purpose)}
-                          </td>
-                          <td data-label="تاريخ الطلب">
-                            <span className="num">{cairoDay(t.created_at)}</span>
-                          </td>
-                          <td>
-                            <StatusChip s={t.status} short />
-                          </td>
-                          <td className="pick" onClick={(e) => e.stopPropagation()}>
-                            {t.status === "pending" ? (
-                              <input
-                                type="checkbox"
-                                className="vxt-check"
-                                checked={chosen.has(t.id)}
-                                onChange={() => toggle(t.id)}
-                                aria-label={`اختار ${t.ref} للاعتماد مع غيره`}
-                              />
-                            ) : null}
-                          </td>
-                        </tr>
-                      );
-                    })}
+                    {pg.rows.map((t) => (
+                      <tr
+                        key={t.id}
+                        aria-selected={t.id === current?.id}
+                        tabIndex={0}
+                        onClick={() => pick(t.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            pick(t.id);
+                          }
+                        }}
+                      >
+                        <td data-label="رقم الطلب">
+                          <span className="num">{t.ref}</span>
+                        </td>
+                        <td className="font-extrabold" data-label="المبلغ">
+                          <span className="num">{money(t)}</span>
+                        </td>
+                        <td className="cut" data-label="المستفيد">
+                          {payeeOf(t)}
+                        </td>
+                        <td data-label="جهة الطلب">{t.department || "—"}</td>
+                        <td className="cut" data-label="الغرض">
+                          {purposeLabel(t.purpose)}
+                        </td>
+                        <td data-label="تاريخ الطلب">
+                          <span className="num">{cairoDay(t.created_at)}</span>
+                        </td>
+                        <td>
+                          <StatusChip s={t.status} short />
+                        </td>
+                        <td className="pick" onClick={(e) => e.stopPropagation()}>
+                          {t.status === "pending" ? (
+                            <input
+                              type="checkbox"
+                              className="vxt-check"
+                              checked={chosen.has(t.id)}
+                              onChange={() => toggle(t.id)}
+                              aria-label={`اختار ${t.ref} للاعتماد مع غيره`}
+                            />
+                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               )}
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--t-line)] pt-3">
-              <span className="text-sm text-[var(--t-tx2)]">
+            <div className="vxt-foot">
+              <span>
                 عرض <span className="num">{pg.rows.length}</span> من{" "}
                 <span className="num">{rows.length}</span> طلبات
               </span>
-              <nav className="flex items-center gap-1.5" aria-label="الصفحات">
+              <nav className="vxt-pg" aria-label="الصفحات">
                 <button
                   type="button"
                   className="vxt-page"
@@ -565,7 +643,7 @@ export function TransferApprovalsPage() {
                   onClick={() => setPage(pg.page - 1)}
                   aria-label="الصفحة اللي قبلها"
                 >
-                  <ChevronRight className="size-4" />
+                  <ChevronRight />
                 </button>
                 {Array.from({ length: pg.pages }, (_, i) => i + 1)
                   .filter((n) => Math.abs(n - pg.page) <= 2 || n === 1 || n === pg.pages)
@@ -587,13 +665,14 @@ export function TransferApprovalsPage() {
                   onClick={() => setPage(pg.page + 1)}
                   aria-label="الصفحة اللي بعدها"
                 >
-                  <ChevronLeft className="size-4" />
+                  <ChevronLeft />
                 </button>
               </nav>
             </div>
           </section>
         </div>
       </div>
+
       {bulk ? (
         <BulkApproveModal
           rows={chosenRows}
@@ -619,125 +698,6 @@ const totalsText = (rows: readonly TransferRequest[]) => {
     .join(" + ");
 };
 
-/** «اعتمد المختار»: one decision per request through the same RPC; each one checked by the server on its own */
-function BulkApproveModal({
-  rows,
-  onClose,
-  onDone,
-}: {
-  rows: readonly TransferRequest[];
-  onClose: () => void;
-  onDone: (approved: string[]) => void;
-}) {
-  const done = useDone();
-  const [note, setNote] = useState("");
-  const [failed, setFailed] = useState<{ ref: string; why: string }[]>([]);
-  const save = useMutation({
-    mutationFn: async () => {
-      const ok: string[] = [];
-      const bad: { ref: string; why: string }[] = [];
-      for (const t of rows) {
-        try {
-          await decideRequest(t.id, true, null, note.trim());
-          ok.push(t.id);
-        } catch (e) {
-          bad.push({ ref: t.ref, why: e instanceof Error ? e.message : "تعذر الاعتماد" });
-        }
-      }
-      return { ok, bad };
-    },
-    onSuccess: ({ ok, bad }) => {
-      done();
-      onDone(ok);
-      if (ok.length)
-        toast.success(`اتعتمد ${ok.length} طلب — عند الحسابات في «التحويلات» عشان يتحوّلوا`);
-      if (bad.length) setFailed(bad);
-      else onClose();
-    },
-  });
-  return (
-    <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
-      <DialogContent className="max-w-xl" dir="rtl">
-        <DialogTitle>هل أنت متأكد من اعتماد {rows.length} طلب تحويل؟</DialogTitle>
-        <DialogDescription>
-          كل طلب بيتعتمد لوحده بنفس شروطه، والتحويل من الحساب اللي في الطلب أو اللي تحدده الحسابات.
-          الاعتماد مش تحويل.
-        </DialogDescription>
-        {failed.length ? (
-          <div className="space-y-2">
-            <p className="font-semibold text-destructive">الطلبات دي ما اتعتمدتش:</p>
-            <ul className="space-y-1 text-sm">
-              {failed.map((f) => (
-                <li key={f.ref} className="rounded-lg bg-destructive/10 p-2">
-                  <span className="num font-bold">{f.ref}</span> — {f.why}
-                </li>
-              ))}
-            </ul>
-            <div className="flex justify-end">
-              <button type="button" className="h-11 rounded-lg border px-4" onClick={onClose}>
-                تمام
-              </button>
-            </div>
-          </div>
-        ) : (
-          <form
-            className="space-y-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              save.mutate();
-            }}
-          >
-            <div className="max-h-64 overflow-auto rounded-xl border">
-              <table className="w-full text-sm">
-                <tbody>
-                  {rows.map((t) => (
-                    <tr key={t.id} className="border-b last:border-0">
-                      <td className="num p-2 font-semibold">{t.ref}</td>
-                      <td className="p-2">{payeeOf(t)}</td>
-                      <td className="p-2">{t.department || "—"}</td>
-                      <td className="num p-2 text-end font-bold">{money(t)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="text-sm">
-              الإجمالي: <span className="num font-bold">{totalsText(rows)}</span>
-            </p>
-            <label className="grid gap-1 text-sm font-medium">
-              ملاحظة على الاعتماد (اختياري، على كل الطلبات)
-              <textarea
-                className="min-h-16 rounded-lg border bg-background p-3"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                maxLength={1000}
-              />
-            </label>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                className="h-11 rounded-lg border px-4"
-                onClick={onClose}
-                disabled={save.isPending}
-              >
-                رجوع
-              </button>
-              <button
-                type="submit"
-                className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 font-bold text-primary-foreground disabled:opacity-60"
-                disabled={save.isPending || !rows.length}
-              >
-                <Check className="size-4" aria-hidden />
-                {save.isPending ? "بيتعتمد…" : `اعتمد ${rows.length} طلب`}
-              </button>
-            </div>
-          </form>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 function Kpi({
   icon,
   title,
@@ -755,17 +715,17 @@ function Kpi({
 }) {
   return (
     <button type="button" className="vxt-kpi" aria-pressed={on} onClick={onClick}>
-      <span className="head">
-        <span className="min-w-0">
-          <span className="t block">{title}</span>
-          {sub ? <span className="block text-[11px] text-[var(--t-tx2)]">{sub}</span> : null}
-        </span>
+      <span className="h">
         {icon}
+        <span className="min-w-0">
+          <b className="block truncate">{title}</b>
+          {sub ? <span className="sub">{sub}</span> : null}
+        </span>
       </span>
       {value == null ? (
-        <span className="vxt-sk block h-7 w-24" />
+        <span className="vxt-sk mx-auto block h-7 w-24" />
       ) : (
-        <span className="v num block truncate" title={value}>
+        <span className="v num block" title={value}>
           {value}
         </span>
       )}
@@ -794,8 +754,7 @@ function SortHead({
       aria-label={`رتّب بـ ${String(children)}`}
     >
       {children}
-      <ArrowUpDown aria-hidden />
-      {active ? <span className="sr-only">{s.dir === "desc" ? "تنازلي" : "تصاعدي"}</span> : null}
+      <ChevronDown aria-hidden className={cn(active && s.dir === "asc" && "rotate-180")} />
     </button>
   );
 }
@@ -805,14 +764,27 @@ function StatusChip({ s, short }: { s: string; short?: boolean }) {
   return <span className={cn("vxt-chip", l.tone)}>{short ? l.short : l.label}</span>;
 }
 
-function Fact({ icon, k, v }: { icon: ReactNode; k: string; v: ReactNode }) {
+function Fact({
+  icon,
+  k,
+  v,
+  x,
+  className,
+}: {
+  icon: ReactNode;
+  k: string;
+  v: ReactNode;
+  x?: string | null;
+  className?: string;
+}) {
   return (
-    <div className="vxt-fact">
-      <span className="k">
-        {icon}
-        {k}
+    <div className={cn("vxt-fact", className)}>
+      {icon}
+      <span className="t">
+        <span className="k">{k}</span>
+        <span className="v">{v}</span>
+        {x ? <span className="x">{x}</span> : null}
       </span>
-      <span className="v">{v}</span>
     </div>
   );
 }
@@ -823,49 +795,45 @@ function Details({ t }: { t: TransferRequest }) {
   const pending = t.status === "pending";
   const canReject = t.status === "pending" || t.status === "approved";
   const category = categoryLabel(t.category);
+  const bank = [t.payee_bank, t.payee_account].filter(Boolean).join(" — ");
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="space-y-1">
-          <h2 className="vxt-h">
-            <FileText aria-hidden /> تفاصيل طلب التحويل
-          </h2>
-          <p className="num text-2xl font-extrabold">{t.ref}</p>
-        </div>
+      <div className="vxt-ph">
+        <h2>
+          <FileText aria-hidden /> تفاصيل طلب التحويل
+        </h2>
         <StatusChip s={t.status} />
       </div>
+      <p className="vxt-ref">
+        <span className="num">{t.ref}</span>
+        <ChevronDown aria-hidden />
+      </p>
 
       <div className="vxt-facts">
         <Fact icon={<User aria-hidden />} k="مقدم الطلب" v={t.requested_by_name || "—"} />
-        <Fact icon={<Users aria-hidden />} k="جهة الطلب" v={t.department || "—"} />
+        <Fact icon={<Network aria-hidden />} k="جهة الطلب" v={t.department || "—"} />
         <Fact
-          icon={<Coins aria-hidden />}
+          icon={<Database aria-hidden />}
           k="المبلغ المطلوب"
           v={<span className="num">{money(t)}</span>}
         />
         <Fact
+          className="wide"
           icon={<Building2 aria-hidden />}
           k="المستفيد"
-          v={
-            <>
-              {payeeOf(t)}
-              {t.payee_bank || t.payee_account ? (
-                <span className="block text-xs font-normal text-[var(--t-tx2)]">
-                  {[t.payee_bank, t.payee_account].filter(Boolean).join(" — ")}
-                </span>
-              ) : null}
-            </>
-          }
+          v={payeeOf(t)}
+          x={bank || null}
         />
         <Fact
-          icon={<CalendarDays aria-hidden />}
+          className="mid"
+          icon={<CalendarCheck aria-hidden />}
           k="تاريخ الطلب"
           v={<span className="num">{cairoDay(t.created_at)}</span>}
         />
       </div>
 
-      <section className="space-y-2">
-        <h3 className="vxt-h">
+      <section className="vxt-sec">
+        <h3>
           <Target aria-hidden /> الغرض من التحويل
         </h3>
         <div className="vxt-box">
@@ -906,8 +874,8 @@ function Details({ t }: { t: TransferRequest }) {
 
       <Attachments t={t} />
 
-      <section className="space-y-2">
-        <h3 className="vxt-h">
+      <section className="vxt-sec">
+        <h3>
           <NotebookPen aria-hidden /> ملاحظات الطلب
         </h3>
         <div className="vxt-box">
@@ -921,11 +889,11 @@ function Details({ t }: { t: TransferRequest }) {
         <div className="vxt-actions">
           {pending ? (
             <button type="button" className="vxt-btn ok" onClick={() => setDialog("approve")}>
-              <Check className="size-5" aria-hidden /> اعتماد التحويل
+              <Check aria-hidden /> اعتماد التحويل
             </button>
           ) : null}
           <button type="button" className="vxt-btn no" onClick={() => setDialog("reject")}>
-            <X className="size-5" aria-hidden /> رفض الطلب
+            <X aria-hidden /> رفض الطلب
           </button>
         </div>
       ) : null}
@@ -945,54 +913,59 @@ function Attachments({ t }: { t: TransferRequest }) {
   });
   const files = t.receipt_path ? [t.receipt_path] : [];
   const name = (p: string) => p.split("/").pop() ?? p;
+  const ext = (p: string) => (p.split(".").pop() ?? "").slice(0, 4).toUpperCase();
   const isPdf = (p: string) => /\.pdf$/i.test(p);
   return (
-    <section className="space-y-2">
-      <h3 className="vxt-h">
+    <section className="vxt-sec">
+      <h3>
         <Paperclip aria-hidden /> المرفقات (<span className="num">{files.length}</span>)
       </h3>
       {files.length ? (
-        files.map((p) => (
-          <div key={p} className="vxt-file">
-            <span className="flex min-w-0 items-center gap-2">
-              <FileText className="size-6 shrink-0 text-[var(--t-bad)]" aria-hidden />
-              <span className="min-w-0">
-                <span className="block truncate font-semibold">إيصال التحويل</span>
-                <span className="num block truncate text-xs text-[var(--t-tx2)]">{name(p)}</span>
+        <div className="vxt-files">
+          {files.map((p) => (
+            <div key={p} className="vxt-file">
+              <span className="n">
+                <span className="vxt-doc" aria-hidden>
+                  {ext(p)}
+                </span>
+                <span className="min-w-0">
+                  <b>إيصال التحويل</b>
+                  <span className="num block truncate">{name(p)}</span>
+                </span>
               </span>
-            </span>
-            <span className="flex shrink-0 gap-1.5">
-              <button
-                type="button"
-                className="vxt-mini"
-                disabled={open.isPending}
-                onClick={() => open.mutate(undefined, { onSuccess: (u) => setView(u) })}
-              >
-                <Eye className="size-4" aria-hidden /> عرض
-              </button>
-              <button
-                type="button"
-                className="vxt-mini"
-                disabled={open.isPending}
-                aria-label="تنزيل"
-                onClick={() =>
-                  open.mutate(undefined, {
-                    onSuccess: (u) => {
-                      const a = document.createElement("a");
-                      a.href = u;
-                      a.download = name(p);
-                      a.target = "_blank";
-                      a.rel = "noopener";
-                      a.click();
-                    },
-                  })
-                }
-              >
-                <Download className="size-4" aria-hidden />
-              </button>
-            </span>
-          </div>
-        ))
+              <span className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  className="vxt-see"
+                  disabled={open.isPending}
+                  onClick={() => open.mutate(undefined, { onSuccess: (u) => setView(u) })}
+                >
+                  <Eye aria-hidden /> عرض
+                </button>
+                <button
+                  type="button"
+                  className="vxt-dl"
+                  disabled={open.isPending}
+                  aria-label="تنزيل"
+                  onClick={() =>
+                    open.mutate(undefined, {
+                      onSuccess: (u) => {
+                        const a = document.createElement("a");
+                        a.href = u;
+                        a.download = name(p);
+                        a.target = "_blank";
+                        a.rel = "noopener";
+                        a.click();
+                      },
+                    })
+                  }
+                >
+                  <Download />
+                </button>
+              </span>
+            </div>
+          ))}
+        </div>
       ) : (
         <div className="vxt-box text-[var(--t-tx2)]">
           لا توجد مرفقات بهذا الطلب. إيصال التحويل بيتحط هنا لما الحسابات تحوّل.
@@ -1000,7 +973,7 @@ function Attachments({ t }: { t: TransferRequest }) {
       )}
       {view ? (
         <Dialog open onOpenChange={(o) => !o && setView(null)}>
-          <DialogContent className="max-w-3xl">
+          <DialogContent className="vxt-modal max-w-3xl" dir="rtl">
             <DialogTitle>إيصال التحويل — {t.ref}</DialogTitle>
             <DialogDescription className="sr-only">معاينة المرفق</DialogDescription>
             {isPdf(t.receipt_path) ? (
@@ -1040,11 +1013,13 @@ function HistoryBlock({ t }: { t: TransferRequest }) {
   ];
   const done = steps.filter(([, at]) => !!at);
   return (
-    <details className="vxt-hist">
-      <summary className="vxt-h cursor-pointer">
-        <History aria-hidden /> سجل القرار
+    <details className="vxt-hist vxt-sec">
+      <summary>
+        <h3>
+          <History aria-hidden /> سجل القرار
+        </h3>
       </summary>
-      <ol className="vxt-box mt-2 grid gap-2 !whitespace-normal">
+      <ol className="vxt-box grid gap-2 !whitespace-normal">
         {done.map(([what, at, by, note]) => (
           <li key={what} className="text-sm">
             <span className="font-bold">{what}</span>{" "}
@@ -1075,33 +1050,48 @@ const accountLabel = (a: SourceAccount) =>
     a.bank_name ? ` — ${a.bank_name}` : ""
   } (${a.currency})`;
 
-function Summary({ t }: { t: TransferRequest }) {
+function Summary({ t, full = true }: { t: TransferRequest; full?: boolean }) {
+  const items: [string, ReactNode][] = [
+    [
+      "رقم الطلب",
+      <span key="r" className="num">
+        {t.ref}
+      </span>,
+    ],
+    ...(full ? ([["المستفيد", payeeOf(t)]] as [string, ReactNode][]) : []),
+    [
+      "المبلغ المطلوب",
+      <span key="a" className="num">
+        {money(t)}
+      </span>,
+    ],
+    ...(full ? ([["جهة الطلب", t.department || "—"]] as [string, ReactNode][]) : []),
+  ];
   return (
-    <dl className="grid grid-cols-2 gap-2 rounded-xl border p-3 text-sm">
-      {(
-        [
-          [
-            "رقم الطلب",
-            <span key="r" className="num">
-              {t.ref}
-            </span>,
-          ],
-          ["المستفيد", payeeOf(t)],
-          [
-            "المبلغ",
-            <span key="a" className="num font-bold">
-              {money(t)}
-            </span>,
-          ],
-          ["جهة الطلب", t.department || "—"],
-        ] as [string, ReactNode][]
-      ).map(([k, v]) => (
+    <dl className="sum">
+      {items.map(([k, v]) => (
         <div key={k}>
-          <dt className="text-xs text-muted-foreground">{k}</dt>
-          <dd className="font-semibold">{v}</dd>
+          <dt>{k}</dt>
+          <dd>{v}</dd>
         </div>
       ))}
     </dl>
+  );
+}
+
+function ModalHead({ tone, title, text }: { tone: "ok" | "no"; title: string; text: string }) {
+  return (
+    <div className="mh">
+      <span className={cn("ic", tone)}>
+        {tone === "ok" ? <CircleCheck aria-hidden /> : <CircleX aria-hidden />}
+      </span>
+      <div>
+        <DialogTitle className="text-[17px] font-extrabold">{title}</DialogTitle>
+        <DialogDescription className="mt-0.5 text-[12.5px] text-[var(--t-tx2)]">
+          {text}
+        </DialogDescription>
+      </div>
+    </div>
   );
 }
 
@@ -1117,7 +1107,7 @@ function ApproveModal({ t, onClose }: { t: TransferRequest; onClose: () => void 
   const save = useMutation({
     mutationFn: () => decideRequest(t.id, true, account || null, note.trim()),
     onSuccess: () => {
-      toast.success("اتعتمد — الطلب عند الحسابات في «التحويلات» عشان يتحوّل");
+      toast.success(`تم اعتماد الطلب ${t.ref} — هيظهر للحسابات في «التحويلات» للتنفيذ.`);
       done();
       onClose();
     },
@@ -1125,13 +1115,14 @@ function ApproveModal({ t, onClose }: { t: TransferRequest; onClose: () => void 
   });
   return (
     <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
-      <DialogContent className="max-w-lg" dir="rtl">
-        <DialogTitle>هل أنت متأكد من اعتماد طلب التحويل؟</DialogTitle>
-        <DialogDescription>
-          الاعتماد مش تحويل: الحسابات هي اللي هتحوّل الفلوس بعد كده وترفع الإيصال.
-        </DialogDescription>
+      <DialogContent className="vxt-modal max-w-[520px] gap-4" dir="rtl">
+        <ModalHead
+          tone="ok"
+          title="هل أنت متأكد من اعتماد طلب التحويل؟"
+          text="الاعتماد مش تحويل — الطلب هيروح للحسابات للتنفيذ."
+        />
         <form
-          className="space-y-3"
+          className="grid gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             setError("");
@@ -1139,13 +1130,9 @@ function ApproveModal({ t, onClose }: { t: TransferRequest; onClose: () => void 
           }}
         >
           <Summary t={t} />
-          <label className="grid gap-1 text-sm font-medium">
-            التحويل من
-            <select
-              className="h-11 rounded-lg border bg-background px-3"
-              value={account}
-              onChange={(e) => setAccount(e.target.value)}
-            >
+          <label className="fld">
+            <span className="lb">التحويل من</span>
+            <select className="in" value={account} onChange={(e) => setAccount(e.target.value)}>
               <option value="">
                 {t.source_kind === "cashbox" ? "نفس الخزينة المطلوبة" : "تحدده الحسابات"}
               </option>
@@ -1156,34 +1143,38 @@ function ApproveModal({ t, onClose }: { t: TransferRequest; onClose: () => void 
               ))}
             </select>
           </label>
-          <label className="grid gap-1 text-sm font-medium">
-            ملاحظة على الاعتماد (اختياري)
+          <label className="fld">
+            <span className="lb">
+              ملاحظة على الاعتماد <small>(اختياري)</small>
+            </span>
             <textarea
-              className="min-h-20 rounded-lg border bg-background p-3"
+              className="in"
               value={note}
               onChange={(e) => setNote(e.target.value)}
               maxLength={1000}
+              placeholder="اكتب ملاحظة للحسابات…"
             />
           </label>
-          {error ? (
-            <p className="rounded-lg bg-destructive/10 p-2 text-sm text-destructive">{error}</p>
-          ) : null}
-          <div className="flex justify-end gap-2">
+          <div className="flow" aria-label="مراحل الطلب">
+            <b>اتطلب</b>
+            <ChevronLeft aria-hidden />
+            <b className="now">معتمد — بانتظار التنفيذ المالي</b>
+            <ChevronLeft aria-hidden />
+            <b>تم التحويل</b>
+          </div>
+          {error ? <p className="err">{error}</p> : null}
+          <div className="mf">
+            <button type="submit" className="vxt-btn ok" disabled={save.isPending}>
+              <Check aria-hidden />
+              {save.isPending ? "بيتحفظ…" : "اعتماد التحويل"}
+            </button>
             <button
               type="button"
-              className="h-11 rounded-lg border px-4"
+              className="vxt-btn ghost"
               onClick={onClose}
               disabled={save.isPending}
             >
               رجوع
-            </button>
-            <button
-              type="submit"
-              className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 font-bold text-primary-foreground disabled:opacity-60"
-              disabled={save.isPending}
-            >
-              <Check className="size-4" aria-hidden />
-              {save.isPending ? "بيتحفظ…" : "اعتماد التحويل"}
             </button>
           </div>
         </form>
@@ -1197,6 +1188,7 @@ function RejectModal({ t, onClose }: { t: TransferRequest; onClose: () => void }
   const [reason, setReason] = useState("");
   const [more, setMore] = useState("");
   const [error, setError] = useState("");
+  const [tried, setTried] = useState(false);
   const save = useMutation({
     mutationFn: () =>
       decideRequest(
@@ -1206,75 +1198,203 @@ function RejectModal({ t, onClose }: { t: TransferRequest; onClose: () => void }
         [reason.trim(), more.trim()].filter(Boolean).join("\n").slice(0, 1000),
       ),
     onSuccess: () => {
-      toast.success("اترفض الطلب");
+      toast.success(`اترفض الطلب ${t.ref}`);
       done();
       onClose();
     },
     onError: (e) => setError(e instanceof Error ? e.message : "تعذر الرفض"),
   });
+  const missing = tried && !reason.trim();
   return (
     <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
-      <DialogContent className="max-w-lg" dir="rtl">
-        <DialogTitle>هل أنت متأكد من رفض طلب التحويل؟</DialogTitle>
-        <DialogDescription>
-          {t.status === "approved"
-            ? "الطلب ده اتعتمد قبل كده ولسه ما اتحوّلش — رفضه هيشيله من «التحويلات»."
-            : "اكتب سبب الرفض، وهيظهر لمقدم الطلب."}
-        </DialogDescription>
+      <DialogContent className="vxt-modal max-w-[520px] gap-4" dir="rtl">
+        <ModalHead
+          tone="no"
+          title="هل أنت متأكد من رفض طلب التحويل؟"
+          text={
+            t.status === "approved"
+              ? "الطلب ده اتعتمد قبل كده ولسه ما اتحوّلش — رفضه هيشيله من «التحويلات»."
+              : "السبب هيظهر لمقدم الطلب، والقرار بيتسجل في سجل الطلب."
+          }
+        />
         <form
-          className="space-y-3"
+          className="grid gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             setError("");
-            if (!reason.trim()) {
-              setError("اكتب سبب الرفض");
-              return;
-            }
+            setTried(true);
+            if (!reason.trim()) return;
             save.mutate();
           }}
         >
-          <Summary t={t} />
-          <label className="grid gap-1 text-sm font-medium">
-            سبب الرفض *
+          <Summary t={t} full={false} />
+          <label className="fld">
+            <span className="lb">
+              سبب الرفض <span className="text-[var(--t-bad)]">*</span>
+            </span>
             <input
-              className="h-11 rounded-lg border bg-background px-3"
+              className="in"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               aria-required="true"
+              aria-invalid={missing}
               maxLength={300}
             />
+            {missing ? <span className="err">اكتب سبب الرفض</span> : null}
           </label>
-          <label className="grid gap-1 text-sm font-medium">
-            ملاحظات إضافية (اختياري)
+          <label className="fld">
+            <span className="lb">
+              ملاحظات إضافية <small>(اختياري)</small>
+            </span>
             <textarea
-              className="min-h-20 rounded-lg border bg-background p-3"
+              className="in"
               value={more}
               onChange={(e) => setMore(e.target.value)}
               maxLength={700}
             />
           </label>
-          {error ? (
-            <p className="rounded-lg bg-destructive/10 p-2 text-sm text-destructive">{error}</p>
-          ) : null}
-          <div className="flex justify-end gap-2">
+          {error ? <p className="err">{error}</p> : null}
+          <div className="mf">
+            <button type="submit" className="vxt-btn no" disabled={save.isPending}>
+              <X aria-hidden />
+              {save.isPending ? "بيتحفظ…" : "رفض الطلب"}
+            </button>
             <button
               type="button"
-              className="h-11 rounded-lg border px-4"
+              className="vxt-btn ghost"
               onClick={onClose}
               disabled={save.isPending}
             >
               رجوع
             </button>
-            <button
-              type="submit"
-              className="inline-flex h-11 items-center gap-2 rounded-lg bg-destructive px-5 font-bold text-destructive-foreground disabled:opacity-60"
-              disabled={save.isPending}
-            >
-              <X className="size-4" aria-hidden />
-              {save.isPending ? "بيتحفظ…" : "رفض الطلب"}
-            </button>
           </div>
         </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** «اعتمد المختار»: one decision per request through the same RPC; each one checked by the server on its own */
+function BulkApproveModal({
+  rows,
+  onClose,
+  onDone,
+}: {
+  rows: readonly TransferRequest[];
+  onClose: () => void;
+  onDone: (approved: string[]) => void;
+}) {
+  const done = useDone();
+  const [note, setNote] = useState("");
+  const [failed, setFailed] = useState<{ ref: string; why: string }[]>([]);
+  const save = useMutation({
+    mutationFn: async () => {
+      const ok: string[] = [];
+      const bad: { ref: string; why: string }[] = [];
+      for (const t of rows) {
+        try {
+          await decideRequest(t.id, true, null, note.trim());
+          ok.push(t.id);
+        } catch (e) {
+          bad.push({ ref: t.ref, why: e instanceof Error ? e.message : "تعذر الاعتماد" });
+        }
+      }
+      return { ok, bad };
+    },
+    onSuccess: ({ ok, bad }) => {
+      done();
+      onDone(ok);
+      if (ok.length)
+        toast.success(`اتعتمد ${ok.length} طلب — عند الحسابات في «التحويلات» عشان يتحوّلوا`);
+      if (bad.length) setFailed(bad);
+      else onClose();
+    },
+  });
+  return (
+    <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
+      <DialogContent className="vxt-modal max-w-xl gap-4" dir="rtl">
+        <ModalHead
+          tone="ok"
+          title={`هل أنت متأكد من اعتماد ${rows.length} طلب تحويل؟`}
+          text="كل طلب بيتعتمد لوحده بنفس شروطه. الاعتماد مش تحويل."
+        />
+        {failed.length ? (
+          <div className="grid gap-2">
+            <p className="err">الطلبات دي ما اتعتمدتش:</p>
+            <ul className="grid gap-1 text-sm">
+              {failed.map((x) => (
+                <li key={x.ref} className="rounded-lg border border-[var(--t-line)] p-2">
+                  <span className="num font-bold">{x.ref}</span> — {x.why}
+                </li>
+              ))}
+            </ul>
+            <div className="mf">
+              <button type="button" className="vxt-btn ghost" onClick={onClose}>
+                تمام
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form
+            className="grid gap-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              save.mutate();
+            }}
+          >
+            <div className="max-h-64 overflow-auto rounded-xl border border-[var(--t-line)]">
+              <table className="w-full text-sm">
+                <tbody>
+                  {rows.map((t) => (
+                    <tr key={t.id} className="border-b border-[var(--t-line)] last:border-0">
+                      <td className="p-2 font-semibold">
+                        <span className="num">{t.ref}</span>
+                      </td>
+                      <td className="p-2">{payeeOf(t)}</td>
+                      <td className="p-2">{t.department || "—"}</td>
+                      <td className="p-2 text-end font-bold">
+                        <span className="num">{money(t)}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="flex items-center gap-2 text-sm">
+              <Info className="size-4 text-[var(--t-acc)]" aria-hidden /> الإجمالي:{" "}
+              <span className="num font-bold">{totalsText(rows)}</span>
+            </p>
+            <label className="fld">
+              <span className="lb">
+                ملاحظة على الاعتماد <small>(اختياري، على كل الطلبات)</small>
+              </span>
+              <textarea
+                className="in"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                maxLength={1000}
+              />
+            </label>
+            <div className="mf">
+              <button
+                type="submit"
+                className="vxt-btn ok"
+                disabled={save.isPending || !rows.length}
+              >
+                <Check aria-hidden />
+                {save.isPending ? "بيتعتمد…" : `اعتمد ${rows.length} طلب`}
+              </button>
+              <button
+                type="button"
+                className="vxt-btn ghost"
+                onClick={onClose}
+                disabled={save.isPending}
+              >
+                رجوع
+              </button>
+            </div>
+          </form>
+        )}
       </DialogContent>
     </Dialog>
   );

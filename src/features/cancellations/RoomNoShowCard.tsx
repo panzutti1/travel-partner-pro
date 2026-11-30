@@ -14,7 +14,7 @@ import { REST_WAYS } from "@/features/new-booking/payment";
 import { decideRoomNoShow, manifestKeys, type RoomNoShowRequest } from "@/features/manifest/api";
 import { hbKeys } from "@/features/hotel-bookings/api";
 
-export function RoomNoShowCard({ c }: { c: RoomNoShowRequest }) {
+export function RoomNoShowCard({ c, onDone }: { c: RoomNoShowRequest; onDone?: () => void }) {
   const qc = useQueryClient();
   const [hotelFee, setHotelFee] = useState(String(c.hotel_fee));
   const [customerFee, setCustomerFee] = useState(String(c.customer_fee));
@@ -62,6 +62,7 @@ export function RoomNoShowCard({ c }: { c: RoomNoShowRequest }) {
       void qc.invalidateQueries({ queryKey: hbKeys.all });
       void qc.invalidateQueries({ queryKey: manifestKeys.all });
       void qc.invalidateQueries({ queryKey: ["gm", "inbox"] });
+      onDone?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : "تعذر حفظ القرار");
     } finally {

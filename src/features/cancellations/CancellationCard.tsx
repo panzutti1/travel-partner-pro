@@ -106,7 +106,8 @@ function DoneFacts({ c }: { c: Cancellation }) {
   );
 }
 
-function SettleForm_({ c }: { c: Cancellation }) {
+/** the money decision on a cancelled booking (also used inside the GM desk's dialog; `onDone` after saving) */
+export function SettleForm_({ c, onDone }: { c: Cancellation; onDone?: () => void }) {
   const qc = useQueryClient();
   const cur = c.currency;
   const [f, setF] = useState<SettleForm>(() => startForm(c));
@@ -137,6 +138,7 @@ function SettleForm_({ c }: { c: Cancellation }) {
       void qc.invalidateQueries({ queryKey: gmKeys.inbox });
       void qc.invalidateQueries({ queryKey: trKeys.all });
       void qc.invalidateQueries({ queryKey: ["fd"] });
+      onDone?.();
     },
     onError: (e) => setError(e instanceof Error ? e.message : "تعذر الحفظ"),
   });

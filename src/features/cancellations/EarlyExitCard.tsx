@@ -11,7 +11,7 @@ import { dateAr, formatMoney } from "@/features/operations/model";
 import { decideEarlyExit, manifestKeys, type EarlyExitRequest } from "@/features/manifest/api";
 import { hbKeys } from "@/features/hotel-bookings/api";
 
-export function EarlyExitCard({ c }: { c: EarlyExitRequest }) {
+export function EarlyExitCard({ c, onDone }: { c: EarlyExitRequest; onDone?: () => void }) {
   const qc = useQueryClient();
   const [hotelFee, setHotelFee] = useState(String(c.hotel_fee));
   const [customerFee, setCustomerFee] = useState(String(c.customer_fee));
@@ -35,6 +35,7 @@ export function EarlyExitCard({ c }: { c: EarlyExitRequest }) {
       void qc.invalidateQueries({ queryKey: hbKeys.all });
       void qc.invalidateQueries({ queryKey: manifestKeys.all });
       void qc.invalidateQueries({ queryKey: ["gm", "inbox"] });
+      onDone?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : "تعذر حفظ القرار");
     } finally {

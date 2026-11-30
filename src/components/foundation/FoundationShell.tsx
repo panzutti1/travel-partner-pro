@@ -450,7 +450,7 @@ const groups: readonly NavGroup[] = [
       },
       {
         to: "/booking-completion",
-        label: "اكتمال الحجوزات",
+        label: "كشف الحجوزات",
         icon: ListChecks,
         permissions: ["strategy.completion"],
       },

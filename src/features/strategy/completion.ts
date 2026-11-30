@@ -192,3 +192,100 @@ export function moneyOf(rows: CompletionRow[]) {
     pending: rows.reduce((s, r) => s + r.pending, 0),
   };
 }
+
+// ── «كشف الحجوزات» look (owner 2026-11-30, reference screenshot): tabs, filters, cards, export ──
+export type AuditTab = "all" | Tab;
+export const AUDIT_TAB_LABEL: Record<AuditTab, string> = {
+  all: "الكل",
+  running: "لسه شغالة",
+  done_open: "مكتملة جزئياً",
+  closed: "مكتملة",
+};
+/** the badge on a booking card */
+export const STATUS_WORD: Record<Tab, string> = {
+  closed: "مكتمل",
+  done_open: "مكتمل جزئياً",
+  running: "لسه شغال",
+};
+
+export type MoneyState = "all" | "customer" | "supplier" | "pending" | "settled";
+export const MONEY_LABEL: Record<MoneyState, string> = {
+  all: "الكل",
+  customer: "العميل لسه عليه",
+  supplier: "علينا للمورد",
+  pending: "فلوس مستنية التأكيد",
+  settled: "فلوسه مقفولة",
+};
+
+export function moneyState(r: CompletionRow, s: MoneyState): boolean {
+  if (s === "all") return true;
+  if (s === "customer") return r.customer_owed > 0.005;
+  if (s === "supplier") return r.supplier_payable > 0.005;
+  if (s === "pending") return r.pending > 0.005;
+  return r.fin_settled;
+}
+
+export type AuditFilter = { tab: AuditTab; seller: string; money: MoneyState; reason: string };
+
+export function auditFilter(rows: CompletionRow[], f: AuditFilter): CompletionRow[] {
+  return rows.filter(
+    (r) =>
+      (f.tab === "all" || tabOf(r) === f.tab) &&
+      (f.seller === "all" || (r.seller_id ?? "-") === f.seller) &&
+      moneyState(r, f.money) &&
+      (f.reason === "all" ||
+        (f.reason === "none" ? r.reasons.length === 0 : r.reasons.includes(f.reason))),
+  );
+}
+
+/** a booking's cost per currency (what the suppliers charge us on it) */
+export function costByCurrency(r: CompletionRow): { currency: string; cost: number }[] {
+  const m = new Map<string, number>();
+  for (const s of r.suppliers) m.set(s.currency, (m.get(s.currency) ?? 0) + s.cost);
+  return [...m.entries()].map(([currency, cost]) => ({ currency, cost }));
+}
+
+/** the card's headline: its first open reason, or «مقفول» */
+export function headline(r: CompletionRow): string {
+  const x = r.reasons[0];
+  if (x) return reasonLabel(x);
+  return r.ops_done ? "الحجز اتنفذ وفلوسه مقفولة" : "الحجز لسه شغال وفلوسه مقفولة لحد دلوقتي";
+}
+
+const csvCell = (v: string | number | null | undefined) => {
+  const s = v == null ? "" : String(v);
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+export function auditCsv(rows: CompletionRow[]): string {
+  const head = [
+    "رقم الحجز",
+    "الحالة",
+    "العميل",
+    "الموظف",
+    "تاريخ الحجز",
+    "آخر يوم خدمة",
+    "قيمة الحجز (EGP)",
+    "العميل عليه (EGP)",
+    "علينا للموردين (EGP)",
+    "مستني تأكيد (EGP)",
+    "الأسباب",
+  ];
+  const lines = rows.map((r) =>
+    [
+      r.ref,
+      STATUS_WORD[tabOf(r)],
+      r.customer,
+      r.seller,
+      r.created?.slice(0, 10),
+      r.last_day,
+      r.sales,
+      r.customer_owed,
+      r.supplier_payable,
+      r.pending,
+      [...new Set(r.reasons)].map(reasonLabel).join(" / "),
+    ]
+      .map(csvCell)
+      .join(","),
+  );
+  return "﻿" + [head.join(","), ...lines].join("\n");
+}

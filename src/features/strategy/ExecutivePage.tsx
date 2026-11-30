@@ -1634,7 +1634,7 @@ function Departments({ className }: { className?: string }) {
         </Link>
         <Link to="/booking-completion" className="vxx-link">
           <span className="flex items-center gap-2">
-            <ClipboardCheck className="size-4 text-[var(--e-accent)]" aria-hidden /> اكتمال الحجوزات
+            <ClipboardCheck className="size-4 text-[var(--e-accent)]" aria-hidden /> كشف الحجوزات
           </span>
           <ArrowUpRight className="size-4" aria-hidden />
         </Link>

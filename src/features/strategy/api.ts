@@ -522,7 +522,7 @@ export function completionQuery() {
     queryKey: ["strategy", "completion"] as const,
     queryFn: async (): Promise<CompletionData> => {
       const r = await supabase.rpc("strategy_completion" as never);
-      if (r.error) fail(r.error, "تعذر تحميل اكتمال الحجوزات.");
+      if (r.error) fail(r.error, "تعذر تحميل كشف الحجوزات.");
       return r.data as unknown as CompletionData;
     },
     staleTime: 60_000,

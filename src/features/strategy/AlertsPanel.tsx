@@ -568,7 +568,7 @@ export function SettingsDialog({ data, onClose }: { data: Alerts; onClose: () =>
           </p>
         ) : kind === "unclosed_booking" || kind === "supplier_owed" ? (
           <p className="text-xs text-[var(--e-muted)]">
-            بيتحسب من «اكتمال الحجوزات» لحد النهارده، من آخر يوم في الحجز.
+            بيتحسب من «كشف الحجوزات» لحد النهارده، من آخر يوم في الحجز.
           </p>
         ) : kind === "cost_loss" ? (
           <p className="text-xs text-[var(--e-muted)]">

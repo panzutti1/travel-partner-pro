@@ -2,7 +2,7 @@
 // what was paid to the tax authority (an expense from a bank account on 2210 — owner 2026-11-30).
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, FileSpreadsheet, Landmark, LoaderCircle } from "lucide-react";
+import { AlertTriangle, FileSpreadsheet, Landmark, LoaderCircle, ReceiptText } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,7 +15,9 @@ import { newKey, todayCairo } from "@/features/finance/model";
 import { methodsQuery } from "@/features/hotel-bookings/api";
 import { sourcesQuery } from "@/features/transfer-requests/api";
 import { downloadBlob } from "@/features/documents/pdf";
-import { egp, slashDate } from "./model";
+import { egp, noticeData, slashDate, type NoticePaperData } from "./model";
+import { issueNotice, whtKeys } from "./api";
+import { WhtNoticeDialog } from "./WhtNoticeDialog";
 import { CustomersWhtTab } from "./CustomersWhtTab";
 import {
   QUARTER_NAMES,
@@ -24,9 +26,33 @@ import {
   missingTax,
   previousQuarter,
   quarterOf,
+  quarterRange,
   remitWht,
   type Form41,
 } from "./form41";
+
+// «طلّع إشعار» per supplier (GM 2026-11-30): one period notice for the quarter's withholding that has no notice yet —
+// grouped by the stay's start day like the supplier page's period notice (owner's choice), so it can differ from the row
+function QuarterNoticeButton({ party, year, quarter, onIssued }: { party: string; year: number; quarter: number; onIssued: (d: NoticePaperData) => void }) {
+  const qc = useQueryClient();
+  const go = useMutation({
+    mutationFn: () => {
+      const { from, to } = quarterRange(year, quarter);
+      return issueNotice(party, "period", null, from, to);
+    },
+    onSuccess: (n) => {
+      void qc.invalidateQueries({ queryKey: whtKeys.all });
+      void qc.invalidateQueries({ queryKey: ["wht"] });
+      onIssued(noticeData(n));
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  return (
+    <Button size="sm" variant="outline" className="mt-1 h-7 px-2 text-xs" onClick={() => go.mutate()} disabled={go.isPending}>
+      {go.isPending ? <LoaderCircle className="size-3.5 animate-spin" /> : <ReceiptText className="size-3.5" />} طلّع إشعار
+    </Button>
+  );
+}
 
 function RemitDialog({ f, onClose }: { f: Form41; onClose: () => void }) {
   const qc = useQueryClient();
@@ -135,6 +161,7 @@ export function Form41Page() {
   const [busy, setBusy] = useState(false);
   // two sides of the same tax (owner 2026-11-30): what we withheld from suppliers / what customers withheld from us
   const [side, setSide] = useState<"suppliers" | "customers">("suppliers");
+  const [show, setShow] = useState<NoticePaperData | null>(null);
   const q = useQuery(form41Query(year, quarter, can && side === "suppliers"));
   if (!can) return <NoAccess what="نموذج 41" />;
   const f = q.data;
@@ -263,7 +290,10 @@ export function Form41Page() {
                       <td className="p-2 text-center" dir="ltr">{egp(r.base)}</td>
                       <td className="p-2 text-center">{r.rate == null ? "متعدد" : `${r.rate}%`}</td>
                       <td className="p-2 text-center font-semibold" dir="ltr">{egp(r.amount)}</td>
-                      <td className="p-2 text-xs" dir="ltr">{r.notices ?? "—"}</td>
+                      <td className="p-2 text-xs">
+                        <span dir="ltr">{r.notices ?? "—"}</span>
+                        <QuarterNoticeButton party={r.party_id} year={f.year} quarter={f.quarter} onIssued={setShow} />
+                      </td>
                     </tr>
                   ))
                 )}
@@ -288,10 +318,11 @@ export function Form41Page() {
             </div>
           )}
           <p className="text-xs text-muted-foreground">
-            الربع بيتحسب بيوم الخصم (يوم الدفع للمورد). رصيد «ضرائب خصم مستحقة» في الدفاتر لكل الأرباع:{" "}
+            الربع بيتحسب بيوم الخصم (يوم الدفع للمورد)، و«طلّع إشعار» بيجمّع خصم الحجوزات اللي دخولها في الربع ومالهاش إشعار — فممكن رقمه يختلف عن الصف. رصيد «ضرائب خصم مستحقة» في الدفاتر لكل الأرباع:{" "}
             <span dir="ltr">{egp(f.ledger_balance)}</span> ج (الدفاتر بتتحدث في الخلفية).
           </p>
           {remit && <RemitDialog f={f} onClose={() => setRemit(false)} />}
+          {show && <WhtNoticeDialog d={show} onClose={() => setShow(null)} />}
         </>
       ) : null}
     </div>

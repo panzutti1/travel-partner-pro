@@ -59,6 +59,7 @@ import { ActionDialog } from "@/features/operations/components";
 import { dateAr, formatMoney } from "@/features/operations/model";
 import { todayCairo } from "@/features/finance/model";
 import { useCompany } from "@/features/company/api";
+import { ProviderSearch } from "./ProviderSearch";
 import { hbKeys } from "@/features/hotel-bookings/api";
 import { downloadBlob, shareOnWhatsApp } from "@/features/documents/pdf";
 import {
@@ -794,24 +795,18 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
               className="h-10 rounded-full bg-card ps-4 pe-10"
             />
           </label>
-          <NativeSelect
-            aria-label="الفندق / الشركة"
+          <ProviderSearch
             value={f.provider}
-            onChange={(e) => set({ provider: e.target.value })}
-            className="h-10 cursor-pointer rounded-full bg-card px-4 font-semibold"
-          >
-            <option value="">كل الفنادق والشركات</option>
-            {providers.map((p) => (
-              <option key={p.key} value={p.key}>
-                {p.provider} (
-                {typeLabel(
-                  p.type === "hotel_external" ? "hotel" : p.type,
-                  p.type === "hotel_external",
-                )}
-                )
-              </option>
-            ))}
-          </NativeSelect>
+            onChange={(provider) => set({ provider })}
+            options={providers.map((p) => ({
+              key: p.key,
+              provider: p.provider,
+              hint: typeLabel(
+                p.type === "hotel_external" ? "hotel" : p.type,
+                p.type === "hotel_external",
+              ),
+            }))}
+          />
           {/* on «الوصول» the status cards above are the status filter: no second control */}
           {phase !== "arrivals" && (
             <NativeSelect

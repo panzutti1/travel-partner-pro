@@ -33,19 +33,19 @@ export const GROUP_LABEL: Record<CatGroup, string> = {
 export const CATS: { key: CatKey; label: string; group: CatGroup; warn?: boolean }[] = [
   { key: "transfers", label: "طلبات التحويل", group: "money" },
   { key: "checks", label: "تأكيد التحويلات", group: "money" },
-  { key: "cashbox", label: "تأكيد تحصيل الخزنة", group: "money" },
+  { key: "cashbox", label: "تحصيل الخزنة", group: "money" },
   { key: "bills", label: "فواتير الموردين", group: "money" },
   { key: "overpaid", label: "فلوس زيادة للعميل", group: "money" },
-  { key: "prices", label: "أسعار تحت الحد / تعديل سعر", group: "bookings" },
-  { key: "credit", label: "عملاء كريديت عدّوا الحد", group: "bookings" },
-  { key: "late_pay", label: "دفعات عملاء متأخرة", group: "bookings", warn: true },
+  { key: "prices", label: "أسعار تحت الحد", group: "bookings" },
+  { key: "credit", label: "تجاوز حد الائتمان", group: "bookings" },
+  { key: "late_pay", label: "دفعات متأخرة", group: "bookings", warn: true },
   { key: "checkin_ex", label: "استثناء تسكين", group: "arrival" },
-  { key: "rooms", label: "غرف لم تسكن / تأجيل", group: "arrival" },
+  { key: "rooms", label: "غرف لم تسكن", group: "arrival" },
   { key: "early_exits", label: "خروج مبكر", group: "arrival" },
   { key: "cancels", label: "الإلغاء", group: "arrival" },
   { key: "leaves", label: "الإجازات", group: "staff" },
   { key: "attendance", label: "الحضور والانصراف", group: "staff" },
-  { key: "admin", label: "الموازنة والمرتبات والسلف وقفل السنة", group: "staff" },
+  { key: "admin", label: "المرتبات والسلف والموازنة", group: "staff" },
 ];
 
 export type Priority = "urgent" | "medium" | "normal";

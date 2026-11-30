@@ -105,13 +105,13 @@ background:radial-gradient(900px 420px at 85% -10%,rgba(0,220,203,.10),transpare
 .vxa-title h1{font-size:28px;font-weight:800;line-height:1.2;margin:0}
 .vxa-title p{font-size:15px;color:var(--a-tx2);margin:2px 0 0}
 .vxa-title .ic{color:var(--a-pri);filter:drop-shadow(0 0 8px rgba(0,220,203,.35))}
-.vxa-grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) minmax(400px,33%);align-items:start}
+.vxa-grid{display:grid;gap:16px;grid-template-columns:minmax(400px,33%) minmax(0,1fr);align-items:start}
 .vxa-left{display:grid;gap:16px;min-width:0}
 .vxa-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .vxa-kpi{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;min-height:82px;padding:14px 18px;border:1px solid var(--a-line);border-radius:14px;background:linear-gradient(180deg,var(--a-up),var(--a-card))}
 .vxa-kpi .lb{font-size:15px;font-weight:700;color:var(--a-tx);margin:0}
 .vxa-kpi .lb small{font-size:12px;font-weight:500;color:var(--a-tx2)}
-.vxa-kpi .v{font-size:28px;font-weight:700;line-height:1.1;margin:6px 0 0}
+.vxa-kpi .v{font-size:28px;font-weight:700;line-height:1.1;margin:6px 0 0;white-space:nowrap}
 .vxa-kpi .ic{width:34px;height:34px;flex:none}
 .vxa-kpi.on{border:2px solid var(--a-pri);box-shadow:0 0 0 1px rgba(0,220,203,.25),0 0 22px rgba(0,220,203,.25)}
 .vxa-main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) 250px;align-items:start}
@@ -119,7 +119,7 @@ background:radial-gradient(900px 420px at 85% -10%,rgba(0,220,203,.10),transpare
 .vxa-cats{padding:14px}
 .vxa-cats h2{display:flex;align-items:center;gap:8px;font-size:19px;font-weight:800;margin:2px 4px 12px}
 .vxa-cats h2 svg{color:var(--a-pri)}
-.vxa-cat{display:flex;width:100%;align-items:center;gap:10px;padding:9px 10px;border:1px solid transparent;border-bottom-color:var(--a-line);text-align:start;font-size:15px;font-weight:600;color:var(--a-tx);background:transparent;cursor:pointer;transition:background .15s}
+.vxa-cat{display:flex;width:100%;align-items:center;gap:10px;padding:8px 10px;border:1px solid transparent;border-bottom-color:var(--a-line);text-align:start;font-size:14px;font-weight:600;line-height:1.35;color:var(--a-tx);background:transparent;cursor:pointer;transition:background .15s}
 .vxa-cat:hover{background:rgba(0,220,203,.06)}
 .vxa-cat .ic{color:var(--a-tx2);flex:none}
 .vxa-cat .nm{flex:1;min-width:0}
@@ -141,21 +141,23 @@ background:radial-gradient(900px 420px at 85% -10%,rgba(0,220,203,.10),transpare
 .vxa-sel .cv{position:absolute;inset-inline-end:8px;pointer-events:none;color:var(--a-tx2)}
 .vxa-ibtn{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-card);color:var(--a-pri);cursor:pointer}
 .vxa-ibtn.on{border-color:var(--a-pri);background:rgba(0,220,203,.12)}
-.vxa-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
-.vxa-tbl thead th{background:var(--a-card);color:var(--a-tx2);font-size:13px;font-weight:700;padding:11px 10px;text-align:start;white-space:nowrap;border-bottom:1px solid var(--a-line)}
+.vxa-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px}
+.vxa-tbl thead th{background:var(--a-card);color:var(--a-tx2);font-size:13px;font-weight:700;padding:11px 5px;text-align:start;white-space:nowrap;border-bottom:1px solid var(--a-line)}
 .vxa-tbl thead th:first-child{border-start-start-radius:10px}.vxa-tbl thead th:last-child{border-start-end-radius:10px}
-.vxa-tbl tbody td{padding:9px 10px;border-bottom:1px solid var(--a-line);vertical-align:middle}
+.vxa-tbl tbody td{padding:8px 5px;border-bottom:1px solid var(--a-line);vertical-align:middle}
+.vxa-tbl td.num{white-space:nowrap;font-size:12.5px}
+.vxa-tbl .who{max-width:9.5rem}
 .vxa-tbl tbody tr{cursor:pointer;transition:background .15s;outline:none}
 .vxa-tbl tbody tr:hover,.vxa-tbl tbody tr:focus-visible{background:rgba(0,220,203,.05)}
 .vxa-tbl tbody tr.on{background:linear-gradient(90deg,rgba(0,220,203,.16),rgba(0,220,203,.08));box-shadow:inset 0 0 0 1px rgba(0,220,203,.55)}
-.vxa-tbl .ty{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;white-space:nowrap}
+.vxa-tbl .ty{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px;line-height:1.35;min-width:6.5rem}
 .vxa-tbl .ty svg{color:var(--a-pri);flex:none}
 .vxa-tbl .who b{display:block;font-weight:700}
 .vxa-tbl .who span{display:block;font-size:12px;color:var(--a-tx2)}
-.vxa-tbl .amt{font-weight:700;white-space:nowrap}
+.vxa-tbl .amt{font-weight:700;white-space:nowrap;font-size:13px !important}
 .vxa-chk{display:grid;place-items:center;width:20px;height:20px;border:1.5px solid var(--a-tx2);border-radius:5px}
 .vxa-chk.on{background:var(--a-pri2);border-color:var(--a-pri);color:#002a27}
-.vxa-badge{display:inline-flex;align-items:center;justify-content:center;min-width:56px;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid;white-space:nowrap}
+.vxa-badge{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:24px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid;white-space:nowrap}
 .vxa-badge.bad{color:#FCA5A5;background:rgba(239,68,68,.16);border-color:rgba(239,68,68,.55)}
 .vxa-badge.warn{color:#FCD34D;background:rgba(245,184,46,.15);border-color:rgba(245,184,46,.6)}
 .vxa-badge.good{color:#6EE7B7;background:rgba(16,185,129,.15);border-color:rgba(16,185,129,.55)}
@@ -207,7 +209,7 @@ background:radial-gradient(900px 420px at 85% -10%,rgba(0,220,203,.10),transpare
 .vxa-btn.no:hover:not(:disabled){filter:brightness(1.12)}
 .vxa-btn.ask{background:transparent;border-color:var(--a-pri2);color:var(--a-tx)}
 .vxa-empty{padding:56px 16px;text-align:center;color:var(--a-tx2);font-size:14px}
-@media (max-width:1279px){.vxa-grid{grid-template-columns:minmax(0,1fr) minmax(360px,36%)}.vxa-main{grid-template-columns:minmax(0,1fr) 220px}}
+@media (max-width:1279px){.vxa-grid{grid-template-columns:minmax(360px,36%) minmax(0,1fr)}.vxa-main{grid-template-columns:minmax(0,1fr) 220px}}
 @media (max-width:1023px){
 .vxa{padding:12px}.vxa-grid,.vxa-main{grid-template-columns:minmax(0,1fr)}
 .vxa-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -533,7 +535,7 @@ export function ApprovalCenter() {
                       style={
                         i
                           ? { fontSize: 14, color: "var(--a-tx2)", marginTop: 2 }
-                          : { fontSize: 24 }
+                          : { fontSize: 22 }
                       }
                     >
                       {cur(v, c)}
@@ -703,13 +705,13 @@ export function ApprovalCenter() {
                               <b>{it.by ?? it.party ?? "—"}</b>
                               {it.party && it.by && it.party !== it.by && <span>{it.party}</span>}
                             </td>
-                            <td className="num" style={{ fontSize: 13 }}>
+                            <td className="num">
                               {it.ref ?? "—"}
                             </td>
                             <td className="amt num">
                               {it.amount && it.currency ? cur(it.amount, it.currency) : "—"}
                             </td>
-                            <td className="num" style={{ fontSize: 13 }}>
+                            <td className="num">
                               {ymd(it.at)}
                             </td>
                             <td>
@@ -1001,7 +1003,7 @@ function Details({
           />
           <Fact
             icon={Building2}
-            k={tr("العميل / المورد / الموظف", "Party")}
+            k={tr("الجهة", "Party")}
             v={it.party && it.party !== it.by ? it.party : null}
           />
         </div>

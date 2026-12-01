@@ -4,6 +4,7 @@ import {
   filterCounts,
   filterSuppliers,
   initials,
+  lateSuppliers,
   owedByUs,
   owedToUs,
   supplierTags,
@@ -95,6 +96,33 @@ describe("suppliers directory", () => {
       outside: 2,
       service: 1,
     });
+  });
+
+  it("money and bookings chips, like the customers' ones", () => {
+    const money = [
+      row({ name: "أ", owed: { EGP: 300 }, bookings: 3 }),
+      row({ name: "ب", owed: { EGP: 0 }, ours: { EGP: { balance: 1000, insurance: 0 } }, bookings: 1 }),
+      row({ name: "ج", ours: { EGP: { balance: 0, insurance: 5000 } } }),
+    ];
+    const late = lateSuppliers(
+      [
+        { supplier_id: "أ", due_date: "2026-11-30", remaining: 300 },
+        { supplier_id: "ب", due_date: "2026-11-30", remaining: 0 },
+        { supplier_id: "ج", due_date: "2026-12-05", remaining: 100 },
+      ],
+      "2026-12-01",
+    );
+    expect([...late]).toEqual(["أ"]);
+    const names = (filter: Parameters<typeof filterSuppliers>[1]["filter"]) =>
+      filterSuppliers(money, { q: "", filter, sort: "name", demo: true, late }).map((r) => r.name);
+    expect(names("owed")).toEqual(["أ"]);
+    expect(names("late")).toEqual(["أ"]);
+    expect(names("balance")).toEqual(["ب"]);
+    expect(names("insurance")).toEqual(["ج"]);
+    expect(names("none")).toEqual(["ج"]);
+    expect(filterCounts(money, true, late)).toMatchObject({ owed: 1, late: 1, balance: 1, insurance: 1, none: 1 });
+    // without the payables nobody is late
+    expect(filterCounts(money, true)).toMatchObject({ late: 0 });
   });
 
   it("bookings tab filters and initials", () => {

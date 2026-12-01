@@ -570,7 +570,6 @@ export function ExecuteDialog({
       if (!m) throw new Error("اختر طريقة التحويل");
       if (!cashbox && !ref.trim()) throw new Error("اكتب رقم التحويل");
       if (cashbox && !receiver.trim()) throw new Error("اكتب اسم مستلم المبلغ");
-      if (!cashbox && !file) throw new Error("ارفع صورة إيصال التحويل");
       const out = parseAmount(paid);
       if (crossed && !(out && out > 0))
         throw new Error(`اكتب المبلغ اللي خرج من الحساب بـ ${chosen?.currency}`);
@@ -751,9 +750,7 @@ export function ExecuteDialog({
                 />
               )}
               <label className="block text-sm sm:col-span-2">
-                <span className="mb-1 block font-medium">
-                  صورة إيصال التحويل {cashbox ? "(اختياري)" : ""}
-                </span>
+                <span className="mb-1 block font-medium">صورة إيصال التحويل (اختياري)</span>
                 <input
                   aria-label="صورة إيصال التحويل"
                   type="file"

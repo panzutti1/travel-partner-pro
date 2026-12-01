@@ -432,7 +432,9 @@ export function lateSuppliers(
   payables: readonly { supplier_id: string; due_date: string; remaining: number }[],
   today: string,
 ) {
-  return new Set(payables.filter((p) => p.remaining > 0 && p.due_date < today).map((p) => p.supplier_id));
+  return new Set(
+    payables.filter((p) => p.remaining > 0 && p.due_date < today).map((p) => p.supplier_id),
+  );
 }
 
 /** Sum of what we owe in every currency (for sorting only). */
@@ -472,7 +474,11 @@ export function filterSuppliers(
 }
 
 /** Counts per filter chip (demo rows follow the switch). */
-export function filterCounts(rows: readonly SupplierRow[], demo: boolean, late?: ReadonlySet<string>) {
+export function filterCounts(
+  rows: readonly SupplierRow[],
+  demo: boolean,
+  late?: ReadonlySet<string>,
+) {
   const shown = rows.filter((r) => demo || !r.is_demo);
   return Object.fromEntries(
     DIR_FILTERS.map(([k]) => [k, shown.filter((r) => matchesFilter(r, k, late)).length]),

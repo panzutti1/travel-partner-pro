@@ -28,11 +28,13 @@ import { dateAr, formatMoney } from "@/features/operations/model";
 import { SupplierAvatar } from "@/features/suppliers/SuppliersPage";
 import { customerDirectoryQuery } from "./api";
 import { CustomerCreateDialog } from "./CustomerCreateDialog";
+import { CustomerTotals } from "./CustomerTotals";
 import { ClassifyButton, ClassifyCompaniesDialog } from "./ClassifyCompanies";
 import {
   CUST_FILTERS,
   CUST_SORTS,
   custCounts,
+  custTotals,
   filterCustomers,
   type CustFilter,
   type CustSort,
@@ -213,6 +215,7 @@ export function CustomersPage({ startCreating = false }: { startCreating?: boole
     [rows, q, filter, sort, demo],
   );
   const counts = useMemo(() => custCounts(rows, demo), [rows, demo]);
+  const totals = useMemo(() => custTotals(rows, demo), [rows, demo]);
   return (
     <div className="space-y-2.5">
       {classifying && <ClassifyCompaniesDialog onClose={() => setClassifying(false)} />}
@@ -246,6 +249,7 @@ export function CustomersPage({ startCreating = false }: { startCreating?: boole
           />
         </div>
       </div>
+      {list.data ? <CustomerTotals t={totals} /> : null}
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative min-w-60 flex-1">
           <span className="sr-only">بحث</span>

@@ -62,6 +62,12 @@ export type CustomerRow = {
   owes: Money;
   balance: number;
   late: number;
+  /** sales of bookings already carried out (checked in / completed); `sold − sold_done` = still expected */
+  sold_done?: Money;
+  /** bookings carried out (not cancelled) */
+  done?: number;
+  /** cancelled bookings */
+  cancelled?: number;
 };
 
 export type CustomerBooking = {
@@ -375,6 +381,44 @@ export function filterCustomers(
     owes: (a, b) => moneySum(b.owes) - moneySum(a.owes),
   };
   return [...out].sort(by[opt.sort]);
+}
+
+/** Totals for the cards on top of «كل العملاء» (owner 2026-12-01), per currency; demo rows follow the switch. */
+export function custTotals(rows: readonly CustomerRow[], demo: boolean) {
+  const add = (m: Record<string, number>, cur: string, v: number) => {
+    if (Math.abs(v) > 0.005) m[cur] = Math.round(((m[cur] ?? 0) + v) * 100) / 100;
+  };
+  const t = {
+    sold: {} as Record<string, number>,
+    soldDone: {} as Record<string, number>,
+    soldExpected: {} as Record<string, number>,
+    owes: {} as Record<string, number>,
+    balance: {} as Record<string, number>,
+    bookings: 0,
+    done: 0,
+    live: 0,
+    cancelled: 0,
+    owing: 0,
+    withBalance: 0,
+  };
+  for (const r of rows) {
+    if (!demo && r.is_demo) continue;
+    for (const [c, v] of Object.entries(r.sold ?? {})) add(t.sold, c, Number(v));
+    for (const [c, v] of Object.entries(r.sold_done ?? {})) add(t.soldDone, c, Number(v));
+    for (const [c, v] of Object.entries(r.sold ?? {}))
+      add(t.soldExpected, c, Number(v) - Number(r.sold_done?.[c] ?? 0));
+    for (const [c, v] of Object.entries(r.owes ?? {})) add(t.owes, c, Number(v));
+    if (Number(r.balance) > 0) {
+      add(t.balance, r.currency || "EGP", Number(r.balance));
+      t.withBalance++;
+    }
+    if (moneySum(r.owes) > 0) t.owing++;
+    t.bookings += r.bookings;
+    t.done += r.done ?? 0;
+    t.cancelled += r.cancelled ?? 0;
+  }
+  t.live = Math.max(t.bookings - t.done, 0);
+  return t;
 }
 
 export function custCounts(rows: readonly CustomerRow[], demo: boolean) {

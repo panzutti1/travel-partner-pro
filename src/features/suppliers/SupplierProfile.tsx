@@ -1163,7 +1163,8 @@ function DataTab({ p }: { p: Profile }) {
 
 export function SupplierProfilePage({ id }: { id: string }) {
   const q = useQuery(supplierProfileQuery(id));
-  const [tab, setTab] = useState("overview");
+  // «كشف الحساب» first when he may see it (owner 2026-12-01)
+  const [picked, setTab] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const disc = useQuery({ ...discountsQuery(id), enabled: Boolean(id), retry: false });
   const vol = useQuery({ ...volumeQuery(id, "supplier"), enabled: Boolean(id), retry: false });
@@ -1174,6 +1175,8 @@ export function SupplierProfilePage({ id }: { id: string }) {
   if (q.isLoading) return <Loading label="بنحمّل صفحة المورد" />;
   if (q.error) return <ErrorBox error={q.error} />;
   const p = q.data!;
+  const tab =
+    picked ?? (p.can.balances && (p.can.money || p.party.is_customer) ? "statement" : "overview");
   const tags = supplierTags({
     types: p.party.types,
     hotels: p.hotels,
@@ -1323,6 +1326,11 @@ export function SupplierProfilePage({ id }: { id: string }) {
 
       <Tabs value={tab} onValueChange={setTab} dir={getLang() === "ar" ? "rtl" : "ltr"}>
         <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-xl border bg-card p-1.5 print:hidden">
+          {p.can.balances && (p.can.money || p.party.is_customer) && (
+            <TabsTrigger value="statement" className={TAB_CLS}>
+              <FileText aria-hidden="true" className="size-4" /> كشف الحساب
+            </TabsTrigger>
+          )}
           <TabsTrigger value="overview" className={TAB_CLS}>
             <LayoutGrid aria-hidden="true" className="size-4" /> نظرة عامة
           </TabsTrigger>
@@ -1332,11 +1340,6 @@ export function SupplierProfilePage({ id }: { id: string }) {
           {(p.can.money || p.can.balances) && (
             <TabsTrigger value="money" className={TAB_CLS}>
               <Coins aria-hidden="true" className="size-4" /> الفلوس
-            </TabsTrigger>
-          )}
-          {p.can.balances && (p.can.money || p.party.is_customer) && (
-            <TabsTrigger value="statement" className={TAB_CLS}>
-              <FileText aria-hidden="true" className="size-4" /> كشف الحساب
             </TabsTrigger>
           )}
           <TabsTrigger value="wht" className={TAB_CLS}>

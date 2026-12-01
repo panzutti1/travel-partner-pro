@@ -249,11 +249,12 @@ const bookingLink = (id: string) => ({
 
 export function CustomerProfilePage({
   id,
-  tab,
+  tab: tabParam,
   onTab,
 }: {
   id: string;
-  tab: CustomerTab;
+  /** none in the address = «كشف الحساب» first when he may see it (owner 2026-12-01), else «نظرة عامة» */
+  tab: CustomerTab | undefined;
   onTab: (t: CustomerTab) => void;
 }) {
   const q = useQuery(customerProfileQuery(id));
@@ -268,6 +269,7 @@ export function CustomerProfilePage({
   if (q.error) return <ErrorBox error={q.error} />;
   if (q.isLoading || !q.data) return <Loading label="بنجمع كل حاجة عن العميل" />;
   const p = q.data;
+  const tab: CustomerTab = tabParam ?? (p.can.statements ? "statement" : "overview");
   const a = acct.data?.[0];
   const phone = p.contacts.find((c) => c.phone)?.phone ?? "";
   const money = p.stats.money;
@@ -475,6 +477,11 @@ export function CustomerProfilePage({
         dir={getLang() === "ar" ? "rtl" : "ltr"}
       >
         <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-xl border bg-card p-1.5 print:hidden">
+          {p.can.statements && (
+            <TabsTrigger value="statement" className={TAB_CLS}>
+              <FileText aria-hidden="true" className="size-4" /> كشف الحساب
+            </TabsTrigger>
+          )}
           <TabsTrigger value="overview" className={TAB_CLS}>
             <LayoutGrid aria-hidden="true" className="size-4" /> نظرة عامة
           </TabsTrigger>
@@ -485,11 +492,6 @@ export function CustomerProfilePage({
           <TabsTrigger value="money" className={TAB_CLS}>
             <Coins aria-hidden="true" className="size-4" /> الفلوس
           </TabsTrigger>
-          {p.can.statements && (
-            <TabsTrigger value="statement" className={TAB_CLS}>
-              <FileText aria-hidden="true" className="size-4" /> كشف الحساب
-            </TabsTrigger>
-          )}
           <TabsTrigger value="activity" className={TAB_CLS}>
             <ArrowRightLeft aria-hidden="true" className="size-4" /> كل الحركات ({p.activity.length}
             )

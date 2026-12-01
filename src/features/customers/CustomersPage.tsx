@@ -215,7 +215,8 @@ export function CustomersPage({ startCreating = false }: { startCreating?: boole
     [rows, q, filter, sort, demo],
   );
   const counts = useMemo(() => custCounts(rows, demo), [rows, demo]);
-  const totals = useMemo(() => custTotals(rows, demo), [rows, demo]);
+  // the cards follow the chip and the search (owner 2026-12-01: «ليه مش شغالة مع الفلتر والبحث»)
+  const totals = useMemo(() => custTotals(shown, true), [shown]);
   return (
     <div className="space-y-2.5">
       {classifying && <ClassifyCompaniesDialog onClose={() => setClassifying(false)} />}

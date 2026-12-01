@@ -155,7 +155,7 @@
 
 ## Totals on «كل العملاء» (owner 2026-12-01)
 
-- Five cards on top of the customers sheet (`features/customers/CustomerTotals.tsx`, same look as «تحليل العملاء»'s cards, scoped CSS `.vxk`; totals `custTotals` in `model.ts`, every customer, demo rows follow the switch): إجمالي المبيعات (+ «مؤكدة» = bookings carried out — stage `checked_in` / `completed`, nothing can change them — and «متوقعة» = the rest, still live), إجمالي المديونية (with opening balances), إجمالي الحجوزات (مكتملة / لسه), إجمالي رصيد العملاء عندنا (confirmed, unspent; by each customer's currency), الحجوزات الملغية. `customer_directory` adds `sold_done`, `done`, `cancelled` per customer (migration `20261201210000_customer_directory_kpis`, guarded text replace, read-only). Test: `src/test/customers.test.ts`.
+- Five cards on top of the customers sheet (`features/customers/CustomerTotals.tsx`, same look as «تحليل العملاء»'s cards, scoped CSS `.vxk`; totals `custTotals` in `model.ts` over the customers shown — they follow the chip, the search and the demo switch): إجمالي المبيعات (+ «مؤكدة» = bookings carried out — stage `checked_in` / `completed`, nothing can change them — and «متوقعة» = the rest, still live), إجمالي المديونية (with opening balances), إجمالي الحجوزات (مكتملة / لسه), إجمالي رصيد العملاء عندنا (confirmed, unspent; by each customer's currency), الحجوزات الملغية. `customer_directory` adds `sold_done`, `done`, `cancelled` per customer (migration `20261201210000_customer_directory_kpis`, guarded text replace, read-only). Test: `src/test/customers.test.ts`.
 
 ## Key people of a customer / supplier («المدير العام · مسؤول الحجوزات · المحاسب», owner 2026-11-30)
 

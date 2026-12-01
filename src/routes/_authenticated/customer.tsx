@@ -56,10 +56,8 @@ function CustomerRoute() {
     <CustomerProfilePage
       key={id}
       id={id}
-      tab={tab ?? "overview"}
-      onTab={(t) =>
-        void navigate({ search: { id, ...(t === "overview" ? {} : { tab: t }) }, replace: true })
-      }
+      tab={tab}
+      onTab={(t) => void navigate({ search: { id, tab: t }, replace: true })}
     />
   );
 }

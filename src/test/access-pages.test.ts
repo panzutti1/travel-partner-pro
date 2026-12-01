@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import {
   effectivePages,
@@ -26,7 +26,11 @@ describe("page keys", () => {
   it("every menu page has its row in the migration, and nothing else", async () => {
     const { menuPages } = await import("@/components/foundation/FoundationShell");
     const menu = menuPages().flatMap((g) => g.pages.map((p) => p.key)).sort();
-    const sql = readFileSync("supabase/migrations/20261201170000_access_pages.sql", "utf8");
+    // the first list + every later migration that adds a page (file name contains «access_pages»)
+    const sql = readdirSync("supabase/migrations")
+      .filter((f) => f.includes("access_pages"))
+      .map((f) => readFileSync(`supabase/migrations/${f}`, "utf8"))
+      .join("\n");
     const db = [...sql.matchAll(/^ {2}\('([^']+)', ARRAY/gm)].map((m) => m[1]).sort();
     expect(db).toEqual(menu);
   });

@@ -195,10 +195,11 @@ function CustomerSheet({ rows }: { rows: CustomerRow[] }) {
   );
 }
 
-export function CustomersPage() {
+/** `startCreating`: opened from «إضافة عميل» in the side menu, the «عميل جديد» form starts open. */
+export function CustomersPage({ startCreating = false }: { startCreating?: boolean } = {}) {
   const { allows } = useAuth();
   const navigate = useNavigate();
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(startCreating);
   const [classifying, setClassifying] = useState(false);
   const list = useQuery(customerDirectoryQuery);
   const [q, setQ] = useState("");

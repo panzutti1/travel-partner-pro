@@ -12,11 +12,11 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { SelectField, TextField } from "@/components/app/ui";
 import { FormError } from "@/features/master-data/components";
 import { currenciesQuery } from "@/features/master-data/api";
-import { companyQueryKeys, saveCompany } from "./api";
+import { KIND_CHOICES } from "@/features/customers/party-type";
+import { companyQueryKeys, saveCompanyFull } from "./api";
 import {
   CONFIRM_VIA,
   OFFERS,
-  companyPayload,
   companyProblem,
   emptyCompany,
   newRow,
@@ -281,6 +281,28 @@ export function CompanyFields({
         />
         الشركة دي كمان بتحجز عندنا (عميل)
       </label>
+      {d.isCustomer && !d.wasCustomer && (
+        <div role="radiogroup" aria-label="نوعه كعميل" className="grid gap-2 ps-6 sm:grid-cols-3">
+          {KIND_CHOICES.map((c) => (
+            <button
+              key={c.k}
+              type="button"
+              role="radio"
+              aria-checked={d.customerKind === c.k}
+              onClick={() => p({ customerKind: c.k })}
+              className={cn(
+                "rounded-lg border p-2 text-start text-sm transition-colors",
+                d.customerKind === c.k
+                  ? "border-primary bg-primary/8 ring-1 ring-primary"
+                  : "hover:border-primary/50",
+              )}
+            >
+              <span className="block font-semibold">{c.label}</span>
+              <span className="block text-xs text-muted-foreground">{c.hint}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <TextField
         label="ملاحظات (اختياري)"
         value={d.notes}
@@ -309,7 +331,7 @@ export function CompanyDialog({
   const [error, setError] = useState("");
   const qc = useQueryClient();
   const save = useMutation({
-    mutationFn: () => saveCompany(party, companyPayload(d)),
+    mutationFn: () => saveCompanyFull(party, d),
     onSuccess: (id) => {
       toast.success(party ? "اتحفظت بيانات الشركة" : "اتضافت الشركة");
       for (const k of companyQueryKeys) void qc.invalidateQueries({ queryKey: [...k] });

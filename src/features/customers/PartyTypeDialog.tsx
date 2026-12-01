@@ -106,6 +106,7 @@ export function PartyTypeDialog({
           contactName: f.extra.contact_name,
           contactPhone: f.extra.contact_phone,
           isCustomer: true,
+          wasCustomer: true,
         }}
         title={`اعمل ${p.name} مورد كمان — بيورّدلنا إيه؟`}
         onClose={() => setSupplierForm(false)}

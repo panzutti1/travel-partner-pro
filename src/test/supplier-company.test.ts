@@ -154,4 +154,17 @@ describe("supplier company form", () => {
     ]);
     expect(named).toMatchObject({ phone: "0104", contactName: "استاذ سالم", contactPhone: "" });
   });
+
+  it("ticking «عميل» on a new supplier asks his kind; the kind is saved apart (owner 2026-12-01)", () => {
+    const d = { ...named(), agent: true, isCustomer: true };
+    expect(companyProblem(d)).toBe("اختار نوعه كعميل: شركة سياحة / شركة لموظفيها / هيئة");
+    const ok = { ...d, customerKind: "staff_travel" as const };
+    expect(companyProblem(ok)).toBeNull();
+    // a new customer is made by party_make_customer, never by the supplier save
+    expect(companyPayload(ok).is_customer).toBe(false);
+    // he was a customer already: the tick just keeps it, no kind asked
+    const was = { ...named(), agent: true, isCustomer: true, wasCustomer: true };
+    expect(companyProblem(was)).toBeNull();
+    expect(companyPayload(was).is_customer).toBe(true);
+  });
 });

@@ -1,6 +1,7 @@
 // A supplier company (owner 2026-11-16): one company, many services. Pure helpers for the form used by
 // «إضافة مورد», the supplier profile («عدّل البيانات والخدمات») and the quick add inside «خارجي».
 // Saved by public.supplier_company_save(party, payload).
+import type { ClassifyKind } from "@/features/customers/api";
 import type { SupplierProfile } from "./model";
 
 export type ServiceKind = "transport" | "flight" | "visa" | "umrah" | "hajj" | "daytrip" | "other";
@@ -48,6 +49,9 @@ export type CompanyDraft = {
   confirmVia: string;
   confirmHours: string;
   isCustomer: boolean;
+  /** he was a customer already (the tick only keeps it); otherwise ticking asks his kind as a customer */
+  wasCustomer: boolean;
+  customerKind: ClassifyKind | null;
   notes: string;
 };
 
@@ -76,6 +80,8 @@ export const emptyCompany = (preset?: Offer, p: Partial<SvcRow> = {}): CompanyDr
   confirmVia: "",
   confirmHours: "",
   isCustomer: false,
+  wasCustomer: false,
+  customerKind: null,
   notes: "",
 });
 
@@ -112,6 +118,8 @@ export function companyProblem(d: CompanyDraft): string | null {
     if (s.kind === "visa" && split(s.countries).length === 0)
       return "اكتب دولة واحدة على الأقل للتأشيرات";
   }
+  if (d.isCustomer && !d.wasCustomer && !d.customerKind)
+    return "اختار نوعه كعميل: شركة سياحة / شركة لموظفيها / هيئة";
   const h = d.confirmHours.trim();
   if (h && !(Number(h) >= 0 && Number(h) <= 720)) return "مدة التأكيد بالساعات من 0 لحد 720";
   return null;
@@ -125,7 +133,8 @@ export function companyPayload(d: CompanyDraft) {
     contact_name: d.contactName.trim(),
     contact_phone: d.contactPhone.trim(),
     agent: d.agent,
-    is_customer: d.isCustomer,
+    // a new customer goes through `party_make_customer` with his kind (`saveCompanyFull`)
+    is_customer: d.isCustomer && d.wasCustomer,
     notes: d.notes.trim(),
     currency: d.currency,
     deal_mode: d.deal,
@@ -203,6 +212,8 @@ export function companyFromProfile(
     confirmVia: p.party.confirm_via ?? "",
     confirmHours: p.party.confirm_hours == null ? "" : String(p.party.confirm_hours),
     isCustomer: p.party.is_customer,
+    wasCustomer: p.party.is_customer,
+    customerKind: null,
     notes: p.party.notes,
   };
 }

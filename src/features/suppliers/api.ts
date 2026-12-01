@@ -2,7 +2,10 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { dbErrorMessage } from "@/features/master-data/model";
+import { toast } from "sonner";
+import { makeCustomer } from "@/features/customers/api";
 import type { SupplierProfile, SupplierRow } from "./model";
+import { companyPayload, type CompanyDraft } from "./company";
 
 type DbErr = { code?: string; message?: string } | null;
 function fail(error: DbErr, fallback: string): never {
@@ -92,4 +95,21 @@ export function supplierGroupSettlementsQuery(supplierId: string) {
       return (r.data ?? []) as unknown as GroupSupplierSettlement[];
     },
   });
+}
+
+/** Saves the company, then — when «الشركة دي كمان بتحجز عندنا» was ticked for a new customer — makes him a customer
+ *  with his kind (`party_make_customer`). The supplier is never saved twice: a failure on the customer part is a
+ *  toast, and «غيّر النوع» finishes it later. */
+export async function saveCompanyFull(party: string | null, d: CompanyDraft): Promise<string> {
+  const id = await saveCompany(party, companyPayload(d));
+  if (d.isCustomer && !d.wasCustomer && d.customerKind) {
+    try {
+      await makeCustomer(id, d.customerKind);
+    } catch (e) {
+      toast.error(
+        `المورد اتحفظ، بس متسجلش كعميل: ${e instanceof Error ? e.message : "خطأ"} — كمّلها من «غيّر النوع».`,
+      );
+    }
+  }
+  return id;
 }

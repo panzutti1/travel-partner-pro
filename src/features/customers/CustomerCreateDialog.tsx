@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, Landmark, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth";
 import { TextField } from "@/components/app/ui";
 import { FormDialog } from "@/components/app/FormDialog";
 import { FormError, useDebounced } from "@/features/master-data/components";
@@ -19,6 +20,8 @@ import {
 import { COMPANY_TYPE_MISSING, CompanyTypePick } from "./CompanyTypePick";
 import { KIND_LABEL } from "@/features/new-booking/CustomerSection";
 import { CustomerExtraFields } from "./CustomerExtraFields";
+import { CompanyDialog } from "@/features/suppliers/CompanyForm";
+import { emptyCompany } from "@/features/suppliers/company";
 import { EMPTY_EXTRA, extraPayload, extraProblem, type CustomerExtra } from "./create";
 
 const KINDS: { k: CustomerKind; hint: string; Icon: typeof Building2 }[] = [
@@ -84,6 +87,10 @@ export function CustomerCreateDialog({
   const [phone, setPhone] = useState("");
   const [extra, setExtra] = useState<CustomerExtra>(EMPTY_EXTRA);
   const [error, setError] = useState("");
+  // «هو كمان مورد» (owner 2026-12-01: optional at creation): after saving, the «إضافة مورد» form on the same party
+  const canSupplier = useAuth().allows("suppliers.edit");
+  const [alsoSupplier, setAlsoSupplier] = useState(false);
+  const [supplierFor, setSupplierFor] = useState<FoundCustomer | null>(null);
   const q = useDebounced(
     kind === "individual" ? phone.replace(/\D/g, "") || name : name,
     300,
@@ -106,12 +113,37 @@ export function CustomerCreateDialog({
     onSuccess: (c) => {
       toast.success(c.existed ? "العميل كان متسجل — اتكملت بياناته" : "اتسجل العميل");
       void qc.invalidateQueries({ queryKey: ["hb", "customers"] });
-      onSaved(c);
+      if (alsoSupplier && kind !== "individual") setSupplierFor(c);
+      else onSaved(c);
     },
     onError: (e) => setError(e instanceof Error ? e.message : "تعذر تسجيل العميل"),
   });
   const who = kind === "individual" ? "العميل" : kind === "authority" ? "الهيئة" : "الشركة";
   const matches = (similar.data ?? []).slice(0, 4);
+  if (supplierFor)
+    return (
+      <CompanyDialog
+        party={supplierFor.id}
+        initial={{
+          ...emptyCompany(),
+          name: supplierFor.name,
+          phone: supplierFor.phone || phone.trim(),
+          email: extra.email.trim(),
+          contactName: extra.contact_name.trim(),
+          contactPhone: extra.contact_phone.trim(),
+          isCustomer: true,
+          wasCustomer: true,
+        }}
+        title={`${supplierFor.name} مورد كمان — بيورّدلنا إيه؟`}
+        onClose={() => {
+          toast.message(
+            "لو ما كمّلتش بيانات المورد، تقدر تكمّلها بعدين من «غيّر النوع» في صفحة العميل.",
+          );
+          onSaved(supplierFor);
+        }}
+        onSaved={() => toast.success("بقى عميل ومورد — نفس الحساب ونفس الكود")}
+      />
+    );
   return (
     <FormDialog
       open
@@ -169,6 +201,18 @@ export function CustomerCreateDialog({
             </div>
           )}
           <CustomerExtraFields kind={kind} value={extra} onChange={setExtra} />
+          {kind !== "individual" && canSupplier && (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="size-4 accent-[var(--primary)]"
+                checked={alsoSupplier}
+                onChange={(e) => setAlsoSupplier(e.target.checked)}
+              />
+              {who === "الهيئة" ? "الهيئة" : "الشركة"} دي كمان مورد لينا (بعد الحفظ هتختار بتورّدلنا
+              إيه) — اختياري
+            </label>
+          )}
         </>
       )}
       <FormError message={error} />

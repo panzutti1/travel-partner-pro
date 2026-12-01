@@ -39,7 +39,7 @@ import {
 import { accommodationSchema, firstIssue, numberOrNull } from "@/features/master-data/validation";
 import { DestinationOptions } from "@/features/operations/hotel-components";
 import { uploadPartyDocument } from "@/features/suppliers/SupplierDocs";
-import { saveCompany } from "@/features/suppliers/api";
+import { saveCompanyFull } from "@/features/suppliers/api";
 import { CompanyFields } from "@/features/suppliers/CompanyForm";
 import { KeyContactsFields, saveKeyContacts } from "@/features/customers/KeyContacts";
 import {
@@ -51,7 +51,6 @@ import {
 import { PayoutAccountsPanel } from "@/features/hotels/PayoutAccounts";
 import {
   OFFERS,
-  companyPayload,
   companyProblem,
   emptyCompany,
   type CompanyDraft,
@@ -219,7 +218,7 @@ function AddSupplierPage() {
           toast.error(`الفندق اتسجل بس متعرفش أرفع: ${failed.join("، ")}. ارفعها من صفحة الفندق.`);
         target = { accommodation_id: id };
       } else {
-        const party = await saveCompany(null, companyPayload(co));
+        const party = await saveCompanyFull(null, co);
         target = { party_id: party };
       }
       if ("party_id" in target) {

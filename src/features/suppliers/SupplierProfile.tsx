@@ -1321,7 +1321,61 @@ export function SupplierProfilePage({ id }: { id: string }) {
 
       <SupplierActions p={p} phone={phone} onStatement={() => setTab("statement")} />
 
-      <div className="space-y-2.5 print:hidden">
+      <Tabs value={tab} onValueChange={setTab} dir={getLang() === "ar" ? "rtl" : "ltr"}>
+        <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-xl border bg-card p-1.5 print:hidden">
+          <TabsTrigger value="overview" className={TAB_CLS}>
+            <LayoutGrid aria-hidden="true" className="size-4" /> نظرة عامة
+          </TabsTrigger>
+          <TabsTrigger value="bookings" className={TAB_CLS}>
+            <CalendarDays aria-hidden="true" className="size-4" /> الحجوزات ({p.stats.total})
+          </TabsTrigger>
+          {(p.can.money || p.can.balances) && (
+            <TabsTrigger value="money" className={TAB_CLS}>
+              <Coins aria-hidden="true" className="size-4" /> الفلوس
+            </TabsTrigger>
+          )}
+          {p.can.balances && (p.can.money || p.party.is_customer) && (
+            <TabsTrigger value="statement" className={TAB_CLS}>
+              <FileText aria-hidden="true" className="size-4" /> كشف الحساب
+            </TabsTrigger>
+          )}
+          <TabsTrigger value="wht" className={TAB_CLS}>
+            <ReceiptText aria-hidden="true" className="size-4" /> الخصم 3% والإشعارات
+          </TabsTrigger>
+          <TabsTrigger value="data" className={TAB_CLS}>
+            <UserRound aria-hidden="true" className="size-4" /> البيانات والتواصل
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="overview" className="mt-4 space-y-4">
+          <Overview p={p} />
+          {p.can.money && <PriceCompareBlock party={p.party.id} />}
+        </TabsContent>
+        <TabsContent value="bookings" className="mt-4">
+          <Bookings p={p} />
+        </TabsContent>
+        <TabsContent value="money" className="mt-4">
+          <MoneyTab p={p} onStatement={() => setTab("statement")} />
+        </TabsContent>
+        <TabsContent value="statement" className="mt-4">
+          <StatementTab p={p} />
+        </TabsContent>
+        <TabsContent value="wht" className="mt-4">
+          {/* «الخصم تحت حساب الضريبة» + «إشعار خصم» (owner 2026-11-30) */}
+          <Block
+            title="الخصم تحت حساب الضريبة وإشعارات الخصم"
+            icon={<ReceiptText className="size-4" />}
+          >
+            <SupplierWhtBlock party={p.party.id} />
+          </Block>
+        </TabsContent>
+        <TabsContent value="data" className="mt-4 space-y-4">
+          {/* «المدير العام · مسؤول الحجوزات · المحاسب» (owner 2026-11-30) */}
+          {!p.party.is_individual && <KeyContactsCard party={p.party.id} canEdit={p.can.edit} />}
+          <DataTab p={p} />
+        </TabsContent>
+      </Tabs>
+
+      <div className="mt-6 space-y-2.5 print:hidden">
         <TileRow title="الحجوزات">
           <Tile
             label="حجوزات"
@@ -1522,57 +1576,6 @@ export function SupplierProfilePage({ id }: { id: string }) {
           )}
         </TileRow>
       </div>
-
-      <Tabs value={tab} onValueChange={setTab} dir={getLang() === "ar" ? "rtl" : "ltr"}>
-        <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-xl border bg-card p-1.5 print:hidden">
-          <TabsTrigger value="overview" className={TAB_CLS}>
-            <LayoutGrid aria-hidden="true" className="size-4" /> نظرة عامة
-          </TabsTrigger>
-          <TabsTrigger value="bookings" className={TAB_CLS}>
-            <CalendarDays aria-hidden="true" className="size-4" /> الحجوزات ({p.stats.total})
-          </TabsTrigger>
-          {(p.can.money || p.can.balances) && (
-            <TabsTrigger value="money" className={TAB_CLS}>
-              <Coins aria-hidden="true" className="size-4" /> الفلوس
-            </TabsTrigger>
-          )}
-          {p.can.balances && (p.can.money || p.party.is_customer) && (
-            <TabsTrigger value="statement" className={TAB_CLS}>
-              <FileText aria-hidden="true" className="size-4" /> كشف الحساب
-            </TabsTrigger>
-          )}
-          <TabsTrigger value="wht" className={TAB_CLS}>
-            <ReceiptText aria-hidden="true" className="size-4" /> الخصم 3% والإشعارات
-          </TabsTrigger>
-          <TabsTrigger value="data" className={TAB_CLS}>
-            <UserRound aria-hidden="true" className="size-4" /> البيانات والتواصل
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="overview" className="mt-4 space-y-4">
-          <Overview p={p} />
-          {p.can.money && <PriceCompareBlock party={p.party.id} />}
-        </TabsContent>
-        <TabsContent value="bookings" className="mt-4">
-          <Bookings p={p} />
-        </TabsContent>
-        <TabsContent value="money" className="mt-4">
-          <MoneyTab p={p} onStatement={() => setTab("statement")} />
-        </TabsContent>
-        <TabsContent value="statement" className="mt-4">
-          <StatementTab p={p} />
-        </TabsContent>
-        <TabsContent value="wht" className="mt-4">
-          {/* «الخصم تحت حساب الضريبة» + «إشعار خصم» (owner 2026-11-30) */}
-          <Block title="الخصم تحت حساب الضريبة وإشعارات الخصم" icon={<ReceiptText className="size-4" />}>
-            <SupplierWhtBlock party={p.party.id} />
-          </Block>
-        </TabsContent>
-        <TabsContent value="data" className="mt-4 space-y-4">
-          {/* «المدير العام · مسؤول الحجوزات · المحاسب» (owner 2026-11-30) */}
-          {!p.party.is_individual && <KeyContactsCard party={p.party.id} canEdit={p.can.edit} />}
-          <DataTab p={p} />
-        </TabsContent>
-      </Tabs>
       {editing && (
         <CompanyDialog
           party={p.party.id}

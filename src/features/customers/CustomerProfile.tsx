@@ -469,7 +469,66 @@ export function CustomerProfilePage({
         )}
       </div>
 
-      <div className="space-y-2.5 print:hidden">
+      <Tabs
+        value={tab}
+        onValueChange={(v) => onTab(v as CustomerTab)}
+        dir={getLang() === "ar" ? "rtl" : "ltr"}
+      >
+        <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-xl border bg-card p-1.5 print:hidden">
+          <TabsTrigger value="overview" className={TAB_CLS}>
+            <LayoutGrid aria-hidden="true" className="size-4" /> نظرة عامة
+          </TabsTrigger>
+          <TabsTrigger value="bookings" className={TAB_CLS}>
+            <CalendarDays aria-hidden="true" className="size-4" /> الحجوزات (
+            {p.bookings_total ?? p.bookings.length})
+          </TabsTrigger>
+          <TabsTrigger value="money" className={TAB_CLS}>
+            <Coins aria-hidden="true" className="size-4" /> الفلوس
+          </TabsTrigger>
+          {p.can.statements && (
+            <TabsTrigger value="statement" className={TAB_CLS}>
+              <FileText aria-hidden="true" className="size-4" /> كشف الحساب
+            </TabsTrigger>
+          )}
+          <TabsTrigger value="activity" className={TAB_CLS}>
+            <ArrowRightLeft aria-hidden="true" className="size-4" /> كل الحركات ({p.activity.length}
+            )
+          </TabsTrigger>
+          <TabsTrigger value="data" className={TAB_CLS}>
+            <UserRound aria-hidden="true" className="size-4" /> البيانات والتواصل
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="overview" className="mt-4">
+          <Overview p={p} />
+        </TabsContent>
+        <TabsContent value="bookings" className="mt-4">
+          {(p.bookings_total ?? 0) > p.bookings.length && (
+            <p className="mb-2 rounded-md bg-amber-500/10 p-2 text-xs text-amber-900 dark:text-amber-200">
+              بيظهر آخر {p.bookings.length} حجز من {p.bookings_total} — الأرقام فوق محسوبة على كل
+              الحجوزات.
+            </p>
+          )}
+          <BookingsTab p={p} />
+        </TabsContent>
+        <TabsContent value="money" className="mt-4">
+          <MoneyTab p={p} />
+        </TabsContent>
+        {p.can.statements && (
+          <TabsContent value="statement" className="mt-4">
+            <StatementTab p={p} />
+          </TabsContent>
+        )}
+        <TabsContent value="activity" className="mt-4">
+          <ActivityTab p={p} />
+        </TabsContent>
+        <TabsContent value="data" className="mt-4 space-y-4">
+          {/* «المدير العام · مسؤول الحجوزات · المحاسب» (owner 2026-11-30), companies / authorities only */}
+          {!p.party.is_individual && <KeyContactsCard party={p.party.id} canEdit={p.can.edit} />}
+          <DataTab p={p} />
+        </TabsContent>
+      </Tabs>
+
+      <div className="mt-6 space-y-2.5 print:hidden">
         <TileRow title="الحجوزات">
           <Tile
             label="حجوزات"
@@ -572,14 +631,14 @@ export function CustomerProfilePage({
               pick("at_supplier").length
                 ? `من غير ${moneyList(pick("at_supplier"))} هيدفعها للفندق / المورد مباشرة (مش لينا)`
                 : expectedText
-                ? `مؤكد · لو التحويلات المستنية اتأكدت يفضل عليه ${expectedText} (مؤقت)`
-                : afterText
-                  ? `على حجوزاته — وعنده رصيد لسه ما اتخصمش، بعد خصمه ${afterText}`
-                  : Object.keys(sum.overdue).length
-                    ? `منها ${moneyList(asList(sum.overdue))} فات ميعادها (${sum.overdueCount} حجز)`
-                    : late > 0
-                      ? "فيه دفعات فات ميعادها"
-                      : "باقي حجوزاته (مؤكد)"
+                  ? `مؤكد · لو التحويلات المستنية اتأكدت يفضل عليه ${expectedText} (مؤقت)`
+                  : afterText
+                    ? `على حجوزاته — وعنده رصيد لسه ما اتخصمش، بعد خصمه ${afterText}`
+                    : Object.keys(sum.overdue).length
+                      ? `منها ${moneyList(asList(sum.overdue))} فات ميعادها (${sum.overdueCount} حجز)`
+                      : late > 0
+                        ? "فيه دفعات فات ميعادها"
+                        : "باقي حجوزاته (مؤكد)"
             }
             tone={owes.length ? "bad" : undefined}
           />
@@ -591,10 +650,10 @@ export function CustomerProfilePage({
               pick("held_for_finance").length
                 ? `+ ${moneyList(pick("held_for_finance"))} رجعتله من تعديل حجز — مستنية قرار الحسابات (رصيد ولا تترد)`
                 : p.credit && Number(p.credit.pending_deposits) > 0
-                ? `+ ${formatMoney(Number(p.credit.pending_deposits), p.credit.currency)} مستني تأكيد`
-                : unspent.length
-                  ? "لسه ما اتخصمش من حجوزاته المفتوحة — «اخصم من رصيده»"
-                  : "بيتخصم من حجوزاته الجاية"
+                  ? `+ ${formatMoney(Number(p.credit.pending_deposits), p.credit.currency)} مستني تأكيد`
+                  : unspent.length
+                    ? "لسه ما اتخصمش من حجوزاته المفتوحة — «اخصم من رصيده»"
+                    : "بيتخصم من حجوزاته الجاية"
             }
             tone={p.balances.length ? "good" : undefined}
           />
@@ -652,65 +711,6 @@ export function CustomerProfilePage({
           )}
         </TileRow>
       </div>
-
-      <Tabs
-        value={tab}
-        onValueChange={(v) => onTab(v as CustomerTab)}
-        dir={getLang() === "ar" ? "rtl" : "ltr"}
-      >
-        <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-xl border bg-card p-1.5 print:hidden">
-          <TabsTrigger value="overview" className={TAB_CLS}>
-            <LayoutGrid aria-hidden="true" className="size-4" /> نظرة عامة
-          </TabsTrigger>
-          <TabsTrigger value="bookings" className={TAB_CLS}>
-            <CalendarDays aria-hidden="true" className="size-4" /> الحجوزات (
-            {p.bookings_total ?? p.bookings.length})
-          </TabsTrigger>
-          <TabsTrigger value="money" className={TAB_CLS}>
-            <Coins aria-hidden="true" className="size-4" /> الفلوس
-          </TabsTrigger>
-          {p.can.statements && (
-            <TabsTrigger value="statement" className={TAB_CLS}>
-              <FileText aria-hidden="true" className="size-4" /> كشف الحساب
-            </TabsTrigger>
-          )}
-          <TabsTrigger value="activity" className={TAB_CLS}>
-            <ArrowRightLeft aria-hidden="true" className="size-4" /> كل الحركات ({p.activity.length}
-            )
-          </TabsTrigger>
-          <TabsTrigger value="data" className={TAB_CLS}>
-            <UserRound aria-hidden="true" className="size-4" /> البيانات والتواصل
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="overview" className="mt-4">
-          <Overview p={p} />
-        </TabsContent>
-        <TabsContent value="bookings" className="mt-4">
-          {(p.bookings_total ?? 0) > p.bookings.length && (
-            <p className="mb-2 rounded-md bg-amber-500/10 p-2 text-xs text-amber-900 dark:text-amber-200">
-              بيظهر آخر {p.bookings.length} حجز من {p.bookings_total} — الأرقام فوق محسوبة على كل
-              الحجوزات.
-            </p>
-          )}
-          <BookingsTab p={p} />
-        </TabsContent>
-        <TabsContent value="money" className="mt-4">
-          <MoneyTab p={p} />
-        </TabsContent>
-        {p.can.statements && (
-          <TabsContent value="statement" className="mt-4">
-            <StatementTab p={p} />
-          </TabsContent>
-        )}
-        <TabsContent value="activity" className="mt-4">
-          <ActivityTab p={p} />
-        </TabsContent>
-        <TabsContent value="data" className="mt-4 space-y-4">
-          {/* «المدير العام · مسؤول الحجوزات · المحاسب» (owner 2026-11-30), companies / authorities only */}
-          {!p.party.is_individual && <KeyContactsCard party={p.party.id} canEdit={p.can.edit} />}
-          <DataTab p={p} />
-        </TabsContent>
-      </Tabs>
 
       {a && dialog === "deposit" && (
         <DepositDialog

@@ -27,6 +27,49 @@ const KINDS: { k: CustomerKind; hint: string; Icon: typeof Building2 }[] = [
   { k: "individual", hint: "شخص بيحجز لنفسه أو لعيلته", Icon: UserRound },
 ];
 
+/** «شركة / هيئة / فرد» — shared by «عميل جديد» and «تعديل بيانات العميل». `locked` kinds can't be picked. */
+export function KindPick({
+  value,
+  onChange,
+  locked,
+}: {
+  value: CustomerKind | null;
+  onChange: (k: CustomerKind) => void;
+  locked?: (k: CustomerKind) => boolean;
+}) {
+  return (
+    <div role="radiogroup" aria-label="نوع العميل" className="grid gap-2 sm:grid-cols-3">
+      {KINDS.map(({ k, hint, Icon }) => {
+        const off = Boolean(locked?.(k)) && value !== k;
+        return (
+          <button
+            key={k}
+            type="button"
+            role="radio"
+            aria-checked={value === k}
+            disabled={off}
+            onClick={() => onChange(k)}
+            className={cn(
+              "flex items-center gap-3 rounded-xl border p-3 text-start transition-colors disabled:cursor-not-allowed disabled:opacity-45",
+              value === k
+                ? "border-primary bg-primary/8 ring-1 ring-primary"
+                : "hover:border-primary/50",
+            )}
+          >
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+              <Icon className="size-5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block font-semibold">{KIND_LABEL[k]}</span>
+              <span className="block text-xs text-muted-foreground">{hint}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function CustomerCreateDialog({
   onClose,
   onSaved,
@@ -85,31 +128,7 @@ export function CustomerCreateDialog({
         save.mutate();
       }}
     >
-      <div role="radiogroup" aria-label="نوع العميل" className="grid gap-2 sm:grid-cols-3">
-        {KINDS.map(({ k, hint, Icon }) => (
-          <button
-            key={k}
-            type="button"
-            role="radio"
-            aria-checked={kind === k}
-            onClick={() => setKind(k)}
-            className={cn(
-              "flex items-center gap-3 rounded-xl border p-3 text-start transition-colors",
-              kind === k
-                ? "border-primary bg-primary/8 ring-1 ring-primary"
-                : "hover:border-primary/50",
-            )}
-          >
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-              <Icon className="size-5" />
-            </span>
-            <span className="min-w-0">
-              <span className="block font-semibold">{KIND_LABEL[k]}</span>
-              <span className="block text-xs text-muted-foreground">{hint}</span>
-            </span>
-          </button>
-        ))}
-      </div>
+      <KindPick value={kind} onChange={setKind} />
       {kind === "company" && <CompanyTypePick value={ctype} onChange={setCtype} />}
       {kind && (
         <>

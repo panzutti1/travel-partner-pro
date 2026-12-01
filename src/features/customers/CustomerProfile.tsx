@@ -38,7 +38,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Empty, ErrorBox, Loading } from "@/components/app/ui";
 import { FormError } from "@/features/master-data/components";
-import { contactsQuery, partyQuery } from "@/features/master-data/api";
+import { contactsQuery } from "@/features/master-data/api";
 import { KeyContactsCard } from "./KeyContacts";
 import { dateAr, dateTimeAr, formatMoney } from "@/features/operations/model";
 import { DOC_KINDS, parseAmount, todayCairo } from "@/features/finance/model";
@@ -73,7 +73,8 @@ import {
 import { ApplyBalanceDialog } from "./ApplyBalanceDialog";
 import { useAuth } from "@/lib/auth";
 import { CreditDialog, DepositDialog, NettingDialog } from "./AccountDialogs";
-import { ContactDialog, PartyDialog } from "./PartyForms";
+import { CustomerEditDialog } from "./CustomerEditDialog";
+import { ContactDialog } from "./PartyForms";
 import { CustomerWhtTile } from "@/features/wht/CustomerWhtTile";
 import { customerKeys, customerProfileQuery, setCustomerKind, type ClassifyKind } from "./api";
 import {
@@ -777,7 +778,7 @@ export function CustomerProfilePage({
         />
       )}
       {dialog === "edit" && (
-        <EditParty
+        <CustomerEditDialog
           id={id}
           onClose={() => {
             setDialog(null);
@@ -787,12 +788,6 @@ export function CustomerProfilePage({
       )}
     </div>
   );
-}
-
-function EditParty({ id, onClose }: { id: string; onClose: () => void }) {
-  const q = useQuery(partyQuery(id));
-  if (!q.data) return null;
-  return <PartyDialog party={q.data} onClose={onClose} onSaved={() => onClose()} />;
 }
 
 function FollowNoteDialog({

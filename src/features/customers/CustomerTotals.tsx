@@ -1,6 +1,7 @@
 // The five cards on top of «كل العملاء» (owner 2026-12-01, same look as the cards of «تحليل العملاء»):
 // sales (carried out = «مؤكدة», booked but not carried out yet = «متوقعة», can still change), what customers owe,
-// bookings (carried out / still running), customers' balance with us, cancelled bookings.
+// bookings (carried out / still running), customers' balance with us, cancelled bookings — for the customers the chip
+// and the search show.
 import type { ReactNode } from "react";
 import { Ban, CalendarCheck, Coins, HandCoins, Wallet } from "lucide-react";
 import { formatMoney } from "@/features/operations/model";

@@ -1,0 +1,107 @@
+// The five cards on top of «كل العملاء» (owner 2026-12-01, same look as the cards of «تحليل العملاء»):
+// sales (carried out = «مؤكدة», booked but not carried out yet = «متوقعة», can still change), what customers owe,
+// bookings (carried out / still running), customers' balance with us, cancelled bookings.
+import type { ReactNode } from "react";
+import { Ban, CalendarCheck, Coins, HandCoins, Wallet } from "lucide-react";
+import { formatMoney } from "@/features/operations/model";
+import type { custTotals } from "./model";
+
+type Totals = ReturnType<typeof custTotals>;
+
+const CSS = `
+.vxk{--k-line:#CFE0E1;--k-accent:#00877F;--k-grad:linear-gradient(145deg,#FFFFFF,#EEF6F6);--k-tx:#0F2A2F;--k-tx2:#46636A;
+--k-good:#13804F;--k-warn:#9A6A00;--k-bad:#C23B47;--k-shadow:0 4px 16px rgba(5,40,45,.08);
+display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.dark .vxk{--k-line:#176269;--k-accent:#00D9CB;--k-grad:linear-gradient(145deg,#0A393E 0%,#041E22 100%);--k-tx:#F3FAFA;--k-tx2:#B1CBCB;
+--k-good:#32D69A;--k-warn:#FFD04D;--k-bad:#E97980;--k-shadow:0 4px 16px rgba(0,0,0,.18)}
+@media(min-width:768px){.vxk{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1280px){.vxk{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.vxk-card{display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-height:114px;padding:14px;border-radius:14px;
+border:1px solid var(--k-line);background:var(--k-grad);box-shadow:var(--k-shadow);min-width:0;container-type:inline-size;color:var(--k-tx)}
+.vxk-card .l{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:600}
+.vxk-card .l svg{width:22px;height:22px;color:var(--k-accent);flex:none}
+.vxk-card .v{font-family:"Inter",var(--font-sans);direction:ltr;unicode-bidi:isolate;text-align:end;font-size:clamp(14px,10.5cqi,26px);
+font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vxk-card .s{display:grid;gap:2px;font-size:12px;color:var(--k-tx2)}
+.vxk-card .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.vxk-card .n{font-family:"Inter",var(--font-sans);direction:ltr;unicode-bidi:isolate;font-weight:600;color:var(--k-tx);white-space:nowrap}
+.vxk-card .good{color:var(--k-good)}.vxk-card .warn{color:var(--k-warn)}.vxk-card .bad{color:var(--k-bad)}
+`;
+
+const money = (m: Record<string, number>) => {
+  const e = Object.entries(m).filter(([, v]) => Math.abs(v) > 0.005);
+  return e.length ? e.map(([c, v]) => formatMoney(v, c)).join(" + ") : "EGP 0";
+};
+
+function Card({
+  icon,
+  label,
+  value,
+  children,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="vxk-card">
+      <span className="l">
+        {label}
+        {icon}
+      </span>
+      <span className="v" title={value}>
+        {value}
+      </span>
+      {children ? <span className="s">{children}</span> : null}
+    </div>
+  );
+}
+
+function Line({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone?: "good" | "warn" | "bad";
+}) {
+  return (
+    <span className="row">
+      <span>{label}</span>
+      <span className={`n ${tone ?? ""}`}>{value}</span>
+    </span>
+  );
+}
+
+export function CustomerTotals({ t }: { t: Totals }) {
+  return (
+    <section className="vxk" aria-label="إجماليات العملاء">
+      <style>{CSS}</style>
+      <Card icon={<Coins aria-hidden />} label="إجمالي المبيعات" value={money(t.sold)}>
+        <Line label="مؤكدة (اتنفذت)" value={money(t.soldDone)} tone="good" />
+        <Line label="متوقعة (لسه ما اتنفذتش)" value={money(t.soldExpected)} tone="warn" />
+      </Card>
+      <Card icon={<HandCoins aria-hidden />} label="إجمالي المديونية" value={money(t.owes)}>
+        <Line label="عملاء عليهم فلوس" value={String(t.owing)} />
+        <span>شامل الأرصدة الافتتاحية</span>
+      </Card>
+      <Card icon={<CalendarCheck aria-hidden />} label="إجمالي الحجوزات" value={String(t.bookings)}>
+        <Line label="مكتملة (اتنفذت)" value={String(t.done)} tone="good" />
+        <Line label="لسه ما اكتملتش" value={String(t.live)} tone="warn" />
+      </Card>
+      <Card
+        icon={<Wallet aria-hidden />}
+        label="إجمالي رصيد العملاء عندنا"
+        value={money(t.balance)}
+      >
+        <Line label="عملاء ليهم رصيد" value={String(t.withBalance)} />
+        <span>فلوس مؤكدة لسه ما اتخصمتش على حجوزات</span>
+      </Card>
+      <Card icon={<Ban aria-hidden />} label="الحجوزات الملغية" value={String(t.cancelled)}>
+        <span>مش محسوبة في المبيعات ولا الحجوزات</span>
+      </Card>
+    </section>
+  );
+}

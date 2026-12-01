@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   activityText,
   custCounts,
+  custTotals,
   filterActivity,
   filterCustBookings,
   filterCustomers,
@@ -166,5 +167,33 @@ describe("customer kinds: شركة / هيئة / فرد (owner 2026-11-19)", () =
     expect(matchesCust(r, "authority")).toBe(true);
     expect(matchesCust(r, "company")).toBe(false);
     expect(CUST_KIND_LABEL[custKind(r)]).toBe("هيئة");
+  });
+});
+
+describe("totals on top of «كل العملاء»", () => {
+  it("sales split into carried out / expected, owed, bookings, balance and cancelled", () => {
+    const t = custTotals(
+      [
+        row({
+          sold: { EGP: 1000, USD: 50 },
+          sold_done: { EGP: 400 },
+          owes: { EGP: 300 },
+          bookings: 3,
+          done: 1,
+          cancelled: 2,
+        }),
+        row({ sold: { EGP: 500 }, sold_done: { EGP: 500 }, bookings: 1, done: 1, balance: 700 }),
+        row({ sold: { EGP: 9999 }, bookings: 9, is_demo: true }),
+      ],
+      false,
+    );
+    expect(t.sold).toEqual({ EGP: 1500, USD: 50 });
+    expect(t.soldDone).toEqual({ EGP: 900 });
+    expect(t.soldExpected).toEqual({ EGP: 600, USD: 50 });
+    expect(t.owes).toEqual({ EGP: 300 });
+    expect(t.balance).toEqual({ EGP: 700 });
+    expect([t.bookings, t.done, t.live, t.cancelled, t.owing, t.withBalance]).toEqual([
+      4, 2, 2, 2, 1, 1,
+    ]);
   });
 });

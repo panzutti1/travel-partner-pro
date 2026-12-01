@@ -1030,21 +1030,34 @@ export function NewRequestDialog({
   const poolBal = deposit ? Number(preview.data?.pool?.balance ?? 0) : 0;
   const take = poolBal > 0 ? Math.max(parseAmount(fromBal) ?? 0, 0) : 0;
   // «اخصم 3% تحت حساب الضريبة» (owner 2026-11-30): never forced; ticked by default from the supplier's setting
-  const whtGross = Math.max(Math.round(((parseAmount(amountDebounced) ?? 0) - take) * 100) / 100, 0);
+  const whtGross = Math.max(
+    Math.round(((parseAmount(amountDebounced) ?? 0) - take) * 100) / 100,
+    0,
+  );
   const whtQ = useQuery({
-    ...whtQuoteQuery(deposit && cur === "EGP" ? (preview.data?.supplier_id ?? null) : null, cur, whtGross),
+    ...whtQuoteQuery(
+      deposit && cur === "EGP" ? (preview.data?.supplier_id ?? null) : null,
+      cur,
+      whtGross,
+    ),
   });
   // a booking already withheld («طبّق الخصم» on the booking, or a period): no tick — the supplier is owed the net already
   const bookingWht = useQuery({
     ...bookingWhtQuery(deposit && cur === "EGP" ? (booking?.reservation_id ?? "") : ""),
     enabled: deposit && cur === "EGP" && !!booking?.reservation_id,
   });
-  const whtDone = !!bookingWht.data && !bookingWht.data.preliminary && Number(bookingWht.data.withheld_gross ?? 0) > 0;
+  const whtDone =
+    !!bookingWht.data &&
+    !bookingWht.data.preliminary &&
+    Number(bookingWht.data.withheld_gross ?? 0) > 0;
   const [whtOn, setWhtOn] = useState<{ party: string; on: boolean } | null>(null);
   const whtParty = preview.data?.supplier_id ?? "";
   const whtDefault = whtQ.data && whtQ.data.party_id === whtParty ? whtQ.data.apply_default : false;
   const wht =
-    deposit && cur === "EGP" && !whtDone && (whtOn && whtOn.party === whtParty ? whtOn.on : whtDefault);
+    deposit &&
+    cur === "EGP" &&
+    !whtDone &&
+    (whtOn && whtOn.party === whtParty ? whtOn.on : whtDefault);
   const save = useMutation({
     mutationFn: async () => {
       const v = parseAmount(amount);

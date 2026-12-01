@@ -362,19 +362,42 @@ export function supplierTags(
   return tags;
 }
 
-export type DirFilter = "all" | "contracted" | "outside" | "hotels" | "agency" | "service" | "both";
+// The chips follow «كل العملاء» (owner 2026-12-01: «نفس فكرة فلتر العملاء بس فِت على الموردين»): kind of supplier,
+// how we deal with him, the money both ways, then bookings. «دفعات متأخرة» needs the payables (finance only).
+export type DirFilter =
+  | "all"
+  | "hotels"
+  | "agency"
+  | "service"
+  | "contracted"
+  | "outside"
+  | "owed"
+  | "late"
+  | "balance"
+  | "insurance"
+  | "both"
+  | "none";
 export const DIR_FILTERS: [DirFilter, string][] = [
   ["all", "الكل"],
-  ["contracted", "متعاقد معاه"],
-  ["outside", "خارجي"],
   ["hotels", "فنادق"],
   ["agency", "وسطاء"],
   ["service", "شركات خدمات"],
+  ["contracted", "متعاقد معاه"],
+  ["outside", "خارجي"],
+  ["owed", "علينا فلوس ليه"],
+  ["late", "دفعات متأخرة"],
+  ["balance", "لينا رصيد عنده"],
+  ["insurance", "لينا تأمين عنده"],
   ["both", "مورد وعميل"],
+  ["none", "من غير حجوزات"],
 ];
 export type DirSort = "name" | "bookings" | "recent" | "owed";
 
-export function matchesFilter(r: SupplierRow, f: DirFilter) {
+const poolSum = (r: SupplierRow, k: "balance" | "insurance") =>
+  Object.values(r.ours ?? {}).reduce((s, v) => s + Number(v?.[k] ?? 0), 0);
+
+/** `late` = suppliers with money past its pay date (from the payables; empty when not loaded). */
+export function matchesFilter(r: SupplierRow, f: DirFilter, late: ReadonlySet<string> = new Set()) {
   const t = supplierTags(r);
   switch (f) {
     case "all":
@@ -389,9 +412,29 @@ export function matchesFilter(r: SupplierRow, f: DirFilter) {
       return t.includes("agency");
     case "service":
       return t.includes("service");
+    case "owed":
+      return owedTotal(r) > 0;
+    case "late":
+      return late.has(r.id);
+    case "balance":
+      return poolSum(r, "balance") > 0;
+    case "insurance":
+      return poolSum(r, "insurance") > 0;
     case "both":
       return r.is_customer;
+    case "none":
+      return r.bookings === 0;
   }
+}
+
+/** Suppliers with a payment past its due date (`due_date` before today, something still to pay). */
+export function lateSuppliers(
+  payables: readonly { supplier_id: string; due_date: string; remaining: number }[],
+  today: string,
+) {
+  return new Set(
+    payables.filter((p) => p.remaining > 0 && p.due_date < today).map((p) => p.supplier_id),
+  );
 }
 
 /** Sum of what we owe in every currency (for sorting only). */
@@ -400,12 +443,12 @@ export const owedTotal = (r: SupplierRow) =>
 
 export function filterSuppliers(
   rows: readonly SupplierRow[],
-  opt: { q: string; filter: DirFilter; sort: DirSort; demo: boolean },
+  opt: { q: string; filter: DirFilter; sort: DirSort; demo: boolean; late?: ReadonlySet<string> },
 ) {
   const words = fold(opt.q).split(" ").filter(Boolean);
   const out = rows.filter((r) => {
     if (!opt.demo && r.is_demo) return false;
-    if (!matchesFilter(r, opt.filter)) return false;
+    if (!matchesFilter(r, opt.filter, opt.late)) return false;
     if (words.length === 0) return true;
     const hay = fold(
       [
@@ -431,10 +474,14 @@ export function filterSuppliers(
 }
 
 /** Counts per filter chip (demo rows follow the switch). */
-export function filterCounts(rows: readonly SupplierRow[], demo: boolean) {
+export function filterCounts(
+  rows: readonly SupplierRow[],
+  demo: boolean,
+  late?: ReadonlySet<string>,
+) {
   const shown = rows.filter((r) => demo || !r.is_demo);
   return Object.fromEntries(
-    DIR_FILTERS.map(([k]) => [k, shown.filter((r) => matchesFilter(r, k)).length]),
+    DIR_FILTERS.map(([k]) => [k, shown.filter((r) => matchesFilter(r, k, late)).length]),
   ) as Record<DirFilter, number>;
 }
 

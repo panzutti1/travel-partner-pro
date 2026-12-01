@@ -4,16 +4,21 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
+  Banknote,
   BedDouble,
   Building2,
+  CalendarX,
+  Clock,
   Handshake,
   Hotel,
   LayoutGrid,
   Plane,
   Repeat,
   Search,
+  ShieldCheck,
   Store,
   UserPlus,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -23,7 +28,8 @@ import { Input } from "@/components/ui/input";
 import { Empty, ErrorBox, Loading, NativeSelect, PageHeader } from "@/components/app/ui";
 import { EmptyArt } from "@/features/customers/ProfileArt";
 import { coverUrl } from "@/features/hotel-bookings/api";
-import { dateAr, formatMoney } from "@/features/operations/model";
+import { dateAr, formatMoney, todayIso } from "@/features/operations/model";
+import { payablesQuery } from "@/features/finance-desk/api";
 import { supplierDirectoryQuery } from "./api";
 import {
   DIR_FILTERS,
@@ -32,6 +38,7 @@ import {
   filterCounts,
   filterSuppliers,
   initials,
+  lateSuppliers,
   supplierTags,
   type DirFilter,
   type DirSort,
@@ -79,7 +86,12 @@ const FILTER_ICON: Record<DirFilter, LucideIcon> = {
   hotels: Hotel,
   agency: Building2,
   service: Plane,
+  owed: Banknote,
+  late: Clock,
+  balance: Wallet,
+  insurance: ShieldCheck,
   both: Repeat,
+  none: CalendarX,
 };
 
 const moneyText = (m: [string, number][]) =>
@@ -255,12 +267,24 @@ export function SuppliersPage() {
   const [sort, setSort] = useState<DirSort>("bookings");
   const [demo, setDemo] = useState(true);
   const rows = useMemo(() => list.data ?? [], [list.data]);
+  // «دفعات متأخرة» reads the payables, which only finance / the GM may see; the chip hides for everyone else
+  const canLate =
+    allows("finance.view") || allows("transfer_requests.execute") || allows("transfer_requests.approve");
+  const payables = useQuery({ ...payablesQuery, enabled: canLate });
+  const late = useMemo(() => lateSuppliers(payables.data ?? [], todayIso()), [payables.data]);
   const shown = useMemo(
-    () => filterSuppliers(rows, { q, filter, sort, demo }),
-    [rows, q, filter, sort, demo],
+    () => filterSuppliers(rows, { q, filter, sort, demo, late }),
+    [rows, q, filter, sort, demo, late],
   );
-  const counts = useMemo(() => filterCounts(rows, demo), [rows, demo]);
+  const counts = useMemo(() => filterCounts(rows, demo, late), [rows, demo, late]);
   const money = rows.some((r) => r.owed !== null);
+  const pools = rows.some((r) => r.ours != null);
+  const chips = DIR_FILTERS.filter(
+    ([k]) =>
+      (k !== "late" || (canLate && !payables.error)) &&
+      (k !== "owed" || money) &&
+      ((k !== "balance" && k !== "insurance") || pools),
+  );
   const anyDemo = rows.some((r) => r.is_demo);
 
   if (list.isLoading) return <Loading label="بنحمّل الموردين" />;
@@ -325,7 +349,7 @@ export function SuppliersPage() {
         role="radiogroup"
         aria-label="نوع المورد"
       >
-        {DIR_FILTERS.map(([k, v]) => (
+        {chips.map(([k, v]) => (
           <button
             key={k}
             type="button"

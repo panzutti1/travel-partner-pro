@@ -47,3 +47,36 @@ export function customerProfileQuery(id: string) {
     enabled: Boolean(id),
   });
 }
+
+// ── «غيّر النوع» (owner 2026-12-01): sides of one party — customer / supplier ───────────────────────────────
+
+export type PartySide = "customer" | "supplier";
+
+/** A supplier becomes a customer too, with his kind (`party_make_customer`). */
+export async function makeCustomer(party: string, kind: ClassifyKind) {
+  const r = await supabase.rpc(
+    "party_make_customer" as never,
+    { _party: party, _kind: kind } as never,
+  );
+  if (r.error) fail(r.error as DbErr, "تعذر إضافته كعميل.");
+}
+
+/** What keeps a side open (empty = it may be taken away) — GM only (`party_side_check`). */
+export async function sideBlockers(party: string, side: PartySide): Promise<string[]> {
+  const r = await supabase.rpc(
+    "party_side_check" as never,
+    { _party: party, _side: side } as never,
+  );
+  if (r.error) fail(r.error as DbErr, "تعذر الفحص.");
+  const b = (r.data as unknown as { blockers?: unknown } | null)?.blockers;
+  return Array.isArray(b) ? b.map(String) : [];
+}
+
+/** Takes a side away when nothing is open on it — GM only, reason required (`party_side_remove`). */
+export async function removeSide(party: string, side: PartySide, reason: string) {
+  const r = await supabase.rpc(
+    "party_side_remove" as never,
+    { _party: party, _side: side, _reason: reason } as never,
+  );
+  if (r.error) fail(r.error as DbErr, "تعذر الحفظ.");
+}

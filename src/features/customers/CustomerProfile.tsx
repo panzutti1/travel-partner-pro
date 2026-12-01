@@ -28,6 +28,7 @@ import {
   Settings2,
   UserRound,
   Wallet,
+  Repeat,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -74,6 +75,7 @@ import { ApplyBalanceDialog } from "./ApplyBalanceDialog";
 import { useAuth } from "@/lib/auth";
 import { CreditDialog, DepositDialog, NettingDialog } from "./AccountDialogs";
 import { CustomerEditDialog } from "./CustomerEditDialog";
+import { PartyTypeDialog, usePartyTypePerms } from "./PartyTypeDialog";
 import { ContactDialog } from "./PartyForms";
 import { CustomerWhtTile } from "@/features/wht/CustomerWhtTile";
 import { customerKeys, customerProfileQuery, setCustomerKind, type ClassifyKind } from "./api";
@@ -264,9 +266,19 @@ export function CustomerProfilePage({
   const disc = useQuery({ ...discountsQuery(id), enabled: Boolean(id), retry: false });
   const vol = useQuery({ ...volumeQuery(id, "customer"), enabled: Boolean(id), retry: false });
   const [dialog, setDialog] = useState<
-    null | "deposit" | "credit" | "netting" | "withdraw" | "promise" | "note" | "edit" | "apply"
+    | null
+    | "deposit"
+    | "credit"
+    | "netting"
+    | "withdraw"
+    | "promise"
+    | "note"
+    | "edit"
+    | "type"
+    | "apply"
   >(null);
   const qc = useQueryClient();
+  const typePerms = usePartyTypePerms();
   if (q.error) return <ErrorBox error={q.error} />;
   if (q.isLoading || !q.data) return <Loading label="بنجمع كل حاجة عن العميل" />;
   const p = q.data;
@@ -468,6 +480,11 @@ export function CustomerProfilePage({
         {p.can.edit && (
           <Button variant="ghost" onClick={() => setDialog("edit")}>
             <Pencil className="size-4" /> عدّل بياناته
+          </Button>
+        )}
+        {(typePerms.classify || typePerms.supplierEdit) && (
+          <Button variant="ghost" onClick={() => setDialog("type")}>
+            <Repeat className="size-4" /> غيّر النوع
           </Button>
         )}
       </div>
@@ -776,6 +793,9 @@ export function CustomerProfilePage({
             refresh();
           }}
         />
+      )}
+      {dialog === "type" && (
+        <PartyTypeDialog id={id} from="customer" onClose={() => setDialog(null)} />
       )}
       {dialog === "edit" && (
         <CustomerEditDialog

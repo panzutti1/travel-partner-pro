@@ -35,6 +35,7 @@ import {
   ReceiptText,
   Star,
   Wallet,
+  Repeat,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -55,6 +56,7 @@ import { offerCanEditQuery, offersQuery } from "@/features/new-booking/api";
 import { useAuth } from "@/lib/auth";
 import { CONFIRM_VIA, companyFromProfile, confirmText, type RoleContact } from "./company";
 import { contactsQuery } from "@/features/master-data/api";
+import { PartyTypeDialog, usePartyTypePerms } from "@/features/customers/PartyTypeDialog";
 import { PayoutAccountsPanel } from "@/features/hotels/PayoutAccounts";
 import { NewRequestDialog } from "@/features/transfer-requests/components";
 import {
@@ -1167,6 +1169,8 @@ export function SupplierProfilePage({ id }: { id: string }) {
   // «كشف الحساب» first when he may see it (owner 2026-12-01)
   const [picked, setTab] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const typePerms = usePartyTypePerms();
   const disc = useQuery({ ...discountsQuery(id), enabled: Boolean(id), retry: false });
   const vol = useQuery({ ...volumeQuery(id, "supplier"), enabled: Boolean(id), retry: false });
   const groupSettlements = useQuery({
@@ -1314,6 +1318,11 @@ export function SupplierProfilePage({ id }: { id: string }) {
           {company && p.can.edit && (
             <Button variant="outline" onClick={() => setEditing(true)}>
               <Plane className="size-4" /> عدّل البيانات والخدمات
+            </Button>
+          )}
+          {(typePerms.classify || typePerms.customerAdd) && (
+            <Button variant="outline" onClick={() => setTyping(true)}>
+              <Repeat className="size-4" /> غيّر النوع
             </Button>
           )}
           <PartyEmailButton party={p.party.id} side="supplier" />
@@ -1581,6 +1590,9 @@ export function SupplierProfilePage({ id }: { id: string }) {
         </TileRow>
       </div>
       {editing && <EditCompany p={p} onClose={() => setEditing(false)} />}
+      {typing && (
+        <PartyTypeDialog id={p.party.id} from="supplier" onClose={() => setTyping(false)} />
+      )}
     </div>
   );
 }

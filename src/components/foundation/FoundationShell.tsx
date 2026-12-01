@@ -569,6 +569,13 @@ const groups: readonly NavGroup[] = [
         // customer's page; the registry page still opens from a supplier's «تعديل» link
         also: ["/customer", "/parties"],
       },
+      {
+        // owner 2026-12-01: «تحت كل العملاء نضيف إضافة عميل بردو زي إضافة مورد»
+        to: "/add-customer",
+        label: "إضافة عميل",
+        icon: UserPlus,
+        permissions: ["customers.create", "hotel_bookings.manage"],
+      },
     ],
   },
   {

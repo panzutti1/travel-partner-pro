@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   companyFromProfile,
+  type RoleContact,
   companyPayload,
   companyProblem,
   confirmText,
@@ -98,5 +99,59 @@ describe("supplier company form", () => {
     });
     expect(d.services[0]).toMatchObject({ id: "t1", from: "جدة" });
     expect(confirmText("whatsapp", 6)).toBe("بيأكد بواتساب في حدود 6 ساعة");
+  });
+
+  it("edit form: skips the three key people and finds the real number (owner 2026-12-01)", () => {
+    const prof = {
+      party: {
+        name: "بلاي تريب",
+        types: ["agency"],
+        is_customer: false,
+        notes: "",
+        default_currency: "EGP",
+      },
+      contacts: [],
+      services: [],
+    } as unknown as SupplierProfile;
+    const row = (o: Partial<RoleContact>): RoleContact => ({
+      department: "reservations",
+      name: "",
+      phone: "",
+      email: "",
+      is_primary: false,
+      is_active: true,
+      created_at: "2026-11-30T10:00:00Z",
+      role: null,
+      ...o,
+    });
+    // only the key people saved: the GM is primary with no number
+    const only = companyFromProfile(prof, [
+      row({ role: "gm", is_primary: true, name: "مصطفى", department: "management" }),
+      row({
+        role: "reservations_head",
+        name: "أمين",
+        phone: "0100",
+        created_at: "2026-11-30T11:00:00Z",
+      }),
+    ]);
+    expect(only).toMatchObject({ phone: "0100", contactName: "", contactPhone: "" });
+    // the company's own number + a key person + the person we deal with
+    const full = companyFromProfile(prof, [
+      row({ role: "accountant", name: "محاسب", phone: "0109", is_primary: true }),
+      row({ phone: "0101", email: "a@b.co", created_at: "2026-11-01T00:00:00Z" }),
+      row({ name: "سامي", phone: "0102", created_at: "2026-11-02T00:00:00Z" }),
+      row({ name: "قديم", phone: "0103", is_active: false }),
+    ]);
+    expect(full).toMatchObject({
+      phone: "0101",
+      email: "a@b.co",
+      contactName: "سامي",
+      contactPhone: "0102",
+    });
+    // a name typed without a number lives on the main contact
+    const named = companyFromProfile(prof, [
+      row({ name: "استاذ سالم", phone: "0104", is_primary: true }),
+    ]);
+    expect(named).toMatchObject({ phone: "0104", contactName: "استاذ سالم", contactPhone: "" });
   });
 });

@@ -53,7 +53,8 @@ import { CompanyDialog } from "./CompanyForm";
 import { OfferDialog } from "@/features/services/OfferForm";
 import { offerCanEditQuery, offersQuery } from "@/features/new-booking/api";
 import { useAuth } from "@/lib/auth";
-import { CONFIRM_VIA, companyFromProfile, confirmText } from "./company";
+import { CONFIRM_VIA, companyFromProfile, confirmText, type RoleContact } from "./company";
+import { contactsQuery } from "@/features/master-data/api";
 import { PayoutAccountsPanel } from "@/features/hotels/PayoutAccounts";
 import { NewRequestDialog } from "@/features/transfer-requests/components";
 import {
@@ -1579,15 +1580,22 @@ export function SupplierProfilePage({ id }: { id: string }) {
           )}
         </TileRow>
       </div>
-      {editing && (
-        <CompanyDialog
-          party={p.party.id}
-          initial={companyFromProfile(p)}
-          title={`تعديل ${p.party.name}`}
-          onClose={() => setEditing(false)}
-        />
-      )}
+      {editing && <EditCompany p={p} onClose={() => setEditing(false)} />}
     </div>
+  );
+}
+
+/** the edit form, filled once the contacts (with their roles) are loaded */
+function EditCompany({ p, onClose }: { p: Profile; onClose: () => void }) {
+  const contacts = useQuery(contactsQuery(p.party.id));
+  if (!contacts.data && !contacts.error) return null;
+  return (
+    <CompanyDialog
+      party={p.party.id}
+      initial={companyFromProfile(p, contacts.data as unknown as RoleContact[] | undefined)}
+      title={`تعديل ${p.party.name}`}
+      onClose={onClose}
+    />
   );
 }
 

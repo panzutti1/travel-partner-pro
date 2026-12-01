@@ -455,6 +455,31 @@ export async function findCustomers(kind: CustomerKind, q: string): Promise<Foun
   return (r.data ?? []) as unknown as FoundCustomer[];
 }
 
+/** «تعديل بيانات العميل» (owner 2026-12-01): saves the creation form's fields over the saved ones in one call
+ *  (`public.customer_update`; the kind changes only for the GM, a person stays a person; `adv` = «إعدادات متقدمة»). */
+export async function updateCustomer(
+  party: string,
+  kind: CustomerKind,
+  companyType: CompanyType | null,
+  name: string,
+  phone: string,
+  extra: Record<string, string>,
+  adv: Record<string, string>,
+): Promise<void> {
+  const r = await supabase.rpc(
+    "customer_update" as never,
+    {
+      _party: party,
+      _kind: kindForServer(kind, companyType),
+      _name: name,
+      _phone: phone,
+      _extra: extra,
+      _adv: adv,
+    } as never,
+  );
+  if (r.error) fail(r.error, "تعذر حفظ بيانات العميل.");
+}
+
 /** Registers a customer with its kind and the rest of its data (`public.customer_create`; an existing one
  * only gets its empty fields filled). */
 export async function createCustomer(

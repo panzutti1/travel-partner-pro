@@ -222,7 +222,6 @@ export async function buildStatementWorkbook(
   const b = sheet(wb, "الحجوزات", [
     13,
     14,
-    ...(cust ? [] : [22]),
     12,
     26,
     13,
@@ -240,7 +239,7 @@ export async function buildStatementWorkbook(
   const bh = [
     "رقم الحجز",
     "الحالة",
-    ...(cust ? [] : ["العميل"]),
+    // never the customer's name on a supplier's file (owner 2026-12-02: «ممكن يسرق عملاء مننا»)
     "الخدمة",
     "الفندق / الخدمة",
     "الدخول / التاريخ",
@@ -258,14 +257,13 @@ export async function buildStatementWorkbook(
   title(b, d, "الحجوزات", bh.length);
   header(b, 4, bh);
   const rows = bookingRows(d);
-  const off = cust ? 0 : 1;
+  const off = 0;
   body(
     b,
     5,
     rows.map((r) => [
       r.ref,
       r.status,
-      ...(cust ? [] : [r.customer]),
       r.service,
       r.title,
       r.checkIn,

@@ -120,6 +120,7 @@
 
 ## Statements of account (كشف الحساب)
 
+- The supplier side never names OUR customer on what leaves the company (owner 2026-12-02: «ممكن يسرق عملاء مننا»): the supplier's statement Excel has no «العميل» column (the PDF never had it) and the «طلب حجز» pack is named by the guest (`packFileName(ref, guest)`); screens inside the system still show the customer to staff, and the voucher's «حجز تابع لـ» stays (owner's choice). Test: `src/test/statements.test.ts`.
 - The customer side never shows who we bought from or what it cost (owner's rule 2026-11-12): lines carry the hotel / service only; `party_statement_detail` strips `channel`, supplier keys and `cost_night` from an outside hotel's `details`; the running ledger (`fin_private.statement_entries`) names contracted and outside hotels. Test: `supabase/tests/customer_statement_hides_supplier.sql`.
 
 - `/balances?side=customer|supplier&party=&currency=` lists balances; picking a party opens `StatementView` (`features/statements/*`) under the list: summary (bookings total, money in/out, closing balance), tabs «الحجوزات» (hotel/service, check-in/out, nights, meal, rooms with receiver names), «التحويلات» (method, account, transfer number, verification, bookings paid) and «كشف الحساب» (running ledger `fin_party_statement`). Period presets + from/to.

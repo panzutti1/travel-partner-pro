@@ -92,6 +92,8 @@ export type InboxCheck = {
   reservation_id: string | null;
   by: string | null;
   at: string;
+  /** the account's responsible employee: then only he or the GM confirms (finance can't) */
+  custodian?: string | null;
 };
 /** A credit customer's booking over the limit, waiting before it goes to the supplier. */
 export type InboxCredit = {

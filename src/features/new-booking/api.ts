@@ -443,7 +443,11 @@ export async function registerNewTransport<L extends { type: string }>(
   if (made.size === 0) return [...lines];
   return lines.map((l) =>
     isNew(l)
-      ? { ...l, supplierId: made.get(l.newCompany!.name.trim().toLowerCase())!, newCompany: undefined }
+      ? {
+          ...l,
+          supplierId: made.get(l.newCompany!.name.trim().toLowerCase())!,
+          newCompany: undefined,
+        }
       : l,
   );
 }

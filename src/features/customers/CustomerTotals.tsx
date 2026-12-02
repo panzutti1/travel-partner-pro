@@ -66,7 +66,7 @@ export function KpiLine({
 }: {
   label: string;
   value: string;
-  tone?: "good" | "warn" | "bad";
+  tone?: "good" | "warn" | "bad" | undefined;
 }) {
   return (
     <span className="row">

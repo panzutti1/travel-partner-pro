@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { myAccountsQuery } from "@/features/my-cash/api";
+import { myCustodiesQuery } from "@/features/custody/api";
 import { toast } from "sonner";
 import { AVATAR_ACCEPT, kpiKeys, removeAvatar, uploadAvatar } from "@/features/kpis/api";
 import { boardQuery } from "@/features/hotel-bookings/api";
@@ -512,6 +513,13 @@ const groups: readonly NavGroup[] = [
         label: "فواتير الموردين",
         icon: FileCheck2,
         permissions: ["finance.view"],
+      },
+      {
+        // owner 2026-12-02: money given to employees, settled with what they spent
+        to: "/custodies",
+        label: "العهد",
+        icon: Wallet,
+        permissions: ["transfer_requests.execute", "transfer_requests.approve", "finance.view"],
       },
       {
         to: "/company-expenses",
@@ -1172,6 +1180,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
           )}
           <PunchBar />
           <MyCashChip />
+          <MyCustodyChip />
           <ChatBadge />
           <NotificationBell />
           {/* phones: the bar is too narrow for everything (owner's screenshots 2026-11-28 — the page slid
@@ -1369,6 +1378,14 @@ function AccountMenu({
           >
             <Gauge className="size-4 text-primary" />
             {t("مؤشراتي")}
+          </Link>
+          <Link
+            to="/my-custody"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-muted"
+          >
+            <HandCoins className="size-4 text-primary" />
+            {t("عهدتي")}
           </Link>
           <button
             type="button"
@@ -1760,6 +1777,33 @@ function MyCashChip() {
           {waiting}
         </span>
       )}
+    </Link>
+  );
+}
+
+/** «عهدتي» in the top bar while the employee holds an open custody (owner 2026-12-02); red = one is past its date. */
+function MyCustodyChip() {
+  const { t } = useI18n();
+  const q = useQuery({ ...myCustodiesQuery, refetchInterval: 300_000 });
+  const open = (q.data ?? []).filter((c) => c.status === "open");
+  if (open.length === 0) return null;
+  const late = open.some((c) => c.overdue);
+  return (
+    <Link
+      to="/my-custody"
+      aria-label={t("عهدتي")}
+      className="relative inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm text-white/85 hover:bg-white/10 hover:text-white"
+    >
+      <HandCoins className="size-4" />
+      <span className="hidden md:inline">{t("عهدتي")}</span>
+      <span
+        className={cn(
+          "absolute -top-0.5 -end-0.5 min-w-4 rounded-full px-1 text-center text-[10px] font-bold leading-4 text-white",
+          late ? "bg-red-600" : "bg-amber-500",
+        )}
+      >
+        {open.length}
+      </span>
     </Link>
   );
 }

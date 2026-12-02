@@ -5,6 +5,7 @@ import { CustomerLink } from "@/features/customers/CustomerLink";
 import { NettingHint } from "@/features/party-net/NettingHint";
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
+import { custodiesBoardQuery } from "@/features/custody/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlarmClock,
@@ -135,15 +136,47 @@ export function deskLayout(d: GmInbox, tab: DeskTab) {
 
 export function GmDeskPage({ tab = "" }: { tab?: DeskTab }) {
   // «كل اللي مستنيك» is the approval center (owner 2026-11-30); the department tabs keep their cards
-  if (!tab) return <ApprovalCenter />;
+  if (!tab)
+    return (
+      <>
+        <LateCustodies />
+        <ApprovalCenter />
+      </>
+    );
   // «طلبات التحويل» has its own page in the owner's look (2026-11-30): table + details + decisions
   if (tab === "requests") return <TransferApprovalsPage />;
   // «الإلغاء» in the same look (owner 2026-11-30)
   if (tab === "cancels") return <CancelDeskPage />;
-  if (tab === "finance") return <ApprovalCenter scope="finance" />;
+  if (tab === "finance")
+    return (
+      <>
+        <LateCustodies />
+        <ApprovalCenter scope="finance" />
+      </>
+    );
   if (tab === "bookings") return <ApprovalCenter scope="bookings" />;
   if (tab === "hr") return <ApprovalCenter scope="hr" />;
   return <DeskTabPage tab={tab} />;
+}
+
+/** custodies past their settle-by date wait for the GM's decision (owner 2026-12-02) */
+function LateCustodies() {
+  const q = useQuery(custodiesBoardQuery);
+  const late = (q.data ?? []).filter((c) => c.overdue);
+  if (late.length === 0) return null;
+  const sum = late.reduce((s, c) => s + c.left, 0);
+  return (
+    <Link
+      to="/custodies"
+      className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-bad/30 bg-bad/8 p-3 text-sm hover:bg-bad/12"
+    >
+      <span>
+        <b>{late.length} عهدة عدّى ميعاد تسويتها</b> — مع الموظفين {formatMoney(sum, "EGP")}. مستنية قرارك: تمدّ الميعاد، تخصمها
+        من المرتب، أو تشيلها على الشركة.
+      </span>
+      <span className="font-semibold text-bad whitespace-nowrap">افتح العهد</span>
+    </Link>
+  );
 }
 
 function DeskTabPage({ tab }: { tab: DeskTab }) {

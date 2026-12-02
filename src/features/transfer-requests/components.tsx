@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { CustodyRequestDialog } from "@/features/custody/dialogs";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -956,6 +957,8 @@ export function NewRequestDialog({
     payFor ? "supplier_deposit" : withdrawFor ? "customer_withdrawal" : "other",
   );
   const [category, setCategory] = useState<Category | "">("");
+  // «عهدة» (owner 2026-12-02): its own short form, then the same approval / payment path
+  const [custody, setCustody] = useState(false);
   const [department, setDepartment] = useState("");
   const [customer, setCustomer] = useState<PickedCustomer | null>(withdrawFor ?? null);
   const [booking, setBooking] = useState<DepositBooking | null>(null);
@@ -1139,6 +1142,7 @@ export function NewRequestDialog({
     onError: (e) => setError(e instanceof Error ? e.message : "تعذر إرسال الطلب"),
   });
 
+  if (custody) return <CustodyRequestDialog onClose={onClose} onSent={onSent} />;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto">
@@ -1171,6 +1175,20 @@ export function NewRequestDialog({
                 <span className="text-xs text-muted-foreground">{PURPOSES[p].hint}</span>
               </button>
             ))}
+            {!payFor && !withdrawFor && (
+              <button
+                type="button"
+                role="radio"
+                aria-checked={false}
+                onClick={() => setCustody(true)}
+                className="rounded-lg border p-3 text-start text-sm transition-colors hover:bg-muted"
+              >
+                <span className="block font-semibold">عهدة</span>
+                <span className="text-xs text-muted-foreground">
+                  فلوس تاخدها تصرف منها على شغل الشركة وتسوّيها بالفواتير قبل ميعاد تحدده.
+                </span>
+              </button>
+            )}
           </div>
 
           {purpose === "customer_withdrawal" && (

@@ -364,13 +364,11 @@ function Group({
           <div style={eyebrow}>{more ? "Hotel / continued" : "Hotel / arrival list"}</div>
           <div style={{ fontSize: 17, fontWeight: 700, marginTop: 6 }}>
             {g.provider}{" "}
+            {/* the paper goes to the hotel / customer: a hotel is its name only, never «(فندق خارجي)» (owner 2026-12-02);
+                other services keep their kind («(نقل)», «(طيران)») */}
             <span style={{ fontSize: 11.5, fontWeight: 400, color: MUTED }}>
-              (
-              {typeLabel(
-                g.type === "hotel_external" ? "hotel" : g.type,
-                g.type === "hotel_external",
-              )}
-              ){more ? " — تابع" : ""}
+              {g.type === "hotel" || g.type === "hotel_external" ? "" : `(${typeLabel(g.type)})`}
+              {more ? " — تابع" : ""}
             </span>
           </div>
         </div>

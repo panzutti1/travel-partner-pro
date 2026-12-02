@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { inboxCount, isDeskTab, tabCount } from "@/features/gm/api";
-import { deskLayout, monthName } from "@/features/gm/GmDesk";
+import { checkWho, deskLayout, monthName } from "@/features/gm/GmDesk";
 
 describe("general manager's desk", () => {
   const d = {
@@ -38,5 +38,13 @@ describe("general manager's desk", () => {
   });
   it("names months in Arabic", () => {
     expect(monthName("2026-10")).toBe("أكتوبر 2026");
+  });
+});
+
+describe("money check: who else confirms (owner 2026-12-02)", () => {
+  it("names the account's responsible employee, otherwise finance", () => {
+    expect(checkWho({ custodian: "مارينا" })).toBe("مسؤول الحساب (مارينا)");
+    expect(checkWho({ custodian: null })).toBe("الحسابات");
+    expect(checkWho({})).toBe("الحسابات");
   });
 });

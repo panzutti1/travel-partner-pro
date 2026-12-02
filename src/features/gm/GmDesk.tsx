@@ -788,7 +788,7 @@ export function CheckGroupCard({ rows }: { rows: readonly InboxCheck[] }) {
           </p>
         </div>
         <div className="space-y-1 text-end">
-          <WhoCan also="الحسابات" />
+          <WhoCan also={checkWho(c)} />
           <p className="text-xs text-muted-foreground">
             {c.by ?? "—"} · {dateTimeAr(c.at)}
           </p>
@@ -834,6 +834,12 @@ export function CheckGroupCard({ rows }: { rows: readonly InboxCheck[] }) {
   );
 }
 
+/** who else may confirm a money check: the account's responsible employee when it has one (finance can't there,
+ *  owner 2026-12-02), otherwise finance */
+export function checkWho(c: Pick<InboxCheck, "custodian">): string {
+  return c.custodian ? `مسؤول الحساب (${c.custodian})` : "الحسابات";
+}
+
 export function CheckCard({ c }: { c: InboxCheck }) {
   const cashbox = c.kind === "cashbox";
   return (
@@ -848,7 +854,7 @@ export function CheckCard({ c }: { c: InboxCheck }) {
           </p>
         </div>
         <div className="space-y-1 text-end">
-          <WhoCan also={cashbox ? "الحسابات أو أمين الخزنة" : "الحسابات"} />
+          <WhoCan also={checkWho(c)} />
           <p className="text-xs text-muted-foreground">
             {c.by ?? "—"} · {dateTimeAr(c.at)}
           </p>

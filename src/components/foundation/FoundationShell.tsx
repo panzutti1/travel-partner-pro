@@ -549,6 +549,20 @@ const groups: readonly NavGroup[] = [
     tier: "regular",
     items: [
       {
+        // owner 2026-12-02: one sheet for both, cards on top
+        to: "/partners",
+        label: "كل العملاء والموردين",
+        icon: Contact,
+        permissions: [
+          "customers.view",
+          "suppliers.view",
+          "hotel_bookings.manage",
+          "receipts.create",
+          "finance.view",
+          "hotels.manage",
+        ],
+      },
+      {
         section: "الموردين",
         to: "/suppliers",
         label: "كل الموردين",

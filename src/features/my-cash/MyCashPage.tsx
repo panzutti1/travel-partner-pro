@@ -44,6 +44,7 @@ export function MyCashPage() {
       </>
     );
   const acc = list.find((a) => a.id === picked) ?? list[0];
+  if (!acc) return null;
   return (
     <>
       <PageHeader

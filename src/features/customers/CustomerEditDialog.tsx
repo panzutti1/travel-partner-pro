@@ -116,11 +116,11 @@ function EditForm({
         payment_terms_days: adv.payment_terms_days.trim() || "0",
       };
       // the status is the general manager's only (owner 2026-12-03); cancelling is its own button
-      if (canKind && adv.status !== party.status) a.status = adv.status;
+      if (canKind && adv.status !== party.status) a["status"] = adv.status;
       // the limit is sent only by finance, and only when it changed (the server guards it too)
       const oldLimit = party.credit_limit == null ? "" : String(party.credit_limit);
       if (canCredit && adv.credit_limit.trim() !== oldLimit)
-        a.credit_limit = adv.credit_limit.trim();
+        a["credit_limit"] = adv.credit_limit.trim();
       await updateCustomer(
         party.id,
         kind,

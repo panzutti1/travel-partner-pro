@@ -74,5 +74,6 @@ export function nameFile(...parts: string[]): string {
     .join(" - ")}.pdf`;
 }
 
-/** «طلب حجز - R26-00481 - منى علي.pdf» */
-export const packFileName = (ref: string, customer: string) => nameFile("طلب حجز", ref, customer);
+/** «طلب حجز - R26-00481 - منى علي.pdf» — the GUEST's name, never our customer's (it goes to the supplier; owner
+ *  2026-12-02: «ممكن يسرق عملاء مننا»). */
+export const packFileName = (ref: string, guest = "") => nameFile("طلب حجز", ref, guest);

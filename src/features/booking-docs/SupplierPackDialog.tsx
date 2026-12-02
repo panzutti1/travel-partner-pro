@@ -215,7 +215,8 @@ export function SupplierPackDialog({
   const company = useCompany();
   const files = packFiles(docs);
   const sup = supplierOf(b);
-  const fileName = packFileName(b.ref, b.customer.name);
+  const guest = [...b.rooms, ...(b.ext_rooms ?? [])].flatMap((r) => r.guest_names ?? []).find((n) => n?.trim());
+  const fileName = packFileName(b.ref, guest ?? "");
   const missing = docs.need - docs.have;
   const message = [
     `السلام عليكم ${sup.name}،`,

@@ -104,3 +104,26 @@ describe("statement excel", () => {
     expect(out[1]!.ref).toBe("RC4");
   });
 });
+
+describe("the supplier's file never names our customer (owner 2026-12-02)", () => {
+  it("no «العميل» column, customer name nowhere in the bookings sheet", async () => {
+    const sup = {
+      ...detail,
+      side: "supplier" as const,
+      bookings: detail.bookings.map((x) => ({ ...x, customer: "روز ترافيل" })),
+    };
+    const wb = await buildStatementWorkbook(sup, [], "Valley X");
+    const b = wb.getWorksheet("الحجوزات")!;
+    const names = sup.bookings.map((x) => x.customer).filter(Boolean) as string[];
+    const all: string[] = [];
+    b.eachRow((r) => (r.values as unknown[]).forEach((v) => typeof v === "string" && all.push(v)));
+    expect(all).not.toContain("العميل");
+    expect(names.length).toBeGreaterThan(0);
+    for (const n of names) expect(all.some((v) => v.includes(n))).toBe(false);
+  });
+  it("the request pack is named by the guest", async () => {
+    const { packFileName } = await import("@/features/booking-docs/pack");
+    expect(packFileName("R26-00481", "منى علي")).toBe("طلب حجز - R26-00481 - منى علي.pdf");
+    expect(packFileName("R26-00481")).toBe("طلب حجز - R26-00481.pdf");
+  });
+});

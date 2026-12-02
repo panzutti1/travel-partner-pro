@@ -628,7 +628,10 @@ function phasesBase(r: ManifestRow, today: string): Phase[] {
   const left = contracted ? inCount < total && r.stage !== "checked_in" : !started;
   const out: Phase[] = [];
   if (left) out.push("arrivals");
-  if (started) out.push(r.end < today ? "done" : "running");
+  // a hotel (contracted or outside) is «مكتملة» from its check-out day itself, not the day after (owner 2026-12-02:
+  // «أول ما يوم التشيك أوت يجي تروح مكتملة»); it can still be changed from its page that day. Others: after their end.
+  if (started)
+    out.push((tabOf(r) === "hotel" ? r.end <= today : r.end < today) ? "done" : "running");
   return out;
 }
 export const inPhase = (r: ManifestRow, today: string, phase: Phase) =>

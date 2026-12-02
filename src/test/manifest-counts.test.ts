@@ -35,6 +35,25 @@ describe("manifest phases", () => {
   });
 });
 
+describe("a hotel is «مكتملة» on its check-out day (owner 2026-12-02)", () => {
+  const inn = { stage: "checked_in", rooms_total: 2, rooms_in: 2 };
+  it("contracted and outside hotels move on the check-out day itself", () => {
+    expect(inPhases(row({ ...inn, end: "2026-11-28" }), today)).toEqual(["running"]);
+    expect(inPhases(row({ ...inn, end: today }), today)).toEqual(["done"]);
+    expect(
+      inPhases(row({ ...inn, kind: "service", external: true, rooms_total: 0, end: today }), today),
+    ).toEqual(["done"]);
+  });
+  it("an umrah program still waits until its last day is over", () => {
+    expect(
+      inPhases(
+        row({ stage: "checked_in", kind: "service", service_kind: "umrah", rooms_total: 0, end: today }),
+        today,
+      ),
+    ).toEqual(["running"]);
+  });
+});
+
 describe("line status", () => {
   it("a line whose rooms all went in counts as «اتسكن»", () => {
     expect(lineStatus(row({}), { total: 6, in: 6 }, today)).toBe("in");

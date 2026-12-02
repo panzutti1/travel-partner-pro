@@ -295,20 +295,22 @@ export function PartyDialog({
           dir="ltr"
           hint="اتركه فارغًا إذا لم يُحدد"
         />
-        {party && (
+        {party && allows("customers.classify") && (
           <SelectField
             label="الحالة"
             value={f.status}
             onChange={(e) => {
               if (isKey(RECORD_STATUS, e.target.value)) set("status", e.target.value);
             }}
-            hint="الموقوف والمؤرشف يبقى محفوظًا بتاريخه ولا يُحذف."
+            hint="للمدير العام بس (2026-12-03). الإلغاء من زرار «إلغاء» في صفحة العميل / المورد."
           >
-            {Object.entries(RECORD_STATUS).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
+            {Object.entries(RECORD_STATUS)
+              .filter(([k]) => k !== "archived" || party.status === "archived")
+              .map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
           </SelectField>
         )}
       </div>

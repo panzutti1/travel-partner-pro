@@ -57,6 +57,7 @@ import { useAuth } from "@/lib/auth";
 import { CONFIRM_VIA, companyFromProfile, confirmText, type RoleContact } from "./company";
 import { contactsQuery } from "@/features/master-data/api";
 import { PartyTypeDialog, usePartyTypePerms } from "@/features/customers/PartyTypeDialog";
+import { ArchivePartyButton } from "@/features/party-archive/ArchiveParty";
 import { PayoutAccountsPanel } from "@/features/hotels/PayoutAccounts";
 import { NewRequestDialog } from "@/features/transfer-requests/components";
 import {
@@ -1325,6 +1326,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
               <Repeat className="size-4" /> غيّر النوع
             </Button>
           )}
+          <ArchivePartyButton id={p.party.id} name={p.party.name} side="supplier" />
           <PartyEmailButton party={p.party.id} side="supplier" />
           {p.can.money && <PartyAdjustButton party={p.party.id} side="supplier" />}
           {p.can.money && <OpeningButton party={p.party.id} side="supplier" />}

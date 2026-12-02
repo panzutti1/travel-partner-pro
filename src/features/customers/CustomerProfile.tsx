@@ -76,6 +76,7 @@ import { useAuth } from "@/lib/auth";
 import { CreditDialog, DepositDialog, NettingDialog } from "./AccountDialogs";
 import { CustomerEditDialog } from "./CustomerEditDialog";
 import { PartyTypeDialog, usePartyTypePerms } from "./PartyTypeDialog";
+import { ArchivePartyButton } from "@/features/party-archive/ArchiveParty";
 import { ContactDialog } from "./PartyForms";
 import { CustomerWhtTile } from "@/features/wht/CustomerWhtTile";
 import { customerKeys, customerProfileQuery, setCustomerKind, type ClassifyKind } from "./api";
@@ -487,6 +488,7 @@ export function CustomerProfilePage({
             <Repeat className="size-4" /> غيّر النوع
           </Button>
         )}
+        <ArchivePartyButton id={p.party.id} name={p.party.name} side="customer" />
       </div>
 
       <Tabs

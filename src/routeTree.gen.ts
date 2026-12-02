@@ -33,6 +33,8 @@ import { Route as AuthenticatedAccountsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedAddServiceRouteImport } from './routes/_authenticated/add-service'
 import { Route as AuthenticatedAddSupplierRouteImport } from './routes/_authenticated/add-supplier'
 import { Route as AuthenticatedAddCustomerRouteImport } from './routes/_authenticated/add-customer'
+import { Route as AuthenticatedMyCustodyRouteImport } from './routes/_authenticated/my-custody'
+import { Route as AuthenticatedCustodiesRouteImport } from './routes/_authenticated/custodies'
 import { Route as AuthenticatedPartnersRouteImport } from './routes/_authenticated/partners'
 import { Route as AuthenticatedMyCashRouteImport } from './routes/_authenticated/my-cash'
 import { Route as AuthenticatedAlertsDecisionsRouteImport } from './routes/_authenticated/alerts-decisions'
@@ -253,6 +255,18 @@ const AuthenticatedAddCustomerRoute =
   AuthenticatedAddCustomerRouteImport.update({
     id: '/add-customer',
     path: '/add-customer',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMyCustodyRoute =
+  AuthenticatedMyCustodyRouteImport.update({
+    id: '/my-custody',
+    path: '/my-custody',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedCustodiesRoute =
+  AuthenticatedCustodiesRouteImport.update({
+    id: '/custodies',
+    path: '/custodies',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedPartnersRoute =
@@ -823,6 +837,8 @@ export interface FileRoutesByFullPath {
   '/add-service': typeof AuthenticatedAddServiceRoute
   '/add-supplier': typeof AuthenticatedAddSupplierRoute
   '/add-customer': typeof AuthenticatedAddCustomerRoute
+  '/my-custody': typeof AuthenticatedMyCustodyRoute
+  '/custodies': typeof AuthenticatedCustodiesRoute
   '/partners': typeof AuthenticatedPartnersRoute
   '/my-cash': typeof AuthenticatedMyCashRoute
   '/alerts-decisions': typeof AuthenticatedAlertsDecisionsRoute
@@ -946,6 +962,8 @@ export interface FileRoutesByTo {
   '/add-service': typeof AuthenticatedAddServiceRoute
   '/add-supplier': typeof AuthenticatedAddSupplierRoute
   '/add-customer': typeof AuthenticatedAddCustomerRoute
+  '/my-custody': typeof AuthenticatedMyCustodyRoute
+  '/custodies': typeof AuthenticatedCustodiesRoute
   '/partners': typeof AuthenticatedPartnersRoute
   '/my-cash': typeof AuthenticatedMyCashRoute
   '/alerts-decisions': typeof AuthenticatedAlertsDecisionsRoute
@@ -1072,6 +1090,8 @@ export interface FileRoutesById {
   '/_authenticated/add-service': typeof AuthenticatedAddServiceRoute
   '/_authenticated/add-supplier': typeof AuthenticatedAddSupplierRoute
   '/_authenticated/add-customer': typeof AuthenticatedAddCustomerRoute
+  '/_authenticated/my-custody': typeof AuthenticatedMyCustodyRoute
+  '/_authenticated/custodies': typeof AuthenticatedCustodiesRoute
   '/_authenticated/partners': typeof AuthenticatedPartnersRoute
   '/_authenticated/my-cash': typeof AuthenticatedMyCashRoute
   '/_authenticated/alerts-decisions': typeof AuthenticatedAlertsDecisionsRoute
@@ -1197,6 +1217,8 @@ export interface FileRouteTypes {
     | '/add-service'
     | '/add-supplier'
     | '/add-customer'
+    | '/my-custody'
+    | '/custodies'
     | '/partners'
     | '/my-cash'
     | '/alerts-decisions'
@@ -1320,6 +1342,8 @@ export interface FileRouteTypes {
     | '/add-service'
     | '/add-supplier'
     | '/add-customer'
+    | '/my-custody'
+    | '/custodies'
     | '/partners'
     | '/my-cash'
     | '/alerts-decisions'
@@ -1445,6 +1469,8 @@ export interface FileRouteTypes {
     | '/_authenticated/add-service'
     | '/_authenticated/add-supplier'
     | '/_authenticated/add-customer'
+    | '/_authenticated/my-custody'
+    | '/_authenticated/custodies'
     | '/_authenticated/partners'
     | '/_authenticated/my-cash'
     | '/_authenticated/alerts-decisions'
@@ -1725,6 +1751,20 @@ declare module '@tanstack/react-router' {
       path: '/add-customer'
       fullPath: '/add-customer'
       preLoaderRoute: typeof AuthenticatedAddCustomerRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/my-custody': {
+      id: '/_authenticated/my-custody'
+      path: '/my-custody'
+      fullPath: '/my-custody'
+      preLoaderRoute: typeof AuthenticatedMyCustodyRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/custodies': {
+      id: '/_authenticated/custodies'
+      path: '/custodies'
+      fullPath: '/custodies'
+      preLoaderRoute: typeof AuthenticatedCustodiesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/partners': {
@@ -2430,6 +2470,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAddServiceRoute: typeof AuthenticatedAddServiceRoute
   AuthenticatedAddSupplierRoute: typeof AuthenticatedAddSupplierRoute
   AuthenticatedAddCustomerRoute: typeof AuthenticatedAddCustomerRoute
+  AuthenticatedMyCustodyRoute: typeof AuthenticatedMyCustodyRoute
+  AuthenticatedCustodiesRoute: typeof AuthenticatedCustodiesRoute
   AuthenticatedPartnersRoute: typeof AuthenticatedPartnersRoute
   AuthenticatedMyCashRoute: typeof AuthenticatedMyCashRoute
   AuthenticatedAlertsDecisionsRoute: typeof AuthenticatedAlertsDecisionsRoute
@@ -2525,6 +2567,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAddServiceRoute: AuthenticatedAddServiceRoute,
   AuthenticatedAddSupplierRoute: AuthenticatedAddSupplierRoute,
   AuthenticatedAddCustomerRoute: AuthenticatedAddCustomerRoute,
+  AuthenticatedMyCustodyRoute: AuthenticatedMyCustodyRoute,
+  AuthenticatedCustodiesRoute: AuthenticatedCustodiesRoute,
   AuthenticatedPartnersRoute: AuthenticatedPartnersRoute,
   AuthenticatedMyCashRoute: AuthenticatedMyCashRoute,
   AuthenticatedAlertsDecisionsRoute: AuthenticatedAlertsDecisionsRoute,

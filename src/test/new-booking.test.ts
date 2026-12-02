@@ -867,6 +867,18 @@ describe("hotel extras and discounts", () => {
       ]),
     ).toMatch(/أقل من التكلفة/);
   });
+  it("a gift: the discount may bring the outside hotel to 0 (then it needs the GM), never below", async () => {
+    const { firstProblem } = await import("@/features/new-booking/model");
+    const pax = [{ key: 1, name: "Ali Hassan", phone: "", type: "adult" as const, age: "" }];
+    const customer = { mode: "existing" as const, id: "c", name: "x", phone: "" };
+    const gift = (d: string) =>
+      firstProblem(customer, pax, [
+        ext({ addons: { extras: [], customerDiscount: d, supplierDiscount: "" } }),
+      ]);
+    expect(gift("9900")).toMatch(/أقل من التكلفة/);
+    expect(gift("9900")).not.toMatch(/أكبر من سعر الفندق/);
+    expect(gift("9901")).toMatch(/خصم العميل أكبر من سعر الفندق/);
+  });
   it("invoice: extras as lines, the discount as a negative line, the service line keeps the rest", async () => {
     const { addonLines } = await import("@/features/documents/model");
     expect(

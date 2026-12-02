@@ -68,6 +68,9 @@ export type CustomerRow = {
   done?: number;
   /** cancelled bookings */
   cancelled?: number;
+  /** what is still owed from opening balances / additions; on bookings carried out */
+  opening_owes?: Money;
+  owes_done?: Money;
 };
 
 export type CustomerBooking = {

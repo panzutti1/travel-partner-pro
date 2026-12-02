@@ -11,6 +11,19 @@ export const netSide = (c: Pick<NetCurrency, "net" | "net_expected">): NetSide =
 export const shownNet = (c: Pick<NetCurrency, "net" | "net_expected">): number =>
   c.net_expected ?? c.net;
 
+/** a currency with nothing open (a settled account still gets its combined statement, «الحساب مسدد بالكامل») */
+export const zeroNet = (currency: string): NetCurrency => ({
+  currency,
+  cust_owes: 0,
+  cust_pending: 0,
+  cust_credit: 0,
+  sup_owed: 0,
+  our_balance: 0,
+  our_insurance: 0,
+  net: 0,
+  nettable: 0,
+});
+
 /** the net lines, in the order the page and the paper show them (sign: + raises what he owes us) */
 export function netLines(
   c: NetCurrency,

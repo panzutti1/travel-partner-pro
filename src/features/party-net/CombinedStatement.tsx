@@ -32,7 +32,7 @@ import {
 } from "@/features/statements/StatementPaper";
 import { customerFileName } from "@/features/statements/customer-sheet";
 import type { NetCurrency, PartyNet } from "./api";
-import { netLines, netSide, shownNet } from "./model";
+import { netLines, netSide, shownNet, zeroNet } from "./model";
 
 const W = PAGE_W;
 const pageNodes = (root: HTMLElement) =>
@@ -50,7 +50,8 @@ export function CombinedStatementDialog({ net, onClose }: { net: PartyNet; onClo
   const company = useCompany();
   const today = todayCairo();
   const [currency, setCurrency] = useState(net.currencies[0]?.currency ?? "EGP");
-  const c = net.currencies.find((x) => x.currency === currency) ?? net.currencies[0];
+  const c =
+    net.currencies.find((x) => x.currency === currency) ?? net.currencies[0] ?? zeroNet(currency);
   const id = net.party.id;
   const s = { party: id, currency, from: "", to: "" };
   const cd = useQuery(statementDetailQuery({ ...s, side: "customer" }));

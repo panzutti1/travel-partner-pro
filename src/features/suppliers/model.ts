@@ -39,6 +39,11 @@ export type SupplierRow = {
   owed: Money | null;
   /** our balance / insurance with him per currency (payables readers only) */
   ours?: Record<string, { balance: number; insurance: number }> | null;
+  /** bookings carried out (checked in / completed) */
+  done?: number;
+  /** what we bought from him per currency (cost viewers only); `bought_done` = carried out */
+  bought?: Money | null;
+  bought_done?: Money | null;
 };
 
 export type SupplierBooking = {
@@ -663,4 +668,70 @@ export function commercialBookings(list: readonly SupplierBooking[]): Commercial
         );
   }
   return [...m.values()];
+}
+
+/** The cards on top of «كل الموردين» (owner 2026-12-02) over the suppliers shown (chip, search, demo). `late` = the
+ *  payables past their due date; money totals stay null when the reader can't see them. */
+export function supTotals(
+  rows: readonly SupplierRow[],
+  late: readonly { supplier_id: string; currency: string; remaining: number; due_date: string }[],
+  today: string,
+) {
+  const add = (m: Record<string, number>, cur: string, v: number) => {
+    if (Math.abs(v) > 0.005) m[cur] = Math.round(((m[cur] ?? 0) + v) * 100) / 100;
+  };
+  const ids = new Set(rows.map((r) => r.id));
+  const t = {
+    money: rows.some((r) => r.bought != null),
+    payables: rows.some((r) => r.owed != null),
+    pools: rows.some((r) => r.ours != null),
+    bought: {} as Record<string, number>,
+    boughtDone: {} as Record<string, number>,
+    boughtExpected: {} as Record<string, number>,
+    owed: {} as Record<string, number>,
+    balance: {} as Record<string, number>,
+    insurance: {} as Record<string, number>,
+    late: {} as Record<string, number>,
+    owing: 0,
+    withBalance: 0,
+    withInsurance: 0,
+    lateSuppliers: 0,
+    bookings: 0,
+    done: 0,
+    live: 0,
+  };
+  for (const r of rows) {
+    for (const [c, v] of Object.entries(r.bought ?? {})) {
+      add(t.bought, c, Number(v));
+      add(t.boughtExpected, c, Number(v) - Number(r.bought_done?.[c] ?? 0));
+    }
+    for (const [c, v] of Object.entries(r.bought_done ?? {})) add(t.boughtDone, c, Number(v));
+    let owes = false;
+    for (const [c, v] of Object.entries(r.owed ?? {})) {
+      add(t.owed, c, Number(v));
+      if (Number(v) > 0.005) owes = true;
+    }
+    if (owes) t.owing++;
+    let bal = false;
+    let ins = false;
+    for (const [c, p] of Object.entries(r.ours ?? {})) {
+      add(t.balance, c, Number(p.balance));
+      add(t.insurance, c, Number(p.insurance));
+      if (Number(p.balance) > 0.005) bal = true;
+      if (Number(p.insurance) > 0.005) ins = true;
+    }
+    if (bal) t.withBalance++;
+    if (ins) t.withInsurance++;
+    t.bookings += r.bookings;
+    t.done += r.done ?? 0;
+  }
+  const lateIds = new Set<string>();
+  for (const p of late) {
+    if (!ids.has(p.supplier_id) || !(p.remaining > 0) || !(p.due_date < today)) continue;
+    add(t.late, p.currency, p.remaining);
+    lateIds.add(p.supplier_id);
+  }
+  t.lateSuppliers = lateIds.size;
+  t.live = Math.max(t.bookings - t.done, 0);
+  return t;
 }

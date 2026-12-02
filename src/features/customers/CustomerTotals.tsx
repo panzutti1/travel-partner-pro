@@ -9,14 +9,14 @@ import type { custTotals } from "./model";
 
 type Totals = ReturnType<typeof custTotals>;
 
-const CSS = `
+export const KPI_CSS = `
 .vxk{--k-line:#CFE0E1;--k-accent:#00877F;--k-grad:linear-gradient(145deg,#FFFFFF,#EEF6F6);--k-tx:#0F2A2F;--k-tx2:#46636A;
 --k-good:#13804F;--k-warn:#9A6A00;--k-bad:#C23B47;--k-shadow:0 4px 16px rgba(5,40,45,.08);
 display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .dark .vxk{--k-line:#176269;--k-accent:#00D9CB;--k-grad:linear-gradient(145deg,#0A393E 0%,#041E22 100%);--k-tx:#F3FAFA;--k-tx2:#B1CBCB;
 --k-good:#32D69A;--k-warn:#FFD04D;--k-bad:#E97980;--k-shadow:0 4px 16px rgba(0,0,0,.18)}
 @media(min-width:768px){.vxk{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(min-width:1280px){.vxk{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(min-width:1280px){.vxk{grid-template-columns:repeat(5,minmax(0,1fr))}.vxk.six{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .vxk-card{display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-height:114px;padding:14px;border-radius:14px;
 border:1px solid var(--k-line);background:var(--k-grad);box-shadow:var(--k-shadow);min-width:0;container-type:inline-size;color:var(--k-tx)}
 .vxk-card .l{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:600}
@@ -29,12 +29,12 @@ font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflo
 .vxk-card .good{color:var(--k-good)}.vxk-card .warn{color:var(--k-warn)}.vxk-card .bad{color:var(--k-bad)}
 `;
 
-const money = (m: Record<string, number>) => {
+export const kpiMoney = (m: Record<string, number>) => {
   const e = Object.entries(m).filter(([, v]) => Math.abs(v) > 0.005);
   return e.length ? e.map(([c, v]) => formatMoney(v, c)).join(" + ") : "EGP 0";
 };
 
-function Card({
+export function KpiCard({
   icon,
   label,
   value,
@@ -59,7 +59,7 @@ function Card({
   );
 }
 
-function Line({
+export function KpiLine({
   label,
   value,
   tone,
@@ -79,30 +79,30 @@ function Line({
 export function CustomerTotals({ t }: { t: Totals }) {
   return (
     <section className="vxk" aria-label="إجماليات العملاء">
-      <style>{CSS}</style>
-      <Card icon={<Coins aria-hidden />} label="إجمالي المبيعات" value={money(t.sold)}>
-        <Line label="مؤكدة (اتنفذت)" value={money(t.soldDone)} tone="good" />
-        <Line label="متوقعة (لسه ما اتنفذتش)" value={money(t.soldExpected)} tone="warn" />
-      </Card>
-      <Card icon={<HandCoins aria-hidden />} label="إجمالي المديونية" value={money(t.owes)}>
-        <Line label="عملاء عليهم فلوس" value={String(t.owing)} />
+      <style>{KPI_CSS}</style>
+      <KpiCard icon={<Coins aria-hidden />} label="إجمالي المبيعات" value={kpiMoney(t.sold)}>
+        <KpiLine label="مؤكدة (اتنفذت)" value={kpiMoney(t.soldDone)} tone="good" />
+        <KpiLine label="متوقعة (لسه ما اتنفذتش)" value={kpiMoney(t.soldExpected)} tone="warn" />
+      </KpiCard>
+      <KpiCard icon={<HandCoins aria-hidden />} label="إجمالي المديونية" value={kpiMoney(t.owes)}>
+        <KpiLine label="عملاء عليهم فلوس" value={String(t.owing)} />
         <span>شامل الأرصدة الافتتاحية</span>
-      </Card>
-      <Card icon={<CalendarCheck aria-hidden />} label="إجمالي الحجوزات" value={String(t.bookings)}>
-        <Line label="مكتملة (اتنفذت)" value={String(t.done)} tone="good" />
-        <Line label="لسه ما اكتملتش" value={String(t.live)} tone="warn" />
-      </Card>
-      <Card
+      </KpiCard>
+      <KpiCard icon={<CalendarCheck aria-hidden />} label="إجمالي الحجوزات" value={String(t.bookings)}>
+        <KpiLine label="مكتملة (اتنفذت)" value={String(t.done)} tone="good" />
+        <KpiLine label="لسه ما اكتملتش" value={String(t.live)} tone="warn" />
+      </KpiCard>
+      <KpiCard
         icon={<Wallet aria-hidden />}
         label="إجمالي رصيد العملاء عندنا"
-        value={money(t.balance)}
+        value={kpiMoney(t.balance)}
       >
-        <Line label="عملاء ليهم رصيد" value={String(t.withBalance)} />
+        <KpiLine label="عملاء ليهم رصيد" value={String(t.withBalance)} />
         <span>فلوس مؤكدة لسه ما اتخصمتش على حجوزات</span>
-      </Card>
-      <Card icon={<Ban aria-hidden />} label="الحجوزات الملغية" value={String(t.cancelled)}>
+      </KpiCard>
+      <KpiCard icon={<Ban aria-hidden />} label="الحجوزات الملغية" value={String(t.cancelled)}>
         <span>مش محسوبة في المبيعات ولا الحجوزات</span>
-      </Card>
+      </KpiCard>
     </section>
   );
 }

@@ -1502,7 +1502,7 @@ export function firstProblem(
       if (ap) return ap;
       const et = extTotals(l);
       const at = addonsTotals(l.addons);
-      if (et.sell + at.sellDelta <= 0) return "خصم العميل أكبر من سعر الفندق";
+      if (et.sell + at.sellDelta < 0) return "خصم العميل أكبر من سعر الفندق";
       if (et.cost + at.costDelta < 0) return "خصم الفندق أكبر من التكلفة";
     } else {
       if (!l.date) return `حدد تاريخ ${t}`;

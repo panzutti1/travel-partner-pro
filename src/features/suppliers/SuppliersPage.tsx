@@ -30,6 +30,7 @@ import { EmptyArt } from "@/features/customers/ProfileArt";
 import { coverUrl } from "@/features/hotel-bookings/api";
 import { dateAr, formatMoney, todayIso } from "@/features/operations/model";
 import { payablesQuery } from "@/features/finance-desk/api";
+import { SupplierTotals } from "./SupplierTotals";
 import { supplierDirectoryQuery } from "./api";
 import {
   DIR_FILTERS,
@@ -39,6 +40,7 @@ import {
   filterSuppliers,
   initials,
   lateSuppliers,
+  supTotals,
   supplierTags,
   type DirFilter,
   type DirSort,
@@ -277,6 +279,10 @@ export function SuppliersPage() {
     [rows, q, filter, sort, demo, late],
   );
   const counts = useMemo(() => filterCounts(rows, demo, late), [rows, demo, late]);
+  const totals = useMemo(
+    () => supTotals(shown, canLate ? (payables.data ?? []) : [], todayIso()),
+    [shown, canLate, payables.data],
+  );
   const money = rows.some((r) => r.owed !== null);
   const pools = rows.some((r) => r.ours != null);
   const chips = DIR_FILTERS.filter(
@@ -313,6 +319,7 @@ export function SuppliersPage() {
           />
         </div>
       </div>
+      {list.data ? <SupplierTotals t={totals} late={canLate && !payables.error} /> : null}
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-60 flex-1">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

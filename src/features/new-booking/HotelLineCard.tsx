@@ -1262,7 +1262,7 @@ function ContractedHotel({
             variant="ghost"
             onClick={() => {
               setManual(false);
-              if (line.manualAssign) set({ manualAssign: undefined });
+              if (line.manualAssign) set({ manualAssign: false });
             }}
           >
             <Wand2 className="size-4" /> توزيع تلقائي

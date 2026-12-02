@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { myAccountsQuery } from "@/features/my-cash/api";
 import { toast } from "sonner";
 import { AVATAR_ACCEPT, kpiKeys, removeAvatar, uploadAvatar } from "@/features/kpis/api";
 import { boardQuery } from "@/features/hotel-bookings/api";
@@ -92,6 +93,7 @@ import {
   type LucideIcon,
   ScrollText,
   KeyRound,
+  Vault,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/app/PersonAvatar";
 import { useAuth } from "@/lib/auth";
@@ -1155,6 +1157,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
             </Link>
           )}
           <PunchBar />
+          <MyCashChip />
           <ChatBadge />
           <NotificationBell />
           {/* phones: the bar is too narrow for everything (owner's screenshots 2026-11-28 — the page slid
@@ -1720,6 +1723,31 @@ function useRepliesUnseen(on: boolean | undefined): number {
     enabled: Boolean(on) && allows("hotel_bookings.manage"),
   });
   return on ? unseenReplies(q.data) : 0;
+}
+
+/** «خزنتي» in the top bar — only for an employee the general manager made responsible for an account
+ *  (owner 2026-12-02); the amber count = money waiting for his confirmation. */
+function MyCashChip() {
+  const { t } = useI18n();
+  const q = useQuery({ ...myAccountsQuery, refetchInterval: 120_000 });
+  const list = q.data ?? [];
+  if (list.length === 0) return null;
+  const waiting = list.reduce((n, a) => n + a.pending_count, 0);
+  return (
+    <Link
+      to="/my-cash"
+      aria-label={t("خزنتي")}
+      className="relative inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm text-white/85 hover:bg-white/10 hover:text-white"
+    >
+      <Vault className="size-4" />
+      <span className="hidden md:inline">{t("خزنتي")}</span>
+      {waiting > 0 && (
+        <span className="absolute -top-0.5 -end-0.5 min-w-4 rounded-full bg-amber-500 px-1 text-center text-[10px] font-bold leading-4 text-white">
+          {waiting}
+        </span>
+      )}
+    </Link>
+  );
 }
 
 /** CRM follow-ups due today for the signed-in employee (shared, cached). */

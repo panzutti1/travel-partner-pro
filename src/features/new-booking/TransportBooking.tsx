@@ -43,7 +43,7 @@ import { useDebounced } from "@/features/master-data/components";
 import { destinationsQuery, governoratesQuery } from "@/features/master-data/api";
 import { formatMoney, todayIso } from "@/features/operations/model";
 import { serviceSuppliersQuery, servicesOf } from "@/features/hotel-bookings/api";
-import { routeServes, routeStops, transportTotals, type Pax, type ServiceLine, onlyPicked } from "./model";
+import { transportServes, transportRouteLabel, routeStops, transportTotals, type Pax, type ServiceLine, onlyPicked } from "./model";
 import type { TransportStop } from "@/features/hotel-bookings/api";
 import { CountInput } from "@/components/app/CountInput";
 import {
@@ -273,10 +273,8 @@ export function TransportBooking({
             <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2 [&>li]:min-w-0">
               {shown.map((c) => {
                 const on = c.party_id === line.supplierId;
-                const all = servicesOf(c).filter(
-                  (s) => s.kind === "transport" && (s.route_from || s.route_to),
-                );
-                const hits = all.filter((r) => routeServes(r, d["from"] ?? "", d["to"] ?? ""));
+                const all = servicesOf(c).filter((s) => s.kind === "transport");
+                const hits = all.filter((r) => transportServes(r, d["from"] ?? "", d["to"] ?? ""));
                 const routes = hits.length ? hits : all.slice(0, 1);
                 const st = stopsOf(c);
                 const times = departures(st.go);
@@ -329,7 +327,7 @@ export function TransportBooking({
                                 key={r.id ?? i}
                                 className="rounded-full bg-[var(--t-gold)]/35 px-2.5 py-0.5 text-xs font-bold text-[#F3E3A0]"
                               >
-                                {r.route_from} ← {r.route_to}
+                                {transportRouteLabel(r)}
                               </span>
                             ))}
                             {st.go.length > 0 && (

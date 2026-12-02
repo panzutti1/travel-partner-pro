@@ -14,12 +14,19 @@ import {
   atHotelLeft,
   supplierSheet,
   tabOf,
+  type PaperFrom,
   typeLabel,
   type ProviderGroup,
 } from "./model";
 
 /** The kind of a group decides its columns (owner 2026-11-25): hotels, transport, flights, the rest. */
-const groupSheet = (g: ProviderGroup) => supplierSheet(g.rows[0] ? tabOf(g.rows[0]) : "hotel");
+const groupSheet = (g: ProviderGroup, ours?: PaperFrom) =>
+  supplierSheet(g.rows[0] ? tabOf(g.rows[0]) : "hotel", ours);
+/** Our name / phone on the paper in place of the customer's (owner 2026-12-03). */
+export const paperFrom = (c: Pick<Company, "name" | "phone" | "whatsapp">): PaperFrom => ({
+  name: c.name,
+  phone: c.whatsapp || c.phone || "",
+});
 
 const INK = "#0F172A";
 const MUTED = "#64748B";
@@ -60,7 +67,7 @@ function groupTotal(g: ProviderGroup): string {
 }
 
 /** Lay the groups out on pages: a group head is repeated («تابع») when its rows go on to the next page. */
-export function manifestPages(groups: readonly ProviderGroup[]): Piece[][] {
+export function manifestPages(groups: readonly ProviderGroup[], ours?: PaperFrom): Piece[][] {
   const pages: Piece[][] = [[]];
   let room = FIRST_PAGE;
   const newPage = () => {
@@ -73,7 +80,7 @@ export function manifestPages(groups: readonly ProviderGroup[]): Piece[][] {
     room -= size;
   };
   for (const g of groups) {
-    const sheet = groupSheet(g);
+    const sheet = groupSheet(g, ours);
     const rows = g.rows.flatMap((r) => sheet.lines(r));
     // keep the head with at least one row
     if (room < GROUP_HEAD + 1 && pages[pages.length - 1]!.length > 0) newPage();
@@ -115,7 +122,7 @@ export function ManifestSheet({
   const brand = company.brand_color || INK;
   const logo = logoUrl(company.logo_path);
   const contact = company.whatsapp || company.phone;
-  const pages = manifestPages(groups);
+  const pages = manifestPages(groups, paperFrom(company));
   const period = from === to ? dateAr(from) : `من ${dateAr(from)} إلى ${dateAr(to)}`;
   const latin = (company.name_en || "").trim();
   const sub = [latin, (company.tagline || "").trim()].filter(Boolean).join(" · ");
@@ -426,7 +433,11 @@ function Group({
                     }
                   >
                     <div style={clamp}>
-                      {x[j] ? <bdi>{/^\d{4}-\d{2}-\d{2}$/.test(x[j]!) ? dateAr(x[j]!) : x[j]}</bdi> : dash}
+                      {x[j] ? (
+                        <bdi>{/^\d{4}-\d{2}-\d{2}$/.test(x[j]!) ? dateAr(x[j]!) : x[j]}</bdi>
+                      ) : (
+                        dash
+                      )}
                     </div>
                   </td>
                 ))}
@@ -435,7 +446,7 @@ function Group({
           </tbody>
         </table>
       ) : (
-      <table
+        <table
           style={{
             width: "100%",
             borderCollapse: "collapse",

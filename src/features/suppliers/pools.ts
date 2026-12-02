@@ -26,7 +26,8 @@ export async function applyPool(a: {
   party: string;
   currency: string;
   pool: Pool;
-  items: { reservation: string; amount: number }[];
+  /** a booking, or `account: true` = opening balance / additions not on a booking (insurance only) */
+  items: ({ reservation: string; amount: number } | { account: true; amount: number })[];
   reason: string;
 }) {
   const r = await supabase.rpc("supplier_pool_apply", {

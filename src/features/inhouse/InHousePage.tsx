@@ -26,6 +26,7 @@ import {
   addDays,
   addTypes,
   bookingsOnDay,
+  bookingsOfDay,
   typesText,
   dayLabel,
   monthEnd,
@@ -399,7 +400,7 @@ function DayDetail({ day, hotel, today }: { day: string; hotel: string; today: s
   if (!q.data) return <Loading label="جارٍ التحميل" />;
   const d = day1.data?.days[0];
   const future = day > today;
-  const rows = q.data;
+  const rows = bookingsOfDay(q.data, day);
   const dayTypes = typesText(addTypes(bookingsOnDay(rows, day)));
   return (
     <div className="space-y-3">

@@ -3,13 +3,14 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Check, ClipboardCheck, Gift, MapPin, Plus, Save, X } from "lucide-react";
+import { Check, ClipboardCheck, Gift, History, MapPin, Plus, Save, UserPlus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ErrorBox, Loading, NativeSelect } from "@/components/app/ui";
 import { FormDialog } from "@/components/app/FormDialog";
 import { ActionDialog } from "@/features/operations/components";
@@ -21,14 +22,16 @@ import {
   applyPayroll,
   cancelLeave,
   configQuery,
+  createNoLoginStaff,
   currentPosition,
   decideAttendance,
   decideLeave,
   employeesQuery,
   hrKeys,
   leavesQuery,
+  markDay,
+  markHistoryQuery,
   payrollPreviewQuery,
-  requestLeave,
   saveConfig,
   saveEmployee,
   sheetQuery,
@@ -36,14 +39,17 @@ import {
 import { ProcessesTab, ReviewsTab } from "./Lifecycle";
 import { PunchCard } from "./PunchButton";
 import { BonusDeduction, BonusDeductionDialog } from "./BonusDeduction";
+import { LeaveDialog } from "./LeaveDialog";
 import {
   CONTRACT_LABEL,
   LEAVE_LABEL,
   LEAVE_STATUS_LABEL,
+  MARK_WORD,
   STATUS_LABEL,
   STATUS_TONE,
   WEEKDAY_NAMES,
   hhmm,
+  markable,
   minutesText,
   summarize,
   timeCairo,
@@ -92,7 +98,7 @@ export function HrPage() {
       </div>
       {tab === "me" && <MyDay me={emps.data?.find((e) => e.user_id === profile?.id)} />}
       {tab === "team" && hasTeam && <TeamAttendance />}
-      {tab === "leaves" && hasTeam && <LeaveApprovals admin={admin} />}
+      {tab === "leaves" && hasTeam && <LeaveApprovals admin={admin} staff={markable(emps.data ?? [], profile?.id, admin)} />}
       {tab === "staff" && admin && <Staff list={emps.data ?? []} loading={emps.isLoading} error={emps.error} />}
       {tab === "process" && admin && <ProcessesTab />}
       {tab === "reviews" && <ReviewsTab admin={admin} />}
@@ -186,51 +192,6 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
-function LeaveDialog({ onClose }: { onClose: () => void }) {
-  const qc = useQueryClient();
-  const today = todayCairo();
-  const [kind, setKind] = useState<LeaveKind>("annual");
-  const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(today);
-  const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState(false);
-  return (
-    <FormDialog
-      open
-      onOpenChange={(o) => !o && !busy && onClose()}
-      title="طلب إجازة"
-      description="الطلب بيروح لمديرك المباشر. الجمعة والعطلات الرسمية مش بتتحسب من الرصيد."
-      submitLabel="ابعت الطلب"
-      busy={busy}
-      onSubmit={async () => {
-        setBusy(true);
-        try {
-          await requestLeave(kind, from, to < from ? from : to, reason);
-          toast.success("اتبعت الطلب");
-          void qc.invalidateQueries({ queryKey: hrKeys.all });
-          onClose();
-        } catch (e) {
-          toast.error(e instanceof Error ? e.message : "تعذر إرسال الطلب");
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      <div className="grid gap-3">
-        <div className="space-y-1.5"><Label>النوع</Label>
-          <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as LeaveKind)}>
-            {(Object.keys(LEAVE_LABEL) as LeaveKind[]).map((k) => <option key={k} value={k}>{LEAVE_LABEL[k]}</option>)}
-          </NativeSelect></div>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5"><Label>من</Label><Input type="date" value={from} onChange={(e) => { setFrom(e.target.value); if (to < e.target.value) setTo(e.target.value); }} /></div>
-          <div className="space-y-1.5"><Label>إلى</Label><Input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></div>
-        </div>
-        <div className="space-y-1.5"><Label>السبب (اختياري)</Label><Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></div>
-      </div>
-    </FormDialog>
-  );
-}
-
 /* ───────────────────────── team ───────────────────────── */
 function TeamAttendance() {
   const today = todayCairo();
@@ -241,7 +202,18 @@ function TeamAttendance() {
   const to = view === "day" ? day : (() => { const x = new Date(`${monthStart(day)}T00:00:00Z`); x.setUTCMonth(x.getUTCMonth() + 1); x.setUTCDate(0); const e = x.toISOString().slice(0, 10); return e > today ? today : e; })();
   const q = useQuery(sheetQuery(from, to < from ? from : to));
   const [dlg, setDlg] = useState<{ row: SheetRow; approve: boolean } | null>(null);
+  const [absent, setAbsent] = useState<SheetRow | null>(null);
+  const [hist, setHist] = useState<SheetRow | null>(null);
   const rows = q.data ?? [];
+  async function markPresent(r: SheetRow) {
+    try {
+      await markDay(r.user_id, r.day, "present");
+      toast.success(`${r.name}: حاضر`);
+      void qc.invalidateQueries({ queryKey: hrKeys.all });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "تعذر التسجيل");
+    }
+  }
   const count = (s: SheetRow["status"]) => rows.filter((r) => r.status === s).length;
   const summary = useMemo(() => summarize(rows), [rows]);
   return (
@@ -271,7 +243,16 @@ function TeamAttendance() {
                 {rows.map((r) => (
                   <tr key={r.user_id} className="align-top">
                     <td className="px-3 py-2"><b>{r.name}</b><span className="block text-xs text-muted-foreground">{r.job_title}</span></td>
-                    <td className="px-3 py-2"><Badge status={r.status} />{r.leave_kind && <span className="ms-1 text-xs text-muted-foreground">{LEAVE_LABEL[r.leave_kind as LeaveKind]}</span>}</td>
+                    <td className="px-3 py-2">
+                      <Badge status={r.status} />
+                      {r.leave_kind && <span className="ms-1 text-xs text-muted-foreground">{LEAVE_LABEL[r.leave_kind as LeaveKind]}</span>}
+                      {r.auto && (
+                        <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                          {r.marked_by ? `سجّله ${r.marked_by}${r.marked_at ? ` — ${dateAr(r.marked_at.slice(0, 10))} ${timeCairo(r.marked_at)}` : ""}` : "من غير أكونت · تلقائي"}
+                          {r.mark_note ? ` · ${r.mark_note}` : ""}
+                        </span>
+                      )}
+                    </td>
                     <td className="px-3 py-2">{timeCairo(r.check_in_at)}</td>
                     <td className="px-3 py-2">{timeCairo(r.check_out_at)}</td>
                     <td className="px-3 py-2">{minutesText(r.worked_min)}</td>
@@ -279,6 +260,13 @@ function TeamAttendance() {
                     <td className="px-3 py-2 text-xs">{r.in_distance != null ? `${n(r.in_distance)} م` : "—"}</td>
                     <td className="px-3 py-2 text-xs text-muted-foreground">{r.reason}</td>
                     <td className="px-3 py-2">
+                      {r.can_mark && (r.status === "present" || r.status === "absent") && (
+                        <div className="flex flex-wrap gap-1.5">
+                          <Button size="sm" variant={r.status === "present" ? "default" : "outline"} onClick={() => void markPresent(r)}><Check className="size-3.5" />حاضر</Button>
+                          <Button size="sm" variant="outline" className={cn(r.status === "absent" && "border-rose-500 bg-rose-500/15 text-rose-700 dark:text-rose-300")} onClick={() => setAbsent(r)}><X className="size-3.5" />غايب</Button>
+                          <Button size="sm" variant="ghost" onClick={() => setHist(r)}><History className="size-3.5" />السجل</Button>
+                        </div>
+                      )}
                       {(r.in_state === "pending" || r.out_state === "pending") && r.attendance_id && (
                         <div className="flex gap-1.5">
                           <Button size="sm" variant="outline" onClick={() => setDlg({ row: r, approve: true })}><Check className="size-3.5" />موافقة</Button>
@@ -304,6 +292,23 @@ function TeamAttendance() {
           </table>
         </div>
       )}
+      {absent && (
+        <ActionDialog
+          title={`${absent.name} غايب يوم ${dateAr(absent.day)}`}
+          description="هيتحسب غياب في الحضور والمرتب. تقدر ترجّعه «حاضر» لحد ما مرتب الشهر يتعتمد."
+          submitLabel="سجّل غياب"
+          destructive
+          needReason={false}
+          reasonLabel="ملاحظة (اختياري)"
+          onClose={() => setAbsent(null)}
+          onSubmit={async (note) => {
+            await markDay(absent.user_id, absent.day, "absent", note);
+            toast.success("اتسجل الغياب");
+            void qc.invalidateQueries({ queryKey: hrKeys.all });
+          }}
+        />
+      )}
+      {hist && <MarkHistoryDialog row={hist} onClose={() => setHist(null)} />}
       {dlg && (
         <ActionDialog
           title={dlg.approve ? `موافقة على تسجيل ${dlg.row.name}` : `رفض تسجيل ${dlg.row.name}`}
@@ -324,16 +329,47 @@ function TeamAttendance() {
   );
 }
 
+/** who marked what for an employee without an account (owner 2026-12-02: «كل غياب أو تعديل يتسجل مين عمله وإمتى») */
+function MarkHistoryDialog({ row, onClose }: { row: SheetRow; onClose: () => void }) {
+  const q = useQuery(markHistoryQuery(row.user_id));
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogTitle>سجل حضور {row.name}</DialogTitle>
+        <DialogDescription>كل تغيير: اليوم، من إيه لإيه، مين عمله وإمتى.</DialogDescription>
+        {q.error ? <ErrorBox error={q.error} /> : !q.data ? <Loading label="جارٍ التحميل" /> : q.data.length === 0 ? (
+          <p className="py-4 text-center text-sm text-muted-foreground">مفيش تعديلات — كل الأيام اتحسبت حضور تلقائي.</p>
+        ) : (
+          <ul className="max-h-80 divide-y overflow-auto text-sm">
+            {q.data.map((h, i) => (
+              <li key={i} className="py-2">
+                <b>{dateAr(h.day)}</b>: {MARK_WORD[h.old] ?? h.old} ← <b>{MARK_WORD[h.new] ?? h.new}</b>
+                <span className="block text-xs text-muted-foreground">{h.by ?? "—"} · {dateAr(h.at.slice(0, 10))} {timeCairo(h.at)}{h.note ? ` · ${h.note}` : ""}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /* ───────────────────────── leave approvals ───────────────────────── */
-function LeaveApprovals({ admin }: { admin: boolean }) {
+function LeaveApprovals({ admin, staff }: { admin: boolean; staff: Employee[] }) {
   const qc = useQueryClient();
   const q = useQuery(leavesQuery(admin ? "all" : "team"));
   const [dlg, setDlg] = useState<{ id: string; name: string; approve: boolean } | null>(null);
+  const [ask, setAsk] = useState(false);
   if (q.error) return <ErrorBox error={q.error} />;
   if (!q.data) return <Loading label="جارٍ التحميل" />;
   return (
     <section className="vx-card space-y-3 rounded-2xl border p-4">
-      <h3 className="flex items-center gap-2 font-display text-base font-semibold"><ClipboardCheck className="size-4" />طلبات الإجازات</h3>
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="flex items-center gap-2 font-display text-base font-semibold"><ClipboardCheck className="size-4" />طلبات الإجازات</h3>
+        {staff.length > 0 && (
+          <Button size="sm" className="ms-auto" onClick={() => setAsk(true)}><Plus className="size-4" />اطلب إجازة لموظف</Button>
+        )}
+      </div>
       {q.data.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">مفيش طلبات.</p> : (
         <ul className="divide-y text-sm">
           {q.data.map((l) => (
@@ -343,6 +379,7 @@ function LeaveApprovals({ admin }: { admin: boolean }) {
               <span>{dateAr(l.from_date)} ← {dateAr(l.to_date)}</span>
               <span className="text-muted-foreground">{n(l.days)} يوم</span>
               {l.reason && <span className="text-xs text-muted-foreground">{l.reason}</span>}
+              {l.on_behalf && <span className="text-xs text-muted-foreground">طلبها {l.requested_by ?? "—"} بالنيابة عنه</span>}
               <span className={cn("rounded-full px-2 py-0.5 text-xs", l.status === "approved" ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : l.status === "pending" ? "bg-amber-500/15 text-amber-700 dark:text-amber-300" : "bg-muted text-muted-foreground")}>{LEAVE_STATUS_LABEL[l.status]}</span>
               {l.can_decide && (
                 <span className="ms-auto flex gap-1.5">
@@ -369,6 +406,7 @@ function LeaveApprovals({ admin }: { admin: boolean }) {
           }}
         />
       )}
+      {ask && <LeaveDialog onClose={() => setAsk(false)} staff={staff.map((e) => ({ user_id: e.user_id, name: e.name }))} />}
     </section>
   );
 }
@@ -376,10 +414,15 @@ function LeaveApprovals({ admin }: { admin: boolean }) {
 /* ───────────────────────── employee files ───────────────────────── */
 function Staff({ list, loading, error }: { list: Employee[]; loading: boolean; error: unknown }) {
   const [edit, setEdit] = useState<Employee | null>(null);
+  const [add, setAdd] = useState(false);
   if (error) return <ErrorBox error={error} />;
   if (loading) return <Loading label="جارٍ التحميل" />;
   return (
     <>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-sm text-muted-foreground">سواق، أوفيس بوي أو أي حد مالوش أكونت: بيتحسب حاضر كل يوم شغل إلا لو المسؤول عنه سجّله غياب.</p>
+        <Button size="sm" className="ms-auto" onClick={() => setAdd(true)}><UserPlus className="size-4" />موظف من غير أكونت</Button>
+      </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {list.map((e) => (
           <button key={e.user_id} type="button" onClick={() => setEdit(e)} className="vx-card flex items-start gap-3 rounded-2xl border p-4 text-start transition-shadow hover:shadow-lg">
@@ -391,12 +434,16 @@ function Staff({ list, loading, error }: { list: Employee[]; loading: boolean; e
                 {e.hire_date ? `تعيين ${dateAr(e.hire_date)}` : "تاريخ التعيين غير مسجّل"} · {CONTRACT_LABEL[e.contract_type]}
               </span>
               <span className="block text-xs text-muted-foreground">المدير: {e.manager ?? "—"}</span>
+              {e.no_login && (
+                <span className="block text-xs text-amber-700 dark:text-amber-300">من غير أكونت · المسؤول عن غياباته: {e.attendance_by_name ?? "—"}</span>
+              )}
               {e.status === "terminated" && <span className="inline-block rounded-full bg-rose-500/15 px-2 text-xs text-rose-700 dark:text-rose-300">منتهي الخدمة</span>}
             </span>
           </button>
         ))}
       </div>
       {edit && <EmployeeDialog e={edit} all={list} onClose={() => setEdit(null)} />}
+      {add && <NoLoginDialog all={list} onClose={() => setAdd(false)} />}
     </>
   );
 }
@@ -409,6 +456,7 @@ function EmployeeDialog({ e, all, onClose }: { e: Employee; all: Employee[]; onC
     phone: e.phone, emergency_name: e.emergency_name, emergency_phone: e.emergency_phone, contract_type: e.contract_type,
     probation_end: e.probation_end ?? "", status: e.status, end_date: e.end_date ?? "", notes: e.notes,
   });
+  const [by, setBy] = useState(e.attendance_by ?? "");
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
   const txt = (k: "employee_no" | "department" | "phone" | "emergency_name" | "emergency_phone", label: string) => (
@@ -426,7 +474,7 @@ function EmployeeDialog({ e, all, onClose }: { e: Employee; all: Employee[]; onC
       onSubmit={async () => {
         setBusy(true);
         try {
-          await saveEmployee(e.user_id, { ...f });
+          await saveEmployee(e.user_id, { ...f, ...(e.no_login ? { attendance_by: by } : {}) });
           toast.success("اتحفظ");
           void qc.invalidateQueries({ queryKey: hrKeys.all });
           onClose();
@@ -446,6 +494,12 @@ function EmployeeDialog({ e, all, onClose }: { e: Employee; all: Employee[]; onC
             <option value="">— بدون —</option>
             {all.filter((x) => x.user_id !== e.user_id).map((x) => <option key={x.user_id} value={x.user_id}>{x.name}</option>)}
           </NativeSelect></div>
+        {e.no_login && (
+          <div className="space-y-1.5"><Label>المسؤول عن غياباته</Label>
+            <NativeSelect value={by} onChange={(ev) => setBy(ev.target.value)}>
+              {accountHolders(all, e.user_id).map((x) => <option key={x.user_id} value={x.user_id}>{x.name}</option>)}
+            </NativeSelect></div>
+        )}
         <div className="space-y-1.5"><Label>نوع التعاقد</Label>
           <NativeSelect value={f.contract_type} onChange={(ev) => set("contract_type", ev.target.value as Employee["contract_type"])}>
             {Object.entries(CONTRACT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -464,6 +518,58 @@ function EmployeeDialog({ e, all, onClose }: { e: Employee; all: Employee[]; onC
       <p className="mt-2 text-xs text-muted-foreground">رصيد الإجازة السنوية بيتحسب من تاريخ التعيين (15 / 21 / 30 يوم حسب سنين الخدمة).</p>
       {/* مكافأة / خصم — the general manager only (owner 2026-11-28) */}
       {allows("payroll.approve") && <BonusDeduction userId={e.user_id} name={e.name} />}
+    </FormDialog>
+  );
+}
+
+/** active employees with an account (who can be responsible for someone's attendance) */
+const accountHolders = (all: Employee[], not?: string) =>
+  all.filter((x) => !x.no_login && x.is_active && x.status === "active" && x.user_id !== not);
+
+/** «موظف من غير أكونت» (owner 2026-12-02): name, job, phone, start date and who marks his absences — no login ever. */
+function NoLoginDialog({ all, onClose }: { all: Employee[]; onClose: () => void }) {
+  const qc = useQueryClient();
+  const holders = accountHolders(all);
+  const [f, setF] = useState({ name: "", jobTitle: "", phone: "", hireDate: "", department: "", attendanceBy: "" });
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f, v: string) => setF((p) => ({ ...p, [k]: v }));
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && !busy && onClose()}
+      title="موظف من غير أكونت"
+      description="مش هيدخل السيستم خالص. بيتحسب حاضر كل يوم شغل، والمسؤول عنه بيسجّل غيابه أو يطلب له إجازة. مرتبه بيتظبط من «الحضور والمرتبات» زي أي موظف."
+      submitLabel="ضيفه"
+      busy={busy}
+      onSubmit={async () => {
+        if (f.name.trim().length < 2) return void toast.error("اكتب اسم الموظف");
+        if (!f.attendanceBy) return void toast.error("اختار المسؤول عن غياباته");
+        setBusy(true);
+        try {
+          await createNoLoginStaff(f);
+          toast.success("اتضاف — بيتحسب حاضر من النهارده");
+          void qc.invalidateQueries({ queryKey: hrKeys.all });
+          onClose();
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : "تعذر الإضافة");
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5 sm:col-span-2"><Label>الاسم</Label><Input value={f.name} onChange={(e) => set("name", e.target.value)} /></div>
+        <div className="space-y-1.5"><Label>الوظيفة</Label><Input placeholder="سواق، أوفيس بوي…" value={f.jobTitle} onChange={(e) => set("jobTitle", e.target.value)} /></div>
+        <div className="space-y-1.5"><Label>الموبايل (اختياري)</Label><Input value={f.phone} onChange={(e) => set("phone", e.target.value)} /></div>
+        <div className="space-y-1.5"><Label>تاريخ التعيين (اختياري)</Label><Input type="date" value={f.hireDate} onChange={(e) => set("hireDate", e.target.value)} /></div>
+        <div className="space-y-1.5"><Label>القسم (اختياري)</Label><Input value={f.department} onChange={(e) => set("department", e.target.value)} /></div>
+        <div className="space-y-1.5 sm:col-span-2"><Label>المسؤول عن غياباته</Label>
+          <NativeSelect value={f.attendanceBy} onChange={(e) => set("attendanceBy", e.target.value)}>
+            <option value="">— اختار موظف —</option>
+            {holders.map((x) => <option key={x.user_id} value={x.user_id}>{x.name}</option>)}
+          </NativeSelect></div>
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">الحضور بيتحسب من النهارده بس (مش بأثر رجعي)، حتى لو تاريخ التعيين أقدم.</p>
     </FormDialog>
   );
 }

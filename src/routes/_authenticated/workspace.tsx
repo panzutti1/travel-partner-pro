@@ -10,6 +10,7 @@ import { Card, MonthPicker, PersonPanel } from "@/features/kpis/components";
 import { myDeptQuery } from "@/features/kpis/api";
 import { MyTargets } from "@/features/strategy/MyTargets";
 import { MyDecisions } from "@/features/strategy/MyDecisions";
+import { MarksToday } from "@/features/hr/MarksToday";
 import { deptLabel, monthLabel, monthStart } from "@/features/kpis/model";
 
 export const Route = createFileRoute("/_authenticated/workspace")({
@@ -28,6 +29,8 @@ function Workspace() {
   return (
     <div className="space-y-8">
       <HomeTop name={name} />
+      {/* «حضور النهارده» for whoever is responsible for staff without an account (owner 2026-12-02) */}
+      <MarksToday />
       {allows("kpis.view_all") ? <CompanyDashboard name={name} inHome /> : <MyDashboard />}
     </div>
   );

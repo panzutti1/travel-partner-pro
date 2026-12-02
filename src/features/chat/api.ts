@@ -36,7 +36,7 @@ export type ThreadItem = ThreadComment | ThreadEvent;
 export type Mentionable = { id: string; name: string; job_title: string | null };
 
 export type InboxKind =
-  "mention" | "comment" | "booking_update" | "assigned" | "leave_request" | "leave_decision";
+  "mention" | "comment" | "booking_update" | "assigned" | "leave_request" | "leave_decision" | "attendance";
 export type InboxItem = {
   id: string;
   kind: InboxKind;

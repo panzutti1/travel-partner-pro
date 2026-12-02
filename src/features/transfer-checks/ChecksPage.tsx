@@ -32,6 +32,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
+import { custodiansQuery } from "@/features/my-cash/api";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { NoAccess } from "@/features/master-data/components";
 import { dateAr, dateTimeAr, formatMoney } from "@/features/operations/model";
@@ -109,8 +110,13 @@ export function TransferChecksPage({ initial = "pending" }: { initial?: CheckSta
   );
   const accounts = useMemo(() => accountsOf(all ?? []), [all]);
   const pg = pageOf(rows, page, PAGE);
-  const chosenRows = (all ?? []).filter((x) => chosen.has(x.key) && x.status === "pending");
-  const pagePending = pg.rows.filter((x) => x.status === "pending");
+  // accounts with a responsible employee: only he or the GM confirms there (owner 2026-12-02)
+  const custodians = useQuery({ ...custodiansQuery, enabled: can });
+  const isGm = allows("transfer_requests.approve");
+  const kept = new Set((custodians.data ?? []).map((c) => c.account_name));
+  const answerable = (x: CheckItem) => x.status === "pending" && (isGm || !kept.has(x.account));
+  const chosenRows = (all ?? []).filter((x) => chosen.has(x.key) && answerable(x));
+  const pagePending = pg.rows.filter(answerable);
   const allOnPage = pagePending.length > 0 && pagePending.every((x) => chosen.has(x.key));
   const toggle = (key: string) =>
     setChosen((c) => {
@@ -454,7 +460,7 @@ export function TransferChecksPage({ initial = "pending" }: { initial?: CheckSta
                           <StatusChip s={x.status} short />
                         </td>
                         <td className="pick" onClick={(e) => e.stopPropagation()}>
-                          {x.status === "pending" ? (
+                          {answerable(x) ? (
                             <input
                               type="checkbox"
                               className="vxt-check"
@@ -632,6 +638,11 @@ function Details({ x }: { x: CheckItem }) {
       .then(() => toast.success("اتنسخ رقم التحويل"))
       .catch(() => undefined);
   const account = [x.bank, x.account_number].filter(Boolean).join(" — ");
+  // «مسؤول الحساب» (owner 2026-12-02): on an account with a responsible employee only he and the GM confirm
+  const { allows } = useAuth();
+  const custodians = useQuery(custodiansQuery);
+  const keeper = (custodians.data ?? []).find((c) => c.account_name === x.account);
+  const mayAnswer = !keeper || allows("transfer_requests.approve");
   return (
     <>
       <div className="vxt-ph">
@@ -751,7 +762,12 @@ function Details({ x }: { x: CheckItem }) {
 
       <HistoryBlock x={x} />
 
-      {x.status === "pending" ? (
+      {x.status === "pending" && keeper ? (
+        <div className="vxt-box">
+          الحساب ده مسؤوله {keeper.custodian_name}: التأكيد له أو للمدير العام بس.
+        </div>
+      ) : null}
+      {x.status === "pending" && mayAnswer ? (
         <div className="vxt-actions">
           <button type="button" className="vxt-btn ok" onClick={() => setDialog("yes")}>
             <Check aria-hidden /> وصل التحويل

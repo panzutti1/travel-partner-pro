@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Pencil, Plus, RotateCcw } from "lucide-react";
+import { Ban, Pencil, Plus, RotateCcw, UserCog } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,6 +18,7 @@ import {
 } from "@/components/app/ui";
 import { FormDialog } from "@/components/app/FormDialog";
 import { setCustodian, staffQuery } from "@/features/payments/api";
+import { custodiansQuery } from "@/features/my-cash/api";
 import { accountSummaryQuery, finKeys, openingBalance } from "@/features/finance/api";
 import { newKey, todayCairo } from "@/features/finance/model";
 import { readOpening } from "@/features/master-data/opening";
@@ -63,6 +64,12 @@ function CashAccounts() {
   const [editing, setEditing] = useState<{ row?: CashAccount } | null>(null);
   const [closing, setClosing] = useState<CashAccount | null>(null);
   const [reopening, setReopening] = useState<CashAccount | null>(null);
+  // «مسؤول الخزنة / الحساب» (owner 2026-12-02): the general manager names one employee per account, any time
+  const [naming, setNaming] = useState<CashAccount | null>(null);
+  const staff = useQuery({ ...staffQuery, enabled: isGm });
+  const keepers = useQuery({ ...custodiansQuery, enabled: canView });
+  const staffName = (id: string | null) =>
+    id ? ((keepers.data ?? []).find((c) => c.custodian_id === id)?.custodian_name ?? "موظف") : null;
   // cancelled accounts are hidden (owner 2026-11-30: «مش عايزها تظهر»); the GM can still show them to bring one back
   const [showClosed, setShowClosed] = useState(false);
   const closedCount = (list.data ?? []).filter((a) => !a.is_active).length;
@@ -71,6 +78,7 @@ function CashAccounts() {
   const refresh = async () => {
     await qc.invalidateQueries({ queryKey: cashAccountsQuery.queryKey });
     await qc.invalidateQueries({ queryKey: finKeys.all });
+    await qc.invalidateQueries({ queryKey: ["my-cash"] });
   };
   if (!canView) return <NoAccess what="الخزن والحسابات" />;
   return (
@@ -144,6 +152,25 @@ function CashAccounts() {
                   ),
               },
               {
+                key: "custodian",
+                header: "المسؤول",
+                cell: (a) =>
+                  a.code.startsWith("NET-") ? (
+                    "—"
+                  ) : (
+                    <span className="inline-flex items-center gap-1">
+                      <span className={a.custodian_id ? "" : "text-muted-foreground"}>
+                        {staffName(a.custodian_id) ?? "مفيش"}
+                      </span>
+                      {isGm && a.is_active && (
+                        <Button variant="ghost" size="sm" onClick={() => setNaming(a)}>
+                          <UserCog className="size-4" /> {a.custodian_id ? "غيّر" : "عيّن"}
+                        </Button>
+                      )}
+                    </span>
+                  ),
+              },
+              {
                 key: "active",
                 header: "الحالة",
                 cell: (a) => {
@@ -198,6 +225,15 @@ function CashAccounts() {
         </>
       )}
       {editing && <CashAccountDialog row={editing.row} onClose={() => setEditing(null)} />}
+      {naming && (
+        <CustodianDialog
+          row={naming}
+          staff={staff.data ?? []}
+          current={naming.custodian_id ? { id: naming.custodian_id, full_name: staffName(naming.custodian_id) ?? "" } : null}
+          onDone={refresh}
+          onClose={() => setNaming(null)}
+        />
+      )}
       {closing && (
         <CloseAccountDialog row={closing} onDone={refresh} onClose={() => setClosing(null)} />
       )}
@@ -284,6 +320,50 @@ function CloseAccountDialog({
   );
 }
 
+/** «مسؤول الخزنة / الحساب» — the general manager only (owner 2026-12-02). */
+function CustodianDialog({
+  row,
+  staff,
+  current,
+  onDone,
+  onClose,
+}: {
+  row: CashAccount;
+  staff: { id: string; full_name: string }[];
+  current: { id: string; full_name: string } | null;
+  onDone: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const [user, setUser] = useState(row.custodian_id ?? "");
+  return (
+    <ActionDialog
+      title={`مسؤول «${row.name}»`}
+      description="الموظف ده هيشوف الحساب ده بس (رصيده وحركاته والفلوس اللي داخلة عليه) في صفحة «خزنتي»، ويأكد التحويلات والنقدية اللي بتدخله. مش هيقدر يلغي أو يعدّل حاجة. التأكيد على الحساب ده هيبقى له وللمدير العام بس."
+      submitLabel="احفظ"
+      needReason={false}
+      extra={
+        <SelectField label="المسؤول" value={user} onChange={(e) => setUser(e.target.value)}>
+          <option value="">— مفيش (الحسابات بتأكد زي الأول) —</option>
+          {current && !staff.some((u) => u.id === current.id) && (
+            <option value={current.id}>{current.full_name} (موقوف)</option>
+          )}
+          {staff.map((u) => (
+            <option key={u.id} value={u.id}>
+              {u.full_name}
+            </option>
+          ))}
+        </SelectField>
+      }
+      onSubmit={async () => {
+        await setCustodian(row.id, user || null);
+        toast.success(user ? "اتعيّن المسؤول" : "اتشال المسؤول");
+        await onDone();
+      }}
+      onClose={onClose}
+    />
+  );
+}
+
 function maskAccount(n: string) {
   return n.length <= 4 ? n : `•••• ${n.slice(-4)}`;
 }
@@ -323,9 +403,6 @@ function CashAccountDialog({
     is_active: row?.is_active ?? true,
   });
   const [error, setError] = useState("");
-  // مسؤول الخزنة: confirms cash collected on arrival into this cashbox
-  const [custodian, setCustodianId] = useState(row?.custodian_id ?? "");
-  const staff = useQuery({ ...staffQuery, enabled: Boolean(row) && f.kind === "cashbox" });
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((s) => ({ ...s, [k]: v }));
   // الرصيد الافتتاحي (owner 2026-11-28): a new account, or one with no movement yet; recorded once, never edited
   const summary = useQuery({ ...accountSummaryQuery, enabled: Boolean(row) });
@@ -357,8 +434,6 @@ function CashAccountDialog({
           );
         }
       }
-      if (row && f.kind === "cashbox" && custodian !== (row.custodian_id ?? ""))
-        await setCustodian(row.id, custodian || null);
     },
     onSuccess: () => {
       toast.success("تم الحفظ");
@@ -468,21 +543,6 @@ function CashAccountDialog({
           onChange={(e) => set("holder_name", e.target.value)}
           maxLength={120}
         />
-        {row && f.kind === "cashbox" && (
-          <SelectField
-            label="مسؤول الخزنة (يأكد تحصيل الوصول)"
-            value={custodian}
-            onChange={(e) => setCustodianId(e.target.value)}
-            hint="الموظف ده هيلاقي تحصيل الوصول بتاع الخزنة دي ويأكد إنه استلم الفلوس."
-          >
-            <option value="">— مفيش (الحسابات بتأكد) —</option>
-            {(staff.data ?? []).map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.full_name}
-              </option>
-            ))}
-          </SelectField>
-        )}
       </div>
       {canOpen && (
         <div className="grid gap-4 sm:grid-cols-2">

@@ -232,10 +232,12 @@ describe("our balance and insurance with a supplier (tiles)", () => {
 describe("cards on top of «كل الموردين» (owner 2026-12-02)", () => {
   it("adds money per currency over the shown suppliers", () => {
     const a = row({ id: "a", bookings: 3, done: 1, bought: { EGP: 1000 }, bought_done: { EGP: 400 },
-      owed: { EGP: 300 }, ours: { EGP: { balance: 50, insurance: 200 } } });
+      owed: { EGP: 300 }, owed_done: { EGP: 100 }, owed_open: { EGP: 50 },
+      ours: { EGP: { balance: 50, insurance: 200 } } });
     const b = row({ id: "b", bookings: 2, done: 2, bought: { EGP: 500, USD: 10 }, owed: {}, ours: {} });
     const late = [
-      { supplier_id: "a", currency: "EGP", remaining: 120, due_date: "2026-11-01" },
+      { supplier_id: "a", currency: "EGP", remaining: 120, due_date: "2026-11-01", stage: "checked_in" },
+      { supplier_id: "a", currency: "EGP", remaining: 30, due_date: "2026-11-02", stage: "confirmed" },
       { supplier_id: "a", currency: "EGP", remaining: 80, due_date: "2026-12-30" },
       { supplier_id: "x", currency: "EGP", remaining: 999, due_date: "2026-11-01" },
     ];
@@ -247,7 +249,12 @@ describe("cards on top of «كل الموردين» (owner 2026-12-02)", () => {
     expect(t.owing).toBe(1);
     expect(t.balance).toEqual({ EGP: 50 });
     expect(t.insurance).toEqual({ EGP: 200 });
-    expect(t.late).toEqual({ EGP: 120 });
+    expect(t.owedDone).toEqual({ EGP: 100 });
+    expect(t.owedOpen).toEqual({ EGP: 50 });
+    expect(t.owedLive).toEqual({ EGP: 150 });
+    expect(t.late).toEqual({ EGP: 150 });
+    expect(t.lateDone).toEqual({ EGP: 120 });
+    expect(t.lateLive).toEqual({ EGP: 30 });
     expect(t.lateSuppliers).toBe(1);
     expect([t.bookings, t.done, t.live]).toEqual([5, 3, 2]);
   });

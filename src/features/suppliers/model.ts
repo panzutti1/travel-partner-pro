@@ -44,6 +44,9 @@ export type SupplierRow = {
   /** what we bought from him per currency (cost viewers only); `bought_done` = carried out */
   bought?: Money | null;
   bought_done?: Money | null;
+  /** what we owe on bookings carried out / from opening balances (payables readers only) */
+  owed_done?: Money | null;
+  owed_open?: Money | null;
 };
 
 export type SupplierBooking = {
@@ -670,11 +673,19 @@ export function commercialBookings(list: readonly SupplierBooking[]): Commercial
   return [...m.values()];
 }
 
+const DONE_STAGES = new Set(["checked_in", "completed"]);
+
 /** The cards on top of «كل الموردين» (owner 2026-12-02) over the suppliers shown (chip, search, demo). `late` = the
  *  payables past their due date; money totals stay null when the reader can't see them. */
 export function supTotals(
   rows: readonly SupplierRow[],
-  late: readonly { supplier_id: string; currency: string; remaining: number; due_date: string }[],
+  late: readonly {
+    supplier_id: string;
+    currency: string;
+    remaining: number;
+    due_date: string;
+    stage?: string | null;
+  }[],
   today: string,
 ) {
   const add = (m: Record<string, number>, cur: string, v: number) => {
@@ -691,7 +702,12 @@ export function supTotals(
     owed: {} as Record<string, number>,
     balance: {} as Record<string, number>,
     insurance: {} as Record<string, number>,
+    owedDone: {} as Record<string, number>,
+    owedOpen: {} as Record<string, number>,
+    owedLive: {} as Record<string, number>,
     late: {} as Record<string, number>,
+    lateDone: {} as Record<string, number>,
+    lateLive: {} as Record<string, number>,
     owing: 0,
     withBalance: 0,
     withInsurance: 0,
@@ -712,6 +728,10 @@ export function supTotals(
       if (Number(v) > 0.005) owes = true;
     }
     if (owes) t.owing++;
+    for (const [c, v] of Object.entries(r.owed_done ?? {})) add(t.owedDone, c, Number(v));
+    for (const [c, v] of Object.entries(r.owed_open ?? {})) add(t.owedOpen, c, Number(v));
+    for (const [c, v] of Object.entries(r.owed ?? {}))
+      add(t.owedLive, c, Math.max(Number(v) - Number(r.owed_done?.[c] ?? 0) - Number(r.owed_open?.[c] ?? 0), 0));
     let bal = false;
     let ins = false;
     for (const [c, p] of Object.entries(r.ours ?? {})) {
@@ -729,6 +749,7 @@ export function supTotals(
   for (const p of late) {
     if (!ids.has(p.supplier_id) || !(p.remaining > 0) || !(p.due_date < today)) continue;
     add(t.late, p.currency, p.remaining);
+    add(DONE_STAGES.has(p.stage ?? "") ? t.lateDone : t.lateLive, p.currency, p.remaining);
     lateIds.add(p.supplier_id);
   }
   t.lateSuppliers = lateIds.size;

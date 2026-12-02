@@ -427,7 +427,7 @@ describe("new booking: outside transport", () => {
     expect(
       firstProblem(customer, pax, [fill(bus({ details: { ...bus().details, to: "" } }))]),
     ).toMatch(/من \/ إلى/);
-    expect(firstProblem(customer, pax, [fill(bus({ supplierId: "" }))])).toBe("اختار شركة النقل");
+    expect(firstProblem(customer, pax, [fill(bus({ supplierId: "" }))])).toBe("اختار شركة النقل أو اكتب اسمها");
     expect(
       firstProblem(customer, pax, [fill(bus({ details: { ...bus().details, return_date: "" } }))]),
     ).toBe("حدد تاريخ العودة");

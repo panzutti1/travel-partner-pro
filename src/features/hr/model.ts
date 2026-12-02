@@ -43,6 +43,13 @@ export type SheetRow = {
   out_distance: number | null;
   reason: string | null;
   leave_kind: string | null;
+  /** an employee without an account: present unless marked absent (owner 2026-12-02) */
+  auto?: boolean;
+  mark?: "present" | "absent" | null;
+  mark_note?: string | null;
+  marked_by?: string | null;
+  marked_at?: string | null;
+  can_mark?: boolean;
 };
 
 export type TodayState = {
@@ -94,6 +101,9 @@ export type LeaveRow = {
   decided_at: string | null;
   created_at: string;
   can_decide: boolean;
+  /** asked by someone else on behalf of an employee without an account */
+  on_behalf?: boolean;
+  requested_by?: string | null;
 };
 
 export type Balance = {
@@ -127,7 +137,25 @@ export type Employee = {
   end_date: string | null;
   notes: string;
   balance: Balance;
+  /** no account: attendance counts present unless his responsible employee marks him absent */
+  no_login?: boolean;
+  attendance_by?: string | null;
+  attendance_by_name?: string | null;
 };
+
+/** what the responsible employee answers today (the card on «الرئيسية») */
+export type MarksDue = {
+  day: string;
+  workday: boolean;
+  staff: { user_id: string; name: string; job_title: string | null; avatar_path: string | null; status: "present" | "absent" | "leave" | null; leave_kind: string | null; answered: boolean }[];
+};
+export type MarkHistory = { day: string; old: string; new: string; note: string; by: string | null; at: string }[];
+export const MARK_WORD: Record<string, string> = { auto: "تلقائي (حاضر)", present: "حاضر", absent: "غايب" };
+
+/** employees without an account that this user may mark (HR / GM: all of them) */
+export function markable(list: Employee[], me: string | undefined, admin: boolean): Employee[] {
+  return list.filter((e) => e.no_login && e.status === "active" && e.is_active && (admin || e.attendance_by === me));
+}
 export const CONTRACT_LABEL: Record<Employee["contract_type"], string> = {
   permanent: "دائم",
   fixed: "محدد المدة",

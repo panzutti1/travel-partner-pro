@@ -2,7 +2,7 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { dbErrorMessage } from "@/features/master-data/model";
-import type { Employee, HrConfig, HrTask, LeaveKind, LeaveRow, PayrollPreview, ProcessKind, ProcessRow, ReviewCycle, ReviewRow, SheetRow, TodayState } from "./model";
+import type { Employee, HrConfig, HrTask, LeaveKind, LeaveRow, MarkHistory, MarksDue, PayrollPreview, ProcessKind, ProcessRow, ReviewCycle, ReviewRow, SheetRow, TodayState } from "./model";
 
 type DbErr = { code?: string; message?: string } | null;
 function fail(error: DbErr, fallback: string): never {
@@ -22,6 +22,8 @@ export const hrKeys = {
   tasks: (u: string) => ["hr", "tasks", u] as const,
   cycles: ["hr", "cycles"] as const,
   reviews: (c: string) => ["hr", "reviews", c] as const,
+  marksDue: ["hr", "marks-due"] as const,
+  markHistory: (u: string) => ["hr", "mark-history", u] as const,
 };
 const LIVE = { refetchInterval: 60_000, refetchOnWindowFocus: true, placeholderData: keepPreviousData };
 
@@ -215,4 +217,41 @@ export async function saveCycle(a: { id?: string; name: string; from: string; to
 export async function saveReview(a: { cycle: string; user: string; scores: Record<string, number>; comment: string; strengths: string; improve: string; submit: boolean }) {
   const r = await supabase.rpc("hr_review_save", { _cycle: a.cycle, _user: a.user, _scores: a.scores as never, _comment: a.comment, _strengths: a.strengths, _improve: a.improve, _submit: a.submit });
   if (r.error) fail(r.error, "تعذر حفظ التقييم.");
+}
+
+/* ── employees without an account (owner 2026-12-02): present by default, absences marked by the responsible employee ── */
+export const marksDueQuery = queryOptions({
+  queryKey: hrKeys.marksDue,
+  queryFn: async (): Promise<MarksDue> => {
+    const r = await supabase.rpc("hr_marks_due" as never);
+    if (r.error) fail(r.error, "تعذر تحميل حضور النهارده.");
+    return r.data as unknown as MarksDue;
+  },
+  ...LIVE,
+});
+export function markHistoryQuery(user: string) {
+  return queryOptions({
+    queryKey: hrKeys.markHistory(user),
+    queryFn: async (): Promise<MarkHistory> => {
+      const r = await supabase.rpc("hr_day_mark_history" as never, { _user: user } as never);
+      if (r.error) fail(r.error, "تعذر تحميل السجل.");
+      return (r.data ?? []) as unknown as MarkHistory;
+    },
+  });
+}
+export async function markDay(user: string, day: string, status: "present" | "absent", note = "") {
+  const r = await supabase.rpc("hr_day_mark" as never, { _user: user, _day: day, _status: status, _note: note } as never);
+  if (r.error) fail(r.error, "تعذر التسجيل.");
+}
+export async function createNoLoginStaff(a: { name: string; attendanceBy: string; jobTitle: string; phone: string; hireDate: string; department: string }): Promise<string> {
+  const r = await supabase.rpc("hr_staff_nologin_create" as never, {
+    _name: a.name, _attendance_by: a.attendanceBy, _job_title: a.jobTitle, _phone: a.phone,
+    _hire_date: a.hireDate || null, _department: a.department,
+  } as never);
+  if (r.error) fail(r.error, "تعذر إضافة الموظف.");
+  return r.data as unknown as string;
+}
+export async function requestLeaveFor(user: string, kind: LeaveKind, from: string, to: string, reason: string) {
+  const r = await supabase.rpc("hr_leave_request_for" as never, { _user: user, _kind: kind, _from: from, _to: to, _reason: reason } as never);
+  if (r.error) fail(r.error, "تعذر إرسال الطلب.");
 }

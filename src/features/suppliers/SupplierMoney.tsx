@@ -241,7 +241,7 @@ export function PoolApplyDialog({
       const items = Object.entries(amounts)
         .map(([reservation, v]) =>
           reservation === ACCOUNT
-            ? { account: true, amount: num(v) }
+            ? { account: true as const, amount: num(v) }
             : { reservation, amount: num(v) },
         )
         .filter((x) => x.amount > 0);

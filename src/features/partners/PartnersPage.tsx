@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { Input } from "@/components/ui/input";
 import { Empty, ErrorBox, Loading, NativeSelect, PageHeader } from "@/components/app/ui";
+import { ArchivedPartiesButton } from "@/features/party-archive/ArchiveParty";
 import { dateAr, formatMoney } from "@/features/operations/model";
 import { SupplierAvatar } from "@/features/suppliers/SuppliersPage";
 import { customerDirectoryQuery } from "@/features/customers/api";
@@ -262,6 +263,7 @@ export function PartnersPage() {
             className="h-10 pe-9"
           />
         </label>
+        <ArchivedPartiesButton />
         <NativeSelect
           aria-label="الترتيب"
           className="h-10 w-44"

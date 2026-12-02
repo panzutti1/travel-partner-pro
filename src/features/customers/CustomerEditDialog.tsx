@@ -114,12 +114,13 @@ function EditForm({
         category_id: adv.category_id,
         default_currency: adv.default_currency,
         payment_terms_days: adv.payment_terms_days.trim() || "0",
-        status: adv.status,
       };
+      // the status is the general manager's only (owner 2026-12-03); cancelling is its own button
+      if (canKind && adv.status !== party.status) a["status"] = adv.status;
       // the limit is sent only by finance, and only when it changed (the server guards it too)
       const oldLimit = party.credit_limit == null ? "" : String(party.credit_limit);
       if (canCredit && adv.credit_limit.trim() !== oldLimit)
-        a.credit_limit = adv.credit_limit.trim();
+        a["credit_limit"] = adv.credit_limit.trim();
       await updateCustomer(
         party.id,
         kind,
@@ -247,18 +248,22 @@ function EditForm({
               disabled={!canCredit}
               hint={canCredit ? "فاضي = من غير حد" : "بتحدده الحسابات بس"}
             />
-            <SelectField
-              label="الحالة"
-              value={adv.status}
-              onChange={(e) => setAdv({ ...adv, status: e.target.value })}
-              hint="الموقوف والمؤرشف بيفضل محفوظ بتاريخه ومش بيتمسح."
-            >
-              {Object.entries(RECORD_STATUS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </SelectField>
+            {canKind && (
+              <SelectField
+                label="الحالة"
+                value={adv.status}
+                onChange={(e) => setAdv({ ...adv, status: e.target.value })}
+                hint="للمدير العام بس. الإلغاء من زرار «إلغاء العميل» في صفحته."
+              >
+                {Object.entries(RECORD_STATUS)
+                  .filter(([k]) => k !== "archived" || party.status === "archived")
+                  .map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+              </SelectField>
+            )}
           </div>
         )}
       </section>

@@ -245,3 +245,16 @@ export function bookingsOnDay(rows: readonly InHouseBooking[], day: string): InH
       (b.out_date ?? b.check_out) > day,
   );
 }
+
+/**
+ * The bookings of ONE day for the day window of the calendar (owner 2026-12-02: «يجيب تفاصيل اليوم ده بس،
+ * مش اللي قبليه ولا اللي بعديه»): staying that night, arriving that day or leaving that day. The server's
+ * list for a day also returns every earlier booking (it filters on check-in only), so the window filters here.
+ */
+export function bookingsOfDay(rows: readonly InHouseBooking[], day: string): InHouseBooking[] {
+  return rows.filter((b) => {
+    if (b.op_status === "no_show") return b.check_in === day;
+    const out = b.out_date ?? b.check_out;
+    return b.check_in <= day && out >= day;
+  });
+}

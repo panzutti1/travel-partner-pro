@@ -731,7 +731,11 @@ export function supTotals(
     for (const [c, v] of Object.entries(r.owed_done ?? {})) add(t.owedDone, c, Number(v));
     for (const [c, v] of Object.entries(r.owed_open ?? {})) add(t.owedOpen, c, Number(v));
     for (const [c, v] of Object.entries(r.owed ?? {}))
-      add(t.owedLive, c, Math.max(Number(v) - Number(r.owed_done?.[c] ?? 0) - Number(r.owed_open?.[c] ?? 0), 0));
+      add(
+        t.owedLive,
+        c,
+        Math.max(Number(v) - Number(r.owed_done?.[c] ?? 0) - Number(r.owed_open?.[c] ?? 0), 0),
+      );
     let bal = false;
     let ins = false;
     for (const [c, p] of Object.entries(r.ours ?? {})) {

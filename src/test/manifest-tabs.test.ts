@@ -92,3 +92,18 @@ describe("manifest tabs by kind (owner 2026-11-25)", () => {
     expect(lines[1]![8]).toBe("");
   });
 });
+
+describe("papers we send never name our customer (owner 2026-12-03)", () => {
+  const ours = { name: "Location Travel", phone: "0100" };
+  it("no guest name → our company's name and phone, never the customer's", () => {
+    const hotel = row({ kind: "hotel", service_kind: "", rooms: null });
+    expect(supplierSheet("hotel", ours).lines(hotel)[0]![0]).toBe("Location Travel");
+    const ride = supplierSheet("transport", ours).lines(row({}))[0]!;
+    expect(ride[0]).toBe("Location Travel");
+    expect(ride[1]).toBe("0100");
+    expect(
+      JSON.stringify(supplierSheet("flight", ours).lines(row({ service_kind: "flight" }))),
+    ).not.toContain("شركة النيل");
+    expect(supplierSheet("transport", ours).lines(row({ names: ["أحمد"] }))[0]![0]).toBe("أحمد");
+  });
+});

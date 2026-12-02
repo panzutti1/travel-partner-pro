@@ -409,6 +409,17 @@ export function guestName(r: ManifestRow): string {
   return all.length ? all.join("، ") : r.customer;
 }
 
+/** Who the papers we SEND (hotel / company / transport) are for: the guests' names, never our customer (owner
+ *  2026-12-03: «مش عايز اسم التابع له يظهر … حتى لو اسم الضيف مش مكتوب يكون تابع لاسم شركتنا»). `ours` = our
+ *  company's name from the company settings. */
+export type PaperFrom = { name: string; phone: string };
+const NOBODY: PaperFrom = { name: "", phone: "" };
+export function paperGuest(r: ManifestRow, ours: PaperFrom = NOBODY): string {
+  const names = roomList(r) ? roomList(r)!.flatMap((rm) => clean(rm.guest_names)) : clean(r.names);
+  const all = uniq(names);
+  return all.length ? all.join("، ") : ours.name || "—";
+}
+
 /** How many rooms (hotel) or people / seats (service). */
 export const roomsCount = (r: ManifestRow) =>
   roomList(r) ? roomList(r)!.reduce((a, rm) => a + Math.max(0, rm.qty), 0) : guestCount(r) || 1;
@@ -517,7 +528,7 @@ const uniq = (xs: readonly string[]) => [...new Set(xs.map((x) => x.trim()).filt
  * rooms are under different names (a group's rooming list) one row per room instead (owner 2026-11-18), the
  * booking's notes and the money to collect on its first row.
  */
-export function hotelLines(r: ManifestRow): string[][] {
+export function hotelLines(r: ManifestRow, ours: PaperFrom = NOBODY): string[][] {
   const pay = atHotelLeft(r);
   const payText = pay > 0 ? money(pay, r.currency) : "";
   const list = roomList(r);
@@ -531,7 +542,7 @@ export function hotelLines(r: ManifestRow): string[][] {
         const ages = (rm.child_ages?.[i] ?? []).filter((a): a is number => a !== null);
         const first = rows.length === 0;
         rows.push([
-          nm[i] || r.customer,
+          nm[i] || ours.name || "—",
           r.start,
           r.end,
           String(r.nights),
@@ -548,7 +559,7 @@ export function hotelLines(r: ManifestRow): string[][] {
   }
   return [
     [
-      guestName(r),
+      paperGuest(r, ours),
       r.start,
       r.end,
       String(r.nights),
@@ -1137,12 +1148,12 @@ export const FLIGHT_HEAD = [
 ] as const;
 export const SERVICE_HEAD = ["الاسم", "التاريخ", "الخدمة", "العدد", "التفاصيل", "ملاحظات"] as const;
 
-function namesOf(r: ManifestRow): string[] {
+function namesOf(r: ManifestRow, ours: PaperFrom = NOBODY): string[] {
   const n = clean(r.names ?? []).filter(Boolean);
-  return n.length ? n : [guestName(r)];
+  return n.length ? n : [paperGuest(r, ours)];
 }
 
-export function transportLines(r: ManifestRow): string[][] {
+export function transportLines(r: ManifestRow, ours: PaperFrom = NOBODY): string[][] {
   const d = r.details ?? {};
   // «مكان التحرك» + «مكان الوصول» each way (owner 2026-11-28)
   const go = [
@@ -1165,10 +1176,11 @@ export function transportLines(r: ManifestRow): string[][] {
   ]
     .filter(Boolean)
     .join(" · ");
-  const names = namesOf(r);
+  const names = namesOf(r, ours);
+  // the phone on the paper is ours, never the customer's
   return names.map((n, i) => [
     n,
-    i === 0 ? (r.customer_phone ?? "") : "",
+    i === 0 ? ours.phone : "",
     r.leg === "return" ? s(d["return_date"]) : r.start,
     s(d["return_date"]),
     [s(d["from"]), s(d["to"])].filter(Boolean).join(" ← "),
@@ -1180,7 +1192,7 @@ export function transportLines(r: ManifestRow): string[][] {
   ]);
 }
 
-export function flightLines(r: ManifestRow): string[][] {
+export function flightLines(r: ManifestRow, ours: PaperFrom = NOBODY): string[][] {
   const d = r.details ?? {};
   const flight = [
     [s(d["airline"]), s(d["flight_no"]), s(d["time"])].filter(Boolean).join(" "),
@@ -1189,7 +1201,7 @@ export function flightLines(r: ManifestRow): string[][] {
   ]
     .filter(Boolean)
     .join(" / ");
-  return namesOf(r).map((n, i) => [
+  return namesOf(r, ours).map((n, i) => [
     n,
     r.start,
     s(d["return_date"]),
@@ -1202,10 +1214,10 @@ export function flightLines(r: ManifestRow): string[][] {
   ]);
 }
 
-export function serviceLines(r: ManifestRow): string[][] {
+export function serviceLines(r: ManifestRow, ours: PaperFrom = NOBODY): string[][] {
   return [
     [
-      guestName(r),
+      paperGuest(r, ours),
       r.start,
       (r.title ?? "").trim() || typeLabel(r.service_kind),
       countText(roomsCount(r), unitWord(r)),
@@ -1216,14 +1228,17 @@ export function serviceLines(r: ManifestRow): string[][] {
 }
 
 /** The columns and rows the supplier gets for a group, by its kind. */
-export function supplierSheet(tab: RowTab): {
+export function supplierSheet(
+  tab: RowTab,
+  ours: PaperFrom = NOBODY,
+): {
   head: readonly string[];
   lines: (r: ManifestRow) => string[][];
 } {
-  if (tab === "hotel") return { head: HOTEL_HEAD, lines: hotelLines };
-  if (tab === "transport") return { head: TRANSPORT_HEAD, lines: transportLines };
-  if (tab === "flight") return { head: FLIGHT_HEAD, lines: flightLines };
-  return { head: SERVICE_HEAD, lines: serviceLines };
+  if (tab === "hotel") return { head: HOTEL_HEAD, lines: (r) => hotelLines(r, ours) };
+  if (tab === "transport") return { head: TRANSPORT_HEAD, lines: (r) => transportLines(r, ours) };
+  if (tab === "flight") return { head: FLIGHT_HEAD, lines: (r) => flightLines(r, ours) };
+  return { head: SERVICE_HEAD, lines: (r) => serviceLines(r, ours) };
 }
 
 // ------------------------------------------------------------------ breakdown under the table

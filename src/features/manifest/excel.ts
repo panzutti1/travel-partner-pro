@@ -38,7 +38,11 @@ export async function manifestXlsx(
       views: [{ rightToLeft: true, state: "frozen", ySplit: 4 }],
     });
     // the kind of the group decides its columns (owner 2026-11-25)
-    const sheet = supplierSheet(g.rows[0] ? tabOf(g.rows[0]) : "hotel");
+    // the guests' names, or our company's — never our customer's (owner 2026-12-03)
+    const sheet = supplierSheet(g.rows[0] ? tabOf(g.rows[0]) : "hotel", {
+      name: company.name,
+      phone: company.whatsapp || company.phone || "",
+    });
     const isHotel = sheet.head === HOTEL_HEAD;
     ws.mergeCells(1, 1, 1, sheet.head.length);
     ws.getCell(1, 1).value = `${company.name} — كشف وصول ${g.provider}`;

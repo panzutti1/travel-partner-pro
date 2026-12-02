@@ -195,6 +195,9 @@ export type PoolRow = {
   currency: string;
 };
 
+/** key of «مديونية على الحساب» in the amounts (opening balance / additions, insurance only) */
+const ACCOUNT = "__account";
+
 /**
  * «اخصم من الرصيد / التأمين»: the pool pays bookings we owe him — all of what is owed, part of it, or
  * nothing — with a reason. Used on the supplier page, «مستحقات الدفع» and the transfer-request form.
@@ -206,6 +209,7 @@ export function PoolApplyDialog({
   available,
   rows,
   preset,
+  accountOwed = 0,
   onClose,
   onDone,
 }: {
@@ -216,12 +220,16 @@ export function PoolApplyDialog({
   rows: PoolRow[];
   /** amounts to start with (e.g. the one booking opened from «مستحقات الدفع») */
   preset?: Record<string, string>;
+  /** insurance only: our opening balance / additions to him still owed (not on a booking) */
+  accountOwed?: number;
   onClose: () => void;
   onDone?: () => void;
 }) {
   const refresh = useRefresh(party.id);
   const [key] = useState(newKey);
   const list = rows.filter((x) => x.currency === currency);
+  const owedAcc = pool === "insurance" ? Math.max(Math.round(accountOwed * 100) / 100, 0) : 0;
+  const nothing = list.length === 0 && owedAcc <= 0;
   const [amounts, setAmounts] = useState<Record<string, string>>(preset ?? {});
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
@@ -231,9 +239,15 @@ export function PoolApplyDialog({
     mutationFn: async () => {
       if (reason.trim().length < 2) throw new Error("اكتب سبب الخصم");
       const items = Object.entries(amounts)
-        .map(([reservation, v]) => ({ reservation, amount: num(v) }))
+        .map(([reservation, v]) =>
+          reservation === ACCOUNT
+            ? { account: true, amount: num(v) }
+            : { reservation, amount: num(v) },
+        )
         .filter((x) => x.amount > 0);
-      if (items.length === 0) throw new Error("اكتب مبلغ على حجز واحد على الأقل");
+      if (items.length === 0) throw new Error("اكتب مبلغ على حجز أو على المديونية");
+      if (num(amounts[ACCOUNT] ?? "") > owedAcc + 0.001)
+        throw new Error(`المبلغ أكبر من المديونية على الحساب (${formatMoney(owedAcc, currency)})`);
       if (total > available + 0.001) throw new Error(`المبلغ أكبر من ${w.the} اللي عنده`);
       return applyPool({ key, party: party.id, currency, pool, items, reason: reason.trim() });
     },
@@ -253,10 +267,11 @@ export function PoolApplyDialog({
         </DialogTitle>
         <DialogDescription>
           {w.the} اللي لينا عنده {formatMoney(available, currency)}. اكتب كام يتخصم على كل حجز علينا
-          له (كله أو جزء) — بيتسجل إننا دفعناله على الحجز ده، والباقي يفضل {w.the}.
+          له{owedAcc > 0 ? " أو على المديونية اللي على الحساب" : ""} (كله أو جزء) — بيتسجل إننا
+          دفعناله، والباقي يفضل {w.the}.
         </DialogDescription>
-        {list.length === 0 ? (
-          <p className="text-sm text-muted-foreground">مفيش حجوزات علينا له بالعملة دي.</p>
+        {nothing ? (
+          <p className="text-sm text-muted-foreground">مفيش حاجة علينا له بالعملة دي.</p>
         ) : (
           <>
             <div className="flex flex-wrap gap-2">
@@ -264,7 +279,13 @@ export function PoolApplyDialog({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setAmounts(fillOldest(available, list))}
+                onClick={() => {
+                  const acc = Math.min(available, owedAcc);
+                  setAmounts({
+                    ...(acc > 0 ? { [ACCOUNT]: String(acc) } : {}),
+                    ...fillOldest(available - acc, list),
+                  });
+                }}
               >
                 وزّع {w.the} على الأقدم
               </Button>
@@ -273,6 +294,30 @@ export function PoolApplyDialog({
               </Button>
             </div>
             <ul className="divide-y rounded-xl border text-sm">
+              {owedAcc > 0 && (
+                <li className="flex flex-wrap items-center gap-2 px-3 py-2">
+                  <span className="font-medium">مديونية على الحساب</span>
+                  <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                    رصيد افتتاحي وإضافات مش على حجز
+                  </span>
+                  <span className="text-xs tabular-nums">
+                    علينا {formatMoney(owedAcc, currency)}
+                    {num(amounts[ACCOUNT] ?? "") > 0 &&
+                      ` ← يفضل ${formatMoney(Math.max(owedAcc - num(amounts[ACCOUNT] ?? ""), 0), currency)}`}
+                  </span>
+                  <Input
+                    aria-label="المبلغ على المديونية اللي على الحساب"
+                    className="h-8 w-28 tabular-nums"
+                    type="number"
+                    min={0}
+                    max={owedAcc}
+                    step="0.01"
+                    dir="ltr"
+                    value={amounts[ACCOUNT] ?? ""}
+                    onChange={(e) => setAmounts({ ...amounts, [ACCOUNT]: e.target.value })}
+                  />
+                </li>
+              )}
               {list.map((x) => {
                 const v = num(amounts[x.reservation_id] ?? "");
                 const after = Number(x.remaining) - (v > 0 ? v : 0);
@@ -325,7 +370,7 @@ export function PoolApplyDialog({
           placeholder={`مثلًا: خصم من ${w.the} على حجوزات ديسمبر`}
         />
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => save.mutate()} disabled={save.isPending || list.length === 0}>
+          <Button onClick={() => save.mutate()} disabled={save.isPending || nothing}>
             {save.isPending ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (
@@ -639,6 +684,9 @@ export function PoolsBlock({ p }: { p: SupplierProfile }) {
           currency={dialog.currency}
           pool={dialog.pool}
           available={dialog.balance}
+          accountOwed={Number(
+            (p.opening ?? []).find((o) => o.currency === dialog.currency)?.owed ?? 0,
+          )}
           rows={(p.payables ?? []).map((x) => ({
             reservation_id: x.reservation_id,
             ref: x.ref,

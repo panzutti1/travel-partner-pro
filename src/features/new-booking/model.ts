@@ -206,6 +206,16 @@ export type ExternalHotelLine = {
   roomInfo?: Record<string, RoomInfo>;
 } & SupplierConfirm;
 
+/** a transport company typed by name in «إنشاء حجز» (not registered yet) */
+export type NewCompany = { name: string; phone: string; contact: string };
+
+/** What is wrong with a new transport company, or null (owner 2026-12-02: the phone is required, like a hotel). */
+export function newCompanyProblem(c: NewCompany | undefined): string | null {
+  if (!c || c.name.trim().length < 2) return "اختار شركة النقل أو اكتب اسمها";
+  if (c.phone.replace(/\D/g, "").length < 7) return "اكتب تليفون شركة النقل الجديدة";
+  return null;
+}
+
 export type ServiceLine = {
   key: number;
   type: "service";
@@ -224,6 +234,9 @@ export type ServiceLine = {
   pax: number[] | null;
   /** outside transport: one name per seat (free text; seats needn't be the booking's passengers) */
   seatNames?: string[] | undefined;
+  /** outside transport: a company typed by name that isn't registered — registered as a supplier when the
+   * booking is saved (`registerNewTransport`, owner 2026-12-02) */
+  newCompany?: NewCompany | undefined;
   /** offer unit price (per person or per booking) for totals */
   offer: {
     sell: number;
@@ -1543,7 +1556,11 @@ export function firstProblem(
         const fl = l.kind === "flight";
         if (!d["from"]?.trim() || !d["to"]?.trim())
           return fl ? "اكتب خط الطيران (من / إلى)" : "اكتب طريق النقل (من / إلى)";
-        if (!l.supplierId) return fl ? "اختار شركة الطيران / الحجز" : "اختار شركة النقل";
+        if (!l.supplierId) {
+          if (fl) return "اختار شركة الطيران / الحجز";
+          const bad = newCompanyProblem(l.newCompany);
+          if (bad) return bad;
+        }
         if (d["trip"] === "round" && !(d["return_date"] && d["return_date"] >= l.date))
           return "حدد تاريخ العودة";
         if (num(d["seat_cost"] ?? "") === null && num(d["seat_price"] ?? "") === null)

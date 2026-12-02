@@ -51,6 +51,7 @@ import {
   createUnified,
   hotelPriceRequest,
   registerNewHotels,
+  registerNewTransport,
   groupPay,
   type CustomerKind,
   type FoundCustomer,
@@ -497,7 +498,8 @@ export function NewBookingPage({
     mutationFn: async () => {
       if (problem) throw new Error(problem);
       // a hotel typed by name (not registered) is registered as a supplier first (owner 2026-11-27)
-      const ready = await registerNewHotels(lines);
+      // …and a transport company typed by name, the same way (owner 2026-12-02)
+      const ready = await registerNewTransport(await registerNewHotels(lines));
       if (ready.some((l, i) => l !== lines[i])) setLines(ready);
       // a contracted hotel under the minimum is booked at the full price; its discount / agreed price goes
       // to the GM as a request right after (owner 2026-11-28). Not with instalments (their total is fixed).

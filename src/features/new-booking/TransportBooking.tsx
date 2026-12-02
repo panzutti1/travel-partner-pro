@@ -43,7 +43,8 @@ import { useDebounced } from "@/features/master-data/components";
 import { destinationsQuery, governoratesQuery } from "@/features/master-data/api";
 import { formatMoney, todayIso } from "@/features/operations/model";
 import { serviceSuppliersQuery, servicesOf } from "@/features/hotel-bookings/api";
-import { transportServes, transportRouteLabel, routeStops, transportTotals, type Pax, type ServiceLine, onlyPicked } from "./model";
+import { transportServes, transportRouteLabel, routeStops, transportTotals, type NewCompany, type Pax, type ServiceLine, onlyPicked } from "./model";
+import { TransportCompanySearch } from "./TransportCompanySearch";
 import type { TransportStop } from "@/features/hotel-bookings/api";
 import { CountInput } from "@/components/app/CountInput";
 import {
@@ -69,10 +70,18 @@ export function TransportBooking({
 }) {
   const d: D = line.details;
   const seats = line.seatNames ?? pax.map((p) => p.name);
-  const update = (patch: { details?: D; supplierId?: string; date?: string; seats?: string[] }) => {
+  const update = (patch: {
+    details?: D;
+    supplierId?: string;
+    date?: string;
+    seats?: string[];
+    newCompany?: NewCompany | undefined;
+  }) => {
     const next: ServiceLine = {
       ...line,
       ...(patch.supplierId !== undefined ? { supplierId: patch.supplierId } : {}),
+      // picking a registered company drops a typed new one
+      ...("newCompany" in patch || patch.supplierId ? { newCompany: patch.newCompany } : {}),
       ...(patch.date !== undefined ? { date: patch.date } : {}),
       pax: null,
       seatNames: patch.seats ?? seats,
@@ -106,10 +115,15 @@ export function TransportBooking({
     enabled: Boolean(route.data && route.data.length === 0),
   });
   const companies = route.data && route.data.length > 0 ? route.data : (anyRoute.data ?? []);
+  // every transport company, for the search by name (owner 2026-12-02)
+  const allCompanies = useQuery(
+    serviceSuppliersQuery({ kind: "transport", q: "", country: "", from: "", to: "" }),
+  );
   const exact = Boolean(route.data && route.data.length > 0);
   const picked =
     companies.find((c) => c.party_id === line.supplierId) ??
-    route.data?.find((c) => c.party_id === line.supplierId);
+    route.data?.find((c) => c.party_id === line.supplierId) ??
+    allCompanies.data?.find((c) => c.party_id === line.supplierId);
 
   const stopsOf = (c: (typeof companies)[number] | undefined) =>
     c ? routeStops(servicesOf(c), d["from"] ?? "", d["to"] ?? "") : { go: [], back: [] };
@@ -219,6 +233,17 @@ export function TransportBooking({
             </p>
           </div>
         </div>
+
+        <TransportCompanySearch
+          companies={allCompanies.data ?? []}
+          supplierId={line.supplierId}
+          newCompany={line.newCompany}
+          onPick={(id) => {
+            const c = allCompanies.data?.find((x) => x.party_id === id);
+            if (c) pickCompany(c, false);
+          }}
+          onNew={(c) => update({ newCompany: c, supplierId: "" })}
+        />
 
         {!route.data ? (
           <Loading label="بندوّر على الشركات" />
@@ -406,7 +431,7 @@ export function TransportBooking({
         )}
       </div>
 
-      {line.supplierId && (
+      {(line.supplierId || (line.newCompany?.name.trim().length ?? 0) >= 2) && (
         <div
           className="space-y-6 rounded-[24px] border border-[var(--f-line)] bg-[var(--f-bg)] p-4 text-[var(--f-text)] sm:p-6"
           style={{ ...TRIP_LOOK, fontFamily: '"Cairo", "Inter", var(--font-sans)' }}
@@ -416,7 +441,7 @@ export function TransportBooking({
             <SecHead
               n={1}
               done={Boolean(line.date)}
-              title={`الرحلة${picked ? ` مع ${picked.name}` : ""}`}
+              title={`الرحلة${picked ? ` مع ${picked.name}` : line.newCompany?.name.trim() ? ` مع ${line.newCompany.name.trim()}` : ""}`}
             />
             <div className="flex flex-wrap items-end gap-4">
               <div className="flex gap-2" role="radiogroup" aria-label="نوع الرحلة">

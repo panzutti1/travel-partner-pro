@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linesTotal, netLines, netSide, shownNet } from "@/features/party-net/model";
+import { linesTotal, netLines, netSide, shownNet, zeroNet } from "@/features/party-net/model";
 import { copySheets, sheetName } from "@/features/party-net/combined-excel";
 import type { NetCurrency } from "@/features/party-net/api";
 
@@ -57,5 +57,15 @@ describe("customer + supplier net (owner 2026-11-22)", () => {
     expect(b.getWorksheet("عميل - الحجوزات")?.getCell("A1").value).toBe("رقم الحجز");
     const buf = await b.xlsx.writeBuffer();
     expect(buf.byteLength).toBeGreaterThan(1000);
+  });
+});
+
+describe("zeroNet (settled account, combined statement still opens)", () => {
+  it("is even with no lines owed", () => {
+    const z = zeroNet("EGP");
+    expect(z.currency).toBe("EGP");
+    expect(netSide(z)).toBe("even");
+    expect(shownNet(z)).toBe(0);
+    expect(netLines(z).every((l) => l.amount === 0)).toBe(true);
   });
 });

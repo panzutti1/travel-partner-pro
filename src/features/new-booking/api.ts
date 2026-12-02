@@ -401,6 +401,57 @@ export async function registerNewHotels<L extends { type: string }>(
   });
 }
 
+/**
+ * Transport companies typed by name in «إنشاء حجز» that aren't registered (owner 2026-12-02: «لو مش موجود أضيفه كجديد
+ * ويضاف كمورد زي ما بعمل في الفنادق الخارجية»): registered right before the booking (`transport_quick_add`: supplier,
+ * a transport service with no route, the contact), once per name; a name already registered gives it back.
+ */
+export async function registerNewTransport<L extends { type: string }>(
+  lines: readonly L[],
+): Promise<L[]> {
+  type Svc = L & {
+    type: "service";
+    kind: string;
+    supplierId: string;
+    newCompany?: { name: string; phone: string; contact: string } | undefined;
+  };
+  const isNew = (l: L): l is Svc => {
+    const x = l as unknown as Partial<Svc>;
+    return (
+      l.type === "service" && x.kind === "transport" && !x.supplierId && !!x.newCompany?.name.trim()
+    );
+  };
+  const made = new Map<string, string>();
+  for (const l of lines) {
+    if (!isNew(l)) continue;
+    const c = l.newCompany!;
+    const k = c.name.trim().toLowerCase();
+    if (made.has(k)) continue;
+    type Rpc = (
+      fn: string,
+      a: Record<string, unknown>,
+    ) => PromiseLike<{ data: unknown; error: DbErr }>;
+    const call = (supabase.rpc as unknown as Rpc).bind(supabase);
+    const r = await call("transport_quick_add", {
+      _name: c.name.trim(),
+      _phone: c.phone.trim(),
+      _contact_name: c.contact.trim(),
+    });
+    if (r.error) fail(r.error, "تعذر تسجيل شركة النقل.");
+    made.set(k, (r.data as unknown as { id: string }).id);
+  }
+  if (made.size === 0) return [...lines];
+  return lines.map((l) =>
+    isNew(l)
+      ? {
+          ...l,
+          supplierId: made.get(l.newCompany!.name.trim().toLowerCase())!,
+          newCompany: undefined,
+        }
+      : l,
+  );
+}
+
 /** «وسيط فنادق»: a company we buy hotel rooms through (contracting only). */
 export async function saveHotelAgent(args: {
   name: string;

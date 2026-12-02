@@ -427,7 +427,7 @@ describe("new booking: outside transport", () => {
     expect(
       firstProblem(customer, pax, [fill(bus({ details: { ...bus().details, to: "" } }))]),
     ).toMatch(/من \/ إلى/);
-    expect(firstProblem(customer, pax, [fill(bus({ supplierId: "" }))])).toBe("اختار شركة النقل");
+    expect(firstProblem(customer, pax, [fill(bus({ supplierId: "" }))])).toBe("اختار شركة النقل أو اكتب اسمها");
     expect(
       firstProblem(customer, pax, [fill(bus({ details: { ...bus().details, return_date: "" } }))]),
     ).toBe("حدد تاريخ العودة");
@@ -889,5 +889,15 @@ describe("transport route optional (owner 2026-12-02)", () => {
     expect(transportServes(half, "الغردقة", "أسوان")).toBe(false);
     expect(transportRouteLabel(half)).toBe("القاهرة ← أي مكان");
     expect(transportServes({ route_from: "القاهرة", route_to: "دهب" }, "دهب", "القاهرة")).toBe(true);
+  });
+});
+
+describe("transport company by name (owner 2026-12-02)", () => {
+  it("a new company needs its name and a phone", async () => {
+    const { newCompanyProblem } = await import("@/features/new-booking/model");
+    expect(newCompanyProblem(undefined)).toMatch("اختار شركة النقل");
+    expect(newCompanyProblem({ name: "ن", phone: "01001112223", contact: "" })).toMatch("اختار شركة النقل");
+    expect(newCompanyProblem({ name: "نقل الصعيد", phone: "0100", contact: "" })).toMatch("تليفون");
+    expect(newCompanyProblem({ name: "نقل الصعيد", phone: "0100 111 2223", contact: "" })).toBeNull();
   });
 });

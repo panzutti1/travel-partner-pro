@@ -532,7 +532,7 @@ function Reports({ from, to, hotel, today }: { from: string; to: string; hotel: 
             </thead>
             <tbody className="divide-y tabular-nums">
               {r.hotels.map((h) => (
-                <tr key={h.hotel_id}>
+                <tr key={h.hotel_id ?? h.hotel}>
                   <td className="px-3 py-2 font-medium">{h.hotel}</td>
                   <td className="px-3 py-2">{n(h.room_nights)}</td>
                   <td className="px-3 py-2">{n(h.avg_rooms)}</td>

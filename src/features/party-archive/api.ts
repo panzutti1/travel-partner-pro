@@ -1,7 +1,6 @@
-// «إلغاء عميل / مورد» (owner 2026-12-03): the general manager cancels a customer or supplier that never had any
-// movement — archived, hidden from the lists, reason kept, restorable (`party_archive*`, migration
-// `20261203090000_party_archive`).
-import { queryOptions } from "@tanstack/react-query";
+// «إلغاء عميل / مورد» (owner 2026-12-03): the general manager deletes a customer or supplier that never had any
+// movement, for good (`party_archive_check` for the reasons, `party_delete`; migrations `20261203090000_party_archive`,
+// `20261203100000_party_delete`).
 import { supabase } from "@/integrations/supabase/client";
 import { dbErrorMessage } from "@/features/master-data/model";
 
@@ -14,28 +13,6 @@ type Rpc = (fn: string, a?: Record<string, unknown>) => PromiseLike<{ data: unkn
 const call = (fn: string, a?: Record<string, unknown>) =>
   (supabase.rpc as unknown as Rpc).bind(supabase)(fn, a);
 
-export type ArchivedParty = {
-  id: string;
-  code: string;
-  name: string;
-  is_customer: boolean;
-  is_supplier: boolean;
-  archived_at: string | null;
-  reason: string;
-  by: string | null;
-};
-
-export const archiveKeys = { list: ["party-archive", "list"] as const };
-
-export const archivedListQuery = queryOptions({
-  queryKey: archiveKeys.list,
-  queryFn: async (): Promise<ArchivedParty[]> => {
-    const r = await call("party_archived_list");
-    if (r.error) fail(r.error, "تعذر تحميل الملغيين.");
-    return Array.isArray(r.data) ? (r.data as ArchivedParty[]) : [];
-  },
-});
-
 /** Why the party can't be cancelled (empty = it can). */
 export async function archiveBlockers(party: string): Promise<string[]> {
   const r = await call("party_archive_check", { _party: party });
@@ -44,12 +21,8 @@ export async function archiveBlockers(party: string): Promise<string[]> {
   return Array.isArray(b) ? b.map(String) : [];
 }
 
-export async function archiveParty(party: string, reason: string) {
-  const r = await call("party_archive", { _party: party, _reason: reason });
-  if (r.error) fail(r.error, "تعذر الإلغاء.");
-}
-
-export async function restoreParty(party: string) {
-  const r = await call("party_restore", { _party: party });
-  if (r.error) fail(r.error, "تعذر الرجوع.");
+/** Deletes the party for good (owner 2026-12-03: «يتحذف من السيستم تمامًا»); only a line stays in the audit log. */
+export async function deleteParty(party: string, reason: string) {
+  const r = await call("party_delete", { _party: party, _reason: reason });
+  if (r.error) fail(r.error, "تعذر المسح.");
 }

@@ -1,9 +1,9 @@
-// «إلغاء العميل / المورد» (GM only) on the customer / supplier page, and «الملغيين» on «كل العملاء والموردين»
-// to bring one back (owner 2026-12-03). Nothing is deleted.
+// «إلغاء العميل / المورد» (GM only) on the customer / supplier page (owner 2026-12-03): a party that never had any
+// movement is deleted for good with its own details («يتحذف من السيستم تمامًا»); only a line stays in the audit log.
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, CircleAlert } from "lucide-react";
+import { CircleAlert, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -14,12 +14,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Empty, ErrorBox, Loading, TextField } from "@/components/app/ui";
+import { ErrorBox, Loading, TextField } from "@/components/app/ui";
 import { FormError } from "@/features/master-data/components";
 import { partyKeys } from "@/features/master-data/api";
 import { customerKeys } from "@/features/customers/api";
 import { supplierKeys } from "@/features/suppliers/api";
-import { archiveBlockers, archiveKeys, archiveParty, archivedListQuery, restoreParty } from "./api";
+import { archiveBlockers, deleteParty } from "./api";
 
 export const useCanArchive = () => useAuth().allows("customers.classify");
 
@@ -29,7 +29,6 @@ function useRefresh() {
     void qc.invalidateQueries({ queryKey: partyKeys.all });
     void qc.invalidateQueries({ queryKey: customerKeys.list });
     void qc.invalidateQueries({ queryKey: supplierKeys.all });
-    void qc.invalidateQueries({ queryKey: archiveKeys.list });
   };
 }
 
@@ -49,7 +48,7 @@ export function ArchivePartyButton({
   return (
     <>
       <Button variant="ghost" className="text-bad hover:text-bad" onClick={() => setOpen(true)}>
-        <Archive className="size-4" /> {side === "customer" ? "إلغاء العميل" : "إلغاء المورد"}
+        <Trash2 className="size-4" /> {side === "customer" ? "إلغاء العميل" : "إلغاء المورد"}
       </Button>
       {open && <ArchiveDialog id={id} name={name} onClose={() => setOpen(false)} />}
     </>
@@ -66,10 +65,10 @@ function ArchiveDialog({ id, name, onClose }: { id: string; name: string; onClos
     staleTime: 0,
   });
   const save = useMutation({
-    mutationFn: () => archiveParty(id, reason.trim()),
+    mutationFn: () => deleteParty(id, reason.trim()),
     onSuccess: () => {
       refresh();
-      toast.success(`«${name}» اتلغى — تقدر ترجّعه من «الملغيين» في «كل العملاء والموردين».`);
+      toast.success(`«${name}» اتمسح من السيستم.`);
       onClose();
       void navigate({ to: "/partners" });
     },
@@ -81,8 +80,8 @@ function ArchiveDialog({ id, name, onClose }: { id: string; name: string; onClos
         <DialogHeader>
           <DialogTitle>إلغاء «{name}»</DialogTitle>
           <DialogDescription>
-            بيختفي من القوايم والبحث والحجز، ومفيش حاجة بتتمسح — تقدر ترجّعه بعدين. ينفع بس لو
-            معملش أي حاجة خالص (ولا حجز ولا فلوس ولا رصيد افتتاحي).
+            هيتمسح من السيستم نهائي هو وأرقامه وخدماته وملاحظاته — ومش هيرجع تاني. ينفع بس لو
+            معملش أي حاجة خالص (ولا حجز ولا فلوس ولا رصيد افتتاحي). بيفضل سطر بس في سجل التغييرات.
           </DialogDescription>
         </DialogHeader>
         {check.isPending ? (
@@ -122,83 +121,10 @@ function ArchiveDialog({ id, name, onClose }: { id: string; name: string; onClos
               disabled={reason.trim().length < 3 || save.isPending}
               onClick={() => save.mutate()}
             >
-              <Archive className="size-4" /> ألغيه
+              <Trash2 className="size-4" /> امسحه نهائي
             </Button>
           )}
         </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/** «الملغيين (n)» on «كل العملاء والموردين» — the general manager brings one back. */
-export function ArchivedPartiesButton() {
-  const can = useCanArchive();
-  const [open, setOpen] = useState(false);
-  const list = useQuery({ ...archivedListQuery, enabled: can });
-  if (!can) return null;
-  const n = list.data?.length ?? 0;
-  return (
-    <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        <ArchiveRestore className="size-4" /> الملغيين{n ? ` (${n})` : ""}
-      </Button>
-      {open && <ArchivedDialog onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
-function ArchivedDialog({ onClose }: { onClose: () => void }) {
-  const list = useQuery(archivedListQuery);
-  const refresh = useRefresh();
-  const back = useMutation({
-    mutationFn: (id: string) => restoreParty(id),
-    onSuccess: () => {
-      refresh();
-      toast.success("رجع تاني.");
-    },
-    onError: (e) => toast.error((e as Error).message),
-  });
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>العملاء والموردين الملغيين</DialogTitle>
-          <DialogDescription>محدش بيشوفهم في القوايم ولا الحجز. «رجّعه» يرجّعه زي ما كان.</DialogDescription>
-        </DialogHeader>
-        {list.isPending ? (
-          <Loading label="بنحمّل" />
-        ) : list.error ? (
-          <ErrorBox error={list.error} />
-        ) : list.data.length === 0 ? (
-          <Empty title="مفيش حد ملغي" />
-        ) : (
-          <ul className="max-h-[60vh] divide-y overflow-auto rounded-md border">
-            {list.data.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center gap-3 p-3 text-sm">
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">
-                    {p.name} <span className="text-xs text-muted-foreground">{p.code}</span>
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {p.is_customer && p.is_supplier ? "عميل ومورد" : p.is_customer ? "عميل" : "مورد"}
-                    {p.archived_at && ` · اتلغى ${new Date(p.archived_at).toLocaleDateString("ar-EG")}`}
-                    {p.by && ` · ${p.by}`}
-                  </p>
-                  {p.reason && <p className="text-xs">السبب: {p.reason}</p>}
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={back.isPending}
-                  onClick={() => back.mutate(p.id)}
-                >
-                  <ArchiveRestore className="size-4" /> رجّعه
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
       </DialogContent>
     </Dialog>
   );

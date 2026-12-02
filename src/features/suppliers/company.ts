@@ -113,8 +113,6 @@ export function companyProblem(d: CompanyDraft): string | null {
   if (!d.agent && d.services.length === 0)
     return "اختار الشركة بتقدم إيه (وسيط فنادق أو خدمة واحدة على الأقل)";
   for (const s of d.services) {
-    if (s.kind === "transport" && (!s.from.trim() || !s.to.trim()))
-      return "اكتب خط النقل: من وإلى (أو شيل السطر الفاضي)";
     if (s.kind === "visa" && split(s.countries).length === 0)
       return "اكتب دولة واحدة على الأقل للتأشيرات";
   }

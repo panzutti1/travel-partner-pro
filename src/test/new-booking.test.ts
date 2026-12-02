@@ -877,3 +877,17 @@ describe("hotel extras and discounts", () => {
     ]);
   });
 });
+
+describe("transport route optional (owner 2026-12-02)", () => {
+  it("a company with no route serves every route", async () => {
+    const { transportServes, transportRouteLabel } = await import("@/features/new-booking/model");
+    const none = { route_from: "", route_to: "" };
+    expect(transportServes(none, "القاهرة", "دهب")).toBe(true);
+    expect(transportRouteLabel(none)).toBe("كل الخطوط");
+    const half = { route_from: "القاهرة", route_to: "" };
+    expect(transportServes(half, "القاهرة", "دهب")).toBe(true);
+    expect(transportServes(half, "الغردقة", "أسوان")).toBe(false);
+    expect(transportRouteLabel(half)).toBe("القاهرة ← أي مكان");
+    expect(transportServes({ route_from: "القاهرة", route_to: "دهب" }, "دهب", "القاهرة")).toBe(true);
+  });
+});

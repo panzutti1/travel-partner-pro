@@ -24,11 +24,12 @@ describe("add supplier — data step", () => {
     expect(dataProblem("hotel", draft({ name: "سونستا" }), 0, 3)).toBeNull();
     expect(dataProblem("hotel", draft({ name: "سونستا", tax_id: "1", cr: "2" }), 3, 3)).toBeNull();
   });
-  it("needs a phone for a service company, a route for transport, countries for visas", () => {
+  it("needs a phone for a service company and countries for visas; a transport route is optional", () => {
     expect(dataProblem("other", draft({ name: "رحلات النيل" }), 0, 3)).toMatch("تليفون");
     const ok = { name: "X", phone: "01001234567" };
     expect(dataProblem("other", draft(ok), 0, 3)).toBeNull();
-    expect(dataProblem("transport", draft({ ...ok, from: "القاهرة" }), 0, 3)).toMatch("خط السير");
+    expect(dataProblem("transport", draft(ok), 0, 3)).toBeNull();
+    expect(dataProblem("transport", draft({ ...ok, from: "القاهرة" }), 0, 3)).toBeNull();
     expect(dataProblem("transport", draft({ ...ok, from: "القاهرة", to: "دهب" }), 0, 3)).toBeNull();
     expect(dataProblem("visa", draft(ok), 0, 3)).toMatch("دولة");
     expect(dataProblem("visa", draft({ ...ok, countries: "السعودية" }), 0, 3)).toBeNull();

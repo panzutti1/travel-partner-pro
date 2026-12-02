@@ -189,6 +189,7 @@
 ## Other bookings (حجوزات أخرى) and service suppliers
 
 - Contracting registers suppliers and what they offer on `/service-suppliers` (`supplier_services`: flight, hajj, umrah, visa + countries, transport + from/to, other; no prices) via `public.service_supplier_save`.
+- A transport company's route is optional (owner 2026-12-02: «ما تخليهاش إجباري»; migration `20261202140000_transport_route_optional`, CHECK `supplier_services_route` dropped with the owner's approval): an empty side means any place — `ops_private.svc_search` matches it on any typed route, and «إنشاء حجز» → نقل lists such a company beside the ones on the route, marked «كل الخطوط» (`transportServes`, `transportRouteLabel` in `new-booking/model.ts`). Active suppliers typed `transport` with no transport service got one with no route. Test: `supabase/tests/transport_route_optional.sql`.
 - `/service-bookings`: search suppliers (`public.service_suppliers`), call for the price, book with `public.service_booking_create` (cost + sell, sell ≥ cost strictly). The booking is a reservation with one `reservation_extras` line (`service_kind`, `details` jsonb, `guest_names`, `persons`) and a `hotel_bookings` row with `kind = 'service'`.
 - Same stages and screens as hotels (`Pipeline.tsx` is kind-aware through `kindWords`/`sectionLabel`); «تسكين» reads «تنفيذ الخدمة». Board: `public.booking_board(kind, q)`.
 

@@ -231,8 +231,6 @@ function SupplierDialog({ s, onClose }: { s: ServiceSupplier | null; onClose: ()
           .filter(Boolean);
         if (x.kind === "visa" && countries.length === 0)
           throw new Error(`الخدمة ${i + 1}: اكتب دولة واحدة على الأقل للتأشيرات`);
-        if (x.kind === "transport" && (!x.route_from.trim() || !x.route_to.trim()))
-          throw new Error(`الخدمة ${i + 1}: اكتب خط السير من وإلى`);
         const { countriesText: _ignored, ...rest } = x;
         void _ignored;
         return {

@@ -93,7 +93,7 @@ export function dataProblem(
   if (kind === "hotel")
     return d.channel === "intermediary" && !d.via ? "اختار الشركة الوسيط" : null;
   if (d.phone.replace(/\D/g, "").length < 7) return "اكتب رقم تليفون الشركة";
-  if (kind === "transport" && (!d.from.trim() || !d.to.trim())) return "اكتب خط السير: من وإلى";
+  // a transport company's route is optional (owner 2026-12-02): none = it works on every route
   if (kind === "visa" && splitList(d.countries).length === 0)
     return "اكتب دولة واحدة على الأقل للتأشيرات";
   return null;

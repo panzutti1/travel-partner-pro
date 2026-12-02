@@ -1913,6 +1913,30 @@ export function routeStops(
   return { go: [], back: [] };
 }
 
+/**
+ * Does a transport company's route serve the typed route? Its route is optional (owner 2026-12-02):
+ * an empty side means any place, so a company with no route serves every route.
+ */
+export function transportServes(
+  r: Pick<SupplierService, "route_from" | "route_to">,
+  from: string,
+  to: string,
+) {
+  if (!from.trim() && !to.trim()) return false;
+  const ok = (a: string, b: string) => !a.trim() || !b.trim() || near(a, b);
+  return (
+    (ok(r.route_from, from) && ok(r.route_to, to)) || (ok(r.route_from, to) && ok(r.route_to, from))
+  );
+}
+
+/** «القاهرة ← دهب», «القاهرة ← أي مكان», or «كل الخطوط» for a company with no route */
+export function transportRouteLabel(r: Pick<SupplierService, "route_from" | "route_to">) {
+  const a = r.route_from.trim();
+  const b = r.route_to.trim();
+  if (!a && !b) return "كل الخطوط";
+  return `${a || "أي مكان"} ← ${b || "أي مكان"}`;
+}
+
 /** Does a supplier's route serve the typed route (either direction)? */
 export function routeServes(
   r: Pick<SupplierService, "route_from" | "route_to">,

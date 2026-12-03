@@ -39,7 +39,7 @@ export function globalSearchQuery(q: string) {
     queryFn: async () => {
       const [b, p] = await Promise.all([
         supabase.rpc("search_reservations", { _q: s, _status: "all", _limit: 6, _offset: 0 }),
-        supabase.rpc("search_parties", { _q: s, _kind: "all", _status: "all", _limit: 6, _offset: 0 }),
+        supabase.rpc("search_parties", { _q: s, _kind: "all", _status: "active", _limit: 6, _offset: 0 }),
       ]);
       const bookings: BookingHit[] = (b.error ? [] : (b.data ?? [])).map((r) => ({
         id: r.id,

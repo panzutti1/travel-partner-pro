@@ -31,7 +31,12 @@ describe("page keys", () => {
       .filter((f) => f.includes("access_pages"))
       .map((f) => readFileSync(`supabase/migrations/${f}`, "utf8"))
       .join("\n");
-    const db = [...sql.matchAll(/^ {2}\('([^']+)', ARRAY/gm)].map((m) => m[1]).sort();
+    // pages a later migration took out of the menu (DELETE … WHERE key = '…')
+    const gone = new Set([...sql.matchAll(/DELETE FROM public\.access_pages WHERE key = '([^']+)'/g)].map((m) => m[1]));
+    const db = [...sql.matchAll(/^ {2}\('([^']+)', ARRAY/gm)]
+      .map((m) => m[1])
+      .filter((k) => !gone.has(k!))
+      .sort();
     expect(db).toEqual(menu);
   });
 });

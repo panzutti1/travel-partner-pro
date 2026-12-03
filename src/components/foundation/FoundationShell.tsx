@@ -46,7 +46,6 @@ import {
   Ban,
   TableProperties,
   Briefcase,
-  WalletCards,
   UserPlus,
   ArrowLeftRight,
   Siren,
@@ -459,12 +458,8 @@ const groups: readonly NavGroup[] = [
         icon: BellRing,
         permissions: ["receipts.create", "finance.view"],
       },
-      {
-        to: "/customer-accounts",
-        label: "أرصدة العملاء والائتمان",
-        icon: WalletCards,
-        permissions: ["receipts.create", "finance.view"],
-      },
+      // «أرصدة العملاء والائتمان» left the menu (owner 2026-12-03: «مالهاش لازمة»): deposits, cash / credit and netting
+      // are on the customer page, the totals on «كل العملاء والموردين»; the address stays for the over-limit links.
       {
         to: "/cash-receipts",
         label: "إيصالات استلام نقدية",

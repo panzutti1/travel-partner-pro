@@ -5,8 +5,9 @@ DECLARE rid uuid; acc uuid; hot numeric; r jsonb; due numeric;
 BEGIN
   PERFORM set_config('request.jwt.claims', json_build_object('sub', 'e4902204-e23b-4e4e-b899-d18a0564ec87', 'role', 'authenticated')::text, true);
   SELECT r2.id INTO rid FROM reservations r2 JOIN hotel_bookings h ON h.reservation_id = r2.id
-   WHERE h.stage IN ('confirmed', 'hotel_confirmation') AND r2.group_id IS NULL
-     AND (SELECT m.paid FROM ops_private.hb_money(r2.id) m) = 0 AND (SELECT m.due FROM ops_private.hb_money(r2.id) m) > 1000
+   WHERE h.stage IN ('confirmed', 'hotel_confirmation')
+     AND (SELECT count(*) FROM reservations g WHERE g.group_id = r2.group_id) <= 1
+     AND (SELECT m.paid FROM ops_private.hb_money(r2.id) m) = 0 AND (SELECT m.due FROM ops_private.hb_money(r2.id) m) > 1000 AND (SELECT m.currency FROM ops_private.hb_money(r2.id) m) = 'EGP'
      AND NOT EXISTS (SELECT 1 FROM reservation_payment_plans p WHERE p.reservation_id = r2.id AND p.hotel_document_id IS NOT NULL)
    LIMIT 1;
   IF rid IS NULL THEN RAISE EXCEPTION 'R:ok (no booking to try)'; END IF;

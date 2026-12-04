@@ -25,7 +25,7 @@ export type EditSlot = {
 
 type Registry = {
   put: (id: string, slot: { current: EditSlot }) => void;
-  drop: (id: string) => void;
+  drop: (id: string, slot: { current: EditSlot }) => void;
   bump: () => void;
   slots: () => EditSlot[];
   version: number;
@@ -34,20 +34,24 @@ type Registry = {
 const Ctx = createContext<Registry | null>(null);
 
 export function EditRegistryProvider({ children }: { children: ReactNode }) {
-  const map = useRef(new Map<string, { current: EditSlot }>());
+  // per id the editors that hold it, newest last: when a second editor of the same service (a dialog)
+  // closes, the page's own card gets the id back
+  const map = useRef(new Map<string, { current: EditSlot }[]>());
   const [version, setVersion] = useState(0);
   const value = useMemo<Registry>(
     () => ({
       put: (id, slot) => {
-        map.current.set(id, slot);
+        map.current.set(id, [...(map.current.get(id) ?? []).filter((x) => x !== slot), slot]);
         setVersion((v) => v + 1);
       },
-      drop: (id) => {
-        map.current.delete(id);
+      drop: (id, slot) => {
+        const rest = (map.current.get(id) ?? []).filter((x) => x !== slot);
+        if (rest.length) map.current.set(id, rest);
+        else map.current.delete(id);
         setVersion((v) => v + 1);
       },
       bump: () => setVersion((v) => v + 1),
-      slots: () => [...map.current.values()].map((s) => s.current),
+      slots: () => [...map.current.values()].map((s) => s[s.length - 1]!.current),
       version,
     }),
     [version],
@@ -63,21 +67,22 @@ export function NoEditRegistry({ children }: { children: ReactNode }) {
 /** The card is on the booking's page (one «احفظ التعديلات» for all), not in its own window. */
 export const useInPage = () => useContext(Ctx) !== null;
 
-/** A card offers its save to the page's button. */
-export function useEditSlot(id: string, slot: EditSlot) {
+/** A card offers its save to the page's button (only the card open on the page — `enabled`). */
+export function useEditSlot(id: string, slot: EditSlot, enabled = true) {
   const reg = useContext(Ctx);
   const ref = useRef(slot);
   ref.current = slot;
+  const on = reg !== null && enabled;
   useEffect(() => {
-    if (!reg) return;
+    if (!reg || !on) return;
     reg.put(id, ref);
-    return () => reg.drop(id);
+    return () => reg.drop(id, ref);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, reg === null]);
+  }, [id, on]);
   useEffect(() => {
-    reg?.bump();
+    if (on) reg?.bump();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slot.dirty, slot.problem, slot.label]);
+  }, [on, slot.dirty, slot.problem, slot.label]);
 }
 
 /** The page's button: the cards that changed, and saving them all, one after the other. */

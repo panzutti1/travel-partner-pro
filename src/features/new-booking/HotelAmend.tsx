@@ -350,12 +350,16 @@ function Editor({
   }
   // on the booking's page the card joins the page's «احفظ التعديلات» (owner 2026-12-05)
   const inPage = useInPage() && inline;
-  useEditSlot(`hotel:${d.reservation_id}`, {
-    label: hotelTitle(d),
-    dirty: inline && dirty,
-    problem: dirty ? problem : null,
-    save,
-  });
+  useEditSlot(
+    `hotel:${d.reservation_id}`,
+    {
+      label: hotelTitle(d),
+      dirty: inline && dirty,
+      problem: dirty ? problem : null,
+      save,
+    },
+    inPage,
+  );
 
   const body = (
     <>
@@ -815,12 +819,16 @@ function GroupEditor({
   }
   // on the booking's page every hotel joins the page's «احفظ التعديلات» (owner 2026-12-05)
   const inPage = useInPage() && inline;
-  useEditSlot(`hotels:${first.reservation_id}`, {
-    label: hotelTitle(first),
-    dirty: inline && dirty,
-    problem: dirty ? problem : null,
-    save,
-  });
+  useEditSlot(
+    `hotels:${first.reservation_id}`,
+    {
+      label: hotelTitle(first),
+      dirty: inline && dirty,
+      problem: dirty ? problem : null,
+      save,
+    },
+    inPage,
+  );
 
   // a room whose dates changed in the sheet moved to another period (or opened a new one): the booked
   // periods keep their reservation, their extras and their own price; a new date pair is a new period
@@ -941,6 +949,11 @@ function GroupEditor({
                   <X className="size-4" /> الغي
                 </Button>
               </>
+            )}
+            {inPage && (
+              <Button variant="outline" size="sm" onClick={onClose} disabled={busy}>
+                <X className="size-4" /> الغي تعديل الفندق ده
+              </Button>
             )}
           </div>
           {problem && <p className="text-xs text-bad">{problem}</p>}

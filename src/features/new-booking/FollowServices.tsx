@@ -154,6 +154,8 @@ export function FollowHotelGroup({
   const [typing, setTyping] = useState(false);
   const [photos, setPhotos] = useState(false);
   const [edit, setEdit] = useState<null | "edit" | "add">(null);
+  // «الغي تعديل الفندق ده» / after saving: the card starts again from the booking
+  const [round, setRound] = useState(0);
   const canManage = allows("hotel_bookings.manage");
   const editable = canManage ? members.filter(canAmendHotel) : [];
   // on the booking's page the hotel is open in its «إنشاء حجز» card all the time (owner 2026-12-05)
@@ -271,15 +273,15 @@ export function FollowHotelGroup({
       {inPage && editable.length > 0 && (
         <div className="border-t bg-primary/[0.03] p-3 sm:p-4">
           <HotelGroupAmend
-            key={`${edit ?? ""}|${editable.map((m) => `${m.reservation_id}-${m.events.length}-${m.stage}`).join()}`}
+            key={`${round}|${editable.map((m) => `${m.reservation_id}-${m.events.length}-${m.stage}`).join()}`}
             members={editable}
-            addNew={edit === "add"}
+            addNew={false}
             inline
-            onClose={() => setEdit(null)}
+            onClose={() => setRound((n) => n + 1)}
           />
         </div>
       )}
-      {editable.length > 0 && (inPage ? edit !== "add" : !edit) && (
+      {editable.length > 0 && !inPage && !edit && (
         <div className="flex flex-wrap items-center gap-3 border-t border-dashed p-3 text-sm">
           <Button type="button" size="sm" variant="outline" onClick={() => setEdit("add")}>
             <Plus className="size-4" /> ضيف فترة تانية لنفس الفندق

@@ -667,7 +667,9 @@ export function NewBookingPage({
   const editCount = fb ? edits.dirty.length : 0;
   const editProblem = edits.dirty.find((x) => x.problem)?.problem ?? null;
   const [savingEdits, setSavingEdits] = useState(false);
+  const savingRef = useRef(false);
   const saveEdits = async () => {
+    if (savingRef.current) return;
     if (editProblem) {
       setWhy(editProblem);
       toast.error(editProblem);
@@ -679,17 +681,21 @@ export function NewBookingPage({
       return;
     }
     setWhy("");
+    savingRef.current = true;
     setSavingEdits(true);
     try {
       const n = edits.dirty.length;
       if (n && !(await edits.saveAll())) return;
-      if (n) toast.success(n === 1 ? "اتحفظ التعديل" : `اتحفظت ${n} تعديلات`);
+      // each card already said what happened to it (saved / sent to the GM)
+      if (n > 1) toast.success(`خلصت ${n} تعديلات`);
       if (lines.length > 0 && !book.isPending) book.mutate();
     } finally {
+      savingRef.current = false;
       setSavingEdits(false);
     }
   };
   const submit = () => {
+    if (savingRef.current || book.isPending) return;
     setError("");
     if (fb && editCount > 0) {
       void saveEdits();

@@ -102,4 +102,29 @@ describe("«احفظ التعديلات» on the booking's page", () => {
     );
     expect(screen.getAllByText(/page|alone/).map((e) => e.textContent)).toEqual(["page", "alone"]);
   });
+
+  it("a second editor of the same service closing doesn't take the page card's save with it", async () => {
+    saved.length = 0;
+    function Twice() {
+      const [dialog, setDialog] = useState(true);
+      return (
+        <>
+          <Card id="h" />
+          {dialog && <Card id="h" />}
+          <button type="button" onClick={() => setDialog(false)}>
+            close
+          </button>
+        </>
+      );
+    }
+    render(
+      <EditRegistryProvider>
+        <Twice />
+        <Bar />
+      </EditRegistryProvider>,
+    );
+    act(() => screen.getByText("close").click());
+    act(() => screen.getByText("change h").click());
+    expect(screen.getByText("dirty 1")).toBeTruthy();
+  });
 });

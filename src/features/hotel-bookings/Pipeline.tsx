@@ -2319,30 +2319,53 @@ export function ServiceEditor({
       setError(msg);
     },
   });
+  // a field typed then emptied is no change (owner's page: one wrong card would block every save)
+  const filled = (x: Record<string, string>) =>
+    JSON.stringify(
+      Object.entries(x)
+        .filter(([, v]) => (v ?? "").trim() !== "")
+        .sort(([a], [b]) => a.localeCompare(b)),
+    );
   const changed =
     date !== (sv?.date ?? "") ||
-    JSON.stringify(details) !== JSON.stringify(sv?.details ?? {}) ||
+    filled(details) !== filled(sv?.details ?? {}) ||
     persons !== String(sv?.persons ?? 1) ||
     names.trim() !== (sv?.guest_names ?? []).join("\n").trim() ||
     cost !== String(sv?.cost ?? "") ||
     sell !== String(sv?.sell ?? "");
-  useEditSlot(`service:${b.reservation_id}`, {
-    label: `${kindLabel(sv?.kind ?? "other")} ${b.ref}`,
-    dirty: inPage && editable && changed,
-    problem:
-      changed && b.stage !== "awaiting" && !reason.trim()
-        ? `اكتب سبب تعديل ${kindLabel(sv?.kind ?? "other")} ${b.ref}`
-        : null,
-    save: async () => {
-      setError("");
-      try {
-        await save.mutateAsync();
-        return true;
-      } catch {
-        return false;
-      }
+  const discard = () => {
+    setDate(sv?.date ?? "");
+    setDetails(sv?.details ?? {});
+    setPersons(String(sv?.persons ?? 1));
+    setNames((sv?.guest_names ?? []).join("\n"));
+    setCost(String(sv?.cost ?? ""));
+    setSell(String(sv?.sell ?? ""));
+    setReason("");
+    setError("");
+    setRefundNeed(null);
+    setRefund(emptyRefund);
+  };
+  useEditSlot(
+    `service:${b.reservation_id}`,
+    {
+      label: `${kindLabel(sv?.kind ?? "other")} ${b.ref}`,
+      dirty: inPage && editable && changed,
+      problem:
+        changed && b.stage !== "awaiting" && !reason.trim()
+          ? `اكتب سبب تعديل ${kindLabel(sv?.kind ?? "other")} ${b.ref}`
+          : null,
+      save: async () => {
+        setError("");
+        try {
+          await save.mutateAsync();
+          return true;
+        } catch {
+          return false;
+        }
+      },
     },
-  });
+    inPage,
+  );
   if (!sv) return null;
   const fields = SERVICE_FIELDS[(sv.kind in SERVICE_FIELDS ? sv.kind : "other") as ServiceKindKey];
   return (
@@ -2487,6 +2510,11 @@ export function ServiceEditor({
             />
           )}
           <FormError message={error} />
+          {inPage && changed && (
+            <Button type="button" size="sm" variant="outline" onClick={discard}>
+              الغي تعديل الخدمة دي
+            </Button>
+          )}
           {!inPage && (
             <div className="flex gap-2">
               <Button type="submit" disabled={save.isPending}>

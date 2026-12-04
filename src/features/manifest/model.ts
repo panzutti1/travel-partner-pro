@@ -409,16 +409,20 @@ export function guestName(r: ManifestRow): string {
   return all.length ? all.join("، ") : r.customer;
 }
 
-/** Who the papers we SEND (hotel / company / transport) are for: the guests' names, never our customer (owner
- *  2026-12-03: «مش عايز اسم التابع له يظهر … حتى لو اسم الضيف مش مكتوب يكون تابع لاسم شركتنا»). `ours` = our
- *  company's name from the company settings. */
+/** Who the papers we SEND (hotel / company / transport) are for: the guests' names; with none, the customer's name;
+ *  with neither, our company's (owner 2026-12-05, replaces «never the customer» of 2026-12-03). `ours` = our company's
+ *  name / phone from the company settings. */
 export type PaperFrom = { name: string; phone: string };
 const NOBODY: PaperFrom = { name: "", phone: "" };
 export function paperGuest(r: ManifestRow, ours: PaperFrom = NOBODY): string {
   const names = roomList(r) ? roomList(r)!.flatMap((rm) => clean(rm.guest_names)) : clean(r.names);
   const all = uniq(names);
-  return all.length ? all.join("، ") : ours.name || "—";
+  return all.length ? all.join("، ") : paperFallback(r, ours);
 }
+/** No guest name: the customer's name, and only when there is none, our company's (owner 2026-12-05: «لو اسم الضيف
+ *  مش متسجل تخرج باسم العميل، ولو اسم العميل والضيف مش متسجل يخرج باسم شركة لوكيشن»). */
+const paperFallback = (r: ManifestRow, ours: PaperFrom) =>
+  (r.customer ?? "").trim() || ours.name || "—";
 
 /** How many rooms (hotel) or people / seats (service). */
 export const roomsCount = (r: ManifestRow) =>
@@ -542,7 +546,7 @@ export function hotelLines(r: ManifestRow, ours: PaperFrom = NOBODY): string[][]
         const ages = (rm.child_ages?.[i] ?? []).filter((a): a is number => a !== null);
         const first = rows.length === 0;
         rows.push([
-          nm[i] || ours.name || "—",
+          nm[i] || paperFallback(r, ours),
           r.start,
           r.end,
           String(r.nights),

@@ -19,6 +19,7 @@ import {
   FilterX,
   CalendarDays,
   Hotel as HotelIcon,
+  Send,
   XCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -29,6 +30,8 @@ import { NativeSelect } from "@/components/app/ui";
 import { dateAr } from "@/features/operations/model";
 import { todayCairo } from "@/features/finance/model";
 import { sheetExtraQuery, type BoardRow, type SheetExtra } from "./api";
+import { depositStatusQuery, type DepositStatus } from "@/features/transfer-requests/api";
+import { QuickDepositDialog, depositButton } from "@/features/transfer-requests/QuickDeposit";
 import { PROCESS, tabOf } from "./model";
 import {
   ALERT_LABEL,
@@ -672,7 +675,9 @@ export function BookingSheet({
   const ids = useMemo(() => rows.flatMap((g) => g.members.map((m) => m.reservation_id)), [rows]);
   const extra = useQuery(sheetExtraQuery(ids)).data;
   const cols = GRID.filter((c) => shown[c.id] ?? c.on);
-  const weight = cols.reduce((a, c) => a + c.w, 0) + (onConfirm ? 8 : 0);
+  // «طلب تحويل» per booking line (owner 2026-12-05)
+  const weight = cols.reduce((a, c) => a + c.w, 0) + (onConfirm ? 8 : 0) + 9;
+  const [deposit, setDeposit] = useState<{ s: DepositStatus; title: string } | null>(null);
   const cells = useMemo(
     () =>
       rows.map((g) => {
@@ -707,6 +712,9 @@ export function BookingSheet({
   const pages = Math.max(1, Math.ceil(sorted.length / size));
   const at = Math.min(page, pages - 1);
   const visible = sorted.slice(at * size, at * size + size);
+  const deposits = useQuery(
+    depositStatusQuery(visible.flatMap(({ g }) => g.members.map((m) => m.reservation_id))),
+  ).data;
   const toggle = (id: string, on: boolean) => {
     const next = { ...shown, [id]: on };
     setShown(next);
@@ -774,6 +782,7 @@ export function BookingSheet({
               <col key={c.id} style={{ width: `${(c.w / weight) * 100}%` }} />
             ))}
             {onConfirm && <col style={{ width: `${(8 / weight) * 100}%` }} />}
+            <col style={{ width: `${(9 / weight) * 100}%` }} />
           </colgroup>
           <thead className="sticky top-14 z-10 bg-muted text-xs text-muted-foreground shadow-[0_1px_0_var(--border)]">
             <tr>
@@ -810,6 +819,9 @@ export function BookingSheet({
                 );
               })}
               {onConfirm && <th scope="col" className="px-1" />}
+              <th scope="col" className="px-1.5 py-2 text-start font-semibold">
+                تحويل للمورد
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -882,6 +894,44 @@ export function BookingSheet({
                       ))}
                     </td>
                   )}
+                  <td className="px-1 py-1">
+                    <div className="flex flex-col items-start gap-1">
+                      {g.members.map((m) => {
+                        const st = deposits?.get(m.reservation_id);
+                        const b = depositButton(st);
+                        if (!st || !b.label) return null;
+                        const label = g.members.length > 1 ? `${b.label} · ${m.title}` : b.label;
+                        return b.can ? (
+                          <button
+                            key={m.reservation_id}
+                            type="button"
+                            title={`${label} — ${st.supplier ?? ""}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeposit({ s: st, title: m.title });
+                            }}
+                            className="inline-flex max-w-full items-center gap-1 truncate rounded-md border border-primary/40 bg-primary/10 px-1.5 py-1 text-xs font-semibold text-primary hover:bg-primary/20"
+                          >
+                            <Send className="size-3.5 shrink-0" />
+                            <span className="truncate">{label}</span>
+                          </button>
+                        ) : (
+                          <span
+                            key={m.reservation_id}
+                            title={label}
+                            className={cn(
+                              "max-w-full truncate rounded-md px-1.5 py-0.5 text-[11px]",
+                              b.tone === "wait" && "bg-amber-500/12 font-semibold text-amber-700 dark:text-amber-300",
+                              b.tone === "done" && "text-good",
+                              b.tone === "off" && "text-muted-foreground",
+                            )}
+                          >
+                            {label}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </td>
                 </tr>
               );
             })}
@@ -900,6 +950,9 @@ export function BookingSheet({
           </span>
         ))}
       </div>
+      {deposit && (
+        <QuickDepositDialog s={deposit.s} title={deposit.title} onClose={() => setDeposit(null)} />
+      )}
       {sorted.length > 0 && (
         <nav
           aria-label="صفحات الجدول"

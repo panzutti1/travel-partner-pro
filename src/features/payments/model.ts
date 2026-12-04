@@ -32,15 +32,15 @@ export type Limits = {
 };
 
 export function termsLimits(t: PaymentTerms | null | undefined, total: number): Limits | null {
-  // «التحصيل عند المورد» is allowed on every booking up to its price (owner 2026-11-22); only the arrival
-  // part still needs the terms' cashbox.
+  // «التحصيل عند المورد» is allowed on every booking up to its price (owner 2026-11-22), and so is «عند الوصول»
+  // into any of our cashboxes, picked with it (owner 2026-12-05).
   if (!t)
-    return { prepayMin: 0, later: r2(total), hotelMax: r2(total), arrival: false, hotel: true };
+    return { prepayMin: 0, later: r2(total), hotelMax: r2(total), arrival: true, hotel: true };
   return {
     prepayMin: r2((total * t.min_prepay_pct) / 100),
     later: r2(total),
     hotelMax: r2(total),
-    arrival: Boolean(t.arrival_account_id),
+    arrival: true,
     hotel: true,
   };
 }

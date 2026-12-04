@@ -205,11 +205,17 @@ export async function recordSupplierCollected(id: string, amount: number): Promi
   if (r.error) fail(r.error, "تعذر تسجيل اللي اتدفع عند المورد.");
 }
 
-export async function setPlan(id: string, arrival: number, hotel: number): Promise<void> {
-  const r = await supabase.rpc("booking_payment_plan_set", {
+/** The plan's parts; `box` = the cashbox the customer pays into on arrival (owner 2026-12-05). */
+export async function setPlan(id: string, arrival: number, hotel: number, box = ""): Promise<void> {
+  type Rpc = (
+    fn: string,
+    a: Record<string, unknown>,
+  ) => PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null }>;
+  const r = await (supabase.rpc as unknown as Rpc).bind(supabase)("booking_payment_plan_set_box", {
     _reservation: id,
     _arrival: arrival,
     _hotel: hotel,
+    _box: box || null,
   });
   if (r.error) fail(r.error, "تعذر حفظ طريقة الدفع.");
 }

@@ -33,6 +33,8 @@ export type PayState = {
   /** «على كذا دفعة» instead of one date */
   split: boolean;
   installments: Installment[];
+  /** the cashbox the customer pays into on arrival (any active cashbox; owner 2026-12-05) */
+  arrivalBox: string;
 };
 
 export type PayWay = Exclude<RestWay, "">;
@@ -47,6 +49,7 @@ export const emptyPay = (): PayState => ({
   restWay: "",
   split: false,
   installments: [],
+  arrivalBox: "",
 });
 
 /** A draft saved before the new fields keeps working. */
@@ -60,6 +63,7 @@ export const restorePay = (p: Partial<PayState> | undefined): PayState => {
     dueDate: typeof p?.dueDate === "string" ? p.dueDate : "",
     restWay: REST_WAYS.some((w) => w.key === p?.restWay) ? (p!.restWay as RestWay) : "",
     split: p?.split === true,
+    arrivalBox: typeof p?.arrivalBox === "string" ? p.arrivalBox : "",
     installments: Array.isArray(p?.installments)
       ? p!.installments
           .filter((x) => x && REST_WAYS.some((w) => w.key === x.way))
@@ -185,14 +189,15 @@ export function linePays(
       total: amount,
       currency: total.currency,
       terms,
-      arrivalOk: Boolean(terms?.arrival_account_id) && (amount ?? 0) > 0,
+      // on arrival in any of our cashboxes, on every service (owner 2026-12-05) — the cashbox is picked with it
+      arrivalOk: (amount ?? 0) > 0,
       // any booking may be collected (all or part) at the supplier (owner 2026-11-22)
       hotelCap: amount !== null && amount > 0 ? r2(amount) : 0,
     };
   });
 }
 
-/** Ways the rest can be paid for these lines (arrival only where some line's terms allow it; at the supplier always). */
+/** Ways the rest can be paid for these lines (arrival into any of our cashboxes and at the supplier: every service). */
 export function restWays(rows: readonly LinePay[], currency: string) {
   const mine = rows.filter((r) => r.currency === currency);
   return REST_WAYS.filter(
@@ -274,6 +279,8 @@ export function payProblem(
   today = "",
 ): string | null {
   const s = paySummary(rows, pay, currency, available, fx);
+  const boxProblem =
+    s.arrival > 0 && !pay.arrivalBox ? "الدفع: اختار الخزنة اللي العميل هيدفع فيها عند الوصول" : null;
   const dateProblem = (what: string) => {
     if (!s.needsDate) return null;
     if (!pay.dueDate) return `الدفع: حدد ${what}`;
@@ -291,6 +298,7 @@ export function payProblem(
     if (s.overflow > 0.01) return "الدفعات: عند الوصول / في الفندق أكبر من المسموح للخدمات دي";
     return null;
   };
+  if (boxProblem) return boxProblem;
   if (!pay.now) {
     if (s.split && s.rest > 0) return splitProblem();
     if (pay.restWay && !restWays(rows, currency).some((w) => w.key === pay.restWay))
@@ -321,6 +329,9 @@ export function payProblem(
 }
 
 /** The payload parts for public.unified_booking_create. */
+/** a line's parts on arrival / at the supplier, with the arrival cashbox */
+export type LinePart = { arrival: number; hotel: number; box?: string };
+
 export function payPayload(
   rows: readonly LinePay[],
   pay: PayState,
@@ -328,8 +339,15 @@ export function payPayload(
   available: number,
   fx: PayFx,
   cashMethod: string,
-): { lines: Record<number, { arrival: number; hotel: number }>; group: Json } {
+): { lines: Record<number, LinePart>; group: Json } {
   const s = paySummary(rows, pay, currency, available, fx);
+  // the arrival cashbox goes with every line that has a part on arrival
+  const lines: Record<number, LinePart> = Object.fromEntries(
+    Object.entries(s.parts).map(([k, v]) => [
+      k,
+      v.arrival > 0 && pay.arrivalBox ? { ...v, box: pay.arrivalBox } : v,
+    ]),
+  );
   const split = s.split && s.rest > 0;
   const due = s.needsDate && !split ? pay.dueDate : "";
   const installments: Json[] = split
@@ -338,7 +356,7 @@ export function payPayload(
   const sched = split ? { installments } : {};
   if (!pay.now)
     return {
-      lines: s.parts,
+      lines,
       group: { payments: [], due_date: due, rest_way: split ? "" : pay.restWay, ...sched },
     };
   const payments: Json[] = [];
@@ -357,7 +375,7 @@ export function payPayload(
       receiver: pay.cash.receiver.trim(),
     });
   return {
-    lines: s.parts,
+    lines,
     group: {
       ...(num(pay.balance) > 0 ? { use_balance: { [currency]: num(pay.balance) } } : {}),
       payments,

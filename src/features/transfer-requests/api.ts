@@ -338,7 +338,10 @@ export function depositStatusQuery(ids: string[]) {
 
 /** set / clear a request's deadline (the requester while pending; GM / finance until it is paid) */
 export async function setPayBy(id: string, date: string | null) {
-  const r = await supabase.rpc("transfer_request_pay_by_set" as never, { _id: id, _date: date } as never);
+  const r = await supabase.rpc(
+    "transfer_request_pay_by_set" as never,
+    { _id: id, _date: date } as never,
+  );
   if (r.error) fail(r.error, "تعذر حفظ آخر ميعاد للتحويل.");
 }
 

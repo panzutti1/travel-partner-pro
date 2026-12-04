@@ -4,6 +4,7 @@
 // confirmed booking whose hotel-facing details change goes back to «مستني المورد»; another hotel is
 // cancel (no fees) + a new booking in the same booking, with the paid money moved over.
 import { refundOutcomeText } from "./refund-text";
+import { useEditSlot, useInPage } from "./edit-registry";
 import { stillEditable } from "@/features/hotel-bookings/running";
 import { useMemo, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -249,10 +250,10 @@ function Editor({
     (refunding ? refundProblem(refund) : null) ??
     (payDate && payDate < todayIso() ? "ميعاد سداد الباقي لازم يكون النهارده أو بعده" : null);
 
-  async function save() {
+  async function save(): Promise<boolean> {
     if (problem) {
       toast.error(problem);
-      return;
+      return false;
     }
     setBusy(true);
     try {
@@ -306,7 +307,7 @@ function Editor({
           );
           await qc.invalidateQueries({ queryKey: hbKeys.all });
           onClose?.();
-          return;
+          return true;
         }
         if (
           line.type === "external_hotel" &&
@@ -334,6 +335,7 @@ function Editor({
       await qc.invalidateQueries({ queryKey: voucherKeys.all });
       void qc.invalidateQueries({ queryKey: manifestKeys.all });
       onClose?.();
+      return true;
     } catch (e) {
       const m = e instanceof Error ? e.message : "تعذر حفظ التعديل";
       if (m.includes("حساب الرد") || m.includes("تتعهد")) setForceRefund(true);
@@ -341,10 +343,19 @@ function Editor({
         setServerBelow({ sig: sigNow, msg: belowWords(m) });
         toast.warning("السعر محتاج موافقة المدير العام — اكتب السبب تحت ودوس حفظ تاني يتبعتله");
       } else toast.error(m);
+      return false;
     } finally {
       setBusy(false);
     }
   }
+  // on the booking's page the card joins the page's «احفظ التعديلات» (owner 2026-12-05)
+  const inPage = useInPage() && inline;
+  useEditSlot(`hotel:${d.reservation_id}`, {
+    label: hotelTitle(d),
+    dirty: inline && dirty,
+    problem: dirty ? problem : null,
+    save,
+  });
 
   const body = (
     <>
@@ -471,10 +482,12 @@ function Editor({
             placeholder="مثلًا: العميل مد ليلة"
           />
         </label>
-        <Button onClick={save} disabled={busy}>
-          {busy ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
-          {switching ? "غيّر الفندق" : refunding ? "احفظ التعديل واطلب الرد" : "احفظ التعديل"}
-        </Button>
+        {!inPage && (
+          <Button onClick={() => void save()} disabled={busy}>
+            {busy ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
+            {switching ? "غيّر الفندق" : refunding ? "احفظ التعديل واطلب الرد" : "احفظ التعديل"}
+          </Button>
+        )}
         <Button
           variant="outline"
           onClick={() => {
@@ -556,17 +569,20 @@ function HotelPeriods({
 export function HotelGroupAmend({
   members,
   addNew = false,
+  inline = false,
   onClose,
 }: {
   members: readonly BookingDetail[];
   /** open with one more period ready to fill */
   addNew?: boolean;
+  /** always open on the booking's page (its «احفظ التعديلات» saves it) */
+  inline?: boolean;
   onClose: () => void;
 }) {
   const catalog = useQuery(catalogQuery);
   if (members[0]!.kind === "hotel" && !catalog.data)
     return catalog.error ? <ErrorBox error={catalog.error} /> : <Loading label="بنحمّل الفندق" />;
-  return <GroupEditor members={members} addNew={addNew} onClose={onClose} />;
+  return <GroupEditor members={members} addNew={addNew} inline={inline} onClose={onClose} />;
 }
 
 function GroupEditor({
@@ -696,10 +712,10 @@ function GroupEditor({
     (refunding && reason.trim().length < 3 ? "اكتب سبب التعديل" : null) ??
     (refunding ? refundProblem(refund) : null);
 
-  async function save() {
+  async function save(): Promise<boolean> {
     if (problem) {
       toast.error(problem);
-      return;
+      return false;
     }
     setBusy(true);
     try {
@@ -783,6 +799,7 @@ function GroupEditor({
       await qc.invalidateQueries({ queryKey: voucherKeys.all });
       void qc.invalidateQueries({ queryKey: manifestKeys.all });
       onClose();
+      return true;
     } catch (e) {
       const m = e instanceof Error ? e.message : "تعذر حفظ التعديل";
       if (m.includes("حساب الرد") || m.includes("تتعهد")) setForceRefund(true);
@@ -791,10 +808,19 @@ function GroupEditor({
         toast.warning("السعر محتاج موافقة المدير العام — اكتب السبب تحت ودوس حفظ تاني يتبعتله");
       } else toast.error(m);
       void qc.invalidateQueries({ queryKey: hbKeys.all });
+      return false;
     } finally {
       setBusy(false);
     }
   }
+  // on the booking's page every hotel joins the page's «احفظ التعديلات» (owner 2026-12-05)
+  const inPage = useInPage() && inline;
+  useEditSlot(`hotels:${first.reservation_id}`, {
+    label: hotelTitle(first),
+    dirty: inline && dirty,
+    problem: dirty ? problem : null,
+    save,
+  });
 
   // a room whose dates changed in the sheet moved to another period (or opened a new one): the booked
   // periods keep their reservation, their extras and their own price; a new date pair is a new period
@@ -901,17 +927,21 @@ function GroupEditor({
                 placeholder="مثلًا: العميل مد ليلة"
               />
             </label>
-            <Button onClick={save} disabled={busy}>
-              {busy ? (
-                <LoaderCircle className="size-4 animate-spin" />
-              ) : (
-                <Save className="size-4" />
-              )}
-              {refunding ? "احفظ التعديل واطلب الرد" : "احفظ التعديل"}
-            </Button>
-            <Button variant="outline" onClick={onClose} disabled={busy}>
-              <X className="size-4" /> الغي
-            </Button>
+            {!inPage && (
+              <>
+                <Button onClick={() => void save()} disabled={busy}>
+                  {busy ? (
+                    <LoaderCircle className="size-4 animate-spin" />
+                  ) : (
+                    <Save className="size-4" />
+                  )}
+                  {refunding ? "احفظ التعديل واطلب الرد" : "احفظ التعديل"}
+                </Button>
+                <Button variant="outline" onClick={onClose} disabled={busy}>
+                  <X className="size-4" /> الغي
+                </Button>
+              </>
+            )}
           </div>
           {problem && <p className="text-xs text-bad">{problem}</p>}
         </div>

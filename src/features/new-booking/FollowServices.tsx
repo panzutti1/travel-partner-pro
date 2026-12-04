@@ -6,7 +6,17 @@ import { SupplierLink } from "@/features/suppliers/SupplierLink";
 import { SupplierCollectStrip } from "@/features/payments/SupplierCollectStrip";
 import { useState, type ReactNode } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, ChevronDown, Hotel, Images, Pencil, Phone, Plus, Users } from "lucide-react";
+import {
+  CheckCircle2,
+  ChevronDown,
+  Hotel,
+  Images,
+  Pencil,
+  Phone,
+  Plus,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { hotelIdentity } from "./amend";
 import { HotelAmendDialog, HotelGroupAmend, canAmendHotel } from "./HotelAmend";
 import { toast } from "sonner";
@@ -25,7 +35,9 @@ import {
 } from "@/features/hotel-bookings/api";
 import { STAGE_LABEL } from "@/features/hotel-bookings/model";
 import { bookedDetails } from "@/features/hotel-bookings/booked";
-import { BookingInline, CancelDialog } from "@/features/hotel-bookings/Pipeline";
+import { BookingInline, CancelDialog, ServiceEditor } from "@/features/hotel-bookings/Pipeline";
+import { stillEditable } from "@/features/hotel-bookings/running";
+import { NoEditRegistry, useInPage } from "./edit-registry";
 import { PriceApprovalBanner } from "@/features/hotel-bookings/PriceApproval";
 import { AmendApprovalBanner } from "./AmendApproval";
 import { HotelDetailsDialog } from "@/features/hotels/HotelDetails";
@@ -144,6 +156,8 @@ export function FollowHotelGroup({
   const [edit, setEdit] = useState<null | "edit" | "add">(null);
   const canManage = allows("hotel_bookings.manage");
   const editable = canManage ? members.filter(canAmendHotel) : [];
+  // on the booking's page the hotel is open in its «إنشاء حجز» card all the time (owner 2026-12-05)
+  const inPage = useInPage();
   const cover = coverUrl(first.hotel?.cover_path);
   const hotelId = memberHotelId(first);
   const phone = first.hotel?.phone ?? first.service?.supplier?.phone ?? "";
@@ -241,18 +255,31 @@ export function FollowHotelGroup({
             <Button type="button" size="sm" variant="outline" onClick={() => setTyping(true)}>
               <Users className="size-4" /> شيت التسكين{editable.length > 1 ? " للفترات كلها" : ""}
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={edit ? "default" : "outline"}
-              onClick={() => setEdit((e) => (e ? null : "edit"))}
-            >
-              <Pencil className="size-4" /> عدّل الفندق
-            </Button>
+            {!inPage && (
+              <Button
+                type="button"
+                size="sm"
+                variant={edit ? "default" : "outline"}
+                onClick={() => setEdit((e) => (e ? null : "edit"))}
+              >
+                <Pencil className="size-4" /> عدّل الفندق
+              </Button>
+            )}
           </div>
         )}
       </div>
-      {editable.length > 0 && !edit && (
+      {inPage && editable.length > 0 && (
+        <div className="border-t bg-primary/[0.03] p-3 sm:p-4">
+          <HotelGroupAmend
+            key={`${edit ?? ""}|${editable.map((m) => `${m.reservation_id}-${m.events.length}-${m.stage}`).join()}`}
+            members={editable}
+            addNew={edit === "add"}
+            inline
+            onClose={() => setEdit(null)}
+          />
+        </div>
+      )}
+      {editable.length > 0 && (inPage ? edit !== "add" : !edit) && (
         <div className="flex flex-wrap items-center gap-3 border-t border-dashed p-3 text-sm">
           <Button type="button" size="sm" variant="outline" onClick={() => setEdit("add")}>
             <Plus className="size-4" /> ضيف فترة تانية لنفس الفندق
@@ -262,7 +289,7 @@ export function FollowHotelGroup({
           </span>
         </div>
       )}
-      {edit && (
+      {!inPage && edit && (
         <HotelGroupAmend
           key={edit}
           members={editable}
@@ -305,6 +332,12 @@ export function FollowServiceCard({
   const [photos, setPhotos] = useState(false);
   const [amending, setAmending] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const inPage = useInPage();
+  // on the booking's page a service is open in its card, saved by «احفظ التعديلات» (owner 2026-12-05)
+  const serviceOpen =
+    inPage && canManage && d.kind !== "hotel" && d.service?.kind !== "hotel" && stillEditable(d);
+  const canCancel =
+    inPage && canManage && ["awaiting", "hotel_confirmation", "confirmed"].includes(d.stage);
   const [no, setNo] = useState("");
   const [busy, setBusy] = useState(false);
   const k = memberKind(d);
@@ -362,17 +395,17 @@ export function FollowServiceCard({
             }}
             onCancel={() => setCancelling(true)}
           />
-          {cancelling && (
-            <CancelDialog
-              b={d}
-              onDone={() => {
-                setCancelling(false);
-                void qc.invalidateQueries({ queryKey: hbKeys.all });
-              }}
-              onClose={() => setCancelling(false)}
-            />
-          )}
         </div>
+      )}
+      {cancelling && (
+        <CancelDialog
+          b={d}
+          onDone={() => {
+            setCancelling(false);
+            void qc.invalidateQueries({ queryKey: hbKeys.all });
+          }}
+          onClose={() => setCancelling(false)}
+        />
       )}
       {(d.kind === "hotel" || d.service?.kind === "hotel") && <AmendApprovalBanner d={d} />}
       <TransferAlerts d={d} />
@@ -513,7 +546,7 @@ export function FollowServiceCard({
           </div>
         )}
         {canManage && !(waiting || missingNo) && <SupplierEmailButton d={d} onlyIfChanged />}
-        {canManage && canAmendHotel(d) && !embedded && (
+        {canManage && canAmendHotel(d) && !embedded && !inPage && (
           <Button
             type="button"
             size="sm"
@@ -532,14 +565,40 @@ export function FollowServiceCard({
           aria-expanded={open}
           onClick={onToggle}
         >
-          التفاصيل والتعديل
+          {inPage ? "ملف الخدمة" : "التفاصيل والتعديل"}
           <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
         </Button>
+        {canCancel && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="text-bad hover:bg-bad/10 hover:text-bad"
+            aria-label={`اطلب إلغاء ${d.ref}`}
+            title="اطلب إلغاء الخدمة دي"
+            onClick={() => setCancelling(true)}
+          >
+            <Trash2 className="size-4" />
+          </Button>
+        )}
       </div>
 
+      {serviceOpen && (
+        <div className="border-t bg-primary/[0.03] p-3 sm:p-4">
+          <ServiceEditor
+            key={`${d.reservation_id}-${d.events.length}-${d.stage}`}
+            b={d}
+            editable
+            inPage
+            onSaved={() => void qc.invalidateQueries({ queryKey: hbKeys.all })}
+          />
+        </div>
+      )}
       {open && (
         <div className="border-t p-4">
-          <BookingInline id={d.reservation_id} />
+          <NoEditRegistry>
+            <BookingInline id={d.reservation_id} />
+          </NoEditRegistry>
         </div>
       )}
       {photos && hotelId && (

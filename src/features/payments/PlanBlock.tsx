@@ -8,6 +8,8 @@ import { Building2, CheckCircle2, Clock, Landmark, Pencil, PiggyBank, Wallet } f
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/app/ui";
+import { accountsQuery } from "@/features/hotel-bookings/api";
 import { FormError } from "@/features/master-data/components";
 import { formatMoney } from "@/features/operations/model";
 import { newKey } from "@/features/finance/model";
@@ -67,6 +69,10 @@ function PlanEditor({
   const l = termsLimits(t, p.total);
   const [arrival, setArrival] = useState(p.arrival_amount ? String(p.arrival_amount) : "");
   const [hotel, setHotel] = useState(p.hotel_amount ? String(p.hotel_amount) : "");
+  // the cashbox the customer pays into on arrival — any active cashbox (owner 2026-12-05)
+  const [box, setBox] = useState(p.arrival_account_id ?? t?.arrival_account_id ?? "");
+  const accounts = useQuery(accountsQuery);
+  const boxes = (accounts.data ?? []).filter((x) => x.kind === "cashbox");
   const [error, setError] = useState("");
   const a = Number(arrival || 0);
   const h = Number(hotel || 0);
@@ -75,9 +81,10 @@ function PlanEditor({
       if (!Number.isFinite(a) || !Number.isFinite(h)) throw new Error("اكتب المبالغ أرقام بس");
       const bad = planProblem(t, p.total, a, h);
       if (bad) throw new Error(bad);
+      if (a > 0 && !box) throw new Error("اختار الخزنة اللي العميل هيدفع فيها عند الوصول");
       if (Math.round((a + h) * 100) > Math.round(outstanding * 100))
         throw new Error(`أكبر من المتبقي على العميل (${formatMoney(outstanding, p.currency)})`);
-      await setPlan(id, a, h);
+      await setPlan(id, a, h, a > 0 ? box : "");
     },
     onSuccess: () => {
       toast.success("اتحفظت طريقة الدفع");
@@ -101,9 +108,7 @@ function PlanEditor({
       <div className="grid items-end gap-2 sm:grid-cols-3">
         {l.arrival && (
           <label className="block">
-            <span className="mb-1 block text-xs text-muted-foreground">
-              عند الوصول — {t?.arrival_account_name ?? "الخزنة"}
-            </span>
+            <span className="mb-1 block text-xs text-muted-foreground">عند الوصول</span>
             <Input
               aria-label="المبلغ عند الوصول"
               type="number"
@@ -120,6 +125,22 @@ function PlanEditor({
             >
               الباقي كله عند الوصول ({formatMoney(restLater, p.currency)})
             </button>
+            {a > 0 && (
+              <NativeSelect
+                aria-label="خزنة الدفع عند الوصول"
+                className="mt-1 h-9"
+                value={box}
+                onChange={(e) => setBox(e.target.value)}
+              >
+                <option value="">في أنهي خزنة؟</option>
+                {boxes.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                    {x.currency ? ` (${x.currency})` : ""}
+                  </option>
+                ))}
+              </NativeSelect>
+            )}
           </label>
         )}
         {l.hotel && (

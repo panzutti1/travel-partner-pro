@@ -72,6 +72,7 @@ describe("customer instalments («على كذا دفعة»)", () => {
       ...emptyPay(),
       split: true,
       installments: [inst("2026-11-20", 1000, "transfer"), inst("2026-12-10", 2000, "arrival", 2)],
+      arrivalBox: "cairo",
     };
     const s = paySummary([row()], pay, "EGP", 0);
     expect(s.split).toBe(true);
@@ -79,7 +80,7 @@ describe("customer instalments («على كذا دفعة»)", () => {
     expect(s.later).toBe(1000);
     expect(payProblem([row()], pay, "EGP", 0, undefined, today)).toBeNull();
     const p = payPayload([row()], pay, "EGP", 0, { transfer: 1, cash: 1 }, "m");
-    expect(p.lines).toEqual({ 1: { arrival: 2000, hotel: 0 } });
+    expect(p.lines).toEqual({ 1: { arrival: 2000, hotel: 0, box: "cairo" } });
     expect(p.group).toMatchObject({
       due_date: "",
       rest_way: "",

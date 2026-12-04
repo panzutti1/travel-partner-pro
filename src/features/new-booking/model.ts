@@ -1717,7 +1717,7 @@ export function buildPayload(args: {
   pax: readonly Pax[];
   lines: readonly Line[];
   /** payment plan per line (by key) and the payments made now */
-  pay?: { lines: Record<number, { arrival: number; hotel: number }>; group: Json } | undefined;
+  pay?: { lines: Record<number, { arrival: number; hotel: number; box?: string }>; group: Json } | undefined;
 }): Json {
   // everybody is sent, named or not: the head count and children's ages count (owner 2026-11-16)
   const named = args.pax;

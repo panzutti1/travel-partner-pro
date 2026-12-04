@@ -284,6 +284,13 @@ export function PaymentSection({
                 />
               </>
             )}
+            {s.arrival > 0 && (
+              <ArrivalBoxPick
+                value={pay.arrivalBox}
+                onPick={(arrivalBox) => set({ arrivalBox })}
+                amount={money(s.arrival)}
+              />
+            )}
             <p className="text-xs text-muted-foreground">
               الحجز هيتبعت للفندق / المورد على طول، والمواعيد دي بتظهر في ملف الحجز والتحصيل.
             </p>
@@ -346,12 +353,57 @@ export function PaymentSection({
                     />
                   </>
                 )}
+                {s.arrival > 0 && (
+                  <ArrivalBoxPick
+                    value={pay.arrivalBox}
+                    onPick={(arrivalBox) => set({ arrivalBox })}
+                    amount={money(s.arrival)}
+                  />
+                )}
               </div>
             )}
           </>
         )}
       </div>
     </section>
+  );
+}
+
+/**
+ * «الدفع عند الوصول»: which of our cashboxes the customer pays into (owner 2026-12-05: «يفتح ليا كل الخزن … أختار خزنة
+ * القاهرة مثلاً»). Any active cashbox; «تم التسكين / التنفيذ» records the amount there, waiting for its custodian.
+ */
+function ArrivalBoxPick({
+  value,
+  onPick,
+  amount,
+}: {
+  value: string;
+  onPick: (id: string) => void;
+  amount: string;
+}) {
+  const accounts = useQuery(accountsQuery);
+  const boxes = (accounts.data ?? []).filter((a) => a.kind === "cashbox");
+  return (
+    <div className="space-y-1 rounded-lg border border-primary/30 bg-primary/5 p-3">
+      <Label>العميل هيدفع {amount} عند الوصول — في أنهي خزنة؟</Label>
+      <NativeSelect
+        aria-label="خزنة الدفع عند الوصول"
+        value={value}
+        onChange={(e) => onPick(e.target.value)}
+      >
+        <option value="">اختار الخزنة</option>
+        {boxes.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.name}
+            {a.currency ? ` (${a.currency})` : ""}
+          </option>
+        ))}
+      </NativeSelect>
+      <p className="text-xs text-muted-foreground">
+        أول ما يتعمل «تم التسكين / التنفيذ» المبلغ بيتسجل إنه اتدفع في الخزنة دي، ومسؤولها يأكد إنه وصل.
+      </p>
+    </div>
   );
 }
 

@@ -53,15 +53,15 @@ describe("payment terms", () => {
       prepayMin: 0,
       later: 2000,
       hotelMax: 2000,
-      arrival: false,
+      arrival: true, // on arrival into any cashbox, terms or not (owner 2026-12-05)
       hotel: true,
     });
     expect(planProblem(terms, 2000, 900, 700)).toBeNull();
     expect(planProblem(terms, 2000, 1000, 1100)).toMatch(/أكبر من سعر الحجز/);
     expect(planProblem(terms, 2000, 0, 2100)).toMatch(/أقصى مبلغ عند المورد/);
     expect(planProblem(null, 2000, 0, 2000)).toBeNull();
-    expect(planProblem(null, 2000, 100, 0)).toMatch(/مش متاح/);
-    expect(planProblem({ ...terms, arrival_account_id: null }, 2000, 100, 0)).toMatch(/الوصول/);
+    expect(planProblem(null, 2000, 100, 0)).toBeNull();
+    expect(planProblem({ ...terms, arrival_account_id: null }, 2000, 100, 0)).toBeNull();
   });
   it("what must reach us before sending", () => {
     expect(dueBeforeSend(terms, 2000, 900, 700)).toBe(400);
@@ -97,8 +97,12 @@ describe("«الدفع» in new booking", () => {
       transfer: { amount: "100", account: "bank", method: "m", ref: "TRX1" },
       restWay: "arrival" as const,
       dueDate: "2027-01-01",
+      arrivalBox: "cairo",
     };
     const rows = linePays([line], pax, lookup);
+    expect(payProblem(rows, { ...pay, arrivalBox: "" }, "EGP", 0, undefined, "2026-11-12")).toMatch(
+      /أنهي خزنة|اختار الخزنة/,
+    );
     expect(rows[0]).toMatchObject({ total: 2000, arrivalOk: true, hotelCap: 2000 });
     const s = paySummary(rows, pay, "EGP", 0);
     expect(s).toMatchObject({ now: 100, rest: 1900, arrival: 1900, hotel: 0, later: 0 });
@@ -115,6 +119,7 @@ describe("«الدفع» in new booking", () => {
     expect((p["lines"] as Record<string, unknown>[])[0]!["payment"]).toEqual({
       arrival: 1900,
       hotel: 0,
+      box: "cairo",
     });
     expect(p["payment"]).toEqual({
       payments: [{ account_id: "bank", method_id: "m", amount: 100, transfer_ref: "TRX1" }],
@@ -177,11 +182,12 @@ describe("«الدفع» in new booking", () => {
     expect(payProblem(rows, full, "EGP", 0)).toBeNull();
   });
 
-  it("arrival only where the terms allow; the supplier always", () => {
+  it("arrival and the supplier on every service, terms or not (owner 2026-12-05)", () => {
     const none: TermsLookup = { hotels: {}, parties: {}, cashboxes: [] };
     expect(restWays(linePays([line], pax, none), "EGP").map((w) => w.key)).toEqual([
       "transfer",
       "cash",
+      "arrival",
       "hotel",
     ]);
     expect(restWays(linePays([line], pax, lookup), "EGP").map((w) => w.key)).toEqual([

@@ -111,6 +111,9 @@ type People = {
   sourced_name: string | null;
   created_name: string | null;
   can_edit: boolean;
+  /** written on paper on a day off and entered later (owner 2026-12-05) */
+  late_note?: string | null;
+  late_at?: string | null;
 };
 
 /** The booking page: who sold / brought it; the GM / reservations manager may change them (whole booking). */
@@ -164,6 +167,14 @@ export function BookingPeople({ reservation }: { reservation: string }) {
           <span className="text-muted-foreground">جابه (عمل الحجز):</span>{" "}
           <b>{p.sourced_name ?? p.created_name ?? "—"}</b>
         </span>
+        {p.late_at && (
+          <span
+            className="rounded-md border border-warn/50 bg-warn/10 px-2 py-0.5 text-xs text-warn"
+            title={p.late_note ?? ""}
+          >
+            اتسجل متأخر ({p.late_at.slice(0, 10)}): {p.late_note}
+          </span>
+        )}
         {p.can_edit && (
           <Button
             type="button"

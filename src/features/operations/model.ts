@@ -155,6 +155,13 @@ export function todayIso(): string {
 }
 
 /**
+ * A booking written on paper on a day off is entered when the agent is back (owner 2026-12-05): a new
+ * service may start up to LATE_DAYS back. The server keeps the same limit and asks why (late_note).
+ */
+export const LATE_DAYS = 3;
+export const earliestBookDate = (): string => addDays(todayIso(), -LATE_DAYS);
+
+/**
  * Stay line total exactly as reservation_add_stay + reservation_line_totals compute it.
  * rateTotal = the season price of one room (or one child) for all nights; a manual unit is a
  * per-night price applied to every night. null = a price is still missing.

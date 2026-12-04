@@ -41,7 +41,7 @@ import { Input } from "@/components/ui/input";
 import { Loading } from "@/components/app/ui";
 import { useDebounced } from "@/features/master-data/components";
 import { destinationsQuery, governoratesQuery } from "@/features/master-data/api";
-import { formatMoney, todayIso } from "@/features/operations/model";
+import { formatMoney, earliestBookDate } from "@/features/operations/model";
 import { serviceSuppliersQuery, servicesOf } from "@/features/hotel-bookings/api";
 import { transportServes, transportRouteLabel, routeStops, transportTotals, type NewCompany, type Pax, type ServiceLine, onlyPicked } from "./model";
 import { TransportCompanySearch } from "./TransportCompanySearch";
@@ -477,7 +477,7 @@ export function TransportBooking({
                     type="date"
                     dir="ltr"
                     aria-label="تاريخ الذهاب"
-                    min={todayIso()}
+                    min={earliestBookDate()}
                     value={line.date}
                     onChange={(e) => update({ date: e.target.value })}
                     className={INPUT}

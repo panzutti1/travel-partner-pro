@@ -64,7 +64,7 @@ import {
   dateAr,
   formatMoney,
   nights,
-  todayIso,
+  earliestBookDate, todayIso,
 } from "@/features/operations/model";
 import { DraftGroupRooming } from "./DraftGroupRooming";
 import { HotelRequestBar } from "./HotelRequestDialog";
@@ -513,7 +513,7 @@ function Dates({
         type="date"
         dir="ltr"
         value={checkIn}
-        min={todayIso()}
+        min={earliestBookDate()}
         onChange={(e) => {
           const v = e.target.value;
           if (!v) return;

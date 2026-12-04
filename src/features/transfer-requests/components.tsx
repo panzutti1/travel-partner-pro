@@ -6,6 +6,7 @@ import { NettingHint } from "@/features/party-net/NettingHint";
 import { bookingWhtQuery, setRequestWht, whtQuoteQuery } from "@/features/wht/api";
 import { WhtTick } from "@/features/wht/WhtTick";
 import { RequestWhtLine, WhtNetNote, useRequestNet } from "@/features/wht/RequestWht";
+import { PayByLine } from "./QuickDeposit";
 import { EmailButton } from "@/features/email/EmailComposer";
 import { dayText } from "@/features/email/context";
 import { applyPool } from "@/features/suppliers/pools";
@@ -225,6 +226,7 @@ export function RequestCard({
             <NettingHint party={t.party_id} currency={t.currency} amount={Number(t.amount)} />
           )}
         <RequestWhtLine t={t} />
+        <PayByLine t={t} />
         <Row icon={<Banknote className="size-3.5" />}>
           المستفيد: <b>{t.payee_name || "—"}</b>
           {t.payee_bank && <span>· {t.payee_bank}</span>}

@@ -295,3 +295,65 @@ export function trSupplierPreviewQuery(party: string | null, currency: string) {
     enabled: !!party,
   });
 }
+
+// ---------------------------------------------------------------- «آخر ميعاد للتحويل» + the bookings sheet (owner 2026-12-05)
+
+/** A booking line's supplier money for the sheet's «طلب تحويل» button (`public.booking_deposit_status`). */
+export type DepositStatus = {
+  reservation_id: string;
+  ref: string;
+  supplier_id: string;
+  supplier: string | null;
+  currency: string;
+  /** ok = can ask up to `room`; no_cost = cost not recorded; mixed = several customers; cancelled */
+  status: "ok" | "no_cost" | "mixed" | "cancelled";
+  /** what a request may still ask (after paid, collected at the hotel, cheques and open requests) */
+  room: number;
+  /** the supplier's last payment day on this booking (its own date, or arrival − his terms) */
+  due: string | null;
+  open: {
+    id: string;
+    ref: string;
+    status: "pending" | "approved";
+    amount: number;
+    pay_by: string | null;
+    mine: boolean;
+  } | null;
+};
+export function depositStatusQuery(ids: string[]) {
+  const sorted = [...new Set(ids)].sort();
+  return queryOptions({
+    queryKey: ["tr", "deposit-status", sorted] as const,
+    queryFn: async (): Promise<Map<string, DepositStatus>> => {
+      const r = await supabase.rpc("booking_deposit_status" as never, { _ids: sorted } as never);
+      if (r.error) fail(r.error, "تعذر تحميل حالة التحويل للموردين.");
+      const rows = (r.data ?? []) as unknown as DepositStatus[];
+      return new Map(rows.map((x) => [x.reservation_id, { ...x, room: Number(x.room) }]));
+    },
+    enabled: sorted.length > 0,
+    staleTime: 15_000,
+    placeholderData: (prev) => prev,
+  });
+}
+
+/** set / clear a request's deadline (the requester while pending; GM / finance until it is paid) */
+export async function setPayBy(id: string, date: string | null) {
+  const r = await supabase.rpc("transfer_request_pay_by_set" as never, { _id: id, _date: date } as never);
+  if (r.error) fail(r.error, "تعذر حفظ آخر ميعاد للتحويل.");
+}
+
+/** the deadlines of the requests shown (id → yyyy-mm-dd); requests without one are left out */
+export function payByQuery(ids: string[]) {
+  const sorted = [...new Set(ids)].sort();
+  return queryOptions({
+    queryKey: ["tr", "pay-by", sorted] as const,
+    queryFn: async (): Promise<Map<string, string>> => {
+      const r = await supabase.rpc("transfer_requests_pay_by" as never, { _ids: sorted } as never);
+      if (r.error) fail(r.error, "تعذر تحميل مواعيد التحويل.");
+      const rows = (r.data ?? []) as unknown as { id: string; pay_by: string }[];
+      return new Map(rows.map((x) => [x.id, x.pay_by]));
+    },
+    enabled: sorted.length > 0,
+    staleTime: 30_000,
+  });
+}

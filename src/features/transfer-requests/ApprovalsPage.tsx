@@ -54,6 +54,7 @@ import {
 } from "./api";
 import { categoryLabel, purposeLabel } from "./model";
 import { RequestWhtLine } from "@/features/wht/RequestWht";
+import { PayByLine } from "./QuickDeposit";
 import {
   STATUS_LOOK,
   cairoDay,
@@ -873,6 +874,7 @@ function Details({ t }: { t: TransferRequest }) {
         <NettingHint party={t.party_id} currency={t.currency} amount={Number(t.amount)} />
       ) : null}
       <RequestWhtLine t={t} />
+      <PayByLine t={t} />
 
       <Attachments t={t} />
 

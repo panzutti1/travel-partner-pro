@@ -30,7 +30,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loading } from "@/components/app/ui";
-import { formatMoney, todayIso } from "@/features/operations/model";
+import { formatMoney, earliestBookDate, todayIso } from "@/features/operations/model";
 import { serviceSuppliersQuery, servicesOf } from "@/features/hotel-bookings/api";
 import { offersQuery, type Offer } from "./api";
 import { syncExternal, type Pax, type ServiceLine, onlyPicked } from "./model";
@@ -895,7 +895,7 @@ export function PilgrimageExternal({
                       type="date"
                       dir="ltr"
                       aria-label="تاريخ السفر"
-                      min={todayIso()}
+                      min={earliestBookDate()}
                       value={line.date}
                       onChange={(e) => update({ date: e.target.value })}
                     />

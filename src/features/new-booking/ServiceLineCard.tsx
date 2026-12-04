@@ -5,7 +5,7 @@ import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Field, Loading, SelectField, TextField } from "@/components/app/ui";
 import { currenciesListQuery } from "@/features/finance/api";
-import { formatMoney, todayIso } from "@/features/operations/model";
+import { formatMoney, earliestBookDate } from "@/features/operations/model";
 import { serviceSuppliersQuery } from "@/features/hotel-bookings/api";
 import { SERVICE_FIELDS } from "@/features/hotel-bookings/model";
 import { offersQuery, type Offer } from "./api";
@@ -235,7 +235,7 @@ export function ServiceLineCard({
               label="التاريخ"
               type="date"
               dir="ltr"
-              min={todayIso()}
+              min={earliestBookDate()}
               value={line.date}
               onChange={(e) => set({ date: e.target.value })}
             />

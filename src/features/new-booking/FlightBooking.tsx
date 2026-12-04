@@ -36,7 +36,7 @@ import type { ReactNode } from "react";
 import { FL_BTN, FL_FOCUS, FlField, FlSection } from "./flight-look";
 import { cn } from "@/lib/utils";
 import { Loading } from "@/components/app/ui";
-import { formatMoney, todayIso } from "@/features/operations/model";
+import { formatMoney, earliestBookDate } from "@/features/operations/model";
 import {
   serviceSuppliersQuery,
   servicesOf,
@@ -452,7 +452,7 @@ export function FlightBooking({
                 ltr
                 className="w-48"
                 icon={<CalendarDays className="size-5 text-[var(--fl-sky)]" strokeWidth={2} />}
-                min={todayIso()}
+                min={earliestBookDate()}
                 value={line.date}
                 onChange={(e) => update({ date: e.target.value })}
               />

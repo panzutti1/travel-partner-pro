@@ -24,7 +24,7 @@ import "@fontsource/cairo/600.css";
 import "@fontsource/cairo/700.css";
 import "@fontsource/inter/500.css";
 import { cn } from "@/lib/utils";
-import { MEAL_PLANS, addDays, nights as nightsOf, todayIso } from "@/features/operations/model";
+import { MEAL_PLANS, addDays, nights as nightsOf, earliestBookDate } from "@/features/operations/model";
 import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { HotelNamePick, NewHotelContact, type NamePatch, type PickHotel } from "./HotelNamePick";
 import { mealText, nightsWord, staySummary, WEEK_DAYS_FULL } from "./ext-hotel-head";
@@ -367,7 +367,7 @@ export function ExternalHotelHead({
                   className="vxh-in ltr"
                   type="date"
                   value={line.checkIn}
-                  min={todayIso()}
+                  min={earliestBookDate()}
                   onChange={(e) => {
                     const v = e.target.value;
                     if (!v) return;

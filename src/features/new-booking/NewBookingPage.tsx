@@ -33,7 +33,13 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { FormError, TextAreaField } from "@/features/master-data/components";
-import { addDays, formatMoney, todayIso } from "@/features/operations/model";
+import {
+  LATE_DAYS,
+  addDays,
+  earliestBookDate,
+  formatMoney,
+  todayIso,
+} from "@/features/operations/model";
 import { newKey } from "@/features/finance/model";
 import { useAuth } from "@/lib/auth";
 import {
@@ -157,6 +163,8 @@ export function NewBookingPage({
   // selling under the minimum / cost (owner 2026-11-18): everybody — the GM too — books with a reason
   // and the service waits for the GM's approval (from his desk) before it goes to the hotel / supplier
   const [belowReason, setBelowReason] = useState("");
+  // a booking written on paper on a day off, entered later (owner 2026-12-05)
+  const [lateNote, setLateNote] = useState("");
   // the booking's own page keeps no draft (the booking is saved already); nor does a site request
   // or a booking started from the customer page
   const uid = follow || web || forCustomer ? "" : me;
@@ -482,12 +490,23 @@ export function NewBookingPage({
     [marginRules.data],
   );
   const below = belowIssues(lines, pax, margins);
+  // the earliest day a new service starts: before today = written on paper on a day off (owner 2026-12-05)
+  const lateFrom = useMemo(() => {
+    const ds = lines.map((l) => ("checkIn" in l ? l.checkIn : l.date)).filter(Boolean).sort();
+    return ds[0] && ds[0] < todayIso() ? ds[0] : "";
+  }, [lines]);
   // a server refusal is about what was sent: once the agent changes the price / lines it no longer holds
   // (owner 2026-11-19: «23del 2s3ar yafdal ma3la2»)
   const stale = error !== "" && sentSig.current !== JSON.stringify([lines, pax]);
   const needReason = below.length > 0 || (!stale && /محتاج موافقة المدير العام/.test(error));
   const problem =
     firstProblem(effective, pax, lines, { allowBelow: true }) ??
+    (lateFrom && lateFrom < earliestBookDate()
+      ? `تاريخ الخدمة فات أكتر من ${LATE_DAYS} أيام — كلّم المدير العام`
+      : null) ??
+    (lateFrom && lateNote.trim().length < 3
+      ? "الحجز ده تاريخه فات — اكتب اتعمل على ورق يوم كام"
+      : null) ??
     (needReason && belowReason.trim().length < 3
       ? "السعر أقل من الحد الأدنى أو التكلفة — اكتب السبب للمدير العام"
       : null) ??
@@ -536,6 +555,7 @@ export function NewBookingPage({
           : pp,
       }) as Record<string, unknown>;
       if (needReason) payload["below_reason"] = belowReason.trim();
+      if (lateFrom) payload["late_note"] = lateNote.trim();
       if (!fb) {
         // whoever creates the booking is the one who brought it (owner 2026-11-29); the seller is optional
         if (soldBy) payload["sold_by"] = soldBy;
@@ -597,6 +617,7 @@ export function NewBookingPage({
     onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: hbKeys.all });
       setBelowReason("");
+      setLateNote("");
       if (r.held?.length)
         toast.warning(
           "الحجز اتعمل ومستني موافقة المدير العام على السعر — هيتبعت للمورد أول ما يوافق",
@@ -652,6 +673,7 @@ export function NewBookingPage({
     setLines([]);
     setNotes("");
     setBelowReason("");
+    setLateNote("");
     setPay(emptyPay());
     setKey(newKey());
     setDone(null);
@@ -1264,6 +1286,27 @@ export function NewBookingPage({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
+              {lateFrom && (
+                <div
+                  className="space-y-2 rounded-lg border border-warn/50 bg-warn/10 p-3"
+                  aria-label="حجز بتاريخ فات"
+                >
+                  <p className="text-sm font-semibold text-warn">
+                    الحجز ده بيبدأ يوم {shortDay(lateFrom)} — قبل النهارده
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    لو اتعمل على ورق (إجازة مثلاً) اكتب اتعمل يوم كام ومع مين. الحجز هيتعلّم «اتسجل متأخر»
+                    والمدير العام هيوصله تنبيه.
+                  </p>
+                  <TextAreaField
+                    label="اتعمل على ورق يوم كام؟"
+                    rows={2}
+                    maxLength={500}
+                    value={lateNote}
+                    onChange={(e) => setLateNote(e.target.value)}
+                  />
+                </div>
+              )}
               {(below.length > 0 || needReason) && (
                 <BelowPriceBox issues={below} reason={belowReason} onReason={setBelowReason} />
               )}

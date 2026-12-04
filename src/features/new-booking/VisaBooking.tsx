@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loading } from "@/components/app/ui";
 import { useDebounced } from "@/features/master-data/components";
-import { formatMoney, todayIso } from "@/features/operations/model";
+import { formatMoney, earliestBookDate, todayIso } from "@/features/operations/model";
 import { serviceSuppliersQuery, servicesOf } from "@/features/hotel-bookings/api";
 import { transportTotals, type Pax, type ServiceLine, onlyPicked } from "./model";
 import { Label, Money, Step } from "./trip-parts";
@@ -321,7 +321,7 @@ export function VisaBooking({
                     type="date"
                     dir="ltr"
                     aria-label="تاريخ السفر المتوقع"
-                    min={todayIso()}
+                    min={earliestBookDate()}
                     value={line.date}
                     onChange={(e) => update({ date: e.target.value })}
                   />

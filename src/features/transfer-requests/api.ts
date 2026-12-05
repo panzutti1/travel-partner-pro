@@ -185,6 +185,16 @@ export async function decideRequest(
   if (r.error) fail(r.error, "تعذر حفظ القرار.");
 }
 
+/** refuse ONE request of a supplier batch, the others staying as they are (the old single decision) */
+export async function rejectOne(id: string, note: string) {
+  const r = await supabase.rpc("transfer_request_decide", {
+    _id: id,
+    _approve: false,
+    _note: note,
+  });
+  if (r.error) fail(r.error, "تعذر رفض الحجز.");
+}
+
 export const RECEIPT_ACCEPT = "image/jpeg,image/png,image/webp,application/pdf";
 export async function uploadReceipt(requestId: string, file: File): Promise<string> {
   if (!RECEIPT_ACCEPT.split(",").includes(file.type))

@@ -656,7 +656,7 @@ export function TransferCard({ t }: { t: InboxTransfer }) {
       {t.purpose.startsWith("supplier_") && (
         <NettingHint party={t.party_id} currency={t.currency} amount={Number(t.amount)} />
       )}
-      {t.purpose === "supplier_deposit" && <BatchNote id={t.id} currency={t.currency} />}
+      {t.purpose === "supplier_deposit" && <BatchNote id={t.id} currency={t.currency} canReject />}
       {t.description && (
         <p className="whitespace-pre-line rounded-lg bg-muted/50 p-2 text-sm leading-relaxed">
           {t.description}

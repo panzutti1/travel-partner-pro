@@ -483,7 +483,7 @@ export function ApproveDialog({
           {purposeLabel(t.purpose)} بمبلغ {formatMoney(t.amount, t.currency)} لـ {t.payee_name}.
           حدّد الحساب أو اتركه للحسابات.
         </DialogDescription>
-        <BatchNote id={t.id} currency={t.currency} />
+        <BatchNote id={t.id} currency={t.currency} canReject />
         <form
           className="space-y-3"
           onSubmit={(e) => {
@@ -583,6 +583,8 @@ export function ExecuteDialog({
   const save = useMutation({
     mutationFn: async () => {
       if (!due.ready) throw new Error("استنى لحظة — بيحمّل الخصم تحت حساب الضريبة على الطلب");
+      // never pay without knowing whether it is a batch: the server pays every request of it
+      if (batchQ.error) throw new Error("تعذر تحميل الطلب المجمّع — حدّث الصفحة وجرّب تاني");
       if (!account)
         throw new Error(cashbox ? "اختر الخزينة اللي هتصرف منها" : "اختر الحساب الذي يُحوَّل منه");
       const m = cashbox ? cash?.id : method;

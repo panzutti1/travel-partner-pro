@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { TextField } from "@/components/app/ui";
 import { FormError, TextAreaField } from "@/features/master-data/components";
 import { dateAr, formatMoney, todayIso } from "@/features/operations/model";
-import { batchesQuery, createBatch, trSupplierPreviewQuery } from "./api";
+import { batchesQuery, createBatch, rejectOne, trSupplierPreviewQuery } from "./api";
 import { batchItems, pickable, spreadTotal, type BatchRow } from "./batch";
 import { defaultPayBy, num } from "./quick-deposit";
 
@@ -60,7 +60,9 @@ export function SupplierBatchDialog({
         .sort()[0] ?? null,
     [rows, picked],
   );
-  const [payBy, setPayBy] = useState(() => defaultPayBy(firstLate, today));
+  // follows the ticked bookings until it is typed
+  const [typedPayBy, setPayBy] = useState<string | null>(null);
+  const payBy = typedPayBy ?? defaultPayBy(firstLate, today);
   const [note, setNote] = useState("");
   const [payeeName, setPayeeName] = useState("");
   const [payeeBank, setPayeeBank] = useState("");
@@ -81,10 +83,14 @@ export function SupplierBatchDialog({
       else n.add(id);
       return n;
     });
+  const [over, setOver] = useState(0);
   const fillTotal = (v: string) => {
     setTotal(v);
     const t = num(v);
-    if (t > 0) setAmounts((a) => ({ ...a, ...spreadTotal(rows, picked, t).amounts }));
+    if (!(t > 0)) return setOver(0);
+    const s = spreadTotal(rows, picked, t);
+    setAmounts((a) => ({ ...a, ...s.amounts }));
+    setOver(s.left);
   };
 
   const send = useMutation({
@@ -146,6 +152,12 @@ export function SupplierBatchDialog({
             hint="بيتوزع على الحجوزات المعلّمة — الأقدم الأول"
             className="w-56"
           />
+          {over > 0.005 && (
+            <p className="w-full text-xs font-medium text-bad">
+              {formatMoney(over, currency)} زيادة عن المستحق على الحجوزات المعلّمة — ما اتحطتش على
+              حاجة
+            </p>
+          )}
         </div>
 
         <div className="overflow-x-auto rounded-xl border">
@@ -325,15 +337,31 @@ export function BatchNote({
   id,
   currency,
   what = "decide",
+  canReject = false,
   className,
 }: {
   id: string;
   currency: string;
   /** decide = the GM's approval / refusal; pay = finance's transfer; info = just the list */
   what?: "decide" | "pay" | "info";
+  /** the GM may refuse one booking alone (e.g. it was cancelled), the rest of the request staying */
+  canReject?: boolean;
   className?: string;
 }) {
+  const qc = useQueryClient();
   const q = useQuery(batchesQuery([id]));
+  const [rejecting, setRejecting] = useState<string | null>(null);
+  const [why, setWhy] = useState("");
+  const reject = useMutation({
+    mutationFn: (m: string) => rejectOne(m, why.trim()),
+    onSuccess: () => {
+      toast.success("اترفض الحجز ده لوحده — باقي الطلب زي ما هو");
+      setRejecting(null);
+      setWhy("");
+      void qc.invalidateQueries({ queryKey: ["tr"] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "تعذر الرفض"),
+  });
   const b = q.data?.get(id);
   if (!b) return null;
   const live = b.members.filter((m) => m.status !== "rejected" && m.status !== "cancelled");
@@ -357,7 +385,47 @@ export function BatchNote({
               {m.booking_ref ?? "—"} · {m.ref}
               <span className="text-muted-foreground"> · {MEMBER_STATE[m.status] ?? m.status}</span>
             </span>
-            <span className="tabular-nums">{formatMoney(m.amount, currency)}</span>
+            <span className="flex items-center gap-2">
+              <span className="tabular-nums">{formatMoney(m.amount, currency)}</span>
+              {canReject &&
+                (m.status === "pending" || m.status === "approved") &&
+                live.length > 1 &&
+                rejecting !== m.id && (
+                  <button
+                    type="button"
+                    className="text-bad underline-offset-2 hover:underline"
+                    onClick={() => {
+                      setRejecting(m.id);
+                      setWhy("");
+                    }}
+                  >
+                    ارفض ده لوحده
+                  </button>
+                )}
+            </span>
+            {rejecting === m.id && (
+              <span className="flex w-full flex-wrap items-center gap-2 pt-1">
+                <input
+                  aria-label={`سبب رفض ${m.ref}`}
+                  value={why}
+                  onChange={(e) => setWhy(e.target.value)}
+                  placeholder="سبب الرفض"
+                  className="h-8 min-w-40 flex-1 rounded-md border bg-background px-2"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  disabled={reject.isPending || why.trim() === ""}
+                  onClick={() => reject.mutate(m.id)}
+                >
+                  ارفضه
+                </Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setRejecting(null)}>
+                  رجوع
+                </Button>
+              </span>
+            )}
           </li>
         ))}
       </ul>

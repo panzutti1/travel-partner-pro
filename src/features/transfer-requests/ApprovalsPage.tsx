@@ -1138,7 +1138,7 @@ function ApproveModal({ t, onClose }: { t: TransferRequest; onClose: () => void 
           }}
         >
           <Summary t={t} />
-          <BatchNote id={t.id} currency={t.currency} />
+          <BatchNote id={t.id} currency={t.currency} canReject />
           <label className="fld">
             <span className="lb">التحويل من</span>
             <select className="in" value={account} onChange={(e) => setAccount(e.target.value)}>
@@ -1326,8 +1326,13 @@ function BulkApproveModal({
         <ModalHead
           tone="ok"
           title={`هل أنت متأكد من اعتماد ${rows.length} طلب تحويل؟`}
-          text="كل طلب بيتعتمد لوحده بنفس شروطه. الاعتماد مش تحويل."
+          text="كل طلب بيتعتمد بنفس شروطه، والطلب المجمّع بيتعتمد بكل حجوزاته. الاعتماد مش تحويل."
         />
+        {rows
+          .filter((t) => t.purpose === "supplier_deposit")
+          .map((t) => (
+            <BatchNote key={t.id} id={t.id} currency={t.currency} />
+          ))}
         {failed.length ? (
           <div className="grid gap-2">
             <p className="err">الطلبات دي ما اتعتمدتش:</p>

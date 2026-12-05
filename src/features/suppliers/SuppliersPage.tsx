@@ -29,7 +29,7 @@ import { Empty, ErrorBox, Loading, NativeSelect, PageHeader } from "@/components
 import { EmptyArt } from "@/features/customers/ProfileArt";
 import { coverUrl } from "@/features/hotel-bookings/api";
 import { dateAr, formatMoney, todayIso } from "@/features/operations/model";
-import { payablesQuery } from "@/features/finance-desk/api";
+import { useLatePayables } from "@/features/finance-desk/useLatePayables";
 import { SupplierTotals } from "./SupplierTotals";
 import { supplierDirectoryQuery } from "./api";
 import {
@@ -271,8 +271,10 @@ export function SuppliersPage() {
   const rows = useMemo(() => list.data ?? [], [list.data]);
   // «دفعات متأخرة» reads the payables, which only finance / the GM may see; the chip hides for everyone else
   const canLate =
-    allows("finance.view") || allows("transfer_requests.execute") || allows("transfer_requests.approve");
-  const payables = useQuery({ ...payablesQuery, enabled: canLate });
+    allows("finance.view") ||
+    allows("transfer_requests.execute") ||
+    allows("transfer_requests.approve");
+  const payables = useLatePayables(canLate);
   const late = useMemo(() => lateSuppliers(payables.data ?? [], todayIso()), [payables.data]);
   const shown = useMemo(
     () => filterSuppliers(rows, { q, filter, sort, demo, late }),

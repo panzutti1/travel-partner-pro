@@ -29,7 +29,7 @@ import { dateAr, formatMoney } from "@/features/operations/model";
 import { SupplierAvatar } from "@/features/suppliers/SuppliersPage";
 import { customerDirectoryQuery } from "@/features/customers/api";
 import { supplierDirectoryQuery } from "@/features/suppliers/api";
-import { payablesQuery } from "@/features/finance-desk/api";
+import { useLatePayables } from "@/features/finance-desk/useLatePayables";
 import { todayCairo } from "@/features/finance/model";
 import { useCanSeeNet } from "@/features/party-net/PartyNetBar";
 import { PartnerTotals } from "./PartnerTotals";
@@ -119,7 +119,9 @@ function PartnerSheet({ rows, late }: { rows: PartnerRow[]; late: ReadonlySet<st
                 <div className="flex items-center gap-2.5">
                   <SupplierAvatar name={r.name} cover={null} className="size-9 shrink-0 text-xs" />
                   <div className="min-w-0">
-                    <p className="max-w-64 truncate text-[15px] font-bold leading-tight">{r.name}</p>
+                    <p className="max-w-64 truncate text-[15px] font-bold leading-tight">
+                      {r.name}
+                    </p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       <span dir="ltr">{r.code}</span>
                       {r.status !== "active" ? " · موقوف" : ""}
@@ -154,9 +156,17 @@ function PartnerSheet({ rows, late }: { rows: PartnerRow[]; late: ReadonlySet<st
               </td>
               <td className="px-3 py-2.5 text-center font-semibold tabular-nums">{r.bookings}</td>
               <td className="px-3 py-2 text-center tabular-nums">{r.live}</td>
-              <td className="px-3 py-2 text-xs whitespace-nowrap">{r.last ? dateAr(r.last) : "—"}</td>
+              <td className="px-3 py-2 text-xs whitespace-nowrap">
+                {r.last ? dateAr(r.last) : "—"}
+              </td>
               <td className="px-3 py-2 whitespace-nowrap tabular-nums">
-                <span className={Object.keys(r.owesUs ?? {}).length ? "font-semibold text-bad" : "text-muted-foreground"}>
+                <span
+                  className={
+                    Object.keys(r.owesUs ?? {}).length
+                      ? "font-semibold text-bad"
+                      : "text-muted-foreground"
+                  }
+                >
                   {moneyText(r.owesUs)}
                 </span>
                 {(r.cust?.late ?? 0) > 0 && (
@@ -166,7 +176,11 @@ function PartnerSheet({ rows, late }: { rows: PartnerRow[]; late: ReadonlySet<st
                 )}
               </td>
               <td className="px-3 py-2 whitespace-nowrap tabular-nums">
-                <span className={Object.keys(r.weOwe ?? {}).length ? "font-semibold" : "text-muted-foreground"}>
+                <span
+                  className={
+                    Object.keys(r.weOwe ?? {}).length ? "font-semibold" : "text-muted-foreground"
+                  }
+                >
                   {moneyText(r.weOwe)}
                 </span>
                 {late.has(r.id) && (
@@ -177,7 +191,12 @@ function PartnerSheet({ rows, late }: { rows: PartnerRow[]; late: ReadonlySet<st
               </td>
               <td className="px-3 py-2 whitespace-nowrap tabular-nums">
                 {r.net ? (
-                  <span className={cn(Object.values(r.net).some((v) => v < 0) ? "text-bad" : "text-good", "font-semibold")}>
+                  <span
+                    className={cn(
+                      Object.values(r.net).some((v) => v < 0) ? "text-bad" : "text-good",
+                      "font-semibold",
+                    )}
+                  >
                     {moneyText(r.net, true)}
                   </span>
                 ) : (
@@ -195,14 +214,22 @@ function PartnerSheet({ rows, late }: { rows: PartnerRow[]; late: ReadonlySet<st
 export function PartnersPage() {
   const { allows } = useAuth();
   const canCust =
-    allows("customers.view") || allows("hotel_bookings.manage") || allows("receipts.create") || allows("finance.view");
+    allows("customers.view") ||
+    allows("hotel_bookings.manage") ||
+    allows("receipts.create") ||
+    allows("finance.view");
   const canSup =
-    allows("suppliers.view") || allows("hotel_bookings.manage") || allows("finance.view") || allows("hotels.manage");
+    allows("suppliers.view") ||
+    allows("hotel_bookings.manage") ||
+    allows("finance.view") ||
+    allows("hotels.manage");
   const custQ = useQuery({ ...customerDirectoryQuery, enabled: canCust, retry: false });
   const supQ = useQuery({ ...supplierDirectoryQuery, enabled: canSup, retry: false });
   const canLate =
-    allows("finance.view") || allows("transfer_requests.execute") || allows("transfer_requests.approve");
-  const payables = useQuery({ ...payablesQuery, enabled: canLate });
+    allows("finance.view") ||
+    allows("transfer_requests.execute") ||
+    allows("transfer_requests.approve");
+  const payables = useLatePayables(canLate);
   const today = todayCairo();
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<PartnerFilter>("all");
@@ -212,7 +239,10 @@ export function PartnersPage() {
     () => mergePartners(custQ.data ?? null, supQ.data ?? null),
     [custQ.data, supQ.data],
   );
-  const lateSup = useMemo(() => lateSupplierIds(payables.data ?? [], today), [payables.data, today]);
+  const lateSup = useMemo(
+    () => lateSupplierIds(payables.data ?? [], today),
+    [payables.data, today],
+  );
   const shown = useMemo(
     () => filterPartners(rows, { q, filter, sort, demo, lateSup }),
     [rows, q, filter, sort, demo, lateSup],

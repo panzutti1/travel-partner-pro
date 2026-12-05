@@ -96,23 +96,30 @@ END $$;
 -- approve / refuse a request and every other request of its batch, in one go
 CREATE OR REPLACE FUNCTION ops_private.tr_decide_all(_id uuid, _approve boolean, _account uuid, _note text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
-DECLARE m public.transfer_requests; n int := 0;
+DECLARE m public.transfer_requests; n int := 0; batched boolean;
 BEGIN
   IF NOT public.access_can('transfer_requests.approve') THEN
     RAISE EXCEPTION 'الموافقة على طلبات التحويل للمدير العام فقط' USING ERRCODE = '42501';
+  END IF;
+  SELECT batch_id IS NOT NULL INTO batched FROM public.transfer_requests WHERE id = _id;
+  IF batched IS NULL THEN RAISE EXCEPTION 'الطلب غير موجود' USING ERRCODE = '23503'; END IF;
+  -- a request outside a batch: exactly the old call, same messages
+  IF NOT batched THEN
+    PERFORM ops_private.tr_decide(_id, _approve, _account, _note);
+    RETURN jsonb_build_object('count', 1);
   END IF;
   FOR m IN SELECT * FROM ops_private.tr_batch_members(_id) LOOP
     CONTINUE WHEN m.status NOT IN ('pending', 'approved') OR (_approve AND m.status <> 'pending');
     BEGIN
       PERFORM ops_private.tr_decide(m.id, _approve, _account, _note);
     EXCEPTION WHEN others THEN
-      RAISE EXCEPTION '% — الطلب % (حجز %)', SQLERRM, m.ref,
+      RAISE EXCEPTION '% — الطلب % (حجز %)؛ تقدر ترفض الحجز ده لوحده من قايمة الطلب المجمّع', SQLERRM, m.ref,
         coalesce((SELECT ref FROM public.reservations WHERE id = m.reservation_id), '—') USING ERRCODE = SQLSTATE;
     END;
     n := n + 1;
   END LOOP;
   -- the same batch decided a moment ago from another of its rows (e.g. «اعتمد المختار»): nothing left to do
-  IF n = 0 AND EXISTS (SELECT 1 FROM public.transfer_requests WHERE id = _id AND batch_id IS NOT NULL
+  IF n = 0 AND EXISTS (SELECT 1 FROM public.transfer_requests WHERE id = _id
                          AND status = CASE WHEN _approve THEN 'approved' ELSE 'rejected' END) THEN
     RETURN jsonb_build_object('count', 0, 'already', true);
   END IF;
@@ -128,6 +135,9 @@ CREATE OR REPLACE FUNCTION ops_private.tr_cancel_all(_id uuid, _reason text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
 DECLARE m public.transfer_requests; n int := 0;
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.transfer_requests WHERE id = _id) THEN
+    RAISE EXCEPTION 'الطلب غير موجود' USING ERRCODE = '23503';
+  END IF;
   FOR m IN SELECT * FROM ops_private.tr_batch_members(_id) LOOP
     CONTINUE WHEN m.status <> 'pending' AND m.id <> _id;
     PERFORM ops_private.tr_cancel(m.id, _reason);
@@ -155,6 +165,10 @@ BEGIN
   END IF;
   FOR m IN SELECT * FROM ops_private.tr_batch_members(_id) LOOP
     CONTINUE WHEN m.status IN ('rejected', 'cancelled');
+    -- paid before on its own (not by this payment): leave it out
+    CONTINUE WHEN m.status = 'executed' AND NOT EXISTS (
+      SELECT 1 FROM public.fin_documents d WHERE d.id = m.document_id
+         AND d.idempotency_key = md5(_key::text || ':' || m.id::text)::uuid);
     IF m.status = 'pending' THEN
       RAISE EXCEPTION 'الطلب % في نفس الطلب المجمّع لسه مستني موافقة المدير العام', m.ref USING ERRCODE = '23514';
     END IF;

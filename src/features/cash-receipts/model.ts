@@ -85,3 +85,113 @@ export function receiptTotals(list: readonly CashReceipt[]) {
       out[r.currency] = Math.round(((out[r.currency] ?? 0) + r.amount) * 100) / 100;
   return out;
 }
+
+// ---------------------------------------------------------------- the page (owner's redesign 2026-12-05)
+
+export type ReceiptFilters = {
+  account: string;
+  ref: string;
+  payer: string;
+  kind: "" | "receipt" | "other_income";
+  by: string;
+};
+export const NO_FILTERS: ReceiptFilters = { account: "", ref: "", payer: "", kind: "", by: "" };
+
+/** the employee shown for a receipt: who received the cash, else who recorded it */
+export const receiptEmployee = (r: CashReceipt) => r.receiver ?? r.by ?? "";
+
+const fold = (s: string | null | undefined) =>
+  String(s ?? "")
+    .toLowerCase()
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .trim();
+
+export function applyFilters(list: readonly CashReceipt[], f: ReceiptFilters) {
+  const ref = fold(f.ref);
+  const payer = fold(f.payer);
+  return list.filter(
+    (r) =>
+      (!f.account || r.account === f.account) &&
+      (!f.kind || r.kind === f.kind) &&
+      (!f.by || receiptEmployee(r) === f.by) &&
+      (!ref || [r.ref, ...r.bookings.map((b) => b.ref)].some((v) => fold(v).includes(ref))) &&
+      (!payer ||
+        [r.payer, r.customer?.name, r.customer?.phone, r.customer?.code].some((v) =>
+          fold(v).includes(payer),
+        )),
+  );
+}
+
+export const activeFilters = (f: ReceiptFilters) =>
+  Object.values(f).filter((v) => String(v).trim() !== "").length;
+
+/** the window of the same length just before [from, to] (days, inclusive) */
+export function prevWindow(from: string, to: string): { from: string; to: string } | null {
+  const a = Date.parse(`${from}T00:00:00Z`);
+  const b = Date.parse(`${to}T00:00:00Z`);
+  if (!Number.isFinite(a) || !Number.isFinite(b) || b < a) return null;
+  const day = 86_400_000;
+  const len = Math.round((b - a) / day) + 1;
+  const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+  return { from: iso(a - len * day), to: iso(a - day) };
+}
+
+export type ReceiptKpis = {
+  /** posted receipts only (a cancelled one counts nowhere), per currency */
+  total: Record<string, number>;
+  count: number;
+  avg: Record<string, number>;
+  /** posted, per currency, in the treasury picked (or all when none) */
+  account: Record<string, number>;
+  cancelled: number;
+};
+export function receiptKpis(list: readonly CashReceipt[]): ReceiptKpis {
+  const live = list.filter((r) => r.status === "posted");
+  const total = receiptTotals(live);
+  const counts: Record<string, number> = {};
+  for (const r of live) counts[r.currency] = (counts[r.currency] ?? 0) + 1;
+  const avg: Record<string, number> = {};
+  for (const [c, v] of Object.entries(total)) avg[c] = Math.round((v / counts[c]!) * 100) / 100;
+  return { total, count: live.length, avg, account: total, cancelled: list.length - live.length };
+}
+
+/** change in percent vs the previous window; null when there is nothing to compare with */
+export function changePct(now: number, before: number | undefined): number | null {
+  if (!before) return null;
+  return Math.round(((now - before) / before) * 1000) / 10;
+}
+
+export type ReceiptSort = { key: "date" | "amount" | "ref"; dir: "asc" | "desc" };
+export function sortReceipts(list: readonly CashReceipt[], s: ReceiptSort) {
+  const k = s.dir === "asc" ? 1 : -1;
+  return [...list].sort((a, b) => {
+    const d =
+      s.key === "amount"
+        ? a.amount - b.amount
+        : s.key === "ref"
+          ? a.ref.localeCompare(b.ref, "en", { numeric: true })
+          : a.date.localeCompare(b.date) || a.ref.localeCompare(b.ref, "en", { numeric: true });
+    return d * k;
+  });
+}
+
+export const PAGE_SIZES = [10, 25, 50, 100] as const;
+export function pageOfList<T>(list: readonly T[], page: number, size: number) {
+  const pages = Math.max(1, Math.ceil(list.length / size));
+  const at = Math.min(Math.max(1, page), pages);
+  return { rows: list.slice((at - 1) * size, at * size), page: at, pages, start: (at - 1) * size };
+}
+
+/** the receipt's state as the drawer shows it */
+export function receiptState(r: CashReceipt): { label: string; tone: "ok" | "wait" | "bad" } {
+  if (r.status === "reversed") return { label: "ملغي", tone: "bad" };
+  if (r.check === "pending") return { label: "مستني تأكيد الخزنة", tone: "wait" };
+  return { label: "معتمد", tone: "ok" };
+}
+
+export const KIND_LABEL: Record<CashReceipt["kind"], string> = {
+  receipt: "من عميل",
+  other_income: "إيراد تاني",
+};

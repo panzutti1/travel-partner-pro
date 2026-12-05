@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  accountRail,
   accountsOf,
   checkItems,
   checkKpis,
@@ -123,5 +124,31 @@ describe("transfer checks in the transfer-requests look", () => {
     expect(accountsOf(items)).toEqual(
       ["بنك CIB", "بنك مصر"].sort((a, b) => a.localeCompare(b, "ar")),
     );
+  });
+});
+
+describe("accounts rail (owner 2026-12-05)", () => {
+  it("every bank and wallet, waiting counts and money, cashboxes and NET only when used", () => {
+    const items = checkItems([
+      row({ document_id: "a", account_name: "بنك مصر", amount: 1000 }),
+      row({ document_id: "b", account_name: "بنك مصر", amount: 500, transfer_ref: "TR-2" }),
+      row({ document_id: "c", account_name: "فودافون", status: "confirmed" }),
+    ]);
+    const rail = accountRail(
+      [
+        { code: "CIB-1", name: "بنك CIB", kind: "bank" },
+        { code: "MISR-1", name: "بنك مصر", kind: "bank" },
+        { code: "VOD-1", name: "فودافون", kind: "wallet" },
+        { code: "CASH-1", name: "الخزينة", kind: "cashbox" },
+        { code: "NET-EGP", name: "مقاصة", kind: "bank" },
+      ],
+      items,
+    );
+    expect(rail.map((a) => [a.name, a.kind, a.pending])).toEqual([
+      ["بنك مصر", "bank", 2],
+      ["بنك CIB", "bank", 0],
+      ["فودافون", "wallet", 0],
+    ]);
+    expect(rail[0]!.value).toEqual({ EGP: 1500 });
   });
 });

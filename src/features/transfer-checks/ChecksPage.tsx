@@ -37,12 +37,14 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { NoAccess } from "@/features/master-data/components";
 import { dateAr, dateTimeAr, formatMoney } from "@/features/operations/model";
 import { todayCairo } from "@/features/finance/model";
+import { activeAccountsQuery } from "@/features/finance/api";
 import { gmKeys } from "@/features/gm/api";
 import { hbKeys, transferChecksQuery, verifyTransfer } from "@/features/hotel-bookings/api";
 import { TR_CSS } from "@/features/transfer-requests/ApprovalsPage";
 import { pageOf, type Period } from "@/features/transfer-requests/approvals";
 import {
   CHECK_LOOK,
+  accountRail,
   accountsOf,
   checkItems,
   checkKpis,
@@ -109,6 +111,9 @@ export function TransferChecksPage({ initial = "pending" }: { initial?: CheckSta
     [all, f, today, sort],
   );
   const accounts = useMemo(() => accountsOf(all ?? []), [all]);
+  // the banks / wallets on the left, a click filters (owner 2026-12-05)
+  const ours = useQuery({ ...activeAccountsQuery, enabled: can });
+  const rail = useMemo(() => accountRail(ours.data ?? [], all ?? []), [ours.data, all]);
   const pg = pageOf(rows, page, PAGE);
   // accounts with a responsible employee: only he or the GM confirms there (owner 2026-12-02)
   const custodians = useQuery({ ...custodiansQuery, enabled: can });
@@ -152,7 +157,7 @@ export function TransferChecksPage({ initial = "pending" }: { initial?: CheckSta
 
   return (
     <div className="vxt" dir="rtl">
-      <style>{TR_CSS}</style>
+      <style>{TR_CSS + RAIL_CSS}</style>
       <header className="space-y-1.5">
         <h1 className="vxt-title">
           تأكيد التحويلات <BadgeCheck aria-hidden />
@@ -163,7 +168,7 @@ export function TransferChecksPage({ initial = "pending" }: { initial?: CheckSta
         </p>
       </header>
 
-      <div className="vxt-main">
+      <div className="vxt-main vxt-has-rail">
         <aside id="vxt-details" className="vxt-panel" aria-label="تفاصيل التحويل">
           {!all ? (
             <div className="grid gap-3">
@@ -518,6 +523,33 @@ export function TransferChecksPage({ initial = "pending" }: { initial?: CheckSta
             </div>
           </section>
         </div>
+
+        <nav className="vxt-panel vxt-rail" aria-label="البنوك والخزن">
+          <h2>
+            <Landmark aria-hidden /> البنوك والخزن
+          </h2>
+          <div className="list">
+            <RailItem
+              icon={Inbox}
+              label="كل الحسابات"
+              n={k.pending}
+              sub={k.pending ? sumText(k.value) : ""}
+              on={!f.account}
+              onClick={() => setFilter({ account: "" })}
+            />
+            {rail.map((a) => (
+              <RailItem
+                key={a.name}
+                icon={a.kind === "bank" ? Landmark : Wallet}
+                label={a.name}
+                n={a.pending}
+                sub={a.pending ? sumText(a.value) : ""}
+                on={f.account === a.name}
+                onClick={() => setFilter({ account: f.account === a.name ? "" : a.name })}
+              />
+            ))}
+          </div>
+        </nav>
       </div>
 
       {bulk ? (
@@ -536,6 +568,61 @@ export function TransferChecksPage({ initial = "pending" }: { initial?: CheckSta
     </div>
   );
 }
+
+/** one bank / wallet / cashbox on the left: name, transfers waiting, their money; a click filters the table */
+function RailItem({
+  icon: Icon,
+  label,
+  n,
+  sub,
+  on,
+  onClick,
+}: {
+  icon: typeof Inbox;
+  label: string;
+  n: number;
+  sub: string;
+  on: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={cn("vxt-ri", on && "on", n === 0 && "zero")}
+      aria-pressed={on}
+      onClick={onClick}
+    >
+      <Icon className="ic" aria-hidden />
+      <span className="nm">
+        {label}
+        {sub ? <span className="sb num">{sub}</span> : null}
+      </span>
+      <span className="ct num">{n}</span>
+    </button>
+  );
+}
+
+// the rail in the look of «كل اللي مستنيك»'s categories (owner 2026-12-05): a third column on the left on wide
+// screens, a row of chips above the table under 1440 px
+const RAIL_CSS = `
+@media(min-width:1440px){.vxt-main.vxt-has-rail{grid-template-columns:minmax(0,1fr) minmax(0,2fr) 236px}.vxt-main.vxt-has-rail>.vxt-rail{margin-top:37px;align-self:start;position:sticky;top:4.5rem}}
+@media(max-width:1439px){.vxt-main.vxt-has-rail>.vxt-rail{order:-1;grid-column:1/-1}.vxt-rail .list{display:flex;flex-wrap:wrap;gap:6px}.vxt-rail .vxt-ri{width:auto;flex:none;border:1px solid var(--t-line);border-radius:999px;padding:5px 10px;white-space:nowrap}.vxt-rail .vxt-ri .sb{display:none}}
+@media(max-width:767px){.vxt-rail .list{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}}
+.vxt-rail{padding:14px;gap:10px}
+.vxt-rail h2{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:800;margin:2px 4px 4px}
+.vxt-rail h2 svg{width:20px;height:20px;color:var(--t-acc)}
+.vxt-ri{display:flex;width:100%;align-items:center;gap:10px;padding:8px 10px;border:1px solid transparent;border-bottom-color:var(--t-row);text-align:start;font-size:13.5px;font-weight:600;line-height:1.35;color:var(--t-tx);background:transparent;cursor:pointer;transition:background .15s}
+.vxt-ri:hover{background:color-mix(in oklab,var(--t-acc) 7%,transparent)}
+.vxt-ri:focus-visible{outline:2px solid var(--t-acc);outline-offset:1px}
+.vxt-ri .ic{width:19px;height:19px;flex:none;color:var(--t-tx2)}
+.vxt-ri .nm{flex:1;min-width:0;display:flex;flex-direction:column}
+.vxt-ri .sb{font-size:11px;font-weight:500;color:var(--t-tx2)}
+.vxt-ri .ct{display:grid;place-items:center;min-width:28px;height:28px;padding:0 6px;border-radius:999px;font-size:12.5px;font-weight:700;background:var(--t-up);border:1px solid var(--t-line);color:var(--t-warn)}
+.vxt-ri.zero .ct{color:var(--t-tx2)}
+.vxt-ri.on{border:1px solid var(--t-acc);border-radius:12px;background:color-mix(in oklab,var(--t-acc) 14%,transparent);box-shadow:0 0 14px var(--t-glow)}
+.vxt-ri.on .ic{color:var(--t-acc)}
+.vxt-ri.on .ct{background:var(--t-acc);color:var(--t-okfg);border-color:var(--t-acc)}
+`;
 
 function Kpi({
   icon,

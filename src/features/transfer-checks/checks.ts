@@ -128,6 +128,54 @@ export type CheckFilters = {
   q: string;
 };
 
+/** one entry of the accounts rail (owner 2026-12-05: «البنوك والخزن اللي عندنا على الشمال، يدوس عليها فلتر») */
+export type RailAccount = {
+  name: string;
+  kind: "bank" | "wallet" | "cashbox";
+  /** transfers still waiting for an answer on it */
+  pending: number;
+  /** their money, per currency */
+  value: Record<string, number>;
+};
+
+const KIND_ORDER = { bank: 0, wallet: 1, cashbox: 2 } as const;
+
+/**
+ * Every active bank and wallet we have (internal NET-… accounts left out), plus any other account a transfer
+ * landed on (a cashbox only shows when something is there — cash is confirmed from «الخزنة», not here).
+ * Banks first, then wallets, then cashboxes; the busiest first inside each.
+ */
+export function accountRail(
+  accounts: readonly { code: string; name: string; kind: string }[],
+  items: readonly CheckItem[],
+): RailAccount[] {
+  const by = new Map<string, RailAccount>();
+  const kindOf = (k: string): RailAccount["kind"] =>
+    k === "wallet" ? "wallet" : k === "cashbox" ? "cashbox" : "bank";
+  for (const a of accounts)
+    if (!a.code.startsWith("NET-") && a.kind !== "cashbox")
+      by.set(a.name, { name: a.name, kind: kindOf(a.kind), pending: 0, value: {} });
+  const known = new Map(accounts.map((a) => [a.name, kindOf(a.kind)]));
+  for (const x of items) {
+    if (!x.account) continue;
+    let r = by.get(x.account);
+    if (!r) {
+      r = { name: x.account, kind: known.get(x.account) ?? "bank", pending: 0, value: {} };
+      by.set(x.account, r);
+    }
+    if (x.status === "pending") {
+      r.pending++;
+      r.value[x.currency] = (r.value[x.currency] ?? 0) + x.amount;
+    }
+  }
+  return [...by.values()].sort(
+    (a, b) =>
+      KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
+      b.pending - a.pending ||
+      a.name.localeCompare(b.name, "ar"),
+  );
+}
+
 export const accountsOf = (items: readonly CheckItem[]) =>
   [...new Set(items.map((x) => x.account).filter(Boolean))].sort((a, b) =>
     a.localeCompare(b, "ar"),

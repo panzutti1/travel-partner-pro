@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   NO_VOUCHER_FILTERS,
+  counts,
   filterVouchers,
   flowOf,
   sortVouchers,
@@ -59,6 +60,14 @@ describe("fin vouchers model", () => {
     expect(k.net).toEqual({ EGP: -199692.11, USD: 1000 });
     expect(k.inCount).toBe(3);
     expect(k.outCount).toBe(2);
+  });
+
+  it("a pressed card lists exactly the vouchers of its total", () => {
+    const inList = LIST.filter((x) => counts(x) && flowOf(x) === "in");
+    expect(inList.map((x) => x.ref)).toEqual(["RC26-00025", "OI26-00004", "SR26-00001"]);
+    expect(voucherKpis(inList).in).toEqual(voucherKpis(LIST).in);
+    const outList = LIST.filter((x) => counts(x) && flowOf(x) === "out");
+    expect(voucherKpis(outList).out).toEqual(voucherKpis(LIST).out);
   });
 
   it("direct payments, transfers, openings and reversals have no direction", () => {

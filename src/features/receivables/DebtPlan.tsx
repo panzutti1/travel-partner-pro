@@ -86,58 +86,63 @@ export function PlanRows({ plan, colSpan }: { plan: DebtPlan; colSpan: number })
     <tr className="bg-muted/10">
       <td />
       <td colSpan={colSpan - 1} className="px-3 pb-3 pt-0">
-        <div className="rounded-xl border bg-background/60 p-2">
-          <p className="mb-1.5 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
-            <span className="font-semibold text-foreground">
-              مقسّطة على {plan.items.length} أقساط
-            </span>
-            <span>
-              من {formatMoney(plan.total, plan.currency)} · اتدفع منها{" "}
-              {formatMoney(plan.paid, plan.currency)}
-            </span>
-            {plan.note && <span>— {plan.note}</span>}
-          </p>
-          <ol className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
-            {plan.items.map((i) => (
-              <li
-                key={i.seq}
-                className={cn(
-                  "flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm",
-                  i.state === "late" && "border-bad/40",
-                  i.state === "paid" && "opacity-70",
-                )}
-              >
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-xs font-bold tabular-nums">
-                  {i.seq}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium tabular-nums">
-                    {formatMoney(i.amount, plan.currency)}
-                  </span>
-                  <span
-                    className={cn(
-                      "block text-xs",
-                      i.state === "late" ? "font-semibold text-bad" : "text-muted-foreground",
-                    )}
-                  >
-                    {dateAr(i.date)}
-                    {i.state === "partial" && ` · فاضل ${formatMoney(i.left, plan.currency)}`}
-                  </span>
-                </span>
-                <span
-                  className={cn(
-                    "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium",
-                    STATE_TONE[i.state],
-                  )}
-                >
-                  {STATE_LABEL[i.state]}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </div>
+        <PlanItems plan={plan} />
       </td>
     </tr>
+  );
+}
+
+/** The instalments of a plan (also inside «متابعة التحصيل»'s opened customer row). */
+export function PlanItems({ plan }: { plan: DebtPlan }) {
+  return (
+    <div className="rounded-xl border bg-background/60 p-2">
+      <p className="mb-1.5 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+        <span className="font-semibold text-foreground">مقسّطة على {plan.items.length} أقساط</span>
+        <span>
+          من {formatMoney(plan.total, plan.currency)} · اتدفع منها{" "}
+          {formatMoney(plan.paid, plan.currency)}
+        </span>
+        {plan.note && <span>— {plan.note}</span>}
+      </p>
+      <ol className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+        {plan.items.map((i) => (
+          <li
+            key={i.seq}
+            className={cn(
+              "flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm",
+              i.state === "late" && "border-bad/40",
+              i.state === "paid" && "opacity-70",
+            )}
+          >
+            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-xs font-bold tabular-nums">
+              {i.seq}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium tabular-nums">
+                {formatMoney(i.amount, plan.currency)}
+              </span>
+              <span
+                className={cn(
+                  "block text-xs",
+                  i.state === "late" ? "font-semibold text-bad" : "text-muted-foreground",
+                )}
+              >
+                {dateAr(i.date)}
+                {i.state === "partial" && ` · فاضل ${formatMoney(i.left, plan.currency)}`}
+              </span>
+            </span>
+            <span
+              className={cn(
+                "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium",
+                STATE_TONE[i.state],
+              )}
+            >
+              {STATE_LABEL[i.state]}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 

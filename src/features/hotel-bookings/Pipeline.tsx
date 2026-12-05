@@ -2991,10 +2991,12 @@ export function PaymentForm({
     enabled: whtAllowed,
   }).data?.settings;
   const whtPreset = useRef(false);
+  const whtTouched = useRef(false);
   useEffect(() => {
     if (whtPreset.current || !whtAllowed || !custSettings) return;
     whtPreset.current = true;
-    if (!custSettings.applies) return;
+    // never over what the employee already did in the form
+    if (!custSettings.applies || whtTouched.current) return;
     const r = (CUST_RATES as number[]).includes(Number(custSettings.rate))
       ? (Number(custSettings.rate) as CustRate)
       : 3;
@@ -3120,6 +3122,7 @@ export function PaymentForm({
                   type="checkbox"
                   checked={whtOn}
                   onChange={(e) => {
+                    whtTouched.current = true;
                     setWhtOn(e.target.checked);
                     const t = e.target.checked ? custTax(custWht.data, whtRate) : 0;
                     setAmount(
@@ -3185,7 +3188,10 @@ export function PaymentForm({
               min={0}
               step="0.01"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onChange={(e) => {
+                whtTouched.current = true;
+                setAmount(e.target.value);
+              }}
               required
             />
             <SelectField

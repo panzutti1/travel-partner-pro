@@ -17,6 +17,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { newKey } from "@/features/finance/model";
 import { egp, slashDate } from "./model";
+import { whtKeys } from "./api";
 import { RangePick, presetRange } from "./SupplierWhtBlock";
 import {
   CUST_RATES,
@@ -125,6 +126,7 @@ function PeriodDialog({
   const apply = async () => {
     setBusy(true);
     let ok = 0;
+    let again = 0;
     const failed: string[] = [];
     for (const r of chosen) {
       // one key per booking for this dialog: a second click never books it twice
@@ -134,17 +136,23 @@ function PeriodDialog({
         keys.set(r.reservation_id, k);
       }
       try {
-        await applyCustWht(k, r.reservation_id, rate);
-        ok++;
+        const res = await applyCustWht(k, r.reservation_id, rate);
+        if (res.duplicate) again++;
+        else ok++;
       } catch (e) {
         failed.push(`${r.ref}: ${e instanceof Error ? e.message : ""}`);
       }
     }
     setBusy(false);
-    await qc.invalidateQueries();
+    await qc.invalidateQueries({ queryKey: whtKeys.all });
+    void qc.invalidateQueries({ queryKey: ["hb"] });
     if (ok) toast.success(`اتسجل الخصم على ${ok} حجز`);
-    if (failed.length) toast.error(failed.join("\n"), { duration: 12000 });
-    else onClose();
+    if (again) toast.message(`${again} حجز كان اتسجل قبل كده`);
+    if (failed.length) {
+      toast.error(failed.join("\n"), { duration: 12000 });
+      // what was booked leaves the list; only the refused ones stay to fix
+      await load();
+    } else onClose();
   };
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>

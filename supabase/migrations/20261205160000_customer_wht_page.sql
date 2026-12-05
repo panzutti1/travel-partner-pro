@@ -15,6 +15,15 @@ CREATE TABLE IF NOT EXISTS public.party_cust_wht (
 ALTER TABLE public.party_cust_wht ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.party_cust_wht FROM anon, authenticated;
 
+-- the setting is the customer's own detail: it never stops «إلغاء العميل» (review 2026-12-05)
+DO $do$
+DECLARE def text := pg_get_functiondef('ops_private.party_archive_blockers(uuid)'::regprocedure);
+        a text := $q$'party_wht', 'email_party_prefs'$q$;
+BEGIN
+  IF position(a IN def) = 0 THEN RAISE EXCEPTION 'party_archive_blockers changed — not patched'; END IF;
+  EXECUTE replace(def, a, $q$'party_wht', 'party_cust_wht', 'email_party_prefs'$q$);
+END $do$;
+
 -- 2. the customer's notice file on each withholding
 ALTER TABLE public.cust_wht_entries ADD COLUMN IF NOT EXISTS notice_path text NOT NULL DEFAULT '';
 
@@ -82,6 +91,7 @@ BEGIN
       FROM public.reservations r
       CROSS JOIN LATERAL ops_private.cust_wht_state(r.id) st
      WHERE r.customer_party_id = _party AND r.status NOT IN ('cancelled', 'draft')
+       AND coalesce(ops_private.cancel_state(r.id), 'approved') = 'approved' 
        AND ops_private.wht_start(r.id) BETWEEN _from AND _to
        AND st.due > 0) q), '[]');
 END $$;
@@ -95,6 +105,9 @@ BEGIN
     RAISE EXCEPTION 'للحجوزات أو الحسابات' USING ERRCODE = '42501';
   END IF;
   IF p <> '' AND split_part(p, '/', 1) <> _entry::text THEN RAISE EXCEPTION 'الملف مش بتاع الخصم ده' USING ERRCODE = '22023'; END IF;
+  IF p <> '' AND NOT EXISTS (SELECT 1 FROM storage.objects o WHERE o.bucket_id = 'cust-wht-notices' AND o.name = p) THEN
+    RAISE EXCEPTION 'الملف مش مرفوع' USING ERRCODE = '22023';
+  END IF;
   UPDATE public.cust_wht_entries
      SET notice_path = p,
          notice_received = CASE WHEN p <> '' THEN true ELSE notice_received END,
@@ -107,7 +120,10 @@ BEGIN
 END $$;
 
 -- private bucket {entry_id}/…: the booking team / finance upload, they and the GM read
-INSERT INTO storage.buckets(id, name, public) VALUES ('cust-wht-notices', 'cust-wht-notices', false) ON CONFLICT (id) DO NOTHING;
+INSERT INTO storage.buckets(id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('cust-wht-notices', 'cust-wht-notices', false, 10485760,
+        ARRAY['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic'])
+ON CONFLICT (id) DO NOTHING;
 CREATE OR REPLACE FUNCTION ops_private.cust_wht_notice_ok(_name text, _write boolean) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT EXISTS (SELECT 1 FROM public.cust_wht_entries e WHERE e.id::text = split_part(_name, '/', 1))

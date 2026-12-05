@@ -287,7 +287,14 @@ export function CustomerProfilePage({
   if (q.error) return <ErrorBox error={q.error} />;
   if (q.isLoading || !q.data) return <Loading label="بنجمع كل حاجة عن العميل" />;
   const p = q.data;
-  const tab: CustomerTab = tabParam ?? (p.can.statements ? "statement" : "overview");
+  // «الخصم 3%» tab: the booking team, finance and the GM (owner 2026-12-05)
+  const canWht =
+    allows("hotel_bookings.manage") ||
+    allows("receipts.create") ||
+    allows("transfer_requests.approve");
+  const tab: CustomerTab =
+    (tabParam === "wht" && !canWht ? null : tabParam) ??
+    (p.can.statements ? "statement" : "overview");
   const a = acct.data?.[0];
   const phone = p.contacts.find((c) => c.phone)?.phone ?? "";
   const money = p.stats.money;
@@ -313,11 +320,6 @@ export function CustomerProfilePage({
     : "";
   // applying unallocated credit is finance's / the GM's (owner decision 5, 2026-11-22; checked in the RPC too)
   const canApply = allows("customer_credit.apply");
-  // «الخصم 3%» tab: the booking team, finance and the GM (owner 2026-12-05)
-  const canWht =
-    allows("hotel_bookings.manage") ||
-    allows("receipts.create") ||
-    allows("transfer_requests.approve");
   const pick = (
     k:
       | "pending"

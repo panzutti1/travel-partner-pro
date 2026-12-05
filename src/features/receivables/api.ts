@@ -35,6 +35,42 @@ export const receivablesQuery = queryOptions({
   },
 });
 
+/** What the «متابعة التحصيل» board needs beside `receivables()` (owner 2026-12-05): customer types, each open
+ *  booking's day and seller, confirmed collections in a period and the period before (`receivables_meta`). */
+export type ReceivablesMeta = {
+  from: string;
+  to: string;
+  prev_from: string;
+  prev_to: string;
+  customers: { id: string; segment: string }[];
+  bookings: { id: string; created_on: string; seller: string | null; seller_name: string | null }[];
+  collected: { customer: string; currency: string; amount: number; prev: number }[];
+};
+
+export function receivablesMetaQuery(from: string, to: string) {
+  return queryOptions({
+    queryKey: [...rcvKeys.all, "meta", from, to] as const,
+    queryFn: async (): Promise<ReceivablesMeta> => {
+      const r = await supabase.rpc(
+        "receivables_meta" as never,
+        { _from: from || null, _to: to || null } as never,
+      );
+      if (r.error) fail(r.error, "تعذر تحميل بيانات التحصيل.");
+      const d = r.data as unknown as ReceivablesMeta;
+      return {
+        ...d,
+        customers: d.customers ?? [],
+        bookings: d.bookings ?? [],
+        collected: (d.collected ?? []).map((x) => ({
+          ...x,
+          amount: num(x.amount),
+          prev: num(x.prev),
+        })),
+      };
+    },
+  });
+}
+
 export function notesQuery(party = "") {
   return queryOptions({
     queryKey: rcvKeys.notes(party),

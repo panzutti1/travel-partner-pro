@@ -409,6 +409,8 @@ export function NewDocumentDialog({
 }: {
   kind: NewDocKind;
   preset?: {
+    /** the treasury / account picked on «أرصدة الخزائن» (owner 2026-12-05) */
+    account?: string;
     customer?: PickedParty;
     supplier?: PickedParty;
     reservation?: string;
@@ -436,7 +438,7 @@ export function NewDocumentDialog({
   const [supplier, setSupplier] = useState<PickedParty | null>(
     kind === "direct_payment" ? (preset?.supplier ?? null) : null,
   );
-  const [account, setAccount] = useState("");
+  const [account, setAccount] = useState(preset?.account ?? "");
   const [toAccount, setToAccount] = useState("");
   const [currency, setCurrency] = useState(preset?.currency ?? "EGP");
   const [method, setMethod] = useState({ id: "", kind: "" });

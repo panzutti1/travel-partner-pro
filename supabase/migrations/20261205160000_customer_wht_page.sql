@@ -130,10 +130,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
      AND (ops_private.cust_wht_can() OR public.access_can('supplier_payments.create')
           OR (NOT _write AND public.access_can('transfer_requests.approve')))
 $$;
-DROP POLICY IF EXISTS cust_wht_notices_upload ON storage.objects;
 CREATE POLICY cust_wht_notices_upload ON storage.objects FOR INSERT TO authenticated
   WITH CHECK (bucket_id = 'cust-wht-notices' AND ops_private.cust_wht_notice_ok(name, true));
-DROP POLICY IF EXISTS cust_wht_notices_read ON storage.objects;
 CREATE POLICY cust_wht_notices_read ON storage.objects FOR SELECT TO authenticated
   USING (bucket_id = 'cust-wht-notices' AND ops_private.cust_wht_notice_ok(name, false));
 

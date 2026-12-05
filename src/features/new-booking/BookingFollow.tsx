@@ -3,13 +3,19 @@ import { useQuery } from "@tanstack/react-query";
 import { ErrorBox, Loading } from "@/components/app/ui";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { detailQuery } from "@/features/hotel-bookings/api";
+import { EditRegistryProvider } from "./edit-registry";
 import { NewBookingPage } from "./NewBookingPage";
 
 export function BookingFollowPage({ id, onBack }: { id: string; onBack: () => void }) {
   const d = useQuery(detailQuery(id));
   if (d.error) return <ErrorBox error={d.error} />;
   if (!d.data) return <Loading label="جارٍ تحميل الحجز" />;
-  return <NewBookingPage key={id} follow={{ anchor: d.data, onBack }} />;
+  // every service open in its «إنشاء حجز» card, one «احفظ التعديلات» for all (owner 2026-12-05)
+  return (
+    <EditRegistryProvider key={id}>
+      <NewBookingPage follow={{ anchor: d.data, onBack }} />
+    </EditRegistryProvider>
+  );
 }
 
 /**

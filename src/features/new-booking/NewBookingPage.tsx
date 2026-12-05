@@ -117,6 +117,7 @@ import { BelowPriceBox } from "./BelowPriceBox";
 import { GroupRoomingPanel } from "@/features/hotel-bookings/GroupRooming";
 import { samePeriodsWaiting } from "@/features/hotel-bookings/rooming";
 import { FollowPay } from "./FollowPay";
+import { useEditAll } from "./edit-registry";
 import {
   FollowHotelGroup,
   FollowServiceCard,
@@ -338,7 +339,14 @@ export function NewBookingPage({
   const foldReady = useRef(false);
   const mainKeys = (all: readonly Line[]) =>
     all
-      .filter((x) => !(x.type !== "service" && x.periodOf !== undefined && all.some((y) => y.key === x.periodOf)))
+      .filter(
+        (x) =>
+          !(
+            x.type !== "service" &&
+            x.periodOf !== undefined &&
+            all.some((y) => y.key === x.periodOf)
+          ),
+      )
       .map((x) => x.key);
   useEffect(() => {
     // a draft / booking opened with several services: only the last one open
@@ -459,12 +467,9 @@ export function NewBookingPage({
     const cur = totals[0]?.currency ?? currency;
     const known = totals.every((t) => t.amount !== null && t.currency === cur);
     const amount = totals.reduce((n, t) => n + (t.amount ?? 0), 0);
-    const problem = firstProblem(
-      { mode: "existing", id: "x", name: "x", phone: "" },
-      pax,
-      group,
-      { allowBelow: true },
-    );
+    const problem = firstProblem({ mode: "existing", id: "x", name: "x", phone: "" }, pax, group, {
+      allowBelow: true,
+    });
     return {
       facts,
       total: known ? formatMoney(amount, cur) : "—",
@@ -492,7 +497,10 @@ export function NewBookingPage({
   const below = belowIssues(lines, pax, margins);
   // the earliest day a new service starts: before today = written on paper on a day off (owner 2026-12-05)
   const lateFrom = useMemo(() => {
-    const ds = lines.map((l) => ("checkIn" in l ? l.checkIn : l.date)).filter(Boolean).sort();
+    const ds = lines
+      .map((l) => ("checkIn" in l ? l.checkIn : l.date))
+      .filter(Boolean)
+      .sort();
     return ds[0] && ds[0] < todayIso() ? ds[0] : "";
   }, [lines]);
   // a server refusal is about what was sent: once the agent changes the price / lines it no longer holds
@@ -654,8 +662,45 @@ export function NewBookingPage({
   // «احجز» is never greyed out (owner 2026-11-21: «مش راضي يخليني أدوس احجز»): with something missing it
   // says what, loudly, instead of a disabled button with a small hint
   const [why, setWhy] = useState("");
+  // the booking's page: the cards that changed are saved first, then any new service (owner 2026-12-05)
+  const edits = useEditAll();
+  const editCount = fb ? edits.dirty.length : 0;
+  const editProblem = edits.dirty.find((x) => x.problem)?.problem ?? null;
+  const [savingEdits, setSavingEdits] = useState(false);
+  const savingRef = useRef(false);
+  const saveEdits = async () => {
+    if (savingRef.current) return;
+    if (editProblem) {
+      setWhy(editProblem);
+      toast.error(editProblem);
+      return;
+    }
+    if (lines.length > 0 && problem) {
+      setWhy(problem);
+      toast.error(problem, { description: "كمّل الناقص وبعدين دوس «احفظ التعديلات» تاني" });
+      return;
+    }
+    setWhy("");
+    savingRef.current = true;
+    setSavingEdits(true);
+    try {
+      const n = edits.dirty.length;
+      if (n && !(await edits.saveAll())) return;
+      // each card already said what happened to it (saved / sent to the GM)
+      if (n > 1) toast.success(`خلصت ${n} تعديلات`);
+      if (lines.length > 0 && !book.isPending) book.mutate();
+    } finally {
+      savingRef.current = false;
+      setSavingEdits(false);
+    }
+  };
   const submit = () => {
+    if (savingRef.current || book.isPending) return;
     setError("");
+    if (fb && editCount > 0) {
+      void saveEdits();
+      return;
+    }
     if (problem) {
       setWhy(problem);
       toast.error(problem, { description: "كمّل الناقص وبعدين دوس «احجز» تاني" });
@@ -682,18 +727,18 @@ export function NewBookingPage({
   resetRef.current = reset;
   const cardsBlock = (
     <>
-        {lines.map((l) =>
-          // a period is shown inside its hotel card
-          l.type !== "service" &&
-          l.periodOf !== undefined &&
-          lines.some((x) => x.key === l.periodOf) ? null : (
-            <div key={l.key} id={`nb-line-${l.key}`} className="scroll-mt-24">
-              <LineFold
-                id={`nb-fold-${l.key}`}
-                open={!folded.has(l.key)}
-                onToggle={() => toggleFold(l.key)}
-                {...foldInfo(l)}
-              >
+      {lines.map((l) =>
+        // a period is shown inside its hotel card
+        l.type !== "service" &&
+        l.periodOf !== undefined &&
+        lines.some((x) => x.key === l.periodOf) ? null : (
+          <div key={l.key} id={`nb-line-${l.key}`} className="scroll-mt-24">
+            <LineFold
+              id={`nb-fold-${l.key}`}
+              open={!folded.has(l.key)}
+              onToggle={() => toggleFold(l.key)}
+              {...foldInfo(l)}
+            >
               {l.type === "service" ? (
                 <ServiceLineCard
                   line={l}
@@ -720,24 +765,24 @@ export function NewBookingPage({
                   onGroup={(next) => setGroup(l.key, next)}
                 />
               )}
-              </LineFold>
-            </div>
-          ),
-        )}
-        {lines.length > 0 && (
-          <div id="nb-pay" className="scroll-mt-24">
-            <PaymentSection
-              pay={pay}
-              onPay={setPay}
-              start={tripStart}
-              state={payment}
-              currency={currency}
-              customerName={customer?.mode === "existing" ? customer.name : newName}
-              before={fb ? owedBefore : 0}
-              balanceAllowed={!fb || auth.allows("customer_credit.apply")}
-            />
+            </LineFold>
           </div>
-        )}
+        ),
+      )}
+      {lines.length > 0 && (
+        <div id="nb-pay" className="scroll-mt-24">
+          <PaymentSection
+            pay={pay}
+            onPay={setPay}
+            start={tripStart}
+            state={payment}
+            currency={currency}
+            customerName={customer?.mode === "existing" ? customer.name : newName}
+            before={fb ? owedBefore : 0}
+            balanceAllowed={!fb || auth.allows("customer_credit.apply")}
+          />
+        </div>
+      )}
     </>
   );
   useEffect(() => {
@@ -1117,10 +1162,7 @@ export function NewBookingPage({
               onClear={clearCustomer}
               amount={sum.by[Object.keys(sum.by)[0] ?? "EGP"] ?? 0}
             />
-            <SalesPeople
-              soldBy={soldBy}
-              onSold={setSoldBy}
-            />
+            <SalesPeople soldBy={soldBy} onSold={setSoldBy} />
             <ReceiverSection
               pax={pax}
               following={Boolean(fb)}
@@ -1277,6 +1319,29 @@ export function NewBookingPage({
               )}
             </dl>
           )}
+          {fb && editCount > 0 && lines.length === 0 && (
+            <div className="space-y-2 rounded-lg border border-amber-400/50 bg-amber-400/10 p-3">
+              <p className="text-sm font-semibold">
+                {editCount === 1 ? "تعديل واحد مستني الحفظ" : `${editCount} تعديلات مستنية الحفظ`}
+              </p>
+              <ul className="list-inside list-disc text-xs text-muted-foreground">
+                {edits.dirty.map((x, i) => (
+                  <li key={i} className={cn(x.problem && "text-bad")}>
+                    <bdi>{x.label}</bdi>
+                    {x.problem ? ` — ${x.problem}` : ""}
+                  </li>
+                ))}
+              </ul>
+              <Button
+                type="button"
+                className="h-12 w-full text-base bg-amber-400 font-semibold text-slate-950 shadow-sm hover:bg-amber-300 disabled:bg-muted disabled:text-muted-foreground"
+                disabled={savingEdits}
+                onClick={submit}
+              >
+                {savingEdits ? "جارٍ الحفظ…" : "احفظ التعديلات"}
+              </Button>
+            </div>
+          )}
           {(!fb || lines.length > 0) && (
             <>
               <TextAreaField
@@ -1295,8 +1360,8 @@ export function NewBookingPage({
                     الحجز ده بيبدأ يوم {shortDay(lateFrom)} — قبل النهارده
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    لو اتعمل على ورق (إجازة مثلاً) اكتب اتعمل يوم كام ومع مين. الحجز هيتعلّم «اتسجل متأخر»
-                    والمدير العام هيوصله تنبيه.
+                    لو اتعمل على ورق (إجازة مثلاً) اكتب اتعمل يوم كام ومع مين. الحجز هيتعلّم «اتسجل
+                    متأخر» والمدير العام هيوصله تنبيه.
                   </p>
                   <TextAreaField
                     label="اتعمل على ورق يوم كام؟"
@@ -1326,10 +1391,16 @@ export function NewBookingPage({
               <Button
                 type="button"
                 className="h-12 w-full text-base bg-amber-400 font-semibold text-slate-950 shadow-sm hover:bg-amber-300 disabled:bg-muted disabled:text-muted-foreground"
-                disabled={book.isPending}
+                disabled={book.isPending || savingEdits}
                 onClick={submit}
               >
-                {book.isPending ? "جارٍ الحجز…" : fb ? "ضيف على الحجز" : "احجز"}
+                {book.isPending || savingEdits
+                  ? "جارٍ الحفظ…"
+                  : fb
+                    ? editCount > 0
+                      ? `احفظ التعديلات (${editCount}) وضيف`
+                      : "ضيف على الحجز"
+                    : "احجز"}
               </Button>
               <p className="text-center text-[11px] text-muted-foreground">
                 Ctrl + Enter · كل خدمة بتتبعت للفندق / المورد على طول
@@ -1350,11 +1421,15 @@ export function NewBookingPage({
         className={cn(
           // above the phones' bottom menu bar (fixed, ~5.3rem), not hidden behind it
           "sticky bottom-[calc(5.3rem+env(safe-area-inset-bottom))] z-30 -mx-4 flex items-center gap-3 border-t bg-card/95 px-4 py-2.5 backdrop-blur lg:hidden",
-          fb && lines.length === 0 && "hidden",
+          fb && lines.length === 0 && editCount === 0 && "hidden",
         )}
       >
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs text-muted-foreground">{problem ?? "جاهز للحجز"}</p>
+          <p className="truncate text-xs text-muted-foreground">
+            {fb && editCount > 0
+              ? (editProblem ?? `${editCount} تعديلات مستنية الحفظ`)
+              : (problem ?? "جاهز للحجز")}
+          </p>
           <p className="truncate text-lg font-bold tabular-nums">
             {Object.entries(sum.by)
               .map(([c, v]) => formatMoney(v, c))
@@ -1364,10 +1439,16 @@ export function NewBookingPage({
         <Button
           type="button"
           className="h-10 min-w-28 bg-amber-400 font-semibold text-slate-950 shadow-sm hover:bg-amber-300 disabled:bg-muted disabled:text-muted-foreground"
-          disabled={book.isPending}
+          disabled={book.isPending || savingEdits}
           onClick={submit}
         >
-          {book.isPending ? "جارٍ الحجز…" : fb ? "ضيف" : "احجز"}
+          {book.isPending || savingEdits
+            ? "جارٍ الحفظ…"
+            : fb
+              ? editCount > 0
+                ? "احفظ التعديلات"
+                : "ضيف"
+              : "احجز"}
         </Button>
       </div>
     </div>

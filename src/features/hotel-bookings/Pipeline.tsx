@@ -1,5 +1,12 @@
 // Booking pipeline: انتظار التأكيد → تأكيد من الفندق → حجز مؤكد تحصيل / حجز مؤكد → تسكين → (مطلوب رد)
-import { applyCustWht, bookingCustWhtQuery, CUST_RATES, custTax, type CustRate } from "@/features/wht/customer";
+import { useEditSlot } from "@/features/new-booking/edit-registry";
+import {
+  applyCustWht,
+  bookingCustWhtQuery,
+  CUST_RATES,
+  custTax,
+  type CustRate,
+} from "@/features/wht/customer";
 import { refundOutcomeText } from "@/features/new-booking/refund-text";
 import {
   RefundPanel,
@@ -784,7 +791,15 @@ function BookingBody({
   const partyLine = (
     <>
       {w.party}
-      {service && b.service ? <> (<SupplierLink id={b.service.supplier?.id} name={b.service.supplier?.name ?? "—"} />)</> : ""}:{" "}
+      {service && b.service ? (
+        <>
+          {" "}
+          (<SupplierLink id={b.service.supplier?.id} name={b.service.supplier?.name ?? "—"} />)
+        </>
+      ) : (
+        ""
+      )}
+      :{" "}
       <a href={`tel:${b.hotel.phone}`} dir="ltr" className="text-primary hover:underline">
         {b.hotel.phone || "—"}
       </a>
@@ -1178,7 +1193,9 @@ function BookingBody({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <span className="inline-flex items-center gap-1.5">
               <User className="size-4 text-muted-foreground" />
-              <bdi className="font-medium"><CustomerLink id={b.customer.id} name={b.customer.name} /></bdi>
+              <bdi className="font-medium">
+                <CustomerLink id={b.customer.id} name={b.customer.name} />
+              </bdi>
               {b.customer.mode === "credit" && (
                 <span className="rounded-full bg-primary/10 px-1.5 text-xs text-primary">
                   كريديت
@@ -1363,7 +1380,9 @@ function BookingBody({
                 <div>
                   <dt className="text-xs text-muted-foreground">الاسم</dt>
                   <dd className="font-medium">
-                    <bdi><CustomerLink id={b.customer.id} name={b.customer.name} /></bdi>{" "}
+                    <bdi>
+                      <CustomerLink id={b.customer.id} name={b.customer.name} />
+                    </bdi>{" "}
                     <span dir="ltr" className="text-xs text-muted-foreground">
                       {b.customer.code}
                     </span>
@@ -1536,7 +1555,9 @@ function BookingBody({
                 <div className="flex justify-between gap-2">
                   <dt className="text-muted-foreground">العميل</dt>
                   <dd className="truncate font-medium">
-                    <bdi><CustomerLink id={b.customer.id} name={b.customer.name} /></bdi>
+                    <bdi>
+                      <CustomerLink id={b.customer.id} name={b.customer.name} />
+                    </bdi>
                     {b.customer.mode === "credit" && (
                       <span className="ms-1 rounded-full bg-primary/10 px-1.5 text-xs text-primary">
                         كريديت
@@ -1662,7 +1683,8 @@ function BookingBody({
         <div className="absolute inset-x-5 bottom-3 flex flex-wrap items-end justify-between gap-2 text-white">
           <div>
             <DialogTitle className="text-xl font-bold text-white">
-              <span dir="ltr">{b.ref}</span> · <CustomerLink id={b.customer.id} name={b.customer.name} />
+              <span dir="ltr">{b.ref}</span> ·{" "}
+              <CustomerLink id={b.customer.id} name={b.customer.name} />
             </DialogTitle>
             <DialogDescription className="text-sm text-white/85">{subtitle}</DialogDescription>
           </div>
@@ -2217,19 +2239,23 @@ function CreditPanel({ b }: { b: BookingDetail }) {
   );
 }
 
-function ServiceEditor({
+export function ServiceEditor({
   b,
   editable,
   onSaved,
+  inPage = false,
 }: {
   b: BookingDetail;
   editable: boolean;
   onSaved: () => void;
+  /** on the booking's page: always open, saved by the page's «احفظ التعديلات» (owner 2026-12-05) */
+  inPage?: boolean;
 }) {
   const sv = b.service;
   const { allows } = useAuth();
   const seeCost = allows("hotel_bookings.manage") || allows("supplier_costs.view");
-  const [editing, setEditing] = useState(false);
+  const [editingState, setEditing] = useState(false);
+  const editing = inPage || editingState;
   const [date, setDate] = useState(sv?.date ?? "");
   const [details, setDetails] = useState<Record<string, string>>(sv?.details ?? {});
   const [persons, setPersons] = useState(String(sv?.persons ?? 1));
@@ -2285,12 +2311,61 @@ function ServiceEditor({
       if (msg.includes("اختار حساب الرد")) {
         const m = /([\d.,]+)\s/.exec(msg.replace(/^[^\d]*/, ""));
         setRefundNeed(m ? Number(m[1]!.replace(/,/g, "")) : 0);
-        setError("السعر الجديد أقل من اللي العميل دفعه — اكتب حساب الرد تحت وأكّد التعهد، وبعدين احفظ تاني.");
+        setError(
+          "السعر الجديد أقل من اللي العميل دفعه — اكتب حساب الرد تحت وأكّد التعهد، وبعدين احفظ تاني.",
+        );
         return;
       }
       setError(msg);
     },
   });
+  // a field typed then emptied is no change (owner's page: one wrong card would block every save)
+  const filled = (x: Record<string, string>) =>
+    JSON.stringify(
+      Object.entries(x)
+        .filter(([, v]) => (v ?? "").trim() !== "")
+        .sort(([a], [b]) => a.localeCompare(b)),
+    );
+  const changed =
+    date !== (sv?.date ?? "") ||
+    filled(details) !== filled(sv?.details ?? {}) ||
+    persons !== String(sv?.persons ?? 1) ||
+    names.trim() !== (sv?.guest_names ?? []).join("\n").trim() ||
+    cost !== String(sv?.cost ?? "") ||
+    sell !== String(sv?.sell ?? "");
+  const discard = () => {
+    setDate(sv?.date ?? "");
+    setDetails(sv?.details ?? {});
+    setPersons(String(sv?.persons ?? 1));
+    setNames((sv?.guest_names ?? []).join("\n"));
+    setCost(String(sv?.cost ?? ""));
+    setSell(String(sv?.sell ?? ""));
+    setReason("");
+    setError("");
+    setRefundNeed(null);
+    setRefund(emptyRefund);
+  };
+  useEditSlot(
+    `service:${b.reservation_id}`,
+    {
+      label: `${kindLabel(sv?.kind ?? "other")} ${b.ref}`,
+      dirty: inPage && editable && changed,
+      problem:
+        changed && b.stage !== "awaiting" && !reason.trim()
+          ? `اكتب سبب تعديل ${kindLabel(sv?.kind ?? "other")} ${b.ref}`
+          : null,
+      save: async () => {
+        setError("");
+        try {
+          await save.mutateAsync();
+          return true;
+        } catch {
+          return false;
+        }
+      },
+    },
+    inPage,
+  );
   if (!sv) return null;
   const fields = SERVICE_FIELDS[(sv.kind in SERVICE_FIELDS ? sv.kind : "other") as ServiceKindKey];
   return (
@@ -2338,9 +2413,7 @@ function ServiceEditor({
             {seeCost && sv.cost !== null && (
               <div className="flex gap-2">
                 <dt className="text-muted-foreground">التكلفة:</dt>
-                <dd>
-                  {formatMoney(sv.cost, b.currency)}
-                </dd>
+                <dd>{formatMoney(sv.cost, b.currency)}</dd>
               </div>
             )}
           </dl>
@@ -2419,7 +2492,7 @@ function ServiceEditor({
               onChange={(e) => setNames(e.target.value)}
             />
           </label>
-          {b.stage !== "awaiting" && (
+          {b.stage !== "awaiting" && (!inPage || changed) && (
             <TextField
               label="سبب التعديل"
               value={reason}
@@ -2437,14 +2510,21 @@ function ServiceEditor({
             />
           )}
           <FormError message={error} />
-          <div className="flex gap-2">
-            <Button type="submit" disabled={save.isPending}>
-              {refundNeed !== null ? "احفظ التعديل واطلب الرد" : "حفظ"}
+          {inPage && changed && (
+            <Button type="button" size="sm" variant="outline" onClick={discard}>
+              الغي تعديل الخدمة دي
             </Button>
-            <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
-              إلغاء
-            </Button>
-          </div>
+          )}
+          {!inPage && (
+            <div className="flex gap-2">
+              <Button type="submit" disabled={save.isPending}>
+                {refundNeed !== null ? "احفظ التعديل واطلب الرد" : "حفظ"}
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
+                إلغاء
+              </Button>
+            </div>
+          )}
         </form>
       )}
     </Block>
@@ -2901,7 +2981,8 @@ export function PaymentForm({
   const [whtOn, setWhtOn] = useState(false);
   const [whtRate, setWhtRate] = useState<CustRate>(3);
   const [whtKey, setWhtKey] = useState(newKey);
-  const whtAllowed = b.currency === "EGP" && !!custWht.data?.can_apply && Number(custWht.data?.gross ?? 0) > 0;
+  const whtAllowed =
+    b.currency === "EGP" && !!custWht.data?.can_apply && Number(custWht.data?.gross ?? 0) > 0;
   const whtTax = whtOn && whtAllowed ? custTax(custWht.data, whtRate) : 0;
   const acc = accounts.find((a) => a.id === account);
   const kind = paymentKind(acc?.kind);
@@ -2928,7 +3009,9 @@ export function PaymentForm({
       if (crossed && !(rate > 0))
         throw new Error("مفيش سعر صرف للعملة دي النهارده — اسأل الحسابات");
       if (whtTax > 0 && whtTax > ours.ours)
-        throw new Error(`الباقي على الحجز أقل من الخصم (${formatMoney(whtTax, b.currency)}) — العميل دافع أكتر من الصافي`);
+        throw new Error(
+          `الباقي على الحجز أقل من الخصم (${formatMoney(whtTax, b.currency)}) — العميل دافع أكتر من الصافي`,
+        );
       if (inBooking(v) > ours.ours - whtTax + (crossed ? 0.05 : 0))
         throw new Error(
           ours.atSupplier > 0
@@ -2976,7 +3059,10 @@ export function PaymentForm({
   if (loadError) return <ErrorBox error={loadError} />;
   if (loading) return <Loading label="جارٍ تحميل الحسابات" />;
   const quick = [
-    { label: whtTax > 0 ? "الصافي كامل" : "المبلغ كامل", v: Math.round((b.outstanding - whtTax) * 100) / 100 },
+    {
+      label: whtTax > 0 ? "الصافي كامل" : "المبلغ كامل",
+      v: Math.round((b.outstanding - whtTax) * 100) / 100,
+    },
     { label: "مقدم 50%", v: Math.round((b.outstanding / 2) * 100) / 100 },
     { label: "مقدم 25%", v: Math.round((b.outstanding / 4) * 100) / 100 },
   ].map((q) => ({ ...q, v: crossed && rate > 0 ? toAccount(q.v, rate) : q.v }));
@@ -3014,7 +3100,9 @@ export function PaymentForm({
                   onChange={(e) => {
                     setWhtOn(e.target.checked);
                     const t = e.target.checked ? custTax(custWht.data, whtRate) : 0;
-                    setAmount(String(Math.round((Math.min(ours.ours, b.outstanding) - t) * 100) / 100));
+                    setAmount(
+                      String(Math.round((Math.min(ours.ours, b.outstanding) - t) * 100) / 100),
+                    );
                   }}
                 />
                 العميل خصم ضريبة من المنبع (خصم تحت حساب الضريبة)
@@ -3030,7 +3118,14 @@ export function PaymentForm({
                         variant={r === whtRate ? "default" : "outline"}
                         onClick={() => {
                           setWhtRate(r);
-                          setAmount(String(Math.round((Math.min(ours.ours, b.outstanding) - custTax(custWht.data, r)) * 100) / 100));
+                          setAmount(
+                            String(
+                              Math.round(
+                                (Math.min(ours.ours, b.outstanding) - custTax(custWht.data, r)) *
+                                  100,
+                              ) / 100,
+                            ),
+                          );
                         }}
                       >
                         {r}%
@@ -3038,8 +3133,10 @@ export function PaymentForm({
                     ))}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    الخصم {formatMoney(whtTax, b.currency)} من {formatMoney(Number(custWht.data?.gross ?? 0), b.currency)} (شامل
-                    14%) — بيقفل الجزء ده من الحجز فورًا ويتسجل «لينا عند الضرايب». اكتب تحت اللي العميل حوّله فعلًا.
+                    الخصم {formatMoney(whtTax, b.currency)} من{" "}
+                    {formatMoney(Number(custWht.data?.gross ?? 0), b.currency)} (شامل 14%) — بيقفل
+                    الجزء ده من الحجز فورًا ويتسجل «لينا عند الضرايب». اكتب تحت اللي العميل حوّله
+                    فعلًا.
                   </p>
                 </>
               )}

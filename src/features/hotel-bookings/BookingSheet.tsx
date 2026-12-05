@@ -921,7 +921,8 @@ export function BookingSheet({
                             title={label}
                             className={cn(
                               "max-w-full truncate rounded-md px-1.5 py-0.5 text-[11px]",
-                              b.tone === "wait" && "bg-amber-500/12 font-semibold text-amber-700 dark:text-amber-300",
+                              b.tone === "wait" &&
+                                "bg-amber-500/12 font-semibold text-amber-700 dark:text-amber-300",
                               b.tone === "done" && "text-good",
                               b.tone === "off" && "text-muted-foreground",
                             )}

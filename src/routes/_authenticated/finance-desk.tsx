@@ -20,7 +20,7 @@ import { dateAr, formatMoney } from "@/features/operations/model";
 import { todayCairo } from "@/features/finance/model";
 import { accountSummaryQuery } from "@/features/finance/api";
 import { transferChecksQuery } from "@/features/hotel-bookings/api";
-import { requestsQuery } from "@/features/transfer-requests/api";
+import { openRequestsQuery, requestsQuery } from "@/features/transfer-requests/api";
 import { accountsQuery, monthlyQuery } from "@/features/ledger/api";
 import { incomeStatement, monthStart } from "@/features/ledger/model";
 import { allBookingsQuery, payablesQuery } from "@/features/finance-desk/api";
@@ -32,6 +32,7 @@ import {
   late,
   owes,
   refundDue,
+  withLateRule,
 } from "@/features/finance-desk/model";
 
 export const Route = createFileRoute("/_authenticated/finance-desk")({
@@ -57,6 +58,11 @@ function FinanceDesk() {
   const approvals = useQuery({ ...requestsQuery("approval", ""), enabled: canApprove });
   const refunds = useQuery({ ...requestsQuery("refunds", ""), enabled: canExecute });
   const payables = useQuery({ ...payablesQuery, enabled: can });
+  // late = from the service day, or from the open request's last day (owner 2026-12-05)
+  const payOpen = useQuery({
+    ...openRequestsQuery((payables.data ?? []).map((p) => p.reservation_id)),
+    enabled: can && Boolean(payables.data?.length),
+  });
   const cash = useQuery({ ...accountSummaryQuery, enabled: can });
   const ledgerAccounts = useQuery({ ...accountsQuery("", "ALL"), enabled: can });
   const month = useQuery({ ...monthlyQuery(monthStart(today), today, "ALL"), enabled: can });
@@ -67,7 +73,9 @@ function FinanceDesk() {
   const lateRows = rows.filter((r) => late(r, today));
   const refundRows = rows.filter(refundDue);
   const overLimit = rows.filter((r) => r.stage === "awaiting" && r.credit_hold);
-  const pay = payables.data ?? [];
+  const pay = withLateRule(payables.data ?? [], payOpen.data).sort((a, b) =>
+    a.due_date.localeCompare(b.due_date),
+  );
   const payLate = pay.filter((p) => dueBucket(p.due_date, today) === "overdue");
   const payWeek = pay.filter((p) => ["today", "week"].includes(dueBucket(p.due_date, today)));
   const accounts = (cash.data ?? []).filter((a) => a.is_active);

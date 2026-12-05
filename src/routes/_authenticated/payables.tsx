@@ -33,7 +33,9 @@ import { FormError, NoAccess, useDebounced } from "@/features/master-data/compon
 import { dateAr, formatMoney } from "@/features/operations/model";
 import { todayCairo } from "@/features/finance/model";
 import { BookingDialog } from "@/features/hotel-bookings/Pipeline";
-import { requestsQuery } from "@/features/transfer-requests/api";
+import { openRequestsQuery, requestsQuery } from "@/features/transfer-requests/api";
+import { SupplierBatchDialog } from "@/features/transfer-requests/SupplierBatch";
+import { openText, type BatchRow } from "@/features/transfer-requests/batch";
 import { fdKeys, payablesQuery, setSupplierDue, type Payable } from "@/features/finance-desk/api";
 import { MoneyLines, PaymentTermsField } from "@/features/finance-desk/components";
 import { schedulesQuery, type SupSchedule } from "@/features/payments/api";
@@ -44,6 +46,7 @@ import {
   dueBucket,
   dueText,
   groupPayables,
+  withLateRule,
   type DueBucket,
 } from "@/features/finance-desk/model";
 
@@ -81,7 +84,20 @@ function PayablesPage() {
     allows("transfer_requests.execute") ||
     allows("transfer_requests.approve");
   const canExecute = allows("transfer_requests.execute");
-  const list = useQuery({ ...payablesQuery, enabled: canSee });
+  const raw = useQuery({ ...payablesQuery, enabled: canSee });
+  // the open request on each booking: who asked, its state and last day (owner 2026-12-05)
+  const openQ = useQuery({
+    ...openRequestsQuery((raw.data ?? []).map((r) => r.reservation_id)),
+    enabled: canSee && Boolean(raw.data?.length),
+  });
+  // late = from the service day; with an open request, from its «آخر ميعاد للتحويل» (owner 2026-12-05)
+  const list = {
+    error: raw.error,
+    data: useMemo(
+      () => (raw.data ? withLateRule(raw.data, openQ.data) : undefined),
+      [raw.data, openQ.data],
+    ),
+  };
   // each booking's instalments (جدول الدفع للمورد)
   const schedules = useQuery({
     ...schedulesQuery((list.data ?? []).map((r) => r.reservation_id)),
@@ -99,6 +115,14 @@ function PayablesPage() {
   const q = useDebounced(search, 200).trim().toLowerCase();
   const [open, setOpen] = useState<string | null>(null);
   const [fix, setFix] = useState<Payable | null>(null);
+  // «طلب تحويل» stays on this page (owner 2026-12-05): one request for all / some of a supplier's bookings
+  const [batch, setBatch] = useState<{
+    supplier: { id: string; name: string };
+    currency: string;
+    rows: BatchRow[];
+    only?: string;
+    amount?: number | null;
+  } | null>(null);
   // «رصيدنا عند المورد» (owner 2026-11-17): finance / GM deduct it from what we owe — all, part or none
   const canPool = allows("supplier_payments.create");
   const pools = useQuery({
@@ -139,12 +163,30 @@ function PayablesPage() {
   ) as Record<Filter, number>;
   const overdue = all.filter((r) => dueBucket(r.due_date, today) === "overdue");
   const week = all.filter((r) => ["today", "week"].includes(dueBucket(r.due_date, today)));
+  const openOf = (id: string) => openQ.data?.get(id) ?? null;
+  const batchRows = (rs: typeof all): BatchRow[] =>
+    rs.map((r) => {
+      const o = openOf(r.reservation_id);
+      return {
+        reservation_id: r.reservation_id,
+        ref: r.ref,
+        title: r.title ?? "",
+        customer: r.customer_name ?? "",
+        late_on: r.due_date,
+        room: r.status === "ok" ? Number(r.request_room ?? 0) : 0,
+        open: o
+          ? { ref: o.ref, status: o.status, by: o.by }
+          : r.requested > 0
+            ? { ref: "طلب مفتوح", status: "pending", by: "" }
+            : null,
+      };
+    });
 
   return (
     <>
       <PageHeader
         title="مستحقات الدفع"
-        description="المستحق للفنادق والموردين على كل حجز اتبعت لهم ولسه ما اتدفعش بالكامل — الحجز بكل فتراته سطر واحد. المستحق = التكلفة ناقص اللي اتدفع واللي اتحصّل في الفندق، وناقص اللي هيتحصّل في الفندق لسه (متوقع). ميعاد الدفع = يوم الوصول ناقص مدة الدفع للمورد، والحسابات تقدر تحدد ميعاد مخصوص لأي حجز."
+        description="المستحق للفنادق والموردين على كل حجز اتبعت لهم ولسه ما اتدفعش بالكامل — الحجز بكل فتراته سطر واحد. المستحق = التكلفة ناقص اللي اتدفع واللي اتحصّل في الفندق، وناقص اللي هيتحصّل في الفندق لسه (متوقع). الحجز مش متأخر لحد يوم الخدمة؛ ولو حد عمل طلب تحويل، بيتأخر من «آخر ميعاد للتحويل» اللي في الطلب. ميعاد المورد (الوصول ناقص مدته) معروض للعلم."
       />
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Summary label="إجمالي المستحق" tone="dark">
@@ -330,6 +372,29 @@ function PayablesPage() {
                       في طلبات تحويل {formatMoney(g.requested, g.currency)}
                     </p>
                   )}
+                  {(() => {
+                    const br = batchRows(g.rows);
+                    const free = br.filter((x) => !x.open && x.room > 0.005);
+                    if (free.length === 0) return null;
+                    return (
+                      <Button
+                        size="sm"
+                        className="mt-2"
+                        variant={g.overdue > 0 ? "default" : "outline"}
+                        onClick={() =>
+                          setBatch({
+                            supplier: { id: g.supplierId, name: g.name },
+                            currency: g.currency,
+                            rows: br,
+                          })
+                        }
+                      >
+                        <Send className="size-3.5" />
+                        طلب تحويل للمورد
+                        {free.length > 1 ? ` (${free.length} حجوزات)` : ""}
+                      </Button>
+                    );
+                  })()}
                 </div>
               </header>
               <div className="overflow-x-auto">
@@ -338,7 +403,7 @@ function PayablesPage() {
                     <tr className="border-b">
                       <th className="px-4 py-2 text-start font-medium">الحجز</th>
                       <th className="px-3 py-2 text-start font-medium">الوصول</th>
-                      <th className="px-3 py-2 text-start font-medium">ميعاد الدفع</th>
+                      <th className="px-3 py-2 text-start font-medium">يتأخر من</th>
                       <th className="px-3 py-2 text-end font-medium">التكلفة</th>
                       <th className="px-3 py-2 text-end font-medium">المدفوع</th>
                       <th className="px-3 py-2 text-end font-medium">المستحق</th>
@@ -398,15 +463,21 @@ function PayablesPage() {
                             >
                               {dueText(r.due_date, today)}
                             </span>
-                            <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-                              {dateAr(r.due_date)}
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              {dateAr(r.due_date)} ·{" "}
+                              {openOf(r.reservation_id)?.pay_by
+                                ? "آخر ميعاد في طلب التحويل"
+                                : "يوم الخدمة"}
+                            </p>
+                            <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                              ميعاد المورد {dateAr(r.sup_due)}
                               {r.due_fixed && <span title="ميعاد حددته الحسابات">· مخصوص</span>}
                               {canExecute && (
                                 <button
                                   type="button"
                                   className="rounded p-0.5 hover:bg-muted"
-                                  onClick={() => setFix(r)}
-                                  aria-label={`تغيير ميعاد الدفع لحجز ${r.ref}`}
+                                  onClick={() => setFix({ ...r, due_date: r.sup_due })}
+                                  aria-label={`تغيير ميعاد المورد لحجز ${r.ref}`}
                                 >
                                   <CalendarClock className="size-3.5" />
                                 </button>
@@ -483,30 +554,30 @@ function PayablesPage() {
                                 </Button>
                               )}
                             {/* one open request per booking × supplier × currency (server rule) */}
-                            {r.requested <= 0 && open_ > 0.005 ? (
+                            {r.requested <= 0 && !openOf(r.reservation_id) && open_ > 0.005 ? (
                               <Button
-                                asChild
                                 size="sm"
                                 variant={b === "overdue" || b === "today" ? "default" : "outline"}
+                                onClick={() =>
+                                  setBatch({
+                                    supplier: { id: g.supplierId, name: g.name },
+                                    currency: g.currency,
+                                    rows: batchRows(g.rows),
+                                    only: r.reservation_id,
+                                    amount: nextAmount(schedules.data?.[r.reservation_id], open_),
+                                  })
+                                }
                               >
-                                <Link
-                                  to="/transfer-requests"
-                                  search={{
-                                    pay: r.ref,
-                                    ...(nextAmount(schedules.data?.[r.reservation_id], open_)
-                                      ? {
-                                          amount: nextAmount(
-                                            schedules.data?.[r.reservation_id],
-                                            open_,
-                                          )!,
-                                        }
-                                      : {}),
-                                  }}
-                                >
-                                  <Send className="size-3.5" />
-                                  اطلب تحويل
-                                </Link>
+                                <Send className="size-3.5" />
+                                اطلب تحويل
                               </Button>
+                            ) : openOf(r.reservation_id) ? (
+                              <span className="inline-block max-w-56 text-xs text-amber-800 dark:text-amber-200">
+                                {(() => {
+                                  const o = openOf(r.reservation_id)!;
+                                  return openText(o, o.pay_by ? dateAr(o.pay_by) : "");
+                                })()}
+                              </span>
                             ) : (
                               <span className="text-xs text-muted-foreground">
                                 {r.status !== "ok"
@@ -548,6 +619,16 @@ function PayablesPage() {
       )}
       {open && <BookingDialog id={open} onClose={() => setOpen(null)} />}
       {fix && <DueDialog p={fix} onClose={() => setFix(null)} />}
+      {batch && (
+        <SupplierBatchDialog
+          supplier={batch.supplier}
+          currency={batch.currency}
+          rows={batch.rows}
+          {...(batch.only ? { only: batch.only } : {})}
+          amount={batch.amount ?? null}
+          onClose={() => setBatch(null)}
+        />
+      )}
     </>
   );
 }

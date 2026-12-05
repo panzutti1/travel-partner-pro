@@ -22,6 +22,32 @@ export function dueBucket(due: string, today: string): DueBucket {
   return "later";
 }
 
+/**
+ * When a supplier payable counts as late (owner 2026-12-05): while nobody asked for a transfer, only from the
+ * service day itself; once an employee made a transfer request, from that request's «آخر ميعاد للتحويل»
+ * (the service day when he left it empty). The supplier's own day (arrival − his terms, or a fixed date)
+ * stays as information only.
+ */
+export function lateOn(
+  r: Pick<Payable, "start_date" | "due_date">,
+  open?: { pay_by: string | null } | null,
+): string {
+  const service = r.start_date || r.due_date;
+  return open ? open.pay_by || service : service;
+}
+
+/** the rows with `due_date` = the day they count as late (lateOn), the supplier's day kept as `sup_due` */
+export function withLateRule<T extends Pick<Payable, "start_date" | "due_date" | "reservation_id">>(
+  rows: readonly T[],
+  open: ReadonlyMap<string, { pay_by: string | null }> | undefined,
+): (T & { sup_due: string })[] {
+  return rows.map((r) => ({
+    ...r,
+    sup_due: r.due_date,
+    due_date: lateOn(r, open?.get(r.reservation_id)),
+  }));
+}
+
 /** "متأخر 3 أيام" / "النهارده" / "بعد 5 أيام" */
 export function dueText(due: string, today: string): string {
   const d = daysBetween(today, due);
@@ -38,7 +64,7 @@ export function byCurrency<T>(rows: readonly T[], cur: (r: T) => string, val: (r
   return out;
 }
 
-export type SupplierGroup = {
+export type SupplierGroup<T extends Payable = Payable> = {
   key: string;
   supplierId: string;
   name: string;
@@ -50,14 +76,17 @@ export type SupplierGroup = {
   overdue: number;
   nextDue: string;
   worst: DueBucket;
-  rows: Payable[];
+  rows: T[];
 };
 
 const ORDER: DueBucket[] = ["overdue", "today", "week", "later"];
 
 /** One card per supplier and currency, the most urgent first. */
-export function groupPayables(rows: readonly Payable[], today: string): SupplierGroup[] {
-  const m = new Map<string, SupplierGroup>();
+export function groupPayables<T extends Payable>(
+  rows: readonly T[],
+  today: string,
+): SupplierGroup<T>[] {
+  const m = new Map<string, SupplierGroup<T>>();
   for (const r of rows) {
     const key = `${r.supplier_id}:${r.currency}`;
     const b = dueBucket(r.due_date, today);

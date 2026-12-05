@@ -163,7 +163,11 @@ export async function createRequest(a: {
 }
 
 export async function cancelRequest(id: string, reason: string) {
-  const r = await supabase.rpc("transfer_request_cancel", { _id: id, _reason: reason });
+  // a request in a supplier batch withdraws the whole batch (owner 2026-12-05)
+  const r = await supabase.rpc(
+    "transfer_request_cancel_all" as never,
+    { _id: id, _reason: reason } as never,
+  );
   if (r.error) fail(r.error, "تعذر إلغاء الطلب.");
 }
 
@@ -173,12 +177,11 @@ export async function decideRequest(
   account: string | null,
   note: string,
 ) {
-  const r = await supabase.rpc("transfer_request_decide", {
-    _id: id,
-    _approve: approve,
-    _account: nullable(account),
-    _note: note,
-  });
+  // the GM decides a supplier batch once: every request of it together (owner 2026-12-05)
+  const r = await supabase.rpc(
+    "transfer_request_decide_all" as never,
+    { _id: id, _approve: approve, _account: account, _note: note } as never,
+  );
   if (r.error) fail(r.error, "تعذر حفظ القرار.");
 }
 
@@ -218,27 +221,38 @@ export async function executeRequest(a: {
   receiver: string;
   date: string;
   receiptPath: string;
+  /** a supplier batch: each request's receipt path (uploaded under its own id) */
+  receipts?: Record<string, string>;
   notes: string;
   /** what left the account when it is in another currency than the request */
   paid?: number | null;
   /** bank charge, in the account's currency */
   fee?: number;
 }) {
-  const r = await supabase.rpc("transfer_request_pay", {
-    _key: a.key,
-    _id: a.id,
-    _method: a.method,
-    _account: nullable(a.account),
-    _transfer_ref: a.transferRef,
-    _receiver: a.receiver,
-    _doc_date: a.date,
-    _receipt_path: a.receiptPath,
-    _notes: a.notes,
-    _paid: nullable(a.paid ?? null),
-    _fee: a.fee ?? 0,
-  });
+  // a supplier batch is paid as ONE transfer: every approved request of it (owner 2026-12-05)
+  const r = await supabase.rpc(
+    "transfer_request_pay_all" as never,
+    {
+      _key: a.key,
+      _id: a.id,
+      _method: a.method,
+      _account: a.account,
+      _transfer_ref: a.transferRef,
+      _receiver: a.receiver,
+      _doc_date: a.date,
+      _receipts: a.receipts ?? (a.receiptPath ? { [a.id]: a.receiptPath } : {}),
+      _notes: a.notes,
+      _paid: a.paid ?? null,
+      _fee: a.fee ?? 0,
+    } as never,
+  );
   if (r.error) fail(r.error, "تعذر تنفيذ التحويل.");
-  return r.data as unknown as { id: string; ref: string; fee_ref: string | null };
+  return r.data as unknown as {
+    id: string;
+    ref: string;
+    fee_ref: string | null;
+    count?: number;
+  };
 }
 
 export async function recordRefund(a: {
@@ -358,5 +372,118 @@ export function payByQuery(ids: string[]) {
     },
     enabled: sorted.length > 0,
     staleTime: 30_000,
+  });
+}
+
+// ---------------------------------------------------------------- one request for several bookings (owner 2026-12-05)
+
+/** A supplier batch: one request to a supplier on several of his bookings (`transfer_request_batches`). */
+export type BatchMember = {
+  id: string;
+  ref: string;
+  status: string;
+  booking_ref: string | null;
+  amount: number;
+  wht: number;
+};
+export type RequestBatch = {
+  id: string;
+  batch_id: string;
+  batch_ref: string;
+  members: BatchMember[];
+  /** live members only (not refused / withdrawn) */
+  total: number;
+  net: number;
+};
+/** the batch of each request shown (request id → its batch); requests outside a batch are left out */
+export function batchesQuery(ids: string[]) {
+  const sorted = [...new Set(ids)].sort();
+  return queryOptions({
+    queryKey: ["tr", "batches", sorted] as const,
+    queryFn: async (): Promise<Map<string, RequestBatch>> => {
+      const r = await supabase.rpc("transfer_request_batches" as never, { _ids: sorted } as never);
+      if (r.error) fail(r.error, "تعذر تحميل الطلبات المجمّعة.");
+      const rows = (r.data ?? []) as unknown as RequestBatch[];
+      return new Map(
+        rows.map((x) => [
+          x.id,
+          {
+            ...x,
+            total: Number(x.total ?? 0),
+            net: Number(x.net ?? 0),
+            members: (x.members ?? []).map((m) => ({
+              ...m,
+              amount: Number(m.amount),
+              wht: Number(m.wht ?? 0),
+            })),
+          },
+        ]),
+      );
+    },
+    enabled: sorted.length > 0,
+    staleTime: 15_000,
+  });
+}
+
+/** one request to a supplier on several bookings (one booking = a plain request); the server checks each */
+export async function createBatch(a: {
+  party: string;
+  currency: string;
+  items: { reservation_id: string; amount: number }[];
+  payeeName: string;
+  payeeBank: string;
+  payeeAccount: string;
+  description: string;
+  payBy: string | null;
+}) {
+  const r = await supabase.rpc(
+    "transfer_request_batch_create" as never,
+    {
+      _party: a.party,
+      _currency: a.currency,
+      _items: a.items,
+      _source_kind: "bank",
+      _source_account: null,
+      _payee_name: a.payeeName,
+      _payee_bank: a.payeeBank,
+      _payee_account: a.payeeAccount,
+      _description: a.description,
+      _pay_by: a.payBy,
+    } as never,
+  );
+  if (r.error) fail(r.error, "تعذر إرسال الطلب.");
+  return r.data as unknown as {
+    ref: string;
+    batch_ref: string | null;
+    requests: { id: string; ref: string; reservation_id: string; amount: number }[];
+  };
+}
+
+/** «مستحقات الدفع»: the open request on each booking — who asked, its state, its last day, its batch */
+export type OpenRequest = {
+  reservation_id: string;
+  id: string;
+  ref: string;
+  status: "pending" | "approved";
+  amount: number;
+  pay_by: string | null;
+  by: string;
+  mine: boolean;
+  created_at: string;
+  batch_ref: string | null;
+};
+export function openRequestsQuery(ids: string[]) {
+  const sorted = [...new Set(ids)].sort();
+  return queryOptions({
+    queryKey: ["tr", "payables-open", sorted] as const,
+    queryFn: async (): Promise<Map<string, OpenRequest>> => {
+      const r = await supabase.rpc("payables_open_requests" as never, { _ids: sorted } as never);
+      if (r.error) fail(r.error, "تعذر تحميل طلبات التحويل المفتوحة.");
+      const rows = (r.data ?? []) as unknown as OpenRequest[];
+      return new Map(rows.map((x) => [x.reservation_id, { ...x, amount: Number(x.amount) }]));
+    },
+    enabled: sorted.length > 0,
+    staleTime: 15_000,
+    placeholderData: (prev) => prev,
   });
 }

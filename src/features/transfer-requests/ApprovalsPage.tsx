@@ -55,6 +55,7 @@ import {
 import { categoryLabel, purposeLabel } from "./model";
 import { RequestWhtLine } from "@/features/wht/RequestWht";
 import { PayByLine } from "./QuickDeposit";
+import { BatchNote } from "./SupplierBatch";
 import {
   STATUS_LOOK,
   cairoDay,
@@ -875,6 +876,9 @@ function Details({ t }: { t: TransferRequest }) {
       ) : null}
       <RequestWhtLine t={t} />
       <PayByLine t={t} />
+      {t.purpose === "supplier_deposit" && (
+        <BatchNote id={t.id} currency={t.currency} what="info" />
+      )}
 
       <Attachments t={t} />
 
@@ -1134,6 +1138,7 @@ function ApproveModal({ t, onClose }: { t: TransferRequest; onClose: () => void 
           }}
         >
           <Summary t={t} />
+          <BatchNote id={t.id} currency={t.currency} />
           <label className="fld">
             <span className="lb">التحويل من</span>
             <select className="in" value={account} onChange={(e) => setAccount(e.target.value)}>
@@ -1232,6 +1237,7 @@ function RejectModal({ t, onClose }: { t: TransferRequest; onClose: () => void }
           }}
         >
           <Summary t={t} full={false} />
+          <BatchNote id={t.id} currency={t.currency} />
           <label className="fld">
             <span className="lb">
               سبب الرفض <span className="text-[var(--t-bad)]">*</span>

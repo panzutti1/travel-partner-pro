@@ -85,3 +85,82 @@ export function paymentTotals(list: readonly CashPayment[]) {
       out[p.currency] = Math.round(((out[p.currency] ?? 0) + p.amount) * 100) / 100;
   return out;
 }
+
+// ---------------------------------------------------------------- the page (owner 2026-12-05: same look as «إيصالات استلام نقدية»)
+
+export type PaymentFilters = {
+  account: string;
+  ref: string;
+  payee: string;
+  kind: "" | CashPayment["kind"];
+  by: string;
+};
+export const NO_PAYMENT_FILTERS: PaymentFilters = {
+  account: "",
+  ref: "",
+  payee: "",
+  kind: "",
+  by: "",
+};
+
+const fold = (s: string | null | undefined) =>
+  String(s ?? "")
+    .toLowerCase()
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .trim();
+
+export function applyPaymentFilters(list: readonly CashPayment[], f: PaymentFilters) {
+  const ref = fold(f.ref);
+  const payee = fold(f.payee);
+  return list.filter(
+    (p) =>
+      (!f.account || p.account === f.account) &&
+      (!f.kind || p.kind === f.kind) &&
+      (!f.by || (p.by ?? "") === f.by) &&
+      (!ref || [p.ref, ...p.bookings.map((b) => b.ref)].some((v) => fold(v).includes(ref))) &&
+      (!payee ||
+        [p.payee, p.party?.name, p.party?.phone, p.party?.code, p.notes].some((v) =>
+          fold(v).includes(payee),
+        )),
+  );
+}
+
+export const activePaymentFilters = (f: PaymentFilters) =>
+  Object.values(f).filter((v) => String(v).trim() !== "").length;
+
+export type PaymentKpis = {
+  /** posted only (a cancelled one counts nowhere), per currency */
+  total: Record<string, number>;
+  count: number;
+  avg: Record<string, number>;
+  cancelled: number;
+};
+export function paymentKpis(list: readonly CashPayment[]): PaymentKpis {
+  const live = list.filter((p) => p.status === "posted");
+  const total = paymentTotals(live);
+  const counts: Record<string, number> = {};
+  for (const p of live) counts[p.currency] = (counts[p.currency] ?? 0) + 1;
+  const avg: Record<string, number> = {};
+  for (const [c, v] of Object.entries(total)) avg[c] = Math.round((v / counts[c]!) * 100) / 100;
+  return { total, count: live.length, avg, cancelled: list.length - live.length };
+}
+
+export type PaymentSort = { key: "date" | "amount" | "ref"; dir: "asc" | "desc" };
+export function sortPayments(list: readonly CashPayment[], s: PaymentSort) {
+  const k = s.dir === "asc" ? 1 : -1;
+  return [...list].sort((a, b) => {
+    const d =
+      s.key === "amount"
+        ? a.amount - b.amount
+        : s.key === "ref"
+          ? a.ref.localeCompare(b.ref, "en", { numeric: true })
+          : a.date.localeCompare(b.date) || a.ref.localeCompare(b.ref, "en", { numeric: true });
+    return d * k;
+  });
+}
+
+export function paymentState(p: CashPayment): { label: string; tone: "ok" | "bad" } {
+  return p.status === "reversed" ? { label: "ملغي", tone: "bad" } : { label: "معتمد", tone: "ok" };
+}

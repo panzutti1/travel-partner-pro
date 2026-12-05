@@ -82,18 +82,18 @@
 :root,
 .vx-paper {
   /* raw light tokens */
-  --vx-bg: #f3f6f7;
-  --vx-bg-2: #edf2f3;
-  --vx-workspace: #f5f7f8;
+  --vx-bg: #f3f6f5;
+  --vx-bg-2: #ecf1ef;
+  --vx-workspace: #f3f6f5;
   --vx-surface: #ffffff;
-  --vx-surface-2: #f8fafa;
-  --vx-selected: #e5f5f2;
-  --vx-line: #dce5e6;
-  --vx-line-strong: #c8d6d8;
-  --vx-divider: #e6ecee;
-  --vx-text: #172d30;
-  --vx-text-2: #52676a;
-  --vx-muted: #718487;
+  --vx-surface-2: #f8faf9;
+  --vx-selected: #e4f3ef;
+  --vx-line: #dfe6e4;
+  --vx-line-strong: #cbd6d3;
+  --vx-divider: #e9eeec;
+  --vx-text: #1d2a2c;
+  --vx-text-2: #4d5e61;
+  --vx-muted: #687a7d;
   --vx-disabled: #9aa9aa;
   --vx-teal: #078f82;
   --vx-teal-hover: #06796f;
@@ -107,8 +107,8 @@
   --vx-danger-bg: #fceaea;
   --vx-info: #3479b7;
   --vx-info-bg: #eaf2fb;
-  --vx-shadow-sm: 0 1px 2px rgb(23 45 48 / 0.05);
-  --vx-shadow: 0 1px 2px rgb(23 45 48 / 0.04), 0 6px 18px -10px rgb(23 45 48 / 0.14);
+  --vx-shadow-sm: 0 1px 2px rgb(29 42 44 / 0.04);
+  --vx-shadow: 0 1px 2px rgb(29 42 44 / 0.04), 0 4px 14px -10px rgb(29 42 44 / 0.12);
 
   --radius: 0.875rem;
   --background: var(--vx-workspace);
@@ -759,4 +759,103 @@ body {
     font-weight: 400;
     color: var(--muted-foreground);
   }
+}
+
+/* Light theme refinement (owner 2026-12-05: «final professional refinement … LIGHT MODE ONLY»). Everything below is
+   scoped to the day theme (html without .dark), reads only the --vx-* tokens, and touches shared hooks only
+   (.vx-side, .vx-page-head, .vx-table, .vx-panel) — the night theme never sees it. */
+html:not(.dark) .vx-side {
+  gap: 0;
+}
+html:not(.dark) .vx-side .vx-side-tier {
+  margin-top: 0.5rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--vx-divider);
+  font-size: 0.74rem;
+  letter-spacing: 0.01em;
+  color: var(--vx-muted);
+}
+html:not(.dark) .vx-side a,
+html:not(.dark) .vx-side button {
+  line-height: 1.55;
+}
+html:not(.dark) .vx-side [aria-current="page"],
+html:not(.dark) .vx-side [aria-expanded="true"] {
+  color: var(--vx-text);
+}
+html:not(.dark) .vx-page-head h1 {
+  font-weight: 700;
+  color: var(--vx-text);
+  letter-spacing: -0.005em;
+}
+html:not(.dark) .vx-page-head .vx-desc {
+  color: var(--vx-text-2);
+  font-size: 0.9rem;
+  line-height: 1.7;
+}
+html:not(.dark) .vx-table {
+  font-size: 0.875rem;
+}
+html:not(.dark) .vx-table thead th {
+  padding-block: 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--vx-text-2);
+  border-bottom: 1px solid var(--vx-line);
+}
+html:not(.dark) .vx-table tbody td {
+  padding-block: 0.65rem;
+  line-height: 1.6;
+  vertical-align: middle;
+}
+html:not(.dark) .vx-table tbody tr:nth-child(even) {
+  background: var(--vx-surface-2);
+}
+html:not(.dark) .vx-table tbody tr {
+  border-color: var(--vx-divider);
+}
+html:not(.dark) .vx-table tbody tr:hover {
+  background: var(--vx-selected);
+}
+html:not(.dark) .vx-panel {
+  box-shadow: var(--vx-shadow-sm);
+}
+html:not(.dark) .tabular {
+  font-feature-settings:
+    "tnum" 1,
+    "lnum" 1;
+}
+html:not(.dark) .vx-stat {
+  min-height: 6.25rem;
+  box-shadow: var(--vx-shadow-sm);
+}
+html:not(.dark) .vx-stat .vx-stat-l {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--vx-text-2);
+}
+html:not(.dark) .vx-stat .vx-stat-v {
+  font-weight: 700;
+  color: var(--vx-text);
+}
+html:not(.dark) .vx-stat .vx-stat-v.text-bad {
+  color: var(--vx-danger);
+}
+html:not(.dark) .vx-field-l {
+  font-weight: 600;
+  color: var(--vx-text);
+}
+html:not(.dark) .vx-hint {
+  font-size: 0.78rem;
+  color: var(--vx-text-2);
+}
+/* buttons and fields: one height / radius family, clear focus and disabled states by day */
+html:not(.dark)
+  main
+  :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):focus-visible {
+  border-color: var(--vx-teal);
+}
+html:not(.dark) main button:disabled,
+html:not(.dark) main :is(input, select, textarea):disabled {
+  color: var(--vx-disabled);
 }

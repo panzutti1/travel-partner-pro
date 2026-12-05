@@ -1070,13 +1070,13 @@ export function FoundationShell({ children }: { children: ReactNode }) {
     );
   };
   const tierHead = (label: string) => (
-    <p className="px-2.5 pb-1 pt-4 text-[0.75rem] font-semibold text-muted-foreground">{t(label)}</p>
+    <p className="vx-side-tier px-2.5 pb-1 pt-4 text-[0.75rem] font-semibold text-muted-foreground">{t(label)}</p>
   );
   const ofTier = (tier: NavGroup["tier"]) => visibleGroups.filter((g) => g.tier === tier);
   const sidebar = (
     <nav
       aria-label={t("أقسام الشركة")}
-      className="vx-scroll flex h-full min-h-0 flex-col overflow-y-auto px-2.5 pb-3 pt-3"
+      className="vx-side vx-scroll flex h-full min-h-0 flex-col overflow-y-auto px-2.5 pb-3 pt-3"
     >
       <div className="space-y-px">{ofTier("daily").map(sideGroup)}</div>
       {ofTier("regular").length > 0 && (

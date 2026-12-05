@@ -79,6 +79,8 @@ import { PartyTypeDialog, usePartyTypePerms } from "./PartyTypeDialog";
 import { ArchivePartyButton } from "@/features/party-archive/ArchiveParty";
 import { ContactDialog } from "./PartyForms";
 import { CustomerWhtTile } from "@/features/wht/CustomerWhtTile";
+import { CustomerWhtBlock } from "@/features/wht/CustomerWhtBlock";
+import { BadgePercent } from "lucide-react";
 import { customerKeys, customerProfileQuery, setCustomerKind, type ClassifyKind } from "./api";
 import {
   ACT_FILTERS,
@@ -98,13 +100,15 @@ import {
   kindText,
 } from "./model";
 
-export type CustomerTab = "overview" | "bookings" | "money" | "statement" | "activity" | "data";
+export type CustomerTab =
+  "overview" | "bookings" | "money" | "statement" | "activity" | "wht" | "data";
 export const CUSTOMER_TABS: CustomerTab[] = [
   "overview",
   "bookings",
   "money",
   "statement",
   "activity",
+  "wht",
   "data",
 ];
 
@@ -283,7 +287,14 @@ export function CustomerProfilePage({
   if (q.error) return <ErrorBox error={q.error} />;
   if (q.isLoading || !q.data) return <Loading label="بنجمع كل حاجة عن العميل" />;
   const p = q.data;
-  const tab: CustomerTab = tabParam ?? (p.can.statements ? "statement" : "overview");
+  // «الخصم 3%» tab: the booking team, finance and the GM (owner 2026-12-05)
+  const canWht =
+    allows("hotel_bookings.manage") ||
+    allows("receipts.create") ||
+    allows("transfer_requests.approve");
+  const tab: CustomerTab =
+    (tabParam === "wht" && !canWht ? null : tabParam) ??
+    (p.can.statements ? "statement" : "overview");
   const a = acct.data?.[0];
   const phone = p.contacts.find((c) => c.phone)?.phone ?? "";
   const money = p.stats.money;
@@ -516,10 +527,21 @@ export function CustomerProfilePage({
             <ArrowRightLeft aria-hidden="true" className="size-4" /> كل الحركات ({p.activity.length}
             )
           </TabsTrigger>
+          {canWht && (
+            <TabsTrigger value="wht" className={TAB_CLS}>
+              <BadgePercent aria-hidden="true" className="size-4" /> الخصم 3%
+            </TabsTrigger>
+          )}
           <TabsTrigger value="data" className={TAB_CLS}>
             <UserRound aria-hidden="true" className="size-4" /> البيانات والتواصل
           </TabsTrigger>
         </TabsList>
+        {canWht && (
+          <TabsContent value="wht" className="mt-4">
+            {/* «الخصم 3%» like the supplier's, for a customer who withholds from us (owner 2026-12-05) */}
+            <CustomerWhtBlock party={p.party.id} />
+          </TabsContent>
+        )}
         <TabsContent value="overview" className="mt-4">
           <Overview p={p} />
         </TabsContent>

@@ -5,7 +5,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, LoaderCircle, Percent, Save } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -24,13 +31,24 @@ import {
   type SupplierWht,
 } from "./api";
 import { WhtNoticeDialog } from "./WhtNoticeDialog";
-import { RATE_LABEL, WHT_RATES, egp, noticeData, periodWords, slashDate, whtCalc, type NoticePaperData, type WhtRate } from "./model";
+import {
+  RATE_LABEL,
+  WHT_RATES,
+  egp,
+  noticeData,
+  periodWords,
+  slashDate,
+  whtCalc,
+  type NoticePaperData,
+  type WhtRate,
+} from "./model";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
 /** month / quarter / year of today, or the last 10 months (owner's example) */
 export function presetRange(kind: "month" | "quarter" | "year" | "ten"): [string, string] {
   const [y, m] = today().split("-").map(Number) as [number, number];
-  const iso = (yy: number, mm: number, dd: number) => `${yy}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
+  const iso = (yy: number, mm: number, dd: number) =>
+    `${yy}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
   const last = (yy: number, mm: number) => new Date(Date.UTC(yy, mm, 0)).getUTCDate();
   if (kind === "month") return [iso(y, m, 1), iso(y, m, last(y, m))];
   if (kind === "year") return [iso(y, 1, 1), iso(y, 12, 31)];
@@ -42,7 +60,15 @@ export function presetRange(kind: "month" | "quarter" | "year" | "ten"): [string
   return [iso(s.getUTCFullYear(), s.getUTCMonth() + 1, 1), iso(y, m, last(y, m))];
 }
 
-function RangePick({ from, to, onChange }: { from: string; to: string; onChange: (f: string, t: string) => void }) {
+export function RangePick({
+  from,
+  to,
+  onChange,
+}: {
+  from: string;
+  to: string;
+  onChange: (f: string, t: string) => void;
+}) {
   const presets: [string, "month" | "quarter" | "year" | "ten"][] = [
     ["الشهر ده", "month"],
     ["الربع ده", "quarter"],
@@ -53,7 +79,13 @@ function RangePick({ from, to, onChange }: { from: string; to: string; onChange:
     <div className="space-y-2">
       <div className="flex flex-wrap gap-1.5">
         {presets.map(([label, k]) => (
-          <Button key={k} type="button" size="sm" variant="outline" onClick={() => onChange(...presetRange(k))}>
+          <Button
+            key={k}
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => onChange(...presetRange(k))}
+          >
             {label}
           </Button>
         ))}
@@ -88,7 +120,11 @@ function SettingsRow({ party, w }: { party: string; w: SupplierWht }) {
   return (
     <div className="grid gap-3 rounded-xl border p-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
       <label className="flex items-center gap-2">
-        <Switch checked={s.apply_default} disabled={ro} onCheckedChange={(v) => setS({ ...s, apply_default: v })} />
+        <Switch
+          checked={s.apply_default}
+          disabled={ro}
+          onCheckedChange={(v) => setS({ ...s, apply_default: v })}
+        />
         <span>
           الخصم متعلّم تلقائي في طلب التحويل
           <span className="block text-xs text-muted-foreground">الموظف يقدر يشيله أو يعلّمه</span>
@@ -110,7 +146,11 @@ function SettingsRow({ party, w }: { party: string; w: SupplierWht }) {
         </select>
       </div>
       <label className="flex items-center gap-2">
-        <Switch checked={s.vat_inclusive} disabled={ro} onCheckedChange={(v) => setS({ ...s, vat_inclusive: v })} />
+        <Switch
+          checked={s.vat_inclusive}
+          disabled={ro}
+          onCheckedChange={(v) => setS({ ...s, vat_inclusive: v })}
+        />
         <span>
           أسعاره شاملة القيمة المضافة 14%
           <span className="block text-xs text-muted-foreground">
@@ -133,7 +173,11 @@ function SettingsRow({ party, w }: { party: string; w: SupplierWht }) {
       {!ro && dirty && (
         <div className="sm:col-span-2 lg:col-span-4">
           <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending}>
-            {save.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
+            {save.isPending ? (
+              <LoaderCircle className="size-4 animate-spin" />
+            ) : (
+              <Save className="size-4" />
+            )}
             احفظ الإعدادات
           </Button>
         </div>
@@ -169,10 +213,20 @@ function IssueDialog({
   const [[from, to], setRange] = useState(presetRange("month"));
   // by the booking's service start, not the day the tax was booked (review)
   const inRange = open.filter((e) => e.service_date >= from && e.service_date <= to);
-  const sum = (scope === "booking" ? open.filter((e) => e.reservation_id === res) : inRange).reduce((s, e) => s + Number(e.amount), 0);
+  const sum = (scope === "booking" ? open.filter((e) => e.reservation_id === res) : inRange).reduce(
+    (s, e) => s + Number(e.amount),
+    0,
+  );
   const qc = useQueryClient();
   const go = useMutation({
-    mutationFn: () => issueNotice(party, scope, scope === "booking" ? res : null, scope === "period" ? from : null, scope === "period" ? to : null),
+    mutationFn: () =>
+      issueNotice(
+        party,
+        scope,
+        scope === "booking" ? res : null,
+        scope === "period" ? from : null,
+        scope === "period" ? to : null,
+      ),
     onSuccess: (n) => {
       void qc.invalidateQueries({ queryKey: whtKeys.all });
       onIssued(noticeData(n));
@@ -184,14 +238,26 @@ function IssueDialog({
       <DialogContent dir="rtl" className="max-w-lg">
         <DialogHeader>
           <DialogTitle>طلّع إشعار خصم</DialogTitle>
-          <DialogDescription>الإشعار بيتعمل من الخصم اللي اتسجل فعلًا ولسه مالوش إشعار.</DialogDescription>
+          <DialogDescription>
+            الإشعار بيتعمل من الخصم اللي اتسجل فعلًا ولسه مالوش إشعار.
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 text-sm">
           <div className="flex gap-2">
-            <Button type="button" size="sm" variant={scope === "booking" ? "default" : "outline"} onClick={() => setScope("booking")}>
+            <Button
+              type="button"
+              size="sm"
+              variant={scope === "booking" ? "default" : "outline"}
+              onClick={() => setScope("booking")}
+            >
               لحجز
             </Button>
-            <Button type="button" size="sm" variant={scope === "period" ? "default" : "outline"} onClick={() => setScope("period")}>
+            <Button
+              type="button"
+              size="sm"
+              variant={scope === "period" ? "default" : "outline"}
+              onClick={() => setScope("period")}
+            >
               مجمّع على فترة
             </Button>
           </div>
@@ -199,7 +265,11 @@ function IssueDialog({
             bookings.length === 0 ? (
               <p className="text-muted-foreground">مفيش حجز عليه خصم من غير إشعار.</p>
             ) : (
-              <select className="h-9 w-full rounded-md border bg-background px-2" value={res} onChange={(e) => setRes(e.target.value)}>
+              <select
+                className="h-9 w-full rounded-md border bg-background px-2"
+                value={res}
+                onChange={(e) => setRes(e.target.value)}
+              >
                 {bookings.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.ref} — خصم {egp(b.amount)}
@@ -221,7 +291,11 @@ function IssueDialog({
         </div>
         <DialogFooter>
           <Button onClick={() => go.mutate()} disabled={go.isPending || sum <= 0}>
-            {go.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <FileText className="size-4" />}
+            {go.isPending ? (
+              <LoaderCircle className="size-4 animate-spin" />
+            ) : (
+              <FileText className="size-4" />
+            )}
             طلّع الإشعار
           </Button>
         </DialogFooter>
@@ -230,7 +304,15 @@ function IssueDialog({
   );
 }
 
-function PeriodDialog({ party, w, onClose }: { party: string; w: SupplierWht; onClose: () => void }) {
+function PeriodDialog({
+  party,
+  w,
+  onClose,
+}: {
+  party: string;
+  w: SupplierWht;
+  onClose: () => void;
+}) {
   const qc = useQueryClient();
   const [[from, to], setRange] = useState(presetRange("month"));
   const [key] = useState(newKey);
@@ -248,11 +330,19 @@ function PeriodDialog({ party, w, onClose }: { party: string; w: SupplierWht; on
   const allOn = rows.length > 0 && rows.every((r) => r.reservation_id in picked);
   const go = useMutation({
     mutationFn: () =>
-      periodApply(key, party, from, to, Object.entries(picked).map(([reservation_id, g]) => ({ reservation_id, gross: g }))),
+      periodApply(
+        key,
+        party,
+        from,
+        to,
+        Object.entries(picked).map(([reservation_id, g]) => ({ reservation_id, gross: g })),
+      ),
     onSuccess: (r) => {
       toast.success(
         `اتسجل خصم ${egp(Number(r.amount))} ج على ${r.bookings} حجز` +
-          (Number(r.balance) > 0 ? ` — منه ${egp(Number(r.balance))} بقى رصيدنا عنده (هيتخصم من التحويلات الجاية)` : ""),
+          (Number(r.balance) > 0
+            ? ` — منه ${egp(Number(r.balance))} بقى رصيدنا عنده (هيتخصم من التحويلات الجاية)`
+            : ""),
         { duration: 8000 },
       );
       void qc.invalidateQueries({ queryKey: whtKeys.all });
@@ -267,15 +357,25 @@ function PeriodDialog({ party, w, onClose }: { party: string; w: SupplierWht; on
         <DialogHeader>
           <DialogTitle>خصم {rate}% على حجوزات فترة</DialogTitle>
           <DialogDescription>
-            على الحجوزات اللي لسه ما اتخصمش عليها. اللي اتدفع كامل قبل كده، الخصم بتاعه بيبقى رصيدنا عنده ويتخصم من التحويلات الجاية.
+            على الحجوزات اللي لسه ما اتخصمش عليها. اللي اتدفع كامل قبل كده، الخصم بتاعه بيبقى رصيدنا
+            عنده ويتخصم من التحويلات الجاية.
           </DialogDescription>
         </DialogHeader>
-        <RangePick from={from} to={to} onChange={(f, t) => { setRange([f, t]); setPicked({}); }} />
+        <RangePick
+          from={from}
+          to={to}
+          onChange={(f, t) => {
+            setRange([f, t]);
+            setPicked({});
+          }}
+        />
         <div className="max-h-[45vh] overflow-auto rounded-lg border text-sm">
           {prev.isLoading ? (
             <p className="p-3 text-muted-foreground">بيحمّل…</p>
           ) : rows.length === 0 ? (
-            <p className="p-3 text-muted-foreground">مفيش حجوزات بالجنيه في الفترة دي لسه من غير خصم.</p>
+            <p className="p-3 text-muted-foreground">
+              مفيش حجوزات بالجنيه في الفترة دي لسه من غير خصم.
+            </p>
           ) : (
             <table className="w-full">
               <thead className="bg-muted text-xs">
@@ -285,7 +385,11 @@ function PeriodDialog({ party, w, onClose }: { party: string; w: SupplierWht; on
                       type="checkbox"
                       checked={allOn}
                       onChange={(e) =>
-                        setPicked(e.target.checked ? Object.fromEntries(rows.map((r) => [r.reservation_id, r.open_gross])) : {})
+                        setPicked(
+                          e.target.checked
+                            ? Object.fromEntries(rows.map((r) => [r.reservation_id, r.open_gross]))
+                            : {},
+                        )
                       }
                     />
                   </th>
@@ -317,10 +421,18 @@ function PeriodDialog({ party, w, onClose }: { party: string; w: SupplierWht; on
                       <span dir="ltr">{r.ref}</span>
                       <span className="block text-xs text-muted-foreground">{r.title}</span>
                     </td>
-                    <td className="p-2" dir="ltr">{slashDate(r.start_date)}</td>
-                    <td className="p-2 text-center" dir="ltr">{egp(r.gross)}</td>
-                    <td className="p-2 text-center" dir="ltr">{r.withheld_gross ? egp(r.withheld_gross) : "—"}</td>
-                    <td className="p-2 text-center" dir="ltr">{egp(whtCalc(r.open_gross, rate, vat))}</td>
+                    <td className="p-2" dir="ltr">
+                      {slashDate(r.start_date)}
+                    </td>
+                    <td className="p-2 text-center" dir="ltr">
+                      {egp(r.gross)}
+                    </td>
+                    <td className="p-2 text-center" dir="ltr">
+                      {r.withheld_gross ? egp(r.withheld_gross) : "—"}
+                    </td>
+                    <td className="p-2 text-center" dir="ltr">
+                      {egp(whtCalc(r.open_gross, rate, vat))}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -333,7 +445,11 @@ function PeriodDialog({ party, w, onClose }: { party: string; w: SupplierWht; on
         </p>
         <DialogFooter>
           <Button onClick={() => go.mutate()} disabled={go.isPending || tax <= 0}>
-            {go.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Percent className="size-4" />}
+            {go.isPending ? (
+              <LoaderCircle className="size-4 animate-spin" />
+            ) : (
+              <Percent className="size-4" />
+            )}
             سجّل الخصم
           </Button>
         </DialogFooter>
@@ -359,11 +475,17 @@ function VoidDialog({ id, no, onClose }: { id: string; no: string; onClose: () =
       <DialogContent dir="rtl" className="max-w-md">
         <DialogHeader>
           <DialogTitle>إلغاء الإشعار {no}</DialogTitle>
-          <DialogDescription>الفلوس مش هتتغير — بس الإشعار يتلغى والخصم يرجع من غير إشعار.</DialogDescription>
+          <DialogDescription>
+            الفلوس مش هتتغير — بس الإشعار يتلغى والخصم يرجع من غير إشعار.
+          </DialogDescription>
         </DialogHeader>
         <Textarea value={why} onChange={(e) => setWhy(e.target.value)} placeholder="السبب" />
         <DialogFooter>
-          <Button variant="destructive" disabled={!why.trim() || go.isPending} onClick={() => go.mutate()}>
+          <Button
+            variant="destructive"
+            disabled={!why.trim() || go.isPending}
+            onClick={() => go.mutate()}
+          >
             ألغي الإشعار
           </Button>
         </DialogFooter>
@@ -383,7 +505,9 @@ export function SupplierWhtBlock({ party, phone = "" }: { party: string; phone?:
   const w = q.data;
   if (!w) return null;
   const year = today().slice(0, 4);
-  const thisYear = w.entries.filter((e) => e.date.startsWith(year)).reduce((s, e) => s + Number(e.amount), 0);
+  const thisYear = w.entries
+    .filter((e) => e.date.startsWith(year))
+    .reduce((s, e) => s + Number(e.amount), 0);
   const noNotice = w.entries.filter((e) => !e.notice_id);
   async function open(id: string) {
     try {
@@ -404,7 +528,9 @@ export function SupplierWhtBlock({ party, phone = "" }: { party: string; phone?:
         <span className="rounded-lg bg-muted px-3 py-1.5 text-sm">
           اتخصم منه سنة {year}: <b dir="ltr">{egp(thisYear)}</b> ج
         </span>
-        <span className="rounded-lg bg-muted px-3 py-1.5 text-sm">من غير إشعار: {noNotice.length}</span>
+        <span className="rounded-lg bg-muted px-3 py-1.5 text-sm">
+          من غير إشعار: {noNotice.length}
+        </span>
         <div className="ms-auto flex flex-wrap gap-2">
           {w.can_apply && (
             <Button size="sm" variant="outline" onClick={() => setPeriod(true)}>
@@ -431,19 +557,37 @@ export function SupplierWhtBlock({ party, phone = "" }: { party: string; phone?:
             </thead>
             <tbody>
               {w.notices.map((n) => (
-                <tr key={n.id} className={`border-t ${n.status === "void" ? "text-muted-foreground line-through" : ""}`}>
-                  <td className="p-2" dir="ltr">{n.no}</td>
-                  <td className="p-2">
-                    {n.scope === "booking" ? <span dir="ltr">{n.reservation_ref}</span> : periodWords(n.date_from ?? "", n.date_to ?? "")}
+                <tr
+                  key={n.id}
+                  className={`border-t ${n.status === "void" ? "text-muted-foreground line-through" : ""}`}
+                >
+                  <td className="p-2" dir="ltr">
+                    {n.no}
                   </td>
-                  <td className="p-2 text-center" dir="ltr">{egp(Number(n.gross))}</td>
-                  <td className="p-2 text-center" dir="ltr">{egp(Number(n.amount))}</td>
+                  <td className="p-2">
+                    {n.scope === "booking" ? (
+                      <span dir="ltr">{n.reservation_ref}</span>
+                    ) : (
+                      periodWords(n.date_from ?? "", n.date_to ?? "")
+                    )}
+                  </td>
+                  <td className="p-2 text-center" dir="ltr">
+                    {egp(Number(n.gross))}
+                  </td>
+                  <td className="p-2 text-center" dir="ltr">
+                    {egp(Number(n.amount))}
+                  </td>
                   <td className="p-2 text-end whitespace-nowrap">
                     <Button size="sm" variant="ghost" onClick={() => void open(n.id)}>
                       افتح
                     </Button>
                     {w.can_void && n.status === "final" && (
-                      <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setVoiding({ id: n.id, no: n.no })}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive"
+                        onClick={() => setVoiding({ id: n.id, no: n.no })}
+                      >
                         ألغي
                       </Button>
                     )}
@@ -457,7 +601,9 @@ export function SupplierWhtBlock({ party, phone = "" }: { party: string; phone?:
 
       {w.entries.length > 0 ? (
         <details className="rounded-xl border p-2 text-sm">
-          <summary className="cursor-pointer px-1">كل الخصم اللي اتسجل ({w.entries.length})</summary>
+          <summary className="cursor-pointer px-1">
+            كل الخصم اللي اتسجل ({w.entries.length})
+          </summary>
           <table className="mt-2 w-full">
             <thead className="text-xs text-muted-foreground">
               <tr>
@@ -472,12 +618,28 @@ export function SupplierWhtBlock({ party, phone = "" }: { party: string; phone?:
             <tbody>
               {w.entries.map((e) => (
                 <tr key={e.id} className="border-t">
-                  <td className="p-1" dir="ltr">{slashDate(e.date)}</td>
-                  <td className="p-1" dir="ltr">{e.ref ?? "—"}</td>
-                  <td className="p-1 text-center" dir="ltr">{egp(Number(e.gross))}</td>
-                  <td className="p-1 text-center" dir="ltr">{egp(Number(e.amount))} ({Number(e.rate)}%)</td>
-                  <td className="p-1 text-center">{e.source === "transfer" ? `طلب ${e.request ?? ""}` : e.source === "booking" ? "مع الحجز" : "خصم فترة"}</td>
-                  <td className="p-1 text-center" dir="ltr">{e.notice ?? "—"}</td>
+                  <td className="p-1" dir="ltr">
+                    {slashDate(e.date)}
+                  </td>
+                  <td className="p-1" dir="ltr">
+                    {e.ref ?? "—"}
+                  </td>
+                  <td className="p-1 text-center" dir="ltr">
+                    {egp(Number(e.gross))}
+                  </td>
+                  <td className="p-1 text-center" dir="ltr">
+                    {egp(Number(e.amount))} ({Number(e.rate)}%)
+                  </td>
+                  <td className="p-1 text-center">
+                    {e.source === "transfer"
+                      ? `طلب ${e.request ?? ""}`
+                      : e.source === "booking"
+                        ? "مع الحجز"
+                        : "خصم فترة"}
+                  </td>
+                  <td className="p-1 text-center" dir="ltr">
+                    {e.notice ?? "—"}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -485,11 +647,22 @@ export function SupplierWhtBlock({ party, phone = "" }: { party: string; phone?:
         </details>
       ) : (
         <p className="text-sm text-muted-foreground">
-          لسه مفيش خصم اتسجل على المورد ده. الخصم بيتسجل لما الحسابات تحوّل طلب متعلّم عليه «اخصم {w.settings.rate}%»، أو من «خصم على فترة».
+          لسه مفيش خصم اتسجل على المورد ده. الخصم بيتسجل لما الحسابات تحوّل طلب متعلّم عليه «اخصم{" "}
+          {w.settings.rate}%»، أو من «خصم على فترة».
         </p>
       )}
 
-      {issue && <IssueDialog party={party} w={w} onClose={() => setIssue(false)} onIssued={(d) => { setIssue(false); setShow(d); }} />}
+      {issue && (
+        <IssueDialog
+          party={party}
+          w={w}
+          onClose={() => setIssue(false)}
+          onIssued={(d) => {
+            setIssue(false);
+            setShow(d);
+          }}
+        />
+      )}
       {period && <PeriodDialog party={party} w={w} onClose={() => setPeriod(false)} />}
       {voiding && <VoidDialog id={voiding.id} no={voiding.no} onClose={() => setVoiding(null)} />}
       {show && <WhtNoticeDialog d={show} phone={phone} onClose={() => setShow(null)} />}

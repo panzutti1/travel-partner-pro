@@ -37,7 +37,6 @@ import {
   MessageSquareQuote,
   ReceiptText,
   Wallet,
-  Scale,
   SearchCheck,
   BadgePercent,
   BedDouble,
@@ -794,12 +793,6 @@ const groups: readonly NavGroup[] = [
         permissions: ["finance.view"],
       },
       { to: "/budgets", label: "الموازنات", icon: Target, permissions: ["finance.view"] },
-      {
-        to: "/balances",
-        label: "كشوف الحساب",
-        icon: Scale,
-        permissions: ["statements.view", "finance.view"],
-      },
       {
         section: "آخر السنة",
         to: "/fixed-assets",

@@ -1089,7 +1089,7 @@ function Figure({ label: l, value }: { label: string; value: ReactNode }) {
   );
 }
 
-function AllocateDialog({
+export function AllocateDialog({
   doc,
   onClose,
 }: {
@@ -1187,7 +1187,7 @@ function AllocateDialog({
   );
 }
 
-function PostDraftDialog({
+export function PostDraftDialog({
   id,
   currency,
   onClose,

@@ -73,6 +73,7 @@ import {
   receivablesQuery,
 } from "./api";
 import { PayDebtDialog, PlanDialog, PlanItems } from "./DebtPlan";
+import { StatementDialog } from "@/features/statements/StatementDialog";
 import { overdueUnconfirmed, reminderText, type CustomerDebt } from "./model";
 import {
   AGES,
@@ -155,6 +156,8 @@ export function CollectionBoard() {
   const [dialog, setDialog] = useState<{ c: BoardRow; kind: "promise" | "note" } | null>(null);
   const [action, setAction] = useState<{ c: BoardRow; kind: "plan" | "pay" } | null>(null);
   const [picker, setPicker] = useState(false);
+  // «عرض كشف حساب»: the statement paper in a dialog, not the old page (owner 2026-12-05)
+  const [statement, setStatement] = useState<BoardRow | null>(null);
 
   const board = useMemo(
     () =>
@@ -670,6 +673,7 @@ export function CollectionBoard() {
                                 onPromise={() => setDialog({ c, kind: "promise" })}
                                 onNote={() => setDialog({ c, kind: "note" })}
                                 onPlan={() => setAction({ c, kind: "plan" })}
+                                onStatement={() => setStatement(c)}
                               />
                             </span>
                           </td>
@@ -685,6 +689,7 @@ export function CollectionBoard() {
                                 onPromise={() => setDialog({ c, kind: "promise" })}
                                 onNote={() => setDialog({ c, kind: "note" })}
                                 onPlan={() => setAction({ c, kind: "plan" })}
+                                onStatement={() => setStatement(c)}
                               />
                             </td>
                           </tr>
@@ -756,6 +761,14 @@ export function CollectionBoard() {
           name={action.c.name}
           currency={action.c.currency}
           onClose={() => setAction(null)}
+        />
+      )}
+      {statement?.customer_id && (
+        <StatementDialog
+          party={statement.customer_id}
+          currency={statement.currency}
+          name={statement.name}
+          onClose={() => setStatement(null)}
         />
       )}
       {picker && (
@@ -968,6 +981,7 @@ function RowMenu({
   onPromise,
   onNote,
   onPlan,
+  onStatement,
 }: {
   c: BoardRow;
   planned: boolean;
@@ -976,6 +990,7 @@ function RowMenu({
   onPromise: () => void;
   onNote: () => void;
   onPlan: () => void;
+  onStatement: () => void;
 }) {
   const off = !c.customer_id;
   return (
@@ -1004,13 +1019,8 @@ function RowMenu({
         {c.customer_id && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <Link
-                to="/balances"
-                search={{ side: "customer", party: c.customer_id, currency: c.currency } as never}
-              >
-                <FileText className="size-4" /> عرض كشف حساب
-              </Link>
+            <DropdownMenuItem onSelect={onStatement}>
+              <FileText className="size-4" /> عرض كشف حساب
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link to="/customer" search={{ id: c.customer_id } as never}>
@@ -1033,6 +1043,7 @@ function Expanded({
   onPromise,
   onNote,
   onPlan,
+  onStatement,
 }: {
   c: BoardRow;
   plan: Parameters<typeof PlanItems>[0]["plan"] | undefined;
@@ -1041,6 +1052,7 @@ function Expanded({
   onPromise: () => void;
   onNote: () => void;
   onPlan: () => void;
+  onStatement: () => void;
 }) {
   const today = todayCairo();
   const notes = useQuery({ ...notesQuery(c.customer_id ?? ""), enabled: !!c.customer_id });
@@ -1234,13 +1246,9 @@ function Expanded({
           <MessageCircle aria-hidden /> مراسلة واتساب
         </button>
         {c.customer_id ? (
-          <Link
-            to="/balances"
-            search={{ side: "customer", party: c.customer_id, currency: c.currency } as never}
-            className="cb-btn line wide"
-          >
+          <button type="button" className="cb-btn line wide" onClick={onStatement}>
             <FileText aria-hidden /> عرض كشف حساب
-          </Link>
+          </button>
         ) : null}
         <div className="twin">
           <button type="button" className="cb-btn ghost" disabled={off} onClick={onPromise}>

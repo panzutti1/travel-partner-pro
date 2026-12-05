@@ -91,7 +91,15 @@ import {
   type BoardSort,
 } from "./board";
 
-const PAGE = 10;
+const PAGE = 25;
+/** «الترتيب» (owner 2026-12-05: «فلتر بأكبر مديونية على حد») */
+const SORTS: [string, string][] = [
+  ["status:desc", "الأكثر تأخيراً"],
+  ["total:desc", "أكبر مديونية"],
+  ["total:asc", "أقل مديونية"],
+  ["bookings:desc", "أكتر حجوزات"],
+  ["name:asc", "الاسم"],
+];
 const EMPTY: BoardFilters = { q: "", status: "", age: "", segment: "", owner: "" };
 
 /** the existing dialogs take the older per-customer shape */
@@ -305,6 +313,26 @@ export function CollectionBoard() {
                   {SEGMENT_WORD[s] ?? s}
                 </option>
               ))}
+            </select>
+            <ChevronDown className="cv" aria-hidden />
+          </label>
+          <label className="cb-sel" title="الترتيب">
+            <ArrowDown aria-hidden />
+            <select
+              value={`${sort.key}:${sort.dir}`}
+              onChange={(e) => {
+                const [key, dir] = e.target.value.split(":") as [BoardSort, "asc" | "desc"];
+                setSort({ key, dir });
+              }}
+            >
+              {SORTS.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+              {!SORTS.some(([v]) => v === `${sort.key}:${sort.dir}`) && (
+                <option value={`${sort.key}:${sort.dir}`}>ترتيب من الجدول</option>
+              )}
             </select>
             <ChevronDown className="cv" aria-hidden />
           </label>

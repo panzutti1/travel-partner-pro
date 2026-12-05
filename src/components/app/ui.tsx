@@ -24,11 +24,13 @@ export function PageHeader({
 }) {
   const { t } = useI18n();
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="vx-page-head mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         <h1 className="text-[1.75rem] font-semibold leading-tight">{t(title)}</h1>
         {description && (
-          <p className="mt-1 max-w-[70ch] text-sm text-muted-foreground">{t(description)}</p>
+          <p className="vx-desc mt-1 max-w-[70ch] text-sm text-muted-foreground">
+            {t(description)}
+          </p>
         )}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -50,7 +52,7 @@ export function Panel({
   bodyClassName?: string;
 }) {
   return (
-    <section className={cn("vx-card overflow-hidden", className)}>
+    <section className={cn("vx-card vx-panel overflow-hidden", className)}>
       {(title || actions) && (
         <header className="flex items-center justify-between gap-3 border-b px-5 py-3.5">
           {title && <h2 className="text-[0.95rem] font-semibold">{title}</h2>}
@@ -77,12 +79,12 @@ export function Field({
 }) {
   return (
     <div className={cn("space-y-1.5", className)}>
-      <Label className="text-[0.8rem] font-medium text-foreground/80">{label}</Label>
+      <Label className="vx-field-l text-[0.8rem] font-medium text-foreground/80">{label}</Label>
       {children}
       {error ? (
         <p className="text-xs text-bad">{error}</p>
       ) : hint ? (
-        <p className="text-xs text-muted-foreground">{hint}</p>
+        <p className="vx-hint text-xs text-muted-foreground">{hint}</p>
       ) : null}
     </div>
   );
@@ -319,7 +321,7 @@ export function DataTable<T>({
         (empty ?? <Empty title={q ? "Nothing matches your search" : "Nothing here yet"} />)
       ) : (
         <div className="overflow-x-auto rounded-lg border bg-card">
-          <table className="w-full text-sm">
+          <table className="vx-table w-full text-sm">
             <thead>
               <tr className="border-b bg-[var(--th-bg)] text-start text-[0.78rem] text-muted-foreground">
                 {columns.map((c) => (
@@ -405,10 +407,10 @@ export function Stat({
 }) {
   const body = (
     <>
-      <div className="text-[0.8rem] text-muted-foreground">{label}</div>
+      <div className="vx-stat-l text-[0.8rem] text-muted-foreground">{label}</div>
       <div
         className={cn(
-          "tabular mt-2 text-2xl font-semibold",
+          "vx-stat-v tabular mt-2 text-2xl font-semibold",
           tone === "bad" && "text-bad",
           tone === "warn" && "text-[oklch(0.45_0.11_65)]",
         )}
@@ -421,12 +423,12 @@ export function Stat({
     <Link
       to={to}
       {...(search ? { search } : {})}
-      className="vx-card block p-5 transition-colors hover:border-primary/40"
+      className="vx-card vx-stat block p-5 transition-colors hover:border-primary/40"
     >
       {body}
     </Link>
   ) : (
-    <div className="vx-card p-5">{body}</div>
+    <div className="vx-card vx-stat p-5">{body}</div>
   );
 }
 

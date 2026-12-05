@@ -1150,8 +1150,8 @@ function printHtml(title: string, sub: string, head: string[], rows: string[][])
 
 // the owner's palette (2026-12-05) under .dark; light tokens by default, like the other redesigned pages
 const CS_CSS = `
-.vxcs{--c-bg:#F3F6F7;--c-sf:#FFFFFF;--c-card:#FFFFFF;--c-up:#ECF4F4;--c-line:#D6E4E4;--c-row:#E5EEEE;
---c-acc:#0A9A87;--c-good:#178A5E;--c-bad:#C9424C;--c-warn:#A57500;--c-tx:#11292D;--c-tx2:#557173;--c-okfg:#FFFFFF;--c-glow:rgba(10,154,135,.16)}
+.vxcs{--c-bg:var(--vx-bg);--c-sf:var(--vx-surface);--c-card:var(--vx-surface);--c-up:var(--vx-bg-2);--c-line:var(--vx-line);--c-row:var(--vx-divider);
+--c-acc:var(--vx-teal);--c-good:var(--vx-success);--c-bad:var(--vx-danger);--c-warn:var(--vx-warning);--c-tx:var(--vx-text);--c-tx2:var(--vx-text-2);--c-okfg:#FFFFFF;--c-glow:rgba(10,154,135,.16)}
 .dark .vxcs{--c-bg:#031719;--c-sf:#062326;--c-card:#082B2E;--c-up:#0A3336;--c-line:#174448;--c-row:#0F3A3D;
 --c-acc:#19C9AE;--c-good:#22C58B;--c-bad:#EF7777;--c-warn:#F2C66D;--c-tx:#F1F7F6;--c-tx2:#94AFAC;--c-okfg:#02312C;--c-glow:rgba(25,201,174,.22)}
 .vxcs{font-family:"Cairo",var(--font-sans);color:var(--c-tx);background:var(--c-bg);border-radius:16px;padding:14px}

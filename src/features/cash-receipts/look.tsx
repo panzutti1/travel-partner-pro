@@ -3,8 +3,8 @@
 import { changePct } from "./model";
 
 export const LOOK_CSS = `
-.vxcr{--c-bg:#F3F6F7;--c-sf:#FFFFFF;--c-sf2:#F6FAFA;--c-ln:#D6E3E4;--c-acc:#0A8F7E;--c-acc-fg:#FFFFFF;--c-ok:#15874F;--c-warn:#9A6A00;
---c-bad:#C0392B;--c-tx:#132C30;--c-tx2:#5A7275;--c-hover:#EEF6F5;--c-sel:#E2F5F2;--c-glow:rgba(10,143,126,.12)}
+.vxcr{--c-bg:var(--vx-bg);--c-sf:var(--vx-surface);--c-sf2:var(--vx-surface-2);--c-ln:var(--vx-line);--c-acc:var(--vx-teal);--c-acc-fg:#FFFFFF;--c-ok:var(--vx-success);--c-warn:var(--vx-warning);
+--c-bad:var(--vx-danger);--c-tx:var(--vx-text);--c-tx2:var(--vx-text-2);--c-hover:var(--vx-bg-2);--c-sel:var(--vx-selected);--c-glow:rgba(10,143,126,.12)}
 .dark .vxcr{--c-bg:#031719;--c-sf:#062326;--c-sf2:#092C2F;--c-ln:#174144;--c-acc:#19C9AE;--c-acc-fg:#03201F;--c-ok:#22C58B;
 --c-warn:#F3C65B;--c-bad:#F07878;--c-tx:#F1F7F6;--c-tx2:#91ADAA;--c-hover:#0B3134;--c-sel:#0D3A3B;--c-glow:rgba(25,201,174,.16)}
 .vxcr{font-family:"Cairo",var(--font-sans);color:var(--c-tx);background:var(--c-bg);border-radius:16px;padding:14px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}

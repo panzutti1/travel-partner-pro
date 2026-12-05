@@ -101,10 +101,10 @@ export const dayText = (d: string | null | undefined) =>
 
 /* The owner's tokens (dark) and a light mapping, on top of EXEC_CSS's `.vxe` (scoped to this page). */
 const CUST_CSS = `
-.vxc{--e-bg:#F2F7F7;--e-card:#FFFFFF;--e-sub:#EEF5F5;--e-in:#FFFFFF;--e-line:#CFE0E1;--e-accent:#00877F;--c-act:#00A69C;
---c-head:#E3EFEF;--c-alt:#F6FAFA;--c-hover:#E6F2F2;--c-div:#DCE8E9;--c-track:#DCEBEC;--c-grad:linear-gradient(145deg,#FFFFFF,#EEF6F6);
---e-tx:#0F2A2F;--e-tx2:#46636A;--e-muted:#5E7A80;--e-good:#13804F;--e-warn:#9A6A00;--e-bad:#C23B47;--c-purple:#7E4FC0;--c-blue:#2F67C2;
---c-shadow:0 4px 16px rgba(5,40,45,.08);--c-hero-fade:#F2F7F7;gap:16px;padding:20px;background:var(--e-bg)}
+.vxc{--e-bg:var(--vx-bg);--e-card:var(--vx-surface);--e-sub:var(--vx-surface-2);--e-in:var(--vx-surface);--e-line:var(--vx-line);--e-accent:var(--vx-teal);--c-act:var(--vx-teal);
+--c-head:var(--vx-bg-2);--c-alt:var(--vx-surface-2);--c-hover:var(--vx-bg-2);--c-div:var(--vx-divider);--c-track:var(--vx-line);--c-grad:linear-gradient(145deg,#FFFFFF,#EEF6F6);
+--e-tx:var(--vx-text);--e-tx2:var(--vx-text-2);--e-muted:var(--vx-muted);--e-good:var(--vx-success);--e-warn:var(--vx-warning);--e-bad:var(--vx-danger);--c-purple:#7E4FC0;--c-blue:#2F67C2;
+--c-shadow:0 4px 16px rgba(5,40,45,.08);--c-hero-fade:var(--vx-bg);gap:16px;padding:20px;background:var(--e-bg)}
 .dark .vxc{--e-bg:#031C20;--e-card:#05272B;--e-sub:#0A3338;--e-in:#052428;--e-line:#176269;--e-accent:#00D9CB;--c-act:#00DDD1;
 --c-head:#0D383D;--c-alt:#062B30;--c-hover:#104147;--c-div:#16464B;--c-track:#10464B;--c-grad:linear-gradient(145deg,#0A393E 0%,#041E22 100%);
 --e-tx:#F3FAFA;--e-tx2:#B1CBCB;--e-muted:#81A4A7;--e-good:#32D69A;--e-warn:#FFD04D;--e-bad:#E97980;--c-purple:#B983EB;--c-blue:#649CEC;

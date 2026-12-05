@@ -10,8 +10,8 @@ import type { custTotals } from "./model";
 type Totals = ReturnType<typeof custTotals>;
 
 export const KPI_CSS = `
-.vxk{--k-line:#CFE0E1;--k-accent:#00877F;--k-grad:linear-gradient(145deg,#FFFFFF,#EEF6F6);--k-tx:#0F2A2F;--k-tx2:#46636A;
---k-good:#13804F;--k-warn:#9A6A00;--k-bad:#C23B47;--k-shadow:0 4px 16px rgba(5,40,45,.08);
+.vxk{--k-line:var(--vx-line);--k-accent:var(--vx-teal);--k-grad:linear-gradient(145deg,#FFFFFF,#EEF6F6);--k-tx:var(--vx-text);--k-tx2:var(--vx-text-2);
+--k-good:var(--vx-success);--k-warn:var(--vx-warning);--k-bad:var(--vx-danger);--k-shadow:0 4px 16px rgba(5,40,45,.08);
 display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .dark .vxk{--k-line:#176269;--k-accent:#00D9CB;--k-grad:linear-gradient(145deg,#0A393E 0%,#041E22 100%);--k-tx:#F3FAFA;--k-tx2:#B1CBCB;
 --k-good:#32D69A;--k-warn:#FFD04D;--k-bad:#E97980;--k-shadow:0 4px 16px rgba(0,0,0,.18)}

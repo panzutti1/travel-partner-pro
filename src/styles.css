@@ -76,57 +76,98 @@
   --color-paper: var(--paper);
 }
 
-/* Day — «النيل الصبح»: airy river-blue paper, white cards, deep Nile ink, lantern-gold highlight. */
+/* Day — «Soft Neutral + Teal» (owner 2026-12-05: «الـ Light Mode … مش مريح … عايزه بريميوم زي الدارك»). ONE source of
+   truth for the light theme: the shadcn tokens below, and the raw `--vx-*` tokens that every page with its own scoped
+   palette (.vxt, .vxcb, .vxcs, .vxe, .vxk …) reads in its light block. Dark (.dark) is untouched. */
 :root,
 .vx-paper {
+  /* raw light tokens */
+  --vx-bg: #f3f6f7;
+  --vx-bg-2: #edf2f3;
+  --vx-workspace: #f5f7f8;
+  --vx-surface: #ffffff;
+  --vx-surface-2: #f8fafa;
+  --vx-selected: #e5f5f2;
+  --vx-line: #dce5e6;
+  --vx-line-strong: #c8d6d8;
+  --vx-divider: #e6ecee;
+  --vx-text: #172d30;
+  --vx-text-2: #52676a;
+  --vx-muted: #718487;
+  --vx-disabled: #9aa9aa;
+  --vx-teal: #078f82;
+  --vx-teal-hover: #06796f;
+  --vx-teal-soft: #e2f4f1;
+  --vx-nav-active-bg: #ddf1ed;
+  --vx-success: #16845b;
+  --vx-success-bg: #e5f4eb;
+  --vx-warning: #a96b12;
+  --vx-warning-bg: #fff3da;
+  --vx-danger: #c44d4d;
+  --vx-danger-bg: #fceaea;
+  --vx-info: #3479b7;
+  --vx-info-bg: #eaf2fb;
+  --vx-shadow-sm: 0 1px 2px rgb(23 45 48 / 0.05);
+  --vx-shadow: 0 1px 2px rgb(23 45 48 / 0.04), 0 6px 18px -10px rgb(23 45 48 / 0.14);
+
   --radius: 0.875rem;
-  --background: oklch(0.972 0.008 200);
-  --foreground: oklch(0.255 0.04 215);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.255 0.04 215);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.255 0.04 215);
-  --primary: oklch(0.47 0.085 192);
-  --primary-foreground: oklch(0.99 0.005 190);
-  --secondary: oklch(0.945 0.018 192);
-  --secondary-foreground: oklch(0.33 0.06 200);
-  --muted: oklch(0.955 0.01 200);
-  --muted-foreground: oklch(0.5 0.03 210);
-  --accent: oklch(0.935 0.035 185);
-  --accent-foreground: oklch(0.3 0.06 200);
-  --destructive: oklch(0.57 0.19 25);
-  --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.905 0.014 200);
-  --input: oklch(0.875 0.016 200);
-  --ring: oklch(0.72 0.13 72);
-  --chart-1: oklch(0.47 0.085 192);
-  --chart-2: oklch(0.8 0.13 75);
-  --chart-3: oklch(0.62 0.1 175);
-  --chart-4: oklch(0.65 0.15 40);
-  --chart-5: oklch(0.55 0.03 210);
-  --sidebar: oklch(1 0 0 / 0.78);
-  --sidebar-foreground: oklch(0.3 0.035 215);
-  --sidebar-primary: oklch(0.47 0.085 192);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.935 0.035 185);
-  --sidebar-accent-foreground: oklch(0.255 0.04 215);
-  --sidebar-border: oklch(0.905 0.014 200);
-  --sidebar-ring: oklch(0.72 0.13 72);
-  --good: oklch(0.55 0.14 150);
-  --warn: oklch(0.66 0.14 68);
-  --bad: oklch(0.57 0.19 25);
-  /* lime = the one highlight (now lantern gold); gold for the top performer; nile = river teal */
+  --background: var(--vx-workspace);
+  --foreground: var(--vx-text);
+  --card: var(--vx-surface);
+  --card-foreground: var(--vx-text);
+  --popover: var(--vx-surface);
+  --popover-foreground: var(--vx-text);
+  --primary: var(--vx-teal);
+  --primary-foreground: #ffffff;
+  --secondary: var(--vx-teal-soft);
+  --secondary-foreground: #0b4f48;
+  --muted: var(--vx-bg-2);
+  --muted-foreground: var(--vx-text-2);
+  --accent: var(--vx-teal-soft);
+  --accent-foreground: #0b4f48;
+  --destructive: var(--vx-danger);
+  --destructive-foreground: #ffffff;
+  --border: var(--vx-line);
+  --input: var(--vx-line-strong);
+  --ring: var(--vx-teal);
+  --chart-1: #078f82;
+  --chart-2: #c99a3a;
+  --chart-3: #3479b7;
+  --chart-4: #c96a4a;
+  --chart-5: #718487;
+  --sidebar: var(--vx-bg-2);
+  --sidebar-foreground: var(--vx-text);
+  --sidebar-primary: var(--vx-teal);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--vx-nav-active-bg);
+  --sidebar-accent-foreground: var(--vx-text);
+  --sidebar-border: var(--vx-line);
+  --sidebar-ring: var(--vx-teal);
+  --good: var(--vx-success);
+  --warn: var(--vx-warning);
+  --bad: var(--vx-danger);
+  /* lime = the one highlight (lantern gold); gold for the top performer; nile = river teal */
   --lime: oklch(0.8 0.13 75);
   --lime-foreground: oklch(0.27 0.06 60);
-  --gold: oklch(0.74 0.13 75);
-  --nile: oklch(0.47 0.085 192);
-  --paper: oklch(0.985 0.005 200);
-  /* glass panels and the page glow */
-  --glass: oklch(1 0 0 / 0.72);
-  --glass-line: oklch(0.47 0.085 192 / 0.12);
-  --glow-1: oklch(0.75 0.1 190 / 0.18);
-  --glow-2: oklch(0.85 0.12 75 / 0.16);
-  --shadow: 0 1px 2px oklch(0.3 0.04 210 / 0.04), 0 14px 34px -20px oklch(0.3 0.06 210 / 0.22);
+  --gold: #b8860b;
+  --nile: var(--vx-teal);
+  --paper: var(--vx-surface-2);
+  /* glass panels and the page glow (kept very quiet in the day theme) */
+  --glass: rgb(255 255 255 / 0.86);
+  --glass-line: var(--vx-line);
+  --glow-1: transparent;
+  --glow-2: transparent;
+  --shadow: var(--vx-shadow);
+  /* shell: the side menu's active row and the top bar */
+  --nav-active: var(--vx-nav-active-bg);
+  --nav-hover: rgb(255 255 255 / 0.7);
+  --topbar: #10292c;
+  /* overlays, dialog / drawer surfaces, form fields, table heads */
+  --overlay: rgb(15 38 41 / 0.42);
+  --surface-overlay: var(--vx-surface);
+  --field: var(--vx-surface);
+  --field-solid: var(--vx-surface);
+  --th-bg: var(--vx-bg-2);
   color-scheme: light;
 }
 
@@ -177,7 +218,20 @@
   --glow-1: oklch(0.72 0.12 180 / 0.14);
   --glow-2: oklch(0.83 0.12 75 / 0.08);
   --shadow: 0 1px 0 oklch(1 0 0 / 0.03) inset, 0 18px 40px -24px oklch(0 0 0 / 0.7);
+  /* shell: exactly the night look it always had */
+  --nav-active: var(--background);
+  --nav-hover: color-mix(in oklab, var(--background) 60%, transparent);
+  --overlay: rgb(0 0 0 / 0.8);
+  --surface-overlay: var(--background);
+  --field: transparent;
+  --field-solid: var(--background);
+  --th-bg: color-mix(in oklab, var(--muted) 50%, transparent);
   color-scheme: dark;
+}
+/* the top bar is always dark (it wears .dark itself), so its colour is set on <html> only: deep teal ink by day, the
+   original near-black by night */
+html.dark {
+  --topbar: oklch(0.17 0 0);
 }
 /* documents keep the day palette inside the night theme */
 .dark .vx-paper {

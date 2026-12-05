@@ -1405,10 +1405,10 @@ function NoteDialog({
 
 // the owner's palette (2026-12-05) under .dark; light tokens by default, like the other redesigned pages
 const CB_CSS = `
-.vxcb{--b-bg:#F3F6F7;--b-card:#FFFFFF;--b-card2:#F6FAFA;--b-up:#EAF3F3;--b-line:#D6E4E4;--b-row:#E5EEEE;
---b-acc:#0A9A87;--b-acc2:#0C8C7B;--b-good:#178A5E;--b-warn:#A57500;--b-amber:#C98A00;--b-orange:#D7702A;--b-bad:#C9424C;
---b-tx:#11292D;--b-tx2:#557173;--b-info:#1F6FA3;--b-okfg:#FFFFFF;--b-glow:rgba(10,154,135,.14);--b-shadow:0 6px 18px rgba(5,40,45,.07);
---b-wa:#E6F7F3;--b-wafg:#0A7E6E}
+.vxcb{--b-bg:var(--vx-bg);--b-card:var(--vx-surface);--b-card2:var(--vx-surface-2);--b-up:var(--vx-bg-2);--b-line:var(--vx-line);--b-row:var(--vx-divider);
+--b-acc:var(--vx-teal);--b-acc2:var(--vx-teal-hover);--b-good:var(--vx-success);--b-warn:var(--vx-warning);--b-amber:#C98A00;--b-orange:#D7702A;--b-bad:var(--vx-danger);
+--b-tx:var(--vx-text);--b-tx2:var(--vx-text-2);--b-info:var(--vx-info);--b-okfg:#FFFFFF;--b-glow:rgba(10,154,135,.14);--b-shadow:0 6px 18px rgba(5,40,45,.07);
+--b-wa:var(--vx-teal-soft);--b-wafg:var(--vx-teal-hover)}
 .dark .vxcb{--b-bg:#031719;--b-card:#062326;--b-card2:#05201F;--b-up:#092C2F;--b-line:#174144;--b-row:#103538;
 --b-acc:#19C9AE;--b-acc2:#14A894;--b-good:#22C58B;--b-warn:#F3C65B;--b-amber:#F3C65B;--b-orange:#F29B59;--b-bad:#F07878;
 --b-tx:#F1F7F6;--b-tx2:#91ADAA;--b-info:#6CC4F0;--b-okfg:#02312C;--b-glow:rgba(25,201,174,.2);--b-shadow:0 10px 28px rgba(0,0,0,.28);

@@ -77,8 +77,8 @@ const TONE: Record<string, string> = {
 
 /* the owner's palette (dark, reference 2026-11-30); a light mapping by default */
 export const STAFF_CSS = `
-.vxs{--s-bg:#EEF4F4;--s-bg2:#E5EFEF;--s-card:#FFFFFF;--s-el:#F2F8F8;--s-acc:#0A8F85;--s-acc2:#0F8A80;--s-line:#CFE0E0;
---s-tx:#0F2A2E;--s-tx2:#557172;--s-pos:#11865A;--s-neg:#D23B3B}
+.vxs{--s-bg:var(--vx-bg);--s-bg2:var(--vx-bg-2);--s-card:var(--vx-surface);--s-el:var(--vx-surface-2);--s-acc:var(--vx-teal);--s-acc2:var(--vx-teal-hover);--s-line:var(--vx-line);
+--s-tx:var(--vx-text);--s-tx2:var(--vx-text-2);--s-pos:var(--vx-success);--s-neg:var(--vx-danger)}
 .dark .vxs{--s-bg:#001316;--s-bg2:#031D20;--s-card:#062A2D;--s-el:#0A3438;--s-acc:#00D6C5;--s-acc2:#13B8AC;--s-line:#104B4E;
 --s-tx:#F2F8F7;--s-tx2:#8CAAA8;--s-pos:#16C784;--s-neg:#FF5252}
 .vxe.vxs{--e-bg:var(--s-bg);--e-card:var(--s-card);--e-sub:var(--s-el);--e-in:var(--s-bg2);--e-line:var(--s-line);--e-accent:var(--s-acc);

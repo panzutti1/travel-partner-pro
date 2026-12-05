@@ -36,6 +36,7 @@ import { lateDays } from "@/features/hotel-bookings/LateInstallments";
 import { PriceDecide, PriceFacts } from "@/features/hotel-bookings/PriceApproval";
 import type { PriceApproval } from "@/features/hotel-bookings/api";
 import { decideRequest, trKeys } from "@/features/transfer-requests/api";
+import { BatchNote } from "@/features/transfer-requests/SupplierBatch";
 import { purposeLabel } from "@/features/transfer-requests/model";
 import { TransferApprovalsPage } from "@/features/transfer-requests/ApprovalsPage";
 import { CancelDeskPage } from "@/features/cancellations/CancelDeskPage";
@@ -171,8 +172,8 @@ function LateCustodies() {
       className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-bad/30 bg-bad/8 p-3 text-sm hover:bg-bad/12"
     >
       <span>
-        <b>{late.length} عهدة عدّى ميعاد تسويتها</b> — مع الموظفين {formatMoney(sum, "EGP")}. مستنية قرارك: تمدّ الميعاد، تخصمها
-        من المرتب، أو تشيلها على الشركة.
+        <b>{late.length} عهدة عدّى ميعاد تسويتها</b> — مع الموظفين {formatMoney(sum, "EGP")}. مستنية
+        قرارك: تمدّ الميعاد، تخصمها من المرتب، أو تشيلها على الشركة.
       </span>
       <span className="font-semibold text-bad whitespace-nowrap">افتح العهد</span>
     </Link>
@@ -655,6 +656,7 @@ export function TransferCard({ t }: { t: InboxTransfer }) {
       {t.purpose.startsWith("supplier_") && (
         <NettingHint party={t.party_id} currency={t.currency} amount={Number(t.amount)} />
       )}
+      {t.purpose === "supplier_deposit" && <BatchNote id={t.id} currency={t.currency} canReject />}
       {t.description && (
         <p className="whitespace-pre-line rounded-lg bg-muted/50 p-2 text-sm leading-relaxed">
           {t.description}

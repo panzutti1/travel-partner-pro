@@ -7,6 +7,7 @@ import { bookingWhtQuery, setRequestWht, whtQuoteQuery } from "@/features/wht/ap
 import { WhtTick } from "@/features/wht/WhtTick";
 import { RequestWhtLine, WhtNetNote, useRequestNet } from "@/features/wht/RequestWht";
 import { PayByLine } from "./QuickDeposit";
+import { BatchNote } from "./SupplierBatch";
 import { EmailButton } from "@/features/email/EmailComposer";
 import { dayText } from "@/features/email/context";
 import { applyPool } from "@/features/suppliers/pools";
@@ -61,6 +62,7 @@ import { newKey, parseAmount, todayCairo } from "@/features/finance/model";
 import { customerAccountsQuery, methodsQuery } from "@/features/hotel-bookings/api";
 import {
   RECEIPT_ACCEPT,
+  batchesQuery,
   cancelRequest,
   createRequest,
   decideRequest,
@@ -227,6 +229,9 @@ export function RequestCard({
           )}
         <RequestWhtLine t={t} />
         <PayByLine t={t} />
+        {t.purpose === "supplier_deposit" && (
+          <BatchNote id={t.id} currency={t.currency} what="info" />
+        )}
         <Row icon={<Banknote className="size-3.5" />}>
           المستفيد: <b>{t.payee_name || "—"}</b>
           {t.payee_bank && <span>· {t.payee_bank}</span>}
@@ -478,6 +483,7 @@ export function ApproveDialog({
           {purposeLabel(t.purpose)} بمبلغ {formatMoney(t.amount, t.currency)} لـ {t.payee_name}.
           حدّد الحساب أو اتركه للحسابات.
         </DialogDescription>
+        <BatchNote id={t.id} currency={t.currency} canReject />
         <form
           className="space-y-3"
           onSubmit={(e) => {
@@ -563,10 +569,22 @@ export function ExecuteDialog({
   );
   const cash = (methods.data ?? []).find((m) => m.kind === "cash");
   // withholding tax: finance wires the NET, and only once it is known (review 2026-11-30)
-  const due = useRequestNet(t);
+  const one = useRequestNet(t);
+  // a supplier batch (owner 2026-12-05) is paid as ONE transfer of every approved request in it
+  const batchQ = useQuery(batchesQuery(t.purpose === "supplier_deposit" ? [t.id] : []));
+  const batch = batchQ.data?.get(t.id) ?? null;
+  const batchPaid = batch ? batch.members.filter((m) => m.status === "approved") : [];
+  const due =
+    t.purpose === "supplier_deposit" && batchQ.isLoading
+      ? { ready: false, net: one.net }
+      : batch
+        ? { ready: true, net: batchPaid.reduce((s, m) => s + m.amount - m.wht, 0) }
+        : one;
   const save = useMutation({
     mutationFn: async () => {
       if (!due.ready) throw new Error("استنى لحظة — بيحمّل الخصم تحت حساب الضريبة على الطلب");
+      // never pay without knowing whether it is a batch: the server pays every request of it
+      if (batchQ.error) throw new Error("تعذر تحميل الطلب المجمّع — حدّث الصفحة وجرّب تاني");
       if (!account)
         throw new Error(cashbox ? "اختر الخزينة اللي هتصرف منها" : "اختر الحساب الذي يُحوَّل منه");
       const m = cashbox ? cash?.id : method;
@@ -577,8 +595,16 @@ export function ExecuteDialog({
       if (crossed && !(out && out > 0))
         throw new Error(`اكتب المبلغ اللي خرج من الحساب بـ ${chosen?.currency}`);
       const charge = parseAmount(fee) ?? 0;
+      if (batch && batch.members.some((m) => m.status === "pending"))
+        throw new Error("فيه حجوزات في الطلب المجمّع لسه مستنية موافقة المدير العام");
       const path = file ? await uploadReceipt(t.id, file) : "";
+      // the same receipt under each request of the batch (each keeps its own file, the server's rule)
+      const receipts: Record<string, string> = path ? { [t.id]: path } : {};
+      if (file && batch)
+        for (const m of batchPaid)
+          if (m.id !== t.id) receipts[m.id] = await uploadReceipt(m.id, file);
       return executeRequest({
+        receipts,
         key,
         id: t.id,
         method: m,
@@ -593,9 +619,13 @@ export function ExecuteDialog({
       });
     },
     onSuccess: async (r) => {
-      toast.success(`تم التحويل — السند ${r.ref}${r.fee_ref ? ` · الرسوم ${r.fee_ref}` : ""}`);
+      toast.success(
+        `تم التحويل${r.count && r.count > 1 ? ` على ${r.count} حجوزات` : ""} — ${
+          r.count && r.count > 1 ? "السندات" : "السند"
+        } ${r.ref}${r.fee_ref ? ` · الرسوم ${r.fee_ref}` : ""}`,
+      );
       onDone();
-      if (!cashbox) return onClose();
+      if (!cashbox || batch) return onClose();
       // from a cashbox: the cash disbursement receipt opens straight away
       try {
         const list = await qc.fetchQuery({
@@ -616,13 +646,13 @@ export function ExecuteDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92vh] max-w-xl overflow-y-auto">
-        <DialogTitle>تنفيذ التحويل {t.ref}</DialogTitle>
+        <DialogTitle>تنفيذ التحويل {batch ? batch.batch_ref : t.ref}</DialogTitle>
         <DialogDescription>
-          {formatMoney(t.amount, t.currency)} إلى {t.payee_name}
+          {formatMoney(batch ? batch.total : t.amount, t.currency)} إلى {t.payee_name}
           {t.payee_account && ` (${t.payee_bank} ${t.payee_account})`}. الفلوس تخرج من الحساب فور
           الحفظ.
         </DialogDescription>
-        <WhtNetNote t={t} />
+        {batch ? <BatchNote id={t.id} currency={t.currency} what="pay" /> : <WhtNetNote t={t} />}
         {!due.ready && <Loading label="بيحمّل الخصم تحت حساب الضريبة" />}
         {sources.error || methods.error ? (
           <ErrorBox error={sources.error ?? methods.error} />

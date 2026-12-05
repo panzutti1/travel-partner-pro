@@ -31,3 +31,24 @@ BEGIN
   IF ops_private.inhouse_close() <> 0 THEN RAISE EXCEPTION 'FAIL: second run closed more'; END IF;
 END $t$;
 ROLLBACK;
+
+-- 20261205161000_outside_hotel_manual_checkout: «مغادرة» works for an outside hotel checked in, once, and not before
+-- check-in. Picks any outside hotel checked in and not out yet; skipped when there is none.
+BEGIN;
+SELECT set_config('request.jwt.claims', '{"sub":"bb05656c-e8fd-46cb-ad56-10e4164d2dc2","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+DO $t$
+DECLARE rid uuid; ok boolean; ev int; err text;
+BEGIN
+  SELECT b.reservation_id INTO rid FROM public.hotel_bookings b JOIN public.reservation_extras e ON e.id = b.extra_id
+   WHERE b.kind = 'service' AND e.service_kind = 'hotel' AND b.stage = 'checked_in' AND b.checked_out_at IS NULL LIMIT 1;
+  IF rid IS NULL THEN RAISE NOTICE 'skip: no outside hotel in house'; RETURN; END IF;
+  PERFORM public.hotel_booking_check_out(rid, 'خرج بدري');
+  SELECT checked_out_at IS NOT NULL INTO ok FROM public.hotel_bookings WHERE reservation_id = rid;
+  IF NOT ok THEN RAISE EXCEPTION 'FAIL: not checked out'; END IF;
+  SELECT count(*) INTO ev FROM public.reservation_events WHERE reservation_id = rid AND event = 'checked_out' AND line_kind = 'extra';
+  IF ev <> 1 THEN RAISE EXCEPTION 'FAIL: % events', ev; END IF;
+  BEGIN PERFORM public.hotel_booking_check_out(rid, 'تاني'); err := 'none'; EXCEPTION WHEN others THEN err := SQLERRM; END;
+  IF err = 'none' THEN RAISE EXCEPTION 'FAIL: checked out twice'; END IF;
+END $t$;
+ROLLBACK;

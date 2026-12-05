@@ -618,6 +618,93 @@ export function movementsQuery(s: { account: string; from: string; to: string; p
   });
 }
 
+/** «أرصدة الخزائن»: money in / out and movements per account in a period and the one before (`fin_cash_period`). */
+export type CashPeriod = {
+  account_id: string;
+  inflow: number;
+  outflow: number;
+  movements: number;
+  prev_inflow: number;
+  prev_outflow: number;
+  prev_movements: number;
+};
+export function cashPeriodQuery(from: string, to: string) {
+  return queryOptions({
+    queryKey: [...finKeys.accounts, "period", from, to] as const,
+    queryFn: async (): Promise<Map<string, CashPeriod>> => {
+      const r = await supabase.rpc(
+        "fin_cash_period" as never,
+        { _from: from || null, _to: to || null } as never,
+      );
+      if (r.error) fail(r.error, "تعذر تحميل حركة الفترة.");
+      const rows = (r.data as unknown as CashPeriod[] | null) ?? [];
+      return new Map(
+        rows.map((x) => [
+          x.account_id,
+          {
+            account_id: x.account_id,
+            inflow: Number(x.inflow),
+            outflow: Number(x.outflow),
+            movements: Number(x.movements),
+            prev_inflow: Number(x.prev_inflow),
+            prev_outflow: Number(x.prev_outflow),
+            prev_movements: Number(x.prev_movements),
+          },
+        ]),
+      );
+    },
+  });
+}
+
+/** One page of an account's movements, any page size (`fin_account_movements`, ≤ 200 a call). */
+export function movementsPageQuery(s: {
+  account: string;
+  from: string;
+  to: string;
+  page: number;
+  size: number;
+}) {
+  return queryOptions({
+    queryKey: finKeys.movements(s),
+    queryFn: async () => {
+      const r = await supabase.rpc("fin_account_movements", {
+        _account: s.account,
+        ...opt("_from", s.from),
+        ...opt("_to", s.to),
+        _limit: s.size,
+        _offset: (s.page - 1) * s.size,
+      });
+      if (r.error) fail(r.error, "تعذر تحميل حركة الحساب.");
+      const rows = r.data ?? [];
+      return { rows, total: Number(rows[0]?.total_count ?? 0) };
+    },
+    enabled: Boolean(s.account),
+  });
+}
+
+/** Every movement of an account in a period (export / print), 200 at a time. */
+export async function allMovements(
+  account: string,
+  from: string,
+  to: string,
+): Promise<MovementRow[]> {
+  const out: MovementRow[] = [];
+  for (let off = 0; off < 20000; off += 200) {
+    const r = await supabase.rpc("fin_account_movements", {
+      _account: account,
+      ...opt("_from", from),
+      ...opt("_to", to),
+      _limit: 200,
+      _offset: off,
+    });
+    if (r.error) fail(r.error, "تعذر تحميل حركة الحساب.");
+    const rows = r.data ?? [];
+    out.push(...rows);
+    if (rows.length < 200) break;
+  }
+  return out;
+}
+
 export const reconcileQuery = queryOptions({
   queryKey: finKeys.reconcile,
   queryFn: async (): Promise<ReconcileRow[]> => {

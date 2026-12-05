@@ -90,12 +90,12 @@ import "@fontsource/inter/700.css";
 
 // the specification's tokens (§13): light by default, dark under the app's `.dark`
 export const EXEC_CSS = `
-.vxe{--e-bg:#F3F6F7;--e-card:#FFFFFF;--e-sub:#EAF1F2;--e-in:#FFFFFF;--e-line:#DCE6E7;--e-accent:#087D76;
---e-tx:#142C32;--e-tx2:#52686D;--e-muted:#60777C;--e-good:#15774C;--e-warn:#956200;--e-bad:#C43B4A;--e-info:#216C9E;
+.vxe{--e-bg:var(--vx-bg);--e-card:var(--vx-surface);--e-sub:var(--vx-surface-2);--e-in:var(--vx-surface);--e-line:var(--vx-line);--e-accent:var(--vx-teal);
+--e-tx:var(--vx-text);--e-tx2:var(--vx-text-2);--e-muted:var(--vx-muted);--e-good:var(--vx-success);--e-warn:var(--vx-warning);--e-bad:var(--vx-danger);--e-info:var(--vx-info);
 font-family:"Cairo",var(--font-sans);color:var(--e-tx);background:var(--e-bg);border-radius:16px;padding:24px;display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
 .vxe>*{min-width:0}
-.dark .vxe,.dark .vxe-drawer{--e-bg:#041A1E;--e-card:#0B2C31;--e-sub:#10373C;--e-in:#062428;--e-line:#25474C;--e-accent:#43D9C6;
---e-tx:#F1F8F7;--e-tx2:#ADC5C5;--e-muted:#89A7A9;--e-good:#46D6A0;--e-warn:#E7B64B;--e-bad:#F07880;--e-info:#78C8F2}
+.dark .vxe,.dark .vxe-drawer{--e-bg:var(--vx-bg);--e-card:var(--vx-surface);--e-sub:var(--vx-surface-2);--e-in:var(--vx-surface);--e-line:var(--vx-line);--e-accent:var(--vx-teal);
+--e-tx:var(--vx-text);--e-tx2:var(--vx-text-2);--e-muted:var(--vx-muted);--e-good:var(--vx-success);--e-warn:var(--vx-warning);--e-bad:var(--vx-danger);--e-info:var(--vx-info)}
 .vxe-drawer{--e-bg:#F3F6F7;--e-card:#FFFFFF;--e-in:#FFFFFF;--e-info:#216C9E;--e-sub:#EAF1F2;--e-line:#DCE6E7;--e-accent:#087D76;--e-tx:#142C32;--e-tx2:#52686D;
 --e-muted:#60777C;--e-good:#15774C;--e-warn:#956200;--e-bad:#C43B4A;font-family:"Cairo",var(--font-sans);background:var(--e-bg);color:var(--e-tx)}
 .vxe-num{font-family:"Inter",var(--font-sans);direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
@@ -189,9 +189,9 @@ const money = (v: number | null | undefined) => fmtMoney(v ?? null);
 // The owner's tokens (tokens.json): dark under `.dark`, light by default; scoped to this page (`.vxx`), on top of
 // EXEC_CSS which the other strategy pages share unchanged.
 const LOOK_CSS = `
-.vxx{--e-bg:#F3F6F7;--e-card:#FFFFFF;--e-sub:#EAF1F2;--e-in:#FFFFFF;--e-line:#DCE6E7;--e-accent:#087D76;
---e-tx:#142C32;--e-tx2:#52686D;--e-muted:#52686D;--e-good:#15774C;--e-warn:#956200;--e-bad:#C43B4A;--e-info:#2F67C2;
---x-head:#E1EFF0;--x-track:#DCE6E7;--x-grad:linear-gradient(145deg,#FFFFFF,#F1F7F7);--x-fade:#F3F6F7;
+.vxx{--e-bg:var(--vx-bg);--e-card:var(--vx-surface);--e-sub:var(--vx-surface-2);--e-in:var(--vx-surface);--e-line:var(--vx-line);--e-accent:var(--vx-teal);
+--e-tx:var(--vx-text);--e-tx2:var(--vx-text-2);--e-muted:var(--vx-muted);--e-good:var(--vx-success);--e-warn:var(--vx-warning);--e-bad:var(--vx-danger);--e-info:var(--vx-info);
+--x-head:var(--vx-bg-2);--x-track:var(--vx-line);--x-grad:linear-gradient(145deg,#FFFFFF,#F1F7F7);--x-fade:var(--vx-bg);
 --x-c1:#087D76;--x-c2:#B07A00;--x-c3:#7E4FC0;--x-c4:#2F67C2;--x-c5:#6A57C0;--x-c6:#7C9497;
 --x-shadow:0 4px 16px rgba(5,40,45,.07);gap:16px;padding:20px}
 .dark .vxx{--e-bg:#031C20;--e-card:#05272B;--e-sub:#0A3338;--e-in:#052428;--e-line:#176269;--e-accent:#00D9CB;

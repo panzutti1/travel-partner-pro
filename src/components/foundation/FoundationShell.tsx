@@ -1015,8 +1015,8 @@ export function FoundationShell({ children }: { children: ReactNode }) {
     const row = cn(
       "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-start text-[0.9rem] font-semibold transition-colors",
       active
-        ? "bg-background text-foreground shadow-sm"
-        : "text-foreground/80 hover:bg-background/60 hover:text-foreground",
+        ? "bg-[var(--nav-active)] text-foreground shadow-sm"
+        : "text-foreground/80 hover:bg-[var(--nav-hover)] hover:text-foreground",
     );
     const badge = g.key === "gm" && gmCount > 0 && (
       <span className="rounded-full bg-bad px-1.5 text-[0.7rem] font-semibold leading-5 text-white tabular-nums">
@@ -1139,7 +1139,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen overflow-x-clip bg-muted">
       {/* the dark top bar: brand, one big search in the middle, the employee's tools and account at the end */}
-      <header className="dark sticky top-0 z-40 flex h-14 items-center gap-3 bg-[oklch(0.17_0_0)] px-3 text-foreground print:hidden lg:px-4">
+      <header className="dark sticky top-0 z-40 flex h-14 items-center gap-3 bg-[var(--topbar)] px-3 text-foreground print:hidden lg:px-4">
         <Link
           to="/workspace"
           aria-label={t("الرئيسية")}
@@ -1696,8 +1696,8 @@ function NavLink({
               "flex items-center gap-2 rounded-lg py-1 pe-2.5 text-[0.85rem] transition-colors",
               item.stage ? "ps-[3.1rem]" : "ps-[2.35rem]",
               active
-                ? "bg-background/80 font-semibold text-foreground"
-                : "text-foreground/70 hover:bg-background/50 hover:text-foreground",
+                ? "bg-[color-mix(in_oklab,var(--nav-active)_80%,transparent)] font-semibold text-foreground"
+                : "text-foreground/70 hover:bg-[color-mix(in_oklab,var(--nav-active)_50%,transparent)] hover:text-foreground",
             )
           : active
           ? "relative flex items-center gap-2.5 rounded-lg bg-primary/15 px-2.5 py-1.5 text-[0.86rem] font-semibold text-foreground before:absolute before:-start-[0.72rem] before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-full before:bg-primary before:shadow-[0_0_10px_var(--primary)]"

@@ -71,10 +71,10 @@ import {
 
 /* The approved design's palette (dark) and a light mapping; scoped to this page and its dialogs. */
 export const TR_CSS = `
-.vxt,.vxt-modal{--t-bg:#F3F6F7;--t-in:#FFFFFF;--t-card:#FFFFFF;--t-card2:#F7FAFA;--t-up:#EEF5F5;--t-head:#E4EFEF;--t-sel:#DDF3F0;
---t-acc:#087D76;--t-acc2:#0A9A8C;--t-tx:#142C32;--t-tx2:#52686D;--t-line:#D5E3E4;--t-row:#E3ECEC;
---t-warn:#956200;--t-bad:#C43B4A;--t-good:#15774C;--t-info:#216C9E;--t-glow:rgba(8,125,118,.12);--t-okfg:#FFFFFF;
---t-nobg:#FBECEE;--t-nofg:#9B2733;--t-shadow:0 6px 20px rgba(5,40,45,.08)}
+.vxt,.vxt-modal{--t-bg:var(--vx-bg);--t-in:var(--vx-surface);--t-card:var(--vx-surface);--t-card2:var(--vx-surface-2);--t-up:var(--vx-bg-2);--t-head:var(--vx-bg-2);--t-sel:var(--vx-selected);
+--t-acc:var(--vx-teal);--t-acc2:var(--vx-teal-hover);--t-tx:var(--vx-text);--t-tx2:var(--vx-text-2);--t-line:var(--vx-line);--t-row:var(--vx-divider);
+--t-warn:var(--vx-warning);--t-bad:var(--vx-danger);--t-good:var(--vx-success);--t-info:var(--vx-info);--t-glow:rgba(8,125,118,.12);--t-okfg:#FFFFFF;
+--t-nobg:var(--vx-danger-bg);--t-nofg:var(--vx-danger);--t-shadow:0 6px 20px rgba(5,40,45,.08)}
 .dark .vxt,.dark .vxt-modal{--t-bg:#021316;--t-in:#041D20;--t-card:#05252A;--t-card2:#041F23;--t-up:#0A3135;--t-head:#08292D;--t-sel:#0B3D40;
 --t-acc:#19DCC7;--t-acc2:#10B9A8;--t-tx:#F1F7F6;--t-tx2:#91AEAA;--t-line:#12464A;--t-row:#0C3337;
 --t-warn:#F2B832;--t-bad:#F04450;--t-good:#13C98B;--t-info:#39B8E9;--t-glow:rgba(25,220,199,.18);--t-okfg:#032A2C;

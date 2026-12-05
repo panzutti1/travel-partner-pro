@@ -113,7 +113,7 @@ export function NativeSelect({
   return (
     <select
       className={cn(
-        "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+        "flex h-9 w-full rounded-md border border-input bg-[var(--field-solid)] px-3 py-1 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
         className,
       )}
       {...props}
@@ -321,7 +321,7 @@ export function DataTable<T>({
         <div className="overflow-x-auto rounded-lg border bg-card">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b bg-muted/50 text-start text-[0.78rem] text-muted-foreground">
+              <tr className="border-b bg-[var(--th-bg)] text-start text-[0.78rem] text-muted-foreground">
                 {columns.map((c) => (
                   <th
                     key={c.key}

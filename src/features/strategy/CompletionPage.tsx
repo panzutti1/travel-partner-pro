@@ -56,8 +56,8 @@ const ageText = (d: number) => (d === 0 ? "خلصت النهارده" : `خلص�
 
 /* the owner's palette (dark, reference 2026-11-30); a light mapping by default */
 export const AUDIT_CSS = `
-.vxa{--a-bg:#EEF4F4;--a-bg2:#E6F0F0;--a-card:#FFFFFF;--a-el:#F1F8F8;--a-in:#F7FBFB;--a-acc:#008F89;--a-acc2:#00AFA7;--a-acc3:#0A9C90;
---a-tx:#0E2A2E;--a-tx2:#4F6E6D;--a-mu:#6B8A89;--a-line:#CFE2E1;--a-line2:#5FB5AF;--a-ok:#0E9A6A;--a-warn:#A87600;--a-bad:#D23B3B;--a-on:#FFFFFF}
+.vxa{--a-bg:var(--vx-bg);--a-bg2:var(--vx-bg-2);--a-card:var(--vx-surface);--a-el:var(--vx-surface-2);--a-in:var(--vx-surface);--a-acc:var(--vx-teal);--a-acc2:var(--vx-teal-hover);--a-acc3:var(--vx-teal);
+--a-tx:var(--vx-text);--a-tx2:var(--vx-text-2);--a-mu:var(--vx-muted);--a-line:var(--vx-line);--a-line2:#5FB5AF;--a-ok:var(--vx-success);--a-warn:var(--vx-warning);--a-bad:var(--vx-danger);--a-on:#FFFFFF}
 .dark .vxa{--a-bg:#001B21;--a-bg2:#001F25;--a-card:#00272C;--a-el:#073438;--a-in:#002329;--a-acc:#00D6C8;--a-acc2:#00AFA7;--a-acc3:#40E6D4;
 --a-tx:#F4FAFA;--a-tx2:#9AB8B7;--a-mu:#668A89;--a-line:#07545A;--a-line2:#008F89;--a-ok:#00C987;--a-warn:#F2BC32;--a-bad:#F05252;--a-on:#001B21}
 .vxe.vxa{--e-bg:var(--a-bg);--e-card:var(--a-card);--e-sub:var(--a-el);--e-in:var(--a-in);--e-line:var(--a-line);--e-accent:var(--a-acc);

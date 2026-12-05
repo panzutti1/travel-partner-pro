@@ -130,8 +130,8 @@ import { DimPanel, NumCell } from "./PlanParts";
 
 // ── look: the owner's palette (dark), mapped to the app's light theme by default ──
 export const PLAN_CSS = `
-.vxp{--p-bg:#EEF4F4;--p-bg2:#E4EEEF;--p-card:#FFFFFF;--p-el:#F1F7F7;--p-acc:#0B8F86;--p-cy:#138C88;--p-tx:#0F2A2E;
---p-tx2:#4D6A6E;--p-mu:#62807F;--p-ok:#12895F;--p-warn:#9A6500;--p-err:#C43B4A;--p-info:#1F78A8;--p-line:rgba(20,80,85,.14);
+.vxp{--p-bg:var(--vx-bg);--p-bg2:var(--vx-bg-2);--p-card:var(--vx-surface);--p-el:var(--vx-surface-2);--p-acc:var(--vx-teal);--p-cy:var(--vx-teal);--p-tx:var(--vx-text);
+--p-tx2:var(--vx-text-2);--p-mu:var(--vx-muted);--p-ok:var(--vx-success);--p-warn:var(--vx-warning);--p-err:var(--vx-danger);--p-info:var(--vx-info);--p-line:rgba(20,80,85,.14);
 --p-on:#FFFFFF}
 .dark .vxp{--p-bg:#031316;--p-bg2:#061E22;--p-card:#0B292E;--p-el:#10343A;--p-acc:#22D3C5;--p-cy:#36CFC9;--p-tx:#F4F8F8;
 --p-tx2:#9CB5B8;--p-mu:#6F9296;--p-ok:#19C78A;--p-warn:#F5B942;--p-err:#EF6262;--p-info:#45B8E8;--p-line:rgba(120,190,190,.16);

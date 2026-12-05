@@ -14,6 +14,7 @@ import { CustomerDue } from "@/features/hotel-bookings/CustomerDue";
 import { useAuth } from "@/lib/auth";
 import { groupPay } from "./api";
 import { PayNowFields, usePayment } from "./PaymentSection";
+import { DueRows, PaidList } from "./PaidAndDue";
 import { collectProblem, emptyPay, payPayload, paySummary, type PayState } from "./payment";
 
 export function FollowPay({
@@ -83,31 +84,50 @@ export function FollowPay({
           ))}
       </div>
 
+      {/* every payment made, then what is left (owner 2026-12-05) */}
+      <PaidList members={members} />
       {owed <= 0 ? (
         <p className="flex items-center gap-2 rounded-lg border border-good/30 bg-good/5 px-4 py-3 text-sm">
           <CheckCircle2 className="size-4 text-good" />
-          العميل دفع كل اللي عليه — الإيصالات في «التفاصيل والتعديل» ← الفلوس لكل خدمة.
+          العميل دفع كل اللي عليه.
         </p>
       ) : (
         <>
-          <CustomerDue
-            id={anchor.reservation_id}
-            ids={ids}
-            due={
-              live.find((m) => m.outstanding > 0 && m.customer_due?.date)?.customer_due ??
-              anchor.customer_due
-            }
-            outstanding={owed}
-            currency={currency}
-            canEdit={canPay}
-            onDone={() => void qc.invalidateQueries({ queryKey: hbKeys.all })}
-          />
+          {canPay ? (
+            <DueRows
+              anchor={anchor.reservation_id}
+              ids={ids}
+              owed={owed}
+              currency={currency}
+              due={
+                live.find((m) => m.outstanding > 0 && m.customer_due?.date)?.customer_due ??
+                anchor.customer_due
+              }
+              start={
+                live
+                  .map((m) => m.check_in)
+                  .filter(Boolean)
+                  .sort()[0]
+              }
+            />
+          ) : (
+            <CustomerDue
+              id={anchor.reservation_id}
+              ids={ids}
+              due={
+                live.find((m) => m.outstanding > 0 && m.customer_due?.date)?.customer_due ??
+                anchor.customer_due
+              }
+              outstanding={owed}
+              currency={currency}
+              canEdit={canPay}
+              onDone={() => void qc.invalidateQueries({ queryKey: hbKeys.all })}
+            />
+          )}
           {canPay && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-medium">
-                  العميل دفع؟ سجّلها دلوقتي — حتى لو قبل ميعادها
-                </p>
+                <p className="text-sm font-medium">سجّل دفعة — العميل دفع؟ حتى لو قبل ميعادها</p>
                 <Button
                   type="button"
                   size="sm"
@@ -158,8 +178,8 @@ export function FollowPay({
               </div>
               <FormError message={error} />
               <p className="text-xs text-muted-foreground">
-                الدفعة بتتوزع على خدمات الحجز (الأقرب ميعادًا الأول). التحويل بيستنى تأكيد الحسابات،
-                والإيصال بيطلع من «التفاصيل والتعديل» ← الفلوس.
+                الدفعة بتتوزع على خدمات الحجز (الأقرب ميعادًا الأول) وبتنزل من أقرب دفعة فوق.
+                التحويل بيستنى تأكيد الحسابات، وإيصاله بيظهر جنبه في «اللي اتدفع».
               </p>
             </div>
           )}

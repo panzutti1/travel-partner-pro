@@ -18,6 +18,8 @@ export type PaidRow = {
   at: string;
   check: DetailPayment["check"];
   fromBalance: boolean;
+  /** a discount (GM / 3% tax), not money that came in */
+  discount: boolean;
   /** the services it paid, with how much each */
   parts: PaidPart[];
 };
@@ -58,6 +60,7 @@ export function paidRows(members: readonly BookingDetail[]): PaidRow[] {
         at: p.created_at,
         check: p.check,
         fromBalance: p.from_balance,
+        discount: /خصم/.test(p.method ?? ""),
         parts: [{ b, p, amount: p.amount }],
       });
     }

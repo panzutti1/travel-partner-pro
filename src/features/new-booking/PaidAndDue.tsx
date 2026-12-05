@@ -60,11 +60,21 @@ export function PaidList({ members }: { members: readonly BookingDetail[] }) {
                     {st.label}
                   </span>
                 )}
-                <span className="ms-auto">
-                  <ReceiptButton
-                    p={r.parts[0]!.p}
-                    onOpen={(d) => setDoc({ b: r.parts[0]!.b, d })}
-                  />
+                {r.discount && (
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs">خصم مش فلوس</span>
+                )}
+                {/* a receipt is per service: one button each when the payment was spread */}
+                <span className="ms-auto flex flex-wrap gap-1">
+                  {r.parts.map((x) => (
+                    <span key={x.p.ref} className="inline-flex items-center gap-1">
+                      {r.parts.length > 1 && (
+                        <span className="text-[11px] text-muted-foreground">
+                          {memberTitle(x.b)}
+                        </span>
+                      )}
+                      <ReceiptButton p={x.p} onOpen={(d) => setDoc({ b: x.b, d })} />
+                    </span>
+                  ))}
                 </span>
               </div>
               <p className="ps-9 text-xs text-muted-foreground">
@@ -108,6 +118,12 @@ export function DueRows({
 }) {
   const q = useQuery(installmentsQuery(anchor));
   if (q.isLoading) return null;
+  if (q.isError)
+    return (
+      <p className="rounded-lg border border-bad/40 bg-bad/5 p-3 text-sm text-bad">
+        تعذر تحميل مواعيد الدفع — حدّث الصفحة
+      </p>
+    );
   const sched = q.data ?? null;
   const open = sched ? rowsToEdit(sched) : [];
   const initial: Installment[] = open.length
@@ -125,10 +141,9 @@ export function DueRows({
       key={JSON.stringify([initial, owed])}
       anchor={anchor}
       ids={ids}
-      owed={owed}
+      owed={sched && open.length ? sched.left : owed}
       currency={currency}
       start={start}
-      hasSchedule={Boolean(sched)}
       initial={initial}
     />
   );
@@ -140,7 +155,6 @@ function DueForm({
   owed,
   currency,
   start,
-  hasSchedule,
   initial,
 }: {
   anchor: string;
@@ -148,7 +162,6 @@ function DueForm({
   owed: number;
   currency: string;
   start?: string | undefined;
-  hasSchedule: boolean;
   initial: Installment[];
 }) {
   const qc = useQueryClient();
@@ -177,7 +190,7 @@ function DueForm({
           note,
         );
       } else {
-        if (hasSchedule) await setInstallments(anchor, [], note);
+        // setting one date ends a schedule by itself (and dates every service in it)
         for (const x of ids) await setCustomerDue(x, rows[0]!.date || null, rows[0]!.way);
       }
       toast.success(rows.length >= 2 ? `اتحفظت ${rows.length} دفعات` : "اتحفظ ميعاد الدفع");

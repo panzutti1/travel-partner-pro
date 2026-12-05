@@ -85,7 +85,7 @@ export function FollowPay({
       </div>
 
       {/* every payment made, then what is left (owner 2026-12-05) */}
-      <PaidList members={live} />
+      <PaidList members={members} />
       {owed <= 0 ? (
         <p className="flex items-center gap-2 rounded-lg border border-good/30 bg-good/5 px-4 py-3 text-sm">
           <CheckCircle2 className="size-4 text-good" />

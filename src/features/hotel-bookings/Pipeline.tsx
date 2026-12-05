@@ -5,6 +5,7 @@ import {
   bookingCustWhtQuery,
   CUST_RATES,
   custTax,
+  customerWhtDetailQuery,
   type CustRate,
 } from "@/features/wht/customer";
 import { refundOutcomeText } from "@/features/new-booking/refund-text";
@@ -18,7 +19,7 @@ import {
 import { serviceEnd, stillEditable, stillRunning } from "./running";
 import { CustomerLink } from "@/features/customers/CustomerLink";
 import { SupplierLink } from "@/features/suppliers/SupplierLink";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -2984,6 +2985,27 @@ export function PaymentForm({
   const whtAllowed =
     b.currency === "EGP" && !!custWht.data?.can_apply && Number(custWht.data?.gross ?? 0) > 0;
   const whtTax = whtOn && whtAllowed ? custTax(custWht.data, whtRate) : 0;
+  // «العميل ده بيخصم دايمًا» on his page (owner 2026-12-05): the box starts ticked at his rate, once
+  const custSettings = useQuery({
+    ...customerWhtDetailQuery(b.customer.id),
+    enabled: whtAllowed,
+  }).data?.settings;
+  const whtPreset = useRef(false);
+  useEffect(() => {
+    if (whtPreset.current || !whtAllowed || !custSettings) return;
+    whtPreset.current = true;
+    if (!custSettings.applies) return;
+    const r = (CUST_RATES as number[]).includes(Number(custSettings.rate))
+      ? (Number(custSettings.rate) as CustRate)
+      : 3;
+    setWhtOn(true);
+    setWhtRate(r);
+    setAmount(
+      String(
+        Math.round((Math.min(ours.ours, b.outstanding) - custTax(custWht.data, r)) * 100) / 100,
+      ),
+    );
+  }, [whtAllowed, custSettings, custWht.data, ours.ours, b.outstanding]);
   const acc = accounts.find((a) => a.id === account);
   const kind = paymentKind(acc?.kind);
   const transferMethods = methods.filter((m) => m.kind !== "cash" && m.kind !== "hotel_direct");

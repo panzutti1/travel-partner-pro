@@ -48,7 +48,6 @@ export async function vouchersXlsx(list: readonly Voucher[], m: Meta): Promise<B
   for (const [t, m2] of [
     ["إجمالي المقبوضات", k.in],
     ["إجمالي المدفوعات", k.out],
-    ["صافي الحركة", k.net],
   ] as const)
     for (const [cur, v] of Object.entries(m2)) {
       const r = ws.getRow(at++);
@@ -87,7 +86,6 @@ export function printVouchersReport(list: readonly Voucher[], m: Meta) {
 <th>البيان</th><th>الحالة</th><th>المبلغ</th></tr></thead><tbody>${rows}</tbody></table>
 <div class="t">إجمالي المقبوضات: <span class="n">${esc(lines(k.in))}</span></div>
 <div class="t">إجمالي المدفوعات: <span class="n">${esc(lines(k.out))}</span></div>
-<div class="t">صافي الحركة: <span class="n">${esc(lines(k.net))}</span></div>
 <p style="margin-top:8px">المقبوضات والمدفوعات من السندات المرحّلة بس؛ الدفع المباشر للفندق والتحويل بين الحسابات والرصيد الافتتاحي والقيود العكسية مش محسوبين.</p>
 <script>window.onload=function(){window.print()}</script></body></html>`);
   w.document.close();

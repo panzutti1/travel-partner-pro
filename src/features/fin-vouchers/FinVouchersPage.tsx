@@ -43,7 +43,6 @@ import {
   Undo2,
   User,
   Vault,
-  Wallet,
   X,
   XCircle,
 } from "lucide-react";
@@ -81,6 +80,8 @@ import {
   NO_VOUCHER_FILTERS,
   accountText,
   activeVoucherFilters,
+  counts,
+  flowOf,
   filterVouchers,
   kindText,
   partyText,
@@ -94,7 +95,13 @@ import {
 } from "./model";
 
 const EXTRA_CSS = `
-.vxcr .vxv-net.neg .amt{color:var(--c-bad)} .vxcr .vxv-net.pos .amt{color:var(--c-ok)}
+.vxcr .vxv-kpis{grid-template-columns:repeat(1,minmax(0,1fr))}
+@media(min-width:640px){.vxcr .vxv-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.vxcr button.vxcr-kpi{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:12px;
+border:1px solid var(--c-ln);background:linear-gradient(180deg,var(--c-sf),var(--c-sf2));transition:border-color .12s}
+.vxcr button.vxcr-kpi:hover{border-color:var(--c-acc)}
+.vxcr button.vxcr-kpi:focus-visible{outline:2px solid var(--c-acc);outline-offset:2px}
+.vxcr button.vxcr-kpi[aria-pressed=true]{border:1.5px solid var(--c-acc);box-shadow:0 0 22px var(--c-glow)}
 .vxcr .vxcr-kpi .ic.in{color:var(--c-ok)} .vxcr .vxcr-kpi .ic.out{color:var(--c-bad)}
 .vxcr .vxcr-chip.off{color:var(--c-tx2);border:1px solid var(--c-ln)}
 .vxcr .vxv-search{flex:1 1 260px}
@@ -126,6 +133,11 @@ export function FinVouchersPage({ doc, onDoc }: { doc?: string; onDoc: (id: stri
   const [adv, setAdv] = useState(false);
   const [busy, setBusy] = useState(false);
   const [full, setFull] = useState<string | null>(null);
+  const [card, setCard] = useState<"" | "in" | "out">("");
+  const pick = (c: "" | "in" | "out") => {
+    setCard((now) => (now === c ? "" : c));
+    setPage(1);
+  };
 
   const data = useQuery({ ...vouchersQuery(from, to), enabled: can && !!from && !!to });
   const prev = prevWindow(from, to);
@@ -145,7 +157,9 @@ export function FinVouchersPage({ doc, onDoc }: { doc?: string; onDoc: (id: stri
   const list = useMemo(() => filterVouchers(all, f), [all, f]);
   const k = voucherKpis(list);
   const kb = voucherKpis(filterVouchers(before.data ?? [], f));
-  const sorted = useMemo(() => sortVouchers(list, sort), [list, sort]);
+  // a card pressed shows exactly the vouchers its total is made of (owner 2026-12-05)
+  const shown = useMemo(() => (card ? list.filter((x) => counts(x) && flowOf(x) === card) : list), [list, card]);
+  const sorted = useMemo(() => sortVouchers(shown, sort), [shown, sort]);
   const pg = pageOfList(sorted, page, size);
   const row = doc ? (all.find((v) => v.id === doc) ?? null) : null;
 
@@ -199,7 +213,6 @@ export function FinVouchersPage({ doc, onDoc }: { doc?: string; onDoc: (id: stri
     ) : (
       <ArrowDown aria-hidden="true" />
     );
-  const netEgp = k.net.EGP ?? Object.values(k.net)[0] ?? 0;
 
   return (
     <div className="vxcr" dir="rtl">
@@ -268,40 +281,34 @@ export function FinVouchersPage({ doc, onDoc }: { doc?: string; onDoc: (id: stri
             </div>
           </header>
 
-          <section className="vxcr-kpis" aria-label="ملخص السندات">
-            <div className="vxcr-kpi">
-              <div className="h">
+          <section className="vxcr-kpis vxv-kpis" aria-label="ملخص السندات — اضغط على كارت يفلتر الجدول">
+            <button type="button" className="vxcr-kpi" aria-pressed={card === ""} onClick={() => pick("")}>
+              <span className="h">
                 عدد السندات
                 <span className="ic"><Layers aria-hidden="true" /></span>
-              </div>
-              <div className="v num">{k.count}</div>
-              <span className="s">في الفترة المحددة</span>
+              </span>
+              <span className="v num">{k.count}</span>
+              <span className="s">في الفترة المحددة · اضغط تشوفهم كلهم</span>
               <Change now={k.count} before={kb.count} />
-            </div>
-            <div className="vxcr-kpi">
-              <div className="h">
+            </button>
+            <button type="button" className="vxcr-kpi" aria-pressed={card === "in"} onClick={() => pick("in")}>
+              <span className="h">
                 إجمالي المقبوضات
                 <span className="ic in"><ArrowDownLeft aria-hidden="true" /></span>
-              </div>
-              <div className="v">{moneyLines(k.in)}</div>
+              </span>
+              <span className="v">{moneyLines(k.in)}</span>
+              <span className="s"><span className="num">{k.inCount}</span> سند · اضغط تشوفهم</span>
               <Change now={k.in.EGP ?? 0} before={kb.in.EGP} />
-            </div>
-            <div className="vxcr-kpi">
-              <div className="h">
+            </button>
+            <button type="button" className="vxcr-kpi" aria-pressed={card === "out"} onClick={() => pick("out")}>
+              <span className="h">
                 إجمالي المدفوعات
                 <span className="ic out"><ArrowUpRight aria-hidden="true" /></span>
-              </div>
-              <div className="v">{moneyLines(k.out)}</div>
+              </span>
+              <span className="v">{moneyLines(k.out)}</span>
+              <span className="s"><span className="num">{k.outCount}</span> سند · اضغط تشوفهم</span>
               <Change now={k.out.EGP ?? 0} before={kb.out.EGP} />
-            </div>
-            <div className={`vxcr-kpi main vxv-net ${netEgp < 0 ? "neg" : netEgp > 0 ? "pos" : ""}`}>
-              <div className="h">
-                صافي الحركة
-                <span className="ic"><Wallet aria-hidden="true" /></span>
-              </div>
-              <div className="v">{moneyLines(k.net)}</div>
-              <span className="s">المقبوضات − المدفوعات (كل عملة لوحدها)</span>
-            </div>
+            </button>
           </section>
 
           <section className="vxcr-card vxcr-filters" aria-label="الفلاتر">
@@ -400,8 +407,8 @@ export function FinVouchersPage({ doc, onDoc }: { doc?: string; onDoc: (id: stri
             <button
               type="button"
               className="vxcr-btn ms-auto"
-              disabled={!activeVoucherFilters(f)}
-              onClick={() => (setF(NO_VOUCHER_FILTERS), setPage(1))}
+              disabled={!activeVoucherFilters(f) && !card}
+              onClick={() => (setF(NO_VOUCHER_FILTERS), setCard(""), setPage(1))}
             >
               <FilterX /> مسح الفلاتر
             </button>

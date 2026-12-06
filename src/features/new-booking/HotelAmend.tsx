@@ -4,7 +4,8 @@
 // confirmed booking whose hotel-facing details change goes back to «مستني المورد»; another hotel is
 // cancel (no fees) + a new booking in the same booking, with the paid money moved over.
 import { refundOutcomeText } from "./refund-text";
-import { useEditSlot, useInPage } from "./edit-registry";
+import { useEditSlot, useInPage, useSharedReason } from "./edit-registry";
+import { useOfferHotelDraft, type DraftLine } from "./hotel-draft";
 import { stillEditable } from "@/features/hotel-bookings/running";
 import { useMemo, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -645,6 +646,8 @@ function GroupEditor({
   const [refund, setRefund] = useState<RefundInput>(emptyRefund);
   const [forceRefund, setForceRefund] = useState(false);
   const margins = useMargins();
+  // the quick panel asks ONE reason for every change when «حفظ التعديلات» is pressed (owner 2026-12-06)
+  const shared = useSharedReason();
 
   const main = lines[0]!;
   // the travellers a period sees: its own, and the ones not sitting in any period yet
@@ -703,7 +706,7 @@ function GroupEditor({
     [...lines, ...fresh]
       .map((l) => firstProblem(customer, paxOf(l), [l], { allowBelow: true }))
       .find((x) => x !== null) ??
-    (below.length > 0 && belowReason.trim().length < 3
+    (!shared && below.length > 0 && belowReason.trim().length < 3
       ? "السعر أقل من الحد الأدنى أو التكلفة — اكتب السبب للمدير العام"
       : null) ??
     (lines.some((l, i) => isSwitch(members[i]!, l))
@@ -712,13 +715,19 @@ function GroupEditor({
     (lines.some((l) => qtyList(l).every((q) => q === 0))
       ? "كل فترة محتاجة غرفة واحدة على الأقل — لإلغاء فترة استخدم «إلغاء الحجز» عليها"
       : null) ??
-    (needReason && dirty && reason.trim().length < 3 ? "اكتب سبب التعديل" : null) ??
-    (refunding && reason.trim().length < 3 ? "اكتب سبب التعديل" : null) ??
+    (!shared && needReason && dirty && reason.trim().length < 3 ? "اكتب سبب التعديل" : null) ??
+    (!shared && refunding && reason.trim().length < 3 ? "اكتب سبب التعديل" : null) ??
     (refunding ? refundProblem(refund) : null);
 
   async function save(): Promise<boolean> {
     if (problem) {
       toast.error(problem);
+      return false;
+    }
+    const why = reason.trim() || shared?.() || "";
+    const belowWhy = belowReason.trim() || shared?.() || "";
+    if ((needReason || refunding || below.length > 0) && why.length < 3) {
+      toast.error("اكتب سبب التعديل");
       return false;
     }
     setBusy(true);
@@ -736,18 +745,18 @@ function GroupEditor({
                 {
                   ...amendPayload(l, paxOf(l), addonsTouched),
                   ...(refunding ? { refund: refundPayload(refund) } : {}),
-                  ...(below.length > 0 ? { below_reason: belowReason.trim() } : {}),
+                  ...(below.length > 0 ? { below_reason: belowWhy } : {}),
                 },
-                reason.trim(),
+                why,
               )
             : await amendExternalHotel(
                 members[i]!.reservation_id,
                 {
                   ...amendExternalPayload(l, addonsTouched),
                   ...(refunding ? { refund: refundPayload(refund) } : {}),
-                  ...(below.length > 0 ? { below_reason: belowReason.trim() } : {}),
+                  ...(below.length > 0 ? { below_reason: belowWhy } : {}),
                 },
-                reason.trim(),
+                why,
               );
         if (r.held) {
           heldN++;
@@ -778,7 +787,7 @@ function GroupEditor({
         const r = await createUnified({
           ...payload,
           into: first.reservation_id,
-          ...(below.length > 0 ? { below_reason: belowReason.trim() } : {}),
+          ...(below.length > 0 ? { below_reason: belowWhy } : {}),
         } as never);
         toast.success(`اتضافت فترة على الحجز: ${r.bookings.map((b) => b.ref).join("، ")}`);
         // the names typed for a new outside period: its booking comes back in the order of the lines
@@ -809,7 +818,11 @@ function GroupEditor({
       if (m.includes("حساب الرد") || m.includes("تتعهد")) setForceRefund(true);
       if (m.includes("محتاج موافقة المدير العام")) {
         setServerBelow({ sig: sigNow, msg: belowWords(m) });
-        toast.warning("السعر محتاج موافقة المدير العام — اكتب السبب تحت ودوس حفظ تاني يتبعتله");
+        toast.warning(
+          shared
+            ? "السعر محتاج موافقة المدير العام — دوس «حفظ التعديلات» تاني يتبعتله بنفس السبب"
+            : "السعر محتاج موافقة المدير العام — اكتب السبب تحت ودوس حفظ تاني يتبعتله",
+        );
       } else toast.error(m);
       void qc.invalidateQueries({ queryKey: hbKeys.all });
       return false;
@@ -830,6 +843,28 @@ function GroupEditor({
     inPage,
   );
 
+  // the quick panel's small dialogs change these very lines (`hotel-draft.tsx`)
+  useOfferHotelDraft(
+    {
+      ids: members.map((m) => m.reservation_id),
+      start: starts.map((x) => x.line),
+      lines,
+      fresh,
+      setLine: (id, fn) => {
+        const i = members.findIndex((m) => m.reservation_id === id);
+        if (i >= 0) setLines((all) => all.map((l, j) => (j === i ? (fn(l) as Line) : l)));
+      },
+      addPeriod: (make) =>
+        setFresh((all) => [
+          ...all,
+          make((all[all.length - 1] ?? lines[lines.length - 1]!) as DraftLine, main) as Line,
+        ]),
+      dropFresh: (k) => setFresh((all) => all.filter((l) => l.key !== k)),
+      reset: onClose,
+      problem: dirty ? problem : null,
+    },
+    JSON.stringify([lines, fresh, dirty ? problem : null]),
+  );
   // a room whose dates changed in the sheet moved to another period (or opened a new one): the booked
   // periods keep their reservation, their extras and their own price; a new date pair is a new period
   const regroup = (next: Line[]) => {

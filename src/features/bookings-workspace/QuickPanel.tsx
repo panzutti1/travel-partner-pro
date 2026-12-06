@@ -20,7 +20,6 @@ import {
   BedDouble,
   CalendarDays,
   CheckCircle2,
-  ChevronRight,
   ClipboardCopy,
   Clock,
   Copy,
@@ -71,7 +70,9 @@ import { OwnerAssign } from "@/features/hotel-bookings/OwnerAssign";
 import { canAmendHotel } from "@/features/new-booking/HotelAmend";
 import { RoomingDock } from "@/features/new-booking/rooming-dock";
 import { HotelView } from "./HotelView";
+import { AR_CSS } from "./HotelDialogs";
 import { EditRegistryProvider, useEditAll } from "@/features/new-booking/edit-registry";
+import { HotelDraftProvider } from "@/features/new-booking/hotel-draft";
 import {
   FollowHotelGroup,
   FollowServiceCard,
@@ -130,8 +131,10 @@ export function QuickPanel(props: {
 }) {
   const [round, setRound] = useState(0);
   return (
-    <EditRegistryProvider key={`${props.id}|${round}`}>
-      <PanelBody {...props} onDiscard={() => setRound((n) => n + 1)} />
+    <EditRegistryProvider key={`${props.id}|${round}`} sharedReason>
+      <HotelDraftProvider>
+        <PanelBody {...props} onDiscard={() => setRound((n) => n + 1)} />
+      </HotelDraftProvider>
     </EditRegistryProvider>
   );
 }
@@ -163,7 +166,22 @@ function PanelBody({
   const edits = useEditAll();
   const dirty = edits.dirty.length;
   const problem = edits.dirty.find((x) => x.problem)?.problem ?? null;
-  const save = async (): Promise<boolean> => {
+  // ONE reason for every change, asked when «حفظ التعديلات» is pressed (owner 2026-12-06: «تفتح لي حتة أكتب فيها
+  // السبب لكل التعديلات اللي حصلت مرة واحدة»); the leave prompt's «احفظ وكمّل» asks it too
+  const [asking, setAsking] = useState(false);
+  const answer = useRef<((ok: boolean) => void) | null>(null);
+  const ask = () =>
+    new Promise<boolean>((res) => {
+      answer.current?.(false);
+      answer.current = res;
+      setAsking(true);
+    });
+  const done = (ok: boolean) => {
+    setAsking(false);
+    answer.current?.(ok);
+    answer.current = null;
+  };
+  const save = async (reason: string): Promise<boolean> => {
     if (savingRef.current) return false;
     if (problem) {
       toast.error(problem);
@@ -173,7 +191,7 @@ function PanelBody({
     setSaving(true);
     try {
       const n = edits.dirty.length;
-      const ok = await edits.saveAll();
+      const ok = await edits.saveAll(reason);
       if (ok && n > 1) toast.success(`خلصت ${n} تعديلات`);
       void qc.invalidateQueries({ queryKey: hbKeys.all });
       return ok;
@@ -182,7 +200,7 @@ function PanelBody({
       setSaving(false);
     }
   };
-  control.current = { dirty, save, discard: onDiscard };
+  control.current = { dirty, save: ask, discard: onDiscard };
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -224,23 +242,105 @@ function PanelBody({
       </aside>
     );
   return (
-    <Loaded
-      anchor={d.data}
-      status={status}
-      section={section}
-      seen={seen}
-      go={go}
-      onClose={onClose}
-      onFull={onFull}
-      doc={doc}
-      setDoc={setDoc}
-      dirty={dirty}
-      problem={problem}
-      saving={saving}
-      onSave={() => void save()}
-      onDiscard={onDiscard}
-      listToggle={listToggle}
-    />
+    <>
+      <Loaded
+        anchor={d.data}
+        status={status}
+        section={section}
+        seen={seen}
+        go={go}
+        onClose={onClose}
+        onFull={onFull}
+        doc={doc}
+        setDoc={setDoc}
+        dirty={dirty}
+        problem={problem}
+        saving={saving}
+        onSave={() => void ask()}
+        onDiscard={onDiscard}
+        listToggle={listToggle}
+      />
+      {asking && (
+        <ReasonDialog
+          labels={edits.dirty.map((x) => x.label)}
+          problem={problem}
+          saving={saving}
+          onCancel={() => done(false)}
+          onSave={async (why) => {
+            if (await save(why)) done(true);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+const REASON_CSS = `
+.ws-reason{height:auto;min-height:84px;padding:10px 12px;resize:vertical;font-family:"Cairo",var(--font-sans)}
+.ws-reason-prob{font-size:12.5px;color:#d97706}
+`;
+
+function ReasonDialog({
+  labels,
+  problem,
+  saving,
+  onCancel,
+  onSave,
+}: {
+  labels: string[];
+  problem: string | null;
+  saving: boolean;
+  onCancel: () => void;
+  onSave: (why: string) => void;
+}) {
+  const [why, setWhy] = useState("");
+  const short = why.trim().length < 3;
+  return (
+    <Dialog open onOpenChange={(o) => !o && !saving && onCancel()}>
+      <DialogContent dir="rtl" className="sm:max-w-md">
+        <style>{AR_CSS + REASON_CSS}</style>
+        <DialogTitle className="flex items-center gap-2">
+          <Save className="size-5 text-primary" /> حفظ التعديلات
+        </DialogTitle>
+        <DialogDescription>
+          اكتب السبب مرة واحدة — بيتسجل على كل التعديلات دي، ولو فيه سعر محتاج موافقة المدير العام
+          بيتبعتله بنفس السبب.
+        </DialogDescription>
+        <ul className="ar-list">
+          {labels.map((l, i) => (
+            <li key={`${l}-${i}`}>{l}</li>
+          ))}
+        </ul>
+        <textarea
+          className="ar-in ws-reason"
+          autoFocus
+          rows={3}
+          placeholder="مثلًا: العميل زوّد غرفة ومد ليلة"
+          value={why}
+          onChange={(e) => setWhy(e.target.value)}
+        />
+        {problem && <p className="ws-reason-prob">{problem}</p>}
+        <div className="ar-acts">
+          <button type="button" className="ar-btn" disabled={saving} onClick={onCancel}>
+            رجوع
+          </button>
+          <button
+            type="button"
+            className="ar-btn pri"
+            disabled={saving || short || Boolean(problem)}
+            onClick={() => onSave(why.trim())}
+          >
+            {saving ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden />
+            ) : (
+              <Save className="size-4" aria-hidden />
+            )}{" "}
+            احفظ
+            {labels.length > 1 ? ` (${labels.length})` : ""}
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -696,31 +796,8 @@ function Fact({ icon: Icon, label, value }: { icon: typeof Hotel; label: string;
 function HotelPart({ live }: { live: BookingDetail[] }) {
   const { allows } = useAuth();
   const [open, setOpen] = useState<string | null>(null);
-  // a hotel shows read first; «تعديل» opens the booking page's own editor (kept mounted: its rooming sheet is
-  // drawn in «التسكين», and what was typed stays)
-  const [editing, setEditing] = useState<Set<string>>(() => new Set());
-  const boxes = useRef(new Map<string, HTMLDivElement | null>());
-  const edit = (k: string, on: boolean) =>
-    setEditing((x) => {
-      const n = new Set(x);
-      if (on) n.add(k);
-      else n.delete(k);
-      return n;
-    });
-  const addPeriod = (k: string) => {
-    edit(k, true);
-    // the editor's own «+ فترة تانية» / «+ فترة» (nextPeriod: same hotel, its rules)
-    window.setTimeout(() => {
-      const box = boxes.current.get(k);
-      const btn = [...(box?.querySelectorAll("button") ?? [])].find((b) =>
-        /^\s*فترة( تانية)?\s*$/.test(b.textContent ?? ""),
-      );
-      if (btn) {
-        btn.click();
-        btn.scrollIntoView({ block: "center", behavior: "smooth" });
-      } else toast.info("دوس «+ فترة» في كارت الفندق تحت.");
-    }, 60);
-  };
+  // a hotel shows read first; every change is a small dialog on the booking page's own editor, which stays
+  // mounted out of sight (its rooming sheet is drawn in «التسكين», its save joins «حفظ التعديلات»)
   const blocks = followBlocks(live);
   const hotels = blocks.filter((b) => isStackable(b[0]!));
   const rest = blocks.filter((b) => !isStackable(b[0]!));
@@ -785,36 +862,10 @@ function HotelPart({ live }: { live: BookingDetail[] }) {
         const k = keyOf(blk);
         const hotel = isStackable(blk[0]!);
         const canEdit = allows("hotel_bookings.manage") && blk.some(canAmendHotel);
-        const on = !hotel || editing.has(k);
         return (
           <div key={k} hidden={k !== current}>
-            {hotel && !on && (
-              <HotelView
-                members={blk}
-                canEdit={canEdit}
-                onEdit={() => edit(k, true)}
-                onAddPeriod={() => addPeriod(k)}
-              />
-            )}
-            <div
-              hidden={!on}
-              ref={(el) => {
-                boxes.current.set(k, el);
-              }}
-            >
-              {hotel && (
-                <div className="hv-back">
-                  <button type="button" className="ws-btn sm" onClick={() => edit(k, false)}>
-                    <ChevronRight aria-hidden /> رجوع للعرض
-                  </button>
-                  <small className="muted">
-                    التعديلات بتتحفظ بزرار «حفظ التعديلات» تحت؛ لو رجعت للعرض من غير حفظ هتفضل
-                    مستنية.
-                  </small>
-                </div>
-              )}
-              {render(blk)}
-            </div>
+            {hotel && <HotelView members={blk} canEdit={canEdit} />}
+            <div hidden={hotel}>{render(blk)}</div>
           </div>
         );
       })}

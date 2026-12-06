@@ -1,8 +1,8 @@
 // «الفندق والإقامة» in the «كل الحجوزات» quick panel, read first (owner 2026-12-06, reference screen): the hotel and
 // how it was bought, the stay in six small cards, the rooms with their night prices, «إضافات وخصومات» folded, and the
-// selling / cost totals. Everything comes from the booking as booked — nothing is re-priced here. «تعديل» and
-// «إضافة فترة» open the booking page's own editor (FollowHotelGroup), so every change keeps its rules and is saved
-// by «حفظ التعديلات».
+// selling / cost totals. Everything comes from the booking as booked — nothing is re-priced here. Every change is a
+// small dialog (`HotelDialogs.tsx`) on the booking page's own draft, listed under «تعديلات لسه ما اتحفظتش» and saved
+// by «حفظ التعديلات» with one reason (owner 2026-12-06).
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -29,6 +29,11 @@ import { coverUrl, type BookingDetail } from "@/features/hotel-bookings/api";
 import { mealText } from "@/features/new-booking/ext-hotel-head";
 import { memberTitle } from "@/features/new-booking/FollowServices";
 import { hotelDeal, hotelPlace, hotelRows, shortDay } from "./model";
+import { useHotelDraft } from "@/features/new-booking/hotel-draft";
+import { AddonsDialog, PendingChanges, PeriodDialog, RoomDialog, StayDialog } from "./HotelDialogs";
+
+type Open =
+  { kind: "room"; key?: string } | { kind: "stay" } | { kind: "period" } | { kind: "addons" };
 
 /** a number as in the reference table (the currency is in the column title) */
 const amt = (v: number) =>
@@ -42,21 +47,22 @@ const DEAL: Record<ReturnType<typeof hotelDeal>, string> = {
 
 export function HotelView({
   members,
-  canEdit,
-  onEdit,
-  onAddPeriod,
+  canEdit: allowed,
 }: {
   /** one hotel: its periods, by date */
   members: readonly BookingDetail[];
   canEdit: boolean;
-  onEdit: () => void;
-  onAddPeriod: () => void;
 }) {
   const { allows } = useAuth();
   const seeCost = allows("supplier_costs.view");
   const [at, setAt] = useState(0);
   const [addons, setAddons] = useState(false);
+  const [open, setOpen] = useState<Open | null>(null);
   const d = members[Math.min(at, members.length - 1)]!;
+  // the booking page's draft of this hotel (its editor is mounted out of sight)
+  const draft = useHotelDraft(d.reservation_id);
+  const canEdit = allowed && draft !== null;
+  const draftAt = draft ? draft.ids.indexOf(d.reservation_id) : -1;
   const deal = hotelDeal(d);
   const rows = hotelRows(d);
   const withCost = seeCost && deal === "intermediary" && rows.some((r) => r.costNight !== null);
@@ -116,6 +122,8 @@ export function HotelView({
         </div>
       )}
 
+      {draft && draftAt >= 0 && <PendingChanges draft={draft} at={draftAt} />}
+
       <section className="ws-card hv-head">
         <div className="hv-row">
           <div className="hv-side">
@@ -125,10 +133,18 @@ export function HotelView({
               </b>
               {canEdit && (
                 <span className="hv-acts">
-                  <button type="button" className="ws-btn sm" onClick={onEdit}>
+                  <button
+                    type="button"
+                    className="ws-btn sm"
+                    onClick={() => setOpen({ kind: "stay" })}
+                  >
                     <Pencil aria-hidden /> تعديل
                   </button>
-                  <button type="button" className="ws-btn sm" onClick={onAddPeriod}>
+                  <button
+                    type="button"
+                    className="ws-btn sm"
+                    onClick={() => setOpen({ kind: "period" })}
+                  >
                     <Plus aria-hidden /> إضافة فترة
                   </button>
                 </span>
@@ -231,7 +247,7 @@ export function HotelView({
                           className="ws-ico sm"
                           aria-label={`عدّل ${r.room}`}
                           title="عدّل الغرفة"
-                          onClick={onEdit}
+                          onClick={() => setOpen({ kind: "room", key: r.key })}
                         >
                           <Pencil />
                         </button>
@@ -255,7 +271,11 @@ export function HotelView({
           </div>
         )}
         {canEdit && (
-          <button type="button" className="ws-btn sm hv-add" onClick={onEdit}>
+          <button
+            type="button"
+            className="ws-btn sm hv-add"
+            onClick={() => setOpen({ kind: "room" })}
+          >
             <Plus aria-hidden /> إضافة غرفة
           </button>
         )}
@@ -312,7 +332,11 @@ export function HotelView({
               </dl>
             )}
             {canEdit && (
-              <button type="button" className="ws-btn sm" onClick={onEdit}>
+              <button
+                type="button"
+                className="ws-btn sm"
+                onClick={() => setOpen({ kind: "addons" })}
+              >
                 <Pencil aria-hidden /> عدّل الإضافات والخصومات
               </button>
             )}
@@ -341,6 +365,18 @@ export function HotelView({
           </div>
         )}
       </div>
+      {open && draft && open.kind === "room" && (
+        <RoomDialog d={d} draft={draft} rowKey={open.key} onClose={() => setOpen(null)} />
+      )}
+      {open && draft && open.kind === "stay" && (
+        <StayDialog d={d} draft={draft} onClose={() => setOpen(null)} />
+      )}
+      {open && draft && open.kind === "period" && (
+        <PeriodDialog draft={draft} onClose={() => setOpen(null)} />
+      )}
+      {open && draft && open.kind === "addons" && (
+        <AddonsDialog d={d} draft={draft} onClose={() => setOpen(null)} />
+      )}
     </div>
   );
 }

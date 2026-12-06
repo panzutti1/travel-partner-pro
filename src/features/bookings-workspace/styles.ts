@@ -281,6 +281,12 @@ export const WS_CSS = `
 .hv-sum small.good,.hv-sum small.bad{font-size:12.5px;font-weight:600}
 .hv-sum small.good{color:var(--w-good)}.hv-sum small.bad{color:var(--w-bad)}
 .hv-sum b{font-size:22px;font-weight:800}
+.hv-pend{border-color:color-mix(in oklab,#f59e0b 55%,var(--w-line,transparent));background:color-mix(in oklab,#f59e0b 7%,transparent);display:grid;gap:8px}
+.hv-pend header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.hv-pend header b{color:#d97706}
+.hv-pend .ar-list li{flex-wrap:wrap}
+.hv-pend .ar-list .ar-btn{height:24px;padding:0 8px;font-size:11.5px}
+.hv-pend-prob{font-size:12.5px}
 .hv-back{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
 @media (max-width:767px){.hv-row{grid-template-columns:minmax(0,1fr)}.hv-ph{width:100%;height:120px}.hv-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ws-subtabs{display:flex;flex-wrap:wrap;gap:6px}

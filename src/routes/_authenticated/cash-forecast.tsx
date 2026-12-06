@@ -102,7 +102,7 @@ function ForecastPage() {
                 onClick={() => setCur(c)}
                 className={cn(
                   "rounded-lg px-3 py-1.5 text-sm",
-                  c === cur ? "bg-primary text-primary-foreground" : "text-muted-foreground",
+                  c === cur ? "bg-primary-solid text-primary-foreground" : "text-muted-foreground",
                 )}
               >
                 {c}

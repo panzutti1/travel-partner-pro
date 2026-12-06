@@ -100,7 +100,7 @@ export function VoucherSettings({ canEdit }: { canEdit: boolean }) {
                   type="button"
                   disabled={!canEdit}
                   onClick={() => setDefLang(l)}
-                  className={`rounded-md px-4 py-1 ${defLang === l ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+                  className={`rounded-md px-4 py-1 ${defLang === l ? "bg-primary-solid text-primary-foreground" : "text-muted-foreground"}`}
                 >
                   {l === "ar" ? "عربي" : "English"}
                 </button>
@@ -142,7 +142,7 @@ export function VoucherSettings({ canEdit }: { canEdit: boolean }) {
               key={k}
               type="button"
               onClick={() => setKind(k)}
-              className={`rounded-full border px-3 py-1 text-sm ${kind === k ? "border-primary bg-primary text-primary-foreground" : ""}`}
+              className={`rounded-full border px-3 py-1 text-sm ${kind === k ? "border-primary bg-primary-solid text-primary-foreground" : ""}`}
             >
               {kindName(k)}
             </button>
@@ -154,7 +154,7 @@ export function VoucherSettings({ canEdit }: { canEdit: boolean }) {
               key={l}
               type="button"
               onClick={() => setLang(l)}
-              className={`rounded-md px-4 py-1 ${lang === l ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+              className={`rounded-md px-4 py-1 ${lang === l ? "bg-primary-solid text-primary-foreground" : "text-muted-foreground"}`}
             >
               {l === "ar" ? "عربي" : "English"}
             </button>

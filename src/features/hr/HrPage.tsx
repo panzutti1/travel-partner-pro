@@ -90,7 +90,7 @@ export function HrPage() {
             role="tab"
             aria-selected={tab === k}
             onClick={() => setTab(k)}
-            className={cn("rounded-md px-4 py-1.5 font-medium transition-colors", tab === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}
+            className={cn("rounded-md px-4 py-1.5 font-medium transition-colors", tab === k ? "bg-primary-solid text-primary-foreground" : "text-muted-foreground hover:bg-muted")}
           >
             {text}
           </button>
@@ -221,7 +221,7 @@ function TeamAttendance() {
       <div className="vx-card flex flex-wrap items-center gap-2 rounded-2xl border p-3">
         <div className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-xs">
           {([["day", "يومي"], ["month", "ملخص الشهر"]] as const).map(([k, t]) => (
-            <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} className={cn("rounded-md px-3 py-1.5 font-medium", view === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{t}</button>
+            <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} className={cn("rounded-md px-3 py-1.5 font-medium", view === k ? "bg-primary-solid text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{t}</button>
           ))}
         </div>
         <Input type="date" aria-label="اليوم" className="h-9 w-40" value={day} max={today} onChange={(e) => e.target.value && setDay(e.target.value)} />

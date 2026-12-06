@@ -227,7 +227,7 @@ export function GroupRoomingPanel({
         <span
           className={cn(
             "shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums",
-            filled === total ? "bg-primary text-primary-foreground" : "bg-background",
+            filled === total ? "bg-primary-solid text-primary-foreground" : "bg-background",
           )}
         >
           {filled} / {total} اسم

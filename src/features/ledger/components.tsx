@@ -95,7 +95,7 @@ export function PeriodBar({
                 className={cn(
                   "rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors",
                   on
-                    ? "bg-primary text-primary-foreground"
+                    ? "bg-primary-solid text-primary-foreground"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >

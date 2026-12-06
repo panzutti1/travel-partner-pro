@@ -185,7 +185,7 @@ const groups: readonly NavGroup[] = [
     label: "الرئيسية",
     short: "الرئيسية",
     icon: LayoutDashboard,
-    tone: ["bg-primary/12 text-primary", "bg-primary text-primary-foreground"],
+    tone: ["bg-primary/12 text-primary", "bg-primary-solid text-primary-foreground"],
     tier: "daily",
     items: [home, kpis],
   },
@@ -1307,7 +1307,7 @@ function AccountMenu({
               size={84}
               className={busy ? "opacity-60" : ""}
             />
-            <span className="absolute -bottom-0.5 -end-0.5 grid size-8 place-items-center rounded-full border-2 border-popover bg-primary text-primary-foreground shadow transition-transform group-hover:scale-105">
+            <span className="absolute -bottom-0.5 -end-0.5 grid size-8 place-items-center rounded-full border-2 border-popover bg-primary-solid text-primary-foreground shadow transition-transform group-hover:scale-105">
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Camera className="size-4" />}
             </span>
           </button>

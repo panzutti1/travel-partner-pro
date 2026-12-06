@@ -24,7 +24,7 @@ export function Step({
       <span
         className={cn(
           "absolute start-0 top-0 grid size-6 place-items-center rounded-full text-xs font-bold",
-          done ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+          done ? "bg-primary-solid text-primary-foreground" : "bg-muted text-muted-foreground",
         )}
       >
         {done ? <Check className="size-3.5" /> : n}

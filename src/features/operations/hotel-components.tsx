@@ -81,7 +81,9 @@ export function WeekdayPicker({
               }
               className={cn(
                 "rounded-md border px-2.5 py-1 text-sm transition-colors",
-                on ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted",
+                on
+                  ? "border-primary bg-primary-solid text-primary-foreground"
+                  : "bg-card hover:bg-muted",
               )}
             >
               {d.label}

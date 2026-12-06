@@ -51,7 +51,7 @@ export const STATUS: Record<
   changed: { label: "اتغير", cls: "bg-warn/20 text-[oklch(0.45_0.12_65)]" },
   same: { label: "زي ما هو", cls: "bg-muted text-muted-foreground" },
   empty: { label: "فاضي", cls: "bg-bad/10 text-bad" },
-  added: { label: "غرفة زيادة", cls: "bg-primary text-primary-foreground" },
+  added: { label: "غرفة زيادة", cls: "bg-primary-solid text-primary-foreground" },
 };
 
 export function RoomingListPanel({
@@ -148,7 +148,7 @@ export function RoomingListPanel({
         <span
           className={cn(
             "shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums",
-            filled === total ? "bg-primary text-primary-foreground" : "bg-background",
+            filled === total ? "bg-primary-solid text-primary-foreground" : "bg-background",
           )}
         >
           {filled} / {total} اسم
@@ -625,7 +625,7 @@ export function Chip({
     <span
       className={cn(
         "rounded-full border px-2.5 py-1 tabular-nums",
-        ok && "border-primary bg-primary text-primary-foreground",
+        ok && "border-primary bg-primary-solid text-primary-foreground",
         strong && "border-lime bg-lime/40 font-semibold text-primary",
       )}
     >

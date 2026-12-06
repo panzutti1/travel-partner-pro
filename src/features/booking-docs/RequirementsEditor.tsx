@@ -137,7 +137,7 @@ export function RequirementsEditor({
                   onClick={() => set(r.key, { per: k })}
                   className={cn(
                     "inline-flex items-center gap-1 rounded px-2",
-                    r.per === k ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                    r.per === k ? "bg-primary-solid text-primary-foreground" : "hover:bg-muted",
                   )}
                 >
                   <I className="size-3" /> {l}

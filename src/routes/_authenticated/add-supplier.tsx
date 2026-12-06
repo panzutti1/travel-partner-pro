@@ -309,7 +309,7 @@ function AddSupplierPage() {
               className={cn(
                 "flex items-center gap-1.5 rounded-full border px-3 py-1",
                 i === step
-                  ? "border-primary bg-primary text-primary-foreground"
+                  ? "border-primary bg-primary-solid text-primary-foreground"
                   : i < step
                     ? "border-primary/40 text-primary"
                     : "text-muted-foreground",

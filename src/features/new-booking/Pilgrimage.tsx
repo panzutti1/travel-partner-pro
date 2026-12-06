@@ -325,7 +325,7 @@ function PickSteps({
                     <span
                       className={cn(
                         "grid size-5 shrink-0 place-items-center rounded-full border",
-                        on && "border-primary bg-primary text-primary-foreground",
+                        on && "border-primary bg-primary-solid text-primary-foreground",
                       )}
                     >
                       {on && <Check className="size-3" />}

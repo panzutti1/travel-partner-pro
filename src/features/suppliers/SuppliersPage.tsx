@@ -202,7 +202,7 @@ function SupplierSheet({ rows }: { rows: SupplierRow[] }) {
                     className={cn(
                       "rounded-full px-2 py-0.5 text-[11px] font-medium",
                       r.contracted
-                        ? "bg-primary text-primary-foreground"
+                        ? "bg-primary-solid text-primary-foreground"
                         : "bg-muted text-muted-foreground",
                     )}
                   >

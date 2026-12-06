@@ -47,7 +47,7 @@ function Step({ n, title, children, done }: { n: number; title: string; children
         <span
           className={cn(
             "tabular flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
-            done ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+            done ? "bg-primary-solid text-primary-foreground" : "bg-muted text-muted-foreground",
           )}
         >
           {n}

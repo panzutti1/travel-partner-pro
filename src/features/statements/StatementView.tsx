@@ -197,7 +197,7 @@ export function StatementView({
             className={cn(
               "rounded-full border px-3 py-1 text-sm",
               from === f && to === tt
-                ? "border-primary bg-primary text-primary-foreground"
+                ? "border-primary bg-primary-solid text-primary-foreground"
                 : "hover:bg-muted",
             )}
           >
@@ -363,7 +363,7 @@ function Figure({
     <div
       className={cn(
         "rounded-2xl border p-4",
-        tone === "dark" && "border-primary bg-primary text-primary-foreground",
+        tone === "dark" && "border-primary bg-primary-solid text-primary-foreground",
         tone === "bad" && "border-bad/30 bg-bad/5",
         tone === "lime" && "border-lime/70 bg-lime/25",
         tone === "plain" && "bg-card",

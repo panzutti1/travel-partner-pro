@@ -113,7 +113,9 @@ export function SchedulesEditor({
                     }
                     className={cn(
                       "rounded-full border px-2 py-0.5 text-[11px]",
-                      on ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+                      on
+                        ? "border-primary bg-primary-solid text-primary-foreground"
+                        : "hover:bg-muted",
                     )}
                   >
                     {l}

@@ -150,7 +150,7 @@ function Editor({ p }: { p: HotelProfile }) {
                     onClick={() => set({ popular: on ? f.popular.filter((x) => x !== a) : [...f.popular, a] })}
                     className={cn(
                       "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors disabled:opacity-40",
-                      on ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+                      on ? "border-primary bg-primary-solid text-primary-foreground" : "hover:bg-muted",
                     )}
                   >
                     <Icon className="size-3.5" />
@@ -267,7 +267,7 @@ function Editor({ p }: { p: HotelProfile }) {
                   type="button"
                   aria-pressed={on}
                   onClick={() => setRule("cards", on ? f.rules.cards.filter((x) => x !== k) : [...f.rules.cards, k])}
-                  className={cn("rounded-full border px-3 py-1 text-sm", on ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}
+                  className={cn("rounded-full border px-3 py-1 text-sm", on ? "border-primary bg-primary-solid text-primary-foreground" : "hover:bg-muted")}
                 >
                   {l}
                 </button>

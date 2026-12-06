@@ -175,7 +175,7 @@ export function InHousePage() {
               onClick={() => setPreset(k2)}
               className={cn(
                 "rounded-md px-3 py-1.5 font-medium transition-colors",
-                preset === k2 ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted",
+                preset === k2 ? "bg-primary-solid text-primary-foreground" : "text-muted-foreground hover:bg-muted",
               )}
             >
               {text}
@@ -229,7 +229,7 @@ export function InHousePage() {
               role="tab"
               aria-selected={tab === k2}
               onClick={() => setTab(k2)}
-              className={cn("rounded-md px-4 py-1.5 font-medium transition-colors", tab === k2 ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}
+              className={cn("rounded-md px-4 py-1.5 font-medium transition-colors", tab === k2 ? "bg-primary-solid text-primary-foreground" : "text-muted-foreground hover:bg-muted")}
             >
               {text}
             </button>
@@ -272,7 +272,7 @@ export function InHousePage() {
                   type="button"
                   aria-pressed={view === k2}
                   onClick={() => setView(k2)}
-                  className={cn("rounded-md px-3 py-1.5 font-medium", view === k2 ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}
+                  className={cn("rounded-md px-3 py-1.5 font-medium", view === k2 ? "bg-primary-solid text-primary-foreground" : "text-muted-foreground hover:bg-muted")}
                 >
                   {text}
                 </button>

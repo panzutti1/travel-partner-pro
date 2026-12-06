@@ -121,7 +121,7 @@ export function ChequesPage({
               onClick={() => setSide(k)}
               className={cn(
                 "rounded-lg px-3 py-1.5 text-sm font-medium",
-                side === k ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                side === k ? "bg-primary-solid text-primary-foreground" : "hover:bg-muted",
               )}
             >
               {label}
@@ -214,7 +214,9 @@ export function ChequesPage({
                       onClick={() => onStatus(t.key)}
                       className={cn(
                         "rounded-lg px-3 py-1.5 text-sm",
-                        t.key === status ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                        t.key === status
+                          ? "bg-primary-solid text-primary-foreground"
+                          : "hover:bg-muted",
                       )}
                     >
                       {t.label}
@@ -384,7 +386,7 @@ function ViewSwitch({ view, onView }: { view: View; onView: (v: View) => void })
           onClick={() => onView(k)}
           className={cn(
             "rounded-lg px-3 py-1.5 text-sm",
-            view === k ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+            view === k ? "bg-primary-solid text-primary-foreground" : "hover:bg-muted",
           )}
         >
           {label}

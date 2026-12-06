@@ -300,7 +300,7 @@ function ReviewDialog({ cycleId, row, onClose }: { cycleId: string; row: ReviewR
               <div className="flex gap-1">
                 {[1, 2, 3, 4, 5].map((v) => (
                   <button key={v} type="button" disabled={ro} title={SCORE_WORD[v]} onClick={() => setScores({ ...scores, [k]: v })}
-                    className={cn("size-8 rounded-md border text-sm font-medium", scores[k] === v ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted", ro && "cursor-default opacity-80")}>
+                    className={cn("size-8 rounded-md border text-sm font-medium", scores[k] === v ? "border-primary bg-primary-solid text-primary-foreground" : "hover:bg-muted", ro && "cursor-default opacity-80")}>
                     {n(v)}
                   </button>
                 ))}

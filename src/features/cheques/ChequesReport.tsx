@@ -52,7 +52,10 @@ function ReportDialog({ withSuppliers, onClose }: { withSuppliers: boolean; onCl
   const [f, setF] = useState<ReportFilter>({ from: `${today.slice(0, 7)}-01`, to: "", by: "due" });
   const [busy, setBusy] = useState(false);
   const run = async () => {
-    if (f.from && f.to && f.from > f.to) return toast.error("«من» بعد «إلى»");
+    if (f.from && f.to && f.from > f.to) {
+      toast.error("«من» بعد «إلى»");
+      return;
+    }
     setBusy(true);
     try {
       const cust = await qc.fetchQuery(chequesQuery("all", "", ""));
@@ -148,7 +151,7 @@ function ReportDialog({ withSuppliers, onClose }: { withSuppliers: boolean; onCl
               key={k}
               type="button"
               onClick={() => setF({ ...f, by: k })}
-              className={`flex-1 rounded-lg px-3 py-1.5 ${f.by === k ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+              className={`flex-1 rounded-lg px-3 py-1.5 ${f.by === k ? "bg-primary-solid text-primary-foreground" : "hover:bg-muted"}`}
             >
               {label}
             </button>

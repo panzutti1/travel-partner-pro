@@ -218,7 +218,7 @@ export function OfferStudio() {
               onClick={() => setKind(k)}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-md px-4 py-1.5 font-medium transition-colors",
-                kind === k ? "bg-primary text-primary-foreground" : "text-muted-foreground",
+                kind === k ? "bg-primary-solid text-primary-foreground" : "text-muted-foreground",
               )}
             >
               <Icon className="size-4" />
@@ -346,7 +346,7 @@ export function OfferStudio() {
                                       onClick={() => setCfgOf(id, { hero: u })}
                                       className={cn(
                                         "absolute start-0.5 top-0.5 grid size-5 place-items-center rounded-full text-[11px]",
-                                        hero ? "bg-primary text-primary-foreground" : "bg-black/50 text-white",
+                                        hero ? "bg-primary-solid text-primary-foreground" : "bg-black/50 text-white",
                                       )}
                                     >
                                       ★
@@ -533,7 +533,7 @@ export function OfferStudio() {
                 aria-pressed={i === active}
                 className={cn(
                   "rounded-full border px-3 py-1 text-xs",
-                  i === active ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground",
+                  i === active ? "border-primary bg-primary-solid text-primary-foreground" : "text-muted-foreground",
                 )}
               >
                 {i + 1}. {o.name}

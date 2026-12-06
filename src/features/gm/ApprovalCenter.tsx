@@ -1388,7 +1388,7 @@ function ConfirmDialog({
             onClick={() => void go()}
             className={cn(
               "rounded-md px-4 py-2 text-sm font-bold disabled:opacity-50",
-              approve ? "bg-primary text-primary-foreground" : "bg-bad text-white",
+              approve ? "bg-primary-solid text-primary-foreground" : "bg-bad text-white",
             )}
           >
             {busy ? tr("لحظة…", "Wait…") : approve ? tr("موافقة", "Approve") : tr("رفض", "Reject")}

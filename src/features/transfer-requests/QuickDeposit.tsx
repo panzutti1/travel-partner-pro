@@ -127,7 +127,7 @@ export function QuickDepositDialog({
                 className={cn(
                   "rounded-lg border px-3 py-2 text-sm font-semibold transition-colors",
                   mode === k
-                    ? "border-primary bg-primary text-primary-foreground"
+                    ? "border-primary bg-primary-solid text-primary-foreground"
                     : "bg-background hover:border-primary/50 hover:bg-primary/10",
                 )}
               >

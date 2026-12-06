@@ -81,7 +81,9 @@ function ServiceSuppliersPage() {
               onClick={() => setKind(k)}
               className={cn(
                 "rounded-full border px-3 py-1 text-sm",
-                kind === k ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+                kind === k
+                  ? "border-primary bg-primary-solid text-primary-foreground"
+                  : "hover:bg-muted",
               )}
             >
               {k ? SERVICE_KINDS[k] : "الكل"}

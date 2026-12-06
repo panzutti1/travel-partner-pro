@@ -389,7 +389,7 @@ export function CustomerProfilePage({
               className={cn(
                 "rounded-full px-2 py-0.5 text-xs font-medium",
                 p.party.payment_mode === "credit"
-                  ? "bg-primary text-primary-foreground"
+                  ? "bg-primary-solid text-primary-foreground"
                   : "bg-muted",
               )}
             >
@@ -1048,7 +1048,9 @@ function BookingsTab({ p }: { p: CustomerProfile }) {
             onClick={() => setF(k)}
             className={cn(
               "rounded-full border px-3 py-1 text-sm",
-              f === k ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+              f === k
+                ? "border-primary bg-primary-solid text-primary-foreground"
+                : "hover:bg-muted",
             )}
           >
             {v}{" "}
@@ -1348,7 +1350,7 @@ function StatementTab({ p }: { p: CustomerProfile }) {
               className={cn(
                 "rounded-full border px-3 py-1 text-sm",
                 currency === c
-                  ? "border-primary bg-primary text-primary-foreground"
+                  ? "border-primary bg-primary-solid text-primary-foreground"
                   : "hover:bg-muted",
               )}
             >
@@ -1376,7 +1378,9 @@ function ActivityTab({ p }: { p: CustomerProfile }) {
             onClick={() => setF(k)}
             className={cn(
               "rounded-full border px-3 py-1 text-sm",
-              f === k ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+              f === k
+                ? "border-primary bg-primary-solid text-primary-foreground"
+                : "hover:bg-muted",
             )}
           >
             {v}{" "}
@@ -1483,7 +1487,9 @@ function KindPick({ p }: { p: CustomerProfile }) {
           onClick={() => current !== k && save.mutate(k)}
           className={cn(
             "rounded-full border px-2.5 py-0.5 text-xs",
-            current === k ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+            current === k
+              ? "border-primary bg-primary-solid text-primary-foreground"
+              : "hover:bg-muted",
           )}
         >
           {label}

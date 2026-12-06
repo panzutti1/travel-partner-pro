@@ -179,7 +179,7 @@ function ProfitPage() {
               className={cn(
                 "shrink-0 rounded-lg px-3 py-1.5 text-sm transition-colors",
                 view === v
-                  ? "bg-primary text-primary-foreground"
+                  ? "bg-primary-solid text-primary-foreground"
                   : "text-muted-foreground hover:bg-muted",
               )}
             >

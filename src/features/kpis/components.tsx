@@ -523,7 +523,7 @@ export function PersonPanel({
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="absolute -bottom-1 -end-1 inline-flex size-8 items-center justify-center rounded-full border-2 border-white bg-primary text-primary-foreground shadow"
+                  className="absolute -bottom-1 -end-1 inline-flex size-8 items-center justify-center rounded-full border-2 border-white bg-primary-solid text-primary-foreground shadow"
                   aria-label={tr("تغيير الصورة", "Change photo")}
                   disabled={upload.isPending}
                 >

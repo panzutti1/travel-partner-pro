@@ -641,7 +641,7 @@ function Chip({
       onClick={onClick}
       className={cn(
         "shrink-0 rounded-full border px-3 py-1 text-xs transition-colors",
-        on ? "border-primary bg-primary text-primary-foreground" : "bg-card/60 hover:bg-muted",
+        on ? "border-primary bg-primary-solid text-primary-foreground" : "bg-card/60 hover:bg-muted",
       )}
     >
       {children}

@@ -80,7 +80,9 @@ export function ServiceCatalog({ onBooked }: { onBooked: (id: string) => void })
             onClick={() => setKind(k)}
             className={cn(
               "rounded-full border px-4 py-1.5 text-sm font-medium transition-colors",
-              kind === k ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+              kind === k
+                ? "border-primary bg-primary-solid text-primary-foreground"
+                : "hover:bg-muted",
             )}
           >
             {k ? SERVICE_KINDS[k] : "الكل"}
@@ -475,7 +477,7 @@ function ServiceBookingDialog({
                     onClick={() => setMode(k)}
                     className={cn(
                       "rounded px-3 py-1",
-                      mode === k ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                      mode === k ? "bg-primary-solid text-primary-foreground" : "hover:bg-muted",
                     )}
                   >
                     {k === "new" && <UserPlus className="me-1 inline size-3.5" />}

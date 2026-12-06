@@ -432,7 +432,7 @@ function CompanyForm({ initial, canEdit }: { initial: Company; canEdit: boolean 
                   key={k}
                   type="button"
                   onClick={() => setPreview(k)}
-                  className={`rounded-md px-3 py-1 ${preview === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+                  className={`rounded-md px-3 py-1 ${preview === k ? "bg-primary-solid text-primary-foreground" : "text-muted-foreground"}`}
                 >
                   {k === "invoice" ? "بيان حساب" : "فاوتشر"}
                 </button>

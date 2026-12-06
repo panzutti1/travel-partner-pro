@@ -513,7 +513,9 @@ function Bookings({ p }: { p: Profile }) {
             onClick={() => setF(k)}
             className={cn(
               "rounded-full border px-3 py-1 text-xs",
-              f === k ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+              f === k
+                ? "border-primary bg-primary-solid text-primary-foreground"
+                : "hover:bg-muted",
             )}
           >
             {v}{" "}
@@ -706,7 +708,9 @@ function StatementTab({ p }: { p: Profile }) {
               onClick={() => setSide(k)}
               className={cn(
                 "rounded-full border px-3 py-1 text-sm",
-                side === k ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+                side === k
+                  ? "border-primary bg-primary-solid text-primary-foreground"
+                  : "hover:bg-muted",
               )}
             >
               {v}
@@ -720,7 +724,9 @@ function StatementTab({ p }: { p: Profile }) {
               onClick={() => setCurrency(c)}
               className={cn(
                 "rounded-full border px-3 py-1 text-sm tabular-nums",
-                cur === c ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+                cur === c
+                  ? "border-primary bg-primary-solid text-primary-foreground"
+                  : "hover:bg-muted",
               )}
             >
               {c}
@@ -1287,7 +1293,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
             <span
               className={cn(
                 "rounded-full px-2 py-0.5 text-xs font-medium",
-                contracted ? "bg-primary text-primary-foreground" : "bg-muted",
+                contracted ? "bg-primary-solid text-primary-foreground" : "bg-muted",
               )}
             >
               {contracted ? "متعاقد معاه" : "خارجي"}

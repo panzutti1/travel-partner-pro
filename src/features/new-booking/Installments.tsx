@@ -28,7 +28,7 @@ export function OneOrMany({ split, onSplit }: { split: boolean; onSplit: (v: boo
           onClick={() => onSplit(v as boolean)}
           className={cn(
             "rounded-md px-3 py-1 text-sm",
-            split === v ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+            split === v ? "bg-primary-solid text-primary-foreground" : "hover:bg-muted",
           )}
         >
           {label as string}

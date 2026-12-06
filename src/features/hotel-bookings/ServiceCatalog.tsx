@@ -80,7 +80,9 @@ export function ServiceCatalog({ onBooked }: { onBooked: (id: string) => void })
             onClick={() => setKind(k)}
             className={cn(
               "rounded-full border px-4 py-1.5 text-sm font-medium transition-colors",
-              kind === k ? "border-primary bg-primary-solid text-primary-foreground" : "hover:bg-muted",
+              kind === k
+                ? "border-primary bg-primary-solid text-primary-foreground"
+                : "hover:bg-muted",
             )}
           >
             {k ? SERVICE_KINDS[k] : "الكل"}

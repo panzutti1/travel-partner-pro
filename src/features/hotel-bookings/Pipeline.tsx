@@ -1235,7 +1235,9 @@ function BookingBody({
                     onClick={() => onSwitch?.(m.reservation_id)}
                     className={cn(
                       "inline-flex max-w-60 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors",
-                      on ? "border-primary bg-primary-solid text-primary-foreground" : "hover:bg-muted",
+                      on
+                        ? "border-primary bg-primary-solid text-primary-foreground"
+                        : "hover:bg-muted",
                     )}
                   >
                     {k === "hotel" ? (

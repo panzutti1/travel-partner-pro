@@ -513,7 +513,9 @@ function Bookings({ p }: { p: Profile }) {
             onClick={() => setF(k)}
             className={cn(
               "rounded-full border px-3 py-1 text-xs",
-              f === k ? "border-primary bg-primary-solid text-primary-foreground" : "hover:bg-muted",
+              f === k
+                ? "border-primary bg-primary-solid text-primary-foreground"
+                : "hover:bg-muted",
             )}
           >
             {v}{" "}
@@ -706,7 +708,9 @@ function StatementTab({ p }: { p: Profile }) {
               onClick={() => setSide(k)}
               className={cn(
                 "rounded-full border px-3 py-1 text-sm",
-                side === k ? "border-primary bg-primary-solid text-primary-foreground" : "hover:bg-muted",
+                side === k
+                  ? "border-primary bg-primary-solid text-primary-foreground"
+                  : "hover:bg-muted",
               )}
             >
               {v}
@@ -720,7 +724,9 @@ function StatementTab({ p }: { p: Profile }) {
               onClick={() => setCurrency(c)}
               className={cn(
                 "rounded-full border px-3 py-1 text-sm tabular-nums",
-                cur === c ? "border-primary bg-primary-solid text-primary-foreground" : "hover:bg-muted",
+                cur === c
+                  ? "border-primary bg-primary-solid text-primary-foreground"
+                  : "hover:bg-muted",
               )}
             >
               {c}

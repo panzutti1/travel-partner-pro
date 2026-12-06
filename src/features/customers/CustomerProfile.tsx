@@ -1048,7 +1048,9 @@ function BookingsTab({ p }: { p: CustomerProfile }) {
             onClick={() => setF(k)}
             className={cn(
               "rounded-full border px-3 py-1 text-sm",
-              f === k ? "border-primary bg-primary-solid text-primary-foreground" : "hover:bg-muted",
+              f === k
+                ? "border-primary bg-primary-solid text-primary-foreground"
+                : "hover:bg-muted",
             )}
           >
             {v}{" "}
@@ -1376,7 +1378,9 @@ function ActivityTab({ p }: { p: CustomerProfile }) {
             onClick={() => setF(k)}
             className={cn(
               "rounded-full border px-3 py-1 text-sm",
-              f === k ? "border-primary bg-primary-solid text-primary-foreground" : "hover:bg-muted",
+              f === k
+                ? "border-primary bg-primary-solid text-primary-foreground"
+                : "hover:bg-muted",
             )}
           >
             {v}{" "}
@@ -1483,7 +1487,9 @@ function KindPick({ p }: { p: CustomerProfile }) {
           onClick={() => current !== k && save.mutate(k)}
           className={cn(
             "rounded-full border px-2.5 py-0.5 text-xs",
-            current === k ? "border-primary bg-primary-solid text-primary-foreground" : "hover:bg-muted",
+            current === k
+              ? "border-primary bg-primary-solid text-primary-foreground"
+              : "hover:bg-muted",
           )}
         >
           {label}

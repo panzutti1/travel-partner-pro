@@ -70,7 +70,9 @@ function ServiceOffersPage() {
             onClick={() => setKind(k)}
             className={cn(
               "rounded-full border px-3 py-1 text-sm transition-colors",
-              kind === k ? "border-primary bg-primary-solid text-primary-foreground" : "hover:bg-muted",
+              kind === k
+                ? "border-primary bg-primary-solid text-primary-foreground"
+                : "hover:bg-muted",
             )}
           >
             {k ? OFFER_KINDS[k] : "الكل"}

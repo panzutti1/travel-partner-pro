@@ -6,17 +6,16 @@
 -- recorded there (sup_collect_recorded), and nothing once the plan is closed (hotel_document_id). Owner's explicit
 -- authorization 2026-12-06 («صلّحها»): the same rule here. Guarded text replace of the two cap lines; nothing else
 -- in the function changes.
+-- The live function was rewritten outside this repo (single receipt per payment, `planned_for_rid`); its cap reads
+-- `coalesce(pl.hotel_amount,0)` twice — exactly those two are replaced.
 DO $do$
 DECLARE def text := pg_get_functiondef('ops_private.booking_group_pay_base(uuid,uuid,jsonb)'::regprocedure);
-        a text := 'WHEN 2 THEN mon.due - coalesce(pl.arrival_amount, 0) - coalesce(pl.hotel_amount, 0) - mon.paid';
-        b text := 'ELSE mon.due - coalesce(pl.hotel_amount, 0) - mon.paid END;';
-        h text := 'CASE WHEN pl.hotel_document_id IS NULL THEN greatest(coalesce(pl.hotel_amount, 0) - ops_private.sup_collect_recorded(rid), 0) ELSE 0 END';
+        a text := 'coalesce(pl.hotel_amount,0)';
+        h text := '(CASE WHEN pl.hotel_document_id IS NULL THEN greatest(coalesce(pl.hotel_amount, 0) - ops_private.sup_collect_recorded(rid), 0) ELSE 0 END)';
 BEGIN
-  IF (SELECT count(*) FROM regexp_matches(def, 'coalesce\(pl\.hotel_amount, 0\) - mon\.paid', 'g')) <> 2
-     OR position(a IN def) = 0 OR position(b IN def) = 0 OR position('sup_collect_recorded' IN def) > 0 THEN
+  IF (length(def) - length(replace(def, a, ''))) / length(a) <> 2
+     OR position('cap := case pass' IN def) = 0 OR position('sup_collect_recorded' IN def) > 0 THEN
     RAISE EXCEPTION 'booking_group_pay_base changed — not patched';
   END IF;
-  def := replace(def, a, 'WHEN 2 THEN mon.due - coalesce(pl.arrival_amount, 0) - ' || h || ' - mon.paid');
-  def := replace(def, b, 'ELSE mon.due - ' || h || ' - mon.paid END;  -- hotel part once');
-  EXECUTE def;
+  EXECUTE replace(def, a, h);
 END $do$;

@@ -67,6 +67,7 @@ import {
   earliestBookDate, todayIso,
 } from "@/features/operations/model";
 import { DraftGroupRooming } from "./DraftGroupRooming";
+import { DockedSheet } from "./rooming-dock";
 import { HotelRequestBar } from "./HotelRequestDialog";
 import { roomSummary } from "@/features/operations/api";
 import {
@@ -349,7 +350,9 @@ export function HotelLineCard({
         </div>
       )}
       {(line.type === "hotel" || line.type === "external_hotel") && (
-        <SheetSection setHost={setHost} onAdd={addRoomToLast} />
+        <DockedSheet title={line.type === "external_hotel" ? line.hotelName : (fallbackHotel?.name ?? "")}>
+          <SheetSection setHost={setHost} onAdd={addRoomToLast} />
+        </DockedSheet>
       )}
       {onGroup && named && !amend && (
         <DraftGroupRooming

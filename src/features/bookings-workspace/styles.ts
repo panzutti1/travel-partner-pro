@@ -158,6 +158,16 @@ export const WS_CSS = `
 .ws-content .vxh-rm .vxh-x{justify-self:start}
 .ws-content .vxh .vxh-in{height:42px}
 .ws-content .vxh-ct{font-size:16px;margin-bottom:10px}
+/* «شيت التسكين» of the hotel cards, drawn in «التسكين» (new-booking/rooming-dock.tsx): a room = a small card */
+.ws-dock{display:grid;gap:12px;min-width:0}
+.ws-dock-card{display:grid;gap:8px;min-width:0;padding:12px;border:1px solid var(--w-line);border-radius:12px;background:var(--w-bg)}
+.ws-dock-title{font-size:14.5px;font-weight:800}
+.ws-content [class~="xl:hidden"]{display:block}
+.ws-content span[class~="xl:hidden"][class~="mt-0.5"]{display:none}
+.ws-dock [class~="w-36"][class~="xl:hidden"]{width:100%}
+.ws-dock [class~="hidden"][class~="md:grid"]{display:none}
+.ws-dock [class~="md:grid-cols-[6.5rem_minmax(0,1fr)_10rem]"]{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.ws-dock [class~="md:grid-cols-[6.5rem_minmax(0,1fr)_10rem]"]>:first-child{grid-column:1/-1}
 .ws-subtabs{display:flex;flex-wrap:wrap;gap:6px}
 .ws-subtabs button{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--w-line);background:var(--w-bg);color:var(--w-tx2);font-size:12.5px;font-weight:700;cursor:pointer}
 .ws-subtabs button svg{width:15px;height:15px}

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  hotelDeal,
+  hotelRows,
   isOver,
+  nightsSplit,
   payState,
   copyText,
   groupOfId,
@@ -207,5 +210,65 @@ describe("isOver", () => {
     expect(
       isOver({ section: "cancelled", members: [m("cancelled", "hotel", "", "2026-12-01")] }, today),
     ).toBe(false);
+  });
+});
+
+describe("hotel view", () => {
+  it("splits nights into weekdays and weekend (ISO days)", () => {
+    // 2026-12-03 is a Thursday: Thu, Fri, Sat, Sun nights
+    expect(nightsSplit("2026-12-03", "2026-12-07", [4, 5])).toEqual({ week: 2, weekend: 2 });
+    expect(nightsSplit("", "2026-12-07")).toEqual({ week: 0, weekend: 0 });
+  });
+  it("reads an outside hotel's room lines with weekend prices", () => {
+    const d = {
+      kind: "service" as const,
+      rooms: [],
+      check_in: "2026-12-03",
+      check_out: "2026-12-07",
+      nights: 4,
+      service: {
+        details: {
+          channel: "intermediary",
+          check_in: "2026-12-03",
+          check_out: "2026-12-07",
+          weekend_days: [4, 5],
+          room_lines: [
+            { room: "دبل", qty: 2, cost_night: "3600", sell_night: "3700", sell_weekend: "4000" },
+          ],
+        },
+      },
+    } as unknown as Parameters<typeof hotelRows>[0];
+    const [r] = hotelRows(d);
+    expect(r!.qty).toBe(2);
+    expect(r!.sellTotal).toBe(2 * (2 * 3700 + 2 * 4000));
+    expect(r!.costTotal).toBe(2 * 4 * 3600);
+    expect(hotelDeal(d as never)).toBe("intermediary");
+  });
+  it("reads a contracted hotel's rooms as booked", () => {
+    const d = {
+      kind: "hotel" as const,
+      rooms: [
+        {
+          room_type_id: "t",
+          code: "DBL",
+          name: "دبل",
+          qty: 2,
+          per_night: 3600,
+          unit_total: 14400,
+          total: 28800,
+        },
+      ],
+      service: null,
+      check_in: "",
+      check_out: "",
+      nights: 4,
+    } as unknown as Parameters<typeof hotelRows>[0];
+    expect(hotelRows(d)[0]).toMatchObject({
+      room: "دبل",
+      qty: 2,
+      sellNight: 3600,
+      sellTotal: 28800,
+    });
+    expect(hotelDeal(d as never)).toBe("contracted");
   });
 });

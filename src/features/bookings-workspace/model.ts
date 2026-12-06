@@ -303,3 +303,117 @@ export const SECTIONS: { id: SectionId; label: string }[] = [
 /** a board row's searchable text (the server search adds guest names and confirmation numbers) */
 export const rowText = (r: BoardRow) =>
   [r.ref, r.customer_name, r.customer_phone, r.title, r.subtitle].filter(Boolean).join(" ");
+
+// ---------------------------------------------------------------- «الفندق والإقامة» view (owner 2026-12-06)
+const EXT_WEEKEND_DAYS = [4, 5];
+
+/** Nights of a stay split into weekday / weekend nights (ISO week days 1 = Mon … 7 = Sun). */
+export function nightsSplit(
+  checkIn: string,
+  checkOut: string,
+  weekend: readonly number[] = EXT_WEEKEND_DAYS,
+): { week: number; weekend: number } {
+  const out = { week: 0, weekend: 0 };
+  if (!/^\d{4}-\d{2}-\d{2}/.test(checkIn) || !/^\d{4}-\d{2}-\d{2}/.test(checkOut)) return out;
+  const d = new Date(`${checkIn.slice(0, 10)}T00:00:00Z`);
+  const end = new Date(`${checkOut.slice(0, 10)}T00:00:00Z`);
+  for (let i = 0; d < end && i < 400; i++) {
+    const iso = d.getUTCDay() === 0 ? 7 : d.getUTCDay();
+    if (weekend.includes(iso)) out.weekend++;
+    else out.week++;
+    d.setUTCDate(d.getUTCDate() + 1);
+  }
+  return out;
+}
+
+export type HotelRow = {
+  key: string;
+  room: string;
+  /** the room type's code (contracted); an outside hotel's line names its type itself */
+  type: string;
+  qty: number;
+  /** a night's selling / cost price (weekdays); null = not known here */
+  sellNight: number | null;
+  costNight: number | null;
+  sellWeekend: number | null;
+  costWeekend: number | null;
+  /** the rooms of this line for the whole stay */
+  sellTotal: number | null;
+  costTotal: number | null;
+};
+
+const num = (v: unknown): number | null => {
+  const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/,/g, ""));
+  return String(v ?? "").trim() !== "" && Number.isFinite(n) ? n : null;
+};
+
+/** How a hotel line was bought: contracted (our catalog), or an outside hotel direct / through a company. */
+export function hotelDeal(
+  d: Pick<BookingDetail, "kind" | "service">,
+): "contracted" | "direct" | "intermediary" {
+  if (d.kind === "hotel") return "contracted";
+  const det = (d.service?.details ?? {}) as Record<string, unknown>;
+  return det["channel"] === "direct" ? "direct" : "intermediary";
+}
+
+/** The booked rooms of a hotel line with their night prices and totals, as booked (nothing re-priced). */
+export function hotelRows(
+  d: Pick<BookingDetail, "kind" | "rooms" | "service" | "check_in" | "check_out" | "nights">,
+): HotelRow[] {
+  if (d.kind === "hotel")
+    return d.rooms.map((r) => ({
+      key: r.room_type_id,
+      room: r.name || r.code,
+      type: r.name && r.code ? r.code : "",
+      qty: r.qty,
+      sellNight: r.per_night > 0 ? r.per_night : null,
+      costNight: null,
+      sellWeekend: null,
+      costWeekend: null,
+      sellTotal: r.total > 0 ? r.total : r.unit_total > 0 ? r.unit_total * r.qty : null,
+      costTotal: null,
+    }));
+  const det = (d.service?.details ?? {}) as Record<string, unknown>;
+  const lines = Array.isArray(det["room_lines"])
+    ? (det["room_lines"] as Record<string, unknown>[])
+    : [];
+  const ci = String(det["check_in"] ?? "") || d.check_in;
+  const co = String(det["check_out"] ?? "") || d.check_out;
+  const wd = Array.isArray(det["weekend_days"])
+    ? (det["weekend_days"] as number[])
+    : EXT_WEEKEND_DAYS;
+  const n = nightsSplit(ci, co, wd);
+  const stay = (night: number | null, weekend: number | null, qty: number) =>
+    night === null
+      ? null
+      : Math.round(qty * (n.week * night + n.weekend * (weekend ?? night)) * 100) / 100;
+  return lines.map((x, i) => {
+    const qty = Number(x["qty"]) || 1;
+    const sellNight = num(x["sell_night"]);
+    const costNight = num(x["cost_night"]);
+    const sellWeekend = num(x["sell_weekend"]);
+    const costWeekend = num(x["cost_weekend"]);
+    return {
+      key: `x${i}`,
+      room: String(x["room"] ?? "") || "غرفة",
+      type: "",
+      qty,
+      sellNight,
+      costNight,
+      sellWeekend,
+      costWeekend,
+      sellTotal: stay(sellNight, sellWeekend, qty),
+      costTotal: stay(costNight, costWeekend, qty),
+    };
+  });
+}
+
+/** Where an outside / contracted hotel is, in a few words. */
+export function hotelPlace(d: Pick<BookingDetail, "kind" | "hotel" | "service">): string {
+  if (d.kind === "hotel") return d.hotel.address || "";
+  const det = (d.service?.details ?? {}) as Record<string, unknown>;
+  return [det["city"], det["address"]]
+    .map((v) => String(v ?? "").trim())
+    .filter(Boolean)
+    .join("، ");
+}

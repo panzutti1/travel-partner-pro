@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, CalendarClock, CirclePlus, FileText, Wallet } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarClock,
+  CirclePlus,
+  FileText,
+  LayoutPanelLeft,
+  Wallet,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -13,6 +20,8 @@ import { BookingFollowPage } from "@/features/new-booking/BookingFollow";
 import { PipelineList, sectionCounts, useBoard } from "@/features/hotel-bookings/Pipeline";
 import { PROCESS, SECTION_ORDER } from "@/features/hotel-bookings/model";
 import { STAGE_TONE } from "@/features/hotel-bookings/BookingSheet";
+import { BookingsWorkspace } from "@/features/bookings-workspace/BookingsWorkspace";
+import type { StatusView } from "@/features/bookings-workspace/model";
 import {
   groupBoard,
   hasOutstanding,
@@ -22,10 +31,25 @@ import {
   type BookingView,
 } from "@/features/hotel-bookings/sheet";
 
-type SearchParams = { tab?: BookingView; open?: string; offers?: "1"; priority?: BookingPriority };
+type SearchParams = {
+  tab?: BookingView;
+  open?: string;
+  offers?: "1";
+  priority?: BookingPriority;
+  /** «تعديل سريع»: the booking open beside the list */
+  quick?: string;
+  /** the workspace's status view */
+  st?: StatusView;
+  /** the older sheet («الشيت») instead of the workspace */
+  view?: "sheet";
+};
+const ST_VIEWS: StatusView[] = ["open", "all", "cancelled", ...SECTION_ORDER];
 // «مكتملة» has its own page (/completed), so it is not a chip here
 // no «حجز مبدئي» any more: every booking goes to the supplier right away (owner's decision 2026-11-12)
-const VIEWS: BookingView[] = ["open", ...SECTION_ORDER.filter((k) => k !== "awaiting" && k !== "done")];
+const VIEWS: BookingView[] = [
+  "open",
+  ...SECTION_ORDER.filter((k) => k !== "awaiting" && k !== "done"),
+];
 const PRIORITIES: BookingPriority[] = ["all", "newest", "upcoming", "due_soon", "unpaid"];
 
 // «الحجوزات»: every booking (hotels and services) on one sheet. «الشغالة» shows every booking not
@@ -44,6 +68,13 @@ export const Route = createFileRoute("/_authenticated/booking-stages")({
     ...(typeof s["priority"] === "string" && (PRIORITIES as string[]).includes(s["priority"])
       ? { priority: s["priority"] as BookingPriority }
       : {}),
+    ...(typeof s["quick"] === "string" && /^[0-9a-f-]{36}$/i.test(s["quick"])
+      ? { quick: s["quick"] }
+      : {}),
+    ...(typeof s["st"] === "string" && (ST_VIEWS as string[]).includes(s["st"])
+      ? { st: s["st"] as StatusView }
+      : {}),
+    ...(s["view"] === "sheet" ? { view: "sheet" as const } : {}),
   }),
   head: () => ({
     meta: [
@@ -91,6 +122,9 @@ function BookingsPage() {
     tab?: BookingView | undefined;
     open?: string | undefined;
     priority?: BookingPriority | undefined;
+    quick?: string | undefined;
+    st?: StatusView | undefined;
+    view?: "sheet" | undefined;
   }) =>
     void navigate({
       search: (s): SearchParams => {
@@ -99,9 +133,23 @@ function BookingsPage() {
           ...(merged.tab ? { tab: merged.tab } : {}),
           ...(merged.open ? { open: merged.open } : {}),
           ...(merged.priority && merged.priority !== "all" ? { priority: merged.priority } : {}),
+          ...(merged.quick ? { quick: merged.quick } : {}),
+          ...(merged.st && merged.st !== "open" ? { st: merged.st } : {}),
+          ...(merged.view ? { view: merged.view } : {}),
         };
       },
     });
+  const offersDialog = (
+    <Dialog open={offersOpen} onOpenChange={setOffersOpen}>
+      <DialogContent className="h-[96vh] max-h-[96vh] w-[98vw] max-w-[98vw] overflow-y-auto sm:max-w-[98vw]">
+        <DialogTitle>إنشاء عروض</DialogTitle>
+        <DialogDescription>
+          اختار فندق أو برنامج عمرة، حدد تاريخ العرض والأسعار، وصدّره PDF للعملاء.
+        </DialogDescription>
+        {offersOpen && <OfferStudio />}
+      </DialogContent>
+    </Dialog>
+  );
 
   if (params.open)
     return (
@@ -110,6 +158,25 @@ function BookingsPage() {
         id={params.open}
         onBack={() => go({ open: undefined })}
       />
+    );
+  // «كل الحجوزات» as a workspace: the list + «تعديل سريع» beside it (owner 2026-12-06)
+  if (params.view !== "sheet")
+    return (
+      <>
+        <BookingsWorkspace
+          status={params.st ?? "open"}
+          priority={priority}
+          quick={params.quick}
+          onStatus={(v) => go({ st: v })}
+          onPriority={(v) => go({ priority: v })}
+          onQuick={(id) => go({ quick: id })}
+          onFull={(id) => go({ open: id, quick: undefined })}
+          onSheet={() => go({ view: "sheet", quick: undefined })}
+          onOffers={() => setOffersOpen(true)}
+          assign={canManage ? <AssignAllButton /> : null}
+        />
+        {offersDialog}
+      </>
     );
   return (
     <>
@@ -167,6 +234,14 @@ function BookingsPage() {
         </div>
         {canManage && (
           <div className="ms-auto flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => go({ view: undefined })}
+            >
+              <LayoutPanelLeft className="size-4" /> مساحة العمل
+            </Button>
             <Link to="/new-booking" className={buttonVariants({ size: "sm" })}>
               <CirclePlus className="size-4" /> إنشاء حجز
             </Link>
@@ -231,15 +306,7 @@ function BookingsPage() {
         priority={priority}
         onPriority={(value) => go({ tab: "open", open: undefined, priority: value })}
       />
-      <Dialog open={offersOpen} onOpenChange={setOffersOpen}>
-        <DialogContent className="h-[96vh] max-h-[96vh] w-[98vw] max-w-[98vw] overflow-y-auto sm:max-w-[98vw]">
-          <DialogTitle>إنشاء عروض</DialogTitle>
-          <DialogDescription>
-            اختار فندق أو برنامج عمرة، حدد تاريخ العرض والأسعار، وصدّره PDF للعملاء.
-          </DialogDescription>
-          {offersOpen && <OfferStudio />}
-        </DialogContent>
-      </Dialog>
+      {offersDialog}
     </>
   );
 }

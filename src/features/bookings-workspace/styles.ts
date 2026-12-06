@@ -174,19 +174,57 @@ export const WS_CSS = `
 .ws-dock [class~="hidden"][class~="md:grid"]{display:none}
 .ws-dock [class~="md:grid-cols-[6.5rem_minmax(0,1fr)_10rem]"]{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .ws-dock [class~="md:grid-cols-[6.5rem_minmax(0,1fr)_10rem]"]>:first-child{grid-column:1/-1}
+/* «الدفع والمالية»: KPIs, progress, main (history · schedule · supplier transfers) + side (summary · actions) */
+.ws-kpis{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}
+@container (max-width:760px){.ws-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ws-kpi{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 10px;padding:10px 12px;border:1px solid var(--w-line);border-radius:12px;background:var(--w-bg);min-width:0}
+.ws-kpi .ic{grid-row:span 3;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--w-up);color:var(--w-acc)}
+.ws-kpi .ic svg{width:17px;height:17px}
+.ws-kpi small{color:var(--w-tx2);font-size:12px}
+.ws-kpi b{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ws-kpi .ws-badge{justify-self:start}
+.ws-kpi.good b{color:var(--w-good)}.ws-kpi.good .ic{color:var(--w-good)}
+.ws-kpi.bad b{color:var(--w-bad)}.ws-kpi.bad .ic{color:var(--w-bad)}
+.ws-prog{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 12px;border:1px solid var(--w-line);border-radius:12px;background:var(--w-bg);font-size:12.5px}
+.ws-prog .bar{flex:1 1 10rem;height:8px;border-radius:999px;background:var(--w-up);overflow:hidden}
+.ws-prog .bar i{display:block;height:100%;border-radius:inherit;background:var(--w-acc)}
+.ws-prog b{color:var(--w-acc);font-size:14px}
+.ws-fin{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);grid-template-areas:"act" "main" "brk";align-items:start}
+.ws-fin-main{grid-area:main;display:grid;gap:12px;min-width:0}
+.ws-fin>.ws-break{grid-area:brk}.ws-fin>.ws-acts{grid-area:act}
+@container (min-width:860px){.ws-fin{grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);grid-template-areas:"main brk" "main act";grid-template-rows:auto 1fr}}
+@container (max-width:859px){.ws-fin .ws-acts{display:flex;flex-wrap:wrap;align-items:center}.ws-fin .ws-acts>b{width:100%}.ws-fin .ws-acts .ws-btn.line{width:auto}}
+.ws-btn.pri.line{background:var(--w-acc);color:var(--w-onacc)}
+.ws-tbl{display:grid;gap:8px}
+.ws-tbl>header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.ws-tbl>header b{font-size:14px;font-weight:800}
+.ws-tbl>header small{font-weight:400;margin-inline-start:6px}
+.ws-tblwrap{overflow-x:auto}
+.ws-tbl table{width:100%;border-collapse:collapse;font-size:12.5px}
+.ws-tbl th{text-align:start;padding:6px;color:var(--w-tx2);font-weight:700;border-bottom:1px solid var(--w-line);white-space:nowrap}
+.ws-tbl td{padding:7px 6px;border-bottom:1px solid var(--w-row);vertical-align:middle}
+.ws-tbl tr:last-child td{border-bottom:0}
+.ws-tbl td small{display:block;font-size:11px}
+.ws-tbl td.b{font-weight:800;white-space:nowrap}
+.ws-tbl td .cut{max-width:16rem}
+.ws-tbl td .how{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-width:9rem}
+.ws-tbl .acts{display:inline-flex;flex-wrap:wrap;gap:4px}
+.ws-chip.sm{height:26px;padding:0 10px;font-size:12px}
+.ws-break dl{display:grid;gap:0;margin-top:6px;font-size:12.5px}
+.ws-break dl>div{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--w-row)}
+.ws-break dl>div:last-child{border-bottom:0}
+.ws-break dl>div.sub{font-size:12px;color:var(--w-tx2);padding-inline-start:10px}
+.ws-break dl>div.off{opacity:.55}
+.ws-break dl>div.tot{font-weight:800;font-size:13.5px;border-top:1px solid var(--w-line)}
+.ws-break dt{min-width:0}
+.ws-break dd{white-space:nowrap;font-weight:700}
+.ws-acts{display:grid;gap:6px}
+.ws-acts>b{font-size:14px;font-weight:800;margin-bottom:2px}
 .ws-subtabs{display:flex;flex-wrap:wrap;gap:6px}
 .ws-subtabs button{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--w-line);background:var(--w-bg);color:var(--w-tx2);font-size:12.5px;font-weight:700;cursor:pointer}
 .ws-subtabs button svg{width:15px;height:15px}
 .ws-subtabs button small{font-weight:400}
 .ws-subtabs button[aria-selected=true]{border-color:var(--w-acc);color:var(--w-acc);background:var(--w-sel)}
-.ws-fold{border:1px solid var(--w-line);border-radius:12px;background:var(--w-bg);min-width:0}
-.ws-fold-h{display:flex;align-items:center;gap:8px;width:100%;padding:11px 12px;text-align:start;cursor:pointer}
-.ws-fold-h svg{width:16px;height:16px;color:var(--w-tx2);transition:transform .15s;transform:rotate(90deg)}
-.ws-fold.on .ws-fold-h svg{transform:none;color:var(--w-acc)}
-.ws-fold-h b{font-size:14px;font-weight:800}
-.ws-fold-h small{margin-inline-start:auto;font-size:12px}
-.ws-fold-h:focus-visible{outline:2px solid var(--w-acc);outline-offset:-2px;border-radius:12px}
-.ws-fold>div{padding:0 12px 12px;min-width:0}
 .ws-head{display:flex;align-items:center;gap:10px}
 .ws-head .ic{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--w-up);color:var(--w-acc);flex:none}
 .ws-head .ic svg{width:18px;height:18px}

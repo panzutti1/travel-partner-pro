@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  payState,
   copyText,
   groupOfId,
   inStatus,
@@ -148,5 +149,15 @@ describe("bookings workspace model", () => {
     expect(groupOfId(rows, "zz")).toBeNull();
     expect(pageOf([1, 2, 3, 4, 5], 9, 2)).toEqual({ rows: [5], page: 3, pages: 3, start: 4 });
     expect(pageButtons(5, 10)).toEqual([1, 0, 4, 5, 6, 0, 10]);
+  });
+});
+
+describe("payState", () => {
+  it("names one currency's totals", () => {
+    expect(payState({ due: 100, paid: 0, left: 100 }).label).toBe("مدفعش");
+    expect(payState({ due: 100, paid: 40, left: 60 }).label).toBe("مدفوع جزء");
+    expect(payState({ due: 100, paid: 100, left: 0 }).label).toBe("خالص");
+    expect(payState({ due: 100, paid: 120, left: -20 }).label).toBe("زيادة للعميل");
+    expect(payState({ due: 0, paid: 0, left: 0 }).tone).toBe("off");
   });
 });

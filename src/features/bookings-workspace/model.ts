@@ -45,6 +45,14 @@ export function payWord(g: Pick<SheetRow, "money" | "section">): PayWord {
   return { label: "مدفوع جزء", tone: "wait" };
 }
 
+/** the same words for one currency's totals (the panel's «حالة الدفع») */
+export function payState(m: { due: number; paid: number; left: number }): PayWord {
+  if (m.left < -0.005) return { label: "زيادة للعميل", tone: "wait" };
+  if (m.left <= 0.005) return { label: m.due > 0 ? "خالص" : "—", tone: m.due > 0 ? "ok" : "off" };
+  if (m.paid <= 0.005) return { label: "مدفعش", tone: "bad" };
+  return { label: "مدفوع جزء", tone: "wait" };
+}
+
 /** what a booking is: the hotel(s) / service(s) of its live lines, once each */
 export function titleOf(g: SheetRow): string {
   const live = g.members.filter((m) => m.stage !== "cancelled");

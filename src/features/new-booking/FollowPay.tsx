@@ -20,9 +20,15 @@ import { collectProblem, emptyPay, payPayload, paySummary, type PayState } from 
 export function FollowPay({
   anchor,
   members,
+  only,
+  onPaid,
 }: {
   anchor: BookingDetail;
   members: readonly BookingDetail[];
+  /** «كل الحجوزات» quick panel: just the dates of what is left, or just the payment form (in a dialog) */
+  only?: "due" | "form";
+  /** after a payment is recorded */
+  onPaid?: () => void;
 }) {
   const { allows } = useAuth();
   const qc = useQueryClient();
@@ -51,10 +57,117 @@ export function FollowPay({
       setKey(newKey());
       setError("");
       void qc.invalidateQueries({ queryKey: hbKeys.all });
+      onPaid?.();
     },
     onError: (e) => setError(e instanceof Error ? e.message : "تعذر تسجيل الدفعة"),
   });
   const ids = live.filter((m) => m.outstanding > 0).map((m) => m.reservation_id);
+
+  const paidMsg = (
+    <p className="flex items-center gap-2 rounded-lg border border-good/30 bg-good/5 px-4 py-3 text-sm">
+      <CheckCircle2 className="size-4 text-good" />
+      العميل دفع كل اللي عليه.
+    </p>
+  );
+  const dueBlock = (
+    <>
+      {canPay ? (
+        <DueRows
+          anchor={anchor.reservation_id}
+          ids={ids}
+          owed={owed}
+          currency={currency}
+          due={
+            live.find((m) => m.outstanding > 0 && m.customer_due?.date)?.customer_due ??
+            anchor.customer_due
+          }
+          start={
+            live
+              .map((m) => m.check_in)
+              .filter(Boolean)
+              .sort()[0]
+          }
+        />
+      ) : (
+        <CustomerDue
+          id={anchor.reservation_id}
+          ids={ids}
+          due={
+            live.find((m) => m.outstanding > 0 && m.customer_due?.date)?.customer_due ??
+            anchor.customer_due
+          }
+          outstanding={owed}
+          currency={currency}
+          canEdit={canPay}
+          onDone={() => void qc.invalidateQueries({ queryKey: hbKeys.all })}
+        />
+      )}
+    </>
+  );
+  const formBlock = (
+    <>
+      {canPay && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-medium">سجّل دفعة — العميل دفع؟ حتى لو قبل ميعادها</p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                setPay({
+                  ...pay,
+                  cash: { ...pay.cash, amount: "" },
+                  balance: "",
+                  transfer: { ...pay.transfer, amount: String(owed) },
+                })
+              }
+            >
+              الباقي كله ({formatMoney(owed, currency)})
+            </Button>
+          </div>
+          <PayNowFields
+            pay={pay}
+            onPay={setPay}
+            state={state}
+            currency={currency}
+            customerName={anchor.customer.name}
+            total={owed}
+            balanceAllowed={allows("customer_credit.apply")}
+          />
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              disabled={save.isPending || Boolean(problem)}
+              onClick={() => {
+                setError("");
+                save.mutate();
+              }}
+            >
+              <Banknote className="size-4" />
+              {save.isPending
+                ? "جارٍ التسجيل…"
+                : `سجّل الدفعة${s.now > 0 ? ` ${formatMoney(s.now, currency)}` : ""}`}
+            </Button>
+            {s.now > 0 && s.now < owed && (
+              <span className="text-xs text-muted-foreground tabular-nums">
+                هيفضل {formatMoney(owed - s.now, currency)}
+              </span>
+            )}
+            {problem && s.now > 0 && (
+              <span className="text-xs text-muted-foreground">⟵ {problem}</span>
+            )}
+          </div>
+          <FormError message={error} />
+          <p className="text-xs text-muted-foreground">
+            الدفعة بتتوزع على خدمات الحجز (الأقرب ميعادًا الأول) وبتنزل من أقرب دفعة فوق. التحويل
+            بيستنى تأكيد الحسابات، وإيصاله بيظهر جنبه في «اللي اتدفع».
+          </p>
+        </div>
+      )}
+    </>
+  );
+  if (only) return owed <= 0 ? paidMsg : only === "due" ? dueBlock : formBlock;
 
   return (
     <section
@@ -87,102 +200,11 @@ export function FollowPay({
       {/* every payment made, then what is left (owner 2026-12-05) */}
       <PaidList members={members} />
       {owed <= 0 ? (
-        <p className="flex items-center gap-2 rounded-lg border border-good/30 bg-good/5 px-4 py-3 text-sm">
-          <CheckCircle2 className="size-4 text-good" />
-          العميل دفع كل اللي عليه.
-        </p>
+        paidMsg
       ) : (
         <>
-          {canPay ? (
-            <DueRows
-              anchor={anchor.reservation_id}
-              ids={ids}
-              owed={owed}
-              currency={currency}
-              due={
-                live.find((m) => m.outstanding > 0 && m.customer_due?.date)?.customer_due ??
-                anchor.customer_due
-              }
-              start={
-                live
-                  .map((m) => m.check_in)
-                  .filter(Boolean)
-                  .sort()[0]
-              }
-            />
-          ) : (
-            <CustomerDue
-              id={anchor.reservation_id}
-              ids={ids}
-              due={
-                live.find((m) => m.outstanding > 0 && m.customer_due?.date)?.customer_due ??
-                anchor.customer_due
-              }
-              outstanding={owed}
-              currency={currency}
-              canEdit={canPay}
-              onDone={() => void qc.invalidateQueries({ queryKey: hbKeys.all })}
-            />
-          )}
-          {canPay && (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-medium">سجّل دفعة — العميل دفع؟ حتى لو قبل ميعادها</p>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    setPay({
-                      ...pay,
-                      cash: { ...pay.cash, amount: "" },
-                      balance: "",
-                      transfer: { ...pay.transfer, amount: String(owed) },
-                    })
-                  }
-                >
-                  الباقي كله ({formatMoney(owed, currency)})
-                </Button>
-              </div>
-              <PayNowFields
-                pay={pay}
-                onPay={setPay}
-                state={state}
-                currency={currency}
-                customerName={anchor.customer.name}
-                total={owed}
-                balanceAllowed={allows("customer_credit.apply")}
-              />
-              <div className="flex flex-wrap items-center gap-3">
-                <Button
-                  type="button"
-                  disabled={save.isPending || Boolean(problem)}
-                  onClick={() => {
-                    setError("");
-                    save.mutate();
-                  }}
-                >
-                  <Banknote className="size-4" />
-                  {save.isPending
-                    ? "جارٍ التسجيل…"
-                    : `سجّل الدفعة${s.now > 0 ? ` ${formatMoney(s.now, currency)}` : ""}`}
-                </Button>
-                {s.now > 0 && s.now < owed && (
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    هيفضل {formatMoney(owed - s.now, currency)}
-                  </span>
-                )}
-                {problem && s.now > 0 && (
-                  <span className="text-xs text-muted-foreground">⟵ {problem}</span>
-                )}
-              </div>
-              <FormError message={error} />
-              <p className="text-xs text-muted-foreground">
-                الدفعة بتتوزع على خدمات الحجز (الأقرب ميعادًا الأول) وبتنزل من أقرب دفعة فوق.
-                التحويل بيستنى تأكيد الحسابات، وإيصاله بيظهر جنبه في «اللي اتدفع».
-              </p>
-            </div>
-          )}
+          {dueBlock}
+          {formBlock}
         </>
       )}
     </section>

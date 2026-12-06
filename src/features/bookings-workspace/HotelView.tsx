@@ -29,6 +29,7 @@ import { coverUrl, type BookingDetail } from "@/features/hotel-bookings/api";
 import { mealText } from "@/features/new-booking/ext-hotel-head";
 import { memberTitle } from "@/features/new-booking/FollowServices";
 import { hotelDeal, hotelPlace, hotelRows, shortDay } from "./model";
+import { AddRoomDialog } from "./AddRoomDialog";
 
 /** a number as in the reference table (the currency is in the column title) */
 const amt = (v: number) =>
@@ -56,6 +57,7 @@ export function HotelView({
   const seeCost = allows("supplier_costs.view");
   const [at, setAt] = useState(0);
   const [addons, setAddons] = useState(false);
+  const [adding, setAdding] = useState(false);
   const d = members[Math.min(at, members.length - 1)]!;
   const deal = hotelDeal(d);
   const rows = hotelRows(d);
@@ -255,7 +257,7 @@ export function HotelView({
           </div>
         )}
         {canEdit && (
-          <button type="button" className="ws-btn sm hv-add" onClick={onEdit}>
+          <button type="button" className="ws-btn sm hv-add" onClick={() => setAdding(true)}>
             <Plus aria-hidden /> إضافة غرفة
           </button>
         )}
@@ -341,6 +343,7 @@ export function HotelView({
           </div>
         )}
       </div>
+      {adding && <AddRoomDialog d={d} onClose={() => setAdding(false)} />}
     </div>
   );
 }

@@ -133,7 +133,23 @@ export const WS_CSS = `
 .ws-quick{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--w-line);border-radius:12px}
 .ws-quick b{font-size:13px}
 .ws-content{min-width:0;overflow-y:auto;overscroll-behavior:contain;padding-inline-end:2px}
-.ws-sec{display:grid;gap:10px}
+.ws-sec{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+/* the booking page's cards inside the panel: their wide-screen columns follow the screen, not the panel */
+.ws-content [class~="xl:grid-cols-[6.5rem_minmax(0,1fr)_10rem_8rem]"]{grid-template-columns:6.5rem minmax(0,1fr) 10rem}
+.ws-content [class~="hidden"][class~="xl:block"]{display:none}
+.ws-subtabs{display:flex;flex-wrap:wrap;gap:6px}
+.ws-subtabs button{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--w-line);background:var(--w-bg);color:var(--w-tx2);font-size:12.5px;font-weight:700;cursor:pointer}
+.ws-subtabs button svg{width:15px;height:15px}
+.ws-subtabs button small{font-weight:400}
+.ws-subtabs button[aria-selected=true]{border-color:var(--w-acc);color:var(--w-acc);background:var(--w-sel)}
+.ws-fold{border:1px solid var(--w-line);border-radius:12px;background:var(--w-bg);min-width:0}
+.ws-fold-h{display:flex;align-items:center;gap:8px;width:100%;padding:11px 12px;text-align:start;cursor:pointer}
+.ws-fold-h svg{width:16px;height:16px;color:var(--w-tx2);transition:transform .15s;transform:rotate(90deg)}
+.ws-fold.on .ws-fold-h svg{transform:none;color:var(--w-acc)}
+.ws-fold-h b{font-size:14px;font-weight:800}
+.ws-fold-h small{margin-inline-start:auto;font-size:12px}
+.ws-fold-h:focus-visible{outline:2px solid var(--w-acc);outline-offset:-2px;border-radius:12px}
+.ws-fold>div{padding:0 12px 12px;min-width:0}
 .ws-head{display:flex;align-items:center;gap:10px}
 .ws-head .ic{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--w-up);color:var(--w-acc);flex:none}
 .ws-head .ic svg{width:18px;height:18px}

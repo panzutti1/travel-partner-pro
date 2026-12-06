@@ -12,6 +12,7 @@ import {
   Banknote,
   BedDouble,
   CalendarDays,
+  ChevronDown,
   ClipboardCopy,
   Clock,
   Copy,
@@ -683,6 +684,15 @@ function HotelPart({ live }: { live: BookingDetail[] }) {
   const blocks = followBlocks(live);
   const hotels = blocks.filter((b) => isStackable(b[0]!));
   const rest = blocks.filter((b) => !isStackable(b[0]!));
+  const all = [...hotels, ...rest];
+  const keyOf = (blk: BookingDetail[]) => blk[0]!.reservation_id;
+  const [tab, setTab] = useState<string>(() => (all[0] ? keyOf(all[0]) : ""));
+  const [shown, setShown] = useState<Set<string>>(() => new Set(tab ? [tab] : []));
+  const current = all.some((b) => keyOf(b) === tab) ? tab : all[0] ? keyOf(all[0]) : "";
+  const pick = (k: string) => {
+    setTab(k);
+    setShown((x) => (x.has(k) ? x : new Set(x).add(k)));
+  };
   const card = (m: BookingDetail, stacked: boolean) => (
     <FollowServiceCard
       key={m.reservation_id}
@@ -714,18 +724,39 @@ function HotelPart({ live }: { live: BookingDetail[] }) {
         title="الفندق والإقامة"
         sub="نفس كروت صفحة الحجز: عدّل الفندق والتواريخ والغرف والسعر، والحفظ بزرار «حفظ التعديلات» تحت."
       />
-      {hotels.length === 0 && <p className="ws-empty">مفيش فنادق في الحجز ده.</p>}
-      <div className="space-y-3">{hotels.map(render)}</div>
-      {rest.length > 0 && (
-        <>
-          <Head
-            icon={Send}
-            title="باقي الخدمات"
-            sub="نقل · طيران · تأشيرة · رحلات… كل خدمة بكارتها."
-          />
-          <div className="space-y-3">{rest.map(render)}</div>
-        </>
+      {all.length === 0 && <p className="ws-empty">مفيش خدمات في الحجز ده.</p>}
+      {all.length > 1 && (
+        <div className="ws-subtabs" role="tablist" aria-label="خدمات الحجز">
+          {all.map((blk) => {
+            const k = keyOf(blk);
+            const m = blk[0]!;
+            const hotel = isStackable(m);
+            return (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={k === current}
+                onClick={() => pick(k)}
+              >
+                {hotel ? <BedDouble aria-hidden /> : <Send aria-hidden />}
+                <span className="cut">{memberTitle(m) || m.ref}</span>
+                {blk.length > 1 && <small className="num">{blk.length} فترات</small>}
+                {m.stage === "cancelled" && <small>ملغي</small>}
+              </button>
+            );
+          })}
+        </div>
       )}
+      {all.map((blk) => {
+        const k = keyOf(blk);
+        if (k !== current && !shown.has(k)) return null;
+        return (
+          <div key={k} hidden={k !== current}>
+            {render(blk)}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -820,6 +851,38 @@ function RoomingPart({ live, onFull }: { live: BookingDetail[]; onFull: () => vo
 }
 
 // ------------------------------------------------------------------ 4. payment & finance
+type PayFold = "account" | "pay" | "supplier";
+
+/** a part that opens and folds; mounted the first time it opens, then only hidden */
+function Fold({
+  title,
+  hint,
+  bad,
+  open,
+  seen,
+  onToggle,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  bad?: boolean;
+  open: boolean;
+  seen: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <section className={`ws-fold ${open ? "on" : ""}`}>
+      <button type="button" className="ws-fold-h" aria-expanded={open} onClick={onToggle}>
+        <ChevronDown aria-hidden />
+        <b>{title}</b>
+        {hint && <small className={bad ? "bad" : "muted"}>{hint}</small>}
+      </button>
+      {seen && <div hidden={!open}>{children}</div>}
+    </section>
+  );
+}
+
 function PayPart({ anchor, live }: { anchor: BookingDetail; live: BookingDetail[] }) {
   const { allows } = useAuth();
   const money = moneyOf(live);
@@ -832,6 +895,16 @@ function PayPart({ anchor, live }: { anchor: BookingDetail; live: BookingDetail[
   const extras = live.flatMap((m) =>
     (m.addons?.extras ?? []).map((x) => ({ ...x, currency: m.currency })),
   );
+  const [open, setOpen] = useState<PayFold | null>("account");
+  const [seenFold, setSeenFold] = useState<Set<PayFold>>(() => new Set(["account"]));
+  const toggle = (f: PayFold) => {
+    setOpen((o) => (o === f ? null : f));
+    setSeenFold((x) => (x.has(f) ? x : new Set(x).add(f)));
+  };
+  const leftText = Object.entries(money)
+    .filter(([, v]) => v.left > 0)
+    .map(([c, v]) => formatMoney(v.left, c))
+    .join(" + ");
   const discounts = live
     .filter((m) => Number(m.addons?.customer_discount) > 0)
     .map((m) => ({
@@ -846,105 +919,131 @@ function PayPart({ anchor, live }: { anchor: BookingDetail; live: BookingDetail[
         title="الدفع والمالية"
         sub="الأرقام من الحجز نفسه — الدفع والمواعيد بيتحفظوا من هنا على طول."
       />
-      <div className="ws-card ws-break">
-        <b>تفاصيل الحساب</b>
-        <table>
-          <thead>
-            <tr>
-              <th>الخدمة</th>
-              <th>الإجمالي</th>
-              <th>المدفوع</th>
-              <th>المتبقي</th>
-            </tr>
-          </thead>
-          <tbody>
-            {live.map((m) => (
-              <tr key={m.reservation_id} className={m.stage === "cancelled" ? "off" : ""}>
-                <td>
-                  <span className="cut">{memberTitle(m) || m.ref}</span>
-                  <small className="muted num">
-                    {m.ref}
-                    {m.stage === "cancelled" ? " · ملغي" : ""}
-                  </small>
-                </td>
-                <td className="num">{formatMoney(m.due, m.currency)}</td>
-                <td className="num good">{formatMoney(m.paid, m.currency)}</td>
-                <td className={`num ${m.outstanding > 0 ? "bad" : ""}`}>
-                  {formatMoney(m.outstanding, m.currency)}
-                </td>
+      <Fold
+        title="تفاصيل الحساب"
+        hint={leftText ? `الباقي ${leftText}` : "خالص"}
+        bad={Boolean(leftText)}
+        open={open === "account"}
+        seen={seenFold.has("account")}
+        onToggle={() => toggle("account")}
+      >
+        <div className="ws-break">
+          <table>
+            <thead>
+              <tr>
+                <th>الخدمة</th>
+                <th>الإجمالي</th>
+                <th>المدفوع</th>
+                <th>المتبقي</th>
               </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            {Object.entries(money).map(([c, v]) => (
-              <tr key={c}>
-                <td>الإجمالي ({c})</td>
-                <td className="num">{formatMoney(v.due, c)}</td>
-                <td className="num good">{formatMoney(v.paid, c)}</td>
-                <td className={`num ${v.left > 0 ? "bad" : ""}`}>{formatMoney(v.left, c)}</td>
-              </tr>
-            ))}
-          </tfoot>
-        </table>
-        {(extras.length > 0 || discounts.length > 0) && (
-          <p className="muted ws-note">
-            {extras.length > 0 && (
-              <>
-                الإضافات:{" "}
-                {extras.map((x) => `${x.name} ${formatMoney(x.sell, x.currency)}`).join("، ")}.{" "}
-              </>
-            )}
-            {discounts.length > 0 && (
-              <>خصم للعميل: {discounts.map((x) => formatMoney(x.amount, x.currency)).join("، ")}.</>
-            )}
-          </p>
-        )}
-      </div>
-      <FollowPay anchor={anchor} members={live} />
-      {canAsk && (
-        <div className="ws-card ws-list">
-          <b>التحويل للمورد</b>
-          {!deposits.data ? (
-            <p className="muted">
-              {deposits.error ? "تعذر تحميل حالة التحويل للموردين." : "بنجيب حالة التحويل…"}
+            </thead>
+            <tbody>
+              {live.map((m) => (
+                <tr key={m.reservation_id} className={m.stage === "cancelled" ? "off" : ""}>
+                  <td>
+                    <span className="cut">{memberTitle(m) || m.ref}</span>
+                    <small className="muted num">
+                      {m.ref}
+                      {m.stage === "cancelled" ? " · ملغي" : ""}
+                    </small>
+                  </td>
+                  <td className="num">{formatMoney(m.due, m.currency)}</td>
+                  <td className="num good">{formatMoney(m.paid, m.currency)}</td>
+                  <td className={`num ${m.outstanding > 0 ? "bad" : ""}`}>
+                    {formatMoney(m.outstanding, m.currency)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              {Object.entries(money).map(([c, v]) => (
+                <tr key={c}>
+                  <td>الإجمالي ({c})</td>
+                  <td className="num">{formatMoney(v.due, c)}</td>
+                  <td className="num good">{formatMoney(v.paid, c)}</td>
+                  <td className={`num ${v.left > 0 ? "bad" : ""}`}>{formatMoney(v.left, c)}</td>
+                </tr>
+              ))}
+            </tfoot>
+          </table>
+          {(extras.length > 0 || discounts.length > 0) && (
+            <p className="muted ws-note">
+              {extras.length > 0 && (
+                <>
+                  الإضافات:{" "}
+                  {extras.map((x) => `${x.name} ${formatMoney(x.sell, x.currency)}`).join("، ")}
+                  .{" "}
+                </>
+              )}
+              {discounts.length > 0 && (
+                <>
+                  خصم للعميل: {discounts.map((x) => formatMoney(x.amount, x.currency)).join("، ")}.
+                </>
+              )}
             </p>
-          ) : (
-            <ul>
-              {live.map((m) => {
-                const s = deposits.data.get(m.reservation_id);
-                const btn = depositButton(s);
-                if (!s || !btn.label) return null;
-                return (
-                  <li key={m.reservation_id}>
-                    <span className="tx">
-                      <span className="cut">{memberTitle(m) || m.ref}</span>
-                      <small>
-                        {s.supplier ?? "المورد"}
-                        {s.room > 0 ? ` · مستحق له ${formatMoney(s.room, s.currency)}` : ""}
-                        {s.due ? ` · آخر ميعاد ${dateAr(s.due)}` : ""}
-                      </small>
-                    </span>
-                    {btn.can ? (
-                      <button
-                        type="button"
-                        className="ws-btn sm pri"
-                        onClick={() => setDeposit({ s, title: memberTitle(m) })}
-                      >
-                        <Send aria-hidden /> طلب تحويل
-                      </button>
-                    ) : (
-                      <span
-                        className={`ws-badge ${btn.tone === "done" ? "ok" : btn.tone === "wait" ? "wait" : "off"}`}
-                      >
-                        {btn.label}
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
           )}
         </div>
+      </Fold>
+      <Fold
+        title="الدفع"
+        hint="اللي اتدفع · اللي لسه ومواعيده · سجّل دفعة"
+        open={open === "pay"}
+        seen={seenFold.has("pay")}
+        onToggle={() => toggle("pay")}
+      >
+        <FollowPay anchor={anchor} members={live} />
+      </Fold>
+      {canAsk && (
+        <Fold
+          title="التحويل للمورد"
+          hint="اطلب تحويل للمورد على الخدمة"
+          open={open === "supplier"}
+          seen={seenFold.has("supplier")}
+          onToggle={() => toggle("supplier")}
+        >
+          <div className="ws-list">
+            {!deposits.data ? (
+              <p className="muted">
+                {deposits.error ? "تعذر تحميل حالة التحويل للموردين." : "بنجيب حالة التحويل…"}
+              </p>
+            ) : (
+              <ul>
+                {live.map((m) => {
+                  const s = deposits.data.get(m.reservation_id);
+                  const btn = depositButton(s);
+                  if (!s || !btn.label) return null;
+                  return (
+                    <li key={m.reservation_id}>
+                      <span className="tx">
+                        <span className="cut">{memberTitle(m) || m.ref}</span>
+                        <small>
+                          {s.supplier ?? "المورد"}
+                          {s.room > 0 ? ` · مستحق له ${formatMoney(s.room, s.currency)}` : ""}
+                          {s.due ? ` · آخر ميعاد ${dateAr(s.due)}` : ""}
+                        </small>
+                      </span>
+                      {btn.can ? (
+                        <button
+                          type="button"
+                          className="ws-btn sm pri"
+                          onClick={() => setDeposit({ s, title: memberTitle(m) })}
+                        >
+                          <Send aria-hidden /> طلب تحويل
+                        </button>
+                      ) : (
+                        <span
+                          className={`ws-badge ${btn.tone === "done" ? "ok" : btn.tone === "wait" ? "wait" : "off"}`}
+                        >
+                          {btn.label}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </Fold>
       )}
       {deposit && (
         <QuickDepositDialog s={deposit.s} title={deposit.title} onClose={() => setDeposit(null)} />
@@ -1090,9 +1189,13 @@ function DocsPart({ live, setDoc }: { live: BookingDetail[]; setDoc: (d: DocRequ
 }
 
 // ------------------------------------------------------------------ 7. notes & log
+const LOG_FIRST = 5;
+
 function LogPart({ anchor, live }: { anchor: BookingDetail; live: BookingDetail[] }) {
   const log = mergedLog(live);
   const many = live.length > 1;
+  const [all, setAll] = useState(false);
+  const rows = all ? log : log.slice(0, LOG_FIRST);
   return (
     <div className="ws-sec">
       <Head
@@ -1113,7 +1216,7 @@ function LogPart({ anchor, live }: { anchor: BookingDetail; live: BookingDetail[
           <p className="muted">مفيش أحداث متسجلة.</p>
         ) : (
           <ol>
-            {log.map((e, i) => (
+            {rows.map((e, i) => (
               <li key={`${e.ref}-${e.at}-${i}`}>
                 <span className="dot" aria-hidden />
                 <span className="tx">
@@ -1129,6 +1232,11 @@ function LogPart({ anchor, live }: { anchor: BookingDetail; live: BookingDetail[
               </li>
             ))}
           </ol>
+        )}
+        {log.length > LOG_FIRST && (
+          <button type="button" className="ws-btn sm ghost" onClick={() => setAll((x) => !x)}>
+            {all ? "اعرض آخر 5 بس" : `اعرض الكل (${log.length})`}
+          </button>
         )}
       </div>
     </div>

@@ -1,5 +1,5 @@
 // Booking pipeline: انتظار التأكيد → تأكيد من الفندق → حجز مؤكد تحصيل / حجز مؤكد → تسكين → (مطلوب رد)
-import { useEditSlot } from "@/features/new-booking/edit-registry";
+import { useEditSlot, useSharedReason } from "@/features/new-booking/edit-registry";
 import {
   applyCustWht,
   bookingCustWhtQuery,
@@ -2268,6 +2268,7 @@ export function ServiceEditor({
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   // a lower price than what he paid: the money goes back with a refund request, like a hotel (owner 2026-11-28)
+  const shared = useSharedReason();
   const [refundNeed, setRefundNeed] = useState<number | null>(null);
   const [refund, setRefund] = useState<RefundInput>(emptyRefund);
   const save = useMutation({
@@ -2280,7 +2281,8 @@ export function ServiceEditor({
       if (c === null || c < 0) throw new Error("أدخل التكلفة");
       if (p === null || p <= 0) throw new Error("أدخل سعر البيع");
       if (p < c) throw new Error("سعر البيع لا يمكن أن يكون أقل من التكلفة");
-      if (b.stage !== "awaiting" && !reason.trim()) throw new Error("اكتب سبب التعديل");
+      const why = reason.trim() || shared?.() || "";
+      if (b.stage !== "awaiting" && !why) throw new Error("اكتب سبب التعديل");
       if (refundNeed !== null) {
         const why = refundProblem(refund);
         if (why) throw new Error(why);
@@ -2296,7 +2298,7 @@ export function ServiceEditor({
           .filter(Boolean),
         cost: c,
         sell: p,
-        reason: reason.trim(),
+        reason: why,
         ...(refundNeed !== null ? { refund: refundPayload(refund) } : {}),
       });
     },
@@ -2354,7 +2356,7 @@ export function ServiceEditor({
       label: `${kindLabel(sv?.kind ?? "other")} ${b.ref}`,
       dirty: inPage && editable && changed,
       problem:
-        changed && b.stage !== "awaiting" && !reason.trim()
+        changed && b.stage !== "awaiting" && !reason.trim() && !shared
           ? `اكتب سبب تعديل ${kindLabel(sv?.kind ?? "other")} ${b.ref}`
           : null,
       save: async () => {

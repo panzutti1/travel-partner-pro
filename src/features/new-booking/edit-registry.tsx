@@ -29,11 +29,21 @@ type Registry = {
   bump: () => void;
   slots: () => EditSlot[];
   version: number;
+  /** ONE reason for every change, typed when «حفظ التعديلات» is pressed (the quick panel, owner 2026-12-06:
+   *  «مش هقعد في كل حتة أكتب السبب»); null = each card asks its own */
+  reason: { current: string } | null;
 };
 
 const Ctx = createContext<Registry | null>(null);
 
-export function EditRegistryProvider({ children }: { children: ReactNode }) {
+export function EditRegistryProvider({
+  children,
+  sharedReason = false,
+}: {
+  children: ReactNode;
+  sharedReason?: boolean;
+}) {
+  const shared = useRef("");
   // per id the editors that hold it, newest last: when a second editor of the same service (a dialog)
   // closes, the page's own card gets the id back
   const map = useRef(new Map<string, { current: EditSlot }[]>());
@@ -53,8 +63,9 @@ export function EditRegistryProvider({ children }: { children: ReactNode }) {
       bump: () => setVersion((v) => v + 1),
       slots: () => [...map.current.values()].map((s) => s[s.length - 1]!.current),
       version,
+      reason: sharedReason ? shared : null,
     }),
-    [version],
+    [version, sharedReason],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -62,6 +73,13 @@ export function EditRegistryProvider({ children }: { children: ReactNode }) {
 /** Inside it the cards save on their own again (the booking's full file opened under a card). */
 export function NoEditRegistry({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={null}>{children}</Ctx.Provider>;
+}
+
+/** The page asks ONE reason for all the changes: a card reads it when it saves (null = it asks its own). */
+export function useSharedReason(): (() => string) | null {
+  const reg = useContext(Ctx);
+  const r = reg?.reason ?? null;
+  return r ? () => r.current.trim() : null;
 }
 
 /** The card is on the booking's page (one «احفظ التعديلات» for all), not in its own window. */
@@ -92,8 +110,9 @@ export function useEditAll() {
   return {
     dirty,
     /** true when every changed card saved */
-    saveAll: async (): Promise<boolean> => {
+    saveAll: async (reason?: string): Promise<boolean> => {
       if (!reg) return true;
+      if (reg.reason && reason !== undefined) reg.reason.current = reason;
       for (const s of reg.slots().filter((x) => x.dirty)) {
         if (s.problem) return false;
         if (!(await s.save())) return false;

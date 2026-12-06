@@ -287,6 +287,8 @@ export const WS_CSS = `
 .hv-pend .ar-list li{flex-wrap:wrap}
 .hv-pend .ar-list .ar-btn{height:24px;padding:0 8px;font-size:11.5px}
 .hv-pend-prob{font-size:12.5px}
+.hv-cancel{display:flex;justify-content:flex-end}
+.hv-cancel .ws-btn{color:#ef4444;border-color:color-mix(in oklab,#ef4444 40%,transparent)}
 .hv-back{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
 @media (max-width:767px){.hv-row{grid-template-columns:minmax(0,1fr)}.hv-ph{width:100%;height:120px}.hv-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ws-subtabs{display:flex;flex-wrap:wrap;gap:6px}

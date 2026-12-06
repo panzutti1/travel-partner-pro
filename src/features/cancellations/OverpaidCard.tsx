@@ -83,7 +83,10 @@ function DecideForm({ o }: { o: Overpaid }) {
   const [error, setError] = useState("");
   const set = (p: Partial<OverpaidForm>) => setF((x) => ({ ...x, ...p }));
   const payee = useQuery({ ...payeeQuery(o.reservation_id), enabled: f.way === "refund" });
-  const sources = useQuery({ ...sourcesQuery, enabled: f.way === "refund" && f.source === "cashbox" });
+  const sources = useQuery({
+    ...sourcesQuery,
+    enabled: f.way === "refund" && f.source === "cashbox",
+  });
   const cashboxes = (sources.data ?? []).filter((a) => a.kind === "cashbox" && a.currency === cur);
   const save = useMutation({
     mutationFn: () => {

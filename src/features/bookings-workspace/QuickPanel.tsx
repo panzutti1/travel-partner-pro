@@ -311,10 +311,10 @@ function Loaded({
   return (
     <aside className="ws-panel" aria-label={`تفاصيل الحجز ${no}`}>
       <header className="ws-top">
-        <div className="ws-id">
+        <div className="ws-row1">
           <h2>
             <FileText aria-hidden />
-            <span className="num">{no}</span>
+            تفاصيل الحجز <span className="num">{no}</span>
             <button
               type="button"
               className="ws-ico xs"
@@ -324,39 +324,13 @@ function Loaded({
             >
               <Copy />
             </button>
-            <span className={`ws-badge ${status.tone}`}>{status.label}</span>
           </h2>
-          <p className="ws-meta">
-            <span>
-              <UserRound aria-hidden />
-              <b className="cut" title={lead}>
-                {lead || <span className="muted">مفيش اسم لسه</span>}
-              </b>
-            </span>
-            <span>
-              <Users aria-hidden />
-              <span className="muted">تابع لـ</span>
-              <b className="cut" title={anchor.customer.name}>
-                {anchor.customer.name}
-              </b>
-            </span>
-            <span>
-              <Banknote aria-hidden />
-              <b className="num">
-                {Object.entries(money)
-                  .map(([c, v]) => formatMoney(v.due, c))
-                  .join(" + ") || "—"}
-              </b>
-            </span>
+          <span className="acts">
             {updated && (
-              <span className="muted">
-                <Clock aria-hidden /> آخر تعديل {dateTimeAr(updated)}
+              <span className="muted ws-upd">
+                <Clock aria-hidden /> آخر تعديل: {dateTimeAr(updated)}
               </span>
             )}
-          </p>
-        </div>
-        <div className="ws-tools">
-          <span className="acts">
             {listToggle}
             <button
               type="button"
@@ -393,6 +367,26 @@ function Loaded({
               <X />
             </button>
           </span>
+        </div>
+        <div className="ws-row2">
+          <div className="ws-who">
+            <span className="tx">
+              <b className="cut" title={lead}>
+                <UserRound aria-hidden /> {lead || anchor.customer.name}
+              </b>
+              <b className="num">
+                {Object.entries(money)
+                  .map(([c, v]) => formatMoney(v.due, c))
+                  .join(" + ") || "—"}
+              </b>
+            </span>
+            <span className="tx">
+              <span className={`ws-badge ${status.tone}`}>{status.label}</span>
+              <small className="muted cut" title={`حجز تابع لـ ${anchor.customer.name}`}>
+                <Users aria-hidden /> {anchor.customer.name}
+              </small>
+            </span>
+          </div>
           <span className="ws-quickrow">
             <button type="button" className="ws-btn sm" onClick={onFull}>
               <Maximize2 aria-hidden /> تعديل كامل
@@ -757,11 +751,6 @@ function HotelPart({ live }: { live: BookingDetail[] }) {
   };
   return (
     <div className="ws-sec">
-      <Head
-        icon={BedDouble}
-        title="الفندق والإقامة"
-        sub="الفندق والإقامة والغرف بأسعارها — «تعديل» يفتح كارت التعديل، والحفظ بزرار «حفظ التعديلات» تحت."
-      />
       {all.length === 0 && <p className="ws-empty">مفيش خدمات في الحجز ده.</p>}
       {all.length > 1 && (
         <div className="ws-subtabs" role="tablist" aria-label="خدمات الحجز">

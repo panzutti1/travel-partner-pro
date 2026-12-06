@@ -8,12 +8,14 @@ import { useQuery } from "@tanstack/react-query";
 import {
   BedDouble,
   CalendarDays,
+  Check,
   ChevronDown,
   Handshake,
   Hotel,
   MapPin,
   Moon,
   Pencil,
+  Percent,
   Plus,
   Tag,
   Users,
@@ -90,18 +92,21 @@ export function HotelView({
   return (
     <div className="hv">
       <section className="ws-card hv-head">
-        <div className="hv-top">
+        <div className="hv-side">
           <b className="hv-ttl">
-            <Handshake aria-hidden /> التعاقد
+            <BedDouble aria-hidden /> التعاقد
           </b>
           <span className="hv-deal" role="group" aria-label="طريقة الحجز">
             {deal === "contracted" ? (
-              <span className="on">{DEAL.contracted}</span>
+              <span className="on">
+                <Check aria-hidden /> {DEAL.contracted}
+              </span>
             ) : (
-              <>
-                <span className={deal === "direct" ? "on" : ""}>{DEAL.direct}</span>
-                <span className={deal === "intermediary" ? "on" : ""}>{DEAL.intermediary}</span>
-              </>
+              (["direct", "intermediary"] as const).map((k) => (
+                <span key={k} className={deal === k ? "on" : ""}>
+                  {deal === k ? <Check aria-hidden /> : <Handshake aria-hidden />} {DEAL[k]}
+                </span>
+              ))
             )}
           </span>
           {canEdit && (
@@ -115,28 +120,26 @@ export function HotelView({
             </span>
           )}
         </div>
-        <div className="hv-hotel">
-          {img ? (
-            <img src={img} alt="" className="hv-ph" />
-          ) : (
-            <span className="hv-ph none" aria-hidden>
-              <Hotel />
-            </span>
+        <div className="hv-name">
+          <b>{memberTitle(d) || d.hotel?.name}</b>
+          {place && (
+            <small>
+              <MapPin aria-hidden /> {place}
+            </small>
           )}
-          <span className="tx">
-            <b>{memberTitle(d) || d.hotel?.name}</b>
-            {place && (
-              <small>
-                <MapPin aria-hidden /> {place}
-              </small>
-            )}
-            {deal === "intermediary" && d.service?.supplier?.name && (
-              <small>
-                <Handshake aria-hidden /> عن طريق {d.service.supplier.name}
-              </small>
-            )}
-          </span>
+          {deal === "intermediary" && d.service?.supplier?.name && (
+            <small>
+              <Handshake aria-hidden /> عن طريق {d.service.supplier.name}
+            </small>
+          )}
         </div>
+        {img ? (
+          <img src={img} alt="" className="hv-ph" />
+        ) : (
+          <span className="hv-ph none" aria-hidden>
+            <Hotel />
+          </span>
+        )}
       </section>
 
       {members.length > 1 && (
@@ -184,10 +187,12 @@ export function HotelView({
                 <tr>
                   <th>#</th>
                   <th>الغرفة</th>
+                  <th>نوع الغرفة</th>
                   <th>عدد الغرف</th>
                   {withCost && <th>تكلفة الليلة</th>}
                   <th>سعر الليلة</th>
                   <th>إجمالي الغرفة</th>
+                  {canEdit && <th>إجراءات</th>}
                 </tr>
               </thead>
               <tbody>
@@ -195,6 +200,7 @@ export function HotelView({
                   <tr key={r.key}>
                     <td className="num muted">{i + 1}</td>
                     <td>{r.room}</td>
+                    <td className="muted">{r.type || "—"}</td>
                     <td className="num">{r.qty}</td>
                     {withCost && (
                       <td className="num">
@@ -213,17 +219,31 @@ export function HotelView({
                     <td className="num b">
                       {r.sellTotal !== null ? formatMoney(r.sellTotal, cur) : "—"}
                     </td>
+                    {canEdit && (
+                      <td>
+                        <button
+                          type="button"
+                          className="ws-ico sm"
+                          aria-label={`عدّل ${r.room}`}
+                          title="عدّل الغرفة"
+                          onClick={onEdit}
+                        >
+                          <Pencil />
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr>
                   <td />
-                  <td>إجمالي الغرف</td>
+                  <td colSpan={2}>إجمالي الغرف</td>
                   <td className="num">{rooms}</td>
                   {withCost && <td className="num muted">{formatMoney(sumCost, cur)}</td>}
                   <td />
                   <td className="num b">{formatMoney(sumSell, cur)}</td>
+                  {canEdit && <td />}
                 </tr>
               </tfoot>
             </table>
@@ -243,7 +263,7 @@ export function HotelView({
           aria-expanded={addons}
           onClick={() => setAddons((x) => !x)}
         >
-          <Tag aria-hidden />
+          <Percent aria-hidden />
           <b>إضافات وخصومات</b>
           <small className="muted">{nAddons ? `${nAddons} بند` : "مفيش"}</small>
           <ChevronDown aria-hidden className="chev" />

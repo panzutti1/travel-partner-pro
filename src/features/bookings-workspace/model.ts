@@ -329,6 +329,8 @@ export function nightsSplit(
 export type HotelRow = {
   key: string;
   room: string;
+  /** the room type's code (contracted); an outside hotel's line names its type itself */
+  type: string;
   qty: number;
   /** a night's selling / cost price (weekdays); null = not known here */
   sellNight: number | null;
@@ -362,6 +364,7 @@ export function hotelRows(
     return d.rooms.map((r) => ({
       key: r.room_type_id,
       room: r.name || r.code,
+      type: r.name && r.code ? r.code : "",
       qty: r.qty,
       sellNight: r.per_night > 0 ? r.per_night : null,
       costNight: null,
@@ -393,6 +396,7 @@ export function hotelRows(
     return {
       key: `x${i}`,
       room: String(x["room"] ?? "") || "غرفة",
+      type: "",
       qty,
       sellNight,
       costNight,

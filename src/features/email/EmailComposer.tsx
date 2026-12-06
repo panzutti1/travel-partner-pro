@@ -52,7 +52,9 @@ export type EmailAttachment = {
   make: () => Promise<Blob>;
 };
 
-export type EmailExtra = Partial<Omit<EmailContext, "kind" | "lang" | "company" | "signature" | "to">>;
+export type EmailExtra = Partial<
+  Omit<EmailContext, "kind" | "lang" | "company" | "signature" | "to">
+>;
 
 /** Everything a caller knows about the email; names and addresses come from the server. */
 export type EmailRequest = {
@@ -110,7 +112,13 @@ export function EmailComposer({
   const company = useCompany();
   const side = KIND_SIDE[req.kind];
   const q = useQuery(
-    composeQuery(req.kind, side, req.reservationId ?? null, req.partyId ?? null, req.hotelId ?? null),
+    composeQuery(
+      req.kind,
+      side,
+      req.reservationId ?? null,
+      req.partyId ?? null,
+      req.hotelId ?? null,
+    ),
   );
   const d = q.data;
   const files = req.attachments ?? [];
@@ -149,11 +157,32 @@ export function EmailComposer({
       ref: extra.ref ?? d?.ref ?? undefined,
       receiver: extra.receiver ?? d?.receiver ?? undefined,
       docs: docs.length ? docs : extra.docs,
-      signature: (lang === "en" ? d?.settings?.signature_en : d?.settings?.signature_ar) || undefined,
+      signature:
+        (lang === "en" ? d?.settings?.signature_en : d?.settings?.signature_ar) || undefined,
     };
     // `chosen` is derived from `picked`; docsKey keeps the memo stable between renders
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [req, lang, company, d, side, docsKey]);
+
+  // the language last used for this hotel / party (owner 2026-12-06: the hotel may want English)
+  const langKey = d ? `vx.email.lang.${d.hotel?.id ?? d.party?.id ?? "-"}` : null;
+  const pickLang = (l: "ar" | "en") => {
+    setLang(l);
+    try {
+      if (langKey) localStorage.setItem(langKey, l);
+    } catch {
+      /* storage may be unavailable */
+    }
+  };
+  useEffect(() => {
+    if (!langKey) return;
+    try {
+      const v = localStorage.getItem(langKey);
+      if (v === "en" || v === "ar") setLang(v);
+    } catch {
+      /* storage may be unavailable */
+    }
+  }, [langKey]);
 
   // the first time the server answers: addresses + the text for this case
   useEffect(() => {
@@ -255,13 +284,19 @@ export function EmailComposer({
           text: body,
           html,
           attachments: await Promise.all(
-            files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.blob.arrayBuffer()) })),
+            files.map(async (f) => ({
+              name: f.name,
+              bytes: new Uint8Array(await f.blob.arrayBuffer()),
+            })),
           ),
         });
         download(new Blob([eml], { type: "message/rfc822" }), emlFileName(subject.trim()));
-        toast.success("الإيميل نزل جاهز — افتح الملف اللي نزل، هيفتح في Outlook بالمرفقات، ودوس Send", {
-          duration: 12_000,
-        });
+        toast.success(
+          "الإيميل نزل جاهز — افتح الملف اللي نزل، هيفتح في Outlook بالمرفقات، ودوس Send",
+          {
+            duration: 12_000,
+          },
+        );
       } else {
         // the PDFs download to drag into the email
         for (const f of files) {
@@ -276,8 +311,11 @@ export function EmailComposer({
           const full = mailtoLink(toList.ok, ccList.ok, bcc, subject.trim(), body);
           const short = full.length > MAILTO_MAX;
           if (short) await copyText(body);
-          window.location.href = short ? mailtoLink(toList.ok, ccList.ok, bcc, subject.trim(), null) : full;
-          if (short) toast.info("النص طويل — اتنسخ، الصقه في الإيميل (Ctrl + V)", { duration: 12_000 });
+          window.location.href = short
+            ? mailtoLink(toList.ok, ccList.ok, bcc, subject.trim(), null)
+            : full;
+          if (short)
+            toast.info("النص طويل — اتنسخ، الصقه في الإيميل (Ctrl + V)", { duration: 12_000 });
         }
         toast.success(
           files.length
@@ -352,7 +390,12 @@ export function EmailComposer({
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
                 <BellOff className="size-4 text-amber-700" />
                 <span className="flex-1">{who} طالب ميوصلهوش إيميلات — الإرسال مقفول له.</span>
-                <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void unblock()}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!!busy}
+                  onClick={() => void unblock()}
+                >
                   شيل الإيقاف
                 </Button>
               </div>
@@ -398,7 +441,7 @@ export function EmailComposer({
             )}
 
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-muted-foreground">اللغة</span>
+              <span className="text-xs text-muted-foreground">لغة الإيميل</span>
               <div className="inline-flex rounded-lg border p-0.5 text-sm">
                 {(["ar", "en"] as const).map((l) => (
                   <button
@@ -406,9 +449,11 @@ export function EmailComposer({
                     type="button"
                     className={cn(
                       "rounded-md px-3 py-1",
-                      lang === l ? "bg-primary-solid text-primary-foreground" : "text-muted-foreground",
+                      lang === l
+                        ? "bg-primary-solid text-primary-foreground"
+                        : "text-muted-foreground",
                     )}
-                    onClick={() => setLang(l)}
+                    onClick={() => pickLang(l)}
                   >
                     {l === "ar" ? "عربي" : "English"}
                   </button>
@@ -512,7 +557,9 @@ export function EmailComposer({
                       type="button"
                       className={cn(
                         "rounded-md px-3 py-1",
-                        way === w ? "bg-primary-solid text-primary-foreground" : "text-muted-foreground",
+                        way === w
+                          ? "bg-primary-solid text-primary-foreground"
+                          : "text-muted-foreground",
                       )}
                       onClick={() => setWay(w)}
                     >

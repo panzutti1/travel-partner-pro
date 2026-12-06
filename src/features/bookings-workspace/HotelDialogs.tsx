@@ -188,7 +188,9 @@ export function RoomDialog({
       d={d}
       line={pair.now}
       typeId={rowKey}
-      onApply={(fn) => draft.setLine(d.reservation_id, fn as unknown as (l: DraftLine) => DraftLine)}
+      onApply={(fn) =>
+        draft.setLine(d.reservation_id, fn as unknown as (l: DraftLine) => DraftLine)
+      }
       onClose={onClose}
     />
   ) : (
@@ -198,7 +200,9 @@ export function RoomDialog({
       roomKey={
         rowKey ? (pair.start as ExternalHotelLine).rooms[Number(rowKey.slice(1))]?.key : undefined
       }
-      onApply={(fn) => draft.setLine(d.reservation_id, fn as unknown as (l: DraftLine) => DraftLine)}
+      onApply={(fn) =>
+        draft.setLine(d.reservation_id, fn as unknown as (l: DraftLine) => DraftLine)
+      }
       onClose={onClose}
     />
   );
@@ -836,16 +840,19 @@ export function PeriodDialog({ draft, onClose }: { draft: HotelDraft; onClose: (
 export function AddonsDialog({
   d,
   draft,
+  seed,
   onClose,
 }: {
   d: BookingDetail;
   draft: HotelDraft;
+  /** what the refused request asked (the GM said no → «عدّل الخصم») */
+  seed?: Addons | undefined;
   onClose: () => void;
 }) {
   const { allows } = useAuth();
   const seeCost = allows("supplier_costs.view");
   const pair = lineOf(draft, d.reservation_id);
-  const a0 = pair?.now.addons ?? emptyAddons();
+  const a0 = seed ?? pair?.now.addons ?? emptyAddons();
   const [a, setA] = useState<Addons>(() => ({ ...a0, extras: a0.extras.map((x) => ({ ...x })) }));
   if (!pair) return null;
   const cur = pair.now.currency;

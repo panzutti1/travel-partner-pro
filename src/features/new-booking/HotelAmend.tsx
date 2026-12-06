@@ -839,6 +839,21 @@ function GroupEditor({
       dirty: inline && dirty,
       problem: dirty ? problem : null,
       save,
+      // the panel's one reason box asks the refund account too (owner 2026-12-06)
+      ...(shared && refunding
+        ? {
+            extra: () => (
+              <RefundPanel
+                customerId={first.customer.id}
+                amount={giveBack > 0.005 ? giveBack : null}
+                currency={first.currency}
+                value={refund}
+                onChange={setRefund}
+              />
+            ),
+          }
+        : {}),
+      sig: JSON.stringify([refunding, refund, giveBack]),
     },
     inPage,
   );

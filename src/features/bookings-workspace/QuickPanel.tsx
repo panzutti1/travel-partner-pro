@@ -263,6 +263,7 @@ function PanelBody({
       {asking && (
         <ReasonDialog
           labels={edits.dirty.map((x) => x.label)}
+          extras={edits.dirty.flatMap((x, i) => (x.extra ? [<div key={i}>{x.extra()}</div>] : []))}
           problem={problem}
           saving={saving}
           onCancel={() => done(false)}
@@ -282,12 +283,15 @@ const REASON_CSS = `
 
 function ReasonDialog({
   labels,
+  extras,
   problem,
   saving,
   onCancel,
   onSave,
 }: {
   labels: string[];
+  /** what a change still needs (the refund account when the new price is under what was paid) */
+  extras: ReactNode[];
   problem: string | null;
   saving: boolean;
   onCancel: () => void;
@@ -297,7 +301,7 @@ function ReasonDialog({
   const short = why.trim().length < 3;
   return (
     <Dialog open onOpenChange={(o) => !o && !saving && onCancel()}>
-      <DialogContent dir="rtl" className="sm:max-w-md">
+      <DialogContent dir="rtl" className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <style>{AR_CSS + REASON_CSS}</style>
         <DialogTitle className="flex items-center gap-2">
           <Save className="size-5 text-primary" /> حفظ التعديلات
@@ -319,6 +323,14 @@ function ReasonDialog({
           value={why}
           onChange={(e) => setWhy(e.target.value)}
         />
+        {extras.length > 0 && (
+          <div className="space-y-2">
+            <p className="ws-reason-prob">
+              السعر الجديد أقل من اللي العميل دفعه — الفرق بيرجعله بطلب رد: اختار حسابه وأكّد.
+            </p>
+            {extras}
+          </div>
+        )}
         {problem && <p className="ws-reason-prob">{problem}</p>}
         <div className="ar-acts">
           <button type="button" className="ar-btn" disabled={saving} onClick={onCancel}>

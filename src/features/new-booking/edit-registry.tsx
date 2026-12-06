@@ -21,6 +21,10 @@ export type EditSlot = {
   problem: string | null;
   /** saves the card; false = it didn't (the card shows why) */
   save: () => Promise<boolean>;
+  /** what the card still needs typed when the page asks ONE reason (the refund account): drawn in that box */
+  extra?: () => ReactNode;
+  /** changes whenever `extra` must be drawn again */
+  sig?: string;
 };
 
 type Registry = {
@@ -100,7 +104,7 @@ export function useEditSlot(id: string, slot: EditSlot, enabled = true) {
   useEffect(() => {
     if (on) reg?.bump();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [on, slot.dirty, slot.problem, slot.label]);
+  }, [on, slot.dirty, slot.problem, slot.label, slot.sig]);
 }
 
 /** The page's button: the cards that changed, and saving them all, one after the other. */

@@ -15,9 +15,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { formatMoney } from "@/features/operations/model";
 import { newKey, parseAmount } from "@/features/finance/model";
-import { partyNetting } from "@/features/hotel-bookings/api";
 import { DecorArt } from "@/features/customers/ProfileArt";
-import { partyNetKeys, partyNetQuery, type NetCurrency } from "./api";
+import {
+  offsetRoomsQuery,
+  partyNetKeys,
+  partyNetQuery,
+  partyOffset,
+  type NetCurrency,
+  type OffsetRoom,
+} from "./api";
 import { netLines, netSide, shownNet } from "./model";
 import { CombinedStatementDialog } from "./CombinedStatement";
 
@@ -40,7 +46,10 @@ export function PartyNetBar({
 }) {
   const can = useCanSeeNet();
   const q = useQuery({ ...partyNetQuery(party), enabled: both && can });
-  const [netting, setNetting] = useState<NetCurrency | null>(null);
+  // what can be offset, from bookings, openings and free balances both ways (owner 2026-12-06)
+  const rooms = useQuery({ ...offsetRoomsQuery(party), enabled: both && can });
+  const roomOf = (cur: string) => rooms.data?.get(cur)?.room ?? 0;
+  const [netting, setNetting] = useState<OffsetRoom | null>(null);
   const [paper, setPaper] = useState(false);
   if (!both || !can) return null;
   const d = q.data;
@@ -128,14 +137,14 @@ export function PartyNetBar({
                       {side === "even" ? "خالص" : formatMoney(Math.abs(shownNet(c)), c.currency)}
                     </p>
                   </div>
-                  {d.can_net && c.nettable > 0.005 && (
+                  {d.can_net && roomOf(c.currency) > 0.005 && (
                     <Button
                       size="sm"
                       className="bg-amber-400 text-slate-950 hover:bg-amber-300"
-                      onClick={() => setNetting(c)}
+                      onClick={() => setNetting(rooms.data?.get(c.currency) ?? null)}
                     >
                       <ArrowLeftRight className="size-4" /> اعمل مقاصة{" "}
-                      {formatMoney(c.nettable, c.currency)}
+                      {formatMoney(roomOf(c.currency), c.currency)}
                     </Button>
                   )}
                 </div>
@@ -157,18 +166,19 @@ export function PartyNetBar({
                     </li>
                   ))}
                 </ul>
-                {d.can_net && c.nettable > 0.005 && (
+                {d.can_net && roomOf(c.currency) > 0.005 && (
                   <p className="mt-2 rounded-md bg-amber-400/15 px-2 py-1.5 text-xs text-amber-100 ring-1 ring-amber-300/30">
-                    {c.sup_owed > c.cust_owes
-                      ? `علينا له أكتر من اللي عليه — قبل ما تحوّله فلوس اعمل مقاصة بـ ${formatMoney(c.nettable, c.currency)} وحوّل الباقي بس.`
-                      : `عليه لينا وعلينا له — مقاصة بـ ${formatMoney(c.nettable, c.currency)} بتقفل اللي علينا من غير تحويل.`}
+                    {(rooms.data?.get(c.currency)?.we_owe ?? 0) >
+                    (rooms.data?.get(c.currency)?.he_owes ?? 0)
+                      ? `علينا له أكتر من اللي عليه — قبل ما تحوّله فلوس اعمل مقاصة بـ ${formatMoney(roomOf(c.currency), c.currency)} وحوّل الباقي بس.`
+                      : `عليه لينا وعلينا له — مقاصة بـ ${formatMoney(roomOf(c.currency), c.currency)} بتقفل الاتنين من غير ما فلوس تتحرك.`}
                   </p>
                 )}
                 {(c.sup_planned ?? 0) + (c.sup_planned_extra ?? 0) > 0.005 && (
                   <p className="mt-2 text-xs text-white/70">
                     الصافي ده محسوب بعد ما المورد يحصّل{" "}
-                    {formatMoney((c.sup_planned ?? 0) + (c.sup_planned_extra ?? 0), c.currency)}{" "}
-                    من العميل (بيتسجّل مع «تم التسكين / التنفيذ»). الصافي المسجّل دلوقتي{" "}
+                    {formatMoney((c.sup_planned ?? 0) + (c.sup_planned_extra ?? 0), c.currency)} من
+                    العميل (بيتسجّل مع «تم التسكين / التنفيذ»). الصافي المسجّل دلوقتي{" "}
                     {formatMoney(Math.abs(c.net), c.currency)} — والمقاصة بتتم على المسجّل بس.
                   </p>
                 )}
@@ -214,7 +224,22 @@ export function PartyNetBar({
   );
 }
 
-/** «اعمل مقاصة»: what we owe him as a supplier pays what he owes us as a customer (`party_netting`, reason required). */
+const ROOM_PARTS: { key: keyof OffsetRoom; label: string }[] = [
+  { key: "cust_bookings", label: "على حجوزاته كعميل" },
+  { key: "cust_opening", label: "رصيد افتتاحي / إضافات عليه" },
+  { key: "our_balance", label: "رصيدنا عنده كمورد" },
+];
+const ROOM_PARTS_WE: { key: keyof OffsetRoom; label: string }[] = [
+  { key: "sup_bookings", label: "على حجوزاتنا معاه كمورد" },
+  { key: "sup_opening", label: "رصيد افتتاحي / إضافات لينا عنده" },
+  { key: "cust_credit", label: "رصيده عندنا كعميل" },
+];
+
+/**
+ * «اعمل مقاصة» (owner 2026-12-06, «وسّعها»): any amount he owes us — on his bookings, his opening, or our balance
+ * with him — against any amount we owe him — on our bookings, our opening, or his balance with us
+ * (`party_offset`, reason required). No money moves; everything goes through the internal netting account.
+ */
 function NetDialog({
   party,
   name,
@@ -223,25 +248,25 @@ function NetDialog({
 }: {
   party: string;
   name: string;
-  c: NetCurrency;
+  c: OffsetRoom;
   onClose: () => void;
 }) {
   const qc = useQueryClient();
   const [key] = useState(newKey);
-  const [amount, setAmount] = useState(String(c.nettable));
+  const [amount, setAmount] = useState(String(c.room));
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const run = useMutation({
     mutationFn: () => {
       const v = parseAmount(amount);
       if (v === null || v <= 0) throw new Error("اكتب المبلغ");
-      if (v > c.sup_owed + 0.005)
-        throw new Error(`المبلغ أكبر من اللي علينا له (${formatMoney(c.sup_owed, c.currency)})`);
+      if (v > c.room + 0.005)
+        throw new Error(`المبلغ أكبر من اللي ينفع يتقاص (${formatMoney(c.room, c.currency)})`);
       if (note.trim().length < 3) throw new Error("اكتب سبب / بيان المقاصة");
-      return partyNetting(key, party, c.currency, v, note.trim());
+      return partyOffset(key, party, c.currency, v, note.trim());
     },
     onSuccess: (r) => {
-      toast.success(`اتعملت المقاصة ${r.ref} — اتخصمت من اللي علينا له واتحطت على حجوزاته كعميل`);
+      toast.success(`اتعملت المقاصة (${r.ref}) — اللي عليه واللي علينا اتقفلوا بالمبلغ ده`);
       void qc.invalidateQueries({ queryKey: partyNetKeys.one(party) });
       void qc.invalidateQueries({ queryKey: ["customers"] });
       void qc.invalidateQueries({ queryKey: ["suppliers"] });
@@ -251,15 +276,33 @@ function NetDialog({
     },
     onError: (e) => setError(e instanceof Error ? e.message : "تعذرت المقاصة"),
   });
+  const parts = (list: typeof ROOM_PARTS) =>
+    list
+      .filter((p) => Number(c[p.key]) > 0.005)
+      .map((p) => (
+        <li key={p.key} className="flex justify-between gap-2">
+          <span className="text-muted-foreground">{p.label}</span>
+          <span className="tabular-nums">{formatMoney(Number(c[p.key]), c.currency)}</span>
+        </li>
+      ));
   return (
     <Dialog open onOpenChange={(o) => !o && !run.isPending && onClose()}>
       <DialogContent className="max-w-md">
         <DialogTitle>مقاصة — {name}</DialogTitle>
         <DialogDescription>
-          علينا له {formatMoney(c.sup_owed, c.currency)} كمورد، وعليه لينا{" "}
-          {formatMoney(c.cust_owes, c.currency)} كعميل. المقاصة بتسدد اللي علينا له وتحط المبلغ على
-          حجوزاته المفتوحة — من غير أي فلوس تتحرك.
+          المقاصة بتقفل اللي عليه لينا باللي علينا له بنفس المبلغ — من غير أي فلوس تتحرك. بتبدأ
+          بالحجوزات، وبعدها الرصيد الافتتاحي، وبعدها الأرصدة.
         </DialogDescription>
+        <div className="grid gap-3 text-sm sm:grid-cols-2">
+          <div className="rounded-lg border p-2">
+            <p className="mb-1 font-semibold">عليه لينا {formatMoney(c.he_owes, c.currency)}</p>
+            <ul className="space-y-0.5 text-xs">{parts(ROOM_PARTS)}</ul>
+          </div>
+          <div className="rounded-lg border p-2">
+            <p className="mb-1 font-semibold">علينا له {formatMoney(c.we_owe, c.currency)}</p>
+            <ul className="space-y-0.5 text-xs">{parts(ROOM_PARTS_WE)}</ul>
+          </div>
+        </div>
         <div className="space-y-3">
           <label className="block space-y-1 text-sm">
             <span className="font-medium">المبلغ ({c.currency})</span>

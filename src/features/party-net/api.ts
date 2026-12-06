@@ -54,6 +54,61 @@ export const partyNetQuery = (id: string) =>
     retry: false,
   });
 
+/**
+ * What can be offset per currency (owner 2026-12-06, «وسّعها»; `party_offset_rooms`): he owes us = his open customer
+ * bookings + his opening still owed + our free balance with him as a supplier; we owe him = our open supplier
+ * bookings + our opening still owed to him + his free credit with us. `room` = the smaller of the two.
+ */
+export type OffsetRoom = {
+  currency: string;
+  cust_bookings: number;
+  cust_opening: number;
+  our_balance: number;
+  sup_bookings: number;
+  sup_opening: number;
+  cust_credit: number;
+  he_owes: number;
+  we_owe: number;
+  room: number;
+};
+export const offsetRoomsQuery = (id: string) =>
+  queryOptions({
+    queryKey: [...partyNetKeys.one(id), "offset"] as const,
+    queryFn: async (): Promise<Map<string, OffsetRoom>> => {
+      const r = await supabase.rpc("party_offset_rooms" as never, { _party: id } as never);
+      if (r.error) throw new Error(r.error.message || "تعذر حساب المقاصة");
+      const rows = (r.data ?? []) as unknown as OffsetRoom[];
+      return new Map(
+        rows.map((x) => [
+          x.currency,
+          Object.fromEntries(
+            Object.entries(x).map(([k, v]) => [k, k === "currency" ? v : Number(v)]),
+          ) as OffsetRoom,
+        ]),
+      );
+    },
+    retry: false,
+  });
+
+/** «اعمل مقاصة»: any amount he owes us against any amount we owe him (`party_offset`, reason required). */
+export async function partyOffset(
+  key: string,
+  party: string,
+  currency: string,
+  amount: number,
+  note: string,
+) {
+  const r = await supabase.rpc(
+    "party_offset" as never,
+    { _key: key, _party: party, _currency: currency, _amount: amount, _note: note } as never,
+  );
+  if (r.error) throw new Error(r.error.message || "تعذرت المقاصة");
+  return r.data as unknown as {
+    ref: string;
+    documents: { ref: string; kind: string; amount: number }[];
+  };
+}
+
 /** «مقارنة أسعاره» — `party_price_compare`: his average cost per unit next to the other suppliers (last year). */
 export type PriceItem = {
   key: string;

@@ -5,7 +5,15 @@
 // (QuickDepositDialog), the documents (DocumentsBar + their dialogs), the thread and the services' own logs.
 // Nothing here computes or writes money by itself. Parts already opened stay mounted (hidden), so what was typed
 // in one part is kept while another is looked at; leaving the booking with unsaved changes asks first.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -53,6 +61,7 @@ import { GroupRoomingPanel } from "@/features/hotel-bookings/GroupRooming";
 import { RoomingTyping } from "@/features/hotel-bookings/RoomingList";
 import { OwnerAssign } from "@/features/hotel-bookings/OwnerAssign";
 import { canAmendHotel } from "@/features/new-booking/HotelAmend";
+import { RoomingDock } from "@/features/new-booking/rooming-dock";
 import { EditRegistryProvider, useEditAll } from "@/features/new-booking/edit-registry";
 import {
   FollowHotelGroup,
@@ -168,7 +177,10 @@ function PanelBody({
   }, [dirty]);
   const go = (s: SectionId) => {
     setSection(s);
-    setSeen((x) => (x.has(s) ? x : new Set(x).add(s)));
+    setSeen((x) => {
+      const need = s === "rooming" ? [s, "hotel" as const] : [s];
+      return need.every((n) => x.has(n)) ? x : new Set([...x, ...need]);
+    });
   };
 
   if (d.error)
@@ -246,6 +258,18 @@ function Loaded({
   onDiscard: () => void;
 }) {
   const { members, loading } = useBookingMembers(anchor);
+  const goRef = useRef(go);
+  goRef.current = go;
+  const [dockEl] = useState(() => {
+    if (typeof document === "undefined") return null;
+    const el = document.createElement("div");
+    el.className = "ws-dock";
+    return el;
+  });
+  const dock = useMemo(
+    () => (dockEl ? { el: dockEl, open: () => goRef.current("rooming") } : null),
+    [dockEl],
+  );
   const live = members.filter((m): m is BookingDetail => Boolean(m));
   const money = moneyOf(live);
   const people = peopleOf(live);
@@ -414,41 +438,43 @@ function Loaded({
           </div>
         </div>
 
-        <div className="ws-content">
-          {loading && (
-            <p className="ws-note">
-              <Loader2 className="animate-spin" aria-hidden /> بنجيب باقي خدمات الحجز…
-            </p>
-          )}
-          <Part on={section === "overview"} seen={seen.has("overview")}>
-            <Overview
-              anchor={anchor}
-              live={live}
-              lead={lead}
-              people={people.length}
-              status={status}
-              go={go}
-            />
-          </Part>
-          <Part on={section === "hotel"} seen={seen.has("hotel")}>
-            <HotelPart live={live} />
-          </Part>
-          <Part on={section === "rooming"} seen={seen.has("rooming")}>
-            <RoomingPart live={live} onFull={onFull} />
-          </Part>
-          <Part on={section === "pay"} seen={seen.has("pay")}>
-            <PayPart anchor={anchor} live={live} />
-          </Part>
-          <Part on={section === "people"} seen={seen.has("people")}>
-            <PeoplePart anchor={anchor} live={live} />
-          </Part>
-          <Part on={section === "docs"} seen={seen.has("docs")}>
-            <DocsPart live={live} setDoc={setDoc} />
-          </Part>
-          <Part on={section === "log"} seen={seen.has("log")}>
-            <LogPart anchor={anchor} live={live} />
-          </Part>
-        </div>
+        <RoomingDock.Provider value={dock}>
+          <div className="ws-content">
+            {loading && (
+              <p className="ws-note">
+                <Loader2 className="animate-spin" aria-hidden /> بنجيب باقي خدمات الحجز…
+              </p>
+            )}
+            <Part on={section === "overview"} seen={seen.has("overview")}>
+              <Overview
+                anchor={anchor}
+                live={live}
+                lead={lead}
+                people={people.length}
+                status={status}
+                go={go}
+              />
+            </Part>
+            <Part on={section === "hotel"} seen={seen.has("hotel")}>
+              <HotelPart live={live} />
+            </Part>
+            <Part on={section === "rooming"} seen={seen.has("rooming")}>
+              <RoomingPart live={live} onFull={onFull} />
+            </Part>
+            <Part on={section === "pay"} seen={seen.has("pay")}>
+              <PayPart anchor={anchor} live={live} />
+            </Part>
+            <Part on={section === "people"} seen={seen.has("people")}>
+              <PeoplePart anchor={anchor} live={live} />
+            </Part>
+            <Part on={section === "docs"} seen={seen.has("docs")}>
+              <DocsPart live={live} setDoc={setDoc} />
+            </Part>
+            <Part on={section === "log"} seen={seen.has("log")}>
+              <LogPart anchor={anchor} live={live} />
+            </Part>
+          </div>
+        </RoomingDock.Provider>
       </div>
 
       <footer className="ws-foot">
@@ -687,11 +713,9 @@ function HotelPart({ live }: { live: BookingDetail[] }) {
   const all = [...hotels, ...rest];
   const keyOf = (blk: BookingDetail[]) => blk[0]!.reservation_id;
   const [tab, setTab] = useState<string>(() => (all[0] ? keyOf(all[0]) : ""));
-  const [shown, setShown] = useState<Set<string>>(() => new Set(tab ? [tab] : []));
   const current = all.some((b) => keyOf(b) === tab) ? tab : all[0] ? keyOf(all[0]) : "";
   const pick = (k: string) => {
     setTab(k);
-    setShown((x) => (x.has(k) ? x : new Set(x).add(k)));
   };
   const card = (m: BookingDetail, stacked: boolean) => (
     <FollowServiceCard
@@ -750,7 +774,6 @@ function HotelPart({ live }: { live: BookingDetail[] }) {
       )}
       {all.map((blk) => {
         const k = keyOf(blk);
-        if (k !== current && !shown.has(k)) return null;
         return (
           <div key={k} hidden={k !== current}>
             {render(blk)}
@@ -770,6 +793,14 @@ function RoomingPart({ live, onFull }: { live: BookingDetail[]; onFull: () => vo
     (m) => (m.kind === "hotel" || m.service?.kind === "hotel") && m.stage !== "cancelled",
   );
   const editable = allows("hotel_bookings.manage") ? hotels.filter(canAmendHotel) : [];
+  const readOnly = hotels.filter((m) => !editable.includes(m));
+  const dock = useContext(RoomingDock);
+  const host = useCallback(
+    (n: HTMLDivElement | null) => {
+      if (n && dock && dock.el.parentNode !== n) n.appendChild(dock.el);
+    },
+    [dock],
+  );
   return (
     <div className="ws-sec">
       <Head
@@ -798,7 +829,8 @@ function RoomingPart({ live, onFull }: { live: BookingDetail[]; onFull: () => vo
               )
             }
           />
-          {hotels.map((m) => {
+          {editable.length > 0 && <div ref={host} className="ws-dock-host" />}
+          {readOnly.map((m) => {
             const rooms = m.kind === "hotel" ? m.rooms : (m.ext_rooms ?? []);
             return (
               <div key={m.reservation_id} className="ws-card ws-rooms">

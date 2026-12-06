@@ -35,7 +35,7 @@ BEGIN
   DELETE FROM public.ledger_entries WHERE id = ANY(coalesce(ents, '{}'));
   DELETE FROM public.fin_allocations WHERE document_id = ANY(coalesce(docs, '{}'));
   DELETE FROM public.fin_cash_movements WHERE document_id = ANY(coalesce(docs, '{}'));
-  UPDATE public.fin_documents SET reversal_of = NULL WHERE id = ANY(coalesce(docs, '{}'));
+  DELETE FROM public.fin_documents WHERE id = ANY(coalesce(docs, '{}')) AND reversal_of IS NOT NULL;
   DELETE FROM public.fin_documents WHERE id = ANY(coalesce(docs, '{}'));
 
   ALTER TABLE public.fin_documents ENABLE TRIGGER USER;

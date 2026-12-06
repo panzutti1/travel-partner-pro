@@ -4,7 +4,7 @@
 // small dialog (`HotelDialogs.tsx`) on the booking page's own draft, listed under «تعديلات لسه ما اتحفظتش» and saved
 // by «حفظ التعديلات» with one reason (owner 2026-12-06).
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BedDouble,
   CalendarDays,
@@ -18,6 +18,7 @@ import {
   Percent,
   Plus,
   Tag,
+  Trash2,
   Users,
   UtensilsCrossed,
   Wallet,
@@ -25,7 +26,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { formatMoney } from "@/features/operations/model";
-import { coverUrl, type BookingDetail } from "@/features/hotel-bookings/api";
+import { coverUrl, hbKeys, type BookingDetail } from "@/features/hotel-bookings/api";
 import { mealText } from "@/features/new-booking/ext-hotel-head";
 import { memberTitle } from "@/features/new-booking/FollowServices";
 import { hotelDeal, hotelPlace, hotelRows, shortDay } from "./model";
@@ -36,6 +37,8 @@ import { AmendApprovalBanner } from "@/features/new-booking/AmendApproval";
 import { PriceApprovalBanner } from "@/features/hotel-bookings/PriceApproval";
 import { addonsFromPayload } from "@/features/new-booking/amend";
 import type { Addons } from "@/features/new-booking/model";
+import { CancelDialog } from "@/features/hotel-bookings/Pipeline";
+import { CancelStateBanner } from "@/features/cancellations/CancelState";
 
 type Open =
   | { kind: "room"; key?: string }
@@ -66,6 +69,8 @@ export function HotelView({
   const [at, setAt] = useState(0);
   const [addons, setAddons] = useState(false);
   const [open, setOpen] = useState<Open | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const qc = useQueryClient();
   const d = members[Math.min(at, members.length - 1)]!;
   // the booking page's draft of this hotel (its editor is mounted out of sight)
   const draft = useHotelDraft(d.reservation_id);
@@ -133,6 +138,7 @@ export function HotelView({
       {/* what the GM has to decide on this period, and his answer (owner 2026-12-06: «تتأكد في توصيلها للمدير
           وردها كمان»): the booking page's own banners — the GM decides here too; the employee withdraws, or
           changes it in the small dialog and sends it again with «حفظ التعديلات» */}
+      {d.stage === "cancelled" && <CancelStateBanner reservation={d.reservation_id} />}
       {d.stage === "awaiting" && (
         <PriceApprovalBanner
           reservation={d.reservation_id}
@@ -388,6 +394,22 @@ export function HotelView({
           </div>
         )}
       </div>
+      {/* cancelling = the booking page's own request (owner 2026-12-06): cancelled at once, the customer's money
+          waits for finance / the GM in «الإلغاء» (they are notified, the answer comes back) */}
+      {allowed && ["awaiting", "hotel_confirmation", "confirmed"].includes(d.stage) && (
+        <div className="hv-cancel">
+          <button type="button" className="ws-btn sm" onClick={() => setCancelling(true)}>
+            <Trash2 aria-hidden /> {members.length > 1 ? "إلغاء الفترة دي" : "إلغاء الحجز"}
+          </button>
+        </div>
+      )}
+      {cancelling && (
+        <CancelDialog
+          b={d}
+          onDone={() => void qc.invalidateQueries({ queryKey: hbKeys.all })}
+          onClose={() => setCancelling(false)}
+        />
+      )}
       {open && draft && open.kind === "room" && (
         <RoomDialog d={d} draft={draft} rowKey={open.key} onClose={() => setOpen(null)} />
       )}

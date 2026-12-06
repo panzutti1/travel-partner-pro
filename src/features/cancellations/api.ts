@@ -118,3 +118,34 @@ export async function decideOverpaid(a: {
   if (r.error) fail(r.error, "تعذر حفظ القرار.");
   return r.data as unknown as { way: string; request_ref: string | null };
 }
+
+/** Where a cancelled booking's money stands (owner 2026-12-06): proposed fees, then finance / the GM's way. */
+export type CancelState = {
+  status: "pending" | "done";
+  currency: string;
+  paid: number;
+  reason: string | null;
+  customer_fee: number;
+  supplier_fee: number;
+  way: CancelWay | null;
+  refund_amount: number | null;
+  note: string | null;
+  created_at: string;
+  by: string | null;
+  decided_at: string | null;
+  decided_by: string | null;
+};
+
+export function cancelStateQuery(reservation: string) {
+  return queryOptions({
+    queryKey: [...cancelKeys.all, "state", reservation] as const,
+    queryFn: async (): Promise<CancelState | null> => {
+      const r = await supabase.rpc(
+        "booking_cancellation" as never,
+        { _reservation: reservation } as never,
+      );
+      if (r.error) fail(r.error, "تعذر تحميل حالة الإلغاء.");
+      return (r.data as unknown as CancelState | null) ?? null;
+    },
+  });
+}

@@ -30,7 +30,9 @@ export function CancellationsPage({ tab }: { tab: "pending" | "done" }) {
     {
       key: "pending" as const,
       label: "مستني قرار",
-      count: (pending.data?.length ?? 0) + (tab === "pending" ? (over.data?.length ?? 0) : 0) || undefined,
+      count:
+        (pending.data?.length ?? 0) + (tab === "pending" ? (over.data?.length ?? 0) : 0) ||
+        undefined,
     },
     { key: "done" as const, label: "اتقفلت", count: undefined },
   ];

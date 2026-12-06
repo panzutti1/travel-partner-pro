@@ -40,6 +40,7 @@ import { stillEditable } from "@/features/hotel-bookings/running";
 import { NoEditRegistry, useInPage } from "./edit-registry";
 import { PriceApprovalBanner } from "@/features/hotel-bookings/PriceApproval";
 import { AmendApprovalBanner } from "./AmendApproval";
+import { CancelStateBanner } from "@/features/cancellations/CancelState";
 import { HotelDetailsDialog } from "@/features/hotels/HotelDetails";
 import { RoomingTyping } from "@/features/hotel-bookings/RoomingList";
 import { PERIOD_EDGE } from "./HotelLineCard";
@@ -410,6 +411,9 @@ export function FollowServiceCard({
         />
       )}
       {(d.kind === "hotel" || d.service?.kind === "hotel") && <AmendApprovalBanner d={d} />}
+      {d.stage === "cancelled" && (
+        <CancelStateBanner reservation={d.reservation_id} className="mx-4 mt-4" />
+      )}
       <TransferAlerts d={d} />
       <div className="flex gap-3 p-4">
         {embedded ? null : cover ? (

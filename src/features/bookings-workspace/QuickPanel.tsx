@@ -16,7 +16,6 @@ import {
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle,
   Banknote,
   BedDouble,
   CalendarDays,
@@ -112,6 +111,7 @@ export function QuickPanel(props: {
   onClose: () => void;
   onFull: () => void;
   control: React.MutableRefObject<PanelControl | null>;
+  listToggle?: ReactNode;
 }) {
   const [round, setRound] = useState(0);
   return (
@@ -128,6 +128,7 @@ function PanelBody({
   onFull,
   control,
   onDiscard,
+  listToggle,
 }: {
   id: string;
   status: { label: string; tone: Tone };
@@ -135,6 +136,7 @@ function PanelBody({
   onFull: () => void;
   control: React.MutableRefObject<PanelControl | null>;
   onDiscard: () => void;
+  listToggle?: ReactNode;
 }) {
   const qc = useQueryClient();
   const d = useQuery(detailQuery(id));
@@ -222,6 +224,7 @@ function PanelBody({
       saving={saving}
       onSave={() => void save()}
       onDiscard={onDiscard}
+      listToggle={listToggle}
     />
   );
 }
@@ -241,6 +244,7 @@ function Loaded({
   saving,
   onSave,
   onDiscard,
+  listToggle,
 }: {
   anchor: BookingDetail;
   status: { label: string; tone: Tone };
@@ -256,7 +260,12 @@ function Loaded({
   saving: boolean;
   onSave: () => void;
   onDiscard: () => void;
+  listToggle?: ReactNode;
 }) {
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    body.current?.scrollTo({ top: 0 });
+  }, [section]);
   const { members, loading } = useBookingMembers(anchor);
   const goRef = useRef(go);
   goRef.current = go;
@@ -286,196 +295,147 @@ function Loaded({
 
   return (
     <aside className="ws-panel" aria-label={`تفاصيل الحجز ${no}`}>
-      <PanelTop
-        title={
-          <>
-            تفاصيل الحجز <span className="num">{no}</span>
-          </>
-        }
-        updated={updated}
-        onClose={onClose}
-        actions={
-          <>
+      <header className="ws-top">
+        <div className="ws-id">
+          <h2>
+            <FileText aria-hidden />
+            <span className="num">{no}</span>
             <button
               type="button"
-              className="ws-btn sm"
-              onClick={printVoucher}
-              title="طباعة الفاوتشر"
+              className="ws-ico xs"
+              aria-label="انسخ رقم الحجز"
+              title="انسخ رقم الحجز"
+              onClick={() => copy(no, "رقم الحجز")}
             >
-              <Printer aria-hidden /> طباعة
+              <Copy />
             </button>
-            <DropdownMenu dir="rtl">
-              <DropdownMenuTrigger asChild>
-                <button type="button" className="ws-ico" aria-label="إجراءات أكتر">
-                  <MoreHorizontal />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-52">
-                <DropdownMenuItem onSelect={onFull}>
-                  <Maximize2 className="size-4" /> تعديل كامل
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => copy(no, "رقم الحجز")}>
-                  <Copy className="size-4" /> نسخ رقم الحجز
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => copy(copyText(live, anchor.ref), "بيانات الحجز")}>
-                  <ClipboardCopy className="size-4" /> نسخ بيانات الحجز
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onSelect={() => setDoc({ kind: "quote", ...(group ? { whole: true } : {}) })}
-                >
-                  <FileText className="size-4" /> عرض سعر
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() => setDoc({ kind: "invoice", ...(group ? { whole: true } : {}) })}
-                >
-                  <FileText className="size-4" /> بيان حساب
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </>
-        }
-      />
-
-      <div className="ws-sum">
-        <div className="ws-tile">
-          <span className="ic">
-            <Copy aria-hidden />
-          </span>
-          <span className="tx">
-            <small>رقم الحجز</small>
-            <b className="num">{no}</b>
-          </span>
-          <button
-            type="button"
-            className="ws-ico sm"
-            aria-label="انسخ رقم الحجز"
-            onClick={() => copy(no, "رقم الحجز")}
-          >
-            <Copy />
-          </button>
-        </div>
-        <div className="ws-tile">
-          <span className="ic">
-            <Users aria-hidden />
-          </span>
-          <span className="tx">
-            <small>حجز تابع لـ</small>
-            <b className="cut" title={anchor.customer.name}>
-              {anchor.customer.name}
-            </b>
-          </span>
-        </div>
-        <div className="ws-tile">
-          <span className="ic">
-            <UserRound aria-hidden />
-          </span>
-          <span className="tx">
-            <small>العميل</small>
-            <b className="cut" title={lead}>
-              {lead || <span className="muted">مفيش اسم لسه</span>}
-            </b>
-          </span>
-        </div>
-        <div className="ws-tile">
-          <span className="ic">
-            <AlertTriangle aria-hidden />
-          </span>
-          <span className="tx">
-            <small>الحالة</small>
             <span className={`ws-badge ${status.tone}`}>{status.label}</span>
-          </span>
-        </div>
-        <div className="ws-tile">
-          <span className="ic">
-            <Banknote aria-hidden />
-          </span>
-          <span className="tx">
-            <small>إجمالي الحجز</small>
-            <b className="num">
-              {Object.entries(money).map(([c, v]) => (
-                <span key={c} className="block">
-                  {formatMoney(v.due, c)}
-                </span>
-              ))}
-            </b>
-          </span>
-        </div>
-      </div>
-
-      <div className="ws-body">
-        <div className="ws-side">
-          <nav className="ws-nav" aria-label="أقسام الحجز">
-            {SECTIONS.map((s) => {
-              const Icon = ICON[s.id];
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  aria-current={section === s.id ? "page" : undefined}
-                  onClick={() => go(s.id)}
-                >
-                  <Icon aria-hidden /> {s.label}
-                </button>
-              );
-            })}
-          </nav>
-          <div className="ws-quick">
-            <b>إجراءات سريعة</b>
-            <button type="button" className="ws-btn line" onClick={onFull}>
-              <Maximize2 aria-hidden /> تعديل كامل
-            </button>
-            <button type="button" className="ws-btn line" onClick={() => go("docs")}>
-              <Printer aria-hidden /> إصدار مستند
-            </button>
-            <button
-              type="button"
-              className="ws-btn line"
-              onClick={() => copy(copyText(live, anchor.ref), "بيانات الحجز")}
-            >
-              <ClipboardCopy aria-hidden /> نسخ بيانات الحجز
-            </button>
-          </div>
-        </div>
-
-        <RoomingDock.Provider value={dock}>
-          <div className="ws-content">
-            {loading && (
-              <p className="ws-note">
-                <Loader2 className="animate-spin" aria-hidden /> بنجيب باقي خدمات الحجز…
-              </p>
+          </h2>
+          <p className="ws-meta">
+            <span>
+              <UserRound aria-hidden />
+              <b className="cut" title={lead}>
+                {lead || <span className="muted">مفيش اسم لسه</span>}
+              </b>
+            </span>
+            <span>
+              <Users aria-hidden />
+              <span className="muted">تابع لـ</span>
+              <b className="cut" title={anchor.customer.name}>
+                {anchor.customer.name}
+              </b>
+            </span>
+            <span>
+              <Banknote aria-hidden />
+              <b className="num">
+                {Object.entries(money)
+                  .map(([c, v]) => formatMoney(v.due, c))
+                  .join(" + ") || "—"}
+              </b>
+            </span>
+            {updated && (
+              <span className="muted">
+                <Clock aria-hidden /> آخر تعديل {dateTimeAr(updated)}
+              </span>
             )}
-            <Part on={section === "overview"} seen={seen.has("overview")}>
-              <Overview
-                anchor={anchor}
-                live={live}
-                lead={lead}
-                people={people.length}
-                status={status}
-                go={go}
-              />
-            </Part>
-            <Part on={section === "hotel"} seen={seen.has("hotel")}>
-              <HotelPart live={live} />
-            </Part>
-            <Part on={section === "rooming"} seen={seen.has("rooming")}>
-              <RoomingPart live={live} onFull={onFull} />
-            </Part>
-            <Part on={section === "pay"} seen={seen.has("pay")}>
-              <PayPart anchor={anchor} live={live} />
-            </Part>
-            <Part on={section === "people"} seen={seen.has("people")}>
-              <PeoplePart anchor={anchor} live={live} />
-            </Part>
-            <Part on={section === "docs"} seen={seen.has("docs")}>
-              <DocsPart live={live} setDoc={setDoc} />
-            </Part>
-            <Part on={section === "log"} seen={seen.has("log")}>
-              <LogPart anchor={anchor} live={live} />
-            </Part>
-          </div>
-        </RoomingDock.Provider>
-      </div>
+          </p>
+        </div>
+        <span className="acts">
+          {listToggle}
+          <button type="button" className="ws-btn sm" onClick={printVoucher} title="طباعة الفاوتشر">
+            <Printer aria-hidden /> <span className="lbl">طباعة</span>
+          </button>
+          <DropdownMenu dir="rtl">
+            <DropdownMenuTrigger asChild>
+              <button type="button" className="ws-ico" aria-label="إجراءات أكتر">
+                <MoreHorizontal />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-52">
+              <DropdownMenuItem onSelect={onFull}>
+                <Maximize2 className="size-4" /> تعديل كامل
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => go("docs")}>
+                <Printer className="size-4" /> إصدار مستند
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => copy(no, "رقم الحجز")}>
+                <Copy className="size-4" /> نسخ رقم الحجز
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => copy(copyText(live, anchor.ref), "بيانات الحجز")}>
+                <ClipboardCopy className="size-4" /> نسخ بيانات الحجز
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={() => setDoc({ kind: "quote", ...(group ? { whole: true } : {}) })}
+              >
+                <FileText className="size-4" /> عرض سعر
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => setDoc({ kind: "invoice", ...(group ? { whole: true } : {}) })}
+              >
+                <FileText className="size-4" /> بيان حساب
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <button type="button" className="ws-ico" aria-label="اقفل التفاصيل" onClick={onClose}>
+            <X />
+          </button>
+        </span>
+      </header>
+
+      <nav className="ws-nav" aria-label="أقسام الحجز">
+        {SECTIONS.map((s) => {
+          const Icon = ICON[s.id];
+          return (
+            <button
+              key={s.id}
+              type="button"
+              aria-current={section === s.id ? "page" : undefined}
+              onClick={() => go(s.id)}
+            >
+              <Icon aria-hidden /> {s.label}
+            </button>
+          );
+        })}
+      </nav>
+
+      <RoomingDock.Provider value={dock}>
+        <div className="ws-content" ref={body}>
+          {loading && (
+            <p className="ws-note">
+              <Loader2 className="animate-spin" aria-hidden /> بنجيب باقي خدمات الحجز…
+            </p>
+          )}
+          <Part on={section === "overview"} seen={seen.has("overview")}>
+            <Overview
+              anchor={anchor}
+              live={live}
+              lead={lead}
+              people={people.length}
+              status={status}
+              go={go}
+            />
+          </Part>
+          <Part on={section === "hotel"} seen={seen.has("hotel")}>
+            <HotelPart live={live} />
+          </Part>
+          <Part on={section === "rooming"} seen={seen.has("rooming")}>
+            <RoomingPart live={live} onFull={onFull} />
+          </Part>
+          <Part on={section === "pay"} seen={seen.has("pay")}>
+            <PayPart anchor={anchor} live={live} />
+          </Part>
+          <Part on={section === "people"} seen={seen.has("people")}>
+            <PeoplePart anchor={anchor} live={live} />
+          </Part>
+          <Part on={section === "docs"} seen={seen.has("docs")}>
+            <DocsPart live={live} setDoc={setDoc} />
+          </Part>
+          <Part on={section === "log"} seen={seen.has("log")}>
+            <LogPart anchor={anchor} live={live} />
+          </Part>
+        </div>
+      </RoomingDock.Provider>
 
       <footer className="ws-foot">
         <span className={dirty ? "ws-dirty" : "muted"}>

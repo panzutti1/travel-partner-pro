@@ -3,7 +3,7 @@
 // it is (`?open=`, unchanged). Same data as before: `booking_board` (+ the server search for guest names /
 // confirmation numbers), one row per booking (services booked together = one row, `groupBoard`), the same stage
 // views, priorities and filters (`filterRows`). The older sheet stays one click away («الشيت»).
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
@@ -21,6 +21,8 @@ import {
   Layers,
   Loader2,
   Maximize2,
+  PanelLeftClose,
+  PanelLeftOpen,
   PanelRight,
   RefreshCw,
   Search,
@@ -126,7 +128,17 @@ export function BookingsWorkspace(p: Props) {
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(25);
   const control = useRef<PanelControl | null>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  // the panel is as tall as the screen: bring it up under the top bar so its save button shows
+  useEffect(() => {
+    if (!p.quick || typeof window === "undefined") return;
+    if (!window.matchMedia("(min-width: 1024px)").matches) return;
+    const el = gridRef.current;
+    if (el && el.getBoundingClientRect().top > 80)
+      el.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [p.quick]);
   const [ask, setAsk] = useState<null | (() => void)>(null);
+  const [hideList, setHideList] = useState(false);
   const today = todayCairo();
 
   const groups = useMemo(() => groupBoard(full.data ?? []), [full.data]);
@@ -221,9 +233,18 @@ export function BookingsWorkspace(p: Props) {
     setSearch("");
     setPage(1);
   };
-  const Th = ({ k, children }: { k: TableSort["key"]; children: React.ReactNode }) => (
+  const Th = ({
+    k,
+    children,
+    c,
+  }: {
+    k: TableSort["key"];
+    children: React.ReactNode;
+    c?: string;
+  }) => (
     <th
       scope="col"
+      className={c}
       aria-sort={
         sorted && sort.key === k ? (sort.dir === 1 ? "ascending" : "descending") : undefined
       }
@@ -321,7 +342,10 @@ export function BookingsWorkspace(p: Props) {
         </label>
       </div>
 
-      <div className={`ws-grid ${panel ? "has-panel" : ""}`}>
+      <div
+        ref={gridRef}
+        className={`ws-grid ${panel ? "has-panel" : ""} ${panel && hideList ? "no-list" : ""}`}
+      >
         {p.quick && (
           <div className="ws-panelwrap">
             <QuickPanel
@@ -331,6 +355,18 @@ export function BookingsWorkspace(p: Props) {
               control={control}
               onClose={() => guard(() => p.onQuick(undefined))}
               onFull={() => guard(() => p.onFull(p.quick!))}
+              listToggle={
+                <button
+                  type="button"
+                  className="ws-ico ws-split-only"
+                  aria-pressed={hideList}
+                  aria-label={hideList ? "اظهر قائمة الحجوزات" : "اخفي قائمة الحجوزات"}
+                  title={hideList ? "اظهر قائمة الحجوزات" : "اخفي القائمة عشان مساحة أكبر للتعديل"}
+                  onClick={() => setHideList((x) => !x)}
+                >
+                  {hideList ? <PanelLeftOpen /> : <PanelLeftClose />}
+                </button>
+              }
             />
           </div>
         )}
@@ -536,10 +572,18 @@ export function BookingsWorkspace(p: Props) {
                       <th scope="col">#</th>
                       <Th k="ref">رقم الحجز</Th>
                       <Th k="customer">العميل</Th>
-                      <th scope="col">الفندق / البرنامج</th>
-                      <Th k="start">الدخول</Th>
-                      <Th k="end">الخروج</Th>
-                      <Th k="due">الإجمالي</Th>
+                      <th scope="col" className="c-hotel">
+                        الفندق / البرنامج
+                      </th>
+                      <Th k="start" c="c-in">
+                        الدخول
+                      </Th>
+                      <Th k="end" c="c-out">
+                        الخروج
+                      </Th>
+                      <Th k="due" c="c-total">
+                        الإجمالي
+                      </Th>
                       {!panel && <th scope="col">المدفوع</th>}
                       {!panel && <Th k="left">المتبقي</Th>}
                       <th scope="col">الحالة</th>
@@ -579,18 +623,18 @@ export function BookingsWorkspace(p: Props) {
                               {g.lead.customer_name}
                             </span>
                           </td>
-                          <td className="nm">
+                          <td className="nm c-hotel">
                             <span className="cut" title={titleOf(g)}>
                               {titleOf(g)}
                             </span>
                           </td>
-                          <td className="num" data-label="الدخول">
+                          <td className="num c-in" data-label="الدخول">
                             {g.start ? shortDay(g.start) : "—"}
                           </td>
-                          <td className="num" data-label="الخروج">
+                          <td className="num c-out" data-label="الخروج">
                             {g.end ? shortDay(g.end) : "—"}
                           </td>
-                          <td className="num b" data-label="الإجمالي">
+                          <td className="num b c-total" data-label="الإجمالي">
                             {g.money.map((m) => (
                               <span key={m.currency} className="block">
                                 {formatMoney(m.due, m.currency)}

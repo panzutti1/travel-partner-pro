@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+import {
+  copyText,
+  groupOfId,
+  inStatus,
+  lastUpdate,
+  mergedLog,
+  moneyOf,
+  pageButtons,
+  pageOf,
+  payWord,
+  peopleOf,
+  sortTable,
+  statusOf,
+  stayOf,
+  titleOf,
+} from "@/features/bookings-workspace/model";
+
+const room = (o: Record<string, unknown>) => ({
+  room_type_id: "t",
+  code: "DBL",
+  name: "دبل",
+  qty: 1,
+  guest_names: [],
+  ...o,
+});
+const det = (o: Record<string, unknown>) =>
+  ({
+    reservation_id: "r1",
+    ref: "R26-00010-1",
+    kind: "hotel",
+    stage: "confirmed",
+    currency: "EGP",
+    due: 1000,
+    paid: 400,
+    outstanding: 600,
+    check_in: "2026-12-10",
+    check_out: "2026-12-14",
+    created_at: "2026-12-01T09:00:00Z",
+    events: [],
+    rooms: [],
+    hotel: { name: "فندق مارين", cover_path: "", address: "الغردقة" },
+    customer: { name: "روز ترافيل" },
+    service: null,
+    ...o,
+  }) as never;
+
+describe("bookings workspace model", () => {
+  it("status words and views", () => {
+    expect(statusOf("confirmed")).toEqual({ label: "مؤكد", tone: "ok" });
+    expect(statusOf("cancelled").tone).toBe("bad");
+    expect(inStatus("done", "open")).toBe(false);
+    expect(inStatus("collect", "open")).toBe(true);
+    expect(inStatus("cancelled", "all")).toBe(true);
+    expect(inStatus("cancelled", "cancelled")).toBe(true);
+    expect(inStatus("hotel", "collect")).toBe(false);
+  });
+  it("pay word over the booking's currencies", () => {
+    const g = (due: number, paid: number, outstanding: number) =>
+      ({ section: "collect", money: [{ currency: "EGP", due, paid, outstanding }] }) as never;
+    expect(payWord(g(100, 0, 100)).label).toBe("مدفعش");
+    expect(payWord(g(100, 40, 60)).label).toBe("مدفوع جزء");
+    expect(payWord(g(100, 100, 0)).label).toBe("خالص");
+    expect(payWord(g(100, 120, -20)).label).toBe("زيادة للعميل");
+    expect(payWord({ section: "cancelled", money: [] } as never).label).toBe("—");
+  });
+  it("money, stay and people of the live services", () => {
+    const a = det({
+      rooms: [room({ qty: 2, guest_names: ["أحمد علي + منى", "سارة"], guest_phones: ["0100"] })],
+    });
+    const b = det({
+      reservation_id: "r2",
+      ref: "R26-00010-2",
+      kind: "service",
+      due: 300,
+      paid: 300,
+      outstanding: 0,
+      check_in: "2026-12-14",
+      check_out: "2026-12-14",
+      service: { kind: "transport", title: "نقل مطار", guest_names: ["أحمد علي", "كريم"] },
+    });
+    const c = det({
+      reservation_id: "r3",
+      stage: "cancelled",
+      due: 999,
+      paid: 0,
+      outstanding: 999,
+    });
+    expect(moneyOf([a, b, c])).toEqual({ EGP: { due: 1300, paid: 700, left: 600 } });
+    expect(stayOf([a, b, c])).toMatchObject({
+      start: "2026-12-10",
+      end: "2026-12-14",
+      nights: 4,
+      rooms: 2,
+      hotels: 1,
+    });
+    expect(peopleOf([a, b, c]).map((x) => x.name)).toEqual(["أحمد علي", "منى", "سارة", "كريم"]);
+    expect(peopleOf([a])[0]!.phone).toBe("0100");
+  });
+  it("log merged newest first; last update", () => {
+    const a = det({
+      events: [{ event: "created", reason: "", details: {}, at: "2026-12-01T09:00:00Z", by: "x" }],
+    });
+    const b = det({
+      ref: "R26-00010-2",
+      events: [
+        { event: "hotel_confirmed", reason: "", details: {}, at: "2026-12-03T09:00:00Z", by: null },
+      ],
+    });
+    expect(mergedLog([a, b]).map((e) => e.ref)).toEqual(["R26-00010-2", "R26-00010-1"]);
+    expect(lastUpdate([a, b])).toBe("2026-12-03T09:00:00Z");
+  });
+  it("copy text names the booking number and totals", () => {
+    const t = copyText([det({})], "R26-00010-1");
+    expect(t).toContain("حجز R26-00010 — روز ترافيل");
+    expect(t).toContain("EGP 1,000");
+  });
+  it("table: title, sort, pages, find the booking of a service", () => {
+    const row = (key: string, ref: string, start: string, left: number, titles: string[]) =>
+      ({
+        key,
+        section: "collect",
+        start,
+        end: start,
+        lead: { ref, customer_name: ref, created_at: start },
+        members: titles.map((t, i) => ({
+          reservation_id: `${key}-${i}`,
+          title: t,
+          ref,
+          stage: "confirmed",
+        })),
+        money: [{ currency: "EGP", due: 100, paid: 0, outstanding: left }],
+      }) as never;
+    const rows = [
+      row("a", "R2", "2026-12-05", 10, ["X", "X", "Y"]),
+      row("b", "R1", "2026-12-01", 50, ["Z"]),
+    ];
+    expect(titleOf(rows[0]!)).toBe("X + Y");
+    expect(sortTable(rows, { key: "left", dir: -1 }).map((g: { key: string }) => g.key)).toEqual([
+      "b",
+      "a",
+    ]);
+    expect(sortTable(rows, { key: "start", dir: 1 }).map((g: { key: string }) => g.key)).toEqual([
+      "b",
+      "a",
+    ]);
+    expect(groupOfId(rows, "a-2")).toBe(rows[0]);
+    expect(groupOfId(rows, "zz")).toBeNull();
+    expect(pageOf([1, 2, 3, 4, 5], 9, 2)).toEqual({ rows: [5], page: 3, pages: 3, start: 4 });
+    expect(pageButtons(5, 10)).toEqual([1, 0, 4, 5, 6, 0, 10]);
+  });
+});

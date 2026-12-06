@@ -164,7 +164,7 @@ export function Toggle<T extends string>({
                   value === k ? FL_BTN : "text-[var(--fl-text2)] hover:bg-[var(--fl-card)]",
                 )
               : value === k
-                ? "bg-primary text-primary-foreground"
+                ? "bg-primary-solid text-primary-foreground"
                 : "text-muted-foreground hover:bg-muted",
           )}
         >

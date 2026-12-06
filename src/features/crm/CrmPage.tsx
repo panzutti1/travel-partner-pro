@@ -89,7 +89,7 @@ export function CrmPage({
                 onClick={() => onTab(k)}
                 className={cn(
                   "rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-primary",
-                  tab === k ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted",
+                  tab === k ? "bg-primary-solid text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted",
                 )}
               >{l}</button>
             ))}
@@ -173,7 +173,7 @@ function LeadsList({ data: d, onOpen }: { data: LeadsData; onOpen: (id: string) 
       className={cn(
         "flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-primary",
         f.stage === key && !f.due
-          ? "border-primary bg-primary text-primary-foreground"
+          ? "border-primary bg-primary-solid text-primary-foreground"
           : "bg-card hover:bg-muted",
       )}
     >
@@ -605,7 +605,7 @@ function ReportView({ canManage }: { canManage: boolean }) {
             className={cn(
               "rounded-full border px-3 py-1.5 text-sm",
               preset === k
-                ? "border-primary bg-primary text-primary-foreground"
+                ? "border-primary bg-primary-solid text-primary-foreground"
                 : "bg-card hover:bg-muted",
             )}
           >

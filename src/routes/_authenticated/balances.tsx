@@ -199,7 +199,7 @@ function TabButton({
       className={cn(
         "rounded px-3 py-1 text-sm",
         active
-          ? "bg-primary text-primary-foreground"
+          ? "bg-primary-solid text-primary-foreground"
           : "text-muted-foreground hover:text-foreground",
       )}
     >

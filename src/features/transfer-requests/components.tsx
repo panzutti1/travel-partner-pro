@@ -689,7 +689,7 @@ export function ExecuteDialog({
                       }}
                       className={cn(
                         "rounded px-3 py-1 text-sm",
-                        via === v ? "bg-primary text-primary-foreground" : "text-muted-foreground",
+                        via === v ? "bg-primary-solid text-primary-foreground" : "text-muted-foreground",
                       )}
                     >
                       {label}

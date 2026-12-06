@@ -36,7 +36,7 @@ export function InboxPage() {
         <div className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-sm" role="tablist">
           {TABS.map(([k, v]) => (
             <button key={k} type="button" role="tab" aria-selected={filter === k} onClick={() => setFilter(k)}
-              className={cn("rounded-md px-4 py-1.5 font-medium", filter === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{v}</button>
+              className={cn("rounded-md px-4 py-1.5 font-medium", filter === k ? "bg-primary-solid text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{v}</button>
           ))}
         </div>
         <Button type="button" size="sm" variant="outline" className="ms-auto" onClick={() => void run(() => markRead(null))}>تم قراءة الكل</Button>

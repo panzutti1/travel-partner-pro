@@ -73,7 +73,7 @@ function ArrivalsPage() {
                 className={cn(
                   "rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                   account === a.id
-                    ? "bg-primary text-primary-foreground shadow-sm"
+                    ? "bg-primary-solid text-primary-foreground shadow-sm"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >

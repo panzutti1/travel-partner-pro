@@ -265,7 +265,7 @@ function BookingsPage() {
               className={cn(
                 "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors sm:text-sm",
                 active
-                  ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                  ? "border-primary bg-primary-solid text-primary-foreground shadow-sm"
                   : "bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
                 v === "open" && !active && "text-foreground",
               )}

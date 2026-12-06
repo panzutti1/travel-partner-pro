@@ -52,7 +52,7 @@ function Choice({
       onClick={onClick}
       className={cn(
         "rounded-full border px-3 py-1 text-sm transition-colors",
-        on ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+        on ? "border-primary bg-primary-solid text-primary-foreground" : "hover:bg-muted",
       )}
     >
       {children}
@@ -326,7 +326,7 @@ export function ScheduleEditor({
             className={cn(
               "rounded-full border px-3 py-1 text-xs transition-colors",
               scheduleText(p.rules) === scheduleText(rules)
-                ? "border-primary bg-primary text-primary-foreground"
+                ? "border-primary bg-primary-solid text-primary-foreground"
                 : "hover:bg-muted",
             )}
           >

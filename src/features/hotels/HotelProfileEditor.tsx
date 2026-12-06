@@ -221,7 +221,7 @@ function Editor({ p }: { p: HotelProfile }) {
                       }
                       className={cn(
                         "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors",
-                        on ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+                        on ? "border-primary bg-primary-solid text-primary-foreground" : "hover:bg-muted",
                       )}
                     >
                       <Icon className="size-3.5" />

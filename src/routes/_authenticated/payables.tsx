@@ -254,7 +254,7 @@ function PayablesPage() {
               className={cn(
                 "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                 f === filter
-                  ? "bg-primary text-primary-foreground shadow-sm"
+                  ? "bg-primary-solid text-primary-foreground shadow-sm"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
@@ -646,7 +646,7 @@ function Summary({
     <div
       className={cn(
         "rounded-2xl border p-4",
-        tone === "dark" && "border-primary bg-primary text-primary-foreground",
+        tone === "dark" && "border-primary bg-primary-solid text-primary-foreground",
         tone === "bad" && "border-bad/30 bg-bad/5",
         tone === "lime" && "border-lime/70 bg-lime/25",
         tone === "plain" && "bg-card",

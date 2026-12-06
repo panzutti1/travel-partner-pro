@@ -305,7 +305,7 @@ function PeopleTab({ d }: { d: PagesAdmin }) {
                               className={cn(
                                 "rounded-md px-2 py-0.5 text-xs disabled:opacity-40",
                                 mode === m.mode &&
-                                  (m.mode === "deny" ? "bg-bad text-white" : m.mode === "allow" ? "bg-primary text-primary-foreground" : "bg-muted font-semibold"),
+                                  (m.mode === "deny" ? "bg-bad text-white" : m.mode === "allow" ? "bg-primary-solid text-primary-foreground" : "bg-muted font-semibold"),
                               )}
                             >
                               {m.label}

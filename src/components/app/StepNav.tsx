@@ -44,7 +44,7 @@ export function StepNav({
                     st.done
                       ? "bg-good text-white"
                       : on
-                        ? "bg-primary text-primary-foreground ring-4 ring-primary/20"
+                        ? "bg-primary-solid text-primary-foreground ring-4 ring-primary/20"
                         : "bg-muted text-muted-foreground",
                   )}
                 >

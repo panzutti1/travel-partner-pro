@@ -49,7 +49,7 @@ export function LogPage() {
               onClick={() => setTab(k)}
               className={cn(
                 "rounded-lg px-3 py-1.5 text-sm",
-                tab === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted",
+                tab === k ? "bg-primary-solid text-primary-foreground" : "text-muted-foreground hover:bg-muted",
               )}
             >
               {label}

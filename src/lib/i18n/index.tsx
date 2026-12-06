@@ -121,7 +121,7 @@ export function LangSwitch({ className }: { className?: string }) {
           className={
             "min-w-9 rounded-full px-2.5 py-1.5 transition-colors " +
             (lang === l
-              ? "bg-primary text-primary-foreground"
+              ? "bg-primary-solid text-primary-foreground"
               : "text-muted-foreground hover:text-foreground")
           }
         >

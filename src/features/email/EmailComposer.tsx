@@ -406,7 +406,7 @@ export function EmailComposer({
                     type="button"
                     className={cn(
                       "rounded-md px-3 py-1",
-                      lang === l ? "bg-primary text-primary-foreground" : "text-muted-foreground",
+                      lang === l ? "bg-primary-solid text-primary-foreground" : "text-muted-foreground",
                     )}
                     onClick={() => setLang(l)}
                   >
@@ -512,7 +512,7 @@ export function EmailComposer({
                       type="button"
                       className={cn(
                         "rounded-md px-3 py-1",
-                        way === w ? "bg-primary text-primary-foreground" : "text-muted-foreground",
+                        way === w ? "bg-primary-solid text-primary-foreground" : "text-muted-foreground",
                       )}
                       onClick={() => setWay(w)}
                     >

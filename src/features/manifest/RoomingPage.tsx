@@ -329,7 +329,7 @@ export function RoomingPage({ id, leg }: { id: string; leg?: "go" | "return" }) 
             className={cn(
               "h-11 rounded-xl text-xs sm:text-sm",
               tab === t.key
-                ? "bg-primary text-primary-foreground shadow-md hover:bg-primary/90 hover:text-primary-foreground"
+                ? "bg-primary-solid text-primary-foreground shadow-md hover:bg-primary/90 hover:text-primary-foreground"
                 : "text-muted-foreground",
             )}
           >

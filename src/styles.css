@@ -35,6 +35,7 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-solid: var(--primary-solid);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -121,6 +122,8 @@
   --popover: var(--vx-surface);
   --popover-foreground: var(--vx-text);
   --primary: var(--vx-teal);
+  /* filled surfaces under white text (buttons, chips): the darker brand step, AA for small text (owner 2026-12-06) */
+  --primary-solid: var(--vx-teal-hover);
   --primary-foreground: #ffffff;
   --secondary: var(--vx-teal-soft);
   --secondary-foreground: #0b4f48;
@@ -183,6 +186,7 @@
   --popover: oklch(0.225 0.032 208);
   --popover-foreground: oklch(0.95 0.01 175);
   --primary: oklch(0.75 0.12 180);
+  --primary-solid: var(--primary);
   --primary-foreground: oklch(0.2 0.04 185);
   --secondary: oklch(0.29 0.036 205);
   --secondary-foreground: oklch(0.93 0.012 175);
@@ -636,6 +640,7 @@ body {
   --popover: #ffffff;
   --popover-foreground: #17203a;
   --primary: #0f8b7c;
+  --primary-solid: var(--primary);
   --primary-foreground: #ffffff;
   --secondary: #eef0f8;
   --secondary-foreground: #17203a;
@@ -675,6 +680,7 @@ body {
   --popover: #121e21;
   --popover-foreground: #e8f0ef;
   --primary: #2fc9b5;
+  --primary-solid: var(--primary);
   --primary-foreground: #06211d;
   --secondary: #172528;
   --secondary-foreground: #e8f0ef;

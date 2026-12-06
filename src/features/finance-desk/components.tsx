@@ -147,7 +147,7 @@ export function Tile({
       className={cn(
         "flex h-full flex-col gap-2 rounded-2xl border p-4 transition-shadow group-hover:shadow-md",
         tone === "lime" && "border-lime/70 bg-lime/30",
-        tone === "dark" && "border-primary bg-primary text-primary-foreground",
+        tone === "dark" && "border-primary bg-primary-solid text-primary-foreground",
         tone === "bad" && "border-bad/30 bg-bad/5",
         tone === "plain" && "bg-card",
       )}

@@ -209,7 +209,7 @@ export function TripEditor({
                     onClick={() => setOpt(i, { per: v })}
                     className={cn(
                       "rounded px-2 py-1",
-                      o.per === v ? "bg-primary text-primary-foreground" : "text-muted-foreground",
+                      o.per === v ? "bg-primary-solid text-primary-foreground" : "text-muted-foreground",
                     )}
                   >
                     {l}
@@ -701,7 +701,7 @@ function PickSteps({
                 <span
                   className={cn(
                     "grid size-5 shrink-0 place-items-center rounded-full border",
-                    on && "border-primary bg-primary text-primary-foreground",
+                    on && "border-primary bg-primary-solid text-primary-foreground",
                   )}
                 >
                   {on && <Check className="size-3" />}
@@ -801,7 +801,7 @@ function PickSteps({
                   onClick={() => onPick({ ...pick, pickup: p.name })}
                   className={cn(
                     "rounded-full border px-3 py-1.5 text-sm transition-colors",
-                    on ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+                    on ? "border-primary bg-primary-solid text-primary-foreground" : "hover:bg-muted",
                   )}
                 >
                   {p.name ? (
@@ -1184,7 +1184,7 @@ export function TripExternal({
                     className={cn(
                       "rounded-full border px-4 py-1.5 text-sm font-semibold",
                       t.mode === v
-                        ? "border-primary bg-primary text-primary-foreground"
+                        ? "border-primary bg-primary-solid text-primary-foreground"
                         : "hover:bg-muted",
                     )}
                   >
@@ -1301,7 +1301,7 @@ export function TripExternal({
                     className={cn(
                       "rounded-full border px-4 py-1.5 text-sm font-semibold",
                       namesMode === v
-                        ? "border-primary bg-primary text-primary-foreground"
+                        ? "border-primary bg-primary-solid text-primary-foreground"
                         : "hover:bg-muted",
                     )}
                   >

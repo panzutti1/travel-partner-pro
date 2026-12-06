@@ -60,7 +60,7 @@ export function RequirementsPanel({ canEdit }: { canEdit: boolean }) {
                 className={cn(
                   "rounded-full border px-3 py-1 text-sm",
                   kind === k
-                    ? "border-primary bg-primary text-primary-foreground"
+                    ? "border-primary bg-primary-solid text-primary-foreground"
                     : "hover:bg-muted",
                 )}
               >

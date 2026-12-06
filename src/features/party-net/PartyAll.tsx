@@ -548,7 +548,7 @@ function AllBookingsTab({ rows }: { rows: ReturnType<typeof allBookings> }) {
             onClick={() => setF(k)}
             className={cn(
               "rounded-full border px-3 py-1 text-sm",
-              f === k ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+              f === k ? "border-primary bg-primary-solid text-primary-foreground" : "hover:bg-muted",
             )}
           >
             {v} <span className="tabular-nums opacity-70">{filterAll(rows, k).length}</span>

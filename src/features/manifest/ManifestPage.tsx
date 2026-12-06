@@ -245,7 +245,7 @@ function Seg<T extends string>({
             onClick={() => onChange(k)}
             className={cn(
               "rounded-full px-3 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-primary",
-              value === k ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+              value === k ? "bg-primary-solid text-primary-foreground" : "hover:bg-muted",
             )}
           >
             {v}
@@ -673,7 +673,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
               className={cn(
                 "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors",
                 on
-                  ? "border-primary bg-primary text-primary-foreground"
+                  ? "border-primary bg-primary-solid text-primary-foreground"
                   : "bg-background hover:border-primary/50",
                 !on && n === 0 && "text-muted-foreground",
               )}
@@ -777,7 +777,7 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
                 className={cn(
                   "h-10 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                   f.mode === k
-                    ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                    ? "border-primary bg-primary-solid text-primary-foreground shadow-sm"
                     : "bg-card text-foreground/85 hover:bg-muted",
                 )}
               >

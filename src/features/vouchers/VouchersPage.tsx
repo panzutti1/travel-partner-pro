@@ -66,7 +66,7 @@ export function VouchersPage() {
               key={f.key}
               type="button"
               onClick={() => setStatus(f.key)}
-              className={`rounded-full border px-3 py-1 text-sm ${status === f.key ? "border-primary bg-primary text-primary-foreground" : ""}`}
+              className={`rounded-full border px-3 py-1 text-sm ${status === f.key ? "border-primary bg-primary-solid text-primary-foreground" : ""}`}
             >
               {f.label}
             </button>

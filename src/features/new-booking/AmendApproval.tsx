@@ -18,7 +18,14 @@ import { PriceDecide, PriceFacts } from "@/features/hotel-bookings/PriceApproval
 import { HotelAmendDialog, canAmendHotel } from "./HotelAmend";
 import type { AddonsPayload } from "./amend";
 
-export function AmendApprovalBanner({ d }: { d: BookingDetail }) {
+export function AmendApprovalBanner({
+  d,
+  onEdit,
+}: {
+  d: BookingDetail;
+  /** «عدّل الخصم» somewhere else than the big editor (the quick panel's small dialog) */
+  onEdit?: (addons: AddonsPayload | null) => void;
+}) {
   const q = useQuery(amendApprovalQuery(d.reservation_id));
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -53,7 +60,10 @@ export function AmendApprovalBanner({ d }: { d: BookingDetail }) {
   // «عدّل الخصم»: the refused request closes, then the editor opens with what was asked
   const edit = async () => {
     const addons = (p.addons ?? null) as AddonsPayload | null;
-    if (await close("غيّر الخصم وابعت تاني")) setEditing({ addons });
+    if (await close("غيّر الخصم وابعت تاني")) {
+      if (onEdit) onEdit(addons);
+      else setEditing({ addons });
+    }
   };
   return (
     <div

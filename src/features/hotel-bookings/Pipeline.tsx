@@ -2359,6 +2359,20 @@ export function ServiceEditor({
         changed && b.stage !== "awaiting" && !reason.trim() && !shared
           ? `اكتب سبب تعديل ${kindLabel(sv?.kind ?? "other")} ${b.ref}`
           : null,
+      ...(refundNeed !== null
+        ? {
+            extra: () => (
+              <RefundPanel
+                customerId={b.customer.id}
+                amount={refundNeed || null}
+                currency={b.currency}
+                value={refund}
+                onChange={setRefund}
+              />
+            ),
+          }
+        : {}),
+      sig: JSON.stringify([refundNeed, refund]),
       save: async () => {
         setError("");
         try {

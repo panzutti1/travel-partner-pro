@@ -32,8 +32,16 @@ import { hotelDeal, hotelPlace, hotelRows, shortDay } from "./model";
 import { useHotelDraft } from "@/features/new-booking/hotel-draft";
 import { AddonsDialog, PendingChanges, PeriodDialog, RoomDialog, StayDialog } from "./HotelDialogs";
 
+import { AmendApprovalBanner } from "@/features/new-booking/AmendApproval";
+import { PriceApprovalBanner } from "@/features/hotel-bookings/PriceApproval";
+import { addonsFromPayload } from "@/features/new-booking/amend";
+import type { Addons } from "@/features/new-booking/model";
+
 type Open =
-  { kind: "room"; key?: string } | { kind: "stay" } | { kind: "period" } | { kind: "addons" };
+  | { kind: "room"; key?: string }
+  | { kind: "stay" }
+  | { kind: "period" }
+  | { kind: "addons"; seed?: Addons };
 
 /** a number as in the reference table (the currency is in the column title) */
 const amt = (v: number) =>
@@ -122,6 +130,21 @@ export function HotelView({
         </div>
       )}
 
+      {/* what the GM has to decide on this period, and his answer (owner 2026-12-06: «تتأكد في توصيلها للمدير
+          وردها كمان»): the booking page's own banners — the GM decides here too; the employee withdraws, or
+          changes it in the small dialog and sends it again with «حفظ التعديلات» */}
+      {d.stage === "awaiting" && (
+        <PriceApprovalBanner
+          reservation={d.reservation_id}
+          {...(canEdit ? { onEdit: () => setOpen({ kind: "addons" }) } : {})}
+        />
+      )}
+      <AmendApprovalBanner
+        d={d}
+        onEdit={(a) =>
+          setOpen(a ? { kind: "addons", seed: addonsFromPayload(a) } : { kind: "addons" })
+        }
+      />
       {draft && draftAt >= 0 && <PendingChanges draft={draft} at={draftAt} />}
 
       <section className="ws-card hv-head">
@@ -375,7 +398,7 @@ export function HotelView({
         <PeriodDialog draft={draft} onClose={() => setOpen(null)} />
       )}
       {open && draft && open.kind === "addons" && (
-        <AddonsDialog d={d} draft={draft} onClose={() => setOpen(null)} />
+        <AddonsDialog d={d} draft={draft} seed={open.seed} onClose={() => setOpen(null)} />
       )}
     </div>
   );

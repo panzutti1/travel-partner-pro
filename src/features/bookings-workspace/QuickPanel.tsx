@@ -340,47 +340,60 @@ function Loaded({
             )}
           </p>
         </div>
-        <span className="acts">
-          {listToggle}
-          <button type="button" className="ws-btn sm" onClick={printVoucher} title="طباعة الفاوتشر">
-            <Printer aria-hidden /> <span className="lbl">طباعة</span>
-          </button>
-          <DropdownMenu dir="rtl">
-            <DropdownMenuTrigger asChild>
-              <button type="button" className="ws-ico" aria-label="إجراءات أكتر">
-                <MoreHorizontal />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-52">
-              <DropdownMenuItem onSelect={onFull}>
-                <Maximize2 className="size-4" /> تعديل كامل
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => go("docs")}>
-                <Printer className="size-4" /> إصدار مستند
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => copy(no, "رقم الحجز")}>
-                <Copy className="size-4" /> نسخ رقم الحجز
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => copy(copyText(live, anchor.ref), "بيانات الحجز")}>
-                <ClipboardCopy className="size-4" /> نسخ بيانات الحجز
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onSelect={() => setDoc({ kind: "quote", ...(group ? { whole: true } : {}) })}
-              >
-                <FileText className="size-4" /> عرض سعر
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => setDoc({ kind: "invoice", ...(group ? { whole: true } : {}) })}
-              >
-                <FileText className="size-4" /> بيان حساب
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <button type="button" className="ws-ico" aria-label="اقفل التفاصيل" onClick={onClose}>
-            <X />
-          </button>
-        </span>
+        <div className="ws-tools">
+          <span className="acts">
+            {listToggle}
+            <button
+              type="button"
+              className="ws-btn sm"
+              onClick={printVoucher}
+              title="طباعة الفاوتشر"
+            >
+              <Printer aria-hidden /> <span className="lbl">طباعة</span>
+            </button>
+            <DropdownMenu dir="rtl">
+              <DropdownMenuTrigger asChild>
+                <button type="button" className="ws-ico" aria-label="إجراءات أكتر">
+                  <MoreHorizontal />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-52">
+                <DropdownMenuItem onSelect={() => copy(no, "رقم الحجز")}>
+                  <Copy className="size-4" /> نسخ رقم الحجز
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => setDoc({ kind: "quote", ...(group ? { whole: true } : {}) })}
+                >
+                  <FileText className="size-4" /> عرض سعر
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => setDoc({ kind: "invoice", ...(group ? { whole: true } : {}) })}
+                >
+                  <FileText className="size-4" /> بيان حساب
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <button type="button" className="ws-ico" aria-label="اقفل التفاصيل" onClick={onClose}>
+              <X />
+            </button>
+          </span>
+          <span className="ws-quickrow">
+            <button type="button" className="ws-btn sm" onClick={onFull}>
+              <Maximize2 aria-hidden /> تعديل كامل
+            </button>
+            <button type="button" className="ws-btn sm" onClick={() => go("docs")}>
+              <Printer aria-hidden /> إصدار مستند
+            </button>
+            <button
+              type="button"
+              className="ws-btn sm"
+              onClick={() => copy(copyText(live, anchor.ref), "بيانات الحجز")}
+            >
+              <ClipboardCopy aria-hidden /> نسخ بيانات الحجز
+            </button>
+          </span>
+        </div>
       </header>
 
       <nav className="ws-nav" aria-label="أقسام الحجز">

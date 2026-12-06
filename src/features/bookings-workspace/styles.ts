@@ -55,6 +55,12 @@ export const WS_CSS = `
 @media (min-width:1024px) and (max-width:1439px){.ws-grid.has-panel:not(.no-list){grid-template-columns:minmax(0,60fr) minmax(0,40fr)}}
 @media (max-width:1023px){.ws-split-only{display:none}}
 .ws-listcard{border:1px solid var(--w-line);border-radius:14px;background:var(--w-card);overflow:hidden;min-width:0;container-type:inline-size}
+/* the full table (no panel) drops its least needed columns by its own width, no sideways scroll */
+@container (max-width:1400px){.ws-table:not(.compact) .c-no{display:none}}
+@container (max-width:1365px){.ws-table:not(.compact) .c-paid{display:none}}
+@container (max-width:1230px){.ws-table:not(.compact) .c-out{display:none}}
+@container (max-width:1140px){.ws-table:not(.compact) .c-in{display:none}}
+@container (max-width:1090px){.ws-table:not(.compact) td,.ws-table:not(.compact) thead th{padding-inline:7px}.ws-table:not(.compact) .ws-act{padding:0 7px}}
 @container (max-width:620px){.ws-table.compact .c-hotel{display:none}}
 @container (max-width:500px){.ws-table.compact .c-out{display:none}}
 @container (max-width:420px){.ws-table.compact .c-in{display:none}}
@@ -92,7 +98,8 @@ export const WS_CSS = `
 .ws-table .acts{display:inline-flex;gap:6px}
 .ws-act{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 9px;border-radius:8px;border:1px solid var(--w-line);background:transparent;color:var(--w-tx);font-size:12px;font-weight:700;cursor:pointer}
 .ws-act svg{width:14px;height:14px}
-.ws-act:hover,.ws-act.on{border-color:var(--w-acc);color:var(--w-acc)}
+.ws-act:hover:not(:disabled),.ws-act.on{border-color:var(--w-acc);color:var(--w-acc)}
+.ws-act:disabled{opacity:.45;cursor:not-allowed}
 .ws-table.compact .c-act{display:none}
 .ws-badge{display:inline-flex;align-items:center;height:22px;padding:0 10px;border-radius:999px;font-size:11.5px;font-weight:700;border:1px solid;white-space:nowrap}
 .ws-badge.ok{color:var(--w-good);border-color:color-mix(in oklab,var(--w-good) 45%,transparent);background:color-mix(in oklab,var(--w-good) 12%,transparent)}

@@ -137,6 +137,27 @@ export const WS_CSS = `
 /* the booking page's cards inside the panel: their wide-screen columns follow the screen, not the panel */
 .ws-content [class~="xl:grid-cols-[6.5rem_minmax(0,1fr)_10rem_8rem]"]{grid-template-columns:6.5rem minmax(0,1fr) 10rem}
 .ws-content [class~="hidden"][class~="xl:block"]{display:none}
+/* the hotel editor (ExternalHotelHead / HotelLineCard «vxh») inside the panel: its narrow layout, no long help texts */
+.ws-content .vxh{gap:14px}
+.ws-content .vx-card:has(.vxh-skin)>div{padding:12px}
+.ws-content .vx-card:has(.vxh-skin)>header h3{font-size:18px}
+.ws-content .vxh-ban,.ws-content .vxh-hint,.ws-content .vxh-way .d{display:none}
+.ws-content .vxh-h{font-size:15px;margin:0 0 8px}
+.ws-content .vxh-ways{grid-template-columns:1fr 1fr;gap:8px}
+.ws-content .vxh-way{min-height:0;padding:8px 10px;gap:8px}
+.ws-content .vxh-way[aria-checked=true]{padding:7px 9px}
+.ws-content .vxh-way .ic{width:32px;height:32px}
+.ws-content .vxh-way .t{font-size:14px}
+.ws-content .vxh-way .dot{width:20px;height:20px}
+.ws-content .vxh-sec,.ws-content .vxh-card{padding:12px;gap:10px;border-radius:14px}
+.ws-content .vxh-row,.ws-content .vxh-r1,.ws-content .vxh-r1.co,.ws-content .vxh-r2,.ws-content .vxh-r3{grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:10px}
+.ws-content .vxh-bottom{grid-template-columns:1fr;gap:12px}
+.ws-content .vxh-days{gap:6px}
+.ws-content .vxh-day{height:32px;padding:0 12px;font-size:13px}
+.ws-content .vxh-rm{grid-template-columns:1fr 1fr;padding:12px;gap:8px}
+.ws-content .vxh-rm .vxh-x{justify-self:start}
+.ws-content .vxh .vxh-in{height:42px}
+.ws-content .vxh-ct{font-size:16px;margin-bottom:10px}
 .ws-subtabs{display:flex;flex-wrap:wrap;gap:6px}
 .ws-subtabs button{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--w-line);background:var(--w-bg);color:var(--w-tx2);font-size:12.5px;font-weight:700;cursor:pointer}
 .ws-subtabs button svg{width:15px;height:15px}

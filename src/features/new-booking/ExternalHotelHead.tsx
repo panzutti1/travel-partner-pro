@@ -24,7 +24,12 @@ import "@fontsource/cairo/600.css";
 import "@fontsource/cairo/700.css";
 import "@fontsource/inter/500.css";
 import { cn } from "@/lib/utils";
-import { MEAL_PLANS, addDays, nights as nightsOf, earliestBookDate } from "@/features/operations/model";
+import {
+  MEAL_PLANS,
+  addDays,
+  nights as nightsOf,
+  earliestBookDate,
+} from "@/features/operations/model";
 import { QuickAddCompany } from "@/features/suppliers/CompanyForm";
 import { HotelNamePick, NewHotelContact, type NamePatch, type PickHotel } from "./HotelNamePick";
 import { mealText, nightsWord, staySummary, WEEK_DAYS_FULL } from "./ext-hotel-head";
@@ -33,7 +38,7 @@ import type { ExternalHotelLine } from "./model";
 const CSS = `
 .vxh,.vx-card:has(.vxh-skin){--h-sec:color-mix(in oklab,var(--muted) 55%,transparent);--h-in:var(--background);--h-sel:color-mix(in oklab,var(--primary) 9%,var(--card));
 --h-ban:color-mix(in oklab,var(--primary) 10%,var(--card));--h-line:var(--border);--h-act:var(--primary);--h-mint:var(--primary);
---h-on:var(--primary-foreground);--h-tx:var(--foreground);--h-tx2:var(--muted-foreground);--h-ph:var(--muted-foreground);--h-req:#dc2626;}
+--h-on:var(--primary-foreground);--h-tx:var(--foreground);--h-tx2:var(--muted-foreground);--h-ph:var(--muted-foreground);--h-req:var(--vx-danger);}
 .vxh{font-family:"Cairo",var(--font-sans);color:var(--h-tx);display:grid;gap:24px}
 .dark .vxh,.dark .vx-card:has(.vxh-skin){--h-sec:#092D31;--h-in:#062428;--h-sel:#0B363A;--h-ban:#093840;--h-line:#31585C;--h-act:#2DE7D2;--h-mint:#3BCDBA;
 --h-on:#041A1E;--h-tx:#F0F7F6;--h-tx2:#A5C1BF;--h-ph:#819F9D;--h-req:#F87171}
@@ -237,8 +242,8 @@ export function ExternalHotelHead({
       <style>{CSS}</style>
       <p className="vxh-ban">
         <Info className="size-5" aria-hidden="true" />
-        فندق مش متعاقدين معاه (قطاعي): اختار بنحجز منه مباشر ولا عن طريق شركة، واكتب سعر الليلة لكل غرفة.
-        السيستم بيحسب الإجمالي، والحساب بيروح للفندق أو للشركة.
+        فندق مش متعاقدين معاه (قطاعي): اختار بنحجز منه مباشر ولا عن طريق شركة، واكتب سعر الليلة لكل
+        غرفة. السيستم بيحسب الإجمالي، والحساب بيروح للفندق أو للشركة.
       </p>
 
       <fieldset>
@@ -246,7 +251,12 @@ export function ExternalHotelHead({
         <div className="vxh-ways" role="radiogroup" aria-label="بنحجز إزاي؟">
           {(
             [
-              ["direct", "مباشر مع الفندق", "بنتعامل مع الفندق نفسه — الحساب على الفندق", Building2],
+              [
+                "direct",
+                "مباشر مع الفندق",
+                "بنتعامل مع الفندق نفسه — الحساب على الفندق",
+                Building2,
+              ],
               ["intermediary", "عن طريق وسيط", "شركة ماسكة الفندق — الحساب على الشركة", Handshake],
             ] as const
           ).map(([key, title, desc, I]) => {
@@ -298,7 +308,12 @@ export function ExternalHotelHead({
               onChange={namePatch}
               labelClassName="vxh-lb"
               inputClassName="vxh-in"
-              icon={<Building2 className="pointer-events-none absolute inset-y-0 start-3.5 z-10 my-auto size-5 text-[var(--h-tx2)]" aria-hidden="true" />}
+              icon={
+                <Building2
+                  className="pointer-events-none absolute inset-y-0 start-3.5 z-10 my-auto size-5 text-[var(--h-tx2)]"
+                  aria-hidden="true"
+                />
+              }
             />
           ) : (
             <>
@@ -450,8 +465,8 @@ export function ExternalHotelHead({
                         <Building2 className="size-5 text-warn" aria-hidden="true" /> فندق جديد
                       </p>
                       <p className="ds">
-                        هيتسجل عندنا كمورد أول ما تحجز، والحسابات وكشف الوصول هيمشوا عليه. باقي بياناته
-                        تكمّلها بعدين من صفحة الفندق.
+                        هيتسجل عندنا كمورد أول ما تحجز، والحسابات وكشف الوصول هيمشوا عليه. باقي
+                        بياناته تكمّلها بعدين من صفحة الفندق.
                       </p>
                       <div className="mt-3">
                         <NewHotelContact

@@ -82,22 +82,25 @@
 :root,
 .vx-paper {
   /* raw light tokens */
-  --vx-bg: #f3f6f5;
+  --vx-bg: #f4f7f7;
   --vx-bg-2: #ecf1ef;
-  --vx-workspace: #f3f6f5;
+  --vx-workspace: #f4f7f7;
   --vx-surface: #ffffff;
-  --vx-surface-2: #f8faf9;
-  --vx-selected: #e4f3ef;
-  --vx-line: #dfe6e4;
+  --vx-surface-2: #f8fafa;
+  --vx-selected: #e6f6f3;
+  --vx-hover: #f0f8f7;
+  --vx-line: #dce6e5;
   --vx-line-strong: #cbd6d3;
-  --vx-divider: #e9eeec;
-  --vx-text: #1d2a2c;
-  --vx-text-2: #4d5e61;
-  --vx-muted: #687a7d;
+  --vx-divider: #e8eeee;
+  --vx-text: #172b2b;
+  --vx-text-2: #647575;
+  --vx-muted: #899898;
   --vx-disabled: #9aa9aa;
-  --vx-teal: #078f82;
-  --vx-teal-hover: #06796f;
-  --vx-teal-soft: #e2f4f1;
+  --vx-teal: #0d9488;
+  --vx-teal-hover: #0f766e;
+  --vx-teal-soft: #e6f6f3;
+  --vx-focus: #14b8a6;
+  --vx-th: #f1f6f5;
   --vx-nav-active-bg: #ddf1ed;
   --vx-success: #16845b;
   --vx-success-bg: #e5f4eb;
@@ -129,8 +132,8 @@
   --destructive-foreground: #ffffff;
   --border: var(--vx-line);
   --input: var(--vx-line-strong);
-  --ring: var(--vx-teal);
-  --chart-1: #078f82;
+  --ring: var(--vx-focus);
+  --chart-1: #0d9488;
   --chart-2: #c99a3a;
   --chart-3: #3479b7;
   --chart-4: #c96a4a;
@@ -142,7 +145,7 @@
   --sidebar-accent: var(--vx-nav-active-bg);
   --sidebar-accent-foreground: var(--vx-text);
   --sidebar-border: var(--vx-line);
-  --sidebar-ring: var(--vx-teal);
+  --sidebar-ring: var(--vx-focus);
   --good: var(--vx-success);
   --warn: var(--vx-warning);
   --bad: var(--vx-danger);
@@ -167,7 +170,7 @@
   --surface-overlay: var(--vx-surface);
   --field: var(--vx-surface);
   --field-solid: var(--vx-surface);
-  --th-bg: var(--vx-bg-2);
+  --th-bg: var(--vx-th);
   color-scheme: light;
 }
 
@@ -815,7 +818,7 @@ html:not(.dark) .vx-table tbody tr {
   border-color: var(--vx-divider);
 }
 html:not(.dark) .vx-table tbody tr:hover {
-  background: var(--vx-selected);
+  background: var(--vx-hover);
 }
 html:not(.dark) .vx-panel {
   box-shadow: var(--vx-shadow-sm);
@@ -853,9 +856,55 @@ html:not(.dark) .vx-hint {
 html:not(.dark)
   main
   :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):focus-visible {
-  border-color: var(--vx-teal);
+  border-color: var(--vx-focus);
 }
 html:not(.dark) main button:disabled,
 html:not(.dark) main :is(input, select, textarea):disabled {
   color: var(--vx-disabled);
+}
+
+/* The flight and transport cards of «إنشاء حجز» carry their dark palette inline (FLIGHT_LOOK / TRANSPORT_LOOK).
+   By day (owner 2026-12-06: «Light Mode … system-wide») they take the light tokens instead; !important is what lets
+   a stylesheet custom property beat the inline one. Night keeps the inline values untouched. */
+html:not(.dark) .vx-fl {
+  --fl-page: var(--vx-surface) !important;
+  --fl-main: var(--vx-surface-2) !important;
+  --fl-section: var(--vx-surface-2) !important;
+  --fl-card: var(--vx-surface) !important;
+  --fl-card-on: var(--vx-selected) !important;
+  --fl-input: var(--vx-surface) !important;
+  --fl-line: var(--vx-line) !important;
+  --fl-mint: var(--vx-teal) !important;
+  --fl-btn: var(--vx-teal) !important;
+  --fl-sky: var(--vx-info) !important;
+  --fl-sky-bg: var(--vx-info-bg) !important;
+  --fl-text: var(--vx-text) !important;
+  --fl-text2: var(--vx-text-2) !important;
+  --fl-muted: var(--vx-text-2) !important;
+  --fl-req: var(--vx-danger) !important;
+  --fl-sec2: var(--vx-surface-2) !important;
+  --fl-in2: var(--vx-surface) !important;
+  --fl-sug: var(--vx-selected) !important;
+  --fl-act: var(--vx-teal) !important;
+  --fl-gold: var(--vx-warning) !important;
+  --fl-btn-a: var(--vx-teal);
+  --fl-btn-b: var(--vx-teal-hover);
+  --fl-on-btn: #ffffff;
+  --fl-step: var(--vx-bg-2);
+}
+html:not(.dark) .vx-tl {
+  --t-bg: var(--vx-bg) !important;
+  --t-surf: var(--vx-surface) !important;
+  --t-surf2: var(--vx-surface-2) !important;
+  --t-glow: var(--vx-teal) !important;
+  --t-mint: var(--vx-teal) !important;
+  --t-mint2: var(--vx-teal-hover) !important;
+  --t-gold: var(--vx-warning) !important;
+  --t-gold2: var(--vx-warning) !important;
+  --t-text: var(--vx-text) !important;
+  --t-text2: var(--vx-text-2) !important;
+  --t-muted: var(--vx-text-2) !important;
+  --t-line: var(--vx-line) !important;
+  --t-on-mint: #ffffff;
+  --t-gold-ink: var(--vx-warning);
 }

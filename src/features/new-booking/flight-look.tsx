@@ -36,7 +36,9 @@ export const FLIGHT_LOOK = {
   fontFamily: "Cairo, Inter, system-ui, sans-serif",
 } as CSSProperties;
 
-export const FL_BTN = "bg-[linear-gradient(135deg,#20DFCC,#18C9B9)] text-[#04201F]";
+// by day (html:not(.dark) .vx-fl in styles.css) these become the brand teal with white text
+export const FL_BTN =
+  "bg-[linear-gradient(135deg,var(--fl-btn-a,#20DFCC),var(--fl-btn-b,#18C9B9))] text-[var(--fl-on-btn,#04201F)]";
 export const FL_FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fl-mint)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fl-main)]";
 
@@ -65,7 +67,7 @@ export function FlSection({
         <span
           className={cn(
             "grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold",
-            done ? FL_BTN : "bg-[#1A4A4F] text-[var(--fl-text)]",
+            done ? FL_BTN : "bg-[var(--fl-step,#1A4A4F)] text-[var(--fl-text)]",
           )}
         >
           {n}

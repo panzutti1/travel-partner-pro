@@ -43,7 +43,16 @@ import { useDebounced } from "@/features/master-data/components";
 import { destinationsQuery, governoratesQuery } from "@/features/master-data/api";
 import { formatMoney, earliestBookDate } from "@/features/operations/model";
 import { serviceSuppliersQuery, servicesOf } from "@/features/hotel-bookings/api";
-import { transportServes, transportRouteLabel, routeStops, transportTotals, type NewCompany, type Pax, type ServiceLine, onlyPicked } from "./model";
+import {
+  transportServes,
+  transportRouteLabel,
+  routeStops,
+  transportTotals,
+  type NewCompany,
+  type Pax,
+  type ServiceLine,
+  onlyPicked,
+} from "./model";
 import { TransportCompanySearch } from "./TransportCompanySearch";
 import type { TransportStop } from "@/features/hotel-bookings/api";
 import { CountInput } from "@/components/app/CountInput";
@@ -171,7 +180,7 @@ export function TransportBooking({
 
   return (
     <div className="space-y-5">
-      <div className="space-y-3 text-[var(--t-text)]" style={TRANSPORT_LOOK}>
+      <div className="vx-tl space-y-3 text-[var(--t-text)]" style={TRANSPORT_LOOK}>
         <datalist id={`places-${line.key}`}>
           {places.map((p) => (
             <option key={p} value={p} />
@@ -267,13 +276,25 @@ export function TransportBooking({
                 <Chip on={sort === "all"} onClick={() => setSort("all")}>
                   الكل ({companies.length})
                 </Chip>
-                <Chip on={sort === "fav"} onClick={() => setSort("fav")} icon={<Star className="size-3.5" />}>
+                <Chip
+                  on={sort === "fav"}
+                  onClick={() => setSort("fav")}
+                  icon={<Star className="size-3.5" />}
+                >
                   المفضلة
                 </Chip>
-                <Chip on={sort === "stops"} onClick={() => setSort("stops")} icon={<Bus className="size-3.5" />}>
+                <Chip
+                  on={sort === "stops"}
+                  onClick={() => setSort("stops")}
+                  icon={<Bus className="size-3.5" />}
+                >
                   الأقل توقفاً
                 </Chip>
-                <Chip on={sort === "fast"} onClick={() => setSort("fast")} icon={<Zap className="size-3.5" />}>
+                <Chip
+                  on={sort === "fast"}
+                  onClick={() => setSort("fast")}
+                  icon={<Zap className="size-3.5" />}
+                >
                   الأسرع
                 </Chip>
                 <QuickAddCompany
@@ -310,7 +331,7 @@ export function TransportBooking({
                       className={cn(
                         "flex h-full flex-col gap-2.5 rounded-[20px] border bg-gradient-to-b from-[var(--t-surf)] to-[var(--t-bg)] p-3 transition-shadow",
                         on
-                          ? "border-[var(--t-glow)] shadow-[0_0_0_1px_var(--t-glow),0_0_22px_-4px_rgba(19,215,197,0.45)]"
+                          ? "border-[var(--t-glow)] shadow-[0_0_0_1px_var(--t-glow),0_0_22px_-4px_color-mix(in_oklab,var(--t-glow)_45%,transparent)]"
                           : "border-[var(--t-line)] hover:border-[var(--t-mint)]/50",
                       )}
                     >
@@ -323,7 +344,10 @@ export function TransportBooking({
                             <SupplierLink id={c.party_id} name={c.name} newTab />
                           </p>
                           {c.email && (
-                            <p dir="ltr" className="truncate text-end text-[11px] text-[var(--t-text2)] rtl:text-start">
+                            <p
+                              dir="ltr"
+                              className="truncate text-end text-[11px] text-[var(--t-text2)] rtl:text-start"
+                            >
                               {c.email}
                             </p>
                           )}
@@ -336,11 +360,18 @@ export function TransportBooking({
                         <button
                           type="button"
                           aria-pressed={starred}
-                          aria-label={starred ? `شيل ${c.name} من المفضلة` : `ضيف ${c.name} للمفضلة`}
+                          aria-label={
+                            starred ? `شيل ${c.name} من المفضلة` : `ضيف ${c.name} للمفضلة`
+                          }
                           onClick={() => setFav((f) => toggleFav(f, c.party_id))}
                           className="grid size-7 shrink-0 place-items-center rounded-full text-[var(--t-text2)] hover:text-[var(--t-gold2)]"
                         >
-                          <Star className={cn("size-4", starred && "fill-[var(--t-gold2)] text-[var(--t-gold2)]")} />
+                          <Star
+                            className={cn(
+                              "size-4",
+                              starred && "fill-[var(--t-gold2)] text-[var(--t-gold2)]",
+                            )}
+                          />
                         </button>
                       </div>
 
@@ -350,7 +381,7 @@ export function TransportBooking({
                             {routes.map((r, i) => (
                               <span
                                 key={r.id ?? i}
-                                className="rounded-full bg-[var(--t-gold)]/35 px-2.5 py-0.5 text-xs font-bold text-[#F3E3A0]"
+                                className="rounded-full bg-[var(--t-gold)]/35 px-2.5 py-0.5 text-xs font-bold text-[var(--t-gold-ink,#F3E3A0)]"
                               >
                                 {transportRouteLabel(r)}
                               </span>
@@ -378,7 +409,11 @@ export function TransportBooking({
                               <CalendarDays className="size-3.5" /> مواعيد المغادرة
                             </p>
                             {times.map((t) => (
-                              <p key={t} dir="ltr" className="text-sm font-semibold leading-5 tabular-nums">
+                              <p
+                                key={t}
+                                dir="ltr"
+                                className="text-sm font-semibold leading-5 tabular-nums"
+                              >
                                 {t}
                               </p>
                             ))}
@@ -660,7 +695,11 @@ export function TransportBooking({
               ))}
             </datalist>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <TripField label="اسم السائق" optional icon={<UserRound className={GOLD} strokeWidth={2} />}>
+              <TripField
+                label="اسم السائق"
+                optional
+                icon={<UserRound className={GOLD} strokeWidth={2} />}
+              >
                 <input
                   aria-label="اسم السائق"
                   maxLength={120}
@@ -670,7 +709,11 @@ export function TransportBooking({
                   onChange={(e) => setD("driver_name", e.target.value)}
                 />
               </TripField>
-              <TripField label="رقم تليفون السائق" optional icon={<Phone className={GOLD} strokeWidth={2} />}>
+              <TripField
+                label="رقم تليفون السائق"
+                optional
+                icon={<Phone className={GOLD} strokeWidth={2} />}
+              >
                 <input
                   type="tel"
                   dir="ltr"
@@ -683,7 +726,11 @@ export function TransportBooking({
                   onChange={(e) => setD("driver_phone", e.target.value)}
                 />
               </TripField>
-              <TripField label="نوع السيارة" optional icon={<BusFront className={GOLD} strokeWidth={2} />}>
+              <TripField
+                label="نوع السيارة"
+                optional
+                icon={<BusFront className={GOLD} strokeWidth={2} />}
+              >
                 <span className="relative block">
                   <input
                     aria-label="نوع السيارة"
@@ -698,7 +745,11 @@ export function TransportBooking({
                 </span>
               </TripField>
               <div className="lg:border-s lg:border-[var(--f-line)] lg:ps-4">
-                <TripField label="رقم تليفون المسؤول" optional icon={<Headset className={GOLD} strokeWidth={2} />}>
+                <TripField
+                  label="رقم تليفون المسؤول"
+                  optional
+                  icon={<Headset className={GOLD} strokeWidth={2} />}
+                >
                   <input
                     type="tel"
                     dir="ltr"
@@ -729,7 +780,9 @@ export function TransportBooking({
               onPlace={(v) => setD("go_place", v)}
               onTime={(v) => update({ details: { go_time: v, time: v } })}
               options={stops.go}
-              onPick={(t) => update({ details: { go_place: t.place, go_time: t.time, time: t.time } })}
+              onPick={(t) =>
+                update({ details: { go_place: t.place, go_time: t.time, time: t.time } })
+              }
               placeholder="مدينة نصر — ميدان الحجاز"
               arrive={d["go_arrive"] ?? ""}
               onArrive={(v) => setD("go_arrive", v)}
@@ -759,12 +812,16 @@ export function TransportBooking({
             <label className="flex cursor-pointer items-center gap-2 text-base font-bold">
               <input
                 type="checkbox"
-                className="size-5 accent-[#20C5B5]"
+                className="size-5 accent-[var(--t-mint)]"
                 checked={confirmed}
                 onChange={(e) =>
                   onChange(
                     e.target.checked
-                      ? { ...line, supplierConfirmed: true, confirmationNo: line.confirmationNo ?? "" }
+                      ? {
+                          ...line,
+                          supplierConfirmed: true,
+                          confirmationNo: line.confirmationNo ?? "",
+                        }
                       : { ...line, supplierConfirmed: false, confirmationNo: "" },
                   )
                 }
@@ -787,9 +844,7 @@ export function TransportBooking({
                 })
               }
             />
-            <p className="text-sm text-[var(--f-text2)]">
-              لو مش متأكد سيبه — يفضل «مستني المورد».
-            </p>
+            <p className="text-sm text-[var(--f-text2)]">لو مش متأكد سيبه — يفضل «مستني المورد».</p>
           </section>
         </div>
       )}
@@ -818,7 +873,12 @@ const INPUT =
   "min-w-0 bg-transparent text-base text-[var(--f-text)] outline-none placeholder:text-[var(--f-text2)]/70 [color-scheme:dark]";
 const STEP_BTN =
   "grid size-12 place-items-center rounded-[14px] border border-[var(--f-line)] bg-[var(--f-input)] text-[var(--f-text)] hover:border-[var(--f-act)] disabled:opacity-40";
-export const DRIVER_KEYS = ["driver_name", "driver_phone", "vehicle_type", "supervisor_phone"] as const;
+export const DRIVER_KEYS = [
+  "driver_name",
+  "driver_phone",
+  "vehicle_type",
+  "supervisor_phone",
+] as const;
 const VEHICLES = ["ميكروباص", "هاي إس", "ميني باص", "باص", "سيارة 7 راكب", "سيارة ملاكي"];
 /** the class of the ride (owner 2026-11-25: «عادي · VIP · بيزنس»; another can be typed) */
 export const TRANSPORT_CLASSES = ["عادي", "VIP", "بيزنس"];
@@ -839,7 +899,9 @@ function SecHead({
       <span
         className={cn(
           "grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold",
-          done ? "bg-[var(--f-act)] text-[var(--f-bg)]" : "border border-[var(--f-line)] text-[var(--f-text2)]",
+          done
+            ? "bg-[var(--f-act)] text-[var(--f-bg)]"
+            : "border border-[var(--f-line)] text-[var(--f-text2)]",
         )}
       >
         {done ? <Check className="size-[18px]" strokeWidth={2.5} /> : n}

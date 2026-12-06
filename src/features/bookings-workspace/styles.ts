@@ -221,6 +221,51 @@ export const WS_CSS = `
 .ws-break dd{white-space:nowrap;font-weight:700}
 .ws-acts{display:grid;gap:6px}
 .ws-acts>b{font-size:14px;font-weight:800;margin-bottom:2px}
+/* «الفندق والإقامة» read first (HotelView.tsx) */
+.hv{display:grid;gap:10px;min-width:0}
+.hv-head{display:grid;gap:10px}
+.hv-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.hv-ttl{display:inline-flex;align-items:center;gap:6px;font-size:14.5px;font-weight:800}
+.hv-ttl svg{width:18px;height:18px;color:var(--w-acc)}
+.hv-deal{display:inline-flex;gap:4px;padding:3px;border:1px solid var(--w-line);border-radius:10px;background:var(--w-card)}
+.hv-deal span{padding:5px 12px;border-radius:8px;font-size:12.5px;font-weight:700;color:var(--w-tx2)}
+.hv-deal span.on{background:var(--w-sel);color:var(--w-acc);box-shadow:inset 0 0 0 1px var(--w-acc)}
+.hv-acts{display:inline-flex;gap:6px;margin-inline-start:auto}
+.hv-hotel{display:flex;align-items:center;gap:12px;min-width:0}
+.hv-ph{width:150px;height:84px;border-radius:10px;object-fit:cover;flex:none}
+.hv-ph.none{display:grid;place-items:center;background:var(--w-up);color:var(--w-tx2)}
+.hv-hotel .tx{display:flex;flex-direction:column;gap:3px;min-width:0}
+.hv-hotel .tx b{font-size:17px;font-weight:800}
+.hv-hotel small{display:inline-flex;align-items:center;gap:4px;color:var(--w-tx2);font-size:12.5px}
+.hv-hotel small svg{width:13px;height:13px}
+.hv-facts{display:grid;gap:8px;grid-template-columns:repeat(6,minmax(0,1fr))}
+@container (max-width:760px){.hv-facts{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.hv-fact{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--w-line);border-radius:11px;background:var(--w-bg);min-width:0}
+.hv-fact>svg{width:18px;height:18px;color:var(--w-acc);flex:none}
+.hv-fact span{display:flex;flex-direction:column;min-width:0}
+.hv-fact small{font-size:11.5px;color:var(--w-tx2)}
+.hv-fact b{font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ws-tbl>header b svg{width:16px;height:16px;color:var(--w-acc);vertical-align:-3px;margin-inline-end:4px}
+.ws-tbl tfoot td{padding:7px 6px;font-weight:800;border-top:1px solid var(--w-line)}
+.hv-add{justify-self:start}
+.hv-fold{padding:0}
+.hv-fold-h{display:flex;align-items:center;gap:8px;width:100%;padding:11px 12px;text-align:start;cursor:pointer}
+.hv-fold-h>svg{width:16px;height:16px;color:var(--w-acc)}
+.hv-fold-h b{font-size:14px;font-weight:800}
+.hv-fold-h .chev{margin-inline-start:auto;color:var(--w-tx2);transition:transform .15s}
+.hv-fold.on .hv-fold-h .chev{transform:rotate(180deg)}
+.hv-fold-h:focus-visible{outline:2px solid var(--w-acc);outline-offset:-2px;border-radius:12px}
+.hv-fold-b{display:grid;gap:8px;padding:0 12px 12px;font-size:12.5px}
+.hv-fold-b dl>div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--w-row)}
+.hv-fold-b .ws-btn{justify-self:start}
+.hv-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));border:1px solid var(--w-line);border-radius:12px;background:var(--w-bg);overflow:hidden}
+.hv-sum>div{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px}
+.hv-sum>div+div{border-inline-start:1px solid var(--w-line)}
+.hv-sum small{display:inline-flex;align-items:center;gap:5px;color:var(--w-tx2);font-size:12.5px}
+.hv-sum small svg{width:15px;height:15px;color:var(--w-acc)}
+.hv-sum b{font-size:19px;font-weight:800}
+.hv-back{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
+@media (max-width:767px){.hv-ph{width:100%;height:120px}.hv-hotel{flex-wrap:wrap}.hv-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ws-subtabs{display:flex;flex-wrap:wrap;gap:6px}
 .ws-subtabs button{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--w-line);background:var(--w-bg);color:var(--w-tx2);font-size:12.5px;font-weight:700;cursor:pointer}
 .ws-subtabs button svg{width:15px;height:15px}

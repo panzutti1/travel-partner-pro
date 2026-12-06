@@ -20,6 +20,7 @@ import {
   BedDouble,
   CalendarDays,
   CheckCircle2,
+  ChevronRight,
   ClipboardCopy,
   Clock,
   Copy,
@@ -69,6 +70,7 @@ import { RoomingTyping } from "@/features/hotel-bookings/RoomingList";
 import { OwnerAssign } from "@/features/hotel-bookings/OwnerAssign";
 import { canAmendHotel } from "@/features/new-booking/HotelAmend";
 import { RoomingDock } from "@/features/new-booking/rooming-dock";
+import { HotelView } from "./HotelView";
 import { EditRegistryProvider, useEditAll } from "@/features/new-booking/edit-registry";
 import {
   FollowHotelGroup,
@@ -692,7 +694,33 @@ function Fact({ icon: Icon, label, value }: { icon: typeof Hotel; label: string;
 
 // ------------------------------------------------------------------ 2. hotel & stay (the booking page's own cards)
 function HotelPart({ live }: { live: BookingDetail[] }) {
+  const { allows } = useAuth();
   const [open, setOpen] = useState<string | null>(null);
+  // a hotel shows read first; «تعديل» opens the booking page's own editor (kept mounted: its rooming sheet is
+  // drawn in «التسكين», and what was typed stays)
+  const [editing, setEditing] = useState<Set<string>>(() => new Set());
+  const boxes = useRef(new Map<string, HTMLDivElement | null>());
+  const edit = (k: string, on: boolean) =>
+    setEditing((x) => {
+      const n = new Set(x);
+      if (on) n.add(k);
+      else n.delete(k);
+      return n;
+    });
+  const addPeriod = (k: string) => {
+    edit(k, true);
+    // the editor's own «+ فترة تانية» / «+ فترة» (nextPeriod: same hotel, its rules)
+    window.setTimeout(() => {
+      const box = boxes.current.get(k);
+      const btn = [...(box?.querySelectorAll("button") ?? [])].find((b) =>
+        /^\s*فترة( تانية)?\s*$/.test(b.textContent ?? ""),
+      );
+      if (btn) {
+        btn.click();
+        btn.scrollIntoView({ block: "center", behavior: "smooth" });
+      } else toast.info("دوس «+ فترة» في كارت الفندق تحت.");
+    }, 60);
+  };
   const blocks = followBlocks(live);
   const hotels = blocks.filter((b) => isStackable(b[0]!));
   const rest = blocks.filter((b) => !isStackable(b[0]!));
@@ -732,7 +760,7 @@ function HotelPart({ live }: { live: BookingDetail[] }) {
       <Head
         icon={BedDouble}
         title="الفندق والإقامة"
-        sub="نفس كروت صفحة الحجز: عدّل الفندق والتواريخ والغرف والسعر، والحفظ بزرار «حفظ التعديلات» تحت."
+        sub="الفندق والإقامة والغرف بأسعارها — «تعديل» يفتح كارت التعديل، والحفظ بزرار «حفظ التعديلات» تحت."
       />
       {all.length === 0 && <p className="ws-empty">مفيش خدمات في الحجز ده.</p>}
       {all.length > 1 && (
@@ -760,9 +788,38 @@ function HotelPart({ live }: { live: BookingDetail[] }) {
       )}
       {all.map((blk) => {
         const k = keyOf(blk);
+        const hotel = isStackable(blk[0]!);
+        const canEdit = allows("hotel_bookings.manage") && blk.some(canAmendHotel);
+        const on = !hotel || editing.has(k);
         return (
           <div key={k} hidden={k !== current}>
-            {render(blk)}
+            {hotel && !on && (
+              <HotelView
+                members={blk}
+                canEdit={canEdit}
+                onEdit={() => edit(k, true)}
+                onAddPeriod={() => addPeriod(k)}
+              />
+            )}
+            <div
+              hidden={!on}
+              ref={(el) => {
+                boxes.current.set(k, el);
+              }}
+            >
+              {hotel && (
+                <div className="hv-back">
+                  <button type="button" className="ws-btn sm" onClick={() => edit(k, false)}>
+                    <ChevronRight aria-hidden /> رجوع للعرض
+                  </button>
+                  <small className="muted">
+                    التعديلات بتتحفظ بزرار «حفظ التعديلات» تحت؛ لو رجعت للعرض من غير حفظ هتفضل
+                    مستنية.
+                  </small>
+                </div>
+              )}
+              {render(blk)}
+            </div>
           </div>
         );
       })}

@@ -1,0 +1,343 @@
+// «الفندق والإقامة» in the «كل الحجوزات» quick panel, read first (owner 2026-12-06, reference screen): the hotel and
+// how it was bought, the stay in six small cards, the rooms with their night prices, «إضافات وخصومات» folded, and the
+// selling / cost totals. Everything comes from the booking as booked — nothing is re-priced here. «تعديل» and
+// «إضافة فترة» open the booking page's own editor (FollowHotelGroup), so every change keeps its rules and is saved
+// by «حفظ التعديلات».
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  BedDouble,
+  CalendarDays,
+  ChevronDown,
+  Handshake,
+  Hotel,
+  MapPin,
+  Moon,
+  Pencil,
+  Plus,
+  Tag,
+  Users,
+  UtensilsCrossed,
+  Wallet,
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth";
+import { formatMoney } from "@/features/operations/model";
+import { coverUrl, type BookingDetail } from "@/features/hotel-bookings/api";
+import { mealText } from "@/features/new-booking/ext-hotel-head";
+import { memberTitle } from "@/features/new-booking/FollowServices";
+import { hotelDeal, hotelPlace, hotelRows, shortDay } from "./model";
+
+const DEAL: Record<ReturnType<typeof hotelDeal>, string> = {
+  contracted: "فندق متعاقد",
+  direct: "مباشر مع الفندق",
+  intermediary: "عن طريق وسيط",
+};
+
+export function HotelView({
+  members,
+  canEdit,
+  onEdit,
+  onAddPeriod,
+}: {
+  /** one hotel: its periods, by date */
+  members: readonly BookingDetail[];
+  canEdit: boolean;
+  onEdit: () => void;
+  onAddPeriod: () => void;
+}) {
+  const { allows } = useAuth();
+  const seeCost = allows("supplier_costs.view");
+  const [at, setAt] = useState(0);
+  const [addons, setAddons] = useState(false);
+  const d = members[Math.min(at, members.length - 1)]!;
+  const deal = hotelDeal(d);
+  const rows = hotelRows(d);
+  const withCost = seeCost && deal === "intermediary" && rows.some((r) => r.costNight !== null);
+  const ids = members.map((m) => m.reservation_id);
+  const totals = useQuery({
+    queryKey: ["ws", "line-totals", ...ids],
+    enabled: seeCost,
+    queryFn: async () => {
+      const r = await supabase
+        .from("reservation_line_totals")
+        .select("reservation_id,cost_total,sell_total,status")
+        .in("reservation_id", ids);
+      if (r.error) throw r.error;
+      return r.data ?? [];
+    },
+  });
+  const cost = (totals.data ?? [])
+    .filter((x) => x.reservation_id === d.reservation_id && x.status !== "cancelled")
+    .reduce((a, x) => a + (Number(x.cost_total) || 0), 0);
+  const img = coverUrl(d.hotel?.cover_path);
+  const place = hotelPlace(d);
+  const rooms = rows.reduce((a, r) => a + r.qty, 0);
+  const named = (d.kind === "hotel" ? d.rooms : (d.ext_rooms ?? []))
+    .flatMap((r) => r.guest_names)
+    .filter((n) => n.trim()).length;
+  const det = (d.service?.details ?? {}) as Record<string, unknown>;
+  const meal = d.kind === "hotel" ? d.meal_plan : String(det["meal_plan"] ?? "");
+  const sumSell = rows.reduce((a, r) => a + (r.sellTotal ?? 0), 0);
+  const sumCost = rows.reduce((a, r) => a + (r.costTotal ?? 0), 0);
+  const cur = d.currency;
+  const extras = d.addons?.extras ?? [];
+  const disc = Number(d.addons?.customer_discount) || 0;
+  const costExtras = d.addons_cost?.extras ?? [];
+  const supDisc = Number(d.addons_cost?.supplier_discount) || 0;
+  const nAddons = extras.length + (disc > 0 ? 1 : 0);
+
+  return (
+    <div className="hv">
+      <section className="ws-card hv-head">
+        <div className="hv-top">
+          <b className="hv-ttl">
+            <Handshake aria-hidden /> التعاقد
+          </b>
+          <span className="hv-deal" role="group" aria-label="طريقة الحجز">
+            {deal === "contracted" ? (
+              <span className="on">{DEAL.contracted}</span>
+            ) : (
+              <>
+                <span className={deal === "direct" ? "on" : ""}>{DEAL.direct}</span>
+                <span className={deal === "intermediary" ? "on" : ""}>{DEAL.intermediary}</span>
+              </>
+            )}
+          </span>
+          {canEdit && (
+            <span className="hv-acts">
+              <button type="button" className="ws-btn sm pri" onClick={onEdit}>
+                <Pencil aria-hidden /> تعديل
+              </button>
+              <button type="button" className="ws-btn sm" onClick={onAddPeriod}>
+                <Plus aria-hidden /> إضافة فترة
+              </button>
+            </span>
+          )}
+        </div>
+        <div className="hv-hotel">
+          {img ? (
+            <img src={img} alt="" className="hv-ph" />
+          ) : (
+            <span className="hv-ph none" aria-hidden>
+              <Hotel />
+            </span>
+          )}
+          <span className="tx">
+            <b>{memberTitle(d) || d.hotel?.name}</b>
+            {place && (
+              <small>
+                <MapPin aria-hidden /> {place}
+              </small>
+            )}
+            {deal === "intermediary" && d.service?.supplier?.name && (
+              <small>
+                <Handshake aria-hidden /> عن طريق {d.service.supplier.name}
+              </small>
+            )}
+          </span>
+        </div>
+      </section>
+
+      {members.length > 1 && (
+        <div className="ws-subtabs" role="tablist" aria-label="فترات الإقامة">
+          {members.map((m, i) => (
+            <button
+              key={m.reservation_id}
+              type="button"
+              role="tab"
+              aria-selected={i === at}
+              onClick={() => setAt(i)}
+            >
+              <CalendarDays aria-hidden />
+              الفترة {i + 1}
+              <small className="num">
+                {shortDay(m.check_in).slice(0, 5)} → {shortDay(m.check_out).slice(0, 5)}
+              </small>
+              {m.stage === "cancelled" && <small>ملغي</small>}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="hv-facts">
+        <Fact icon={UtensilsCrossed} label="نوع الإقامة" value={mealText(meal)} />
+        <Fact icon={CalendarDays} label="تاريخ الدخول" value={shortDay(d.check_in)} num />
+        <Fact icon={CalendarDays} label="تاريخ الخروج" value={shortDay(d.check_out)} num />
+        <Fact icon={Moon} label="عدد الليالي" value={String(d.nights)} num />
+        <Fact icon={BedDouble} label="عدد الغرف" value={String(rooms)} num />
+        <Fact icon={Users} label="النزلاء (بالأسماء)" value={String(named)} num />
+      </div>
+
+      <section className="ws-card ws-tbl">
+        <header>
+          <b>
+            <BedDouble aria-hidden /> الغرف وسعر الليلة الواحدة
+          </b>
+        </header>
+        {rows.length === 0 ? (
+          <p className="muted ws-note">مفيش غرف متسجلة.</p>
+        ) : (
+          <div className="ws-tblwrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>الغرفة</th>
+                  <th>عدد الغرف</th>
+                  {withCost && <th>تكلفة الليلة</th>}
+                  <th>سعر الليلة</th>
+                  <th>إجمالي الغرفة</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={r.key}>
+                    <td className="num muted">{i + 1}</td>
+                    <td>{r.room}</td>
+                    <td className="num">{r.qty}</td>
+                    {withCost && (
+                      <td className="num">
+                        {r.costNight !== null ? formatMoney(r.costNight, cur) : "—"}
+                        {r.costWeekend !== null && r.costWeekend !== r.costNight && (
+                          <small className="muted">ويك إند {formatMoney(r.costWeekend, cur)}</small>
+                        )}
+                      </td>
+                    )}
+                    <td className="num">
+                      {r.sellNight !== null ? formatMoney(r.sellNight, cur) : "—"}
+                      {r.sellWeekend !== null && r.sellWeekend !== r.sellNight && (
+                        <small className="muted">ويك إند {formatMoney(r.sellWeekend, cur)}</small>
+                      )}
+                    </td>
+                    <td className="num b">
+                      {r.sellTotal !== null ? formatMoney(r.sellTotal, cur) : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td />
+                  <td>إجمالي الغرف</td>
+                  <td className="num">{rooms}</td>
+                  {withCost && <td className="num muted">{formatMoney(sumCost, cur)}</td>}
+                  <td />
+                  <td className="num b">{formatMoney(sumSell, cur)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+        {canEdit && (
+          <button type="button" className="ws-btn sm hv-add" onClick={onEdit}>
+            <Plus aria-hidden /> إضافة غرفة
+          </button>
+        )}
+      </section>
+
+      <section className={`ws-card hv-fold ${addons ? "on" : ""}`}>
+        <button
+          type="button"
+          className="hv-fold-h"
+          aria-expanded={addons}
+          onClick={() => setAddons((x) => !x)}
+        >
+          <Tag aria-hidden />
+          <b>إضافات وخصومات</b>
+          <small className="muted">{nAddons ? `${nAddons} بند` : "مفيش"}</small>
+          <ChevronDown aria-hidden className="chev" />
+        </button>
+        {addons && (
+          <div className="hv-fold-b">
+            {nAddons === 0 && costExtras.length === 0 && supDisc <= 0 ? (
+              <p className="muted">مفيش إضافات ولا خصومات على الفندق ده.</p>
+            ) : (
+              <dl>
+                {extras.map((x, i) => (
+                  <div key={`e${i}`}>
+                    <dt>إضافة: {x.name}</dt>
+                    <dd className="num">{formatMoney(x.sell, cur)}</dd>
+                  </div>
+                ))}
+                {disc > 0 && (
+                  <div>
+                    <dt>
+                      خصم للعميل
+                      {d.addons?.customer_discount_reason
+                        ? ` — ${d.addons.customer_discount_reason}`
+                        : ""}
+                    </dt>
+                    <dd className="num bad">({formatMoney(disc, cur)})</dd>
+                  </div>
+                )}
+                {seeCost &&
+                  costExtras.map((x, i) => (
+                    <div key={`c${i}`} className="muted">
+                      <dt>تكلفة الإضافة: {x.name}</dt>
+                      <dd className="num">{formatMoney(x.cost, cur)}</dd>
+                    </div>
+                  ))}
+                {seeCost && supDisc > 0 && (
+                  <div className="muted">
+                    <dt>خصم من الفندق / المورد</dt>
+                    <dd className="num">({formatMoney(supDisc, cur)})</dd>
+                  </div>
+                )}
+              </dl>
+            )}
+            {canEdit && (
+              <button type="button" className="ws-btn sm" onClick={onEdit}>
+                <Pencil aria-hidden /> عدّل الإضافات والخصومات
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+
+      <div className="hv-sum">
+        <div>
+          <small>
+            <Tag aria-hidden /> إجمالي البيع
+          </small>
+          <b className="num">{formatMoney(d.due, cur)}</b>
+        </div>
+        {seeCost && (
+          <div>
+            <small>
+              <Wallet aria-hidden /> إجمالي التكلفة
+            </small>
+            <b className="num">{totals.data ? formatMoney(cost, cur) : "…"}</b>
+            {totals.data && (
+              <small className={d.due - cost >= 0 ? "good" : "bad"}>
+                الفرق {formatMoney(d.due - cost, cur)}
+              </small>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Fact({
+  icon: Icon,
+  label,
+  value,
+  num = false,
+}: {
+  icon: typeof Hotel;
+  label: string;
+  value: string;
+  num?: boolean;
+}) {
+  return (
+    <div className="hv-fact">
+      <Icon aria-hidden />
+      <span>
+        <small>{label}</small>
+        <b className={num ? "num" : ""}>{value || "—"}</b>
+      </span>
+    </div>
+  );
+}

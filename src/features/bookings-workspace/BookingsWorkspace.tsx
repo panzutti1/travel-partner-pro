@@ -26,11 +26,12 @@ import {
   PanelRight,
   RefreshCw,
   Search,
+  Send,
   Table2,
   Wallet,
   X,
 } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
 import { ErrorBox } from "@/components/app/ui";
 import {
@@ -66,6 +67,8 @@ import {
 } from "@/features/hotel-bookings/sheet";
 import { bookingNo } from "@/features/bookings/number";
 import { QuickPanel, type PanelControl } from "./QuickPanel";
+import { depositStatusQuery, type DepositStatus } from "@/features/transfer-requests/api";
+import { QuickDepositDialog, depositButton } from "@/features/transfer-requests/QuickDeposit";
 import {
   PAGE_SIZES,
   groupOfId,
@@ -76,6 +79,7 @@ import {
   payWord,
   shortDay,
   sortTable,
+  isOver,
   statusOf,
   titleOf,
   type StatusView,
@@ -98,7 +102,7 @@ type Props = {
 
 const STATUS_VIEWS: StatusView[] = [
   "open",
-  ...SECTION_ORDER.filter((k) => k !== "awaiting"),
+  ...SECTION_ORDER.filter((k) => k !== "awaiting" && k !== "done"),
   "cancelled",
   "all",
 ];
@@ -141,7 +145,11 @@ export function BookingsWorkspace(p: Props) {
   const [hideList, setHideList] = useState(false);
   const today = todayCairo();
 
-  const groups = useMemo(() => groupBoard(full.data ?? []), [full.data]);
+  // bookings that are over live in «المكتملة» (الوصول والإقامة), not here
+  const groups = useMemo(
+    () => groupBoard(full.data ?? []).filter((g) => !isOver(g, today)),
+    [full.data, today],
+  );
   const hitIds = useMemo(
     () => new Set((hits.data ?? []).map((r) => r.reservation_id)),
     [hits.data],
@@ -195,6 +203,23 @@ export function BookingsWorkspace(p: Props) {
   };
   const countOf = (v: StatusView) => groups.filter((g) => inStatus(g.section, v)).length;
   const panel = Boolean(p.quick);
+  const deposits = useQuery({
+    ...depositStatusQuery(pg.rows.flatMap((g) => g.members.map((m) => m.reservation_id))),
+    enabled: canManage && !panel && pg.rows.length > 0,
+  });
+  const [deposit, setDeposit] = useState<{ s: DepositStatus; title: string } | null>(null);
+  /** the row's «طلب تحويل للمورد»: its first service that can ask, else what stops it */
+  const askOf = (g: (typeof pg.rows)[number]) => {
+    if (!deposits.data) return null;
+    let why = "";
+    for (const m of g.members) {
+      const s = deposits.data.get(m.reservation_id);
+      const b = depositButton(s);
+      if (s && b.can) return { s, title: m.title, why: "" };
+      if (!why && b.label) why = b.label;
+    }
+    return { s: null, title: "", why: why || "مفيش تحويل للمورد" };
+  };
 
   /** leaving a booking with unsaved changes asks first (save / leave them / stay) */
   const guard = (then: () => void) => {
@@ -569,7 +594,9 @@ export function BookingsWorkspace(p: Props) {
                 <table className={`ws-table ${panel ? "compact" : ""}`}>
                   <thead>
                     <tr>
-                      <th scope="col">#</th>
+                      <th scope="col" className="c-no">
+                        #
+                      </th>
                       <Th k="ref">رقم الحجز</Th>
                       <Th k="customer">العميل</Th>
                       <th scope="col" className="c-hotel">
@@ -584,20 +611,23 @@ export function BookingsWorkspace(p: Props) {
                       <Th k="due" c="c-total">
                         الإجمالي
                       </Th>
-                      {!panel && <th scope="col">المدفوع</th>}
+                      {!panel && (
+                        <th scope="col" className="c-paid">
+                          المدفوع
+                        </th>
+                      )}
                       {!panel && <Th k="left">المتبقي</Th>}
-                      <th scope="col">الحالة</th>
                       {!panel && <th scope="col">الدفع</th>}
-                      {!panel && <th scope="col">الموظف</th>}
                       <th scope="col" className="c-act">
                         إجراءات
                       </th>
+                      {!panel && <th scope="col">الموظف</th>}
                     </tr>
                   </thead>
                   <tbody>
                     {pg.rows.map((g, i) => {
-                      const st = statusOf(g.section);
                       const pw = payWord(g);
+                      const dep = !panel && canManage ? askOf(g) : null;
                       const id = g.lead.reservation_id;
                       const on = picked?.key === g.key;
                       return (
@@ -611,7 +641,7 @@ export function BookingsWorkspace(p: Props) {
                           }}
                           className={g.section === "cancelled" ? "off" : ""}
                         >
-                          <td className="num muted">{pg.start + i + 1}</td>
+                          <td className="num muted c-no">{pg.start + i + 1}</td>
                           <td>
                             <span className="ref num">{bookingNo(g.lead.ref)}</span>
                             {g.members.length > 1 && (
@@ -642,7 +672,7 @@ export function BookingsWorkspace(p: Props) {
                             ))}
                           </td>
                           {!panel && (
-                            <td className="num good" data-label="المدفوع">
+                            <td className="num good c-paid" data-label="المدفوع">
                               {g.money.map((m) => (
                                 <span key={m.currency} className="block">
                                   {formatMoney(m.paid, m.currency)}
@@ -662,17 +692,9 @@ export function BookingsWorkspace(p: Props) {
                               ))}
                             </td>
                           )}
-                          <td>
-                            <span className={`ws-badge ${st.tone}`}>{st.label}</span>
-                          </td>
                           {!panel && (
                             <td>
                               <span className={`ws-badge ${pw.tone}`}>{pw.label}</span>
-                            </td>
-                          )}
-                          {!panel && (
-                            <td className="muted" data-label="الموظف">
-                              {g.lead.created_by_name || "—"}
                             </td>
                           )}
                           <td className="c-act" onClick={(e) => e.stopPropagation()}>
@@ -693,8 +715,26 @@ export function BookingsWorkspace(p: Props) {
                               >
                                 <Maximize2 aria-hidden /> <span className="lbl">كامل</span>
                               </button>
+                              {dep && (
+                                <button
+                                  type="button"
+                                  className="ws-act"
+                                  disabled={!dep.s}
+                                  onClick={() =>
+                                    dep.s && setDeposit({ s: dep.s, title: dep.title })
+                                  }
+                                  title={dep.s ? "طلب تحويل للمورد" : dep.why}
+                                >
+                                  <Send aria-hidden /> <span className="lbl">تحويل للمورد</span>
+                                </button>
+                              )}
                             </span>
                           </td>
+                          {!panel && (
+                            <td className="muted" data-label="الموظف">
+                              {g.lead.created_by_name || "—"}
+                            </td>
+                          )}
                         </tr>
                       );
                     })}
@@ -792,6 +832,9 @@ export function BookingsWorkspace(p: Props) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {deposit && (
+        <QuickDepositDialog s={deposit.s} title={deposit.title} onClose={() => setDeposit(null)} />
+      )}
     </div>
   );
 }

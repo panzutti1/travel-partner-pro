@@ -32,6 +32,33 @@ export function inStatus(section: string, v: StatusView): boolean {
   return t === v;
 }
 
+/**
+ * A booking that is over (owner 2026-12-06: «الحجوزات المكتملة … بتروح للمكتملة اللي في الإقامة، مش عايزها تظهر
+ * هنا»): stage «مكتمل», or every live service checked in and finished — the rule of «المكتملة» (manifest
+ * `inPhases`): a hotel from its check-out day, a ride / flight / trip / visa once it happened, others after their
+ * last day. A booking with nothing live left (all cancelled) is not «over» (it shows under «الملغية»).
+ */
+const QUICK_KINDS = ["transport", "flight", "daytrip", "visa"];
+export function isOver(
+  g: {
+    section: string;
+    members: readonly { stage: string; kind: string; service_kind: string; end_date: string }[];
+  },
+  today: string,
+): boolean {
+  if (tabOf(g.section) === "done") return true;
+  const live = g.members.filter((m) => m.stage !== "cancelled");
+  if (!live.length) return false;
+  return live.every((m) => {
+    if (m.stage === "completed") return true;
+    if (m.stage !== "checked_in") return false;
+    if (m.kind === "hotel" || m.service_kind === "hotel")
+      return Boolean(m.end_date) && m.end_date <= today;
+    if (QUICK_KINDS.includes(m.service_kind)) return true;
+    return Boolean(m.end_date) && m.end_date < today;
+  });
+}
+
 // ---------------------------------------------------------------- the table
 export type PayWord = { label: string; tone: Tone };
 export function payWord(g: Pick<SheetRow, "money" | "section">): PayWord {

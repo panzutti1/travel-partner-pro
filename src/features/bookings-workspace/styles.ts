@@ -92,7 +92,8 @@ export const WS_CSS = `
 .ws-table .acts{display:inline-flex;gap:6px}
 .ws-act{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 9px;border-radius:8px;border:1px solid var(--w-line);background:transparent;color:var(--w-tx);font-size:12px;font-weight:700;cursor:pointer}
 .ws-act svg{width:14px;height:14px}
-.ws-act:hover,.ws-act.on{border-color:var(--w-acc);color:var(--w-acc)}
+.ws-act:hover:not(:disabled),.ws-act.on{border-color:var(--w-acc);color:var(--w-acc)}
+.ws-act:disabled{opacity:.45;cursor:not-allowed}
 .ws-table.compact .c-act{display:none}
 .ws-badge{display:inline-flex;align-items:center;height:22px;padding:0 10px;border-radius:999px;font-size:11.5px;font-weight:700;border:1px solid;white-space:nowrap}
 .ws-badge.ok{color:var(--w-good);border-color:color-mix(in oklab,var(--w-good) 45%,transparent);background:color-mix(in oklab,var(--w-good) 12%,transparent)}

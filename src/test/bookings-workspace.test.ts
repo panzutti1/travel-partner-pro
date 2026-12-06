@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isOver,
   payState,
   copyText,
   groupOfId,
@@ -159,5 +160,52 @@ describe("payState", () => {
     expect(payState({ due: 100, paid: 100, left: 0 }).label).toBe("خالص");
     expect(payState({ due: 100, paid: 120, left: -20 }).label).toBe("زيادة للعميل");
     expect(payState({ due: 0, paid: 0, left: 0 }).tone).toBe("off");
+  });
+});
+
+describe("isOver", () => {
+  const m = (stage: string, kind: string, service_kind: string, end_date: string) => ({
+    stage,
+    kind,
+    service_kind,
+    end_date,
+  });
+  const today = "2026-12-06";
+  it("hides what «المكتملة» holds", () => {
+    expect(isOver({ section: "done", members: [] }, today)).toBe(true);
+    // a hotel from its check-out day
+    expect(
+      isOver({ section: "checkin", members: [m("checked_in", "hotel", "", "2026-12-06")] }, today),
+    ).toBe(true);
+    expect(
+      isOver({ section: "checkin", members: [m("checked_in", "hotel", "", "2026-12-07")] }, today),
+    ).toBe(false);
+    // not checked in = not over, even past its end
+    expect(
+      isOver({ section: "collect", members: [m("confirmed", "hotel", "", "2026-12-01")] }, today),
+    ).toBe(false);
+    // a ride is over once it happened; a hotel + ride only when both are
+    expect(
+      isOver(
+        { section: "checkin", members: [m("checked_in", "service", "transport", "2026-12-09")] },
+        today,
+      ),
+    ).toBe(true);
+    expect(
+      isOver(
+        {
+          section: "checkin",
+          members: [
+            m("checked_in", "service", "transport", "2026-12-03"),
+            m("checked_in", "hotel", "", "2026-12-08"),
+          ],
+        },
+        today,
+      ),
+    ).toBe(false);
+    // cancelled lines don't count; all cancelled = not over
+    expect(
+      isOver({ section: "cancelled", members: [m("cancelled", "hotel", "", "2026-12-01")] }, today),
+    ).toBe(false);
   });
 });

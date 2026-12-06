@@ -69,7 +69,7 @@ export function LineCard({
       className={cn(
         "vx-card overflow-hidden rounded-2xl border bg-card shadow-sm",
         fl &&
-          "rounded-[24px] border-[var(--fl-line)] bg-[linear-gradient(135deg,#041A1E,#052629)] text-[var(--fl-text)]",
+          "vx-fl rounded-[24px] border-[var(--fl-line)] bg-[linear-gradient(135deg,var(--fl-page),var(--fl-main))] text-[var(--fl-text)]",
       )}
       style={fl ? FLIGHT_LOOK : undefined}
       aria-label={title}
@@ -83,7 +83,9 @@ export function LineCard({
         <span
           className={cn(
             "grid size-10 place-items-center rounded-xl",
-            fl ? "size-12 rounded-[14px] bg-[var(--fl-sky-bg)] text-[var(--fl-sky)]" : NB_TONE[kind],
+            fl
+              ? "size-12 rounded-[14px] bg-[var(--fl-sky-bg)] text-[var(--fl-sky)]"
+              : NB_TONE[kind],
           )}
         >
           <Icon className={fl ? "size-6" : "size-5"} strokeWidth={fl ? 2 : undefined} />
@@ -159,9 +161,7 @@ export function Toggle<T extends string>({
               ? cn(
                   "h-9 rounded-full px-5 font-semibold",
                   FL_FOCUS,
-                  value === k
-                    ? FL_BTN
-                    : "text-[var(--fl-text2)] hover:bg-[var(--fl-card)]",
+                  value === k ? FL_BTN : "text-[var(--fl-text2)] hover:bg-[var(--fl-card)]",
                 )
               : value === k
                 ? "bg-primary text-primary-foreground"
@@ -252,7 +252,7 @@ export function SupplierConfirmBox({
         <label className="flex cursor-pointer items-center gap-3 text-[18px] font-bold text-[var(--fl-text)]">
           <input
             type="checkbox"
-            className={cn("size-5 rounded accent-[#00DFCC]", FL_FOCUS)}
+            className={cn("size-5 rounded accent-[var(--fl-mint)]", FL_FOCUS)}
             checked={on}
             onChange={(e) =>
               onChange(

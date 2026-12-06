@@ -89,7 +89,7 @@ export function TransportStepper({ done }: { done: [boolean, boolean, boolean] }
             className={cn(
               "grid size-5 place-items-center rounded-full border text-[10px] font-bold",
               done[i]
-                ? "border-transparent bg-[#2DE7D2] text-[#041A1E]"
+                ? "border-transparent bg-[var(--t-mint)] text-[var(--t-on-mint,#041A1E)]"
                 : "border-muted-foreground/40 text-muted-foreground",
             )}
           >

@@ -116,15 +116,7 @@ export const WS_CSS = `
 .ws-panelwrap{min-width:0}
 @media (min-width:1024px){.ws-panelwrap{position:sticky;top:4.5rem}}
 .ws-panel{border:1px solid var(--w-line);border-radius:14px;background:var(--w-card);display:flex;flex-direction:column;min-width:0;height:calc(100dvh - 5.5rem);min-height:520px;overflow:hidden;container-type:inline-size}
-.ws-top{display:grid;gap:10px;padding:12px 16px;border-bottom:1px solid var(--w-line);flex:none}
-.ws-row1,.ws-row2{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}
-.ws-who{display:flex;align-items:center;gap:8px 18px;min-width:0;flex-wrap:wrap}
-.ws-who .tx{display:flex;flex-direction:column;gap:3px;min-width:0}
-.ws-who b{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:800;max-width:16rem}
-.ws-who b svg{width:16px;height:16px;color:var(--w-acc)}
-.ws-who small{display:inline-flex;align-items:center;gap:4px;font-size:12px;max-width:14rem}
-.ws-who small svg{width:13px;height:13px}
-.ws-who .ws-badge{align-self:flex-start}
+.ws-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:12px 16px 10px;border-bottom:1px solid var(--w-line);flex:none}
 .ws-top h2{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:800;line-height:1.2;flex-wrap:wrap}
 .ws-top h2>svg{width:20px;height:20px;color:var(--w-acc)}
 .ws-top .acts{display:flex;align-items:center;gap:6px;flex:none}
@@ -132,12 +124,18 @@ export const WS_CSS = `
 .ws-upd svg{width:14px;height:14px}
 .ws-quickrow{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
 @container (max-width:620px){.ws-quickrow{justify-content:flex-start}}
+.ws-id{min-width:0;flex:1;display:flex;flex-direction:column;gap:6px}
+.ws-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;font-size:12.5px;min-width:0}
+.ws-meta>span{display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:100%}
+.ws-meta svg{width:14px;height:14px;color:var(--w-tx2)}
+.ws-meta b{font-weight:700;max-width:15rem}
+.ws-tools{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:none}
 .ws-ico.xs{width:24px;height:24px;border-radius:7px}.ws-ico.xs svg{width:13px;height:13px}
-.ws-nav{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px;border-bottom:1px solid var(--w-line);background:var(--w-card);flex:none}
-.ws-nav button{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:1 1 auto;height:38px;padding:0 9px;border-radius:10px;font-size:12.5px;font-weight:700;color:var(--w-tx);white-space:nowrap;cursor:pointer;border:1px solid var(--w-line);background:var(--w-bg)}
+.ws-nav{display:flex;flex-wrap:wrap;gap:4px;padding:8px 12px;border-bottom:1px solid var(--w-line);background:var(--w-card);flex:none}
+.ws-nav button{display:inline-flex;align-items:center;gap:7px;flex:none;height:36px;padding:0 12px;border-radius:9px;font-size:13px;font-weight:700;color:var(--w-tx2);white-space:nowrap;cursor:pointer;border:1px solid transparent}
 .ws-nav button svg{width:16px;height:16px}
 .ws-nav button:hover{color:var(--w-tx);background:var(--w-sel)}
-.ws-nav button[aria-current=page]{background:var(--w-acc);border-color:var(--w-acc);color:var(--w-onacc)}
+.ws-nav button[aria-current=page]{background:var(--w-sel);border-color:var(--w-acc);color:var(--w-acc)}
 .ws-nav button:focus-visible{outline:2px solid var(--w-acc);outline-offset:1px}
 @container (max-width:760px){.ws-nav button{padding:0 9px;font-size:12.5px;gap:5px}}
 @container (max-width:560px){.ws-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}}

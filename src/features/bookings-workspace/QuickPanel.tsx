@@ -19,7 +19,7 @@ import {
   Banknote,
   BedDouble,
   CalendarDays,
-  ChevronDown,
+  CheckCircle2,
   ClipboardCopy,
   Clock,
   Copy,
@@ -34,6 +34,7 @@ import {
   Moon,
   MoreHorizontal,
   Pencil,
+  Plus,
   Printer,
   Save,
   Send,
@@ -54,7 +55,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/lib/auth";
 import { dateAr, dateTimeAr, formatMoney } from "@/features/operations/model";
-import { coverUrl, detailQuery, hbKeys, type BookingDetail } from "@/features/hotel-bookings/api";
+import {
+  coverUrl,
+  detailQuery,
+  hbKeys,
+  installmentsQuery,
+  type BookingDetail,
+  type InstallmentRow,
+} from "@/features/hotel-bookings/api";
 import { EVENT_TEXT, eventNote, STAGE_LABEL } from "@/features/hotel-bookings/model";
 import { GroupRoomingPanel } from "@/features/hotel-bookings/GroupRooming";
 import { RoomingTyping } from "@/features/hotel-bookings/RoomingList";
@@ -74,7 +82,10 @@ import {
 import { FollowPay } from "@/features/new-booking/FollowPay";
 import { samePeriodsWaiting } from "@/features/hotel-bookings/rooming";
 import { BookingThread } from "@/features/chat/BookingThread";
-import { DocumentsBar } from "@/features/documents/DocumentsBar";
+import { DocumentsBar, ReceiptButton } from "@/features/documents/DocumentsBar";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { paidHow, paidRows, paidState } from "@/features/new-booking/paid-list";
+import { restWayLabel } from "@/features/new-booking/payment";
 import { DocumentDialog, type DocRequest } from "@/features/documents/DocumentDialog";
 import { GroupDocDialog } from "@/features/documents/GroupDocDialog";
 import { CustomerLink } from "@/features/customers/CustomerLink";
@@ -87,7 +98,9 @@ import {
   lastUpdate,
   mergedLog,
   moneyOf,
+  payState,
   peopleOf,
+  shortDay,
   stayOf,
   type SectionId,
   type Tone,
@@ -436,7 +449,7 @@ function Loaded({
             <RoomingPart live={live} onFull={onFull} />
           </Part>
           <Part on={section === "pay"} seen={seen.has("pay")}>
-            <PayPart anchor={anchor} live={live} />
+            <PayPart anchor={anchor} live={live} setDoc={setDoc} />
           </Part>
           <Part on={section === "people"} seen={seen.has("people")}>
             <PeoplePart anchor={anchor} live={live} />
@@ -856,203 +869,450 @@ function RoomingPart({ live, onFull }: { live: BookingDetail[]; onFull: () => vo
 }
 
 // ------------------------------------------------------------------ 4. payment & finance
-type PayFold = "account" | "pay" | "supplier";
+const INST_STATE: Record<InstallmentRow["status"], { label: string; tone: Tone }> = {
+  paid: { label: "اتدفعت", tone: "ok" },
+  partial: { label: "مدفوع جزء", tone: "info" },
+  due: { label: "مستحقة", tone: "wait" },
+  late: { label: "متأخرة", tone: "bad" },
+};
 
-/** a part that opens and folds; mounted the first time it opens, then only hidden */
-function Fold({
+/** a dialog holding one of the booking page's own forms (FollowPay parts, unchanged) */
+function FormDialog({
   title,
-  hint,
-  bad,
-  open,
-  seen,
-  onToggle,
+  onClose,
   children,
 }: {
   title: string;
-  hint?: string;
-  bad?: boolean;
-  open: boolean;
-  seen: boolean;
-  onToggle: () => void;
+  onClose: () => void;
   children: ReactNode;
 }) {
   return (
-    <section className={`ws-fold ${open ? "on" : ""}`}>
-      <button type="button" className="ws-fold-h" aria-expanded={open} onClick={onToggle}>
-        <ChevronDown aria-hidden />
-        <b>{title}</b>
-        {hint && <small className={bad ? "bad" : "muted"}>{hint}</small>}
-      </button>
-      {seen && <div hidden={!open}>{children}</div>}
-    </section>
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent dir="rtl" className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogTitle>{title}</DialogTitle>
+        <DialogDescription className="sr-only">{title}</DialogDescription>
+        {children}
+      </DialogContent>
+    </Dialog>
   );
 }
 
-function PayPart({ anchor, live }: { anchor: BookingDetail; live: BookingDetail[] }) {
+function PayPart({
+  anchor,
+  live,
+  setDoc,
+}: {
+  anchor: BookingDetail;
+  live: BookingDetail[];
+  setDoc: (d: DocRequest) => void;
+}) {
   const { allows } = useAuth();
   const money = moneyOf(live);
   const canAsk = allows("hotel_bookings.manage");
+  const canPay = allows("hotel_bookings.manage") || allows("receipts.create");
   const deposits = useQuery({
     ...depositStatusQuery(live.map((m) => m.reservation_id)),
     enabled: canAsk && live.length > 0,
   });
+  const sched = useQuery(installmentsQuery(anchor.reservation_id));
   const [deposit, setDeposit] = useState<{ s: DepositStatus; title: string } | null>(null);
+  const [dialog, setDialog] = useState<"form" | "due" | null>(null);
+  const [rcpt, setRcpt] = useState<{ b: BookingDetail; d: DocRequest } | null>(null);
+  const [only, setOnly] = useState<"all" | "ok" | "wait">("all");
+  const transfers = useRef<HTMLElement>(null);
+
+  // the main currency (the biggest total); the others are listed beside it
+  const curs = Object.entries(money).sort((a, b) => b[1].due - a[1].due);
+  const [cur, m0] = curs[0] ?? [anchor.currency, { due: 0, paid: 0, left: 0 }];
+  const pct = m0.due > 0 ? Math.min(100, Math.round((m0.paid / m0.due) * 100)) : 0;
+  const state = payState(m0);
+  const rows = paidRows(live);
+  const shown = rows.filter((r) =>
+    only === "all" ? true : only === "wait" ? r.check === "pending" : r.check !== "pending",
+  );
+  const items = sched.data?.items ?? [];
+  const due = live.find((m) => m.outstanding > 0 && m.customer_due?.date)?.customer_due;
+  const firstAsk = (deposits.data ? live : []).find(
+    (m) => depositButton(deposits.data?.get(m.reservation_id)).can,
+  );
+  const others = (pick: (v: (typeof money)[string]) => number) =>
+    curs
+      .slice(1)
+      .filter(([, v]) => pick(v) > 0)
+      .map(([c, v]) => `+ ${formatMoney(pick(v), c)}`)
+      .join(" ");
+  const discounts = live.filter((m) => Number(m.addons?.customer_discount) > 0);
   const extras = live.flatMap((m) =>
     (m.addons?.extras ?? []).map((x) => ({ ...x, currency: m.currency })),
   );
-  const [open, setOpen] = useState<PayFold | null>("account");
-  const [seenFold, setSeenFold] = useState<Set<PayFold>>(() => new Set(["account"]));
-  const toggle = (f: PayFold) => {
-    setOpen((o) => (o === f ? null : f));
-    setSeenFold((x) => (x.has(f) ? x : new Set(x).add(f)));
-  };
-  const leftText = Object.entries(money)
-    .filter(([, v]) => v.left > 0)
-    .map(([c, v]) => formatMoney(v.left, c))
-    .join(" + ");
-  const discounts = live
-    .filter((m) => Number(m.addons?.customer_discount) > 0)
-    .map((m) => ({
-      amount: Number(m.addons!.customer_discount),
-      currency: m.currency,
-      ref: m.ref,
-    }));
+
   return (
     <div className="ws-sec">
-      <Head
-        icon={Wallet}
-        title="الدفع والمالية"
-        sub="الأرقام من الحجز نفسه — الدفع والمواعيد بيتحفظوا من هنا على طول."
-      />
-      <Fold
-        title="تفاصيل الحساب"
-        hint={leftText ? `الباقي ${leftText}` : "خالص"}
-        bad={Boolean(leftText)}
-        open={open === "account"}
-        seen={seenFold.has("account")}
-        onToggle={() => toggle("account")}
-      >
-        <div className="ws-break">
-          <table>
-            <thead>
-              <tr>
-                <th>الخدمة</th>
-                <th>الإجمالي</th>
-                <th>المدفوع</th>
-                <th>المتبقي</th>
-              </tr>
-            </thead>
-            <tbody>
-              {live.map((m) => (
-                <tr key={m.reservation_id} className={m.stage === "cancelled" ? "off" : ""}>
-                  <td>
-                    <span className="cut">{memberTitle(m) || m.ref}</span>
-                    <small className="muted num">
-                      {m.ref}
-                      {m.stage === "cancelled" ? " · ملغي" : ""}
-                    </small>
-                  </td>
-                  <td className="num">{formatMoney(m.due, m.currency)}</td>
-                  <td className="num good">{formatMoney(m.paid, m.currency)}</td>
-                  <td className={`num ${m.outstanding > 0 ? "bad" : ""}`}>
-                    {formatMoney(m.outstanding, m.currency)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              {Object.entries(money).map(([c, v]) => (
-                <tr key={c}>
-                  <td>الإجمالي ({c})</td>
-                  <td className="num">{formatMoney(v.due, c)}</td>
-                  <td className="num good">{formatMoney(v.paid, c)}</td>
-                  <td className={`num ${v.left > 0 ? "bad" : ""}`}>{formatMoney(v.left, c)}</td>
-                </tr>
-              ))}
-            </tfoot>
-          </table>
-          {(extras.length > 0 || discounts.length > 0) && (
-            <p className="muted ws-note">
-              {extras.length > 0 && (
-                <>
-                  الإضافات:{" "}
-                  {extras.map((x) => `${x.name} ${formatMoney(x.sell, x.currency)}`).join("، ")}
-                  .{" "}
-                </>
-              )}
-              {discounts.length > 0 && (
-                <>
-                  خصم للعميل: {discounts.map((x) => formatMoney(x.amount, x.currency)).join("، ")}.
-                </>
-              )}
-            </p>
-          )}
+      <Head icon={Wallet} title="الدفع والمالية" sub="المدفوعات والمواعيد والتحويلات للمورد." />
+
+      <div className="ws-kpis">
+        <div className="ws-kpi">
+          <span className="ic">
+            <Banknote aria-hidden />
+          </span>
+          <small>إجمالي الحجز</small>
+          <b className="num">{formatMoney(m0.due, cur)}</b>
+          {others((v) => v.due) && <small className="num">{others((v) => v.due)}</small>}
         </div>
-      </Fold>
-      <Fold
-        title="الدفع"
-        hint="اللي اتدفع · اللي لسه ومواعيده · سجّل دفعة"
-        open={open === "pay"}
-        seen={seenFold.has("pay")}
-        onToggle={() => toggle("pay")}
-      >
-        <FollowPay anchor={anchor} members={live} />
-      </Fold>
-      {canAsk && (
-        <Fold
-          title="التحويل للمورد"
-          hint="اطلب تحويل للمورد على الخدمة"
-          open={open === "supplier"}
-          seen={seenFold.has("supplier")}
-          onToggle={() => toggle("supplier")}
+        <div className="ws-kpi good">
+          <span className="ic">
+            <CheckCircle2 aria-hidden />
+          </span>
+          <small>المدفوع</small>
+          <b className="num">{formatMoney(m0.paid, cur)}</b>
+          {others((v) => v.paid) && <small className="num">{others((v) => v.paid)}</small>}
+        </div>
+        <div className={`ws-kpi ${m0.left > 0 ? "bad" : ""}`}>
+          <span className="ic">
+            <Clock aria-hidden />
+          </span>
+          <small>المتبقي</small>
+          <b className="num">{formatMoney(m0.left, cur)}</b>
+          {others((v) => v.left) && <small className="num">{others((v) => v.left)}</small>}
+        </div>
+        <div className="ws-kpi">
+          <span className="ic">
+            <Wallet aria-hidden />
+          </span>
+          <small>حالة الدفع</small>
+          <span className={`ws-badge ${state.tone}`}>{state.label}</span>
+        </div>
+      </div>
+      <div className="ws-prog" aria-label={`نسبة السداد ${pct}%`}>
+        <span className="muted">نسبة السداد</span>
+        <span
+          className="bar"
+          role="progressbar"
+          aria-valuenow={pct}
+          aria-valuemin={0}
+          aria-valuemax={100}
         >
-          <div className="ws-list">
-            {!deposits.data ? (
-              <p className="muted">
-                {deposits.error ? "تعذر تحميل حالة التحويل للموردين." : "بنجيب حالة التحويل…"}
+          <i style={{ width: `${pct}%` }} />
+        </span>
+        <b className="num">{pct}%</b>
+        <small className="num muted">
+          {formatMoney(m0.paid, cur)} / {formatMoney(m0.due, cur)}
+        </small>
+      </div>
+
+      <div className="ws-fin">
+        <div className="ws-fin-main">
+          <section className="ws-card ws-tbl">
+            <header>
+              <b>
+                سجل المدفوعات <small className="muted">{rows.length} عمليات</small>
+              </b>
+              <span className="ws-chips">
+                {(
+                  [
+                    ["all", "الكل"],
+                    ["ok", "اتأكدت"],
+                    ["wait", "مستنية تأكيد"],
+                  ] as const
+                ).map(([k, l]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className="ws-chip sm"
+                    aria-pressed={only === k}
+                    onClick={() => setOnly(k)}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </span>
+            </header>
+            {shown.length === 0 ? (
+              <p className="muted ws-note">
+                {rows.length ? "مفيش دفعات بالشكل ده." : "لسه مفيش دفعات على الحجز."}
               </p>
             ) : (
-              <ul>
-                {live.map((m) => {
-                  const s = deposits.data.get(m.reservation_id);
-                  const btn = depositButton(s);
-                  if (!s || !btn.label) return null;
-                  return (
-                    <li key={m.reservation_id}>
-                      <span className="tx">
-                        <span className="cut">{memberTitle(m) || m.ref}</span>
-                        <small>
-                          {s.supplier ?? "المورد"}
-                          {s.room > 0 ? ` · مستحق له ${formatMoney(s.room, s.currency)}` : ""}
-                          {s.due ? ` · آخر ميعاد ${dateAr(s.due)}` : ""}
-                        </small>
-                      </span>
-                      {btn.can ? (
-                        <button
-                          type="button"
-                          className="ws-btn sm pri"
-                          onClick={() => setDeposit({ s, title: memberTitle(m) })}
-                        >
-                          <Send aria-hidden /> طلب تحويل
-                        </button>
-                      ) : (
-                        <span
-                          className={`ws-badge ${btn.tone === "done" ? "ok" : btn.tone === "wait" ? "wait" : "off"}`}
-                        >
-                          {btn.label}
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+              <div className="ws-tblwrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>التاريخ</th>
+                      <th>المبلغ</th>
+                      <th>الطريقة / الحساب</th>
+                      <th>الحالة</th>
+                      <th>الإيصال</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((r) => {
+                      const st = paidState(r);
+                      return (
+                        <tr key={r.key}>
+                          <td className="num">{shortDay(r.date)}</td>
+                          <td className="num b">{formatMoney(r.amount, r.currency)}</td>
+                          <td>
+                            <span className="how" title={paidHow(r)}>
+                              {paidHow(r)}
+                            </span>
+                            <small className="muted">
+                              {r.by ? `سجّلها ${r.by}` : ""}
+                              {r.parts.length > 1
+                                ? ` · على ${r.parts.map((x) => memberTitle(x.b)).join(" + ")}`
+                                : ""}
+                            </small>
+                          </td>
+                          <td>
+                            {r.discount ? (
+                              <span className="ws-badge off">خصم</span>
+                            ) : st ? (
+                              <span className={`ws-badge ${st.tone === "good" ? "ok" : "wait"}`}>
+                                {st.label}
+                              </span>
+                            ) : (
+                              <span className="ws-badge ok">اتسجلت</span>
+                            )}
+                          </td>
+                          <td>
+                            <span className="acts">
+                              {r.parts.map((x) => (
+                                <ReceiptButton
+                                  key={x.p.ref}
+                                  p={x.p}
+                                  onOpen={(d) => setRcpt({ b: x.b, d })}
+                                />
+                              ))}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
-          </div>
-        </Fold>
+          </section>
+
+          <section className="ws-card ws-tbl">
+            <header>
+              <b>جدول الدفعات</b>
+              {canPay && m0.left > 0 && (
+                <button type="button" className="ws-btn sm" onClick={() => setDialog("due")}>
+                  <Pencil aria-hidden /> تعديل الجدول
+                </button>
+              )}
+            </header>
+            {items.length > 0 ? (
+              <div className="ws-tblwrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>الميعاد</th>
+                      <th>المبلغ</th>
+                      <th>المدفوع</th>
+                      <th>الباقي</th>
+                      <th>الحالة</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((it) => {
+                      const st = INST_STATE[it.status];
+                      const c = sched.data?.currency ?? cur;
+                      return (
+                        <tr key={it.id}>
+                          <td className="num muted">{it.seq}</td>
+                          <td className="num">
+                            {shortDay(it.date)}
+                            <small className="muted">{restWayLabel(it.way)}</small>
+                          </td>
+                          <td className="num">{formatMoney(it.amount, c)}</td>
+                          <td className="num good">{formatMoney(it.paid, c)}</td>
+                          <td className={`num ${it.left > 0 ? "bad" : ""}`}>
+                            {formatMoney(it.left, c)}
+                          </td>
+                          <td>
+                            <span className={`ws-badge ${st.tone}`}>{st.label}</span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : m0.left > 0 ? (
+              <p className="ws-note">
+                الباقي {formatMoney(m0.left, cur)} —{" "}
+                {due?.date ? (
+                  <>
+                    ميعاده <b className="num">{shortDay(due.date)}</b>
+                    {due.way ? ` · ${restWayLabel(due.way)}` : ""}
+                  </>
+                ) : (
+                  <span className="ws-miss">من غير ميعاد</span>
+                )}
+              </p>
+            ) : (
+              <p className="muted ws-note">العميل دفع كل اللي عليه.</p>
+            )}
+          </section>
+
+          {canAsk && (
+            <section className="ws-card ws-tbl" ref={transfers}>
+              <header>
+                <b>التحويلات للمورد</b>
+              </header>
+              {!deposits.data ? (
+                <p className="muted ws-note">
+                  {deposits.error ? "تعذر تحميل حالة التحويل للموردين." : "بنجيب حالة التحويل…"}
+                </p>
+              ) : (
+                <div className="ws-tblwrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>الخدمة</th>
+                        <th>المورد</th>
+                        <th>مستحق له</th>
+                        <th>آخر ميعاد</th>
+                        <th>الحالة</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {live.map((m) => {
+                        const ds = deposits.data.get(m.reservation_id);
+                        const btn = depositButton(ds);
+                        if (!ds || !btn.label) return null;
+                        return (
+                          <tr key={m.reservation_id}>
+                            <td>
+                              <span className="cut">{memberTitle(m) || m.ref}</span>
+                              <small className="muted num">{m.ref}</small>
+                            </td>
+                            <td>{ds.supplier ?? "—"}</td>
+                            <td className="num">
+                              {ds.room > 0 ? formatMoney(ds.room, ds.currency) : "—"}
+                            </td>
+                            <td className="num">{ds.due ? shortDay(ds.due) : "—"}</td>
+                            <td>
+                              {btn.can ? (
+                                <button
+                                  type="button"
+                                  className="ws-btn sm pri"
+                                  onClick={() => setDeposit({ s: ds, title: memberTitle(m) })}
+                                >
+                                  <Send aria-hidden /> طلب تحويل
+                                </button>
+                              ) : (
+                                <span
+                                  className={`ws-badge ${btn.tone === "done" ? "ok" : btn.tone === "wait" ? "wait" : "off"}`}
+                                >
+                                  {btn.label}
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          )}
+        </div>
+
+        <section className="ws-card ws-break">
+          <b>ملخص مالي للحجز</b>
+          <dl>
+            {live.map((m) => (
+              <div key={m.reservation_id} className={m.stage === "cancelled" ? "off" : ""}>
+                <dt>
+                  {memberTitle(m) || m.ref}
+                  {m.stage === "cancelled" ? " (ملغي)" : ""}
+                </dt>
+                <dd className="num">{formatMoney(m.due, m.currency)}</dd>
+              </div>
+            ))}
+            {extras.map((x, i) => (
+              <div key={`x${i}`} className="sub">
+                <dt>منها إضافة: {x.name}</dt>
+                <dd className="num">{formatMoney(x.sell, x.currency)}</dd>
+              </div>
+            ))}
+            {discounts.map((m) => (
+              <div key={`d${m.reservation_id}`} className="sub">
+                <dt>خصم للعميل</dt>
+                <dd className="num bad">
+                  ({formatMoney(Number(m.addons!.customer_discount), m.currency)})
+                </dd>
+              </div>
+            ))}
+            {curs.map(([c, v]) => (
+              <div key={c} className="tot">
+                <dt>إجمالي الحجز {curs.length > 1 ? `(${c})` : ""}</dt>
+                <dd className="num">{formatMoney(v.due, c)}</dd>
+              </div>
+            ))}
+            {curs.map(([c, v]) => (
+              <div key={`p${c}`}>
+                <dt>المدفوع</dt>
+                <dd className="num good">{formatMoney(v.paid, c)}</dd>
+              </div>
+            ))}
+            {curs.map(([c, v]) => (
+              <div key={`l${c}`}>
+                <dt>المتبقي</dt>
+                <dd className={`num ${v.left > 0 ? "bad" : ""}`}>{formatMoney(v.left, c)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+        <section className="ws-card ws-acts">
+          <b>إجراءات مالية سريعة</b>
+          {canPay && m0.left > 0 && (
+            <button type="button" className="ws-btn pri line" onClick={() => setDialog("form")}>
+              <Plus aria-hidden /> تسجيل دفعة جديدة
+            </button>
+          )}
+          {canPay && m0.left > 0 && (
+            <button type="button" className="ws-btn line" onClick={() => setDialog("due")}>
+              <CalendarDays aria-hidden /> مواعيد الباقي
+            </button>
+          )}
+          {canAsk && firstAsk && (
+            <button
+              type="button"
+              className="ws-btn line"
+              onClick={() => {
+                const ds = deposits.data!.get(firstAsk.reservation_id)!;
+                setDeposit({ s: ds, title: memberTitle(firstAsk) });
+              }}
+            >
+              <Send aria-hidden /> طلب تحويل للمورد
+            </button>
+          )}
+          <button
+            type="button"
+            className="ws-btn line"
+            onClick={() => setDoc({ kind: "invoice", ...(live.length > 1 ? { whole: true } : {}) })}
+          >
+            <FileText aria-hidden /> بيان حساب
+          </button>
+        </section>
+      </div>
+
+      {dialog && (
+        <FormDialog
+          title={dialog === "form" ? "تسجيل دفعة جديدة" : "مواعيد الباقي على العميل"}
+          onClose={() => setDialog(null)}
+        >
+          <FollowPay anchor={anchor} members={live} only={dialog} onPaid={() => setDialog(null)} />
+        </FormDialog>
       )}
       {deposit && (
         <QuickDepositDialog s={deposit.s} title={deposit.title} onClose={() => setDeposit(null)} />
       )}
+      {rcpt && <DocumentDialog b={rcpt.b} doc={rcpt.d} onClose={() => setRcpt(null)} />}
     </div>
   );
 }

@@ -223,28 +223,31 @@ export const WS_CSS = `
 .ws-acts>b{font-size:14px;font-weight:800;margin-bottom:2px}
 /* «الفندق والإقامة» read first (HotelView.tsx) — the owner's reference */
 .hv{display:grid;gap:12px;min-width:0}
-.hv-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px 16px;padding:14px}
-.hv-side{display:grid;gap:10px;justify-items:start}
+.hv-head{display:grid;gap:12px;padding:14px}
+.hv-row{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) auto;align-items:start;gap:12px 16px}
+.hv-ttlrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.hv-side{display:grid;gap:12px;min-width:0}
 .hv-ttl{display:inline-flex;align-items:center;gap:8px;font-size:16px;font-weight:800}
 .hv-ttl svg{width:20px;height:20px;color:var(--w-acc)}
-.hv-deal{display:flex;flex-wrap:wrap;gap:8px}
-.hv-deal span{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border:1px solid var(--w-line);border-radius:10px;font-size:13.5px;font-weight:700;color:var(--w-tx)}
+.hv-deal{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:8px}
+.hv-deal span{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:42px;padding:0 14px;border:1px solid var(--w-line);border-radius:10px;font-size:13.5px;font-weight:700;color:var(--w-tx)}
 .hv-deal span svg{width:17px;height:17px;color:var(--w-tx2)}
 .hv-deal span.on{border-color:var(--w-acc);background:var(--w-sel);color:var(--w-acc)}
 .hv-deal span.on svg{color:var(--w-onacc);background:var(--w-acc);border-radius:999px;padding:2px;width:19px;height:19px}
-.hv-acts{display:inline-flex;flex-wrap:wrap;gap:6px}
+.hv-acts{display:inline-flex;flex-wrap:wrap;gap:6px;margin-inline-start:auto}
+.hv-acts .ws-btn{height:28px;padding:0 9px;font-size:12px}
 .hv-name{display:flex;flex-direction:column;gap:5px;min-width:0;align-self:start;padding-top:4px}
 .hv-name b{font-size:19px;font-weight:800}
 .hv-name small{display:inline-flex;align-items:center;gap:5px;color:var(--w-tx2);font-size:13px}
 .hv-name small svg{width:14px;height:14px}
-.hv-ph{width:min(300px,34cqi);aspect-ratio:300/84;min-height:84px;border-radius:12px;object-fit:cover}
+.hv-ph{width:min(260px,30cqi);aspect-ratio:260/92;min-height:80px;border-radius:12px;object-fit:cover}
 .hv-ph.none{display:grid;place-items:center;background:var(--w-up);color:var(--w-tx2)}
-@container (max-width:720px){.hv-head{grid-template-columns:minmax(0,1fr) auto}.hv-side{grid-column:1/-1}.hv-ph{width:150px}}
+@container (max-width:720px){.hv-row{grid-template-columns:minmax(0,1fr) auto}.hv-side{grid-column:1/-1}.hv-ph{width:150px}}
 .hv-facts{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
 @container (min-width:880px){.hv-facts{grid-template-columns:repeat(6,minmax(0,1fr))}}
-.hv-fact{display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--w-line);border-radius:12px;background:var(--w-bg);min-width:0}
+.hv-fact{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border:1px solid var(--w-line);border-radius:12px;background:var(--w-up);min-width:0}
 .hv-fact>svg{width:22px;height:22px;color:var(--w-tx2);flex:none;stroke-width:1.6}
-.hv-fact span{display:flex;flex-direction:column;align-items:flex-start;min-width:0;order:2}
+.hv-fact span{display:flex;flex-direction:column;align-items:center;flex:1;min-width:0;order:2}
 .hv-fact>svg{order:1}
 .hv-fact small{font-size:12px;color:var(--w-tx2)}
 .hv-fact b{font-size:14.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -259,7 +262,7 @@ export const WS_CSS = `
 .hv .ws-tbl tfoot td:first-child{border-start-start-radius:10px;border-end-start-radius:10px}
 .hv .ws-tbl tfoot td:last-child{border-start-end-radius:10px;border-end-end-radius:10px}
 .ws-tbl tfoot td{padding:7px 6px;font-weight:800;border-top:1px solid var(--w-line)}
-.hv-add{justify-self:start;border-color:var(--w-acc);color:var(--w-acc)}
+.hv-add{justify-self:end;border-color:var(--w-acc);color:var(--w-acc)}
 .hv-fold{padding:0}
 .hv-fold-h{display:flex;align-items:center;gap:8px;width:100%;padding:12px 14px;text-align:start;cursor:pointer}
 .hv-fold-h>svg{width:18px;height:18px;color:var(--w-acc)}
@@ -279,7 +282,7 @@ export const WS_CSS = `
 .hv-sum small.good{color:var(--w-good)}.hv-sum small.bad{color:var(--w-bad)}
 .hv-sum b{font-size:22px;font-weight:800}
 .hv-back{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
-@media (max-width:767px){.hv-head{grid-template-columns:minmax(0,1fr)}.hv-ph{width:100%;height:120px}.hv-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:767px){.hv-row{grid-template-columns:minmax(0,1fr)}.hv-ph{width:100%;height:120px}.hv-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ws-subtabs{display:flex;flex-wrap:wrap;gap:6px}
 .ws-subtabs button{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--w-line);background:var(--w-bg);color:var(--w-tx2);font-size:12.5px;font-weight:700;cursor:pointer}
 .ws-subtabs button svg{width:15px;height:15px}

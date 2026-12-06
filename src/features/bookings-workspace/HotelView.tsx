@@ -30,6 +30,10 @@ import { mealText } from "@/features/new-booking/ext-hotel-head";
 import { memberTitle } from "@/features/new-booking/FollowServices";
 import { hotelDeal, hotelPlace, hotelRows, shortDay } from "./model";
 
+/** a number as in the reference table (the currency is in the column title) */
+const amt = (v: number) =>
+  v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 const DEAL: Record<ReturnType<typeof hotelDeal>, string> = {
   contracted: "فندق متعاقد",
   direct: "مباشر مع الفندق",
@@ -91,57 +95,6 @@ export function HotelView({
 
   return (
     <div className="hv">
-      <section className="ws-card hv-head">
-        <div className="hv-side">
-          <b className="hv-ttl">
-            <BedDouble aria-hidden /> التعاقد
-          </b>
-          <span className="hv-deal" role="group" aria-label="طريقة الحجز">
-            {deal === "contracted" ? (
-              <span className="on">
-                <Check aria-hidden /> {DEAL.contracted}
-              </span>
-            ) : (
-              (["direct", "intermediary"] as const).map((k) => (
-                <span key={k} className={deal === k ? "on" : ""}>
-                  {deal === k ? <Check aria-hidden /> : <Handshake aria-hidden />} {DEAL[k]}
-                </span>
-              ))
-            )}
-          </span>
-          {canEdit && (
-            <span className="hv-acts">
-              <button type="button" className="ws-btn sm pri" onClick={onEdit}>
-                <Pencil aria-hidden /> تعديل
-              </button>
-              <button type="button" className="ws-btn sm" onClick={onAddPeriod}>
-                <Plus aria-hidden /> إضافة فترة
-              </button>
-            </span>
-          )}
-        </div>
-        <div className="hv-name">
-          <b>{memberTitle(d) || d.hotel?.name}</b>
-          {place && (
-            <small>
-              <MapPin aria-hidden /> {place}
-            </small>
-          )}
-          {deal === "intermediary" && d.service?.supplier?.name && (
-            <small>
-              <Handshake aria-hidden /> عن طريق {d.service.supplier.name}
-            </small>
-          )}
-        </div>
-        {img ? (
-          <img src={img} alt="" className="hv-ph" />
-        ) : (
-          <span className="hv-ph none" aria-hidden>
-            <Hotel />
-          </span>
-        )}
-      </section>
-
       {members.length > 1 && (
         <div className="ws-subtabs" role="tablist" aria-label="فترات الإقامة">
           {members.map((m, i) => (
@@ -163,14 +116,68 @@ export function HotelView({
         </div>
       )}
 
-      <div className="hv-facts">
-        <Fact icon={UtensilsCrossed} label="نوع الإقامة" value={mealText(meal)} />
-        <Fact icon={CalendarDays} label="تاريخ الدخول" value={shortDay(d.check_in)} num />
-        <Fact icon={CalendarDays} label="تاريخ الخروج" value={shortDay(d.check_out)} num />
-        <Fact icon={Moon} label="عدد الليالي" value={String(d.nights)} num />
-        <Fact icon={BedDouble} label="عدد الغرف" value={String(rooms)} num />
-        <Fact icon={Users} label="النزلاء (بالأسماء)" value={String(named)} num />
-      </div>
+      <section className="ws-card hv-head">
+        <div className="hv-row">
+          <div className="hv-side">
+            <div className="hv-ttlrow">
+              <b className="hv-ttl">
+                <BedDouble aria-hidden /> التعاقد
+              </b>
+              {canEdit && (
+                <span className="hv-acts">
+                  <button type="button" className="ws-btn sm" onClick={onEdit}>
+                    <Pencil aria-hidden /> تعديل
+                  </button>
+                  <button type="button" className="ws-btn sm" onClick={onAddPeriod}>
+                    <Plus aria-hidden /> إضافة فترة
+                  </button>
+                </span>
+              )}
+            </div>
+            <span className="hv-deal" role="group" aria-label="طريقة الحجز">
+              {deal === "contracted" ? (
+                <span className="on">
+                  <Check aria-hidden /> {DEAL.contracted}
+                </span>
+              ) : (
+                (["direct", "intermediary"] as const).map((k) => (
+                  <span key={k} className={deal === k ? "on" : ""}>
+                    {deal === k ? <Check aria-hidden /> : <Handshake aria-hidden />} {DEAL[k]}
+                  </span>
+                ))
+              )}
+            </span>
+          </div>
+          <div className="hv-name">
+            <b>{memberTitle(d) || d.hotel?.name}</b>
+            {place && (
+              <small>
+                <MapPin aria-hidden /> {place}
+              </small>
+            )}
+            {deal === "intermediary" && d.service?.supplier?.name && (
+              <small>
+                <Handshake aria-hidden /> عن طريق {d.service.supplier.name}
+              </small>
+            )}
+          </div>
+          {img ? (
+            <img src={img} alt="" className="hv-ph" />
+          ) : (
+            <span className="hv-ph none" aria-hidden>
+              <Hotel />
+            </span>
+          )}
+        </div>
+        <div className="hv-facts">
+          <Fact icon={UtensilsCrossed} label="نوع الإقامة" value={mealText(meal)} />
+          <Fact icon={CalendarDays} label="تاريخ الدخول" value={shortDay(d.check_in)} num />
+          <Fact icon={CalendarDays} label="تاريخ الخروج" value={shortDay(d.check_out)} num />
+          <Fact icon={Moon} label="عدد الليالي" value={String(d.nights)} num />
+          <Fact icon={BedDouble} label="عدد الغرف" value={String(rooms)} num />
+          <Fact icon={Users} label="عدد النزلاء" value={String(named)} num />
+        </div>
+      </section>
 
       <section className="ws-card ws-tbl">
         <header>
@@ -189,9 +196,9 @@ export function HotelView({
                   <th>الغرفة</th>
                   <th>نوع الغرفة</th>
                   <th>عدد الغرف</th>
-                  {withCost && <th>تكلفة الليلة</th>}
-                  <th>سعر الليلة</th>
-                  <th>إجمالي الغرفة</th>
+                  {withCost && <th>تكلفة الليلة ({cur})</th>}
+                  <th>سعر الليلة ({cur})</th>
+                  <th>إجمالي الغرفة ({cur})</th>
                   {canEdit && <th>إجراءات</th>}
                 </tr>
               </thead>
@@ -204,21 +211,19 @@ export function HotelView({
                     <td className="num">{r.qty}</td>
                     {withCost && (
                       <td className="num">
-                        {r.costNight !== null ? formatMoney(r.costNight, cur) : "—"}
+                        {r.costNight !== null ? amt(r.costNight) : "—"}
                         {r.costWeekend !== null && r.costWeekend !== r.costNight && (
-                          <small className="muted">ويك إند {formatMoney(r.costWeekend, cur)}</small>
+                          <small className="muted">ويك إند {amt(r.costWeekend)}</small>
                         )}
                       </td>
                     )}
                     <td className="num">
-                      {r.sellNight !== null ? formatMoney(r.sellNight, cur) : "—"}
+                      {r.sellNight !== null ? amt(r.sellNight) : "—"}
                       {r.sellWeekend !== null && r.sellWeekend !== r.sellNight && (
-                        <small className="muted">ويك إند {formatMoney(r.sellWeekend, cur)}</small>
+                        <small className="muted">ويك إند {amt(r.sellWeekend)}</small>
                       )}
                     </td>
-                    <td className="num b">
-                      {r.sellTotal !== null ? formatMoney(r.sellTotal, cur) : "—"}
-                    </td>
+                    <td className="num b">{r.sellTotal !== null ? amt(r.sellTotal) : "—"}</td>
                     {canEdit && (
                       <td>
                         <button
@@ -240,9 +245,9 @@ export function HotelView({
                   <td />
                   <td colSpan={2}>إجمالي الغرف</td>
                   <td className="num">{rooms}</td>
-                  {withCost && <td className="num muted">{formatMoney(sumCost, cur)}</td>}
+                  {withCost && <td className="num muted">{amt(sumCost)}</td>}
                   <td />
-                  <td className="num b">{formatMoney(sumSell, cur)}</td>
+                  <td className="num b">{amt(sumSell)}</td>
                   {canEdit && <td />}
                 </tr>
               </tfoot>
@@ -318,14 +323,14 @@ export function HotelView({
       <div className="hv-sum">
         <div>
           <small>
-            <Tag aria-hidden /> إجمالي البيع
+            إجمالي البيع <Tag aria-hidden />
           </small>
           <b className="num">{formatMoney(d.due, cur)}</b>
         </div>
         {seeCost && (
           <div>
             <small>
-              <Wallet aria-hidden /> إجمالي التكلفة
+              إجمالي التكلفة <Wallet aria-hidden />
             </small>
             <b className="num">{totals.data ? formatMoney(cost, cur) : "…"}</b>
             {totals.data && (

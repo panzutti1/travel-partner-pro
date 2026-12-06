@@ -55,12 +55,6 @@ export const WS_CSS = `
 @media (min-width:1024px) and (max-width:1439px){.ws-grid.has-panel:not(.no-list){grid-template-columns:minmax(0,60fr) minmax(0,40fr)}}
 @media (max-width:1023px){.ws-split-only{display:none}}
 .ws-listcard{border:1px solid var(--w-line);border-radius:14px;background:var(--w-card);overflow:hidden;min-width:0;container-type:inline-size}
-/* the full table (no panel) drops its least needed columns by its own width, no sideways scroll */
-@container (max-width:1400px){.ws-table:not(.compact) .c-no{display:none}}
-@container (max-width:1365px){.ws-table:not(.compact) .c-paid{display:none}}
-@container (max-width:1230px){.ws-table:not(.compact) .c-out{display:none}}
-@container (max-width:1140px){.ws-table:not(.compact) .c-in{display:none}}
-@container (max-width:1090px){.ws-table:not(.compact) td,.ws-table:not(.compact) thead th{padding-inline:7px}.ws-table:not(.compact) .ws-act{padding:0 7px}}
 @container (max-width:620px){.ws-table.compact .c-hotel{display:none}}
 @container (max-width:500px){.ws-table.compact .c-out{display:none}}
 @container (max-width:420px){.ws-table.compact .c-in{display:none}}

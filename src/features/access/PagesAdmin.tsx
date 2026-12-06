@@ -340,13 +340,13 @@ function LogTab({ d }: { d: PagesAdmin }) {
           </p>
           {l.action === "access_role_pages" ? (
             <p>
-              دور «{String(l.details.role_label ?? l.details.role)}» ({String(l.details.users ?? 0)} موظف)
-              {list(l.details.added) && <span className="block text-good">زيادة: {list(l.details.added)}</span>}
-              {list(l.details.removed) && <span className="block text-bad">اتشال: {list(l.details.removed)}</span>}
+              دور «{String(l.details["role_label"] ?? l.details["role"])}» ({String(l.details["users"] ?? 0)} موظف)
+              {list(l.details["added"]) && <span className="block text-good">زيادة: {list(l.details["added"])}</span>}
+              {list(l.details["removed"]) && <span className="block text-bad">اتشال: {list(l.details["removed"])}</span>}
             </p>
           ) : (
             <p>
-              {String(l.details.name ?? "")}: {name(l.details.page)} — من «{word(l.details.from)}» لـ «{word(l.details.to)}»
+              {String(l.details["name"] ?? "")}: {name(l.details["page"])} — من «{word(l.details["from"])}» لـ «{word(l.details["to"])}»
             </p>
           )}
         </li>

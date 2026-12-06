@@ -126,6 +126,9 @@ export const WS_CSS = `
 .ws-meta>span{display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:100%}
 .ws-meta svg{width:14px;height:14px;color:var(--w-tx2)}
 .ws-meta b{font-weight:700;max-width:15rem}
+.ws-tools{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:none}
+.ws-quickrow{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+@container (max-width:620px){.ws-top{flex-wrap:wrap}.ws-tools{width:100%;align-items:stretch}.ws-quickrow{justify-content:flex-start}}
 .ws-ico.xs{width:24px;height:24px;border-radius:7px}.ws-ico.xs svg{width:13px;height:13px}
 .ws-nav{display:flex;flex-wrap:wrap;gap:4px;padding:8px 12px;border-bottom:1px solid var(--w-line);background:var(--w-card);flex:none}
 .ws-nav button{display:inline-flex;align-items:center;gap:7px;flex:none;height:36px;padding:0 12px;border-radius:9px;font-size:13px;font-weight:700;color:var(--w-tx2);white-space:nowrap;cursor:pointer;border:1px solid transparent}

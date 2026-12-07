@@ -146,8 +146,23 @@ describe("database test runner (pre-merge review F2 / F3)", () => {
     expect(runner).toContain("vxguard sql-check");
     expect(runner).toContain("vxguard verdict");
     expect(runner).toContain("ON_ERROR_ROLLBACK=on");
-    expect(runner).toMatch(/-c 'BEGIN' -f "\$run"/);
-    expect(runner).toContain("-c 'ROLLBACK'");
+    expect(runner).toMatch(
+      /-c 'BEGIN' -c "SELECT 'VX-TX-START ' \|\| txid_current\(\)" -f "\$run"/,
+    );
+    expect(runner).toContain(`-c "SELECT '$sentinel ' || txid_current()" -c 'ROLLBACK'`);
+    expect(runner).toContain("standard_conforming_strings=on");
+  });
+
+  it("refuses a database role that could act outside the transaction", () => {
+    for (const s of [
+      "rolsuper",
+      "has_database_privilege(current_database(), 'CREATE')",
+      "pg_execute_server_program",
+      "dblink",
+    ]) {
+      expect(runner).toContain(s);
+    }
+    expect(runner).toContain('[ "$pre" = "0,0,0,0" ] || die');
   });
 
   it("never passes the database password on the command line", () => {

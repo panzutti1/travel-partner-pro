@@ -49,6 +49,10 @@ VX_STAGING_REF= st refuse "staging: no VX_STAGING_REF and no listed host refused
 VX_STAGING_REF=$P st refuse "staging: VX_STAGING_REF set to production refused" require_staging_target "postgresql://postgres.$P:x@aws-0-eu-west-1.pooler.supabase.com:6543/postgres"
 VX_STAGING_REF= VX_STAGING_DB_HOSTS=127.0.0.1:55432 st accept "staging: a listed host:port accepted" require_staging_target "postgresql://postgres@127.0.0.1:55432/rv"
 VX_STAGING_REF= VX_STAGING_DB_HOSTS=127.0.0.1:55432 st refuse "staging: same host, other port refused" require_staging_target "postgresql://postgres@127.0.0.1:55433/rv"
+st refuse "staging: sslmode=disable refused for the hosted project (third review)" require_staging_target "$SU?sslmode=disable"
+st refuse "staging: sslmode=prefer refused for the hosted project" require_staging_target "$SU?sslmode=prefer"
+( . "$here/../lib/common.sh"; PATH="$fk:$PATH" require_staging_target "$SU" >/dev/null 2>&1; [ "${STAGING_URL:-}" = "postgresql://postgres.$SR@aws-0-eu-west-1.pooler.supabase.com:6543/postgres?sslmode=require" ] ) \
+  && ok "staging: hosted URL without sslmode gets sslmode=require" || no "staging: hosted URL without sslmode gets sslmode=require"
 unset VX_STAGING_REF FAKE_MARK
 rm -rf "$fk"
 refuses require_local_target "postgresql://postgres:postgres@127.0.0.1:54322/postgres?port=5433" \
@@ -86,6 +90,10 @@ mkdir -p "$tmp/wt"; printf 'gitdir: /elsewhere\n' > "$tmp/wt/.git"
 refuses require_outside_git "$tmp/wt/bk" && ok "worktree (.git file) refused" || no "worktree (.git file) refused"
 ln -s "$repo_root" "$tmp/link-to-repo"
 refuses require_outside_git "$tmp/link-to-repo/bk" && ok "symlink into the repo refused" || no "symlink into the repo refused"
+bare=$(mktemp -d); git init -q --bare "$bare/x.git"
+( export GIT_DIR=/nonexistent; refuses require_outside_git "$bare/x.git/objects/bk" ) && ok "bare repository refused, also with GIT_DIR overridden (third review)" || no "bare repository refused, also with GIT_DIR overridden (third review)"
+( export GIT_DIR=/nonexistent GIT_CEILING_DIRECTORIES=/; refuses require_outside_git "$repo_root/x/bk" ) && ok "GIT_DIR / GIT_CEILING_DIRECTORIES do not hide this repository" || no "GIT_DIR / GIT_CEILING_DIRECTORIES do not hide this repository"
+rm -rf "$bare"
 nogit=$(mktemp -d); for b in bash python3 dirname cat printf sed tr mkdir; do ln -s "$(command -v $b)" "$nogit/$b" 2>/dev/null; done
 ( PATH="$nogit"; . "$here/../lib/common.sh"; require_outside_git "$tmp/elsewhere" ) > /dev/null 2>&1 \
   && no "git missing: refused (fail closed)" || ok "git missing: refused (fail closed)"

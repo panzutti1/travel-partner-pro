@@ -29,7 +29,13 @@ Order for the owner: `backup.sh` → `verify.sh` → `encrypt.sh` → `restore-l
 Docker, PostgreSQL 17 client tools, jq, gpg, git, python3.
 
 Staging database tests need `VX_STAGING_REF=<staging project ref>` (or `VX_STAGING_DB_HOSTS=host:port` for a
-throwaway local server) besides `STAGING_DB_URL`.
+throwaway local server) besides `STAGING_DB_URL`, and `STAGING_DB_URL` must log in as a **dedicated test role**: not a
+superuser, no CREATE on the database, not in `pg_execute_server_program` / `pg_read_server_files` /
+`pg_write_server_files`, and no dblink / pg_background / postgres_fdw / file_fdw / adminpack / untrusted language
+installed — the runner refuses anything else, because SQL built at run time (`EXECUTE '…' || '…'`) cannot be read by
+any file check. Grant it what the tests need (schema usage, table and function rights) and `SELECT` on
+`public.zz_environment`. A test passes only with exactly `R:ok`, a results list whose lines all start with `PASS`,
+or by running to the end without any error; skipped tests and `R:ok <details>` fail.
 
 ```bash
 bash ops/tests/test-guards.sh && bash ops/tests/test-supabase-safe.sh && bash ops/tests/test-db-runner.sh

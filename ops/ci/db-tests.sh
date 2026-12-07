@@ -16,10 +16,14 @@
 #   * anything it cannot parse (unterminated string, comment or body).
 # The checked copy then runs as  BEGIN → file → sentinel → ROLLBACK  with ON_ERROR_ROLLBACK=on (each statement in its
 # own savepoint, so every block runs) and -X (no psqlrc).
-# Verdict (vxguard verdict): PASS only when the run reached its random end marker AND every error the file raised is
-# an explicit success report: R:ok… · a results list whose lines ALL start with PASS · tokens that ALL are n:ok.
-# A file that raises nothing passes only by running to the end without a single error. Anything else fails —
-# including diagnostic-only output such as amend_waits_for_gm.sql's.
+# Detection: the transaction id is printed before the file and again after it (with a random end marker); a COMMIT
+# anywhere — even one hidden from the file check — ends that transaction, the ids differ and the file FAILS.
+# Containment: refused unless the role is not a superuser, has no CREATE on the database, is in no server-program /
+# server-file role and no dblink-like extension is installed (dynamic SQL cannot be read by a file check).
+# Verdict (vxguard verdict): PASS only with matching ids, no NOTICE / WARNING reporting a skip / FAIL / broken
+# transaction, and every error the file raised an explicit success report: exactly R:ok · a results list whose lines
+# ALL start with PASS · tokens that ALL are n:ok. A file that raises nothing passes only by running to the end
+# without a single error. Anything else fails — including skipped tests and diagnostic-only output.
 # Defence in depth, not a substitute: run it on a disposable staging copy that nobody else uses.
 set -Euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -35,6 +39,19 @@ pattern=${1:-*}
 printf '%s' "$pattern" | grep -Eq '^[A-Za-z0-9_*?-]{1,80}$' || die "the name pattern may only hold letters, digits, _ - * ?"
 require_staging_target "${STAGING_DB_URL:-}"      # sets STAGING_URL (no password) and STAGING_PASS
 
+# Containment: dynamic SQL (EXECUTE '…' || '…') cannot be read by any file check, so the ROLE must be unable to do
+# damage outside the transaction: not a superuser, no CREATE on the database (no CREATE EXTENSION at run time), not
+# in the server-program / server-file roles, and no cross-connection or file extension installed.
+pre=$(PGPASSWORD="$STAGING_PASS" PGOPTIONS='-c default_transaction_read_only=on' psql "$STAGING_URL" -X -A -t -q -c "
+  select concat_ws(',',
+    (select rolsuper::int from pg_roles where rolname = current_user),
+    has_database_privilege(current_database(), 'CREATE')::int,
+    (pg_has_role(current_user, 'pg_execute_server_program', 'USAGE') or pg_has_role(current_user, 'pg_read_server_files', 'USAGE')
+       or pg_has_role(current_user, 'pg_write_server_files', 'USAGE'))::int,
+    (select count(*) from pg_extension where extname in ('dblink', 'pg_background', 'postgres_fdw', 'file_fdw', 'adminpack',
+       'plpython3u', 'plperlu', 'pltclu')))" 2>/dev/null || true)
+[ "$pre" = "0,0,0,0" ] || die "the staging role is too powerful for rollback-only tests (superuser, CREATE on the database, server-program / file roles, or dblink-like extensions installed: $pre). Use a dedicated test role — see ops/README.md"
+
 work=$(mktemp -d); chmod 700 "$work"; trap 'rm -rf "$work"' EXIT
 pass=0; fail=0
 for f in "$root"/supabase/tests/$pattern.sql; do
@@ -49,9 +66,11 @@ for f in "$root"/supabase/tests/$pattern.sql; do
   for i in $(seq 1 "$sections"); do                 # each BEGIN … ROLLBACK section in its own transaction
     run="$work/run.sql"; [ "$i" -eq 1 ] || run="$work/run.sql.$i"
     sentinel="VX-END-$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
-    out=$(PGPASSWORD="$STAGING_PASS" PGOPTIONS='-c vx.env=staging -c statement_timeout=120s' \
+    # the transaction id is printed before and after the file: any COMMIT, however it was hidden, changes it
+    out=$(PGPASSWORD="$STAGING_PASS" PGOPTIONS='-c vx.env=staging -c statement_timeout=120s -c standard_conforming_strings=on' \
           psql "$STAGING_URL" -X -q -A -t -v ON_ERROR_ROLLBACK=on \
-          -c 'BEGIN' -f "$run" -c "SELECT '$sentinel'" -c 'ROLLBACK' 2>&1 || true)
+          -c 'BEGIN' -c "SELECT 'VX-TX-START ' || txid_current()" -f "$run" \
+          -c "SELECT '$sentinel ' || txid_current()" -c 'ROLLBACK' 2>&1 || true)
     if [ "$(printf '%s\n' "$out" | vxguard verdict "$sentinel")" != pass ]; then
       verdict=fail; errs+="$(printf '%s\n' "$out" | grep -E 'ERROR:|FATAL:' | head -4)"$'\n'
     fi

@@ -131,6 +131,12 @@ def cmd_staging_url():
         if not REF_RE.match(ref) or ref == PROD:
             refuse("VX_STAGING_REF is not a valid non-production project ref")
         ok = ref_of(p) == ref
+        if ok:                                   # hosted staging: encrypted connections only
+            q = dict(p["query"])
+            if q.get("sslmode", "require") not in ("require", "verify-ca", "verify-full"):
+                refuse("the staging connection must use sslmode=require (or verify-ca / verify-full)")
+            q["sslmode"] = q.get("sslmode", "require")
+            p["query"] = sorted(q.items())
     if not ok and ("%s:%s" % (p["host"], p["port"])) in hosts:
         ok = True
     if not ok:
@@ -143,27 +149,34 @@ def cmd_staging_url():
 # ---------------------------------------------------------------------------------------------------------------
 VALUE_FLAGS = {"--workdir", "--profile", "--project-ref", "--db-url", "--stack", "--output", "-o", "--jobs", "-j",
                "--file", "-f", "--schema", "-s", "--password", "-p", "--dns-resolver", "--network-id",
-               "--cache-control", "--content-type", "--role", "--level", "--query", "--format", "--env-file"}
+               "--cache-control", "--content-type", "--role", "--level", "--query", "--format", "--env-file",
+               "--exclude", "-x", "--output-dir"}
 BOOL_FLAGS = {"--local", "--linked", "--debug", "--experimental", "--yes", "--use-api", "--use-docker", "--dry-run",
               "--include-all", "--data-only", "--role-only", "--use-copy", "--recursive", "-r", "--keep-comments",
-              "--create-ticket", "--help", "-h", "--version", "-v"}
+              "--create-ticket", "--help", "-h", "--version", "-v", "--legacy-bundle"}
+LOCAL_ONLY = {("start",), ("stop",), ("status",), ("init",), ("migration", "new"), ("login",), ("logout",),
+              ("help",), ("completion",), ("projects", "list"), ("orgs", "list")}
 READ_ONLY = {("db", "dump"), ("migration", "list"), ("functions", "list"), ("functions", "download"),
              ("secrets", "list"), ("storage", "ls")}
 TRUE, FALSE = {"", "true", "1", "t", "yes"}, {"false", "0", "f", "no"}
 TARGET_ENV = ("SUPABASE_", "PG", "DATABASE_URL", "POSTGRES")
 
 
-def linked_ref(start):
-    """Project ref of the first supabase/.temp/project-ref found walking up from `start` (symlinks resolved)."""
-    d = os.path.realpath(start)
+def linked_refs(start):
+    """Every project ref in a supabase/.temp/project-ref on the way up from `start` (symlinks resolved): the CLI
+    picks its project root by its own rules (supabase/config.toml), so a production link ANYWHERE up the tree counts."""
+    found, d = set(), os.path.realpath(start)
     while True:
         f = os.path.join(d, "supabase", ".temp", "project-ref")
-        if os.path.isfile(f):
-            with open(f, encoding="utf-8", errors="replace") as fh:
-                return fh.read().strip().lower() or "?"
+        if os.path.lexists(f):
+            try:
+                with open(f, encoding="utf-8", errors="replace") as fh:
+                    found.add(fh.read().strip().lower() or "?")
+            except OSError:
+                found.add("?")
         parent = os.path.dirname(d)
         if parent == d:
-            return None
+            return found
         d = parent
 
 
@@ -189,7 +202,7 @@ def parse_url_quiet(raw):
 
 
 def cmd_cli(args, script_repo):
-    pos, urls, refs, workdir = [], [], [], None
+    pos, urls, refs, workdir, unknown_flags = [], [], [], None, []
     local, linked, remote_flag = None, False, False
     i = 0
     while i < len(args):
@@ -229,8 +242,10 @@ def cmd_cli(args, script_repo):
                     linked = linked or flag
             elif name in BOOL_FLAGS:
                 pass
-            # any other flag: assumed to take no value; if it does, the command words come out wrong and the
-            # read-only allowlist below refuses (fail closed)
+            else:
+                # the CLI's parser may take the next word as this flag's value and so run a different command
+                # than the one read here: against production / an unidentified target such a call is refused
+                unknown_flags.append(name)
         else:
             pos.append(a)
         i += 1
@@ -238,18 +253,14 @@ def cmd_cli(args, script_repo):
     reasons = []
     if any(names_prod(a) for a in args):
         reasons.append("an argument names the production project")
-    env_refs, env_urls = [], []
+    # environment variables can only ADD a production reason; they never count as an explicit target
     for k, v in os.environ.items():
         if k.startswith(TARGET_ENV) and names_prod(v):
             reasons.append("environment variable %s names the production project" % k)
-        if k in ("SUPABASE_PROJECT_REF", "SUPABASE_PROJECT_ID") and v.strip():
-            env_refs.append(v)
-        if k in ("SUPABASE_DB_URL", "DATABASE_URL") and v.strip():
-            env_urls.append(v)
     workdir = workdir or os.environ.get("SUPABASE_WORKDIR") or os.getcwd()
-    links = {r for r in (linked_ref(workdir), linked_ref(os.getcwd()), linked_ref(script_repo)) if r}
+    links = linked_refs(workdir) | linked_refs(os.getcwd()) | linked_refs(script_repo)
 
-    explicit = bool(urls or refs or remote_flag or env_refs or env_urls)
+    explicit = bool(urls or refs or remote_flag)
     if links & {PROD, "?"} and (linked or not (explicit or local)):
         reasons.append("the linked project (supabase/.temp/project-ref) is production or unreadable")
 
@@ -258,26 +269,31 @@ def cmd_cli(args, script_repo):
     elif local and not (explicit or linked):
         target = "local"
     else:
-        kinds = [url_target(u) for u in urls + env_urls]
-        ids = [r for _, r in kinds if r] + [decoded(r) for r in refs + env_refs]
+        kinds = [url_target(u) for u in urls]
+        ids = [r for _, r in kinds if r] + [decoded(r) for r in refs]
         if linked or not explicit:
             ids += [r for r in links]
         if (any(k == "unknown" for k, _ in kinds) or any(not REF_RE.match(r) for r in ids)
                 or (linked and not links)):
             target = "unknown"
         elif not kinds and not ids:
-            target = "none"            # no project anywhere: the CLI cannot reach a hosted database
+            target = "none"            # no project found: the CLI may still ask which project to use
         elif all(r != PROD for r in ids):
             target = "nonprod" if ids else "local"
         else:
             target = "prod"
 
-    if target in ("local", "nonprod", "none"):
+    if target in ("local", "nonprod"):
         return 0
     words = tuple(pos[:2])
+    if unknown_flags:
+        refuse("flag(s) %s not known to the guard — refused against production / an unidentified target"
+               % ", ".join(sorted(set(unknown_flags))))
     if not pos:
         return 0                                           # supabase --version / --help
-    if words in READ_ONLY or (pos[0] == "inspect" and len(pos) >= 2):
+    if target == "none" and (tuple(pos[:1]) in LOCAL_ONLY or words in LOCAL_ONLY):
+        return 0
+    if words in READ_ONLY or (pos[0] == "inspect" and len(pos) >= 2 and pos[1] in ("db", "report")):
         return 0
     if words == ("storage", "cp"):
         n_ss = sum(1 for a in args if "ss://" in decoded(a))
@@ -291,12 +307,15 @@ def cmd_cli(args, script_repo):
 # ---------------------------------------------------------------------------------------------------------------
 # SQL test files
 # ---------------------------------------------------------------------------------------------------------------
-IDENT = re.compile(r"[A-Za-z0-9_$]")
+IDENT = re.compile(r"[A-Za-z0-9_$\u0080-\U0010ffff]")          # psql ident_cont: non-ASCII counts as a letter
+DOLLAR_TAG = re.compile(r"\$([A-Za-z_\u0080-\U0010ffff][A-Za-z0-9_\u0080-\U0010ffff]*)?\$")  # psql dolq_start / dolq_cont
 TX_WORDS = re.compile(r"^(begin|start\s+transaction|commit|end|rollback|abort|savepoint|release|prepare\s+transaction|"
                       r"call|copy|load|alter\s+system|set\s+session\s+authorization|checkpoint|vacuum|listen)\b")
 BANNED_ANYWHERE = re.compile(r"\b(dblink\w*|pg_background\w*|lo_import|lo_export|pg_read_file|pg_read_binary_file|"
                              r"pg_ls_dir|pg_stat_file|pg_file_write|pg_reload_conf|pg_terminate_backend|"
-                             r"pg_cancel_backend|pg_promote)\b|\b(to|from)\s+program\b", re.I)
+                             r"pg_cancel_backend|pg_promote|standard_conforming_strings|backslash_quote|"
+                             r"escape_string_warning|pg_execute_server_program|postgres_fdw|"
+                             r"session_replication_role)\b|\b(to|from)\s+program\b|\bcreate\s+extension\b", re.I)
 
 
 def skeleton(s):
@@ -348,6 +367,11 @@ def skeleton(s):
             while True:
                 if j >= n:
                     refuse("unterminated string")
+                if s[j] == "\\":
+                    # a backslash in a plain '' string is read differently when standard_conforming_strings is off,
+                    # which a file can switch at run time: refused, so psql and this check always agree
+                    refuse("line %d: backslash inside a plain '' string — use E'' or $$ quoting"
+                           % (s.count("\n", 0, j) + 1))
                 if s[j] == "'":
                     if j + 1 < n and s[j + 1] == "'":
                         j += 2; continue
@@ -366,7 +390,7 @@ def skeleton(s):
                 j += 1
             blank(i, j + 1); i = j + 1
         elif c == "$" and not IDENT.match(prev or " "):
-            m = re.match(r"\$([A-Za-z_][A-Za-z0-9_]*)?\$", s[i:])
+            m = DOLLAR_TAG.match(s, i)
             if m:
                 tag = m.group(0)
                 j = s.find(tag, i + len(tag))
@@ -437,18 +461,20 @@ def cmd_sql_check(src, dst):
 
 
 PREFIX = re.compile(r"^(?:R|RESULTS?|[A-Z0-9][A-Z0-9 _]*RESULTS[^:\n]*):[ \t]?")
+BAD_NOTE = re.compile(r"\bskip(ped|ping|s)?\b|\bFAIL|✗|\bfailed\b|no transaction in progress|"
+                      r"there is already a transaction in progress", re.I)
 
 
 def success_message(msg):
-    """True only for a message that explicitly reports success:
-       R:ok…   ·   <PREFIX>: lines that ALL start with PASS (at least one)   ·   <PREFIX>: tokens that ALL are n:ok."""
+    """True only for a message that explicitly reports success, with nothing else in it:
+       exactly R:ok   ·   <PREFIX>: lines that ALL start with PASS (at least one)   ·   <PREFIX>: tokens ALL n:ok."""
     m = PREFIX.match(msg)
     if not m:
         return False
     p = msg[m.end():]
-    if re.search(r"FAIL|✗|\bfailed\b|\bfalse\b", p):
+    if re.search(r"FAIL|✗|\bfailed\b|\bfalse\b|\bskip", p, re.I):
         return False
-    if re.match(r"ok($|[\s(:—-])", p):
+    if re.fullmatch(r"ok\s*", p):
         return True
     lines = [l.strip() for l in p.split("\n") if l.strip()]
     if lines and all(l == "PASS" or l.startswith("PASS ") for l in lines):
@@ -458,20 +484,31 @@ def success_message(msg):
 
 
 def cmd_verdict(sentinel):
+    """PASS only when: the runner's start line and its end line both appear and carry the SAME transaction id (a
+    COMMIT anywhere — however it was hidden — ends that transaction, so the ids differ); no NOTICE / WARNING / INFO
+    reports a skip, a FAIL or a broken transaction; and every ERROR the file raised is an explicit success report."""
     out = sys.stdin.read()
-    if not re.search(r"(?m)^" + re.escape(sentinel) + r"$", out):
-        print("fail")                               # the run did not reach its end
+    start = re.search(r"(?m)^VX-TX-START (\d+)$", out)
+    end = re.search(r"(?m)^" + re.escape(sentinel) + r" (\d+)$", out)
+    if not start or not end or start.group(1) != end.group(1) or start.start() > end.start():
+        print("fail")
         return
-    stop = re.compile(r"^(?:psql:[^\n]*?:\d+: )?(?:ERROR|WARNING|NOTICE|INFO|CONTEXT|DETAIL|HINT|LINE \d+|"
-                      r"FATAL|PANIC):|^" + re.escape(sentinel) + r"$")
-    msgs, cur = [], None
+    head = r"^(?:psql:[^\n]*?:\d+: )?"
+    stop = re.compile(head + r"(?:ERROR|WARNING|NOTICE|INFO|CONTEXT|DETAIL|HINT|LINE \d+|FATAL|PANIC):|^"
+                      + re.escape(sentinel) + r" \d+$|^VX-TX-START \d+$")
+    msgs, notes, cur = [], [], None
     for line in out.split("\n"):
-        m = re.match(r"^(?:psql:[^\n]*?:\d+: )?(?:ERROR|FATAL|PANIC):\s*(.*)$", line)
+        m = re.match(head + r"(ERROR|FATAL|PANIC|WARNING|NOTICE|INFO):\s*(.*)$", line)
         if m:
-            cur = [m.group(1)]; msgs.append(cur); continue
+            cur = [m.group(2)]
+            (msgs if m.group(1) in ("ERROR", "FATAL", "PANIC") else notes).append(cur)
+            continue
         if cur is not None and not stop.match(line):
             cur.append(line); continue
         cur = None
+    if any(BAD_NOTE.search("\n".join(x)) for x in notes):
+        print("fail")
+        return
     texts = ["\n".join(x).strip() for x in msgs]
     print("pass" if all(success_message(t) for t in texts) else "fail")
 
@@ -488,6 +525,9 @@ def cmd_outside_git(path, repo):
     while True:
         if os.path.lexists(os.path.join(d, ".git")):
             refuse("%s is inside a git working tree (%s) — choose a folder outside any repository" % (path, d))
+        if (os.path.isfile(os.path.join(d, "HEAD")) and os.path.isdir(os.path.join(d, "objects"))
+                and os.path.isdir(os.path.join(d, "refs"))):
+            refuse("%s is inside a git repository directory (%s)" % (path, d))
         parent = os.path.dirname(d)
         if parent == d:
             break

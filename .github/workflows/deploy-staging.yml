@@ -4,6 +4,8 @@
 # Needs, before the first run (owner):
 #   repository variables (Settings → Secrets and variables → Actions → Variables; public values, not secrets):
 #     STAGING_SUPABASE_URL, STAGING_SUPABASE_PUBLISHABLE_KEY, STAGING_SUPABASE_PROJECT_ID, STAGING_HOST
+#     (STAGING_HOST: an exact lower-case host name containing "staging", e.g. staging.alocation.com.eg — never
+#     system.alocation.com.eg or a name under it)
 #   a staging subdomain on the host with deploy/receiver-staging.php installed as _vx_deploy.php in ITS document root
 #   a GitHub environment named «staging» (Settings → Environments) with «Deployment branches» = the `staging` branch
 #   only, and the secret STAGING_DB_URL stored IN THAT ENVIRONMENT (not as a repository secret): then no other branch
@@ -87,8 +89,13 @@ jobs:
         run: |
           [ "$GITHUB_REF" = refs/heads/staging ] || { echo "::error::staging workflow runs only from the staging branch"; exit 1; }
           for v in U K R H; do [ -n "${!v}" ] || { echo "::error::staging repository variable missing"; exit 1; }; done
-          h=$(printf '%s' "$H" | tr '[:upper:]' '[:lower:]')
-          case "$h" in system.alocation.com.eg|*/*|*:*) echo "::error::STAGING_HOST must be the staging subdomain, never the production site"; exit 1 ;; esac
+          # an exact hostname: lower-case labels, no trailing dot, no port / path, contains "staging", never the production
+          # site or one of its aliases
+          printf '%s' "$H" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' \
+            || { echo "::error::STAGING_HOST must be a plain lower-case host name (no trailing dot, port or path)"; exit 1; }
+          case "$H" in *staging*) ;; *) echo "::error::STAGING_HOST must be the staging subdomain (its name contains 'staging')"; exit 1 ;; esac
+          case "$H" in system.alocation.com.eg|*.system.alocation.com.eg|alocation.com.eg|www.alocation.com.eg)
+            echo "::error::STAGING_HOST must never be the production site"; exit 1 ;; esac
           case "$(printf '%s %s' "$U" "$R" | tr '[:upper:]' '[:lower:]')" in *xdirzjppdtluoovzhnul*) echo "::error::staging variables name the PRODUCTION project"; exit 1 ;; esac
       - name: Write .env.staging.local from the staging variables
         env:

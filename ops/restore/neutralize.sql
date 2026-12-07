@@ -29,6 +29,13 @@ CREATE TABLE IF NOT EXISTS public.zz_environment (
   marked_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE public.zz_environment ENABLE ROW LEVEL SECURITY;
+-- readable (never writable) by any role granted SELECT, e.g. the dedicated database-test role (ops/ci/db-tests.sh)
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'zz_environment'
+                 AND policyname = 'zz_environment_read') THEN
+    CREATE POLICY zz_environment_read ON public.zz_environment FOR SELECT USING (true);
+  END IF;
+END $$;
 INSERT INTO public.zz_environment (env) VALUES ('staging') ON CONFLICT (env) DO NOTHING;
 
 SELECT 'cron_active' AS check, count(*) FILTER (WHERE active)::text AS value FROM cron.job

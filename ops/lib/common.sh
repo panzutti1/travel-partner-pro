@@ -68,6 +68,9 @@ require_staging_target() {
   [ "$mark" = "staging" ] || die "the database has no staging marker (public.zz_environment) — not a staging copy, refusing"
 }
 
+vx_git() { env -u GIT_DIR -u GIT_WORK_TREE -u GIT_CEILING_DIRECTORIES -u GIT_COMMON_DIR -u GIT_INDEX_FILE \
+  -u GIT_DISCOVERY_ACROSS_FILESYSTEM -u GIT_OBJECT_DIRECTORY -u GIT_CONFIG_GLOBAL -u GIT_CONFIG_SYSTEM git "$@"; }
+
 # Backups and exports must never land inside a git working tree or a .git directory (they hold customer data and
 # password hashes). Works without git metadata (looks for .git on every parent) and refuses when git is missing.
 require_outside_git() {
@@ -77,8 +80,10 @@ require_outside_git() {
   vxguard outside-git "$dir" "$VX_REPO_DIR" || die "choose a backup / work folder outside any git repository"
   probe="$dir"
   while [ ! -d "$probe" ]; do probe=$(dirname "$probe"); done
-  if [ "$(git -C "$probe" rev-parse --is-inside-work-tree 2>/dev/null)" = "true" ] \
-     || [ "$(git -C "$probe" rev-parse --is-inside-git-dir 2>/dev/null)" = "true" ]; then
+  # GIT_DIR / GIT_WORK_TREE / GIT_CEILING_DIRECTORIES … could point git elsewhere: dropped for these checks
+  if [ "$(vx_git -C "$probe" rev-parse --is-inside-work-tree 2>/dev/null)" = "true" ] \
+     || [ "$(vx_git -C "$probe" rev-parse --is-inside-git-dir 2>/dev/null)" = "true" ] \
+     || [ "$(vx_git -C "$probe" rev-parse --is-bare-repository 2>/dev/null)" = "true" ]; then
     die "$dir is inside a git repository — choose a folder outside any repository"
   fi
 }

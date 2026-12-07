@@ -39,8 +39,8 @@ owner's password and machine (see «Owner actions»).
 | `docs/ops/REPAIR_REPORT.md` | this report |
 
 Size of the PR against `main` (acb6e41), counted with `git diff --stat`: **54 files** (51 new, 3 modified:
-`.gitignore`, `AGENTS.md`, `package.json`) after the third commit. Earlier versions of this report said 53; the
-second commit had 52.
+`.gitignore`, `AGENTS.md`, `package.json`) after the fourth commit (the third and fourth add `ops/lib/vxguard.py` and
+`ops/tests/test-db-runner.sh`). Earlier versions of this report said 53; the second commit had 52.
 
 Not changed: `deploy-cpanel.yml`, `deploy/receiver.php`, `.env`, `supabase/config.toml`, every file in
 `supabase/migrations/` and `supabase/patches/`, all of `src/` except the two new tests.
@@ -49,10 +49,10 @@ Not changed: `deploy-cpanel.yml`, `deploy/receiver.php`, `.env`, `supabase/confi
 
 | Suite | Result |
 |---|---|
-| `ops/tests/test-guards.sh` (incl. every staging / password / backup-folder repro of the second review) | 47 passed, 0 failed |
-| `ops/tests/test-supabase-safe.sh` (fake CLI; both reviews' bypasses) | 58 passed, 0 failed |
-| `ops/tests/test-db-runner.sh` (file check: 30 attack / edge files; verdict: 22 cases; all 157 existing test files pass the file check) | 56 passed, 0 failed |
-| `ops/tests/test-local-pg.sh` (throwaway PostgreSQL 16: verify incl. stopped run / empty functions, tamper, broken dump, unredacted Auth, compare without cron.job, neutralise guard, restore, compare, one-cent change; db-tests on a real server: marker, host allowlist, \c, \gexec, \!, E'' trick, $-identifier trick, COMMIT, diagnostic / failing `R:` messages, two sections, silent files) | 35 passed, 0 failed — **0 rows committed, no shell command ran** |
+| `ops/tests/test-guards.sh` (incl. every staging / password / backup-folder repro of the second and third reviews) | 52 passed, 0 failed |
+| `ops/tests/test-supabase-safe.sh` (fake CLI; every review's bypasses) | 73 passed, 0 failed |
+| `ops/tests/test-db-runner.sh` (file check: 39 attack / edge files; verdict: 31 cases incl. transaction-id mismatch; 156 of the 157 existing test files pass the file check — `payment_terms.sql` line 77 has a backslash in a plain string and is refused until rewritten) | 74 passed, 0 failed |
+| `ops/tests/test-local-pg.sh` (throwaway PostgreSQL 16: verify incl. stopped run / empty functions, tamper, broken dump, unredacted Auth, compare without cron.job, neutralise guard, restore, compare, one-cent change; db-tests on a real server: marker, host allowlist, \c, \gexec, \!, E'' trick, $-identifier trick, COMMIT, diagnostic / failing `R:` messages, two sections, silent files) | 44 passed, 0 failed — **0 rows committed, no shell command ran**; runs as a plain test role; a superuser / a role with CREATE on the database is refused; the third review's non-ASCII, `standard_conforming_strings`, dynamic COPY … PROGRAM and dynamic COMMIT files all fail |
 | `backup.sh` → `verify.sh` → `encrypt.sh` smoke run (fake CLI / Docker, a password-protected local PostgreSQL standing in for production) | backup DONE, verify PASSED, encrypted 0600; the password is in no file and in no child program's environment; it appears only in the 3 `supabase db dump` arguments (documented limit); a folder inside the repo and a key=value URL are refused before anything is created |
 | I1 search_path on 56 stub signatures: refuse without `vx.env`, apply, rollback | apply → its own check passes (NOTICE); after rollback the same check RAISES listing the functions |
 | `drift_report.py` on local PG: 2-argument function with a different body, new `--csv` and old unquoted files | `differs` reported in both (the reviewed version reported `repo_only`) |
@@ -104,6 +104,23 @@ reproduction below is now a regression test, and each original exploit was run a
 | F6 | a folder inside `.git/` accepted; accepted when git was missing | `.git` component and `.git` marker on every parent refused (works without git), git rev-parse checks, refused when git is missing, checked before the folder is created | refused |
 | F7 | manual staging runs from any branch got the staging DB secret | every job `if: github.ref == 'refs/heads/staging'` + first-step check; `db-tests` and `deploy` behind the GitHub environment «staging» | jobs skipped off the branch |
 | F8 | report said 53 files and overstated the guards | counts and wording corrected here, in AGENTS.md and ops/README.md | — |
+
+## C4. Third independent review (of the F1–F8 fixes) and what was fixed
+
+The third reviewer could still commit from a test file and bypass the CLI guard. I reproduced the critical ones
+(`pwn_a`, `pwn_b`, `pwn_c` committed while the runner said PASS) before fixing them; each is now a regression test.
+
+| Finding | Fix (fourth commit) | Now |
+|---|---|---|
+| CRITICAL: `é$$` / `$é$` — non-ASCII letters, which psql reads as identifier characters, hid a COMMIT from the file check | the tokenizer uses psql's own character classes (non-ASCII = letter in identifiers and dollar tags) | refused |
+| CRITICAL: `SET standard_conforming_strings = off` changed how psql reads `'…\'…'` | backslash inside a plain `''` string refused; the setting's name refused; the runner forces it on | refused |
+| HIGH: SQL built at run time (`EXECUTE 'CO'||'PY … PRO'||'GRAM'`, dblink) is invisible to any file check | **containment**: the runner refuses a superuser, CREATE on the database, server-program / file roles, dblink-like extensions; **detection**: the transaction id is printed before and after each file and must match, so any COMMIT, however hidden, fails the file | blocked by the role / fails |
+| CRITICAL: `DATABASE_URL`, `SUPABASE_PROJECT_ID / _REF / _DB_URL` unlocked a production link | environment variables can only add a production reason, never count as a target | refused |
+| HIGH: an unknown flag (`--last inspect db reset`) made the guard and the CLI read different commands | any flag the guard does not know is refused against production / an unidentified target; `inspect` limited to `db` / `report` | refused |
+| MEDIUM: a nested folder's stale link hid production linked above; «no project» counted as safe | every link on the way up counts; «no project» allows only local commands (start, stop, status, init, migration new …) | refused |
+| MEDIUM / LOW: skipped tests and `R:ok <details>` passed | a NOTICE saying skipped / FAIL fails the file; only exactly `R:ok` passes | fail |
+| LOW: bare repository with `GIT_DIR` overridden; staging host with a trailing dot; `sslmode=disable` | git checks run without GIT_* overrides and detect bare repos; STAGING_HOST must be a plain lower-case name containing «staging», never the production site; hosted staging needs sslmode require / verify-* | refused |
+| gap found while testing: the marker table had row security and no read policy, so a non-superuser test role could never see it | `neutralize.sql` adds a read-only policy (`SELECT` only) | fixed |
 
 ## D. Findings, reconciliation and drift
 
@@ -161,7 +178,9 @@ through SECURITY DEFINER functions (by design); leaked-password protection is of
 9. The guards recognise production by its project ref (any case). A connection string that reaches production by a raw IP address is not recognised by `supabase-safe.sh`; `db-tests.sh` still stops it (no staging marker).
 10. Database tests have still never run against a real copy of this schema (no staging yet); only the runner itself is proven. With the strict verdict, diagnostic-only files (e.g. `amend_waits_for_gm.sql`, which raises its observations as `R:…`) will report FAIL until they are rewritten to state PASS / FAIL.
 11. CLI guard: a 127.0.0.1 / localhost address that is really a tunnel to production cannot be recognised; an unrecognised flag that takes a value can make a read-only command look like another and be refused (fail-closed, never the reverse).
-12. DB runner: the file check is a static parser, not PostgreSQL itself; dynamic SQL built at run time (`EXECUTE 'CO'||'MMIT'`) still cannot commit inside the runner's transaction (PostgreSQL refuses transaction control there) but could call a server function the ban list does not name — run the tests only on a disposable staging copy, with a database user that is not a superuser.
+12. DB runner: the file check is a static parser modelled on psql's lexer, not psql itself. Behind it: PostgreSQL refuses COMMIT inside the runner's transaction from dynamic SQL; the transaction-id check turns any commit that still happens into a FAIL (the rows would already be committed on staging); the role checks stop shell / file / second-connection tricks. What a permitted role may do inside the transaction (e.g. call `net.http_*` if pg_net is installed — its requests are queued in a table and dropped on ROLLBACK) is rolled back. Run the tests only on a disposable staging copy.
+14. The strict verdict will fail existing tests that report `R:ok <details>`, skip with a NOTICE, or print diagnostics (`amend_waits_for_gm.sql` and ~15 others), and `payment_terms.sql` is refused for a backslash in a plain string — they need rewriting before the staging run is green. Existing test files were not changed in this PR.
+15. The runner needs a dedicated, non-superuser test role on staging (owner action 5); on a Supabase project the default `postgres` role has CREATE on the database and is refused.
 13. The «staging» GitHub environment protects the secret only once the owner creates it with a deployment-branch rule and moves `STAGING_DB_URL` into it (owner action 5).
 
 ## F. Owner actions (need your access or approval)
@@ -172,7 +191,7 @@ through SECURITY DEFINER functions (by design); leaked-password protection is of
 | 2 | Run `ops/restore/restore-local.sh` on the verified backup; send me the `compare.sh` output (no data in it) | no |
 | 3 | Create the staging Supabase project; decide: real data, trimmed, or masked | no |
 | 4 | Create the staging subdomain; install `deploy/receiver-staging.php` there as `_vx_deploy.php` | no (host) |
-| 5 | Add repository variables `STAGING_SUPABASE_URL / _PUBLISHABLE_KEY / _PROJECT_ID`, `STAGING_HOST`; create the GitHub environment «staging» with «Deployment branches» = `staging` only and put the secret `STAGING_DB_URL` in that environment (not the repository); create branch `staging` | no |
+| 5 | Add repository variables `STAGING_SUPABASE_URL / _PUBLISHABLE_KEY / _PROJECT_ID`, `STAGING_HOST`; create the GitHub environment «staging» with «Deployment branches» = `staging` only and put the secret `STAGING_DB_URL` in that environment (not the repository) — logging in as a dedicated test role (not a superuser, no CREATE on the database, no server roles; see `ops/README.md`); create branch `staging`; STAGING_HOST like `staging.alocation.com.eg` | no |
 | 6 | Review and merge this PR (I will not merge it) | no (docs, tools, tests) |
 | 7 | Decide on the `wht_cancel_booking` difference (add the missing warnings + audit, or keep) | yes, if fixed |
 | 8 | Delete the deployed `send-email` + SMTP_* secrets (plan in `supabase/functions-retired/`) | yes |
@@ -189,6 +208,6 @@ through SECURITY DEFINER functions (by design); leaked-password protection is of
 | Backup & recovery (25) | 3 | 9 | package + local tests; **no backup exists yet** (+16 when actions 1–2 pass) |
 | Migration safety & drift (20) | 6 | 17 | guard + policy + 12 recovered + drift explained to 1 line |
 | Environment separation (15) | 5 | 13 | proven by real builds both ways; staging project not created |
-| CI/CD & tests (15) | 7 | 10 | gates + workflows built; two independent reviews (9 + 8 findings, all fixed and re-attacked); staging never deployed; 22 old failures remain |
+| CI/CD & tests (15) | 7 | 10 | gates + workflows built; three independent reviews (9 + 8 + 11 findings, all fixed and re-attacked); staging never deployed; 22 old failures remain |
 | Security (15) | 11 | 11 | reviewed + scripts ready; nothing applied (by rule) |
 | Operations / documentation (10) | 6 | 6 | runbook + policy written, but nothing rehearsed by the owner yet |

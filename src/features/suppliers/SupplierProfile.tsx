@@ -1624,7 +1624,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
                   {p.can.money && <th className="px-2 py-1.5 text-end font-medium">التكلفة</th>}
                   <th className="px-2 py-1.5 text-end font-medium">البيع</th>
                   {p.can.money && <th className="px-2 py-1.5 text-end font-medium">الربح</th>}
-                  <th className="px-2 py-1.5 text-start font-medium">الحالة</th>
+                  <th className="px-2 py-1.5 text-start font-medium">طريقة الدفع</th>
                 </tr>
               </thead>
               <tbody>
@@ -1666,14 +1666,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
                       </td>
                     )}
                     <td className="px-2 py-1.5">
-                      <span
-                        className={cn(
-                          "rounded-full px-2 py-0.5 text-xs",
-                          g.cancelled ? "bg-bad/10 text-bad" : "bg-good/10 text-good",
-                        )}
-                      >
-                        {g.cancelled ? "ملغى" : (STAGE_LABEL[g.stage] ?? g.stage)}
-                      </span>
+                      <PayPlace g={g} />
                     </td>
                   </tr>
                 ))}
@@ -2052,6 +2045,46 @@ export function SupplierProfilePage({ id }: { id: string }) {
       )}
     </div>
   );
+}
+
+/** «طريقة الدفع» in the last bookings: paid to us, at the supplier (collected / still planned), or not yet. */
+function PayPlace({ g }: { g: ReturnType<typeof commercialBookings>[number] }) {
+  const seen = new Set<string>();
+  let us = 0;
+  let collected = 0;
+  let planned = 0;
+  for (const b of g.periods) {
+    if (seen.has(b.reservation_id)) continue;
+    seen.add(b.reservation_id);
+    us += Number(b.paid_us ?? 0);
+    collected += Number(b.collected_at_supplier ?? 0);
+    planned += Number(b.at_supplier ?? 0);
+  }
+  if (g.cancelled)
+    return <span className="rounded-full bg-bad/10 px-2 py-0.5 text-xs text-bad">ملغى</span>;
+  const chips: React.ReactNode[] = [];
+  if (us > 0.005)
+    chips.push(
+      <span key="us" className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
+        عندنا <span className="tabular-nums">{formatMoney(us, g.currency)}</span>
+      </span>,
+    );
+  if (collected > 0.005)
+    chips.push(
+      <span key="col" className="rounded-full bg-good/10 px-2 py-0.5 text-xs text-good">
+        عند المورد · اتحصّل{" "}
+        <span className="tabular-nums">{formatMoney(collected, g.currency)}</span>
+      </span>,
+    );
+  if (planned > 0.005)
+    chips.push(
+      <span key="plan" className="rounded-full bg-warn/15 px-2 py-0.5 text-xs">
+        عند المورد · متفق <span className="tabular-nums">{formatMoney(planned, g.currency)}</span>
+      </span>,
+    );
+  if (!chips.length)
+    return <span className="rounded-full bg-muted px-2 py-0.5 text-xs">لسه ما اتدفعش</span>;
+  return <span className="flex flex-wrap gap-1">{chips}</span>;
 }
 
 /** One of the four money cards (the values come from the page as they were — nothing recomputed). */

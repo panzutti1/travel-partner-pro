@@ -1319,13 +1319,13 @@ export function SupplierProfilePage({ id }: { id: string }) {
   const hasFuture = Object.keys(after.future).length > 0;
   const afterAll = (signed: boolean) =>
     moneyList(
-      Object.entries(groupedOwed).map(([currency, v]) => ({
+      Object.entries(standing.owed).map(([currency, v]) => ({
         currency,
         v: Math.round((signed ? -v : Math.max(0, v)) * 100) / 100,
       })),
     );
   const futureBalance = hasFuture
-    ? `(بعد الحجوزات المستقبلية: \u2066${afterAll(true)}\u2069${Object.values(groupedOwed).some((v) => v > 0.005) ? " علينا" : ""})`
+    ? `(بعد الحجوزات المستقبلية: \u2066${afterAll(true)}\u2069${Object.values(standing.owed).some((v) => v > 0.005) ? " علينا" : ""})`
     : undefined;
   const futureOwed = hasFuture ? `(بعد الحجوزات المستقبلية: ${afterAll(false)})` : undefined;
   // the bookings line: what went in; the coming ones (not checked in yet) apart

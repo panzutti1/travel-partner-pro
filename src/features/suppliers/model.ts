@@ -1,6 +1,7 @@
 // «الموردين»: types and pure helpers for the list (tags, filters, sorting) and the profile.
 import { fold } from "@/features/new-booking/hotel-search";
 import type { SupRule } from "@/features/payments/api";
+import type { GroupSupplierSettlement } from "./api";
 
 export type Money = Record<string, number>;
 export type SupplierHotel = {
@@ -773,6 +774,41 @@ export function supTotals(
  * total per currency (all bookings' remaining + opening balance − our free balance); the bookings not checked in yet
  * are taken out of it whole (their cost, less what the customer pays him directly) and shown apart.
  */
+/**
+ * Where we stand with a supplier, exactly as the dashboard's four cards show it (owner 2026-12-07) — one place
+ * for the page and the supplier statement PDF (owner 2026-12-07: «زي صفحة المورد في السيستم»): the server's
+ * booking-group settlements (payable − our credit; a currency with an incomplete cost is left out) + what we still
+ * owe him of his opening / additions, then `owedAfterCheckIn`. `insurance` = the insurance pool.
+ */
+export function supplierStanding(
+  p: Pick<SupplierProfile, "bookings"> & {
+    opening?: SupplierProfile["opening"];
+    pools?: SupplierProfile["pools"];
+  },
+  grouped: readonly GroupSupplierSettlement[],
+) {
+  const owed: Record<string, number> = {};
+  const incomplete = new Set<string>();
+  for (const x of grouped) {
+    const payable = x.supplier_payable ?? x.supplier_remaining_expected;
+    if (x.status !== "ok" || payable === null || payable === undefined) {
+      incomplete.add(x.currency);
+      continue;
+    }
+    owed[x.currency] =
+      (owed[x.currency] ?? 0) + Number(payable) - Number(x.our_credit ?? x.our_credit_confirmed ?? 0);
+  }
+  for (const cur of incomplete) delete owed[cur];
+  for (const o of p.opening ?? [])
+    if (!incomplete.has(o.currency)) owed[o.currency] = (owed[o.currency] ?? 0) + Number(o.owed);
+  const after = owedAfterCheckIn(owed, p.bookings);
+  /** «إجمالي الرصيد» signed: minus = we owe him */
+  const net: Record<string, number> = {};
+  for (const c of new Set([...Object.keys(after.now), ...Object.keys(after.ahead)]))
+    net[c] = Math.round(((after.ahead[c] ?? 0) - (after.now[c] ?? 0)) * 100) / 100;
+  return { owed, incomplete, after, net, insurance: poolTotals(p).insurance };
+}
+
 export function owedAfterCheckIn(
   net: Record<string, number>,
   bookings: readonly Pick<

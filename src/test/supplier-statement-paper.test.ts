@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { supplierStanding } from "@/features/suppliers/model";
+
+// The supplier statement PDF takes «التأمين / الرصيد الإجمالي / عليه لينا / علينا» from the supplier page's own
+// computation (owner 2026-12-07: «زي صفحة المورد في السيستم») — these are روايه ان الغردقه's figures on 2026-12-07.
+const profile = {
+  pools: [{ balance: 0, currency: "EGP", insurance: 7607836 }],
+  opening: [{ owed: 2400, total: 7332, currency: "EGP" }],
+  bookings: [
+    { ref: "R26-00027", cost: 27000, currency: "EGP", cancelled: false, checked_in: false, at_supplier: 0, reservation_id: "a" },
+    { ref: "R26-00029", cost: 18000, currency: "EGP", cancelled: false, checked_in: true, at_supplier: 0, reservation_id: "b" },
+    { ref: "R26-00017", cost: 18000, currency: "EGP", cancelled: false, checked_in: true, at_supplier: 0, reservation_id: "c" },
+  ],
+};
+const settle = [
+  { status: "ok", currency: "EGP", our_credit: 0, supplier_payable: 25350, supplier_remaining_expected: 25350 },
+  { status: "ok", currency: "EGP", our_credit: 0, supplier_payable: 0, supplier_remaining_expected: 0 },
+  { status: "ok", currency: "EGP", our_credit: 0, supplier_payable: 0, supplier_remaining_expected: 0 },
+];
+
+describe("supplierStanding (supplier page cards = statement PDF)", () => {
+  it("gives the page's four figures", () => {
+    const s = supplierStanding(profile as never, settle as never);
+    expect(s.insurance).toEqual({ EGP: 7607836 });
+    expect(s.after.now).toEqual({ EGP: 750 });
+    expect(s.after.ahead).toEqual({});
+    expect(s.after.future).toEqual({ EGP: 27000 });
+    expect(s.net).toEqual({ EGP: -750 });
+  });
+  it("leaves out a currency whose cost is incomplete", () => {
+    const s = supplierStanding(profile as never, [{ status: "missing_cost", currency: "EGP" }] as never);
+    expect(s.incomplete.has("EGP")).toBe(true);
+    expect(s.net).toEqual({});
+  });
+  it("paid ahead = he owes us", () => {
+    const s = supplierStanding(
+      { ...profile, opening: [] } as never,
+      [{ status: "ok", currency: "EGP", our_credit: 3000, supplier_payable: 0 }] as never,
+    );
+    expect(s.after.ahead).toEqual({ EGP: 30000 });
+    expect(s.net).toEqual({ EGP: 30000 });
+  });
+});

@@ -61,6 +61,7 @@ refused 'set client_encoding'           $'set client_encoding = \'SJIS\';\nselec
 refused 'set names'                     $'set names \'SJIS\';\nselect 1;\n'"$OK"
 refused "E'' with a backslash after a non-ASCII character (SJIS trick)" $'select E\'\u00c1\\\' ; commit; select \'\n-- \'\n;\n'"$OK"
 accepted "Arabic inside E'' without a following backslash" $'select E\'\\nPASS 04 \u0641\u0631\u062f\';\n'"$OK"
+refused 'client_min_messages (could hide a skipped notice)' $'set client_min_messages = warning;\nselect 1;\n'"$OK"
 accepted 'R:ok block'                "$OK"
 accepted 'leading BEGIN + final ROLLBACK' $'BEGIN;\ninsert into t values (1);\n'"$OK"$'\nROLLBACK;\n'
 accepted 'END inside DO, COMMIT in comment / string' $'DO $$ BEGIN IF true THEN NULL; END IF; END $$;\n-- COMMIT;\nselect \'begin; commit;\';\n/* /* nested */ COMMIT; */ select 1;\n'

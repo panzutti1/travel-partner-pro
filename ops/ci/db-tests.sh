@@ -79,7 +79,7 @@ for f in "$root"/supabase/tests/$pattern.sql; do
     stmts=(); while IFS= read -r -d '' st; do stmts+=(-c "$st"); done < "$run"
     # the transaction id is printed before and after the file: any COMMIT, however it was hidden, changes it
     out=$(PGPASSWORD="$STAGING_PASS" PGCLIENTENCODING=UTF8 \
-          PGOPTIONS='-c vx.env=staging -c statement_timeout=120s -c standard_conforming_strings=on -c client_encoding=UTF8' \
+          PGOPTIONS='-c vx.env=staging -c statement_timeout=120s -c standard_conforming_strings=on -c client_encoding=UTF8 -c client_min_messages=notice' \
           psql "$STAGING_URL" -X -q -A -t -v ON_ERROR_ROLLBACK=on \
           -c 'BEGIN' -c "SELECT pg_catalog.format('VX-TX-START %s', pg_catalog.txid_current())" "${stmts[@]}" \
           -c "SELECT pg_catalog.format('$sentinel %s', pg_catalog.txid_current())" -c 'ROLLBACK' 2>&1 || true)

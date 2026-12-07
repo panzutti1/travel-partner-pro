@@ -320,7 +320,7 @@ BANNED_ANYWHERE = re.compile(r"\b(dblink\w*|pg_background\w*|lo_import|lo_export
                              r"pg_ls_dir|pg_stat_file|pg_file_write|pg_reload_conf|pg_terminate_backend|"
                              r"pg_cancel_backend|pg_promote|standard_conforming_strings|backslash_quote|"
                              r"escape_string_warning|pg_execute_server_program|postgres_fdw|"
-                             r"session_replication_role|client_encoding)\b|\bset\s+names\b|\b(to|from)\s+program\b|\bcreate\s+extension\b", re.I)
+                             r"session_replication_role|client_encoding|client_min_messages|log_min_messages)\b|\bset\s+names\b|\b(to|from)\s+program\b|\bcreate\s+extension\b", re.I)
 
 
 def skeleton(s):

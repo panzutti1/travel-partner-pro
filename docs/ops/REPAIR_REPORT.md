@@ -39,7 +39,7 @@ owner's password and machine (see «Owner actions»).
 | `docs/ops/REPAIR_REPORT.md` | this report |
 
 Size of the PR against `main` (acb6e41), counted with `git diff --stat`: **54 files** (51 new, 3 modified:
-`.gitignore`, `AGENTS.md`, `package.json`) after the sixth commit (the third commit added `ops/lib/vxguard.py` and
+`.gitignore`, `AGENTS.md`, `package.json`) after the seventh commit (the third commit added `ops/lib/vxguard.py` and
 `ops/tests/test-db-runner.sh`). Earlier versions of this report said 53; the second commit had 52.
 
 Not changed: `deploy-cpanel.yml`, `deploy/receiver.php`, `.env`, `supabase/config.toml`, every file in
@@ -51,8 +51,8 @@ Not changed: `deploy-cpanel.yml`, `deploy/receiver.php`, `.env`, `supabase/confi
 |---|---|
 | `ops/tests/test-guards.sh` (incl. every staging / password / backup-folder repro of the second and third reviews) | 53 passed, 0 failed |
 | `ops/tests/test-supabase-safe.sh` (fake CLI; every review's bypasses) | 81 passed, 0 failed |
-| `ops/tests/test-db-runner.sh` (file check: 39 attack / edge files; verdict: 31 cases incl. transaction-id mismatch; `$` glued to a name / number; 156 of the 157 existing test files pass the file check — `payment_terms.sql` line 77 has a backslash in a plain string and is refused until rewritten) | 82 passed, 0 failed |
-| `ops/tests/test-local-pg.sh` (throwaway PostgreSQL 16: verify incl. stopped run / empty functions, tamper, broken dump, unredacted Auth, compare without cron.job, neutralise guard, restore, compare, one-cent change; db-tests on a real server: marker, host allowlist, \c, \gexec, \!, E'' trick, $-identifier trick, COMMIT, diagnostic / failing `R:` messages, two sections, silent files) | 50 passed, 0 failed — **0 rows committed, no shell command ran** (incl. the fifth review's `:LAST_ERROR_MESSAGE` and SJIS files); runs as a plain test role; a superuser, a role with CREATE on the database and a role that can SET ROLE into a superuser are refused; the third review's non-ASCII, `standard_conforming_strings`, dynamic COPY … PROGRAM and dynamic COMMIT files all fail |
+| `ops/tests/test-db-runner.sh` (file check: 39 attack / edge files; verdict: 31 cases incl. transaction-id mismatch; `$` glued to a name / number; 156 of the 157 existing test files pass the file check — `payment_terms.sql` line 77 has a backslash in a plain string and is refused until rewritten) | 83 passed, 0 failed |
+| `ops/tests/test-local-pg.sh` (throwaway PostgreSQL 16: verify incl. stopped run / empty functions, tamper, broken dump, unredacted Auth, compare without cron.job, neutralise guard, restore, compare, one-cent change; db-tests on a real server: marker, host allowlist, \c, \gexec, \!, E'' trick, $-identifier trick, COMMIT, diagnostic / failing `R:` messages, two sections, silent files) | 51 passed, 0 failed — **0 rows committed, no shell command ran** (incl. the fifth review's `:LAST_ERROR_MESSAGE` and SJIS files); runs as a plain test role; a superuser, a role with CREATE on the database and a role that can SET ROLE into a superuser are refused; the third review's non-ASCII, `standard_conforming_strings`, dynamic COPY … PROGRAM and dynamic COMMIT files all fail |
 | `backup.sh` → `verify.sh` → `encrypt.sh` smoke run (fake CLI / Docker, a password-protected local PostgreSQL standing in for production) | backup DONE, verify PASSED, encrypted 0600; the password is in no file and in no child program's environment; it appears only in the 3 `supabase db dump` arguments (documented limit); a folder inside the repo and a key=value URL are refused before anything is created |
 | I1 search_path on 56 stub signatures: refuse without `vx.env`, apply, rollback | apply → its own check passes (NOTICE); after rollback the same check RAISES listing the functions |
 | `drift_report.py` on local PG: 2-argument function with a different body, new `--csv` and old unquoted files | `differs` reported in both (the reviewed version reported `repo_only`) |
@@ -144,6 +144,15 @@ Every earlier exploit was re-run and is refused or fails. New findings, fixed in
 | HIGH: `VX_PROD_REF=<anything>` in the environment turned the CLI guard off | production's ref is fixed in `common.sh`, `vxguard.py` and `check-env.mjs`; the environment cannot change it | refused |
 | LOW: synchronous outbound extensions (`http`, `wrappers`, other FDWs) not in the containment list | added | refused |
 
+## C7. Sixth independent review
+
+Every earlier exploit was re-run end to end and is refused or fails, with nothing committed and no file written. The
+reviewer also fuzzed the statement splitter against the real server (3,322 accepted statements sent as single
+Parse messages in UTF8, SJIS, BIG5, GBK, UHC, JOHAB, GB18030, LATIN1 and EUC_JP): **0 cases** where the server saw more
+than one statement. One LOW finding: `set client_min_messages = warning` could hide a test's own «skipped» notice
+(a wrong PASS, nothing committed) — fixed in the seventh commit (`client_min_messages` / `log_min_messages` refused,
+the runner forces `client_min_messages=notice`). That small fix was verified by the tests below, not by another review.
+
 ## D. Findings, reconciliation and drift
 
 **Migration history** (`ops/migrations/history_drift.py`): production 414 rows, repo 407 files, 233 share a version,
@@ -230,6 +239,6 @@ through SECURITY DEFINER functions (by design); leaked-password protection is of
 | Backup & recovery (25) | 3 | 9 | package + local tests; **no backup exists yet** (+16 when actions 1–2 pass) |
 | Migration safety & drift (20) | 6 | 17 | guard + policy + 12 recovered + drift explained to 1 line |
 | Environment separation (15) | 5 | 13 | proven by real builds both ways; staging project not created |
-| CI/CD & tests (15) | 7 | 10 | gates + workflows built; five independent reviews (9 + 8 + 11 + 3 + 4 findings, all fixed and re-attacked); staging never deployed; 22 old failures remain |
+| CI/CD & tests (15) | 7 | 10 | gates + workflows built; six independent reviews (9 + 8 + 11 + 3 + 4 + 1 findings, all fixed; the sixth found no way left to commit, run a shell or reach production); staging never deployed; 22 old failures remain |
 | Security (15) | 11 | 11 | reviewed + scripts ready; nothing applied (by rule) |
 | Operations / documentation (10) | 6 | 6 | runbook + policy written, but nothing rehearsed by the owner yet |

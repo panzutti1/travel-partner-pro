@@ -40,6 +40,7 @@ import {
   Percent,
   Scale,
   Zap,
+  FileSpreadsheet,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -83,6 +84,7 @@ import { SupplierWhtBlock } from "@/features/wht/SupplierWhtBlock";
 import { WhtRemitTile } from "@/features/wht/WhtRemitTile";
 import { PartyDocumentsPanel } from "./SupplierDocs";
 import { StatementView } from "@/features/statements/StatementView";
+import { statementDetailQuery } from "@/features/statements/api";
 import { PartyEmailButton } from "@/features/email/PartyEmail";
 import { PartyDiscounts } from "@/features/discounts/PartyDiscounts";
 import { discountsQuery } from "@/features/discounts/api";
@@ -1185,6 +1187,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
   const [sections, setSections] = useState<Set<string>>(() => new Set());
   const [panel, setPanel] = useState<"all" | "collect" | "wht" | "bookings" | null>(null);
   const [pay, setPay] = useState<{ wht: boolean } | null>(null);
+  const [excelBusy, setExcelBusy] = useState(false);
   const qc = useQueryClient();
   const toggleSection = (k: string) =>
     setSections((s) => {
@@ -1363,6 +1366,37 @@ export function SupplierProfilePage({ id }: { id: string }) {
       60,
     );
   };
+  // «نزّل كل الحجوزات Excel» (owner 2026-12-07): the money from this page, the stay from the supplier statement
+  async function bookingsExcel() {
+    setExcelBusy(true);
+    try {
+      const currencies = Array.from(new Set(p.bookings.map((b) => b.currency)));
+      const details = [];
+      for (const currency of currencies) {
+        try {
+          details.push(
+            await qc.fetchQuery(
+              statementDetailQuery({
+                party: p.party.id,
+                side: "supplier",
+                currency,
+                from: "",
+                to: "",
+              }),
+            ),
+          );
+        } catch {
+          // no right to the statement: the file still has the bookings and the money
+        }
+      }
+      const { downloadSupplierBookings } = await import("./bookings-excel");
+      await downloadSupplierBookings(p, details, p.can.money);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "تعذر تجهيز ملف الإكسل");
+    } finally {
+      setExcelBusy(false);
+    }
+  }
   const copy = (v: string) =>
     void navigator.clipboard
       ?.writeText(v)
@@ -1606,9 +1640,20 @@ export function SupplierProfilePage({ id }: { id: string }) {
           <h2 className="flex items-center gap-1.5 font-semibold">
             <CalendarDays className="size-4 text-primary" /> آخر الحجوزات
           </h2>
-          <Button size="sm" variant="outline" onClick={() => setPanel("bookings")}>
-            عرض كل الحجوزات ({p.stats.commercial?.total ?? p.stats.total})
-          </Button>
+          <span className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={excelBusy || !p.bookings.length}
+              onClick={() => void bookingsExcel()}
+            >
+              <FileSpreadsheet className="size-4" />{" "}
+              {excelBusy ? "بيجهّز…" : "نزّل كل الحجوزات Excel"}
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setPanel("bookings")}>
+              عرض كل الحجوزات ({p.stats.commercial?.total ?? p.stats.total})
+            </Button>
+          </span>
         </div>
         {latest.length === 0 ? (
           <p className="py-4 text-center text-sm text-muted-foreground">مفيش حجوزات لسه</p>

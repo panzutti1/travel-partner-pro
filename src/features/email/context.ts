@@ -68,15 +68,15 @@ export function supplierDetails(b: BookingDetail, lang: "ar" | "en" = "ar"): str
   if (lang === "en") return supplierDetailsEn(b);
   const x = bookedDetails(b);
   const out: string[] = [];
-  out.push(`${lang === "en" ? "Booking no." : "رقم الحجز"}: ${b.ref}`);
+  out.push(`رقم الحجز: ${b.ref}`);
   for (const f of x.facts) if (!SUPPLIER_SKIP.has(f.label)) out.push(`${f.label}: ${f.value}`);
   if (x.rooms.length) {
-    out.push(lang === "en" ? "Rooms:" : "الغرف:");
+    out.push("الغرف:");
     for (const r of x.rooms)
       out.push(`• ${r.label}${r.names.length ? ` — ${r.names.join("، ")}` : ""}`);
   }
-  if (x.names.length) out.push(`${lang === "en" ? "Names" : "الأسماء"}: ${x.names.join("، ")}`);
-  if (b.notes?.trim()) out.push(`${lang === "en" ? "Notes" : "ملاحظات"}: ${b.notes.trim()}`);
+  if (x.names.length) out.push(`الأسماء: ${x.names.join("، ")}`);
+  if (b.notes?.trim()) out.push(`ملاحظات: ${b.notes.trim()}`);
   return out.join("\n");
 }
 

@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/features/operations/model";
 import type { MarksPreview } from "./api";
-import { hotelToAsk, readHotelPaid } from "./marks";
+import { hotelExtra, hotelToAsk, readHotelPaid } from "./marks";
 
 export function MarksConfirmBody({
   pv,
@@ -29,11 +29,14 @@ export function MarksConfirmBody({
   const [amount, setAmount] = useState(String(pv.hotel_share || pv.hotel_left || ""));
   const value = paid ? readHotelPaid(amount) : 0;
   const wrong = paid === true && value === null;
+  const extra = paid ? hotelExtra(pv, value) : 0;
   const taken = pv.rooms.some((x) => x.taken > 0.005);
   return (
     <>
       <DialogTitle>تأكيد التسكين{taken ? " والخصم من المدفوع" : ""}</DialogTitle>
-      <DialogDescription>العميل دافع لينا على الحجز {formatMoney(pv.paid, pv.currency)}.</DialogDescription>
+      <DialogDescription>
+        العميل دافع لينا على الحجز {formatMoney(pv.paid, pv.currency)}.
+      </DialogDescription>
       <ul className="space-y-1 text-sm">
         {pv.rooms.map((x) => (
           <li key={`${x.room_type_id}:${x.unit_idx}`} className="flex justify-between gap-2">
@@ -42,7 +45,9 @@ export function MarksConfirmBody({
               {x.guest ? ` (${x.guest})` : ""}
             </span>
             <span className="tabular-nums">
-              {x.taken > 0.005 ? `هيتخصم ${formatMoney(x.taken, pv.currency)}` : "مفيش خصم من المدفوع"}
+              {x.taken > 0.005
+                ? `هيتخصم ${formatMoney(x.taken, pv.currency)}`
+                : "مفيش خصم من المدفوع"}
             </span>
           </li>
         ))}
@@ -95,6 +100,13 @@ export function MarksConfirmBody({
                 </span>
               </label>
             )}
+            {extra > 0.005 && (
+              <p className="rounded-md border border-warn/50 bg-warn/15 p-2 text-sm font-medium">
+                ⚠ ده أكبر من الباقي على الحجز ({formatMoney(Math.max(pv.owed ?? 0, 0), pv.currency)}
+                ) — فيه <b className="tabular-nums">{formatMoney(extra, pv.currency)}</b> زيادة
+                هتتحط رصيد للعميل عندنا، والفندق يبقى عليه المبلغ ده لينا.
+              </p>
+            )}
             {paid === false && (
               <p className="text-xs text-muted-foreground">
                 الغرفة بتتسكن عادي، والمبلغ بيفضل متخطط عند الفندق ويتسأل عنه مع الغرفة الجاية.
@@ -103,18 +115,15 @@ export function MarksConfirmBody({
           </div>
         ) : (
           <p className="rounded-md bg-muted p-2 text-xs text-muted-foreground">
-            فيه {formatMoney(planned, pv.currency)} متفق يتدفع عند الفندق ولسه ماتسجلش — تسجيله محتاج
-            صلاحية «تأكيد تحصيل الكاش عند المورد».
+            فيه {formatMoney(planned, pv.currency)} متفق يتدفع عند الفندق ولسه ماتسجلش — تسجيله
+            محتاج صلاحية «تأكيد تحصيل الكاش عند المورد».
           </p>
         ))}
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={onBack} disabled={busy}>
           رجوع
         </Button>
-        <Button
-          onClick={() => onOk(value ?? 0)}
-          disabled={busy || paid === null || wrong}
-        >
+        <Button onClick={() => onOk(value ?? 0)} disabled={busy || paid === null || wrong}>
           موافق — سكّن
         </Button>
       </div>

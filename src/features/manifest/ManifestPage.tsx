@@ -72,7 +72,7 @@ import {
   setNoShow,
   type RoomArrival,
 } from "./api";
-import { blockedText, lineInPhase, lineStatus, needsConfirm } from "./marks";
+import { blockedText, hotelExtra, lineInPhase, lineStatus, needsConfirm } from "./marks";
 import {
   CheckinExDialog,
   checkinExWaitingQuery,
@@ -583,6 +583,12 @@ export function ManifestPage({ phase = "arrivals" }: { phase?: Phase } = {}) {
         if (atHotel === null) return;
         if (atHotel > 0) await markRoomsCollect(id, marks, atHotel);
         else await markRooms(id, marks);
+        const extra = pv && atHotel > 0 ? hotelExtra(pv, atHotel) : 0;
+        if (extra > 0.005)
+          toast.success(
+            `العميل دفع ${formatMoney(extra, pv?.currency ?? "")} زيادة عند الفندق — اتحطت رصيد له — ${r.ref}`,
+            { duration: 10000 },
+          );
       }
       const after = await qc.fetchQuery({ ...roomArrivalsQuery(id), staleTime: 0 });
       refresh();

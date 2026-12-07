@@ -80,6 +80,10 @@ export type SupplierBooking = {
   group_periods?: number;
   /** checked in / done, or a room marked «سكن» — only then it counts in «مستحق علينا» (owner 2026-12-07) */
   checked_in?: boolean;
+  /** recorded as collected by this supplier from the customer (owner 2026-12-07) */
+  collected_at_supplier?: number;
+  /** what the customer paid us on it (receipts, not the internal netting) */
+  paid_us?: number;
 };
 
 /** What customers pay him directly, per currency: planned (and its part above his cost) + recorded extra. */

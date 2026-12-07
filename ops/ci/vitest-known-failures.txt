@@ -1,0 +1,25 @@
+src/test/booked.test.ts > المحجوز — booking details on every stage > transport: route, trip, pickup, seats — never prices
+src/test/documents.test.tsx [ src/test/documents.test.tsx ]
+src/test/group-save-gate.test.ts > group sheet save gate > a period that already has the sheet's names has no work and no error
+src/test/group-save-gate.test.ts > group sheet save gate > an extra room or new dates are work even when no name changed
+src/test/hotel-bookings-dialog.test.tsx > hotel booking dialog > awaiting: the «إنشاء حجز» hotel card to edit, and a payment before sending to the hotel
+src/test/hotel-bookings-ui.test.tsx [ src/test/hotel-bookings-ui.test.tsx ]
+src/test/navigation.test.tsx > menu: departments on a rail, their pages beside it > a department with one page opens it straight away
+src/test/navigation.test.tsx > menu: departments on a rail, their pages beside it > a sales user sees only the departments they can open
+src/test/navigation.test.tsx > menu: departments on a rail, their pages beside it > company settings: admin and the general manager, not sales
+src/test/navigation.test.tsx > menu: departments on a rail, their pages beside it > contracting pages and detail pages are marked in their department
+src/test/navigation.test.tsx > menu: departments on a rail, their pages beside it > finance: desk, collections, payables — and no booking departments
+src/test/navigation.test.tsx > menu: departments on a rail, their pages beside it > phones: departments at the bottom, pages slide up
+src/test/navigation.test.tsx > menu: departments on a rail, their pages beside it > sales and bookings are two departments; the page's department opens by itself
+src/test/navigation.test.tsx > menu: departments on a rail, their pages beside it > the panel closes to the rail alone, remembers it, and a department opens it again
+src/test/navigation.test.tsx > menu: departments on a rail, their pages beside it > «موردين وعملاء»: suppliers and customers; services stay in contracting
+src/test/offscreen.test.ts > off-screen export sheets > nothing is parked thousands of pixels off the page
+src/test/room-grid.test.ts > rooms table — search, filter, sort > one sheet for every period: search by period, sort by date
+src/test/supplier-company.test.ts > supplier company form > checks what's missing
+src/test/tab-return.test.tsx > returning to the tab > a different user still starts over
+src/test/tab-return.test.tsx > returning to the tab > keeps the page mounted when the same user is signed in again
+src/test/tab-return.test.tsx > returning to the tab > keeps the page when the quiet re-check fails (offline for a moment)
+src/test/transfer-checks.test.tsx > transfer verification page > lists pending transfers with the booking and lets finance confirm or reject any of them
+src/test/transfer-requests.test.tsx [ src/test/transfer-requests.test.tsx ]
+src/test/vouchers.test.tsx > voucher pages > renders the official sheet
+src/test/vouchers.test.tsx > voucher pages > shows the company next to the service receiver

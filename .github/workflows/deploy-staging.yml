@@ -1,0 +1,106 @@
+# Valley X — STAGING deploy. Builds the app against the STAGING Supabase project and sends it to the staging host only.
+# Production (deploy-cpanel.yml, push to main) is not touched by this file.
+#
+# Needs, before the first run (owner):
+#   repository variables (Settings → Secrets and variables → Actions → Variables; public values, not secrets):
+#     STAGING_SUPABASE_URL, STAGING_SUPABASE_PUBLISHABLE_KEY, STAGING_SUPABASE_PROJECT_ID, STAGING_HOST
+#   a staging subdomain on the host with deploy/receiver-staging.php installed as _vx_deploy.php in ITS document root
+#   optional secret STAGING_DB_URL (staging database, never production) for the database regression tests
+name: Deploy to staging
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Ops safety scripts
+        run: bash ops/tests/test-guards.sh && bash ops/tests/test-supabase-safe.sh
+      - name: TypeScript (no new errors beyond ops/ci/tsc-baseline.csv)
+        run: bash ops/ci/tsc-gate.sh
+      - name: Vitest (no new failures beyond ops/ci/vitest-known-failures.txt)
+        run: bash ops/ci/vitest-gate.sh
+
+  db-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Database regression tests on STAGING (rollback-only; refuses production)
+        run: |
+          if [ -z "$STAGING_DB_URL" ]; then
+            echo "::warning::STAGING_DB_URL is not set — database tests skipped"; exit 0; fi
+          sudo apt-get -qq update && sudo apt-get -qq install -y postgresql-client > /dev/null
+          bash ops/ci/db-tests.sh
+
+  deploy:
+    needs: [checks, db-tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Staging values present
+        env:
+          U: ${{ vars.STAGING_SUPABASE_URL }}
+          K: ${{ vars.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+          R: ${{ vars.STAGING_SUPABASE_PROJECT_ID }}
+          H: ${{ vars.STAGING_HOST }}
+        run: |
+          for v in U K R H; do [ -n "${!v}" ] || { echo "::error::staging repository variable missing"; exit 1; }; done
+          case "$H" in system.alocation.com.eg|*/*) echo "::error::STAGING_HOST must be the staging subdomain, never the production site"; exit 1 ;; esac
+      - name: Write .env.staging.local from the staging variables
+        env:
+          U: ${{ vars.STAGING_SUPABASE_URL }}
+          K: ${{ vars.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+          R: ${{ vars.STAGING_SUPABASE_PROJECT_ID }}
+        run: |
+          umask 077
+          printf 'VITE_SUPABASE_URL=%s\nVITE_SUPABASE_PUBLISHABLE_KEY=%s\nVITE_SUPABASE_PROJECT_ID=%s\nSUPABASE_URL=%s\nSUPABASE_PUBLISHABLE_KEY=%s\nSUPABASE_PROJECT_ID=%s\n' \
+            "$U" "$K" "$R" "$U" "$K" "$R" > .env.staging.local
+      - name: Build for staging (env check → build → refuse any production reference in the bundle)
+        run: bun run build:staging
+      - name: Prepare the folder
+        run: |
+          cp deploy/htaccess .output/public/.htaccess
+          mv .output/public/_shell.html .output/public/index.html
+          rm -f .output/public/_headers
+          find .output/public -name "*.map" -delete
+          printf 'User-agent: *\nDisallow: /\n' > .output/public/robots.txt
+          bash ops/env/check-no-prod-ref.sh .output/public
+          cd .output/public && zip -qr ../../site.zip . && cd ../..
+      - name: Send to the staging host (its own receiver and audience)
+        env:
+          H: ${{ vars.STAGING_HOST }}
+        run: |
+          TOKEN=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=valleyx-deploy-staging" | jq -r .value)
+          curl -sS --fail-with-body --max-time 300 -X POST \
+            -H "X-Deploy-Jwt: $TOKEN" -H "Content-Type: application/zip" \
+            --data-binary @site.zip "https://$H/_vx_deploy.php"
+      - name: Check the staging site
+        env:
+          H: ${{ vars.STAGING_HOST }}
+        run: curl -sSf "https://$H/" | grep -qi '<html' && echo "staging is up"

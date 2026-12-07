@@ -1,0 +1,35 @@
+# Valley X — production-safety checks on every pull request. Isolated: no deploy, no database, no secrets.
+name: Ops safety
+on:
+  pull_request:
+    branches: [main, staging]
+permissions:
+  contents: read
+jobs:
+  ops:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Guard scripts (refuse production targets, bundle / env checks)
+        run: bash ops/tests/test-guards.sh
+      - name: Supabase CLI guard (db push / reset / repair / deploy refused on production)
+        run: bash ops/tests/test-supabase-safe.sh
+      - name: DB test runner self-test (verdicts; never commits)
+        run: STAGING_DB_URL=postgresql://ci@staging.invalid/db bash ops/ci/db-tests.sh --self-test
+      - name: Backup / restore scripts against a throwaway PostgreSQL
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y postgresql > /dev/null
+          sudo pg_ctlcluster "$(ls /etc/postgresql)" main start
+          sudo -u postgres psql -qc "alter user postgres password 'postgres'"
+          LOCAL_PG_URL=postgresql://postgres:postgres@127.0.0.1:5432/postgres bash ops/tests/test-local-pg.sh
+      - name: Live-only migrations, env and deploy separation, Edge Function auth
+        run: bunx vitest run src/test/ops-safety.test.ts src/test/edge-functions-auth.test.ts
+      - name: A pull request never adds the production project to a staging file
+        run: bash ops/env/check-no-prod-ref.sh .env.staging.example .github/workflows/deploy-staging.yml deploy/receiver-staging.php

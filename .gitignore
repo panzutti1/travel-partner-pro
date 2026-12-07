@@ -38,3 +38,24 @@ web/dist
 # manifest preview harness output (CI only)
 .preview-dist
 preview-shots
+
+# Production safety (ops/): backups, dumps and environment overrides never enter the repo —
+# dumps hold customer data and password hashes; see AGENTS.md «Production database».
+*.dump
+*.backup
+*.sql.gz
+*.tar.gpg
+*.tar.gpg.sha256
+backups/
+vx-backups/
+/roles.sql
+/schema.sql
+/data.sql
+/prod_fingerprint*.csv
+/restore_fingerprint*.csv
+/migration_versions.csv
+secrets_raw.txt
+auth_config*.json
+.env.*
+!.env.staging.example
+supabase/.temp/

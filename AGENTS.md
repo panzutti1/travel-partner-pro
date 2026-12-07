@@ -11,6 +11,21 @@
 
 <!-- LOVABLE:END -->
 
+## Production database: how changes may reach it (read first — production safety, 2026-12-07)
+
+- NEVER run `supabase db push`, `supabase migration up`, `supabase migration repair`, `supabase db reset --linked` or `supabase link` against production (`xdirzjppdtluoovzhnul`), and never `functions deploy/delete` or `secrets set` there without the owner's approval of that exact action. Use `ops/supabase-safe.sh <args>` instead of `supabase`: it refuses those commands on production.
+- Why: production's history (`supabase_migrations.schema_migrations`, 414 rows) records APPLY times, not this repo's file prefixes. Only 233 of the 407 files in `supabase/migrations/` share a version with production; the other 174 (169 renamed by apply time + 5 run by hand in the SQL editor) look NEW to the CLI, so `db push` would re-run old function definitions over newer ones. `python3 -I ops/migrations/history_drift.py . migration_versions.csv` shows it.
+- Three kinds of SQL in this repo:
+  - `supabase/migrations/` — the history as written. Do not rename, delete or rewrite these files; production does not replay them.
+  - `supabase/migrations-live-only/` — the 12 migrations production applied that were never committed here, copied read-only from production's history with production's own versions (MD5 in `MD5SUMS`, checked by `src/test/ops-safety.test.ts`). Never move them into `migrations/`.
+  - `supabase/patches/` — live function bodies kept outside migrations (`group_single_receipt.sql` = production's `booking_group_pay_base` before the 6 Dec fix; the group-settlement functions). Not replayed; do not delete.
+- A production change = ONE reviewed migration file, tried on the restored local copy and on staging, a verified backup the same day, the owner's approval, applied once; note production's resulting version in the PR. Nothing is changed in production from the dashboard SQL editor or another tool without a file here the same day.
+- Rebuild / staging / local copies come from a verified production dump (`ops/backup/backup.sh` → `verify.sh` → `ops/restore/restore-local.sh`), never from replaying `supabase/migrations/`. A restored copy is neutralised (`ops/restore/neutralize.sql`: cron off, no mail) before anyone uses it.
+- Function drift: `ops/drift/drift_report.py` (repo history replayed in production's apply order vs `ops/backup/schema_fingerprint.sql`). Guarded text replaces (`DO … pg_get_functiondef … replace … EXECUTE`) are reported `patched_in_place` — they cannot be replayed by text, check them on the restored copy.
+- Environments: the tracked `.env` is PRODUCTION (public URL + publishable key). Staging uses `.env.staging.local` (ignored; template `.env.staging.example`) and `bun run build:staging`, which refuses to build when anything points at production and fails if the bundle contains production's ref or key. Staging deploys only from the `staging` branch (`deploy-staging.yml`, receiver `deploy/receiver-staging.php`, audience `valleyx-deploy-staging`); `deploy-cpanel.yml` (main → production) is unchanged.
+- Backups and dumps never enter the repo (`.gitignore`), never go to chats or tickets, and are kept encrypted (`ops/backup/encrypt.sh`). They hold customer data and password hashes.
+- Details, results and the owner's remaining actions: `docs/ops/REPAIR_REPORT.md`.
+
 ## Phase 1 architecture
 
 - Use the generated typed Supabase SDK for authentication and the new access foundation; legacy fetch data helpers remain only for quarantined modules to avoid duplicate session ownership.

@@ -1,0 +1,15 @@
+src/features/bookings-workspace/HotelView.tsx,1
+src/features/cash-payments/CashPaymentsPage.tsx,4
+src/features/cash-receipts/CashReceiptsPage.tsx,4
+src/features/cheques/model.ts,2
+src/features/email/context.ts,4
+src/features/expenses/ExpensesPage.tsx,2
+src/features/fin-vouchers/FinVouchersPage.tsx,5
+src/features/other-income/OtherIncomePage.tsx,4
+src/features/other-income/model.ts,2
+src/routes/_authenticated/vouchers.tsx,1
+src/test/cheques-more2.test.ts,2
+src/test/customer-edit.test.ts,6
+src/test/hr-no-login.test.ts,2
+src/test/key-contacts.test.ts,1
+src/test/other-income-page.test.ts,1

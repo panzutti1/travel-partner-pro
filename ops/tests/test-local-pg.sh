@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Valley X ops — end-to-end test of the backup / verify / fingerprint / compare / neutralize scripts against a
+# THROWAWAY local PostgreSQL (never Supabase, never production). It builds a tiny fake project, makes a fake
+# backup folder with pg_dump, and checks every verdict.
+#   LOCAL_PG_URL=postgresql://postgres@127.0.0.1:55432/postgres bash ops/tests/test-local-pg.sh
+set -Euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+ops="$here/.."
+U=${LOCAL_PG_URL:?set LOCAL_PG_URL to a throwaway local PostgreSQL}
+case "$U" in *@127.0.0.1:*|*@localhost:*) ;; *) echo "STOP: LOCAL_PG_URL must be a local throwaway server"; exit 1 ;; esac
+pass=0; fail=0
+ok() { pass=$((pass + 1)); printf 'ok   %s\n' "$1"; }
+no() { fail=$((fail + 1)); printf 'FAIL %s\n' "$1"; }
+q() { psql "$U" -X -q -v ON_ERROR_STOP=1 "$@"; }
+
+db="vx_ops_test_$$"
+psql "$U" -X -q -c "create database $db" || exit 1
+T="${U%/*}/$db"
+cleanup() { psql "$U" -X -q -c "drop database if exists $db" > /dev/null 2>&1; rm -rf "$W"; }
+W=$(mktemp -d); trap cleanup EXIT
+psql "$T" -X -q -v ON_ERROR_STOP=1 <<'SQL'
+create schema cron; create schema auth; create schema storage; create schema ops_private; create schema supabase_migrations;
+create table cron.job(jobid serial primary key, jobname text, schedule text, command text, database text default 'postgres', username text default 'postgres', active bool default true);
+insert into cron.job(jobname, schedule, command) values ('vx-a', '5 * * * *', 'select 1'), ('vx-b', '20 4 * * *', 'select 2');
+create table public.email_outbox(id serial primary key, status text check (status in ('sending','sent','failed','opened')), error text);
+insert into public.email_outbox(status) values ('opened'), ('sending');
+create function ops_private.fx_fetch() returns void language sql as 'select';
+create table auth.users(id uuid primary key, email text);
+insert into auth.users values ('00000000-0000-0000-0000-000000000001', 'staff@test.invalid');
+create table auth.identities(id uuid primary key, user_id uuid);
+create table storage.buckets(id text primary key, name text, public bool, file_size_limit bigint, allowed_mime_types text[]);
+insert into storage.buckets values ('avatars', 'avatars', true, null, null);
+create table storage.objects(id serial primary key, bucket_id text, name text, metadata jsonb);
+insert into storage.objects(bucket_id, name, metadata) values ('avatars', 'u1/a.png', '{"size": 5}');
+create table supabase_migrations.schema_migrations(version text primary key, name text);
+insert into supabase_migrations.schema_migrations values ('20261017110315', 'core_schema');
+create table public.ledger(id serial primary key, amount numeric, at timestamptz default '2026-12-01 10:00+02');
+insert into public.ledger(amount) values (100.5), (200);
+SQL
+
+# --- a fake backup folder shaped like backup.sh's output ---
+B="$W/20261207T000000Z"; mkdir -p "$B/storage/avatars"; cd "$B"
+for f in roles.sql schema.sql data.sql; do printf -- '-- fake %s\n' "$f" > "$f"; done
+pg_dump "$T" -Fc --data-only -t auth.users -t auth.identities -f auth_users.dump
+pg_dump "$T" -Fc --data-only -n supabase_migrations -f migration_history.dump
+pg_dump "$T" -Fc --data-only -t storage.buckets -t storage.objects -f storage_meta.dump
+pg_dump "$T" -Fc --data-only -t cron.job -f cron_job.dump
+for f in cron_jobs.csv storage_buckets.csv managed_policies.csv auth_triggers.csv extensions.csv migration_versions.csv secret_names.txt functions_list.txt; do printf 'x\n' > "$f"; done
+printf 'bucket_id,count,sum\navatars,1,5\n' > storage_expected.csv
+printf '12345' > storage/avatars/a.png
+PGOPTIONS='-c default_transaction_read_only=on -c TimeZone=UTC' psql "$T" -X -A -F, -t -f "$ops/backup/fingerprint.sql" > prod_fingerprint.csv
+PGOPTIONS='-c default_transaction_read_only=on' psql "$T" -X -A -F, -t -f "$ops/backup/schema_fingerprint.sql" > prod_schema_fingerprint.csv
+printf '{"site_url":"https://staging.example","smtp_admin_email":"x"}\n' > auth_config_redacted.json
+printf 'PostgreSQL 16\n' > MANIFEST.txt
+find . -type f ! -name SHA256SUMS ! -name MANIFEST.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+
+bash "$ops/backup/verify.sh" "$B" > "$W/v1.txt" 2>&1 && ok "verify passes a complete folder" || { no "verify passes a complete folder"; cat "$W/v1.txt"; }
+
+printf 'tampered' >> storage/avatars/a.png
+bash "$ops/backup/verify.sh" "$B" > "$W/v2.txt" 2>&1 && no "verify fails a tampered file" || ok "verify fails a tampered file"
+grep -q 'FAIL  SHA256SUMS' "$W/v2.txt" && ok "…reported as a checksum mismatch" || no "…reported as a checksum mismatch"
+grep -q 'FAIL  storage avatars' "$W/v2.txt" && ok "…and as a storage size mismatch" || no "…and as a storage size mismatch"
+printf '12345' > storage/avatars/a.png
+
+printf '{"site_url":"x","smtp_pass":"hidden"}\n' > auth_config_redacted.json
+find . -type f ! -name SHA256SUMS ! -name MANIFEST.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+bash "$ops/backup/verify.sh" "$B" > "$W/v3.txt" 2>&1 && no "verify fails an unredacted Auth file" || ok "verify fails an unredacted Auth file"
+printf '{"site_url":"https://staging.example"}\n' > auth_config_redacted.json
+
+printf 'not a dump' > cron_job.dump
+find . -type f ! -name SHA256SUMS ! -name MANIFEST.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+bash "$ops/backup/verify.sh" "$B" > "$W/v4.txt" 2>&1 && no "verify fails a broken dump" || ok "verify fails a broken dump"
+grep -q 'FAIL  pg_restore --list cron_job.dump' "$W/v4.txt" && ok "…named by pg_restore --list" || no "…named by pg_restore --list"
+
+# --- restore the custom dumps into a second throwaway database, neutralize, compare ---
+r="${db}_r"; psql "$U" -X -q -c "create database $r"; R="${U%/*}/$r"
+pg_dump "$T" --schema-only | psql "$R" -X -q -v ON_ERROR_STOP=1 > /dev/null
+pg_dump "$T" --data-only -n public | psql "$R" -X -q -v ON_ERROR_STOP=1 > /dev/null
+for f in auth_users.dump migration_history.dump storage_meta.dump; do pg_restore --data-only -d "$R" "$B/$f"; done
+pg_dump "$T" -Fc --data-only -t cron.job -f "$W/cron.dump" && pg_restore --data-only -d "$R" "$W/cron.dump"
+psql "$R" -X -v ON_ERROR_STOP=1 --single-transaction -f "$ops/restore/neutralize.sql" > /dev/null 2>&1 \
+  && no "neutralize refuses without vx.env=staging" || ok "neutralize refuses without vx.env=staging"
+[ "$(psql "$R" -X -A -t -c "select count(*) filter (where active) from cron.job")" = 2 ] && ok "…and changed nothing" || no "…and changed nothing"
+PGOPTIONS='-c vx.env=staging -c TimeZone=UTC' psql "$R" -X -q --single-transaction -v ON_ERROR_STOP=1 -A -F, -t \
+  -c "\\o $W/copy_fp.csv" -f "$ops/backup/fingerprint.sql" -c "\\o $W/copy_sfp.csv" -f "$ops/backup/schema_fingerprint.sql" \
+  -c '\o' -f "$ops/restore/neutralize.sql" > /dev/null \
+  && ok "fingerprint + neutralize in one transaction with vx.env=staging" || no "fingerprint + neutralize in one transaction"
+[ "$(psql "$R" -X -A -t -c "select count(*) filter (where active) from cron.job")" = 0 ] && ok "…cron jobs inactive" || no "…cron jobs inactive"
+[ "$(psql "$R" -X -A -t -c "select count(*) from public.email_outbox where status = 'sending'")" = 0 ] && ok "…no email left sending" || no "…no email left sending"
+bash "$ops/restore/compare.sh" "$B/prod_fingerprint.csv" "$W/copy_fp.csv" "$B/prod_schema_fingerprint.csv" "$W/copy_sfp.csv" > "$W/c1.txt" \
+  && ok "restored copy matches (only the expected neutralize differences)" || { no "restored copy matches"; cat "$W/c1.txt"; }
+psql "$R" -X -q -c "update public.ledger set amount = 100.51 where id = 1"
+PGOPTIONS='-c TimeZone=UTC' psql "$R" -X -A -F, -t -f "$ops/backup/fingerprint.sql" > "$W/copy_fp2.csv"
+bash "$ops/restore/compare.sh" "$B/prod_fingerprint.csv" "$W/copy_fp2.csv" > "$W/c2.txt" && no "compare catches a one-cent change" || ok "compare catches a one-cent change"
+grep -q 'public.ledger' "$W/c2.txt" && ok "…and names the table" || no "…and names the table"
+psql "$U" -X -q -c "drop database $r"
+
+printf '\n%d passed, %d failed\n' "$pass" "$fail"
+[ "$fail" -eq 0 ]

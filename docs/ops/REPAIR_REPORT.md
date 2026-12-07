@@ -1,0 +1,146 @@
+# Valley X — Production safety repair: report (2026-12-07)
+
+Branch `ops/production-safety-repair` (from `main` acb6e41). **Nothing was changed in production**: no SQL write,
+migration, deploy, secret, Auth, cron, storage or RLS change. Production was only **read** (catalog queries and
+migration history through Supabase's SQL reader; two Edge Function sources). **No backup exists yet** — it needs the
+owner's password and machine (see «Owner actions»).
+
+## A. Executive summary
+
+| Area | Status |
+|---|---|
+| Backup package (all 12 parts, read-only, encrypted, verified) | **Built and tested locally**; not yet run on production (needs the DB password, Docker, CLI 3.x, pg 17) |
+| Isolated restore + neutralise + fingerprint compare | **Built and tested** on a throwaway PostgreSQL 16; real run waits for the backup |
+| Migration replay risk (174 files would re-run) | **Guarded**: AGENTS.md policy, `ops/supabase-safe.sh` (16 tests), history drift tool |
+| 12 production-only migrations | **Recovered byte for byte** (MD5 = production's) into `supabase/migrations-live-only/` |
+| 5 repo-only migrations | **Explained**: run by hand in the SQL editor; every object they create exists in production |
+| Function drift (1,733 live functions) | 1,524 identical · 174 patched by guarded text replace (check on the restored copy) · 34 generated · **1 real difference**, explained below |
+| `send-email` | **Source preserved** in `supabase/functions-retired/send-email/` (= git 2128938); deployed function untouched |
+| Edge Function authorisation | **Reviewed + 16 static tests**; one permission note (resetting a GM's password) |
+| Environment separation | **Done**: `.env.staging.example`, `.env.staging.local`, `build:staging`, env + bundle checks (proven both ways with real builds) |
+| Staging CI/CD | **Built**: `deploy-staging.yml`, `receiver-staging.php`, ops-safety PR workflow; not run yet (needs staging project + subdomain) |
+| Security hardening | **Scripts + rollbacks tested locally** (I1 search_path, I2 default privileges); nothing applied anywhere |
+
+## B. Actual changes (all on the branch; production untouched)
+
+| File | Why |
+|---|---|
+| `AGENTS.md` (new top section) | «Production database: how changes may reach it» — the rules every agent / developer reads first |
+| `.gitignore` | dumps, backups, encrypted archives, fingerprints, `.env.*` (except the staging example), `supabase/.temp/` |
+| `.env.staging.example` | staging template (placeholders only) |
+| `package.json` | `build:staging` (env check → build → bundle check), `check:ops` — existing scripts unchanged |
+| `.github/workflows/deploy-staging.yml` | staging deploy: branch `staging` only, gates, own audience, refuses the production host |
+| `.github/workflows/ops-safety.yml` | PR checks: guards, CLI guard, DB-runner self-test, local-PG backup tests, ops / Edge Function tests |
+| `deploy/receiver-staging.php` | copy of `receiver.php`: `refs/heads/staging`, audience `valleyx-deploy-staging` (3 lines differ) |
+| `ops/**` | backup, verify, encrypt, restore, neutralise, compare, drift, CLI guard, env checks, CI gates, SQL + rollbacks, tests (see `ops/README.md`) |
+| `supabase/migrations-live-only/` | 12 production-only migrations + `MD5SUMS` + README |
+| `supabase/functions-retired/send-email/index.ts` | the deployed source, outside the deploy folder |
+| `src/test/ops-safety.test.ts`, `src/test/edge-functions-auth.test.ts` | 28 tests |
+| `docs/ops/REPAIR_REPORT.md` | this report |
+
+Not changed: `deploy-cpanel.yml`, `deploy/receiver.php`, `.env`, `supabase/config.toml`, every file in
+`supabase/migrations/` and `supabase/patches/`, all of `src/` except the two new tests.
+
+## C. Test results (executed here, output checked)
+
+| Suite | Result |
+|---|---|
+| `ops/tests/test-guards.sh` | 13 passed, 0 failed |
+| `ops/tests/test-supabase-safe.sh` (fake CLI) | 16 passed, 0 failed |
+| `ops/ci/db-tests.sh --self-test` (verdicts) | 10 / 10 |
+| `ops/tests/test-local-pg.sh` (throwaway PostgreSQL 16: verify, tamper, broken dump, unredacted Auth, neutralise guard, restore, compare, one-cent change) | 15 passed, 0 failed |
+| DB test runner on local PG: multi-statement file, file without final RAISE, broken file | 1 pass / 2 fail as expected; **0 rows left committed** (first version left 1 — fixed to `BEGIN … ROLLBACK`) |
+| I1 search_path on 56 stub signatures: refuse without `vx.env`, apply → 0 mutable, rollback → 56 back | as expected |
+| I2 default privileges: before / after / rollback on new functions | public anon true→false→true; public authenticated true; ops_private authenticated true→false→true |
+| `bun run build:staging` with a fake staging project | built (32 s); bundle has the staging ref only; check passed |
+| production SPA build + bundle check (negative control) | check **fails** as it must (production ref in 2 assets) |
+| `check-env.mjs staging` with the tracked `.env` / with production's key | refused (4 / 2 problems) |
+| Vitest new tests (`ops-safety`, `edge-functions-auth`) | 28 passed |
+| Vitest full suite | 919 passed, 22 failed / 941 — **the same 22 fail on `main`** (903 passed / 925); 0 new failures |
+| `tsc --noEmit` | 41 errors — **identical list on `main`**; 0 new |
+| Live-only migrations `md5sum -c MD5SUMS` | 12 / 12 match production |
+
+Not executed (need access I don't have): the production backup, its verification, the restore into a Supabase
+local stack (no Docker daemon here), staging deploy, `supabase/tests/*.sql` against a database, Edge Function calls.
+
+## D. Findings, reconciliation and drift
+
+**Migration history** (`ops/migrations/history_drift.py`): production 414 rows, repo 407 files, 233 share a version,
+169 share a name under another version, 5 repo-only, 12 live-only (now all kept).
+- Repo-only, explained: `today_helper`, `daily_jobs_cron`, `roles_and_function_permissions`, `lock_new_functions`,
+  `inhouse_close_cron` — their headers say «applied via the SQL editor (not in Supabase migration history)». Verified
+  live: `public._today` exists; cron `valleyx-daily-jobs` and `vx-inhouse-close` (`5 * * * *`); `set_user_roles`;
+  the four functions `lock_new_functions` locks are not executable by anon (nor by authenticated, closed later).
+- `lock_new_functions` also tried to stop anon getting EXECUTE on new functions; that part never worked (PostgreSQL
+  cannot revoke a global default per schema) → I2.
+
+**Live-only migrations**: 8 copied from production's history and verified by MD5; 3 found byte-identical in git blobs;
+1 (`align_supplier_settlement_access_with_profile`) = two git blobs joined. Two of them carry the note «REVIEW-ONLY …
+do not apply on production» and are live since 24 Nov (group receipt, group supplier settlement).
+
+**Function drift** (repo history replayed in production's real apply order — the repo's file order differs, e.g.
+`opening_in_receivables` ran before `money_gaps`):
+
+| Status | Count | Meaning |
+|---|---|---|
+| same | 1,524 | body identical (comments / whitespace ignored) |
+| patched_in_place | 174 | rewritten by guarded `replace()` migrations (they RAISE when their text isn't found); verify on the restored copy |
+| generated | 34 | `fin_*` / `reservation_*` wrappers made by `format()` loops, `access_*` moved by `SET SCHEMA`, 4 cloned by text (`hb_refund_fx`, `tr_refund_receive_fx`, `sup_pools_raw`, `svc_update` 9 args) |
+| **differs** | **1** | `ops_private.wht_cancel_booking(uuid, text)` |
+
+Checked by hand: `booking_group_pay_base` = `supabase/patches/group_single_receipt.sql` + migration `20261206090000`
+(body MD5 37775f11…); `tr_deposit_room` and `party_offset` identical; `booking_set_customer_due_base` and its wrapper,
+`ub_create`'s `sell_unit` and the strategy-notices functions all come from the recovered live-only files.
+
+The one difference: production's `wht_cancel_booking(uuid, text)` equals the repo's body **minus** the block that
+flags tax already remitted / offset (`warnings`) and minus the `audit_log` insert; every line that moves money is
+identical. Effect: on a cancellation, production records the event but no «already remitted» warning and no audit
+row. It does not change any balance. Fix = a reviewed guarded migration adding exactly those lines (owner decision).
+
+**Edge Functions** (verify_jwt = false on all three; kept): each refuses a request without a token (401), checks the
+session with `auth.getUser` before reading the body, uses the service key only after that (`send-email` never),
+checks the permission as the caller (`access_can`), logs no secrets. `hotel-photo-import` only fetches
+`cf.bstatic.com` image URLs (no open fetch). Note: `users.reset_password` (role `system_administrator`, 2 accounts)
+can reset any other account's password, including a general manager's — keep that role to the two GMs.
+
+**Other**: `public.zz_wipe_backup` (49 rows) — keep out of staging; 75 RLS-on tables with no policy are read only
+through SECURITY DEFINER functions (by design); leaked-password protection is off (dashboard toggle).
+
+## E. Remaining risks
+
+1. **No backup** until the owner runs it (Free plan has no automatic backups).
+2. 174 functions changed by guarded replaces can only be proven equal on the restored copy.
+3. `wht_cancel_booking(uuid, text)` differs from the repo (warnings + audit only).
+4. `send-email` still deployed and callable by any signed-in user (it would send only if SMTP secrets exist).
+5. Production deploy has no test gate (unchanged on purpose until staging proves the gates).
+6. 22 failing tests and 41 TypeScript errors already on `main` (tolerated by the gates, not fixed).
+7. I2 changes how future migrations must grant functions — an owner decision.
+
+## F. Owner actions (need your access or approval)
+
+| # | Action | Production? |
+|---|---|---|
+| 1 | Run `ops/backup/backup.sh` → `verify.sh` → `encrypt.sh` on your machine (DB password, CLI 3.x, Docker, pg 17) | read-only |
+| 2 | Run `ops/restore/restore-local.sh` on the verified backup; send me the `compare.sh` output (no data in it) | no |
+| 3 | Create the staging Supabase project; decide: real data, trimmed, or masked | no |
+| 4 | Create the staging subdomain; install `deploy/receiver-staging.php` there as `_vx_deploy.php` | no (host) |
+| 5 | Add repository variables `STAGING_SUPABASE_URL / _PUBLISHABLE_KEY / _PROJECT_ID`, `STAGING_HOST`, secret `STAGING_DB_URL`; create branch `staging` | no |
+| 6 | Review and merge this PR (I will not merge it) | no (docs, tools, tests) |
+| 7 | Decide on the `wht_cancel_booking` difference (add the missing warnings + audit, or keep) | yes, if fixed |
+| 8 | Delete the deployed `send-email` + SMTP_* secrets (plan in `supabase/functions-retired/`) | yes |
+| 9 | I1 on staging, time the read pages, then decide production | yes |
+| 10 | I2 (default privileges) — accept the migration-grant rule first | yes |
+| 11 | Leaked-password protection on (Auth settings) | yes |
+
+## G. Score
+
+**Before (inspection): 38 / 100. Now: 66 / 100, counting only what was executed and checked. About 85 once actions 1–5 pass.**
+
+| Area (weight) | Before | Now | Evidence |
+|---|---|---|---|
+| Backup & recovery (25) | 3 | 9 | package + local tests; **no backup exists yet** (+16 when actions 1–2 pass) |
+| Migration safety & drift (20) | 6 | 17 | guard + policy + 12 recovered + drift explained to 1 line |
+| Environment separation (15) | 5 | 13 | proven by real builds both ways; staging project not created |
+| CI/CD & tests (15) | 7 | 10 | gates + workflows built; staging never deployed; 22 old failures remain |
+| Security (15) | 11 | 11 | reviewed + scripts ready; nothing applied (by rule) |
+| Operations / documentation (10) | 6 | 6 | runbook + policy written, but nothing rehearsed by the owner yet |

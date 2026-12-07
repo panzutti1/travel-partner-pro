@@ -1556,7 +1556,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
       {p.can.money && (
         <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
           <MoneyCard
-            label="إجمالي الرصيد"
+            label="صافي رصيد الحساب"
             icon={<Scale />}
             value={<span dir="ltr">{balanceText}</span>}
             hint={
@@ -1568,7 +1568,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
             tone={netWeOwe ? "bad" : undefined}
           />
           <MoneyCard
-            label="المورد عليه لينا"
+            label="المستحقات على المورد"
             icon={<ArrowDownToLine />}
             value={listOrDash(after.ahead)}
             hint={
@@ -1582,7 +1582,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
             tone="good"
           />
           <MoneyCard
-            label="إحنا علينا للمورد"
+            label="المستحقات للمورد"
             icon={<ArrowUpFromLine />}
             value={owedText}
             hint={
@@ -1596,7 +1596,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
             tone="bad"
           />
           <MoneyCard
-            label="التأمين"
+            label="رصيد التأمينات"
             icon={<ShieldCheck />}
             value={listOrDash(pools.insurance)}
             hint="ضمان عنده — مابيتخصمش غير لما تختار"

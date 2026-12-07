@@ -42,15 +42,18 @@ export function stayOf(b: StatementBooking | undefined) {
       out.checkOut = l.check_out || out.checkOut;
       out.nights = (out.nights ?? 0) + num(l.nights);
       out.meals ||= l.meal_plan;
-      for (const r of l.rooms) types.set(r.type, (types.get(r.type) ?? 0) + num(r.qty));
+      for (const r of l.rooms) types.set(r.type, (types.get(r.type) ?? 0) + num(r["qty"]));
     } else if (l.kind === "extra") {
       const d = (l.details ?? {}) as Record<string, unknown>;
-      out.checkIn ||= str(d.check_in) || l.date;
-      out.checkOut = str(d.check_out) || out.checkOut;
-      if (d.nights !== undefined) out.nights = (out.nights ?? 0) + num(d.nights);
-      out.meals ||= str(d.meal_plan);
-      const lines = Array.isArray(d.room_lines) ? (d.room_lines as Record<string, unknown>[]) : [];
-      for (const r of lines) types.set(str(r.room), (types.get(str(r.room)) ?? 0) + num(r.qty));
+      out.checkIn ||= str(d["check_in"]) || l.date;
+      out.checkOut = str(d["check_out"]) || out.checkOut;
+      if (d["nights"] !== undefined) out.nights = (out.nights ?? 0) + num(d["nights"]);
+      out.meals ||= str(d["meal_plan"]);
+      const lines = Array.isArray(d["room_lines"])
+        ? (d["room_lines"] as Record<string, unknown>[])
+        : [];
+      for (const r of lines)
+        types.set(str(r["room"]), (types.get(str(r["room"])) ?? 0) + num(r["qty"]));
     } else {
       out.checkIn ||= l.date;
     }

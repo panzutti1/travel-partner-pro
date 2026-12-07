@@ -1139,7 +1139,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen overflow-x-clip bg-muted">
       {/* the dark top bar: brand, one big search in the middle, the employee's tools and account at the end */}
-      <header className="dark sticky top-0 z-40 flex h-14 items-center gap-3 bg-[var(--topbar)] px-3 text-foreground print:hidden lg:px-4">
+      <header className="dark vx-topbar sticky top-0 z-40 flex h-14 items-center gap-3 bg-[var(--topbar)] px-3 text-foreground print:hidden lg:px-4">
         <Link
           to="/workspace"
           aria-label={t("الرئيسية")}
@@ -1160,7 +1160,7 @@ export function FoundationShell({ children }: { children: ReactNode }) {
           {allows("hotel_bookings.manage") && path !== "/new-booking" && (
             <Link
               to="/new-booking"
-              className="hidden h-9 items-center gap-1.5 rounded-full bg-gradient-to-l from-[oklch(0.85_0.12_78)] to-[oklch(0.74_0.14_62)] px-4 text-sm font-semibold text-[oklch(0.25_0.05_60)] transition-transform hover:-translate-y-px sm:inline-flex"
+              className="vx-new-booking hidden h-9 items-center gap-1.5 rounded-full bg-gradient-to-l from-[oklch(0.85_0.12_78)] to-[oklch(0.74_0.14_62)] px-4 text-sm font-semibold text-[oklch(0.25_0.05_60)] transition-transform hover:-translate-y-px sm:inline-flex"
             >
               <Plus className="size-4" />
               {t("حجز جديد")}

@@ -77,40 +77,43 @@
   --color-paper: var(--paper);
 }
 
-/* Day — «Soft Neutral + Teal» (owner 2026-12-05: «الـ Light Mode … مش مريح … عايزه بريميوم زي الدارك»). ONE source of
-   truth for the light theme: the shadcn tokens below, and the raw `--vx-*` tokens that every page with its own scoped
-   palette (.vxt, .vxcb, .vxcs, .vxe, .vxk …) reads in its light block. Dark (.dark) is untouched. */
+/* Day — «CIB Plus» palette (owner 2026-12-07: «شايف الكولورنج بتاع ده … عايز أعمل نفس الكولورنج بالظبط للسيستم في
+   الـ light mode»): warm light grey ground, peach side menu, white cards with hairline borders, charcoal text, the
+   brand orange for the top bar / accents / active items and the deep blue for filled buttons. ONE source of truth for
+   the light theme: the shadcn tokens below, and the raw `--vx-*` tokens that every page with its own scoped palette
+   (.vxt, .vxcb, .vxcs, .vxe, .vxk …) reads in its light block. (The `--vx-teal*` names stay: they are the brand slot.)
+   Dark (.dark) is untouched. */
 :root,
 .vx-paper {
   /* raw light tokens */
-  --vx-bg: #f4f7f7;
-  --vx-bg-2: #ecf1ef;
-  --vx-workspace: #f4f7f7;
+  --vx-bg: #f9f9f9;
+  --vx-bg-2: #f4e7e0;
+  --vx-workspace: #f9f9f9;
   --vx-surface: #ffffff;
-  --vx-surface-2: #f8fafa;
-  --vx-selected: #e6f6f3;
-  --vx-hover: #f0f8f7;
-  --vx-line: #dce6e5;
-  --vx-line-strong: #cbd6d3;
-  --vx-divider: #e8eeee;
-  --vx-text: #172b2b;
-  --vx-text-2: #647575;
-  --vx-muted: #899898;
-  --vx-disabled: #9aa9aa;
-  --vx-teal: #0d9488;
-  --vx-teal-hover: #0f766e;
-  --vx-teal-soft: #e6f6f3;
-  --vx-focus: #14b8a6;
-  --vx-th: #f1f6f5;
-  --vx-nav-active-bg: #ddf1ed;
+  --vx-surface-2: #fbf8f6;
+  --vx-selected: #fdeee5;
+  --vx-hover: #fbf1eb;
+  --vx-line: #e9e9e9;
+  --vx-line-strong: #d6d6d6;
+  --vx-divider: #efefef;
+  --vx-text: #333333;
+  --vx-text-2: #808080;
+  --vx-muted: #959595;
+  --vx-disabled: #b3b3b3;
+  --vx-teal: #ed7026;
+  --vx-teal-hover: #0c5ea8;
+  --vx-teal-soft: #fdeee5;
+  --vx-focus: #ed7026;
+  --vx-th: #f6f1ee;
+  --vx-nav-active-bg: #ecd3c5;
   --vx-success: #16845b;
   --vx-success-bg: #e5f4eb;
   --vx-warning: #a96b12;
   --vx-warning-bg: #fff3da;
   --vx-danger: #c44d4d;
   --vx-danger-bg: #fceaea;
-  --vx-info: #3479b7;
-  --vx-info-bg: #eaf2fb;
+  --vx-info: #0c5ea8;
+  --vx-info-bg: #e7f0f9;
   --vx-shadow-sm: 0 1px 2px rgb(29 42 44 / 0.04);
   --vx-shadow: 0 1px 2px rgb(29 42 44 / 0.04), 0 4px 14px -10px rgb(29 42 44 / 0.12);
 
@@ -126,19 +129,19 @@
   --primary-solid: var(--vx-teal-hover);
   --primary-foreground: #ffffff;
   --secondary: var(--vx-teal-soft);
-  --secondary-foreground: #0b4f48;
+  --secondary-foreground: #9d4a17;
   --muted: var(--vx-bg-2);
   --muted-foreground: var(--vx-text-2);
   --accent: var(--vx-teal-soft);
-  --accent-foreground: #0b4f48;
+  --accent-foreground: #9d4a17;
   --destructive: var(--vx-danger);
   --destructive-foreground: #ffffff;
   --border: var(--vx-line);
   --input: var(--vx-line-strong);
   --ring: var(--vx-focus);
-  --chart-1: #0d9488;
+  --chart-1: #ed7026;
   --chart-2: #c99a3a;
-  --chart-3: #3479b7;
+  --chart-3: #0c5ea8;
   --chart-4: #c96a4a;
   --chart-5: #718487;
   --sidebar: var(--vx-bg-2);
@@ -167,7 +170,7 @@
   /* shell: the side menu's active row and the top bar */
   --nav-active: var(--vx-nav-active-bg);
   --nav-hover: rgb(255 255 255 / 0.7);
-  --topbar: #10292c;
+  --topbar: #ed7026;
   /* overlays, dialog / drawer surfaces, form fields, table heads */
   --overlay: rgb(15 38 41 / 0.42);
   --surface-overlay: var(--vx-surface);
@@ -913,4 +916,32 @@ html:not(.dark) .vx-tl {
   --t-line: var(--vx-line) !important;
   --t-on-mint: #ffffff;
   --t-gold-ink: var(--vx-warning);
+}
+
+/* Day top bar on the brand orange (owner 2026-12-07, CIB Plus look): the header is `.dark`-scoped for its controls;
+   on the orange they read as white glass instead of dark-teal pills. */
+:root:not(.dark) .vx-topbar {
+  --foreground: #ffffff;
+  --muted-foreground: rgb(255 255 255 / 0.86);
+  --card: rgb(255 255 255 / 0.16);
+  --muted: rgb(255 255 255 / 0.16);
+  --accent: rgb(255 255 255 / 0.22);
+  --accent-foreground: #ffffff;
+  --secondary: rgb(255 255 255 / 0.18);
+  --secondary-foreground: #ffffff;
+  --border: rgb(255 255 255 / 0.38);
+  --input: rgb(255 255 255 / 0.45);
+  --field: rgb(255 255 255 / 0.18);
+  --field-solid: #f08a4c;
+  --glass: rgb(255 255 255 / 0.16);
+  --glass-line: rgb(255 255 255 / 0.38);
+  --primary: #ffffff;
+  --primary-solid: #ffffff;
+  --primary-foreground: #c4550f;
+  --ring: #ffffff;
+  --nav-hover: rgb(255 255 255 / 0.18);
+}
+:root:not(.dark) .vx-topbar .vx-new-booking {
+  background: #ffffff;
+  color: #c4550f;
 }

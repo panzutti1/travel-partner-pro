@@ -71,6 +71,7 @@ import {
   supplierTags,
   type BookFilter,
   type SupplierProfile as Profile,
+  owedAfterCheckIn,
 } from "./model";
 import { SupplierAvatar, TAG_TONE } from "./SuppliersPage";
 import { PoolsBlock } from "./SupplierMoney";
@@ -1250,6 +1251,14 @@ export function SupplierProfilePage({ id }: { id: string }) {
   for (const o of opening)
     if (!incompleteCurrencies.has(o.currency))
       groupedOwed[o.currency] = (groupedOwed[o.currency] ?? 0) + Number(o.owed);
+  // every payment to him comes off at once; a booking counts only after check-in (owner 2026-12-07)
+  const after = owedAfterCheckIn(groupedOwed, p.bookings);
+  const listOf = (m: Record<string, number>) =>
+    moneyList(Object.entries(m).map(([currency, v]) => ({ currency, v })));
+  const futureHint = Object.keys(after.future).length
+    ? `حجوزات جاية لسه ما اتسكنتش (${after.refs.join("، ")}): ${listOf(after.future)} — مش محسوبة لحد التسكين` +
+      (Object.keys(after.ahead).length ? ` · دفعنا مقدم عليها ${listOf(after.ahead)}` : "")
+    : "";
   const owedText =
     !p.bookings.length && !opening.length
       ? "—"
@@ -1258,7 +1267,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
         : groupSettlements.isError
           ? "تعذر حساب المستحق"
           : moneyList(
-              Object.entries(groupedOwed).map(([currency, v]) => ({
+              Object.entries(after.now).map(([currency, v]) => ({
                 currency,
                 v: Math.max(0, v),
               })),
@@ -1449,7 +1458,8 @@ export function SupplierProfilePage({ id }: { id: string }) {
               hint={
                 incompleteCurrencies.size
                   ? "بعض التكاليف ناقصة — لا يمكن اعتماد إجمالي هذه العملات"
-                  : "على الحجوزات فقط؛ بدون رصيد المورد أو التأمين"
+                  : futureHint ||
+                    "الحجوزات اللي اتسكنت + الرصيد الافتتاحي، بعد خصم كل اللي اتدفعله (من غير التأمين)"
               }
             />
           )}
@@ -1507,12 +1517,17 @@ export function SupplierProfilePage({ id }: { id: string }) {
                 label="مستحق دفع علينا"
                 icon={<ArrowUpFromLine />}
                 value={owedText}
-                hint={
+                hint={[
+                  futureHint,
                   lateN
                     ? `منها ${moneyList(Object.entries(late).map(([c, v]) => ({ currency: c, v })))} فات ميعادها (${lateN} حجز)`
-                    : "باقي حجوزات اتبعتتله"
-                }
-                tone={Object.values(groupedOwed).some((v) => v > 0) ? "bad" : undefined}
+                    : futureHint
+                      ? ""
+                      : "اللي اتسكن بعد خصم كل اللي اتدفعله",
+                ]
+                  .filter(Boolean)
+                  .join(" — ")}
+                tone={Object.values(after.now).some((v) => v > 0) ? "bad" : undefined}
               />
             </>
           )}

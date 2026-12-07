@@ -1245,11 +1245,31 @@ export function SupplierProfilePage({ id }: { id: string }) {
       Number(x.our_credit ?? x.our_credit_confirmed ?? 0);
   }
   for (const cur of incompleteCurrencies) delete groupedOwed[cur];
+  // the bookings alone (the hero says «على الحجوزات فقط», owner 2026-12-07: it must match the bookings' «المتبقي»)
+  const bookingsOwed: Record<string, number> = { ...groupedOwed };
   // + what we still owe him of the opening balance / additions (owner 2026-11-29)
   const opening = p.opening ?? [];
+  const openingOwed: Record<string, number> = {};
   for (const o of opening)
-    if (!incompleteCurrencies.has(o.currency))
+    if (!incompleteCurrencies.has(o.currency) && Number(o.owed) > 0.005) {
       groupedOwed[o.currency] = (groupedOwed[o.currency] ?? 0) + Number(o.owed);
+      openingOwed[o.currency] = (openingOwed[o.currency] ?? 0) + Number(o.owed);
+    }
+  const pending = Boolean(p.bookings.length && groupSettlements.isPending);
+  const bookingsText = !p.bookings.length
+    ? "—"
+    : pending
+      ? "جار حساب المستحق…"
+      : groupSettlements.isError
+        ? "تعذر حساب المستحق"
+        : moneyList(
+            Object.entries(bookingsOwed).map(([currency, v]) => ({ currency, v: Math.max(0, v) })),
+          );
+  const openingHint = Object.keys(openingOwed).length
+    ? `حجوزات ${bookingsText} + باقي الرصيد الافتتاحي ${moneyList(
+        Object.entries(openingOwed).map(([currency, v]) => ({ currency, v })),
+      )}`
+    : "";
   const owedText =
     !p.bookings.length && !opening.length
       ? "—"
@@ -1445,7 +1465,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
           <WhtRemitTile party={p.party.id} />
           {p.can.money && (
             <BalanceHero
-              value={owedText}
+              value={bookingsText}
               hint={
                 incompleteCurrencies.size
                   ? "بعض التكاليف ناقصة — لا يمكن اعتماد إجمالي هذه العملات"
@@ -1507,11 +1527,16 @@ export function SupplierProfilePage({ id }: { id: string }) {
                 label="مستحق دفع علينا"
                 icon={<ArrowUpFromLine />}
                 value={owedText}
-                hint={
+                hint={[
+                  openingHint,
                   lateN
                     ? `منها ${moneyList(Object.entries(late).map(([c, v]) => ({ currency: c, v })))} فات ميعادها (${lateN} حجز)`
-                    : "باقي حجوزات اتبعتتله"
-                }
+                    : openingHint
+                      ? ""
+                      : "باقي حجوزات اتبعتتله",
+                ]
+                  .filter(Boolean)
+                  .join(" — ")}
                 tone={Object.values(groupedOwed).some((v) => v > 0) ? "bad" : undefined}
               />
             </>

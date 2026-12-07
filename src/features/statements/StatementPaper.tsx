@@ -618,6 +618,7 @@ export function StatementPaper({
         {fig(W.disc, "Adjustments & discounts", m.discounts)}
         {m.wht > 0.005 && fig("خصم تحت حساب الضريبة", "Withholding tax", m.wht)}
         {fig(W.balance, W.balanceEn, Math.abs(m.closing), true)}
+        {m.insurance > 0.005 && fig("تأميننا عند المورد", "Insurance held", m.insurance)}
       </div>
       <div className="formula">
         <span>
@@ -781,7 +782,18 @@ export function StatementPaper({
         {fig(W.disc, "Adjustments", m.discounts)}
         {m.wht > 0.005 && fig("خصم تحت حساب الضريبة", "Withholding tax", m.wht)}
         {fig(W.balance, W.balanceEn, Math.abs(m.closing), true)}
+        {m.insurance > 0.005 && fig("تأميننا عند المورد", "Insurance held", m.insurance)}
       </div>
+      {m.coming > 0.005 && (
+        <p className="note">
+          حجوزات جاية لسه ما اتسكنتش ({m.comingRefs.join("، ")}): {money(m.coming)} {cur} — مش
+          محسوبة في المستحق لحد التسكين.
+          {m.insurance > 0.005 ? " التأمين ضمان ومش محسوب كدفع على الحجوزات." : ""}
+        </p>
+      )}
+      {m.coming <= 0.005 && m.insurance > 0.005 && (
+        <p className="note">التأمين ضمان ومش محسوب كدفع على الحجوزات.</p>
+      )}
       <div className="split">
         <div className="details">
           <h3 className="ar">تفاصيل الحساب</h3>
@@ -901,7 +913,7 @@ export function StatementPaper({
         <div className="payHighlights">
           {fig(W.paid, W.paidEn, m.paid)}
           {fig(W.disc, "Adjustments & discounts", m.discounts)}
-        {m.wht > 0.005 && fig("خصم تحت حساب الضريبة", "Withholding tax", m.wht)}
+          {m.wht > 0.005 && fig("خصم تحت حساب الضريبة", "Withholding tax", m.wht)}
           {fig(W.balance, W.balanceEn, Math.abs(m.closing), true)}
         </div>
         {pays.length === 0 ? (
@@ -969,7 +981,7 @@ export function StatementPaper({
               <div className="payHighlights">
                 {fig(W.paid, W.paidEn, m.paid)}
                 {fig(W.disc, "Adjustments & discounts", m.discounts)}
-        {m.wht > 0.005 && fig("خصم تحت حساب الضريبة", "Withholding tax", m.wht)}
+                {m.wht > 0.005 && fig("خصم تحت حساب الضريبة", "Withholding tax", m.wht)}
                 {fig(W.balance, W.balanceEn, Math.abs(m.closing), true)}
               </div>
               <table className="ledgerTable">

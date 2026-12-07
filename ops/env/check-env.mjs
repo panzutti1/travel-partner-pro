@@ -7,7 +7,7 @@
 // Fails when mode is not "production" and anything still points at the production project, or when a value is missing.
 import { loadEnv } from "vite";
 
-const PROD_REF = process.env.VX_PROD_REF || "xdirzjppdtluoovzhnul";
+const PROD_REF = "xdirzjppdtluoovzhnul"; // fixed on purpose: never taken from the environment
 const mode = process.argv[2];
 if (!mode) {
   console.error("usage: node ops/env/check-env.mjs <mode>");

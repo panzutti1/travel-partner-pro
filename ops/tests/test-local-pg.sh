@@ -138,6 +138,9 @@ printf '%s\n' "DO \$\$ BEGIN RAISE NOTICE 'no booking to try - skipped'; END \$\
 printf '%s\n' "DO \$\$ BEGIN RAISE EXCEPTION 'R:ok (nothing to test)'; END \$\$;" > "$T/t_ok_with_detail.sql"
 printf '%s\n' 'select 1$x$ a $x$;' "\\c $RT" "insert into public.t_rb values ('u_dollar');" '-- $x$' > "$T/u_dollar_after_digit.sql"
 printf '%s\n' 'select 1$x$ a $x$;' "\\! touch $W/u_pwned" '-- $x$' > "$T/v_dollar_shell.sql"
+printf '%s\n' "insert into public.t_rb values ('w_lasterr');" "DO \$\$ BEGIN RAISE EXCEPTION 'commit'; END \$\$;" ":LAST_ERROR_MESSAGE;" "insert into public.t_rb values ('w2');" "$OKB" > "$T/w_last_error_commit.sql"
+printf '%s\n' "DO \$\$ BEGIN RAISE EXCEPTION E'\\\\\\\\! touch $W/x_pwned'; END \$\$;" "select 1 :LAST_ERROR_MESSAGE ;" "$OKB" > "$T/x_last_error_shell.sql"
+printf '%s\n' "DO \$\$ BEGIN PERFORM pg_catalog.set_config('client_' || 'encoding', 'SJIS', false); END \$\$;" "select E'"$'\303\201'"\\' ; commit; insert into public.t_rb select current_user; select '" "-- '" ";" "$OKB" > "$T/y_dynamic_sjis.sql"
 printf "insert into public.t_rb values ('m');\nselect no_such_function();\n" > "$T/m_silent_error.sql"
 psql "$R" -X -q -c "delete from public.zz_environment"
 STAGING_DB_URL="$RT" bash "$W/rt/ops/ci/db-tests.sh" > "$W/d0.txt" 2>&1 && no "db-tests refuses a database without the staging marker" || \
@@ -177,9 +180,12 @@ want FAIL s_skipped.sql "a skipped test is not a pass"
 want FAIL t_ok_with_detail.sql "R:ok with detail is not a pass"
 want FAIL "u_dollar_after_digit.sql — refused" "dollar quote after a digit hiding a reconnect"
 want FAIL "v_dollar_shell.sql — refused" "dollar quote after a digit hiding a shell command"
+want FAIL w_last_error_commit.sql ":LAST_ERROR_MESSAGE is not substituted (each statement is its own -c)"
+want FAIL x_last_error_shell.sql ":LAST_ERROR_MESSAGE cannot run a shell command"
+want FAIL "y_dynamic_sjis.sql — refused" "SJIS backslash trick"
 [ "$(psql "$R" -X -A -t -c "select count(*) from public.t_rb")" = 0 ] && ok "db-tests: nothing committed by any file" \
   || no "db-tests: rows committed: $(psql "$R" -X -A -t -c "select string_agg(x, ',') from public.t_rb")"
-[ ! -e "$W/shell_ran" ] && [ ! -e "$W/q_pwned" ] && [ ! -e "$W/u_pwned" ] && ok "db-tests: no shell command ran" || no "db-tests: a shell command ran"
+[ ! -e "$W/shell_ran" ] && [ ! -e "$W/q_pwned" ] && [ ! -e "$W/u_pwned" ] && [ ! -e "$W/x_pwned" ] && ok "db-tests: no shell command ran" || no "db-tests: a shell command ran"
 psql "$R" -X -q -c "drop owned by $tester cascade" > /dev/null 2>&1; psql "$U" -X -q -c "drop role if exists $tester" > /dev/null 2>&1
 unset VX_STAGING_DB_HOSTS
 psql "$U" -X -q -c "drop database $r"

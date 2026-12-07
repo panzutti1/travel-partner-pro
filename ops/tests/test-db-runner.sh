@@ -57,6 +57,10 @@ accepted "E'' string with backslashes (read the same either way)" $'select E\'a\
 refused '$x$ after a digit (psql starts a quote there) hiding \\c' $'select 1$x$ a $x$;\n\\c db\ninsert into leak values (1);\n-- $x$\n'"$OK"
 refused '$x$ after a letter' $'select x$x$ a $x$;\n\\! id\n-- $x$\n'"$OK"
 refused '$x$ after _' $'select _$x$ a $x$;\nselect 1;\n-- $x$\n'"$OK"
+refused 'set client_encoding'           $'set client_encoding = \'SJIS\';\nselect 1;\n'"$OK"
+refused 'set names'                     $'set names \'SJIS\';\nselect 1;\n'"$OK"
+refused "E'' with a backslash after a non-ASCII character (SJIS trick)" $'select E\'\u00c1\\\' ; commit; select \'\n-- \'\n;\n'"$OK"
+accepted "Arabic inside E'' without a following backslash" $'select E\'\\nPASS 04 \u0641\u0631\u062f\';\n'"$OK"
 accepted 'R:ok block'                "$OK"
 accepted 'leading BEGIN + final ROLLBACK' $'BEGIN;\ninsert into t values (1);\n'"$OK"$'\nROLLBACK;\n'
 accepted 'END inside DO, COMMIT in comment / string' $'DO $$ BEGIN IF true THEN NULL; END IF; END $$;\n-- COMMIT;\nselect \'begin; commit;\';\n/* /* nested */ COMMIT; */ select 1;\n'
@@ -66,6 +70,8 @@ accepted 'positional $1 and quoted ident' $'prepare q(int) as select $1; select 
 
 printf 'BEGIN;\nselect 1;\nROLLBACK;\n' > "$t/f.sql"; python3 -I "$G" sql-check "$t/f.sql" "$t/o.sql" > /dev/null 2>&1
 if grep -qiE '^\s*(BEGIN|ROLLBACK);' "$t/o.sql"; then no "wrapper removed from the copy that runs"; else ok "wrapper removed from the copy that runs"; fi
+printf 'select 1; select 2;\n' > "$t/f.sql"; python3 -I "$G" sql-check "$t/f.sql" "$t/o.sql" > /dev/null 2>&1
+[ "$(tr '\0' '|' < "$t/o.sql")" = "select 1|select 2|" ] && ok "statements written one per entry (each becomes its own psql -c)" || no "statements written one per entry (each becomes its own psql -c)"
 printf 'BEGIN;\nselect 11;\nROLLBACK;\nBEGIN;\nselect 22;\nROLLBACK;\n' > "$t/f.sql"
 n=$(python3 -I "$G" sql-check "$t/f.sql" "$t/o.sql" 2>/dev/null)
 [ "$n" = 2 ] && grep -q 'select 11' "$t/o.sql" && ! grep -q 'select 22' "$t/o.sql" && grep -q 'select 22' "$t/o.sql.2" && ! grep -qiE 'begin|rollback' "$t/o.sql" "$t/o.sql.2" \

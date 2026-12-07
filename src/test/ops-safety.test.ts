@@ -147,12 +147,16 @@ describe("database test runner (pre-merge review F2 / F3)", () => {
     expect(runner).toContain("vxguard verdict");
     expect(runner).toContain("ON_ERROR_ROLLBACK=on");
     expect(runner).toContain(
-      `-c "SELECT pg_catalog.format('VX-TX-START %s', pg_catalog.txid_current())" -f "$run"`,
+      `-c "SELECT pg_catalog.format('VX-TX-START %s', pg_catalog.txid_current())" "\${stmts[@]}"`,
     );
     expect(runner).toContain(
       `-c "SELECT pg_catalog.format('$sentinel %s', pg_catalog.txid_current())" -c 'ROLLBACK'`,
     );
     expect(runner).toContain("standard_conforming_strings=on");
+    expect(runner).toContain("client_encoding=UTF8");
+    // each statement is its own -c: no psql meta-commands or :variable substitution, never -f
+    expect(runner).toContain('stmts+=(-c "$st")');
+    expect(runner).not.toMatch(/psql[^\n]*-f /);
   });
 
   it("refuses a database role that could act outside the transaction", () => {

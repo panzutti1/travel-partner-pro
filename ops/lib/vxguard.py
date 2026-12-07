@@ -10,7 +10,7 @@ Every check REFUSES what it cannot understand. Messages never repeat a URL, pass
   vxguard.py verdict <sentinel> < output  prints pass | fail                                           [db-tests.sh]
   vxguard.py outside-git <path> <repo>    exit 0 = not inside any git work tree or .git directory       [backup, restore]
 
-Environment: VX_PROD_REF (production project ref), VX_STAGING_REF (staging project ref, required for staging-url),
+The production ref is fixed in this file (never read from the environment). Environment: VX_STAGING_REF (staging project ref, required for staging-url),
 VX_STAGING_DB_HOSTS (optional extra "host:port" entries allowed for staging, e.g. a local test database).
 """
 import os
@@ -19,7 +19,7 @@ import sys
 import urllib.parse as up
 
 REFUSE = 3
-PROD = os.environ.get("VX_PROD_REF", "xdirzjppdtluoovzhnul").strip().lower()
+PROD = "xdirzjppdtluoovzhnul"   # fixed on purpose: never taken from the environment
 REF_RE = re.compile(r"^[a-z0-9]{20}$")
 
 
@@ -320,7 +320,7 @@ BANNED_ANYWHERE = re.compile(r"\b(dblink\w*|pg_background\w*|lo_import|lo_export
                              r"pg_ls_dir|pg_stat_file|pg_file_write|pg_reload_conf|pg_terminate_backend|"
                              r"pg_cancel_backend|pg_promote|standard_conforming_strings|backslash_quote|"
                              r"escape_string_warning|pg_execute_server_program|postgres_fdw|"
-                             r"session_replication_role)\b|\b(to|from)\s+program\b|\bcreate\s+extension\b", re.I)
+                             r"session_replication_role|client_encoding)\b|\bset\s+names\b|\b(to|from)\s+program\b|\bcreate\s+extension\b", re.I)
 
 
 def skeleton(s):
@@ -360,6 +360,11 @@ def skeleton(s):
                 if j >= n:
                     refuse("unterminated E'' string")
                 if s[j] == "\\":
+                    if j > 0 and ord(s[j - 1]) > 127:
+                        # in some client encodings (e.g. SJIS) the byte before a backslash can swallow it, so the
+                        # server would end the string here: refused whatever the encoding is set to at run time
+                        refuse("line %d: backslash right after a non-ASCII character inside an E'' string"
+                               % (s.count("\n", 0, j) + 1))
                     j += 2; continue
                 if s[j] == "'":
                     if j + 1 < n and s[j + 1] == "'":
@@ -457,16 +462,22 @@ def cmd_sql_check(src, dst):
             if TX_WORDS.match(w):
                 refuse("top-level %r — transaction control, CALL, COPY and similar statements are not allowed"
                        % w.split(" ")[0])
+    # Output: one statement per entry, NUL-separated. The runner gives each to psql as its own -c, which psql sends
+    # to the server as it is — no meta-commands, no :variable substitution, no client-side lexing at all.
     for n, sec in enumerate(sections, 1):
         body = [sp for sp in sec[1:-1]]
         if not body:
             refuse("an empty BEGIN … ROLLBACK section")
-        out = [c if c == "\n" else " " for c in s]          # keep line numbers
+        stmts = []
         for a2, b2 in body:
-            end = min(b2 + 1, len(s))
-            out[a2:end] = list(s[a2:end])
+            st = s[a2:b2].strip()
+            if st.startswith("\\"):
+                refuse("a statement starts with a backslash (psql would run it as a meta-command)")
+            if "\x00" in st:
+                refuse("NUL byte in a statement")
+            stmts.append(st)
         with open(dst if n == 1 else "%s.%d" % (dst, n), "w", encoding="utf-8") as fh:
-            fh.write("".join(out))
+            fh.write("\x00".join(stmts) + "\x00")
     print(len(sections))
 
 

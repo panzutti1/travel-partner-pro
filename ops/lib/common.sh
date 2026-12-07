@@ -2,14 +2,15 @@
 # Valley X ops — shared guards. Sourced by every script under ops/.
 # Nothing here prints a URL, password, key or token.
 
-VX_PROD_REF="${VX_PROD_REF:-xdirzjppdtluoovzhnul}"
+# Fixed here on purpose: an environment variable must never be able to change which project counts as production.
+VX_PROD_REF=xdirzjppdtluoovzhnul
 
 die() { printf 'STOP: %s\n' "$*" >&2; exit 1; }
 say() { printf '%s\n' "$*" >&2; }
 
 VX_OPS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VX_REPO_DIR="$(cd "$VX_OPS_DIR/.." && pwd)"
-vxguard() { VX_PROD_REF="$VX_PROD_REF" python3 -I "$VX_OPS_DIR/lib/vxguard.py" "$@"; }
+vxguard() { python3 -I "$VX_OPS_DIR/lib/vxguard.py" "$@"; }
 
 # libpq settings that can send a connection somewhere other than the URL, or supply other credentials: dropped, so the
 # validated URL alone decides the target. (Service files and ~/.pgpass are only read when these point at them.)
@@ -17,14 +18,14 @@ unset PGHOST PGHOSTADDR PGPORT PGSERVICE PGSERVICEFILE PGDATABASE PGUSER PGPASSF
       PGSSLMODE PGREQUIRESSL PGTARGETSESSIONATTRS PGLOADBALANCEHOSTS
 
 # True when a value names the production project — any letter case, percent-encoded (also twice) or not.
-is_prod_target() { [ -n "$1" ] && printf '%s' "$1" | VX_PROD_REF="$VX_PROD_REF" python3 -I -c '
+is_prod_target() { [ -n "$1" ] && printf '%s' "$1" | VX_PROD_REF_FIXED="$VX_PROD_REF" python3 -I -c '
 import sys, urllib.parse as u, os
 s = sys.stdin.read()
 for _ in range(6):
     t = u.unquote(s)
     if t == s: break
     s = t
-sys.exit(0 if os.environ["VX_PROD_REF"].lower() in s.lower() else 1)'; }
+sys.exit(0 if os.environ["VX_PROD_REF_FIXED"].lower() in s.lower() else 1)'; }
 
 # Only the local Supabase stack (supabase start) may receive restores or writes from these scripts.
 # The URL must be exactly postgres(ql)://user[:pw]@127.0.0.1|localhost:54322/<db> — no query string, no % in the host.

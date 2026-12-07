@@ -14,8 +14,10 @@
 #     its own); a file made of several BEGIN … ROLLBACK sections runs each section in its own transaction;
 #   * dblink / pg_background / server-file / backend-control functions or COPY … PROGRAM anywhere;
 #   * anything it cannot parse (unterminated string, comment or body).
-# The checked copy then runs as  BEGIN → file → sentinel → ROLLBACK  with ON_ERROR_ROLLBACK=on (each statement in its
-# own savepoint, so every block runs) and -X (no psqlrc).
+# The checked copy then runs as  BEGIN → statements → end marker → ROLLBACK, each statement passed as its own -c, which
+# psql sends to the server unchanged (no meta-commands, no :variable substitution, no client-side reading of the file),
+# with ON_ERROR_ROLLBACK=on (each statement in its own savepoint, so every block runs), -X (no psqlrc) and the client
+# encoding fixed to UTF-8.
 # Detection: the transaction id is printed before the file and again after it (with a random end marker); a COMMIT
 # anywhere — even one hidden from the file check — ends that transaction, the ids differ and the file FAILS.
 # Containment: refused unless the role is not a superuser, has no CREATE on the database, is in no server-program /
@@ -51,7 +53,7 @@ pre=$(PGPASSWORD="$STAGING_PASS" PGOPTIONS='-c default_transaction_read_only=on'
     (pg_has_role(current_user, 'pg_execute_server_program', 'USAGE') or pg_has_role(current_user, 'pg_read_server_files', 'USAGE')
        or pg_has_role(current_user, 'pg_write_server_files', 'USAGE'))::int,
     (select count(*) from pg_extension where extname in ('dblink', 'pg_background', 'postgres_fdw', 'file_fdw', 'adminpack',
-       'plpython3u', 'plperlu', 'pltclu')),
+       'plpython3u', 'plperlu', 'pltclu', 'http', 'pgsql-http', 'wrappers', 'mysql_fdw', 'oracle_fdw', 'multicorn')),
     (select count(*) from pg_roles r where r.rolname <> current_user and pg_has_role(current_user, r.oid, 'MEMBER')
        and (r.rolsuper or r.rolcreaterole or has_database_privilege(r.oid, current_database(), 'CREATE')
             or r.rolname in ('pg_execute_server_program', 'pg_read_server_files', 'pg_write_server_files'))),
@@ -72,10 +74,14 @@ for f in "$root"/supabase/tests/$pattern.sql; do
   for i in $(seq 1 "$sections"); do                 # each BEGIN … ROLLBACK section in its own transaction
     run="$work/run.sql"; [ "$i" -eq 1 ] || run="$work/run.sql.$i"
     sentinel="VX-END-$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+    # every statement is its own -c: psql sends it to the server unchanged — no meta-commands, no :variables, no
+    # client-side lexing (so nothing depends on this check reading the file exactly as psql would)
+    stmts=(); while IFS= read -r -d '' st; do stmts+=(-c "$st"); done < "$run"
     # the transaction id is printed before and after the file: any COMMIT, however it was hidden, changes it
-    out=$(PGPASSWORD="$STAGING_PASS" PGOPTIONS='-c vx.env=staging -c statement_timeout=120s -c standard_conforming_strings=on' \
+    out=$(PGPASSWORD="$STAGING_PASS" PGCLIENTENCODING=UTF8 \
+          PGOPTIONS='-c vx.env=staging -c statement_timeout=120s -c standard_conforming_strings=on -c client_encoding=UTF8' \
           psql "$STAGING_URL" -X -q -A -t -v ON_ERROR_ROLLBACK=on \
-          -c 'BEGIN' -c "SELECT pg_catalog.format('VX-TX-START %s', pg_catalog.txid_current())" -f "$run" \
+          -c 'BEGIN' -c "SELECT pg_catalog.format('VX-TX-START %s', pg_catalog.txid_current())" "${stmts[@]}" \
           -c "SELECT pg_catalog.format('$sentinel %s', pg_catalog.txid_current())" -c 'ROLLBACK' 2>&1 || true)
     if [ "$(printf '%s\n' "$out" | vxguard verdict "$sentinel")" != pass ]; then
       verdict=fail; errs+="$(printf '%s\n' "$out" | grep -E 'ERROR:|FATAL:' | head -4)"$'\n'

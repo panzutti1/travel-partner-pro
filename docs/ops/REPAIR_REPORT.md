@@ -39,7 +39,7 @@ owner's password and machine (see «Owner actions»).
 | `docs/ops/REPAIR_REPORT.md` | this report |
 
 Size of the PR against `main` (acb6e41), counted with `git diff --stat`: **54 files** (51 new, 3 modified:
-`.gitignore`, `AGENTS.md`, `package.json`) after the fifth commit (the third commit added `ops/lib/vxguard.py` and
+`.gitignore`, `AGENTS.md`, `package.json`) after the sixth commit (the third commit added `ops/lib/vxguard.py` and
 `ops/tests/test-db-runner.sh`). Earlier versions of this report said 53; the second commit had 52.
 
 Not changed: `deploy-cpanel.yml`, `deploy/receiver.php`, `.env`, `supabase/config.toml`, every file in
@@ -49,10 +49,10 @@ Not changed: `deploy-cpanel.yml`, `deploy/receiver.php`, `.env`, `supabase/confi
 
 | Suite | Result |
 |---|---|
-| `ops/tests/test-guards.sh` (incl. every staging / password / backup-folder repro of the second and third reviews) | 52 passed, 0 failed |
-| `ops/tests/test-supabase-safe.sh` (fake CLI; every review's bypasses) | 80 passed, 0 failed |
-| `ops/tests/test-db-runner.sh` (file check: 39 attack / edge files; verdict: 31 cases incl. transaction-id mismatch; `$` glued to a name / number; 156 of the 157 existing test files pass the file check — `payment_terms.sql` line 77 has a backslash in a plain string and is refused until rewritten) | 77 passed, 0 failed |
-| `ops/tests/test-local-pg.sh` (throwaway PostgreSQL 16: verify incl. stopped run / empty functions, tamper, broken dump, unredacted Auth, compare without cron.job, neutralise guard, restore, compare, one-cent change; db-tests on a real server: marker, host allowlist, \c, \gexec, \!, E'' trick, $-identifier trick, COMMIT, diagnostic / failing `R:` messages, two sections, silent files) | 47 passed, 0 failed — **0 rows committed, no shell command ran**; runs as a plain test role; a superuser, a role with CREATE on the database and a role that can SET ROLE into a superuser are refused; the third review's non-ASCII, `standard_conforming_strings`, dynamic COPY … PROGRAM and dynamic COMMIT files all fail |
+| `ops/tests/test-guards.sh` (incl. every staging / password / backup-folder repro of the second and third reviews) | 53 passed, 0 failed |
+| `ops/tests/test-supabase-safe.sh` (fake CLI; every review's bypasses) | 81 passed, 0 failed |
+| `ops/tests/test-db-runner.sh` (file check: 39 attack / edge files; verdict: 31 cases incl. transaction-id mismatch; `$` glued to a name / number; 156 of the 157 existing test files pass the file check — `payment_terms.sql` line 77 has a backslash in a plain string and is refused until rewritten) | 82 passed, 0 failed |
+| `ops/tests/test-local-pg.sh` (throwaway PostgreSQL 16: verify incl. stopped run / empty functions, tamper, broken dump, unredacted Auth, compare without cron.job, neutralise guard, restore, compare, one-cent change; db-tests on a real server: marker, host allowlist, \c, \gexec, \!, E'' trick, $-identifier trick, COMMIT, diagnostic / failing `R:` messages, two sections, silent files) | 50 passed, 0 failed — **0 rows committed, no shell command ran** (incl. the fifth review's `:LAST_ERROR_MESSAGE` and SJIS files); runs as a plain test role; a superuser, a role with CREATE on the database and a role that can SET ROLE into a superuser are refused; the third review's non-ASCII, `standard_conforming_strings`, dynamic COPY … PROGRAM and dynamic COMMIT files all fail |
 | `backup.sh` → `verify.sh` → `encrypt.sh` smoke run (fake CLI / Docker, a password-protected local PostgreSQL standing in for production) | backup DONE, verify PASSED, encrypted 0600; the password is in no file and in no child program's environment; it appears only in the 3 `supabase db dump` arguments (documented limit); a folder inside the repo and a key=value URL are refused before anything is created |
 | I1 search_path on 56 stub signatures: refuse without `vx.env`, apply, rollback | apply → its own check passes (NOTICE); after rollback the same check RAISES listing the functions |
 | `drift_report.py` on local PG: 2-argument function with a different body, new `--csv` and old unquoted files | `differs` reported in both (the reviewed version reported `repo_only`) |
@@ -133,6 +133,17 @@ Every earlier exploit was re-run and is refused or fails. Three new bypasses wer
 | HIGH: `1$x$` — psql starts a dollar quote after a number where the check did not, so a later `$x$` hid `\c` / `\!` (shell ran, a row survived) | a `$` directly after a letter, digit or `_` is refused | refused (end to end: no file written, no row kept) |
 | (own hardening) start / end queries could be shadowed through search_path; a role could SET ROLE into a superuser | queries use `pg_catalog.format(…, pg_catalog.txid_current())`; the pre-flight also refuses membership in powerful roles and CREATEROLE | refused |
 
+## C6. Fifth independent review and what was fixed
+
+Every earlier exploit was re-run and is refused or fails. New findings, fixed in the sixth commit:
+
+| Finding | Fix | Now |
+|---|---|---|
+| CRITICAL: psql substitutes `:LAST_ERROR_MESSAGE` (the file's own error text) and reads it as script text, so a file could COMMIT or run `\!` | the runner no longer gives the file to psql's script reader at all: every checked statement is its own `psql -c`, which psql sends to the server unchanged — no meta-commands, no `:variables`, no client-side lexing | fails; no row kept, no shell |
+| CRITICAL: switching the client encoding to SJIS (0x81 swallows a backslash) made `E'Á\'` end early on the server | `client_encoding` / `SET NAMES` refused; a backslash right after a non-ASCII character inside `E''` refused (covers a run-time switch through `set_config`); the runner fixes the encoding to UTF-8 | refused |
+| HIGH: `VX_PROD_REF=<anything>` in the environment turned the CLI guard off | production's ref is fixed in `common.sh`, `vxguard.py` and `check-env.mjs`; the environment cannot change it | refused |
+| LOW: synchronous outbound extensions (`http`, `wrappers`, other FDWs) not in the containment list | added | refused |
+
 ## D. Findings, reconciliation and drift
 
 **Migration history** (`ops/migrations/history_drift.py`): production 414 rows, repo 407 files, 233 share a version,
@@ -189,7 +200,7 @@ through SECURITY DEFINER functions (by design); leaked-password protection is of
 9. The guards recognise production by its project ref (any case). A connection string that reaches production by a raw IP address is not recognised by `supabase-safe.sh`; `db-tests.sh` still stops it (no staging marker).
 10. Database tests have still never run against a real copy of this schema (no staging yet); only the runner itself is proven. With the strict verdict, diagnostic-only files (e.g. `amend_waits_for_gm.sql`, which raises its observations as `R:…`) will report FAIL until they are rewritten to state PASS / FAIL.
 11. CLI guard: a 127.0.0.1 / localhost address that is really a tunnel to production cannot be recognised; an unrecognised flag that takes a value can make a read-only command look like another and be refused (fail-closed, never the reverse).
-12. DB runner: the file check is a static parser modelled on psql's lexer, not psql itself. Behind it: PostgreSQL refuses COMMIT inside the runner's transaction from dynamic SQL; the transaction-id check turns any commit that still happens into a FAIL (the rows would already be committed on staging); the role checks stop shell / file / second-connection tricks. What a permitted role may do inside the transaction (e.g. call `net.http_*` if pg_net is installed — its requests are queued in a table and dropped on ROLLBACK) is rolled back. Run the tests only on a disposable staging copy.
+12. DB runner: statements are split by a static parser and each is sent with its own `psql -c` (psql adds nothing); if the split ever disagrees with the server, a chunk could hold more than one statement. Behind it: PostgreSQL refuses COMMIT inside the runner's transaction from dynamic SQL; the transaction-id check turns any commit that still happens into a FAIL (the rows would already be committed on staging); the role checks stop shell / file / second-connection tricks. What a permitted role may do inside the transaction (e.g. call `net.http_*` if pg_net is installed — its requests are queued in a table and dropped on ROLLBACK) is rolled back. Run the tests only on a disposable staging copy.
 14. The strict verdict will fail existing tests that report `R:ok <details>`, skip with a NOTICE, or print diagnostics (`amend_waits_for_gm.sql` and ~15 others), and `payment_terms.sql` is refused for a backslash in a plain string — they need rewriting before the staging run is green. Existing test files were not changed in this PR.
 15. The runner needs a dedicated, non-superuser test role on staging (owner action 5); on a Supabase project the default `postgres` role has CREATE on the database and is refused.
 13. The «staging» GitHub environment protects the secret only once the owner creates it with a deployment-branch rule and moves `STAGING_DB_URL` into it (owner action 5).
@@ -219,6 +230,6 @@ through SECURITY DEFINER functions (by design); leaked-password protection is of
 | Backup & recovery (25) | 3 | 9 | package + local tests; **no backup exists yet** (+16 when actions 1–2 pass) |
 | Migration safety & drift (20) | 6 | 17 | guard + policy + 12 recovered + drift explained to 1 line |
 | Environment separation (15) | 5 | 13 | proven by real builds both ways; staging project not created |
-| CI/CD & tests (15) | 7 | 10 | gates + workflows built; four independent reviews (9 + 8 + 11 + 3 findings, all fixed and re-attacked); staging never deployed; 22 old failures remain |
+| CI/CD & tests (15) | 7 | 10 | gates + workflows built; five independent reviews (9 + 8 + 11 + 3 + 4 findings, all fixed and re-attacked); staging never deployed; 22 old failures remain |
 | Security (15) | 11 | 11 | reviewed + scripts ready; nothing applied (by rule) |
 | Operations / documentation (10) | 6 | 6 | runbook + policy written, but nothing rehearsed by the owner yet |

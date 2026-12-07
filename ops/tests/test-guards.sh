@@ -98,6 +98,8 @@ nogit=$(mktemp -d); for b in bash python3 dirname cat printf sed tr mkdir; do ln
 ( PATH="$nogit"; . "$here/../lib/common.sh"; require_outside_git "$tmp/elsewhere" ) > /dev/null 2>&1 \
   && no "git missing: refused (fail closed)" || ok "git missing: refused (fail closed)"
 rm -rf "$tmp" "$nogit"
+( export VX_PROD_REF=zzzzzzzzzzzzzzzzzzzz; . "$here/../lib/common.sh"; is_prod_target "postgresql://postgres.$P:x@h/db" && [ "$VX_PROD_REF" = "$P" ] ) \
+  && ok "VX_PROD_REF in the environment is ignored" || no "VX_PROD_REF in the environment is ignored"
 ( . "$here/../lib/common.sh"; is_prod_target "https://$P.supabase.co" ) && ok "API URL detected as production" || no "API URL detected as production"
 ( . "$here/../lib/common.sh"; is_prod_target "postgres.%2578DIRZJPPDTLUOOVZHNUL@h" ) && ok "double-encoded upper-case ref detected as production" || no "double-encoded upper-case ref detected as production"
 

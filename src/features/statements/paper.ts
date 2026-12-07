@@ -340,6 +340,11 @@ export type PaperModel = {
   /** «رصيد افتتاحي» owed, dated in the period */
   openingDue: number;
   closing: number;
+  /** supplier (owner 2026-12-07): our insurance with him (out of `paid` and `closing`) and the bookings not
+      checked in yet (out of `charged` and `closing`, shown apart) */
+  insurance: number;
+  coming: number;
+  comingRefs: string[];
   pending: number;
   aging: AgingBucket[];
   payments: (StatementMove & { text: string; refund: boolean })[];
@@ -363,7 +368,9 @@ export function paperModel(
   const bk = body.filter((l) => l.booking);
   const charged = r2(bk.reduce((s, l) => s + l.debit - l.credit, 0));
   const additions = r2(body.filter((l) => l.addition).reduce((s, l) => s + l.debit - l.credit, 0));
-  const openingDue = r2(body.filter((l) => l.openingDue).reduce((s, l) => s + l.debit - l.credit, 0));
+  const openingDue = r2(
+    body.filter((l) => l.openingDue).reduce((s, l) => s + l.debit - l.credit, 0),
+  );
   const credit = r2(
     body
       .filter((l) => !l.booking && !l.addition && !l.openingDue)
@@ -376,16 +383,31 @@ export function paperModel(
       .reduce((s, m) => s + num(m.amount), 0),
   );
   const ymd = (d.generated_at ?? new Date().toISOString()).slice(2, 10).replace(/-/g, "");
+  // «مستحق علينا» for a supplier counts what went in, after every payment, without the insurance (owner 2026-12-07)
+  const sup = d.side === "supplier";
+  const insurance = sup ? Math.max(0, r2(num(d.insurance ?? 0))) : 0;
+  const comingRefs: string[] = [];
+  let coming = 0;
+  if (sup)
+    for (const b of d.bookings)
+      if (b.checked_in === false && b.status !== "cancelled") {
+        coming += Math.max(0, num(b.amount) - num(b.at_supplier ?? 0));
+        comingRefs.push(b.ref);
+      }
+  coming = r2(coming);
   return {
     number: `ST-${d.party.code || "X"}-${ymd}`,
     opening,
-    charged,
-    paid: r2(credit - discounts - wht),
+    charged: r2(charged - coming),
+    insurance,
+    coming,
+    comingRefs,
+    paid: r2(credit - discounts - wht - insurance),
     discounts,
     wht,
     additions,
     openingDue,
-    closing,
+    closing: r2(closing + insurance - coming),
     pending,
     aging: aging(d, today),
     payments: moves

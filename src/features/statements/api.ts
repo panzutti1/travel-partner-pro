@@ -83,6 +83,8 @@ export type StatementBooking = {
   at_supplier_total?: number;
   customer_due_date?: string | null;
   supplier_due_date?: string | null;
+  /** checked in / done, or a room marked «سكن» (supplier statements, owner 2026-12-07) */
+  checked_in?: boolean;
 };
 export type StatementMove = {
   id: string;
@@ -127,6 +129,8 @@ export type StatementDetail = {
   generated_at: string;
   bookings: StatementBooking[];
   moves: StatementMove[];
+  /** our insurance with the supplier now (a guarantee, not a payment for bookings) */
+  insurance?: number;
 };
 
 /**

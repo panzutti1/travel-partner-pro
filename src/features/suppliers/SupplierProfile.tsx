@@ -1315,9 +1315,19 @@ export function SupplierProfilePage({ id }: { id: string }) {
                 }),
               ),
             );
-  const futureSmall = Object.keys(after.future).length
-    ? `(على حجوزات مستقبلية ${listOf(after.future)} — بتدخل لما يبدأ تنفيذها)`
+  // after the coming bookings: the whole total, signed like the card (owner 2026-12-08: «التوتال كله … مش 27 بس»)
+  const hasFuture = Object.keys(after.future).length > 0;
+  const afterAll = (signed: boolean) =>
+    moneyList(
+      Object.entries(groupedOwed).map(([currency, v]) => ({
+        currency,
+        v: Math.round((signed ? -v : Math.max(0, v)) * 100) / 100,
+      })),
+    );
+  const futureBalance = hasFuture
+    ? `(بعد الحجوزات المستقبلية: \u2066${afterAll(true)}\u2069${Object.values(groupedOwed).some((v) => v > 0.005) ? " علينا" : ""})`
     : undefined;
+  const futureOwed = hasFuture ? `(بعد الحجوزات المستقبلية: ${afterAll(false)})` : undefined;
   // the bookings line: what went in; the coming ones (not checked in yet) apart
   const comingRows = p.bookings.filter((b) => b.checked_in === false && !b.cancelled);
   const comingCount = new Set(comingRows.map((b) => b.group_id ?? b.reservation_id)).size;
@@ -1554,7 +1564,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
                 ? "بالسالب = علينا للمورد · الحجوزات اللي اتسكنت بعد كل اللي اتدفعله"
                 : "بالموجب = لينا عنده · الحجوزات اللي اتسكنت بعد كل اللي اتدفعله"
             }
-            future={futureSmall}
+            future={futureBalance}
             tone={netWeOwe ? "bad" : undefined}
           />
           <MoneyCard
@@ -1582,7 +1592,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
                   ? `منها ${listOf(late)} فات ميعادها (${lateN} حجز)`
                   : "اللي اتسكن بعد خصم كل اللي اتدفعله"
             }
-            future={futureSmall}
+            future={futureOwed}
             tone="bad"
           />
           <MoneyCard

@@ -480,8 +480,8 @@ export function ApproveDialog({
       <DialogContent className="max-w-lg">
         <DialogTitle>موافقة على {t.ref}</DialogTitle>
         <DialogDescription>
-          {purposeLabel(t.purpose)} بمبلغ {formatMoney(t.amount, t.currency)} لـ {t.payee_name}. حدّد
-          الحساب أو اتركه للحسابات.
+          {purposeLabel(t.purpose)} بمبلغ {formatMoney(t.amount, t.currency)} لـ {t.payee_name}.
+          حدّد الحساب أو اتركه للحسابات.
         </DialogDescription>
         <BatchNote id={t.id} currency={t.currency} canReject />
         <form
@@ -881,7 +881,8 @@ export function RefundDialog({
       <DialogContent className="max-w-lg">
         <DialogTitle>استرداد جدية من {t.party_name}</DialogTitle>
         <DialogDescription>
-          الحجز {t.booking_ref} اتلغى. سجّل استلام {formatMoney(refundDue(t), t.currency)} من المورد.
+          الحجز {t.booking_ref} اتلغى. سجّل استلام {formatMoney(refundDue(t), t.currency)} من
+          المورد.
         </DialogDescription>
         <form
           className="space-y-3"

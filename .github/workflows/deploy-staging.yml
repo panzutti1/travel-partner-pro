@@ -96,7 +96,9 @@ jobs:
           case "$H" in *staging*) ;; *) echo "::error::STAGING_HOST must be the staging subdomain (its name contains 'staging')"; exit 1 ;; esac
           case "$H" in system.alocation.com.eg|*.system.alocation.com.eg|alocation.com.eg|www.alocation.com.eg)
             echo "::error::STAGING_HOST must never be the production site"; exit 1 ;; esac
-          case "$(printf '%s %s' "$U" "$R" | tr '[:upper:]' '[:lower:]')" in *xdirzjppdtluoovzhnul*) echo "::error::staging variables name the PRODUCTION project"; exit 1 ;; esac
+          # the shared checker knows production's ref and key (never written in this file)
+          d=$(mktemp -d); printf '%s\n%s\n' "$U" "$R" | tr '[:upper:]' '[:lower:]' > "$d/staging-vars.txt"
+          bash ops/env/check-no-prod-ref.sh "$d" || { echo "::error::staging variables name the PRODUCTION project"; exit 1; }
       - name: Write .env.staging.local from the staging variables
         env:
           U: ${{ vars.STAGING_SUPABASE_URL }}

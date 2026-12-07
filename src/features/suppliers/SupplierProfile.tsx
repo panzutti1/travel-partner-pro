@@ -80,7 +80,6 @@ import {
 } from "./model";
 import { SupplierAvatar, TAG_TONE } from "./SuppliersPage";
 import { PoolRequestDialog, PoolsBlock } from "./SupplierMoney";
-import { DeductPayDialog } from "./DeductPayDialog";
 import { SupplierWhtBlock } from "@/features/wht/SupplierWhtBlock";
 import { WhtRemitTile } from "@/features/wht/WhtRemitTile";
 import { PartyDocumentsPanel } from "./SupplierDocs";
@@ -1189,7 +1188,6 @@ export function SupplierProfilePage({ id }: { id: string }) {
   const [panel, setPanel] = useState<"all" | "collect" | "wht" | "bookings" | null>(null);
   const [pay, setPay] = useState<{ wht: boolean } | null>(null);
   const [excelBusy, setExcelBusy] = useState(false);
-  const [deduct, setDeduct] = useState(false);
   const qc = useQueryClient();
   const toggleSection = (k: string) =>
     setSections((s) => {
@@ -1627,9 +1625,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
           <Percent className="size-4" /> خصم 3%
         </Button>
         {p.can.money && (
-          <Button onClick={() => setDeduct(true)}>
-            <ReceiptText className="size-4" /> خصم ودفع
-          </Button>
+          <PartyAdjustButton party={p.party.id} side="supplier" label="خصم وإضافة" solid />
         )}
         <Button variant="ghost" className="ms-auto" onClick={() => setPanel("all")}>
           <LayoutGrid className="size-4" /> كل الإجراءات
@@ -2086,7 +2082,6 @@ export function SupplierProfilePage({ id }: { id: string }) {
           <PoolRequestDialog p={p} pool="balance" onClose={() => setPay(null)} />
         ))}
 
-      {deduct && <DeductPayDialog p={p} onClose={() => setDeduct(false)} />}
       {editing && <EditCompany p={p} onClose={() => setEditing(false)} />}
       {typing && (
         <PartyTypeDialog id={p.party.id} from="supplier" onClose={() => setTyping(false)} />

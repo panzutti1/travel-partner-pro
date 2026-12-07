@@ -371,7 +371,18 @@ export function DiscountDialog({
 }
 
 /** «خصم / إضافة» at the top of a customer's / supplier's page — the general manager only (owner 2026-11-27). */
-export function PartyAdjustButton({ party, side }: { party: string; side: DiscountSide }) {
+export function PartyAdjustButton({
+  party,
+  side,
+  label = "خصم / إضافة",
+  solid = false,
+}: {
+  party: string;
+  side: DiscountSide;
+  /** the supplier page's quick action reads «خصم وإضافة» (owner 2026-12-07) */
+  label?: string;
+  solid?: boolean;
+}) {
   const q = useQuery(discountsQuery(party));
   const [open, setOpen] = useState(false);
   const d = q.data;
@@ -379,8 +390,8 @@ export function PartyAdjustButton({ party, side }: { party: string; side: Discou
   const owed = d.owed.filter((o) => o.side === side && o.owed > 0);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        <BadgePercent className="size-4" /> خصم / إضافة
+      <Button variant={solid ? "default" : "outline"} onClick={() => setOpen(true)}>
+        <BadgePercent className="size-4" /> {label}
       </Button>
       {open && (
         <DiscountDialog party={party} side={side} owed={owed} onClose={() => setOpen(false)} />

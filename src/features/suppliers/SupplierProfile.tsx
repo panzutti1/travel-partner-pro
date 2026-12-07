@@ -264,7 +264,7 @@ function EditOffer({ id, onClose }: { id: string; onClose: () => void }) {
   return <OfferDialog offer={offer} kind={offer.kind} onClose={onClose} />;
 }
 
-function Overview({ p }: { p: Profile }) {
+function Overview({ p, compact = false }: { p: Profile; compact?: boolean }) {
   const canOffers = useQuery(offerCanEditQuery).data === true;
   const { allows } = useAuth();
   const [offer, setOffer] = useState<string | null>(null);
@@ -416,44 +416,46 @@ function Overview({ p }: { p: Profile }) {
             </p>
           )}
         </Block>
-        <Block
-          title="الحجوزات بالأرقام"
-          icon={<CalendarDays className="size-4" />}
-          art={strip("overview-luggage")}
-        >
-          <div className="flex flex-wrap gap-1.5 text-xs">
-            {Object.entries(p.stats.by_kind).map(([k, n]) => (
-              <span key={k} className="rounded-full border px-2 py-0.5">
-                {KIND_LABEL[k] ?? k} <b className="tabular-nums">{n}</b>
-              </span>
-            ))}
-          </div>
-          {p.stats.by_year.length > 0 && (
-            <div className="mt-3 space-y-1">
-              {p.stats.by_year.map((y) => {
-                const max = Math.max(...p.stats.by_year.map((x) => x.bookings));
-                return (
-                  <div key={y.year} className="flex items-center gap-2 text-xs">
-                    <span className="w-10 tabular-nums">{y.year}</span>
-                    <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-                      <span
-                        className="block h-full rounded-full bg-primary"
-                        style={{ width: `${(y.bookings / max) * 100}%` }}
-                      />
-                    </span>
-                    <span className="w-8 text-end tabular-nums">{y.bookings}</span>
-                  </div>
-                );
-              })}
+        {!compact && (
+          <Block
+            title="الحجوزات بالأرقام"
+            icon={<CalendarDays className="size-4" />}
+            art={strip("overview-luggage")}
+          >
+            <div className="flex flex-wrap gap-1.5 text-xs">
+              {Object.entries(p.stats.by_kind).map(([k, n]) => (
+                <span key={k} className="rounded-full border px-2 py-0.5">
+                  {KIND_LABEL[k] ?? k} <b className="tabular-nums">{n}</b>
+                </span>
+              ))}
             </div>
-          )}
-          <dl className="mt-3">
-            <Row k="أول حجز" v={p.stats.first ? dateAr(p.stats.first) : ""} />
-            <Row k="آخر حجز" v={p.stats.last ? dateAr(p.stats.last) : ""} />
-            <Row k="ليالي غرف" v={p.stats.nights ? String(p.stats.nights) : ""} />
-            <Row k="اتلغى" v={p.stats.cancelled ? String(p.stats.cancelled) : ""} />
-          </dl>
-        </Block>
+            {p.stats.by_year.length > 0 && (
+              <div className="mt-3 space-y-1">
+                {p.stats.by_year.map((y) => {
+                  const max = Math.max(...p.stats.by_year.map((x) => x.bookings));
+                  return (
+                    <div key={y.year} className="flex items-center gap-2 text-xs">
+                      <span className="w-10 tabular-nums">{y.year}</span>
+                      <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                        <span
+                          className="block h-full rounded-full bg-primary"
+                          style={{ width: `${(y.bookings / max) * 100}%` }}
+                        />
+                      </span>
+                      <span className="w-8 text-end tabular-nums">{y.bookings}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <dl className="mt-3">
+              <Row k="أول حجز" v={p.stats.first ? dateAr(p.stats.first) : ""} />
+              <Row k="آخر حجز" v={p.stats.last ? dateAr(p.stats.last) : ""} />
+              <Row k="ليالي غرف" v={p.stats.nights ? String(p.stats.nights) : ""} />
+              <Row k="اتلغى" v={p.stats.cancelled ? String(p.stats.cancelled) : ""} />
+            </dl>
+          </Block>
+        )}
         {p.requirements.length > 0 && (
           <Block title="بيطلب من العميل" icon={<FileText className="size-4" />}>
             <ul className="space-y-1 text-sm">
@@ -1797,64 +1799,8 @@ export function SupplierProfilePage({ id }: { id: string }) {
         >
           <div className="space-y-4">
             {!p.party.is_individual && <KeyContactsCard party={p.party.id} canEdit={p.can.edit} />}
+            <Overview p={p} compact />
             <DataTab p={p} />
-          </div>
-        </Fold>
-        <Fold
-          id="overview"
-          title="نظرة عامة والعقود"
-          icon={<LayoutGrid />}
-          open={sections.has("overview")}
-          onToggle={toggleSection}
-          wide
-        >
-          <div className="space-y-4">
-            <TileRow title="الحجوزات">
-              <Tile
-                label="حجوزات"
-                icon={<Briefcase />}
-                value={p.stats.commercial?.total ?? p.stats.total}
-                hint={
-                  p.stats.commercial && p.stats.commercial.periods > p.stats.commercial.total
-                    ? `${p.stats.commercial.periods} فترة · ${p.stats.commercial.cancelled} ملغية`
-                    : `${p.stats.commercial?.cancelled ?? p.stats.cancelled} ملغية`
-                }
-              />
-              <Tile
-                label="شغالة دلوقتي"
-                icon={<LayoutGrid />}
-                value={p.stats.live}
-                hint={`${p.stats.in_house} في الإقامة`}
-              />
-              <Tile
-                label="جاية"
-                icon={<CalendarClock />}
-                value={p.stats.upcoming}
-                hint={next ? `أقرب وصول ${dateAr(next)}` : "مفيش وصول جاي"}
-              />
-              <Tile
-                label="غرف"
-                icon={<BedDouble />}
-                value={vol.data ? vol.data.rooms : "…"}
-                hint={vol.data ? `${vol.data.room_nights} ليلة غرفة` : undefined}
-              />
-              {vol.data && vol.data.persons > 0 && (
-                <Tile
-                  label="أفراد في الخدمات"
-                  icon={<UserRound />}
-                  value={vol.data.persons}
-                  hint="طيران · نقل · تأشيرات · برامج"
-                />
-              )}
-              <Tile
-                label="بنتعامل معاه من"
-                icon={<CalendarDays />}
-                value={p.stats.first ? dateAr(p.stats.first) : "—"}
-                hint={p.stats.last ? `آخر حجز ${dateAr(p.stats.last)}` : undefined}
-              />
-            </TileRow>
-            <Overview p={p} />
-            {p.can.money && <PriceCompareBlock party={p.party.id} />}
           </div>
         </Fold>
       </div>

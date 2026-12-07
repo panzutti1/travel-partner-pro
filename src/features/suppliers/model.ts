@@ -78,6 +78,8 @@ export type SupplierBooking = {
   group_id?: string;
   /** how many periods of that booking are his */
   group_periods?: number;
+  /** checked in / done, or a room marked «سكن» — only then it counts in «مستحق علينا» (owner 2026-12-07) */
+  checked_in?: boolean;
 };
 
 /** What customers pay him directly, per currency: planned (and its part above his cost) + recorded extra. */
@@ -759,4 +761,40 @@ export function supTotals(
   t.lateSuppliers = lateIds.size;
   t.live = Math.max(t.bookings - t.done, 0);
   return t;
+}
+
+/**
+ * «مستحق علينا» for a supplier (owner 2026-12-07): every payment to him (transfers, what customers paid him directly,
+ * our balance with him) comes off the total at once, and a booking counts only after check-in. `net` is the server's
+ * total per currency (all bookings' remaining + opening balance − our free balance); the bookings not checked in yet
+ * are taken out of it whole (their cost, less what the customer pays him directly) and shown apart.
+ */
+export function owedAfterCheckIn(
+  net: Record<string, number>,
+  bookings: readonly Pick<
+    SupplierBooking,
+    "reservation_id" | "ref" | "currency" | "cost" | "cancelled" | "checked_in" | "at_supplier"
+  >[],
+) {
+  const future: Record<string, number> = {};
+  const refs: string[] = [];
+  const seen = new Set<string>();
+  for (const b of bookings) {
+    if (b.cancelled || b.checked_in !== false) continue;
+    const v = Math.max(0, Number(b.cost ?? 0) - Number(b.at_supplier ?? 0));
+    future[b.currency] = Math.round(((future[b.currency] ?? 0) + v) * 100) / 100;
+    if (!seen.has(b.reservation_id)) {
+      seen.add(b.reservation_id);
+      refs.push(b.ref);
+    }
+  }
+  const now: Record<string, number> = {};
+  const ahead: Record<string, number> = {};
+  for (const cur of new Set([...Object.keys(net), ...Object.keys(future)])) {
+    if (!(cur in net)) continue;
+    const v = Math.round(((net[cur] ?? 0) - (future[cur] ?? 0)) * 100) / 100;
+    if (v >= 0) now[cur] = v;
+    else ahead[cur] = -v;
+  }
+  return { now, future, ahead, refs };
 }

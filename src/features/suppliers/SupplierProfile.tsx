@@ -71,6 +71,7 @@ import {
   supplierTags,
   type BookFilter,
   type SupplierProfile as Profile,
+  owedAfterCheckIn,
 } from "./model";
 import { SupplierAvatar, TAG_TONE } from "./SuppliersPage";
 import { PoolsBlock } from "./SupplierMoney";
@@ -1245,30 +1246,18 @@ export function SupplierProfilePage({ id }: { id: string }) {
       Number(x.our_credit ?? x.our_credit_confirmed ?? 0);
   }
   for (const cur of incompleteCurrencies) delete groupedOwed[cur];
-  // the bookings alone (the hero says «على الحجوزات فقط», owner 2026-12-07: it must match the bookings' «المتبقي»)
-  const bookingsOwed: Record<string, number> = { ...groupedOwed };
   // + what we still owe him of the opening balance / additions (owner 2026-11-29)
   const opening = p.opening ?? [];
-  const openingOwed: Record<string, number> = {};
   for (const o of opening)
-    if (!incompleteCurrencies.has(o.currency) && Number(o.owed) > 0.005) {
+    if (!incompleteCurrencies.has(o.currency))
       groupedOwed[o.currency] = (groupedOwed[o.currency] ?? 0) + Number(o.owed);
-      openingOwed[o.currency] = (openingOwed[o.currency] ?? 0) + Number(o.owed);
-    }
-  const pending = Boolean(p.bookings.length && groupSettlements.isPending);
-  const bookingsText = !p.bookings.length
-    ? "—"
-    : pending
-      ? "جار حساب المستحق…"
-      : groupSettlements.isError
-        ? "تعذر حساب المستحق"
-        : moneyList(
-            Object.entries(bookingsOwed).map(([currency, v]) => ({ currency, v: Math.max(0, v) })),
-          );
-  const openingHint = Object.keys(openingOwed).length
-    ? `حجوزات ${bookingsText} + باقي الرصيد الافتتاحي ${moneyList(
-        Object.entries(openingOwed).map(([currency, v]) => ({ currency, v })),
-      )}`
+  // every payment to him comes off at once; a booking counts only after check-in (owner 2026-12-07)
+  const after = owedAfterCheckIn(groupedOwed, p.bookings);
+  const listOf = (m: Record<string, number>) =>
+    moneyList(Object.entries(m).map(([currency, v]) => ({ currency, v })));
+  const futureHint = Object.keys(after.future).length
+    ? `حجوزات جاية لسه ما اتسكنتش (${after.refs.join("، ")}): ${listOf(after.future)} — مش محسوبة لحد التسكين` +
+      (Object.keys(after.ahead).length ? ` · دفعنا مقدم عليها ${listOf(after.ahead)}` : "")
     : "";
   const owedText =
     !p.bookings.length && !opening.length
@@ -1278,7 +1267,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
         : groupSettlements.isError
           ? "تعذر حساب المستحق"
           : moneyList(
-              Object.entries(groupedOwed).map(([currency, v]) => ({
+              Object.entries(after.now).map(([currency, v]) => ({
                 currency,
                 v: Math.max(0, v),
               })),
@@ -1465,11 +1454,12 @@ export function SupplierProfilePage({ id }: { id: string }) {
           <WhtRemitTile party={p.party.id} />
           {p.can.money && (
             <BalanceHero
-              value={bookingsText}
+              value={owedText}
               hint={
                 incompleteCurrencies.size
                   ? "بعض التكاليف ناقصة — لا يمكن اعتماد إجمالي هذه العملات"
-                  : "على الحجوزات فقط؛ بدون رصيد المورد أو التأمين"
+                  : futureHint ||
+                    "الحجوزات اللي اتسكنت + الرصيد الافتتاحي، بعد خصم كل اللي اتدفعله (من غير التأمين)"
               }
             />
           )}
@@ -1528,16 +1518,16 @@ export function SupplierProfilePage({ id }: { id: string }) {
                 icon={<ArrowUpFromLine />}
                 value={owedText}
                 hint={[
-                  openingHint,
+                  futureHint,
                   lateN
                     ? `منها ${moneyList(Object.entries(late).map(([c, v]) => ({ currency: c, v })))} فات ميعادها (${lateN} حجز)`
-                    : openingHint
+                    : futureHint
                       ? ""
-                      : "باقي حجوزات اتبعتتله",
+                      : "اللي اتسكن بعد خصم كل اللي اتدفعله",
                 ]
                   .filter(Boolean)
                   .join(" — ")}
-                tone={Object.values(groupedOwed).some((v) => v > 0) ? "bad" : undefined}
+                tone={Object.values(after.now).some((v) => v > 0) ? "bad" : undefined}
               />
             </>
           )}

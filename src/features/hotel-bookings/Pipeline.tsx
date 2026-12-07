@@ -3075,10 +3075,16 @@ export function PaymentForm({
       if (sendAfter) await sendToHotel(b.reservation_id);
     },
     onSuccess: () => {
+      const v = parseAmount(amount) ?? 0;
+      const extra = Math.round((inBooking(v) - Math.max(b.outstanding, 0)) * 100) / 100;
       toast.success(
-        sendAfter
+        (sendAfter
           ? `تم تسجيل الدفع وإرسال الحجز — ${kindWords(b.kind).confirmStage}`
-          : "تم تسجيل الدفعة",
+          : "تم تسجيل الدفعة") +
+          (extra > 0.05
+            ? ` — ${formatMoney(extra, b.currency)} زيادة اتحطت رصيد لـ${b.customer.name}`
+            : ""),
+        extra > 0.05 ? { duration: 8000 } : {},
       );
       setKey(newKey());
       setWhtKey(newKey());
@@ -3102,6 +3108,12 @@ export function PaymentForm({
     { label: "مقدم 25%", v: Math.round((b.outstanding / 4) * 100) / 100 },
   ].map((q) => ({ ...q, v: crossed && rate > 0 ? toAccount(q.v, rate) : q.v }));
   const typed = parseAmount(amount);
+  // above what is left (owner 2026-12-07): said right above the button, and again after saving
+  const extraNow = typed !== null ? Math.round((inBooking(typed) - b.outstanding) * 100) / 100 : 0;
+  const overOurs =
+    typed !== null && ours.atSupplier > 0
+      ? Math.round((Math.min(inBooking(typed), b.outstanding) - ours.ours) * 100) / 100
+      : 0;
   return (
     <form
       className="space-y-3"
@@ -3114,12 +3126,6 @@ export function PaymentForm({
       <p className="flex items-center gap-2 font-medium">
         <Landmark className="size-4" /> {sendAfter ? "تسجيل الدفع (مقدم أو كامل)" : "تسجيل دفعة"}
       </p>
-      {typed !== null && inBooking(typed) - b.outstanding > 0.05 && (
-        <p className="rounded-md bg-warn/15 p-2 text-sm">
-          فيه {formatMoney(Math.round((inBooking(typed) - b.outstanding) * 100) / 100, b.currency)}{" "}
-          زيادة على الباقي — هتتحط رصيد لـ{b.customer.name} عندنا.
-        </p>
-      )}
       {ours.atSupplier > 0 && (
         <p className="rounded-md bg-warn/15 p-2 text-sm">
           {formatMoney(ours.atSupplier, b.currency)} من الحجز ده بيحصّلها المورد من العميل مباشرة —
@@ -3290,6 +3296,23 @@ export function PaymentForm({
                 "مفيش سعر صرف للعملة دي النهارده — اسأل الحسابات تسجّله من «أسعار الصرف»."
               )}
             </p>
+          )}
+          {extraNow > 0.05 ? (
+            <p className="rounded-lg border border-warn/50 bg-warn/15 p-3 text-sm font-medium">
+              ⚠ المبلغ ده أكبر من الباقي على الحجز ({formatMoney(b.outstanding, b.currency)}) — فيه{" "}
+              <b className="tabular-nums">{formatMoney(extraNow, b.currency)}</b> زيادة هتتحط رصيد
+              لـ
+              {b.customer.name} عندنا (يتصرف له في أي وقت).
+            </p>
+          ) : (
+            overOurs > 0.05 && (
+              <p className="rounded-lg border border-warn/50 bg-warn/15 p-3 text-sm">
+                المبلغ ده أكتر من اللي علينا نحصّله ({formatMoney(ours.ours, b.currency)}) بـ{" "}
+                <b className="tabular-nums">{formatMoney(overOurs, b.currency)}</b> — هيتخصم من اللي
+                متفق يتدفع عند المورد. لو العميل دفع عند المورد كمان، اكتب اللي دفعه هناك في خانة
+                «دفع كام عند الفندق؟» والزيادة هتتحسب رصيد له.
+              </p>
+            )
           )}
           <Button type="submit" disabled={pay.isPending}>
             {sendAfter ? <Send className="size-4" /> : <Wallet className="size-4" />}

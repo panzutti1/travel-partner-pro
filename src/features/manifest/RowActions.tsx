@@ -1,7 +1,7 @@
 // Quick actions on a row of «كشف الوصول» (owner 2026-11-21): «تم التسكين» (with what the customer still owes and
 // when it will be collected), «إلغاء» (the booking's usual cancel dialog: reason, fees, what goes back) and
 // «تعديل الحجز كله» (the booking page in a window, owner 2026-11-27). Every action needs a written reason or note.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { readCollected, SupplierCollectField } from "@/features/payments/SupplierCollect";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, LoaderCircle } from "lucide-react";
@@ -43,10 +43,14 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
   const service = row.kind !== "hotel";
   const canCollect = owes && !row.at_hotel_recorded;
   // how much he paid at the supplier: always asked (owner 2026-12-07) — more than what is left = his balance
-  const askCollect = guard.atMoradAmount <= 0 && guard.pool.shortfall <= 0;
+  // «العميل دفع الناقص عند الفندق» ticked: the same field, starting at what is missing, and he may have paid more
+  const askCollect = guard.pool.shortfall <= 0 || guard.atMorad;
   const [collected, setCollected] = useState(
     canCollect && row.at_hotel > 0 ? String(Math.min(row.at_hotel, row.outstanding)) : "",
   );
+  useEffect(() => {
+    if (guard.atMorad && guard.atMoradAmount > 0) setCollected(String(guard.atMoradAmount));
+  }, [guard.atMorad, guard.atMoradAmount]);
 
   async function go() {
     if (!guard.gate.ok) {
@@ -60,17 +64,17 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
     }
     let got: number | null = null;
     try {
-      got =
-        guard.atMoradAmount > 0
-          ? guard.atMoradAmount
-          : askCollect
-            ? readCollected(collected, outstanding, row.currency, true)
-            : null;
+      got = askCollect ? readCollected(collected, outstanding, row.currency, true) : null;
+      if (guard.atMoradAmount > 0 && (got ?? 0) < guard.atMoradAmount - 0.005)
+        throw new Error(
+          `العميل لازم يكون دفع عند ${service ? "المورد" : "الفندق"} على الأقل ${formatMoney(guard.atMoradAmount, row.currency)} (الناقص)`,
+        );
     } catch (e) {
       setError(e instanceof Error ? e.message : "مبلغ غلط");
       return;
     }
     const left = Math.round((outstanding - (got ?? 0)) * 100) / 100;
+    const extra = Math.round(((got ?? 0) - Math.max(outstanding, 0)) * 100) / 100;
     setBusy(true);
     setError("");
     try {
@@ -86,7 +90,14 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
             (date ? ` يوم ${dateAr(date)}` : ""),
           { duration: 10000 },
         );
-      else toast.success(service ? "اتنفذت الخدمة والحجز اتقفل" : "اتأكد التسكين والحجز اتقفل");
+      else
+        toast.success(
+          (service ? "اتنفذت الخدمة والحجز اتقفل" : "اتأكد التسكين والحجز اتقفل") +
+            (extra > 0.005
+              ? ` — العميل دفع ${formatMoney(extra, row.currency)} زيادة، اتحطت رصيد لـ${row.customer}`
+              : ""),
+          extra > 0.005 ? { duration: 10000 } : {},
+        );
       await qc.invalidateQueries({ queryKey: manifestKeys.all });
       void qc.invalidateQueries({ queryKey: hbKeys.all });
       onClose();

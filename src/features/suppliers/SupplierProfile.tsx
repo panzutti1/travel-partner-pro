@@ -85,6 +85,9 @@ import { WhtRemitTile } from "@/features/wht/WhtRemitTile";
 import { PartyDocumentsPanel } from "./SupplierDocs";
 import { StatementView } from "@/features/statements/StatementView";
 import { statementDetailQuery } from "@/features/statements/api";
+import { StatementDialog } from "@/features/statements/StatementDialog";
+import { statementQuery } from "@/features/finance/api";
+import { useCompany } from "@/features/company/api";
 import { PartyEmailButton } from "@/features/email/PartyEmail";
 import { PartyDiscounts } from "@/features/discounts/PartyDiscounts";
 import { discountsQuery } from "@/features/discounts/api";
@@ -1188,6 +1191,9 @@ export function SupplierProfilePage({ id }: { id: string }) {
   const [panel, setPanel] = useState<"all" | "collect" | "wht" | "bookings" | null>(null);
   const [pay, setPay] = useState<{ wht: boolean } | null>(null);
   const [excelBusy, setExcelBusy] = useState(false);
+  const [stmtPdf, setStmtPdf] = useState(false);
+  const [stmtXlsBusy, setStmtXlsBusy] = useState(false);
+  const companyInfo = useCompany();
   const qc = useQueryClient();
   const toggleSection = (k: string) =>
     setSections((s) => {
@@ -1397,6 +1403,33 @@ export function SupplierProfilePage({ id }: { id: string }) {
       setExcelBusy(false);
     }
   }
+  // «كشف الحساب PDF» + «Excel» beside «كل الإجراءات» (owner 2026-12-07): the whole statement in the supplier's
+  // main currency, the same paper and workbook as the statement section
+  const canStatement = p.can.balances && (p.can.money || p.party.is_customer);
+  const stmtCurrency =
+    p.party.default_currency || money[0]?.currency || p.bookings[0]?.currency || "EGP";
+  async function statementExcel() {
+    setStmtXlsBusy(true);
+    try {
+      const s = {
+        party: p.party.id,
+        side: "supplier" as const,
+        currency: stmtCurrency,
+        from: "",
+        to: "",
+      };
+      const [d, rows] = await Promise.all([
+        qc.fetchQuery(statementDetailQuery(s)),
+        qc.fetchQuery(statementQuery(s)),
+      ]);
+      const { downloadStatement } = await import("@/features/statements/excel");
+      await downloadStatement(d, rows, companyInfo.name);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "تعذر تجهيز ملف Excel");
+    } finally {
+      setStmtXlsBusy(false);
+    }
+  }
   const copy = (v: string) =>
     void navigator.clipboard
       ?.writeText(v)
@@ -1503,6 +1536,21 @@ export function SupplierProfilePage({ id }: { id: string }) {
             <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
               <Pencil className="size-4" /> تعديل المورد
             </Button>
+          )}
+          {canStatement && (
+            <>
+              <Button size="sm" onClick={() => setStmtPdf(true)}>
+                <FileText className="size-4" /> كشف الحساب PDF
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={stmtXlsBusy}
+                onClick={() => void statementExcel()}
+              >
+                <FileSpreadsheet className="size-4" /> {stmtXlsBusy ? "بيجهّز…" : "Excel"}
+              </Button>
+            </>
           )}
           <Button size="sm" variant="outline" onClick={() => setPanel("all")}>
             <LayoutGrid className="size-4" /> كل الإجراءات
@@ -2082,6 +2130,15 @@ export function SupplierProfilePage({ id }: { id: string }) {
           <PoolRequestDialog p={p} pool="balance" onClose={() => setPay(null)} />
         ))}
 
+      {stmtPdf && (
+        <StatementDialog
+          party={p.party.id}
+          side="supplier"
+          currency={stmtCurrency}
+          name={p.party.name}
+          onClose={() => setStmtPdf(false)}
+        />
+      )}
       {editing && <EditCompany p={p} onClose={() => setEditing(false)} />}
       {typing && (
         <PartyTypeDialog id={p.party.id} from="supplier" onClose={() => setTyping(false)} />

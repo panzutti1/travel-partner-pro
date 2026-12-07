@@ -796,7 +796,9 @@ export function supplierStanding(
       continue;
     }
     owed[x.currency] =
-      (owed[x.currency] ?? 0) + Number(payable) - Number(x.our_credit ?? x.our_credit_confirmed ?? 0);
+      (owed[x.currency] ?? 0) +
+      Number(payable) -
+      Number(x.our_credit ?? x.our_credit_confirmed ?? 0);
   }
   for (const cur of incomplete) delete owed[cur];
   for (const o of p.opening ?? [])

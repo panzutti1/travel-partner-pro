@@ -80,6 +80,7 @@ import {
 } from "./model";
 import { SupplierAvatar, TAG_TONE } from "./SuppliersPage";
 import { PoolRequestDialog, PoolsBlock } from "./SupplierMoney";
+import { SupplierMoves } from "./SupplierMoves";
 import { SupplierWhtBlock } from "@/features/wht/SupplierWhtBlock";
 import { WhtRemitTile } from "@/features/wht/WhtRemitTile";
 import { PartyDocumentsPanel } from "./SupplierDocs";
@@ -1761,7 +1762,18 @@ export function SupplierProfilePage({ id }: { id: string }) {
             onToggle={toggleSection}
             wide
           >
-            <StatementTab p={p} />
+            <SupplierMoves
+              party={p.party.id}
+              name={p.party.name}
+              code={p.party.code}
+              currencies={Array.from(
+                new Set([
+                  stmtCurrency,
+                  ...money.map((m) => m.currency),
+                  ...p.bookings.map((b) => b.currency),
+                ]),
+              )}
+            />
           </Fold>
         )}
         {(p.can.money || p.can.balances) && (

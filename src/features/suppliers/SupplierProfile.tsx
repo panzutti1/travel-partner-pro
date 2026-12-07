@@ -41,6 +41,7 @@ import {
   Scale,
   Zap,
   FileSpreadsheet,
+  Link2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -59,6 +60,7 @@ import { CompanyDialog } from "./CompanyForm";
 import { OfferDialog } from "@/features/services/OfferForm";
 import { offerCanEditQuery, offersQuery } from "@/features/new-booking/api";
 import { useAuth } from "@/lib/auth";
+import { PortalSection } from "@/features/supplier-portal/PortalSection";
 import { CONFIRM_VIA, companyFromProfile, confirmText, type RoleContact } from "./company";
 import { contactsQuery } from "@/features/master-data/api";
 import { PartyTypeDialog, usePartyTypePerms } from "@/features/customers/PartyTypeDialog";
@@ -1185,12 +1187,15 @@ function DataTab({ p }: { p: Profile }) {
   );
 }
 
-export function SupplierProfilePage({ id }: { id: string }) {
+export function SupplierProfilePage({ id, portal }: { id: string; portal?: boolean }) {
   const q = useQuery(supplierProfileQuery(id));
+  const { allows } = useAuth();
+  // «بوابة المورد»: whoever sees the supplier's statement (owner 2026-12-08)
+  const canPortal = allows("supplier_costs.view") && (allows("statements.view") || allows("finance.view"));
   const [editing, setEditing] = useState(false);
   const [typing, setTyping] = useState(false);
   // the dashboard's folded sections and the panels in the middle of the page (owner 2026-12-07)
-  const [sections, setSections] = useState<Set<string>>(() => new Set());
+  const [sections, setSections] = useState<Set<string>>(() => new Set(portal ? ["portal"] : []));
   const [panel, setPanel] = useState<"all" | "collect" | "wht" | "bookings" | null>(null);
   const [pay, setPay] = useState<{ wht: boolean } | null>(null);
   const [excelBusy, setExcelBusy] = useState(false);
@@ -1786,6 +1791,18 @@ export function SupplierProfilePage({ id }: { id: string }) {
           </Fold>
         )}
 
+        {canPortal && (
+          <Fold
+            id="portal"
+            title="بوابة المورد (اللينكات والملاحظات)"
+            icon={<Link2 />}
+            open={sections.has("portal")}
+            onToggle={toggleSection}
+            wide
+          >
+            <PortalSection party={p.party.id} />
+          </Fold>
+        )}
         <Fold
           id="wht"
           title="الخصومات والإشعارات"

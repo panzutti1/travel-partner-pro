@@ -1625,9 +1625,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
           <Percent className="size-4" /> خصم 3%
         </Button>
         {p.can.money && (
-          <Button onClick={() => setPay({ wht: true })}>
-            <ReceiptText className="size-4" /> خصم ودفع
-          </Button>
+          <PartyAdjustButton party={p.party.id} side="supplier" label="خصم وإضافة" solid />
         )}
         <Button variant="ghost" className="ms-auto" onClick={() => setPanel("all")}>
           <LayoutGrid className="size-4" /> كل الإجراءات

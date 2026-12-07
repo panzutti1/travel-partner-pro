@@ -973,7 +973,10 @@ export function NewRequestDialog({
   payAmount,
   onSent,
   withdrawFor,
+  whtPrefer,
 }: {
+  /** «خصم ودفع» on the supplier page: start with the 3% deduction ticked (the employee can still untick it) */
+  whtPrefer?: boolean | undefined;
   /** the customer page: a withdrawal from this customer's balance */
   withdrawFor?: PickedCustomer | undefined;
   onClose: () => void;
@@ -1091,7 +1094,7 @@ export function NewRequestDialog({
     deposit &&
     cur === "EGP" &&
     !whtDone &&
-    (whtOn && whtOn.party === whtParty ? whtOn.on : whtDefault);
+    (whtOn && whtOn.party === whtParty ? whtOn.on : (whtPrefer ?? whtDefault));
   const save = useMutation({
     mutationFn: async () => {
       const v = parseAmount(amount);

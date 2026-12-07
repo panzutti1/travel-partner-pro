@@ -6,7 +6,11 @@
 # Needs: Supabase CLI 3.x + Docker (for `supabase db dump`), PostgreSQL client tools >= the server's major version
 # (production is 17), jq. Optional: SB_PAT (personal access token with auth_config_read) for the Auth settings.
 # Asks for PROD_DB_URL (session pooler connection string) without echoing it; never writes it to disk.
-# Every psql / pg_dump session to production is forced read-only (default_transaction_read_only=on).
+# Every psql / pg_dump session is forced read-only (default_transaction_read_only=on); pg_dump only reads anyway.
+# `supabase db dump` runs its own pg_dump (read-only by nature) and cannot take that option.
+# The password: psql and pg_dump get it through PGPASSWORD, never in their argument list. `supabase db dump`
+# needs the full URL as an argument, so while those three dumps run it is visible to other users of this machine
+# in the process list — run this on your own single-user computer.
 # Writes nothing to production. Output: <backup_root>/<UTC stamp>/ with MANIFEST.txt and SHA256SUMS.
 # A backup EXISTS only after ops/backup/verify.sh passes, and is RESTORABLE only after ops/restore/restore-local.sh.
 set -Eeuo pipefail
@@ -31,9 +35,10 @@ trap 'log "FAILED at line $LINENO (exit $?) — this folder is NOT a backup"; ex
 
 read_secret PROD_DB_URL "Production DB URL (session pooler)"
 is_prod_target "$PROD_DB_URL" || die "PROD_DB_URL does not look like the production project ($VX_PROD_REF)"
+split_db_url PROD_DB_URL          # exports PGPASSWORD, sets PROD_DB_URL_NOPW
 
 ro='-c default_transaction_read_only=on -c statement_timeout=0'
-prod_psql() { PGOPTIONS="$ro" psql "$PROD_DB_URL" -X -v ON_ERROR_STOP=1 "$@"; }
+prod_psql() { PGOPTIONS="$ro" psql "$PROD_DB_URL_NOPW" -X -v ON_ERROR_STOP=1 "$@"; }
 
 # ---- 0. tools -------------------------------------------------------------------------------------------
 for t in psql pg_dump pg_restore jq sha256sum; do command -v "$t" >/dev/null || die "missing tool: $t"; done
@@ -47,6 +52,12 @@ read_only=$(prod_psql -A -t -c "show default_transaction_read_only")
 [ "$read_only" = "on" ] || die "could not force a read-only session"
 step_ok "tools and read-only session"
 
+# Data fingerprint BEFORE the dumps. Taken again after them (step 4): a table whose hash changed in between was
+# written to during the backup, so the restore check accepts either value for it (see ops/restore/compare.sh).
+fingerprint() { PGOPTIONS="$ro -c TimeZone=UTC" psql "$PROD_DB_URL_NOPW" -X -v ON_ERROR_STOP=1 --csv -t -f "$here/fingerprint.sql"; }
+fingerprint > prod_fingerprint_before.csv
+step_ok "data fingerprint before the dumps"
+
 # ---- 1. roles, schema, data (CLI) ------------------------------------------------------------------------
 supabase db dump --remote="$PROD_DB_URL" -f roles.sql --role-only
 supabase db dump --remote="$PROD_DB_URL" -f schema.sql
@@ -57,11 +68,11 @@ done
 step_ok "CLI dumps (roles.sql, schema.sql, data.sql)"
 
 # ---- 2. managed schemas the CLI leaves out (custom format, pg_dump >= server) ----------------------------
-PGOPTIONS="$ro" pg_dump "$PROD_DB_URL" -Fc --data-only \
+PGOPTIONS="$ro" pg_dump "$PROD_DB_URL_NOPW" -Fc --data-only \
   -t auth.users -t auth.identities -t auth.mfa_factors -f auth_users.dump
-PGOPTIONS="$ro" pg_dump "$PROD_DB_URL" -Fc --data-only -n supabase_migrations -f migration_history.dump
-PGOPTIONS="$ro" pg_dump "$PROD_DB_URL" -Fc --data-only -t storage.buckets -t storage.objects -f storage_meta.dump
-PGOPTIONS="$ro" pg_dump "$PROD_DB_URL" -Fc --data-only -t cron.job -f cron_job.dump
+PGOPTIONS="$ro" pg_dump "$PROD_DB_URL_NOPW" -Fc --data-only -n supabase_migrations -f migration_history.dump
+PGOPTIONS="$ro" pg_dump "$PROD_DB_URL_NOPW" -Fc --data-only -t storage.buckets -t storage.objects -f storage_meta.dump
+PGOPTIONS="$ro" pg_dump "$PROD_DB_URL_NOPW" -Fc --data-only -t cron.job -f cron_job.dump
 step_ok "auth users / migration history / storage metadata / cron (custom-format dumps)"
 
 # ---- 3. readable records (CSV) ---------------------------------------------------------------------------
@@ -77,8 +88,10 @@ SQL
 step_ok "CSV records (cron, buckets, managed policies, auth trigger, storage counts, extensions, migration versions)"
 
 # ---- 4. fingerprints (names + hashes only) ---------------------------------------------------------------
-PGOPTIONS="$ro -c TimeZone=UTC" psql "$PROD_DB_URL" -X -v ON_ERROR_STOP=1 -A -F, -t -f "$here/fingerprint.sql" > prod_fingerprint.csv
-prod_psql -A -F, -t -f "$here/schema_fingerprint.sql" > prod_schema_fingerprint.csv
+fingerprint > prod_fingerprint.csv
+moved=$(diff <(sort prod_fingerprint_before.csv) <(sort prod_fingerprint.csv) | grep -E '^>' | cut -d, -f1 | sed 's/^> //' | sort -u | tr '\n' ' ' || true)
+if [ -n "$moved" ]; then log "NOTE tables written to during the backup (either fingerprint accepted on restore): $moved"; fi
+prod_psql --csv -t -f "$here/schema_fingerprint.sql" > prod_schema_fingerprint.csv
 step_ok "data + schema fingerprints"
 
 # ---- 5. storage files (download direction only: ss:/// -> local) -----------------------------------------
@@ -104,7 +117,9 @@ step_ok "secret names ($(wc -l < secret_names.txt) names; values never read)"
 
 # ---- 8. Auth settings, secrets stripped inside the pipe ----------------------------------------------------
 if [ -n "${SB_PAT:-}" ]; then
-  curl -sSf -H "Authorization: Bearer $SB_PAT" "https://api.supabase.com/v1/projects/$VX_PROD_REF/config/auth" \
+  # the token goes to curl on stdin (-H @-), never in its argument list
+  printf 'Authorization: Bearer %s\n' "$SB_PAT" \
+    | curl -sSf -H @- "https://api.supabase.com/v1/projects/$VX_PROD_REF/config/auth" \
     | jq 'with_entries(select(.key | test("secret|pass|token|key|otp"; "i") | not))' > auth_config_redacted.json
   if grep -Eiq '"[^"]*(secret|pass|token|_key|otp)[^"]*"[[:space:]]*:' auth_config_redacted.json; then
     rm -f auth_config_redacted.json; die "auth config still holds a secret-looking key — removed"

@@ -4,8 +4,8 @@
 // the production site's). Production keeps deploy/receiver.php unchanged.
 // GitHub Actions POSTs the built site (a zip) here over HTTPS, because the host's firewall blocks FTP data.
 // No shared secret: the request carries GitHub's own signed OIDC token, checked against GitHub's public
-// keys — only a workflow of panzutti1/travel-partner-pro on main, asking for audience «valleyx-deploy»,
-// can deploy. Anything else gets a plain 404. Only static files are accepted (no PHP or scripts).
+// keys — only a workflow of panzutti1/travel-partner-pro on the STAGING branch, asking for audience
+// «valleyx-deploy-staging», can deploy here (the production receiver accepts only main + «valleyx-deploy»). Anything else gets a plain 404. Only static files are accepted (no PHP or scripts).
 declare(strict_types=1);
 // Works on PHP 7.1+.
 

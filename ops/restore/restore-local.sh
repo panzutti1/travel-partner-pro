@@ -56,7 +56,7 @@ fi
 # One transaction: fingerprint the copy exactly as restored, THEN neutralise it (no cron run can slip in between).
 fp="$BK/../restore_fingerprint.$(basename "$BK").csv"
 sfp="$BK/../restore_schema_fingerprint.$(basename "$BK").csv"
-PGOPTIONS='-c vx.env=staging -c TimeZone=UTC' psql "$TEST_DB_URL" -X --single-transaction -v ON_ERROR_STOP=1 -A -F, -t \
+PGOPTIONS='-c vx.env=staging -c TimeZone=UTC' psql "$TEST_DB_URL" -X --single-transaction -v ON_ERROR_STOP=1 --csv -t \
   -c "\\o $fp" -f "$here/../backup/fingerprint.sql" \
   -c "\\o $sfp" -f "$here/../backup/schema_fingerprint.sql" \
   -c '\o' -f "$here/neutralize.sql"

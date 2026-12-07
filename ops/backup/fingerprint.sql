@@ -1,7 +1,7 @@
 -- READ-ONLY. Fingerprint of the data: row count + content hash per table, for comparing production with a
 -- restored copy. Prints table names, counts and hashes only — never row values.
 -- Run with TimeZone=UTC on both sides so timestamps print the same text:
---   PGOPTIONS='-c default_transaction_read_only=on -c TimeZone=UTC' psql "$URL" -X -A -F, -t -f fingerprint.sql
+--   PGOPTIONS='-c default_transaction_read_only=on -c TimeZone=UTC' psql "$URL" -X --csv -t -f fingerprint.sql
 select format('%I.%I', s.nspname, c.relname) as tbl,
  (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from %s', c.oid::regclass), false, true, '')))[1]::text as n,
  (xpath('/row/h/text()', query_to_xml(

@@ -1,7 +1,7 @@
 -- READ-ONLY. Fingerprint of the schema: one row per function / trigger / policy / table, hashed.
 -- Prints object names and hashes only. Function bodies are normalised (comments and whitespace removed),
 -- the same way ops/drift/drift_report.py normalises the repo's SQL, so formatting does not count.
---   PGOPTIONS='-c default_transaction_read_only=on' psql "$URL" -X -A -F, -t -f schema_fingerprint.sql
+--   PGOPTIONS='-c default_transaction_read_only=on' psql "$URL" -X --csv -t -f schema_fingerprint.sql
 select 'function' as kind,
        n.nspname || '.' || p.proname || '(' || pg_catalog.oidvectortypes(p.proargtypes) || ')' as name,
        md5(regexp_replace(regexp_replace(p.prosrc, '--[^\n]*', '', 'g'), '\s+', '', 'g'))

@@ -17,10 +17,18 @@ bad() { printf 'FAIL  %s\n' "$*"; fail=1; }
 
 for f in roles.sql schema.sql data.sql auth_users.dump migration_history.dump storage_meta.dump cron_job.dump \
          cron_jobs.csv storage_buckets.csv managed_policies.csv auth_triggers.csv storage_expected.csv \
-         extensions.csv migration_versions.csv prod_fingerprint.csv prod_schema_fingerprint.csv \
+         extensions.csv migration_versions.csv prod_fingerprint_before.csv prod_fingerprint.csv prod_schema_fingerprint.csv \
          secret_names.txt functions_list.txt SHA256SUMS MANIFEST.txt; do
   if [ -s "$f" ]; then pass "present: $f"; else bad "missing or empty: $f"; fi
 done
+# backup.sh writes "DONE" as its very last line and "FAILED at line …" when any step stops
+if grep -q ' DONE — exports created' MANIFEST.txt 2>/dev/null && ! grep -q 'FAILED' MANIFEST.txt; then
+  pass "MANIFEST: backup.sh finished (DONE, no FAILED step)"
+else
+  bad "MANIFEST: backup.sh did not finish (no DONE line, or a FAILED step)"
+fi
+nfn=$(find functions -type f 2>/dev/null | wc -l)
+[ "$nfn" -gt 0 ] && pass "Edge Function source: $nfn file(s) in functions/" || bad "functions/ is empty — Edge Function source not downloaded"
 empty=$(find . -type f -size 0 ! -path './storage/*' | wc -l)
 [ "$empty" -eq 0 ] && pass "no empty files outside storage/" || bad "$empty empty file(s) outside storage/"
 

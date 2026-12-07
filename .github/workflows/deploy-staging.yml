@@ -12,8 +12,7 @@ on:
     branches: [staging]
   workflow_dispatch:
 permissions:
-  contents: read
-  id-token: write
+  contents: read # id-token is granted to the deploy job only (checks and db-tests run branch code)
 concurrency:
   group: deploy-staging
   cancel-in-progress: false
@@ -52,6 +51,9 @@ jobs:
 
   deploy:
     needs: [checks, db-tests]
+    permissions:
+      contents: read
+      id-token: write
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

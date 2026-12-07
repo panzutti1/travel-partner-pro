@@ -163,11 +163,13 @@ def live_state(path):
     for row in csv.reader(open(path, encoding="utf-8")):
         if not row:
             continue
-        if row[0] == "function" and len(row) >= 3:            # schema_fingerprint.sql: kind,schema.name(types),hash
-            m = re.match(r"([a-z_0-9]+)\.([a-z_0-9]+)\((.*)\)$", row[1])
+        if row[0] == "function" and len(row) >= 3:            # schema_fingerprint.sql (psql --csv): kind,"schema.name(types)",hash
+            # an unquoted file (old -A -F, output) splits 'f(uuid, integer)' over several fields: rejoin them
+            name = ",".join(row[1:-1])
+            m = re.match(r"([a-z_0-9]+)\.([a-z_0-9]+)\((.*)\)$", name)
             if not m:
                 continue
-            key, h = (m.group(1), m.group(2), m.group(3)), row[2].split(":")[0]
+            key, h = (m.group(1), m.group(2), m.group(3)), row[-1].split(":")[0]
         else:
             continue
         live[key] = h

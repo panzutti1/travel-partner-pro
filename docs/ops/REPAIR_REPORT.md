@@ -45,12 +45,14 @@ Not changed: `deploy-cpanel.yml`, `deploy/receiver.php`, `.env`, `supabase/confi
 
 | Suite | Result |
 |---|---|
-| `ops/tests/test-guards.sh` | 13 passed, 0 failed |
-| `ops/tests/test-supabase-safe.sh` (fake CLI) | 16 passed, 0 failed |
-| `ops/ci/db-tests.sh --self-test` (verdicts) | 10 / 10 |
-| `ops/tests/test-local-pg.sh` (throwaway PostgreSQL 16: verify, tamper, broken dump, unredacted Auth, neutralise guard, restore, compare, one-cent change) | 15 passed, 0 failed |
-| DB test runner on local PG: multi-statement file, file without final RAISE, broken file | 1 pass / 2 fail as expected; **0 rows left committed** (first version left 1 — fixed to `BEGIN … ROLLBACK`) |
-| I1 search_path on 56 stub signatures: refuse without `vx.env`, apply → 0 mutable, rollback → 56 back | as expected |
+| `ops/tests/test-guards.sh` | 21 passed, 0 failed |
+| `ops/tests/test-supabase-safe.sh` (fake CLI; incl. the reviewer's 10 bypasses) | 31 passed, 0 failed |
+| `ops/ci/db-tests.sh --self-test` (verdicts + transaction-control parser) | 15 / 15 |
+| `ops/tests/test-local-pg.sh` (throwaway PostgreSQL 16: verify incl. stopped run / empty functions, tamper, broken dump, unredacted Auth, compare without cron.job, neutralise guard, restore, compare, one-cent change, db-tests marker / second block / COMMIT / nothing committed) | 23 passed, 0 failed |
+| DB test runner on local PG (after review): file whose 2nd block fails, file with a top-level COMMIT, file with two passing blocks | fail / refused before running / pass; **0 rows left** (the reviewed version reported all three ok and left 2 rows committed) |
+| I1 search_path on 56 stub signatures: refuse without `vx.env`, apply, rollback | apply → its own check passes (NOTICE); after rollback the same check RAISES listing the functions |
+| `drift_report.py` on local PG: 2-argument function with a different body, new `--csv` and old unquoted files | `differs` reported in both (the reviewed version reported `repo_only`) |
+| `curl -H @-` token on stdin (local echo server) | header received; token not in argv |
 | I2 default privileges: before / after / rollback on new functions | public anon true→false→true; public authenticated true; ops_private authenticated true→false→true |
 | `bun run build:staging` with a fake staging project | built (32 s); bundle has the staging ref only; check passed |
 | production SPA build + bundle check (negative control) | check **fails** as it must (production ref in 2 assets) |
@@ -62,6 +64,24 @@ Not changed: `deploy-cpanel.yml`, `deploy/receiver.php`, `.env`, `supabase/confi
 
 Not executed (need access I don't have): the production backup, its verification, the restore into a Supabase
 local stack (no Docker daemon here), staging deploy, `supabase/tests/*.sql` against a database, Edge Function calls.
+
+## C2. Independent review (separate agent, read-only) and what was fixed
+
+A second agent reviewed the branch without seeing how it was built. It found no command that writes to
+production and no secret value written to disk, but it did find tooling that could report success wrongly and guards
+that could be bypassed. All of these are fixed in the follow-up commit and covered by the tests above.
+
+| # | Finding (reproduced) | Fix |
+|---|---|---|
+| 1 | `db-tests.sh` stopped at the first `R:ok` (later blocks never ran) and a file's own `COMMIT` ended the runner's transaction (rows kept) | every statement under `ON_ERROR_ROLLBACK`, every ERROR must be a success message; files with top-level BEGIN / COMMIT / ROLLBACK / SAVEPOINT refused before running; staging marker required |
+| 2 | `drift_report.py` lost every 2+-argument function (unquoted `-A -F,` output) → shown `repo_only` | fingerprints written with `psql --csv`; the parser also rejoins old files. The **1,524 / 174 / 34 / 1** figures came from a separate extraction (`=`-keyed), not this parser, so they stand |
+| 3 | `compare.sh` excused `cron.job` and the migration history, though the copy is fingerprinted before neutralise; a broken filter | no exceptions at all; tables written during the backup may match the new BEFORE fingerprint |
+| 4 | `verify.sh` did not check that `backup.sh` finished, nor that `functions/` has files | both checked |
+| 5 | `?port=` / `?hostaddr=` / `PGHOSTADDR` / upper-case host got past the guards | strict local URL, overrides refused or unset, case-insensitive, staging marker checked after connecting |
+| 6 | the CLI blocklist missed `migration down`, `config push`, `db pull`, `seed`, `test db`, `projects delete`, `postgres-config update`; upload via `--workdir` | allowlist of read-only commands on production; unknown → refused |
+| 7 | DB password and token in process argv | psql / pg_dump use `PGPASSWORD`; curl reads the token on stdin. `supabase db dump` still takes the URL as an argument (see risks) |
+| 8 | `id-token: write` on every staging job | only the deploy job |
+| 9 | committed `__pycache__`, I1 check only a SELECT, stale receiver comment, AGENTS.md overstated the guard | removed + ignored; I1 RAISES; comment fixed; wording narrowed |
 
 ## D. Findings, reconciliation and drift
 
@@ -115,6 +135,9 @@ through SECURITY DEFINER functions (by design); leaked-password protection is of
 5. Production deploy has no test gate (unchanged on purpose until staging proves the gates).
 6. 22 failing tests and 41 TypeScript errors already on `main` (tolerated by the gates, not fixed).
 7. I2 changes how future migrations must grant functions — an owner decision.
+8. `supabase db dump` needs the production URL (with password) as an argument: other users of the owner's computer could see it in the process list for the minutes the three dumps take. Run the backup on a single-user machine.
+9. The guards recognise production by its project ref (any case). A connection string that reaches production by a raw IP address is not recognised by `supabase-safe.sh`; `db-tests.sh` still stops it (no staging marker).
+10. Database tests have still never run against a real copy of this schema (no staging yet); only the runner itself is proven.
 
 ## F. Owner actions (need your access or approval)
 
@@ -141,6 +164,6 @@ through SECURITY DEFINER functions (by design); leaked-password protection is of
 | Backup & recovery (25) | 3 | 9 | package + local tests; **no backup exists yet** (+16 when actions 1–2 pass) |
 | Migration safety & drift (20) | 6 | 17 | guard + policy + 12 recovered + drift explained to 1 line |
 | Environment separation (15) | 5 | 13 | proven by real builds both ways; staging project not created |
-| CI/CD & tests (15) | 7 | 10 | gates + workflows built; staging never deployed; 22 old failures remain |
+| CI/CD & tests (15) | 7 | 10 | gates + workflows built and independently reviewed (9 defects found and fixed); staging never deployed; 22 old failures remain |
 | Security (15) | 11 | 11 | reviewed + scripts ready; nothing applied (by rule) |
 | Operations / documentation (10) | 6 | 6 | runbook + policy written, but nothing rehearsed by the owner yet |

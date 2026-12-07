@@ -77,7 +77,75 @@ ALTER FUNCTION strat_private.plan_ach(_kind text, _target numeric, _actual numer
 ALTER FUNCTION strat_private.plan_metric(_metric text) SET search_path = public, extensions, pg_temp;
 ALTER FUNCTION strat_private.plan_months(_from date, _to date) SET search_path = public, extensions, pg_temp;
 
-SELECT count(*) AS still_mutable FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
- WHERE n.nspname IN ('public','ops_private','fin_private','md_private','access_private','strat_private','internal')
-   AND p.prokind = 'f' AND (p.proconfig IS NULL OR NOT EXISTS (SELECT 1 FROM unnest(p.proconfig) c WHERE c LIKE 'search_path=%'))
-   AND p.prolang IN (SELECT oid FROM pg_language WHERE lanname IN ('sql', 'plpgsql'));   -- expect 0
+-- Check: every one of the 56 now has its own search_path; otherwise the whole file fails (and, with
+-- --single-transaction, nothing above is kept).
+DO $check$
+DECLARE missing text;
+BEGIN
+  SELECT string_agg(f, ', ') INTO missing
+    FROM unnest(ARRAY[
+    'ops_private.ext_lines_drop(jsonb, jsonb)',
+    'ops_private.fa_clean(integer, numeric, numeric)',
+    'ops_private.fa_target(fixed_assets, date)',
+    'ops_private.ledger_balanced()',
+    'ops_private.ledger_immutable()',
+    'ops_private.ledger_line_base()',
+    'ops_private.party_adjust_guard()',
+    'ops_private.party_discounts_guard()',
+    'ops_private.sup_rules_clean(jsonb)',
+    'ops_private.voucher_date(text)',
+    'ops_private.voucher_no_delete()',
+    'ops_private.web_no_delete()',
+    'ops_private.web_strip(jsonb)',
+    'strat_private.plan_target(text, jsonb, date, date, date)',
+    'strat_private.prev_window(date, date, date)',
+    'ops_private.as_date(text)',
+    'ops_private.chat_delete_window()',
+    'ops_private.chat_event_label(text)',
+    'ops_private.chq_alive(text)',
+    'ops_private.chq_covering(text)',
+    'ops_private.chq_workdays(date, date)',
+    'ops_private.custody_today()',
+    'ops_private.customer_kind(parties)',
+    'ops_private.ext_person_key(uuid)',
+    'ops_private.ext_room_id(uuid, integer)',
+    'ops_private.ext_unit_count(reservation_extras)',
+    'ops_private.ext_unit_word(text)',
+    'ops_private.fa_auto_accum(numeric, numeric, integer, date, date)',
+    'ops_private.fa_base(fixed_assets)',
+    'ops_private.fa_months(date, date)',
+    'ops_private.group_settle_compat(jsonb)',
+    'ops_private.hr_dist_m(double precision, double precision, double precision, double precision)',
+    'ops_private.kpi_catalog()',
+    'ops_private.kpi_group(text)',
+    'ops_private.ledger_line(uuid, numeric, text, uuid, uuid, uuid, text)',
+    'ops_private.ledger_today()',
+    'ops_private.margin_unit(text)',
+    'ops_private.pay_month_end(date)',
+    'ops_private.scq_leaf_text(cheque_books, bigint)',
+    'ops_private.web_num(jsonb)',
+    'ops_private.web_slug(text)',
+    'ops_private.wht_base(numeric, boolean)',
+    'ops_private.wht_calc(numeric, numeric, boolean)',
+    'ops_private.wht_quarter_range(integer, integer)',
+    'public.gm_inbox()',
+    'public.hotel_set_status(uuid, text, boolean)',
+    'public.web_admin_list()',
+    'public.web_listing_set(text, uuid, jsonb)',
+    'public.web_offer_price_save(uuid, jsonb)',
+    'public.web_rate_rooms_get(uuid)',
+    'public.web_rate_rooms_save(uuid, jsonb)',
+    'public.web_request_act(uuid, text, text, uuid)',
+    'public.web_requests_list(text)',
+    'strat_private.plan_ach(text, numeric, numeric)',
+    'strat_private.plan_metric(text)',
+    'strat_private.plan_months(date, date)'
+    ]) AS f
+   WHERE NOT EXISTS (SELECT 1 FROM pg_proc p, unnest(p.proconfig) c
+                      WHERE p.oid = f::regprocedure AND c LIKE 'search_path=%');
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'I1 incomplete — still without search_path: %', missing;
+  END IF;
+  RAISE NOTICE 'I1: all 56 functions have search_path set';
+END
+$check$;

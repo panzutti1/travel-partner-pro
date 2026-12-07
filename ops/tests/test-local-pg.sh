@@ -48,13 +48,21 @@ pg_dump "$T" -Fc --data-only -t cron.job -f cron_job.dump
 for f in cron_jobs.csv storage_buckets.csv managed_policies.csv auth_triggers.csv extensions.csv migration_versions.csv secret_names.txt functions_list.txt; do printf 'x\n' > "$f"; done
 printf 'bucket_id,count,sum\navatars,1,5\n' > storage_expected.csv
 printf '12345' > storage/avatars/a.png
-PGOPTIONS='-c default_transaction_read_only=on -c TimeZone=UTC' psql "$T" -X -A -F, -t -f "$ops/backup/fingerprint.sql" > prod_fingerprint.csv
-PGOPTIONS='-c default_transaction_read_only=on' psql "$T" -X -A -F, -t -f "$ops/backup/schema_fingerprint.sql" > prod_schema_fingerprint.csv
+PGOPTIONS='-c default_transaction_read_only=on -c TimeZone=UTC' psql "$T" -X --csv -t -f "$ops/backup/fingerprint.sql" > prod_fingerprint.csv
+cp prod_fingerprint.csv prod_fingerprint_before.csv
+PGOPTIONS='-c default_transaction_read_only=on' psql "$T" -X --csv -t -f "$ops/backup/schema_fingerprint.sql" > prod_schema_fingerprint.csv
+mkdir -p functions/access-admin; printf 'export {}\n' > functions/access-admin/index.ts
 printf '{"site_url":"https://staging.example","smtp_admin_email":"x"}\n' > auth_config_redacted.json
-printf 'PostgreSQL 16\n' > MANIFEST.txt
+printf '00:00:00 OK   tools\n00:00:09 DONE — exports created in %s.\n' "$B" > MANIFEST.txt
 find . -type f ! -name SHA256SUMS ! -name MANIFEST.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
 
 bash "$ops/backup/verify.sh" "$B" > "$W/v1.txt" 2>&1 && ok "verify passes a complete folder" || { no "verify passes a complete folder"; cat "$W/v1.txt"; }
+cp MANIFEST.txt "$W/m.txt"; printf '00:00:05 FAILED at line 70 (exit 1)\n' >> MANIFEST.txt
+bash "$ops/backup/verify.sh" "$B" > "$W/v0.txt" 2>&1 && no "verify fails a backup.sh run that stopped" || ok "verify fails a backup.sh run that stopped"
+cp "$W/m.txt" MANIFEST.txt
+mv functions "$W/fn"; mkdir functions
+bash "$ops/backup/verify.sh" "$B" > "$W/v0.txt" 2>&1 && no "verify fails an empty functions/" || ok "verify fails an empty functions/"
+rmdir functions; mv "$W/fn" functions
 
 printf 'tampered' >> storage/avatars/a.png
 bash "$ops/backup/verify.sh" "$B" > "$W/v2.txt" 2>&1 && no "verify fails a tampered file" || ok "verify fails a tampered file"
@@ -77,22 +85,41 @@ r="${db}_r"; psql "$U" -X -q -c "create database $r"; R="${U%/*}/$r"
 pg_dump "$T" --schema-only | psql "$R" -X -q -v ON_ERROR_STOP=1 > /dev/null
 pg_dump "$T" --data-only -n public | psql "$R" -X -q -v ON_ERROR_STOP=1 > /dev/null
 for f in auth_users.dump migration_history.dump storage_meta.dump; do pg_restore --data-only -d "$R" "$B/$f"; done
+# first WITHOUT cron.job: compare must fail (the old compare.sh ignored cron.job)
+PGOPTIONS='-c TimeZone=UTC' psql "$R" -X --csv -t -f "$ops/backup/fingerprint.sql" > "$W/copy_nocron.csv"
+bash "$ops/restore/compare.sh" "$B/prod_fingerprint.csv" "$W/copy_nocron.csv" > "$W/c0.txt" \
+  && no "compare fails when cron.job was not restored" || ok "compare fails when cron.job was not restored"
 pg_dump "$T" -Fc --data-only -t cron.job -f "$W/cron.dump" && pg_restore --data-only -d "$R" "$W/cron.dump"
 psql "$R" -X -v ON_ERROR_STOP=1 --single-transaction -f "$ops/restore/neutralize.sql" > /dev/null 2>&1 \
   && no "neutralize refuses without vx.env=staging" || ok "neutralize refuses without vx.env=staging"
 [ "$(psql "$R" -X -A -t -c "select count(*) filter (where active) from cron.job")" = 2 ] && ok "…and changed nothing" || no "…and changed nothing"
-PGOPTIONS='-c vx.env=staging -c TimeZone=UTC' psql "$R" -X -q --single-transaction -v ON_ERROR_STOP=1 -A -F, -t \
+PGOPTIONS='-c vx.env=staging -c TimeZone=UTC' psql "$R" -X -q --single-transaction -v ON_ERROR_STOP=1 --csv -t \
   -c "\\o $W/copy_fp.csv" -f "$ops/backup/fingerprint.sql" -c "\\o $W/copy_sfp.csv" -f "$ops/backup/schema_fingerprint.sql" \
   -c '\o' -f "$ops/restore/neutralize.sql" > /dev/null \
   && ok "fingerprint + neutralize in one transaction with vx.env=staging" || no "fingerprint + neutralize in one transaction"
 [ "$(psql "$R" -X -A -t -c "select count(*) filter (where active) from cron.job")" = 0 ] && ok "…cron jobs inactive" || no "…cron jobs inactive"
 [ "$(psql "$R" -X -A -t -c "select count(*) from public.email_outbox where status = 'sending'")" = 0 ] && ok "…no email left sending" || no "…no email left sending"
 bash "$ops/restore/compare.sh" "$B/prod_fingerprint.csv" "$W/copy_fp.csv" "$B/prod_schema_fingerprint.csv" "$W/copy_sfp.csv" > "$W/c1.txt" \
-  && ok "restored copy matches (only the expected neutralize differences)" || { no "restored copy matches"; cat "$W/c1.txt"; }
+  && ok "restored copy matches (fingerprinted before neutralize: no exceptions)" || { no "restored copy matches"; cat "$W/c1.txt"; }
 psql "$R" -X -q -c "update public.ledger set amount = 100.51 where id = 1"
-PGOPTIONS='-c TimeZone=UTC' psql "$R" -X -A -F, -t -f "$ops/backup/fingerprint.sql" > "$W/copy_fp2.csv"
+PGOPTIONS='-c TimeZone=UTC' psql "$R" -X --csv -t -f "$ops/backup/fingerprint.sql" > "$W/copy_fp2.csv"
 bash "$ops/restore/compare.sh" "$B/prod_fingerprint.csv" "$W/copy_fp2.csv" > "$W/c2.txt" && no "compare catches a one-cent change" || ok "compare catches a one-cent change"
 grep -q 'public.ledger' "$W/c2.txt" && ok "…and names the table" || no "…and names the table"
+# db-tests.sh: refuses a database without the staging marker, then (marker present) runs and leaves nothing behind
+mkdir -p "$W/rt/ops/ci" "$W/rt/ops/lib" "$W/rt/supabase/tests"; cp "$ops/ci/db-tests.sh" "$W/rt/ops/ci/"; cp "$ops/lib/common.sh" "$W/rt/ops/lib/"
+psql "$R" -X -q -c "create table public.t_rb(x int)"
+printf "insert into public.t_rb values (1);\nDO \$\$ BEGIN RAISE EXCEPTION 'R:ok'; END \$\$;\nDO \$\$ BEGIN RAISE EXCEPTION 'R:FAIL second'; END \$\$;\n" > "$W/rt/supabase/tests/a_second_block_fails.sql"
+printf "insert into public.t_rb values (2);\nCOMMIT;\ninsert into public.t_rb values (3);\nDO \$\$ BEGIN RAISE EXCEPTION 'R:ok'; END \$\$;\n" > "$W/rt/supabase/tests/b_commit.sql"
+printf "insert into public.t_rb values (4);\nDO \$\$ BEGIN RAISE EXCEPTION 'R:ok'; END \$\$;\nDO \$\$ BEGIN INSERT INTO public.t_rb VALUES (5); RAISE EXCEPTION 'R:ok two'; END \$\$;\n" > "$W/rt/supabase/tests/c_two_ok.sql"
+psql "$R" -X -q -c "delete from public.zz_environment"
+STAGING_DB_URL="$R" bash "$W/rt/ops/ci/db-tests.sh" > "$W/d0.txt" 2>&1 && no "db-tests refuses a database without the staging marker" || \
+  { grep -q 'no staging marker' "$W/d0.txt" && ok "db-tests refuses a database without the staging marker" || { no "db-tests refuses a database without the staging marker"; cat "$W/d0.txt"; }; }
+psql "$R" -X -q -c "insert into public.zz_environment(env) values ('staging')"
+STAGING_DB_URL="$R" bash "$W/rt/ops/ci/db-tests.sh" > "$W/d1.txt" 2>&1
+grep -q '^FAIL a_second_block_fails.sql' "$W/d1.txt" && ok "db-tests: a failing second block fails the file" || { no "db-tests: a failing second block fails the file"; cat "$W/d1.txt"; }
+grep -q '^FAIL b_commit.sql — refused' "$W/d1.txt" && ok "db-tests: a top-level COMMIT is refused before running" || no "db-tests: a top-level COMMIT is refused before running"
+grep -q '^ok   c_two_ok.sql' "$W/d1.txt" && ok "db-tests: two passing blocks pass" || no "db-tests: two passing blocks pass"
+[ "$(psql "$R" -X -A -t -c "select count(*) from public.t_rb")" = 0 ] && ok "db-tests: nothing committed" || no "db-tests: nothing committed"
 psql "$U" -X -q -c "drop database $r"
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"

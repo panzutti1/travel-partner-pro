@@ -3084,7 +3084,7 @@ export function PaymentForm({
           (extra > 0.05
             ? ` — ${formatMoney(extra, b.currency)} زيادة اتحطت رصيد لـ${b.customer.name}`
             : ""),
-        { duration: extra > 0.05 ? 8000 : undefined },
+        extra > 0.05 ? { duration: 8000 } : {},
       );
       setKey(newKey());
       setWhtKey(newKey());

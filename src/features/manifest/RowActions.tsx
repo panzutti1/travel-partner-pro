@@ -96,7 +96,7 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
             (extra > 0.005
               ? ` — العميل دفع ${formatMoney(extra, row.currency)} زيادة، اتحطت رصيد لـ${row.customer}`
               : ""),
-          { duration: extra > 0.005 ? 10000 : undefined },
+          extra > 0.005 ? { duration: 10000 } : {},
         );
       await qc.invalidateQueries({ queryKey: manifestKeys.all });
       void qc.invalidateQueries({ queryKey: hbKeys.all });

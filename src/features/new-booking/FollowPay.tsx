@@ -167,16 +167,17 @@ export function FollowPay({
                 هيفضل {formatMoney(owed - s.now, currency)}
               </span>
             )}
-            {overpaid(s.now, owed) > 0 && (
-              <span className="rounded-md bg-warn/15 px-2 py-1 text-xs">
-                فيه {formatMoney(overpaid(s.now, owed), currency)} زيادة على الباقي — هتتحط رصيد لـ{" "}
-                {anchor.customer.name} عندنا
-              </span>
-            )}
             {problem && s.now > 0 && (
               <span className="text-xs text-muted-foreground">⟵ {problem}</span>
             )}
           </div>
+          {overpaid(s.now, owed) > 0 && (
+            <p className="rounded-lg border border-warn/50 bg-warn/15 p-3 text-sm font-medium">
+              ⚠ المبلغ ده أكبر من الباقي على الحجز ({formatMoney(owed, currency)}) — فيه{" "}
+              <b className="tabular-nums">{formatMoney(overpaid(s.now, owed), currency)}</b> زيادة
+              هتتحط رصيد لـ{anchor.customer.name} عندنا (يتصرف له في أي وقت).
+            </p>
+          )}
           <FormError message={error} />
           <p className="text-xs text-muted-foreground">
             الدفعة بتتوزع على خدمات الحجز (الأقرب ميعادًا الأول) وبتنزل من أقرب دفعة فوق. التحويل

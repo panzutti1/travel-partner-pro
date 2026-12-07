@@ -157,8 +157,7 @@ function ArrivalCard({ r, today }: { r: ArrivalRow; today: string }) {
     mutationFn: async () => {
       const v = Number(amount);
       if (!(v > 0)) throw new Error("اكتب المبلغ");
-      if (v > r.outstanding)
-        throw new Error(`المبلغ أكبر من المتبقي (${formatMoney(r.outstanding, r.currency)})`);
+      // more than what is left (owner 2026-12-07): allowed — the extra becomes the customer's balance
       if (receiver.trim().length < 2) throw new Error("اكتب اسم اللي استلم");
       await collectOnArrival({
         key,
@@ -169,7 +168,12 @@ function ArrivalCard({ r, today }: { r: ArrivalRow; today: string }) {
       });
     },
     onSuccess: () => {
-      toast.success("اتسجل — مستني تأكيد مسؤول الخزنة");
+      const extra = Math.round((Number(amount) - Math.max(r.outstanding, 0)) * 100) / 100;
+      toast.success(
+        extra > 0.005
+          ? `اتسجل — ${formatMoney(extra, r.currency)} زيادة هتتحط رصيد لـ${r.customer} (مستني تأكيد مسؤول الخزنة)`
+          : "اتسجل — مستني تأكيد مسؤول الخزنة",
+      );
       setKey(newKey());
       setOpen(false);
       refresh();
@@ -323,6 +327,18 @@ function ArrivalCard({ r, today }: { r: ArrivalRow; today: string }) {
                   إلغاء
                 </Button>
               </span>
+              {Number(amount) - r.outstanding > 0.005 && (
+                <p className="rounded-md bg-warn/15 p-2 text-xs sm:col-span-3">
+                  فيه{" "}
+                  <b className="tabular-nums">
+                    {formatMoney(
+                      Math.round((Number(amount) - r.outstanding) * 100) / 100,
+                      r.currency,
+                    )}
+                  </b>{" "}
+                  زيادة على الباقي — هتتحط رصيد لـ{r.customer} عندنا.
+                </p>
+              )}
               <div className="sm:col-span-3">
                 <FormError message={error} />
               </div>

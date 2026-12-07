@@ -1538,9 +1538,6 @@ export function SupplierProfilePage({ id }: { id: string }) {
               </Button>
             </>
           )}
-          <Button size="sm" variant="outline" onClick={() => setPanel("all")}>
-            <LayoutGrid className="size-4" /> كل الإجراءات
-          </Button>
         </div>
       </header>
 

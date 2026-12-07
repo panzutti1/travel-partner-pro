@@ -42,6 +42,9 @@ export function SupplierCollectField({
   currency,
   word,
   planned,
+  paid,
+  customer,
+  already,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -49,15 +52,22 @@ export function SupplierCollectField({
   currency: string;
   word: string;
   planned: number;
+  /** what the customer already paid on the booking (to us and recorded at the supplier) */
+  paid?: number;
+  customer?: string;
+  /** the supplier's part was recorded before: the field is for another payment there */
+  already?: boolean;
 }) {
   const n = Number(value || 0);
   const ok = Number.isFinite(n) && n >= 0 && n <= outstanding + 0.005;
-  const extra = Number.isFinite(n) ? r2(n - outstanding) : 0;
+  const extra = Number.isFinite(n) ? r2(n - Math.max(outstanding, 0)) : 0;
+  const total = paid !== undefined ? r2(paid + outstanding) : null;
   return (
     <div className="space-y-1.5 rounded-md border p-3">
       <label className="block">
         <span className="mb-1 flex items-center gap-1.5 text-sm font-medium">
-          <Building2 className="size-3.5" /> اتحصّل عند المورد ({word})
+          <Building2 className="size-3.5" />{" "}
+          {already ? `دفع حاجة زيادة عند ${word}؟` : `دفع كام عند ${word}؟`}
         </span>
         <Input
           aria-label="المبلغ اللي حصّله المورد من العميل"
@@ -72,10 +82,24 @@ export function SupplierCollectField({
         />
       </label>
       <p className="text-xs text-muted-foreground">
-        {planned > 0
-          ? `المتفق عليه ${formatMoney(planned, currency)} — اكتب المبلغ اللي اتحصّل فعلًا، أو 0 لو محصّلش.`
-          : "لو العميل دفع جزء أو الكل للمورد مباشرة اكتبه هنا، وإلا سيبه فاضي."}
+        {already
+          ? "اللي اتفق عليه عند المورد اتسجل قبل كده — لو العميل دفع له مبلغ تاني اكتبه هنا، وإلا سيبه فاضي."
+          : planned > 0
+            ? `المتفق عليه ${formatMoney(planned, currency)} — اكتب المبلغ اللي العميل دفعه فعلًا (لو دفع أكتر اكتبه زي ما هو)، أو 0 لو مدفعش.`
+            : "لو العميل دفع جزء أو الكل للمورد مباشرة اكتبه هنا، وإلا سيبه فاضي."}
       </p>
+      {total !== null && paid !== undefined && Number.isFinite(n) && n > 0 && (
+        <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 rounded-md bg-muted/50 p-2 text-xs tabular-nums">
+          <span>سعر الحجز</span>
+          <b>{formatMoney(total, currency)}</b>
+          <span>اتدفع قبل كده (عندنا{already ? " وعند المورد" : ""})</span>
+          <b>{formatMoney(paid, currency)}</b>
+          <span>دفع دلوقتي عند {word}</span>
+          <b>{formatMoney(r2(n), currency)}</b>
+          <span>المجموع</span>
+          <b>{formatMoney(r2(paid + n), currency)}</b>
+        </div>
+      )}
       {ok && n > 0 && (
         <p className="text-xs">
           يفضل على العميل لينا{" "}
@@ -85,8 +109,8 @@ export function SupplierCollectField({
       )}
       {extra > 0.005 && (
         <p className="rounded-md bg-warn/15 p-2 text-xs">
-          العميل دفع {formatMoney(extra, currency)} زيادة على الباقي — هتتحط رصيد للعميل عندنا،
-          والمورد يبقى عليه المبلغ ده لينا.
+          فيه <b className="tabular-nums">{formatMoney(extra, currency)}</b> زيادة — هتتحط رصيد لـ
+          {customer || "العميل"} عندنا (يتصرف له في أي وقت)، و{word} يبقى عليه المبلغ ده لينا.
         </p>
       )}
       <button

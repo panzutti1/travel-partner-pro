@@ -194,7 +194,7 @@ function CollectDialog({
   const [error, setError] = useState("");
   const save = useMutation({
     mutationFn: async (mode: "plan" | "record") => {
-      const n = readCollected(value, b.outstanding, b.currency);
+      const n = readCollected(value, b.outstanding, b.currency, mode === "record");
       if (mode === "record") {
         if (!n) throw new Error("اكتب المبلغ اللي العميل دفعه");
         await recordSupplierCollected(b.reservation_id, n);

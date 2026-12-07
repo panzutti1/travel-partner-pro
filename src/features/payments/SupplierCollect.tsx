@@ -17,11 +17,17 @@ import { setSupplierCollect } from "./api";
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** The typed amount as a number (null when empty); throws the message to show when it is wrong. */
-export function readCollected(v: string, outstanding: number, currency: string): number | null {
+export function readCollected(
+  v: string,
+  outstanding: number,
+  currency: string,
+  /** what the supplier actually collected may be more (owner 2026-12-07): the extra is the customer's balance */
+  allowExtra = false,
+): number | null {
   if (v.trim() === "") return null;
   const n = Number(v);
   if (!Number.isFinite(n) || n < 0) throw new Error("مبلغ التحصيل عند المورد لازم يكون رقم موجب");
-  if (r2(n) > r2(outstanding))
+  if (!allowExtra && r2(n) > r2(outstanding))
     throw new Error(
       `التحصيل عند المورد أكبر من الباقي على العميل (${formatMoney(outstanding, currency)})`,
     );
@@ -46,6 +52,7 @@ export function SupplierCollectField({
 }) {
   const n = Number(value || 0);
   const ok = Number.isFinite(n) && n >= 0 && n <= outstanding + 0.005;
+  const extra = Number.isFinite(n) ? r2(n - outstanding) : 0;
   return (
     <div className="space-y-1.5 rounded-md border p-3">
       <label className="block">
@@ -74,6 +81,12 @@ export function SupplierCollectField({
           يفضل على العميل لينا{" "}
           <b className="tabular-nums">{formatMoney(r2(outstanding - n), currency)}</b>. لو المورد
           حصّل أكتر من حقه في الحجز، الفرق بيتخصم تلقائي من اللي علينا له، والباقي يفضل رصيدنا عنده.
+        </p>
+      )}
+      {extra > 0.005 && (
+        <p className="rounded-md bg-warn/15 p-2 text-xs">
+          العميل دفع {formatMoney(extra, currency)} زيادة على الباقي — هتتحط رصيد للعميل عندنا،
+          والمورد يبقى عليه المبلغ ده لينا.
         </p>
       )}
       <button

@@ -62,7 +62,7 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
         guard.atMoradAmount > 0
           ? guard.atMoradAmount
           : canCollect && guard.pool.shortfall <= 0
-            ? readCollected(collected, outstanding, row.currency)
+            ? readCollected(collected, outstanding, row.currency, true)
             : null;
     } catch (e) {
       setError(e instanceof Error ? e.message : "مبلغ غلط");

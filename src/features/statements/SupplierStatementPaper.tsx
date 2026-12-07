@@ -8,6 +8,11 @@
 //  - the reconciliation = `paperModel` (same formula as before);
 //  - «التأمين / الرصيد الإجمالي / المورد عليه لنا / إحنا علينا للمورد» = the supplier page's own cards
 //    (`supplierStanding`), passed in as `standing`; without it those rows fall back to the statement's balance.
+// Owner 2026-12-08: bookings not checked in yet are left out of the register and its totals (they count when they
+// start, like on the supplier page; money paid on them stays his balance and is netted automatically), no notes are
+// written on the paper, and a booking the customer paid AT THE SUPPLIER shows in small text under it what was
+// collected there and how much above the cost (`collected`, from the supplier page's `collected_at_supplier` /
+// `collected_extra`).
 // The customer's paper is unchanged (`StatementPaper`). Scoped CSS `.vxsp`; every page is `[data-pdf-page]`.
 // Decorations (palm, starfish, mountains, umbrella, rocks) are cut from the owner's reference picture; the cover is
 // his resort photo (`public/brand/supplier-statement/*`).
@@ -26,7 +31,6 @@ import {
   CalendarRange,
   Coins,
   FileText,
-  Info,
   Layers,
   MapPin,
   ReceiptText,
@@ -41,6 +45,7 @@ import type { StatementRow } from "@/features/finance/api";
 import type { StatementDetail } from "./api";
 import { countText, customerBookings, customerMoney, period, type CustMoneyRow } from "./customer-sheet";
 import { paperModel } from "./paper";
+import { collectedLine, registerBookings, type CollectedAtSupplier } from "./supplier-paper";
 import { fillPages, type StatementTail } from "./StatementPaper";
 
 export const SUP_PAGE_W = 794;
@@ -53,8 +58,8 @@ const ART = "/brand/supplier-statement";
 const REG_BODY = SUP_PAGE_H - PAD_TOP - FOOT - 40;
 /** room for the rows of a payments page (header measured off it) */
 const PAY_BODY = SUP_PAGE_H - PAD_TOP - FOOT - 40;
-/** the last register page keeps the notes + the umbrella only when this much is left under the table */
-const REG_TAIL = 330;
+/** the last register page keeps the umbrella only when this much is left under the table */
+const REG_TAIL = 240;
 /** the payments page's rocks under the signatures */
 const ROCKS = 86;
 
@@ -174,14 +179,13 @@ export const SUP_STATEMENT_CSS = `
 .vxsp tbody td.cont{color:var(--muted);font-size:10px}
 .vxsp tbody td.n{font-family:"Inter",sans-serif;font-weight:700;direction:ltr}
 .vxsp tbody td.n.due,.vxsp tbody td.n.neg{color:var(--bad)}
+.vxsp tbody tr.hasUnder td{border-bottom-color:transparent}
+.vxsp tbody tr.under td{text-align:right;padding:0 14px 7px;font-size:10.5px;font-weight:600;color:#0d6b60;border-right:0;background:inherit}
 .vxsp tfoot td{background:#0d4f54;color:#fff;font-weight:700;padding:11px 3px;text-align:center;font-size:12px}
 .vxsp tfoot td.lbl{text-align:right;padding-right:16px;font-size:16px}
 .vxsp tfoot td.lbl span{display:inline-flex;align-items:center;gap:10px}
 .vxsp tfoot td.lbl svg{color:var(--gold2)}
 .vxsp .empty{direction:rtl;text-align:center;color:var(--muted);padding:24px;border:1px dashed #d4dcdd;border-radius:10px;background:#fff}
-.vxsp .notes{position:relative;z-index:2;direction:rtl;margin-top:30px;padding-top:16px;border-top:1.5px solid rgba(201,164,94,.7)}
-.vxsp .notes .sec{margin-top:0}
-.vxsp .notes p{margin:0 6px 2px;font-size:12.5px;font-weight:600;color:#1d3038}
 /* reconciliation */
 .vxsp .recon .r{display:flex;justify-content:space-between;align-items:center;direction:rtl;padding:6px 16px;border-bottom:1px solid #edf1f1;font-size:15px;font-weight:600}
 .vxsp .recon .r:nth-child(odd){background:#f3f6f6}
@@ -240,8 +244,9 @@ export function supplierKindWord(types: readonly string[] | null | undefined) {
   return "مورد";
 }
 
-/** a payment line as the payments table shows it: its type in a word + a description */
-export function payLine(x: CustMoneyRow): { type: string; desc: string; note: string } {
+/** a payment line as the payments table shows it: its type in a word + a description (no internal notes — owner
+ *  2026-12-08: nothing written on the paper) */
+export function payLine(x: CustMoneyRow): { type: string; desc: string } {
   const type =
     x.move === "خصم" || x.move === "خصم ضريبة"
       ? x.move
@@ -252,14 +257,18 @@ export function payLine(x: CustMoneyRow): { type: string; desc: string; note: st
           : "دفعة";
   const how = [x.way, x.account].filter(Boolean).join(" — ");
   const desc = [x.ref, how, x.transferRef ? `تحويل رقم ${x.transferRef}` : ""].filter(Boolean).join(" · ");
-  return { type, desc, note: x.notes };
+  return { type, desc };
 }
 
 type RegRow = ReturnType<typeof customerBookings>[number]["rows"][number] & {
   n: number;
   ref: string;
   start: boolean;
+  /** the small line under a booking's last row: what the customer paid at the supplier */
+  under?: string;
 };
+
+export { collectedLine, registerBookings, type CollectedAtSupplier } from "./supplier-paper";
 
 const REG_COLS = [26, 80, 86, 104, 66, 66, 42, 40, 72, 72, 72]; // = 726
 const PAY_COLS = [30, 96, 80, 370, 150]; // = 726
@@ -276,7 +285,8 @@ function Cols({ w }: { w: number[] }) {
 
 function RegRowView({ r, cont }: { r: RegRow; cont: boolean }) {
   return (
-    <tr>
+    <>
+    <tr data-i={r.n} className={r.under ? "hasUnder" : ""}>
       <td className="n">{r.n}</td>
       {r.start || cont ? <td className="ref">{r.ref}</td> : <td className="cont">تابع للحجز</td>}
       <td>{r.name || "—"}</td>
@@ -298,6 +308,12 @@ function RegRowView({ r, cont }: { r: RegRow; cont: boolean }) {
       <td className="n">{fmt(r.paid)}</td>
       <td className={`n ${r.remaining > 0.005 ? "due" : ""}`}>{fmt(r.remaining)}</td>
     </tr>
+    {r.under && (
+      <tr data-i={r.n} className="under">
+        <td colSpan={11}>{r.under}</td>
+      </tr>
+    )}
+    </>
   );
 }
 
@@ -310,7 +326,6 @@ function PayRowView({ x, n }: { x: CustMoneyRow; n: number }) {
       <td style={{ fontWeight: 700 }}>{l.type}</td>
       <td style={{ textAlign: "right", paddingRight: 10 }}>
         {l.desc || "—"}
-        {l.note && <span className="s">{l.note}</span>}
       </td>
       <td className={`n ${x.refund ? "neg" : ""}`} style={{ fontSize: 13 }}>
         {x.refund ? `(${fmt(x.amount)})` : fmt(x.amount)}
@@ -328,6 +343,7 @@ export function SupplierStatementPaper({
   kind,
   place,
   tail,
+  collected,
 }: {
   d: StatementDetail;
   rows: readonly StatementRow[];
@@ -340,11 +356,14 @@ export function SupplierStatementPaper({
   place?: string;
   /** one more page after the payments (the supplier's cheques) */
   tail?: StatementTail;
+  /** what customers paid at the supplier, by booking ref (the supplier page's figures) */
+  collected?: CollectedAtSupplier;
 }) {
   const m = paperModel(d, rows, today);
   const per = period(d, today);
   const cur = d.currency;
-  const books = useMemo(() => customerBookings(d), [d]);
+  // bookings not checked in yet stay out of the register and its totals (owner 2026-12-08)
+  const books = useMemo(() => customerBookings({ ...d, bookings: registerBookings(d.bookings) }), [d]);
   const pays = useMemo(() => customerMoney(d), [d]);
   const reg: RegRow[] = useMemo(() => {
     const out: RegRow[] = [];
@@ -352,10 +371,11 @@ export function SupplierStatementPaper({
     for (const b of books)
       b.rows.forEach((r, i) => {
         n += 1;
-        out.push({ ...r, n, ref: b.ref, start: i === 0 });
+        const under = i === b.rows.length - 1 ? collectedLine(collected?.[b.ref], cur) : "";
+        out.push({ ...r, n, ref: b.ref, start: i === 0, ...(under ? { under } : {}) });
       });
     return out;
-  }, [books]);
+  }, [books, collected, cur]);
   const sum = (k: "total" | "paid" | "remaining") => r2(reg.reduce((s, r) => s + r[k], 0));
   const logo = logoUrl(company.logo_path);
   const nameEn = (company.name_en || company.name).trim();
@@ -398,7 +418,16 @@ export function SupplierStatementPaper({
     const run = () => {
       const regCap = REG_BODY - (regHeadRef.current?.offsetHeight ?? 200);
       const payCap = PAY_BODY - (payHeadRef.current?.offsetHeight ?? 160);
-      const rh = Array.from(regRef.current?.children ?? []).map((c) => (c as HTMLElement).offsetHeight);
+      // a register row and its small line under it are measured (and kept) together
+      const rh: number[] = [];
+      let lastKey = "";
+      for (const c of Array.from(regRef.current?.children ?? [])) {
+        const el = c as HTMLElement;
+        const key = el.dataset.i ?? `x${rh.length}`;
+        if (key === lastKey) rh[rh.length - 1] = (rh[rh.length - 1] ?? 0) + el.offsetHeight;
+        else rh.push(el.offsetHeight);
+        lastKey = key;
+      }
       const ph = Array.from(payRef.current?.children ?? []).map((c) => (c as HTMLElement).offsetHeight);
       // the last measured register row is the totals row: it must fit on the last page too
       const regPages = fillPages(rh, regCap).map((p) => p.filter((i) => i < reg.length));
@@ -580,14 +609,6 @@ export function SupplierStatementPaper({
       </div>
     </div>
   );
-  // the existing notes (coming bookings, insurance), under the register like the reference's «ملاحظات»
-  const notes = [
-    m.coming > 0.005
-      ? `حجوزات قادمة لم يتم التسكين بها بعد (${m.comingRefs.join("، ")}) بقيمة ${money(m.coming)} — لا تدخل في الرصيد حتى التسكين.`
-      : "",
-    m.insurance > 0.005 ? `التأمين (${money(m.insurance)}) ضمان لدى المورد ولا يُحتسب كسداد على الحجوزات.` : "",
-    "يرجى مراجعة الكشف وإبلاغنا بأي ملاحظات خلال 15 يومًا من تاريخه، وإلا يعتبر الكشف صحيحًا.",
-  ].filter(Boolean);
   const rocks = (
     <div className="art fadeTop" style={{ height: ROCKS }} aria-hidden="true">
       <img src={`${ART}/rocks.jpg`} alt="" />
@@ -743,12 +764,6 @@ export function SupplierStatementPaper({
           <span className="v num">{money(st.weOwe)}</span>
         </div>
       </div>
-      {st.coming > 0.005 && (
-        <p className="note">
-          حجوزات قادمة لم يتم التسكين بها بعد ({st.comingRefs.join("، ")}) بقيمة {money(st.coming)} — تدخل في الرصيد عند
-          بدء التنفيذ.
-        </p>
-      )}
       <div className="hrg" style={{ marginTop: 18 }} />
       {sec("ملخص النشاط خلال الفترة", <BarChart3 size={30} strokeWidth={1.5} />)}
       <div className="act">
@@ -808,17 +823,9 @@ export function SupplierStatementPaper({
           </div>
         )}
         {last && layout.regTail && (
-          <>
-            <div className="notes">
-              {sec("ملاحظات", <Info size={28} strokeWidth={1.6} />)}
-              {notes.map((n) => (
-                <p key={n}>{n}</p>
-              ))}
-            </div>
-            <div className="art fadeTop" style={{ height: 230 }} aria-hidden="true">
-              <img src={`${ART}/umbrella.jpg`} alt="" />
-            </div>
-          </>
+          <div className="art fadeTop" style={{ height: 230 }} aria-hidden="true">
+            <img src={`${ART}/umbrella.jpg`} alt="" />
+          </div>
         )}
         {foot()}
       </section>,

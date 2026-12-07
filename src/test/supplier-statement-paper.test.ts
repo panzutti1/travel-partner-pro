@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { supplierStanding } from "@/features/suppliers/model";
+import { collectedLine, registerBookings } from "@/features/statements/supplier-paper";
 
 // The supplier statement PDF takes «التأمين / الرصيد الإجمالي / عليه لينا / علينا» from the supplier page's own
 // computation (owner 2026-12-07: «زي صفحة المورد في السيستم») — these are روايه ان الغردقه's figures on 2026-12-07.
@@ -39,5 +40,25 @@ describe("supplierStanding (supplier page cards = statement PDF)", () => {
     );
     expect(s.after.ahead).toEqual({ EGP: 30000 });
     expect(s.net).toEqual({ EGP: 30000 });
+  });
+});
+
+describe("supplier statement register (owner 2026-12-08)", () => {
+  it("leaves out bookings not checked in yet, keeps cancelled ones", () => {
+        const list = [
+      { ref: "A", status: "confirmed", checked_in: true },
+      { ref: "B", status: "confirmed", checked_in: false },
+      { ref: "C", status: "cancelled", checked_in: false },
+      { ref: "D", status: "confirmed" },
+    ];
+    expect(registerBookings(list).map((b) => b.ref)).toEqual(["A", "C", "D"]);
+  });
+  it("writes the small line only for a booking paid at the supplier", () => {
+        expect(collectedLine(undefined, "EGP")).toBe("");
+    expect(collectedLine({ amount: 0, extra: 0 }, "EGP")).toBe("");
+    expect(collectedLine({ amount: 15450, extra: 0 }, "EGP")).toBe("تم السداد لدى المورد EGP 15,450.00");
+    expect(collectedLine({ amount: 21000, extra: 3000 }, "EGP")).toBe(
+      "تم السداد لدى المورد EGP 21,000.00 — منها EGP 3,000.00 زيادة عن التكلفة لصالحنا",
+    );
   });
 });

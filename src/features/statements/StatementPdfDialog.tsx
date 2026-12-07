@@ -90,6 +90,17 @@ export function StatementPdfDialog({
   // only when they can't be read)
   const supReady = !sup || profile.isError || settle.isError || (!!profile.data && (!settleOn || !!settle.data));
   const supKind = profile.data ? supplierKindWord(profile.data.party.types) : undefined;
+  // what customers paid at the supplier, by booking ref (owner 2026-12-08: a small line under such a booking)
+  const supCollected = useMemo(() => {
+    const out: Record<string, { amount: number; extra: number }> = {};
+    for (const b of profile.data?.bookings ?? []) {
+      if (b.currency !== d.currency) continue;
+      const amount = Number(b.collected_at_supplier ?? 0);
+      if (amount > 0.005)
+        out[b.ref] = { amount: (out[b.ref]?.amount ?? 0) + amount, extra: (out[b.ref]?.extra ?? 0) + Number(b.collected_extra ?? 0) };
+    }
+    return out;
+  }, [profile.data, d.currency]);
   const supPlace = profile.data
     ? (profile.data.hotels.find((h) => h.city)?.city ?? profile.data.party.address ?? "").trim() || undefined
     : undefined;
@@ -266,6 +277,7 @@ export function StatementPdfDialog({
                     company={company}
                     today={today}
                     standing={standing}
+                    collected={supCollected}
                     {...(supKind ? { kind: supKind } : {})}
                     {...(supPlace ? { place: supPlace } : {})}
                     {...(tail ? { tail } : {})}

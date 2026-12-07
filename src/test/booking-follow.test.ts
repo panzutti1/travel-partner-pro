@@ -51,7 +51,18 @@ describe("«سجّل دفعة» on the booking page", () => {
     });
     expect(collectProblem(cash("100"), 5000, "EGP", 0)).toBeNull();
     expect(collectProblem(cash("5000"), 5000, "EGP", 0)).toBeNull();
-    expect(collectProblem(cash("6000"), 5000, "EGP", 0)).toMatch(/أكبر من الباقي/);
+    // more than what is left (owner 2026-12-07): allowed, the extra becomes the customer's balance
+    expect(collectProblem(cash("6000"), 5000, "EGP", 0)).toBeNull();
     expect(collectProblem(cash(""), 5000, "EGP", 0)).toMatch(/أي مبلغ/);
+  });
+});
+
+describe("overpaid", () => {
+  it("is what a payment brings above what is still owed", async () => {
+    const { overpaid } = await import("@/features/new-booking/payment");
+    expect(overpaid(1200, 1000)).toBe(200);
+    expect(overpaid(800, 1000)).toBe(0);
+    expect(overpaid(300, 0)).toBe(300);
+    expect(overpaid(100, -50)).toBe(100);
   });
 });

@@ -280,7 +280,9 @@ export function payProblem(
 ): string | null {
   const s = paySummary(rows, pay, currency, available, fx);
   const boxProblem =
-    s.arrival > 0 && !pay.arrivalBox ? "الدفع: اختار الخزنة اللي العميل هيدفع فيها عند الوصول" : null;
+    s.arrival > 0 && !pay.arrivalBox
+      ? "الدفع: اختار الخزنة اللي العميل هيدفع فيها عند الوصول"
+      : null;
   const dateProblem = (what: string) => {
     if (!s.needsDate) return null;
     if (!pay.dueDate) return `الدفع: حدد ${what}`;
@@ -386,7 +388,7 @@ export function payPayload(
   };
 }
 
-/** «سجّل دفعة» on the booking page: any amount up to what is still owed, any time. */
+/** «سجّل دفعة» on the booking page: any amount, any time — above what is still owed, the extra is his balance. */
 export function collectProblem(
   pay: PayState,
   owed: number,
@@ -410,7 +412,11 @@ export function collectProblem(
     hotelCap: 0,
   };
   const err = payProblem([row], p, currency, available, fx);
-  return err === "الدفع: المدفوع أكبر من سعر الحجز"
-    ? "الدفع: المبلغ أكبر من الباقي على الحجز"
-    : err;
+  // more than what is left (owner 2026-12-07): the extra becomes the customer's balance on the server
+  return err === "الدفع: المدفوع أكبر من سعر الحجز" ? null : err;
+}
+
+/** What a payment brings above what is still owed (it goes to the customer's balance). */
+export function overpaid(paid: number, owed: number) {
+  return Math.max(0, Math.round((paid - Math.max(0, owed)) * 100) / 100);
 }

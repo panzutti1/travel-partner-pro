@@ -206,8 +206,7 @@ export function PlanBlock({
     mutationFn: async () => {
       const v = Number(amount);
       if (!(v > 0)) throw new Error("اكتب المبلغ");
-      if (v > outstanding)
-        throw new Error(`المبلغ أكبر من المتبقي (${formatMoney(outstanding, p.currency)})`);
+      // more than what is left (owner 2026-12-07): the extra becomes the customer's balance
       if (receiver.trim().length < 2) throw new Error("اكتب اسم اللي استلم الفلوس في الخزنة");
       await collectOnArrival({ key, id, amount: v, receiver: receiver.trim(), note: "" });
     },

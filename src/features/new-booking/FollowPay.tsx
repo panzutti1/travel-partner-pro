@@ -15,7 +15,14 @@ import { useAuth } from "@/lib/auth";
 import { groupPay } from "./api";
 import { PayNowFields, usePayment } from "./PaymentSection";
 import { DueRows, PaidList } from "./PaidAndDue";
-import { collectProblem, emptyPay, payPayload, paySummary, type PayState } from "./payment";
+import {
+  collectProblem,
+  emptyPay,
+  overpaid,
+  payPayload,
+  paySummary,
+  type PayState,
+} from "./payment";
 
 export function FollowPay({
   anchor,
@@ -51,8 +58,14 @@ export function FollowPay({
       const { group } = payPayload([], pay, currency, state.available, state.fx, state.cashMethod);
       return groupPay(key, anchor.reservation_id, group);
     },
-    onSuccess: () => {
-      toast.success("اتسجلت الدفعة على الحجز");
+    onSuccess: (r) => {
+      const rec = (r as { receipts?: { extra?: number }[] } | null)?.receipts ?? [];
+      const extra = rec.reduce((n, x) => n + Number(x.extra ?? 0), 0);
+      toast.success(
+        extra > 0.005
+          ? `اتسجلت الدفعة — ${formatMoney(extra, currency)} زيادة اتحطت رصيد لـ${anchor.customer.name}`
+          : "اتسجلت الدفعة على الحجز",
+      );
       setPay({ ...emptyPay(), now: true });
       setKey(newKey());
       setError("");
@@ -152,6 +165,12 @@ export function FollowPay({
             {s.now > 0 && s.now < owed && (
               <span className="text-xs text-muted-foreground tabular-nums">
                 هيفضل {formatMoney(owed - s.now, currency)}
+              </span>
+            )}
+            {overpaid(s.now, owed) > 0 && (
+              <span className="rounded-md bg-warn/15 px-2 py-1 text-xs">
+                فيه {formatMoney(overpaid(s.now, owed), currency)} زيادة على الباقي — هتتحط رصيد لـ{" "}
+                {anchor.customer.name} عندنا
               </span>
             )}
             {problem && s.now > 0 && (

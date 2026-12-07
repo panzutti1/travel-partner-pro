@@ -1641,8 +1641,8 @@ function BookingBody({
                       </dd>
                       {ourShare(b).atSupplier > 0 && (
                         <dd className="text-xs text-muted-foreground">
-                          + {formatMoney(ourShare(b).atSupplier, b.currency)} عند المورد (بيحصّلها
-                          هو من العميل)
+                          + {formatMoney(ourShare(b).atSupplier, b.currency)} عند المورد (بيحصّلها هو
+                          من العميل)
                         </dd>
                       )}
                     </div>
@@ -1889,9 +1889,7 @@ function StageActions({
             reasonLabel="ملاحظة (اختياري)"
             onSubmit={async (note) => {
               const r = await creditApprove(b.reservation_id, note);
-              toast.success(
-                r.auto_sent ? `تمت الموافقة وأُرسل الحجز ${w.toParty}` : "تمت الموافقة",
-              );
+              toast.success(r.auto_sent ? `تمت الموافقة وأُرسل الحجز ${w.toParty}` : "تمت الموافقة");
               onDone();
             }}
             onClose={() => setApproveOpen(false)}
@@ -3054,12 +3052,7 @@ export function PaymentForm({
         throw new Error(
           `الباقي على الحجز أقل من الخصم (${formatMoney(whtTax, b.currency)}) — العميل دافع أكتر من الصافي`,
         );
-      if (inBooking(v) > ours.ours - whtTax + (crossed ? 0.05 : 0))
-        throw new Error(
-          ours.atSupplier > 0
-            ? `المبلغ أكبر من المتبقي عندنا (${formatMoney(ours.ours, b.currency)}) — ${formatMoney(ours.atSupplier, b.currency)} بيحصّلها المورد من العميل`
-            : `المبلغ أكبر من المتبقي (${formatMoney(b.outstanding, b.currency)})`,
-        );
+      // more than what is left (owner 2026-12-07): allowed — the extra becomes the customer's balance
       if (sendAfter && !b.names_complete && !b.is_group)
         throw new Error("اكتب اسم مستلم كل غرفة واحفظ الأسماء أولًا");
       const m = kind === "cash" ? cash?.id : method;
@@ -3121,6 +3114,12 @@ export function PaymentForm({
       <p className="flex items-center gap-2 font-medium">
         <Landmark className="size-4" /> {sendAfter ? "تسجيل الدفع (مقدم أو كامل)" : "تسجيل دفعة"}
       </p>
+      {typed !== null && inBooking(typed) - b.outstanding > 0.05 && (
+        <p className="rounded-md bg-warn/15 p-2 text-sm">
+          فيه {formatMoney(Math.round((inBooking(typed) - b.outstanding) * 100) / 100, b.currency)}{" "}
+          زيادة على الباقي — هتتحط رصيد لـ{b.customer.name} عندنا.
+        </p>
+      )}
       {ours.atSupplier > 0 && (
         <p className="rounded-md bg-warn/15 p-2 text-sm">
           {formatMoney(ours.atSupplier, b.currency)} من الحجز ده بيحصّلها المورد من العميل مباشرة —
@@ -3363,8 +3362,8 @@ function RefundForm({ b, onDone }: { b: BookingDetail; onDone: () => void }) {
         }}
       >
         <p className="text-sm text-muted-foreground">
-          تم تقليل الغرف بعد الدفع. سجّل تحويل الزيادة للعميل؛ بعد التسجيل يُغلق الحجز وينتقل إلى
-          «حجز مكتمل».
+          تم تقليل الغرف بعد الدفع. سجّل تحويل الزيادة للعميل؛ بعد التسجيل يُغلق الحجز وينتقل إلى «حجز
+          مكتمل».
         </p>
         <div className="grid gap-3 sm:grid-cols-3">
           <SelectField

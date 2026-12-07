@@ -37,9 +37,19 @@ export function needsConfirm(pv: MarksPreview): boolean {
   return pv.rooms.some((x) => x.taken > 0.005) || (pv.hotel_left ?? 0) > 0.005;
 }
 
+/** Paid at the hotel above what is left on the booking: it becomes the customer's balance (owner 2026-12-07). */
+export function hotelExtra(pv: Pick<MarksPreview, "owed">, paid: number | null): number {
+  if (paid === null || pv.owed == null) return 0;
+  return Math.max(0, Math.round((paid - Math.max(Number(pv.owed), 0)) * 100) / 100);
+}
+
 /** What is typed as paid at the hotel: a positive number up to what is left on the customer (null = wrong). */
 export function readHotelPaid(text: string): number | null {
-  const n = Number(String(text).replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[,،\s]/g, ""));
+  const n = Number(
+    String(text)
+      .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+      .replace(/[,،\s]/g, ""),
+  );
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
 }
 

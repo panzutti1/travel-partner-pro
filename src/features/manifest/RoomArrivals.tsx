@@ -46,7 +46,7 @@ import {
   type RoomArrival,
   type RoomMark,
 } from "./api";
-import { blockedText, needsConfirm } from "./marks";
+import { blockedText, hotelExtra, needsConfirm } from "./marks";
 import { CheckinExAsk, type CheckinExMark } from "@/features/hotel-bookings/CheckinException";
 import { MarksConfirmBody } from "./MarksConfirm";
 import type { ManifestRow } from "./model";
@@ -195,6 +195,7 @@ export function RoomArrivalsBody({
   }
 
   async function doSave(marks: RoomMark[], atHotel = 0) {
+    const confirmPv = confirm;
     setConfirm(null);
     setBusy(true);
     setError("");
@@ -204,7 +205,13 @@ export function RoomArrivalsBody({
       setDraft({});
       await Promise.all([rooms.refetch(), settle.refetch()]);
       void qc.invalidateQueries({ queryKey: manifestKeys.all });
-      toast.success("اتحفظ تسكين الغرف");
+      const extra = confirmPv ? hotelExtra(confirmPv, atHotel) : 0;
+      toast.success(
+        extra > 0.005
+          ? `اتحفظ تسكين الغرف — العميل دفع ${formatMoney(extra, confirmPv?.currency ?? "")} زيادة عند الفندق، اتحطت رصيد له`
+          : "اتحفظ تسكين الغرف",
+        extra > 0.005 ? { duration: 10000 } : {},
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : "تعذر الحفظ");
     } finally {
@@ -733,8 +740,8 @@ export function RoomArrivalsDialog({ row, onClose }: { row: ManifestRow; onClose
       <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto" dir="rtl">
         <DialogTitle>تسكين الغرف — {row.ref}</DialogTitle>
         <DialogDescription>
-          علّم كل غرفة «سكن» أو «لم يسكن» (واكتب السبب). الغرف اللي لم تسكن بتتسوّى في طلب واحد
-          للمدير العام.
+          علّم كل غرفة «سكن» أو «لم يسكن» (واكتب السبب). الغرف اللي لم تسكن بتتسوّى في طلب واحد للمدير
+          العام.
         </DialogDescription>
         <RoomArrivalsBody id={row.reservation_id} currency={row.currency} onClose={onClose} />
       </DialogContent>

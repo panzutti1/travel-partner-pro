@@ -201,6 +201,8 @@ export type MarksPreview = {
   last?: boolean;
   /** may record what the customer paid at the supplier («تأكيد تحصيل الكاش عند المورد») */
   can_record?: boolean;
+  /** what is still left on the booking (paid at the hotel above it = the customer's balance, 2026-12-07) */
+  owed?: number;
   rooms: {
     room_type_id: string;
     unit_idx: number;
@@ -220,7 +222,12 @@ export async function previewMarks(id: string, marks: RoomMark[]): Promise<Marks
 }
 
 /** Rooms marked together with what the customer paid at the hotel / supplier for them (one call). */
-export async function markRoomsCollect(id: string, marks: RoomMark[], collected: number, note = "") {
+export async function markRoomsCollect(
+  id: string,
+  marks: RoomMark[],
+  collected: number,
+  note = "",
+) {
   const r = await rpcAny("hotel_room_mark_collect", {
     _reservation: id,
     _marks: marks,

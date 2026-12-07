@@ -43,9 +43,15 @@ import { OffscreenStage } from "@/components/app/OffscreenStage";
 import { logoUrl, type Company } from "@/features/company/api";
 import type { StatementRow } from "@/features/finance/api";
 import type { StatementDetail } from "./api";
-import { countText, customerBookings, customerMoney, period, type CustMoneyRow } from "./customer-sheet";
-import { paperModel } from "./paper";
-import { collectedLine, registerBookings, type CollectedAtSupplier } from "./supplier-paper";
+import { countText } from "./customer-sheet";
+import {
+  buildSupplierView,
+  type CollectedAtSupplier,
+  type SupplierStanding,
+  type SupplierView,
+  type ViewPayment,
+  type ViewRegRow,
+} from "./supplier-paper";
 import { fillPages, type StatementTail } from "./StatementPaper";
 
 export const SUP_PAGE_W = 794;
@@ -63,17 +69,6 @@ const REG_TAIL = 240;
 /** the payments page's rocks under the signatures */
 const ROCKS = 86;
 
-/** The supplier page's four cards (see `supplierStanding`), per currency. */
-export type SupplierStanding = {
-  insurance: number;
-  /** signed: minus = we owe him */
-  net: number;
-  owesUs: number;
-  weOwe: number;
-  /** bookings not checked in yet (not counted until check-in) */
-  coming: number;
-  comingRefs: string[];
-};
 
 export const SUP_STATEMENT_CSS = `
 .vxsp{--teal:#0b4b50;--gold:#c9a45e;--gold2:#e7cd94;--ink:#1a2b33;--muted:#6b7c82;
@@ -232,7 +227,6 @@ const dmyS = (iso: string | null | undefined) => {
 };
 const fmt = (n: number) =>
   new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
-const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** what kind of supplier it is, in a word (from his types) */
 export function supplierKindWord(types: readonly string[] | null | undefined) {
@@ -244,31 +238,18 @@ export function supplierKindWord(types: readonly string[] | null | undefined) {
   return "مورد";
 }
 
-/** a payment line as the payments table shows it: its type in a word + a description (no internal notes — owner
- *  2026-12-08: nothing written on the paper) */
-export function payLine(x: CustMoneyRow): { type: string; desc: string } {
-  const type =
-    x.move === "خصم" || x.move === "خصم ضريبة"
-      ? x.move
-      : x.move === "مقاصة"
-        ? "تسوية"
-        : x.refund
-          ? "استرداد"
-          : "دفعة";
-  const how = [x.way, x.account].filter(Boolean).join(" — ");
-  const desc = [x.ref, how, x.transferRef ? `تحويل رقم ${x.transferRef}` : ""].filter(Boolean).join(" · ");
-  return { type, desc };
-}
 
-type RegRow = ReturnType<typeof customerBookings>[number]["rows"][number] & {
-  n: number;
-  ref: string;
-  start: boolean;
-  /** the small line under a booking's last row: what the customer paid at the supplier */
-  under?: string;
-};
+type RegRow = ViewRegRow;
 
-export { collectedLine, registerBookings, type CollectedAtSupplier } from "./supplier-paper";
+export {
+  buildSupplierView,
+  collectedLine,
+  payLine,
+  registerBookings,
+  type CollectedAtSupplier,
+  type SupplierStanding,
+  type SupplierView,
+} from "./supplier-paper";
 
 const REG_COLS = [26, 80, 86, 104, 66, 66, 42, 40, 72, 72, 72]; // = 726
 const PAY_COLS = [30, 96, 80, 370, 150]; // = 726
@@ -317,8 +298,8 @@ function RegRowView({ r, cont }: { r: RegRow; cont: boolean }) {
   );
 }
 
-function PayRowView({ x, n }: { x: CustMoneyRow; n: number }) {
-  const l = payLine(x);
+function PayRowView({ x, n }: { x: ViewPayment; n: number }) {
+  const l = x;
   return (
     <tr>
       <td className="n">{n}</td>
@@ -359,37 +340,42 @@ export function SupplierStatementPaper({
   /** what customers paid at the supplier, by booking ref (the supplier page's figures) */
   collected?: CollectedAtSupplier;
 }) {
-  const m = paperModel(d, rows, today);
-  const per = period(d, today);
-  const cur = d.currency;
-  // bookings not checked in yet stay out of the register and its totals (owner 2026-12-08)
-  const books = useMemo(() => customerBookings({ ...d, bookings: registerBookings(d.bookings) }), [d]);
-  const pays = useMemo(() => customerMoney(d), [d]);
-  const reg: RegRow[] = useMemo(() => {
-    const out: RegRow[] = [];
-    let n = 0;
-    for (const b of books)
-      b.rows.forEach((r, i) => {
-        n += 1;
-        const under = i === b.rows.length - 1 ? collectedLine(collected?.[b.ref], cur) : "";
-        out.push({ ...r, n, ref: b.ref, start: i === 0, ...(under ? { under } : {}) });
-      });
-    return out;
-  }, [books, collected, cur]);
-  const sum = (k: "total" | "paid" | "remaining") => r2(reg.reduce((s, r) => s + r[k], 0));
+  const view = useMemo(
+    () =>
+      buildSupplierView(d, rows, today, {
+        ...(standing ? { standing } : {}),
+        ...(collected ? { collected } : {}),
+        ...(kind ? { kind } : {}),
+        ...(place ? { place } : {}),
+      }),
+    [d, rows, today, standing, collected, kind, place],
+  );
+  return <SupplierPaperView view={view} company={company} {...(tail ? { tail } : {})} />;
+}
+
+/** The company as the paper needs it (the portal snapshot keeps exactly this). */
+export type PaperCompany = Pick<Company, "name" | "name_en" | "logo_path">;
+
+/** The supplier statement drawn from its plain view (also the supplier portal's PDF, from its snapshot). */
+export function SupplierPaperView({
+  view,
+  company,
+  tail,
+}: {
+  view: SupplierView;
+  company: PaperCompany;
+  tail?: StatementTail;
+}) {
+  const m = view.recon;
+  const per = view.period;
+  const cur = view.currency;
+  const reg = view.register;
+  const pays = view.payments;
+  const st = view.standing;
+  const sum = (k: "total" | "paid" | "remaining") => view.totals[k];
   const logo = logoUrl(company.logo_path);
   const nameEn = (company.name_en || company.name).trim();
   const money = (v: number) => `${cur} ${fmt(v)}`;
-
-  // where we stand: the supplier page's cards; else the statement's own closing balance
-  const st: SupplierStanding = standing ?? {
-    insurance: m.insurance,
-    net: -m.closing,
-    owesUs: m.closing < 0 ? -m.closing : 0,
-    weOwe: m.closing > 0 ? m.closing : 0,
-    coming: m.coming,
-    comingRefs: m.comingRefs,
-  };
 
   const brand = (
     <span className="brand">
@@ -413,7 +399,7 @@ export function SupplierStatementPaper({
     reconAlone: boolean;
     regTail: boolean;
   }>(() => ({ reg: [reg.map((_, i) => i)], pay: [pays.map((_, i) => i)], reconAlone: false, regTail: true }));
-  const sig = `${d.generated_at}|${d.party.id}|${cur}|${d.from}|${d.to}|${reg.length}|${pays.length}`;
+  const sig = view.key;
   useLayoutEffect(() => {
     const run = () => {
       const regCap = REG_BODY - (regHeadRef.current?.offsetHeight ?? 200);
@@ -638,17 +624,17 @@ export function SupplierStatementPaper({
         <div className="who">
           <div className="nm">
             <Building2 size={44} strokeWidth={1.4} />
-            {d.party.name}
+            {view.party.name}
           </div>
           <div className="cd">
-            {kind && <span>{kind}</span>}
-            {kind && <span>•</span>}
-            <span className="ltr">{d.party.code}</span>
+            {view.kind && <span>{view.kind}</span>}
+            {view.kind && <span>•</span>}
+            <span className="ltr">{view.party.code}</span>
           </div>
-          {place && (
+          {view.place && (
             <div className="pl">
               <MapPin size={19} strokeWidth={1.6} />
-              {place}
+              {view.place}
             </div>
           )}
         </div>
@@ -677,7 +663,7 @@ export function SupplierStatementPaper({
           <FileText size={34} strokeWidth={1.4} />
           <span>
             <label>تاريخ الإصدار</label>
-            <span>{dayAr(today)}</span>
+            <span>{dayAr(view.issued)}</span>
           </span>
         </div>
         <div>
@@ -704,14 +690,14 @@ export function SupplierStatementPaper({
           <Building2 size={28} strokeWidth={1.5} />
           <span>
             <label>المورد</label>
-            <b>{d.party.name}</b>
+            <b>{view.party.name}</b>
           </span>
         </div>
         <div>
           <Tag size={26} strokeWidth={1.5} />
           <span>
             <label>كود المورد</label>
-            <b className="ltr">{d.party.code}</b>
+            <b className="ltr">{view.party.code}</b>
           </span>
         </div>
         <div>
@@ -771,7 +757,7 @@ export function SupplierStatementPaper({
           <span className="k">
             <CalendarDays size={20} strokeWidth={1.6} /> عدد الحجوزات
           </span>
-          <span className="val num">{books.length}</span>
+          <span className="val num">{view.bookings}</span>
         </div>
         <div>
           <span className="k">

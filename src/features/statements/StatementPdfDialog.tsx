@@ -23,6 +23,8 @@ import {
 import { supplierGroupSettlementsQuery, supplierProfileQuery } from "@/features/suppliers/api";
 import { supplierStanding } from "@/features/suppliers/model";
 import { paperModel } from "./paper";
+import { buildSupplierView } from "./supplier-paper";
+import { CreateLinkButton } from "@/features/supplier-portal/CreateLinkDialog";
 import { customerFileName, period } from "./customer-sheet";
 import { EmailButton } from "@/features/email/EmailComposer";
 import { dayText } from "@/features/email/context";
@@ -104,6 +106,19 @@ export function StatementPdfDialog({
   const supPlace = profile.data
     ? (profile.data.hotels.find((h) => h.city)?.city ?? profile.data.party.address ?? "").trim() || undefined
     : undefined;
+  // the supplier portal link keeps exactly what this paper draws (owner 2026-12-08)
+  const supView = useMemo(
+    () =>
+      sup
+        ? buildSupplierView(d, rows, today, {
+            ...(standing ? { standing } : {}),
+            collected: supCollected,
+            ...(supKind ? { kind: supKind } : {}),
+            ...(supPlace ? { place: supPlace } : {}),
+          })
+        : null,
+    [sup, d, rows, today, standing, supCollected, supKind, supPlace],
+  );
   const fileName = customerFileName(d, today, "pdf");
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
   const [sheet, setSheet] = useState<HTMLDivElement | null>(null);
@@ -252,6 +267,15 @@ export function StatementPdfDialog({
               )}
               تنزيل PDF
             </Button>
+            {supView && (
+              <CreateLinkButton
+                view={supView}
+                company={{ name: company.name, name_en: company.name_en ?? "", logo_path: company.logo_path ?? null }}
+                party={{ id: d.party.id, name: d.party.name, phone: d.party.phone }}
+                period={{ from: d.from ?? null, to: d.to ?? null }}
+                disabled={!!busy || !supReady}
+              />
+            )}
             <Button
               variant="outline"
               onClick={print}

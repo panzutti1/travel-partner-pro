@@ -1,20 +1,193 @@
-// Pure rules of the supplier statement PDF (owner 2026-12-08), kept apart so they can be tested.
+// Pure rules of the supplier statement (owner 2026-12-08), kept apart so they can be tested — and the statement as
+// one plain object (`SupplierView`): the PDF draws it, and the supplier portal link stores it as its fixed snapshot
+// (owner 2026-12-08: «نفس المحتوى والأرقام اللي في الـ PDF»), so both always show the same figures.
+import type { StatementRow } from "@/features/finance/api";
+import type { StatementDetail } from "./api";
+import { customerBookings, customerMoney, period, type CustMoneyRow } from "./customer-sheet";
+import { paperModel } from "./paper";
 
 /** What the customer paid AT THE SUPPLIER on a booking (by ref): everything collected there, and its part above
  *  the cost. */
 export type CollectedAtSupplier = Record<string, { amount: number; extra: number }>;
 
+const fmt2 = (n: number) =>
+  new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
 /** the small text under a booking paid at the supplier (empty when nothing was collected there) */
 export function collectedLine(c: { amount: number; extra: number } | undefined, cur: string): string {
   if (!c || !(c.amount > 0.005)) return "";
-  const f = (n: number) =>
-    new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
   return c.extra > 0.005
-    ? `تم السداد لدى المورد ${cur} ${f(c.amount)} — منها ${cur} ${f(c.extra)} زيادة عن التكلفة لصالحنا`
-    : `تم السداد لدى المورد ${cur} ${f(c.amount)}`;
+    ? `تم السداد لدى المورد ${cur} ${fmt2(c.amount)} — منها ${cur} ${fmt2(c.extra)} زيادة عن التكلفة لصالحنا`
+    : `تم السداد لدى المورد ${cur} ${fmt2(c.amount)}`;
 }
 
 /** the register's bookings: everything but what has not started yet (owner 2026-12-08) */
 export function registerBookings<T extends { checked_in?: boolean; status: string }>(list: readonly T[]): T[] {
   return list.filter((b) => !(b.checked_in === false && b.status !== "cancelled"));
+}
+
+/** The supplier page's four cards (see `supplierStanding`), per currency. */
+export type SupplierStanding = {
+  insurance: number;
+  /** signed: minus = we owe him */
+  net: number;
+  owesUs: number;
+  weOwe: number;
+  /** bookings not checked in yet (not counted until check-in) */
+  coming: number;
+  comingRefs: string[];
+};
+
+/** a payment line as the payments table shows it: its type in a word + a description (no internal notes — owner
+ *  2026-12-08: nothing written on the paper) */
+export function payLine(x: CustMoneyRow): { type: string; desc: string } {
+  const type =
+    x.move === "خصم" || x.move === "خصم ضريبة"
+      ? x.move
+      : x.move === "مقاصة"
+        ? "تسوية"
+        : x.refund
+          ? "استرداد"
+          : "دفعة";
+  const how = [x.way, x.account].filter(Boolean).join(" — ");
+  const desc = [x.ref, how, x.transferRef ? `تحويل رقم ${x.transferRef}` : ""].filter(Boolean).join(" · ");
+  return { type, desc };
+}
+
+export type ViewRegRow = {
+  n: number;
+  ref: string;
+  start: boolean;
+  name: string;
+  title: string;
+  service: string;
+  checkIn: string;
+  checkOut: string;
+  roomType: string;
+  meal: string;
+  rooms: number | null;
+  countWord: string;
+  nights: number | null;
+  total: number;
+  paid: number;
+  remaining: number;
+  /** the small line under a booking's last row: what the customer paid at the supplier */
+  under?: string;
+};
+export type ViewPayment = { date: string; ref: string; type: string; desc: string; amount: number; refund: boolean };
+export type ViewRecon = {
+  opening: number;
+  charged: number;
+  openingDue: number;
+  additions: number;
+  paid: number;
+  discounts: number;
+  wht: number;
+  /** ≥ 0 = we owe him */
+  closing: number;
+};
+
+/** The supplier statement as one plain object: what the PDF draws and the portal snapshot keeps. */
+export type SupplierView = {
+  v: 1;
+  /** changes whenever the content changes (used to lay the pages out again) */
+  key: string;
+  number: string;
+  party: { name: string; code: string };
+  kind?: string;
+  place?: string;
+  currency: string;
+  period: { from: string; to: string };
+  issued: string;
+  standing: SupplierStanding;
+  bookings: number;
+  register: ViewRegRow[];
+  totals: { total: number; paid: number; remaining: number };
+  payments: ViewPayment[];
+  recon: ViewRecon;
+};
+
+export function buildSupplierView(
+  d: StatementDetail,
+  rows: readonly StatementRow[],
+  today: string,
+  opts: {
+    standing?: SupplierStanding | null;
+    collected?: CollectedAtSupplier;
+    kind?: string;
+    place?: string;
+  } = {},
+): SupplierView {
+  const m = paperModel(d, rows, today);
+  const per = period(d, today);
+  const cur = d.currency;
+  // bookings not checked in yet stay out of the register and its totals (owner 2026-12-08)
+  const books = customerBookings({ ...d, bookings: registerBookings(d.bookings) });
+  const register: ViewRegRow[] = [];
+  let n = 0;
+  for (const b of books)
+    b.rows.forEach((r, i) => {
+      n += 1;
+      const under = i === b.rows.length - 1 ? collectedLine(opts.collected?.[b.ref], cur) : "";
+      register.push({
+        n,
+        ref: b.ref,
+        start: i === 0,
+        name: r.name,
+        title: r.title,
+        service: r.service,
+        checkIn: r.checkIn,
+        checkOut: r.checkOut,
+        roomType: r.roomType,
+        meal: r.meal,
+        rooms: r.rooms,
+        countWord: r.countWord,
+        nights: r.nights,
+        total: r.total,
+        paid: r.paid,
+        remaining: r.remaining,
+        ...(under ? { under } : {}),
+      });
+    });
+  const sum = (k: "total" | "paid" | "remaining") => r2(register.reduce((s, r) => s + r[k], 0));
+  const payments: ViewPayment[] = customerMoney(d).map((x) => {
+    const l = payLine(x);
+    return { date: x.date, ref: x.ref, type: l.type, desc: l.desc, amount: x.amount, refund: x.refund };
+  });
+  // where we stand: the supplier page's cards; else the statement's own closing balance
+  const standing: SupplierStanding = opts.standing ?? {
+    insurance: m.insurance,
+    net: -m.closing,
+    owesUs: m.closing < 0 ? -m.closing : 0,
+    weOwe: m.closing > 0 ? m.closing : 0,
+    coming: m.coming,
+    comingRefs: m.comingRefs,
+  };
+  return {
+    v: 1,
+    key: `${d.generated_at}|${d.party.id}|${cur}|${d.from}|${d.to}|${register.length}|${payments.length}`,
+    number: m.number,
+    party: { name: d.party.name, code: d.party.code },
+    ...(opts.kind ? { kind: opts.kind } : {}),
+    ...(opts.place ? { place: opts.place } : {}),
+    currency: cur,
+    period: per,
+    issued: today,
+    standing,
+    bookings: books.length,
+    register,
+    totals: { total: sum("total"), paid: sum("paid"), remaining: sum("remaining") },
+    payments,
+    recon: {
+      opening: m.opening,
+      charged: m.charged,
+      openingDue: m.openingDue,
+      additions: m.additions,
+      paid: m.paid,
+      discounts: m.discounts,
+      wht: m.wht,
+      closing: m.closing,
+    },
+  };
 }

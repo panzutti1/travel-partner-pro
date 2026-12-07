@@ -121,6 +121,7 @@ import { Route as AuthenticatedWebRequestsRouteImport } from './routes/_authenti
 import { Route as AuthenticatedWebsiteRouteImport } from './routes/_authenticated/website'
 import { Route as AuthenticatedWorkspaceRouteImport } from './routes/_authenticated/workspace'
 import { Route as AuthenticatedYearCloseRouteImport } from './routes/_authenticated/year-close'
+import { Route as PTokenRouteImport } from './routes/p.$token'
 import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as VTokenRouteImport } from './routes/v.$token'
 import { Route as AppBookingsIndexRouteImport } from './routes/_app/bookings/index'
@@ -748,6 +749,11 @@ const AuthenticatedYearCloseRoute = AuthenticatedYearCloseRouteImport.update({
   path: '/year-close',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const PTokenRoute = PTokenRouteImport.update({
+  id: '/p/$token',
+  path: '/p/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const STokenRoute = STokenRouteImport.update({
   id: '/s/$token',
   path: '/s/$token',
@@ -925,6 +931,7 @@ export interface FileRoutesByFullPath {
   '/website': typeof AuthenticatedWebsiteRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/year-close': typeof AuthenticatedYearCloseRoute
+  '/p/$token': typeof PTokenRoute
   '/s/$token': typeof STokenRoute
   '/v/$token': typeof VTokenRoute
   '/bookings/$id': typeof AppBookingsIdRoute
@@ -1050,6 +1057,7 @@ export interface FileRoutesByTo {
   '/website': typeof AuthenticatedWebsiteRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/year-close': typeof AuthenticatedYearCloseRoute
+  '/p/$token': typeof PTokenRoute
   '/s/$token': typeof STokenRoute
   '/v/$token': typeof VTokenRoute
   '/bookings/$id': typeof AppBookingsIdRoute
@@ -1178,6 +1186,7 @@ export interface FileRoutesById {
   '/_authenticated/website': typeof AuthenticatedWebsiteRoute
   '/_authenticated/workspace': typeof AuthenticatedWorkspaceRoute
   '/_authenticated/year-close': typeof AuthenticatedYearCloseRoute
+  '/p/$token': typeof PTokenRoute
   '/s/$token': typeof STokenRoute
   '/v/$token': typeof VTokenRoute
   '/_app/bookings/$id': typeof AppBookingsIdRoute
@@ -1305,6 +1314,7 @@ export interface FileRouteTypes {
     | '/website'
     | '/workspace'
     | '/year-close'
+    | '/p/$token'
     | '/s/$token'
     | '/v/$token'
     | '/bookings/$id'
@@ -1430,6 +1440,7 @@ export interface FileRouteTypes {
     | '/website'
     | '/workspace'
     | '/year-close'
+    | '/p/$token'
     | '/s/$token'
     | '/v/$token'
     | '/bookings/$id'
@@ -1557,6 +1568,7 @@ export interface FileRouteTypes {
     | '/_authenticated/website'
     | '/_authenticated/workspace'
     | '/_authenticated/year-close'
+    | '/p/$token'
     | '/s/$token'
     | '/v/$token'
     | '/_app/bookings/$id'
@@ -1579,6 +1591,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   LoginRoute: typeof LoginRoute
   PrintRoute: typeof PrintRouteWithChildren
+  PTokenRoute: typeof PTokenRoute
   STokenRoute: typeof STokenRoute
   VTokenRoute: typeof VTokenRoute
 }
@@ -2369,6 +2382,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedYearCloseRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/p/$token': {
+      id: '/p/$token'
+      path: '/p/$token'
+      fullPath: '/p/$token'
+      preLoaderRoute: typeof PTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/s/$token': {
       id: '/s/$token'
       path: '/s/$token'
@@ -2729,6 +2749,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   LoginRoute: LoginRoute,
   PrintRoute: PrintRouteWithChildren,
+  PTokenRoute: PTokenRoute,
   STokenRoute: STokenRoute,
   VTokenRoute: VTokenRoute,
 }

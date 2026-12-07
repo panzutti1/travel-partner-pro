@@ -6,11 +6,13 @@ import { SupplierProfilePage } from "@/features/suppliers/SupplierProfile";
 
 // «الموردين»: every supplier (contracted / outside, hotels, intermediaries, service companies,
 // suppliers who are customers too); ?id= opens one supplier's full profile.
-type Search = { id?: string };
+type Search = { id?: string; portal?: number };
 
 export const Route = createFileRoute("/_authenticated/suppliers")({
   validateSearch: (s: Record<string, unknown>): Search =>
-    typeof s["id"] === "string" && s["id"] ? { id: s["id"] } : {},
+    typeof s["id"] === "string" && s["id"]
+      ? { id: s["id"], ...(s["portal"] === 1 || s["portal"] === "1" ? { portal: 1 } : {}) }
+      : {},
   head: () => ({
     meta: [
       { title: "الموردين — Valley X" },
@@ -26,7 +28,7 @@ export const Route = createFileRoute("/_authenticated/suppliers")({
 
 function SuppliersRoute() {
   const { allows } = useAuth();
-  const { id } = Route.useSearch();
+  const { id, portal } = Route.useSearch();
   if (!(
     allows("suppliers.view") ||
     allows("hotel_bookings.manage") ||
@@ -34,6 +36,6 @@ function SuppliersRoute() {
     allows("hotels.manage")
   ))
     return <NoAccess what="الموردين" />;
-  if (id) return <SupplierProfilePage id={id} />;
+  if (id) return <SupplierProfilePage id={id} portal={portal === 1} />;
   return <SuppliersPage />;
 }

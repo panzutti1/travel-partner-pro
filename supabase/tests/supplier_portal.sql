@@ -1,4 +1,4 @@
--- Supplier portal (migration 20261208120000_supplier_portal). Rollback-only: run inside BEGIN … ROLLBACK.
+-- Supplier portal (migration 20261207225950_supplier_portal). Rollback-only: run inside BEGIN … ROLLBACK.
 -- Uses the first GM and the supplier HTL-0057; nothing stays.
 DO $t$
 DECLARE gm uuid := (ops_private.gm_users())[1];

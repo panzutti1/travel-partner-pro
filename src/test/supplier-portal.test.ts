@@ -57,7 +57,7 @@ const snap: PortalSnapshot = portalSnapshot(
 
 describe("supplier portal", () => {
   it("every key of the snapshot is on the server's whitelist (nothing else can leave)", () => {
-    const sql = readFileSync("supabase/migrations/20261208120000_supplier_portal.sql", "utf8");
+    const sql = readFileSync("supabase/migrations/20261207225950_supplier_portal.sql", "utf8");
     const allowed = new Set([...sql.match(/allowed text\[\] := ARRAY\[([\s\S]*?)\];/)![1]!.matchAll(/'([^']+)'/g)].map((m) => m[1]));
     const keys = new Set<string>();
     const walk = (x: unknown) => {

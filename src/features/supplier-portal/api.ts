@@ -1,4 +1,4 @@
-// Supplier portal — thin wrappers over public.supplier_portal_* (migration 20261208120000_supplier_portal).
+// Supplier portal — thin wrappers over public.supplier_portal_* (migration 20261207225950_supplier_portal).
 // Attachments live in the private «supplier-portal» bucket at p/{token}/….
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";

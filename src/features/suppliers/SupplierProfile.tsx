@@ -76,7 +76,7 @@ import {
   supplierTags,
   type BookFilter,
   type SupplierProfile as Profile,
-  owedAfterCheckIn,
+  supplierStanding,
 } from "./model";
 import { SupplierAvatar, TAG_TONE } from "./SuppliersPage";
 import { PoolRequestDialog, PoolsBlock } from "./SupplierMoney";
@@ -1247,28 +1247,11 @@ export function SupplierProfilePage({ id }: { id: string }) {
   // Aggregate only the server-authorized (booking-group, supplier, currency) results. One number
   // (owner 2026-11-24): what the customer pays the hotel directly is not ours from day one; «لينا
   // عنده» only from money actually recorded.
-  const grouped = groupSettlements.data ?? [];
-  const groupedOwed: Record<string, number> = {};
-  const incompleteCurrencies = new Set<string>();
-  for (const x of grouped) {
-    const payable = x.supplier_payable ?? x.supplier_remaining_expected;
-    if (x.status !== "ok" || payable === null || payable === undefined) {
-      incompleteCurrencies.add(x.currency);
-      continue;
-    }
-    groupedOwed[x.currency] =
-      (groupedOwed[x.currency] ?? 0) +
-      Number(payable) -
-      Number(x.our_credit ?? x.our_credit_confirmed ?? 0);
-  }
-  for (const cur of incompleteCurrencies) delete groupedOwed[cur];
-  // + what we still owe him of the opening balance / additions (owner 2026-11-29)
+  // the same figures the supplier statement PDF shows (`supplierStanding`, owner 2026-12-07)
+  const standing = supplierStanding(p, groupSettlements.data ?? []);
+  const incompleteCurrencies = standing.incomplete;
   const opening = p.opening ?? [];
-  for (const o of opening)
-    if (!incompleteCurrencies.has(o.currency))
-      groupedOwed[o.currency] = (groupedOwed[o.currency] ?? 0) + Number(o.owed);
-  // every payment to him comes off at once; a booking counts only after check-in (owner 2026-12-07)
-  const after = owedAfterCheckIn(groupedOwed, p.bookings);
+  const after = standing.after;
   const listOf = (m: Record<string, number>) =>
     moneyList(Object.entries(m).map(([currency, v]) => ({ currency, v })));
   const futureHint = Object.keys(after.future).length

@@ -1,6 +1,7 @@
 // Preview of the statement paper (A4 pages, scaled to fit) with «واتساب» / «تنزيل PDF». The PDF is one image
 // per page (`pagesToPdf` over `[data-pdf-page]`), like the voucher and the manifest.
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Download, FileText, LoaderCircle, MessageCircle, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,16 @@ import { waNumber } from "@/features/documents/model";
 import type { StatementRow } from "@/features/finance/api";
 import type { StatementDetail } from "./api";
 import { PAGE_H, PAGE_W, STATEMENT_CSS, StatementPaper } from "./StatementPaper";
+import {
+  SUP_PAGE_H,
+  SUP_PAGE_W,
+  SUP_STATEMENT_CSS,
+  SupplierStatementPaper,
+  supplierKindWord,
+  type SupplierStanding,
+} from "./SupplierStatementPaper";
+import { supplierGroupSettlementsQuery, supplierProfileQuery } from "@/features/suppliers/api";
+import { supplierStanding } from "@/features/suppliers/model";
 import { paperModel } from "./paper";
 import { customerFileName, period } from "./customer-sheet";
 import { EmailButton } from "@/features/email/EmailComposer";
@@ -22,10 +33,12 @@ import {
   useSupplierStatementCheques,
 } from "@/features/cheques/StatementCheques";
 
-const W = PAGE_W;
-
 const pageNodes = (root: HTMLElement) =>
-  Array.from(root.querySelectorAll<HTMLElement>(":scope > .vxs > div > [data-pdf-page]"));
+  Array.from(
+    root.querySelectorAll<HTMLElement>(
+      ":scope > .vxs > div > [data-pdf-page], :scope > .vxsp > div > [data-pdf-page]",
+    ),
+  );
 
 export function StatementPdfDialog({
   d,
@@ -51,11 +64,40 @@ export function StatementPdfDialog({
         ? supplierChequesTail(ours, d.party.name, d.currency)
         : undefined;
   const number = paperModel(d, rows, today).number;
+  // the supplier gets his own portrait paper (owner 2026-12-07) with the supplier page's four figures
+  const sup = !cust;
+  const W = sup ? SUP_PAGE_W : PAGE_W;
+  const profile = useQuery({ ...supplierProfileQuery(d.party.id), enabled: sup, retry: false });
+  const settleOn = Boolean(sup && profile.data?.can.money && profile.data.bookings.length);
+  const settle = useQuery({ ...supplierGroupSettlementsQuery(d.party.id), enabled: settleOn });
+  const standing: SupplierStanding | null = useMemo(() => {
+    const p = profile.data;
+    if (!sup || !p?.can.money) return null;
+    if (settleOn && !settle.data) return null;
+    const s = supplierStanding(p, settle.data ?? []);
+    const c = d.currency;
+    if (s.incomplete.has(c)) return null;
+    return {
+      insurance: s.insurance[c] ?? 0,
+      net: s.net[c] ?? 0,
+      owesUs: s.after.ahead[c] ?? 0,
+      weOwe: Math.max(0, s.after.now[c] ?? 0),
+      coming: s.after.future[c] ?? 0,
+      comingRefs: s.after.refs,
+    };
+  }, [sup, profile.data, settle.data, settleOn, d.currency]);
+  // wait for the supplier page's figures before a file can be made (they fall back to the statement's own balance
+  // only when they can't be read)
+  const supReady = !sup || profile.isError || settle.isError || (!!profile.data && (!settleOn || !!settle.data));
+  const supKind = profile.data ? supplierKindWord(profile.data.party.types) : undefined;
+  const supPlace = profile.data
+    ? (profile.data.hotels.find((h) => h.city)?.city ?? profile.data.party.address ?? "").trim() || undefined
+    : undefined;
   const fileName = customerFileName(d, today, "pdf");
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
   const [sheet, setSheet] = useState<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(0.7);
-  const [height, setHeight] = useState(PAGE_H);
+  const [height, setHeight] = useState(cust ? PAGE_H : SUP_PAGE_H);
   const [busy, setBusy] = useState<"" | "wa" | "pdf" | "print">("");
   useLayoutEffect(() => {
     if (!frame) return;
@@ -89,9 +131,13 @@ export function StatementPdfDialog({
       .join("");
     w.document.write(
       `<!doctype html><html dir="ltr"><head><meta charset="utf-8"><title>${fileName.replace(/\.pdf$/, "")}</title>${styles}` +
-        `<style>${STATEMENT_CSS}@page{size:A4 landscape;margin:0}html,body{margin:0;background:#fff}` +
-        `.vxs .page{break-after:page;page-break-after:always;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>` +
-        `</head><body><div class="vxs">${pages}</div></body></html>`,
+        (sup
+          ? `<style>${SUP_STATEMENT_CSS}@page{size:A4 portrait;margin:0}html,body{margin:0;background:#fff}` +
+            `.vxsp .page{break-after:page;page-break-after:always;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>` +
+            `</head><body><div class="vxsp">${pages}</div></body></html>`
+          : `<style>${STATEMENT_CSS}@page{size:A4 landscape;margin:0}html,body{margin:0;background:#fff}` +
+            `.vxs .page{break-after:page;page-break-after:always;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>` +
+            `</head><body><div class="vxs">${pages}</div></body></html>`),
     );
     w.document.close();
     const go = () => {
@@ -106,7 +152,7 @@ export function StatementPdfDialog({
     setBusy(kind);
     try {
       const { pagesToPdf } = await import("@/features/vouchers/pdf");
-      const blob = await pagesToPdf(pageNodes(sheet), { landscape: true });
+      const blob = await pagesToPdf(pageNodes(sheet), { landscape: !sup });
       if (kind === "pdf") downloadBlob(blob, fileName);
       else {
         const text = cust
@@ -142,7 +188,7 @@ export function StatementPdfDialog({
           <div className="flex flex-wrap items-center gap-2">
             <Button
               onClick={() => run("wa")}
-              disabled={!!busy}
+              disabled={!!busy || !supReady}
               className="bg-[#1FA855] text-white hover:bg-[#178a45]"
               title={
                 waNumber(d.party.phone)
@@ -158,7 +204,7 @@ export function StatementPdfDialog({
               واتساب
             </Button>
             <EmailButton
-              disabled={!!busy || !sheet}
+              disabled={!!busy || !sheet || !supReady}
               req={{
                 kind: cust ? "statement" : "supplier_statement",
                 partyId: d.party.id,
@@ -181,13 +227,13 @@ export function StatementPdfDialog({
                     make: async () => {
                       if (!sheet) throw new Error("الكشف لسه بيتحمل");
                       const { pagesToPdf } = await import("@/features/vouchers/pdf");
-                      return pagesToPdf(pageNodes(sheet), { landscape: true });
+                      return pagesToPdf(pageNodes(sheet), { landscape: !sup });
                     },
                   },
                 ],
               }}
             />
-            <Button onClick={() => run("pdf")} disabled={!!busy}>
+            <Button onClick={() => run("pdf")} disabled={!!busy || !supReady}>
               {busy === "pdf" ? (
                 <LoaderCircle className="size-4 animate-spin" />
               ) : (
@@ -198,7 +244,7 @@ export function StatementPdfDialog({
             <Button
               variant="outline"
               onClick={print}
-              disabled={!!busy}
+              disabled={!!busy || !supReady}
               title="يفتح الطباعة — اختار «حفظ كـ PDF» عشان يطلع بنص يتنسخ ويتدوّر فيه"
             >
               <Printer className="size-4" /> طباعة / PDF بنص
@@ -213,13 +259,26 @@ export function StatementPdfDialog({
           >
             <div style={{ width: W, transform: `scale(${scale})`, transformOrigin: "top left" }}>
               <div ref={setSheet}>
-                <StatementPaper
-                  d={d}
-                  rows={rows}
-                  company={company}
-                  today={today}
-                  {...(tail ? { tail } : {})}
-                />
+                {sup ? (
+                  <SupplierStatementPaper
+                    d={d}
+                    rows={rows}
+                    company={company}
+                    today={today}
+                    standing={standing}
+                    {...(supKind ? { kind: supKind } : {})}
+                    {...(supPlace ? { place: supPlace } : {})}
+                    {...(tail ? { tail } : {})}
+                  />
+                ) : (
+                  <StatementPaper
+                    d={d}
+                    rows={rows}
+                    company={company}
+                    today={today}
+                    {...(tail ? { tail } : {})}
+                  />
+                )}
               </div>
             </div>
           </div>

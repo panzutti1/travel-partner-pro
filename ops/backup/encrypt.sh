@@ -8,6 +8,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 . "$here/../lib/common.sh"
 BK=$(cd "${1:?usage: encrypt.sh <backup_dir>}" && pwd)
 command -v gpg >/dev/null || die "missing tool: gpg"
+require_outside_git "$BK"          # the folder and the .tar.gpg written beside it stay outside any repository
 "$here/verify.sh" "$BK" > /dev/null || die "verify.sh fails on $BK — encrypt only a verified folder"
 umask 077
 parent=$(dirname "$BK"); name=$(basename "$BK")

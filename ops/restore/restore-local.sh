@@ -16,6 +16,7 @@ TEST_DB_URL=${TEST_DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgr
 require_local_target "$TEST_DB_URL"
 "$here/../backup/verify.sh" "$BK" > /dev/null || die "verify.sh fails on $BK — restore only a verified backup"
 
+require_outside_git "$STACK"       # before anything is created
 mkdir -p "$STACK"
 require_outside_git "$STACK"
 cd "$STACK"

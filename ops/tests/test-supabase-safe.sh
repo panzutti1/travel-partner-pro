@@ -42,9 +42,48 @@ blocked some-future-command --linked && ok "unknown command on production refuse
 allowed migration list --linked && ok "migration list on production allowed" || no "migration list on production allowed"
 allowed secrets list --project-ref "$P" && ok "secrets list on production allowed" || no "secrets list on production allowed"
 allowed --version && ok "--version allowed" || no "--version allowed"
+# pre-merge review (2026-12-07, second round): each of these reached the CLI before
+lk=$(mktemp -d); mkdir -p "$lk/linked/supabase/.temp" "$lk/plain" "$lk/repo/ops/lib"
+printf '%s\n' "$P" > "$lk/linked/supabase/.temp/project-ref"; ln -s "$lk/linked" "$lk/symlinked"
+cp "$here/../supabase-safe.sh" "$lk/repo/ops/"; cp "$here/../lib/common.sh" "$here/../lib/vxguard.py" "$lk/repo/ops/lib/"
+cp -r "$lk/linked/supabase" "$lk/repo/"            # a copy of this repository linked to production
+runin() { local d="$1"; shift; (cd "$d" && bash "$lk/repo/ops/supabase-safe.sh" "$@" 2>&1); }
+copy_blocked() { ! runin "$@" | grep -q FAKE-SUPABASE-RAN; }
+copy_allowed() { runin "$@" | grep -q FAKE-SUPABASE-RAN; }
+copy_blocked "$lk/plain" db push --local=false && ok "--local=false with the repo linked to production refused" || no "--local=false with the repo linked to production refused"
+copy_blocked "$lk/plain" db push --local=0 && ok "--local=0 refused" || no "--local=0 refused"
+copy_blocked "$lk/plain" db push --local=maybe && ok "unreadable --local value refused" || no "unreadable --local value refused"
+copy_blocked "$lk/plain" db push && ok "linked production, no flags: db push refused" || no "linked production, no flags: db push refused"
+copy_allowed "$lk/plain" db push --local && ok "explicit --local allowed though linked to production" || no "explicit --local allowed though linked to production"
+rm -rf "$lk/repo/supabase"                          # the guard's own repository no longer linked …
+blocked db push --db-url "postgresql://postgres.%78dirzjppdtluoovzhnul:x@aws-0-eu-west-1.pooler.supabase.com:5432/postgres" \
+  && ok "percent-encoded production ref in a pooler URL refused" || no "percent-encoded production ref in a pooler URL refused"
+blocked db push --db-url "postgresql://postgres.%2578dirzjppdtluoovzhnul:x@aws-0-eu-west-1.pooler.supabase.com:5432/postgres" \
+  && ok "double-encoded production ref refused" || no "double-encoded production ref refused"
+blocked db push --project-ref=%58DIRZJPPDTLUOOVZHNUL && ok "--project-ref= encoded upper case refused" || no "--project-ref= encoded upper case refused"
+blocked db push "--db-url=postgresql://postgres.$P:x@aws-0-eu-west-1.pooler.supabase.com:5432/postgres" && ok "--db-url= form refused" || no "--db-url= form refused"
+copy_blocked "$lk/plain" db push --workdir "$lk/linked" && ok "--workdir pointing at a folder linked to production refused" || no "--workdir pointing at a folder linked to production refused"
+copy_blocked "$lk/plain" db push "--workdir=$lk/symlinked" && ok "--workdir= through a symlink refused" || no "--workdir= through a symlink refused"
+copy_blocked "$lk/linked" db push && ok "run from another checkout linked to production refused" || no "run from another checkout linked to production refused"
+copy_blocked "$lk/symlinked" db push && ok "run from a symlinked linked checkout refused" || no "run from a symlinked linked checkout refused"
+(export SUPABASE_WORKDIR="$lk/linked"; copy_blocked "$lk/plain" db push) && ok "SUPABASE_WORKDIR linked to production refused" || no "SUPABASE_WORKDIR linked to production refused"
+(export SUPABASE_PROJECT_REF="$P"; copy_blocked "$lk/plain" db push) && ok "SUPABASE_PROJECT_REF=production refused" || no "SUPABASE_PROJECT_REF=production refused"
+(export SUPABASE_PROJECT_ID="$(printf %s "$P" | tr a-z A-Z)"; copy_blocked "$lk/plain" db push) && ok "SUPABASE_PROJECT_ID=production (upper case) refused" || no "SUPABASE_PROJECT_ID=production (upper case) refused"
+(export SUPABASE_DB_URL="postgresql://postgres.$P:x@aws-0-eu-west-1.pooler.supabase.com:5432/postgres"; copy_blocked "$lk/plain" db push) && ok "SUPABASE_DB_URL=production refused" || no "SUPABASE_DB_URL=production refused"
+(export DATABASE_URL="postgresql://postgres:x@db.$P.supabase.co:5432/postgres"; copy_blocked "$lk/plain" db push --db-url postgresql://postgres:x@127.0.0.1:54322/postgres) && ok "DATABASE_URL naming production refused" || no "DATABASE_URL naming production refused"
+copy_blocked "$lk/plain" db push --db-url "postgresql://postgres:x@10.11.12.13:5432/postgres" && ok "raw IP target: write refused" || no "raw IP target: write refused"
+copy_blocked "$lk/plain" db push --db-url "host=10.1.1.1 user=postgres" && ok "key=value target: write refused" || no "key=value target: write refused"
+copy_blocked "$lk/plain" db push --linked && ok "--linked with no readable link refused" || no "--linked with no readable link refused"
+copy_allowed "$lk/plain" migration list --db-url "postgresql://postgres:x@10.11.12.13:5432/postgres" && ok "raw IP target: read-only allowed" || no "raw IP target: read-only allowed"
+copy_allowed "$lk/plain" db push --project-ref abcdefghijabcdefghij && ok "another project (identified, not production) allowed" || no "another project (identified, not production) allowed"
+copy_allowed "$lk/plain" db push --db-url "postgresql://postgres.abcdefghijabcdefghij:x@aws-0-eu-west-1.pooler.supabase.com:5432/postgres" && ok "another project's pooler URL allowed" || no "another project's pooler URL allowed"
+copy_allowed "$lk/plain" db push --db-url "postgresql://postgres:postgres@127.0.0.1:54322/postgres" && ok "local stack URL allowed" || no "local stack URL allowed"
+copy_allowed "$lk/plain" start && ok "no project anywhere (supabase start) allowed" || no "no project anywhere (supabase start) allowed"
+rm -rf "$lk"
 allowed db push --local && ok "db push --local allowed" || no "db push --local allowed"
 allowed db push --db-url "postgresql://postgres:postgres@127.0.0.1:54322/postgres" && ok "db push to the local stack allowed" || no "db push to the local stack allowed"
-allowed functions deploy x --project-ref stagingref && ok "functions deploy to another project allowed" || no "functions deploy to another project allowed"
+allowed functions deploy x --project-ref abcdefghijabcdefghij && ok "functions deploy to another project allowed" || no "functions deploy to another project allowed"
+blocked functions deploy x --project-ref stagingref && ok "malformed project ref (unidentified) refused" || no "malformed project ref (unidentified) refused"
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

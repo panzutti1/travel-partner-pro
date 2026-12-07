@@ -22,7 +22,7 @@ jobs:
       - name: Supabase CLI guard (db push / reset / repair / deploy refused on production)
         run: bash ops/tests/test-supabase-safe.sh
       - name: DB test runner self-test (verdicts; never commits)
-        run: STAGING_DB_URL=postgresql://ci@staging.invalid/db bash ops/ci/db-tests.sh --self-test
+        run: bash ops/tests/test-db-runner.sh
       - name: Backup / restore scripts against a throwaway PostgreSQL
         run: |
           sudo apt-get -qq update && sudo apt-get -qq install -y postgresql > /dev/null

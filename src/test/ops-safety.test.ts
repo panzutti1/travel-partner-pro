@@ -111,3 +111,47 @@ describe("ops scripts", () => {
     expect(existsSync(join(root, "ops/supabase-safe.sh"))).toBe(true);
   });
 });
+
+describe("staging workflow access (pre-merge review F7)", () => {
+  const wf = read(".github/workflows/deploy-staging.yml");
+  const job = (name: string) => {
+    const start = wf.indexOf(`\n  ${name}:\n`);
+    const next = wf.slice(start + 1).search(/\n {2}[a-z-]+:\n/);
+    return wf.slice(start, next < 0 ? undefined : start + 1 + next);
+  };
+
+  it("every job runs only on the staging branch, also when started by hand", () => {
+    for (const name of ["checks", "db-tests", "deploy"]) {
+      expect(job(name)).toContain("if: github.ref == 'refs/heads/staging'");
+    }
+  });
+
+  it("the staging database secret and the deploy token live behind the «staging» environment", () => {
+    expect(job("db-tests")).toContain("environment: staging");
+    expect(job("deploy")).toContain("environment: staging");
+    expect(job("checks")).not.toContain("secrets.");
+    expect(job("checks")).not.toContain("id-token");
+    expect(job("db-tests")).not.toContain("id-token");
+  });
+
+  it("the database tests only accept the staging project named by its variable", () => {
+    expect(job("db-tests")).toContain("VX_STAGING_REF: ${{ vars.STAGING_SUPABASE_PROJECT_ID }}");
+  });
+});
+
+describe("database test runner (pre-merge review F2 / F3)", () => {
+  const runner = read("ops/ci/db-tests.sh");
+
+  it("checks every file before running it and judges the output strictly", () => {
+    expect(runner).toContain("vxguard sql-check");
+    expect(runner).toContain("vxguard verdict");
+    expect(runner).toContain("ON_ERROR_ROLLBACK=on");
+    expect(runner).toMatch(/-c 'BEGIN' -f "\$run"/);
+    expect(runner).toContain("-c 'ROLLBACK'");
+  });
+
+  it("never passes the database password on the command line", () => {
+    expect(runner).toContain('PGPASSWORD="$STAGING_PASS"');
+    expect(runner).not.toMatch(/psql "\$STAGING_DB_URL"/);
+  });
+});

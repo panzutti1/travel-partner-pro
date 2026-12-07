@@ -5,7 +5,11 @@
 #   repository variables (Settings → Secrets and variables → Actions → Variables; public values, not secrets):
 #     STAGING_SUPABASE_URL, STAGING_SUPABASE_PUBLISHABLE_KEY, STAGING_SUPABASE_PROJECT_ID, STAGING_HOST
 #   a staging subdomain on the host with deploy/receiver-staging.php installed as _vx_deploy.php in ITS document root
-#   optional secret STAGING_DB_URL (staging database, never production) for the database regression tests
+#   a GitHub environment named «staging» (Settings → Environments) with «Deployment branches» = the `staging` branch
+#   only, and the secret STAGING_DB_URL stored IN THAT ENVIRONMENT (not as a repository secret): then no other branch
+#   and no manual run from another branch can read it. The jobs below also stop unless the ref is refs/heads/staging.
+#   STAGING_DB_URL is optional (database tests are skipped without it); it must be the staging project's URL — the
+#   runner only accepts the project named by STAGING_SUPABASE_PROJECT_ID.
 name: Deploy to staging
 on:
   push:
@@ -18,6 +22,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   checks:
+    if: github.ref == 'refs/heads/staging'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -28,19 +33,26 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - name: Install
         run: bun install --frozen-lockfile
+      - name: Staging branch only
+        run: '[ "$GITHUB_REF" = refs/heads/staging ] || { echo "::error::staging workflow runs only from the staging branch"; exit 1; }'
       - name: Ops safety scripts
-        run: bash ops/tests/test-guards.sh && bash ops/tests/test-supabase-safe.sh
+        run: bash ops/tests/test-guards.sh && bash ops/tests/test-supabase-safe.sh && bash ops/tests/test-db-runner.sh
       - name: TypeScript (no new errors beyond ops/ci/tsc-baseline.csv)
         run: bash ops/ci/tsc-gate.sh
       - name: Vitest (no new failures beyond ops/ci/vitest-known-failures.txt)
         run: bash ops/ci/vitest-gate.sh
 
   db-tests:
+    if: github.ref == 'refs/heads/staging'
+    environment: staging
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+      VX_STAGING_REF: ${{ vars.STAGING_SUPABASE_PROJECT_ID }}
     steps:
+      - name: Staging branch only
+        run: '[ "$GITHUB_REF" = refs/heads/staging ] || { echo "::error::staging workflow runs only from the staging branch"; exit 1; }'
       - uses: actions/checkout@v4
       - name: Database regression tests on STAGING (rollback-only; refuses production)
         run: |
@@ -50,6 +62,8 @@ jobs:
           bash ops/ci/db-tests.sh
 
   deploy:
+    if: github.ref == 'refs/heads/staging'
+    environment: staging
     needs: [checks, db-tests]
     permissions:
       contents: read
@@ -71,8 +85,11 @@ jobs:
           R: ${{ vars.STAGING_SUPABASE_PROJECT_ID }}
           H: ${{ vars.STAGING_HOST }}
         run: |
+          [ "$GITHUB_REF" = refs/heads/staging ] || { echo "::error::staging workflow runs only from the staging branch"; exit 1; }
           for v in U K R H; do [ -n "${!v}" ] || { echo "::error::staging repository variable missing"; exit 1; }; done
-          case "$H" in system.alocation.com.eg|*/*) echo "::error::STAGING_HOST must be the staging subdomain, never the production site"; exit 1 ;; esac
+          h=$(printf '%s' "$H" | tr '[:upper:]' '[:lower:]')
+          case "$h" in system.alocation.com.eg|*/*|*:*) echo "::error::STAGING_HOST must be the staging subdomain, never the production site"; exit 1 ;; esac
+          case "$(printf '%s %s' "$U" "$R" | tr '[:upper:]' '[:lower:]')" in *xdirzjppdtluoovzhnul*) echo "::error::staging variables name the PRODUCTION project"; exit 1 ;; esac
       - name: Write .env.staging.local from the staging variables
         env:
           U: ${{ vars.STAGING_SUPABASE_URL }}

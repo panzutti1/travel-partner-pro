@@ -1291,17 +1291,7 @@ export function SupplierProfilePage({ id }: { id: string }) {
   // opens in the middle of the page. Every number below is one the page already had — nothing recomputed.
   const listOrDash = (m: Record<string, number>) => (Object.keys(m).length ? listOf(m) : "—");
   const pendingMoney = Boolean(p.bookings.length && groupSettlements.isPending);
-  const netText =
-    !p.bookings.length && !opening.length
-      ? "—"
-      : pendingMoney
-        ? "جار الحساب…"
-        : groupSettlements.isError
-          ? "تعذر الحساب"
-          : moneyList(
-              Object.entries(groupedOwed).map(([currency, v]) => ({ currency, v: Math.abs(v) })),
-            );
-  const netWeOwe = Object.values(groupedOwed).some((v) => v > 0.005);
+  const netWeOwe = Object.values(after.now).some((v) => v > 0.005);
   const theyOweParts = [
     Object.keys(parts.balance).length ? `رصيدنا المتاح عنده ${listOf(parts.balance)}` : "",
     Object.keys(parts.overpaid).length ? `دفعنا زيادة على حجوزات ${listOf(parts.overpaid)}` : "",
@@ -1312,6 +1302,52 @@ export function SupplierProfilePage({ id }: { id: string }) {
     disc.data,
     "supplier",
   );
+  // «إجمالي الرصيد»: what went in only, signed — minus = we owe him, plus = he owes us (owner 2026-12-07)
+  const balanceText =
+    !p.bookings.length && !opening.length
+      ? "—"
+      : pendingMoney
+        ? "جار الحساب…"
+        : groupSettlements.isError
+          ? "تعذر الحساب"
+          : moneyList(
+              Array.from(new Set([...Object.keys(after.now), ...Object.keys(after.ahead)])).map(
+                (currency) => ({
+                  currency,
+                  v:
+                    Math.round(((after.ahead[currency] ?? 0) - (after.now[currency] ?? 0)) * 100) /
+                    100,
+                }),
+              ),
+            );
+  const futureSmall = Object.keys(after.future).length
+    ? `(على حجوزات مستقبلية ${listOf(after.future)} — بتدخل لما يبدأ تنفيذها)`
+    : undefined;
+  // the bookings line: what went in; the coming ones (not checked in yet) apart
+  const comingRows = p.bookings.filter((b) => b.checked_in === false && !b.cancelled);
+  const comingCount = new Set(comingRows.map((b) => b.group_id ?? b.reservation_id)).size;
+  const sumBy = (k: "cost" | "sell") => {
+    const m: Record<string, number> = {};
+    for (const b of comingRows) m[b.currency] = (m[b.currency] ?? 0) + Number(b[k] ?? 0);
+    return m;
+  };
+  const cCost = sumBy("cost");
+  const cSell = sumBy("sell");
+  const asRows = (m: Record<string, number>) =>
+    Object.entries(m)
+      .filter(([, v]) => Math.abs(v) > 0.005)
+      .map(([currency, v]) => ({ currency, v: Math.round(v * 100) / 100 }));
+  const comingCost = asRows(cCost);
+  const comingSell = asRows(cSell);
+  const comingProfit = asRows(
+    Object.fromEntries(Object.keys(cSell).map((c) => [c, (cSell[c] ?? 0) - (cCost[c] ?? 0)])),
+  );
+  const doneMoney = money.map((m) => ({
+    currency: m.currency,
+    cost: Number(m.cost ?? 0) - (cCost[m.currency] ?? 0),
+    sell: Number(m.sell ?? 0) - (cSell[m.currency] ?? 0),
+  }));
+  const doneCount = Math.max(0, (p.stats.commercial?.total ?? p.stats.total) - comingCount);
   const latest = commercialBookings(p.bookings)
     .slice()
     .sort((a, b) => (b.start ?? "").localeCompare(a.start ?? ""))
@@ -1440,25 +1476,21 @@ export function SupplierProfilePage({ id }: { id: string }) {
         </div>
       </header>
 
-      {/* B. where we stand with him */}
+      {/* B. where we stand with him — what went in only; the coming bookings in small text under it
+          (owner 2026-12-07: «لو علينا يظهر بـ − … الحجوزات اللي لسه ما بدأتش تظهر تحت كحجوزات مستقبلية») */}
       {p.can.money && (
         <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
           <MoneyCard
-            label="التأمين"
-            icon={<ShieldCheck />}
-            value={listOrDash(pools.insurance)}
-            hint="ضمان عنده — مابيتخصمش غير لما تختار"
-            tone="info"
-          />
-          <MoneyCard
             label="إجمالي الرصيد"
             icon={<Scale />}
-            value={netText}
+            value={<span dir="ltr">{balanceText}</span>}
             hint={
               netWeOwe
-                ? "الصافي علينا شامل الحجوزات الجاية، بعد كل اللي اتدفعله"
-                : "الصافي شامل الحجوزات الجاية، بعد كل اللي اتدفعله"
+                ? "بالسالب = علينا للمورد · الحجوزات اللي اتسكنت بعد كل اللي اتدفعله"
+                : "بالموجب = لينا عنده · الحجوزات اللي اتسكنت بعد كل اللي اتدفعله"
             }
+            future={futureSmall}
+            tone={netWeOwe ? "bad" : undefined}
           />
           <MoneyCard
             label="المورد عليه لينا"
@@ -1481,40 +1513,44 @@ export function SupplierProfilePage({ id }: { id: string }) {
             hint={
               incompleteCurrencies.size
                 ? "بعض التكاليف ناقصة — لا يمكن اعتماد إجمالي هذه العملات"
-                : [
-                    futureHint,
-                    lateN
-                      ? `منها ${listOf(late)} فات ميعادها (${lateN} حجز)`
-                      : futureHint
-                        ? ""
-                        : "اللي اتسكن بعد خصم كل اللي اتدفعله",
-                  ]
-                    .filter(Boolean)
-                    .join(" — ")
+                : lateN
+                  ? `منها ${listOf(late)} فات ميعادها (${lateN} حجز)`
+                  : "اللي اتسكن بعد خصم كل اللي اتدفعله"
             }
+            future={futureSmall}
             tone="bad"
+          />
+          <MoneyCard
+            label="التأمين"
+            icon={<ShieldCheck />}
+            value={listOrDash(pools.insurance)}
+            hint="ضمان عنده — مابيتخصمش غير لما تختار"
+            tone="info"
           />
         </div>
       )}
 
-      {/* C. the bookings in one line */}
+      {/* C. the bookings in one line — what went in; the coming ones in small text under each */}
       <div className="vx-card grid grid-cols-2 gap-3 rounded-2xl border bg-card p-3.5 md:grid-cols-4">
         <Metric
           label="عدد الحجوزات"
           icon={<CalendarDays />}
-          value={p.stats.commercial?.total ?? p.stats.total}
+          value={doneCount}
+          future={comingCount ? `+ ${comingCount} حجوزات مستقبلية` : undefined}
         />
         {p.can.money && (
           <Metric
             label="إجمالي التكلفة"
             icon={<HandCoins />}
-            value={moneyList(money.map((m) => ({ currency: m.currency, v: m.cost })))}
+            value={moneyList(doneMoney.map((m) => ({ currency: m.currency, v: m.cost })))}
+            future={comingCost.length ? `حجوزات مستقبلية: ${moneyList(comingCost)}` : undefined}
           />
         )}
         <Metric
           label="إجمالي البيع"
           icon={<Coins />}
-          value={moneyList(money.map((m) => ({ currency: m.currency, v: m.sell })))}
+          value={moneyList(doneMoney.map((m) => ({ currency: m.currency, v: m.sell })))}
+          future={comingSell.length ? `حجوزات مستقبلية: ${moneyList(comingSell)}` : undefined}
         />
         {p.can.money && (
           <Metric
@@ -1522,6 +1558,11 @@ export function SupplierProfilePage({ id }: { id: string }) {
             icon={<TrendingUp />}
             value={moneyList(profitList)}
             tone="good"
+            future={
+              comingProfit.length
+                ? `متوقع من حجوزات مستقبلية: ${moneyList(comingProfit)}`
+                : undefined
+            }
           />
         )}
       </div>
@@ -2020,12 +2061,15 @@ function MoneyCard({
   hint,
   icon,
   tone,
+  future,
 }: {
   label: string;
   value: React.ReactNode;
   hint?: string;
   icon: React.ReactNode;
-  tone?: "info" | "good" | "bad";
+  tone?: "info" | "good" | "bad" | undefined;
+  /** the coming bookings, in small text under the card */
+  future?: string | undefined;
 }) {
   return (
     <div
@@ -2053,6 +2097,7 @@ function MoneyCard({
       </div>
       <p className="mt-1 font-display text-2xl font-semibold tabular-nums">{value}</p>
       {hint && <p className="mt-0.5 text-[11px] text-muted-foreground">{hint}</p>}
+      {future && <p className="mt-0.5 text-[11px] text-muted-foreground/80">{future}</p>}
     </div>
   );
 }
@@ -2062,11 +2107,13 @@ function Metric({
   value,
   icon,
   tone,
+  future,
 }: {
   label: string;
   value: React.ReactNode;
   icon: React.ReactNode;
   tone?: "good";
+  future?: string | undefined;
 }) {
   return (
     <div className="flex items-center gap-3 md:border-e md:last:border-e-0">
@@ -2083,6 +2130,7 @@ function Metric({
         >
           {value}
         </p>
+        {future && <p className="text-[11px] text-muted-foreground/80">{future}</p>}
       </div>
     </div>
   );

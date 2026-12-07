@@ -11,6 +11,13 @@ export const Route = createFileRoute("/p/$token")({
       { name: "robots", content: "noindex, nofollow" },
       { name: "referrer", content: "no-referrer" },
     ],
+    // the portal's type (owner's «trail dashboard» prompt): Inter Tight, JetBrains Mono, IBM Plex Sans Arabic
+    links: [
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500&family=Inter+Tight:wght@300;400&family=JetBrains+Mono:wght@500&display=swap",
+      },
+    ],
   }),
   component: PortalRoute,
 });

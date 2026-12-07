@@ -1,36 +1,27 @@
 // The supplier's portal (no login, /p/$token; owner 2026-12-08). Content = the statement PDF exactly (the fixed
-// snapshot the link keeps: `SupplierView`); look = the owner's references (bright sky, teal, navy, a touch of
-// gold), accordions, comments, PDF, Arabic / English, its own phone layout.
+// snapshot the link keeps: `SupplierView`); look = the owner's «trail dashboard hero» prompt (2026-12-08): a one-screen
+// hero of cream glass widgets over the picture (`PortalHero`), then the register, payments and comments in the same
+// cream cards; PDF, Arabic / English, its own phone layout.
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  BarChart3,
-  CalendarCheck,
   CalendarDays,
-  ChevronDown,
   CircleAlert,
   Download,
-  FileText,
-  Globe,
-  Headset,
   Landmark,
-  Layers,
   LoaderCircle,
-  MapPin,
   MessageSquareText,
   Paperclip,
   RotateCcw,
   Search,
   Send,
-  ShieldCheck,
   User,
-  Wallet,
   X,
 } from "lucide-react";
-import { logoUrl } from "@/features/company/api";
 import { SupplierPaperView } from "@/features/statements/SupplierStatementPaper";
 import type { ViewPayment } from "@/features/statements/supplier-paper";
 import { ParallaxBackground } from "./ParallaxBackground";
+import { PortalHero } from "./PortalHero";
 import { portalViewQuery, sendPortalComment, uploadPortalFile, type PortalComment, type PortalFile } from "./api";
 import {
   filterBookings,
@@ -179,31 +170,29 @@ export function PortalPage({ token }: { token: string }) {
     <div className="vxpp" dir={lang === "ar" ? "rtl" : "ltr"}>
       <style>{PORTAL_CSS}</style>
       <ParallaxBackground />
-      <div className="wrap">
-        {q.isLoading ? (
-          <div className="center">
-            <LoaderCircle className="spin" />
+      {q.isLoading ? (
+        <div className="center">
+          <LoaderCircle className="spin" />
+        </div>
+      ) : q.isError || !q.data || !q.data.ok ? (
+        <div className="center">
+          <div className="card closed">
+            <CircleAlert />
+            <h1>{t("closedLink")}</h1>
+            <p>{t("closedHint")}</p>
           </div>
-        ) : q.isError || !q.data || !q.data.ok ? (
-          <div className="center">
-            <div className="card closed">
-              <CircleAlert />
-              <h1>{t("closedLink")}</h1>
-              <p>{t("closedHint")}</p>
-            </div>
-          </div>
-        ) : (
-          <Portal
-            token={token}
-            snap={q.data.snapshot}
-            expires={q.data.expires_at}
-            comments={q.data.comments}
-            lang={lang}
-            setLang={setLang}
-            t={t}
-          />
-        )}
-      </div>
+        </div>
+      ) : (
+        <Portal
+          token={token}
+          snap={q.data.snapshot}
+          expires={q.data.expires_at}
+          comments={q.data.comments}
+          lang={lang}
+          setLang={setLang}
+          t={t}
+        />
+      )}
     </div>
   );
 }
@@ -229,186 +218,64 @@ function Portal({
 }) {
   const cur = snap.currency;
   const money = (n: number) => `${cur} ${fmt(n)}`;
-  const logo = logoUrl(snap.company.logo_path);
-  const msLeft = new Date(expires).getTime() - Date.now();
-  const leftText =
-    msLeft > 86_400_000
-      ? `${t("left")} ${Math.ceil(msLeft / 86_400_000)} ${t("days")}`
-      : `${t("left")} ${Math.max(1, Math.ceil(msLeft / 3_600_000))} ${t("hours")}`;
-  const commentsRef = useRef<HTMLDivElement>(null);
+  const regRef = useRef<HTMLElement>(null);
+  const payRef = useRef<HTMLElement>(null);
+  const commentsRef = useRef<HTMLElement>(null);
+  const [seed, setSeed] = useState<{ q: string; n: number }>({ q: "", n: 0 });
   const [scopeFor, setScopeFor] = useState<{ scope: CommentScope; ref: string } | null>(null);
+  const go = (el: HTMLElement | null) => el?.scrollIntoView({ behavior: "smooth", block: "start" });
   const askAbout = (scope: CommentScope, ref: string) => {
     setScopeFor({ scope, ref });
-    commentsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    go(commentsRef.current);
   };
   const [pdf, setPdf] = useState(false);
 
   return (
     <>
-      {/* header */}
-      <header className="top">
-        <div className="brand">
-          {logo ? <img src={logo} alt="" /> : <Landmark />}
-          <div>
-            <b>{snap.company.name_en || snap.company.name}</b>
-            <span>{snap.company.name}</span>
-          </div>
-          <span className="pill">
-            <Layers /> {t("portal")}
-          </span>
-        </div>
-        <div className="lang" role="group" aria-label="language">
-          <button type="button" className={lang === "ar" ? "on" : ""} onClick={() => setLang("ar")}>
-            عربي
-          </button>
-          <button type="button" className={lang === "en" ? "on" : ""} onClick={() => setLang("en")}>
-            <Globe /> EN
-          </button>
-        </div>
-      </header>
+      <PortalHero
+        snap={snap}
+        expires={expires}
+        lang={lang}
+        setLang={setLang}
+        pdfBusy={pdf}
+        onPdf={() => setPdf(true)}
+        onNote={() => askAbout("statement", "")}
+        onSearch={(q) => {
+          setSeed((s) => ({ q, n: s.n + 1 }));
+          go(regRef.current);
+        }}
+        onDetails={(part) => go(part === "payments" ? payRef.current : regRef.current)}
+      />
 
-      <section className="hero">
-        <h1>
-          {t("welcome")} {snap.party.name}
-        </h1>
-        <p>
-          {snap.company.name_en || snap.company.name} · {t("portal")}
-        </p>
-      </section>
+      <div className="wrap">
+        <div className="grid">
+          <main className="main">
+            <section className="card sec" ref={regRef}>
+              <SecHead label={`${t("register")} (${snap.bookings})`} />
+              <Register snap={snap} lang={lang} t={t} money={money} onAsk={(ref) => askAbout("booking", ref)} seed={seed} />
+            </section>
+            <section className="card sec" ref={payRef}>
+              <SecHead label={`${t("payments")} (${snap.payments.length})`} />
+              <Payments snap={snap} lang={lang} t={t} money={money} onAsk={(ref) => askAbout("payment", ref)} />
+            </section>
+          </main>
+          <aside className="side" ref={commentsRef}>
+            <section className="card sec">
+              <SecHead label={`${t("comments")} (${comments.length})`} />
+              <Comments token={token} snap={snap} comments={comments} lang={lang} t={t} preset={scopeFor} />
+            </section>
+          </aside>
+        </div>
 
-      <section className="card strip">
-        <div className="cell">
-          <span className="ic">
-            <Landmark />
+        <footer className="foot">
+          <span>
+            {snap.company.name_en || snap.company.name} · {t("confidential")}
           </span>
-          <div>
-            <b>{snap.party.name}</b>
-            <small>
-              {snap.kind && <>{snap.kind} · </>}
-              <span dir="ltr">{snap.party.code}</span>
-            </small>
-            {snap.place && (
-              <small>
-                <MapPin className="mini" /> {snap.place}
-              </small>
-            )}
-          </div>
-        </div>
-        <div className="cell">
-          <span className="ic">
-            <FileText />
+          <span>
+            {t("footer")} <span dir="ltr">{snap.number}</span>
           </span>
-          <div>
-            <b>{t("statement")}</b>
-            <small dir="ltr">{snap.number}</small>
-          </div>
-        </div>
-        <div className="cell">
-          <span className="ic">
-            <ShieldCheck />
-          </span>
-          <div>
-            <b>{t("fixed")}</b>
-            <small>
-              {t("issued")} {dayOf(snap.issued, lang)}
-            </small>
-            <small>
-              {t("from")} <span dir="ltr">{short(snap.period.from)}</span> {t("to")} <span dir="ltr">{short(snap.period.to)}</span>
-            </small>
-          </div>
-        </div>
-        <div className="cell">
-          <span className="ic">
-            <CalendarCheck />
-          </span>
-          <div>
-            <b>{t("validTill")}</b>
-            <small>{dayOf(expires, lang)}</small>
-            <span className="left">{leftText}</span>
-          </div>
-        </div>
-      </section>
-
-      <div className="actions">
-        <button type="button" className="btn primary" onClick={() => setPdf(true)} disabled={pdf}>
-          {pdf ? <LoaderCircle className="spin" /> : <Download />} {t("pdf")}
-        </button>
-        <button type="button" className="btn ghost" onClick={() => askAbout("statement", "")}>
-          <Headset /> {t("report")}
-        </button>
+        </footer>
       </div>
-
-      <div className="grid">
-        <main className="main">
-          <div className="pair">
-            <Accordion icon={<Wallet />} title={t("summary")} sub={lang === "ar" ? "Account Summary" : ""}>
-              <div className="sum">
-                <div className="row">
-                  <span>{t("insurance")}</span>
-                  <b dir="ltr">{money(snap.standing.insurance)}</b>
-                </div>
-                <div className="row netrow">
-                  <span>{t("net")}</span>
-                  <b dir="ltr">{money(snap.standing.net)}</b>
-                </div>
-                <div className="row green">
-                  <span>↑ {t("owesUs")}</span>
-                  <b dir="ltr">{money(snap.standing.owesUs)}</b>
-                </div>
-                <div className="row red">
-                  <span>↓ {t("weOwe")}</span>
-                  <b dir="ltr">{money(snap.standing.weOwe)}</b>
-                </div>
-              </div>
-            </Accordion>
-            <Accordion icon={<BarChart3 />} title={t("activity")} sub={lang === "ar" ? "Activity Summary for the Period" : ""}>
-              <div className="act">
-                <div>
-                  <small>{t("count")}</small>
-                  <b className="big">{snap.bookings}</b>
-                </div>
-                <div>
-                  <small>{t("cost")}</small>
-                  <b dir="ltr">{money(snap.totals.total)}</b>
-                </div>
-                <div>
-                  <small>{t("paidSup")}</small>
-                  <b dir="ltr">{money(snap.totals.paid)}</b>
-                </div>
-                <div>
-                  <small>{t("remaining")}</small>
-                  <b dir="ltr" className={snap.totals.remaining > 0.005 ? "amber" : ""}>
-                    {money(snap.totals.remaining)}
-                  </b>
-                </div>
-              </div>
-            </Accordion>
-          </div>
-
-          <Accordion icon={<CalendarDays />} title={`${t("register")} (${snap.bookings})`} sub={lang === "ar" ? "Bookings" : ""}>
-            <Register snap={snap} lang={lang} t={t} money={money} onAsk={(ref) => askAbout("booking", ref)} />
-          </Accordion>
-
-          <Accordion icon={<Wallet />} title={`${t("payments")} (${snap.payments.length})`} sub={lang === "ar" ? "Payments & Settlements" : ""}>
-            <Payments snap={snap} lang={lang} t={t} money={money} onAsk={(ref) => askAbout("payment", ref)} />
-          </Accordion>
-        </main>
-
-        <aside className="side" ref={commentsRef}>
-          <Accordion icon={<MessageSquareText />} title={`${t("comments")} (${comments.length})`} dark>
-            <Comments token={token} snap={snap} comments={comments} lang={lang} t={t} preset={scopeFor} />
-          </Accordion>
-        </aside>
-      </div>
-
-      <footer className="foot">
-        <span>
-          {snap.company.name_en || snap.company.name} · {t("confidential")}
-        </span>
-        <span>
-          {t("footer")} <span dir="ltr">{snap.number}</span>
-        </span>
-      </footer>
 
       {/* phones: the PDF always within reach */}
       <button type="button" className="fab" onClick={() => setPdf(true)} disabled={pdf}>
@@ -420,33 +287,8 @@ function Portal({
   );
 }
 
-function Accordion({
-  icon,
-  title,
-  sub,
-  dark,
-  children,
-}: {
-  icon: ReactNode;
-  title: string;
-  sub?: string;
-  dark?: boolean;
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(true);
-  return (
-    <section className={`card acc${dark ? " dark" : ""}`}>
-      <button type="button" className="acc-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span className="ic">{icon}</span>
-        <span className="tt">
-          <b>{title}</b>
-          {sub && <small>{sub}</small>}
-        </span>
-        <ChevronDown className={`chev${open ? " up" : ""}`} />
-      </button>
-      {open && <div className="acc-body">{children}</div>}
-    </section>
-  );
+function SecHead({ label }: { label: string }) {
+  return <div className="sec-head">::{label}</div>;
 }
 
 function Register({
@@ -455,12 +297,14 @@ function Register({
   t,
   money,
   onAsk,
+  seed,
 }: {
   snap: PortalSnapshot;
   lang: Lang;
   t: T;
   money: (n: number) => string;
   onAsk: (ref: string) => void;
+  seed?: { q: string; n: number };
 }) {
   const all = useMemo(() => portalBookings(snap.register), [snap]);
   const kinds = useMemo(() => services(snap.register), [snap]);
@@ -473,6 +317,10 @@ function Register({
     setPage(1);
   };
   const sum = (k: "total" | "paid" | "remaining") => list.reduce((s, b) => s + b[k], 0);
+  // the hero's search box fills this one
+  useEffect(() => {
+    if (seed && seed.n > 0) set({ q: seed.q });
+  }, [seed?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div>
@@ -1015,163 +863,115 @@ function PdfMaker({ snap, onDone }: { snap: PortalSnapshot; onDone: () => void }
 }
 
 const PORTAL_CSS = `
-.vxpp{--navy:#0f2a3d;--teal:#0f7d75;--teal2:#00b3a5;--ink:#163247;--mute:#5b7385;--line:#d8e7f0;--gold:#c9a24b;
-  --green:#14915a;--red:#d23b3b;--amber:#b7791f;min-height:100vh;color:var(--ink);
-  font-family:"Cairo","Tajawal","Inter",system-ui,sans-serif;position:relative}
-.vxpp[dir=ltr]{font-family:"Inter","Cairo",system-ui,sans-serif}
-.vxpp svg{width:18px;height:18px;flex:none}
+.vxpp{--cream:rgba(244,240,233,.94);--panel:#EAE6DE;--ink:#2E2D2A;--mute:#6f6b63;--line:#dcd7cc;--amber:#F6B733;--amber2:#FBD06A;
+  --orange:#F59E0B;--violet:#7C6CF2;--green:#2f7d4f;--red:#b8432f;
+  --sans:"Inter Tight","IBM Plex Sans Arabic","Cairo",system-ui,sans-serif;--mono:"JetBrains Mono","IBM Plex Sans Arabic","Cairo",ui-monospace,monospace;
+  min-height:100vh;color:var(--ink);font-family:var(--sans);position:relative}
+.vxpp>*:not(.vxpx){position:relative;z-index:1}
+.vxpp .wrap svg,.vxpp .center svg,.vxpp .fab svg{width:17px;height:17px;flex:none}
 .vxpp .mini{width:13px;height:13px;vertical-align:-2px}
 .vxpp .spin{animation:vxpp-spin 1s linear infinite}@keyframes vxpp-spin{to{transform:rotate(360deg)}}
-.vxpp .wrap{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:18px 18px 120px}
-.vxpp .center{min-height:70vh;display:grid;place-items:center}
-.vxpp .card{background:rgba(255,255,255,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  border:1px solid rgba(255,255,255,.9);border-radius:18px;box-shadow:0 10px 30px -12px rgba(15,42,61,.25)}
+.vxpp .wrap{max-width:1410px;margin:0 auto;padding:14px 15px 110px}
+.vxpp .center{min-height:100vh;display:grid;place-items:center}
+.vxpp .card{background:var(--cream);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:18px}
 .vxpp .closed{padding:36px 30px;text-align:center;max-width:420px}
-.vxpp .closed svg{width:42px;height:42px;color:var(--amber);margin:0 auto 10px}
-.vxpp .closed h1{font-size:20px;font-weight:800;color:var(--navy)}.vxpp .closed p{color:var(--mute);margin-top:6px}
-.vxpp .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.vxpp .brand{display:flex;align-items:center;gap:12px}
-.vxpp .brand img{height:42px;width:auto;object-fit:contain}
-.vxpp .brand>div{display:flex;flex-direction:column;line-height:1.15}
-.vxpp .brand b{font-size:20px;font-weight:800;color:var(--navy);font-family:Inter,sans-serif}
-.vxpp .brand span{font-size:11px;color:var(--mute)}
-.vxpp .pill{display:inline-flex!important;align-items:center;gap:6px;background:var(--teal);color:#fff!important;font-size:12px!important;
-  padding:6px 12px;border-radius:999px;font-weight:600;box-shadow:0 4px 12px -4px rgba(15,125,117,.6)}
-.vxpp .pill svg{width:14px;height:14px}
-.vxpp .lang{display:flex;background:rgba(255,255,255,.85);border-radius:999px;padding:3px;border:1px solid var(--line)}
-.vxpp .lang button{display:flex;align-items:center;gap:4px;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:600;color:var(--mute)}
-.vxpp .lang button.on{background:var(--teal2);color:#fff}
-.vxpp .lang svg{width:14px;height:14px}
-.vxpp .hero{text-align:center;margin:18px 0 16px}
-.vxpp .hero h1{font-size:clamp(22px,3vw,32px);font-weight:800;color:var(--navy);text-shadow:0 1px 0 rgba(255,255,255,.7)}
-.vxpp .hero p{margin-top:4px;color:var(--ink);font-size:14px;display:inline-block;padding-bottom:6px;border-bottom:2px solid var(--gold)}
-.vxpp .strip{display:grid;grid-template-columns:repeat(4,1fr);padding:14px 6px}
-.vxpp .cell{display:flex;gap:10px;align-items:flex-start;padding:4px 14px}
-.vxpp .cell+.cell{border-inline-start:1px solid var(--line)}
-.vxpp .cell .ic{color:var(--gold);margin-top:2px}.vxpp .cell .ic svg{width:24px;height:24px}
-.vxpp .cell b{display:block;font-size:15px;color:var(--navy)}
-.vxpp .cell small{display:block;font-size:12px;color:var(--mute);margin-top:2px}
-.vxpp .left{display:inline-block;margin-top:6px;background:var(--green);color:#fff;border-radius:999px;font-size:11px;padding:2px 10px;font-weight:700}
-.vxpp .actions{display:flex;gap:10px;margin:14px 0;flex-wrap:wrap}
-.vxpp .btn{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:9px 18px;font-size:13px;font-weight:700;cursor:pointer;
-  transition:transform .15s,box-shadow .15s}
-.vxpp .btn:disabled{opacity:.6;cursor:default}
-.vxpp .btn.primary{background:linear-gradient(180deg,#139a8f,var(--teal));color:#fff;box-shadow:0 8px 18px -8px rgba(15,125,117,.8)}
-.vxpp .btn.primary:not(:disabled):hover{transform:translateY(-1px)}
-.vxpp .btn.ghost{background:#fff;color:var(--navy);border:1px solid var(--line)}
-.vxpp .btn.tiny{padding:6px 12px;font-size:12px;background:#eef6fa;color:var(--teal);border:1px solid var(--line)}
-.vxpp .btn.tiny svg{width:14px;height:14px}
-.vxpp .grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
-.vxpp .main{display:flex;flex-direction:column;gap:14px;min-width:0}
-.vxpp .pair{display:grid;grid-template-columns:1.15fr 1fr;gap:14px}
-.vxpp .side{position:sticky;top:14px}
-.vxpp .acc-head{display:flex;align-items:center;gap:10px;width:100%;padding:14px 16px;text-align:start}
-.vxpp .acc-head .ic{color:var(--gold)}.vxpp .acc-head .ic svg{width:22px;height:22px}
-.vxpp .acc-head .tt{display:flex;flex-direction:column;line-height:1.2}
-.vxpp .acc-head b{font-size:16px;color:var(--navy);font-weight:800}
-.vxpp .acc-head small{font-size:11px;color:var(--mute);font-family:Inter,sans-serif}
-.vxpp .chev{margin-inline-start:auto;color:var(--mute);transition:transform .2s}.vxpp .chev.up{transform:rotate(180deg)}
-.vxpp .acc-body{padding:0 16px 16px}
-.vxpp .acc.dark .acc-head{background:linear-gradient(180deg,#139a8f,var(--teal));border-radius:18px 18px 0 0}
-.vxpp .acc.dark .acc-head b,.vxpp .acc.dark .acc-head .ic,.vxpp .acc.dark .chev{color:#fff}
-.vxpp .acc.dark .acc-body{padding-top:14px}
-.vxpp .sum{display:flex;flex-direction:column;gap:6px}
-.vxpp .sum .row{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:10px;font-size:14px}
-.vxpp .sum .row b{font-family:Inter,sans-serif;font-weight:800;font-size:15px;color:var(--navy)}
-.vxpp .sum .netrow{background:linear-gradient(90deg,#0f7d75,#139a8f);color:#fff}.vxpp .sum .netrow b{color:#fff}
-.vxpp .sum .green{background:#e8f7ef;color:var(--green)}.vxpp .sum .green b{color:var(--green)}
-.vxpp .sum .red{background:#fdecec;color:var(--red)}.vxpp .sum .red b{color:var(--red)}
-.vxpp .act{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.vxpp .act>div{background:#f3f9fc;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
-.vxpp .act small{display:block;font-size:12px;color:var(--mute)}
-.vxpp .act b{display:block;margin-top:4px;font-family:Inter,sans-serif;font-weight:800;color:var(--navy);font-size:15px}
-.vxpp .act b.big{font-size:26px}
-.vxpp .amber{color:var(--amber)!important}.vxpp .red{color:var(--red)!important}.vxpp .muted{color:var(--mute)}
+.vxpp .closed svg{width:42px;height:42px;color:var(--orange);margin:0 auto 10px}
+.vxpp .closed h1{font-size:22px;font-weight:300;letter-spacing:-.02em}.vxpp .closed p{color:var(--mute);margin-top:6px}
+.vxpp .grid{display:grid;grid-template-columns:minmax(0,1fr) 303px;gap:11px;align-items:start}
+.vxpp .main{display:flex;flex-direction:column;gap:11px;min-width:0}
+.vxpp .side{position:sticky;top:12px}
+.vxpp .sec{padding:16px}
+.vxpp .sec-head{font-family:var(--mono);font-weight:500;text-transform:uppercase;letter-spacing:.06em;font-size:12.5px;margin-bottom:12px}
+[dir=rtl] .vxpp .sec-head,.vxpp[dir=rtl] .sec-head{letter-spacing:0}
+.vxpp .btn{display:inline-flex;align-items:center;gap:7px;border-radius:10px;padding:8px 14px;font-size:13px;cursor:pointer}
+.vxpp .btn:disabled{opacity:.55;cursor:default}
+.vxpp .btn.primary{background:var(--ink);color:#fff}
+.vxpp .btn.ghost{background:var(--panel)}
+.vxpp .btn.tiny{padding:6px 11px;font-family:var(--mono);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.06em;background:var(--panel)}
+.vxpp .btn.tiny svg{width:13px;height:13px}
+.vxpp .amber{color:#a86a12!important}.vxpp .red{color:var(--red)!important}.vxpp .muted{color:var(--mute)}
 .vxpp .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
-.vxpp .filters input,.vxpp .filters select,.vxpp .about select,.vxpp .about input{border:1px solid var(--line);border-radius:999px;background:#fff;
-  padding:6px 12px;font-size:12px;color:var(--ink);outline:none}
-.vxpp .filters input:focus,.vxpp .filters select:focus{border-color:var(--teal2)}
-.vxpp .search{display:flex;align-items:center;gap:6px;flex:1 1 220px;border:1px solid var(--line);border-radius:999px;background:#fff;padding:0 10px}
-.vxpp .search input{border:0!important;flex:1;padding:6px 0!important}.vxpp .search svg{width:15px;height:15px;color:var(--mute)}
-.vxpp .dt{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mute)}
-.vxpp .tbl-wrap{overflow-x:auto;border-radius:12px;border:1px solid var(--line)}
-.vxpp .tbl{width:100%;border-collapse:collapse;font-size:12px;background:#fff}
-.vxpp .tbl th{background:var(--teal);color:#fff;font-weight:700;padding:9px 6px;text-align:start;white-space:nowrap}
-.vxpp .tbl td{padding:8px 6px;border-top:1px solid #edf3f7;vertical-align:top}
+.vxpp .filters input,.vxpp .filters select,.vxpp .about select,.vxpp .about input{border:0;border-radius:10px;background:var(--panel);
+  padding:8px 12px;font-family:var(--mono);font-weight:500;font-size:11.5px;color:var(--ink);outline:none}
+.vxpp .search{display:flex;align-items:center;gap:6px;flex:1 1 240px;border-radius:10px;background:var(--panel);padding:0 12px}
+.vxpp .search input{flex:1;padding:8px 0!important;text-transform:uppercase;letter-spacing:.04em}
+.vxpp[dir=rtl] .search input{letter-spacing:0}
+.vxpp .search svg{width:15px;height:15px}
+.vxpp .dt{display:flex;align-items:center;gap:5px;font-family:var(--mono);font-size:11px;color:var(--mute)}
+.vxpp .tbl-wrap{overflow-x:auto;border-radius:12px;background:#fff7}
+.vxpp .tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.vxpp .tbl th{background:var(--panel);font-family:var(--mono);font-weight:500;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;
+  padding:10px 7px;text-align:start;white-space:nowrap}
+.vxpp[dir=rtl] .tbl th{letter-spacing:0}
+.vxpp .tbl td{padding:9px 7px;border-top:1px solid var(--line);vertical-align:top}
 .vxpp .tbl tr.cont td{border-top-style:dashed}
-.vxpp .tbl tbody tr:hover td{background:#f5fbfd}
-.vxpp .tbl .num{font-family:Inter,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
-.vxpp .tbl tr.under td{border-top:0;padding-top:0;font-size:11.5px;color:var(--teal)}
-.vxpp .tbl tfoot td{background:var(--teal);color:#fff;font-weight:800;padding:10px 8px}
-.vxpp .refbtn{white-space:nowrap;font-family:Inter,sans-serif;font-weight:800;color:var(--navy);text-decoration:underline dotted;text-underline-offset:3px}
-.vxpp .badge{display:inline-block;border-radius:999px;font-size:11px;font-weight:700;padding:2px 10px;white-space:nowrap}
-.vxpp .b-paid{background:#dff5ea;color:var(--green)}.vxpp .b-open{background:#fff3dc;color:var(--amber)}
-.vxpp .chip{display:inline-block;border-radius:999px;font-size:11.5px;font-weight:700;padding:3px 12px}
-.vxpp .chip-pay{background:#d9f5ea;color:#0d7a4c}.vxpp .chip-disc{background:#fff0c9;color:#9a6a00}.vxpp .chip-set{background:#ece6ff;color:#5b3fb5}
-.vxpp .ask{color:var(--mute)}.vxpp .ask:hover{color:var(--teal)}.vxpp .ask svg{width:16px;height:16px}
+.vxpp .tbl tbody tr:hover td{background:rgba(251,208,106,.12)}
+.vxpp .tbl .num{font-family:var(--mono);font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:12px}
+.vxpp .tbl tr.under td{border-top:0;padding-top:0;font-size:11.5px;color:#8a5a0e}
+.vxpp .tbl tfoot td{background:var(--amber2);font-family:var(--mono);font-weight:500;padding:10px 7px}
+.vxpp .refbtn{white-space:nowrap;font-family:var(--mono);font-weight:500;color:var(--ink);text-decoration:underline dotted;text-underline-offset:3px}
+.vxpp .badge{display:inline-block;border-radius:7px;font-family:var(--mono);font-weight:500;font-size:10.5px;text-transform:uppercase;padding:3px 8px;white-space:nowrap}
+.vxpp .b-paid{background:#e3ecd9;color:var(--green)}.vxpp .b-open{background:var(--amber2);color:var(--ink)}
+.vxpp .chip{display:inline-block;border-radius:7px;font-family:var(--mono);font-weight:500;font-size:10.5px;padding:3px 9px;text-transform:uppercase}
+.vxpp .chip-pay{background:rgba(248,232,205,.95)}.vxpp .chip-disc{background:var(--amber2)}.vxpp .chip-set{background:#e4e0fb;color:#4c3fb0}
+.vxpp .ask{color:var(--mute)}.vxpp .ask:hover{color:var(--ink)}.vxpp .ask svg{width:15px;height:15px}
 .vxpp .empty{color:var(--mute);font-size:13px;padding:14px;text-align:center}
-.vxpp .pager{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:10px;font-size:12px;color:var(--mute)}
-.vxpp .recon{margin-top:14px;background:#f3f9fc;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-.vxpp .recon h4{font-weight:800;color:var(--navy);margin-bottom:6px;font-size:14px}
-.vxpp .rl{display:flex;justify-content:space-between;font-size:13px;padding:4px 0;border-bottom:1px dashed var(--line)}
-.vxpp .rl b{font-family:Inter,sans-serif}
-.vxpp .rl.close{border:0;margin-top:6px;padding:8px 10px;border-radius:10px;font-weight:800}
-.vxpp .rl.close.we{background:#fdecec;color:var(--red)}.vxpp .rl.close.he{background:#e8f7ef;color:var(--green)}
-.vxpp .cmts .list{display:flex;flex-direction:column;gap:10px;max-height:52vh;overflow:auto;padding-inline-end:2px}
-.vxpp .cm{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.vxpp .pager{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:10px;font-family:var(--mono);font-size:11px;color:var(--mute)}
+.vxpp .recon{margin-top:14px;background:var(--panel);border-radius:14px;padding:14px}
+.vxpp .recon h4{font-family:var(--mono);font-weight:500;text-transform:uppercase;letter-spacing:.06em;font-size:11.5px;margin-bottom:8px}
+.vxpp .rl{display:flex;justify-content:space-between;font-size:13px;padding:5px 0;border-bottom:1px dashed var(--line)}
+.vxpp .rl b{font-family:var(--mono);font-weight:500}
+.vxpp .rl.close{border:0;margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--amber2)}
+.vxpp .rl.close.he{background:#e3ecd9}
+.vxpp .cmts .list{display:flex;flex-direction:column;gap:8px;max-height:56vh;overflow:auto}
+.vxpp .cm{background:var(--panel);border-radius:14px;padding:11px 12px}
 .vxpp .cm-head{display:flex;align-items:center;gap:8px}
-.vxpp .cm-head>div{display:flex;flex-direction:column;line-height:1.2}
-.vxpp .cm-head b{font-size:13px;color:var(--navy)}.vxpp .cm-head small{font-size:11px;color:var(--mute)}
-.vxpp .av{width:28px;height:28px;border-radius:999px;background:#eaf5f8;display:grid;place-items:center;color:var(--teal)}
+.vxpp .cm-head>div{display:flex;flex-direction:column;line-height:1.25}
+.vxpp .cm-head b{font-size:13px;font-weight:400}.vxpp .cm-head small{font-family:var(--mono);font-size:10px;color:var(--mute)}
+.vxpp .av{width:28px;height:28px;border-radius:9px;background:rgba(246,183,51,.25);display:grid;place-items:center}
 .vxpp .av svg{width:15px;height:15px}
-.vxpp .st{margin-inline-start:auto;font-size:10.5px;border-radius:999px;padding:2px 8px;font-weight:700}
-.vxpp .st-new{background:#fff3dc;color:var(--amber)}.vxpp .st-review{background:#e3f1fd;color:#1d6fb8}
-.vxpp .st-replied{background:#dcf4f1;color:var(--teal)}.vxpp .st-resolved{background:#dff5ea;color:var(--green)}
-.vxpp .st-closed{background:#eef1f4;color:var(--mute)}
-.vxpp .cm-about{font-size:11px;color:var(--gold);margin-top:6px;font-weight:700}
+.vxpp .st{margin-inline-start:auto;font-family:var(--mono);font-weight:500;font-size:9.5px;text-transform:uppercase;border-radius:6px;padding:3px 7px}
+.vxpp .st-new{background:var(--amber2)}.vxpp .st-review{background:#e4e0fb;color:#4c3fb0}
+.vxpp .st-replied{background:rgba(248,232,205,.95)}.vxpp .st-resolved{background:#e3ecd9;color:var(--green)}.vxpp .st-closed{background:#ddd8cd;color:var(--mute)}
+.vxpp .cm-about{font-family:var(--mono);font-weight:500;font-size:10.5px;color:#a86a12;margin-top:6px;text-transform:uppercase}
 .vxpp .cm p{font-size:13px;margin-top:4px;white-space:pre-wrap}
 .vxpp .cm-files{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.vxpp .cm-files span{display:inline-flex;align-items:center;gap:4px;font-size:11px;background:#f1f6f9;border-radius:999px;padding:2px 8px}
+.vxpp .cm-files span{display:inline-flex;align-items:center;gap:4px;font-size:11px;background:var(--cream);border-radius:7px;padding:2px 8px}
 .vxpp .cm-files svg{width:12px;height:12px}
-.vxpp .rp{margin-top:8px;border-inline-start:3px solid var(--teal2);padding-inline-start:10px}
-.vxpp .rp.staff .av{background:var(--teal);color:#fff}
-.vxpp .link{font-size:12px;color:var(--teal);font-weight:700;margin-top:6px}
+.vxpp .rp{margin-top:8px;border-inline-start:2px solid var(--amber);padding-inline-start:10px}
+.vxpp .rp.staff .av{background:var(--ink);color:#fff}
+.vxpp .link{font-family:var(--mono);font-weight:500;font-size:11px;text-transform:uppercase;margin-top:6px}
 .vxpp .compose{margin-top:12px;display:flex;flex-direction:column;gap:8px}
-.vxpp .compose textarea,.vxpp .compose .name{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;background:#fff;outline:none}
-.vxpp .compose textarea:focus,.vxpp .compose .name:focus{border-color:var(--teal2)}
-.vxpp .about,.vxpp .replying{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+.vxpp .compose textarea,.vxpp .compose .name{width:100%;border:0;border-radius:12px;padding:10px 12px;font-size:13px;background:var(--panel);outline:none;font-family:var(--sans)}
+.vxpp .about,.vxpp .replying{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--mute)}
 .vxpp .replying button svg{width:14px;height:14px}
 .vxpp .row-btns{display:flex;justify-content:space-between;gap:8px}
-.vxpp .row-btns .btn{padding:8px 14px}
-.vxpp .msg{font-size:12px;border-radius:10px;padding:6px 10px}.vxpp .msg.ok{background:#dff5ea;color:var(--green)}.vxpp .msg.bad{background:#fdecec;color:var(--red)}
-.vxpp .foot{margin-top:22px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:12px;color:#fff;
-  background:rgba(15,42,61,.55);backdrop-filter:blur(6px);border-radius:14px;padding:10px 16px}
+.vxpp .msg{font-size:12px;border-radius:10px;padding:6px 10px}.vxpp .msg.ok{background:#e3ecd9;color:var(--green)}.vxpp .msg.bad{background:#f3dcd5;color:var(--red)}
+.vxpp .foot{margin-top:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-family:var(--mono);font-size:11px;color:#fff;
+  text-shadow:0 1px 6px rgba(0,0,0,.3);padding:6px 4px}
 .vxpp .fab{display:none}
 .vxpp .only-narrow{display:none}
 @media (max-width:1100px){.vxpp .grid{grid-template-columns:1fr}.vxpp .side{position:static}}
-@media (max-width:860px){.vxpp .pair{grid-template-columns:1fr}.vxpp .strip{grid-template-columns:1fr 1fr;row-gap:12px}
-  .vxpp .cell:nth-child(3){border-inline-start:0}}
-@media (max-width:767px){
-  .vxpp .wrap{padding:12px 12px 96px}
-  .vxpp .brand b{font-size:17px}.vxpp .brand img{height:34px}.vxpp .pill{display:none!important}
-  .vxpp .hero{margin:12px 0}
-  .vxpp .strip{grid-template-columns:1fr;padding:6px}.vxpp .cell{padding:10px}.vxpp .cell+.cell{border-inline-start:0;border-top:1px solid var(--line)}
-  .vxpp .actions .primary{display:none}
-  .vxpp .actions .ghost{width:100%;justify-content:center}
+@media (max-width:820px){
+  .vxpp{background:#E9E4DA}
+  .vxpp .card{background:#FBF9F5}
+  .vxpp .vxpx{position:absolute;bottom:auto;height:62vh}
+  .vxpp .wrap{padding:12px 14px 96px}
   .vxpp .only-wide{display:none}.vxpp .only-narrow{display:flex;flex-direction:column;gap:8px}
-  .vxpp .bcard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}
+  .vxpp .bcard{background:var(--panel);border-radius:14px;padding:12px}
   .vxpp .bc-top{display:flex;justify-content:space-between;align-items:center}
   .vxpp .bc-line{font-size:13px;margin-top:4px}
-  .vxpp .bc-under{font-size:11.5px;color:var(--teal);margin-top:4px}
+  .vxpp .bc-under{font-size:11.5px;color:#8a5a0e;margin-top:4px}
   .vxpp .bc-money{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
-  .vxpp .bc-money small{display:block;font-size:10.5px;color:var(--mute)}.vxpp .bc-money b{font-size:12px;font-family:Inter,sans-serif}
-  .vxpp .bcard.tot{display:flex;justify-content:space-between;background:var(--teal);color:#fff;font-weight:800}
-  .vxpp .pcard{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
-  .vxpp .pc-mid{flex:1;display:flex;flex-direction:column}.vxpp .pc-mid b{font-family:Inter,sans-serif}.vxpp .pc-mid small{font-size:11px;color:var(--mute)}
+  .vxpp .bc-money small{display:block;font-family:var(--mono);font-size:9.5px;text-transform:uppercase;color:var(--mute)}
+  .vxpp .bc-money b{font-family:var(--mono);font-weight:500;font-size:11.5px}
+  .vxpp .bcard.tot{display:flex;justify-content:space-between;background:var(--amber2);font-family:var(--mono)}
+  .vxpp .pcard{display:flex;align-items:center;gap:10px;background:var(--panel);border-radius:14px;padding:10px 12px}
+  .vxpp .pc-mid{flex:1;display:flex;flex-direction:column}.vxpp .pc-mid b{font-family:var(--mono);font-weight:500}.vxpp .pc-mid small{font-size:11px;color:var(--mute)}
   .vxpp .filters .dt{flex:1 1 45%}.vxpp .filters .dt input{flex:1;min-width:0}
   .vxpp .filters select{flex:1 1 45%}
+  .vxpp .foot{color:var(--mute);text-shadow:none}
   .vxpp .fab{display:flex;position:fixed;bottom:14px;inset-inline:14px;z-index:5;justify-content:center;align-items:center;gap:8px;
-    background:linear-gradient(180deg,#139a8f,var(--teal));color:#fff;border-radius:999px;padding:13px;font-weight:800;font-size:15px;
-    box-shadow:0 12px 28px -10px rgba(15,42,61,.6)}
+    background:var(--ink);color:#fff;border-radius:14px;padding:13px;font-family:var(--mono);font-weight:500;text-transform:uppercase;font-size:13px}
   .vxpp .cmts .list{max-height:none}
 }`;

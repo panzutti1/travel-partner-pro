@@ -3,7 +3,7 @@
 // Costs, payables and balances only show to the people allowed to see them (server decides).
 import { CustomerLink } from "@/features/customers/CustomerLink";
 import { OffsetBlock } from "./OffsetBlock";
-import { SupplierActions } from "./SupplierActions";
+import { SupplierActions, nextPayable } from "./SupplierActions";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -36,12 +36,16 @@ import {
   Star,
   Wallet,
   Repeat,
+  Pencil,
+  Percent,
+  Scale,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { getLang } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { KeyContactsCard } from "@/features/customers/KeyContacts";
 import { Empty, ErrorBox, Loading } from "@/components/app/ui";
 import { CONTACT_DEPARTMENTS } from "@/features/master-data/model";
@@ -74,7 +78,7 @@ import {
   owedAfterCheckIn,
 } from "./model";
 import { SupplierAvatar, TAG_TONE } from "./SuppliersPage";
-import { PoolsBlock } from "./SupplierMoney";
+import { PoolRequestDialog, PoolsBlock } from "./SupplierMoney";
 import { SupplierWhtBlock } from "@/features/wht/SupplierWhtBlock";
 import { WhtRemitTile } from "@/features/wht/WhtRemitTile";
 import { PartyDocumentsPanel } from "./SupplierDocs";
@@ -89,6 +93,7 @@ import { PartyNetBar } from "@/features/party-net/PartyNetBar";
 import { PartyAdjustButton } from "@/features/discounts/PartyDiscounts";
 import { OpeningButton, OpeningsStrip } from "@/features/openings/PartyOpenings";
 import { PriceCompareBlock } from "@/features/party-net/PriceCompare";
+import { CollectionRequestButton } from "@/features/collection-request/CollectionRequestButton";
 
 const copy = (v: string) => {
   void navigator.clipboard
@@ -1174,10 +1179,20 @@ function DataTab({ p }: { p: Profile }) {
 
 export function SupplierProfilePage({ id }: { id: string }) {
   const q = useQuery(supplierProfileQuery(id));
-  // «كشف الحساب» first when he may see it (owner 2026-12-01)
-  const [picked, setTab] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [typing, setTyping] = useState(false);
+  // the dashboard's folded sections and the panels in the middle of the page (owner 2026-12-07)
+  const [sections, setSections] = useState<Set<string>>(() => new Set());
+  const [panel, setPanel] = useState<"all" | "collect" | "wht" | "bookings" | null>(null);
+  const [pay, setPay] = useState<{ wht: boolean } | null>(null);
+  const qc = useQueryClient();
+  const toggleSection = (k: string) =>
+    setSections((s) => {
+      const n = new Set(s);
+      if (n.has(k)) n.delete(k);
+      else n.add(k);
+      return n;
+    });
   const typePerms = usePartyTypePerms();
   const disc = useQuery({ ...discountsQuery(id), enabled: Boolean(id), retry: false });
   const vol = useQuery({ ...volumeQuery(id, "supplier"), enabled: Boolean(id), retry: false });
@@ -1188,8 +1203,6 @@ export function SupplierProfilePage({ id }: { id: string }) {
   if (q.isLoading) return <Loading label="بنحمّل صفحة المورد" />;
   if (q.error) return <ErrorBox error={q.error} />;
   const p = q.data!;
-  const tab =
-    picked ?? (p.can.balances && (p.can.money || p.party.is_customer) ? "statement" : "overview");
   const tags = supplierTags({
     types: p.party.types,
     hotels: p.hotels,
@@ -1273,8 +1286,55 @@ export function SupplierProfilePage({ id }: { id: string }) {
               })),
             );
 
+  // ---- the dashboard (owner 2026-12-07, «Supplier Details Dashboard UX Redesign»): identity, four money cards,
+  // the bookings in one line, quick actions, the last bookings; everything else folded below and every action
+  // opens in the middle of the page. Every number below is one the page already had — nothing recomputed.
+  const listOrDash = (m: Record<string, number>) => (Object.keys(m).length ? listOf(m) : "—");
+  const pendingMoney = Boolean(p.bookings.length && groupSettlements.isPending);
+  const netText =
+    !p.bookings.length && !opening.length
+      ? "—"
+      : pendingMoney
+        ? "جار الحساب…"
+        : groupSettlements.isError
+          ? "تعذر الحساب"
+          : moneyList(
+              Object.entries(groupedOwed).map(([currency, v]) => ({ currency, v: Math.abs(v) })),
+            );
+  const netWeOwe = Object.values(groupedOwed).some((v) => v > 0.005);
+  const theyOweParts = [
+    Object.keys(parts.balance).length ? `رصيدنا المتاح عنده ${listOf(parts.balance)}` : "",
+    Object.keys(parts.overpaid).length ? `دفعنا زيادة على حجوزات ${listOf(parts.overpaid)}` : "",
+    Object.keys(parts.asCustomer).length ? `عليه لينا كعميل ${listOf(parts.asCustomer)}` : "",
+  ].filter(Boolean);
+  const profitList = netProfit(
+    money.map((m) => ({ currency: m.currency, profit: m.profit_realized ?? m.profit })),
+    disc.data,
+    "supplier",
+  );
+  const latest = commercialBookings(p.bookings)
+    .slice()
+    .sort((a, b) => (b.start ?? "").localeCompare(a.start ?? ""))
+    .slice(0, 5);
+  const email = p.contacts.find((c) => c.email)?.email ?? "";
+  const person = (p.contacts.find((c) => c.is_primary) ?? p.contacts[0])?.name ?? "";
+  const city = p.hotels.find((h) => h.city)?.city ?? p.party.address ?? "";
+  const nextPay = p.can.money ? nextPayable(p.payables) : null;
+  const openSection = (k: string) => {
+    setSections((s) => new Set(s).add(k));
+    setTimeout(
+      () => document.getElementById(`sec-${k}`)?.scrollIntoView({ behavior: "smooth" }),
+      60,
+    );
+  };
+  const copy = (v: string) =>
+    void navigator.clipboard
+      ?.writeText(v)
+      .then(() => toast.success("اتنسخ"))
+      .catch(() => toast.error("تعذر النسخ"));
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <Link
         to="/suppliers"
         className="inline-flex items-center gap-1 text-sm text-primary print:hidden"
@@ -1285,338 +1345,791 @@ export function SupplierProfilePage({ id }: { id: string }) {
       <PartyNetBar party={p.party.id} view="supplier" both={p.party.is_customer} />
       <OpeningsStrip party={p.party.id} side="supplier" />
 
-      <header className="vx-card flex flex-wrap items-center gap-4 overflow-hidden rounded-2xl border bg-card p-4 shadow-sm print:hidden">
+      {/* A. who he is */}
+      <header className="vx-card flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border bg-card p-3.5 shadow-sm print:hidden">
         <SupplierAvatar
           name={p.party.name}
           cover={p.hotels.find((h) => h.cover_path)?.cover_path}
-          className="size-20 text-2xl"
+          className="size-16 text-xl"
         />
-        <div className="min-w-[11rem] flex-1">
-          <h1 className="font-display text-2xl font-semibold">{p.party.name}</h1>
-          <p className="text-sm text-muted-foreground">
+        <div className="min-w-[12rem] flex-1">
+          <h1 className="font-display text-xl font-semibold">{p.party.name}</h1>
+          <p className="text-xs text-muted-foreground">
             <span dir="ltr">{p.party.code}</span>
-            {p.party.legal_name ? ` · ${p.party.legal_name}` : ""}
             {p.party.category ? ` · ${p.party.category}` : ""}
+            {city ? ` · ${city}` : ""}
           </p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
             <span
               className={cn(
-                "rounded-full px-2 py-0.5 text-xs font-medium",
-                contracted ? "bg-primary-solid text-primary-foreground" : "bg-muted",
+                "rounded-full px-2 py-0.5 text-[11px] font-medium",
+                contracted ? "bg-good/15 text-good" : "bg-muted",
               )}
             >
               {contracted ? "متعاقد معاه" : "خارجي"}
             </span>
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5 text-[11px]",
+                p.party.status === "active" ? "bg-primary/10 text-primary" : "bg-bad/10 text-bad",
+              )}
+            >
+              {p.party.status === "active" ? "نشط" : "موقوف"}
+            </span>
             {confirm && (
-              <span className="rounded-full bg-muted px-2 py-0.5 text-xs">{confirm}</span>
+              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px]">{confirm}</span>
             )}
             {tags.map((t) => (
-              <span key={t} className={cn("rounded-full px-2 py-0.5 text-xs", TAG_TONE[t])}>
+              <span key={t} className={cn("rounded-full px-2 py-0.5 text-[11px]", TAG_TONE[t])}>
                 {TAG_LABEL[t]}
               </span>
             ))}
-            {p.party.status !== "active" && (
-              <span className="rounded-full bg-bad/10 px-2 py-0.5 text-xs text-bad">موقوف</span>
-            )}
             {p.party.is_demo && (
-              <span className="rounded-full border px-2 py-0.5 text-xs">تجريبي</span>
+              <span className="rounded-full border px-2 py-0.5 text-[11px]">تجريبي</span>
             )}
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid gap-1.5 text-sm">
           {phone && (
-            <Button asChild variant="outline">
-              <a href={`tel:${phone}`} dir="ltr">
-                <Phone className="size-4" /> {phone}
+            <span className="flex items-center gap-1.5 rounded-lg border px-2.5 py-1">
+              <a href={`tel:${phone}`} className="flex items-center gap-1.5" dir="ltr">
+                <Phone className="size-4 text-muted-foreground" /> {phone}
               </a>
-            </Button>
+              <button
+                type="button"
+                aria-label="انسخ الرقم"
+                onClick={() => copy(phone)}
+                className="ms-auto text-muted-foreground hover:text-foreground"
+              >
+                <Copy className="size-3.5" />
+              </button>
+            </span>
           )}
-          {company && p.can.edit && (
-            <Button variant="outline" onClick={() => setEditing(true)}>
-              <Plane className="size-4" /> عدّل البيانات والخدمات
-            </Button>
+          {email && (
+            <span className="flex items-center gap-1.5 rounded-lg border px-2.5 py-1">
+              <Mail className="size-4 text-muted-foreground" />
+              <span dir="ltr" className="truncate">
+                {email}
+              </span>
+              <button
+                type="button"
+                aria-label="انسخ الإيميل"
+                onClick={() => copy(email)}
+                className="ms-auto text-muted-foreground hover:text-foreground"
+              >
+                <Copy className="size-3.5" />
+              </button>
+            </span>
           )}
-          {(typePerms.classify || typePerms.customerAdd) && (
-            <Button variant="outline" onClick={() => setTyping(true)}>
-              <Repeat className="size-4" /> غيّر النوع
-            </Button>
-          )}
-          <ArchivePartyButton id={p.party.id} name={p.party.name} side="supplier" />
-          <PartyEmailButton party={p.party.id} side="supplier" />
-          {p.can.money && <PartyAdjustButton party={p.party.id} side="supplier" />}
-          {p.can.money && <OpeningButton party={p.party.id} side="supplier" />}
         </div>
-        <PartyCover />
+        {person && (
+          <div className="text-sm">
+            <p className="text-[11px] text-muted-foreground">مسؤول التواصل</p>
+            <p className="font-semibold">{person}</p>
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {company && p.can.edit && (
+            <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+              <Pencil className="size-4" /> تعديل المورد
+            </Button>
+          )}
+          <Button size="sm" variant="outline" onClick={() => setPanel("all")}>
+            <LayoutGrid className="size-4" /> كل الإجراءات
+          </Button>
+        </div>
       </header>
 
-      <SupplierActions p={p} phone={phone} onStatement={() => setTab("statement")} />
-
-      <Tabs value={tab} onValueChange={setTab} dir={getLang() === "ar" ? "rtl" : "ltr"}>
-        <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-xl border bg-card p-1.5 print:hidden">
-          {p.can.balances && (p.can.money || p.party.is_customer) && (
-            <TabsTrigger value="statement" className={TAB_CLS}>
-              <FileText aria-hidden="true" className="size-4" /> كشف الحساب
-            </TabsTrigger>
-          )}
-          <TabsTrigger value="overview" className={TAB_CLS}>
-            <LayoutGrid aria-hidden="true" className="size-4" /> نظرة عامة
-          </TabsTrigger>
-          <TabsTrigger value="bookings" className={TAB_CLS}>
-            <CalendarDays aria-hidden="true" className="size-4" /> الحجوزات ({p.stats.total})
-          </TabsTrigger>
-          {(p.can.money || p.can.balances) && (
-            <TabsTrigger value="money" className={TAB_CLS}>
-              <Coins aria-hidden="true" className="size-4" /> الفلوس
-            </TabsTrigger>
-          )}
-          <TabsTrigger value="wht" className={TAB_CLS}>
-            <ReceiptText aria-hidden="true" className="size-4" /> الخصم 3% والإشعارات
-          </TabsTrigger>
-          <TabsTrigger value="data" className={TAB_CLS}>
-            <UserRound aria-hidden="true" className="size-4" /> البيانات والتواصل
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="overview" className="mt-4 space-y-4">
-          <Overview p={p} />
-          {p.can.money && <PriceCompareBlock party={p.party.id} />}
-        </TabsContent>
-        <TabsContent value="bookings" className="mt-4">
-          <Bookings p={p} />
-        </TabsContent>
-        <TabsContent value="money" className="mt-4">
-          <MoneyTab p={p} onStatement={() => setTab("statement")} />
-        </TabsContent>
-        <TabsContent value="statement" className="mt-4">
-          <StatementTab p={p} />
-        </TabsContent>
-        <TabsContent value="wht" className="mt-4">
-          {/* «الخصم تحت حساب الضريبة» + «إشعار خصم» (owner 2026-11-30) */}
-          <Block
-            title="الخصم تحت حساب الضريبة وإشعارات الخصم"
-            icon={<ReceiptText className="size-4" />}
-          >
-            <SupplierWhtBlock party={p.party.id} />
-          </Block>
-        </TabsContent>
-        <TabsContent value="data" className="mt-4 space-y-4">
-          {/* «المدير العام · مسؤول الحجوزات · المحاسب» (owner 2026-11-30) */}
-          {!p.party.is_individual && <KeyContactsCard party={p.party.id} canEdit={p.can.edit} />}
-          <DataTab p={p} />
-        </TabsContent>
-      </Tabs>
-
-      <div className="mt-6 space-y-2.5 print:hidden">
-        <TileRow title="الحجوزات">
-          <Tile
-            label="حجوزات"
-            icon={<Briefcase />}
-            value={p.stats.commercial?.total ?? p.stats.total}
+      {/* B. where we stand with him */}
+      {p.can.money && (
+        <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+          <MoneyCard
+            label="التأمين"
+            icon={<ShieldCheck />}
+            value={listOrDash(pools.insurance)}
+            hint="ضمان عنده — مابيتخصمش غير لما تختار"
+            tone="info"
+          />
+          <MoneyCard
+            label="إجمالي الرصيد"
+            icon={<Scale />}
+            value={netText}
             hint={
-              p.stats.commercial && p.stats.commercial.periods > p.stats.commercial.total
-                ? `${p.stats.commercial.periods} فترة · ${p.stats.commercial.cancelled} ملغية`
-                : `${p.stats.commercial?.cancelled ?? p.stats.cancelled} ملغية`
+              netWeOwe
+                ? "الصافي علينا شامل الحجوزات الجاية، بعد كل اللي اتدفعله"
+                : "الصافي شامل الحجوزات الجاية، بعد كل اللي اتدفعله"
             }
           />
-          <Tile
-            label="شغالة دلوقتي"
-            icon={<LayoutGrid />}
-            value={p.stats.live}
-            hint={`${p.stats.in_house} في الإقامة`}
+          <MoneyCard
+            label="المورد عليه لينا"
+            icon={<ArrowDownToLine />}
+            value={listOrDash(after.ahead)}
+            hint={
+              [
+                Object.keys(after.ahead).length ? "دفعنا مقدم على حجوزات لسه ما اتسكنتش" : "",
+                ...theyOweParts,
+              ]
+                .filter(Boolean)
+                .join(" · ") || "مفيش فلوس لينا عنده دلوقتي"
+            }
+            tone="good"
           />
-          <Tile
-            label="جاية"
-            icon={<CalendarClock />}
-            value={p.stats.upcoming}
-            hint={next ? `أقرب وصول ${dateAr(next)}` : "مفيش وصول جاي"}
+          <MoneyCard
+            label="إحنا علينا للمورد"
+            icon={<ArrowUpFromLine />}
+            value={owedText}
+            hint={
+              incompleteCurrencies.size
+                ? "بعض التكاليف ناقصة — لا يمكن اعتماد إجمالي هذه العملات"
+                : [
+                    futureHint,
+                    lateN
+                      ? `منها ${listOf(late)} فات ميعادها (${lateN} حجز)`
+                      : futureHint
+                        ? ""
+                        : "اللي اتسكن بعد خصم كل اللي اتدفعله",
+                  ]
+                    .filter(Boolean)
+                    .join(" — ")
+            }
+            tone="bad"
           />
-          <Tile
-            label="غرف"
-            icon={<BedDouble />}
-            value={vol.data ? vol.data.rooms : "…"}
-            hint={vol.data ? `${vol.data.room_nights} ليلة غرفة` : undefined}
+        </div>
+      )}
+
+      {/* C. the bookings in one line */}
+      <div className="vx-card grid grid-cols-2 gap-3 rounded-2xl border bg-card p-3.5 md:grid-cols-4">
+        <Metric
+          label="عدد الحجوزات"
+          icon={<CalendarDays />}
+          value={p.stats.commercial?.total ?? p.stats.total}
+        />
+        {p.can.money && (
+          <Metric
+            label="إجمالي التكلفة"
+            icon={<HandCoins />}
+            value={moneyList(money.map((m) => ({ currency: m.currency, v: m.cost })))}
           />
-          {vol.data && vol.data.persons > 0 && (
-            <Tile
-              label="أفراد في الخدمات"
-              icon={<UserRound />}
-              value={vol.data.persons}
-              hint="طيران · نقل · تأشيرات · برامج"
-            />
-          )}
-          <Tile
-            label="بنتعامل معاه من"
-            icon={<CalendarDays />}
-            value={p.stats.first ? dateAr(p.stats.first) : "—"}
-            hint={p.stats.last ? `آخر حجز ${dateAr(p.stats.last)}` : undefined}
+        )}
+        <Metric
+          label="إجمالي البيع"
+          icon={<Coins />}
+          value={moneyList(money.map((m) => ({ currency: m.currency, v: m.sell })))}
+        />
+        {p.can.money && (
+          <Metric
+            label="ربح الحجوزات (المحقق)"
+            icon={<TrendingUp />}
+            value={moneyList(profitList)}
+            tone="good"
           />
-        </TileRow>
-        <TileRow title="الفلوس">
-          <WhtRemitTile party={p.party.id} />
-          {p.can.money && (
-            <BalanceHero
-              value={owedText}
-              hint={
-                incompleteCurrencies.size
-                  ? "بعض التكاليف ناقصة — لا يمكن اعتماد إجمالي هذه العملات"
-                  : futureHint ||
-                    "الحجوزات اللي اتسكنت + الرصيد الافتتاحي، بعد خصم كل اللي اتدفعله (من غير التأمين)"
-              }
-            />
-          )}
-          <Tile
-            label="اتباع بـ"
-            icon={<Coins />}
-            value={moneyList(money.map((m) => ({ currency: m.currency, v: m.sell })))}
-            hint="بيعنا لعملائنا على خدماته"
-          />
-          {p.can.money && (
-            <>
-              <Tile
-                label="التكلفة"
-                icon={<HandCoins />}
-                value={moneyList(money.map((m) => ({ currency: m.currency, v: m.cost })))}
-                hint="اللي علينا ليه على الحجوزات"
-              />
-              <Tile
-                label="مجمل ربح الحجوزات المحقق"
-                icon={<TrendingUp />}
-                value={moneyList(
-                  netProfit(
-                    money.map((m) => ({
-                      currency: m.currency,
-                      profit: m.profit_realized ?? m.profit,
-                    })),
-                    disc.data,
-                    "supplier",
-                  ),
-                )}
-                hint="الخدمات اللي بدأت: البيع − التكلفة + خصومات المدير العام منه − الإضافات له"
-                tone="good"
-              />
-              {pk("profit_expected").length > 0 && (
-                <Tile
-                  label="مجمل ربح الحجوزات المتوقع"
-                  icon={<TrendingUp />}
-                  value={moneyList(pk("profit_expected"))}
-                  hint="خدمات لسه ما بدأتش — مش إيراد اتسجل"
-                />
-              )}
-              {(pk("penalties").length > 0 || pk("penalties_unapproved").length > 0) && (
-                <Tile
-                  label="غرامات إلغاء علينا (معتمدة)"
-                  icon={<HandCoins />}
-                  value={moneyList(pk("penalties"))}
-                  hint={
-                    pk("penalties_unapproved").length
-                      ? `+ ${moneyList(pk("penalties_unapproved"))} مسجلة ومستنية اعتماد (مش مستحقة لسه)`
-                      : "داخلة في «مستحق دفع علينا»"
-                  }
-                />
-              )}
-              <Tile
-                label="مستحق دفع علينا"
-                icon={<ArrowUpFromLine />}
-                value={owedText}
-                hint={[
-                  futureHint,
-                  lateN
-                    ? `منها ${moneyList(Object.entries(late).map(([c, v]) => ({ currency: c, v })))} فات ميعادها (${lateN} حجز)`
-                    : futureHint
-                      ? ""
-                      : "اللي اتسكن بعد خصم كل اللي اتدفعله",
-                ]
-                  .filter(Boolean)
-                  .join(" — ")}
-                tone={Object.values(after.now).some((v) => v > 0) ? "bad" : undefined}
-              />
-            </>
-          )}
-          {paidHim.some((x) => Number(x.v) > 0) && (
-            <Tile
-              label="اتدفعله"
-              icon={<ArrowDownToLine />}
-              value={moneyList(paidHim)}
-              tone="good"
-            />
-          )}
-          {p.can.money && (
-            <>
-              {Object.keys(parts.overpaid).length > 0 && (
-                <Tile
-                  label="دفعنا زيادة على حجوزات"
-                  icon={<ArrowDownToLine />}
-                  value={moneyList(asList2(parts.overpaid))}
-                  hint="فوق تكلفة الحجز — مستحق يرجع أو يتخصم"
-                  tone="good"
-                />
-              )}
-              {Object.keys(parts.asCustomer).length > 0 && (
-                <Tile
-                  label="عليه لينا كعميل"
-                  icon={<ArrowDownToLine />}
-                  value={moneyList(asList2(parts.asCustomer))}
-                  hint="على حجوزاته معانا، بعد خصم رصيده عندنا"
-                  tone="good"
-                />
-              )}
-              {(p.collect_direct ?? []).some((c) => c.planned_extra + c.recorded_extra > 0) && (
-                <Tile
-                  label="فرق التحصيل المباشر — لينا عنده"
-                  icon={<Wallet />}
-                  value={moneyList(
-                    (p.collect_direct ?? []).map((c) => ({
-                      currency: c.currency,
-                      v: c.planned_extra + c.recorded_extra,
-                    })),
-                  )}
-                  hint="العميل بيدفعله أكتر من تكلفته — الفرق بيتخصم من اللي علينا له مع التسكين"
-                  tone="good"
-                />
-              )}
-              <Tile
-                label="رصيدنا المتاح عنده"
-                icon={<Wallet />}
-                value={moneyList(
-                  Object.entries(pools.balance).map(([c, v]) => ({ currency: c, v })),
-                )}
-                hint="بيتخصم من حجوزاتنا عنده"
-                tone={Object.keys(pools.balance).length ? "good" : undefined}
-              />
-              <Tile
-                label="تأميننا عنده"
-                icon={<ShieldCheck />}
-                value={moneyList(
-                  Object.entries(pools.insurance).map(([c, v]) => ({ currency: c, v })),
-                )}
-                hint="ضمان — مابيتخصمش غير لما تختار"
-                tone={Object.keys(pools.insurance).length ? "good" : undefined}
-              />
-            </>
-          )}
-          {Object.keys(discounts).length > 0 && (
-            <Tile
-              label="خصومات منه"
-              icon={<HandCoins />}
-              value={moneyList(Object.entries(discounts).map(([c, v]) => ({ currency: c, v })))}
-              hint="خصم المدير العام على حسابنا عنده"
-              tone="good"
-            />
-          )}
-          {Object.keys(additions).length > 0 && (
-            <Tile
-              label="إضافات له"
-              icon={<HandCoins />}
-              value={moneyList(Object.entries(additions).map(([c, v]) => ({ currency: c, v })))}
-              hint="إضافة المدير العام على اللي علينا له"
-            />
-          )}
-        </TileRow>
+        )}
       </div>
+
+      {/* D. quick actions — each opens in the middle of the page */}
+      <div className="vx-card flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-3 print:hidden">
+        <button
+          type="button"
+          onClick={() => setPanel("all")}
+          className="me-1 inline-flex items-center gap-1.5 font-semibold hover:text-primary"
+          title="كل الإجراءات"
+        >
+          <Zap className="size-4 text-primary" /> الإجراءات السريعة
+        </button>
+        {p.can.money && (
+          <Button variant="outline" onClick={() => setPay({ wht: false })}>
+            <ArrowUpFromLine className="size-4" /> تسجيل دفع للمورد
+          </Button>
+        )}
+        {p.can.money && (
+          <Button variant="outline" onClick={() => setPanel("collect")}>
+            <ArrowDownToLine className="size-4" /> تسجيل تحصيل من المورد
+          </Button>
+        )}
+        <Button variant="outline" onClick={() => setPanel("wht")}>
+          <Percent className="size-4" /> خصم 3%
+        </Button>
+        {p.can.money && (
+          <Button onClick={() => setPay({ wht: true })}>
+            <ReceiptText className="size-4" /> خصم ودفع
+          </Button>
+        )}
+        <Button variant="ghost" className="ms-auto" onClick={() => setPanel("all")}>
+          <LayoutGrid className="size-4" /> كل الإجراءات
+        </Button>
+      </div>
+
+      {/* E. the last bookings */}
+      <section className="vx-card rounded-2xl border bg-card p-3.5">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-1.5 font-semibold">
+            <CalendarDays className="size-4 text-primary" /> آخر الحجوزات
+          </h2>
+          <Button size="sm" variant="outline" onClick={() => setPanel("bookings")}>
+            عرض كل الحجوزات ({p.stats.commercial?.total ?? p.stats.total})
+          </Button>
+        </div>
+        {latest.length === 0 ? (
+          <p className="py-4 text-center text-sm text-muted-foreground">مفيش حجوزات لسه</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-xs text-muted-foreground">
+                <tr className="border-b">
+                  <th className="px-2 py-1.5 text-start font-medium">رقم الحجز</th>
+                  <th className="px-2 py-1.5 text-start font-medium">الخدمة / البرنامج</th>
+                  <th className="px-2 py-1.5 text-start font-medium">العميل</th>
+                  <th className="px-2 py-1.5 text-start font-medium">التاريخ</th>
+                  {p.can.money && <th className="px-2 py-1.5 text-end font-medium">التكلفة</th>}
+                  <th className="px-2 py-1.5 text-end font-medium">البيع</th>
+                  {p.can.money && <th className="px-2 py-1.5 text-end font-medium">الربح</th>}
+                  <th className="px-2 py-1.5 text-start font-medium">الحالة</th>
+                </tr>
+              </thead>
+              <tbody>
+                {latest.map((g) => (
+                  <tr key={g.key} className="border-b last:border-0 hover:bg-muted/40">
+                    <td className="px-2 py-1.5">
+                      <Link
+                        to="/booking-stages"
+                        search={{ open: g.first.reservation_id } as never}
+                        className="font-medium text-primary hover:underline"
+                        dir="ltr"
+                      >
+                        {g.first.ref}
+                      </Link>
+                      {g.periods.length > 1 && (
+                        <span className="block text-[11px] text-muted-foreground">
+                          {g.periods.length} فترات
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-2 py-1.5">{g.first.title ?? "—"}</td>
+                    <td className="px-2 py-1.5">{g.first.customer ?? "—"}</td>
+                    <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">
+                      {g.start ? dateAr(g.start) : "—"}
+                    </td>
+                    {p.can.money && (
+                      <td className="whitespace-nowrap px-2 py-1.5 text-end tabular-nums">
+                        {g.cost === null ? "—" : formatMoney(g.cost, g.currency)}
+                      </td>
+                    )}
+                    <td className="whitespace-nowrap px-2 py-1.5 text-end tabular-nums">
+                      {formatMoney(g.sell, g.currency)}
+                    </td>
+                    {p.can.money && (
+                      <td className="whitespace-nowrap px-2 py-1.5 text-end tabular-nums text-good">
+                        {g.cost === null || g.cancelled
+                          ? "—"
+                          : formatMoney(g.sell - g.cost, g.currency)}
+                      </td>
+                    )}
+                    <td className="px-2 py-1.5">
+                      <span
+                        className={cn(
+                          "rounded-full px-2 py-0.5 text-xs",
+                          g.cancelled ? "bg-bad/10 text-bad" : "bg-good/10 text-good",
+                        )}
+                      >
+                        {g.cancelled ? "ملغى" : (STAGE_LABEL[g.stage] ?? g.stage)}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* F. the rest, folded */}
+      <div className="grid gap-2.5 lg:grid-cols-2">
+        {p.can.balances && (p.can.money || p.party.is_customer) && (
+          <Fold
+            id="statement"
+            title="كشف الحساب والحركات المالية"
+            icon={<FileText />}
+            open={sections.has("statement")}
+            onToggle={toggleSection}
+            wide
+          >
+            <StatementTab p={p} />
+          </Fold>
+        )}
+        {(p.can.money || p.can.balances) && (
+          <Fold
+            id="money"
+            title="رصيد وتأمين المورد"
+            icon={<ShieldCheck />}
+            open={sections.has("money")}
+            onToggle={toggleSection}
+            wide
+          >
+            <div className="space-y-4">
+              <div className="space-y-2.5">
+                <TileRow title="الفلوس">
+                  <WhtRemitTile party={p.party.id} />
+                  {p.can.money && (
+                    <BalanceHero
+                      value={owedText}
+                      hint={
+                        incompleteCurrencies.size
+                          ? "بعض التكاليف ناقصة — لا يمكن اعتماد إجمالي هذه العملات"
+                          : futureHint ||
+                            "الحجوزات اللي اتسكنت + الرصيد الافتتاحي، بعد خصم كل اللي اتدفعله (من غير التأمين)"
+                      }
+                    />
+                  )}
+                  <Tile
+                    label="اتباع بـ"
+                    icon={<Coins />}
+                    value={moneyList(money.map((m) => ({ currency: m.currency, v: m.sell })))}
+                    hint="بيعنا لعملائنا على خدماته"
+                  />
+                  {p.can.money && (
+                    <>
+                      <Tile
+                        label="التكلفة"
+                        icon={<HandCoins />}
+                        value={moneyList(money.map((m) => ({ currency: m.currency, v: m.cost })))}
+                        hint="اللي علينا ليه على الحجوزات"
+                      />
+                      <Tile
+                        label="مجمل ربح الحجوزات المحقق"
+                        icon={<TrendingUp />}
+                        value={moneyList(
+                          netProfit(
+                            money.map((m) => ({
+                              currency: m.currency,
+                              profit: m.profit_realized ?? m.profit,
+                            })),
+                            disc.data,
+                            "supplier",
+                          ),
+                        )}
+                        hint="الخدمات اللي بدأت: البيع − التكلفة + خصومات المدير العام منه − الإضافات له"
+                        tone="good"
+                      />
+                      {pk("profit_expected").length > 0 && (
+                        <Tile
+                          label="مجمل ربح الحجوزات المتوقع"
+                          icon={<TrendingUp />}
+                          value={moneyList(pk("profit_expected"))}
+                          hint="خدمات لسه ما بدأتش — مش إيراد اتسجل"
+                        />
+                      )}
+                      {(pk("penalties").length > 0 || pk("penalties_unapproved").length > 0) && (
+                        <Tile
+                          label="غرامات إلغاء علينا (معتمدة)"
+                          icon={<HandCoins />}
+                          value={moneyList(pk("penalties"))}
+                          hint={
+                            pk("penalties_unapproved").length
+                              ? `+ ${moneyList(pk("penalties_unapproved"))} مسجلة ومستنية اعتماد (مش مستحقة لسه)`
+                              : "داخلة في «مستحق دفع علينا»"
+                          }
+                        />
+                      )}
+                      <Tile
+                        label="مستحق دفع علينا"
+                        icon={<ArrowUpFromLine />}
+                        value={owedText}
+                        hint={[
+                          futureHint,
+                          lateN
+                            ? `منها ${moneyList(Object.entries(late).map(([c, v]) => ({ currency: c, v })))} فات ميعادها (${lateN} حجز)`
+                            : futureHint
+                              ? ""
+                              : "اللي اتسكن بعد خصم كل اللي اتدفعله",
+                        ]
+                          .filter(Boolean)
+                          .join(" — ")}
+                        tone={Object.values(after.now).some((v) => v > 0) ? "bad" : undefined}
+                      />
+                    </>
+                  )}
+                  {paidHim.some((x) => Number(x.v) > 0) && (
+                    <Tile
+                      label="اتدفعله"
+                      icon={<ArrowDownToLine />}
+                      value={moneyList(paidHim)}
+                      tone="good"
+                    />
+                  )}
+                  {p.can.money && (
+                    <>
+                      {Object.keys(parts.overpaid).length > 0 && (
+                        <Tile
+                          label="دفعنا زيادة على حجوزات"
+                          icon={<ArrowDownToLine />}
+                          value={moneyList(asList2(parts.overpaid))}
+                          hint="فوق تكلفة الحجز — مستحق يرجع أو يتخصم"
+                          tone="good"
+                        />
+                      )}
+                      {Object.keys(parts.asCustomer).length > 0 && (
+                        <Tile
+                          label="عليه لينا كعميل"
+                          icon={<ArrowDownToLine />}
+                          value={moneyList(asList2(parts.asCustomer))}
+                          hint="على حجوزاته معانا، بعد خصم رصيده عندنا"
+                          tone="good"
+                        />
+                      )}
+                      {(p.collect_direct ?? []).some(
+                        (c) => c.planned_extra + c.recorded_extra > 0,
+                      ) && (
+                        <Tile
+                          label="فرق التحصيل المباشر — لينا عنده"
+                          icon={<Wallet />}
+                          value={moneyList(
+                            (p.collect_direct ?? []).map((c) => ({
+                              currency: c.currency,
+                              v: c.planned_extra + c.recorded_extra,
+                            })),
+                          )}
+                          hint="العميل بيدفعله أكتر من تكلفته — الفرق بيتخصم من اللي علينا له مع التسكين"
+                          tone="good"
+                        />
+                      )}
+                      <Tile
+                        label="رصيدنا المتاح عنده"
+                        icon={<Wallet />}
+                        value={moneyList(
+                          Object.entries(pools.balance).map(([c, v]) => ({ currency: c, v })),
+                        )}
+                        hint="بيتخصم من حجوزاتنا عنده"
+                        tone={Object.keys(pools.balance).length ? "good" : undefined}
+                      />
+                      <Tile
+                        label="تأميننا عنده"
+                        icon={<ShieldCheck />}
+                        value={moneyList(
+                          Object.entries(pools.insurance).map(([c, v]) => ({ currency: c, v })),
+                        )}
+                        hint="ضمان — مابيتخصمش غير لما تختار"
+                        tone={Object.keys(pools.insurance).length ? "good" : undefined}
+                      />
+                    </>
+                  )}
+                  {Object.keys(discounts).length > 0 && (
+                    <Tile
+                      label="خصومات منه"
+                      icon={<HandCoins />}
+                      value={moneyList(
+                        Object.entries(discounts).map(([c, v]) => ({ currency: c, v })),
+                      )}
+                      hint="خصم المدير العام على حسابنا عنده"
+                      tone="good"
+                    />
+                  )}
+                  {Object.keys(additions).length > 0 && (
+                    <Tile
+                      label="إضافات له"
+                      icon={<HandCoins />}
+                      value={moneyList(
+                        Object.entries(additions).map(([c, v]) => ({ currency: c, v })),
+                      )}
+                      hint="إضافة المدير العام على اللي علينا له"
+                    />
+                  )}
+                </TileRow>
+              </div>
+              <MoneyTab p={p} onStatement={() => openSection("statement")} />
+            </div>
+          </Fold>
+        )}
+        <Fold
+          id="wht"
+          title="الخصومات والإشعارات"
+          icon={<ReceiptText />}
+          open={sections.has("wht")}
+          onToggle={toggleSection}
+          wide
+        >
+          <SupplierWhtBlock party={p.party.id} />
+        </Fold>
+        <Fold
+          id="data"
+          title="بيانات التواصل والمسؤولون"
+          icon={<UserRound />}
+          open={sections.has("data")}
+          onToggle={toggleSection}
+          wide
+        >
+          <div className="space-y-4">
+            {!p.party.is_individual && <KeyContactsCard party={p.party.id} canEdit={p.can.edit} />}
+            <DataTab p={p} />
+          </div>
+        </Fold>
+        <Fold
+          id="overview"
+          title="نظرة عامة والعقود"
+          icon={<LayoutGrid />}
+          open={sections.has("overview")}
+          onToggle={toggleSection}
+          wide
+        >
+          <div className="space-y-4">
+            <TileRow title="الحجوزات">
+              <Tile
+                label="حجوزات"
+                icon={<Briefcase />}
+                value={p.stats.commercial?.total ?? p.stats.total}
+                hint={
+                  p.stats.commercial && p.stats.commercial.periods > p.stats.commercial.total
+                    ? `${p.stats.commercial.periods} فترة · ${p.stats.commercial.cancelled} ملغية`
+                    : `${p.stats.commercial?.cancelled ?? p.stats.cancelled} ملغية`
+                }
+              />
+              <Tile
+                label="شغالة دلوقتي"
+                icon={<LayoutGrid />}
+                value={p.stats.live}
+                hint={`${p.stats.in_house} في الإقامة`}
+              />
+              <Tile
+                label="جاية"
+                icon={<CalendarClock />}
+                value={p.stats.upcoming}
+                hint={next ? `أقرب وصول ${dateAr(next)}` : "مفيش وصول جاي"}
+              />
+              <Tile
+                label="غرف"
+                icon={<BedDouble />}
+                value={vol.data ? vol.data.rooms : "…"}
+                hint={vol.data ? `${vol.data.room_nights} ليلة غرفة` : undefined}
+              />
+              {vol.data && vol.data.persons > 0 && (
+                <Tile
+                  label="أفراد في الخدمات"
+                  icon={<UserRound />}
+                  value={vol.data.persons}
+                  hint="طيران · نقل · تأشيرات · برامج"
+                />
+              )}
+              <Tile
+                label="بنتعامل معاه من"
+                icon={<CalendarDays />}
+                value={p.stats.first ? dateAr(p.stats.first) : "—"}
+                hint={p.stats.last ? `آخر حجز ${dateAr(p.stats.last)}` : undefined}
+              />
+            </TileRow>
+            <Overview p={p} />
+            {p.can.money && <PriceCompareBlock party={p.party.id} />}
+          </div>
+        </Fold>
+      </div>
+
+      {/* the actions, in the middle of the page */}
+      {panel && (
+        <Dialog open onOpenChange={(o) => !o && setPanel(null)}>
+          <DialogContent
+            className={cn(
+              "max-h-[90dvh] overflow-y-auto",
+              panel === "all" ? "sm:max-w-2xl" : "sm:max-w-5xl",
+            )}
+          >
+            <DialogTitle className="flex items-center gap-2">
+              {panel === "all" && "كل الإجراءات"}
+              {panel === "collect" && "تسجيل تحصيل من المورد"}
+              {panel === "wht" && "خصم 3% والإشعارات"}
+              {panel === "bookings" && "كل الحجوزات"}
+            </DialogTitle>
+            <DialogDescription>
+              {p.party.name} · <span dir="ltr">{p.party.code}</span>
+            </DialogDescription>
+            {panel === "all" && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap gap-2">
+                  {company && p.can.edit && (
+                    <Button variant="outline" onClick={() => setEditing(true)}>
+                      <Plane className="size-4" /> عدّل البيانات والخدمات
+                    </Button>
+                  )}
+                  {(typePerms.classify || typePerms.customerAdd) && (
+                    <Button variant="outline" onClick={() => setTyping(true)}>
+                      <Repeat className="size-4" /> غيّر النوع
+                    </Button>
+                  )}
+                  <ArchivePartyButton id={p.party.id} name={p.party.name} side="supplier" />
+                  <PartyEmailButton party={p.party.id} side="supplier" />
+                  {p.can.money && <PartyAdjustButton party={p.party.id} side="supplier" />}
+                  {p.can.money && <OpeningButton party={p.party.id} side="supplier" />}
+                </div>
+                <SupplierActions
+                  p={p}
+                  phone={phone}
+                  onStatement={() => {
+                    setPanel(null);
+                    openSection("statement");
+                  }}
+                />
+              </div>
+            )}
+            {panel === "collect" && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border p-3 text-sm">
+                  <span className="text-muted-foreground">المورد عليه لينا:</span>
+                  <b className="tabular-nums text-good">{listOrDash(after.ahead)}</b>
+                  {theyOweParts.length > 0 && (
+                    <span className="text-xs text-muted-foreground">
+                      · {theyOweParts.join(" · ")}
+                    </span>
+                  )}
+                  <span className="ms-auto">
+                    <CollectionRequestButton
+                      scope={{ kind: "supplier", party: p.party.id }}
+                      size="default"
+                    />
+                  </span>
+                </div>
+                <PoolsBlock p={p} />
+              </div>
+            )}
+            {panel === "wht" && <SupplierWhtBlock party={p.party.id} phone={phone} />}
+            {panel === "bookings" && <Bookings p={p} />}
+          </DialogContent>
+        </Dialog>
+      )}
+      {pay &&
+        (nextPay ? (
+          <NewRequestDialog
+            payFor={nextPay.ref}
+            payAmount={Number(nextPay.request_room ?? nextPay.remaining)}
+            whtPrefer={pay.wht ? true : undefined}
+            onClose={() => setPay(null)}
+            onSent={() => void qc.invalidateQueries({ queryKey: supplierKeys.one(p.party.id) })}
+          />
+        ) : (
+          <PoolRequestDialog p={p} pool="balance" onClose={() => setPay(null)} />
+        ))}
+
       {editing && <EditCompany p={p} onClose={() => setEditing(false)} />}
       {typing && (
         <PartyTypeDialog id={p.party.id} from="supplier" onClose={() => setTyping(false)} />
       )}
     </div>
+  );
+}
+
+/** One of the four money cards (the values come from the page as they were — nothing recomputed). */
+function MoneyCard({
+  label,
+  value,
+  hint,
+  icon,
+  tone,
+}: {
+  label: string;
+  value: React.ReactNode;
+  hint?: string;
+  icon: React.ReactNode;
+  tone?: "info" | "good" | "bad";
+}) {
+  return (
+    <div
+      className={cn(
+        "vx-card flex flex-col rounded-2xl border bg-card px-4 py-3",
+        tone === "info" && "border-sky-500/35 bg-sky-500/10",
+        tone === "good" && "border-good/30 bg-good/10",
+        tone === "bad" && "border-bad/35 bg-bad/10",
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold">{label}</p>
+        <span
+          aria-hidden="true"
+          className={cn(
+            "shrink-0 [&_svg]:size-5",
+            tone === "info" && "text-sky-500",
+            tone === "good" && "text-good",
+            tone === "bad" && "text-bad",
+            !tone && "text-primary",
+          )}
+        >
+          {icon}
+        </span>
+      </div>
+      <p className="mt-1 font-display text-2xl font-semibold tabular-nums">{value}</p>
+      {hint && <p className="mt-0.5 text-[11px] text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+function Metric({
+  label,
+  value,
+  icon,
+  tone,
+}: {
+  label: string;
+  value: React.ReactNode;
+  icon: React.ReactNode;
+  tone?: "good";
+}) {
+  return (
+    <div className="flex items-center gap-3 md:border-e md:last:border-e-0">
+      <span aria-hidden="true" className="text-primary [&_svg]:size-6">
+        {icon}
+      </span>
+      <div>
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p
+          className={cn(
+            "font-display text-lg font-semibold tabular-nums",
+            tone === "good" && "text-good",
+          )}
+        >
+          {value}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** A folded section: its content mounts only once opened (no extra loading for what is not looked at). */
+function Fold({
+  id,
+  title,
+  icon,
+  open,
+  onToggle,
+  wide,
+  children,
+}: {
+  id: string;
+  title: string;
+  icon: React.ReactNode;
+  open: boolean;
+  onToggle: (id: string) => void;
+  wide?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <section
+      id={`sec-${id}`}
+      className={cn("vx-card rounded-2xl border bg-card", open && wide && "lg:col-span-2")}
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => onToggle(id)}
+        className="flex w-full items-center gap-2 px-4 py-3 text-start font-semibold"
+      >
+        <span aria-hidden="true" className="text-primary [&_svg]:size-4">
+          {icon}
+        </span>
+        {title}
+        <ChevronDown
+          className={cn(
+            "ms-auto size-4 text-muted-foreground transition-transform",
+            open && "rotate-180",
+          )}
+        />
+      </button>
+      {open && <div className="border-t p-3.5">{children}</div>}
+    </section>
   );
 }
 

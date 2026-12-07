@@ -41,7 +41,7 @@ function useRefresh(id: string) {
 }
 
 /** «اطلب تحويل رصيد / تأمين»: a transfer request the general manager approves. */
-function PoolRequestDialog({
+export function PoolRequestDialog({
   p,
   pool,
   onClose,
@@ -161,9 +161,7 @@ function PoolRequestDialog({
             rows={2}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder={
-              pool === "balance" ? "مثلًا: رصيد حجوزات ديسمبر" : "مثلًا: تأمين موسم الصيف"
-            }
+            placeholder={pool === "balance" ? "مثلًا: رصيد حجوزات ديسمبر" : "مثلًا: تأمين موسم الصيف"}
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">

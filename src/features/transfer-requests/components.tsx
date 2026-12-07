@@ -480,8 +480,8 @@ export function ApproveDialog({
       <DialogContent className="max-w-lg">
         <DialogTitle>موافقة على {t.ref}</DialogTitle>
         <DialogDescription>
-          {purposeLabel(t.purpose)} بمبلغ {formatMoney(t.amount, t.currency)} لـ {t.payee_name}.
-          حدّد الحساب أو اتركه للحسابات.
+          {purposeLabel(t.purpose)} بمبلغ {formatMoney(t.amount, t.currency)} لـ {t.payee_name}. حدّد
+          الحساب أو اتركه للحسابات.
         </DialogDescription>
         <BatchNote id={t.id} currency={t.currency} canReject />
         <form
@@ -881,8 +881,7 @@ export function RefundDialog({
       <DialogContent className="max-w-lg">
         <DialogTitle>استرداد جدية من {t.party_name}</DialogTitle>
         <DialogDescription>
-          الحجز {t.booking_ref} اتلغى. سجّل استلام {formatMoney(refundDue(t), t.currency)} من
-          المورد.
+          الحجز {t.booking_ref} اتلغى. سجّل استلام {formatMoney(refundDue(t), t.currency)} من المورد.
         </DialogDescription>
         <form
           className="space-y-3"
@@ -973,7 +972,10 @@ export function NewRequestDialog({
   payAmount,
   onSent,
   withdrawFor,
+  whtPrefer,
 }: {
+  /** «خصم ودفع» on the supplier page: start with the 3% deduction ticked (the employee can still untick it) */
+  whtPrefer?: boolean | undefined;
   /** the customer page: a withdrawal from this customer's balance */
   withdrawFor?: PickedCustomer | undefined;
   onClose: () => void;
@@ -1091,7 +1093,7 @@ export function NewRequestDialog({
     deposit &&
     cur === "EGP" &&
     !whtDone &&
-    (whtOn && whtOn.party === whtParty ? whtOn.on : whtDefault);
+    (whtOn && whtOn.party === whtParty ? whtOn.on : (whtPrefer ?? whtDefault));
   const save = useMutation({
     mutationFn: async () => {
       const v = parseAmount(amount);

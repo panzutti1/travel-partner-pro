@@ -19,7 +19,9 @@
 # Detection: the transaction id is printed before the file and again after it (with a random end marker); a COMMIT
 # anywhere — even one hidden from the file check — ends that transaction, the ids differ and the file FAILS.
 # Containment: refused unless the role is not a superuser, has no CREATE on the database, is in no server-program /
-# server-file role and no dblink-like extension is installed (dynamic SQL cannot be read by a file check).
+# server-file role, cannot SET ROLE into a role that could, cannot create roles, and no dblink-like extension is
+# installed (dynamic SQL cannot be read by a file check). The start / end queries are schema-qualified and use no
+# operator, so a file cannot shadow them through search_path.
 # Verdict (vxguard verdict): PASS only with matching ids, no NOTICE / WARNING reporting a skip / FAIL / broken
 # transaction, and every error the file raised an explicit success report: exactly R:ok · a results list whose lines
 # ALL start with PASS · tokens that ALL are n:ok. A file that raises nothing passes only by running to the end
@@ -49,8 +51,12 @@ pre=$(PGPASSWORD="$STAGING_PASS" PGOPTIONS='-c default_transaction_read_only=on'
     (pg_has_role(current_user, 'pg_execute_server_program', 'USAGE') or pg_has_role(current_user, 'pg_read_server_files', 'USAGE')
        or pg_has_role(current_user, 'pg_write_server_files', 'USAGE'))::int,
     (select count(*) from pg_extension where extname in ('dblink', 'pg_background', 'postgres_fdw', 'file_fdw', 'adminpack',
-       'plpython3u', 'plperlu', 'pltclu')))" 2>/dev/null || true)
-[ "$pre" = "0,0,0,0" ] || die "the staging role is too powerful for rollback-only tests (superuser, CREATE on the database, server-program / file roles, or dblink-like extensions installed: $pre). Use a dedicated test role — see ops/README.md"
+       'plpython3u', 'plperlu', 'pltclu')),
+    (select count(*) from pg_roles r where r.rolname <> current_user and pg_has_role(current_user, r.oid, 'MEMBER')
+       and (r.rolsuper or r.rolcreaterole or has_database_privilege(r.oid, current_database(), 'CREATE')
+            or r.rolname in ('pg_execute_server_program', 'pg_read_server_files', 'pg_write_server_files'))),
+    (select rolcreaterole::int from pg_roles where rolname = current_user))" 2>/dev/null || true)
+[ "$pre" = "0,0,0,0,0,0" ] || die "the staging role is too powerful for rollback-only tests (superuser, CREATE on the database, server-program / file roles, or dblink-like extensions installed: $pre). Use a dedicated test role — see ops/README.md"
 
 work=$(mktemp -d); chmod 700 "$work"; trap 'rm -rf "$work"' EXIT
 pass=0; fail=0
@@ -69,8 +75,8 @@ for f in "$root"/supabase/tests/$pattern.sql; do
     # the transaction id is printed before and after the file: any COMMIT, however it was hidden, changes it
     out=$(PGPASSWORD="$STAGING_PASS" PGOPTIONS='-c vx.env=staging -c statement_timeout=120s -c standard_conforming_strings=on' \
           psql "$STAGING_URL" -X -q -A -t -v ON_ERROR_ROLLBACK=on \
-          -c 'BEGIN' -c "SELECT 'VX-TX-START ' || txid_current()" -f "$run" \
-          -c "SELECT '$sentinel ' || txid_current()" -c 'ROLLBACK' 2>&1 || true)
+          -c 'BEGIN' -c "SELECT pg_catalog.format('VX-TX-START %s', pg_catalog.txid_current())" -f "$run" \
+          -c "SELECT pg_catalog.format('$sentinel %s', pg_catalog.txid_current())" -c 'ROLLBACK' 2>&1 || true)
     if [ "$(printf '%s\n' "$out" | vxguard verdict "$sentinel")" != pass ]; then
       verdict=fail; errs+="$(printf '%s\n' "$out" | grep -E 'ERROR:|FATAL:' | head -4)"$'\n'
     fi

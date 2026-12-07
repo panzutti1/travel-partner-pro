@@ -207,6 +207,9 @@ def cmd_cli(args, script_repo):
     i = 0
     while i < len(args):
         a = args[i]
+        if a == "--":                     # end of flags (as the CLI reads it): the rest are positional words
+            pos.extend(args[i + 1:])
+            break
         name, eq, val = a.partition("=") if a.startswith("--") else (a, "", "")
         if a.startswith("-") and len(a) > 1:
             if name in VALUE_FLAGS:
@@ -250,6 +253,11 @@ def cmd_cli(args, script_repo):
             pos.append(a)
         i += 1
 
+    if unknown_flags:
+        # the CLI's parser may take the next word as this flag's value: then --local / --db-url / the command words
+        # read here are not what the CLI reads, so no target decision can be trusted — refused whatever the target
+        refuse("flag(s) %s not known to the guard — refused (the guard cannot tell what the CLI will read after them)"
+               % ", ".join(sorted(set(unknown_flags))))
     reasons = []
     if any(names_prod(a) for a in args):
         reasons.append("an argument names the production project")
@@ -286,9 +294,6 @@ def cmd_cli(args, script_repo):
     if target in ("local", "nonprod"):
         return 0
     words = tuple(pos[:2])
-    if unknown_flags:
-        refuse("flag(s) %s not known to the guard — refused against production / an unidentified target"
-               % ", ".join(sorted(set(unknown_flags))))
     if not pos:
         return 0                                           # supabase --version / --help
     if target == "none" and (tuple(pos[:1]) in LOCAL_ONLY or words in LOCAL_ONLY):
@@ -389,7 +394,12 @@ def skeleton(s):
                     break
                 j += 1
             blank(i, j + 1); i = j + 1
-        elif c == "$" and not IDENT.match(prev or " "):
+        elif c == "$" and IDENT.match(prev or " "):
+            # psql may start a dollar quote here (after a number) or read it as part of a name (after a letter);
+            # rather than guess, refuse: no test needs a $ glued to a name or number
+            refuse("line %d: '$' directly after a letter, digit or '_' — not allowed (ambiguous quoting)"
+                   % (s.count("\n", 0, i) + 1))
+        elif c == "$":
             m = DOLLAR_TAG.match(s, i)
             if m:
                 tag = m.group(0)

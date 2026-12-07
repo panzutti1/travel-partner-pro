@@ -54,6 +54,9 @@ refused 'CREATE EXTENSION'             $'create extension if not exists dblink;\
 refused 'session_replication_role'     $'set session_replication_role = replica;\n'"$OK"
 accepted 'Arabic text in strings and identifiers' $'select \'\u0645\u0631\u062d\u0628\u0627\' as "\u0627\u0633\u0645", 1 as \u00e9x;\n'"$OK"
 accepted "E'' string with backslashes (read the same either way)" $'select E\'a\\nb\\\'c\';\n'"$OK"
+refused '$x$ after a digit (psql starts a quote there) hiding \\c' $'select 1$x$ a $x$;\n\\c db\ninsert into leak values (1);\n-- $x$\n'"$OK"
+refused '$x$ after a letter' $'select x$x$ a $x$;\n\\! id\n-- $x$\n'"$OK"
+refused '$x$ after _' $'select _$x$ a $x$;\nselect 1;\n-- $x$\n'"$OK"
 accepted 'R:ok block'                "$OK"
 accepted 'leading BEGIN + final ROLLBACK' $'BEGIN;\ninsert into t values (1);\n'"$OK"$'\nROLLBACK;\n'
 accepted 'END inside DO, COMMIT in comment / string' $'DO $$ BEGIN IF true THEN NULL; END IF; END $$;\n-- COMMIT;\nselect \'begin; commit;\';\n/* /* nested */ COMMIT; */ select 1;\n'

@@ -146,10 +146,12 @@ describe("database test runner (pre-merge review F2 / F3)", () => {
     expect(runner).toContain("vxguard sql-check");
     expect(runner).toContain("vxguard verdict");
     expect(runner).toContain("ON_ERROR_ROLLBACK=on");
-    expect(runner).toMatch(
-      /-c 'BEGIN' -c "SELECT 'VX-TX-START ' \|\| txid_current\(\)" -f "\$run"/,
+    expect(runner).toContain(
+      `-c "SELECT pg_catalog.format('VX-TX-START %s', pg_catalog.txid_current())" -f "$run"`,
     );
-    expect(runner).toContain(`-c "SELECT '$sentinel ' || txid_current()" -c 'ROLLBACK'`);
+    expect(runner).toContain(
+      `-c "SELECT pg_catalog.format('$sentinel %s', pg_catalog.txid_current())" -c 'ROLLBACK'`,
+    );
     expect(runner).toContain("standard_conforming_strings=on");
   });
 
@@ -162,7 +164,8 @@ describe("database test runner (pre-merge review F2 / F3)", () => {
     ]) {
       expect(runner).toContain(s);
     }
-    expect(runner).toContain('[ "$pre" = "0,0,0,0" ] || die');
+    expect(runner).toContain('[ "$pre" = "0,0,0,0,0,0" ] || die');
+    expect(runner).toContain("pg_has_role(current_user, r.oid, 'MEMBER')");
   });
 
   it("never passes the database password on the command line", () => {

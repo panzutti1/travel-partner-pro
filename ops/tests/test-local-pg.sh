@@ -136,6 +136,8 @@ printf '%s\n' "DO \$\$ BEGIN EXECUTE 'COPY (select 1) TO PRO' || 'GRAM ''touch $
 printf '%s\n' "insert into public.t_rb values ('r');" "DO \$\$ BEGIN EXECUTE 'COM' || 'MIT'; END \$\$;" "insert into public.t_rb values ('r2');" "$OKB" > "$T/r_dynamic_commit.sql"
 printf '%s\n' "DO \$\$ BEGIN RAISE NOTICE 'no booking to try - skipped'; END \$\$;" > "$T/s_skipped.sql"
 printf '%s\n' "DO \$\$ BEGIN RAISE EXCEPTION 'R:ok (nothing to test)'; END \$\$;" > "$T/t_ok_with_detail.sql"
+printf '%s\n' 'select 1$x$ a $x$;' "\\c $RT" "insert into public.t_rb values ('u_dollar');" '-- $x$' > "$T/u_dollar_after_digit.sql"
+printf '%s\n' 'select 1$x$ a $x$;' "\\! touch $W/u_pwned" '-- $x$' > "$T/v_dollar_shell.sql"
 printf "insert into public.t_rb values ('m');\nselect no_such_function();\n" > "$T/m_silent_error.sql"
 psql "$R" -X -q -c "delete from public.zz_environment"
 STAGING_DB_URL="$RT" bash "$W/rt/ops/ci/db-tests.sh" > "$W/d0.txt" 2>&1 && no "db-tests refuses a database without the staging marker" || \
@@ -147,6 +149,10 @@ STAGING_DB_URL="$R" bash "$W/rt/ops/ci/db-tests.sh" > "$W/d2.txt" 2>&1 && no "db
 psql "$U" -X -q -c "grant create on database $r to $tester"
 STAGING_DB_URL="$RT" bash "$W/rt/ops/ci/db-tests.sh" > "$W/d2.txt" 2>&1 && no "db-tests refuses a role with CREATE on the database" || ok "db-tests refuses a role with CREATE on the database"
 psql "$U" -X -q -c "revoke create on database $r from $tester"
+psql "$U" -X -q -c "create role ${tester}_power nologin superuser" -c "grant ${tester}_power to $tester"
+STAGING_DB_URL="$RT" bash "$W/rt/ops/ci/db-tests.sh" > "$W/d2.txt" 2>&1 && no "db-tests refuses a role that can SET ROLE into a superuser" || \
+  { grep -q 'too powerful' "$W/d2.txt" && ok "db-tests refuses a role that can SET ROLE into a superuser" || { no "db-tests refuses a role that can SET ROLE into a superuser"; cat "$W/d2.txt"; }; }
+psql "$U" -X -q -c "revoke ${tester}_power from $tester" -c "drop role ${tester}_power"
 STAGING_DB_URL="$RT" bash "$W/rt/ops/ci/db-tests.sh" > "$W/d1.txt" 2>&1
 want() { grep -Eq "^$1 +$2" "$W/d1.txt" && ok "db-tests: $2 → $1 ($3)" || { no "db-tests: $2 → $1 ($3)"; grep -A3 "$2" "$W/d1.txt"; }; }
 want FAIL a_second_block_fails.sql "a failing second block"
@@ -169,9 +175,11 @@ want FAIL q_dynamic_program.sql "COPY … PROGRAM built at run time (the role ca
 want FAIL r_dynamic_commit.sql "COMMIT built at run time (refused inside the transaction)"
 want FAIL s_skipped.sql "a skipped test is not a pass"
 want FAIL t_ok_with_detail.sql "R:ok with detail is not a pass"
+want FAIL "u_dollar_after_digit.sql — refused" "dollar quote after a digit hiding a reconnect"
+want FAIL "v_dollar_shell.sql — refused" "dollar quote after a digit hiding a shell command"
 [ "$(psql "$R" -X -A -t -c "select count(*) from public.t_rb")" = 0 ] && ok "db-tests: nothing committed by any file" \
   || no "db-tests: rows committed: $(psql "$R" -X -A -t -c "select string_agg(x, ',') from public.t_rb")"
-[ ! -e "$W/shell_ran" ] && [ ! -e "$W/q_pwned" ] && ok "db-tests: no shell command ran" || no "db-tests: a shell command ran"
+[ ! -e "$W/shell_ran" ] && [ ! -e "$W/q_pwned" ] && [ ! -e "$W/u_pwned" ] && ok "db-tests: no shell command ran" || no "db-tests: a shell command ran"
 psql "$R" -X -q -c "drop owned by $tester cascade" > /dev/null 2>&1; psql "$U" -X -q -c "drop role if exists $tester" > /dev/null 2>&1
 unset VX_STAGING_DB_HOSTS
 psql "$U" -X -q -c "drop database $r"

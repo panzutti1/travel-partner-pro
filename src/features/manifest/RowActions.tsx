@@ -42,6 +42,8 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
   const guard = guardEarly;
   const service = row.kind !== "hotel";
   const canCollect = owes && !row.at_hotel_recorded;
+  // how much he paid at the supplier: always asked (owner 2026-12-07) — more than what is left = his balance
+  const askCollect = guard.atMoradAmount <= 0 && guard.pool.shortfall <= 0;
   const [collected, setCollected] = useState(
     canCollect && row.at_hotel > 0 ? String(Math.min(row.at_hotel, row.outstanding)) : "",
   );
@@ -61,7 +63,7 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
       got =
         guard.atMoradAmount > 0
           ? guard.atMoradAmount
-          : canCollect && guard.pool.shortfall <= 0
+          : askCollect
             ? readCollected(collected, outstanding, row.currency, true)
             : null;
     } catch (e) {
@@ -117,16 +119,6 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
                   ? `العميل لسه عليه لينا ${formatMoney(oursLeft, row.currency)} — سجّل الدفع من «المدفوعات» فوق قبل التسكين، أو حدّد هيدفعه إمتى وإزاي.`
                   : `مفيش علينا نحصّل حاجة من نصيبنا. العميل هيدفع ${formatMoney(toHotel, row.currency)} لـ${service ? "المورد" : "الفندق"} مباشرة — اكتب تحت اللي اتحصّل فعلًا.`}
               </p>
-              {canCollect && guard.pool.shortfall <= 0 && (
-                <SupplierCollectField
-                  value={collected}
-                  onChange={setCollected}
-                  outstanding={outstanding}
-                  currency={row.currency}
-                  word={service ? "المورد" : "الفندق"}
-                  planned={row.at_hotel}
-                />
-              )}
               <div className="grid gap-2 sm:grid-cols-2">
                 <label className="space-y-1 text-sm">
                   <span>هيتحصّل إمتى؟ (اختياري)</span>
@@ -162,6 +154,19 @@ export function CheckInDialog({ row, onClose }: { row: ManifestRow; onClose: () 
               <CheckCircle2 className="size-4" />
               العميل دافع كل حاجة — الحجز هيتقفل بعد التسكين.
             </p>
+          )}
+          {askCollect && (
+            <SupplierCollectField
+              value={collected}
+              onChange={setCollected}
+              outstanding={outstanding}
+              currency={row.currency}
+              word={service ? "المورد" : "الفندق"}
+              planned={row.at_hotel_recorded ? 0 : row.at_hotel}
+              paid={Math.round((row.due - Math.max(outstanding, 0)) * 100) / 100}
+              customer={row.customer}
+              already={row.at_hotel_recorded}
+            />
           )}
           <label className="block space-y-1 text-sm">
             <span className="font-medium">ملاحظة التسكين</span>

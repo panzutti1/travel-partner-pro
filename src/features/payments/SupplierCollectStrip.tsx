@@ -215,6 +215,8 @@ function CollectDialog({
   });
   const n = Number(value || 0);
   const ok = Number.isFinite(n) && n > 0 && n <= b.outstanding + 0.005;
+  // what actually happened may be more (owner 2026-12-07): the extra is the customer's balance
+  const extra = Number.isFinite(n) ? Math.round((n - Math.max(b.outstanding, 0)) * 100) / 100 : 0;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
@@ -252,6 +254,13 @@ function CollectDialog({
             عنده. المكسب ما بيتغيرش (سعر البيع − التكلفة).
             {ok ? ` هيفضل على العميل لينا ${formatMoney(b.outstanding - n, b.currency)}.` : ""}
           </p>
+          {extra > 0.005 && (
+            <p className="rounded-md bg-warn/15 p-2 text-xs">
+              فيه <b className="tabular-nums">{formatMoney(extra, b.currency)}</b> زيادة على الباقي
+              — لو العميل دفعها خلاص هتتحط رصيد للعميل عندنا، و{word} يبقى عليه المبلغ ده لينا.
+              (التخطيط قبل الدفع لحد الباقي بس.)
+            </p>
+          )}
           <FormError message={error} />
           <div className="flex flex-wrap justify-end gap-2">
             {canPlan && (
@@ -270,7 +279,7 @@ function CollectDialog({
             {canRecord && (
               <Button
                 type="button"
-                disabled={save.isPending || !ok}
+                disabled={save.isPending || !(Number.isFinite(n) && n > 0)}
                 onClick={() => {
                   setError("");
                   save.mutate("record");

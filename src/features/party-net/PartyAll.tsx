@@ -786,7 +786,27 @@ export function PartyAllPage({ id }: { id: string }) {
         <NetDialog party={id} name={c.party.name} c={netting} onClose={() => setNetting(null)} />
       )}
       {paper && nq.data && (
-        <CombinedStatementDialog net={nq.data} onClose={() => setPaper(false)} />
+        <CombinedStatementDialog
+          net={nq.data}
+          standing={Object.fromEntries(
+            [
+              ...new Set([
+                ...Object.keys(u.ours),
+                ...Object.keys(u.theirs),
+                ...Object.keys(insurance),
+              ]),
+            ].map((k) => [
+              k,
+              {
+                ours: u.ours[k] ?? 0,
+                theirs: u.theirs[k] ?? 0,
+                net: u.net[k] ?? 0,
+                insurance: insurance[k] ?? 0,
+              },
+            ]),
+          )}
+          onClose={() => setPaper(false)}
+        />
       )}
       {deposit && acct.data?.[0] && (
         <DepositDialog

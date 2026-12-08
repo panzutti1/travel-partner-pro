@@ -15,7 +15,10 @@ const fmt2 = (n: number) =>
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** the small text under a booking paid at the supplier (empty when nothing was collected there) */
-export function collectedLine(c: { amount: number; extra: number } | undefined, cur: string): string {
+export function collectedLine(
+  c: { amount: number; extra: number } | undefined,
+  cur: string,
+): string {
   if (!c || !(c.amount > 0.005)) return "";
   return c.extra > 0.005
     ? `تم السداد لدى المورد ${cur} ${fmt2(c.amount)} — منها ${cur} ${fmt2(c.extra)} زيادة عن التكلفة لصالحنا`
@@ -23,7 +26,9 @@ export function collectedLine(c: { amount: number; extra: number } | undefined, 
 }
 
 /** the register's bookings: everything but what has not started yet (owner 2026-12-08) */
-export function registerBookings<T extends { checked_in?: boolean; status: string }>(list: readonly T[]): T[] {
+export function registerBookings<T extends { checked_in?: boolean; status: string }>(
+  list: readonly T[],
+): T[] {
   return list.filter((b) => !(b.checked_in === false && b.status !== "cancelled"));
 }
 
@@ -51,7 +56,9 @@ export function payLine(x: CustMoneyRow): { type: string; desc: string } {
           ? "استرداد"
           : "دفعة";
   const how = [x.way, x.account].filter(Boolean).join(" — ");
-  const desc = [x.ref, how, x.transferRef ? `تحويل رقم ${x.transferRef}` : ""].filter(Boolean).join(" · ");
+  const desc = [x.ref, how, x.transferRef ? `تحويل رقم ${x.transferRef}` : ""]
+    .filter(Boolean)
+    .join(" · ");
   return { type, desc };
 }
 
@@ -75,7 +82,14 @@ export type ViewRegRow = {
   /** the small line under a booking's last row: what the customer paid at the supplier */
   under?: string;
 };
-export type ViewPayment = { date: string; ref: string; type: string; desc: string; amount: number; refund: boolean };
+export type ViewPayment = {
+  date: string;
+  ref: string;
+  type: string;
+  desc: string;
+  amount: number;
+  refund: boolean;
+};
 export type ViewRecon = {
   opening: number;
   charged: number;
@@ -153,7 +167,14 @@ export function buildSupplierView(
   const sum = (k: "total" | "paid" | "remaining") => r2(register.reduce((s, r) => s + r[k], 0));
   const payments: ViewPayment[] = customerMoney(d).map((x) => {
     const l = payLine(x);
-    return { date: x.date, ref: x.ref, type: l.type, desc: l.desc, amount: x.amount, refund: x.refund };
+    return {
+      date: x.date,
+      ref: x.ref,
+      type: l.type,
+      desc: l.desc,
+      amount: x.amount,
+      refund: x.refund,
+    };
   });
   // where we stand: the supplier page's cards; else the statement's own closing balance
   const standing: SupplierStanding = opts.standing ?? {
@@ -189,5 +210,49 @@ export function buildSupplierView(
       wht: m.wht,
       closing: m.closing,
     },
+  };
+}
+
+/**
+ * The balance as the SUPPLIER reads it (owner 2026-12-08: «المورد هو اللي بيشوفه مش إحنا»): our net is minus when we
+ * owe him, so on his papers (the PDF and the portal link) the sign is turned — plus = «رصيد مستحق لكم», minus =
+ * «رصيد مستحق لصالح شركة <company>». `ourNet` follows `SupplierStanding.net` (minus = we owe him).
+ */
+export function supplierSideBalance(
+  ourNet: number,
+  company: string,
+): { value: number; due: "supplier" | "company" | "none"; ar: string; en: string } {
+  const value = Math.abs(ourNet) < 0.005 ? 0 : -ourNet;
+  if (value > 0) return { value, due: "supplier", ar: "رصيد مستحق لكم", en: "Balance due to you" };
+  if (value < 0)
+    return {
+      value,
+      due: "company",
+      ar: `رصيد مستحق لصالح شركة ${company}`,
+      en: `Balance due to ${company}`,
+    };
+  return { value: 0, due: "none", ar: "الرصيد مسدد", en: "Settled" };
+}
+
+/** a signed amount as the supplier reads it: «750.00» / «−750.00» */
+export function signedMoney(v: number): string {
+  const s = new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Math.abs(v));
+  return v < -0.005 ? `−${s}` : s;
+}
+
+/** the «paid at the supplier» line as the supplier reads it: «لصالحنا» → «لصالح شركة <company>» (also old snapshots) */
+export function underForSupplier(text: string, company: string): string {
+  return text.replace(/لصالحنا/g, `لصالح شركة ${company}`);
+}
+export function viewForSupplier<V extends SupplierView>(v: V, company: string): V {
+  if (!v.register.some((r) => r.under)) return v;
+  return {
+    ...v,
+    register: v.register.map((r) =>
+      r.under ? { ...r, under: underForSupplier(r.under, company) } : r,
+    ),
   };
 }

@@ -46,6 +46,9 @@ import type { StatementDetail } from "./api";
 import { countText } from "./customer-sheet";
 import {
   buildSupplierView,
+  signedMoney,
+  supplierSideBalance,
+  viewForSupplier,
   type CollectedAtSupplier,
   type SupplierStanding,
   type SupplierView,
@@ -68,7 +71,6 @@ const PAY_BODY = SUP_PAGE_H - PAD_TOP - FOOT - 40;
 const REG_TAIL = 240;
 /** the payments page's rocks under the signatures */
 const ROCKS = 86;
-
 
 export const SUP_STATEMENT_CSS = `
 .vxsp{--teal:#0b4b50;--gold:#c9a45e;--gold2:#e7cd94;--ink:#1a2b33;--muted:#6b7c82;
@@ -148,6 +150,7 @@ export const SUP_STATEMENT_CSS = `
 .vxsp .srow .v{font-size:20px;color:#0f2027}
 .vxsp .srow.hero{background:linear-gradient(90deg,#0e5a5e,#073f43);color:#fff;box-shadow:0 2px 0 rgba(6,57,61,.15)}
 .vxsp .srow.hero .l b,.vxsp .srow.hero .v{color:#fff}
+.vxsp .srow.hero .l small{color:#f3e6c4;font-weight:600}
 .vxsp .srow.hero .l svg{color:var(--gold2)}
 .vxsp .srow.good{background:var(--goodbg)}.vxsp .srow.good .v{color:var(--good)}.vxsp .srow.good .l svg{color:var(--good)}
 .vxsp .srow.bad{background:var(--badbg)}.vxsp .srow.bad .v{color:var(--bad)}.vxsp .srow.bad .l svg{color:var(--bad)}
@@ -213,7 +216,20 @@ export const SUP_STATEMENT_CSS = `
 .vxsp .foot .doc .bn{font-family:"Inter",sans-serif}
 `;
 
-const MONTHS_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+const MONTHS_AR = [
+  "يناير",
+  "فبراير",
+  "مارس",
+  "أبريل",
+  "مايو",
+  "يونيو",
+  "يوليو",
+  "أغسطس",
+  "سبتمبر",
+  "أكتوبر",
+  "نوفمبر",
+  "ديسمبر",
+];
 const ymd = (iso: string | null | undefined) => /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? "");
 /** «07 ديسمبر 2026» */
 export function dayAr(iso: string | null | undefined) {
@@ -237,7 +253,6 @@ export function supplierKindWord(types: readonly string[] | null | undefined) {
   if (t.has("airline") || t.has("flight")) return "طيران";
   return "مورد";
 }
-
 
 type RegRow = ViewRegRow;
 
@@ -267,33 +282,33 @@ function Cols({ w }: { w: number[] }) {
 function RegRowView({ r, cont }: { r: RegRow; cont: boolean }) {
   return (
     <>
-    <tr data-i={r.n} className={r.under ? "hasUnder" : ""}>
-      <td className="n">{r.n}</td>
-      {r.start || cont ? <td className="ref">{r.ref}</td> : <td className="cont">تابع للحجز</td>}
-      <td>{r.name || "—"}</td>
-      <td>
-        {r.title}
-        {r.service && <span className="s">{r.service}</span>}
-      </td>
-      <td>
-        <span className="ltr">{dmyS(r.checkIn) || "—"}</span>
-        {r.checkOut && <span className="s ltr">{dmyS(r.checkOut)}</span>}
-      </td>
-      <td>
-        {r.roomType || "—"}
-        {r.meal && <span className="s">{r.meal}</span>}
-      </td>
-      <td>{countText(r.rooms, r.countWord) || "—"}</td>
-      <td className="n">{r.nights ?? "—"}</td>
-      <td className={`n ${r.total < 0 ? "neg" : ""}`}>{fmt(r.total)}</td>
-      <td className="n">{fmt(r.paid)}</td>
-      <td className={`n ${r.remaining > 0.005 ? "due" : ""}`}>{fmt(r.remaining)}</td>
-    </tr>
-    {r.under && (
-      <tr data-i={r.n} className="under">
-        <td colSpan={11}>{r.under}</td>
+      <tr data-i={r.n} className={r.under ? "hasUnder" : ""}>
+        <td className="n">{r.n}</td>
+        {r.start || cont ? <td className="ref">{r.ref}</td> : <td className="cont">تابع للحجز</td>}
+        <td>{r.name || "—"}</td>
+        <td>
+          {r.title}
+          {r.service && <span className="s">{r.service}</span>}
+        </td>
+        <td>
+          <span className="ltr">{dmyS(r.checkIn) || "—"}</span>
+          {r.checkOut && <span className="s ltr">{dmyS(r.checkOut)}</span>}
+        </td>
+        <td>
+          {r.roomType || "—"}
+          {r.meal && <span className="s">{r.meal}</span>}
+        </td>
+        <td>{countText(r.rooms, r.countWord) || "—"}</td>
+        <td className="n">{r.nights ?? "—"}</td>
+        <td className={`n ${r.total < 0 ? "neg" : ""}`}>{fmt(r.total)}</td>
+        <td className="n">{fmt(r.paid)}</td>
+        <td className={`n ${r.remaining > 0.005 ? "due" : ""}`}>{fmt(r.remaining)}</td>
       </tr>
-    )}
+      {r.under && (
+        <tr data-i={r.n} className="under">
+          <td colSpan={11}>{r.under}</td>
+        </tr>
+      )}
     </>
   );
 }
@@ -305,9 +320,7 @@ function PayRowView({ x, n }: { x: ViewPayment; n: number }) {
       <td className="n">{n}</td>
       <td className="n">{dmyS(x.date)}</td>
       <td style={{ fontWeight: 700 }}>{l.type}</td>
-      <td style={{ textAlign: "right", paddingRight: 10 }}>
-        {l.desc || "—"}
-      </td>
+      <td style={{ textAlign: "right", paddingRight: 10 }}>{l.desc || "—"}</td>
       <td className={`n ${x.refund ? "neg" : ""}`} style={{ fontSize: 13 }}>
         {x.refund ? `(${fmt(x.amount)})` : fmt(x.amount)}
       </td>
@@ -369,13 +382,20 @@ export function SupplierPaperView({
   const m = view.recon;
   const per = view.period;
   const cur = view.currency;
-  const reg = view.register;
+  const reg = useMemo(
+    () => viewForSupplier(view, (company.name || company.name_en || "").trim()).register,
+    [view, company],
+  );
   const pays = view.payments;
   const st = view.standing;
   const sum = (k: "total" | "paid" | "remaining") => view.totals[k];
   const logo = logoUrl(company.logo_path);
   const nameEn = (company.name_en || company.name).trim();
   const money = (v: number) => `${cur} ${fmt(v)}`;
+  // the supplier reads these papers: his balance, his sign (owner 2026-12-08)
+  const coName = (company.name || nameEn).trim();
+  const bal = supplierSideBalance(st.net, coName);
+  const sMoney = (v: number) => `${cur} ${signedMoney(v)}`;
 
   const brand = (
     <span className="brand">
@@ -398,7 +418,12 @@ export function SupplierPaperView({
     pay: number[][];
     reconAlone: boolean;
     regTail: boolean;
-  }>(() => ({ reg: [reg.map((_, i) => i)], pay: [pays.map((_, i) => i)], reconAlone: false, regTail: true }));
+  }>(() => ({
+    reg: [reg.map((_, i) => i)],
+    pay: [pays.map((_, i) => i)],
+    reconAlone: false,
+    regTail: true,
+  }));
   const sig = view.key;
   useLayoutEffect(() => {
     const run = () => {
@@ -414,7 +439,9 @@ export function SupplierPaperView({
         else rh.push(el.offsetHeight);
         lastKey = key;
       }
-      const ph = Array.from(payRef.current?.children ?? []).map((c) => (c as HTMLElement).offsetHeight);
+      const ph = Array.from(payRef.current?.children ?? []).map(
+        (c) => (c as HTMLElement).offsetHeight,
+      );
       // the last measured register row is the totals row: it must fit on the last page too
       const regPages = fillPages(rh, regCap).map((p) => p.filter((i) => i < reg.length));
       if (regPages.length > 1 && !regPages[regPages.length - 1]!.length) {
@@ -443,7 +470,8 @@ export function SupplierPaperView({
 
   const regPages = layout.reg.length ? layout.reg : [[]];
   const payPages = layout.pay.length ? layout.pay : [[]];
-  const total = 2 + regPages.length + payPages.length + (layout.reconAlone ? 1 : 0) + (tail ? 1 : 0);
+  const total =
+    2 + regPages.length + payPages.length + (layout.reconAlone ? 1 : 0) + (tail ? 1 : 0);
   let pageNo = 0;
   const foot = () => {
     pageNo += 1;
@@ -521,7 +549,11 @@ export function SupplierPaperView({
   );
   const regHead = (
     <>
-      {phead("سجل الحجوزات", "Booking Register", <CalendarDays className="gold" size={44} strokeWidth={1.5} />)}
+      {phead(
+        "سجل الحجوزات",
+        "Booking Register",
+        <CalendarDays className="gold" size={44} strokeWidth={1.5} />,
+      )}
       <div className="mount" aria-hidden="true">
         <img src={`${ART}/mountains.jpg`} alt="" />
       </div>
@@ -541,20 +573,31 @@ export function SupplierPaperView({
   );
   const payHead = (
     <>
-      {phead("المدفوعات والتسويات", "Payments & Reconciliation", <Coins className="gold" size={44} strokeWidth={1.5} />)}
+      {phead(
+        "المدفوعات والتسويات",
+        "Payments & Reconciliation",
+        <Coins className="gold" size={44} strokeWidth={1.5} />,
+      )}
       <div className="hr" />
       {sec("سجل المدفوعات والتسويات", <ReceiptText size={30} strokeWidth={1.5} />)}
     </>
   );
-  const owe = m.closing >= -0.005;
+  // the closing as the supplier reads it: plus = due to him (m.closing ≥ 0 = we owe him)
+  const close = supplierSideBalance(-m.closing, coName);
   const reconRows: [string, number, boolean][] = [
     ["رصيد افتتاحي", m.opening, false],
-    ["إجمالي المستحق للمورد (التكلفة)", m.charged, false],
-    ...(m.openingDue > 0.005 ? ([["رصيد افتتاحي على الحساب", m.openingDue, false]] as [string, number, boolean][]) : []),
-    ...(m.additions > 0.005 ? ([["إضافات على الحساب", m.additions, false]] as [string, number, boolean][]) : []),
-    ["إجمالي المدفوعات", m.paid, true],
+    ["إجمالي المستحق لكم (التكلفة)", m.charged, false],
+    ...(m.openingDue > 0.005
+      ? ([["رصيد افتتاحي على الحساب", m.openingDue, false]] as [string, number, boolean][])
+      : []),
+    ...(m.additions > 0.005
+      ? ([["إضافات على الحساب", m.additions, false]] as [string, number, boolean][])
+      : []),
+    ["إجمالي المدفوع لكم", m.paid, true],
     ["إجمالي الخصومات والتسويات", m.discounts, true],
-    ...(m.wht > 0.005 ? ([["خصم تحت حساب الضريبة", m.wht, true]] as [string, number, boolean][]) : []),
+    ...(m.wht > 0.005
+      ? ([["خصم تحت حساب الضريبة", m.wht, true]] as [string, number, boolean][])
+      : []),
   ];
   const recon = (
     <div>
@@ -573,9 +616,9 @@ export function SupplierPaperView({
       <div className="total">
         <b>
           <Layers size={24} strokeWidth={1.6} />
-          {owe ? "الرصيد الإجمالي (الصافي) — مستحق للمورد" : "الرصيد الإجمالي (الصافي) — لصالحنا"}
+          الرصيد الصافي — {close.ar}
         </b>
-        <span className="num">{money(Math.abs(m.closing))}</span>
+        <span className="num">{sMoney(close.value)}</span>
       </div>
       <div className="sign">
         <div className="prep">
@@ -639,7 +682,13 @@ export function SupplierPaperView({
           )}
         </div>
       </div>
-      <svg className="wave" viewBox="0 0 794 260" preserveAspectRatio="none" fill="none" aria-hidden="true">
+      <svg
+        className="wave"
+        viewBox="0 0 794 260"
+        preserveAspectRatio="none"
+        fill="none"
+        aria-hidden="true"
+      >
         <defs>
           <linearGradient id="vxspSea" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" stopColor="#0b4a50" />
@@ -648,7 +697,12 @@ export function SupplierPaperView({
         </defs>
         <path d="M0 260 L0 120 C200 60 470 150 794 70 L794 260 Z" fill="url(#vxspSea)" />
         <path d="M0 120 C200 60 470 150 794 70" stroke="#d8b46a" strokeWidth="4" />
-        <path d="M0 136 C200 80 470 166 794 88" stroke="#d8b46a" strokeOpacity=".35" strokeWidth="1.5" />
+        <path
+          d="M0 136 C200 80 470 166 794 88"
+          stroke="#d8b46a"
+          strokeOpacity=".35"
+          strokeWidth="1.5"
+        />
       </svg>
       <div className="strip">
         <div>
@@ -683,7 +737,11 @@ export function SupplierPaperView({
     <section key="summary" className="page" data-pdf-page>
       <div className="sky2" />
       <img className="palm" src={`${ART}/palm.jpg`} alt="" />
-      {phead("ملخص الحساب", "Account Summary", <BarChart3 className="gold" size={44} strokeWidth={1.5} />)}
+      {phead(
+        "ملخص الحساب",
+        "Account Summary",
+        <BarChart3 className="gold" size={44} strokeWidth={1.5} />,
+      )}
       <div className="hr" />
       <div className="info">
         <div>
@@ -722,32 +780,32 @@ export function SupplierPaperView({
         <div className="srow hero">
           <span className="l">
             <Layers size={28} strokeWidth={1.5} />
-            <b>
-              الرصيد الإجمالي (الصافي)
-              {st.net < -0.005 ? " — مستحق للمورد" : st.net > 0.005 ? " — لصالحنا" : ""}
-            </b>
+            <span>
+              <b>الرصيد الإجمالي (الصافي)</b>
+              <small>{bal.ar}</small>
+            </span>
           </span>
-          <span className="v num">{money(Math.abs(st.net))}</span>
+          <span className="v num">{sMoney(bal.value)}</span>
         </div>
         <div className="srow good">
           <span className="l">
             <ArrowUp size={28} strokeWidth={1.8} />
             <span>
-              <b>المورد عليه لنا</b>
-              <small>(مبالغ مستحقة من المورد)</small>
+              <b>مستحق لكم</b>
+              <small>(مبالغ مستحقة لكم على شركة {coName})</small>
             </span>
           </span>
-          <span className="v num">{money(st.owesUs)}</span>
+          <span className="v num">{money(st.weOwe)}</span>
         </div>
         <div className="srow bad">
           <span className="l">
             <ArrowDown size={28} strokeWidth={1.8} />
             <span>
-              <b>إحنا علينا للمورد</b>
-              <small>(مبالغ مستحقة للمورد)</small>
+              <b>مستحق عليكم</b>
+              <small>(مبالغ مستحقة لصالح شركة {coName})</small>
             </span>
           </span>
-          <span className="v num">{money(st.weOwe)}</span>
+          <span className="v num">{money(st.owesUs)}</span>
         </div>
       </div>
       <div className="hrg" style={{ marginTop: 18 }} />
@@ -767,7 +825,7 @@ export function SupplierPaperView({
         </div>
         <div>
           <span className="k">
-            <Wallet size={20} strokeWidth={1.6} /> المدفوع للمورد
+            <Wallet size={20} strokeWidth={1.6} /> المدفوع لكم
           </span>
           <span className="val num">{money(sum("paid"))}</span>
         </div>
@@ -848,7 +906,11 @@ export function SupplierPaperView({
   if (layout.reconAlone)
     pages.push(
       <section key="recon" className="page" data-pdf-page>
-        {phead("المدفوعات والتسويات", "Payments & Reconciliation", <Coins className="gold" size={44} strokeWidth={1.5} />)}
+        {phead(
+          "المدفوعات والتسويات",
+          "Payments & Reconciliation",
+          <Coins className="gold" size={44} strokeWidth={1.5} />,
+        )}
         <div className="hr" />
         {recon}
         {rocks}
@@ -859,7 +921,11 @@ export function SupplierPaperView({
   if (tail)
     pages.push(
       <section key="tail" className="page" data-pdf-page>
-        {phead(tail.title, tail.kicker, <ReceiptText className="gold" size={44} strokeWidth={1.5} />)}
+        {phead(
+          tail.title,
+          tail.kicker,
+          <ReceiptText className="gold" size={44} strokeWidth={1.5} />,
+        )}
         <div className="hr" />
         <div className="note" style={{ fontSize: 12 }}>
           {tail.sub}
@@ -924,7 +990,9 @@ export function SupplierPaperView({
           </div>
         </div>
       </OffscreenStage>
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 24 }}>{pages}</div>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 24 }}>
+        {pages}
+      </div>
     </div>
   );
 }

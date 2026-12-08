@@ -25,10 +25,12 @@ export type Totals = {
   prevMovements: number;
 };
 
-/** the four cards: real accounts only (no NET-…), per currency */
+/** the four cards: real accounts only (no NET-…), per currency — over the accounts the filters show (owner
+ *  2026-12-08: «تتغير مع الفلتر»); `internal` counts the NET-… accounts too (when only they are shown) */
 export function cardTotals(
   accounts: readonly AccountSummary[],
   period: ReadonlyMap<string, CashPeriod> | undefined,
+  { internal = false }: { internal?: boolean } = {},
 ): Totals {
   const t: Totals = {
     balance: {},
@@ -41,7 +43,7 @@ export function cardTotals(
   };
   const add = (m: Record<string, number>, c: string, v: number) => (m[c] = r2((m[c] ?? 0) + v));
   for (const a of accounts) {
-    if (isInternal(a)) continue;
+    if (isInternal(a) && !internal) continue;
     add(t.balance, a.currency, Number(a.balance));
     const p = period?.get(a.id);
     if (!p) continue;

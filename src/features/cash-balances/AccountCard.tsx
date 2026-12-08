@@ -31,7 +31,10 @@ export function AccountCard({
   wait?: string | null;
   onSelect: () => void;
 }) {
-  const { title, sub } = cardLines(theme, name);
+  const { title, sub: sub0 } = cardLines(theme, name);
+  // a long name (a safe's own name) takes two lines; the fixed subtitle («Cash Safe») gives it the room
+  const long = theme.title === null && title.length > 18;
+  const sub = long && theme.sub ? "" : sub0;
   const third = theme.key === "safe" ? code : theme.number ? maskedNumber(number) : "";
   const Icon =
     theme.icon === "person"
@@ -67,7 +70,7 @@ export function AccountCard({
     >
       <span className="ac-body">
         <span className="ac-title">
-          <span className="ac-t" title={title}>
+          <span className={cn("ac-t", long && "long")} title={title}>
             {title}
           </span>
           {Icon && (
@@ -110,6 +113,7 @@ export const ACCOUNT_CARD_CSS = `
 .ac-body>*{flex:none}
 .ac-title{display:flex;align-items:center;gap:1.6cqw;max-width:100%;min-width:0}
 .ac-t{font-size:4.2cqw;font-weight:800;line-height:1.4;padding-block:.1em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ac-t.long{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:3.9cqw;line-height:1.35}
 .ac-ic{flex:none;display:grid;place-items:center;width:7cqw;height:7cqw;border-radius:1.5cqw}
 .ac-ic svg{width:5cqw;height:5cqw}
 .ac-cib_personal .ac-ic{color:#1f3f8f}

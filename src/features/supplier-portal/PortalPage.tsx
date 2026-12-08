@@ -260,9 +260,19 @@ function Portal({
   // after the first screen: one stage, four chapters (owner 2026-12-08, «Stratum»)
   const stageRef = useRef<HTMLElement>(null);
   const [chapter, setChapter] = useState<Chapter>("summary");
+  // the chapters follow the page's scroll (owner 2026-12-08: «أنزل بالماوس سكرول داون … لازم أدوس») — choosing one
+  // scrolls to its stretch; while that smooth scroll runs the stretches it passes don't take over
+  const lockRef = useRef(0);
   const openChapter = (c: Chapter) => {
     setChapter(c);
-    stageRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const el = stageRef.current;
+    if (!el) return;
+    lockRef.current = Date.now() + 1200;
+    const top = el.getBoundingClientRect().top + window.scrollY;
+    const span = el.offsetHeight - window.innerHeight;
+    if (span > window.innerHeight * 0.5)
+      window.scrollTo({ top: top + chapterOffset(c, span), behavior: "smooth" });
+    else el.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   const [scopeFor, setScopeFor] = useState<{ scope: CommentScope; ref: string } | null>(null);
   const askAbout = (scope: CommentScope, ref: string) => {
@@ -285,6 +295,8 @@ function Portal({
 
       <ChaptersStage
         stageRef={stageRef}
+        lockRef={lockRef}
+        openChapter={openChapter}
         chapter={chapter}
         setChapter={setChapter}
         snap={snap}
@@ -375,6 +387,12 @@ function Dec({ text }: { text: string }) {
 }
 
 type Chapter = HeroTarget;
+const CHAPTER_IDS: Chapter[] = ["summary", "bookings", "payments", "comments"];
+/** where a chapter's stretch of the pinned stage sits: a little past its start, so it reads as chosen */
+function chapterOffset(c: Chapter, span: number) {
+  const i = Math.max(0, CHAPTER_IDS.indexOf(c));
+  return i === 0 ? 0 : Math.round((span * (i + 0.15)) / CHAPTER_IDS.length);
+}
 const CHAPTERS: { id: Chapter; ar: string; en: string; clip: keyof typeof STAGE_CLIPS }[] = [
   { id: "summary", ar: "ملخص الحساب", en: "ACCOUNT SUMMARY", clip: "vision" },
   { id: "bookings", ar: "الحجوزات", en: "BOOKINGS", clip: "craftsmanship" },
@@ -390,6 +408,8 @@ const CHAPTERS: { id: Chapter; ar: string; en: string; clip: keyof typeof STAGE_
  */
 function ChaptersStage({
   stageRef,
+  lockRef,
+  openChapter,
   chapter,
   setChapter,
   snap,
@@ -409,6 +429,8 @@ function ChaptersStage({
   scopeFor,
 }: {
   stageRef: RefObject<HTMLElement | null>;
+  lockRef: RefObject<number>;
+  openChapter: (c: Chapter) => void;
   chapter: Chapter;
   setChapter: (c: Chapter) => void;
   snap: PortalSnapshot;
@@ -464,7 +486,7 @@ function ChaptersStage({
           io.disconnect();
         }
       },
-      { threshold: 0.25 },
+      { rootMargin: "0px 0px -35% 0px" },
     );
     io.observe(el);
     return () => io.disconnect();
@@ -488,6 +510,9 @@ function ChaptersStage({
     return () => io.disconnect();
   }, [stageRef]);
 
+  const chapterNow = useRef(chapter);
+  chapterNow.current = chapter;
+
   // scroll: the scene comes up slower than the page and settles from a slight zoom, the frame rises in with it —
   // one continuous move out of the first screen (--sp: 1 = a screen below, 0 = in place)
   useEffect(() => {
@@ -496,9 +521,17 @@ function ChaptersStage({
     let raf = 0;
     const put = () => {
       raf = 0;
-      const top = el.getBoundingClientRect().top;
-      const p = Math.max(-1, Math.min(1, top / window.innerHeight));
-      el.style.setProperty("--sp", p.toFixed(4));
+      const r = el.getBoundingClientRect();
+      const vh = window.innerHeight;
+      el.style.setProperty("--sp", Math.max(0, Math.min(1, r.top / vh)).toFixed(4));
+      // pinned (desktop): the stretch scrolled through picks the chapter, and the scene keeps moving with it
+      const span = r.height - vh;
+      if (span < vh * 0.5) return;
+      const q = Math.max(0, Math.min(1, -r.top / span));
+      el.style.setProperty("--q", q.toFixed(4));
+      if (Date.now() < (lockRef.current ?? 0)) return;
+      const c = CHAPTERS[Math.min(CHAPTERS.length - 1, Math.floor(q * CHAPTERS.length))].id;
+      if (c !== chapterNow.current) setChapter(c);
     };
     const ask = () => {
       if (!raf) raf = requestAnimationFrame(put);
@@ -511,7 +544,7 @@ function ChaptersStage({
       window.removeEventListener("scroll", ask);
       window.removeEventListener("resize", ask);
     };
-  }, [stageRef, reduced]);
+  }, [stageRef, reduced, lockRef, setChapter]);
 
   // mouse: the scene drifts against the pointer on a long ease (the prompt's own numbers), mouse only
   const bgRef = useRef<HTMLDivElement>(null);
@@ -549,9 +582,9 @@ function ChaptersStage({
     const move = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;
       const r = el.getBoundingClientRect();
-      if (e.clientY < r.top || e.clientY > r.bottom) return;
+      if (r.top > window.innerHeight || r.bottom < 0) return;
       tx = (e.clientX / window.innerWidth) * 2 - 1;
-      ty = ((e.clientY - r.top) / r.height) * 2 - 1;
+      ty = (e.clientY / window.innerHeight) * 2 - 1;
       wake();
     };
     const leave = () => {
@@ -691,254 +724,256 @@ function ChaptersStage({
       onPointerOut={onOut}
     >
       <style>{STAGE_CSS}</style>
-      <div className="st-par">
-        <div
-          ref={bgRef}
-          className="st-bg"
-          style={{ backgroundImage: `url(${STAGE_POSTER})` }}
-          role="img"
-          aria-label=""
-        >
-          {(["vision", "craftsmanship", "origin"] as const).map((k) => (
-            <video
-              key={k}
-              ref={(el) => {
-                videos.current[k] = el;
-              }}
-              muted
-              loop
-              playsInline
-              preload="none"
-              aria-hidden="true"
-            />
-          ))}
-        </div>
-      </div>
-      <div className="st-shade" />
-      <div className="st-seam" />
-
-      <div className="st-frame">
-        <span className="ln ln-t" />
-        <span className="ln ln-b" />
-        <span className="ln ln-l" />
-        <span className="ln ln-r" />
-        <span className="cn cn-tl" />
-        <span className="cn cn-tr" />
-        <span className="cn cn-bl" />
-        <span className="cn cn-br" />
-
-        <a
-          className="st-logo"
-          href="#top"
-          aria-label={snap.company.name}
-          onClick={(e) => (e.preventDefault(), window.scrollTo({ top: 0, behavior: "smooth" }))}
-        >
-          {logo && <img src={logo} alt="" />}
-          <b>{snap.company.name_en || snap.company.name}</b>
-        </a>
-
-        <nav className="st-mast" aria-label="actions">
-          <button
-            type="button"
-            className="st-pill st-enter lbl"
-            onClick={() => setLang(ar ? "en" : "ar")}
+      <div className="st-pin">
+        <div className="st-par">
+          <div
+            ref={bgRef}
+            className="st-bg"
+            style={{ backgroundImage: `url(${STAGE_POSTER})` }}
+            role="img"
+            aria-label=""
           >
-            <svg viewBox="0 0 7 11" aria-hidden="true">
-              <rect x="0" y="0" width="4" height="5" />
-              <rect x="3" y="4" width="4" height="4" />
-              <rect x="0" y="7" width="4" height="4" />
-            </svg>
-            <Dec text={ar ? "ENGLISH" : "عربي"} />
-          </button>
-          <button type="button" className="st-pill st-menu lbl" onClick={onPdf} disabled={pdf}>
-            <svg viewBox="0 0 10 10" aria-hidden="true">
-              <rect x="0" y="0" width="4" height="4" rx=".8" />
-              <rect x="6" y="0" width="4" height="4" rx=".8" />
-              <rect x="0" y="6" width="4" height="4" rx=".8" />
-              <rect x="6" y="6" width="4" height="4" rx=".8" />
-            </svg>
-            <Dec text={pdf ? "…" : ar ? "تحميل PDF" : "PDF"} />
-          </button>
-        </nav>
-
-        <ul className="st-index" aria-label={ar ? "الأقسام" : "Chapters"}>
-          {CHAPTERS.map((c) => (
-            <li key={c.id} className={c.id === chapter ? "on" : ""}>
-              <button
-                type="button"
-                aria-current={c.id === chapter ? "true" : undefined}
-                onClick={() => setChapter(c.id)}
-              >
-                <Dec text={ar ? c.ar : c.en} />
-              </button>
-            </li>
-          ))}
-        </ul>
-
-        <div className="st-body">
-          <h2 className="st-head">
-            <span className="hrow">
-              <span className="hrise">{h1}</span>
-            </span>
-            <span className="hrow">
-              <span
-                className="hrise"
-                style={{ color: shown === "summary" ? "var(--cream)" : undefined }}
-              >
-                {h2}
-              </span>
-            </span>
-          </h2>
-          <p className="st-blurb">{blurb}</p>
-          <div className="st-panel">
-            <span className="st-glass" />
-            <svg
-              className="st-edge"
-              viewBox="0 0 1000 400"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M3.5.5 H985.5 L999.5 14.5 V396.5 L996.5 399.5 H14.5 L.5 385.5 V3.5 Z"
-                vectorEffect="non-scaling-stroke"
+            {(["vision", "craftsmanship", "origin"] as const).map((k) => (
+              <video
+                key={k}
+                ref={(el) => {
+                  videos.current[k] = el;
+                }}
+                muted
+                loop
+                playsInline
+                preload="none"
+                aria-hidden="true"
               />
-            </svg>
-            <div className="st-scroll">
-              {shown === "summary" ? (
-                <div className="st-sum">
-                  <div>
-                    <p className="st-cap">{t("summary")}</p>
-                    <div className="st-cells">
-                      <div className="st-cell big">
-                        <span className="k">{t("net")}</span>
-                        <span className="v" dir="ltr">
-                          {signedMoney(bal.value)}
-                          <small>{cur}</small>
-                        </span>
-                        <span className="c">{bal[lang]}</span>
-                      </div>
-                      <div className="st-cell good">
-                        <span className="k">{t("weOwe")}</span>
-                        <span className="v" dir="ltr">
-                          {fmt(snap.standing.weOwe)}
-                          <small>{cur}</small>
-                        </span>
-                      </div>
-                      <div className="st-cell bad">
-                        <span className="k">
-                          {t("owesUs")} {ar ? `لصالح شركة ${co}` : `to ${co}`}
-                        </span>
-                        <span className="v" dir="ltr">
-                          {fmt(snap.standing.owesUs)}
-                          <small>{cur}</small>
-                        </span>
-                      </div>
-                      <div className="st-cell" style={{ gridColumn: "1 / -1" }}>
-                        <span className="k">{t("insurance")}</span>
-                        <span className="v" dir="ltr">
-                          {fmt(snap.standing.insurance)}
-                          <small>{cur}</small>
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  <div>
-                    <p className="st-cap">{t("activity")}</p>
-                    <div className="st-cells">
-                      <div className="st-cell">
-                        <span className="k">{t("count")}</span>
-                        <span className="v">{snap.bookings}</span>
-                      </div>
-                      <div className="st-cell">
-                        <span className="k">{t("cost")}</span>
-                        <span className="v" dir="ltr">
-                          {fmt(snap.totals.total)}
-                          <small>{cur}</small>
-                        </span>
-                      </div>
-                      <div className="st-cell">
-                        <span className="k">{t("paidSup")}</span>
-                        <span className="v" dir="ltr">
-                          {fmt(snap.totals.paid)}
-                          <small>{cur}</small>
-                        </span>
-                      </div>
-                      <div className={`st-cell${snap.totals.remaining > 0.005 ? " bad" : ""}`}>
-                        <span className="k">{t("remaining")}</span>
-                        <span className="v" dir="ltr">
-                          {fmt(snap.totals.remaining)}
-                          <small>{cur}</small>
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ) : shown === "bookings" ? (
-                <Register
-                  snap={forHim}
-                  lang={lang}
-                  t={t}
-                  money={money}
-                  onAsk={(ref) => askAbout("booking", ref)}
-                />
-              ) : shown === "payments" ? (
-                <Payments
-                  snap={snap}
-                  lang={lang}
-                  t={t}
-                  money={money}
-                  onAsk={(ref) => askAbout("payment", ref)}
-                />
-              ) : (
-                <Comments
-                  token={token}
-                  snap={snap}
-                  comments={comments}
-                  lang={lang}
-                  t={t}
-                  preset={scopeFor}
-                />
-              )}
-            </div>
+            ))}
           </div>
         </div>
+        <div className="st-shade" />
+        <div className="st-seam" />
 
-        <div className="st-dock">
-          <span className="rule" />
-          <span className="div div-l" />
-          <span className="div div-r" />
-          <button
-            type="button"
-            className="d-a lbl"
-            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+        <div className="st-frame">
+          <span className="ln ln-t" />
+          <span className="ln ln-b" />
+          <span className="ln ln-l" />
+          <span className="ln ln-r" />
+          <span className="cn cn-tl" />
+          <span className="cn cn-tr" />
+          <span className="cn cn-bl" />
+          <span className="cn cn-br" />
+
+          <a
+            className="st-logo"
+            href="#top"
+            aria-label={snap.company.name}
+            onClick={(e) => (e.preventDefault(), window.scrollTo({ top: 0, behavior: "smooth" }))}
           >
-            <svg
-              viewBox="0 0 5 7"
-              width="7"
-              height="10"
-              aria-hidden="true"
-              style={{ transform: "rotate(180deg)" }}
+            {logo && <img src={logo} alt="" />}
+            <b>{snap.company.name_en || snap.company.name}</b>
+          </a>
+
+          <nav className="st-mast" aria-label="actions">
+            <button
+              type="button"
+              className="st-pill st-enter lbl"
+              onClick={() => setLang(ar ? "en" : "ar")}
             >
-              <path d="M0 0 H5 L2.5 3 Z" />
-              <path d="M0 4 H5 L2.5 7 Z" />
-            </svg>
-            <Dec text={ar ? "لأعلى" : "TOP"} />
-          </button>
-          <button type="button" className="d-b lbl" onClick={() => askAbout("statement", "")}>
-            <Dec text={ar ? "اكتب ملاحظة على الكشف" : "WRITE A NOTE"} />
-          </button>
-          <button type="button" className="d-c lbl" onClick={onPdf} disabled={pdf}>
-            <Dec text={ar ? "تحميل PDF" : "DOWNLOAD PDF"} />
-            <svg
-              viewBox="0 0 16 15"
-              width="16"
-              height="15"
-              aria-hidden="true"
-              style={{ fill: "none", stroke: "currentColor", strokeWidth: 1.6 }}
+              <svg viewBox="0 0 7 11" aria-hidden="true">
+                <rect x="0" y="0" width="4" height="5" />
+                <rect x="3" y="4" width="4" height="4" />
+                <rect x="0" y="7" width="4" height="4" />
+              </svg>
+              <Dec text={ar ? "ENGLISH" : "عربي"} />
+            </button>
+            <button type="button" className="st-pill st-menu lbl" onClick={onPdf} disabled={pdf}>
+              <svg viewBox="0 0 10 10" aria-hidden="true">
+                <rect x="0" y="0" width="4" height="4" rx=".8" />
+                <rect x="6" y="0" width="4" height="4" rx=".8" />
+                <rect x="0" y="6" width="4" height="4" rx=".8" />
+                <rect x="6" y="6" width="4" height="4" rx=".8" />
+              </svg>
+              <Dec text={pdf ? "…" : ar ? "تحميل PDF" : "PDF"} />
+            </button>
+          </nav>
+
+          <ul className="st-index" aria-label={ar ? "الأقسام" : "Chapters"}>
+            {CHAPTERS.map((c) => (
+              <li key={c.id} className={c.id === chapter ? "on" : ""}>
+                <button
+                  type="button"
+                  aria-current={c.id === chapter ? "true" : undefined}
+                  onClick={() => openChapter(c.id)}
+                >
+                  <Dec text={ar ? c.ar : c.en} />
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          <div className="st-body">
+            <h2 className="st-head">
+              <span className="hrow">
+                <span className="hrise">{h1}</span>
+              </span>
+              <span className="hrow">
+                <span
+                  className="hrise"
+                  style={{ color: shown === "summary" ? "var(--cream)" : undefined }}
+                >
+                  {h2}
+                </span>
+              </span>
+            </h2>
+            <p className="st-blurb">{blurb}</p>
+            <div className="st-panel">
+              <span className="st-glass" />
+              <svg
+                className="st-edge"
+                viewBox="0 0 1000 400"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M3.5.5 H985.5 L999.5 14.5 V396.5 L996.5 399.5 H14.5 L.5 385.5 V3.5 Z"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </svg>
+              <div className="st-scroll">
+                {shown === "summary" ? (
+                  <div className="st-sum">
+                    <div>
+                      <p className="st-cap">{t("summary")}</p>
+                      <div className="st-cells">
+                        <div className="st-cell big">
+                          <span className="k">{t("net")}</span>
+                          <span className="v" dir="ltr">
+                            {signedMoney(bal.value)}
+                            <small>{cur}</small>
+                          </span>
+                          <span className="c">{bal[lang]}</span>
+                        </div>
+                        <div className="st-cell good">
+                          <span className="k">{t("weOwe")}</span>
+                          <span className="v" dir="ltr">
+                            {fmt(snap.standing.weOwe)}
+                            <small>{cur}</small>
+                          </span>
+                        </div>
+                        <div className="st-cell bad">
+                          <span className="k">
+                            {t("owesUs")} {ar ? `لصالح شركة ${co}` : `to ${co}`}
+                          </span>
+                          <span className="v" dir="ltr">
+                            {fmt(snap.standing.owesUs)}
+                            <small>{cur}</small>
+                          </span>
+                        </div>
+                        <div className="st-cell" style={{ gridColumn: "1 / -1" }}>
+                          <span className="k">{t("insurance")}</span>
+                          <span className="v" dir="ltr">
+                            {fmt(snap.standing.insurance)}
+                            <small>{cur}</small>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <div>
+                      <p className="st-cap">{t("activity")}</p>
+                      <div className="st-cells">
+                        <div className="st-cell">
+                          <span className="k">{t("count")}</span>
+                          <span className="v">{snap.bookings}</span>
+                        </div>
+                        <div className="st-cell">
+                          <span className="k">{t("cost")}</span>
+                          <span className="v" dir="ltr">
+                            {fmt(snap.totals.total)}
+                            <small>{cur}</small>
+                          </span>
+                        </div>
+                        <div className="st-cell">
+                          <span className="k">{t("paidSup")}</span>
+                          <span className="v" dir="ltr">
+                            {fmt(snap.totals.paid)}
+                            <small>{cur}</small>
+                          </span>
+                        </div>
+                        <div className={`st-cell${snap.totals.remaining > 0.005 ? " bad" : ""}`}>
+                          <span className="k">{t("remaining")}</span>
+                          <span className="v" dir="ltr">
+                            {fmt(snap.totals.remaining)}
+                            <small>{cur}</small>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : shown === "bookings" ? (
+                  <Register
+                    snap={forHim}
+                    lang={lang}
+                    t={t}
+                    money={money}
+                    onAsk={(ref) => askAbout("booking", ref)}
+                  />
+                ) : shown === "payments" ? (
+                  <Payments
+                    snap={snap}
+                    lang={lang}
+                    t={t}
+                    money={money}
+                    onAsk={(ref) => askAbout("payment", ref)}
+                  />
+                ) : (
+                  <Comments
+                    token={token}
+                    snap={snap}
+                    comments={comments}
+                    lang={lang}
+                    t={t}
+                    preset={scopeFor}
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="st-dock">
+            <span className="rule" />
+            <span className="div div-l" />
+            <span className="div div-r" />
+            <button
+              type="button"
+              className="d-a lbl"
+              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
             >
-              <path d="M8 1 V10 M4 6.5 L8 10.5 L12 6.5 M2 13.5 H14" />
-            </svg>
-          </button>
+              <svg
+                viewBox="0 0 5 7"
+                width="7"
+                height="10"
+                aria-hidden="true"
+                style={{ transform: "rotate(180deg)" }}
+              >
+                <path d="M0 0 H5 L2.5 3 Z" />
+                <path d="M0 4 H5 L2.5 7 Z" />
+              </svg>
+              <Dec text={ar ? "لأعلى" : "TOP"} />
+            </button>
+            <button type="button" className="d-b lbl" onClick={() => askAbout("statement", "")}>
+              <Dec text={ar ? "اكتب ملاحظة على الكشف" : "WRITE A NOTE"} />
+            </button>
+            <button type="button" className="d-c lbl" onClick={onPdf} disabled={pdf}>
+              <Dec text={ar ? "تحميل PDF" : "DOWNLOAD PDF"} />
+              <svg
+                viewBox="0 0 16 15"
+                width="16"
+                height="15"
+                aria-hidden="true"
+                style={{ fill: "none", stroke: "currentColor", strokeWidth: 1.6 }}
+              >
+                <path d="M8 1 V10 M4 6.5 L8 10.5 L12 6.5 M2 13.5 H14" />
+              </svg>
+            </button>
+          </div>
         </div>
       </div>
     </section>

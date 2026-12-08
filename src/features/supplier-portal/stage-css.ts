@@ -1,7 +1,7 @@
 // The portal's chapters after the first screen (owner 2026-12-08: the «Stratum» prompt — «بعد الهيرو … على الشمال
 // ملخص الحساب، الحجوزات، المدفوعات، التعليقات … كل واحدة صفحة لوحدها … شفاف ولايق مع الباك جراوند»). Same frame,
 // hairlines, chamfers, rail, pills, dock, timings and easings as the prompt, measured in its 1280×800 unit `--u`;
-// labels in Chakra Petch (Latin) / Cairo (Arabic). The data panels are dark glass over the scene.
+// labels in Chakra Petch (Latin) / Readex Pro — the system's own Arabic face. The data panels are dark glass over the scene.
 export const STAGE_POSTER =
   "https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/b5f79c5a-2ebd-41ef-865e-24c660ac98bd.png";
 const CF = "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/";
@@ -16,17 +16,24 @@ export const STAGE_CSS = `
 .vxst{--u:clamp(0.68px, min(100vw / 1280, 100vh / 800), 1.72px);--u:clamp(0.68px, min(100vw / 1280, 100dvh / 800), 1.72px);--t:var(--u);
   --line:rgba(255,255,255,.13);--cream:#e8d1cb;--ink:#15131b;--hair:max(1px, calc(1 * var(--u)));
   --e-mask:cubic-bezier(.16,1,.3,1);--e-line:cubic-bezier(.65,0,.35,1);--e-soft:cubic-bezier(.22,.61,.36,1);
-  --lab:'Chakra Petch','Cairo',sans-serif;--body:'Inter','Cairo',-apple-system,'Helvetica Neue',Arial,sans-serif;
+  --lab:'Chakra Petch','Readex Pro Variable',sans-serif;--body:'Inter','Readex Pro Variable',-apple-system,'Helvetica Neue',Arial,sans-serif;
   position:relative;width:var(--vw,100vw);height:100vh;height:100dvh;margin-inline:calc(50% - var(--vw,100vw) / 2);overflow:hidden;background:#04070d;color:#fff;
   font-family:var(--body);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:geometricPrecision}
 .vxst *{box-sizing:border-box}
 :where(.vxst button){font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.vxst .st-par{position:absolute;inset:0;will-change:transform;
+  transform:translate3d(0,calc(var(--sp,0) * -34%),0) scale(calc(1 + max(var(--sp,0),0) * .14))}
 .vxst .st-bg{position:absolute;inset:0;background-size:cover;background-position:50% 50%;background-repeat:no-repeat;will-change:transform;
   transform-origin:50% 50%;backface-visibility:hidden}
 .vxst .st-bg video{position:absolute;left:50%;top:50%;display:block;width:max(100vw, 177.78vh);height:max(100vh, 56.25vw);
   transform:translate(-45.5%,-50%) scale(1.1);opacity:0;transition:opacity .9s ease}
 .vxst .st-bg video.on{opacity:1}
 .vxst .st-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,7,13,.25),rgba(4,7,13,.15) 40%,rgba(4,7,13,.45))}
+.vxst .st-seam{position:absolute;left:0;right:0;top:0;height:42%;pointer-events:none;
+  background:linear-gradient(180deg,#080a19 0%,rgba(8,10,25,.7) 30%,rgba(8,10,25,0) 100%);opacity:calc(.35 + max(var(--sp,0),0) * 1.3)}
+.vxst .st-frame{transform:translate3d(0,calc(max(var(--sp,0),0) * 90px),0)}
+.vxpp .ap:has(+ .vxst){margin-bottom:0}
+.vxpp .wrap:has(> .vxst){padding-bottom:0}
 /* frame */
 .vxst .st-frame{position:absolute;left:calc(30*var(--u));top:calc(30*var(--u));right:calc(30*var(--u));bottom:calc(31*var(--u))}
 .vxst .ln{position:absolute;background:var(--line)}
@@ -72,7 +79,7 @@ export const STAGE_CSS = `
   display:flex;flex-direction:column;align-items:center;text-align:center}
 .vxst .st-head{margin:0;font-weight:700;font-size:calc(31.5*var(--t));line-height:calc(38*var(--t));letter-spacing:calc(1.53*var(--t));
   color:#fff;text-transform:uppercase}
-[dir=rtl] .vxst .st-head{letter-spacing:0;font-family:'Cairo',var(--body)}
+[dir=rtl] .vxst .st-head{letter-spacing:0;font-family:'Readex Pro Variable',var(--body)}
 .vxst .st-head .hrow{display:block;overflow:hidden}
 .vxst .st-head .hrise{display:block;transition:transform .5s var(--e-mask)}
 .vxst .st-blurb{margin:calc(10*var(--t)) 0 0;font-weight:400;font-size:calc(11.5*var(--t));line-height:calc(19.7*var(--t));color:rgba(224,232,245,.72);
@@ -209,7 +216,8 @@ export const STAGE_CSS = `
 }
 @media (max-width:767px){
   .vxst{height:auto;min-height:100svh;--u:clamp(.62px, min(100vw / 500, 100dvh / 820), 1.1px);--t:clamp(1.06px, calc(100vw / 489), 1.12px)}
-  .vxst .st-bg{position:sticky;top:0;height:100svh;margin-bottom:-100svh}
+  .vxst .st-par{position:sticky;top:0;inset:auto;height:100svh;margin-bottom:-100svh;
+    transform:translate3d(0,calc(max(var(--sp,0),0) * -34%),0) scale(calc(1 + max(var(--sp,0),0) * .14))}
   .vxst .st-bg video{width:max(100vw, 177.78svh);height:max(100svh, 56.25vw)}
   .vxst .st-frame{position:relative;inset:auto;margin:calc(22*var(--u));min-height:calc(100svh - 44*var(--u));padding:calc(70*var(--t)) 0 calc(60*var(--t))}
   .vxst .st-logo{left:calc(16*var(--t))}

@@ -280,6 +280,7 @@ function Portal({
     openChapter("comments");
   };
   const [pdf, setPdf] = useState(false);
+  const [pdfErr, setPdfErr] = useState("");
 
   return (
     <>
@@ -316,7 +317,26 @@ function Portal({
         scopeFor={scopeFor}
       />
 
-      {pdf && <PdfMaker snap={snap} onDone={() => setPdf(false)} />}
+      {pdf && (
+        <PdfMaker
+          snap={snap}
+          onDone={(err) => {
+            setPdf(false);
+            setPdfErr(
+              err
+                ? lang === "ar"
+                  ? "ماقدرناش نجهز الـ PDF — جرّب تاني"
+                  : "Couldn't prepare the PDF — try again"
+                : "",
+            );
+          }}
+        />
+      )}
+      {pdfErr && (
+        <div role="alert" className="pdf-err" onClick={() => setPdfErr("")}>
+          {pdfErr}
+        </div>
+      )}
     </>
   );
 }
@@ -1593,13 +1613,17 @@ function Comments({
 }
 
 /** The same paper as the staff PDF, from the snapshot: drawn off screen, captured page by page, then removed. */
-function PdfMaker({ snap, onDone }: { snap: PortalSnapshot; onDone: () => void }) {
+function PdfMaker({ snap, onDone }: { snap: PortalSnapshot; onDone: (error?: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
+  // the parent passes a new callback on every render: keep the latest without restarting the PDF
+  const done = useRef(onDone);
+  done.current = onDone;
   useEffect(() => {
     let stop = false;
     const go = async () => {
       try {
-        await (document.fonts?.ready ?? Promise.resolve());
+        const { pagesToPdf, fontsReady } = await import("@/features/vouchers/pdf");
+        await fontsReady();
         // wait until the pages stop changing (the paper lays itself out after measuring)
         let last = -1;
         for (let i = 0; i < 40 && !stop; i++) {
@@ -1608,25 +1632,25 @@ function PdfMaker({ snap, onDone }: { snap: PortalSnapshot; onDone: () => void }
           if (n > 0 && n === last) break;
           last = n;
         }
-        if (stop || !box.current) return;
+        if (stop) return;
+        if (!box.current) throw new Error("PDF");
         const pages = Array.from(
           box.current.querySelectorAll<HTMLElement>(".vxsp > div > [data-pdf-page]"),
         );
-        const { pagesToPdf } = await import("@/features/vouchers/pdf");
         const { downloadBlob } = await import("@/features/documents/pdf");
         const blob = await pagesToPdf(pages, { landscape: false });
         downloadBlob(blob, `${snap.party.name} - كشف حساب مورد ${snap.number}.pdf`);
-      } catch {
-        /* the button comes back; nothing else to do */
-      } finally {
-        if (!stop) onDone();
+        if (!stop) done.current();
+      } catch (e) {
+        console.error("portal pdf", e);
+        if (!stop) done.current(e instanceof Error && e.message ? e.message : "PDF");
       }
     };
     void go();
     return () => {
       stop = true;
     };
-  }, [snap, onDone]);
+  }, [snap]);
   return (
     <div
       ref={box}
@@ -1640,6 +1664,8 @@ function PdfMaker({ snap, onDone }: { snap: PortalSnapshot; onDone: () => void }
 }
 
 const PORTAL_CSS = `
+.vxpp .pdf-err{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;background:#3b1414;color:#ffd9d2;
+  border:1px solid rgba(255,255,255,.15);padding:12px 18px;font-size:14px;font-weight:600;cursor:pointer;max-width:90vw}
 .vxpp{--navy:#0f2a3d;--teal:#0f7d75;--teal2:#00b3a5;--ink:#163247;--mute:#5b7385;--line:#d8e7f0;--gold:#c9a24b;
   --green:#14915a;--red:#d23b3b;--amber:#b7791f;min-height:100vh;color:var(--ink);
   font-family:"Cairo","Tajawal","Inter",system-ui,sans-serif;position:relative}

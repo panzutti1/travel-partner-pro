@@ -218,7 +218,7 @@ export function PaymentSection({
   const s = state.summary;
   const money = (n: number) => formatMoney(n, currency);
   const set = (p: Partial<PayState>) => onPay({ ...pay, ...p });
-  const ways = restWays(state.rows, currency, s.supplier > 0);
+  const ways = restWays(state.rows, currency);
   const pickWay = (w: RestWay) =>
     // on arrival / at the hotel: the date is the trip's first day unless one was picked
     set({
@@ -643,18 +643,7 @@ export function PayNowFields({
           <Amount
             label="دفع كام عند الفندق / المورد"
             value={pay.supplier.amount}
-            onChange={(v) =>
-              // already paid there: the rest can't also be «عند المورد»
-              set({
-                supplier: { amount: v },
-                ...(pay.restWay === "hotel" && Number(v.replace(/,/g, "")) > 0
-                  ? { restWay: "" as const }
-                  : {}),
-                ...(Number(v.replace(/,/g, "")) > 0
-                  ? { installments: pay.installments.filter((r) => r.way !== "hotel") }
-                  : {}),
-              })
-            }
+            onChange={(v) => set({ supplier: { amount: v } })}
           />
           <p className="self-end text-xs text-muted-foreground sm:col-span-3">
             دفعها للفندق / المورد مباشرة — بتتسجل إنها اتدفعت والحجز بيتبعت للمورد على طول.

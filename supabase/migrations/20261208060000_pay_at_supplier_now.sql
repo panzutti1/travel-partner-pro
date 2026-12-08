@@ -5,7 +5,7 @@
 --      not recorded yet. The client sends each line's part as `payment.hotel` (the plan, at most the line's price) and
 --      `payment.supplier_now` (everything he paid there, the extra included).
 --   2) `ops_private.ub_create_now` = `ub_create_late` + for every line with `supplier_now`: keep it on the plan and record
---      it right away when the booking was sent (every booking is sent at creation unless the GM must approve its price)
+--      it right away (a part he will still pay at the supplier later stays planned there, open) when the booking was sent (every booking is sent at creation unless the GM must approve its price)
 --      through the unchanged `supplier_collect_record` (what is left recorded, the extra → `overpay_at_supplier` = his
 --      balance, the supplier owes it to us). Booking staff may record it there without «تأكيد تحصيل الكاش عند المورد»
 --      only on this path (`vx.supplier_now`).
@@ -26,17 +26,29 @@ END $c$;
 
 CREATE OR REPLACE FUNCTION ops_private.supplier_now_flush(_res uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
-DECLARE amt numeric; st text; out jsonb;
+DECLARE pl public.reservation_payment_plans; amt numeric; st text; out jsonb; planned numeric; rest numeric;
 BEGIN
-  SELECT hotel_paid_now INTO amt FROM public.reservation_payment_plans WHERE reservation_id = _res FOR UPDATE;
-  IF coalesce(amt, 0) <= 0.005 THEN RETURN NULL; END IF;
+  SELECT * INTO pl FROM public.reservation_payment_plans WHERE reservation_id = _res FOR UPDATE;
+  amt := coalesce(pl.hotel_paid_now, 0);
+  IF amt <= 0.005 THEN RETURN NULL; END IF;
   SELECT stage INTO st FROM public.hotel_bookings WHERE reservation_id = _res;
   IF st IS NULL OR st NOT IN ('hotel_confirmation', 'confirmed', 'checked_in') THEN RETURN NULL; END IF;
-  UPDATE public.reservation_payment_plans SET hotel_paid_now = 0 WHERE reservation_id = _res;
+  -- the plan at the supplier = paid now + what he will still pay there later (owner 2026-12-08: «اعمل»):
+  -- record only what was paid now, then keep the rest planned at the supplier, open
+  planned := greatest(coalesce(pl.hotel_amount, 0) - ops_private.sup_collect_recorded(_res), 0);
+  rest := round(greatest(planned - amt, 0), 2);
+  UPDATE public.reservation_payment_plans
+     SET hotel_paid_now = 0, hotel_amount = ops_private.sup_collect_recorded(_res) + least(amt, planned)
+   WHERE reservation_id = _res;
   PERFORM set_config('vx.supplier_now', 'on', true);
   out := ops_private.supplier_collect_record(_res, amt, 'العميل دفعه عند المورد وقت الحجز');
   PERFORM set_config('vx.supplier_now', '', true);
-  RETURN out || jsonb_build_object('paid', amt);
+  IF rest > 0.005 THEN
+    UPDATE public.reservation_payment_plans
+       SET hotel_document_id = NULL, hotel_agreed = NULL, hotel_amount = ops_private.sup_collect_recorded(_res) + rest
+     WHERE reservation_id = _res;
+  END IF;
+  RETURN out || jsonb_build_object('paid', amt, 'still_at_supplier', rest);
 END $$;
 REVOKE ALL ON FUNCTION ops_private.supplier_now_flush(uuid) FROM PUBLIC, anon, authenticated;
 

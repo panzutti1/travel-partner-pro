@@ -248,7 +248,7 @@ describe("«الدفع» in new booking", () => {
       supplier_now: 2500,
     });
 
-    // part there + cash: the rest can't also be «عند المورد»
+    // part there now + cash, the rest at the supplier later (owner 2026-12-08: «اعمل»)
     const part = {
       ...emptyPay(),
       now: true,
@@ -257,15 +257,16 @@ describe("«الدفع» in new booking", () => {
       restWay: "hotel" as const,
       dueDate: "2027-01-01",
     };
-    expect(restWays(rows, "EGP", true).map((w) => w.key)).not.toContain("hotel");
-    expect(payProblem(rows, part, "EGP", 0)).toMatch(/مش متاحة/);
-    const byTransfer = { ...part, restWay: "transfer" as const };
-    expect(payProblem(rows, byTransfer, "EGP", 0)).toBeNull();
-    expect(paySummary(rows, byTransfer, "EGP", 0)).toMatchObject({
-      now: 1000,
-      rest: 1000,
-      hotel: 0,
+    expect(payProblem(rows, part, "EGP", 0)).toBeNull();
+    expect(paySummary(rows, part, "EGP", 0)).toMatchObject({ now: 1000, rest: 1000, hotel: 1000 });
+    expect(
+      payPayload(rows, part, "EGP", 0, { transfer: 1, cash: 1 }, "cash").lines[line.key],
+    ).toEqual({
+      arrival: 0,
+      hotel: 1500,
+      supplier_now: 500,
     });
+    const byTransfer = { ...part, restWay: "transfer" as const };
     expect(
       payPayload(rows, byTransfer, "EGP", 0, { transfer: 1, cash: 1 }, "cash").lines[line.key],
     ).toEqual({

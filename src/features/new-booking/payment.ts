@@ -4,7 +4,7 @@
 //  * «العميل هيدفع دلوقتي»: any amount (no minimum) from his balance, a bank transfer and/or cash;
 //    if part is left, how the rest is paid (transfer / cash / on arrival / at the hotel) and its date.
 //  * «عند المورد» now (owner 2026-12-08): what he paid the hotel / supplier while booking — recorded as PAID at once
-//    (the server sends the booking and records it), so the rest can't also be «عند المورد».
+//    (the server sends the booking and records it); the rest may still be «عند المورد» later.
 //  * Paying more than the booking is allowed (owner 2026-12-08): the extra becomes the customer's balance.
 //  * Either way, what is left may be «على كذا دفعة» (owner 2026-11-18): instalments, each with its own
 //    date, amount and way; they must add up to what is left (`ops_private.ub_customer_due`).
@@ -204,14 +204,12 @@ export function linePays(
   });
 }
 
-/** Ways the rest can be paid for these lines (arrival into any of our cashboxes and at the supplier: every service).
-    `paidAtSupplier`: he already paid the supplier now, so the rest isn't «عند المورد» too. */
-export function restWays(rows: readonly LinePay[], currency: string, paidAtSupplier = false) {
+/** Ways the rest can be paid for these lines (arrival into any of our cashboxes and at the supplier: every service). */
+export function restWays(rows: readonly LinePay[], currency: string) {
   const mine = rows.filter((r) => r.currency === currency);
   return REST_WAYS.filter(
     (w) =>
       (w.key !== "arrival" || mine.some((r) => r.arrivalOk)) &&
-      (w.key !== "hotel" || !paidAtSupplier) &&
       // «عند المورد» for every service, even before its price is typed (owner 2026-11-27: «في أي حالة متاحة»);
       // only the booking's older debt (key −1, when adding services) can't be paid at a new supplier
       (w.key !== "hotel" || mine.some((r) => r.key >= 0)),
@@ -329,7 +327,7 @@ export function payProblem(
       pay.installments,
       s.rest,
       today,
-      restWays(rows, currency, s.supplier > 0).map((w) => w.key),
+      restWays(rows, currency).map((w) => w.key),
     );
     if (err) return err;
     if (s.overflow > 0.01) return "الدفعات: عند الوصول / في الفندق أكبر من المسموح للخدمات دي";
@@ -361,7 +359,7 @@ export function payProblem(
   // more than the booking is fine (owner 2026-12-08): the extra goes to the customer's balance
   if (s.split && s.rest > 0) return splitProblem();
   if (s.rest > 0 && !pay.restWay) return "الدفع: اختار الباقي هيتدفع إزاي";
-  if (s.rest > 0 && !restWays(rows, currency, s.supplier > 0).some((w) => w.key === pay.restWay))
+  if (s.rest > 0 && !restWays(rows, currency).some((w) => w.key === pay.restWay))
     return "الدفع: الطريقة دي مش متاحة للخدمات دي — اختار غيرها";
   return dateProblem("تاريخ دفع الباقي");
 }

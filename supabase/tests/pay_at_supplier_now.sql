@@ -5,6 +5,8 @@
 --   S2 cash 1,500 + 1,000 at the supplier on a 2,000 booking  → nothing left, 500 balance from the cash
 --   S3 transfer 300 above the price                         → nothing left; the 300 counts once finance confirms it
 --   S4 a booking that was waiting (GM): paid at the supplier is recorded the moment it is sent (trigger)
+--   S6 500 at the supplier now, 1,500 at the supplier later → 500 recorded, 1,500 still planned there (open), nothing
+--      owed to us; recording the 1,500 later closes it
 --   S5 the booking agent records it without «تأكيد تحصيل الكاش عند المورد»; the normal call still needs it
 BEGIN;
 CREATE TEMP TABLE seq_snap AS SELECT schemaname, sequencename, last_value FROM pg_sequences;
@@ -112,6 +114,31 @@ BEGIN
   EXCEPTION WHEN others THEN GET STACKED DIAGNOSTICS e = MESSAGE_TEXT; INSERT INTO r VALUES ('S4', false, e); END;
 
   -- S5b: the normal recording still needs the permission
+  -- S6
+  BEGIN
+    b0 := pg_temp.bal(cust);
+    res := public.unified_booking_create(base || jsonb_build_object('idem_key', gen_random_uuid(),
+             'lines', jsonb_build_array(ln || jsonb_build_object('payment', jsonb_build_object('arrival', 0, 'hotel', 2000, 'supplier_now', 500))),
+             'payment', jsonb_build_object('payments', '[]'::jsonb, 'due_date', (t + 20)::text, 'rest_way', 'hotel')));
+    x := (res->'bookings'->0->>'id')::uuid;
+    INSERT INTO r VALUES ('S6 500 دلوقتي + 1,500 عند المورد بعدين', ops_private.sup_collect_recorded(x) = 500
+        AND ops_private.sup_collect_planned(x) = 1500 AND pg_temp.left_(x) = 1500
+        AND (SELECT hotel_document_id IS NULL AND hotel_amount = 2000 FROM reservation_payment_plans WHERE reservation_id = x)
+        -- he still owes the 1,500 he'll pay at the supplier
+        AND pg_temp.bal(cust) - b0 = 1500 AND pg_temp.acc(net) = n0,
+      format('اتسجل %s · لسه عند المورد %s · الباقي على الحجز %s · رصيده اتغير %s', ops_private.sup_collect_recorded(x),
+             ops_private.sup_collect_planned(x), pg_temp.left_(x), pg_temp.bal(cust) - b0));
+    -- later the 1,500 is collected there (by someone with the permission)
+    PERFORM set_config('request.jwt.claim.sub', 'bb05656c-e8fd-46cb-ad56-10e4164d2dc2', true),
+            set_config('request.jwt.claims', json_build_object('sub', 'bb05656c-e8fd-46cb-ad56-10e4164d2dc2', 'role', 'authenticated')::text, true);
+    PERFORM ops_private.supplier_collect_record(x, 1500, 'اختبار');
+    PERFORM set_config('request.jwt.claim.sub', emp::text, true),
+            set_config('request.jwt.claims', json_build_object('sub', emp, 'role', 'authenticated')::text, true);
+    INSERT INTO r VALUES ('S6b الـ 1,500 اتسجلوا بعدين', ops_private.sup_collect_recorded(x) = 2000 AND pg_temp.left_(x) = 0
+        AND ops_private.sup_collect_planned(x) = 0 AND pg_temp.bal(cust) = b0 AND pg_temp.acc(net) = n0,
+      format('اتسجل %s · الباقي %s · رصيده اتغير %s', ops_private.sup_collect_recorded(x), pg_temp.left_(x), pg_temp.bal(cust) - b0));
+  EXCEPTION WHEN others THEN GET STACKED DIAGNOSTICS e = MESSAGE_TEXT; INSERT INTO r VALUES ('S6', false, e); END;
+
   BEGIN
     PERFORM ops_private.supplier_collect_record(rid, 100, 'اختبار');
     INSERT INTO r VALUES ('S5b التسجيل العادي لسه محتاج الصلاحية', false, 'اتسجل من غير صلاحية');

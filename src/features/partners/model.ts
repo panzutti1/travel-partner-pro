@@ -269,6 +269,8 @@ export function partnerTotals(
     both: 0,
   };
   const ids = new Set<string>();
+  let supBookings = 0;
+  let supDone = 0;
   for (const r of rows) {
     ids.add(r.id);
     if (r.side === "both") t.both++;
@@ -320,8 +322,11 @@ export function partnerTotals(
         add(t.ourBalance, k, Number(p.balance));
         add(t.insurance, k, Number(p.insurance));
       }
-      t.bookings += s.bookings;
-      t.done += s.done ?? 0;
+      // a booking has one customer and one (or more) suppliers: it is counted on the customer side only, so a
+      // booking is not counted twice (owner 2026-12-08: 46 shown for 23); the supplier side counts only for a reader
+      // who sees no customers
+      supBookings += s.bookings;
+      supDone += s.done ?? 0;
     }
   }
   for (const [k, v] of Object.entries(t.owesUs)) add(t.net, k, v);
@@ -334,6 +339,10 @@ export function partnerTotals(
     late.add(p.supplier_id);
   }
   t.supLateCount = late.size;
+  if (!t.seeSold) {
+    t.bookings = supBookings;
+    t.done = supDone;
+  }
   t.live = Math.max(t.bookings - t.done, 0);
   // the owner's account of the whole book (2026-12-08): what everyone owes us vs what we owe everyone.
   //   ours   = customers' debts (bookings + openings) + our balance with suppliers + insurance with them

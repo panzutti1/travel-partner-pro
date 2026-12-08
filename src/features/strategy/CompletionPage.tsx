@@ -58,7 +58,7 @@ const ageText = (d: number) => (d === 0 ? "خلصت النهارده" : `خلص�
 export const AUDIT_CSS = `
 .vxa{--a-bg:var(--vx-bg);--a-bg2:var(--vx-bg-2);--a-card:var(--vx-surface);--a-el:var(--vx-surface-2);--a-in:var(--vx-surface);--a-acc:var(--vx-teal);--a-acc2:var(--vx-teal-hover);--a-acc3:var(--vx-teal);
 --a-tx:var(--vx-text);--a-tx2:var(--vx-text-2);--a-mu:var(--vx-muted);--a-line:var(--vx-line);--a-line2:#5FB5AF;--a-ok:var(--vx-success);--a-warn:var(--vx-warning);--a-bad:var(--vx-danger);--a-on:#FFFFFF}
-.dark .vxa{--a-bg:#0F0F0F;--a-bg2:#111111;--a-card:#141414;--a-el:#1D1D1D;--a-in:#131313;--a-acc:#FF6A3D;--a-acc2:#E5582B;--a-acc3:#FF6A3D;
+.dark .vxa{--a-bg:#0F0F0F;--a-bg2:#141414;--a-card:#141414;--a-el:#1F1F1F;--a-in:#141414;--a-acc:#FF6A3D;--a-acc2:#E5582B;--a-acc3:#FF6A3D;
 --a-tx:#F7F7F7;--a-tx2:#A9A9A9;--a-mu:#787878;--a-line:#2D2D2D;--a-line2:#484848;--a-ok:#00C987;--a-warn:#F2BC32;--a-bad:#F05252;--a-on:#0F0F0F}
 .vxe.vxa{--e-bg:var(--a-bg);--e-card:var(--a-card);--e-sub:var(--a-el);--e-in:var(--a-in);--e-line:var(--a-line);--e-accent:var(--a-acc);
 --e-tx:var(--a-tx);--e-tx2:var(--a-tx2);--e-muted:var(--a-mu);--e-good:var(--a-ok);--e-warn:var(--a-warn);--e-bad:var(--a-bad);

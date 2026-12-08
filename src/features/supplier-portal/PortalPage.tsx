@@ -1,35 +1,48 @@
 // The supplier's portal (no login, /p/$token; owner 2026-12-08). Content = the statement PDF exactly (the fixed
 // snapshot the link keeps: `SupplierView`); look = the owner's references (bright sky, teal, navy, a touch of
 // gold), accordions, comments, PDF, Arabic / English, its own phone layout.
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  BarChart3,
-  CalendarCheck,
   CalendarDays,
-  ChevronDown,
   CircleAlert,
   Download,
-  FileText,
-  Headset,
   Landmark,
   LoaderCircle,
-  MapPin,
   MessageSquareText,
   Paperclip,
   RotateCcw,
   Search,
   Send,
-  ShieldCheck,
   User,
-  Wallet,
   X,
 } from "lucide-react";
 import { SupplierPaperView } from "@/features/statements/SupplierStatementPaper";
-import type { ViewPayment } from "@/features/statements/supplier-paper";
-import { ApogeeHero } from "./ApogeeHero";
+import {
+  signedMoney,
+  supplierSideBalance,
+  viewForSupplier,
+  type ViewPayment,
+} from "@/features/statements/supplier-paper";
+import { ApogeeHero, type HeroTarget } from "./ApogeeHero";
+import { STAGE_CLIPS, STAGE_CSS, STAGE_POSTER } from "./stage-css";
+import { logoUrl } from "@/features/company/api";
 import { ParallaxBackground } from "./ParallaxBackground";
-import { portalViewQuery, sendPortalComment, uploadPortalFile, type PortalComment, type PortalFile } from "./api";
+import {
+  portalViewQuery,
+  sendPortalComment,
+  uploadPortalFile,
+  type PortalComment,
+  type PortalFile,
+} from "./api";
 import {
   filterBookings,
   NO_FILTER,
@@ -59,11 +72,11 @@ const W = {
   activity: ["ملخص النشاط خلال الفترة", "Activity for the Period"],
   insurance: ["التأمين", "Insurance"],
   net: ["الرصيد الإجمالي (الصافي)", "Net balance"],
-  owesUs: ["المورد عليه لنا", "Owed by the supplier"],
-  weOwe: ["إحنا علينا للمورد", "Owed to the supplier"],
+  owesUs: ["مستحق عليكم", "Due from you"],
+  weOwe: ["مستحق لكم", "Due to you"],
   count: ["عدد الحجوزات", "Bookings"],
   cost: ["إجمالي التكلفة", "Total cost"],
-  paidSup: ["المدفوع للمورد", "Paid to the supplier"],
+  paidSup: ["المدفوع لكم", "Paid to you"],
   remaining: ["المتبقي", "Outstanding"],
   register: ["سجل الحجوزات", "Bookings"],
   payments: ["المدفوعات والتسويات", "Payments & Settlements"],
@@ -96,14 +109,13 @@ const W = {
   noPays: ["مفيش مدفوعات في الفترة", "No payments in this period"],
   recon: ["معادلة الرصيد", "Balance reconciliation"],
   opening: ["رصيد افتتاحي", "Opening balance"],
-  charged: ["إجمالي المستحق للمورد (التكلفة)", "Total due to the supplier (cost)"],
+  charged: ["إجمالي المستحق لكم (التكلفة)", "Total due to you (cost)"],
   openingDue: ["رصيد افتتاحي على الحساب", "Opening balance on account"],
   additions: ["إضافات على الحساب", "Additions"],
-  paidAll: ["إجمالي المدفوعات", "Total payments"],
+  paidAll: ["إجمالي المدفوع لكم", "Total paid to you"],
   discounts: ["إجمالي الخصومات والتسويات", "Discounts & settlements"],
   wht: ["خصم تحت حساب الضريبة", "Tax withheld"],
-  closingWe: ["الرصيد المستحق للمورد", "Balance due to the supplier"],
-  closingHe: ["الرصيد المستحق على المورد", "Balance due from the supplier"],
+  netShort: ["الرصيد الصافي", "Net balance"],
   write: ["اكتب تعليق أو استفسار…", "Write a comment or question…"],
   yourName: ["اسمك (اختياري)", "Your name (optional)"],
   about: ["بخصوص", "About"],
@@ -115,7 +127,10 @@ const W = {
   reply: ["رد", "Reply"],
   team: ["فريق الحسابات", "Accounts team"],
   you: ["المورد", "Supplier"],
-  noComments: ["مفيش تعليقات لسه — اكتب لو عندك أي ملاحظة على الكشف", "No comments yet — write if anything needs checking"],
+  noComments: [
+    "مفيش تعليقات لسه — اكتب لو عندك أي ملاحظة على الكشف",
+    "No comments yet — write if anything needs checking",
+  ],
   sent: ["اتبعت — فريق الحسابات هيرد عليك هنا", "Sent — our accounts team will reply here"],
   closedLink: ["اللينك ده انتهى أو اتلغى", "This link has expired or was revoked"],
   closedHint: ["اطلب لينك جديد من الشركة", "Please ask the company for a new link"],
@@ -143,14 +158,19 @@ const TYPE_CLS: Record<string, string> = {
 };
 
 const fmt = (n: number) =>
-  new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(n) < 0.005 ? 0 : n);
+  new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(
+    Math.abs(n) < 0.005 ? 0 : n,
+  );
 const dayOf = (d: string, lang: Lang) =>
   d
-    ? new Date(d.length > 10 ? d : `${d}T00:00:00`).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-GB", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      })
+    ? new Date(d.length > 10 ? d : `${d}T00:00:00`).toLocaleDateString(
+        lang === "ar" ? "ar-EG" : "en-GB",
+        {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        },
+      )
     : "—";
 const short = (d: string) => (d ? d.split("-").reverse().join("/") : "—");
 
@@ -227,16 +247,26 @@ function Portal({
 }) {
   const cur = snap.currency;
   const money = (n: number) => `${cur} ${fmt(n)}`;
+  // the supplier reads this page: his balance, his sign (owner 2026-12-08)
+  const co = (snap.company.name || snap.company.name_en).trim();
+  const bal = supplierSideBalance(snap.standing.net, co);
+  const forHim = useMemo(() => viewForSupplier(snap, co), [snap, co]);
   const msLeft = new Date(expires).getTime() - Date.now();
   const leftText =
     msLeft > 86_400_000
       ? `${t("left")} ${Math.ceil(msLeft / 86_400_000)} ${t("days")}`
       : `${t("left")} ${Math.max(1, Math.ceil(msLeft / 3_600_000))} ${t("hours")}`;
-  const commentsRef = useRef<HTMLDivElement>(null);
+  // after the first screen: one stage, four chapters (owner 2026-12-08, «Stratum»)
+  const stageRef = useRef<HTMLElement>(null);
+  const [chapter, setChapter] = useState<Chapter>("summary");
+  const openChapter = (c: Chapter) => {
+    setChapter(c);
+    stageRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   const [scopeFor, setScopeFor] = useState<{ scope: CommentScope; ref: string } | null>(null);
   const askAbout = (scope: CommentScope, ref: string) => {
     setScopeFor({ scope, ref });
-    commentsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    openChapter("comments");
   };
   const [pdf, setPdf] = useState(false);
 
@@ -249,183 +279,466 @@ function Portal({
         setLang={setLang}
         pdfBusy={pdf}
         onPdf={() => setPdf(true)}
-        go={(to) => {
-          if (to === "comments") askAbout("statement", "");
-          else document.getElementById(`pp-${to}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
-        }}
+        go={(to) => openChapter(to)}
       />
 
-      <section className="card strip" id="pp-summary">
-        <div className="cell">
-          <span className="ic">
-            <Landmark />
-          </span>
-          <div>
-            <b>{snap.party.name}</b>
-            <small>
-              {snap.kind && <>{snap.kind} · </>}
-              <span dir="ltr">{snap.party.code}</span>
-            </small>
-            {snap.place && (
-              <small>
-                <MapPin className="mini" /> {snap.place}
-              </small>
-            )}
-          </div>
-        </div>
-        <div className="cell">
-          <span className="ic">
-            <FileText />
-          </span>
-          <div>
-            <b>{t("statement")}</b>
-            <small dir="ltr">{snap.number}</small>
-          </div>
-        </div>
-        <div className="cell">
-          <span className="ic">
-            <ShieldCheck />
-          </span>
-          <div>
-            <b>{t("fixed")}</b>
-            <small>
-              {t("issued")} {dayOf(snap.issued, lang)}
-            </small>
-            <small>
-              {t("from")} <span dir="ltr">{short(snap.period.from)}</span> {t("to")} <span dir="ltr">{short(snap.period.to)}</span>
-            </small>
-          </div>
-        </div>
-        <div className="cell">
-          <span className="ic">
-            <CalendarCheck />
-          </span>
-          <div>
-            <b>{t("validTill")}</b>
-            <small>{dayOf(expires, lang)}</small>
-            <span className="left">{leftText}</span>
-          </div>
-        </div>
-      </section>
-
-      <div className="actions">
-        <button type="button" className="btn primary" onClick={() => setPdf(true)} disabled={pdf}>
-          {pdf ? <LoaderCircle className="spin" /> : <Download />} {t("pdf")}
-        </button>
-        <button type="button" className="btn ghost" onClick={() => askAbout("statement", "")}>
-          <Headset /> {t("report")}
-        </button>
-      </div>
-
-      <div className="grid">
-        <main className="main">
-          <div className="pair">
-            <Accordion icon={<Wallet />} title={t("summary")} sub={lang === "ar" ? "Account Summary" : ""}>
-              <div className="sum">
-                <div className="row">
-                  <span>{t("insurance")}</span>
-                  <b dir="ltr">{money(snap.standing.insurance)}</b>
-                </div>
-                <div className="row netrow">
-                  <span>{t("net")}</span>
-                  <b dir="ltr">{money(snap.standing.net)}</b>
-                </div>
-                <div className="row green">
-                  <span>↑ {t("owesUs")}</span>
-                  <b dir="ltr">{money(snap.standing.owesUs)}</b>
-                </div>
-                <div className="row red">
-                  <span>↓ {t("weOwe")}</span>
-                  <b dir="ltr">{money(snap.standing.weOwe)}</b>
-                </div>
-              </div>
-            </Accordion>
-            <Accordion icon={<BarChart3 />} title={t("activity")} sub={lang === "ar" ? "Activity Summary for the Period" : ""}>
-              <div className="act">
-                <div>
-                  <small>{t("count")}</small>
-                  <b className="big">{snap.bookings}</b>
-                </div>
-                <div>
-                  <small>{t("cost")}</small>
-                  <b dir="ltr">{money(snap.totals.total)}</b>
-                </div>
-                <div>
-                  <small>{t("paidSup")}</small>
-                  <b dir="ltr">{money(snap.totals.paid)}</b>
-                </div>
-                <div>
-                  <small>{t("remaining")}</small>
-                  <b dir="ltr" className={snap.totals.remaining > 0.005 ? "amber" : ""}>
-                    {money(snap.totals.remaining)}
-                  </b>
-                </div>
-              </div>
-            </Accordion>
-          </div>
-
-          <Accordion id="pp-bookings" icon={<CalendarDays />} title={`${t("register")} (${snap.bookings})`} sub={lang === "ar" ? "Bookings" : ""}>
-            <Register snap={snap} lang={lang} t={t} money={money} onAsk={(ref) => askAbout("booking", ref)} />
-          </Accordion>
-
-          <Accordion id="pp-payments" icon={<Wallet />} title={`${t("payments")} (${snap.payments.length})`} sub={lang === "ar" ? "Payments & Settlements" : ""}>
-            <Payments snap={snap} lang={lang} t={t} money={money} onAsk={(ref) => askAbout("payment", ref)} />
-          </Accordion>
-        </main>
-
-        <aside className="side" ref={commentsRef}>
-          <Accordion icon={<MessageSquareText />} title={`${t("comments")} (${comments.length})`} dark>
-            <Comments token={token} snap={snap} comments={comments} lang={lang} t={t} preset={scopeFor} />
-          </Accordion>
-        </aside>
-      </div>
-
-      <footer className="foot">
-        <span>
-          {snap.company.name_en || snap.company.name} · {t("confidential")}
-        </span>
-        <span>
-          {t("footer")} <span dir="ltr">{snap.number}</span>
-        </span>
-      </footer>
-
-      {/* phones: the PDF always within reach */}
-      <button type="button" className="fab" onClick={() => setPdf(true)} disabled={pdf}>
-        {pdf ? <LoaderCircle className="spin" /> : <Download />} {t("pdf")}
-      </button>
+      <ChaptersStage
+        stageRef={stageRef}
+        chapter={chapter}
+        setChapter={setChapter}
+        snap={snap}
+        forHim={forHim}
+        bal={bal}
+        token={token}
+        comments={comments}
+        lang={lang}
+        setLang={setLang}
+        t={t}
+        money={money}
+        expires={expires}
+        leftText={leftText}
+        pdf={pdf}
+        onPdf={() => setPdf(true)}
+        askAbout={askAbout}
+        scopeFor={scopeFor}
+      />
 
       {pdf && <PdfMaker snap={snap} onDone={() => setPdf(false)} />}
     </>
   );
 }
 
-function Accordion({
-  id,
-  icon,
-  title,
-  sub,
-  dark,
-  children,
+type Chapter = HeroTarget;
+const CHAPTERS: { id: Chapter; ar: string; en: string; clip: keyof typeof STAGE_CLIPS }[] = [
+  { id: "summary", ar: "ملخص الحساب", en: "ACCOUNT SUMMARY", clip: "vision" },
+  { id: "bookings", ar: "الحجوزات", en: "BOOKINGS", clip: "craftsmanship" },
+  { id: "payments", ar: "المدفوعات", en: "PAYMENTS", clip: "origin" },
+  { id: "comments", ar: "التعليقات", en: "COMMENTS", clip: "vision" },
+];
+
+/**
+ * After the first screen (owner 2026-12-08, the «Stratum» prompt): one full-screen stage — hairline frame with
+ * chamfered corners, the chapters rail on the left (ملخص الحساب · الحجوزات · المدفوعات · التعليقات), each chapter its
+ * own page: a two-line headline rising out of a mask, a line of copy and a dark-glass panel with the data; the
+ * chapter's clip fades in behind. Rail, hero links, the dock and «اكتب ملاحظة» all switch chapters here.
+ */
+function ChaptersStage({
+  stageRef,
+  chapter,
+  setChapter,
+  snap,
+  forHim,
+  bal,
+  token,
+  comments,
+  lang,
+  setLang,
+  t,
+  money,
+  expires,
+  leftText,
+  pdf,
+  onPdf,
+  askAbout,
+  scopeFor,
 }: {
-  id?: string;
-  icon: ReactNode;
-  title: string;
-  sub?: string;
-  dark?: boolean;
-  children: ReactNode;
+  stageRef: RefObject<HTMLElement | null>;
+  chapter: Chapter;
+  setChapter: (c: Chapter) => void;
+  snap: PortalSnapshot;
+  forHim: PortalSnapshot;
+  bal: ReturnType<typeof supplierSideBalance>;
+  token: string;
+  comments: PortalComment[];
+  lang: Lang;
+  setLang: (l: Lang) => void;
+  t: T;
+  money: (n: number) => string;
+  expires: string;
+  leftText: string;
+  pdf: boolean;
+  onPdf: () => void;
+  askAbout: (scope: CommentScope, ref: string) => void;
+  scopeFor: { scope: CommentScope; ref: string } | null;
 }) {
-  const [open, setOpen] = useState(true);
+  const cur = snap.currency;
+  const co = (snap.company.name || snap.company.name_en).trim();
+  const logo = logoUrl(snap.company.logo_path);
+  // what is drawn lags the chosen chapter by the swap (the copy drops into its mask, is replaced, rises back)
+  const [shown, setShown] = useState<Chapter>(chapter);
+  const [swapping, setSwapping] = useState(false);
+  const [seen, setSeen] = useState(false);
+  const [anim, setAnim] = useState(false);
+  const videos = useRef<Record<string, HTMLVideoElement | null>>({});
+  const reduced =
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // full bleed out of the page column: the real viewport width (100vw counts the scrollbar)
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const fit = () => el.style.setProperty("--vw", `${document.documentElement.clientWidth}px`);
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [stageRef]);
+
+  // the entrance runs once, when the stage first comes into view
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (es) => {
+        if (es.some((e) => e.isIntersecting)) {
+          setSeen(true);
+          if (!reduced) {
+            setAnim(true);
+            setTimeout(() => setAnim(false), 2200);
+          }
+          io.disconnect();
+        }
+      },
+      { threshold: 0.25 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [stageRef, reduced]);
+
+  // a newer choice always wins over a swap still running
+  useEffect(() => {
+    if (chapter === shown) return;
+    setSwapping(true);
+    const id = setTimeout(
+      () => {
+        setShown(chapter);
+        requestAnimationFrame(() => setSwapping(false));
+      },
+      reduced ? 0 : 500,
+    );
+    return () => clearTimeout(id);
+  }, [chapter]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the chapter's clip: loaded on demand once the stage is seen, faded in over the last one
+  const clip = CHAPTERS.find((c) => c.id === chapter)!.clip;
+  useEffect(() => {
+    if (!seen || reduced) return;
+    const v = videos.current[clip];
+    if (!v) return;
+    if (!v.getAttribute("src")) {
+      v.preload = "auto";
+      v.src = STAGE_CLIPS[clip];
+      v.load();
+    }
+    const go = () => {
+      try {
+        v.currentTime = 0;
+      } catch {
+        /* not seekable yet */
+      }
+      void v.play().catch(() => {});
+      for (const [k, o] of Object.entries(videos.current)) {
+        if (!o) continue;
+        if (k === clip) o.classList.add("on");
+        else if (o.classList.contains("on")) {
+          o.classList.remove("on");
+          setTimeout(() => {
+            if (!o.classList.contains("on")) o.pause();
+          }, 950);
+        }
+      }
+    };
+    if (v.readyState >= 3) go();
+    else v.addEventListener("canplay", go, { once: true });
+    return () => v.removeEventListener("canplay", go);
+  }, [clip, seen, reduced]);
+
+  const ar = lang === "ar";
+  const heads: Record<Chapter, [string, string, string]> = {
+    summary: [
+      ar ? "ملخص الحساب" : "Account summary",
+      bal[lang],
+      ar
+        ? `${snap.party.name} · كشف حساب مورد ${snap.number} · من ${short(snap.period.from)} إلى ${short(snap.period.to)} · صالح حتى ${dayOf(expires, lang)} (${leftText})`
+        : `${snap.party.name} · statement ${snap.number} · ${short(snap.period.from)} – ${short(snap.period.to)} · valid until ${dayOf(expires, lang)} (${leftText})`,
+    ],
+    bookings: [
+      ar ? "سجل الحجوزات" : "Bookings",
+      ar ? `${snap.bookings} حجز في الفترة` : `${snap.bookings} in the period`,
+      ar
+        ? "اضغط رقم أي حجز عشان تكتب لنا ملاحظة عليه."
+        : "Tap a booking number to write us a note about it.",
+    ],
+    payments: [
+      ar ? "المدفوعات والتسويات" : "Payments & settlements",
+      ar ? `${snap.payments.length} حركة` : `${snap.payments.length} entries`,
+      ar
+        ? "كل اللي اتدفع لكم في الفترة، ومعادلة الرصيد في الآخر."
+        : "Everything paid to you in the period, with the balance at the end.",
+    ],
+    comments: [
+      ar ? "التعليقات والمراجعات" : "Comments & reviews",
+      ar ? "اكتب لنا أي ملاحظة" : "Write us any note",
+      ar
+        ? `فريق الحسابات في شركة ${co} هيرد عليكم هنا.`
+        : `${co}'s accounts team will answer you here.`,
+    ],
+  };
+  const [h1, h2, blurb] = heads[shown];
+
   return (
-    <section id={id} className={`card acc${dark ? " dark" : ""}`}>
-      <button type="button" className="acc-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span className="ic">{icon}</span>
-        <span className="tt">
-          <b>{title}</b>
-          {sub && <small>{sub}</small>}
-        </span>
-        <ChevronDown className={`chev${open ? " up" : ""}`} />
-      </button>
-      {open && <div className="acc-body">{children}</div>}
+    <section
+      ref={stageRef as RefObject<HTMLElement>}
+      id="pp-stage"
+      className={`vxst${seen ? " seen" : ""}${anim ? " anim" : ""}${swapping ? " swapping" : ""}`}
+      aria-label={t("statement")}
+    >
+      <style>{STAGE_CSS}</style>
+      <div
+        className="st-bg"
+        style={{ backgroundImage: `url(${STAGE_POSTER})` }}
+        role="img"
+        aria-label=""
+      >
+        {(["vision", "craftsmanship", "origin"] as const).map((k) => (
+          <video
+            key={k}
+            ref={(el) => {
+              videos.current[k] = el;
+            }}
+            muted
+            loop
+            playsInline
+            preload="none"
+            aria-hidden="true"
+          />
+        ))}
+      </div>
+      <div className="st-shade" />
+
+      <div className="st-frame">
+        <span className="ln ln-t" />
+        <span className="ln ln-b" />
+        <span className="ln ln-l" />
+        <span className="ln ln-r" />
+        <span className="cn cn-tl" />
+        <span className="cn cn-tr" />
+        <span className="cn cn-bl" />
+        <span className="cn cn-br" />
+
+        <a
+          className="st-logo"
+          href="#top"
+          aria-label={snap.company.name}
+          onClick={(e) => (e.preventDefault(), window.scrollTo({ top: 0, behavior: "smooth" }))}
+        >
+          {logo && <img src={logo} alt="" />}
+          <b>{snap.company.name_en || snap.company.name}</b>
+        </a>
+
+        <nav className="st-mast" aria-label="actions">
+          <button
+            type="button"
+            className="st-pill st-enter lbl"
+            onClick={() => setLang(ar ? "en" : "ar")}
+          >
+            <svg viewBox="0 0 7 11" aria-hidden="true">
+              <rect x="0" y="0" width="4" height="5" />
+              <rect x="3" y="4" width="4" height="4" />
+              <rect x="0" y="7" width="4" height="4" />
+            </svg>
+            <span className="tx">{ar ? "ENGLISH" : "عربي"}</span>
+          </button>
+          <button type="button" className="st-pill st-menu lbl" onClick={onPdf} disabled={pdf}>
+            <svg viewBox="0 0 10 10" aria-hidden="true">
+              <rect x="0" y="0" width="4" height="4" rx=".8" />
+              <rect x="6" y="0" width="4" height="4" rx=".8" />
+              <rect x="0" y="6" width="4" height="4" rx=".8" />
+              <rect x="6" y="6" width="4" height="4" rx=".8" />
+            </svg>
+            <span className="tx">{pdf ? "…" : ar ? "تحميل PDF" : "PDF"}</span>
+          </button>
+        </nav>
+
+        <ul className="st-index" aria-label={ar ? "الأقسام" : "Chapters"}>
+          {CHAPTERS.map((c) => (
+            <li key={c.id} className={c.id === chapter ? "on" : ""}>
+              <button
+                type="button"
+                aria-current={c.id === chapter ? "true" : undefined}
+                onClick={() => setChapter(c.id)}
+              >
+                {ar ? c.ar : c.en}
+              </button>
+            </li>
+          ))}
+        </ul>
+
+        <div className="st-body">
+          <h2 className="st-head">
+            <span className="hrow">
+              <span className="hrise">{h1}</span>
+            </span>
+            <span className="hrow">
+              <span
+                className="hrise"
+                style={{ color: shown === "summary" ? "var(--cream)" : undefined }}
+              >
+                {h2}
+              </span>
+            </span>
+          </h2>
+          <p className="st-blurb">{blurb}</p>
+          <div className="st-panel">
+            <span className="st-glass" />
+            <svg
+              className="st-edge"
+              viewBox="0 0 1000 400"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M3.5.5 H985.5 L999.5 14.5 V396.5 L996.5 399.5 H14.5 L.5 385.5 V3.5 Z"
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+            <div className="st-scroll">
+              {shown === "summary" ? (
+                <div className="st-sum">
+                  <div>
+                    <p className="st-cap">{t("summary")}</p>
+                    <div className="st-cells">
+                      <div className="st-cell big">
+                        <span className="k">{t("net")}</span>
+                        <span className="v" dir="ltr">
+                          {signedMoney(bal.value)}
+                          <small>{cur}</small>
+                        </span>
+                        <span className="c">{bal[lang]}</span>
+                      </div>
+                      <div className="st-cell good">
+                        <span className="k">{t("weOwe")}</span>
+                        <span className="v" dir="ltr">
+                          {fmt(snap.standing.weOwe)}
+                          <small>{cur}</small>
+                        </span>
+                      </div>
+                      <div className="st-cell bad">
+                        <span className="k">
+                          {t("owesUs")} {ar ? `لصالح شركة ${co}` : `to ${co}`}
+                        </span>
+                        <span className="v" dir="ltr">
+                          {fmt(snap.standing.owesUs)}
+                          <small>{cur}</small>
+                        </span>
+                      </div>
+                      <div className="st-cell" style={{ gridColumn: "1 / -1" }}>
+                        <span className="k">{t("insurance")}</span>
+                        <span className="v" dir="ltr">
+                          {fmt(snap.standing.insurance)}
+                          <small>{cur}</small>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <p className="st-cap">{t("activity")}</p>
+                    <div className="st-cells">
+                      <div className="st-cell">
+                        <span className="k">{t("count")}</span>
+                        <span className="v">{snap.bookings}</span>
+                      </div>
+                      <div className="st-cell">
+                        <span className="k">{t("cost")}</span>
+                        <span className="v" dir="ltr">
+                          {fmt(snap.totals.total)}
+                          <small>{cur}</small>
+                        </span>
+                      </div>
+                      <div className="st-cell">
+                        <span className="k">{t("paidSup")}</span>
+                        <span className="v" dir="ltr">
+                          {fmt(snap.totals.paid)}
+                          <small>{cur}</small>
+                        </span>
+                      </div>
+                      <div className={`st-cell${snap.totals.remaining > 0.005 ? " bad" : ""}`}>
+                        <span className="k">{t("remaining")}</span>
+                        <span className="v" dir="ltr">
+                          {fmt(snap.totals.remaining)}
+                          <small>{cur}</small>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : shown === "bookings" ? (
+                <Register
+                  snap={forHim}
+                  lang={lang}
+                  t={t}
+                  money={money}
+                  onAsk={(ref) => askAbout("booking", ref)}
+                />
+              ) : shown === "payments" ? (
+                <Payments
+                  snap={snap}
+                  lang={lang}
+                  t={t}
+                  money={money}
+                  onAsk={(ref) => askAbout("payment", ref)}
+                />
+              ) : (
+                <Comments
+                  token={token}
+                  snap={snap}
+                  comments={comments}
+                  lang={lang}
+                  t={t}
+                  preset={scopeFor}
+                />
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="st-dock">
+          <span className="rule" />
+          <span className="div div-l" />
+          <span className="div div-r" />
+          <button
+            type="button"
+            className="d-a lbl"
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          >
+            <svg
+              viewBox="0 0 5 7"
+              width="7"
+              height="10"
+              aria-hidden="true"
+              style={{ transform: "rotate(180deg)" }}
+            >
+              <path d="M0 0 H5 L2.5 3 Z" />
+              <path d="M0 4 H5 L2.5 7 Z" />
+            </svg>
+            <span className="tx">{ar ? "لأعلى" : "TOP"}</span>
+          </button>
+          <button type="button" className="d-b lbl" onClick={() => askAbout("statement", "")}>
+            <span className="tx">{ar ? "اكتب ملاحظة على الكشف" : "WRITE A NOTE"}</span>
+          </button>
+          <button type="button" className="d-c lbl" onClick={onPdf} disabled={pdf}>
+            <span className="tx">{ar ? "تحميل PDF" : "DOWNLOAD PDF"}</span>
+            <svg
+              viewBox="0 0 16 15"
+              width="16"
+              height="15"
+              aria-hidden="true"
+              style={{ fill: "none", stroke: "currentColor", strokeWidth: 1.6 }}
+            >
+              <path d="M8 1 V10 M4 6.5 L8 10.5 L12 6.5 M2 13.5 H14" />
+            </svg>
+          </button>
+        </div>
+      </div>
     </section>
   );
 }
@@ -460,7 +773,11 @@ function Register({
       <div className="filters">
         <label className="search">
           <Search />
-          <input value={f.q} placeholder={t("search")} onChange={(e) => set({ q: e.target.value })} />
+          <input
+            value={f.q}
+            placeholder={t("search")}
+            onChange={(e) => set({ q: e.target.value })}
+          />
         </label>
         <label className="dt">
           <span>{t("from")}</span>
@@ -470,7 +787,10 @@ function Register({
           <span>{t("to")}</span>
           <input type="date" value={f.to} onChange={(e) => set({ to: e.target.value })} />
         </label>
-        <select value={f.status} onChange={(e) => set({ status: e.target.value as RegFilter["status"] })}>
+        <select
+          value={f.status}
+          onChange={(e) => set({ status: e.target.value as RegFilter["status"] })}
+        >
           <option value="">{t("allStatus")}</option>
           <option value="open">{t("open")}</option>
           <option value="paid">{t("paid")}</option>
@@ -522,7 +842,13 @@ function Register({
                         <td className="num">{r.n}</td>
                         <td>
                           {i === 0 ? (
-                            <button type="button" className="refbtn" dir="ltr" onClick={() => onAsk(b.ref)} title={t("report")}>
+                            <button
+                              type="button"
+                              className="refbtn"
+                              dir="ltr"
+                              onClick={() => onAsk(b.ref)}
+                              title={t("report")}
+                            >
                               {b.ref}
                             </button>
                           ) : null}
@@ -539,7 +865,9 @@ function Register({
                         <td className="num">{r.nights ?? "—"}</td>
                         <td className="num">{fmt(r.total)}</td>
                         <td className="num">{fmt(r.paid)}</td>
-                        <td className={`num${r.remaining > 0.005 ? " amber" : ""}`}>{fmt(r.remaining)}</td>
+                        <td className={`num${r.remaining > 0.005 ? " amber" : ""}`}>
+                          {fmt(r.remaining)}
+                        </td>
                         <td>
                           {i === 0 && (
                             <span className={`badge ${b.remaining > 0.005 ? "b-open" : "b-paid"}`}>
@@ -551,7 +879,9 @@ function Register({
                       {r.under && (
                         <tr className="under">
                           <td />
-                          <td colSpan={12} dir="auto">{r.under}</td>
+                          <td colSpan={12} dir="auto">
+                            {r.under}
+                          </td>
                         </tr>
                       )}
                     </Fragment>
@@ -601,10 +931,15 @@ function Register({
                   </div>
                   {b.rows.length > 1 && (
                     <div className="bc-line muted">
-                      {b.rows.map((x) => x.roomType).filter(Boolean).join(" · ")}
+                      {b.rows
+                        .map((x) => x.roomType)
+                        .filter(Boolean)
+                        .join(" · ")}
                     </div>
                   )}
-                  {b.rows.some((x) => x.under) && <div className="bc-under">{b.rows.find((x) => x.under)?.under}</div>}
+                  {b.rows.some((x) => x.under) && (
+                    <div className="bc-under">{b.rows.find((x) => x.under)?.under}</div>
+                  )}
                   <div className="bc-money">
                     <div>
                       <small>{t("total")}</small>
@@ -632,13 +967,23 @@ function Register({
 
           {pg.pages > 1 && (
             <div className="pager">
-              <button type="button" className="btn tiny" disabled={pg.page <= 1} onClick={() => setPage(pg.page - 1)}>
+              <button
+                type="button"
+                className="btn tiny"
+                disabled={pg.page <= 1}
+                onClick={() => setPage(pg.page - 1)}
+              >
                 ‹
               </button>
               <span>
                 {t("page")} {pg.page} {t("of")} {pg.pages}
               </span>
-              <button type="button" className="btn tiny" disabled={pg.page >= pg.pages} onClick={() => setPage(pg.page + 1)}>
+              <button
+                type="button"
+                className="btn tiny"
+                disabled={pg.page >= pg.pages}
+                onClick={() => setPage(pg.page + 1)}
+              >
                 ›
               </button>
             </div>
@@ -648,7 +993,6 @@ function Register({
     </div>
   );
 }
-
 
 function typeWord(x: ViewPayment, lang: Lang) {
   return lang === "en" ? (TYPE_EN[x.type] ?? x.type) : x.type;
@@ -668,12 +1012,18 @@ function Payments({
   onAsk: (ref: string) => void;
 }) {
   const m = snap.recon;
-  const owe = m.closing >= -0.005;
+  const co = (snap.company.name || snap.company.name_en).trim();
+  // the closing as the supplier reads it: plus = due to him (m.closing ≥ 0 = we owe him)
+  const close = supplierSideBalance(-m.closing, co);
   const lines: [string, number, boolean][] = [
     [t("opening"), m.opening, false],
     [t("charged"), m.charged, false],
-    ...(m.openingDue > 0.005 ? ([[t("openingDue"), m.openingDue, false]] as [string, number, boolean][]) : []),
-    ...(m.additions > 0.005 ? ([[t("additions"), m.additions, false]] as [string, number, boolean][]) : []),
+    ...(m.openingDue > 0.005
+      ? ([[t("openingDue"), m.openingDue, false]] as [string, number, boolean][])
+      : []),
+    ...(m.additions > 0.005
+      ? ([[t("additions"), m.additions, false]] as [string, number, boolean][])
+      : []),
     [t("paidAll"), m.paid, true],
     [t("discounts"), m.discounts, true],
     ...(m.wht > 0.005 ? ([[t("wht"), m.wht, true]] as [string, number, boolean][]) : []),
@@ -704,12 +1054,21 @@ function Payments({
                     <td className="num">{i + 1}</td>
                     <td className="num">{short(x.date)}</td>
                     <td>
-                      <span className={`chip ${TYPE_CLS[x.type] ?? "chip-set"}`}>{typeWord(x, lang)}</span>
+                      <span className={`chip ${TYPE_CLS[x.type] ?? "chip-set"}`}>
+                        {typeWord(x, lang)}
+                      </span>
                     </td>
                     <td>{x.desc || "—"}</td>
-                    <td className={`num${x.refund ? " red" : ""}`}>{fmt(x.refund ? -x.amount : x.amount)}</td>
+                    <td className={`num${x.refund ? " red" : ""}`}>
+                      {fmt(x.refund ? -x.amount : x.amount)}
+                    </td>
                     <td>
-                      <button type="button" className="ask" onClick={() => onAsk(x.ref || short(x.date))} title={t("report")}>
+                      <button
+                        type="button"
+                        className="ask"
+                        onClick={() => onAsk(x.ref || short(x.date))}
+                        title={t("report")}
+                      >
                         <MessageSquareText />
                       </button>
                     </td>
@@ -721,7 +1080,9 @@ function Payments({
           <div className="cards only-narrow">
             {snap.payments.map((x, i) => (
               <div key={i} className="pcard">
-                <span className={`chip ${TYPE_CLS[x.type] ?? "chip-set"}`}>{typeWord(x, lang)}</span>
+                <span className={`chip ${TYPE_CLS[x.type] ?? "chip-set"}`}>
+                  {typeWord(x, lang)}
+                </span>
                 <div className="pc-mid">
                   <b dir="ltr" className={x.refund ? "red" : ""}>
                     {money(x.refund ? -x.amount : x.amount)}
@@ -746,9 +1107,11 @@ function Payments({
             <b dir="ltr">{`${minus && v > 0.005 ? "− " : ""}${money(v)}`}</b>
           </div>
         ))}
-        <div className={`rl close ${owe ? "we" : "he"}`}>
-          <span>{owe ? t("closingWe") : t("closingHe")}</span>
-          <b dir="ltr">{money(Math.abs(m.closing))}</b>
+        <div className={`rl close ${close.due === "company" ? "we" : "he"}`}>
+          <span>
+            {t("netShort")} — {close[lang]}
+          </span>
+          <b dir="ltr">{`${snap.currency} ${signedMoney(close.value)}`}</b>
         </div>
       </div>
     </div>
@@ -798,7 +1161,15 @@ function Comments({
     mutationFn: async () => {
       const up: PortalFile[] = [];
       for (const f of files) up.push(await uploadPortalFile(token, f));
-      await sendPortalComment({ token, scope, ref: scope === "statement" ? "" : ref, body, name, parent: replyTo, files: up });
+      await sendPortalComment({
+        token,
+        scope,
+        ref: scope === "statement" ? "" : ref,
+        body,
+        name,
+        parent: replyTo,
+        files: up,
+      });
     },
     onSuccess: () => {
       try {
@@ -822,7 +1193,9 @@ function Comments({
       minute: "2-digit",
     });
   const scopeWord = (c: { scope: CommentScope; ref: string }) =>
-    c.scope === "statement" ? t("aboutAll") : `${c.scope === "booking" ? t("aboutBooking") : t("aboutPayment")} ${c.ref}`;
+    c.scope === "statement"
+      ? t("aboutAll")
+      : `${c.scope === "booking" ? t("aboutBooking") : t("aboutPayment")} ${c.ref}`;
 
   return (
     <div className="cmts">
@@ -858,7 +1231,11 @@ function Comments({
                   <div className="cm-head">
                     <span className="av">{r.author === "staff" ? <Landmark /> : <User />}</span>
                     <div>
-                      <b>{r.author === "staff" ? `${snap.company.name_en || snap.company.name} — ${t("team")}` : r.author_name || t("you")}</b>
+                      <b>
+                        {r.author === "staff"
+                          ? `${snap.company.name_en || snap.company.name} — ${t("team")}`
+                          : r.author_name || t("you")}
+                      </b>
                       <small>{when(r.created_at)}</small>
                     </div>
                   </div>
@@ -889,7 +1266,8 @@ function Comments({
       >
         {replyTo ? (
           <div className="replying">
-            {t("reply")}: {scopeWord(comments.find((c) => c.id === replyTo) ?? { scope: "statement", ref: "" })}
+            {t("reply")}:{" "}
+            {scopeWord(comments.find((c) => c.id === replyTo) ?? { scope: "statement", ref: "" })}
             <button type="button" onClick={() => setReplyTo(null)} aria-label="x">
               <X />
             </button>
@@ -912,18 +1290,40 @@ function Comments({
                 ))}
               </select>
             ) : scope === "payment" ? (
-              <input value={ref} maxLength={60} onChange={(e) => setRef(e.target.value)} placeholder="#" />
+              <input
+                value={ref}
+                maxLength={60}
+                onChange={(e) => setRef(e.target.value)}
+                placeholder="#"
+              />
             ) : null}
           </div>
         )}
-        <textarea ref={box} rows={3} maxLength={2000} value={body} placeholder={t("write")} onChange={(e) => setBody(e.target.value)} />
-        <input className="name" value={name} maxLength={80} placeholder={t("yourName")} onChange={(e) => setName(e.target.value)} />
+        <textarea
+          ref={box}
+          rows={3}
+          maxLength={2000}
+          value={body}
+          placeholder={t("write")}
+          onChange={(e) => setBody(e.target.value)}
+        />
+        <input
+          className="name"
+          value={name}
+          maxLength={80}
+          placeholder={t("yourName")}
+          onChange={(e) => setName(e.target.value)}
+        />
         {files.length > 0 && (
           <div className="cm-files">
             {files.map((f, i) => (
               <span key={i}>
                 <Paperclip /> {f.name}
-                <button type="button" onClick={() => setFiles((x) => x.filter((_, j) => j !== i))} aria-label="x">
+                <button
+                  type="button"
+                  onClick={() => setFiles((x) => x.filter((_, j) => j !== i))}
+                  aria-label="x"
+                >
                   <X />
                 </button>
               </span>
@@ -972,7 +1372,9 @@ function PdfMaker({ snap, onDone }: { snap: PortalSnapshot; onDone: () => void }
           last = n;
         }
         if (stop || !box.current) return;
-        const pages = Array.from(box.current.querySelectorAll<HTMLElement>(".vxsp > div > [data-pdf-page]"));
+        const pages = Array.from(
+          box.current.querySelectorAll<HTMLElement>(".vxsp > div > [data-pdf-page]"),
+        );
         const { pagesToPdf } = await import("@/features/vouchers/pdf");
         const { downloadBlob } = await import("@/features/documents/pdf");
         const blob = await pagesToPdf(pages, { landscape: false });
@@ -989,7 +1391,12 @@ function PdfMaker({ snap, onDone }: { snap: PortalSnapshot; onDone: () => void }
     };
   }, [snap, onDone]);
   return (
-    <div ref={box} aria-hidden="true" style={{ position: "fixed", left: -20000, top: 0, width: 794 }} dir="ltr">
+    <div
+      ref={box}
+      aria-hidden="true"
+      style={{ position: "fixed", left: -20000, top: 0, width: 794 }}
+      dir="ltr"
+    >
       <SupplierPaperView view={snap} company={snap.company} />
     </div>
   );
@@ -1059,6 +1466,7 @@ const PORTAL_CSS = `
 .vxpp .sum{display:flex;flex-direction:column;gap:6px}
 .vxpp .sum .row{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:10px;font-size:14px}
 .vxpp .sum .row b{font-family:Inter,sans-serif;font-weight:800;font-size:15px;color:var(--navy)}
+.vxpp .sum .cap{display:block;font-size:11.5px;font-weight:600;opacity:.85;margin-top:2px}
 .vxpp .sum .netrow{background:linear-gradient(90deg,#0f7d75,#139a8f);color:#fff}.vxpp .sum .netrow b{color:#fff}
 .vxpp .sum .green{background:#e8f7ef;color:var(--green)}.vxpp .sum .green b{color:var(--green)}
 .vxpp .sum .red{background:#fdecec;color:var(--red)}.vxpp .sum .red b{color:var(--red)}

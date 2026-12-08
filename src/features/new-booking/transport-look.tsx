@@ -9,18 +9,18 @@ import type { TransportStop } from "@/features/hotel-bookings/api";
 
 /** The palette of the reference (hex values from it). */
 export const TRANSPORT_LOOK = {
-  "--t-bg": "#041A1E",
-  "--t-surf": "#07262B",
-  "--t-surf2": "#0A3136",
-  "--t-glow": "#13D7C5",
-  "--t-mint": "#2DE7D2",
-  "--t-mint2": "#74FFF1",
+  "--t-bg": "#0F0F0F",
+  "--t-surf": "#171717",
+  "--t-surf2": "#1F1F1F",
+  "--t-glow": "#FF6A3D",
+  "--t-mint": "#FF6A3D",
+  "--t-mint2": "#FF7A51",
   "--t-gold": "#8B7A1D",
   "--t-gold2": "#C0A945",
-  "--t-text": "#F5FBFA",
-  "--t-text2": "#B7D3D1",
-  "--t-muted": "#4E7170",
-  "--t-line": "#0F4D52",
+  "--t-text": "#F8F8F8",
+  "--t-text2": "#C5C5C5",
+  "--t-muted": "#606060",
+  "--t-line": "#2D2D2D",
 } as CSSProperties;
 
 export type TransportSort = "all" | "fav" | "stops" | "fast";

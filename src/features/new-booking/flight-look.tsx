@@ -12,33 +12,33 @@ import "@fontsource/inter/600.css";
 
 /** Exact tokens of the reference. */
 export const FLIGHT_LOOK = {
-  "--fl-page": "#041A1E",
-  "--fl-main": "#052629",
-  "--fl-section": "#082D31",
-  "--fl-card": "#06292D",
-  "--fl-card-on": "#09383C",
-  "--fl-input": "#041D21",
-  "--fl-line": "#245359",
-  "--fl-mint": "#00DFCC",
-  "--fl-btn": "#18D6C5",
-  "--fl-sky": "#78E3EE",
-  "--fl-sky-bg": "#064B57",
-  "--fl-text": "#F5FBFA",
-  "--fl-text2": "#B1CFCD",
-  "--fl-muted": "#89A9A7",
+  "--fl-page": "#0F0F0F",
+  "--fl-main": "#141414",
+  "--fl-section": "#1F1F1F",
+  "--fl-card": "#171717",
+  "--fl-card-on": "#1F1F1F",
+  "--fl-input": "#141414",
+  "--fl-line": "#3A3A3A",
+  "--fl-mint": "#FF6A3D",
+  "--fl-btn": "#FF6A3D",
+  "--fl-sky": "#FF7A51",
+  "--fl-sky-bg": "#2B2B2B",
+  "--fl-text": "#F8F8F8",
+  "--fl-text2": "#C0C0C0",
+  "--fl-muted": "#999999",
   "--fl-req": "#FF5252",
   // the details / pricing part (owner 2026-11-28, «Flight Details & Ticket Pricing»)
-  "--fl-sec2": "#072C30",
-  "--fl-in2": "#042428",
-  "--fl-sug": "#0A3439",
-  "--fl-act": "#00DCD5",
+  "--fl-sec2": "#171717",
+  "--fl-in2": "#141414",
+  "--fl-sug": "#1F1F1F",
+  "--fl-act": "#FF6A3D",
   "--fl-gold": "#FFC928",
   fontFamily: "Cairo, Inter, system-ui, sans-serif",
 } as CSSProperties;
 
 // by day (html:not(.dark) .vx-fl in styles.css) these become the brand teal with white text
 export const FL_BTN =
-  "bg-[linear-gradient(135deg,var(--fl-btn-a,#20DFCC),var(--fl-btn-b,#18C9B9))] text-[var(--fl-on-btn,#04201F)]";
+  "bg-[linear-gradient(135deg,var(--fl-btn-a,#FF6A3D),var(--fl-btn-b,#FF6A3D))] text-[var(--fl-on-btn,#111111)]";
 export const FL_FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--fl-mint)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--fl-main)]";
 

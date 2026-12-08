@@ -79,7 +79,7 @@ const TONE: Record<string, string> = {
 export const STAFF_CSS = `
 .vxs{--s-bg:var(--vx-bg);--s-bg2:var(--vx-bg-2);--s-card:var(--vx-surface);--s-el:var(--vx-surface-2);--s-acc:var(--vx-teal);--s-acc2:var(--vx-teal-hover);--s-line:var(--vx-line);
 --s-tx:var(--vx-text);--s-tx2:var(--vx-text-2);--s-pos:var(--vx-success);--s-neg:var(--vx-danger)}
-.dark .vxs{--s-bg:#0A0A0A;--s-bg2:#101010;--s-card:#171717;--s-el:#1E1E1E;--s-acc:#FF6A3D;--s-acc2:#FF6A3D;--s-line:#2B2B2B;
+.dark .vxs{--s-bg:#0F0F0F;--s-bg2:#0F0F0F;--s-card:#171717;--s-el:#1F1F1F;--s-acc:#FF6A3D;--s-acc2:#FF6A3D;--s-line:#2B2B2B;
 --s-tx:#F5F5F5;--s-tx2:#9B9B9B;--s-pos:#16C784;--s-neg:#FF5252}
 .vxe.vxs{--e-bg:var(--s-bg);--e-card:var(--s-card);--e-sub:var(--s-el);--e-in:var(--s-bg2);--e-line:var(--s-line);--e-accent:var(--s-acc);
 --e-tx:var(--s-tx);--e-tx2:var(--s-tx2);--e-muted:var(--s-tx2);--e-good:var(--s-pos);--e-bad:var(--s-neg);

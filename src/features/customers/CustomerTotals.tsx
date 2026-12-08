@@ -13,7 +13,7 @@ export const KPI_CSS = `
 .vxk{--k-line:var(--vx-line);--k-accent:var(--vx-teal);--k-grad:linear-gradient(145deg,#FFFFFF,#EEF6F6);--k-tx:var(--vx-text);--k-tx2:var(--vx-text-2);
 --k-good:var(--vx-success);--k-warn:var(--vx-warning);--k-bad:var(--vx-danger);--k-shadow:0 4px 16px rgba(5,40,45,.08);
 display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
-.dark .vxk{--k-line:#404040;--k-accent:#FF6A3D;--k-grad:linear-gradient(145deg,#212121 0%,#111111 100%);--k-tx:#F6F6F6;--k-tx2:#BEBEBE;
+.dark .vxk{--k-line:#404040;--k-accent:#FF6A3D;--k-grad:linear-gradient(145deg,#1F1F1F 0%,#141414 100%);--k-tx:#F6F6F6;--k-tx2:#BEBEBE;
 --k-good:#32D69A;--k-warn:#FFD04D;--k-bad:#E97980;--k-shadow:0 4px 16px rgba(0,0,0,.18)}
 @media(min-width:768px){.vxk{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:1280px){.vxk{grid-template-columns:repeat(5,minmax(0,1fr))}.vxk.six{grid-template-columns:repeat(6,minmax(0,1fr))}}

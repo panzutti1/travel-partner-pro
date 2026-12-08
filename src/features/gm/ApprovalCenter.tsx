@@ -122,8 +122,8 @@ const CSS = `
 --a-tx:var(--vx-text);--a-tx2:var(--vx-text-2);--a-mute:var(--vx-muted);--a-good:var(--vx-success);--a-warn:var(--vx-warning);--a-bad:var(--vx-danger);--a-info:var(--vx-info);
 --a-onpri:#FFFFFF;--a-good-bg:var(--vx-success-bg);--a-warn-bg:var(--vx-warning-bg);--a-bad-bg:var(--vx-danger-bg);--a-info-bg:var(--vx-info-bg);
 font-family:"Cairo",var(--font-sans);color:var(--a-tx);border-radius:18px;padding:18px;background:var(--a-bg)}
-.dark .vxa{--a-bg:#0A0A0A;--a-bg2:#101010;--a-card:#161616;--a-up:#1C1C1C;--a-pri:#FF6A3D;--a-pri2:#FF6A3D;--a-line:#2A2A2A;
---a-tx:#F3F3F3;--a-tx2:#9F9F9F;--a-mute:#767676;--a-good:#10B981;--a-warn:#F5B82E;--a-bad:#EF4444;--a-info:#0EA5E9;--a-onpri:#131313;
+.dark .vxa{--a-bg:#0F0F0F;--a-bg2:#0F0F0F;--a-card:#171717;--a-up:#1F1F1F;--a-pri:#FF6A3D;--a-pri2:#FF6A3D;--a-line:#2A2A2A;
+--a-tx:#F3F3F3;--a-tx2:#9F9F9F;--a-mute:#767676;--a-good:#10B981;--a-warn:#F5B82E;--a-bad:#EF4444;--a-info:#0EA5E9;--a-onpri:#141414;
 background:radial-gradient(900px 420px at 85% -10%,color-mix(in oklab,var(--a-pri) 10%,transparent),transparent 60%),radial-gradient(700px 380px at 0% 100%,color-mix(in oklab,var(--a-pri) 6%,transparent),transparent 60%),var(--a-bg)}
 .vxa *{border-color:var(--a-line)}
 .vxa .num{font-family:"Inter",var(--font-sans);direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
@@ -238,7 +238,7 @@ background:radial-gradient(900px 420px at 85% -10%,color-mix(in oklab,var(--a-pr
 .vxa-btn:active:not(:disabled){transform:translateY(1px)}
 .vxa-btn:disabled{opacity:.4;cursor:not-allowed}
 .vxa-btn.ok{background:var(--a-pri);border-color:var(--a-pri);color:#fff}
-.dark .vxa-btn.ok{background:linear-gradient(180deg,#FF6A3D,#FF6A3D);border-color:var(--a-pri);color:#161616}
+.dark .vxa-btn.ok{background:linear-gradient(180deg,#FF6A3D,#FF6A3D);border-color:var(--a-pri);color:#171717}
 .vxa-btn.ok:hover:not(:disabled){filter:brightness(1.08)}
 .vxa-btn.no{background:var(--vx-danger);border-color:var(--vx-danger);color:#fff}
 .dark .vxa-btn.no{background:#7A1F25;border-color:#B4383F;color:#fff}

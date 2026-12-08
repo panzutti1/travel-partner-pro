@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Menu, X } from "lucide-react";
 import { logoUrl } from "@/features/company/api";
+import { supplierSideBalance } from "@/features/statements/supplier-paper";
 import { activityBars, axisDays, splitMoney } from "./apogee-model";
 import type { PortalSnapshot } from "./model";
 
@@ -26,11 +27,8 @@ const A = {
   issued: ["صادر", "Issued"],
   validTill: ["صالح حتى", "valid until"],
   total: ["إجمالي الرصيد", "Total balance"],
-  weOwe: ["علينا للمورد", "Owed to you"],
-  owesUs: ["على المورد لنا", "You owe us"],
-  settled: ["متسدد", "Settled"],
   cost: ["التكلفة", "Cost"],
-  paid: ["المدفوع", "Paid"],
+  paid: ["المدفوع لكم", "Paid to you"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type HeroTarget = "summary" | "bookings" | "payments" | "comments";
@@ -94,14 +92,11 @@ export function ApogeeHero({
   go: (to: HeroTarget) => void;
 }) {
   const t = (k: keyof typeof A) => A[k][lang === "ar" ? 0 : 1];
-  const net = snap.standing.net;
-  const [whole, cents] = splitMoney(net);
-  const badge =
-    snap.standing.weOwe > 0.005
-      ? t("weOwe")
-      : snap.standing.owesUs > 0.005
-        ? t("owesUs")
-        : t("settled");
+  // the supplier reads this card: his balance, his sign (owner 2026-12-08) — plus = due to him
+  const co = (snap.company.name || snap.company.name_en).trim();
+  const bal = supplierSideBalance(snap.standing.net, co);
+  const [whole, cents] = splitMoney(bal.value);
+  const badge = bal[lang];
   const bars = useMemo(() => activityBars(snap, 32), [snap]);
   const axis = useMemo(() => axisDays(snap.period.from, snap.period.to, 5), [snap]);
   const links: [HeroTarget, string][] = [

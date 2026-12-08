@@ -3,7 +3,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { dbErrorMessage } from "@/features/master-data/model";
-import type { CommentScope, CommentStatus, PortalSnapshot } from "./model";
+import type { CommentScope, CommentStatus, PortalSide, PortalSnapshot } from "./model";
 import { ALLOWED_FILES, attachmentPath, MAX_FILE } from "./model";
 
 const rpc = (name: string, args?: Record<string, unknown>) =>
@@ -35,7 +35,14 @@ export type PortalLink = {
   open_comments: number;
 };
 export type PortalFile = { path?: string; name: string; size?: number; mime?: string };
-export type PortalReply = { id: string; author: "supplier" | "staff"; author_name: string; body: string; files: PortalFile[]; created_at: string };
+export type PortalReply = {
+  id: string;
+  author: "supplier" | "staff";
+  author_name: string;
+  body: string;
+  files: PortalFile[];
+  created_at: string;
+};
 export type PortalComment = {
   id: string;
   link_id?: string;
@@ -51,11 +58,18 @@ export type PortalComment = {
 };
 export type PortalPublic =
   | { ok: false }
-  | { ok: true; snapshot: PortalSnapshot; expires_at: string; created_at: string; comments: PortalComment[] };
+  | {
+      ok: true;
+      snapshot: PortalSnapshot;
+      expires_at: string;
+      created_at: string;
+      comments: PortalComment[];
+    };
 
 // ------------------------------------------------------------ staff
 
 export async function createPortalLink(a: {
+  side: PortalSide;
   party: string;
   currency: string;
   from: string | null;
@@ -64,7 +78,7 @@ export async function createPortalLink(a: {
   snapshot: PortalSnapshot;
   note?: string;
 }): Promise<{ id: string; token: string; expires_at: string }> {
-  const r = await rpc("supplier_portal_create", {
+  const r = await rpc(`${a.side}_portal_create`, {
     _party: a.party,
     _currency: a.currency,
     _from: a.from,
@@ -78,13 +92,14 @@ export async function createPortalLink(a: {
 }
 
 export async function replacePortalLink(a: {
+  side: PortalSide;
   id: string;
   expiresAt: Date;
   snapshot: PortalSnapshot;
   from: string | null;
   to: string | null;
 }): Promise<{ id: string; token: string; expires_at: string }> {
-  const r = await rpc("supplier_portal_replace", {
+  const r = await rpc(`${a.side}_portal_replace`, {
     _id: a.id,
     _expires_at: a.expiresAt.toISOString(),
     _snapshot: a.snapshot,
@@ -95,16 +110,16 @@ export async function replacePortalLink(a: {
   return r.data as { id: string; token: string; expires_at: string };
 }
 
-export async function revokePortalLink(id: string, reason: string) {
-  const r = await rpc("supplier_portal_revoke", { _id: id, _reason: reason });
+export async function revokePortalLink(id: string, reason: string, side: PortalSide = "supplier") {
+  const r = await rpc(`${side}_portal_revoke`, { _id: id, _reason: reason });
   if (r.error) fail(r.error, "تعذر إلغاء اللينك.");
 }
 
-export const portalLinksQuery = (party: string) =>
+export const portalLinksQuery = (party: string, side: PortalSide = "supplier") =>
   queryOptions({
-    queryKey: ["supplier-portal", "links", party] as const,
+    queryKey: ["supplier-portal", "links", side, party] as const,
     queryFn: async (): Promise<PortalLink[]> => {
-      const r = await rpc("supplier_portal_links", { _party: party });
+      const r = await rpc(`${side}_portal_links`, { _party: party });
       if (r.error) fail(r.error, "تعذر تحميل اللينكات.");
       return ((r.data ?? []) as PortalLink[]).map((l) => ({
         ...l,
@@ -115,22 +130,30 @@ export const portalLinksQuery = (party: string) =>
     },
   });
 
-export const portalCommentsQuery = (party: string) =>
+export const portalCommentsQuery = (party: string, side: PortalSide = "supplier") =>
   queryOptions({
-    queryKey: ["supplier-portal", "comments", party] as const,
+    queryKey: ["supplier-portal", "comments", side, party] as const,
     queryFn: async (): Promise<PortalComment[]> => {
-      const r = await rpc("supplier_portal_comments", { _party: party });
+      const r = await rpc(`${side}_portal_comments`, { _party: party });
       if (r.error) fail(r.error, "تعذر تحميل الملاحظات.");
       return (r.data ?? []) as PortalComment[];
     },
   });
 
-export async function replyPortalComment(comment: string, body: string) {
-  const r = await rpc("supplier_portal_reply", { _comment: comment, _body: body });
+export async function replyPortalComment(
+  comment: string,
+  body: string,
+  side: PortalSide = "supplier",
+) {
+  const r = await rpc(`${side}_portal_reply`, { _comment: comment, _body: body });
   if (r.error) fail(r.error, "تعذر إرسال الرد.");
 }
-export async function setPortalStatus(comment: string, status: CommentStatus) {
-  const r = await rpc("supplier_portal_set_status", { _comment: comment, _status: status });
+export async function setPortalStatus(
+  comment: string,
+  status: CommentStatus,
+  side: PortalSide = "supplier",
+) {
+  const r = await rpc(`${side}_portal_set_status`, { _comment: comment, _status: status });
   if (r.error) fail(r.error, "تعذر تغيير الحالة.");
 }
 /** a short-lived link to open a supplier's attachment (staff only, by the bucket policy) */
@@ -158,7 +181,9 @@ export async function uploadPortalFile(token: string, file: File): Promise<Porta
   if (!ALLOWED_FILES.includes(file.type)) throw new Error("صور أو PDF بس");
   if (file.size > MAX_FILE) throw new Error("الملف أكبر من 10 ميجا");
   const path = attachmentPath(token, file.name);
-  const r = await supabase.storage.from("supplier-portal").upload(path, file, { contentType: file.type, upsert: false });
+  const r = await supabase.storage
+    .from("supplier-portal")
+    .upload(path, file, { contentType: file.type, upsert: false });
   if (r.error) throw new Error("تعذر رفع الملف");
   return { path, name: file.name, size: file.size, mime: file.type };
 }

@@ -56,6 +56,7 @@ import {
   type ViewRegRow,
 } from "./supplier-paper";
 import { fillPages, type StatementTail } from "./StatementPaper";
+import { customerSideBalance, isCustomerView, type PartyView } from "./customer-paper";
 
 export const SUP_PAGE_W = 794;
 export const SUP_PAGE_H = 1123;
@@ -371,13 +372,14 @@ export function SupplierStatementPaper({
 /** The company as the paper needs it (the portal snapshot keeps exactly this). */
 export type PaperCompany = Pick<Company, "name" | "name_en" | "logo_path">;
 
-/** The supplier statement drawn from its plain view (also the supplier portal's PDF, from its snapshot). */
+/** The supplier statement drawn from its plain view (also the supplier portal's PDF, from its snapshot) — and the
+ *  customer's, in the same design with his words and figures (owner 2026-12-08: `side: "customer"`). */
 export function SupplierPaperView({
   view,
   company,
   tail,
 }: {
-  view: SupplierView;
+  view: PartyView;
   company: PaperCompany;
   tail?: StatementTail;
 }) {
@@ -385,18 +387,24 @@ export function SupplierPaperView({
   const per = view.period;
   const cur = view.currency;
   const reg = useMemo(
-    () => viewForSupplier(view, (company.name || company.name_en || "").trim()).register,
+    () =>
+      isCustomerView(view)
+        ? view.register
+        : viewForSupplier(view, (company.name || company.name_en || "").trim()).register,
     [view, company],
   );
   const pays = view.payments;
-  const st = view.standing;
+  const cust = isCustomerView(view);
   const sum = (k: "total" | "paid" | "remaining") => view.totals[k];
   const logo = logoUrl(company.logo_path);
   const nameEn = (company.name_en || company.name).trim();
   const money = (v: number) => `${cur} ${fmt(v)}`;
   // the supplier reads these papers: his balance, his sign (owner 2026-12-08)
   const coName = (company.name || nameEn).trim();
-  const bal = supplierSideBalance(st.net, coName);
+  const bal = isCustomerView(view)
+    ? customerSideBalance(view.standing.net, coName)
+    : supplierSideBalance(view.standing.net, coName);
+  const who = cust ? "عميل" : "مورد";
   const sMoney = (v: number) => `${cur} ${balanceMoney(v)}`;
 
   const brand = (
@@ -482,7 +490,7 @@ export function SupplierPaperView({
         <div className="doc">
           {logo && <img src={logo} alt="" crossOrigin="anonymous" />}
           <span>
-            كشف حساب مورد | <span className="bn">{nameEn}</span>
+            كشف حساب {who} | <span className="bn">{nameEn}</span>
           </span>
         </div>
         <div>
@@ -522,7 +530,7 @@ export function SupplierPaperView({
         <th>العدد</th>
         <th>الليالي</th>
         <th>
-          التكلفة
+          {cust ? "الإجمالي" : "التكلفة"}
           <br />({cur})
         </th>
         <th>
@@ -584,18 +592,20 @@ export function SupplierPaperView({
       {sec("سجل المدفوعات والتسويات", <ReceiptText size={30} strokeWidth={1.5} />)}
     </>
   );
-  // the closing as the supplier reads it: plus = due to him (m.closing ≥ 0 = we owe him)
-  const close = supplierSideBalance(-m.closing, coName);
+  // the closing as the reader reads it: a supplier's m.closing ≥ 0 = we owe him, a customer's = he owes us
+  const close = cust
+    ? customerSideBalance(m.closing, coName)
+    : supplierSideBalance(-m.closing, coName);
   const reconRows: [string, number, boolean][] = [
     ["رصيد افتتاحي", m.opening, false],
-    ["إجمالي المستحق لكم (التكلفة)", m.charged, false],
+    [cust ? "إجمالي قيمة الحجوزات" : "إجمالي المستحق لكم (التكلفة)", m.charged, false],
     ...(m.openingDue > 0.005
       ? ([["رصيد افتتاحي على الحساب", m.openingDue, false]] as [string, number, boolean][])
       : []),
     ...(m.additions > 0.005
       ? ([["إضافات على الحساب", m.additions, false]] as [string, number, boolean][])
       : []),
-    ["إجمالي المدفوع لكم", m.paid, true],
+    [cust ? "إجمالي المسدد" : "إجمالي المدفوع لكم", m.paid, true],
     ["إجمالي الخصومات والتسويات", m.discounts, true],
     ...(m.wht > 0.005
       ? ([["خصم تحت حساب الضريبة", m.wht, true]] as [string, number, boolean][])
@@ -657,14 +667,16 @@ export function SupplierPaperView({
       <div className="top">
         {brand}
         <div className="kick">
-          SUPPLIER ACCOUNT
+          {cust ? "CUSTOMER ACCOUNT" : "SUPPLIER ACCOUNT"}
           <br />
           STATEMENT
         </div>
       </div>
       <div className="titles">
-        <h1>كشف حساب مورد</h1>
-        <div className="sub">Supplier Account Statement</div>
+        <h1>كشف حساب {who}</h1>
+        <div className="sub">
+          {cust ? "Customer Account Statement" : "Supplier Account Statement"}
+        </div>
         <div className="bar" />
         <div className="who">
           <div className="nm">
@@ -672,11 +684,11 @@ export function SupplierPaperView({
             {view.party.name}
           </div>
           <div className="cd">
-            {view.kind && <span>{view.kind}</span>}
-            {view.kind && <span>•</span>}
+            {!isCustomerView(view) && view.kind && <span>{view.kind}</span>}
+            {!isCustomerView(view) && view.kind && <span>•</span>}
             <span className="ltr">{view.party.code}</span>
           </div>
-          {view.place && (
+          {!isCustomerView(view) && view.place && (
             <div className="pl">
               <MapPin size={19} strokeWidth={1.6} />
               {view.place}
@@ -749,14 +761,14 @@ export function SupplierPaperView({
         <div>
           <Building2 size={28} strokeWidth={1.5} />
           <span>
-            <label>المورد</label>
+            <label>{cust ? "العميل" : "المورد"}</label>
             <b>{view.party.name}</b>
           </span>
         </div>
         <div>
           <Tag size={26} strokeWidth={1.5} />
           <span>
-            <label>كود المورد</label>
+            <label>كود {cust ? "العميل" : "المورد"}</label>
             <b className="ltr">{view.party.code}</b>
           </span>
         </div>
@@ -772,13 +784,23 @@ export function SupplierPaperView({
       <div className="hrg" />
       {sec("الملخص المالي", <Layers size={30} strokeWidth={1.5} />)}
       <div className="rows">
-        <div className="srow">
-          <span className="l">
-            <ShieldCheck size={28} strokeWidth={1.5} />
-            <b>التأمين</b>
-          </span>
-          <span className="v num">{money(st.insurance)}</span>
-        </div>
+        {isCustomerView(view) ? (
+          <div className="srow">
+            <span className="l">
+              <Wallet size={28} strokeWidth={1.5} />
+              <b>إجمالي المسدد</b>
+            </span>
+            <span className="v num">{money(view.standing.paid)}</span>
+          </div>
+        ) : (
+          <div className="srow">
+            <span className="l">
+              <ShieldCheck size={28} strokeWidth={1.5} />
+              <b>التأمين</b>
+            </span>
+            <span className="v num">{money(view.standing.insurance)}</span>
+          </div>
+        )}
         <div className={`srow hero due-${bal.due}`}>
           <span className="l">
             <Layers size={28} strokeWidth={1.5} />
@@ -789,26 +811,53 @@ export function SupplierPaperView({
           </span>
           <span className="v num">{sMoney(bal.value)}</span>
         </div>
-        <div className="srow good">
-          <span className="l">
-            <ArrowUp size={28} strokeWidth={1.8} />
-            <span>
-              <b>مستحق لكم</b>
-              <small>(مبالغ مستحقة لكم على شركة {coName})</small>
-            </span>
-          </span>
-          <span className="v num">{money(st.weOwe)}</span>
-        </div>
-        <div className="srow bad">
-          <span className="l">
-            <ArrowDown size={28} strokeWidth={1.8} />
-            <span>
-              <b>مستحق عليكم</b>
-              <small>(مبالغ مستحقة لصالح شركة {coName})</small>
-            </span>
-          </span>
-          <span className="v num">{money(st.owesUs)}</span>
-        </div>
+        {isCustomerView(view) ? (
+          <>
+            <div className="srow bad">
+              <span className="l">
+                <ArrowDown size={28} strokeWidth={1.8} />
+                <span>
+                  <b>المستحق عليكم</b>
+                  <small>(مبالغ مستحقة لصالح شركة {coName})</small>
+                </span>
+              </span>
+              <span className="v num">{money(view.standing.owes)}</span>
+            </div>
+            <div className="srow good">
+              <span className="l">
+                <ArrowUp size={28} strokeWidth={1.8} />
+                <span>
+                  <b>رصيدكم لدينا</b>
+                  <small>(رصيد دائن لكم لدى شركة {coName})</small>
+                </span>
+              </span>
+              <span className="v num">{money(view.standing.credit)}</span>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="srow good">
+              <span className="l">
+                <ArrowUp size={28} strokeWidth={1.8} />
+                <span>
+                  <b>مستحق لكم</b>
+                  <small>(مبالغ مستحقة لكم على شركة {coName})</small>
+                </span>
+              </span>
+              <span className="v num">{money(view.standing.weOwe)}</span>
+            </div>
+            <div className="srow bad">
+              <span className="l">
+                <ArrowDown size={28} strokeWidth={1.8} />
+                <span>
+                  <b>مستحق عليكم</b>
+                  <small>(مبالغ مستحقة لصالح شركة {coName})</small>
+                </span>
+              </span>
+              <span className="v num">{money(view.standing.owesUs)}</span>
+            </div>
+          </>
+        )}
       </div>
       <div className="hrg" style={{ marginTop: 18 }} />
       {sec("ملخص النشاط خلال الفترة", <BarChart3 size={30} strokeWidth={1.5} />)}
@@ -821,13 +870,14 @@ export function SupplierPaperView({
         </div>
         <div>
           <span className="k">
-            <Layers size={20} strokeWidth={1.6} /> إجمالي التكلفة
+            <Layers size={20} strokeWidth={1.6} />{" "}
+            {cust ? "إجمالي قيمة الحجوزات" : "إجمالي التكلفة"}
           </span>
           <span className="val num">{money(sum("total"))}</span>
         </div>
         <div>
           <span className="k">
-            <Wallet size={20} strokeWidth={1.6} /> المدفوع لكم
+            <Wallet size={20} strokeWidth={1.6} /> {cust ? "المدفوع" : "المدفوع لكم"}
           </span>
           <span className="val num">{money(sum("paid"))}</span>
         </div>

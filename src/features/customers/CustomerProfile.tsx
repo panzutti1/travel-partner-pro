@@ -82,6 +82,7 @@ import {
 } from "./summary";
 import { ApplyBalanceDialog } from "./ApplyBalanceDialog";
 import { Fold, Metric, MoneyCard } from "@/features/suppliers/SupplierProfile";
+import { PortalSection } from "@/features/supplier-portal/PortalSection";
 import { SupplierMoves } from "@/features/suppliers/SupplierMoves";
 import { StatementDialog } from "@/features/statements/StatementDialog";
 import { statementDetailQuery } from "@/features/statements/api";
@@ -95,7 +96,7 @@ import { ArchivePartyButton } from "@/features/party-archive/ArchiveParty";
 import { ContactDialog } from "./PartyForms";
 import { CustomerWhtTile } from "@/features/wht/CustomerWhtTile";
 import { CustomerWhtBlock } from "@/features/wht/CustomerWhtBlock";
-import { BadgePercent } from "lucide-react";
+import { BadgePercent, Link2 } from "lucide-react";
 import { customerKeys, customerProfileQuery, setCustomerKind, type ClassifyKind } from "./api";
 import {
   ACT_FILTERS,
@@ -274,8 +275,11 @@ export function CustomerProfilePage({
   id,
   tab: tabParam,
   onTab,
+  portal,
 }: {
   id: string;
+  /** open «بوابة العميل» (the link from a customer's comment notification) */
+  portal?: boolean;
   /** none in the address = «كشف الحساب» first when he may see it (owner 2026-12-01), else «نظرة عامة» */
   tab: CustomerTab | undefined;
   onTab: (t: CustomerTab) => void;
@@ -303,7 +307,11 @@ export function CustomerProfilePage({
   // the dashboard's folded sections and the panels in the middle of the page (owner 2026-12-08, the supplier page's
   // twin); a `tab` in the address opens its section
   const [sections, setSections] = useState<Set<string>>(
-    () => new Set<string>(tabParam && tabParam !== "bookings" ? [tabParam] : []),
+    () =>
+      new Set<string>([
+        ...(tabParam && tabParam !== "bookings" ? [tabParam] : []),
+        ...(portal ? ["portal"] : []),
+      ]),
   );
   const [panel, setPanel] = useState<"all" | "wht" | "bookings" | null>(
     tabParam === "bookings" ? "bookings" : null,
@@ -846,6 +854,18 @@ export function CustomerProfilePage({
                 ]),
               )}
             />
+          </Fold>
+        )}
+        {p.can.statements && (allows("statements.view") || allows("finance.view")) && (
+          <Fold
+            id="portal"
+            title="بوابة العميل (اللينكات والملاحظات)"
+            icon={<Link2 />}
+            open={sections.has("portal")}
+            onToggle={toggleSection}
+            wide
+          >
+            <PortalSection party={p.party.id} side="customer" />
           </Fold>
         )}
         <Fold

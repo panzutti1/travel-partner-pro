@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
   type RefObject,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -308,6 +309,71 @@ function Portal({
   );
 }
 
+const LATIN = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const ARABIC = "ابتثجحخدذرزسشصضطظعغفقكلمنهوي";
+const REDUCED = () =>
+  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** The prompt's decode: resolves left to right in 400 ms, a band 3.6 letters wide of random letters (Arabic ones for
+ *  Arabic) re-rolled every 45 ms ahead of it, nothing past the band; the label's width is pinned first. */
+function decodeLabel(el: HTMLElement, dur = 400) {
+  const text = el.dataset.text ?? "";
+  const x = el as HTMLElement & { _raf?: number; _t?: number };
+  const settle = () => {
+    if (x._raf) cancelAnimationFrame(x._raf);
+    if (x._t) clearTimeout(x._t);
+    x._raf = 0;
+    x._t = 0;
+    el.textContent = text;
+  };
+  settle();
+  if (REDUCED() || !text) return;
+  el.style.width = "";
+  el.style.width = `${Math.ceil(el.getBoundingClientRect().width * 100) / 100}px`;
+  const set = /[؀-ۿ]/.test(text) ? ARABIC : LATIN;
+  const n = text.length;
+  const rand: string[] = [];
+  const roll = () => {
+    for (let i = 0; i < n; i++) rand[i] = set.charAt((Math.random() * set.length) | 0);
+  };
+  roll();
+  const t0 = performance.now();
+  let last = 0;
+  const step = (now: number) => {
+    const p = Math.min(1, (now - t0) / dur);
+    const front = p * n;
+    if (now - last > 45) {
+      roll();
+      last = now;
+    }
+    let out = "";
+    for (let i = 0; i < n; i++) {
+      const c = text.charAt(i);
+      if (i < front) out += c;
+      else if (i < front + 3.6) out += c === " " ? " " : rand[i];
+      else break;
+    }
+    el.textContent = out;
+    if (p < 1) x._raf = requestAnimationFrame(step);
+    else settle();
+  };
+  x._raf = requestAnimationFrame(step);
+  x._t = window.setTimeout(settle, dur + 500);
+}
+
+/** A label whose text the decode may rewrite: React never owns its text node. */
+function Dec({ text }: { text: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.dataset.text = text;
+    el.style.width = "";
+    el.textContent = text;
+  }, [text]);
+  return <span ref={ref} className="tx" />;
+}
+
 type Chapter = HeroTarget;
 const CHAPTERS: { id: Chapter; ar: string; en: string; clip: keyof typeof STAGE_CLIPS }[] = [
   { id: "summary", ar: "ملخص الحساب", en: "ACCOUNT SUMMARY", clip: "vision" },
@@ -404,6 +470,136 @@ function ChaptersStage({
     return () => io.disconnect();
   }, [stageRef, reduced]);
 
+  // the clips start loading a screen before the stage arrives
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (es) => {
+        if (es.some((e) => e.isIntersecting)) {
+          setNear(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "100% 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [stageRef]);
+
+  // scroll: the scene comes up slower than the page and settles from a slight zoom, the frame rises in with it —
+  // one continuous move out of the first screen (--sp: 1 = a screen below, 0 = in place)
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || reduced) return;
+    let raf = 0;
+    const put = () => {
+      raf = 0;
+      const top = el.getBoundingClientRect().top;
+      const p = Math.max(-1, Math.min(1, top / window.innerHeight));
+      el.style.setProperty("--sp", p.toFixed(4));
+    };
+    const ask = () => {
+      if (!raf) raf = requestAnimationFrame(put);
+    };
+    put();
+    window.addEventListener("scroll", ask, { passive: true });
+    window.addEventListener("resize", ask);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", ask);
+      window.removeEventListener("resize", ask);
+    };
+  }, [stageRef, reduced]);
+
+  // mouse: the scene drifts against the pointer on a long ease (the prompt's own numbers), mouse only
+  const bgRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = stageRef.current;
+    const bg = bgRef.current;
+    if (!el || !bg || reduced || !window.matchMedia("(pointer: fine)").matches) return;
+    let tx = 0,
+      ty = 0,
+      cx = 0,
+      cy = 0,
+      running = false,
+      raf = 0;
+    const tick = () => {
+      cx += (tx - cx) * 0.045;
+      cy += (ty - cy) * 0.045;
+      const w = window.innerWidth,
+        h = window.innerHeight;
+      const dx = -cx * w * 0.0156,
+        dy = -cy * h * 0.015;
+      const sc = 1 + 2 * Math.max(Math.abs(dx) / w, Math.abs(dy) / h) + 0.014 * Math.max(0, cy);
+      bg.style.transform = `translate3d(${dx.toFixed(2)}px,${dy.toFixed(2)}px,0) scale(${sc.toFixed(4)})`;
+      if (Math.abs(tx - cx) < 0.0004 && Math.abs(ty - cy) < 0.0004) {
+        running = false;
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    const wake = () => {
+      if (!running) {
+        running = true;
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    const move = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      const r = el.getBoundingClientRect();
+      if (e.clientY < r.top || e.clientY > r.bottom) return;
+      tx = (e.clientX / window.innerWidth) * 2 - 1;
+      ty = ((e.clientY - r.top) / r.height) * 2 - 1;
+      wake();
+    };
+    const leave = () => {
+      tx = 0;
+      ty = 0;
+      wake();
+    };
+    window.addEventListener("pointermove", move, { passive: true });
+    el.addEventListener("pointerleave", leave);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerleave", leave);
+    };
+  }, [stageRef, reduced]);
+
+  // labels decode as the chrome arrives (the prompt's schedule), again on hover and on the chosen chapter
+  useEffect(() => {
+    if (!anim) return;
+    const el = stageRef.current;
+    if (!el) return;
+    const at = (sel: string, t0: number, step = 0) =>
+      el
+        .querySelectorAll<HTMLElement>(sel)
+        .forEach((x, i) => setTimeout(() => decodeLabel(x), t0 + i * step));
+    at(".st-enter .tx", 330);
+    at(".st-menu .tx", 390);
+    at(".st-index li.on .tx", 660);
+    at(".st-index li:not(.on) .tx", 720, 55);
+    at(".st-dock .tx", 1000, 60);
+  }, [anim, stageRef]);
+  useEffect(() => {
+    const t = stageRef.current?.querySelector<HTMLElement>(".st-index li.on .tx");
+    if (t && seen) decodeLabel(t);
+  }, [chapter]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onHover = (e: ReactPointerEvent) => {
+    const b = (e.target as HTMLElement).closest("button, a");
+    if (!b || !e.currentTarget.contains(b)) return;
+    if ((b as HTMLElement).dataset.hov === "1") return;
+    (b as HTMLElement).dataset.hov = "1";
+    const t = b.querySelector<HTMLElement>(".tx");
+    if (t) decodeLabel(t);
+  };
+  const onOut = (e: ReactPointerEvent) => {
+    const b = (e.target as HTMLElement).closest("button, a") as HTMLElement | null;
+    if (b && !b.contains(e.relatedTarget as Node)) delete b.dataset.hov;
+  };
+
   // a newer choice always wins over a swap still running
   useEffect(() => {
     if (chapter === shown) return;
@@ -421,7 +617,7 @@ function ChaptersStage({
   // the chapter's clip: loaded on demand once the stage is seen, faded in over the last one
   const clip = CHAPTERS.find((c) => c.id === chapter)!.clip;
   useEffect(() => {
-    if (!seen || reduced) return;
+    if (!near || reduced) return;
     const v = videos.current[clip];
     if (!v) return;
     if (!v.getAttribute("src")) {
@@ -450,7 +646,7 @@ function ChaptersStage({
     if (v.readyState >= 3) go();
     else v.addEventListener("canplay", go, { once: true });
     return () => v.removeEventListener("canplay", go);
-  }, [clip, seen, reduced]);
+  }, [clip, near, reduced]);
 
   const ar = lang === "ar";
   const heads: Record<Chapter, [string, string, string]> = {
@@ -491,29 +687,35 @@ function ChaptersStage({
       id="pp-stage"
       className={`vxst${seen ? " seen" : ""}${anim ? " anim" : ""}${swapping ? " swapping" : ""}`}
       aria-label={t("statement")}
+      onPointerOver={onHover}
+      onPointerOut={onOut}
     >
       <style>{STAGE_CSS}</style>
-      <div
-        className="st-bg"
-        style={{ backgroundImage: `url(${STAGE_POSTER})` }}
-        role="img"
-        aria-label=""
-      >
-        {(["vision", "craftsmanship", "origin"] as const).map((k) => (
-          <video
-            key={k}
-            ref={(el) => {
-              videos.current[k] = el;
-            }}
-            muted
-            loop
-            playsInline
-            preload="none"
-            aria-hidden="true"
-          />
-        ))}
+      <div className="st-par">
+        <div
+          ref={bgRef}
+          className="st-bg"
+          style={{ backgroundImage: `url(${STAGE_POSTER})` }}
+          role="img"
+          aria-label=""
+        >
+          {(["vision", "craftsmanship", "origin"] as const).map((k) => (
+            <video
+              key={k}
+              ref={(el) => {
+                videos.current[k] = el;
+              }}
+              muted
+              loop
+              playsInline
+              preload="none"
+              aria-hidden="true"
+            />
+          ))}
+        </div>
       </div>
       <div className="st-shade" />
+      <div className="st-seam" />
 
       <div className="st-frame">
         <span className="ln ln-t" />
@@ -546,7 +748,7 @@ function ChaptersStage({
               <rect x="3" y="4" width="4" height="4" />
               <rect x="0" y="7" width="4" height="4" />
             </svg>
-            <span className="tx">{ar ? "ENGLISH" : "عربي"}</span>
+            <Dec text={ar ? "ENGLISH" : "عربي"} />
           </button>
           <button type="button" className="st-pill st-menu lbl" onClick={onPdf} disabled={pdf}>
             <svg viewBox="0 0 10 10" aria-hidden="true">
@@ -555,7 +757,7 @@ function ChaptersStage({
               <rect x="0" y="6" width="4" height="4" rx=".8" />
               <rect x="6" y="6" width="4" height="4" rx=".8" />
             </svg>
-            <span className="tx">{pdf ? "…" : ar ? "تحميل PDF" : "PDF"}</span>
+            <Dec text={pdf ? "…" : ar ? "تحميل PDF" : "PDF"} />
           </button>
         </nav>
 
@@ -567,7 +769,7 @@ function ChaptersStage({
                 aria-current={c.id === chapter ? "true" : undefined}
                 onClick={() => setChapter(c.id)}
               >
-                {ar ? c.ar : c.en}
+                <Dec text={ar ? c.ar : c.en} />
               </button>
             </li>
           ))}
@@ -720,13 +922,13 @@ function ChaptersStage({
               <path d="M0 0 H5 L2.5 3 Z" />
               <path d="M0 4 H5 L2.5 7 Z" />
             </svg>
-            <span className="tx">{ar ? "لأعلى" : "TOP"}</span>
+            <Dec text={ar ? "لأعلى" : "TOP"} />
           </button>
           <button type="button" className="d-b lbl" onClick={() => askAbout("statement", "")}>
-            <span className="tx">{ar ? "اكتب ملاحظة على الكشف" : "WRITE A NOTE"}</span>
+            <Dec text={ar ? "اكتب ملاحظة على الكشف" : "WRITE A NOTE"} />
           </button>
           <button type="button" className="d-c lbl" onClick={onPdf} disabled={pdf}>
-            <span className="tx">{ar ? "تحميل PDF" : "DOWNLOAD PDF"}</span>
+            <Dec text={ar ? "تحميل PDF" : "DOWNLOAD PDF"} />
             <svg
               viewBox="0 0 16 15"
               width="16"

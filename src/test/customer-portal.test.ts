@@ -54,7 +54,7 @@ const snap = portalSnapshot(view, { name: "لوكيشن ترافيل", name_en: 
 
 describe("customer statement and link", () => {
   it("every key of a customer's snapshot is on the server's customer whitelist — no cost or supplier key", () => {
-    const sql = readFileSync("supabase/migrations/20261208014000_customer_portal.sql", "utf8");
+    const sql = readFileSync("supabase/migrations/20261208013033_customer_portal.sql", "utf8");
     const allowed = new Set(
       [...sql.match(/allowed text\[\] := ARRAY\[([\s\S]*?)\];/)![1]!.matchAll(/'([^']+)'/g)].map((m) => m[1]),
     );

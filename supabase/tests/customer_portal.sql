@@ -1,4 +1,4 @@
--- Customer portal (migration 20261208014000_customer_portal). Rollback-only: run inside BEGIN … ROLLBACK.
+-- Customer portal (migration 20261208013033_customer_portal). Rollback-only: run inside BEGIN … ROLLBACK.
 -- Uses the first GM and the first active customer with a code; nothing stays.
 DO $t$
 DECLARE gm uuid := (ops_private.gm_users())[1];

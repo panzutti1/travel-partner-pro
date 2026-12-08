@@ -628,7 +628,15 @@ export function NewBookingPage({
       setLateNote("");
       if (r.held?.length)
         toast.warning(
-          "الحجز اتعمل ومستني موافقة المدير العام على السعر — هيتبعت للمورد أول ما يوافق",
+          payment.summary.supplier > 0
+            ? "الحجز اتعمل ومستني موافقة المدير العام على السعر — هيتبعت للمورد أول ما يوافق، ووقتها اللي اتدفع عند المورد بيتسجل"
+            : "الحجز اتعمل ومستني موافقة المدير العام على السعر — هيتبعت للمورد أول ما يوافق",
+          { duration: 8000 },
+        );
+      // paid more than the booking (owner 2026-12-08): said once more after saving
+      if (pay.now && payment.summary.extra > 0)
+        toast.info(
+          `فيه ${formatMoney(payment.summary.extra, currency)} زيادة — اتحطت رصيد لـ${effective?.name || "العميل"}`,
           { duration: 8000 },
         );
       if (fb) {

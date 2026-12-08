@@ -175,10 +175,15 @@ const TYPE_CLS: Record<string, string> = {
   تسوية: "chip-set",
 };
 
-const fmt = (n: number) =>
-  new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(
-    Math.abs(n) < 0.005 ? 0 : n,
-  );
+// a minus stays in front of the number inside Arabic text (an LTR mark keeps it from jumping to the end)
+const fmt = (n: number) => {
+  const v = Math.abs(n) < 0.005 ? 0 : n;
+  const s = new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Math.abs(v));
+  return v < 0 ? `\u200E−${s}` : s;
+};
 const dayOf = (d: string, lang: Lang) =>
   d
     ? new Date(d.length > 10 ? d : `${d}T00:00:00`).toLocaleDateString(

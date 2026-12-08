@@ -122,6 +122,48 @@ export type SupplierView = {
   recon: ViewRecon;
 };
 
+/** one move of a supplier's excess: collected on booking `from`, set against booking `to` */
+export type ExcessMove = { from: string; to: string; amount: number };
+
+/**
+ * On the supplier's papers the money the customer paid AT the supplier stays on the booking it was paid for
+ * (owner 2026-12-08, R26-00029: «المدفوع يبقى 21,000 والمتبقي بالسالب»): the part above the cost that the system
+ * set against his other bookings is shown on its own booking (paid up, remaining below zero) and taken off the
+ * bookings it went to, so no amount is counted twice. Display only — the books keep their allocations.
+ * Changes the register rows in place (a booking's last row carries it).
+ */
+export function moveExcess(register: ViewRegRow[], excess: readonly ExcessMove[]): void {
+  const rows = new Map<string, ViewRegRow[]>();
+  for (const r of register) rows.set(r.ref, [...(rows.get(r.ref) ?? []), r]);
+  const fix = (r: ViewRegRow) => {
+    r.paid = r2(r.paid);
+    r.remaining = r2(r.total - r.paid);
+  };
+  for (const x of excess) {
+    const a = r2(Number(x.amount));
+    if (!(a > 0.005) || x.from === x.to) continue;
+    const from = rows.get(x.from);
+    const to = rows.get(x.to);
+    // the booking it was paid for: on its last row
+    if (from?.length) {
+      const r = from[from.length - 1]!;
+      r.paid += a;
+      fix(r);
+    }
+    // the bookings it went to: off their rows, last first, never below zero on a row
+    if (to?.length) {
+      let left = a;
+      for (let i = to.length - 1; i >= 0 && left > 0.005; i--) {
+        const r = to[i]!;
+        const take = Math.min(left, Math.max(0, r.paid));
+        r.paid -= take;
+        left = r2(left - take);
+        fix(r);
+      }
+    }
+  }
+}
+
 export function buildSupplierView(
   d: StatementDetail,
   rows: readonly StatementRow[],
@@ -129,6 +171,9 @@ export function buildSupplierView(
   opts: {
     standing?: SupplierStanding | null;
     collected?: CollectedAtSupplier;
+    /** what the supplier collected above a booking's cost and the system set against other bookings of his
+     *  (`supplier_offset_history`, kind hotel_excess), in this statement's currency */
+    excess?: readonly ExcessMove[];
     kind?: string;
     place?: string;
   } = {},
@@ -164,6 +209,7 @@ export function buildSupplierView(
         ...(under ? { under } : {}),
       });
     });
+  moveExcess(register, opts.excess ?? []);
   const sum = (k: "total" | "paid" | "remaining") => r2(register.reduce((s, r) => s + r[k], 0));
   const payments: ViewPayment[] = customerMoney(d).map((x) => {
     const l = payLine(x);

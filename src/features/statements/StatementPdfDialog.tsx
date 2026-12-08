@@ -2,6 +2,7 @@
 // per page (`pagesToPdf` over `[data-pdf-page]`), like the voucher and the manifest.
 import { useLayoutEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { Download, FileText, LoaderCircle, MessageCircle, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,6 @@ import {
   SUP_PAGE_W,
   SUP_STATEMENT_CSS,
   SupplierPaperView,
-  SupplierStatementPaper,
   supplierKindWord,
   type SupplierStanding,
 } from "./SupplierStatementPaper";
@@ -93,8 +93,38 @@ export function StatementPdfDialog({
   }, [sup, profile.data, settle.data, settleOn, d.currency]);
   // wait for the supplier page's figures before a file can be made (they fall back to the statement's own balance
   // only when they can't be read)
+  // what he collected above a booking's cost and the system set against his other bookings: shown on its own
+  // booking (owner 2026-12-08, R26-00029)
+  const offsets = useQuery({
+    queryKey: ["supplier", d.party.id, "offsets"],
+    enabled: sup,
+    retry: false,
+    queryFn: async () => {
+      const r = await supabase.rpc(
+        "supplier_offset_history" as never,
+        { _supplier: d.party.id } as never,
+      );
+      if (r.error) throw new Error(r.error.message || "تعذر تحميل سجل المقاصة");
+      return (r.data ?? []) as unknown as {
+        kind: string;
+        currency: string;
+        from_ref: string | null;
+        to_ref: string;
+        amount: number;
+      }[];
+    },
+  });
+  const supExcess = useMemo(
+    () =>
+      (offsets.data ?? [])
+        .filter((o) => o.kind === "hotel_excess" && o.currency === d.currency && o.from_ref)
+        .map((o) => ({ from: o.from_ref!, to: o.to_ref, amount: o.amount })),
+    [offsets.data, d.currency],
+  );
   const supplierReady =
-    !sup || profile.isError || settle.isError || (!!profile.data && (!settleOn || !!settle.data));
+    !sup ||
+    ((profile.isError || settle.isError || (!!profile.data && (!settleOn || !!settle.data))) &&
+      (offsets.isError || !!offsets.data));
   // the customer page's figures (what he owes, his unspent balance) for the summary
   const custProfile = useQuery({
     ...customerProfileQuery(d.party.id),
@@ -140,11 +170,12 @@ export function StatementPdfDialog({
         ? buildSupplierView(d, rows, today, {
             ...(standing ? { standing } : {}),
             collected: supCollected,
+            excess: supExcess,
             ...(supKind ? { kind: supKind } : {}),
             ...(supPlace ? { place: supPlace } : {}),
           })
         : null,
-    [sup, d, rows, today, standing, supCollected, supKind, supPlace],
+    [sup, d, rows, today, standing, supCollected, supExcess, supKind, supPlace],
   );
   const fileName = customerFileName(d, today, "pdf");
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
@@ -321,27 +352,21 @@ export function StatementPdfDialog({
           >
             <div style={{ width: W, transform: `scale(${scale})`, transformOrigin: "top left" }}>
               <div ref={setSheet}>
-                {sup ? (
-                  <SupplierStatementPaper
-                    d={d}
-                    rows={rows}
-                    company={company}
-                    today={today}
-                    standing={standing}
-                    collected={supCollected}
-                    {...(supKind ? { kind: supKind } : {})}
-                    {...(supPlace ? { place: supPlace } : {})}
-                    {...(tail ? { tail } : {})}
-                  />
-                ) : (
-                  custView && (
-                    <SupplierPaperView
-                      view={custView}
-                      company={company}
-                      {...(tail ? { tail } : {})}
-                    />
-                  )
-                )}
+                {sup
+                  ? supView && (
+                      <SupplierPaperView
+                        view={supView}
+                        company={company}
+                        {...(tail ? { tail } : {})}
+                      />
+                    )
+                  : custView && (
+                      <SupplierPaperView
+                        view={custView}
+                        company={company}
+                        {...(tail ? { tail } : {})}
+                      />
+                    )}
               </div>
             </div>
           </div>

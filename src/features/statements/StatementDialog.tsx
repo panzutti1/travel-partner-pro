@@ -16,14 +16,19 @@ export function StatementDialog({
   currency,
   name,
   onClose,
+  from = "",
+  to = "",
 }: {
   party: string;
   side?: PartyKind;
   currency: string;
   name: string;
   onClose: () => void;
+  /** a period: the statement starts with the balance before it (owner 2026-12-08) */
+  from?: string;
+  to?: string;
 }) {
-  const s = { party, side, currency, from: "", to: "" };
+  const s = { party, side, currency, from, to };
   const detail = useQuery(statementDetailQuery(s));
   const ledger = useQuery(statementQuery(s));
   const error = detail.error ?? ledger.error;

@@ -98,6 +98,13 @@ import { additionTotals, discountTotals, netProfit } from "@/features/discounts/
 import { nextStart, volumeQuery } from "@/features/customers/summary";
 import { DecorArt, EmptyArt, PartyCover, type ArtName } from "@/features/customers/ProfileArt";
 import { PartyNetButton } from "@/features/party-net/PartyNetBar";
+import {
+  NO_PERIOD,
+  PeriodFilter,
+  hasPeriod,
+  inPeriod,
+  type Period,
+} from "@/features/party-net/PeriodFilter";
 import { PartySideSwitch } from "@/features/party-net/PartySideSwitch";
 import { PartyAdjustButton } from "@/features/discounts/PartyDiscounts";
 import { OpeningButton, OpeningsStrip } from "@/features/openings/PartyOpenings";
@@ -1203,6 +1210,7 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
   const [excelBusy, setExcelBusy] = useState(false);
   const [stmtPdf, setStmtPdf] = useState(false);
   const [stmtXlsBusy, setStmtXlsBusy] = useState(false);
+  const [period, setPeriod] = useState<Period>(NO_PERIOD);
   const companyInfo = useCompany();
   const qc = useQueryClient();
   const toggleSection = (k: string) =>
@@ -1335,8 +1343,24 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
     ? `(بعد الحجوزات المستقبلية: \u2066${afterAll(true)}\u2069${Object.values(standing.owed).some((v) => v > 0.005) ? " علينا" : ""})`
     : undefined;
   const futureOwed = hasFuture ? `(بعد الحجوزات المستقبلية: ${afterAll(false)})` : undefined;
+  // «من / إلى» (owner 2026-12-08): the bookings of the period by their first day; the cards stay as of today
+  const filtered = hasPeriod(period);
+  const pb = filtered ? p.bookings.filter((b) => inPeriod(b.start, period)) : p.bookings;
+  const pp: typeof p = filtered ? { ...p, bookings: pb } : p;
+  const doneRows = pb.filter((b) => b.checked_in !== false && !b.cancelled);
+  const periodMoney = () => {
+    const m: Record<string, { cost: number; sell: number; profit: number }> = {};
+    for (const b of doneRows) {
+      const x = (m[b.currency] ??= { cost: 0, sell: 0, profit: 0 });
+      x.cost += Number(b.cost ?? 0);
+      x.sell += Number(b.sell ?? 0);
+      if (b.cost !== null) x.profit += Number(b.sell ?? 0) - Number(b.cost ?? 0);
+    }
+    return m;
+  };
+  const pm = periodMoney();
   // the bookings line: what went in; the coming ones (not checked in yet) apart
-  const comingRows = p.bookings.filter((b) => b.checked_in === false && !b.cancelled);
+  const comingRows = pb.filter((b) => b.checked_in === false && !b.cancelled);
   const comingCount = new Set(comingRows.map((b) => b.group_id ?? b.reservation_id)).size;
   const sumBy = (k: "cost" | "sell") => {
     const m: Record<string, number> = {};
@@ -1354,13 +1378,23 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
   const comingProfit = asRows(
     Object.fromEntries(Object.keys(cSell).map((c) => [c, (cSell[c] ?? 0) - (cCost[c] ?? 0)])),
   );
-  const doneMoney = money.map((m) => ({
-    currency: m.currency,
-    cost: Number(m.cost ?? 0) - (cCost[m.currency] ?? 0),
-    sell: Number(m.sell ?? 0) - (cSell[m.currency] ?? 0),
-  }));
-  const doneCount = Math.max(0, (p.stats.commercial?.total ?? p.stats.total) - comingCount);
-  const latest = commercialBookings(p.bookings)
+  const doneMoney = filtered
+    ? Object.entries(pm).map(([currency, x]) => ({ currency, cost: x.cost, sell: x.sell }))
+    : money.map((m) => ({
+        currency: m.currency,
+        cost: Number(m.cost ?? 0) - (cCost[m.currency] ?? 0),
+        sell: Number(m.sell ?? 0) - (cSell[m.currency] ?? 0),
+      }));
+  const doneCount = filtered
+    ? new Set(doneRows.map((b) => b.group_id ?? b.reservation_id)).size
+    : Math.max(0, (p.stats.commercial?.total ?? p.stats.total) - comingCount);
+  const shownProfit = filtered
+    ? Object.entries(pm).map(([currency, x]) => ({
+        currency,
+        v: Math.round(x.profit * 100) / 100,
+      }))
+    : profitList;
+  const latest = commercialBookings(pb)
     .slice()
     .sort((a, b) => (b.start ?? "").localeCompare(a.start ?? ""))
     .slice(0, 5);
@@ -1379,7 +1413,7 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
   async function bookingsExcel() {
     setExcelBusy(true);
     try {
-      const currencies = Array.from(new Set(p.bookings.map((b) => b.currency)));
+      const currencies = Array.from(new Set(pb.map((b) => b.currency)));
       const details = [];
       for (const currency of currencies) {
         try {
@@ -1399,7 +1433,7 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
         }
       }
       const { downloadSupplierBookings } = await import("./bookings-excel");
-      await downloadSupplierBookings(p, details, p.can.money);
+      await downloadSupplierBookings(pp, details, p.can.money);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذر تجهيز ملف الإكسل");
     } finally {
@@ -1418,8 +1452,8 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
         party: p.party.id,
         side: "supplier" as const,
         currency: stmtCurrency,
-        from: "",
-        to: "",
+        from: period.from,
+        to: period.to,
       };
       const [d, rows] = await Promise.all([
         qc.fetchQuery(statementDetailQuery(s)),
@@ -1537,6 +1571,7 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
           </div>
         )}
         <div className="flex flex-wrap gap-2">
+          <PeriodFilter value={period} onChange={setPeriod} />
           {company && p.can.edit && (
             <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
               <Pencil className="size-4" /> تعديل المورد
@@ -1620,7 +1655,13 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
           label="عدد الحجوزات"
           icon={<CalendarDays />}
           value={doneCount}
-          future={comingCount ? `+ ${comingCount} حجوزات مستقبلية` : undefined}
+          future={
+            comingCount
+              ? `+ ${comingCount} حجوزات مستقبلية${filtered ? " · خلال الفترة" : ""}`
+              : filtered
+                ? "خلال الفترة"
+                : undefined
+          }
         />
         {p.can.money && (
           <Metric
@@ -1640,7 +1681,7 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
           <Metric
             label="ربح الحجوزات (المحقق)"
             icon={<TrendingUp />}
-            value={moneyList(profitList)}
+            value={moneyList(shownProfit)}
             tone="good"
             future={
               comingProfit.length
@@ -1699,7 +1740,11 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
               {excelBusy ? "بيجهّز…" : "نزّل كل الحجوزات Excel"}
             </Button>
             <Button size="sm" variant="outline" onClick={() => setPanel("bookings")}>
-              عرض كل الحجوزات ({p.stats.commercial?.total ?? p.stats.total})
+              عرض كل الحجوزات (
+              {filtered
+                ? commercialBookings(pb).length
+                : (p.stats.commercial?.total ?? p.stats.total)}
+              )
             </Button>
           </span>
         </div>
@@ -1781,6 +1826,8 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
             wide
           >
             <SupplierMoves
+              from={period.from}
+              to={period.to}
               party={p.party.id}
               name={p.party.name}
               code={p.party.code}
@@ -1901,7 +1948,7 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
               </div>
             )}
             {panel === "wht" && <SupplierWhtBlock party={p.party.id} phone={phone} />}
-            {panel === "bookings" && <Bookings p={p} />}
+            {panel === "bookings" && <Bookings p={pp} />}
           </DialogContent>
         </Dialog>
       )}
@@ -1922,6 +1969,8 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
         <StatementDialog
           party={p.party.id}
           side="supplier"
+          from={period.from}
+          to={period.to}
           currency={stmtCurrency}
           name={p.party.name}
           onClose={() => setStmtPdf(false)}

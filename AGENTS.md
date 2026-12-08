@@ -879,3 +879,13 @@
   currency when nothing is open, so the button stayed disabled): the buttons only wait for `party_net`; the dialog takes
   `currencies` (the «الكل» page's) and falls back to `party_net`'s, else EGP; the PDF / print / WhatsApp no longer need
   a `party_net` line — only the older Excel does (disabled without one).
+- 2026-12-08 — «من / إلى» on the customer, supplier and «الكل» pages (owner: «لما اعمل من الى كل اللي تحت يبقى بين
+  التاريخين … الأرقام الأساسية ما تتغيرش»; answers: by the booking's first day, statements follow the period with the
+  balance before it, no presets): `PeriodFilter` (`party-net/PeriodFilter.tsx`, `inPeriod`, `hasPeriod`) in each header.
+  The four money cards stay as of today. With a period: the bookings line counts the period's bookings (customer:
+  bookings / sales `due` / paid, cancelled out; supplier: checked-in bookings' count / cost / sell / sell − cost, coming
+  ones in small text; «الكل»: sold / bought the same way), the realized profit shows «—» on the customer and «الكل»
+  pages (no per-booking profit on the customer side), the last bookings / «عرض كل الحجوزات» / bookings Excel take the
+  period's bookings, «الحركات المالية» (`SupplierMoves from / to`) and the statement PDF / Excel (`StatementDialog`,
+  `CombinedStatementDialog` `from / to`) ask the server for the period (opening balance = everything before it).
+  Test `src/test/period-filter.test.ts`.

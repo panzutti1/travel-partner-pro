@@ -53,7 +53,12 @@ export function CombinedStatementDialog({
   onClose,
   standing,
   currencies,
+  from = "",
+  to = "",
 }: {
+  /** the page's period (owner 2026-12-08) */
+  from?: string;
+  to?: string;
   net: PartyNet;
   onClose: () => void;
   /** the «الكل» page's figures per currency (customer page + supplier page), shown on the summary */
@@ -73,7 +78,7 @@ export function CombinedStatementDialog({
   // the old Excel needs the server's net line; the PDF does not
   const c = net.currencies.find((x) => x.currency === currency);
   const id = net.party.id;
-  const s = { party: id, currency, from: "", to: "" };
+  const s = { party: id, currency, from, to };
   const cd = useQuery(statementDetailQuery({ ...s, side: "customer" }));
   const cl = useQuery(statementQuery({ ...s, side: "customer" }));
   const sd = useQuery(statementDetailQuery({ ...s, side: "supplier" }));

@@ -219,31 +219,33 @@ export const STAGE_CSS = `
   .vxst .st-sum{grid-template-columns:1fr}
 }
 @media (max-width:767px){
-  .vxst{height:auto;min-height:100svh;--u:clamp(.62px, min(100vw / 500, 100dvh / 820), 1.1px);--t:clamp(1.06px, calc(100vw / 489), 1.12px)}
-  .vxst .st-pin{position:relative;height:auto;overflow:clip}
-  .vxst .st-par{position:sticky;top:0;inset:auto;height:100svh;margin-bottom:-100svh;
-    transform:translate3d(0,calc(max(var(--sp,0),0) * -34%),0) scale(calc(1 + max(var(--sp,0),0) * .14))}
+  /* phones too (owner 2026-12-08: «لما بعمل سكرول بايديا ما بيروحش على الصفحة اللي بعديها»): pinned, four screens of
+     swipe = the four chapters; a long panel scrolls inside first, then the page goes on */
+  .vxst{height:400svh;--u:clamp(.62px, min(100vw / 500, 100svh / 820), 1.1px);--t:clamp(1.06px, calc(100vw / 489), 1.12px)}
+  .vxst .st-pin{height:100svh}
   .vxst .st-bg video{width:max(100vw, 177.78svh);height:max(100svh, 56.25vw)}
-  .vxst .st-frame{position:relative;inset:auto;margin:calc(22*var(--u));min-height:calc(100svh - 44*var(--u));padding:calc(70*var(--t)) 0 calc(60*var(--t))}
-  .vxst .st-logo{left:calc(16*var(--t))}
-  .vxst .st-mast{right:calc(9*var(--t))}
+  .vxst .st-frame{left:calc(14*var(--u));right:calc(14*var(--u));top:calc(14*var(--u));bottom:calc(14*var(--u))}
+  .vxst .st-logo{left:calc(14*var(--t));top:calc(18*var(--t))}
+  .vxst .st-mast{right:calc(8*var(--t));top:calc(10*var(--t))}
   .vxst .st-mast .st-enter{display:none}
-  .vxst .st-index{position:relative;left:auto;top:auto;transform:none;display:flex;gap:calc(14*var(--t));overflow-x:auto;padding:0 calc(14*var(--t)) calc(6*var(--t));
-    direction:rtl}
+  .vxst .st-index{left:0;right:0;top:calc(62*var(--t));transform:none;display:flex;justify-content:center;gap:calc(14*var(--t));
+    overflow-x:auto;padding:0 calc(12*var(--t));direction:rtl;scrollbar-width:none}
   [dir=ltr] .vxst .st-index{direction:ltr}
-  .vxst .st-index li{height:calc(34*var(--t));flex:none;padding-inline-start:calc(12*var(--t))}
+  .vxst .st-index li{height:calc(30*var(--t));flex:none;padding-inline-start:calc(11*var(--t))}
   .vxst .st-index .on::before{left:auto;inset-inline-start:0}
-  .vxst .st-index button{color:rgba(232,238,250,.5)}
-  .vxst .st-body{position:relative;inset:auto;padding:calc(12*var(--t)) calc(14*var(--t)) 0}
-  .vxst .st-head{font-size:clamp(26px,8vw,34px);line-height:1.25}
-  .vxst .st-panel{flex:none}
+  .vxst .st-index button{color:rgba(232,238,250,.5);font-size:calc(12*var(--t))}
+  .vxst .st-body{left:calc(10*var(--t));right:calc(10*var(--t));top:calc(100*var(--t));bottom:calc(52*var(--t))}
+  .vxst .st-head{font-size:clamp(20px,6.4vw,28px);line-height:1.25}
+  .vxst .st-blurb{font-size:12px;line-height:1.6;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .vxst .st-panel{margin-top:10px}
+  .vxst .st-scroll{padding:12px;overscroll-behavior:auto}
+  .vxst .st-sum{gap:12px}
+  .vxst .st-cell{padding:10px 12px}
   .vxst .st-cell .v{font-size:17px;white-space:normal}
-  .vxst .st-cell.big .v{font-size:28px}
-  .vxst .st-scroll{padding:12px}
-  .vxst .st-glass{position:absolute}
-  .vxst .st-scroll{position:relative;inset:auto;overflow:visible;padding:calc(14*var(--t))}
-  .vxst .st-dock{position:absolute}
+  .vxst .st-cell.big .v{font-size:26px}
   .vxst .st-dock .div{display:none}
   .vxst .st-dock .d-b{display:none}
+}
+@media (max-width:767px) and (max-height:640px){ .vxst .st-blurb{display:none} }
 }
 `;

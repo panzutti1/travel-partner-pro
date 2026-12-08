@@ -102,6 +102,10 @@ export type CustomerBooking = {
   created_at: string;
   by: string | null;
   owner: string | null;
+  /** sell − cost of its live lines / of the lines whose service started (`supplier_costs.view` only; migration
+   *  20261208050000) — for the «من / إلى» filter */
+  profit?: number | null;
+  profit_realized?: number | null;
 };
 
 export type CustomerActivity = {

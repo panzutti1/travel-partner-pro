@@ -297,6 +297,28 @@ export function PartyAllPage({ id }: { id: string }) {
   );
   const cleanM = (m: Money): Money =>
     Object.fromEntries(Object.entries(m).filter(([, v]) => Math.abs(v) >= 0.005));
+  // the period's realized profit: his bookings (per booking from `customer_profile`) + ours from him (sell − cost
+  // of the checked-in ones)
+  const pCustM: Money = {};
+  const pSupM: Money = {};
+  if (filtered) {
+    for (const b of c.bookings)
+      if (!b.cancelled && inPeriod(b.start, period))
+        pCustM[b.currency] = (pCustM[b.currency] ?? 0) + Number(b.profit_realized ?? 0);
+    for (const b of sBooks)
+      if (b.checked_in !== false && !b.cancelled && b.cost !== null)
+        pSupM[b.currency] = (pSupM[b.currency] ?? 0) + Number(b.sell ?? 0) - Number(b.cost ?? 0);
+  }
+  const pCust = cleanM(pCustM);
+  const pSup = cleanM(pSupM);
+  const periodProfit = cleanM(
+    Object.fromEntries(
+      [...new Set([...Object.keys(pCust), ...Object.keys(pSup)])].map((k): [string, number] => [
+        k,
+        (pCust[k] ?? 0) + (pSup[k] ?? 0),
+      ]),
+    ),
+  );
   const sold = cleanM(soldM);
   const bought = cleanM(boughtM);
   const volume = cleanM(
@@ -534,13 +556,13 @@ export function PartyAllPage({ id }: { id: string }) {
         <Metric
           label="الربح المحقق"
           icon={<TrendingUp />}
-          value={filtered ? "—" : list(profitAll)}
+          value={list(filtered ? periodProfit : profitAll)}
           tone="good"
           future={
-            filtered
-              ? "الربح بيتحسب على المدة كلها بس"
-              : parts(["منه كعميل", cleanM(custProfit)], ["منه كمورد", cleanM(supProfit)]) ||
-                undefined
+            (filtered
+              ? parts(["منه كعميل", pCust], ["منه كمورد", pSup])
+              : parts(["منه كعميل", cleanM(custProfit)], ["منه كمورد", cleanM(supProfit)])) ||
+            undefined
           }
         />
       </div>

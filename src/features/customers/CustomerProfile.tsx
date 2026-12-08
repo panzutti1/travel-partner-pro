@@ -446,6 +446,11 @@ export function CustomerProfilePage({
     for (const b of live) m[b.currency] = (m[b.currency] ?? 0) + Number(b[k] ?? 0);
     return Object.entries(m).map(([currency, v]) => ({ currency, v: Math.round(v * 100) / 100 }));
   };
+  const periodProfit = (() => {
+    const m: Record<string, number> = {};
+    for (const b of live) m[b.currency] = (m[b.currency] ?? 0) + Number(b.profit_realized ?? 0);
+    return Object.entries(m).map(([currency, v]) => ({ currency, v: Math.round(v * 100) / 100 }));
+  })();
   const periodTrips = new Set(live.map((b) => b.group_id ?? b.reservation_id)).size;
   // the last 5 bookings, newest booked first, one row per booking
   const latest: CustomerProfile["bookings"] = [];
@@ -733,11 +738,11 @@ export function CustomerProfilePage({
           <Metric
             label="ربح الحجوزات (المحقق)"
             icon={<TrendingUp />}
-            value={filtered ? "—" : moneyList(profitList)}
+            value={moneyList(filtered ? periodProfit : profitList)}
             tone="good"
             future={
               filtered
-                ? "الربح بيتحسب على المدة كلها بس"
+                ? "حجوزات الفترة اللي بدأ تنفيذها"
                 : pick("profit_expected").length
                   ? `متوقع من حجوزات جاية: ${moneyList(pick("profit_expected"))}`
                   : undefined

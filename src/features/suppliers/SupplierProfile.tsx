@@ -1771,7 +1771,7 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
         {p.can.balances && (p.can.money || p.party.is_customer) && (
           <Fold
             id="statement"
-            title="كشف الحساب والحركات المالية"
+            title="الحركات المالية"
             icon={<FileText />}
             open={sections.has("statement")}
             onToggle={toggleSection}

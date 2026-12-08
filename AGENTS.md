@@ -828,3 +828,7 @@
   `BookingsTab`); folds كشف الحساب والحركات المالية (`SupplierMoves side="customer"`), الأقساط ومتابعة التحصيل
   (`MoneyTab`), الخصومات والإشعارات, نظرة عامة على رحلاته, كل الحركات, بيانات التواصل. The tabs are gone; `?tab=`
   opens its fold (bookings = the panel). UI only. Test `src/test/customer-bookings-excel.test.ts`.
+
+- 2026-12-08 — The customer page's «نظرة عامة على رحلاته» fold is gone (owner: «شيل السكشن ده»); `?tab=overview` opens nothing.
+- 2026-12-08 — The money-moves fold on the supplier and customer pages is titled «الحركات المالية» (owner: the full
+  statement is the header's PDF / Excel, so «كشف الحساب» left the title).

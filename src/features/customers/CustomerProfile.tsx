@@ -824,7 +824,7 @@ export function CustomerProfilePage({
         {p.can.statements && (
           <Fold
             id="statement"
-            title="كشف الحساب والحركات المالية"
+            title="الحركات المالية"
             icon={<FileText />}
             open={sections.has("statement")}
             onToggle={toggleSection}
@@ -867,16 +867,6 @@ export function CustomerProfilePage({
             <CustomerWhtBlock party={p.party.id} />
           </Fold>
         )}
-        <Fold
-          id="overview"
-          title="نظرة عامة على رحلاته"
-          icon={<LayoutGrid />}
-          open={sections.has("overview")}
-          onToggle={toggleSection}
-          wide
-        >
-          <Overview p={p} />
-        </Fold>
         <Fold
           id="activity"
           title={`كل الحركات (${p.activity.length})`}

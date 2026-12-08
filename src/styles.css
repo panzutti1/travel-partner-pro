@@ -242,6 +242,50 @@
    original near-black by night */
 html.dark {
   --topbar: #0f0f0f;
+  /* the raw --vx-* tokens too (owner 2026-12-08: «يكون على كل السيستم في حالة الدارك مود»), so every page that reads
+     them at night — the executive page, the shared hooks — wears the Fluxo palette. Documents (.vx-paper) re-declare
+     the day values and stay light. */
+  --vx-bg: #0f0f0f;
+  --vx-bg-2: #0f0f0f;
+  --vx-workspace: #0f0f0f;
+  --vx-surface: #141414;
+  --vx-surface-2: #171717;
+  --vx-selected: #2a1710;
+  --vx-hover: #1a1a1a;
+  --vx-line: #262626;
+  --vx-line-strong: #333333;
+  --vx-divider: #1f1f1f;
+  --vx-text: #f5f5f5;
+  --vx-text-2: #9a9a9a;
+  --vx-muted: #8a8a8a;
+  --vx-disabled: #5a5a5a;
+  --vx-teal: #ff6a3d;
+  --vx-teal-hover: #f2581d;
+  --vx-teal-soft: #2a1710;
+  --vx-focus: #ff6a3d;
+  --vx-th: #171717;
+  --vx-nav-active-bg: #1f1f1f;
+  --vx-success: #3ecf8e;
+  --vx-success-bg: rgb(62 207 142 / 0.12);
+  --vx-warning: #f2c14e;
+  --vx-warning-bg: rgb(242 193 78 / 0.12);
+  --vx-danger: #f26d6d;
+  --vx-danger-bg: rgb(242 109 109 / 0.12);
+  --vx-info: #7b61ff;
+  --vx-info-bg: rgb(123 97 255 / 0.14);
+  --vx-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --vx-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 14px -10px rgb(0 0 0 / 0.6);
+}
+/* hard-coded teal pieces of the redesigned pages, at night */
+.dark .vxc-tabs button[aria-selected="true"] {
+  background: #ff6a3d;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgb(255 106 61 / 0.18);
+}
+.dark .vxt-btn.ok {
+  background: #f2581d;
+  color: #ffffff;
+  box-shadow: 0 0 16px rgb(255 106 61 / 0.2);
 }
 /* documents keep the day palette inside the night theme */
 .dark .vx-paper {

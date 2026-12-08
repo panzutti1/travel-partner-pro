@@ -1152,7 +1152,7 @@ function printHtml(title: string, sub: string, head: string[], rows: string[][])
 const CS_CSS = `
 .vxcs{--c-bg:var(--vx-bg);--c-sf:var(--vx-surface);--c-card:var(--vx-surface);--c-up:var(--vx-bg-2);--c-line:var(--vx-line);--c-row:var(--vx-divider);
 --c-acc:var(--vx-teal);--c-good:var(--vx-success);--c-bad:var(--vx-danger);--c-warn:var(--vx-warning);--c-tx:var(--vx-text);--c-tx2:var(--vx-text-2);--c-okfg:#FFFFFF;--c-glow:rgba(229,88,43,.16)}
-.dark .vxcs{--c-bg:#0D0D0D;--c-sf:#141414;--c-card:#191919;--c-up:#1D1D1D;--c-line:#2C2C2C;--c-row:#232323;
+.dark .vxcs{--c-bg:#0F0F0F;--c-sf:#141414;--c-card:#171717;--c-up:#1F1F1F;--c-line:#2C2C2C;--c-row:#232323;
 --c-acc:#FF6A3D;--c-good:#22C58B;--c-bad:#EF7777;--c-warn:#F2C66D;--c-tx:#F4F4F4;--c-tx2:#A2A2A2;--c-okfg:#171717;--c-glow:rgba(255,106,61,.22)}
 .vxcs{font-family:"Cairo",var(--font-sans);color:var(--c-tx);background:var(--c-bg);border-radius:16px;padding:14px}
 .vxcs.drawer{border-radius:0;min-height:100%}

@@ -808,3 +808,10 @@
   --topbar` #0f0f0f. The pages with their own scoped night palettes (`.dark .vxws/.vxcb/.vxcs/.vxca/.vxcr/...`) had
   their teal grounds turned to the same neutral greys and their teal accents to the orange; status greens kept.
   The day (CIB) palette is untouched.
+
+- 2026-12-08 — Night theme everywhere («يكون على كل السيستم في حالة الدارك مود … حتى الـ 14 صفحة»): `html.dark` now also
+  sets the raw `--vx-*` tokens to the Fluxo palette (the executive page used to read the day values at night);
+  the scoped night palettes' greys are snapped to the exact Fluxo steps (#0f0f0f / #141414 / #171717 / #1f1f1f);
+  the inline dark palettes of «إنشاء حجز» (FLIGHT_LOOK, TRANSPORT_LOOK, TRIP_LOOK, FL_BTN) moved to greys + orange;
+  `.dark` overrides for the teal `.vxc-tabs` selected tab and `.vxt-btn.ok`; theme-color #0f0f0f. Documents
+  (.vx-paper, statement papers, the supplier portal) and the login page keep their own looks.

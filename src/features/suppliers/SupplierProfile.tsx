@@ -1191,7 +1191,8 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
   const q = useQuery(supplierProfileQuery(id));
   const { allows } = useAuth();
   // «بوابة المورد»: whoever sees the supplier's statement (owner 2026-12-08)
-  const canPortal = allows("supplier_costs.view") && (allows("statements.view") || allows("finance.view"));
+  const canPortal =
+    allows("supplier_costs.view") && (allows("statements.view") || allows("finance.view"));
   const [editing, setEditing] = useState(false);
   const [typing, setTyping] = useState(false);
   // the dashboard's folded sections and the panels in the middle of the page (owner 2026-12-07)

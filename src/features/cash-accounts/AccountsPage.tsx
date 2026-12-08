@@ -828,7 +828,7 @@ const CA_CSS = `
 .vxca{--a-bg:var(--vx-bg);--a-card:var(--vx-surface);--a-up:var(--vx-bg-2);--a-line:var(--vx-line);--a-row:var(--vx-divider);
 --a-acc:var(--vx-teal);--a-good:var(--vx-success);--a-good-bg:var(--vx-success-bg);--a-bad:var(--vx-danger);--a-bad-bg:var(--vx-danger-bg);
 --a-tx:var(--vx-text);--a-tx2:var(--vx-text-2);--a-onacc:#FFFFFF;--a-glow:rgba(75,75,75,.14)}
-.dark .vxca{--a-bg:#0D0D0D;--a-card:#141414;--a-up:#1C1C1C;--a-line:#2C2C2C;--a-row:#232323;
+.dark .vxca{--a-bg:#0F0F0F;--a-card:#141414;--a-up:#1F1F1F;--a-line:#2C2C2C;--a-row:#232323;
 --a-acc:#FF6A3D;--a-good:#22C58B;--a-good-bg:rgba(34,197,139,.14);--a-bad:#EF7777;--a-bad-bg:rgba(239,119,119,.12);
 --a-tx:#F4F4F4;--a-tx2:#A2A2A2;--a-onacc:#171717;--a-glow:rgba(255,106,61,.22)}
 .vxca{font-family:"Cairo",var(--font-sans);color:var(--a-tx);background:var(--a-bg);border-radius:16px;padding:16px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}

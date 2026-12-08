@@ -106,9 +106,10 @@ export const ACCOUNT_CARD_CSS = `
 .ac-card:focus-visible{outline:2px solid #ea6a1c;outline-offset:2px}
 .ac-card.on{border:2px solid #ea6a1c;box-shadow:0 0 0 3px rgba(234,106,28,.16),0 12px 28px -14px rgba(234,106,28,.55)}
 .ac-card.off{filter:grayscale(.55);opacity:.75}
-.ac-body{position:absolute;inset:4.6cqw 4.4cqw 4cqw 47%;display:flex;flex-direction:column;align-items:flex-start;gap:1.6cqw;min-width:0;direction:rtl}
+.ac-body{position:absolute;inset:4cqw 4.4cqw 4cqw 47%;display:flex;flex-direction:column;align-items:flex-start;gap:1cqw;min-width:0;direction:rtl}
+.ac-body>*{flex:none}
 .ac-title{display:flex;align-items:center;gap:1.6cqw;max-width:100%;min-width:0}
-.ac-t{font-size:4.3cqw;font-weight:800;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ac-t{font-size:4.2cqw;font-weight:800;line-height:1.4;padding-block:.1em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .ac-ic{flex:none;display:grid;place-items:center;width:7cqw;height:7cqw;border-radius:1.5cqw}
 .ac-ic svg{width:5cqw;height:5cqw}
 .ac-cib_personal .ac-ic{color:#1f3f8f}
@@ -116,14 +117,14 @@ export const ACCOUNT_CARD_CSS = `
 .ac-clearing .ac-ic{color:#1f9a8a}
 .ac-clearing .ac-ic svg{width:6.4cqw;height:6.4cqw;stroke-width:2.6}
 .ac-tax .ac-ic{background:#f6e7cc;border:.35cqw solid #c08a3e;color:#9a6322}
-.ac-sub{font-size:3.6cqw;font-weight:500;color:var(--ac-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;direction:auto}
-.ac-no{font-size:4.1cqw;font-weight:500;color:#2a3350;letter-spacing:.02em}
-.ac-bal{margin-top:auto;font-size:6.4cqw;font-weight:800;line-height:1.1;color:#0f1630;white-space:nowrap}
+.ac-sub{font-size:3.4cqw;line-height:1.5;padding-block:.12em;font-weight:500;color:var(--ac-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;direction:auto}
+.ac-no{font-size:3.8cqw;line-height:1.4;font-weight:500;color:#2a3350;letter-spacing:.02em}
+.ac-bal{margin-top:auto;font-size:6.2cqw;font-weight:800;line-height:1.2;color:#0f1630;white-space:nowrap}
 .ac-card.neg .ac-bal{color:#c0262d}
 .ac-wait{position:absolute;right:23cqw;bottom:5.2cqw;padding:.6cqw 2cqw;border-radius:99px;background:rgba(255,248,236,.94);font-size:2.9cqw;color:#a35d00;font-weight:700;white-space:nowrap}
 .ac-badge{position:absolute;right:4.4cqw;bottom:4cqw;display:grid;place-items:center;min-width:15.5cqw;height:7.2cqw;padding:0 3cqw;
   border-radius:99px;background:#c9f3d0;color:#126b2b;font-size:3.6cqw;font-weight:800;box-shadow:inset 0 0 0 .3cqw rgba(18,107,43,.12)}
 .ac-badge.stop{background:#eceef2;color:#5a6172}
-.ac-bal{margin-bottom:9.6cqw}
+.ac-bal{margin-bottom:7.8cqw}
 .ac-clearing .ac-body,.ac-tax .ac-body{left:36%}
 `;

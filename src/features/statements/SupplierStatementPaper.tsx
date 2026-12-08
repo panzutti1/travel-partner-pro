@@ -244,8 +244,15 @@ const dmyS = (iso: string | null | undefined) => {
   const m = ymd(iso);
   return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
 };
-const fmt = (n: number) =>
-  new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+// a minus stays in front of the number inside Arabic text (an LTR mark keeps it from jumping to the end)
+const fmt = (n: number) => {
+  const v = Math.abs(n) < 0.005 ? 0 : n;
+  const s = new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Math.abs(v));
+  return v < 0 ? `\u200E−${s}` : s;
+};
 
 /** what kind of supplier it is, in a word (from his types) */
 export function supplierKindWord(types: readonly string[] | null | undefined) {

@@ -138,3 +138,33 @@ describe("supplier-side balance", () => {
     );
   });
 });
+
+// What the customer paid AT the supplier stays on its own booking on the supplier's papers (owner 2026-12-08,
+// R26-00029: collected 21,000 on an 18,000 cost; the 3,000 above went 1,350 → R26-00017 and 1,650 → R26-00027).
+import { moveExcess, type ViewRegRow } from "@/features/statements/supplier-paper";
+describe("supplier excess on its own booking", () => {
+  const row = (ref: string, total: number, paid: number, n = 1): ViewRegRow => ({
+    n, ref, start: true, name: "", title: "", service: "", checkIn: "", checkOut: "", roomType: "", meal: "",
+    rooms: 1, countWord: "", nights: 1, total, paid, remaining: total - paid,
+  });
+  it("paid 21,000 / remaining −3,000 on R26-00029; R26-00017 gives back what it took; nothing counted twice", () => {
+    const reg = [row("R26-00017", 18000, 18000), row("R26-00029", 18000, 18000, 2)];
+    moveExcess(reg, [
+      { from: "R26-00029", to: "R26-00017", amount: 600 },
+      { from: "R26-00029", to: "R26-00017", amount: 750 },
+      { from: "R26-00029", to: "R26-00027", amount: 1650 },
+    ]);
+    expect(reg[1]).toMatchObject({ paid: 21000, remaining: -3000 });
+    expect(reg[0]).toMatchObject({ paid: 16650, remaining: 1350 });
+    // the totals: what the supplier really holds = 37,650; −1,650 left = what went to the coming booking
+    expect(reg.reduce((s, r) => s + r.paid, 0)).toBe(37650);
+    expect(reg.reduce((s, r) => s + r.remaining, 0)).toBe(-1650);
+  });
+  it("a booking of several rows gives back from its last rows first, never below zero on a row", () => {
+    const reg = [row("A", 100, 100, 1), { ...row("A", 50, 20, 2), start: false }, row("B", 10, 10, 3)];
+    moveExcess(reg, [{ from: "B", to: "A", amount: 60 }]);
+    expect(reg[1]).toMatchObject({ paid: 0, remaining: 50 });
+    expect(reg[0]).toMatchObject({ paid: 60, remaining: 40 });
+    expect(reg[2]).toMatchObject({ paid: 70, remaining: -60 });
+  });
+});

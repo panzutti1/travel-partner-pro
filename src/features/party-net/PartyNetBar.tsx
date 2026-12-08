@@ -97,7 +97,7 @@ export function PartyNetBar({
             variant="outline"
             className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
             onClick={() => setPaper(true)}
-            disabled={!d || d.currencies.length === 0}
+            disabled={!d}
           >
             <FileText className="size-4" /> كشف حساب موحّد
           </Button>

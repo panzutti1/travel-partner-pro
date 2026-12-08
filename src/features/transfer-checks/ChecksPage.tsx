@@ -611,9 +611,14 @@ const RAIL_CSS = `
 /* owner 2026-12-08 («الأرقام داخلة في بعض والتيبل داخل شمال»): the rail takes a column only on very wide screens,
    the table scrolls inside its card, money and facts wrap instead of being cut, the transfer and its amount stand out */
 .vxt-has-rail .vxt-tablewrap{overflow-x:auto}
-.vxt-has-rail .vxt-kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
-.vxt-has-rail .vxt-kpi .h b{white-space:normal;line-height:1.3}
-.vxt-has-rail .vxt-kpi .v{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;padding-inline-start:38px;font-size:clamp(17px,1.4vw,21px);line-height:1.25}
+/* the four cards always side by side (owner 2026-12-08: «مفيش مربع يبقى تحت»); two a row on phones only */
+.vxt-has-rail .vxt-kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media(max-width:639px){.vxt-has-rail .vxt-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.vxt-has-rail .vxt-kpi{padding:12px 12px;gap:6px}
+.vxt-has-rail .vxt-kpi .h{gap:8px}
+.vxt-has-rail .vxt-kpi .h svg{width:22px;height:22px;flex:none}
+.vxt-has-rail .vxt-kpi .h b{white-space:normal;line-height:1.3;font-size:12.5px}
+.vxt-has-rail .vxt-kpi .v{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;padding-inline-start:0;text-align:center;font-size:clamp(15px,1.3vw,21px);line-height:1.25}
 .vxt-has-rail .vxt-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
 .vxt-has-rail .vxt-fact{align-items:flex-start;padding:8px 10px}
 .vxt-has-rail .vxt-fact .v,.vxt-has-rail .vxt-fact .x{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}

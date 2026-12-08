@@ -82,6 +82,13 @@ import {
 } from "./summary";
 import { ApplyBalanceDialog } from "./ApplyBalanceDialog";
 import { Fold, Metric, MoneyCard } from "@/features/suppliers/SupplierProfile";
+import {
+  NO_PERIOD,
+  PeriodFilter,
+  hasPeriod,
+  inPeriod,
+  type Period,
+} from "@/features/party-net/PeriodFilter";
 import { PortalSection } from "@/features/supplier-portal/PortalSection";
 import { SupplierMoves } from "@/features/suppliers/SupplierMoves";
 import { StatementDialog } from "@/features/statements/StatementDialog";
@@ -319,6 +326,7 @@ export function CustomerProfilePage({
   const [excelBusy, setExcelBusy] = useState(false);
   const [stmtPdf, setStmtPdf] = useState(false);
   const [stmtXlsBusy, setStmtXlsBusy] = useState(false);
+  const [period, setPeriod] = useState<Period>(NO_PERIOD);
   const toggleSection = (k: string) =>
     setSections((s) => {
       const n = new Set(s);
@@ -428,10 +436,26 @@ export function CustomerProfilePage({
   );
   const stmtCurrency =
     p.party.default_currency || money[0]?.currency || p.bookings[0]?.currency || "EGP";
+  // «من / إلى» (owner 2026-12-08): the bookings of the period by their first day; the cards stay as of today
+  const filtered = hasPeriod(period);
+  const pb = filtered ? p.bookings.filter((b) => inPeriod(b.start, period)) : p.bookings;
+  const pp: CustomerProfile = filtered ? { ...p, bookings: pb } : p;
+  const live = pb.filter((b) => !b.cancelled);
+  const sumOn = (k: "due" | "paid") => {
+    const m: Record<string, number> = {};
+    for (const b of live) m[b.currency] = (m[b.currency] ?? 0) + Number(b[k] ?? 0);
+    return Object.entries(m).map(([currency, v]) => ({ currency, v: Math.round(v * 100) / 100 }));
+  };
+  const periodProfit = (() => {
+    const m: Record<string, number> = {};
+    for (const b of live) m[b.currency] = (m[b.currency] ?? 0) + Number(b.profit_realized ?? 0);
+    return Object.entries(m).map(([currency, v]) => ({ currency, v: Math.round(v * 100) / 100 }));
+  })();
+  const periodTrips = new Set(live.map((b) => b.group_id ?? b.reservation_id)).size;
   // the last 5 bookings, newest booked first, one row per booking
   const latest: CustomerProfile["bookings"] = [];
   const seenRes = new Set<string>();
-  for (const b of [...p.bookings].sort((x, y) => y.created_at.localeCompare(x.created_at))) {
+  for (const b of [...pb].sort((x, y) => y.created_at.localeCompare(x.created_at))) {
     const k = b.group_id ?? b.reservation_id;
     if (seenRes.has(k)) continue;
     seenRes.add(k);
@@ -442,7 +466,7 @@ export function CustomerProfilePage({
     setExcelBusy(true);
     try {
       const { downloadCustomerBookings } = await import("./bookings-excel");
-      await downloadCustomerBookings(p);
+      await downloadCustomerBookings(pp);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذر تجهيز ملف الإكسل");
     } finally {
@@ -456,8 +480,8 @@ export function CustomerProfilePage({
         party: p.party.id,
         side: "customer" as const,
         currency: stmtCurrency,
-        from: "",
-        to: "",
+        from: period.from,
+        to: period.to,
       };
       const [d, rows] = await Promise.all([
         qc.fetchQuery(statementDetailQuery(s)),
@@ -582,6 +606,7 @@ export function CustomerProfilePage({
           </div>
         )}
         <div className="flex flex-wrap gap-2">
+          <PeriodFilter value={period} onChange={setPeriod} />
           {p.can.edit && (
             <Button size="sm" variant="outline" onClick={() => setDialog("edit")}>
               <Pencil className="size-4" /> تعديل العميل
@@ -672,39 +697,55 @@ export function CustomerProfilePage({
         <Metric
           label="عدد الحجوزات"
           icon={<CalendarDays />}
-          value={p.stats.trips}
+          value={filtered ? periodTrips : p.stats.trips}
           future={
-            p.stats.upcoming
-              ? `${p.stats.upcoming} جاية${sum.next ? ` · أقرب وصول ${dateAr(sum.next)}` : ""}`
-              : undefined
+            filtered
+              ? "خلال الفترة"
+              : p.stats.upcoming
+                ? `${p.stats.upcoming} جاية${sum.next ? ` · أقرب وصول ${dateAr(sum.next)}` : ""}`
+                : undefined
           }
         />
         <Metric
           label="إجمالي المبيعات"
           icon={<Coins />}
-          value={moneyList(money.map((m) => ({ currency: m.currency, v: m.sold })))}
+          value={moneyList(
+            filtered ? sumOn("due") : money.map((m) => ({ currency: m.currency, v: m.sold })),
+          )}
           future={
-            Object.keys(sum.average).length
-              ? `متوسط الحجز ${moneyList(asList(sum.average))}`
-              : undefined
+            filtered
+              ? "خلال الفترة · من غير الملغي"
+              : Object.keys(sum.average).length
+                ? `متوسط الحجز ${moneyList(asList(sum.average))}`
+                : undefined
           }
         />
         <Metric
           label="إجمالي المدفوع"
           icon={<HandCoins />}
-          value={moneyList(money.map((m) => ({ currency: m.currency, v: m.paid })))}
-          future={pendingList.length ? `+ ${moneyList(pendingList)} مستني تأكيد` : undefined}
+          value={moneyList(
+            filtered ? sumOn("paid") : money.map((m) => ({ currency: m.currency, v: m.paid })),
+          )}
+          future={
+            filtered
+              ? "على حجوزات الفترة"
+              : pendingList.length
+                ? `+ ${moneyList(pendingList)} مستني تأكيد`
+                : undefined
+          }
         />
         {p.can.money && (
           <Metric
             label="ربح الحجوزات (المحقق)"
             icon={<TrendingUp />}
-            value={moneyList(profitList)}
+            value={moneyList(filtered ? periodProfit : profitList)}
             tone="good"
             future={
-              pick("profit_expected").length
-                ? `متوقع من حجوزات جاية: ${moneyList(pick("profit_expected"))}`
-                : undefined
+              filtered
+                ? "حجوزات الفترة اللي بدأ تنفيذها"
+                : pick("profit_expected").length
+                  ? `متوقع من حجوزات جاية: ${moneyList(pick("profit_expected"))}`
+                  : undefined
             }
           />
         )}
@@ -761,7 +802,7 @@ export function CustomerProfilePage({
               {excelBusy ? "بيجهّز…" : "نزّل كل الحجوزات Excel"}
             </Button>
             <Button size="sm" variant="outline" onClick={() => setPanel("bookings")}>
-              عرض كل الحجوزات ({p.bookings_total ?? p.bookings.length})
+              عرض كل الحجوزات ({filtered ? pb.length : (p.bookings_total ?? p.bookings.length)})
             </Button>
           </span>
         </div>
@@ -843,6 +884,8 @@ export function CustomerProfilePage({
           >
             <SupplierMoves
               side="customer"
+              from={period.from}
+              to={period.to}
               party={p.party.id}
               name={p.party.name}
               code={p.party.code}
@@ -1004,7 +1047,7 @@ export function CustomerProfilePage({
                     كل الحجوزات.
                   </p>
                 )}
-                <BookingsTab p={p} />
+                <BookingsTab p={pp} />
               </>
             )}
           </DialogContent>
@@ -1014,6 +1057,8 @@ export function CustomerProfilePage({
         <StatementDialog
           party={p.party.id}
           side="customer"
+          from={period.from}
+          to={period.to}
           currency={stmtCurrency}
           name={p.party.name}
           onClose={() => setStmtPdf(false)}

@@ -880,3 +880,15 @@
   currency when nothing is open, so the button stayed disabled): the buttons only wait for `party_net`; the dialog takes
   `currencies` (the «الكل» page's) and falls back to `party_net`'s, else EGP; the PDF / print / WhatsApp no longer need
   a `party_net` line — only the older Excel does (disabled without one).
+- 2026-12-08 — «من / إلى» on the customer, supplier and «الكل» pages (owner: «لما اعمل من الى كل اللي تحت يبقى بين
+  التاريخين … الأرقام الأساسية ما تتغيرش»; answers: by the booking's first day, statements follow the period with the
+  balance before it, no presets): `PeriodFilter` (`party-net/PeriodFilter.tsx`, `inPeriod`, `hasPeriod`) in each header.
+  The four money cards stay as of today. With a period: the bookings line counts the period's bookings (customer:
+  bookings / sales `due` / paid, cancelled out; supplier: checked-in bookings' count / cost / sell / sell − cost, coming
+  ones in small text; «الكل»: sold / bought the same way), the realized profit = the period's bookings' `profit_realized` (customer side, per booking
+  since migration `20261208050000_customer_profile_booking_profit`: `ops_private.customer_profile` adds `profit` /
+  `profit_realized` to each live booking for `supplier_costs.view`, same rule as the totals — checked rollback-only: 22
+  currencies, sums = totals − additions) and sell − cost of the checked-in supplier bookings, the last bookings / «عرض كل الحجوزات» / bookings Excel take the
+  period's bookings, «الحركات المالية» (`SupplierMoves from / to`) and the statement PDF / Excel (`StatementDialog`,
+  `CombinedStatementDialog` `from / to`) ask the server for the period (opening balance = everything before it).
+  Test `src/test/period-filter.test.ts`.

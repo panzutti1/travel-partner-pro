@@ -19,7 +19,12 @@ export function SupplierMoves({
   currencies,
   side = "supplier",
   both = false,
+  from = "",
+  to = "",
 }: {
+  /** the page's period (owner 2026-12-08) */
+  from?: string;
+  to?: string;
   side?: "supplier" | "customer";
   /** «الكل» page (owner 2026-12-08): the moves of BOTH sides, each tagged كعميل / كمورد */
   both?: boolean;
@@ -31,10 +36,10 @@ export function SupplierMoves({
   const [cur, setCur] = useState(currencies[0] ?? "EGP");
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState(false);
-  const q = useQuery(statementDetailQuery({ party, side, currency: cur, from: "", to: "" }));
+  const q = useQuery(statementDetailQuery({ party, side, currency: cur, from, to }));
   const other = side === "supplier" ? "customer" : "supplier";
   const q2 = useQuery({
-    ...statementDetailQuery({ party, side: other, currency: cur, from: "", to: "" }),
+    ...statementDetailQuery({ party, side: other, currency: cur, from, to }),
     enabled: both,
   });
   const rows = useMemo(() => {

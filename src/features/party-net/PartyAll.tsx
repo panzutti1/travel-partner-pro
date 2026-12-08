@@ -60,6 +60,7 @@ import { NewRequestDialog } from "@/features/transfer-requests/components";
 import { DepositDialog } from "@/features/customers/AccountDialogs";
 import { customerAccountsQuery } from "@/features/hotel-bookings/api";
 import { PartySideSwitch } from "./PartySideSwitch";
+import { NO_PERIOD, PeriodFilter, hasPeriod, inPeriod, type Period } from "./PeriodFilter";
 import { PriceCompareBlock } from "./PriceCompare";
 import {
   ALL_FILTERS,
@@ -202,6 +203,7 @@ export function PartyAllPage({ id }: { id: string }) {
   const [paper, setPaper] = useState(false);
   const [deposit, setDeposit] = useState(false);
   const [pay, setPay] = useState(false);
+  const [period, setPeriod] = useState<Period>(NO_PERIOD);
   if (cq.error) return <ErrorBox error={cq.error} />;
   if (sq.error) return <ErrorBox error={sq.error} />;
   if (!cq.data || !sq.data) return <Loading label="بنجمع حسابه كعميل وكمورد" />;
@@ -254,16 +256,29 @@ export function PartyAllPage({ id }: { id: string }) {
   const roomDiffers = Object.keys({ ...serverRoom, ...u.room }).some(
     (k) => Math.abs((serverRoom[k] ?? 0) - (u.room[k] ?? 0)) > 0.005,
   );
+  // «من / إلى» (owner 2026-12-08): bookings of the period by their first day; the cards stay as of today
+  const filtered = hasPeriod(period);
+  const pRows = filtered ? rows.filter((r) => inPeriod(r.start, period)) : rows;
+  const sBooks = filtered ? s.bookings.filter((b) => inPeriod(b.start, period)) : s.bookings;
   // the work with him: each side as its own page counts it
   const comingCost: Money = {};
-  for (const b of s.bookings)
+  for (const b of sBooks)
     if (b.checked_in === false && !b.cancelled)
       comingCost[b.currency] = (comingCost[b.currency] ?? 0) + Number(b.cost ?? 0);
   const soldM: Money = {};
-  for (const m of c.stats.money) if (Number(m.sold) > 0) soldM[m.currency] = Number(m.sold);
   const boughtM: Money = {};
-  for (const m of s.stats.money)
-    boughtM[m.currency] = Number(m.cost ?? 0) - (comingCost[m.currency] ?? 0);
+  if (filtered) {
+    for (const r of pRows)
+      if (r.side === "customer" && !r.cancelled)
+        soldM[r.currency] = (soldM[r.currency] ?? 0) + r.amount;
+    for (const b of sBooks)
+      if (b.checked_in !== false && !b.cancelled)
+        boughtM[b.currency] = (boughtM[b.currency] ?? 0) + Number(b.cost ?? 0);
+  } else {
+    for (const m of c.stats.money) if (Number(m.sold) > 0) soldM[m.currency] = Number(m.sold);
+    for (const m of s.stats.money)
+      boughtM[m.currency] = Number(m.cost ?? 0) - (comingCost[m.currency] ?? 0);
+  }
   const asMoney = (xs: { currency: string; v: number }[]): Money =>
     Object.fromEntries(xs.map((x): [string, number] => [x.currency, x.v]));
   const custProfit = asMoney(
@@ -282,6 +297,28 @@ export function PartyAllPage({ id }: { id: string }) {
   );
   const cleanM = (m: Money): Money =>
     Object.fromEntries(Object.entries(m).filter(([, v]) => Math.abs(v) >= 0.005));
+  // the period's realized profit: his bookings (per booking from `customer_profile`) + ours from him (sell − cost
+  // of the checked-in ones)
+  const pCustM: Money = {};
+  const pSupM: Money = {};
+  if (filtered) {
+    for (const b of c.bookings)
+      if (!b.cancelled && inPeriod(b.start, period))
+        pCustM[b.currency] = (pCustM[b.currency] ?? 0) + Number(b.profit_realized ?? 0);
+    for (const b of sBooks)
+      if (b.checked_in !== false && !b.cancelled && b.cost !== null)
+        pSupM[b.currency] = (pSupM[b.currency] ?? 0) + Number(b.sell ?? 0) - Number(b.cost ?? 0);
+  }
+  const pCust = cleanM(pCustM);
+  const pSup = cleanM(pSupM);
+  const periodProfit = cleanM(
+    Object.fromEntries(
+      [...new Set([...Object.keys(pCust), ...Object.keys(pSup)])].map((k): [string, number] => [
+        k,
+        (pCust[k] ?? 0) + (pSup[k] ?? 0),
+      ]),
+    ),
+  );
   const sold = cleanM(soldM);
   const bought = cleanM(boughtM);
   const volume = cleanM(
@@ -301,9 +338,9 @@ export function PartyAllPage({ id }: { id: string }) {
   );
   const roomList = rm.filter((r) => r.room > 0.005);
   const canNet = Boolean(nq.data?.can_net) && roomList.length > 0;
-  const shownRows = rows.filter((r) => bookSide === "all" || r.side === bookSide);
+  const shownRows = pRows.filter((r) => bookSide === "all" || r.side === bookSide);
   const last5 = shownRows.slice(0, 5);
-  const count = (k: "customer" | "supplier") => rows.filter((r) => r.side === k).length;
+  const count = (k: "customer" | "supplier") => pRows.filter((r) => r.side === k).length;
   const nextPay = s.can.money ? nextPayable(s.payables) : null;
   const currencies = Array.from(
     new Set([
@@ -323,7 +360,7 @@ export function PartyAllPage({ id }: { id: string }) {
     setExcelBusy(true);
     try {
       const { downloadAllBookings } = await import("./all-excel");
-      await downloadAllBookings(c.party, rows);
+      await downloadAllBookings(c.party, pRows);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذر تجهيز ملف الإكسل");
     } finally {
@@ -429,6 +466,7 @@ export function PartyAllPage({ id }: { id: string }) {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
+          <PeriodFilter value={period} onChange={setPeriod} />
           <Button size="sm" disabled={!nq.data} onClick={() => setPaper(true)}>
             <FileText className="size-4" /> كشف حساب موحّد PDF
           </Button>
@@ -497,13 +535,13 @@ export function PartyAllPage({ id }: { id: string }) {
           label="حجم التعامل"
           icon={<Handshake />}
           value={list(volume)}
-          future={`${count("customer")} خد مننا · ${count("supplier")} خدنا منه${live ? ` · ${live} شغالة` : ""}`}
+          future={`${count("customer")} خد مننا · ${count("supplier")} خدنا منه${filtered ? " · خلال الفترة" : live ? ` · ${live} شغالة` : ""}`}
         />
         <Metric
           label="مبيعاتنا له (كعميل)"
           icon={<ShoppingBag />}
           value={list(sold)}
-          future="من غير الملغي — زي صفحته كعميل"
+          future={filtered ? "خلال الفترة · من غير الملغي" : "من غير الملغي — زي صفحته كعميل"}
         />
         <Metric
           label="مشترياتنا منه (كمورد)"
@@ -518,10 +556,13 @@ export function PartyAllPage({ id }: { id: string }) {
         <Metric
           label="الربح المحقق"
           icon={<TrendingUp />}
-          value={list(profitAll)}
+          value={list(filtered ? periodProfit : profitAll)}
           tone="good"
           future={
-            parts(["منه كعميل", cleanM(custProfit)], ["منه كمورد", cleanM(supProfit)]) || undefined
+            (filtered
+              ? parts(["منه كعميل", pCust], ["منه كمورد", pSup])
+              : parts(["منه كعميل", cleanM(custProfit)], ["منه كمورد", cleanM(supProfit)])) ||
+            undefined
           }
         />
       </div>
@@ -573,7 +614,7 @@ export function PartyAllPage({ id }: { id: string }) {
           <span className="inline-flex items-center gap-0.5 rounded-full bg-muted p-0.5 ring-1 ring-inset ring-border">
             {(
               [
-                ["all", "الكل", rows.length],
+                ["all", "الكل", pRows.length],
                 ["customer", "خد مننا", count("customer")],
                 ["supplier", "خدنا منه", count("supplier")],
               ] as const
@@ -598,14 +639,14 @@ export function PartyAllPage({ id }: { id: string }) {
             <Button
               size="sm"
               variant="outline"
-              disabled={excelBusy || !rows.length}
+              disabled={excelBusy || !pRows.length}
               onClick={() => void bookingsExcel()}
             >
               <FileSpreadsheet className="size-4" />{" "}
               {excelBusy ? "بيجهّز…" : "نزّل كل الحجوزات Excel"}
             </Button>
             <Button size="sm" variant="outline" onClick={() => setPanel("bookings")}>
-              عرض كل الحجوزات ({rows.length})
+              عرض كل الحجوزات ({pRows.length})
             </Button>
           </span>
         </div>
@@ -692,6 +733,8 @@ export function PartyAllPage({ id }: { id: string }) {
           wide
         >
           <SupplierMoves
+            from={period.from}
+            to={period.to}
             side="customer"
             both
             party={id}
@@ -769,7 +812,7 @@ export function PartyAllPage({ id }: { id: string }) {
                 </Button>
               </div>
             )}
-            {panel === "bookings" && <AllBookingsTab rows={rows} />}
+            {panel === "bookings" && <AllBookingsTab rows={pRows} />}
             {panel === "net" && <PartyNetBar party={id} view="all" both nav={false} />}
           </DialogContent>
         </Dialog>
@@ -779,6 +822,8 @@ export function PartyAllPage({ id }: { id: string }) {
       )}
       {paper && nq.data && (
         <CombinedStatementDialog
+          from={period.from}
+          to={period.to}
           net={nq.data}
           standing={Object.fromEntries(
             [

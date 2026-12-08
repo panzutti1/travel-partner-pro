@@ -2,7 +2,7 @@
 // تفصيلة»; our bookings from him show at their cost — «هو المورد وده سعره»): the customer paper (cover + his bookings
 // with us + his payments), then the supplier paper without a second cover (our bookings from him + what we paid),
 // then one «صافي الحساب» page. PDF (images), print with real text, WhatsApp, and one Excel with both sides + the net.
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Download,
@@ -23,22 +23,24 @@ import { statementQuery } from "@/features/finance/api";
 import { todayCairo } from "@/features/finance/model";
 import { formatMoney } from "@/features/operations/model";
 import { statementDetailQuery } from "@/features/statements/api";
-import {
-  PAGE_H,
-  PAGE_W,
-  STATEMENT_CSS,
-  StatementPaper,
-  type StatementTail,
-} from "@/features/statements/StatementPaper";
+import { type StatementTail } from "@/features/statements/StatementPaper";
 import { customerFileName } from "@/features/statements/customer-sheet";
 import type { NetCurrency, PartyNet } from "./api";
+import { ConsolidatedPaper, CONS_CSS } from "@/features/statements/ConsolidatedPaper";
+import { buildConsolidatedView, type ConsStanding } from "@/features/statements/consolidated-paper";
+import { buildCustomerView } from "@/features/statements/customer-paper";
+import { buildSupplierView } from "@/features/statements/supplier-paper";
+import {
+  SUP_PAGE_H,
+  SUP_PAGE_W,
+  SUP_STATEMENT_CSS,
+} from "@/features/statements/SupplierStatementPaper";
 import { netLines, netSide, shownNet } from "./model";
 
-const W = PAGE_W;
+// the consolidated paper (owner 2026-12-08): the supplier statement's A4 portrait look
+const W = SUP_PAGE_W;
 const pageNodes = (root: HTMLElement) =>
-  Array.from(
-    root.querySelectorAll<HTMLElement>(":scope > [data-part] > .vxs > div > [data-pdf-page]"),
-  );
+  Array.from(root.querySelectorAll<HTMLElement>(":scope > .vxsp > div > [data-pdf-page]"));
 
 export const combinedFileName = (name: string, today: string, ext: "pdf" | "xlsx") =>
   `${name
@@ -46,7 +48,16 @@ export const combinedFileName = (name: string, today: string, ext: "pdf" | "xlsx
     .replace(/\s+/g, " ")
     .trim()} - كشف حساب موحد Statement - ${today}.${ext}`;
 
-export function CombinedStatementDialog({ net, onClose }: { net: PartyNet; onClose: () => void }) {
+export function CombinedStatementDialog({
+  net,
+  onClose,
+  standing,
+}: {
+  net: PartyNet;
+  onClose: () => void;
+  /** the «الكل» page's figures per currency (customer page + supplier page), shown on the summary */
+  standing?: Record<string, ConsStanding> | undefined;
+}) {
   const company = useCompany();
   const today = todayCairo();
   const [currency, setCurrency] = useState(net.currencies[0]?.currency ?? "EGP");
@@ -63,7 +74,18 @@ export function CombinedStatementDialog({ net, onClose }: { net: PartyNet; onClo
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
   const [sheet, setSheet] = useState<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(0.7);
-  const [height, setHeight] = useState(PAGE_H);
+  const [height, setHeight] = useState(SUP_PAGE_H);
+  const view = useMemo(
+    () =>
+      cd.data && cl.data && sd.data && sl.data
+        ? buildConsolidatedView(
+            buildCustomerView(cd.data, cl.data, today),
+            buildSupplierView(sd.data, sl.data, today),
+            standing?.[currency] ?? null,
+          )
+        : null,
+    [cd.data, cl.data, sd.data, sl.data, today, standing, currency],
+  );
   const [busy, setBusy] = useState<"" | "wa" | "pdf" | "print" | "xlsx">("");
   useLayoutEffect(() => {
     if (!frame) return;
@@ -98,9 +120,9 @@ export function CombinedStatementDialog({ net, onClose }: { net: PartyNet; onClo
       .join("");
     w.document.write(
       `<!doctype html><html dir="ltr"><head><meta charset="utf-8"><title>${pdfName.replace(/\.pdf$/, "")}</title>${styles}` +
-        `<style>${STATEMENT_CSS}@page{size:A4 landscape;margin:0}html,body{margin:0;background:#fff}` +
-        `.vxs .page{break-after:page;page-break-after:always;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>` +
-        `</head><body><div class="vxs">${pages}</div></body></html>`,
+        `<style>${SUP_STATEMENT_CSS}${CONS_CSS}@page{size:A4 portrait;margin:0}html,body{margin:0;background:#fff}` +
+        `.vxsp .page{break-after:page;page-break-after:always;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>` +
+        `</head><body><div class="vxsp">${pages}</div></body></html>`,
     );
     w.document.close();
     void (w.document.fonts?.ready ?? Promise.resolve()).then(() =>
@@ -116,15 +138,16 @@ export function CombinedStatementDialog({ net, onClose }: { net: PartyNet; onClo
     setBusy(kind);
     try {
       const { pagesToPdf } = await import("@/features/vouchers/pdf");
-      const blob = await pagesToPdf(pageNodes(sheet), { landscape: true });
+      const blob = await pagesToPdf(pageNodes(sheet), { landscape: false });
       if (kind === "pdf") downloadBlob(blob, pdfName);
       else {
-        const side = netSide(c);
+        // the paper's own net (plus = he owes us)
+        const n = view ? view.standing.net : shownNet(c);
         const tail =
-          side === "him"
-            ? `والصافي المستحق عليكم ${formatMoney(shownNet(c), c.currency)}.`
-            : side === "us"
-              ? `والصافي المستحق لكم ${formatMoney(-shownNet(c), c.currency)}.`
+          n > 0.005
+            ? `والصافي المستحق عليكم ${formatMoney(n, c.currency)}.`
+            : n < -0.005
+              ? `والصافي المستحق لكم ${formatMoney(-n, c.currency)}.`
               : "والحساب خالص.";
         const text = `أهلاً ${net.party.name}، مرفق كشف الحساب الموحد بيننا كعميل ومورد من ${company.name}، ${tail} يرجى مراجعته وإبلاغنا بأي ملاحظات.`;
         const res = await shareOnWhatsApp(blob, pdfName, text, cd.data?.party.phone ?? null);
@@ -176,7 +199,7 @@ export function CombinedStatementDialog({ net, onClose }: { net: PartyNet; onClo
             </DialogTitle>
             <DialogDescription className="text-xs">
               {net.party.name} · {currency}
-              {ready && " · حسابه كعميل، ثم حسابه كمورد، ثم صافي الحساب"}
+              {ready && " · مبيعات ومشتريات في سجل واحد بمدين ودائن، ثم المدفوعات والرصيد الصافي"}
             </DialogDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -241,28 +264,8 @@ export function CombinedStatementDialog({ net, onClose }: { net: PartyNet; onClo
               style={{ width: W * scale, height: height * scale }}
             >
               <div style={{ width: W, transform: `scale(${scale})`, transformOrigin: "top left" }}>
-                <div
-                  ref={setSheet}
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    gap: 24,
-                  }}
-                >
-                  <div data-part="customer">
-                    <StatementPaper d={cd.data!} rows={cl.data!} company={company} today={today} />
-                  </div>
-                  <div data-part="supplier">
-                    <StatementPaper
-                      d={sd.data!}
-                      rows={sl.data!}
-                      company={company}
-                      today={today}
-                      noCover
-                      tail={netTail(c!, net.party.name)}
-                    />
-                  </div>
+                <div ref={setSheet}>
+                  {view && <ConsolidatedPaper view={view} company={company} />}
                 </div>
               </div>
             </div>

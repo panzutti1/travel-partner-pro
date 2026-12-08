@@ -864,3 +864,14 @@
   record now) shows under the card only when it differs. Metrics as each page counts them: مبيعاتنا له = customer
   `sold`; مشترياتنا منه = supplier cost less coming bookings; الربح المحقق = `netProfit` of `profit_realized` on both
   sides (was the total profit incl. expected); حجم التعامل = the two. Test in `src/test/party-all-excel.test.ts`.
+- 2026-12-08 — «كشف حساب موحّد» on the supplier statement's paper (owner: «زي العملاء والموردين بالظبط … تيبل حجوزات
+  واحد فيه الحالة … مصطلح بروفيشنال … مدين ودائن»; answers: «مبيعات / مشتريات», bookings table + payments table, the
+  supplier paper's look, coming supplier bookings left out). `buildConsolidatedView(customerView, supplierView,
+  standing)` (`statements/consolidated-paper.ts`, pure) + `ConsolidatedPaper` (`statements/ConsolidatedPaper.tsx`,
+  `.vxsp` + `CONS_CSS`): cover «كشف حساب موحّد — عميل ومورد»; «ملخص الحساب الموحّد» (each side: bookings / value /
+  paid / left; the «الكل» page's net, المستحق عليكم / لكم, insurance apart — `standing` passed from `PartyAllPage`, else
+  the two statements' closings); ONE register — every booking of both statements by first day, «طبيعة التعامل»
+  مبيعات (مدين عليكم = his bookings with us) / مشتريات (دائن لكم = ours from him, checked-in only), المسدد, المتبقي,
+  totals; ONE payments table — his payments / discounts = دائن, ours to him / refunds to him = مدين, «تسوية (مقاصة)»
+  both sides; معادلة الرصيد = customer closing − supplier closing, signatures. `CombinedStatementDialog` draws it
+  (portrait PDF / print); its Excel is still the older two-side workbook. Test `src/test/consolidated-paper.test.ts`.

@@ -854,3 +854,12 @@
   (`AllBookingsTab` panel); folds الحركات المالية (`SupplierMoves both` — both sides merged, each move tagged كعميل /
   كمورد), البيع والشراء بالشهور, مقارنة أسعاره, بيانات التواصل. The tabs and old tiles are gone. UI only. Test
   `src/test/party-all-excel.test.ts`.
+- 2026-12-08 — «الكل» numbers = his customer page + his supplier page (owner: «في حسابات غلط … ليه ما بضربش حساب العميل
+  وحساب المورد ويطلع لي الحساب الموحد؟»): the four cards no longer read `party_offset_rooms` (it counts every open
+  supplier booking, coming ones too, so it never matched the supplier page). `unifiedAccount(c, supplierStanding().after)`
+  (`party-net/all.ts`): لينا = customer «المستحقات على العميل» (`owes`) + supplier «المستحقات على المورد» (`ahead`);
+  علينا = customer «المستحقات للعميل» (`balances`) + supplier «المستحقات للمورد» (`now`, checked-in only); الصافي =
+  لينا − علينا; متاح للمقاصة = the smaller. Each card names its two parts. The server's room (what «اعمل مقاصة» can
+  record now) shows under the card only when it differs. Metrics as each page counts them: مبيعاتنا له = customer
+  `sold`; مشترياتنا منه = supplier cost less coming bookings; الربح المحقق = `netProfit` of `profit_realized` on both
+  sides (was the total profit incl. expected); حجم التعامل = the two. Test in `src/test/party-all-excel.test.ts`.

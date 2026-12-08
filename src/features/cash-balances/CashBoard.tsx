@@ -84,6 +84,8 @@ import {
   sumText,
   type AccountFilters,
 } from "./model";
+import { ACCOUNT_CARD_CSS, AccountCard } from "./AccountCard";
+import { accountTheme } from "./account-theme";
 
 const SIZES = [10, 25, 50, 100];
 const FILTERS: AccountFilters = {
@@ -140,6 +142,12 @@ export function CashBoard({
     enabled: can,
   });
   const pending = useQuery({ ...accountPendingQuery, enabled: can });
+  // bank name / number for the branded cards (the same list the details panel reads)
+  const details = useQuery(cashAccountsQuery);
+  const detailOf = useMemo(
+    () => new Map((details.data ?? []).map((d) => [d.id, d])),
+    [details.data],
+  );
   const [f, setF] = useState<AccountFilters>(FILTERS);
   const [more, setMore] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -242,7 +250,7 @@ export function CashBoard({
 
   return (
     <div className="vxcs" dir="rtl">
-      <style>{CS_CSS}</style>
+      <style>{CS_CSS + ACCOUNT_CARD_CSS}</style>
       <div className="cs-grid">
         <aside className="cs-side" aria-label="تفاصيل الخزينة / الحساب">
           {panel ?? <div className="cs-card cs-sk tall" />}
@@ -455,6 +463,25 @@ export function CashBoard({
                   const Icon = iconOf(a);
                   const on = a.id === selected?.id;
                   const wait = pending.data?.get(a.id);
+                  const d = detailOf.get(a.id);
+                  // the owner's branded cards (2026-12-08); an account of no known brand keeps the plain card
+                  const theme = accountTheme({ ...a, bank_name: d?.bank_name ?? "" });
+                  if (theme)
+                    return (
+                      <AccountCard
+                        key={a.id}
+                        theme={theme}
+                        name={a.name}
+                        code={a.code}
+                        number={d?.account_number}
+                        balance={money(Number(a.balance), a.currency)}
+                        negative={Number(a.balance) < 0}
+                        active={a.is_active}
+                        selected={on}
+                        wait={wait ? money(wait.amount, a.currency) : null}
+                        onSelect={() => onSelect(a.id)}
+                      />
+                    );
                   return (
                     <button
                       key={a.id}
@@ -508,7 +535,7 @@ export function CashBoard({
         <SheetContent side="right" className="w-[92vw] max-w-sm overflow-y-auto border-0 p-0">
           <SheetTitle className="sr-only">تفاصيل الخزينة / الحساب</SheetTitle>
           <div className="vxcs drawer" dir="rtl">
-            <style>{CS_CSS}</style>
+            <style>{CS_CSS + ACCOUNT_CARD_CSS}</style>
             {panel}
           </div>
         </SheetContent>
@@ -1219,7 +1246,7 @@ const CS_CSS = `
 .cs-more{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:10px 12px;border:1px dashed var(--c-line);border-radius:10px}
 .cs-check{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer}
 .cs-check input{accent-color:var(--c-acc)}
-.cs-cards{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.cs-cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}
 .cs-acc{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:76px;padding:12px 14px;border:1px solid var(--c-line);border-radius:12px;background:var(--c-card);text-align:start;cursor:pointer;transition:border-color .15s,box-shadow .15s;min-width:0}
 .cs-acc:hover{border-color:color-mix(in oklab,var(--c-acc) 60%,var(--c-line))}
 .cs-acc:focus-visible{outline:2px solid var(--c-acc);outline-offset:2px}
@@ -1299,8 +1326,8 @@ const CS_CSS = `
 .cs-panel dd{font-weight:700;text-align:end}
 .cs-panel dl.sum dd b{font-size:14px}
 .cs-panel .actions{display:grid;gap:8px}
-@media (max-width:1439px){.cs-cards{grid-template-columns:repeat(3,minmax(0,1fr))}.cs-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:1179px){.cs-grid{grid-template-columns:minmax(0,1fr)}.cs-side{display:none}.cs-btn.only-sm{display:inline-flex}.cs-panel .ph .x{display:grid}.cs-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1439px){.cs-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1179px){.cs-grid{grid-template-columns:minmax(0,1fr)}.cs-side{display:none}.cs-btn.only-sm{display:inline-flex}.cs-panel .ph .x{display:grid}}
 @media (max-width:767px){
 .vxcs{padding:10px}
 .cs-head h1{font-size:21px}
@@ -1309,7 +1336,6 @@ const CS_CSS = `
 .cs-sel,.cs-search{min-width:0;flex:1 1 100%;max-width:none}
 .cs-bar>.cs-btn:last-of-type{margin-inline-start:0}
 .cs-bar .cs-btn{flex:1}
-.cs-cards{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .cs-acc{flex-direction:row-reverse;justify-content:flex-end;padding:10px}
 .cs-acc .ic{width:34px;height:34px}.cs-acc .bal{font-size:14px}
 .cs-ledger .tools{width:100%}.cs-date{flex:1}.cs-date input{width:100%}
@@ -1322,5 +1348,4 @@ const CS_CSS = `
 .cs-table td.desc{grid-column:1/-1;min-width:0}
 .cs-ledger .foot{justify-content:center}
 }
-@media (max-width:420px){.cs-cards{grid-template-columns:minmax(0,1fr)}}
 `;

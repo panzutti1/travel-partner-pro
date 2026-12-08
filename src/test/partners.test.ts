@@ -131,7 +131,7 @@ describe("«كل العملاء والموردين» (owner 2026-12-02)", () => 
     expect(t.bought).toEqual({ EGP: 900 });
     expect(t.insurance).toEqual({ EGP: 70 });
     expect(t.supLateLive).toEqual({ EGP: 40 });
-    expect([t.bookings, t.done, t.live, t.custLate]).toEqual([6, 4, 2, 1]);
+    expect([t.bookings, t.done, t.live, t.custLate]).toEqual([3, 1, 2, 1]);
     // owner 2026-12-08: net = customers' debts + ours with suppliers (balance + insurance) − customers' balance −
     // what we owe suppliers after check-in (+ openings)
     const n = (m: Record<string, number>) => m["EGP"] ?? 0;

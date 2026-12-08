@@ -911,3 +911,10 @@
   الموردين» (`ourAll` = balance incl. paid above cost / at the supplier + insurance) · «المستحقات علينا للموردين»
   (`weOweNow` = `owed_done` + `owed_open`; bookings not checked in yet in small text, not counted). Row 2: sales,
   purchases, bookings, late. `partnerTotals` in `partners/model.ts`, test `src/test/partners.test.ts`.
+- 2026-12-08 — «كل العملاء والموردين» numbers checked with the owner («فيها حاجات غلط»): (1) «اكتملت / اتسكنت» in
+  `customer_directory` / `supplier_directory` now = stage checked_in / completed OR a room marked «سكن»
+  (`hotel_room_arrivals.status = 'in'`, the supplier page's rule) — migration `20261208150000_directories_checked_in_rule`
+  (guarded replaces of the stage expressions; checked rollback-only: done 4 → 13, sales done 44,325 → 449,495, cost
+  done 56,850 → 414,020, owed after check-in 9,950 → 21,450.90); (2) «إجمالي الحجوزات» counted every booking twice
+  (customer + supplier side, 46 for 23): `partnerTotals` counts the customer side only (supplier side only for a reader
+  who sees no customers).

@@ -3,7 +3,8 @@
 // and his contacts. Same look as the customer / supplier pages. Finance and the GM only (it shows our costs).
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   ArrowDownToLine,
   ArrowRight,
@@ -20,6 +21,13 @@ import {
   Truck,
   UserRound,
   Users,
+  ArrowLeftRight,
+  Copy,
+  FileSpreadsheet,
+  FileText,
+  Mail,
+  Scale,
+  Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getLang } from "@/lib/i18n";
@@ -36,8 +44,18 @@ import { supplierProfileQuery } from "@/features/suppliers/api";
 import { KIND_LABEL } from "@/features/suppliers/model";
 import { SupplierAvatar } from "@/features/suppliers/SuppliersPage";
 import { Block, Row, Tile, TileRow } from "@/features/suppliers/SupplierProfile";
-import { partyNetQuery } from "./api";
-import { PartyNetButton } from "./PartyNetBar";
+import { offsetRoomsQuery, partyNetQuery, type OffsetRoom } from "./api";
+import { NetDialog, PartyNetBar } from "./PartyNetBar";
+import { CombinedStatementDialog } from "./CombinedStatement";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Fold, Metric, MoneyCard } from "@/features/suppliers/SupplierProfile";
+import { SupplierMoves } from "@/features/suppliers/SupplierMoves";
+import { PoolRequestDialog } from "@/features/suppliers/SupplierMoney";
+import { nextPayable } from "@/features/suppliers/SupplierActions";
+import { PartyAdjustButton } from "@/features/discounts/PartyDiscounts";
+import { NewRequestDialog } from "@/features/transfer-requests/components";
+import { DepositDialog } from "@/features/customers/AccountDialogs";
+import { customerAccountsQuery } from "@/features/hotel-bookings/api";
 import { PartySideSwitch } from "./PartySideSwitch";
 import { PriceCompareBlock } from "./PriceCompare";
 import {
@@ -164,7 +182,17 @@ export function PartyAllPage({ id }: { id: string }) {
   const cq = useQuery(customerProfileQuery(id));
   const sq = useQuery(supplierProfileQuery(id));
   const nq = useQuery(partyNetQuery(id));
-  const [tab, setTab] = useState("overview");
+  const rooms = useQuery({ ...offsetRoomsQuery(id), retry: false });
+  const acct = useQuery({ ...customerAccountsQuery("", id), enabled: Boolean(id) });
+  const qc = useQueryClient();
+  const [sections, setSections] = useState<Set<string>>(() => new Set<string>());
+  const [panel, setPanel] = useState<"all" | "bookings" | "net" | null>(null);
+  const [bookSide, setBookSide] = useState<"all" | "customer" | "supplier">("all");
+  const [excelBusy, setExcelBusy] = useState(false);
+  const [netting, setNetting] = useState<OffsetRoom | null>(null);
+  const [paper, setPaper] = useState(false);
+  const [deposit, setDeposit] = useState(false);
+  const [pay, setPay] = useState(false);
   if (cq.error) return <ErrorBox error={cq.error} />;
   if (sq.error) return <ErrorBox error={sq.error} />;
   if (!cq.data || !sq.data) return <Loading label="بنجمع حسابه كعميل وكمورد" />;
@@ -190,8 +218,72 @@ export function PartyAllPage({ id }: { id: string }) {
     ...new Set([...s.party.types, ...s.services.map((x) => x.kind)].map((k) => KIND_LABEL[k] ?? k)),
   ];
 
+  // «الكل» = the totals of the whole relationship (owner 2026-12-08: «نفس فكرة العميل والمورد … بس الكل يبقى
+  // الإجمالي»): the four cards come from `party_offset_rooms` — everything owed both ways, per currency
+  const rm = [...(rooms.data?.values() ?? [])];
+  const pick = (f: (r: OffsetRoom) => number): Money =>
+    Object.fromEntries(
+      rm.map((r): [string, number] => [r.currency, f(r)]).filter(([, v]) => Math.abs(v) >= 0.005),
+    );
+  const heOwes = pick((r) => r.he_owes);
+  const weOwe = pick((r) => r.we_owe);
+  const room = pick((r) => r.room);
+  const netBy = pick((r) => r.he_owes - r.we_owe);
+  const netList = Object.entries(netBy);
+  const netText = netList.length
+    ? netList.map(([cur, v]) => (v < 0 ? "−" : "+") + formatMoney(Math.abs(v), cur)).join("  ")
+    : "خالص";
+  const weOweMore = netList.some(([, v]) => v < 0);
+  const insurance: Money = Object.fromEntries(
+    (nq.data?.currencies ?? [])
+      .filter((x) => Number(x.our_insurance) > 0.005)
+      .map((x): [string, number] => [x.currency, Number(x.our_insurance)]),
+  );
+  const roomList = rm.filter((r) => r.room > 0.005);
+  const canNet = Boolean(nq.data?.can_net) && roomList.length > 0;
+  const shownRows = rows.filter((r) => bookSide === "all" || r.side === bookSide);
+  const last5 = shownRows.slice(0, 5);
+  const count = (k: "customer" | "supplier") => rows.filter((r) => r.side === k).length;
+  const nextPay = s.can.money ? nextPayable(s.payables) : null;
+  const currencies = Array.from(
+    new Set([
+      c.party.default_currency || "EGP",
+      ...rm.map((r) => r.currency),
+      ...Object.keys(t.volume),
+    ]),
+  );
+  const toggleSection = (k: string) =>
+    setSections((x) => {
+      const n = new Set(x);
+      if (n.has(k)) n.delete(k);
+      else n.add(k);
+      return n;
+    });
+  async function bookingsExcel() {
+    setExcelBusy(true);
+    try {
+      const { downloadAllBookings } = await import("./all-excel");
+      await downloadAllBookings(c.party, rows);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "تعذر تجهيز ملف الإكسل");
+    } finally {
+      setExcelBusy(false);
+    }
+  }
+  const email =
+    c.contacts.find((x) => x.email)?.email ?? s.contacts.find((x) => x.email)?.email ?? "";
+  const copy = (v: string) =>
+    void navigator.clipboard
+      ?.writeText(v)
+      .then(() => toast.success("اتنسخ"))
+      .catch(() => toast.error("تعذر النسخ"));
+  const startNet = () => {
+    if (roomList.length === 1 && roomList[0]) setNetting(roomList[0]);
+    else setPanel("net");
+  };
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex flex-wrap gap-4 print:hidden">
         <Link
           to={"/customers" as never}
@@ -204,164 +296,442 @@ export function PartyAllPage({ id }: { id: string }) {
         </Link>
       </div>
 
-      <header className="vx-card flex flex-wrap items-center gap-4 overflow-hidden rounded-2xl border bg-card p-4 shadow-sm">
-        <SupplierAvatar name={c.party.name} cover={null} className="size-20 text-2xl" />
-        <div className="min-w-[11rem] flex-1">
+      {/* A. who he is */}
+      <header className="vx-card flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border bg-card p-3.5 shadow-sm print:hidden">
+        <SupplierAvatar name={c.party.name} cover={null} className="size-16 text-xl" />
+        <div className="min-w-[12rem] flex-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="font-display text-2xl font-semibold">{c.party.name}</h1>
+            <h1 className="font-display text-xl font-semibold">{c.party.name}</h1>
             <PartySideSwitch party={id} view="all" both />
           </div>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             <span dir="ltr">{c.party.code}</span>
             {c.party.legal_name ? ` · ${c.party.legal_name}` : ""}
             {c.party.category ? ` · ${c.party.category}` : ""}
           </p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
               عميل ومورد
             </span>
-            <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
+            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px]">
               {CUST_KIND_LABEL[custKind(c.party)]}
             </span>
-            <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
-              {c.party.payment_mode === "credit"
-                ? `كريديت — حد ${formatMoney(Number(c.party.credit_limit), c.party.default_currency)}`
-                : "كاش"}
+            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px]">
+              {c.party.payment_mode === "credit" ? "كريديت" : "كاش"}
             </span>
             {services.map((x) => (
-              <span key={x} className="rounded-full bg-violet-500/12 px-2 py-0.5 text-xs">
+              <span key={x} className="rounded-full bg-violet-500/12 px-2 py-0.5 text-[11px]">
                 {x}
               </span>
             ))}
             {c.party.is_demo && (
-              <span className="rounded-full border px-2 py-0.5 text-xs">تجريبي</span>
+              <span className="rounded-full border px-2 py-0.5 text-[11px]">تجريبي</span>
             )}
           </div>
           {since && (
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-[11px] text-muted-foreground">
               بنتعامل معاه من {dateAr(since)}
               {last ? ` · آخر حجز ${dateAr(last)}` : ""}
             </p>
           )}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <PartyNetButton party={id} view="all" both />
+        <div className="grid gap-1.5 text-sm">
           {phone && (
-            <Button asChild variant="outline">
-              <a href={`tel:${phone}`} dir="ltr">
-                <Phone className="size-4" /> {phone}
+            <span className="flex items-center gap-1.5 rounded-lg border px-2.5 py-1">
+              <a href={`tel:${phone}`} className="flex items-center gap-1.5" dir="ltr">
+                <Phone className="size-4 text-muted-foreground" /> {phone}
               </a>
-            </Button>
+              <button
+                type="button"
+                aria-label="انسخ الرقم"
+                onClick={() => copy(phone)}
+                className="ms-auto text-muted-foreground hover:text-foreground"
+              >
+                <Copy className="size-3.5" />
+              </button>
+            </span>
+          )}
+          {email && (
+            <span className="flex items-center gap-1.5 rounded-lg border px-2.5 py-1">
+              <Mail className="size-4 text-muted-foreground" />
+              <span dir="ltr" className="truncate">
+                {email}
+              </span>
+              <button
+                type="button"
+                aria-label="انسخ الإيميل"
+                onClick={() => copy(email)}
+                className="ms-auto text-muted-foreground hover:text-foreground"
+              >
+                <Copy className="size-3.5" />
+              </button>
+            </span>
           )}
         </div>
-        <PartyCover />
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            disabled={!nq.data || nq.data.currencies.length === 0}
+            onClick={() => setPaper(true)}
+          >
+            <FileText className="size-4" /> كشف حساب موحّد PDF
+          </Button>
+        </div>
       </header>
 
-      <div className="space-y-2.5">
-        <TileRow title="الشغل معاه كله">
-          <Tile
-            label="حجوزات (من غير تكرار)"
-            icon={<Briefcase />}
-            value={nq.data?.counts?.distinct ?? c.stats.total + s.stats.total}
-            hint={`${c.stats.total} كعميل · ${s.stats.total} كمورد${nq.data?.counts ? "" : " (ممكن حجز يتعد مرتين)"}`}
-          />
-          <Tile
-            label="شغالة دلوقتي"
-            icon={<LayoutGrid />}
-            value={live}
-            hint={next ? `أقرب وصول ${dateAr(next)}` : "مفيش وصول جاي"}
-          />
-          <Tile
-            label="حجم التعامل"
-            icon={<Coins />}
-            value={list(t.volume)}
-            hint="اتباعله + اشترينا منه"
-          />
-          <Tile
-            label="مجمل ربح الحجوزات معاه"
-            icon={<TrendingUp />}
-            value={list(t.profit)}
-            hint="البيع − التكلفة (محقق + متوقع) — قبل المصاريف، مش صافي ربح"
-            tone="good"
-          />
-        </TileRow>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <SideCard
-          title="كعميل — بنبيعله"
-          icon={<ShoppingBag className="size-4" />}
-          to="/customer"
-          id={id}
-          rows={[
-            ["حجوزاته", `${c.stats.total} (${c.stats.live} شغالة · ${c.stats.cancelled} ملغية)`],
-            ["اتباعله بـ", list(t.sold)],
-            ["دفع لينا", list(t.paidUs)],
-            [
-              "لسه عليه على حجوزاته",
-              list(t.owesUs),
-              Object.keys(t.owesUs).length ? "bad" : undefined,
-            ],
-            ...(unspent.length
-              ? ([
-                  [
-                    "رصيده عندنا (لسه ما اتخصمش)",
-                    list(Object.fromEntries(unspent.map((u) => [u.currency, u.balance]))),
-                    "good",
-                  ],
-                  [
-                    "عليه بعد خصم رصيده",
-                    list(Object.fromEntries(unspent.map((u) => [u.currency, u.after]))),
-                    "bad",
-                  ],
-                ] as [string, string, "good" | "bad"][])
-              : []),
-            ["مجمل ربح حجوزاته", list(t.custProfit), "good"],
-            ["آخر حجز", c.stats.last ? dateAr(c.stats.last) : "—"],
-          ]}
+      {/* B. the totals of the whole account */}
+      <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+        <MoneyCard
+          label="صافي الحساب"
+          icon={<Scale />}
+          value={<span dir="ltr">{rooms.isLoading ? "…" : netText}</span>}
+          hint={
+            weOweMore
+              ? "بالسالب = إحنا علينا له · بعد حساب الاتجاهين"
+              : "بالموجب = هو عليه لينا · بعد حساب الاتجاهين"
+          }
+          tone={weOweMore ? "bad" : netList.length ? "good" : undefined}
         />
-        <SideCard
-          title="كمورد — بنشتري منه"
-          icon={<Truck className="size-4" />}
-          to="/suppliers"
-          id={id}
-          rows={[
-            [
-              "خدماته لينا",
-              `${s.stats.total} (${s.stats.live} شغالة · ${s.stats.cancelled} ملغية)`,
-            ],
-            ["اشترينا منه بـ", list(t.bought)],
-            ["بعناها لعملائنا بـ", list(t.resold)],
-            ["دفعناله", list(t.paidHim)],
-            ["مجمل ربح خدماته", list(t.supProfit), "good"],
-            ["آخر حجز", s.stats.last ? dateAr(s.stats.last) : "—"],
-          ]}
+        <MoneyCard
+          label="إجمالي المستحق لينا"
+          icon={<ArrowDownToLine />}
+          value={list(heOwes)}
+          hint="اللي عليه كعميل + رصيدنا عنده كمورد"
+          tone="good"
+        />
+        <MoneyCard
+          label="إجمالي المستحق علينا"
+          icon={<ArrowUpFromLine />}
+          value={list(weOwe)}
+          hint="اللي علينا له كمورد + رصيده عندنا كعميل"
+          future={
+            Object.keys(insurance).length
+              ? `تأميننا عنده (مش داخل في الحساب): ${list(insurance)}`
+              : undefined
+          }
+          tone="bad"
+        />
+        <MoneyCard
+          label="متاح للمقاصة دلوقتي"
+          icon={<ArrowLeftRight />}
+          value={list(room)}
+          hint={
+            Object.keys(room).length
+              ? "بيقفل من الناحيتين من غير ما فلوس تتحرك"
+              : "مفيش حاجة تتقاص دلوقتي"
+          }
+          tone="info"
         />
       </div>
 
-      <Tabs value={tab} onValueChange={setTab} dir={getLang() === "ar" ? "rtl" : "ltr"}>
-        <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-xl border bg-card p-1.5">
-          <TabsTrigger value="overview" className={TAB_CLS}>
-            <LayoutGrid aria-hidden="true" className="size-4" /> نظرة عامة
-          </TabsTrigger>
-          <TabsTrigger value="bookings" className={TAB_CLS}>
-            <CalendarDays aria-hidden="true" className="size-4" /> كل الحجوزات ({rows.length})
-          </TabsTrigger>
-          <TabsTrigger value="data" className={TAB_CLS}>
-            <UserRound aria-hidden="true" className="size-4" /> البيانات والتواصل
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="overview" className="mt-4">
-          <Overview c={c} s={s} t={t} rows={rows} today={today} />
-        </TabsContent>
-        <TabsContent value="bookings" className="mt-4">
-          <AllBookingsTab rows={rows} />
-        </TabsContent>
-        <TabsContent value="data" className="mt-4">
+      {/* C. the work with him in one line */}
+      <div className="vx-card grid grid-cols-2 gap-3 rounded-2xl border bg-card p-3.5 md:grid-cols-4">
+        <Metric
+          label="إجمالي حجم التعامل"
+          icon={<Handshake />}
+          value={list(t.volume)}
+          future={`${count("customer")} خد مننا · ${count("supplier")} خدنا منه${live ? ` · ${live} شغالة` : ""}`}
+        />
+        <Metric label="بعنا له" icon={<ShoppingBag />} value={list(t.sold)} />
+        <Metric label="اشترينا منه" icon={<Truck />} value={list(t.bought)} />
+        <Metric label="إجمالي الربح" icon={<TrendingUp />} value={list(t.profit)} tone="good" />
+      </div>
+
+      {/* D. quick actions */}
+      <div className="vx-card flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-3 print:hidden">
+        <button
+          type="button"
+          onClick={() => setPanel("all")}
+          className="me-1 inline-flex items-center gap-1.5 font-semibold hover:text-primary"
+          title="كل الإجراءات"
+        >
+          <Zap className="size-4 text-primary" /> الإجراءات السريعة
+        </button>
+        {nq.data?.can_net && (
+          <Button
+            disabled={!canNet}
+            title={canNet ? undefined : "مفيش حاجة تتقاص دلوقتي"}
+            onClick={startNet}
+          >
+            <ArrowLeftRight className="size-4" /> اعمل مقاصة
+            {roomList.length === 1 && roomList[0]
+              ? ` ${formatMoney(roomList[0].room, roomList[0].currency)}`
+              : ""}
+          </Button>
+        )}
+        {c.can.deposit && acct.data?.[0] && (
+          <Button variant="outline" onClick={() => setDeposit(true)}>
+            <ArrowDownToLine className="size-4" /> تسجيل تحصيل منه
+          </Button>
+        )}
+        {s.can.money && (
+          <Button variant="outline" onClick={() => setPay(true)}>
+            <ArrowUpFromLine className="size-4" /> تسجيل دفع له
+          </Button>
+        )}
+        <PartyAdjustButton party={id} side="customer" label="خصم وإضافة" />
+        <Button variant="ghost" className="ms-auto" onClick={() => setPanel("all")}>
+          <LayoutGrid className="size-4" /> كل الإجراءات
+        </Button>
+      </div>
+
+      {/* E. the bookings — both sides, tagged */}
+      <section className="vx-card rounded-2xl border bg-card p-3.5">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-1.5 font-semibold">
+            <CalendarDays className="size-4 text-primary" /> آخر الحجوزات
+          </h2>
+          <span className="inline-flex items-center gap-0.5 rounded-full bg-muted p-0.5 ring-1 ring-inset ring-border">
+            {(
+              [
+                ["all", "الكل", rows.length],
+                ["customer", "خد مننا", count("customer")],
+                ["supplier", "خدنا منه", count("supplier")],
+              ] as const
+            ).map(([k, label, n]) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={bookSide === k}
+                onClick={() => setBookSide(k)}
+                className={cn(
+                  "rounded-full px-3 py-1 text-xs font-medium",
+                  bookSide === k
+                    ? "bg-primary-solid text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {label} <span className="tabular-nums opacity-70">{n}</span>
+              </button>
+            ))}
+          </span>
+          <span className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={excelBusy || !rows.length}
+              onClick={() => void bookingsExcel()}
+            >
+              <FileSpreadsheet className="size-4" />{" "}
+              {excelBusy ? "بيجهّز…" : "نزّل كل الحجوزات Excel"}
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setPanel("bookings")}>
+              عرض كل الحجوزات ({rows.length})
+            </Button>
+          </span>
+        </div>
+        {last5.length === 0 ? (
+          <p className="py-4 text-center text-sm text-muted-foreground">مفيش حجوزات هنا</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-xs text-muted-foreground">
+                <tr className="border-b">
+                  <th className="px-2 py-1.5 text-start font-medium">الحالة معاه</th>
+                  <th className="px-2 py-1.5 text-start font-medium">رقم الحجز</th>
+                  <th className="px-2 py-1.5 text-start font-medium">الخدمة / البرنامج</th>
+                  <th className="px-2 py-1.5 text-start font-medium">لمين</th>
+                  <th className="px-2 py-1.5 text-start font-medium">التاريخ</th>
+                  <th className="px-2 py-1.5 text-end font-medium">المبلغ</th>
+                  <th className="px-2 py-1.5 text-end font-medium">المدفوع</th>
+                  <th className="px-2 py-1.5 text-end font-medium">الباقي</th>
+                </tr>
+              </thead>
+              <tbody>
+                {last5.map((r) => (
+                  <tr
+                    key={`${r.side}-${r.reservation_id}`}
+                    className={cn(
+                      "border-b last:border-0 hover:bg-muted/40",
+                      r.cancelled && "opacity-60",
+                    )}
+                  >
+                    <td className="px-2 py-1.5">
+                      <SideBadge side={r.side} />
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <Link
+                        {...bookingLink(r.reservation_id)}
+                        className="font-medium text-primary hover:underline"
+                        dir="ltr"
+                      >
+                        {r.ref}
+                      </Link>
+                    </td>
+                    <td className="px-2 py-1.5">
+                      {r.title ?? "—"}
+                      <span className="block text-[11px] text-muted-foreground">
+                        {BOOK_KIND[r.kind] ?? r.kind}
+                        {r.cancelled ? " · ملغى" : ""}
+                      </span>
+                    </td>
+                    <td className="px-2 py-1.5">{r.who ?? "—"}</td>
+                    <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">
+                      {r.start ? dateAr(r.start) : "—"}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-end tabular-nums">
+                      {formatMoney(r.amount, r.currency)}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-end tabular-nums text-good">
+                      {formatMoney(r.paid, r.currency)}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-end tabular-nums">
+                      {r.left > 0.005 ? (
+                        <span className="font-semibold text-bad">
+                          {formatMoney(r.left, r.currency)}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">خالص</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* F. the rest, folded */}
+      <div className="grid gap-2.5 lg:grid-cols-2">
+        <Fold
+          id="moves"
+          title="الحركات المالية"
+          icon={<FileText />}
+          open={sections.has("moves")}
+          onToggle={toggleSection}
+          wide
+        >
+          <SupplierMoves
+            side="customer"
+            both
+            party={id}
+            name={c.party.name}
+            code={c.party.code}
+            currencies={currencies}
+          />
+        </Fold>
+        <Fold
+          id="monthly"
+          title="البيع والشراء بالشهور"
+          icon={<TrendingUp />}
+          open={sections.has("monthly")}
+          onToggle={toggleSection}
+          wide
+        >
+          <MonthlyChart rows={rows} today={today} />
+        </Fold>
+        <Fold
+          id="prices"
+          title="مقارنة أسعاره بالموردين التانيين"
+          icon={<Coins />}
+          open={sections.has("prices")}
+          onToggle={toggleSection}
+          wide
+        >
+          <PriceCompareBlock party={id} />
+        </Fold>
+        <Fold
+          id="data"
+          title="بيانات التواصل"
+          icon={<UserRound />}
+          open={sections.has("data")}
+          onToggle={toggleSection}
+          wide
+        >
           <DataTab c={c} s={s} />
-        </TabsContent>
-      </Tabs>
+        </Fold>
+      </div>
+
+      {panel && (
+        <Dialog open onOpenChange={(o) => !o && setPanel(null)}>
+          <DialogContent
+            className={cn(
+              "max-h-[90dvh] overflow-y-auto",
+              panel === "all" ? "sm:max-w-2xl" : "sm:max-w-5xl",
+            )}
+          >
+            <DialogTitle>
+              {panel === "all" && "كل الإجراءات"}
+              {panel === "bookings" && "كل الحجوزات معاه"}
+              {panel === "net" && "الصافي والمقاصة"}
+            </DialogTitle>
+            <DialogDescription>
+              {c.party.name} · <span dir="ltr">{c.party.code}</span>
+            </DialogDescription>
+            {panel === "all" && (
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" onClick={() => setPanel("net")}>
+                  <Scale className="size-4" /> الصافي والمقاصة بالتفصيل
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={!nq.data || nq.data.currencies.length === 0}
+                  onClick={() => setPaper(true)}
+                >
+                  <FileText className="size-4" /> كشف حساب موحّد
+                </Button>
+                <PartyAdjustButton party={id} side="supplier" label="خصم وإضافة كمورد" />
+                <Button asChild variant="outline">
+                  <Link to={"/customer" as never} search={{ id } as never}>
+                    <UserRound className="size-4" /> صفحته كعميل
+                  </Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link to="/suppliers" search={{ id } as never}>
+                    <Truck className="size-4" /> صفحته كمورد
+                  </Link>
+                </Button>
+              </div>
+            )}
+            {panel === "bookings" && <AllBookingsTab rows={rows} />}
+            {panel === "net" && <PartyNetBar party={id} view="all" both nav={false} />}
+          </DialogContent>
+        </Dialog>
+      )}
+      {netting && (
+        <NetDialog party={id} name={c.party.name} c={netting} onClose={() => setNetting(null)} />
+      )}
+      {paper && nq.data && (
+        <CombinedStatementDialog net={nq.data} onClose={() => setPaper(false)} />
+      )}
+      {deposit && acct.data?.[0] && (
+        <DepositDialog
+          a={acct.data[0]}
+          onClose={() => {
+            setDeposit(false);
+            void qc.invalidateQueries();
+          }}
+        />
+      )}
+      {pay &&
+        (nextPay ? (
+          <NewRequestDialog
+            payFor={nextPay.ref}
+            payAmount={Number(nextPay.request_room ?? nextPay.remaining)}
+            onClose={() => setPay(false)}
+            onSent={() => void qc.invalidateQueries()}
+          />
+        ) : (
+          <PoolRequestDialog p={s} pool="balance" onClose={() => setPay(false)} />
+        ))}
     </div>
+  );
+}
+
+/** «خد مننا» (he is the customer) / «خدنا منه» (he is the supplier) */
+function SideBadge({ side }: { side: "customer" | "supplier" }) {
+  return (
+    <span
+      className={cn(
+        "whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold",
+        side === "customer"
+          ? "bg-orange-500/12 text-orange-700 dark:text-orange-300"
+          : "bg-violet-500/12 text-violet-700 dark:text-violet-300",
+      )}
+    >
+      {side === "customer" ? "خد مننا" : "خدنا منه"}
+    </span>
   );
 }
 

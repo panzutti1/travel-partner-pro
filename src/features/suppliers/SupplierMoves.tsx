@@ -18,8 +18,11 @@ export function SupplierMoves({
   code,
   currencies,
   side = "supplier",
+  both = false,
 }: {
   side?: "supplier" | "customer";
+  /** «الكل» page (owner 2026-12-08): the moves of BOTH sides, each tagged كعميل / كمورد */
+  both?: boolean;
   party: string;
   name: string;
   code: string;
@@ -29,7 +32,20 @@ export function SupplierMoves({
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState(false);
   const q = useQuery(statementDetailQuery({ party, side, currency: cur, from: "", to: "" }));
-  const rows = useMemo(() => (q.data ? moveRows(q.data) : []), [q.data]);
+  const other = side === "supplier" ? "customer" : "supplier";
+  const q2 = useQuery({
+    ...statementDetailQuery({ party, side: other, currency: cur, from: "", to: "" }),
+    enabled: both,
+  });
+  const rows = useMemo(() => {
+    if (!q.data) return [];
+    if (!both) return moveRows(q.data);
+    const tag = (rs: ReturnType<typeof moveRows>, s: "supplier" | "customer") =>
+      rs.map((r) => ({ ...r, type: `${s === "customer" ? "كعميل" : "كمورد"} · ${r.type}` }));
+    return [...tag(moveRows(q.data), side), ...(q2.data ? tag(moveRows(q2.data), other) : [])].sort(
+      (a, b) => b.date.localeCompare(a.date) || b.ref.localeCompare(a.ref),
+    );
+  }, [q.data, q2.data, both, side, other]);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const at = Math.min(page, pages - 1);
   const shown = rows.slice(at * PAGE, at * PAGE + PAGE);
@@ -121,7 +137,9 @@ export function SupplierMoves({
                     <td
                       className={cn(
                         "whitespace-nowrap px-2 py-1.5 text-end font-semibold tabular-nums",
-                        r.direction === "دفعناله" ? "text-bad" : "text-good",
+                        r.direction === "دفعناله" || r.direction === "رجعناله"
+                          ? "text-bad"
+                          : "text-good",
                       )}
                     >
                       {formatMoney(r.amount, r.currency)}

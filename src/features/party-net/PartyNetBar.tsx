@@ -245,7 +245,7 @@ const ROOM_PARTS_WE: { key: keyof OffsetRoom; label: string }[] = [
  * with him — against any amount we owe him — on our bookings, our opening, or his balance with us
  * (`party_offset`, reason required). No money moves; everything goes through the internal netting account.
  */
-function NetDialog({
+export function NetDialog({
   party,
   name,
   c,

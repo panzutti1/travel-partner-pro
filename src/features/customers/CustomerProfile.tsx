@@ -868,16 +868,6 @@ export function CustomerProfilePage({
           </Fold>
         )}
         <Fold
-          id="overview"
-          title="نظرة عامة على رحلاته"
-          icon={<LayoutGrid />}
-          open={sections.has("overview")}
-          onToggle={toggleSection}
-          wide
-        >
-          <Overview p={p} />
-        </Fold>
-        <Fold
           id="activity"
           title={`كل الحركات (${p.activity.length})`}
           icon={<ArrowRightLeft />}

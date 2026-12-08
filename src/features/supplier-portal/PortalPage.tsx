@@ -35,7 +35,6 @@ import {
 import { ApogeeHero, type HeroTarget } from "./ApogeeHero";
 import { STAGE_CLIPS, STAGE_CSS, STAGE_POSTER } from "./stage-css";
 import { logoUrl } from "@/features/company/api";
-import { ParallaxBackground } from "./ParallaxBackground";
 import {
   portalViewQuery,
   sendPortalComment,
@@ -222,7 +221,6 @@ export function PortalPage({ token }: { token: string }) {
   return (
     <div className="vxpp" dir={lang === "ar" ? "rtl" : "ltr"}>
       <style>{PORTAL_CSS}</style>
-      <ParallaxBackground />
       <div className="wrap">
         {q.isLoading ? (
           <div className="center">
@@ -1710,6 +1708,11 @@ const PORTAL_CSS = `
 .vxpp .mini{width:13px;height:13px;vertical-align:-2px}
 .vxpp .spin{animation:vxpp-spin 1s linear infinite}@keyframes vxpp-spin{to{transform:rotate(360deg)}}
 .vxpp .wrap{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:18px 18px 120px}
+/* the old sky picture behind the page is gone (owner 2026-12-08: «اللي ورا ده المفروض مش موجود»): the hero and the
+   stage cover the page; anything else sits on their night */
+.vxpp{background:#04070d}
+.vxpp .wrap:has(> .vxst){padding:0 !important}
+.vxpp .wrap:has(> .vxst) > .ap{margin-top:0 !important;margin-bottom:0 !important}
 .vxpp .center{min-height:70vh;display:grid;place-items:center}
 .vxpp .card{background:rgba(255,255,255,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
   border:1px solid rgba(255,255,255,.9);border-radius:18px;box-shadow:0 10px 30px -12px rgba(15,42,61,.25)}

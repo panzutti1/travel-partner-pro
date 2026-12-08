@@ -603,11 +603,25 @@ function RailItem({
 }
 
 // the rail in the look of «كل اللي مستنيك»'s categories (owner 2026-12-05): a third column on the left on wide
-// screens, a row of chips above the table under 1440 px
+// screens (1720 px+), a row of chips above the table under that
 const RAIL_CSS = `
-@media(min-width:1440px){.vxt-main.vxt-has-rail{grid-template-columns:minmax(0,1fr) minmax(0,2fr) 236px}.vxt-main.vxt-has-rail>.vxt-rail{margin-top:37px;align-self:start;position:sticky;top:4.5rem}}
-@media(max-width:1439px){.vxt-main.vxt-has-rail>.vxt-rail{order:-1;grid-column:1/-1}.vxt-rail .list{display:flex;flex-wrap:wrap;gap:6px}.vxt-rail .vxt-ri{width:auto;flex:none;border:1px solid var(--t-line);border-radius:999px;padding:5px 10px;white-space:nowrap}.vxt-rail .vxt-ri .sb{display:none}}
+@media(min-width:1720px){.vxt-main.vxt-has-rail{grid-template-columns:minmax(0,1fr) minmax(0,2fr) 236px}.vxt-main.vxt-has-rail>.vxt-rail{margin-top:37px;align-self:start;position:sticky;top:4.5rem}}
+@media(max-width:1719px){.vxt-main.vxt-has-rail>.vxt-rail{order:-1;grid-column:1/-1}.vxt-rail .list{display:flex;flex-wrap:wrap;gap:6px}.vxt-rail .vxt-ri{width:auto;flex:none;border:1px solid var(--t-line);border-radius:999px;padding:5px 10px;white-space:nowrap}.vxt-rail .vxt-ri .sb{display:none}}
 @media(max-width:767px){.vxt-rail .list{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}}
+/* owner 2026-12-08 («الأرقام داخلة في بعض والتيبل داخل شمال»): the rail takes a column only on very wide screens,
+   the table scrolls inside its card, money and facts wrap instead of being cut, the transfer and its amount stand out */
+.vxt-has-rail .vxt-tablewrap{overflow-x:auto}
+.vxt-has-rail .vxt-kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.vxt-has-rail .vxt-kpi .h b{white-space:normal;line-height:1.3}
+.vxt-has-rail .vxt-kpi .v{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;padding-inline-start:38px;font-size:clamp(17px,1.4vw,21px);line-height:1.25}
+.vxt-has-rail .vxt-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+.vxt-has-rail .vxt-fact{align-items:flex-start;padding:8px 10px}
+.vxt-has-rail .vxt-fact .v,.vxt-has-rail .vxt-fact .x{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.vxt-has-rail .vxt-fact.wide{grid-column:1/-1;justify-content:flex-start}
+.vxt-has-rail .vxt-fact.mid{justify-content:flex-start}
+.vxt-has-rail .vxt-table td:first-child{font-size:14px;font-weight:800}
+.vxt-has-rail .vxt-ref{font-size:24px;overflow-wrap:anywhere}
+.vxt-amt{margin-top:-8px;font-size:26px;font-weight:800;color:var(--t-acc);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .vxt-rail{padding:14px;gap:10px}
 .vxt-rail h2{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:800;margin:2px 4px 4px}
 .vxt-rail h2 svg{width:20px;height:20px;color:var(--t-acc)}
@@ -751,6 +765,8 @@ function Details({ x }: { x: CheckItem }) {
           </button>
         ) : null}
       </p>
+
+      <p className="vxt-amt num">{money(x)}</p>
 
       <div className="vxt-facts">
         <Fact icon={<User aria-hidden />} k="العميل" v={x.customer || "—"} x={x.phone || null} />

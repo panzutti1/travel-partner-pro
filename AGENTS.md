@@ -897,3 +897,8 @@
   الفترة» (customer / supplier paper + portal, consolidated paper). The consolidated reconciliation writes each side's
   closing as an amount + its direction («مستحق عليكم / رصيد دائن لكم», «مستحق لكم / مدفوع لكم مقدمًا») — it showed
   «(EGP −14,400)» for a supplier we had prepaid.
+- 2026-12-08 — «تأكيد التحويلات» spacing (owner's screenshot: «الأرقام داخلة في بعض والتيبل داخل شمال»): the bank rail
+  takes its own column only from 1720 px (chips above the table under that), the table scrolls inside its card, the
+  KPI money and the panel's facts wrap instead of «0.00 E…», facts two a row, the transfer number larger and the
+  amount shown big under it (`.vxt-amt`). `RAIL_CSS` in `transfer-checks/ChecksPage.tsx` only — the approvals page is
+  unchanged.

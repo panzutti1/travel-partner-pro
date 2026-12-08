@@ -52,6 +52,7 @@ export function CombinedStatementDialog({
   net,
   onClose,
   standing,
+  currencies,
 }: {
   net: PartyNet;
   onClose: () => void;

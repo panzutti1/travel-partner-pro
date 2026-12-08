@@ -32,7 +32,8 @@ const add = (m: Money, cur: string, v: number) => {
 };
 const num = (m: Record<string, unknown> | null | undefined) =>
   Object.fromEntries(Object.entries(m ?? {}).map(([c, v]) => [c, Number(v)])) as Money;
-export const moneyAny = (m: Money | null | undefined) => Object.values(m ?? {}).some((v) => v > 0.005);
+export const moneyAny = (m: Money | null | undefined) =>
+  Object.values(m ?? {}).some((v) => v > 0.005);
 
 export function mergePartners(
   customers: readonly CustomerRow[] | null,
@@ -137,7 +138,11 @@ export const PARTNER_SORTS: [PartnerSort, string][] = [
 const total = (m: Money | null | undefined) => Object.values(m ?? {}).reduce((s, v) => s + v, 0);
 const pools = (r: PartnerRow) => Object.values(r.sup?.ours ?? {});
 
-export function matchesPartner(r: PartnerRow, f: PartnerFilter, lateSup: ReadonlySet<string>): boolean {
+export function matchesPartner(
+  r: PartnerRow,
+  f: PartnerFilter,
+  lateSup: ReadonlySet<string>,
+): boolean {
   switch (f) {
     case "all":
       return true;
@@ -164,11 +169,23 @@ export function matchesPartner(r: PartnerRow, f: PartnerFilter, lateSup: Readonl
 
 /** Arabic letters folded so «احمد» finds «أحمد». */
 const fold = (s: string) =>
-  s.toLowerCase().replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").trim();
+  s
+    .toLowerCase()
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/\s+/g, " ")
+    .trim();
 
 export function filterPartners(
   rows: readonly PartnerRow[],
-  o: { q: string; filter: PartnerFilter; sort: PartnerSort; demo: boolean; lateSup: ReadonlySet<string> },
+  o: {
+    q: string;
+    filter: PartnerFilter;
+    sort: PartnerSort;
+    demo: boolean;
+    lateSup: ReadonlySet<string>;
+  },
 ): PartnerRow[] {
   const q = fold(o.q);
   const digits = o.q.replace(/\D/g, "");
@@ -190,7 +207,11 @@ export function filterPartners(
   return out.sort((a, b) => by[o.sort](a, b) || a.name.localeCompare(b.name, "ar"));
 }
 
-export function partnerCounts(rows: readonly PartnerRow[], demo: boolean, lateSup: ReadonlySet<string>) {
+export function partnerCounts(
+  rows: readonly PartnerRow[],
+  demo: boolean,
+  lateSup: ReadonlySet<string>,
+) {
   const shown = rows.filter((r) => demo || !r.is_demo);
   return Object.fromEntries(
     PARTNER_FILTERS.map(([k]) => [k, shown.filter((r) => matchesPartner(r, k, lateSup)).length]),
@@ -202,21 +223,50 @@ const DONE = new Set(["checked_in", "completed"]);
 /** The cards over the rows shown. Each money total is null when the reader sees none of it. */
 export function partnerTotals(
   rows: readonly PartnerRow[],
-  payables: readonly { supplier_id: string; currency: string; remaining: number; due_date: string; stage?: string | null }[],
+  payables: readonly {
+    supplier_id: string;
+    currency: string;
+    remaining: number;
+    due_date: string;
+    stage?: string | null;
+  }[],
   today: string,
 ) {
   const t = {
-    sold: {} as Money, soldDone: {} as Money, soldLive: {} as Money,
-    bought: {} as Money, boughtDone: {} as Money, boughtLive: {} as Money,
-    owesUs: {} as Money, owesUsDone: {} as Money, owesUsLive: {} as Money, owesUsOpen: {} as Money,
-    weOwe: {} as Money, weOweDone: {} as Money, weOweLive: {} as Money, weOweOpen: {} as Money,
+    sold: {} as Money,
+    soldDone: {} as Money,
+    soldLive: {} as Money,
+    bought: {} as Money,
+    boughtDone: {} as Money,
+    boughtLive: {} as Money,
+    owesUs: {} as Money,
+    owesUsDone: {} as Money,
+    owesUsLive: {} as Money,
+    owesUsOpen: {} as Money,
+    weOwe: {} as Money,
+    weOweDone: {} as Money,
+    weOweLive: {} as Money,
+    weOweOpen: {} as Money,
     net: {} as Money,
-    custBalance: {} as Money, ourBalance: {} as Money, insurance: {} as Money,
-    supLate: {} as Money, supLateDone: {} as Money, supLateLive: {} as Money,
-    custLate: 0, supLateCount: 0,
-    bookings: 0, done: 0, live: 0,
-    seeSold: false, seeBought: false, seeOwesUs: false, seeWeOwe: false, seePools: false,
-    customers: 0, suppliers: 0, both: 0,
+    custBalance: {} as Money,
+    ourBalance: {} as Money,
+    insurance: {} as Money,
+    supLate: {} as Money,
+    supLateDone: {} as Money,
+    supLateLive: {} as Money,
+    custLate: 0,
+    supLateCount: 0,
+    bookings: 0,
+    done: 0,
+    live: 0,
+    seeSold: false,
+    seeBought: false,
+    seeOwesUs: false,
+    seeWeOwe: false,
+    seePools: false,
+    customers: 0,
+    suppliers: 0,
+    both: 0,
   };
   const ids = new Set<string>();
   for (const r of rows) {
@@ -258,7 +308,11 @@ export function partnerTotals(
       for (const [k, v] of Object.entries(s.bought_done ?? {})) add(t.boughtDone, k, Number(v));
       for (const [k, v] of Object.entries(s.owed ?? {})) {
         add(t.weOwe, k, Number(v));
-        add(t.weOweLive, k, Math.max(Number(v) - Number(s.owed_done?.[k] ?? 0) - Number(s.owed_open?.[k] ?? 0), 0));
+        add(
+          t.weOweLive,
+          k,
+          Math.max(Number(v) - Number(s.owed_done?.[k] ?? 0) - Number(s.owed_open?.[k] ?? 0), 0),
+        );
       }
       for (const [k, v] of Object.entries(s.owed_done ?? {})) add(t.weOweDone, k, Number(v));
       for (const [k, v] of Object.entries(s.owed_open ?? {})) add(t.weOweOpen, k, Number(v));
@@ -281,12 +335,30 @@ export function partnerTotals(
   }
   t.supLateCount = late.size;
   t.live = Math.max(t.bookings - t.done, 0);
-  return t;
+  // the owner's account of the whole book (2026-12-08): what everyone owes us vs what we owe everyone.
+  //   ours   = customers' debts (bookings + openings) + our balance with suppliers + insurance with them
+  //   theirs = customers' balance with us + what we owe suppliers after check-in + openings (the supplier page's
+  //            rule; bookings not checked in yet are shown apart, not counted)
+  //   net    = ours − theirs (+ = لينا)
+  const ourAll: Money = {};
+  for (const [k, v] of Object.entries(t.ourBalance)) add(ourAll, k, v);
+  for (const [k, v] of Object.entries(t.insurance)) add(ourAll, k, v);
+  const weOweNow: Money = {};
+  for (const [k, v] of Object.entries(t.weOweDone)) add(weOweNow, k, v);
+  for (const [k, v] of Object.entries(t.weOweOpen)) add(weOweNow, k, v);
+  const netAll: Money = {};
+  for (const [k, v] of Object.entries(t.owesUs)) add(netAll, k, v);
+  for (const [k, v] of Object.entries(ourAll)) add(netAll, k, v);
+  for (const [k, v] of Object.entries(t.custBalance)) add(netAll, k, -v);
+  for (const [k, v] of Object.entries(weOweNow)) add(netAll, k, -v);
+  return { ...t, ourAll, weOweNow, netAll };
 }
 
 export function lateSupplierIds(
   payables: readonly { supplier_id: string; remaining: number; due_date: string }[],
   today: string,
 ) {
-  return new Set(payables.filter((p) => p.remaining > 0 && p.due_date < today).map((p) => p.supplier_id));
+  return new Set(
+    payables.filter((p) => p.remaining > 0 && p.due_date < today).map((p) => p.supplier_id),
+  );
 }

@@ -904,3 +904,10 @@
   KPI money and the panel's facts wrap instead of «0.00 E…», facts two a row, the transfer number larger and the
   amount shown big under it (`.vxt-amt`). `RAIL_CSS` in `transfer-checks/ChecksPage.tsx` only — the approvals page is
   unchanged.
+- 2026-12-08 — «كل العملاء والموردين» cards (owner: «فيها أرقام غلط … تعالى نحسبها مع بعض»; answers: what we owe
+  suppliers = after check-in + openings, the other cards stay in a second row). Row 1 in his order: «الرصيد الصافي»
+  = (مديونية العملاء + أرصدتنا عند الموردين) − (رصيد العملاء + علينا للموردين) (`netAll`; the old «الصافي» left out
+  balances and insurance) · «مديونية العملاء» (`owesUs`: bookings + openings) · «رصيد العملاء عندنا» · «أرصدتنا عند
+  الموردين» (`ourAll` = balance incl. paid above cost / at the supplier + insurance) · «المستحقات علينا للموردين»
+  (`weOweNow` = `owed_done` + `owed_open`; bookings not checked in yet in small text, not counted). Row 2: sales,
+  purchases, bookings, late. `partnerTotals` in `partners/model.ts`, test `src/test/partners.test.ts`.

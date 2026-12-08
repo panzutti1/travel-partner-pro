@@ -29,7 +29,6 @@ import {
 import { SupplierPaperView } from "@/features/statements/SupplierStatementPaper";
 import {
   balanceMoney,
-  supplierSideBalance,
   viewForSupplier,
   type ViewPayment,
 } from "@/features/statements/supplier-paper";
@@ -48,6 +47,9 @@ import {
   filterBookings,
   NO_FILTER,
   pageOf,
+  readerBalance,
+  readerCells,
+  readerClosing,
   portalBookings,
   services,
   STATUS_WORD,
@@ -142,6 +144,21 @@ const W = {
   footer: ["كشف حساب مورد", "Supplier statement"],
   confidential: ["سري — للمورد فقط", "Confidential — for the supplier only"],
 } as const satisfies Record<string, readonly [string, string]>;
+/** the customer's words where they differ from the supplier's (owner's answers 2026-12-08) */
+const WC = {
+  portal: ["بوابة العميل", "Customer Portal"],
+  statement: ["كشف حساب عميل", "Customer Account Statement"],
+  insurance: ["إجمالي المسدد", "Total paid"],
+  owesUs: ["المستحق عليكم", "Due from you"],
+  weOwe: ["رصيدكم لدينا", "Your credit with us"],
+  cost: ["إجمالي قيمة الحجوزات", "Total bookings"],
+  paidSup: ["المدفوع", "Paid"],
+  charged: ["إجمالي قيمة الحجوزات", "Total bookings"],
+  paidAll: ["إجمالي المسدد", "Total paid"],
+  you: ["العميل", "Customer"],
+  footer: ["كشف حساب عميل", "Customer statement"],
+  confidential: ["سري — للعميل فقط", "Confidential — for the customer only"],
+} as const satisfies Partial<Record<keyof typeof W, readonly [string, string]>>;
 
 const TYPE_EN: Record<string, string> = {
   دفعة: "Payment",
@@ -184,7 +201,10 @@ export function PortalPage({ token }: { token: string }) {
       return "ar";
     }
   });
-  const t = (k: keyof typeof W) => W[k][lang === "ar" ? 0 : 1];
+  // a customer's link reads with his words (owner 2026-12-08: «المصطلحات … العميل يختلف من المورد»)
+  const cust = Boolean(q.data?.ok && q.data.snapshot.side === "customer");
+  const t = (k: keyof typeof W) =>
+    (cust && k in WC ? WC[k as keyof typeof WC] : W[k])[lang === "ar" ? 0 : 1];
   useEffect(() => {
     try {
       localStorage.setItem("vx.portal.lang", lang);
@@ -250,8 +270,12 @@ function Portal({
   const money = (n: number) => `${cur} ${fmt(n)}`;
   // the supplier reads this page: his balance, his sign (owner 2026-12-08)
   const co = (snap.company.name || snap.company.name_en).trim();
-  const bal = supplierSideBalance(snap.standing.net, co);
-  const forHim = useMemo(() => viewForSupplier(snap, co), [snap, co]);
+  const bal = readerBalance(snap, co);
+  // a supplier's «paid at the supplier» line names the company; a customer's view has none
+  const forHim = useMemo(
+    () => (snap.side === "customer" ? snap : viewForSupplier(snap, co)),
+    [snap, co],
+  );
   const msLeft = new Date(expires).getTime() - Date.now();
   const leftText =
     msLeft > 86_400_000
@@ -455,7 +479,7 @@ function ChaptersStage({
   setChapter: (c: Chapter) => void;
   snap: PortalSnapshot;
   forHim: PortalSnapshot;
-  bal: ReturnType<typeof supplierSideBalance>;
+  bal: ReturnType<typeof readerBalance>;
   token: string;
   comments: PortalComment[];
   lang: Lang;
@@ -707,7 +731,7 @@ function ChaptersStage({
       ar ? "ملخص الحساب" : "Account summary",
       bal[lang],
       ar
-        ? `${snap.party.name} · كشف حساب مورد ${snap.number} · من ${short(snap.period.from)} إلى ${short(snap.period.to)} · صالح حتى ${dayOf(expires, lang)} (${leftText})`
+        ? `${snap.party.name} · ${t("statement")} ${snap.number} · من ${short(snap.period.from)} إلى ${short(snap.period.to)} · صالح حتى ${dayOf(expires, lang)} (${leftText})`
         : `${snap.party.name} · statement ${snap.number} · ${short(snap.period.from)} – ${short(snap.period.to)} · valid until ${dayOf(expires, lang)} (${leftText})`,
     ],
     bookings: [
@@ -721,7 +745,9 @@ function ChaptersStage({
       ar ? "المدفوعات والتسويات" : "Payments & settlements",
       ar ? `${snap.payments.length} حركة` : `${snap.payments.length} entries`,
       ar
-        ? "كل اللي اتدفع لكم في الفترة، ومعادلة الرصيد في الآخر."
+        ? snap.side === "customer"
+          ? "كل اللي دفعتوه في الفترة، ومعادلة الرصيد في الآخر."
+          : "كل اللي اتدفع لكم في الفترة، ومعادلة الرصيد في الآخر."
         : "Everything paid to you in the period, with the balance at the end.",
     ],
     comments: [
@@ -876,7 +902,7 @@ function ChaptersStage({
                         <div className="st-cell good">
                           <span className="k">{t("weOwe")}</span>
                           <span className="v" dir="ltr">
-                            {fmt(snap.standing.weOwe)}
+                            {fmt(readerCells(snap).toHim)}
                             <small>{cur}</small>
                           </span>
                         </div>
@@ -885,14 +911,14 @@ function ChaptersStage({
                             {t("owesUs")} {ar ? `لصالح شركة ${co}` : `to ${co}`}
                           </span>
                           <span className="v" dir="ltr">
-                            {fmt(snap.standing.owesUs)}
+                            {fmt(readerCells(snap).fromHim)}
                             <small>{cur}</small>
                           </span>
                         </div>
                         <div className="st-cell" style={{ gridColumn: "1 / -1" }}>
                           <span className="k">{t("insurance")}</span>
                           <span className="v" dir="ltr">
-                            {fmt(snap.standing.insurance)}
+                            {fmt(readerCells(snap).fourth)}
                             <small>{cur}</small>
                           </span>
                         </div>
@@ -1273,7 +1299,7 @@ function Payments({
   const m = snap.recon;
   const co = (snap.company.name || snap.company.name_en).trim();
   // the closing as the supplier reads it: plus = due to him (m.closing ≥ 0 = we owe him)
-  const close = supplierSideBalance(-m.closing, co);
+  const close = readerClosing(snap, co);
   const lines: [string, number, boolean][] = [
     [t("opening"), m.opening, false],
     [t("charged"), m.charged, false],
@@ -1641,7 +1667,10 @@ function PdfMaker({ snap, onDone }: { snap: PortalSnapshot; onDone: (error?: str
         );
         const { downloadBlob } = await import("@/features/documents/pdf");
         const blob = await pagesToPdf(pages, { landscape: false });
-        downloadBlob(blob, `${snap.party.name} - كشف حساب مورد ${snap.number}.pdf`);
+        downloadBlob(
+          blob,
+          `${snap.party.name} - ${snap.side === "customer" ? "كشف حساب" : "كشف حساب مورد"} ${snap.number}.pdf`,
+        );
         if (!stop) done.current();
       } catch (e) {
         console.error("portal pdf", e);

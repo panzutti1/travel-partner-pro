@@ -1,9 +1,49 @@
 // Supplier portal — pure helpers (no React, no Supabase) so they can be tested.
-import type { SupplierView, ViewPayment, ViewRegRow } from "@/features/statements/supplier-paper";
+import type { ViewPayment, ViewRegRow } from "@/features/statements/supplier-paper";
+import {
+  customerSideBalance,
+  type CustomerView,
+  type PartyView,
+} from "@/features/statements/customer-paper";
+import { supplierSideBalance, type SupplierView } from "@/features/statements/supplier-paper";
 
 export type PortalCompany = { name: string; name_en: string; logo_path: string | null };
-/** what the link keeps: the statement exactly as the PDF draws it + the company's name / logo */
-export type PortalSnapshot = SupplierView & { company: PortalCompany };
+/** what the link keeps: the statement exactly as the PDF draws it + the company's name / logo — a supplier's
+ *  (old links have no `side`) or, since 2026-12-08, a customer's (`side: "customer"`) */
+export type PortalSnapshot =
+  (SupplierView & { company: PortalCompany }) | (CustomerView & { company: PortalCompany });
+/** whose link it is: the reader is a supplier or a customer */
+export type PortalSide = "supplier" | "customer";
+export const snapSide = (s: { side?: string }): PortalSide =>
+  s.side === "customer" ? "customer" : "supplier";
+
+/** the net balance as the link's reader reads it — a supplier's (minus = we owe him) or a customer's (plus = he
+ *  owes us); no sign on screen, the words say which way */
+export function readerBalance(snap: PortalSnapshot, company: string) {
+  return snap.side === "customer"
+    ? customerSideBalance(snap.standing.net, company)
+    : supplierSideBalance(snap.standing.net, company);
+}
+/** the reconciliation's last line the same way (a supplier's closing ≥ 0 = we owe him, a customer's = he owes us) */
+export function readerClosing(snap: PortalSnapshot, company: string) {
+  return snap.side === "customer"
+    ? customerSideBalance(snap.recon.closing, company)
+    : supplierSideBalance(-snap.recon.closing, company);
+}
+/** the summary's figures beside the net: due to the reader / due from him / the fourth one */
+export function readerCells(snap: PortalSnapshot): {
+  toHim: number;
+  fromHim: number;
+  fourth: number;
+} {
+  return snap.side === "customer"
+    ? { toHim: snap.standing.credit, fromHim: snap.standing.owes, fourth: snap.standing.paid }
+    : {
+        toHim: snap.standing.weOwe,
+        fromHim: snap.standing.owesUs,
+        fourth: snap.standing.insurance,
+      };
+}
 
 export const EXPIRY = [
   { key: "24h", label: "24 ساعة", hours: 24 },
@@ -27,18 +67,29 @@ export function expiryAt(key: ExpiryKey, custom: string, now = new Date()): Date
   return at.getTime() < min || at.getTime() > max ? null : at;
 }
 
-export const portalUrl = (origin: string, token: string) => `${origin.replace(/\/$/, "")}/p/${token}`;
+export const portalUrl = (origin: string, token: string) =>
+  `${origin.replace(/\/$/, "")}/p/${token}`;
 
-export function portalSnapshot(view: SupplierView, company: PortalCompany): PortalSnapshot {
+export function portalSnapshot(view: PartyView, company: PortalCompany): PortalSnapshot {
   return {
     ...view,
-    company: { name: company.name, name_en: company.name_en || company.name, logo_path: company.logo_path ?? null },
-  };
+    company: {
+      name: company.name,
+      name_en: company.name_en || company.name,
+      logo_path: company.logo_path ?? null,
+    },
+  } as PortalSnapshot;
 }
 
 // ------------------------------------------------------------ the public page's filters
 
-export type RegFilter = { q: string; service: string; status: "" | "open" | "paid"; from: string; to: string };
+export type RegFilter = {
+  q: string;
+  service: string;
+  status: "" | "open" | "paid";
+  from: string;
+  to: string;
+};
 export const NO_FILTER: RegFilter = { q: "", service: "", status: "", from: "", to: "" };
 
 const fold = (s: string) =>
@@ -51,19 +102,31 @@ const fold = (s: string) =>
     .trim();
 
 /** a booking = its rows (a booking with several rooms is one entry in the cards and the filters) */
-export type PortalBooking = { ref: string; rows: ViewRegRow[]; total: number; paid: number; remaining: number };
+export type PortalBooking = {
+  ref: string;
+  rows: ViewRegRow[];
+  total: number;
+  paid: number;
+  remaining: number;
+};
 export function portalBookings(rows: readonly ViewRegRow[]): PortalBooking[] {
   const out: PortalBooking[] = [];
   for (const r of rows) {
     const last = out[out.length - 1];
-    if (r.start || !last || last.ref !== r.ref) out.push({ ref: r.ref, rows: [r], total: 0, paid: 0, remaining: 0 });
+    if (r.start || !last || last.ref !== r.ref)
+      out.push({ ref: r.ref, rows: [r], total: 0, paid: 0, remaining: 0 });
     else last.rows.push(r);
     const b = out[out.length - 1]!;
     b.total += r.total;
     b.paid += r.paid;
     b.remaining += r.remaining;
   }
-  return out.map((b) => ({ ...b, total: r2(b.total), paid: r2(b.paid), remaining: r2(b.remaining) }));
+  return out.map((b) => ({
+    ...b,
+    total: r2(b.total),
+    paid: r2(b.paid),
+    remaining: r2(b.remaining),
+  }));
 }
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -71,7 +134,8 @@ export function filterBookings(list: readonly PortalBooking[], f: RegFilter): Po
   const q = fold(f.q);
   return list.filter((b) => {
     const first = b.rows[0]!;
-    if (q && !b.rows.some((r) => fold(`${r.ref} ${r.name} ${r.title} ${r.roomType}`).includes(q))) return false;
+    if (q && !b.rows.some((r) => fold(`${r.ref} ${r.name} ${r.title} ${r.roomType}`).includes(q)))
+      return false;
     if (f.service && first.service !== f.service) return false;
     if (f.status === "open" && !(b.remaining > 0.005)) return false;
     if (f.status === "paid" && b.remaining > 0.005) return false;
@@ -82,7 +146,14 @@ export function filterBookings(list: readonly PortalBooking[], f: RegFilter): Po
 }
 
 export const services = (rows: readonly ViewRegRow[]) =>
-  Array.from(new Set(rows.filter((r) => r.start).map((r) => r.service).filter(Boolean)));
+  Array.from(
+    new Set(
+      rows
+        .filter((r) => r.start)
+        .map((r) => r.service)
+        .filter(Boolean),
+    ),
+  );
 
 export function pageOf<T>(list: readonly T[], page: number, size: number) {
   const pages = Math.max(1, Math.ceil(list.length / size));
@@ -90,7 +161,8 @@ export function pageOf<T>(list: readonly T[], page: number, size: number) {
   return { rows: list.slice((p - 1) * size, p * size), page: p, pages };
 }
 
-export const paymentsIn = (list: readonly ViewPayment[]) => r2(list.filter((p) => !p.refund).reduce((s, p) => s + p.amount, 0));
+export const paymentsIn = (list: readonly ViewPayment[]) =>
+  r2(list.filter((p) => !p.refund).reduce((s, p) => s + p.amount, 0));
 
 // ------------------------------------------------------------ comments
 

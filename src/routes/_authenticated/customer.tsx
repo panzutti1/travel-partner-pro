@@ -16,7 +16,7 @@ import {
 // customer's id still link the name:
 //   /customer?res=<reservation> → that booking's customer
 //   /customer?party=<party>     → the party's own page: a customer here, a supplier-only party on «الموردين»
-type Search = { id?: string; tab?: CustomerTab; res?: string; party?: string };
+type Search = { id?: string; tab?: CustomerTab; res?: string; party?: string; portal?: number };
 
 export const Route = createFileRoute("/_authenticated/customer")({
   validateSearch: (s: Record<string, unknown>): Search => ({
@@ -24,6 +24,7 @@ export const Route = createFileRoute("/_authenticated/customer")({
     ...(CUSTOMER_TABS.includes(s["tab"] as CustomerTab) ? { tab: s["tab"] as CustomerTab } : {}),
     ...(typeof s["res"] === "string" && s["res"] ? { res: s["res"] } : {}),
     ...(typeof s["party"] === "string" && s["party"] ? { party: s["party"] } : {}),
+    ...(s["portal"] === 1 || s["portal"] === "1" ? { portal: 1 } : {}),
   }),
   head: () => ({
     meta: [
@@ -39,17 +40,15 @@ export const Route = createFileRoute("/_authenticated/customer")({
 
 function CustomerRoute() {
   const { allows } = useAuth();
-  const { id, tab, res, party } = Route.useSearch();
+  const { id, tab, res, party, portal } = Route.useSearch();
   const navigate = Route.useNavigate();
   if (!id && (res || party)) return <Resolve res={res} party={party} />;
-  if (
-    !(
-      allows("customers.view") ||
-      allows("hotel_bookings.manage") ||
-      allows("receipts.create") ||
-      allows("finance.view")
-    )
-  )
+  if (!(
+    allows("customers.view") ||
+    allows("hotel_bookings.manage") ||
+    allows("receipts.create") ||
+    allows("finance.view")
+  ))
     return <NoAccess what="العملاء" />;
   if (!id) return <NoAccess what="العميل" />;
   return (
@@ -57,6 +56,7 @@ function CustomerRoute() {
       key={id}
       id={id}
       tab={tab}
+      portal={portal === 1}
       onTab={(t) => void navigate({ search: { id, tab: t }, replace: true })}
     />
   );

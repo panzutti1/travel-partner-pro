@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Menu, X } from "lucide-react";
 import { logoUrl } from "@/features/company/api";
-import { supplierSideBalance } from "@/features/statements/supplier-paper";
+import { readerBalance } from "./model";
 import { activityBars, axisDays, splitMoney } from "./apogee-model";
 import type { PortalSnapshot } from "./model";
 
@@ -30,6 +30,12 @@ const A = {
   cost: ["التكلفة", "Cost"],
   paid: ["المدفوع لكم", "Paid to you"],
 } as const satisfies Record<string, readonly [string, string]>;
+/** the customer's words where they differ */
+const AC = {
+  statement: ["كشف حساب عميل", "Customer account statement"],
+  cost: ["قيمة الحجوزات", "Bookings"],
+  paid: ["المدفوع", "Paid"],
+} as const satisfies Partial<Record<keyof typeof A, readonly [string, string]>>;
 
 export type HeroTarget = "summary" | "bookings" | "payments" | "comments";
 
@@ -91,10 +97,13 @@ export function ApogeeHero({
   pdfBusy: boolean;
   go: (to: HeroTarget) => void;
 }) {
-  const t = (k: keyof typeof A) => A[k][lang === "ar" ? 0 : 1];
+  // a customer's link reads with his words (owner 2026-12-08)
+  const cust = snap.side === "customer";
+  const t = (k: keyof typeof A) =>
+    (cust && k in AC ? AC[k as keyof typeof AC] : A[k])[lang === "ar" ? 0 : 1];
   // the supplier reads this card: his balance, his sign (owner 2026-12-08) — plus = due to him
   const co = (snap.company.name || snap.company.name_en).trim();
-  const bal = supplierSideBalance(snap.standing.net, co);
+  const bal = readerBalance(snap, co);
   // no sign on his papers: the badge under it says which way (owner 2026-12-08)
   const [whole, cents] = splitMoney(Math.abs(bal.value));
   const badge = bal[lang];

@@ -11,11 +11,11 @@ import { downloadBlob, shareOnWhatsApp } from "@/features/documents/pdf";
 import { waNumber } from "@/features/documents/model";
 import type { StatementRow } from "@/features/finance/api";
 import type { StatementDetail } from "./api";
-import { PAGE_H, PAGE_W, STATEMENT_CSS, StatementPaper } from "./StatementPaper";
 import {
   SUP_PAGE_H,
   SUP_PAGE_W,
   SUP_STATEMENT_CSS,
+  SupplierPaperView,
   SupplierStatementPaper,
   supplierKindWord,
   type SupplierStanding,
@@ -24,6 +24,8 @@ import { supplierGroupSettlementsQuery, supplierProfileQuery } from "@/features/
 import { supplierStanding } from "@/features/suppliers/model";
 import { paperModel } from "./paper";
 import { buildSupplierView } from "./supplier-paper";
+import { buildCustomerView, customerStanding } from "./customer-paper";
+import { customerProfileQuery } from "@/features/customers/api";
 import { CreateLinkButton } from "@/features/supplier-portal/CreateLinkDialog";
 import { customerFileName, period } from "./customer-sheet";
 import { EmailButton } from "@/features/email/EmailComposer";
@@ -66,9 +68,10 @@ export function StatementPdfDialog({
         ? supplierChequesTail(ours, d.party.name, d.currency)
         : undefined;
   const number = paperModel(d, rows, today).number;
-  // the supplier gets his own portrait paper (owner 2026-12-07) with the supplier page's four figures
+  // the supplier gets his own portrait paper (owner 2026-12-07) with the supplier page's four figures; the customer
+  // the same paper with his words and figures since 2026-12-08 (owner: «نفس الشغل … لكل العملاء»)
   const sup = !cust;
-  const W = sup ? SUP_PAGE_W : PAGE_W;
+  const W = SUP_PAGE_W;
   const profile = useQuery({ ...supplierProfileQuery(d.party.id), enabled: sup, retry: false });
   const settleOn = Boolean(sup && profile.data?.can.money && profile.data.bookings.length);
   const settle = useQuery({ ...supplierGroupSettlementsQuery(d.party.id), enabled: settleOn });
@@ -90,7 +93,27 @@ export function StatementPdfDialog({
   }, [sup, profile.data, settle.data, settleOn, d.currency]);
   // wait for the supplier page's figures before a file can be made (they fall back to the statement's own balance
   // only when they can't be read)
-  const supReady = !sup || profile.isError || settle.isError || (!!profile.data && (!settleOn || !!settle.data));
+  const supplierReady =
+    !sup || profile.isError || settle.isError || (!!profile.data && (!settleOn || !!settle.data));
+  // the customer page's figures (what he owes, his unspent balance) for the summary
+  const custProfile = useQuery({
+    ...customerProfileQuery(d.party.id),
+    enabled: cust,
+    retry: false,
+  });
+  const custView = useMemo(() => {
+    if (!cust) return null;
+    const p = custProfile.data;
+    const money = p?.stats.money.find((m) => m.currency === d.currency);
+    const bal = p?.balances.find((b) => b.currency === d.currency);
+    // only when the page's figures are readable (else the statement's own closing balance)
+    const standing =
+      p && (p.can.money || p.can.balances) && (money?.owes != null || bal)
+        ? customerStanding(money?.owes ?? 0, bal?.balance ?? 0, 0)
+        : null;
+    return buildCustomerView(d, rows, today, { standing });
+  }, [cust, custProfile.data, d, rows, today]);
+  const supReady = supplierReady && (!cust || custProfile.isError || !!custProfile.data);
   const supKind = profile.data ? supplierKindWord(profile.data.party.types) : undefined;
   // what customers paid at the supplier, by booking ref (owner 2026-12-08: a small line under such a booking)
   const supCollected = useMemo(() => {
@@ -99,12 +122,16 @@ export function StatementPdfDialog({
       if (b.currency !== d.currency) continue;
       const amount = Number(b.collected_at_supplier ?? 0);
       if (amount > 0.005)
-        out[b.ref] = { amount: (out[b.ref]?.amount ?? 0) + amount, extra: (out[b.ref]?.extra ?? 0) + Number(b.collected_extra ?? 0) };
+        out[b.ref] = {
+          amount: (out[b.ref]?.amount ?? 0) + amount,
+          extra: (out[b.ref]?.extra ?? 0) + Number(b.collected_extra ?? 0),
+        };
     }
     return out;
   }, [profile.data, d.currency]);
   const supPlace = profile.data
-    ? (profile.data.hotels.find((h) => h.city)?.city ?? profile.data.party.address ?? "").trim() || undefined
+    ? (profile.data.hotels.find((h) => h.city)?.city ?? profile.data.party.address ?? "").trim() ||
+      undefined
     : undefined;
   // the supplier portal link keeps exactly what this paper draws (owner 2026-12-08)
   const supView = useMemo(
@@ -123,7 +150,7 @@ export function StatementPdfDialog({
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
   const [sheet, setSheet] = useState<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(0.7);
-  const [height, setHeight] = useState(cust ? PAGE_H : SUP_PAGE_H);
+  const [height, setHeight] = useState(SUP_PAGE_H);
   const [busy, setBusy] = useState<"" | "wa" | "pdf" | "print">("");
   useLayoutEffect(() => {
     if (!frame) return;
@@ -157,13 +184,9 @@ export function StatementPdfDialog({
       .join("");
     w.document.write(
       `<!doctype html><html dir="ltr"><head><meta charset="utf-8"><title>${fileName.replace(/\.pdf$/, "")}</title>${styles}` +
-        (sup
-          ? `<style>${SUP_STATEMENT_CSS}@page{size:A4 portrait;margin:0}html,body{margin:0;background:#fff}` +
-            `.vxsp .page{break-after:page;page-break-after:always;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>` +
-            `</head><body><div class="vxsp">${pages}</div></body></html>`
-          : `<style>${STATEMENT_CSS}@page{size:A4 landscape;margin:0}html,body{margin:0;background:#fff}` +
-            `.vxs .page{break-after:page;page-break-after:always;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>` +
-            `</head><body><div class="vxs">${pages}</div></body></html>`),
+        `<style>${SUP_STATEMENT_CSS}@page{size:A4 portrait;margin:0}html,body{margin:0;background:#fff}` +
+        `.vxsp .page{break-after:page;page-break-after:always;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>` +
+        `</head><body><div class="vxsp">${pages}</div></body></html>`,
     );
     w.document.close();
     const go = () => {
@@ -178,7 +201,7 @@ export function StatementPdfDialog({
     setBusy(kind);
     try {
       const { pagesToPdf } = await import("@/features/vouchers/pdf");
-      const blob = await pagesToPdf(pageNodes(sheet), { landscape: !sup });
+      const blob = await pagesToPdf(pageNodes(sheet), { landscape: false });
       if (kind === "pdf") downloadBlob(blob, fileName);
       else {
         const text = cust
@@ -253,7 +276,7 @@ export function StatementPdfDialog({
                     make: async () => {
                       if (!sheet) throw new Error("الكشف لسه بيتحمل");
                       const { pagesToPdf } = await import("@/features/vouchers/pdf");
-                      return pagesToPdf(pageNodes(sheet), { landscape: !sup });
+                      return pagesToPdf(pageNodes(sheet), { landscape: false });
                     },
                   },
                 ],
@@ -267,10 +290,14 @@ export function StatementPdfDialog({
               )}
               تنزيل PDF
             </Button>
-            {supView && (
+            {(supView ?? custView) && (
               <CreateLinkButton
-                view={supView}
-                company={{ name: company.name, name_en: company.name_en ?? "", logo_path: company.logo_path ?? null }}
+                view={(supView ?? custView)!}
+                company={{
+                  name: company.name,
+                  name_en: company.name_en ?? "",
+                  logo_path: company.logo_path ?? null,
+                }}
                 party={{ id: d.party.id, name: d.party.name, phone: d.party.phone }}
                 period={{ from: d.from ?? null, to: d.to ?? null }}
                 disabled={!!busy || !supReady}
@@ -307,13 +334,13 @@ export function StatementPdfDialog({
                     {...(tail ? { tail } : {})}
                   />
                 ) : (
-                  <StatementPaper
-                    d={d}
-                    rows={rows}
-                    company={company}
-                    today={today}
-                    {...(tail ? { tail } : {})}
-                  />
+                  custView && (
+                    <SupplierPaperView
+                      view={custView}
+                      company={company}
+                      {...(tail ? { tail } : {})}
+                    />
+                  )
                 )}
               </div>
             </div>

@@ -17,12 +17,14 @@ export const STAGE_CSS = `
   --line:rgba(255,255,255,.13);--cream:#e8d1cb;--ink:#15131b;--hair:max(1px, calc(1 * var(--u)));
   --e-mask:cubic-bezier(.16,1,.3,1);--e-line:cubic-bezier(.65,0,.35,1);--e-soft:cubic-bezier(.22,.61,.36,1);
   --lab:'Chakra Petch','Readex Pro Variable',sans-serif;--body:'Inter','Readex Pro Variable',-apple-system,'Helvetica Neue',Arial,sans-serif;
-  position:relative;width:var(--vw,100vw);height:100vh;height:100dvh;margin-inline:calc(50% - var(--vw,100vw) / 2);overflow:hidden;background:#04070d;color:#fff;
+  position:relative;width:var(--vw,100vw);height:400vh;height:400dvh;margin-inline:calc(50% - var(--vw,100vw) / 2);overflow:clip;background:#04070d;color:#fff;
   font-family:var(--body);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:geometricPrecision}
 .vxst *{box-sizing:border-box}
+/* desktop: the stage is four screens tall and its picture stays pinned while each screen of scroll is a chapter */
+.vxst .st-pin{position:sticky;top:0;height:100vh;height:100dvh;overflow:hidden}
 :where(.vxst button){font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 .vxst .st-par{position:absolute;inset:0;will-change:transform;
-  transform:translate3d(0,calc(var(--sp,0) * -34%),0) scale(calc(1 + max(var(--sp,0),0) * .14))}
+  transform:translate3d(calc((var(--q,0) - .5) * -5%),calc(var(--sp,0) * -34%),0) scale(calc(1.06 + var(--sp,0) * .14 + var(--q,0) * .05))}
 .vxst .st-bg{position:absolute;inset:0;background-size:cover;background-position:50% 50%;background-repeat:no-repeat;will-change:transform;
   transform-origin:50% 50%;backface-visibility:hidden}
 .vxst .st-bg video{position:absolute;left:50%;top:50%;display:block;width:max(100vw, 177.78vh);height:max(100vh, 56.25vw);
@@ -216,6 +218,7 @@ export const STAGE_CSS = `
 }
 @media (max-width:767px){
   .vxst{height:auto;min-height:100svh;--u:clamp(.62px, min(100vw / 500, 100dvh / 820), 1.1px);--t:clamp(1.06px, calc(100vw / 489), 1.12px)}
+  .vxst .st-pin{position:relative;height:auto;overflow:clip}
   .vxst .st-par{position:sticky;top:0;inset:auto;height:100svh;margin-bottom:-100svh;
     transform:translate3d(0,calc(max(var(--sp,0),0) * -34%),0) scale(calc(1 + max(var(--sp,0),0) * .14))}
   .vxst .st-bg video{width:max(100vw, 177.78svh);height:max(100svh, 56.25vw)}

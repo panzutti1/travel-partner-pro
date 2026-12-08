@@ -79,8 +79,8 @@ const TONE: Record<string, string> = {
 export const STAFF_CSS = `
 .vxs{--s-bg:var(--vx-bg);--s-bg2:var(--vx-bg-2);--s-card:var(--vx-surface);--s-el:var(--vx-surface-2);--s-acc:var(--vx-teal);--s-acc2:var(--vx-teal-hover);--s-line:var(--vx-line);
 --s-tx:var(--vx-text);--s-tx2:var(--vx-text-2);--s-pos:var(--vx-success);--s-neg:var(--vx-danger)}
-.dark .vxs{--s-bg:#001316;--s-bg2:#031D20;--s-card:#062A2D;--s-el:#0A3438;--s-acc:#00D6C5;--s-acc2:#13B8AC;--s-line:#104B4E;
---s-tx:#F2F8F7;--s-tx2:#8CAAA8;--s-pos:#16C784;--s-neg:#FF5252}
+.dark .vxs{--s-bg:#0A0A0A;--s-bg2:#101010;--s-card:#171717;--s-el:#1E1E1E;--s-acc:#FF6A3D;--s-acc2:#FF6A3D;--s-line:#2B2B2B;
+--s-tx:#F5F5F5;--s-tx2:#9B9B9B;--s-pos:#16C784;--s-neg:#FF5252}
 .vxe.vxs{--e-bg:var(--s-bg);--e-card:var(--s-card);--e-sub:var(--s-el);--e-in:var(--s-bg2);--e-line:var(--s-line);--e-accent:var(--s-acc);
 --e-tx:var(--s-tx);--e-tx2:var(--s-tx2);--e-muted:var(--s-tx2);--e-good:var(--s-pos);--e-bad:var(--s-neg);
 background:linear-gradient(180deg,var(--s-bg2),var(--s-bg) 320px);gap:18px}

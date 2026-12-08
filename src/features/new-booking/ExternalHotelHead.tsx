@@ -40,11 +40,11 @@ const CSS = `
 --h-ban:color-mix(in oklab,var(--primary) 10%,var(--card));--h-line:var(--border);--h-act:var(--primary);--h-mint:var(--primary);
 --h-on:var(--primary-foreground);--h-tx:var(--foreground);--h-tx2:var(--muted-foreground);--h-ph:var(--muted-foreground);--h-req:var(--vx-danger);}
 .vxh{font-family:"Cairo",var(--font-sans);color:var(--h-tx);display:grid;gap:24px}
-.dark .vxh,.dark .vx-card:has(.vxh-skin){--h-sec:#092D31;--h-in:#062428;--h-sel:#0B363A;--h-ban:#093840;--h-line:#31585C;--h-act:#2DE7D2;--h-mint:#3BCDBA;
---h-on:#041A1E;--h-tx:#F0F7F6;--h-tx2:#A5C1BF;--h-ph:#819F9D;--h-req:#F87171}
-.dark .vx-card:has(.vxh-skin){background:linear-gradient(135deg,#041A1E 0%,#052629 55%,#092D31 100%);border-color:#31585C;border-radius:24px}
-.dark .vx-card:has(.vxh-skin)>header{background:transparent;border-color:#31585C}
-.dark .vx-card:has(.vxh-skin)>header>span:first-child{background:#0B363A;color:#3BCDBA}
+.dark .vxh,.dark .vx-card:has(.vxh-skin){--h-sec:#1B1B1B;--h-in:#151515;--h-sel:#202020;--h-ban:#222222;--h-line:#464646;--h-act:#FF6A3D;--h-mint:#FF6A3D;
+--h-on:#101010;--h-tx:#F3F3F3;--h-tx2:#B3B3B3;--h-ph:#909090;--h-req:#F87171}
+.dark .vx-card:has(.vxh-skin){background:linear-gradient(135deg,#101010 0%,#151515 55%,#1B1B1B 100%);border-color:#464646;border-radius:24px}
+.dark .vx-card:has(.vxh-skin)>header{background:transparent;border-color:#464646}
+.dark .vx-card:has(.vxh-skin)>header>span:first-child{background:#202020;color:#FF6A3D}
 .vx-card:has(.vxh-skin)>header h3{font-family:"Cairo",var(--font-sans);font-size:24px;font-weight:700}
 .vx-card:has(.vxh-skin)>div{padding:24px;font-family:"Cairo",var(--font-sans)}
 .vx-card:has(.vxh-skin) input:not([type=checkbox]):not([type=radio]):not(.bg-transparent):not(.vxh-in),

@@ -1151,9 +1151,9 @@ function printHtml(title: string, sub: string, head: string[], rows: string[][])
 // the owner's palette (2026-12-05) under .dark; light tokens by default, like the other redesigned pages
 const CS_CSS = `
 .vxcs{--c-bg:var(--vx-bg);--c-sf:var(--vx-surface);--c-card:var(--vx-surface);--c-up:var(--vx-bg-2);--c-line:var(--vx-line);--c-row:var(--vx-divider);
---c-acc:var(--vx-teal);--c-good:var(--vx-success);--c-bad:var(--vx-danger);--c-warn:var(--vx-warning);--c-tx:var(--vx-text);--c-tx2:var(--vx-text-2);--c-okfg:#FFFFFF;--c-glow:rgba(10,154,135,.16)}
-.dark .vxcs{--c-bg:#031719;--c-sf:#062326;--c-card:#082B2E;--c-up:#0A3336;--c-line:#174448;--c-row:#0F3A3D;
---c-acc:#19C9AE;--c-good:#22C58B;--c-bad:#EF7777;--c-warn:#F2C66D;--c-tx:#F1F7F6;--c-tx2:#94AFAC;--c-okfg:#02312C;--c-glow:rgba(25,201,174,.22)}
+--c-acc:var(--vx-teal);--c-good:var(--vx-success);--c-bad:var(--vx-danger);--c-warn:var(--vx-warning);--c-tx:var(--vx-text);--c-tx2:var(--vx-text-2);--c-okfg:#FFFFFF;--c-glow:rgba(229,88,43,.16)}
+.dark .vxcs{--c-bg:#0D0D0D;--c-sf:#141414;--c-card:#191919;--c-up:#1D1D1D;--c-line:#2C2C2C;--c-row:#232323;
+--c-acc:#FF6A3D;--c-good:#22C58B;--c-bad:#EF7777;--c-warn:#F2C66D;--c-tx:#F4F4F4;--c-tx2:#A2A2A2;--c-okfg:#171717;--c-glow:rgba(255,106,61,.22)}
 .vxcs{font-family:"Cairo",var(--font-sans);color:var(--c-tx);background:var(--c-bg);border-radius:16px;padding:14px}
 .vxcs.drawer{border-radius:0;min-height:100%}
 .vxcs .num{font-variant-numeric:tabular-nums;unicode-bidi:isolate}

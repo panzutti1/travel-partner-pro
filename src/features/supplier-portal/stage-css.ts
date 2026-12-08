@@ -32,7 +32,7 @@ export const STAGE_CSS = `
 .vxst .st-seam{position:absolute;left:0;right:0;top:0;height:42%;pointer-events:none;
   background:linear-gradient(180deg,#080a19 0%,rgba(8,10,25,.7) 30%,rgba(8,10,25,0) 100%);opacity:calc(.35 + max(var(--sp,0),0) * 1.3)}
 .vxst .st-frame{transform:translate3d(0,calc(max(var(--sp,0),0) * 90px),0)}
-.vxpp .ap{margin-bottom:0}
+.vxpp .ap:has(+ .vxst){margin-bottom:0}
 .vxpp .wrap:has(> .vxst){padding-bottom:0}
 /* frame */
 .vxst .st-frame{position:absolute;left:calc(30*var(--u));top:calc(30*var(--u));right:calc(30*var(--u));bottom:calc(31*var(--u))}

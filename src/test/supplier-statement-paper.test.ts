@@ -112,7 +112,7 @@ describe("supplier statement register (owner 2026-12-08)", () => {
 
 // The supplier reads his papers (PDF + portal link): his balance, his sign (owner 2026-12-08).
 import {
-  signedMoney,
+  balanceMoney,
   supplierSideBalance,
   underForSupplier,
 } from "@/features/statements/supplier-paper";
@@ -121,13 +121,15 @@ describe("supplier-side balance", () => {
     const b = supplierSideBalance(-750, "لوكيشن ترافيل");
     expect(b.value).toBe(750);
     expect(b.ar).toBe("رصيد مستحق لكم");
-    expect(signedMoney(b.value)).toBe("750.00");
+    expect(balanceMoney(b.value)).toBe("750.00");
   });
-  it("he owes us 1,200 (our net +1,200) → he reads −1,200 «رصيد مستحق لصالح شركة …»", () => {
+  // no minus on his papers (owner 2026-12-08: «السالب دي تتفهم غلط»): the amount alone, the line under it says which way
+  it("he owes us 1,200 (our net +1,200) → he reads 1,200 «رصيد مستحق لصالح شركة …», no minus", () => {
     const b = supplierSideBalance(1200, "لوكيشن ترافيل");
     expect(b.value).toBe(-1200);
     expect(b.ar).toBe("رصيد مستحق لصالح شركة لوكيشن ترافيل");
-    expect(signedMoney(b.value)).toBe("−1,200.00");
+    expect(balanceMoney(b.value)).toBe("1,200.00");
+    expect(b.due).toBe("company");
   });
   it("zero is settled; the paid-at-supplier line names the company", () => {
     expect(supplierSideBalance(0.001, "x").due).toBe("none");

@@ -168,3 +168,33 @@ describe("supplier excess on its own booking", () => {
     expect(reg[2]).toMatchObject({ paid: 70, remaining: -60 });
   });
 });
+
+// The direct payment at the hotel shows the whole amount collected there (owner 2026-12-08): the supplier payments
+// that booked the excess fold into it — same total.
+import { foldExcessPayments } from "@/features/statements/supplier-paper";
+describe("supplier direct payment shown in full", () => {
+  const pay = (ref: string, amount: number) => ({ date: "2026-12-07", ref, type: "دفعة", desc: ref, amount, refund: false });
+  it("DP26-00011 18,000 + PY26-00025 2,400 + PY26-00026 600 → one line of 21,000", () => {
+    const out = foldExcessPayments(
+      [pay("PY26-00004", 2532), pay("PY26-00025", 2400), pay("DP26-00011", 18000), pay("PY26-00026", 600)],
+      [
+        { ref: "DP26-00011", kind: "direct_payment", bookings: [{ ref: "R26-00029" }] },
+        { ref: "PY26-00025", kind: "supplier_payment", bookings: [{ ref: "R26-00017" }, { ref: "R26-00027" }] },
+        { ref: "PY26-00026", kind: "supplier_payment", bookings: [{ ref: "R26-00017" }] },
+      ],
+      [
+        { from: "R26-00029", to: "R26-00017", amount: 600, doc: "PY26-00026" },
+        { from: "R26-00029", to: "R26-00017", amount: 750, doc: "PY26-00025" },
+        { from: "R26-00029", to: "R26-00027", amount: 1650, doc: "PY26-00025" },
+      ],
+    );
+    expect(out.map((p) => [p.ref, p.amount])).toEqual([
+      ["PY26-00004", 2532],
+      ["DP26-00011", 21000],
+    ]);
+  });
+  it("no direct payment found → nothing changes", () => {
+    const list = [pay("PY26-00025", 2400)];
+    expect(foldExcessPayments(list, [], [{ from: "X", to: "Y", amount: 2400, doc: "PY26-00025" }])).toEqual(list);
+  });
+});

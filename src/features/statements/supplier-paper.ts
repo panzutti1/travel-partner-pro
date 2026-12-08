@@ -123,7 +123,42 @@ export type SupplierView = {
 };
 
 /** one move of a supplier's excess: collected on booking `from`, set against booking `to` */
-export type ExcessMove = { from: string; to: string; amount: number };
+export type ExcessMove = {
+  from: string;
+  to: string;
+  amount: number;
+  /** the supplier payment it was booked as */ doc?: string;
+};
+
+/**
+ * The payments table the same way (owner 2026-12-08: «السداد المباشر عند الفندق … مش باين المبلغ بالكامل»): the
+ * supplier payments that booked the excess (e.g. PY26-00025 2,400 + PY26-00026 600) are folded into the direct
+ * payment of the booking it was collected on (DP26-00011 18,000 → 21,000). Same total; display only.
+ */
+export function foldExcessPayments(
+  payments: ViewPayment[],
+  moves: readonly { ref: string; kind: string; bookings: { ref: string }[] }[],
+  excess: readonly ExcessMove[],
+): ViewPayment[] {
+  const srcOf = new Map<string, string>();
+  for (const x of excess) if (x.doc && !srcOf.has(x.doc)) srcOf.set(x.doc, x.from);
+  if (!srcOf.size) return payments;
+  const directOf = new Map<string, string>(); // booking → its direct payment's ref
+  for (const m of moves)
+    if (m.kind === "direct_payment")
+      for (const b of m.bookings ?? []) if (!directOf.has(b.ref)) directOf.set(b.ref, m.ref);
+  const out = payments.map((p) => ({ ...p }));
+  const byRef = new Map(out.map((p) => [p.ref, p]));
+  const drop = new Set<string>();
+  for (const p of out) {
+    const src = srcOf.get(p.ref);
+    const target = src ? byRef.get(directOf.get(src) ?? "") : undefined;
+    if (!target || target === p || p.refund || target.refund) continue;
+    target.amount = r2(target.amount + p.amount);
+    drop.add(p.ref);
+  }
+  return out.filter((p) => !drop.has(p.ref));
+}
 
 /**
  * On the supplier's papers the money the customer paid AT the supplier stays on the booking it was paid for
@@ -211,7 +246,7 @@ export function buildSupplierView(
     });
   moveExcess(register, opts.excess ?? []);
   const sum = (k: "total" | "paid" | "remaining") => r2(register.reduce((s, r) => s + r[k], 0));
-  const payments: ViewPayment[] = customerMoney(d).map((x) => {
+  const payments0: ViewPayment[] = customerMoney(d).map((x) => {
     const l = payLine(x);
     return {
       date: x.date,
@@ -222,6 +257,7 @@ export function buildSupplierView(
       refund: x.refund,
     };
   });
+  const payments = foldExcessPayments(payments0, d.moves, opts.excess ?? []);
   // where we stand: the supplier page's cards; else the statement's own closing balance
   const standing: SupplierStanding = opts.standing ?? {
     insurance: m.insurance,

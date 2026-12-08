@@ -111,6 +111,7 @@ export function StatementPdfDialog({
         from_ref: string | null;
         to_ref: string;
         amount: number;
+        document: string;
       }[];
     },
   });
@@ -118,7 +119,7 @@ export function StatementPdfDialog({
     () =>
       (offsets.data ?? [])
         .filter((o) => o.kind === "hotel_excess" && o.currency === d.currency && o.from_ref)
-        .map((o) => ({ from: o.from_ref!, to: o.to_ref, amount: o.amount })),
+        .map((o) => ({ from: o.from_ref!, to: o.to_ref, amount: o.amount, doc: o.document })),
     [offsets.data, d.currency],
   );
   const supplierReady =

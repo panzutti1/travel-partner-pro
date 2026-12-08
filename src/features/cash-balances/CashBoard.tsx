@@ -157,7 +157,13 @@ export function CashBoard({
 
   const list = accounts.data ?? [];
   const shown = useMemo(() => filterAccounts(list, f, period.data), [list, f, period.data]);
-  const t = useMemo(() => cardTotals(list, period.data), [list, period.data]);
+  // the four cards follow the filters (owner 2026-12-08); only internal accounts shown → count them
+  const onlyInternal = shown.length > 0 && shown.every(isInternal);
+  const t = useMemo(
+    () => cardTotals(shown, period.data, { internal: onlyInternal }),
+    [shown, period.data, onlyInternal],
+  );
+  const filtered = JSON.stringify(f) !== JSON.stringify(FILTERS);
   const currencies = useMemo(() => [...new Set(list.map((a) => a.currency))], [list]);
   const selected =
     list.find((a) => a.id === selectedId) ?? shown.find((a) => !isInternal(a)) ?? shown[0];
@@ -300,7 +306,11 @@ export function CashBoard({
               icon={Database}
               title="إجمالي الأرصدة الحالية"
               value={accounts.data ? sumText(t.balance) : null}
-              sub="الحسابات الفعلية (من غير الحسابات الداخلية)"
+              sub={
+                filtered
+                  ? `حسب الفلتر: ${shown.length} ${shown.length === 1 ? "حساب" : "حسابات"}${onlyInternal ? "" : " (من غير الداخلية)"}`
+                  : "الحسابات النشطة (من غير الحسابات الداخلية)"
+              }
             />
             <Kpi
               icon={FileText}

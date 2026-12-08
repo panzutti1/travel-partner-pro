@@ -89,4 +89,14 @@ describe("cash balances board (owner 2026-12-05)", () => {
       filterAccounts(list, { ...base, status: "", moved: true }, period).map((a) => a.id),
     ).toEqual(["a1", "a2", "a3"]);
   });
+
+  it("the cards follow the shown accounts; NET-… only when they alone are shown (owner 2026-12-08)", () => {
+    const shown = [
+      acc({ id: "s", code: "CAIRO-CASH", balance: 500 }),
+      acc({ id: "n", code: "NET-EGP", balance: 70 }),
+    ];
+    expect(cardTotals(shown, undefined).balance).toEqual({ EGP: 500 });
+    expect(cardTotals([shown[1]!], undefined, { internal: true }).balance).toEqual({ EGP: 70 });
+    expect(cardTotals([], undefined).balance).toEqual({});
+  });
 });

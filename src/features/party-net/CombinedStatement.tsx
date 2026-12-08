@@ -57,11 +57,20 @@ export function CombinedStatementDialog({
   onClose: () => void;
   /** the «الكل» page's figures per currency (customer page + supplier page), shown on the summary */
   standing?: Record<string, ConsStanding> | undefined;
+  /** the currencies to offer (the «الكل» page's); a settled party has none in `party_net` (fix 2026-12-08, بانتو) */
+  currencies?: string[] | undefined;
 }) {
   const company = useCompany();
   const today = todayCairo();
-  const [currency, setCurrency] = useState(net.currencies[0]?.currency ?? "EGP");
-  const c = net.currencies.find((x) => x.currency === currency) ?? net.currencies[0];
+  const curList =
+    currencies && currencies.length
+      ? currencies
+      : net.currencies.length
+        ? net.currencies.map((x) => x.currency)
+        : ["EGP"];
+  const [currency, setCurrency] = useState(curList[0] ?? "EGP");
+  // the old Excel needs the server's net line; the PDF does not
+  const c = net.currencies.find((x) => x.currency === currency);
   const id = net.party.id;
   const s = { party: id, currency, from: "", to: "" };
   const cd = useQuery(statementDetailQuery({ ...s, side: "customer" }));
@@ -69,7 +78,7 @@ export function CombinedStatementDialog({
   const sd = useQuery(statementDetailQuery({ ...s, side: "supplier" }));
   const sl = useQuery(statementQuery({ ...s, side: "supplier" }));
   const error = cd.error ?? cl.error ?? sd.error ?? sl.error;
-  const ready = cd.data && cl.data && sd.data && sl.data && c;
+  const ready = cd.data && cl.data && sd.data && sl.data;
 
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
   const [sheet, setSheet] = useState<HTMLDivElement | null>(null);
@@ -134,7 +143,7 @@ export function CombinedStatementDialog({
   }
 
   async function run(kind: "wa" | "pdf") {
-    if (!sheet || !c) return;
+    if (!sheet) return;
     setBusy(kind);
     try {
       const { pagesToPdf } = await import("@/features/vouchers/pdf");
@@ -142,12 +151,12 @@ export function CombinedStatementDialog({
       if (kind === "pdf") downloadBlob(blob, pdfName);
       else {
         // the paper's own net (plus = he owes us)
-        const n = view ? view.standing.net : shownNet(c);
+        const n = view ? view.standing.net : c ? shownNet(c) : 0;
         const tail =
           n > 0.005
-            ? `والصافي المستحق عليكم ${formatMoney(n, c.currency)}.`
+            ? `والصافي المستحق عليكم ${formatMoney(n, currency)}.`
             : n < -0.005
-              ? `والصافي المستحق لكم ${formatMoney(-n, c.currency)}.`
+              ? `والصافي المستحق لكم ${formatMoney(-n, currency)}.`
               : "والحساب خالص.";
         const text = `أهلاً ${net.party.name}، مرفق كشف الحساب الموحد بيننا كعميل ومورد من ${company.name}، ${tail} يرجى مراجعته وإبلاغنا بأي ملاحظات.`;
         const res = await shareOnWhatsApp(blob, pdfName, text, cd.data?.party.phone ?? null);
@@ -203,20 +212,20 @@ export function CombinedStatementDialog({
             </DialogDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {net.currencies.length > 1 &&
-              net.currencies.map((x) => (
+            {curList.length > 1 &&
+              curList.map((x) => (
                 <button
-                  key={x.currency}
+                  key={x}
                   type="button"
-                  onClick={() => setCurrency(x.currency)}
+                  onClick={() => setCurrency(x)}
                   className={cn(
                     "rounded-full border px-3 py-1 text-sm",
-                    x.currency === currency
+                    x === currency
                       ? "border-primary bg-primary-solid text-primary-foreground"
                       : "hover:bg-muted",
                   )}
                 >
-                  {x.currency}
+                  {x}
                 </button>
               ))}
             <Button
@@ -239,7 +248,11 @@ export function CombinedStatementDialog({
               )}
               تنزيل PDF
             </Button>
-            <Button variant="outline" onClick={() => void excel()} disabled={!ready || !!busy}>
+            <Button
+              variant="outline"
+              onClick={() => void excel()}
+              disabled={!ready || !c || !!busy}
+            >
               {busy === "xlsx" ? (
                 <LoaderCircle className="size-4 animate-spin" />
               ) : (

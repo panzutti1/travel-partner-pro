@@ -875,3 +875,7 @@
   totals; ONE payments table — his payments / discounts = دائن, ours to him / refunds to him = مدين, «تسوية (مقاصة)»
   both sides; معادلة الرصيد = customer closing − supplier closing, signatures. `CombinedStatementDialog` draws it
   (portrait PDF / print); its Excel is still the older two-side workbook. Test `src/test/consolidated-paper.test.ts`.
+- 2026-12-08 — «كشف حساب موحّد» opens for a settled party too (owner: «مش شغال», بانتو TA-0057: `party_net` lists no
+  currency when nothing is open, so the button stayed disabled): the buttons only wait for `party_net`; the dialog takes
+  `currencies` (the «الكل» page's) and falls back to `party_net`'s, else EGP; the PDF / print / WhatsApp no longer need
+  a `party_net` line — only the older Excel does (disabled without one).

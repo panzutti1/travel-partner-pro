@@ -429,11 +429,7 @@ export function PartyAllPage({ id }: { id: string }) {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            disabled={!nq.data || nq.data.currencies.length === 0}
-            onClick={() => setPaper(true)}
-          >
+          <Button size="sm" disabled={!nq.data} onClick={() => setPaper(true)}>
             <FileText className="size-4" /> كشف حساب موحّد PDF
           </Button>
         </div>
@@ -757,11 +753,7 @@ export function PartyAllPage({ id }: { id: string }) {
                 <Button variant="outline" onClick={() => setPanel("net")}>
                   <Scale className="size-4" /> الصافي والمقاصة بالتفصيل
                 </Button>
-                <Button
-                  variant="outline"
-                  disabled={!nq.data || nq.data.currencies.length === 0}
-                  onClick={() => setPaper(true)}
-                >
+                <Button variant="outline" disabled={!nq.data} onClick={() => setPaper(true)}>
                   <FileText className="size-4" /> كشف حساب موحّد
                 </Button>
                 <PartyAdjustButton party={id} side="supplier" label="خصم وإضافة كمورد" />
@@ -805,6 +797,7 @@ export function PartyAllPage({ id }: { id: string }) {
               },
             ]),
           )}
+          currencies={currencies}
           onClose={() => setPaper(false)}
         />
       )}

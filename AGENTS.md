@@ -839,3 +839,17 @@
   customer, supplier and «الكل» pages; `PartyNetBar` left the top of the pages — the net, «اعمل مقاصة» and «كشف حساب
   موحّد» open from «الصافي والمقاصة» (`PartyNetButton`, a dialog with the bar, `nav={false}`) in «كل الإجراءات» (and
   the «الكل» header).
+- 2026-12-08 — «الكل» page = the same dashboard, as TOTALS of the whole relationship (owner: «الكل يبقى الإجمالي … المقاصة
+  زرار … الحجوزات متقسمة خد مننا / خدنا منه»; answers: 4th card «متاح للمقاصة», a «إجراءات سريعة» bar like the other
+  two pages, the existing combined PDF). `PartyAllPage`: header (name + `PartySideSwitch`, chips, phone / e-mail copy,
+  «كشف حساب موحّد PDF» = `CombinedStatementDialog`); four `MoneyCard`s from `party_offset_rooms` per currency —
+  صافي الحساب (he_owes − we_owe, + هو عليه / − إحنا علينا), إجمالي المستحق لينا (`he_owes`), إجمالي المستحق علينا
+  (`we_owe`, our insurance in small text, never in the sums), متاح للمقاصة (`room`); metrics: حجم التعامل · بعنا له ·
+  اشترينا منه · إجمالي الربح (`partyTotals`); quick actions: اعمل مقاصة (`NetDialog`, exported, when one currency
+  can be offset; else the `PartyNetBar` panel), تسجيل تحصيل منه (`DepositDialog`), تسجيل دفع له (`NewRequestDialog`
+  for `nextPayable`, else `PoolRequestDialog`), خصم وإضافة, كل الإجراءات (الصافي بالتفصيل, كشف موحّد, خصم وإضافة كمورد,
+  his customer / supplier pages); last 5 bookings with الكل / خد مننا / خدنا منه chips and a `SideBadge`, «نزّل كل
+  الحجوزات Excel» (`party-net/all-excel.ts`, column «الحالة معاه», totals per side and currency), «عرض كل الحجوزات»
+  (`AllBookingsTab` panel); folds الحركات المالية (`SupplierMoves both` — both sides merged, each move tagged كعميل /
+  كمورد), البيع والشراء بالشهور, مقارنة أسعاره, بيانات التواصل. The tabs and old tiles are gone. UI only. Test
+  `src/test/party-all-excel.test.ts`.

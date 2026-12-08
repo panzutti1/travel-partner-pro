@@ -234,7 +234,18 @@ export function supplierSideBalance(
   return { value: 0, due: "none", ar: "الرصيد مسدد", en: "Settled" };
 }
 
-/** a signed amount as the supplier reads it: «750.00» / «−750.00» */
+/**
+ * A balance on the supplier's papers: NO sign (owner 2026-12-08: «السالب دي تتفهم غلط … يتكتب الرصيد المستحق على
+ * طول وتحت الحالة بتاعته») — the direction is the line under it (`supplierSideBalance(…).ar / .en`) and its colour.
+ */
+export function balanceMoney(v: number): string {
+  return new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Math.abs(v));
+}
+
+/** a signed amount: «750.00» / «−750.00» (no longer used for the balance on the supplier's papers) */
 export function signedMoney(v: number): string {
   const s = new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 2,

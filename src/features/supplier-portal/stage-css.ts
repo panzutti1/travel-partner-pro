@@ -107,7 +107,9 @@ export const STAGE_CSS = `
 .vxst .st-cell.big{grid-column:1 / -1;background:rgba(232,209,203,.08)}
 .vxst .st-cell.big .v{font-size:calc(34*var(--t))}
 .vxst .st-cell .c{font-size:calc(11.5*var(--t));color:var(--cream);font-weight:600}
-.vxst .st-cell.good .v{color:#9fe0b5}.vxst .st-cell.bad .v{color:#f3a99b}
+.vxst .st-cell.good .v{color:#9fe0b5}
+.vxst .st-cell.owe .v,.vxst .st-cell.owe .c{color:#ffc29a}
+.vxst .st-cell.big.good .c{color:#9fe0b5}.vxst .st-cell.bad .v{color:#f3a99b}
 .vxst .st-cap{font-family:var(--lab);font-weight:700;font-size:calc(11*var(--t));color:rgba(232,238,250,.55);margin:0 0 calc(8*var(--t))}
 /* dock */
 .vxst .st-dock{position:absolute;left:0;right:0;bottom:0;height:calc(47*var(--t))}

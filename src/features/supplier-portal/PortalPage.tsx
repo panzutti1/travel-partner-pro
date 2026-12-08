@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import { SupplierPaperView } from "@/features/statements/SupplierStatementPaper";
 import {
-  signedMoney,
+  balanceMoney,
   supplierSideBalance,
   viewForSupplier,
   type ViewPayment,
@@ -863,10 +863,12 @@ function ChaptersStage({
                     <div>
                       <p className="st-cap">{t("summary")}</p>
                       <div className="st-cells">
-                        <div className="st-cell big">
+                        <div
+                          className={`st-cell big${bal.due === "supplier" ? " good" : bal.due === "company" ? " owe" : ""}`}
+                        >
                           <span className="k">{t("net")}</span>
                           <span className="v" dir="ltr">
-                            {signedMoney(bal.value)}
+                            {balanceMoney(bal.value)}
                             <small>{cur}</small>
                           </span>
                           <span className="c">{bal[lang]}</span>
@@ -1368,7 +1370,7 @@ function Payments({
           <span>
             {t("netShort")} — {close[lang]}
           </span>
-          <b dir="ltr">{`${snap.currency} ${signedMoney(close.value)}`}</b>
+          <b dir="ltr">{`${snap.currency} ${balanceMoney(close.value)}`}</b>
         </div>
       </div>
     </div>

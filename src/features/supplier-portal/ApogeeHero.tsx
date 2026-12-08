@@ -95,7 +95,8 @@ export function ApogeeHero({
   // the supplier reads this card: his balance, his sign (owner 2026-12-08) — plus = due to him
   const co = (snap.company.name || snap.company.name_en).trim();
   const bal = supplierSideBalance(snap.standing.net, co);
-  const [whole, cents] = splitMoney(bal.value);
+  // no sign on his papers: the badge under it says which way (owner 2026-12-08)
+  const [whole, cents] = splitMoney(Math.abs(bal.value));
   const badge = bal[lang];
   const bars = useMemo(() => activityBars(snap, 32), [snap]);
   const axis = useMemo(() => axisDays(snap.period.from, snap.period.to, 5), [snap]);
@@ -165,7 +166,7 @@ export function ApogeeHero({
                   <span className="ap-big ap-dim">{cents}</span>
                 </p>
                 <div className="ap-delta">
-                  <span className="ap-badge">{badge}</span>
+                  <span className={`ap-badge ap-due-${bal.due}`}>{badge}</span>
                   <span className="ap-cap">
                     {t("cost")} <span dir="ltr">{fmt0(snap.totals.total)}</span> · {t("paid")}{" "}
                     <span dir="ltr">{fmt0(snap.totals.paid)}</span>
@@ -442,6 +443,8 @@ export const APOGEE_CSS = `
 .ap-dim{color:rgba(255,255,255,.2)}
 .ap-delta{display:flex;align-items:center;gap:10px;margin-bottom:24px;flex-wrap:wrap}
 .ap-badge{padding:7px 6px;background:rgba(255,255,255,.2);border-radius:6px;color:#fff;font-size:12px;font-weight:450;line-height:14px}
+.ap-badge.ap-due-supplier{background:rgba(120,220,160,.22);color:#b8f0cc}
+.ap-badge.ap-due-company{background:rgba(255,170,120,.22);color:#ffd2b3}
 .ap-cap{color:rgba(255,255,255,.8);font-size:12px;font-weight:450;line-height:14px;opacity:.7}
 .ap-chart{position:relative}
 .ap-bars{display:flex;align-items:flex-end;gap:1.5px;height:80px}

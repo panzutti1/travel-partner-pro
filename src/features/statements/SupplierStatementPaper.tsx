@@ -46,7 +46,7 @@ import type { StatementDetail } from "./api";
 import { countText } from "./customer-sheet";
 import {
   buildSupplierView,
-  signedMoney,
+  balanceMoney,
   supplierSideBalance,
   viewForSupplier,
   type CollectedAtSupplier,
@@ -151,6 +151,8 @@ export const SUP_STATEMENT_CSS = `
 .vxsp .srow.hero{background:linear-gradient(90deg,#0e5a5e,#073f43);color:#fff;box-shadow:0 2px 0 rgba(6,57,61,.15)}
 .vxsp .srow.hero .l b,.vxsp .srow.hero .v{color:#fff}
 .vxsp .srow.hero .l small{color:#f3e6c4;font-weight:600}
+.vxsp .srow.hero.due-supplier .l small{color:#a9f0c6}
+.vxsp .srow.hero.due-company .l small{color:#ffd0ae}
 .vxsp .srow.hero .l svg{color:var(--gold2)}
 .vxsp .srow.good{background:var(--goodbg)}.vxsp .srow.good .v{color:var(--good)}.vxsp .srow.good .l svg{color:var(--good)}
 .vxsp .srow.bad{background:var(--badbg)}.vxsp .srow.bad .v{color:var(--bad)}.vxsp .srow.bad .l svg{color:var(--bad)}
@@ -395,7 +397,7 @@ export function SupplierPaperView({
   // the supplier reads these papers: his balance, his sign (owner 2026-12-08)
   const coName = (company.name || nameEn).trim();
   const bal = supplierSideBalance(st.net, coName);
-  const sMoney = (v: number) => `${cur} ${signedMoney(v)}`;
+  const sMoney = (v: number) => `${cur} ${balanceMoney(v)}`;
 
   const brand = (
     <span className="brand">
@@ -777,7 +779,7 @@ export function SupplierPaperView({
           </span>
           <span className="v num">{money(st.insurance)}</span>
         </div>
-        <div className="srow hero">
+        <div className={`srow hero due-${bal.due}`}>
           <span className="l">
             <Layers size={28} strokeWidth={1.5} />
             <span>

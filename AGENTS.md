@@ -892,3 +892,8 @@
   period's bookings, «الحركات المالية» (`SupplierMoves from / to`) and the statement PDF / Excel (`StatementDialog`,
   `CombinedStatementDialog` `from / to`) ask the server for the period (opening balance = everything before it).
   Test `src/test/period-filter.test.ts`.
+- 2026-12-08 (owner's test run) — statements with a period that ends before the issue day show two balances, now named:
+  the summary's (the page's, as of today) «الرصيد الحالي (حتى تاريخ الإصدار)» and the reconciliation's «الرصيد في نهاية
+  الفترة» (customer / supplier paper + portal, consolidated paper). The consolidated reconciliation writes each side's
+  closing as an amount + its direction («مستحق عليكم / رصيد دائن لكم», «مستحق لكم / مدفوع لكم مقدمًا») — it showed
+  «(EGP −14,400)» for a supplier we had prepaid.

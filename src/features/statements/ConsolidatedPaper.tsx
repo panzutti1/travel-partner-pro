@@ -133,6 +133,7 @@ export function ConsolidatedPaper({
   const plain = (v: number) => `${cur} ${fmt(Math.abs(v))}`;
   const bal = customerSideBalance(view.standing.net, coName);
   const close = customerSideBalance(view.closing, coName);
+  const endsBefore = Boolean(per.to && per.to < view.issued);
 
   const brand = (
     <span className="brand">
@@ -330,18 +331,20 @@ export function ConsolidatedPaper({
       {sec("معادلة الرصيد", <Calculator size={30} strokeWidth={1.5} />)}
       <div className="recon">
         <div className="r">
-          <span>صافي حسابكم كعميل (مستحق عليكم)</span>
-          <span className="num">{money(c.closing)}</span>
+          <span>صافي حسابكم كعميل — {c.closing >= 0 ? "مستحق عليكم" : "رصيد دائن لكم"}</span>
+          <span className="num">{plain(c.closing)}</span>
         </div>
         <div className="r">
-          <span>صافي حسابكم كمورد (مستحق لكم)</span>
-          <span className="num minus">({money(s.closing)})</span>
+          <span>
+            صافي حسابكم كمورد — {s.closing >= 0 ? "مستحق لكم" : "مدفوع لكم مقدمًا (مستحق عليكم)"}
+          </span>
+          <span className="num">{plain(s.closing)}</span>
         </div>
       </div>
       <div className="total">
         <b>
           <Layers size={24} strokeWidth={1.6} />
-          الرصيد الصافي — {close.ar}
+          {endsBefore ? "الرصيد في نهاية الفترة" : "الرصيد الصافي"} — {close.ar}
         </b>
         <span className="num">{plain(close.value)}</span>
       </div>
@@ -488,7 +491,7 @@ export function ConsolidatedPaper({
           <span className="l">
             <Layers size={28} strokeWidth={1.5} />
             <span>
-              <b>الرصيد الصافي</b>
+              <b>{endsBefore ? "الرصيد الحالي (حتى تاريخ الإصدار)" : "الرصيد الصافي"}</b>
               <small>{bal.ar}</small>
             </span>
           </span>

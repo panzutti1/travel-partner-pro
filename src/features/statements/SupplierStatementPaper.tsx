@@ -412,6 +412,9 @@ export function SupplierPaperView({
     ? customerSideBalance(view.standing.net, coName)
     : supplierSideBalance(view.standing.net, coName);
   const who = cust ? "عميل" : "مورد";
+  // a period that ends before the issue day: the summary's balance is today's (the page's), the reconciliation's
+  // is the period's end — say which is which (owner's test 2026-12-08)
+  const endsBefore = Boolean(per.to && per.to < view.issued);
   const sMoney = (v: number) => `${cur} ${balanceMoney(v)}`;
 
   const brand = (
@@ -451,7 +454,7 @@ export function SupplierPaperView({
       let lastKey = "";
       for (const c of Array.from(regRef.current?.children ?? [])) {
         const el = c as HTMLElement;
-        const key = el.dataset.i ?? `x${rh.length}`;
+        const key = el.dataset["i"] ?? `x${rh.length}`;
         if (key === lastKey) rh[rh.length - 1] = (rh[rh.length - 1] ?? 0) + el.offsetHeight;
         else rh.push(el.offsetHeight);
         lastKey = key;
@@ -635,7 +638,7 @@ export function SupplierPaperView({
       <div className="total">
         <b>
           <Layers size={24} strokeWidth={1.6} />
-          الرصيد الصافي — {close.ar}
+          {endsBefore ? "الرصيد في نهاية الفترة" : "الرصيد الصافي"} — {close.ar}
         </b>
         <span className="num">{sMoney(close.value)}</span>
       </div>
@@ -812,7 +815,7 @@ export function SupplierPaperView({
           <span className="l">
             <Layers size={28} strokeWidth={1.5} />
             <span>
-              <b>الرصيد الإجمالي (الصافي)</b>
+              <b>{endsBefore ? "الرصيد الحالي (حتى تاريخ الإصدار)" : "الرصيد الإجمالي (الصافي)"}</b>
               <small>{bal.ar}</small>
             </span>
           </span>

@@ -182,66 +182,66 @@
 
 /* Night — «النيل بالليل»: dark river ground, frosted glass panels, teal river and lantern gold. */
 .dark {
-  --background: oklch(0.165 0.024 212);
-  --foreground: oklch(0.95 0.01 175);
-  --card: oklch(0.27 0.04 205 / 0.58);
-  --card-foreground: oklch(0.95 0.01 175);
-  --popover: oklch(0.225 0.032 208);
-  --popover-foreground: oklch(0.95 0.01 175);
-  --primary: oklch(0.75 0.12 180);
-  --primary-solid: var(--primary);
-  --primary-foreground: oklch(0.2 0.04 185);
-  --secondary: oklch(0.29 0.036 205);
-  --secondary-foreground: oklch(0.93 0.012 175);
-  --muted: oklch(0.255 0.03 207);
-  --muted-foreground: oklch(0.72 0.03 182);
-  --accent: oklch(0.31 0.045 195);
-  --accent-foreground: oklch(0.95 0.01 175);
-  --destructive: oklch(0.72 0.15 30);
-  --destructive-foreground: oklch(0.18 0.03 25);
-  --border: oklch(0.85 0.06 180 / 0.13);
-  --input: oklch(0.85 0.06 180 / 0.2);
-  --ring: oklch(0.83 0.12 75);
-  --chart-1: oklch(0.75 0.12 180);
-  --chart-2: oklch(0.83 0.12 75);
-  --chart-3: oklch(0.8 0.14 155);
-  --chart-4: oklch(0.72 0.15 30);
-  --chart-5: oklch(0.65 0.04 200);
-  --sidebar: oklch(0.21 0.03 207 / 0.78);
-  --sidebar-foreground: oklch(0.86 0.02 180);
-  --sidebar-primary: oklch(0.75 0.12 180);
-  --sidebar-primary-foreground: oklch(0.2 0.04 185);
-  --sidebar-accent: oklch(0.75 0.12 180 / 0.16);
-  --sidebar-accent-foreground: oklch(0.95 0.01 175);
-  --sidebar-border: oklch(0.85 0.06 180 / 0.13);
-  --sidebar-ring: oklch(0.83 0.12 75);
-  --good: oklch(0.8 0.14 155);
-  --warn: oklch(0.83 0.12 75);
-  --bad: oklch(0.73 0.15 30);
-  --lime: oklch(0.83 0.12 75);
-  --lime-foreground: oklch(0.25 0.05 70);
-  --gold: oklch(0.83 0.12 75);
-  --nile: oklch(0.75 0.12 180);
-  --paper: oklch(0.21 0.03 207);
-  --glass: oklch(0.27 0.04 205 / 0.58);
-  --glass-line: oklch(0.85 0.06 180 / 0.13);
-  --glow-1: oklch(0.72 0.12 180 / 0.14);
-  --glow-2: oklch(0.83 0.12 75 / 0.08);
-  --shadow: 0 1px 0 oklch(1 0 0 / 0.03) inset, 0 18px 40px -24px oklch(0 0 0 / 0.7);
-  /* shell: exactly the night look it always had */
-  --nav-active: var(--background);
-  --nav-hover: color-mix(in oklab, var(--background) 60%, transparent);
+  /* Fluxo night palette (owner 2026-12-08): near-black neutral grounds, orange accent, purple second accent */
+  --background: #0f0f0f;
+  --foreground: #f5f5f5;
+  --card: #141414;
+  --card-foreground: #f5f5f5;
+  --popover: #171717;
+  --popover-foreground: #f5f5f5;
+  --primary: #ff6a3d;
+  --primary-solid: #f2581d;
+  --primary-foreground: #ffffff;
+  --secondary: #1f1f1f;
+  --secondary-foreground: #ededed;
+  --muted: #1a1a1a;
+  --muted-foreground: #9a9a9a;
+  --accent: #1d1b32;
+  --accent-foreground: #f5f5f5;
+  --destructive: #f26d6d;
+  --destructive-foreground: #1a0d0d;
+  --border: rgb(255 255 255 / 0.08);
+  --input: rgb(255 255 255 / 0.12);
+  --ring: #ff6a3d;
+  --chart-1: #ff6a3d;
+  --chart-2: #7b61ff;
+  --chart-3: #3ecf8e;
+  --chart-4: #f2c14e;
+  --chart-5: #8a8a8a;
+  --sidebar: #0f0f0f;
+  --sidebar-foreground: #bdbdbd;
+  --sidebar-primary: #ff6a3d;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #1f1f1f;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / 0.06);
+  --sidebar-ring: #ff6a3d;
+  --good: #3ecf8e;
+  --warn: #f2c14e;
+  --bad: #f26d6d;
+  --lime: #ff6a3d;
+  --lime-foreground: #ffffff;
+  --gold: #f2c14e;
+  --nile: #7b61ff;
+  --paper: #141414;
+  --glass: #141414;
+  --glass-line: rgb(255 255 255 / 0.08);
+  --glow-1: rgb(255 106 61 / 0.06);
+  --glow-2: rgb(123 97 255 / 0.06);
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 18px 40px -24px rgb(0 0 0 / 0.8);
+  --nav-active: #1f1f1f;
+  --nav-hover: #181818;
   --overlay: rgb(0 0 0 / 0.8);
-  --surface-overlay: var(--background);
+  --surface-overlay: var(--popover);
   --field: transparent;
-  --field-solid: var(--background);
-  --th-bg: color-mix(in oklab, var(--muted) 50%, transparent);
+  --field-solid: #141414;
+  --th-bg: #171717;
   color-scheme: dark;
 }
 /* the top bar is always dark (it wears .dark itself), so its colour is set on <html> only: deep teal ink by day, the
    original near-black by night */
 html.dark {
-  --topbar: oklch(0.17 0 0);
+  --topbar: #0f0f0f;
 }
 /* documents keep the day palette inside the night theme */
 .dark .vx-paper {

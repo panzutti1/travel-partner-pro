@@ -191,13 +191,13 @@ const money = (v: number | null | undefined) => fmtMoney(v ?? null);
 const LOOK_CSS = `
 .vxx{--e-bg:var(--vx-bg);--e-card:var(--vx-surface);--e-sub:var(--vx-surface-2);--e-in:var(--vx-surface);--e-line:var(--vx-line);--e-accent:var(--vx-teal);
 --e-tx:var(--vx-text);--e-tx2:var(--vx-text-2);--e-muted:var(--vx-muted);--e-good:var(--vx-success);--e-warn:var(--vx-warning);--e-bad:var(--vx-danger);--e-info:var(--vx-info);
---x-head:var(--vx-bg-2);--x-track:var(--vx-line);--x-grad:linear-gradient(145deg,#FFFFFF,#F1F7F7);--x-fade:var(--vx-bg);
---x-c1:#087D76;--x-c2:#B07A00;--x-c3:#7E4FC0;--x-c4:#2F67C2;--x-c5:#6A57C0;--x-c6:#7C9497;
---x-shadow:0 4px 16px rgba(5,40,45,.07);gap:16px;padding:20px}
-.dark .vxx{--e-bg:#031C20;--e-card:#05272B;--e-sub:#0A3338;--e-in:#052428;--e-line:#176269;--e-accent:#00D9CB;
---e-tx:#F3FAFA;--e-tx2:#B1CBCB;--e-muted:#81A4A7;--e-good:#32D69A;--e-warn:#FFD04D;--e-bad:#E97980;--e-info:#649CEC;
---x-head:#0D383D;--x-track:#10464B;--x-grad:linear-gradient(145deg,#0A393E 0%,#041E22 100%);--x-fade:#031C20;
---x-c1:#00D9CB;--x-c2:#FFD04D;--x-c3:#B983EB;--x-c4:#649CEC;--x-c5:#8B78DA;--x-c6:#52777B;--x-shadow:0 4px 16px rgba(0,0,0,.2)}
+--x-head:var(--vx-bg-2);--x-track:var(--vx-line);--x-grad:linear-gradient(145deg,#FFFFFF,#F4F4F4);--x-fade:var(--vx-bg);
+--x-c1:#424242;--x-c2:#B07A00;--x-c3:#7E4FC0;--x-c4:#2F67C2;--x-c5:#6A57C0;--x-c6:#8A8A8A;
+--x-shadow:0 4px 16px rgba(23,23,23,.07);gap:16px;padding:20px}
+.dark .vxx{--e-bg:#101010;--e-card:#161616;--e-sub:#1E1E1E;--e-in:#151515;--e-line:#404040;--e-accent:#FF6A3D;
+--e-tx:#F6F6F6;--e-tx2:#BEBEBE;--e-muted:#949494;--e-good:#32D69A;--e-warn:#FFD04D;--e-bad:#E97980;--e-info:#649CEC;
+--x-head:#222222;--x-track:#2A2A2A;--x-grad:linear-gradient(145deg,#212121 0%,#111111 100%);--x-fade:#101010;
+--x-c1:#FF6A3D;--x-c2:#FFD04D;--x-c3:#B983EB;--x-c4:#649CEC;--x-c5:#8B78DA;--x-c6:#666666;--x-shadow:0 4px 16px rgba(0,0,0,.2)}
 .vxx .vxe-card{background:var(--x-grad);border-radius:14px;padding:16px;box-shadow:var(--x-shadow)}
 .vxx .vxe-h2{font-size:18px;font-weight:700}
 .vxx .vxe-field,.vxx .vxe-btn{min-height:44px;height:44px;border-radius:8px}

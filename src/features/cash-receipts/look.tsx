@@ -5,8 +5,8 @@ import { changePct } from "./model";
 export const LOOK_CSS = `
 .vxcr{--c-bg:var(--vx-bg);--c-sf:var(--vx-surface);--c-sf2:var(--vx-surface-2);--c-ln:var(--vx-line);--c-acc:var(--vx-teal);--c-acc-fg:#FFFFFF;--c-ok:var(--vx-success);--c-warn:var(--vx-warning);
 --c-bad:var(--vx-danger);--c-tx:var(--vx-text);--c-tx2:var(--vx-text-2);--c-hover:var(--vx-bg-2);--c-sel:var(--vx-selected);--c-glow:rgba(10,143,126,.12)}
-.dark .vxcr{--c-bg:#031719;--c-sf:#062326;--c-sf2:#092C2F;--c-ln:#174144;--c-acc:#19C9AE;--c-acc-fg:#03201F;--c-ok:#22C58B;
---c-warn:#F3C65B;--c-bad:#F07878;--c-tx:#F1F7F6;--c-tx2:#91ADAA;--c-hover:#0B3134;--c-sel:#0D3A3B;--c-glow:rgba(25,201,174,.16)}
+.dark .vxcr{--c-bg:#0D0D0D;--c-sf:#141414;--c-sf2:#1A1A1A;--c-ln:#2A2A2A;--c-acc:#FF6A3D;--c-acc-fg:#101010;--c-ok:#22C58B;
+--c-warn:#F3C65B;--c-bad:#F07878;--c-tx:#F4F4F4;--c-tx2:#9F9F9F;--c-hover:#1D1D1D;--c-sel:#212121;--c-glow:rgba(255,106,61,.16)}
 .vxcr{font-family:"Cairo",var(--font-sans);color:var(--c-tx);background:var(--c-bg);border-radius:16px;padding:14px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 .vxcr *{min-width:0}
 .vxcr .num{font-family:"Inter",var(--font-sans);direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}

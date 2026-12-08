@@ -11,10 +11,8 @@ import {
   CircleAlert,
   Download,
   FileText,
-  Globe,
   Headset,
   Landmark,
-  Layers,
   LoaderCircle,
   MapPin,
   MessageSquareText,
@@ -27,9 +25,9 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { logoUrl } from "@/features/company/api";
 import { SupplierPaperView } from "@/features/statements/SupplierStatementPaper";
 import type { ViewPayment } from "@/features/statements/supplier-paper";
+import { ApogeeHero } from "./ApogeeHero";
 import { ParallaxBackground } from "./ParallaxBackground";
 import { portalViewQuery, sendPortalComment, uploadPortalFile, type PortalComment, type PortalFile } from "./api";
 import {
@@ -229,7 +227,6 @@ function Portal({
 }) {
   const cur = snap.currency;
   const money = (n: number) => `${cur} ${fmt(n)}`;
-  const logo = logoUrl(snap.company.logo_path);
   const msLeft = new Date(expires).getTime() - Date.now();
   const leftText =
     msLeft > 86_400_000
@@ -245,38 +242,20 @@ function Portal({
 
   return (
     <>
-      {/* header */}
-      <header className="top">
-        <div className="brand">
-          {logo ? <img src={logo} alt="" /> : <Landmark />}
-          <div>
-            <b>{snap.company.name_en || snap.company.name}</b>
-            <span>{snap.company.name}</span>
-          </div>
-          <span className="pill">
-            <Layers /> {t("portal")}
-          </span>
-        </div>
-        <div className="lang" role="group" aria-label="language">
-          <button type="button" className={lang === "ar" ? "on" : ""} onClick={() => setLang("ar")}>
-            عربي
-          </button>
-          <button type="button" className={lang === "en" ? "on" : ""} onClick={() => setLang("en")}>
-            <Globe /> EN
-          </button>
-        </div>
-      </header>
+      <ApogeeHero
+        snap={snap}
+        expires={expires}
+        lang={lang}
+        setLang={setLang}
+        pdfBusy={pdf}
+        onPdf={() => setPdf(true)}
+        go={(to) => {
+          if (to === "comments") askAbout("statement", "");
+          else document.getElementById(`pp-${to}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }}
+      />
 
-      <section className="hero">
-        <h1>
-          {t("welcome")} {snap.party.name}
-        </h1>
-        <p>
-          {snap.company.name_en || snap.company.name} · {t("portal")}
-        </p>
-      </section>
-
-      <section className="card strip">
+      <section className="card strip" id="pp-summary">
         <div className="cell">
           <span className="ic">
             <Landmark />
@@ -385,11 +364,11 @@ function Portal({
             </Accordion>
           </div>
 
-          <Accordion icon={<CalendarDays />} title={`${t("register")} (${snap.bookings})`} sub={lang === "ar" ? "Bookings" : ""}>
+          <Accordion id="pp-bookings" icon={<CalendarDays />} title={`${t("register")} (${snap.bookings})`} sub={lang === "ar" ? "Bookings" : ""}>
             <Register snap={snap} lang={lang} t={t} money={money} onAsk={(ref) => askAbout("booking", ref)} />
           </Accordion>
 
-          <Accordion icon={<Wallet />} title={`${t("payments")} (${snap.payments.length})`} sub={lang === "ar" ? "Payments & Settlements" : ""}>
+          <Accordion id="pp-payments" icon={<Wallet />} title={`${t("payments")} (${snap.payments.length})`} sub={lang === "ar" ? "Payments & Settlements" : ""}>
             <Payments snap={snap} lang={lang} t={t} money={money} onAsk={(ref) => askAbout("payment", ref)} />
           </Accordion>
         </main>
@@ -421,12 +400,14 @@ function Portal({
 }
 
 function Accordion({
+  id,
   icon,
   title,
   sub,
   dark,
   children,
 }: {
+  id?: string;
   icon: ReactNode;
   title: string;
   sub?: string;
@@ -435,7 +416,7 @@ function Accordion({
 }) {
   const [open, setOpen] = useState(true);
   return (
-    <section className={`card acc${dark ? " dark" : ""}`}>
+    <section id={id} className={`card acc${dark ? " dark" : ""}`}>
       <button type="button" className="acc-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className="ic">{icon}</span>
         <span className="tt">

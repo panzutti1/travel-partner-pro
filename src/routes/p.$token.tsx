@@ -11,6 +11,11 @@ export const Route = createFileRoute("/p/$token")({
       { name: "robots", content: "noindex, nofollow" },
       { name: "referrer", content: "no-referrer" },
     ],
+    // the first screen's type (owner's «Apogee» prompt): Suisse Intl, IBM Plex Sans Arabic for Arabic
+    links: [
+      { rel: "stylesheet", href: "https://db.onlinewebfonts.com/c/13ab13418f633c1b0516fed6e30bedbc?family=Suisse+Int%27l" },
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" },
+    ],
   }),
   component: PortalRoute,
 });

@@ -454,7 +454,7 @@ export function SupplierPaperView({
       let lastKey = "";
       for (const c of Array.from(regRef.current?.children ?? [])) {
         const el = c as HTMLElement;
-        const key = el.dataset.i ?? `x${rh.length}`;
+        const key = el.dataset["i"] ?? `x${rh.length}`;
         if (key === lastKey) rh[rh.length - 1] = (rh[rh.length - 1] ?? 0) + el.offsetHeight;
         else rh.push(el.offsetHeight);
         lastKey = key;

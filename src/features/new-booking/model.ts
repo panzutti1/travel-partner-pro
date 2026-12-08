@@ -809,7 +809,8 @@ export function applyDraftSheet(
       const seen = new Map<string, ExtRoom>();
       const info: Record<string, RoomInfo> = {};
       const put = (r: ExtRoom, u: Unit) => {
-        if (u.info && (u.info.name || u.info.phone || u.info.notes)) info[`${r.key}#${r.qty}`] = u.info;
+        if (u.info && (u.info.name || u.info.phone || u.info.notes))
+          info[`${r.key}#${r.qty}`] = u.info;
       };
       for (const u of list) {
         if (u.src.type !== "external_hotel") continue;
@@ -1229,7 +1230,8 @@ export function simpleTripProblem(l: ServiceLine): string | null {
   if (t.persons < 1) return "اكتب عدد الأفراد";
   if (t.mode === "group" && t.max !== null && t.persons > t.max)
     return `عدد الأفراد (${t.persons}) أكتر من أقصى عدد للجروب (${t.max})`;
-  if (t.unitSell === null) return t.mode === "person" ? "اكتب سعر البيع للفرد" : "اكتب سعر الرحلة كلها";
+  if (t.unitSell === null)
+    return t.mode === "person" ? "اكتب سعر البيع للفرد" : "اكتب سعر الرحلة كلها";
   if (t.unitCost === null)
     return t.mode === "person" ? "اكتب التكلفة علينا للفرد" : "اكتب تكلفة الرحلة كلها علينا";
   return null;
@@ -1717,7 +1719,9 @@ export function buildPayload(args: {
   pax: readonly Pax[];
   lines: readonly Line[];
   /** payment plan per line (by key) and the payments made now */
-  pay?: { lines: Record<number, { arrival: number; hotel: number; box?: string }>; group: Json } | undefined;
+  pay?:
+    | { lines: Record<number, { arrival: number; hotel: number; box?: string }>; group: Json }
+    | undefined;
 }): Json {
   // everybody is sent, named or not: the head count and children's ages count (owner 2026-11-16)
   const named = args.pax;
@@ -1879,7 +1883,9 @@ export function buildPayload(args: {
         src.supplierConfirmed || no
           ? { ...x, supplier_confirmed: true, ...(no ? { confirmation_no: no } : {}) }
           : x;
-      return part && (part.arrival > 0 || part.hotel > 0) ? { ...y, payment: part } : y;
+      return part && (part.arrival > 0 || part.hotel > 0 || (part.supplier_now ?? 0) > 0)
+        ? { ...y, payment: part }
+        : y;
     }),
     ...(args.pay ? { payment: args.pay.group } : {}),
   } as unknown as Json;
@@ -2009,7 +2015,10 @@ export const fliesOn = (f: Pick<FlightSchedule, "days">, date: string) =>
  * Company cards in «إنشاء حجز» (owner 2026-11-25: «لما أختار شركة الباقي يختفي عشان الزحمة، ولو شلت الاختيار
  * يرجعوا»): once one is picked only that one shows; with none picked (or the picked one not in the list) all of them.
  */
-export function onlyPicked<T extends { party_id: string }>(list: readonly T[], picked: string): T[] {
+export function onlyPicked<T extends { party_id: string }>(
+  list: readonly T[],
+  picked: string,
+): T[] {
   const one = picked ? list.find((c) => c.party_id === picked) : undefined;
   return one ? [one] : [...list];
 }

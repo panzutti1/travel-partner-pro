@@ -2,7 +2,7 @@
 // (any amount from his balance, by bank transfer and/or cash; the rest's way and date). How and when
 // we pay the hotel / supplier isn't shown here — that's finance's schedule.
 import { useQuery } from "@tanstack/react-query";
-import { Banknote, CalendarClock, Landmark, PiggyBank, Wallet } from "lucide-react";
+import { Banknote, Building2, CalendarClock, Landmark, PiggyBank, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/app/ui";
@@ -305,6 +305,7 @@ export function PaymentSection({
               customerName={customerName}
               total={s.total}
               balanceAllowed={balanceAllowed}
+              atSupplier
             />
 
             <dl className="grid grid-cols-2 gap-2 text-sm">
@@ -319,6 +320,24 @@ export function PaymentSection({
                 </dd>
               </div>
             </dl>
+            {s.extra > 0 && (
+              <p
+                role="status"
+                className="flex items-start gap-2 rounded-lg border border-good/40 bg-good/5 p-3 text-sm"
+              >
+                <PiggyBank className="mt-0.5 size-4 shrink-0 text-good" />
+                <span>
+                  فيه <b className="tabular-nums">{money(s.extra)}</b> زيادة عن سعر الحجز — هتتحط
+                  رصيد لـ{customerName || "العميل"} عندنا.
+                </span>
+              </p>
+            )}
+            {s.supplier > 0 && (
+              <p className="text-xs text-muted-foreground">
+                اللي اتدفع عند المورد ({money(s.supplier)}) بيتسجل إنه اتدفع، والحجز بيتبعت للمورد
+                على طول.
+              </p>
+            )}
 
             {s.rest > 0 && (
               <div className="space-y-3 rounded-lg border p-3">
@@ -401,7 +420,8 @@ function ArrivalBoxPick({
         ))}
       </NativeSelect>
       <p className="text-xs text-muted-foreground">
-        أول ما يتعمل «تم التسكين / التنفيذ» المبلغ بيتسجل إنه اتدفع في الخزنة دي، ومسؤولها يأكد إنه وصل.
+        أول ما يتعمل «تم التسكين / التنفيذ» المبلغ بيتسجل إنه اتدفع في الخزنة دي، ومسؤولها يأكد إنه
+        وصل.
       </p>
     </div>
   );
@@ -451,6 +471,7 @@ export function PayNowFields({
   customerName,
   total,
   balanceAllowed = true,
+  atSupplier = false,
 }: {
   pay: PayState;
   onPay: (p: PayState) => void;
@@ -461,6 +482,8 @@ export function PayNowFields({
   total: number;
   /** false on a booking that already exists without `customer_credit.apply` (owner 2026-11-22) */
   balanceAllowed?: boolean;
+  /** «عند المورد» paid now — «إنشاء حجز» only (owner 2026-12-08) */
+  atSupplier?: boolean;
 }) {
   const accounts = useQuery(accountsQuery);
   const methods = useQuery(methodsQuery);
@@ -506,7 +529,7 @@ export function PayNowFields({
             onClick={() =>
               set({
                 balance: String(
-                  Math.min(state.available, Math.max(0, total - s.transfer - s.cash)),
+                  Math.min(state.available, Math.max(0, total - s.transfer - s.cash - s.supplier)),
                 ),
               })
             }
@@ -575,7 +598,7 @@ export function PayNowFields({
 
       <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-4">
         <p className="flex items-center gap-2 text-sm font-medium sm:col-span-4">
-          <Wallet className="size-4 text-primary" /> كاش في خزنتنا
+          <Wallet className="size-4 text-primary" /> كاش
         </p>
         <Amount
           label={`مبلغ الكاش${otherCur(state.curs.cash)}`}
@@ -611,6 +634,22 @@ export function PayNowFields({
           />
         </label>
       </div>
+
+      {atSupplier && (
+        <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-4">
+          <p className="flex items-center gap-2 text-sm font-medium sm:col-span-4">
+            <Building2 className="size-4 text-primary" /> عند المورد
+          </p>
+          <Amount
+            label="دفع كام عند الفندق / المورد"
+            value={pay.supplier.amount}
+            onChange={(v) => set({ supplier: { amount: v } })}
+          />
+          <p className="self-end text-xs text-muted-foreground sm:col-span-3">
+            دفعها للفندق / المورد مباشرة — بتتسجل إنها اتدفعت والحجز بيتبعت للمورد على طول.
+          </p>
+        </div>
+      )}
     </div>
   );
 }

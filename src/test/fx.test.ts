@@ -92,13 +92,14 @@ describe("paying a dollar booking in pounds («حجز جديد»)", () => {
     expect(s.transfer).toBe(50);
     expect(s.now).toBe(50);
   });
-  it("refuses more than the booking in pounds, and a missing rate", () => {
+  it("more than the booking in pounds is his balance (owner 2026-12-08); a missing rate is refused", () => {
     const pay = {
       ...emptyPay(),
       now: true,
       transfer: { amount: "5100", account: "a", method: "m", ref: "1" },
     };
-    expect(payProblem(rows, pay, "USD", 0, { transfer: 50, cash: 1 })).toMatch(/أكبر من سعر الحجز/);
+    expect(payProblem(rows, pay, "USD", 0, { transfer: 50, cash: 1 })).toBeNull();
+    expect(paySummary(rows, pay, "USD", 0, { transfer: 50, cash: 1 }).extra).toBe(2);
     expect(payProblem(rows, pay, "USD", 0, { transfer: 0, cash: 1 })).toMatch(/سعر صرف/);
     const ok = {
       ...emptyPay(),

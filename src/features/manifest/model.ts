@@ -448,7 +448,7 @@ export const atHotelLeft = (r: ManifestRow) =>
 
 const WAY: Record<string, string> = {
   transfer: "تحويل بنكي",
-  cash: "كاش في خزنتنا",
+  cash: "كاش",
   arrival: "خزنة الوصول",
   hotel: "في الفندق",
 };

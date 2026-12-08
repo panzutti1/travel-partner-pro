@@ -17,6 +17,7 @@ import {
   payProblem,
   paySummary,
   restorePay,
+  REST_WAYS,
   restWays,
 } from "@/features/new-booking/payment";
 import { buildPayload, newPax, type ServiceLine } from "@/features/new-booking/model";
@@ -176,8 +177,10 @@ describe("«الدفع» in new booking", () => {
     expect(payProblem(rows, named, "EGP", 0)).toMatch(/إزاي/);
     const way = { ...named, restWay: "transfer" as const };
     expect(payProblem(rows, way, "EGP", 0)).toMatch(/تاريخ دفع الباقي/);
+    // more than the booking is fine now (owner 2026-12-08): the extra is his balance
     const over = { ...named, cash: { ...named.cash, amount: "2500" } };
-    expect(payProblem(rows, over, "EGP", 0)).toMatch(/أكبر من سعر الحجز/);
+    expect(payProblem(rows, over, "EGP", 0)).toBeNull();
+    expect(paySummary(rows, over, "EGP", 0)).toMatchObject({ now: 2500, rest: 0, extra: 500 });
     const full = { ...named, cash: { ...named.cash, amount: "2000" } };
     expect(payProblem(rows, full, "EGP", 0)).toBeNull();
   });
@@ -203,7 +206,9 @@ describe("«الدفع» in new booking", () => {
     const rows = linePays([line], pax, none).map((r) => ({ ...r, total: 0, hotelCap: 0 }));
     expect(restWays(rows, "EGP").map((w) => w.key)).toContain("hotel");
     // the booking's older debt alone (adding services) is not paid at a new supplier
-    const before = [{ key: -1, total: 500, currency: "EGP", terms: null, arrivalOk: false, hotelCap: 0 }];
+    const before = [
+      { key: -1, total: 500, currency: "EGP", terms: null, arrivalOk: false, hotelCap: 0 },
+    ];
     expect(restWays(before, "EGP").map((w) => w.key)).not.toContain("hotel");
   });
 
@@ -214,6 +219,65 @@ describe("«الدفع» in new booking", () => {
       dueDate: "",
       restWay: "",
     });
+  });
+  it("«عند المورد» paid now (owner 2026-12-08)", () => {
+    const rows = linePays([line], pax, lookup);
+    const atSup = { ...emptyPay(), now: true, supplier: { amount: "2500" } };
+    // the whole booking (2,000) paid there + 500 more = his balance; nothing left, no date needed
+    expect(payProblem(rows, atSup, "EGP", 0)).toBeNull();
+    expect(paySummary(rows, atSup, "EGP", 0)).toMatchObject({
+      supplier: 2500,
+      rest: 0,
+      extra: 500,
+    });
+    const pp = payPayload(rows, atSup, "EGP", 0, { transfer: 1, cash: 1 }, "cash");
+    expect(pp.lines[line.key]).toEqual({ arrival: 0, hotel: 2000, supplier_now: 2500 });
+    expect(pp.group).toEqual({ payments: [], due_date: "", rest_way: "" });
+    const p = buildPayload({
+      key: "k",
+      currency: "EGP",
+      notes: "",
+      customer: { mode: "existing", id: "c1", name: "منى", phone: "01001112233" },
+      pax,
+      lines: [line],
+      pay: pp,
+    }) as Record<string, unknown>;
+    expect((p["lines"] as Record<string, unknown>[])[0]!["payment"]).toEqual({
+      arrival: 0,
+      hotel: 2000,
+      supplier_now: 2500,
+    });
+
+    // part there now + cash, the rest at the supplier later (owner 2026-12-08: «اعمل»)
+    const part = {
+      ...emptyPay(),
+      now: true,
+      supplier: { amount: "500" },
+      cash: { amount: "500", account: "box", receiver: "أحمد" },
+      restWay: "hotel" as const,
+      dueDate: "2027-01-01",
+    };
+    expect(payProblem(rows, part, "EGP", 0)).toBeNull();
+    expect(paySummary(rows, part, "EGP", 0)).toMatchObject({ now: 1000, rest: 1000, hotel: 1000 });
+    expect(
+      payPayload(rows, part, "EGP", 0, { transfer: 1, cash: 1 }, "cash").lines[line.key],
+    ).toEqual({
+      arrival: 0,
+      hotel: 1500,
+      supplier_now: 500,
+    });
+    const byTransfer = { ...part, restWay: "transfer" as const };
+    expect(
+      payPayload(rows, byTransfer, "EGP", 0, { transfer: 1, cash: 1 }, "cash").lines[line.key],
+    ).toEqual({
+      arrival: 0,
+      hotel: 500,
+      supplier_now: 500,
+    });
+  });
+
+  it("«كاش» is called «كاش» (owner 2026-12-08)", () => {
+    expect(REST_WAYS.find((w) => w.key === "cash")?.label).toBe("كاش");
   });
 });
 

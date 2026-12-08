@@ -3,6 +3,9 @@
 //  * «الدفع مش دلوقتي»: nothing now, the date the customer will pay.
 //  * «العميل هيدفع دلوقتي»: any amount (no minimum) from his balance, a bank transfer and/or cash;
 //    if part is left, how the rest is paid (transfer / cash / on arrival / at the hotel) and its date.
+//  * «عند المورد» now (owner 2026-12-08): what he paid the hotel / supplier while booking — recorded as PAID at once
+//    (the server sends the booking and records it); the rest may still be «عند المورد» later.
+//  * Paying more than the booking is allowed (owner 2026-12-08): the extra becomes the customer's balance.
 //  * Either way, what is left may be «على كذا دفعة» (owner 2026-11-18): instalments, each with its own
 //    date, amount and way; they must add up to what is left (`ops_private.ub_customer_due`).
 // On arrival (only where the terms give a cashbox) / at the supplier (every line) become each line's plan parts; the server
@@ -14,7 +17,7 @@ import { lineTotal, type Line, type Pax } from "./model";
 export type RestWay = "" | "transfer" | "cash" | "arrival" | "hotel";
 export const REST_WAYS: { key: Exclude<RestWay, "">; label: string; hint: string }[] = [
   { key: "transfer", label: "تحويل بنكي", hint: "يحوّل الباقي لحسابنا" },
-  { key: "cash", label: "كاش في خزنتنا", hint: "يدفع الباقي كاش في المكتب" },
+  { key: "cash", label: "كاش", hint: "يدفع الباقي كاش في خزنتنا" },
   { key: "arrival", label: "عند الوصول", hint: "في خزنة الوصول بتاعتنا" },
   { key: "hotel", label: "عند المورد", hint: "يدفعه للفندق / المورد مباشرة" },
 ];
@@ -26,6 +29,8 @@ export type PayState = {
   balance: string;
   transfer: { amount: string; account: string; method: string; ref: string };
   cash: { amount: string; account: string; receiver: string };
+  /** paid to the hotel / supplier right now (booking currency) */
+  supplier: { amount: string };
   /** when the customer pays (nothing now) or pays the rest (part now) */
   dueDate: string;
   /** how the rest is paid (part now) or how he pays later (nothing now; optional) */
@@ -45,6 +50,7 @@ export const emptyPay = (): PayState => ({
   balance: "",
   transfer: { amount: "", account: "", method: "", ref: "" },
   cash: { amount: "", account: "", receiver: "" },
+  supplier: { amount: "" },
   dueDate: "",
   restWay: "",
   split: false,
@@ -60,6 +66,7 @@ export const restorePay = (p: Partial<PayState> | undefined): PayState => {
     ...p,
     transfer: { ...e.transfer, ...p?.transfer },
     cash: { ...e.cash, ...p?.cash },
+    supplier: { ...e.supplier, ...p?.supplier },
     dueDate: typeof p?.dueDate === "string" ? p.dueDate : "",
     restWay: REST_WAYS.some((w) => w.key === p?.restWay) ? (p!.restWay as RestWay) : "",
     split: p?.split === true,
@@ -229,30 +236,56 @@ export function paySummary(
   // money typed in another currency counts at the day's rate (the server converts it the same way)
   const transfer = on ? r2(Math.max(0, num(pay.transfer.amount) || 0) / (fx.transfer || 1)) : 0;
   const cash = on ? r2(Math.max(0, num(pay.cash.amount) || 0) / (fx.cash || 1)) : 0;
-  const now = r2(balance + transfer + cash);
+  // paid at the supplier now: in the booking's currency, on the new services (not the booking's older debt)
+  const supplier = on ? Math.max(0, num(pay.supplier?.amount) || 0) : 0;
+  const now = r2(balance + transfer + cash + supplier);
   const rest = r2(Math.max(0, total - now));
+  /** more than the booking: the customer's balance */
+  const extra = r2(Math.max(0, now - total));
   // what goes on arrival / at the hotel: the picked way for the whole rest, or the instalments' parts
   const split = pay.split && !other;
   const sums = installmentSums(pay.installments);
   let wantArrival = split ? sums.arrival : pay.restWay === "arrival" ? rest : 0;
   let wantHotel = split ? sums.hotel : pay.restWay === "hotel" ? rest : 0;
+  // what he paid the supplier now goes on the new services in order, each up to its price; anything above all of
+  // them rides on the last one (the server records it there and the extra becomes his balance)
+  const paidThere: Record<number, number> = {};
+  let wantNow = supplier;
+  const open = mine.filter((r) => r.key >= 0);
+  for (const r of open) {
+    const p = r2(Math.min(wantNow, Math.max(0, r.total ?? 0)));
+    if (p > 0) paidThere[r.key] = p;
+    wantNow = r2(wantNow - p);
+  }
+  const lastNow = open[open.length - 1];
+  if (wantNow > 0 && lastNow) paidThere[lastNow.key] = r2((paidThere[lastNow.key] ?? 0) + wantNow);
   // spread over the lines that allow it, in order (arrival first, then the hotel's share)
-  const parts: Record<number, { arrival: number; hotel: number }> = {};
+  const parts: Record<number, { arrival: number; hotel: number; supplierNow?: number }> = {};
   for (const r of mine) {
-    const a = r2(Math.min(wantArrival, r.arrivalOk ? (r.total ?? 0) : 0));
-    const h = r2(Math.min(wantHotel, r.hotelCap, (r.total ?? 0) - a));
+    const room = Math.max(0, (r.total ?? 0) - Math.min(paidThere[r.key] ?? 0, r.total ?? 0));
+    const a = r2(Math.min(wantArrival, r.arrivalOk ? room : 0));
+    const h = r2(Math.min(wantHotel, r.hotelCap, room - a));
     if (a > 0 || h > 0) parts[r.key] = { arrival: Math.max(0, a), hotel: Math.max(0, h) };
     wantArrival = r2(wantArrival - Math.max(0, a));
     wantHotel = r2(wantHotel - Math.max(0, h));
   }
   const arrival = r2(Object.values(parts).reduce((a, p) => a + p.arrival, 0));
   const hotel = r2(Object.values(parts).reduce((a, p) => a + p.hotel, 0));
+  // the planned part at the supplier includes what was paid there now (up to the line's price)
+  for (const [k, v] of Object.entries(paidThere)) {
+    const key = Number(k);
+    const total = Math.max(0, mine.find((r) => r.key === key)?.total ?? 0);
+    const p = parts[key] ?? { arrival: 0, hotel: 0 };
+    parts[key] = { ...p, hotel: r2(p.hotel + Math.min(v, total)), supplierNow: v };
+  }
   return {
     total,
     balance,
     transfer,
     cash,
+    supplier,
     now,
+    extra,
     /** still owed after what is paid now */
     rest,
     arrival,
@@ -307,7 +340,7 @@ export function payProblem(
       return "الدفع: الطريقة دي مش متاحة للخدمات دي — اختار غيرها";
     return dateProblem("العميل هيدفع إمتى");
   }
-  const nums = [pay.balance, pay.transfer.amount, pay.cash.amount].map(num);
+  const nums = [pay.balance, pay.transfer.amount, pay.cash.amount, pay.supplier?.amount].map(num);
   if (nums.some((x) => Number.isNaN(x) || x < 0)) return "الدفع: اكتب المبالغ أرقام موجبة";
   if (num(pay.balance) > available) return "الدفع: المبلغ أكبر من رصيد العميل";
   if (s.now <= 0) return "الدفع: اكتب المبلغ اللي العميل دفعه (أي مبلغ)";
@@ -320,9 +353,10 @@ export function payProblem(
     if (!pay.cash.account) return "الدفع: اختار الخزنة";
     if (pay.cash.receiver.trim().length < 2) return "الدفع: اكتب اسم مستلم الكاش";
   }
+  if (s.supplier > 0 && !rows.some((r) => r.currency === currency && r.key >= 0))
+    return "الدفع: مفيش خدمة جديدة يتدفع لها عند المورد";
   if (!(fx.transfer > 0) || !(fx.cash > 0)) return "الدفع: مفيش سعر صرف للعملة دي — اسأل الحسابات";
-  const slack = fx.transfer === 1 && fx.cash === 1 ? 0.001 : 0.05;
-  if (s.now > s.total + slack) return "الدفع: المدفوع أكبر من سعر الحجز";
+  // more than the booking is fine (owner 2026-12-08): the extra goes to the customer's balance
   if (s.split && s.rest > 0) return splitProblem();
   if (s.rest > 0 && !pay.restWay) return "الدفع: اختار الباقي هيتدفع إزاي";
   if (s.rest > 0 && !restWays(rows, currency).some((w) => w.key === pay.restWay))
@@ -332,7 +366,7 @@ export function payProblem(
 
 /** The payload parts for public.unified_booking_create. */
 /** a line's parts on arrival / at the supplier, with the arrival cashbox */
-export type LinePart = { arrival: number; hotel: number; box?: string };
+export type LinePart = { arrival: number; hotel: number; box?: string; supplier_now?: number };
 
 export function payPayload(
   rows: readonly LinePay[],
@@ -345,10 +379,10 @@ export function payPayload(
   const s = paySummary(rows, pay, currency, available, fx);
   // the arrival cashbox goes with every line that has a part on arrival
   const lines: Record<number, LinePart> = Object.fromEntries(
-    Object.entries(s.parts).map(([k, v]) => [
-      k,
-      v.arrival > 0 && pay.arrivalBox ? { ...v, box: pay.arrivalBox } : v,
-    ]),
+    Object.entries(s.parts).map(([k, { supplierNow, ...v }]) => {
+      const part: LinePart = v.arrival > 0 && pay.arrivalBox ? { ...v, box: pay.arrivalBox } : v;
+      return [k, supplierNow ? { ...part, supplier_now: supplierNow } : part];
+    }),
   );
   const split = s.split && s.rest > 0;
   const due = s.needsDate && !split ? pay.dueDate : "";

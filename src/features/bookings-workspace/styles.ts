@@ -4,7 +4,7 @@ export const WS_CSS = `
 .vxws{--w-bg:var(--vx-bg);--w-card:var(--vx-surface);--w-up:var(--vx-bg-2);--w-line:var(--vx-line);--w-row:var(--vx-divider);
 --w-acc:var(--vx-teal);--w-good:var(--vx-success);--w-bad:var(--vx-danger);--w-wait:var(--vx-warning,#B7791F);--w-info:#2B7BB9;
 --w-tx:var(--vx-text);--w-tx2:var(--vx-text-2);--w-onacc:#fff;--w-sel:color-mix(in oklab,var(--w-acc) 10%,transparent)}
-.dark .vxws{--w-bg:#0D0D0D;--w-card:#141414;--w-up:#1C1C1C;--w-line:#2C2C2C;--w-row:#232323;
+.dark .vxws{--w-bg:#0F0F0F;--w-card:#141414;--w-up:#1F1F1F;--w-line:#2C2C2C;--w-row:#232323;
 --w-acc:#FF6A3D;--w-good:#22C58B;--w-bad:#EF7777;--w-wait:#F2B84B;--w-info:#5BB4F0;
 --w-tx:#F4F4F4;--w-tx2:#A2A2A2;--w-onacc:#171717;--w-sel:rgba(255,106,61,.10)}
 .vxws{font-family:"Cairo",var(--font-sans);color:var(--w-tx);background:var(--w-bg);border-radius:16px;padding:14px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}

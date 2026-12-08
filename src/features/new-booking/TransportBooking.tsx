@@ -854,16 +854,16 @@ export function TransportBooking({
 
 /** The owner's palette for the trip form (2026-11-25). */
 const TRIP_LOOK = {
-  "--f-bg": "#04262A",
-  "--f-input": "#052327",
-  "--f-sum": "#102F33",
-  "--f-line": "#285358",
-  "--f-driver": "#13C9C1",
-  "--f-act": "#20C5B5",
+  "--f-bg": "#141414",
+  "--f-input": "#141414",
+  "--f-sum": "#1F1F1F",
+  "--f-line": "#404040",
+  "--f-driver": "#FF6A3D",
+  "--f-act": "#FF6A3D",
   "--f-gold": "#FFC342",
   "--f-badge": "#303C25",
-  "--f-text": "#F5FBFA",
-  "--f-text2": "#9CB3B1",
+  "--f-text": "#F8F8F8",
+  "--f-text2": "#A8A8A8",
 } as CSSProperties;
 const ICON = "size-[22px] shrink-0 text-[var(--f-text2)]";
 const GOLD = "size-[22px] shrink-0 text-[var(--f-gold)]";

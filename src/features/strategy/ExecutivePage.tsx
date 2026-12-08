@@ -194,9 +194,9 @@ const LOOK_CSS = `
 --x-head:var(--vx-bg-2);--x-track:var(--vx-line);--x-grad:linear-gradient(145deg,#FFFFFF,#F4F4F4);--x-fade:var(--vx-bg);
 --x-c1:#424242;--x-c2:#B07A00;--x-c3:#7E4FC0;--x-c4:#2F67C2;--x-c5:#6A57C0;--x-c6:#8A8A8A;
 --x-shadow:0 4px 16px rgba(23,23,23,.07);gap:16px;padding:20px}
-.dark .vxx{--e-bg:#101010;--e-card:#161616;--e-sub:#1E1E1E;--e-in:#151515;--e-line:#404040;--e-accent:#FF6A3D;
+.dark .vxx{--e-bg:#0F0F0F;--e-card:#171717;--e-sub:#1F1F1F;--e-in:#141414;--e-line:#404040;--e-accent:#FF6A3D;
 --e-tx:#F6F6F6;--e-tx2:#BEBEBE;--e-muted:#949494;--e-good:#32D69A;--e-warn:#FFD04D;--e-bad:#E97980;--e-info:#649CEC;
---x-head:#222222;--x-track:#2A2A2A;--x-grad:linear-gradient(145deg,#212121 0%,#111111 100%);--x-fade:#101010;
+--x-head:#222222;--x-track:#2A2A2A;--x-grad:linear-gradient(145deg,#1F1F1F 0%,#141414 100%);--x-fade:#0F0F0F;
 --x-c1:#FF6A3D;--x-c2:#FFD04D;--x-c3:#B983EB;--x-c4:#649CEC;--x-c5:#8B78DA;--x-c6:#666666;--x-shadow:0 4px 16px rgba(0,0,0,.2)}
 .vxx .vxe-card{background:var(--x-grad);border-radius:14px;padding:16px;box-shadow:var(--x-shadow)}
 .vxx .vxe-h2{font-size:18px;font-weight:700}

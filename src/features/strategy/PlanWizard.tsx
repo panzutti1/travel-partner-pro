@@ -133,9 +133,9 @@ export const PLAN_CSS = `
 .vxp{--p-bg:var(--vx-bg);--p-bg2:var(--vx-bg-2);--p-card:var(--vx-surface);--p-el:var(--vx-surface-2);--p-acc:var(--vx-teal);--p-cy:var(--vx-teal);--p-tx:var(--vx-text);
 --p-tx2:var(--vx-text-2);--p-mu:var(--vx-muted);--p-ok:var(--vx-success);--p-warn:var(--vx-warning);--p-err:var(--vx-danger);--p-info:var(--vx-info);--p-line:rgba(20,80,85,.14);
 --p-on:#FFFFFF}
-.dark .vxp{--p-bg:#0C0C0C;--p-bg2:#121212;--p-card:#1A1A1A;--p-el:#222222;--p-acc:#FF6A3D;--p-cy:#FF6A3D;--p-tx:#F6F6F6;
+.dark .vxp{--p-bg:#0F0F0F;--p-bg2:#141414;--p-card:#1F1F1F;--p-el:#222222;--p-acc:#FF6A3D;--p-cy:#FF6A3D;--p-tx:#F6F6F6;
 --p-tx2:#AAAAAA;--p-mu:#828282;--p-ok:#19C78A;--p-warn:#F5B942;--p-err:#EF6262;--p-info:#45B8E8;--p-line:rgba(155,155,155,.16);
---p-on:#0C0C0C}
+--p-on:#0F0F0F}
 .vxe.vxp{--e-bg:var(--p-bg);--e-card:var(--p-card);--e-sub:var(--p-el);--e-in:var(--p-bg2);--e-line:var(--p-line);--e-accent:var(--p-acc);
 --e-tx:var(--p-tx);--e-tx2:var(--p-tx2);--e-muted:var(--p-mu);--e-good:var(--p-ok);--e-warn:var(--p-warn);--e-bad:var(--p-err);--e-info:var(--p-info);
 font-family:"IBM Plex Sans Arabic","Cairo",var(--font-sans);background:linear-gradient(180deg,var(--p-bg2),var(--p-bg) 260px);gap:20px}

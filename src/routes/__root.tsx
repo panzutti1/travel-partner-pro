@@ -83,7 +83,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         name: "description",
         content: "Valley X hotel pricing, bookings, finance and reservations.",
       },
-      { name: "theme-color", content: "#061317" },
+      { name: "theme-color", content: "#0f0f0f" },
       { property: "og:title", content: "Valley X" },
       {
         property: "og:description",

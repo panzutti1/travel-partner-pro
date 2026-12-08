@@ -824,7 +824,7 @@ export function CustomerProfilePage({
         {p.can.statements && (
           <Fold
             id="statement"
-            title="كشف الحساب والحركات المالية"
+            title="الحركات المالية"
             icon={<FileText />}
             open={sections.has("statement")}
             onToggle={toggleSection}

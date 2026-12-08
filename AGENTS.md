@@ -832,3 +832,9 @@
 - 2026-12-08 — The customer page's «نظرة عامة على رحلاته» fold is gone (owner: «شيل السكشن ده»); `?tab=overview` opens nothing.
 - 2026-12-08 — The money-moves fold on the supplier and customer pages is titled «الحركات المالية» (owner: the full
   statement is the header's PDF / Excel, so «كشف الحساب» left the title).
+- 2026-12-08 — «الكل · عميل · مورد» beside the name (owner: the dark «حساب واحد — عميل ومورد» section on top «عامل
+  زحمة»; «تحسها بيلد إن … تبدأ بالكل، بعد كده عميل، بعد كده مورد»): `PartySideSwitch` (`party-net/PartySideSwitch.tsx`,
+  a segmented control sunk into the header, the picked one filled orange; «الكل» only for `useCanSeeNet`) on the
+  customer, supplier and «الكل» pages; `PartyNetBar` left the top of the pages — the net, «اعمل مقاصة» and «كشف حساب
+  موحّد» open from «الصافي والمقاصة» (`PartyNetButton`, a dialog with the bar, `nav={false}`) in «كل الإجراءات» (and
+  the «الكل» header).

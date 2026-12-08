@@ -37,7 +37,8 @@ import { KIND_LABEL } from "@/features/suppliers/model";
 import { SupplierAvatar } from "@/features/suppliers/SuppliersPage";
 import { Block, Row, Tile, TileRow } from "@/features/suppliers/SupplierProfile";
 import { partyNetQuery } from "./api";
-import { PartyNetBar } from "./PartyNetBar";
+import { PartyNetButton } from "./PartyNetBar";
+import { PartySideSwitch } from "./PartySideSwitch";
 import { PriceCompareBlock } from "./PriceCompare";
 import {
   ALL_FILTERS,
@@ -203,12 +204,13 @@ export function PartyAllPage({ id }: { id: string }) {
         </Link>
       </div>
 
-      <PartyNetBar party={id} view="all" both />
-
       <header className="vx-card flex flex-wrap items-center gap-4 overflow-hidden rounded-2xl border bg-card p-4 shadow-sm">
         <SupplierAvatar name={c.party.name} cover={null} className="size-20 text-2xl" />
         <div className="min-w-[11rem] flex-1">
-          <h1 className="font-display text-2xl font-semibold">{c.party.name}</h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-display text-2xl font-semibold">{c.party.name}</h1>
+            <PartySideSwitch party={id} view="all" both />
+          </div>
           <p className="text-sm text-muted-foreground">
             <span dir="ltr">{c.party.code}</span>
             {c.party.legal_name ? ` · ${c.party.legal_name}` : ""}
@@ -243,6 +245,7 @@ export function PartyAllPage({ id }: { id: string }) {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
+          <PartyNetButton party={id} view="all" both />
           {phone && (
             <Button asChild variant="outline">
               <a href={`tel:${phone}`} dir="ltr">

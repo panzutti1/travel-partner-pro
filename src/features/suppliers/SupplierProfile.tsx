@@ -97,7 +97,8 @@ import { discountsQuery } from "@/features/discounts/api";
 import { additionTotals, discountTotals, netProfit } from "@/features/discounts/model";
 import { nextStart, volumeQuery } from "@/features/customers/summary";
 import { DecorArt, EmptyArt, PartyCover, type ArtName } from "@/features/customers/ProfileArt";
-import { PartyNetBar } from "@/features/party-net/PartyNetBar";
+import { PartyNetButton } from "@/features/party-net/PartyNetBar";
+import { PartySideSwitch } from "@/features/party-net/PartySideSwitch";
 import { PartyAdjustButton } from "@/features/discounts/PartyDiscounts";
 import { OpeningButton, OpeningsStrip } from "@/features/openings/PartyOpenings";
 import { PriceCompareBlock } from "@/features/party-net/PriceCompare";
@@ -1447,7 +1448,6 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
         <ArrowRight className="size-4 ltr:rotate-180" /> كل الموردين
       </Link>
 
-      <PartyNetBar party={p.party.id} view="supplier" both={p.party.is_customer} />
       <OpeningsStrip party={p.party.id} side="supplier" />
 
       {/* A. who he is */}
@@ -1458,7 +1458,10 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
           className="size-16 text-xl"
         />
         <div className="min-w-[12rem] flex-1">
-          <h1 className="font-display text-xl font-semibold">{p.party.name}</h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-display text-xl font-semibold">{p.party.name}</h1>
+            <PartySideSwitch party={p.party.id} view="supplier" both={p.party.is_customer} />
+          </div>
           <p className="text-xs text-muted-foreground">
             <span dir="ltr">{p.party.code}</span>
             {p.party.category ? ` · ${p.party.category}` : ""}
@@ -1862,6 +1865,7 @@ export function SupplierProfilePage({ id, portal }: { id: string; portal?: boole
                     </Button>
                   )}
                   <ArchivePartyButton id={p.party.id} name={p.party.name} side="supplier" />
+                  <PartyNetButton party={p.party.id} view="supplier" both={p.party.is_customer} />
                   <PartyEmailButton party={p.party.id} side="supplier" />
                   {p.can.money && <PartyAdjustButton party={p.party.id} side="supplier" />}
                   {p.can.money && <OpeningButton party={p.party.id} side="supplier" />}

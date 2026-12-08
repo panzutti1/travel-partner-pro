@@ -806,3 +806,17 @@
   --topbar` #0f0f0f. The pages with their own scoped night palettes (`.dark .vxws/.vxcb/.vxcs/.vxca/.vxcr/...`) had
   their teal grounds turned to the same neutral greys and their teal accents to the orange; status greens kept.
   The day (CIB) palette is untouched.
+
+- 2026-12-08 — Customer page = the supplier dashboard's twin (owner: «نسخة من صفحة المورد … مصطلحات تكون فِت للعملاء»;
+  answers: cards صافي / عليه / له / كريديت · owed counted from booking as before · old parts as folds · quick actions
+  تسجيل دفع للعميل / تسجيل تحصيل من العميل / خصم 3% / خصم وإضافة). `CustomerProfilePage`: header (chips, phone /
+  e-mail copy, contact person, «تعديل العميل», «كشف الحساب PDF» = `StatementDialog side="customer"`, «Excel» =
+  `downloadStatement`); four `MoneyCard`s (exported from SupplierProfile with `Metric` / `Fold`): صافي رصيد الحساب =
+  owes − unspent balance per currency (+ عليه لينا, − ليه عندنا), المستحقات على العميل (`owes`), المستحقات للعميل
+  (`balances`), الكريديت (used of limit, or كاش); metrics bookings / sales / paid / realized profit; quick actions
+  (دفع للعميل = the withdrawal request, disabled with no balance; تحصيل = `DepositDialog`; خصم 3% panel =
+  `CustomerWhtBlock`; `PartyAdjustButton label solid`; «كل الإجراءات» = every other button); last 5 bookings +
+  «نزّل كل الحجوزات Excel» (`customers/bookings-excel.ts`, one row per booking) + «عرض كل الحجوزات» (panel
+  `BookingsTab`); folds كشف الحساب والحركات المالية (`SupplierMoves side="customer"`), الأقساط ومتابعة التحصيل
+  (`MoneyTab`), الخصومات والإشعارات, نظرة عامة على رحلاته, كل الحركات, بيانات التواصل. The tabs are gone; `?tab=`
+  opens its fold (bookings = the panel). UI only. Test `src/test/customer-bookings-excel.test.ts`.

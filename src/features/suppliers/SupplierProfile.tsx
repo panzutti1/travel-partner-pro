@@ -1971,7 +1971,7 @@ function PayPlace({ g }: { g: ReturnType<typeof commercialBookings>[number] }) {
 }
 
 /** One of the four money cards (the values come from the page as they were — nothing recomputed). */
-function MoneyCard({
+export function MoneyCard({
   label,
   value,
   hint,
@@ -2018,7 +2018,7 @@ function MoneyCard({
   );
 }
 
-function Metric({
+export function Metric({
   label,
   value,
   icon,
@@ -2053,7 +2053,7 @@ function Metric({
 }
 
 /** A folded section: its content mounts only once opened (no extra loading for what is not looked at). */
-function Fold({
+export function Fold({
   id,
   title,
   icon,

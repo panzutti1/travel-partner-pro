@@ -17,7 +17,9 @@ export function SupplierMoves({
   name,
   code,
   currencies,
+  side = "supplier",
 }: {
+  side?: "supplier" | "customer";
   party: string;
   name: string;
   code: string;
@@ -26,9 +28,7 @@ export function SupplierMoves({
   const [cur, setCur] = useState(currencies[0] ?? "EGP");
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState(false);
-  const q = useQuery(
-    statementDetailQuery({ party, side: "supplier", currency: cur, from: "", to: "" }),
-  );
+  const q = useQuery(statementDetailQuery({ party, side, currency: cur, from: "", to: "" }));
   const rows = useMemo(() => (q.data ? moveRows(q.data) : []), [q.data]);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const at = Math.min(page, pages - 1);

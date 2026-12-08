@@ -189,3 +189,53 @@ export function trend(months: readonly MonthRow[]): "up" | "down" | "flat" | nul
   const ch = (last - before) / before;
   return ch > 0.1 ? "up" : ch < -0.1 ? "down" : "flat";
 }
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const clean = (m: Money): Money =>
+  Object.fromEntries(
+    Object.entries(m)
+      .filter(([, v]) => Math.abs(v) >= 0.005)
+      .map(([k, v]) => [k, r2(v)]),
+  );
+const sumOf = (...ms: Money[]): Money => {
+  const out: Money = {};
+  for (const m of ms) for (const [k, v] of Object.entries(m)) out[k] = (out[k] ?? 0) + v;
+  return clean(out);
+};
+
+/**
+ * «الحساب الموحّد» = his customer account + his supplier account, with the SAME figures each page shows (owner
+ * 2026-12-08: «ليه ما بضربش حساب العميل وحساب المورد ويطلع لي الحساب الموحد؟»). Customer page: «المستحقات على
+ * العميل» (`stats.money[].owes`) and «المستحقات للعميل» (`balances`). Supplier page (`supplierStanding().after`):
+ * «المستحقات على المورد» (`ahead`) and «المستحقات للمورد» (`now`, checked-in bookings only). Per currency:
+ * لينا = his customer dues + what the supplier owes us; علينا = his balance with us + what we owe the supplier;
+ * الصافي = لينا − علينا (+ he owes us); يتقاص = the smaller of the two.
+ */
+export function unifiedAccount(
+  c: Pick<CustomerProfile, "stats" | "balances">,
+  sup: { ahead: Money; now: Money },
+) {
+  const custOwes: Money = {};
+  for (const m of c.stats.money) if (Number(m.owes) > 0) custOwes[m.currency] = Number(m.owes);
+  const custBalance: Money = {};
+  for (const b of c.balances)
+    if (Number(b.balance) > 0) custBalance[b.currency] = Number(b.balance);
+  const ours = sumOf(custOwes, sup.ahead);
+  const theirs = sumOf(custBalance, sup.now);
+  const net: Money = {};
+  const room: Money = {};
+  for (const k of new Set([...Object.keys(ours), ...Object.keys(theirs)])) {
+    net[k] = (ours[k] ?? 0) - (theirs[k] ?? 0);
+    room[k] = Math.min(ours[k] ?? 0, theirs[k] ?? 0);
+  }
+  return {
+    custOwes: clean(custOwes),
+    custBalance: clean(custBalance),
+    supAhead: clean(sup.ahead),
+    supNow: clean(sup.now),
+    ours,
+    theirs,
+    net: clean(net),
+    room: clean(room),
+  };
+}

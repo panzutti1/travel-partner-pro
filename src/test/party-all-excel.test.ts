@@ -33,3 +33,18 @@ describe("«الكل» bookings Excel (owner 2026-12-08)", () => {
     expect(rows[1]!.kind).toBe("فنادق");
   });
 });
+
+describe("«الحساب الموحّد» = customer page + supplier page (owner 2026-12-08)", () => {
+  it("adds the two pages' figures per currency", async () => {
+    const { unifiedAccount } = await import("@/features/party-net/all");
+    const c = {
+      stats: { money: [{ currency: "EGP", owes: 5000 }] },
+      balances: [{ currency: "EGP", balance: 1000 }],
+    } as unknown as Parameters<typeof unifiedAccount>[0];
+    const u = unifiedAccount(c, { ahead: { EGP: 200 }, now: { EGP: 3000, USD: 50 } });
+    expect(u.ours).toEqual({ EGP: 5200 });
+    expect(u.theirs).toEqual({ EGP: 4000, USD: 50 });
+    expect(u.net).toEqual({ EGP: 1200, USD: -50 });
+    expect(u.room).toEqual({ EGP: 4000 });
+  });
+});

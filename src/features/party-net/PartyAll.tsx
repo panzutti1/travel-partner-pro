@@ -40,7 +40,10 @@ import { customerProfileQuery } from "@/features/customers/api";
 import { BOOK_KIND, CUST_KIND_LABEL, custKind } from "@/features/customers/model";
 import { DecorArt, EmptyArt, PartyCover } from "@/features/customers/ProfileArt";
 import { nextStart, owesAfterBalance } from "@/features/customers/summary";
-import { supplierProfileQuery } from "@/features/suppliers/api";
+import { supplierGroupSettlementsQuery, supplierProfileQuery } from "@/features/suppliers/api";
+import { supplierStanding } from "@/features/suppliers/model";
+import { discountsQuery } from "@/features/discounts/api";
+import { netProfit } from "@/features/discounts/model";
 import { KIND_LABEL } from "@/features/suppliers/model";
 import { SupplierAvatar } from "@/features/suppliers/SuppliersPage";
 import { Block, Row, Tile, TileRow } from "@/features/suppliers/SupplierProfile";
@@ -68,6 +71,7 @@ import {
   monthly,
   partyTotals,
   trend,
+  unifiedAccount,
   type AllFilter,
   type Money,
 } from "./all";
@@ -183,6 +187,11 @@ export function PartyAllPage({ id }: { id: string }) {
   const sq = useQuery(supplierProfileQuery(id));
   const nq = useQuery(partyNetQuery(id));
   const rooms = useQuery({ ...offsetRoomsQuery(id), retry: false });
+  const disc = useQuery({ ...discountsQuery(id), enabled: Boolean(id), retry: false });
+  const groupSettlements = useQuery({
+    ...supplierGroupSettlementsQuery(id),
+    enabled: Boolean(sq.data?.can.money && sq.data.bookings.length),
+  });
   const acct = useQuery({ ...customerAccountsQuery("", id), enabled: Boolean(id) });
   const qc = useQueryClient();
   const [sections, setSections] = useState<Set<string>>(() => new Set<string>());
@@ -221,23 +230,74 @@ export function PartyAllPage({ id }: { id: string }) {
   // «الكل» = the totals of the whole relationship (owner 2026-12-08: «نفس فكرة العميل والمورد … بس الكل يبقى
   // الإجمالي»): the four cards come from `party_offset_rooms` — everything owed both ways, per currency
   const rm = [...(rooms.data?.values() ?? [])];
-  const pick = (f: (r: OffsetRoom) => number): Money =>
-    Object.fromEntries(
-      rm.map((r): [string, number] => [r.currency, f(r)]).filter(([, v]) => Math.abs(v) >= 0.005),
-    );
-  const heOwes = pick((r) => r.he_owes);
-  const weOwe = pick((r) => r.we_owe);
-  const room = pick((r) => r.room);
-  const netBy = pick((r) => r.he_owes - r.we_owe);
-  const netList = Object.entries(netBy);
-  const netText = netList.length
-    ? netList.map(([cur, v]) => (v < 0 ? "−" : "+") + formatMoney(Math.abs(v), cur)).join("  ")
-    : "خالص";
+  // the unified account = his customer page + his supplier page, the same figures (owner 2026-12-08)
+  const standing = supplierStanding(s, groupSettlements.data ?? []);
+  const u = unifiedAccount(c, standing.after);
+  const moneyBusy = Boolean(s.bookings.length && groupSettlements.isPending);
+  const netList = Object.entries(u.net);
+  const netText = moneyBusy
+    ? "جار الحساب…"
+    : netList.length
+      ? netList.map(([cur, v]) => (v < 0 ? "−" : "+") + formatMoney(Math.abs(v), cur)).join("  ")
+      : "خالص";
   const weOweMore = netList.some(([, v]) => v < 0);
-  const insurance: Money = Object.fromEntries(
-    (nq.data?.currencies ?? [])
-      .filter((x) => Number(x.our_insurance) > 0.005)
-      .map((x): [string, number] => [x.currency, Number(x.our_insurance)]),
+  const insurance = standing.insurance;
+  const parts = (a: [string, Money], b: [string, Money]) =>
+    [a, b]
+      .filter(([, m]) => Object.keys(m).length)
+      .map(([w, m]) => `${w} ${list(m)}`)
+      .join(" · ");
+  // what can be recorded now (the server counts every open booking, coming ones too)
+  const serverRoom: Money = Object.fromEntries(
+    rm.filter((r) => r.room > 0.005).map((r): [string, number] => [r.currency, r.room]),
+  );
+  const roomDiffers = Object.keys({ ...serverRoom, ...u.room }).some(
+    (k) => Math.abs((serverRoom[k] ?? 0) - (u.room[k] ?? 0)) > 0.005,
+  );
+  // the work with him: each side as its own page counts it
+  const comingCost: Money = {};
+  for (const b of s.bookings)
+    if (b.checked_in === false && !b.cancelled)
+      comingCost[b.currency] = (comingCost[b.currency] ?? 0) + Number(b.cost ?? 0);
+  const soldM: Money = {};
+  for (const m of c.stats.money) if (Number(m.sold) > 0) soldM[m.currency] = Number(m.sold);
+  const boughtM: Money = {};
+  for (const m of s.stats.money)
+    boughtM[m.currency] = Number(m.cost ?? 0) - (comingCost[m.currency] ?? 0);
+  const asMoney = (xs: { currency: string; v: number }[]): Money =>
+    Object.fromEntries(xs.map((x): [string, number] => [x.currency, x.v]));
+  const custProfit = asMoney(
+    netProfit(
+      c.stats.money.map((m) => ({ currency: m.currency, profit: m.profit_realized ?? m.profit })),
+      disc.data,
+      "customer",
+    ),
+  );
+  const supProfit = asMoney(
+    netProfit(
+      s.stats.money.map((m) => ({ currency: m.currency, profit: m.profit_realized ?? m.profit })),
+      disc.data,
+      "supplier",
+    ),
+  );
+  const cleanM = (m: Money): Money =>
+    Object.fromEntries(Object.entries(m).filter(([, v]) => Math.abs(v) >= 0.005));
+  const sold = cleanM(soldM);
+  const bought = cleanM(boughtM);
+  const volume = cleanM(
+    Object.fromEntries(
+      [...new Set([...Object.keys(sold), ...Object.keys(bought)])].map((k): [string, number] => [
+        k,
+        (sold[k] ?? 0) + (bought[k] ?? 0),
+      ]),
+    ),
+  );
+  const profitAll = cleanM(
+    Object.fromEntries(
+      [...new Set([...Object.keys(custProfit), ...Object.keys(supProfit)])].map(
+        (k): [string, number] => [k, (custProfit[k] ?? 0) + (supProfit[k] ?? 0)],
+      ),
+    ),
   );
   const roomList = rm.filter((r) => r.room > 0.005);
   const canNet = Boolean(nq.data?.can_net) && roomList.length > 0;
@@ -382,28 +442,34 @@ export function PartyAllPage({ id }: { id: string }) {
       {/* B. the totals of the whole account */}
       <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
         <MoneyCard
-          label="صافي الحساب"
+          label="صافي الحساب الموحّد"
           icon={<Scale />}
-          value={<span dir="ltr">{rooms.isLoading ? "…" : netText}</span>}
+          value={<span dir="ltr">{netText}</span>}
           hint={
             weOweMore
-              ? "بالسالب = إحنا علينا له · بعد حساب الاتجاهين"
-              : "بالموجب = هو عليه لينا · بعد حساب الاتجاهين"
+              ? "بالسالب = إحنا علينا له · حسابه كعميل + حسابه كمورد"
+              : "بالموجب = هو عليه لينا · حسابه كعميل + حسابه كمورد"
           }
           tone={weOweMore ? "bad" : netList.length ? "good" : undefined}
         />
         <MoneyCard
           label="إجمالي المستحق لينا"
           icon={<ArrowDownToLine />}
-          value={list(heOwes)}
-          hint="اللي عليه كعميل + رصيدنا عنده كمورد"
+          value={moneyBusy ? "…" : list(u.ours)}
+          hint={
+            parts(["عليه كعميل", u.custOwes], ["على المورد لينا", u.supAhead]) ||
+            "مفيش فلوس لينا عنده"
+          }
           tone="good"
         />
         <MoneyCard
           label="إجمالي المستحق علينا"
           icon={<ArrowUpFromLine />}
-          value={list(weOwe)}
-          hint="اللي علينا له كمورد + رصيده عندنا كعميل"
+          value={moneyBusy ? "…" : list(u.theirs)}
+          hint={
+            parts(["علينا للمورد", u.supNow], ["رصيده كعميل", u.custBalance]) ||
+            "مفيش فلوس علينا له"
+          }
           future={
             Object.keys(insurance).length
               ? `تأميننا عنده (مش داخل في الحساب): ${list(insurance)}`
@@ -412,13 +478,18 @@ export function PartyAllPage({ id }: { id: string }) {
           tone="bad"
         />
         <MoneyCard
-          label="متاح للمقاصة دلوقتي"
+          label="متاح للمقاصة"
           icon={<ArrowLeftRight />}
-          value={list(room)}
+          value={moneyBusy ? "…" : list(u.room)}
           hint={
-            Object.keys(room).length
-              ? "بيقفل من الناحيتين من غير ما فلوس تتحرك"
-              : "مفيش حاجة تتقاص دلوقتي"
+            Object.keys(u.room).length
+              ? "الأصغر بين اللي لينا واللي علينا — بيقفل الاتنين من غير ما فلوس تتحرك"
+              : "مفيش حاجة تتقاص — الفلوس في اتجاه واحد"
+          }
+          future={
+            roomDiffers && !moneyBusy
+              ? `اللي ينفع يتسجل كمقاصة دلوقتي: ${list(serverRoom)} (بيحسب كل الحجوزات المفتوحة مع المورد، حتى اللي لسه ما اتسكنتش)`
+              : undefined
           }
           tone="info"
         />
@@ -427,14 +498,36 @@ export function PartyAllPage({ id }: { id: string }) {
       {/* C. the work with him in one line */}
       <div className="vx-card grid grid-cols-2 gap-3 rounded-2xl border bg-card p-3.5 md:grid-cols-4">
         <Metric
-          label="إجمالي حجم التعامل"
+          label="حجم التعامل"
           icon={<Handshake />}
-          value={list(t.volume)}
+          value={list(volume)}
           future={`${count("customer")} خد مننا · ${count("supplier")} خدنا منه${live ? ` · ${live} شغالة` : ""}`}
         />
-        <Metric label="بعنا له" icon={<ShoppingBag />} value={list(t.sold)} />
-        <Metric label="اشترينا منه" icon={<Truck />} value={list(t.bought)} />
-        <Metric label="إجمالي الربح" icon={<TrendingUp />} value={list(t.profit)} tone="good" />
+        <Metric
+          label="مبيعاتنا له (كعميل)"
+          icon={<ShoppingBag />}
+          value={list(sold)}
+          future="من غير الملغي — زي صفحته كعميل"
+        />
+        <Metric
+          label="مشترياتنا منه (كمورد)"
+          icon={<Truck />}
+          value={list(bought)}
+          future={
+            Object.keys(cleanM(comingCost)).length
+              ? `+ ${list(cleanM(comingCost))} حجوزات لسه ما اتسكنتش`
+              : "اللي اتسكن — زي صفحته كمورد"
+          }
+        />
+        <Metric
+          label="الربح المحقق"
+          icon={<TrendingUp />}
+          value={list(profitAll)}
+          tone="good"
+          future={
+            parts(["منه كعميل", cleanM(custProfit)], ["منه كمورد", cleanM(supProfit)]) || undefined
+          }
+        />
       </div>
 
       {/* D. quick actions */}

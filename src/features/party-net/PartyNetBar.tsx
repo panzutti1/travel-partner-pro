@@ -38,11 +38,14 @@ export function PartyNetBar({
   party,
   view,
   both,
+  nav = true,
 }: {
   party: string;
   view: "customer" | "supplier" | "all";
   /** the party is a customer and a supplier */
   both: boolean;
+  /** the كعميل / كمورد / الكل links (off inside «الصافي والمقاصة», the switch sits by the name since 2026-12-08) */
+  nav?: boolean;
 }) {
   const can = useCanSeeNet();
   const q = useQuery({ ...partyNetQuery(party), enabled: both && can });
@@ -81,11 +84,13 @@ export function PartyNetBar({
         <span className="flex items-center gap-2 text-sm font-semibold">
           <Scale className="size-4 text-amber-300" /> حساب واحد — عميل ومورد
         </span>
-        <nav className="flex gap-1 rounded-xl bg-white/10 p-1" aria-label="اعرض الحساب">
-          {tab("customer", "كعميل")}
-          {tab("supplier", "كمورد")}
-          {tab("all", "الكل")}
-        </nav>
+        {nav && (
+          <nav className="flex gap-1 rounded-xl bg-white/10 p-1" aria-label="اعرض الحساب">
+            {tab("customer", "كعميل")}
+            {tab("supplier", "كمورد")}
+            {tab("all", "الكل")}
+          </nav>
+        )}
         <div className="ms-auto flex flex-wrap gap-2">
           <Button
             size="sm"
@@ -336,5 +341,37 @@ function NetDialog({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** «الصافي والمقاصة»: the one-account bar, now opened from a button (owner 2026-12-08: the section on top of the
+ * page «عامل زحمة» — the كعميل / كمورد / الكل switch moved beside the name, `PartySideSwitch`). */
+export function PartyNetButton({
+  party,
+  view,
+  both,
+}: {
+  party: string;
+  view: "customer" | "supplier" | "all";
+  both: boolean;
+}) {
+  const can = useCanSeeNet();
+  const [open, setOpen] = useState(false);
+  if (!both || !can) return null;
+  return (
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        <Scale className="size-4" /> الصافي والمقاصة
+      </Button>
+      {open && (
+        <Dialog open onOpenChange={(o) => !o && setOpen(false)}>
+          <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl">
+            <DialogTitle>الصافي والمقاصة — عميل ومورد</DialogTitle>
+            <DialogDescription>حساب واحد: اللي عليه لينا واللي علينا له</DialogDescription>
+            <PartyNetBar party={party} view={view} both nav={false} />
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
   );
 }

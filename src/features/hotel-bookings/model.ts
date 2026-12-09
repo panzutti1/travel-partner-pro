@@ -403,3 +403,19 @@ export function kidsText(ages: readonly number[]): string {
   const sorted = [...ages].sort((a, b) => b - a);
   return `${word} (سن ${sorted.join(" و")})`;
 }
+
+/** A service line's details as the editor sees them: only text values. The server also keeps
+ *  objects there (`margin_floor`, R26-00036 / R26-00030) — those are kept aside unchanged and sent
+ *  back with the save; reading them as text crashed the booking page («تعذر تحميل الصفحة»). */
+export function splitDetails(d: Record<string, unknown> | null | undefined): {
+  text: Record<string, string>;
+  kept: Record<string, unknown>;
+} {
+  const text: Record<string, string> = {};
+  const kept: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(d ?? {})) {
+    if (typeof v === "string") text[k] = v;
+    else if (v !== null && v !== undefined) kept[k] = v;
+  }
+  return { text, kept };
+}

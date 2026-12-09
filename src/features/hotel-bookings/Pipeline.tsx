@@ -119,6 +119,7 @@ import {
   roomsText,
   sectionHint,
   serviceSummary,
+  splitDetails,
   tabOf,
   PROCESS,
   type SectionKey,
@@ -2258,7 +2259,10 @@ export function ServiceEditor({
   const [editingState, setEditing] = useState(false);
   const editing = inPage || editingState;
   const [date, setDate] = useState(sv?.date ?? "");
-  const [details, setDetails] = useState<Record<string, string>>(sv?.details ?? {});
+  // only text values are edited; objects the server keeps there (margin_floor) go back untouched
+  const split = splitDetails(sv?.details);
+  const savedText = split.text;
+  const [details, setDetails] = useState<Record<string, string>>(savedText);
   const [persons, setPersons] = useState(String(sv?.persons ?? 1));
   const [names, setNames] = useState((sv?.guest_names ?? []).join("\n"));
   const [cost, setCost] = useState(String(sv?.cost ?? ""));
@@ -2288,7 +2292,7 @@ export function ServiceEditor({
       return updateServiceBooking({
         id: b.reservation_id,
         date,
-        details,
+        details: { ...split.kept, ...details } as Record<string, string>,
         persons: n,
         guestNames: names
           .split("\n")
@@ -2331,14 +2335,14 @@ export function ServiceEditor({
     );
   const changed =
     date !== (sv?.date ?? "") ||
-    filled(details) !== filled(sv?.details ?? {}) ||
+    filled(details) !== filled(savedText) ||
     persons !== String(sv?.persons ?? 1) ||
     names.trim() !== (sv?.guest_names ?? []).join("\n").trim() ||
     cost !== String(sv?.cost ?? "") ||
     sell !== String(sv?.sell ?? "");
   const discard = () => {
     setDate(sv?.date ?? "");
-    setDetails(sv?.details ?? {});
+    setDetails(savedText);
     setPersons(String(sv?.persons ?? 1));
     setNames((sv?.guest_names ?? []).join("\n"));
     setCost(String(sv?.cost ?? ""));
@@ -2414,12 +2418,12 @@ export function ServiceEditor({
               <dd>{sv.persons}</dd>
             </div>
             {fields
-              .filter((f) => sv.details[f.key])
+              .filter((f) => savedText[f.key])
               .map((f) => (
                 <div key={f.key} className="flex gap-2">
                   <dt className="text-muted-foreground">{f.label}:</dt>
                   <dd dir={f.ltr ? "ltr" : undefined}>
-                    {f.type === "date" ? dateAr(sv.details[f.key] ?? "") : sv.details[f.key]}
+                    {f.type === "date" ? dateAr(savedText[f.key] ?? "") : savedText[f.key]}
                   </dd>
                 </div>
               ))}

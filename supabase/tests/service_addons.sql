@@ -1,6 +1,6 @@
 -- «إضافات وخصومات» on every service (flight, transport, hajj, umrah, visa, day trip, other): extras (cost + sell), a
 -- customer discount and a supplier discount are folded into the line like an outside hotel; the gates, the minimum
--- profit and the edit path follow the net prices. Run after 20261211010000_service_addons_discounts. ROLLBACK-ONLY.
+-- profit and the edit path follow the net prices. Run after 20261210235809_service_addons_discounts. ROLLBACK-ONLY.
 BEGIN;
 INSERT INTO auth.users(instance_id,id,aud,role,email,raw_user_meta_data,created_at,updated_at) VALUES
  ('00000000-0000-0000-0000-000000000000','e1111111-1111-4111-8111-111111111111','authenticated','authenticated','sa.sales@test.invalid','{"full_name":"Booker"}',now(),now());

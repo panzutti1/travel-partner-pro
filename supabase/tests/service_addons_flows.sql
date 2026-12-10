@@ -1,5 +1,5 @@
 -- Flows of a service with extras / discounts: statements, the 3% withholding on both sides and a cancellation with fees
--- all follow the NET prices (run after 20261211010000_service_addons_discounts). ROLLBACK-ONLY.
+-- all follow the NET prices (run after 20261210235809_service_addons_discounts). ROLLBACK-ONLY.
 BEGIN;
 INSERT INTO public.parties(code,name,category_id,is_supplier,supplier_types) SELECT '', 'SB Air Agency', id, true, '{agency}' FROM public.party_categories WHERE code_prefix='TA';
 INSERT INTO public.parties(code,name,category_id,is_customer) SELECT '', 'SB شركة العميل', id, true FROM public.party_categories WHERE code_prefix='CRP';

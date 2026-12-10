@@ -103,3 +103,25 @@ describe("service extras and discounts", () => {
     );
   });
 });
+
+describe("papers of a service with extras and a discount", () => {
+  it("the invoice shows the service at its own price, each extra, then «خصم»; the total is what is due", async () => {
+    const { docLines } = await import("@/features/documents/model");
+    const b = {
+      kind: "service",
+      due: 1650,
+      addons: { extras: [{ name: "حقيبة زيادة", sell: 200 }], customer_discount: 50 },
+      addons_cost: { extras: [{ name: "حقيبة زيادة", cost: 100 }], supplier_discount: 30 },
+      service: { kind: "flight", title: "القاهرة ⇄ جدة", persons: 1, details: {} },
+    } as unknown as Parameters<typeof docLines>[0];
+    const lines = docLines(b);
+    expect(lines.map((l) => [l.description, l.total])).toEqual([
+      [expect.stringContaining("طيران"), 1500],
+      ["إضافة — حقيبة زيادة", 200],
+      ["خصم", -50],
+    ]);
+    expect(lines.reduce((t, l) => t + l.total, 0)).toBe(1650);
+    // never the supplier's side
+    expect(JSON.stringify(lines)).not.toMatch(/100|30|المورد/);
+  });
+});

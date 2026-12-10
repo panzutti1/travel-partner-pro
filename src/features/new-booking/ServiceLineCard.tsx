@@ -13,6 +13,7 @@ import { NB_LABEL, transportTotals, type NbKind, type Pax, type ServiceLine } fr
 import { TransportStepper } from "./transport-look";
 import { HEAD_CSS } from "./ExternalHotelHead";
 import { LineCard, PaxChips, SupplierConfirmBox, Toggle } from "./shared";
+import { AddonsBox } from "./AddonsBox";
 import { TransportBooking } from "./TransportBooking";
 import { FlightBooking } from "./FlightBooking";
 import { VisaBooking } from "./VisaBooking";
@@ -78,6 +79,7 @@ export function ServiceLineCard({
     k !== line.kind &&
     set({
       kind: k,
+      addons: undefined,
       offerId: "",
       offer: null,
       supplierId: "",
@@ -120,6 +122,7 @@ export function ServiceLineCard({
           onChange={(v) =>
             set({
               source: v,
+              addons: undefined,
               offerId: "",
               offer: null,
               supplierId: "",
@@ -315,6 +318,15 @@ export function ServiceLineCard({
             hint="فاضي = سعر العرض"
           />
         </div>
+      )}
+      {/* extras and both discounts, like a hotel (owner 2026-12-11) */}
+      {(view === "manual" || line.offerId) && (
+        <AddonsBox
+          value={line.addons}
+          onChange={(a) => set({ addons: a })}
+          currency={line.offer?.currency ?? line.currency}
+          who="المورد"
+        />
       )}
       {/* outside transport asks it inside its own trip form */}
       {!transport && (

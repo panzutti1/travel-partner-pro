@@ -1,5 +1,13 @@
 // Booking pipeline: انتظار التأكيد → تأكيد من الفندق → حجز مؤكد تحصيل / حجز مؤكد → تسكين → (مطلوب رد)
 import { useEditSlot, useSharedReason } from "@/features/new-booking/edit-registry";
+import { AddonsBox } from "@/features/new-booking/AddonsBox";
+import { addonsFromDetail } from "@/features/new-booking/amend";
+import {
+  addonsPayload,
+  addonsProblem,
+  addonsTotals,
+  type Addons,
+} from "@/features/new-booking/model";
 import {
   applyCustWht,
   bookingCustWhtQuery,
@@ -2265,8 +2273,19 @@ export function ServiceEditor({
   const [details, setDetails] = useState<Record<string, string>>(savedText);
   const [persons, setPersons] = useState(String(sv?.persons ?? 1));
   const [names, setNames] = useState((sv?.guest_names ?? []).join("\n"));
-  const [cost, setCost] = useState(String(sv?.cost ?? ""));
-  const [sell, setSell] = useState(String(sv?.sell ?? ""));
+  // extras and both discounts sit on top of the price typed below (owner 2026-12-11); only the booking team sees
+  // the cost side, so only they edit them. The fields then show the price BEFORE them, and the server adds them back.
+  const canAddons = seeCost && sv?.kind !== "hotel";
+  const [stored] = useState<Addons>(() => addonsFromDetail(b));
+  const st0 = addonsTotals(stored);
+  const r2 = (x: number) => Math.round(x * 100) / 100;
+  const baseCost =
+    sv?.cost == null ? "" : String(canAddons ? r2(sv.cost - st0.costDelta) : sv.cost);
+  const baseSell =
+    sv?.sell == null ? "" : String(canAddons ? r2(sv.sell - st0.sellDelta) : sv.sell);
+  const [addons, setAddons] = useState<Addons>(stored);
+  const [cost, setCost] = useState(baseCost);
+  const [sell, setSell] = useState(baseSell);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   // a lower price than what he paid: the money goes back with a refund request, like a hotel (owner 2026-11-28)
@@ -2282,7 +2301,15 @@ export function ServiceEditor({
       if (!Number.isInteger(n) || n < 1) throw new Error("عدد الأفراد غير صحيح");
       if (c === null || c < 0) throw new Error("أدخل التكلفة");
       if (p === null || p <= 0) throw new Error("أدخل سعر البيع");
-      if (p < c) throw new Error("سعر البيع لا يمكن أن يكون أقل من التكلفة");
+      if (canAddons) {
+        const ap = addonsProblem(addons);
+        if (ap) throw new Error(ap);
+      }
+      const at = canAddons ? addonsTotals(addons) : null;
+      if (at && (p + at.sellDelta < 0 || c + at.costDelta < 0))
+        throw new Error("الخصم أكبر من السعر");
+      if (p + (at?.sellDelta ?? 0) < c + (at?.costDelta ?? 0))
+        throw new Error("سعر البيع لا يمكن أن يكون أقل من التكلفة");
       const why = reason.trim() || shared?.() || "";
       if (b.stage !== "awaiting" && !why) throw new Error("اكتب سبب التعديل");
       if (refundNeed !== null) {
@@ -2292,7 +2319,11 @@ export function ServiceEditor({
       return updateServiceBooking({
         id: b.reservation_id,
         date,
-        details: { ...split.kept, ...details } as Record<string, string>,
+        details: {
+          ...split.kept,
+          ...details,
+          ...(canAddons ? { addons_input: addonsPayload(addons) ?? {} } : {}),
+        } as unknown as Record<string, string>,
         persons: n,
         guestNames: names
           .split("\n")
@@ -2338,15 +2369,19 @@ export function ServiceEditor({
     filled(details) !== filled(savedText) ||
     persons !== String(sv?.persons ?? 1) ||
     names.trim() !== (sv?.guest_names ?? []).join("\n").trim() ||
-    cost !== String(sv?.cost ?? "") ||
-    sell !== String(sv?.sell ?? "");
+    cost !== baseCost ||
+    sell !== baseSell ||
+    (canAddons &&
+      JSON.stringify(addonsPayload(addons) ?? null) !==
+        JSON.stringify(addonsPayload(stored) ?? null));
   const discard = () => {
     setDate(sv?.date ?? "");
     setDetails(savedText);
     setPersons(String(sv?.persons ?? 1));
     setNames((sv?.guest_names ?? []).join("\n"));
-    setCost(String(sv?.cost ?? ""));
-    setSell(String(sv?.sell ?? ""));
+    setCost(baseCost);
+    setSell(baseSell);
+    setAddons(stored);
     setReason("");
     setError("");
     setRefundNeed(null);
@@ -2437,6 +2472,40 @@ export function ServiceEditor({
                 <dd>{formatMoney(sv.cost, b.currency)}</dd>
               </div>
             )}
+            {sv.kind !== "hotel" && (b.addons?.extras?.length ?? 0) > 0 && (
+              <div className="flex gap-2 sm:col-span-2">
+                <dt className="text-muted-foreground">إضافات:</dt>
+                <dd>
+                  {b
+                    .addons!.extras!.map(
+                      (x) => `${x.name} (${formatMoney(Number(x.sell), b.currency)})`,
+                    )
+                    .join("، ")}
+                </dd>
+              </div>
+            )}
+            {sv.kind !== "hotel" && Number(b.addons?.customer_discount) > 0 && (
+              <div className="flex gap-2 sm:col-span-2">
+                <dt className="text-muted-foreground">خصم للعميل:</dt>
+                <dd>
+                  {formatMoney(Number(b.addons!.customer_discount), b.currency)}
+                  {b.addons!.customer_discount_reason
+                    ? ` — ${b.addons!.customer_discount_reason}`
+                    : ""}
+                </dd>
+              </div>
+            )}
+            {seeCost && sv.kind !== "hotel" && Number(b.addons_cost?.supplier_discount) > 0 && (
+              <div className="flex gap-2 sm:col-span-2">
+                <dt className="text-muted-foreground">خصم من المورد:</dt>
+                <dd>
+                  {formatMoney(Number(b.addons_cost!.supplier_discount), b.currency)}
+                  {b.addons_cost!.supplier_discount_reason
+                    ? ` — ${b.addons_cost!.supplier_discount_reason}`
+                    : ""}
+                </dd>
+              </div>
+            )}
           </dl>
           {sv.guest_names.length > 0 && (
             <p>
@@ -2504,6 +2573,9 @@ export function ServiceEditor({
               required
             />
           </div>
+          {canAddons && (
+            <AddonsBox value={addons} onChange={setAddons} currency={b.currency} who="المورد" />
+          )}
           <label className="block text-sm">
             <span className="mb-1 block font-medium">أسماء المسافرين (اسم في كل سطر)</span>
             <textarea

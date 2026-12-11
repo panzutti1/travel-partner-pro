@@ -26,7 +26,7 @@ import {
   type MoveIntent,
   type Stage,
 } from "./model";
-import { Avatar, NextChip, STAGE_LOOK, relDay, useCrmText } from "./ui";
+import { Avatar, ExistingBadge, NextChip, STAGE_LOOK, relDay, useCrmText } from "./ui";
 
 export function Pipeline({
   data: d,
@@ -245,6 +245,7 @@ function Card({
           {l.contact_name && (
             <div className="truncate text-xs text-muted-foreground">{l.contact_name}</div>
           )}
+          <ExistingBadge lead={l} className="mt-1" />
         </div>
         {movable && (
           <GripVertical

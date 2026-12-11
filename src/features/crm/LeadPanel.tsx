@@ -64,7 +64,17 @@ import {
   type Stage,
 } from "./model";
 import { LeadForm } from "./LeadForm";
-import { NextChip, Owner, STAGE_LOOK, StageBadge, relDay, stamp, telHref, useCrmText } from "./ui";
+import {
+  ExistingBadge,
+  NextChip,
+  Owner,
+  STAGE_LOOK,
+  StageBadge,
+  relDay,
+  stamp,
+  telHref,
+  useCrmText,
+} from "./ui";
 
 const ICON: Record<Outcome, typeof Phone> = {
   interested: ThumbsUp,
@@ -254,7 +264,9 @@ function Body({
   const [quick, setQuick] = useState("");
   const quickRef = useRef<HTMLTextAreaElement>(null);
   const won = lead.stage === "won";
-  const canConvert = lead.stage === "interested" || lead.stage === "quote";
+  // a lead whose phone is already a customer's can't be converted yet: crm_convert matches companies by name only,
+  // so it would make a second customer with the same phone (owner's decision pending)
+  const canConvert = (lead.stage === "interested" || lead.stage === "quote") && !lead.customer;
 
   const refresh = (d?: LeadDetail) => {
     if (d) qc.setQueryData(crmKeys.lead(lead.id), d);
@@ -386,6 +398,7 @@ function Body({
   const apply = (i: MoveIntent | null) => {
     if (!i) return;
     setView("activity");
+    if (i.kind === "convert" && lead.customer) return;
     if (i.kind === "convert") {
       reset();
       setConfirming(true);
@@ -433,8 +446,24 @@ function Body({
             </SheetDescription>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <StageBadge stage={lead.stage} />
+              <ExistingBadge lead={lead} />
               <NextChip lead={lead} />
             </div>
+            {lead.customer && !won && (
+              <p className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+                {tr(
+                  `الرقم ده متسجل لعميل في السيستم: ${lead.customer.name}. «تحويل إلى عميل» مقفول عليه لحد ما يتظبط ربطه بالعميل ده (عشان مايتعملش عميل مكرر).`,
+                  `This phone belongs to a customer in the system: ${lead.customer.name}. «Convert to customer» is off for it until it can link to that customer (no duplicate).`,
+                )}{" "}
+                <Link
+                  to="/customer"
+                  search={{ id: lead.customer.id }}
+                  className="font-bold underline"
+                >
+                  {tr("افتح ملف العميل", "Open customer")}
+                </Link>
+              </p>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -510,7 +539,7 @@ function Body({
                       ).map((s) => (
                         <DropdownMenuItem
                           key={s}
-                          disabled={!moveIntent(lead.stage, s)}
+                          disabled={!moveIntent(lead.stage, s) || (s === "won" && !!lead.customer)}
                           onSelect={() => stageTo(s)}
                         >
                           <span

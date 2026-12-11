@@ -47,6 +47,7 @@ import { waLink } from "./LeadPanel";
 import { download, leadsWorkbook } from "./excel";
 import {
   Empty,
+  ExistingBadge,
   NextChip,
   Owner,
   PAGE_SIZES,
@@ -576,6 +577,7 @@ function Row({
         <span className="block truncate text-xs text-muted-foreground">
           {l.contact_name || kind(l.kind)}
         </span>
+        <ExistingBadge lead={l} className="mt-1" />
       </td>
       <td className="px-3 py-2.5 text-sm tabular-nums" dir="ltr">
         <span className="block truncate text-end rtl:text-start">{l.phone}</span>
@@ -634,6 +636,7 @@ function LeadCard({
           <span className="block truncate text-xs text-muted-foreground">
             {[l.contact_name || kind(l.kind), l.source].filter(Boolean).join(" · ")}
           </span>
+          <ExistingBadge lead={l} className="mt-1" />
         </button>
         <StageBadge stage={l.stage} />
       </div>

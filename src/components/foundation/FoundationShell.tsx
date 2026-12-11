@@ -65,6 +65,7 @@ import {
   BookOpenText,
   ListTree,
   TrendingUp,
+  Scale,
   Scale3d,
   Sigma,
   ChartNoAxesColumn,
@@ -246,6 +247,12 @@ const groups: readonly NavGroup[] = [
         icon: Gauge,
         permissions: ["strategy.view"],
         section: "مركز القيادة الاستراتيجية",
+      },
+      {
+        to: "/company-position",
+        label: "المركز المالي",
+        icon: Scale,
+        permissions: ["company_position.view"],
       },
       {
         to: "/strategy-plan",
@@ -449,7 +456,12 @@ const groups: readonly NavGroup[] = [
         to: "/cheques",
         label: "الشيكات",
         icon: ScrollText,
-        permissions: ["transfers.verify", "receipts.create", "finance.view", "hotel_bookings.manage"],
+        permissions: [
+          "transfers.verify",
+          "receipts.create",
+          "finance.view",
+          "hotel_bookings.manage",
+        ],
       },
       {
         to: "/receivables",
@@ -852,10 +864,15 @@ const matches = (item: NavItem, path: string, tab?: string) =>
 function here(path: string, tab: string | undefined, offers: unknown) {
   const all = groups.flatMap((g) => g.items.map((x) => ({ g, x })));
   if (path === "/booking-stages" && (offers === "1" || offers === 1))
-    return all.filter(({ x }) => x.to === path && x.offers).map(({ g, x }) => ({ key: pageKey(g.key, x), perms: x.permissions }));
+    return all
+      .filter(({ x }) => x.to === path && x.offers)
+      .map(({ g, x }) => ({ key: pageKey(g.key, x), perms: x.permissions }));
   const hit = all.filter(({ x }) => matches(x, path, tab));
   const staged = hit.filter(({ x }) => x.stage);
-  return (staged.length ? staged : hit).map(({ g, x }) => ({ key: pageKey(g.key, x), perms: x.permissions }));
+  return (staged.length ? staged : hit).map(({ g, x }) => ({
+    key: pageKey(g.key, x),
+    perms: x.permissions,
+  }));
 }
 
 /** Every side-menu page with its key, for the general manager's «الصلاحيات» screen (its own page left out). */
@@ -863,7 +880,9 @@ export function menuPages() {
   return groups.map((g) => ({
     key: g.key,
     label: g.label,
-    pages: g.items.filter((x) => x.to !== "/permissions").map((x) => ({ key: pageKey(g.key, x), label: x.label })),
+    pages: g.items
+      .filter((x) => x.to !== "/permissions")
+      .map((x) => ({ key: pageKey(g.key, x), label: x.label })),
   }));
 }
 
@@ -956,16 +975,23 @@ export function FoundationShell({ children }: { children: ReactNode }) {
     .map((g) => ({
       ...g,
       items: g.items.filter((x) =>
-        pageVisible(myPages ?? null, pageKey(g.key, x), x.permissions.some((p) => allows(p))),
+        pageVisible(
+          myPages ?? null,
+          pageKey(g.key, x),
+          x.permissions.some((p) => allows(p)),
+        ),
       ),
     }))
     .filter((g) => g.items.length > 0);
   const groupActive = (g: NavGroup) => g.items.some((x) => matches(x, path, tab));
   // a page the general manager took away from this employee: blocked only when it was his by the old rule (or denied
   // to him) and no menu entry of this address is visible now — pages reached by a link keep their own check
-  const blocked = Boolean(myPages) && !myPages!.all && pageBlocked(here(path, tab, offersOpen), myPages!, allows);
+  const blocked =
+    Boolean(myPages) && !myPages!.all && pageBlocked(here(path, tab, offersOpen), myPages!, allows);
   const gmCount =
-    inboxCount(gmInbox.data) + (gmOverpaid.data?.length ?? 0) + (gmCheques.data?.length ?? 0) +
+    inboxCount(gmInbox.data) +
+    (gmOverpaid.data?.length ?? 0) +
+    (gmCheques.data?.length ?? 0) +
     (gmSupplierCheques.data?.length ?? 0);
   // Mobile-only bottom nav retains the existing group actions, permissions and badges.
   const pickMobile = (g: (typeof visibleGroups)[number]) => {
@@ -989,7 +1015,9 @@ export function FoundationShell({ children }: { children: ReactNode }) {
         aria-expanded={g.items.length > 1 ? sheet === g.key : undefined}
         className={`group/rail flex shrink-0 flex-col items-center gap-1 rounded-2xl px-1 py-1 transition-colors ${onPhone ? "w-[4.1rem]" : "w-full"} hover:bg-foreground/[0.04]`}
       >
-        <span className={`relative grid size-9 place-items-center rounded-xl transition-colors ${active ? g.tone[1] : g.tone[0]}`}>
+        <span
+          className={`relative grid size-9 place-items-center rounded-xl transition-colors ${active ? g.tone[1] : g.tone[0]}`}
+        >
           <g.icon className="size-[1.1rem]" />
           {g.key === "gm" && gmCount > 0 && (
             <span
@@ -1000,7 +1028,9 @@ export function FoundationShell({ children }: { children: ReactNode }) {
             </span>
           )}
         </span>
-        <span className={`line-clamp-2 max-w-full text-center text-[0.68rem] leading-tight ${active ? "font-semibold text-foreground" : "text-muted-foreground group-hover/rail:text-foreground"}`}>
+        <span
+          className={`line-clamp-2 max-w-full text-center text-[0.68rem] leading-tight ${active ? "font-semibold text-foreground" : "text-muted-foreground group-hover/rail:text-foreground"}`}
+        >
           {t(g.short)}
         </span>
       </button>
@@ -1025,13 +1055,10 @@ export function FoundationShell({ children }: { children: ReactNode }) {
     );
     if (only)
       return (
-        <Link
-          key={g.key}
-          to={only.to}
-          aria-current={active ? "page" : undefined}
-          className={row}
-        >
-          <g.icon className={cn("size-[1.1rem] shrink-0", active ? "text-primary" : "opacity-80")} />
+        <Link key={g.key} to={only.to} aria-current={active ? "page" : undefined} className={row}>
+          <g.icon
+            className={cn("size-[1.1rem] shrink-0", active ? "text-primary" : "opacity-80")}
+          />
           <span className="min-w-0 flex-1 truncate">{t(g.label)}</span>
           {badge}
         </Link>
@@ -1046,7 +1073,9 @@ export function FoundationShell({ children }: { children: ReactNode }) {
           onClick={() => setOpenGroup((prev) => (prev === g.key ? null : g.key))}
           className={row}
         >
-          <g.icon className={cn("size-[1.1rem] shrink-0", active ? "text-primary" : "opacity-80")} />
+          <g.icon
+            className={cn("size-[1.1rem] shrink-0", active ? "text-primary" : "opacity-80")}
+          />
           <span className="min-w-0 flex-1 truncate">{t(g.label)}</span>
           {badge}
           <ChevronLeft
@@ -1070,7 +1099,9 @@ export function FoundationShell({ children }: { children: ReactNode }) {
     );
   };
   const tierHead = (label: string) => (
-    <p className="vx-side-tier px-2.5 pb-1 pt-4 text-[0.75rem] font-semibold text-muted-foreground">{t(label)}</p>
+    <p className="vx-side-tier px-2.5 pb-1 pt-4 text-[0.75rem] font-semibold text-muted-foreground">
+      {t(label)}
+    </p>
   );
   const ofTier = (tier: NavGroup["tier"]) => visibleGroups.filter((g) => g.tier === tier);
   const sidebar = (
@@ -1098,44 +1129,45 @@ export function FoundationShell({ children }: { children: ReactNode }) {
   );
   const sheetGroup = visibleGroups.find((g) => g.key === sheet);
   const crumb = "size-4 shrink-0 ltr:rotate-180";
-  const breadcrumb = path !== "/workspace" && (path === "/kpis" || (found && found.group.key !== "home")) && (
-    <nav
-      aria-label={t("مسار الصفحة")}
-      className="mb-4 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground print:hidden"
-    >
-      <Link to="/workspace" className="font-medium text-foreground hover:text-primary">
-        {t("الرئيسية")}
-      </Link>
-      {path === "/kpis" && (
-        <>
-          <ChevronLeft className={crumb} />
-          <span className="text-foreground">{t("مؤشرات الأداء")}</span>
-        </>
-      )}
-      {found && found.group.key !== "home" && (
-        <>
-          <ChevronLeft className={crumb} />
-          <span className="hidden sm:inline">{t(found.group.label)}</span>
-          <ChevronLeft className={`${crumb} hidden sm:block`} />
-          {found.item.to === path ? (
-            <span className="truncate text-foreground">{t(found.item.label)}</span>
-          ) : (
-            <>
-              <Link to={found.item.to}>{t(found.item.label)}</Link>
-              <ChevronLeft className={crumb} />
-              <span className="text-foreground">
-                {path === "/reservation"
-                  ? tr("ملف الحجز", "Reservation file")
-                  : path === "/hotel"
-                    ? tr("الفندق", "Hotel")
-                    : ""}
-              </span>
-            </>
-          )}
-        </>
-      )}
-    </nav>
-  );
+  const breadcrumb = path !== "/workspace" &&
+    (path === "/kpis" || (found && found.group.key !== "home")) && (
+      <nav
+        aria-label={t("مسار الصفحة")}
+        className="mb-4 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground print:hidden"
+      >
+        <Link to="/workspace" className="font-medium text-foreground hover:text-primary">
+          {t("الرئيسية")}
+        </Link>
+        {path === "/kpis" && (
+          <>
+            <ChevronLeft className={crumb} />
+            <span className="text-foreground">{t("مؤشرات الأداء")}</span>
+          </>
+        )}
+        {found && found.group.key !== "home" && (
+          <>
+            <ChevronLeft className={crumb} />
+            <span className="hidden sm:inline">{t(found.group.label)}</span>
+            <ChevronLeft className={`${crumb} hidden sm:block`} />
+            {found.item.to === path ? (
+              <span className="truncate text-foreground">{t(found.item.label)}</span>
+            ) : (
+              <>
+                <Link to={found.item.to}>{t(found.item.label)}</Link>
+                <ChevronLeft className={crumb} />
+                <span className="text-foreground">
+                  {path === "/reservation"
+                    ? tr("ملف الحجز", "Reservation file")
+                    : path === "/hotel"
+                      ? tr("الفندق", "Hotel")
+                      : ""}
+                </span>
+              </>
+            )}
+          </>
+        )}
+      </nav>
+    );
   return (
     <div className="min-h-screen overflow-x-clip bg-muted">
       {/* the dark top bar: brand, one big search in the middle, the employee's tools and account at the end */}
@@ -1194,9 +1226,14 @@ export function FoundationShell({ children }: { children: ReactNode }) {
             )}
             {breadcrumb}
             {blocked ? (
-              <div role="alert" className="mx-auto mt-10 max-w-md rounded-xl border bg-card p-6 text-center">
+              <div
+                role="alert"
+                className="mx-auto mt-10 max-w-md rounded-xl border bg-card p-6 text-center"
+              >
                 <p className="font-semibold">{t("الصفحة دي مش ضمن صلاحياتك")}</p>
-                <p className="mt-1 text-sm text-muted-foreground">{t("لو محتاجها كلّم المدير العام يفتحهالك.")}</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {t("لو محتاجها كلّم المدير العام يفتحهالك.")}
+                </p>
               </div>
             ) : (
               children
@@ -1567,7 +1604,10 @@ function NavSearch({ groups: gs, extra }: { groups: readonly NavGroup[]; extra: 
             }
           }}
           aria-label={tr("ابحث عن أي حاجة", "Search anything")}
-          placeholder={tr("ابحث: رقم حجز، عميل، مورد، تليفون، شاشة…", "Search: booking, customer, supplier, screen…")}
+          placeholder={tr(
+            "ابحث: رقم حجز، عميل، مورد، تليفون، شاشة…",
+            "Search: booking, customer, supplier, screen…",
+          )}
           className="h-full min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/55"
         />
         <kbd
@@ -1606,9 +1646,7 @@ function NavSearch({ groups: gs, extra }: { groups: readonly NavGroup[]; extra: 
                 <x.icon className="size-4 shrink-0 text-primary" />
                 <span className="min-w-0 flex-1 truncate">
                   <bdi className="font-medium">{x.title}</bdi>
-                  {x.sub && (
-                    <span className="ms-2 text-xs text-muted-foreground">{x.sub}</span>
-                  )}
+                  {x.sub && <span className="ms-2 text-xs text-muted-foreground">{x.sub}</span>}
                 </span>
               </button>
             </li>
@@ -1700,8 +1738,8 @@ function NavLink({
                 : "text-foreground/70 hover:bg-[color-mix(in_oklab,var(--nav-active)_50%,transparent)] hover:text-foreground",
             )
           : active
-          ? "relative flex items-center gap-2.5 rounded-lg bg-primary/15 px-2.5 py-1.5 text-[0.86rem] font-semibold text-foreground before:absolute before:-start-[0.72rem] before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-full before:bg-primary before:shadow-[0_0_10px_var(--primary)]"
-          : "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[0.86rem] text-foreground/70 transition-colors hover:bg-muted hover:text-foreground"
+            ? "relative flex items-center gap-2.5 rounded-lg bg-primary/15 px-2.5 py-1.5 text-[0.86rem] font-semibold text-foreground before:absolute before:-start-[0.72rem] before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-full before:bg-primary before:shadow-[0_0_10px_var(--primary)]"
+            : "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[0.86rem] text-foreground/70 transition-colors hover:bg-muted hover:text-foreground"
       }
     >
       {!side && (

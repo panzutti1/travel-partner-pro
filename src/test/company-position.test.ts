@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import {
+  cashForecastCurve,
+  changePct,
+  cumulativeProfit,
+  lineChange,
+  periodCompare,
+  sum,
+  withMovingAverage,
+} from "@/features/company-position/model";
+
+const pt = (day: string, assets: number, liabilities: number) => ({
+  day,
+  assets,
+  liabilities,
+  net: assets - liabilities,
+  cash: 0,
+});
+
+describe("company position model", () => {
+  it("sums a breakdown and computes the change in percent", () => {
+    expect(sum({ a: 100.5, b: 200, c: 0 })).toBe(300.5);
+    expect(changePct(200, 250)).toBe(25);
+    expect(changePct(200, 150)).toBe(-25);
+    expect(changePct(0, 50)).toBeNull();
+  });
+  it("line change runs from the first to the last day", () => {
+    const s = [
+      pt("2026-12-01", 1000, 400),
+      pt("2026-12-02", 1100, 400),
+      pt("2026-12-03", 1200, 500),
+    ];
+    expect(lineChange(s, "assets")).toMatchObject({ first: 1000, last: 1200, delta: 200, pct: 20 });
+    expect(lineChange(s, "net")).toMatchObject({ first: 600, last: 700, delta: 100 });
+  });
+  it("cumulative profit and bookings", () => {
+    const c = cumulativeProfit([
+      { day: "d1", profit: 100, bookings: 1 },
+      { day: "d2", profit: -30, bookings: 2 },
+    ]);
+    expect(c.map((x) => x.cumProfit)).toEqual([100, 70]);
+    expect(c.map((x) => x.cumBookings)).toEqual([1, 3]);
+  });
+  it("moving average and period comparison", () => {
+    const days = Array.from({ length: 14 }, (_, i) => ({
+      day: `d${i}`,
+      profit: i < 7 ? 10 : 20,
+      bookings: 0,
+    }));
+    expect(withMovingAverage(days)[13]!.avg).toBe(20);
+    expect(periodCompare(days, 7)).toMatchObject({ last: 140, prev: 70, pct: 100, hasPrev: true });
+    expect(periodCompare(days.slice(0, 5), 7).hasPrev).toBe(false);
+  });
+  it("cash forecast: bookings only, collections in, supplier payments out, EGP", () => {
+    const f = {
+      today: "2026-12-11",
+      horizon: "2027-03-05",
+      opening: { EGP: 1000, USD: 5 },
+      beyond: {},
+      items: [
+        {
+          date: "2026-12-12",
+          kind: "customer",
+          amount: 500,
+          currency: "EGP",
+          ref: "",
+          label: "",
+          late: false,
+          promised: false,
+          id: "1",
+        },
+        {
+          date: "2026-12-13",
+          kind: "supplier",
+          amount: -1800,
+          currency: "EGP",
+          ref: "",
+          label: "",
+          late: false,
+          promised: false,
+          id: "2",
+        },
+        {
+          date: "2026-12-13",
+          kind: "expense",
+          amount: -999,
+          currency: "EGP",
+          ref: "",
+          label: "",
+          late: false,
+          promised: false,
+          id: "3",
+        },
+        {
+          date: "2026-12-14",
+          kind: "customer",
+          amount: 70,
+          currency: "USD",
+          ref: "",
+          label: "",
+          late: false,
+          promised: false,
+          id: "4",
+        },
+      ],
+    } as never;
+    const r = cashForecastCurve(f);
+    expect(r.curve.map((x) => x.balance)).toEqual([1000, 1500, -300]);
+    expect(r.totalIn).toBe(500);
+    expect(r.totalOut).toBe(1800);
+    expect(r.end).toBe(-300);
+    expect(r.lowest.day).toBe("2026-12-13");
+  });
+});

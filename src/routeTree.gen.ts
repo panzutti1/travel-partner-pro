@@ -30,13 +30,9 @@ import { Route as AppUsersRouteImport } from './routes/_app/users'
 import { Route as AuthenticatedAccommodationsRouteImport } from './routes/_authenticated/accommodations'
 import { Route as AuthenticatedAccountLedgerRouteImport } from './routes/_authenticated/account-ledger'
 import { Route as AuthenticatedAccountsRouteImport } from './routes/_authenticated/accounts'
+import { Route as AuthenticatedAddCustomerRouteImport } from './routes/_authenticated/add-customer'
 import { Route as AuthenticatedAddServiceRouteImport } from './routes/_authenticated/add-service'
 import { Route as AuthenticatedAddSupplierRouteImport } from './routes/_authenticated/add-supplier'
-import { Route as AuthenticatedAddCustomerRouteImport } from './routes/_authenticated/add-customer'
-import { Route as AuthenticatedMyCustodyRouteImport } from './routes/_authenticated/my-custody'
-import { Route as AuthenticatedCustodiesRouteImport } from './routes/_authenticated/custodies'
-import { Route as AuthenticatedPartnersRouteImport } from './routes/_authenticated/partners'
-import { Route as AuthenticatedMyCashRouteImport } from './routes/_authenticated/my-cash'
 import { Route as AuthenticatedAlertsDecisionsRouteImport } from './routes/_authenticated/alerts-decisions'
 import { Route as AuthenticatedArrivalsRouteImport } from './routes/_authenticated/arrivals'
 import { Route as AuthenticatedAuditRouteImport } from './routes/_authenticated/audit'
@@ -53,15 +49,16 @@ import { Route as AuthenticatedCashBalancesRouteImport } from './routes/_authent
 import { Route as AuthenticatedCashForecastRouteImport } from './routes/_authenticated/cash-forecast'
 import { Route as AuthenticatedCashPaymentsRouteImport } from './routes/_authenticated/cash-payments'
 import { Route as AuthenticatedCashReceiptsRouteImport } from './routes/_authenticated/cash-receipts'
-import { Route as AuthenticatedWhtForm41RouteImport } from './routes/_authenticated/wht-form41'
-import { Route as AuthenticatedPermissionsRouteImport } from './routes/_authenticated/permissions'
 import { Route as AuthenticatedChartOfAccountsRouteImport } from './routes/_authenticated/chart-of-accounts'
 import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
+import { Route as AuthenticatedChequesRouteImport } from './routes/_authenticated/cheques'
 import { Route as AuthenticatedCollectionsRouteImport } from './routes/_authenticated/collections'
 import { Route as AuthenticatedCompanyRouteImport } from './routes/_authenticated/company'
 import { Route as AuthenticatedCompanyExpensesRouteImport } from './routes/_authenticated/company-expenses'
+import { Route as AuthenticatedCompanyPositionRouteImport } from './routes/_authenticated/company-position'
 import { Route as AuthenticatedCompletedRouteImport } from './routes/_authenticated/completed'
 import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
+import { Route as AuthenticatedCustodiesRouteImport } from './routes/_authenticated/custodies'
 import { Route as AuthenticatedCustomerRouteImport } from './routes/_authenticated/customer'
 import { Route as AuthenticatedCustomerAccountsRouteImport } from './routes/_authenticated/customer-accounts'
 import { Route as AuthenticatedCustomersRouteImport } from './routes/_authenticated/customers'
@@ -84,17 +81,20 @@ import { Route as AuthenticatedJournalRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedKpisRouteImport } from './routes/_authenticated/kpis'
 import { Route as AuthenticatedManifestRouteImport } from './routes/_authenticated/manifest'
 import { Route as AuthenticatedMarginsRouteImport } from './routes/_authenticated/margins'
+import { Route as AuthenticatedMyCashRouteImport } from './routes/_authenticated/my-cash'
 import { Route as AuthenticatedMyCommissionsRouteImport } from './routes/_authenticated/my-commissions'
+import { Route as AuthenticatedMyCustodyRouteImport } from './routes/_authenticated/my-custody'
 import { Route as AuthenticatedNewBookingRouteImport } from './routes/_authenticated/new-booking'
 import { Route as AuthenticatedNoShowRouteImport } from './routes/_authenticated/no-show'
 import { Route as AuthenticatedOtherIncomeRouteImport } from './routes/_authenticated/other-income'
 import { Route as AuthenticatedPartiesRouteImport } from './routes/_authenticated/parties'
+import { Route as AuthenticatedPartnersRouteImport } from './routes/_authenticated/partners'
 import { Route as AuthenticatedPartyRouteImport } from './routes/_authenticated/party'
 import { Route as AuthenticatedPayablesRouteImport } from './routes/_authenticated/payables'
 import { Route as AuthenticatedPayrollRouteImport } from './routes/_authenticated/payroll'
+import { Route as AuthenticatedPermissionsRouteImport } from './routes/_authenticated/permissions'
 import { Route as AuthenticatedPricingRequestsRouteImport } from './routes/_authenticated/pricing-requests'
 import { Route as AuthenticatedRatesRouteImport } from './routes/_authenticated/rates'
-import { Route as AuthenticatedChequesRouteImport } from './routes/_authenticated/cheques'
 import { Route as AuthenticatedReceivablesRouteImport } from './routes/_authenticated/receivables'
 import { Route as AuthenticatedReferenceDataRouteImport } from './routes/_authenticated/reference-data'
 import { Route as AuthenticatedRequestRepliesRouteImport } from './routes/_authenticated/request-replies'
@@ -119,6 +119,7 @@ import { Route as AuthenticatedVoucherSettingsRouteImport } from './routes/_auth
 import { Route as AuthenticatedVouchersRouteImport } from './routes/_authenticated/vouchers'
 import { Route as AuthenticatedWebRequestsRouteImport } from './routes/_authenticated/web-requests'
 import { Route as AuthenticatedWebsiteRouteImport } from './routes/_authenticated/website'
+import { Route as AuthenticatedWhtForm41RouteImport } from './routes/_authenticated/wht-form41'
 import { Route as AuthenticatedWorkspaceRouteImport } from './routes/_authenticated/workspace'
 import { Route as AuthenticatedYearCloseRouteImport } from './routes/_authenticated/year-close'
 import { Route as PTokenRouteImport } from './routes/p.$token'
@@ -241,6 +242,12 @@ const AuthenticatedAccountsRoute = AuthenticatedAccountsRouteImport.update({
   path: '/accounts',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAddCustomerRoute =
+  AuthenticatedAddCustomerRouteImport.update({
+    id: '/add-customer',
+    path: '/add-customer',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAddServiceRoute = AuthenticatedAddServiceRouteImport.update({
   id: '/add-service',
   path: '/add-service',
@@ -250,36 +257,6 @@ const AuthenticatedAddSupplierRoute =
   AuthenticatedAddSupplierRouteImport.update({
     id: '/add-supplier',
     path: '/add-supplier',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedAddCustomerRoute =
-  AuthenticatedAddCustomerRouteImport.update({
-    id: '/add-customer',
-    path: '/add-customer',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedMyCustodyRoute =
-  AuthenticatedMyCustodyRouteImport.update({
-    id: '/my-custody',
-    path: '/my-custody',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedCustodiesRoute =
-  AuthenticatedCustodiesRouteImport.update({
-    id: '/custodies',
-    path: '/custodies',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedPartnersRoute =
-  AuthenticatedPartnersRouteImport.update({
-    id: '/partners',
-    path: '/partners',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedMyCashRoute =
-  AuthenticatedMyCashRouteImport.update({
-    id: '/my-cash',
-    path: '/my-cash',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAlertsDecisionsRoute =
@@ -374,16 +351,6 @@ const AuthenticatedCashReceiptsRoute =
     path: '/cash-receipts',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedWhtForm41Route = AuthenticatedWhtForm41RouteImport.update({
-  id: '/wht-form41',
-  path: '/wht-form41',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedPermissionsRoute = AuthenticatedPermissionsRouteImport.update({
-  id: '/permissions',
-  path: '/permissions',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedChartOfAccountsRoute =
   AuthenticatedChartOfAccountsRouteImport.update({
     id: '/chart-of-accounts',
@@ -393,6 +360,11 @@ const AuthenticatedChartOfAccountsRoute =
 const AuthenticatedChatRoute = AuthenticatedChatRouteImport.update({
   id: '/chat',
   path: '/chat',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedChequesRoute = AuthenticatedChequesRouteImport.update({
+  id: '/cheques',
+  path: '/cheques',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedCollectionsRoute =
@@ -412,6 +384,12 @@ const AuthenticatedCompanyExpensesRoute =
     path: '/company-expenses',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCompanyPositionRoute =
+  AuthenticatedCompanyPositionRouteImport.update({
+    id: '/company-position',
+    path: '/company-position',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCompletedRoute = AuthenticatedCompletedRouteImport.update({
   id: '/completed',
   path: '/completed',
@@ -420,6 +398,11 @@ const AuthenticatedCompletedRoute = AuthenticatedCompletedRouteImport.update({
 const AuthenticatedCrmRoute = AuthenticatedCrmRouteImport.update({
   id: '/crm',
   path: '/crm',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedCustodiesRoute = AuthenticatedCustodiesRouteImport.update({
+  id: '/custodies',
+  path: '/custodies',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedCustomerRoute = AuthenticatedCustomerRouteImport.update({
@@ -541,12 +524,22 @@ const AuthenticatedMarginsRoute = AuthenticatedMarginsRouteImport.update({
   path: '/margins',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedMyCashRoute = AuthenticatedMyCashRouteImport.update({
+  id: '/my-cash',
+  path: '/my-cash',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedMyCommissionsRoute =
   AuthenticatedMyCommissionsRouteImport.update({
     id: '/my-commissions',
     path: '/my-commissions',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedMyCustodyRoute = AuthenticatedMyCustodyRouteImport.update({
+  id: '/my-custody',
+  path: '/my-custody',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedNewBookingRoute = AuthenticatedNewBookingRouteImport.update({
   id: '/new-booking',
   path: '/new-booking',
@@ -568,6 +561,11 @@ const AuthenticatedPartiesRoute = AuthenticatedPartiesRouteImport.update({
   path: '/parties',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedPartnersRoute = AuthenticatedPartnersRouteImport.update({
+  id: '/partners',
+  path: '/partners',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedPartyRoute = AuthenticatedPartyRouteImport.update({
   id: '/party',
   path: '/party',
@@ -583,6 +581,12 @@ const AuthenticatedPayrollRoute = AuthenticatedPayrollRouteImport.update({
   path: '/payroll',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedPermissionsRoute =
+  AuthenticatedPermissionsRouteImport.update({
+    id: '/permissions',
+    path: '/permissions',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedPricingRequestsRoute =
   AuthenticatedPricingRequestsRouteImport.update({
     id: '/pricing-requests',
@@ -594,12 +598,6 @@ const AuthenticatedRatesRoute = AuthenticatedRatesRouteImport.update({
   path: '/rates',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedChequesRoute =
-  AuthenticatedChequesRouteImport.update({
-    id: '/cheques',
-    path: '/cheques',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedReceivablesRoute =
   AuthenticatedReceivablesRouteImport.update({
     id: '/receivables',
@@ -739,6 +737,11 @@ const AuthenticatedWebsiteRoute = AuthenticatedWebsiteRouteImport.update({
   path: '/website',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedWhtForm41Route = AuthenticatedWhtForm41RouteImport.update({
+  id: '/wht-form41',
+  path: '/wht-form41',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedWorkspaceRoute = AuthenticatedWorkspaceRouteImport.update({
   id: '/workspace',
   path: '/workspace',
@@ -840,13 +843,9 @@ export interface FileRoutesByFullPath {
   '/accommodations': typeof AuthenticatedAccommodationsRoute
   '/account-ledger': typeof AuthenticatedAccountLedgerRoute
   '/accounts': typeof AuthenticatedAccountsRoute
+  '/add-customer': typeof AuthenticatedAddCustomerRoute
   '/add-service': typeof AuthenticatedAddServiceRoute
   '/add-supplier': typeof AuthenticatedAddSupplierRoute
-  '/add-customer': typeof AuthenticatedAddCustomerRoute
-  '/my-custody': typeof AuthenticatedMyCustodyRoute
-  '/custodies': typeof AuthenticatedCustodiesRoute
-  '/partners': typeof AuthenticatedPartnersRoute
-  '/my-cash': typeof AuthenticatedMyCashRoute
   '/alerts-decisions': typeof AuthenticatedAlertsDecisionsRoute
   '/arrivals': typeof AuthenticatedArrivalsRoute
   '/audit': typeof AuthenticatedAuditRoute
@@ -863,15 +862,16 @@ export interface FileRoutesByFullPath {
   '/cash-forecast': typeof AuthenticatedCashForecastRoute
   '/cash-payments': typeof AuthenticatedCashPaymentsRoute
   '/cash-receipts': typeof AuthenticatedCashReceiptsRoute
-  '/wht-form41': typeof AuthenticatedWhtForm41Route
-  '/permissions': typeof AuthenticatedPermissionsRoute
   '/chart-of-accounts': typeof AuthenticatedChartOfAccountsRoute
   '/chat': typeof AuthenticatedChatRoute
+  '/cheques': typeof AuthenticatedChequesRoute
   '/collections': typeof AuthenticatedCollectionsRoute
   '/company': typeof AuthenticatedCompanyRoute
   '/company-expenses': typeof AuthenticatedCompanyExpensesRoute
+  '/company-position': typeof AuthenticatedCompanyPositionRoute
   '/completed': typeof AuthenticatedCompletedRoute
   '/crm': typeof AuthenticatedCrmRoute
+  '/custodies': typeof AuthenticatedCustodiesRoute
   '/customer': typeof AuthenticatedCustomerRoute
   '/customer-accounts': typeof AuthenticatedCustomerAccountsRoute
   '/customers': typeof AuthenticatedCustomersRoute
@@ -894,17 +894,20 @@ export interface FileRoutesByFullPath {
   '/kpis': typeof AuthenticatedKpisRoute
   '/manifest': typeof AuthenticatedManifestRoute
   '/margins': typeof AuthenticatedMarginsRoute
+  '/my-cash': typeof AuthenticatedMyCashRoute
   '/my-commissions': typeof AuthenticatedMyCommissionsRoute
+  '/my-custody': typeof AuthenticatedMyCustodyRoute
   '/new-booking': typeof AuthenticatedNewBookingRoute
   '/no-show': typeof AuthenticatedNoShowRoute
   '/other-income': typeof AuthenticatedOtherIncomeRoute
   '/parties': typeof AuthenticatedPartiesRoute
+  '/partners': typeof AuthenticatedPartnersRoute
   '/party': typeof AuthenticatedPartyRoute
   '/payables': typeof AuthenticatedPayablesRoute
   '/payroll': typeof AuthenticatedPayrollRoute
+  '/permissions': typeof AuthenticatedPermissionsRoute
   '/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/rates': typeof AuthenticatedRatesRoute
-  '/cheques': typeof AuthenticatedChequesRoute
   '/receivables': typeof AuthenticatedReceivablesRoute
   '/reference-data': typeof AuthenticatedReferenceDataRoute
   '/request-replies': typeof AuthenticatedRequestRepliesRoute
@@ -929,6 +932,7 @@ export interface FileRoutesByFullPath {
   '/vouchers': typeof AuthenticatedVouchersRoute
   '/web-requests': typeof AuthenticatedWebRequestsRoute
   '/website': typeof AuthenticatedWebsiteRoute
+  '/wht-form41': typeof AuthenticatedWhtForm41Route
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/year-close': typeof AuthenticatedYearCloseRoute
   '/p/$token': typeof PTokenRoute
@@ -966,13 +970,9 @@ export interface FileRoutesByTo {
   '/accommodations': typeof AuthenticatedAccommodationsRoute
   '/account-ledger': typeof AuthenticatedAccountLedgerRoute
   '/accounts': typeof AuthenticatedAccountsRoute
+  '/add-customer': typeof AuthenticatedAddCustomerRoute
   '/add-service': typeof AuthenticatedAddServiceRoute
   '/add-supplier': typeof AuthenticatedAddSupplierRoute
-  '/add-customer': typeof AuthenticatedAddCustomerRoute
-  '/my-custody': typeof AuthenticatedMyCustodyRoute
-  '/custodies': typeof AuthenticatedCustodiesRoute
-  '/partners': typeof AuthenticatedPartnersRoute
-  '/my-cash': typeof AuthenticatedMyCashRoute
   '/alerts-decisions': typeof AuthenticatedAlertsDecisionsRoute
   '/arrivals': typeof AuthenticatedArrivalsRoute
   '/audit': typeof AuthenticatedAuditRoute
@@ -989,15 +989,16 @@ export interface FileRoutesByTo {
   '/cash-forecast': typeof AuthenticatedCashForecastRoute
   '/cash-payments': typeof AuthenticatedCashPaymentsRoute
   '/cash-receipts': typeof AuthenticatedCashReceiptsRoute
-  '/wht-form41': typeof AuthenticatedWhtForm41Route
-  '/permissions': typeof AuthenticatedPermissionsRoute
   '/chart-of-accounts': typeof AuthenticatedChartOfAccountsRoute
   '/chat': typeof AuthenticatedChatRoute
+  '/cheques': typeof AuthenticatedChequesRoute
   '/collections': typeof AuthenticatedCollectionsRoute
   '/company': typeof AuthenticatedCompanyRoute
   '/company-expenses': typeof AuthenticatedCompanyExpensesRoute
+  '/company-position': typeof AuthenticatedCompanyPositionRoute
   '/completed': typeof AuthenticatedCompletedRoute
   '/crm': typeof AuthenticatedCrmRoute
+  '/custodies': typeof AuthenticatedCustodiesRoute
   '/customer': typeof AuthenticatedCustomerRoute
   '/customer-accounts': typeof AuthenticatedCustomerAccountsRoute
   '/customers': typeof AuthenticatedCustomersRoute
@@ -1020,17 +1021,20 @@ export interface FileRoutesByTo {
   '/kpis': typeof AuthenticatedKpisRoute
   '/manifest': typeof AuthenticatedManifestRoute
   '/margins': typeof AuthenticatedMarginsRoute
+  '/my-cash': typeof AuthenticatedMyCashRoute
   '/my-commissions': typeof AuthenticatedMyCommissionsRoute
+  '/my-custody': typeof AuthenticatedMyCustodyRoute
   '/new-booking': typeof AuthenticatedNewBookingRoute
   '/no-show': typeof AuthenticatedNoShowRoute
   '/other-income': typeof AuthenticatedOtherIncomeRoute
   '/parties': typeof AuthenticatedPartiesRoute
+  '/partners': typeof AuthenticatedPartnersRoute
   '/party': typeof AuthenticatedPartyRoute
   '/payables': typeof AuthenticatedPayablesRoute
   '/payroll': typeof AuthenticatedPayrollRoute
+  '/permissions': typeof AuthenticatedPermissionsRoute
   '/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/rates': typeof AuthenticatedRatesRoute
-  '/cheques': typeof AuthenticatedChequesRoute
   '/receivables': typeof AuthenticatedReceivablesRoute
   '/reference-data': typeof AuthenticatedReferenceDataRoute
   '/request-replies': typeof AuthenticatedRequestRepliesRoute
@@ -1055,6 +1059,7 @@ export interface FileRoutesByTo {
   '/vouchers': typeof AuthenticatedVouchersRoute
   '/web-requests': typeof AuthenticatedWebRequestsRoute
   '/website': typeof AuthenticatedWebsiteRoute
+  '/wht-form41': typeof AuthenticatedWhtForm41Route
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/year-close': typeof AuthenticatedYearCloseRoute
   '/p/$token': typeof PTokenRoute
@@ -1095,13 +1100,9 @@ export interface FileRoutesById {
   '/_authenticated/accommodations': typeof AuthenticatedAccommodationsRoute
   '/_authenticated/account-ledger': typeof AuthenticatedAccountLedgerRoute
   '/_authenticated/accounts': typeof AuthenticatedAccountsRoute
+  '/_authenticated/add-customer': typeof AuthenticatedAddCustomerRoute
   '/_authenticated/add-service': typeof AuthenticatedAddServiceRoute
   '/_authenticated/add-supplier': typeof AuthenticatedAddSupplierRoute
-  '/_authenticated/add-customer': typeof AuthenticatedAddCustomerRoute
-  '/_authenticated/my-custody': typeof AuthenticatedMyCustodyRoute
-  '/_authenticated/custodies': typeof AuthenticatedCustodiesRoute
-  '/_authenticated/partners': typeof AuthenticatedPartnersRoute
-  '/_authenticated/my-cash': typeof AuthenticatedMyCashRoute
   '/_authenticated/alerts-decisions': typeof AuthenticatedAlertsDecisionsRoute
   '/_authenticated/arrivals': typeof AuthenticatedArrivalsRoute
   '/_authenticated/audit': typeof AuthenticatedAuditRoute
@@ -1118,15 +1119,16 @@ export interface FileRoutesById {
   '/_authenticated/cash-forecast': typeof AuthenticatedCashForecastRoute
   '/_authenticated/cash-payments': typeof AuthenticatedCashPaymentsRoute
   '/_authenticated/cash-receipts': typeof AuthenticatedCashReceiptsRoute
-  '/_authenticated/wht-form41': typeof AuthenticatedWhtForm41Route
-  '/_authenticated/permissions': typeof AuthenticatedPermissionsRoute
   '/_authenticated/chart-of-accounts': typeof AuthenticatedChartOfAccountsRoute
   '/_authenticated/chat': typeof AuthenticatedChatRoute
+  '/_authenticated/cheques': typeof AuthenticatedChequesRoute
   '/_authenticated/collections': typeof AuthenticatedCollectionsRoute
   '/_authenticated/company': typeof AuthenticatedCompanyRoute
   '/_authenticated/company-expenses': typeof AuthenticatedCompanyExpensesRoute
+  '/_authenticated/company-position': typeof AuthenticatedCompanyPositionRoute
   '/_authenticated/completed': typeof AuthenticatedCompletedRoute
   '/_authenticated/crm': typeof AuthenticatedCrmRoute
+  '/_authenticated/custodies': typeof AuthenticatedCustodiesRoute
   '/_authenticated/customer': typeof AuthenticatedCustomerRoute
   '/_authenticated/customer-accounts': typeof AuthenticatedCustomerAccountsRoute
   '/_authenticated/customers': typeof AuthenticatedCustomersRoute
@@ -1149,17 +1151,20 @@ export interface FileRoutesById {
   '/_authenticated/kpis': typeof AuthenticatedKpisRoute
   '/_authenticated/manifest': typeof AuthenticatedManifestRoute
   '/_authenticated/margins': typeof AuthenticatedMarginsRoute
+  '/_authenticated/my-cash': typeof AuthenticatedMyCashRoute
   '/_authenticated/my-commissions': typeof AuthenticatedMyCommissionsRoute
+  '/_authenticated/my-custody': typeof AuthenticatedMyCustodyRoute
   '/_authenticated/new-booking': typeof AuthenticatedNewBookingRoute
   '/_authenticated/no-show': typeof AuthenticatedNoShowRoute
   '/_authenticated/other-income': typeof AuthenticatedOtherIncomeRoute
   '/_authenticated/parties': typeof AuthenticatedPartiesRoute
+  '/_authenticated/partners': typeof AuthenticatedPartnersRoute
   '/_authenticated/party': typeof AuthenticatedPartyRoute
   '/_authenticated/payables': typeof AuthenticatedPayablesRoute
   '/_authenticated/payroll': typeof AuthenticatedPayrollRoute
+  '/_authenticated/permissions': typeof AuthenticatedPermissionsRoute
   '/_authenticated/pricing-requests': typeof AuthenticatedPricingRequestsRoute
   '/_authenticated/rates': typeof AuthenticatedRatesRoute
-  '/_authenticated/cheques': typeof AuthenticatedChequesRoute
   '/_authenticated/receivables': typeof AuthenticatedReceivablesRoute
   '/_authenticated/reference-data': typeof AuthenticatedReferenceDataRoute
   '/_authenticated/request-replies': typeof AuthenticatedRequestRepliesRoute
@@ -1184,6 +1189,7 @@ export interface FileRoutesById {
   '/_authenticated/vouchers': typeof AuthenticatedVouchersRoute
   '/_authenticated/web-requests': typeof AuthenticatedWebRequestsRoute
   '/_authenticated/website': typeof AuthenticatedWebsiteRoute
+  '/_authenticated/wht-form41': typeof AuthenticatedWhtForm41Route
   '/_authenticated/workspace': typeof AuthenticatedWorkspaceRoute
   '/_authenticated/year-close': typeof AuthenticatedYearCloseRoute
   '/p/$token': typeof PTokenRoute
@@ -1223,13 +1229,9 @@ export interface FileRouteTypes {
     | '/accommodations'
     | '/account-ledger'
     | '/accounts'
+    | '/add-customer'
     | '/add-service'
     | '/add-supplier'
-    | '/add-customer'
-    | '/my-custody'
-    | '/custodies'
-    | '/partners'
-    | '/my-cash'
     | '/alerts-decisions'
     | '/arrivals'
     | '/audit'
@@ -1246,15 +1248,16 @@ export interface FileRouteTypes {
     | '/cash-forecast'
     | '/cash-payments'
     | '/cash-receipts'
-    | '/wht-form41'
-    | '/permissions'
     | '/chart-of-accounts'
     | '/chat'
+    | '/cheques'
     | '/collections'
     | '/company'
     | '/company-expenses'
+    | '/company-position'
     | '/completed'
     | '/crm'
+    | '/custodies'
     | '/customer'
     | '/customer-accounts'
     | '/customers'
@@ -1277,17 +1280,20 @@ export interface FileRouteTypes {
     | '/kpis'
     | '/manifest'
     | '/margins'
+    | '/my-cash'
     | '/my-commissions'
+    | '/my-custody'
     | '/new-booking'
     | '/no-show'
     | '/other-income'
     | '/parties'
+    | '/partners'
     | '/party'
     | '/payables'
     | '/payroll'
+    | '/permissions'
     | '/pricing-requests'
     | '/rates'
-    | '/cheques'
     | '/receivables'
     | '/reference-data'
     | '/request-replies'
@@ -1312,6 +1318,7 @@ export interface FileRouteTypes {
     | '/vouchers'
     | '/web-requests'
     | '/website'
+    | '/wht-form41'
     | '/workspace'
     | '/year-close'
     | '/p/$token'
@@ -1349,13 +1356,9 @@ export interface FileRouteTypes {
     | '/accommodations'
     | '/account-ledger'
     | '/accounts'
+    | '/add-customer'
     | '/add-service'
     | '/add-supplier'
-    | '/add-customer'
-    | '/my-custody'
-    | '/custodies'
-    | '/partners'
-    | '/my-cash'
     | '/alerts-decisions'
     | '/arrivals'
     | '/audit'
@@ -1372,15 +1375,16 @@ export interface FileRouteTypes {
     | '/cash-forecast'
     | '/cash-payments'
     | '/cash-receipts'
-    | '/wht-form41'
-    | '/permissions'
     | '/chart-of-accounts'
     | '/chat'
+    | '/cheques'
     | '/collections'
     | '/company'
     | '/company-expenses'
+    | '/company-position'
     | '/completed'
     | '/crm'
+    | '/custodies'
     | '/customer'
     | '/customer-accounts'
     | '/customers'
@@ -1403,17 +1407,20 @@ export interface FileRouteTypes {
     | '/kpis'
     | '/manifest'
     | '/margins'
+    | '/my-cash'
     | '/my-commissions'
+    | '/my-custody'
     | '/new-booking'
     | '/no-show'
     | '/other-income'
     | '/parties'
+    | '/partners'
     | '/party'
     | '/payables'
     | '/payroll'
+    | '/permissions'
     | '/pricing-requests'
     | '/rates'
-    | '/cheques'
     | '/receivables'
     | '/reference-data'
     | '/request-replies'
@@ -1438,6 +1445,7 @@ export interface FileRouteTypes {
     | '/vouchers'
     | '/web-requests'
     | '/website'
+    | '/wht-form41'
     | '/workspace'
     | '/year-close'
     | '/p/$token'
@@ -1477,13 +1485,9 @@ export interface FileRouteTypes {
     | '/_authenticated/accommodations'
     | '/_authenticated/account-ledger'
     | '/_authenticated/accounts'
+    | '/_authenticated/add-customer'
     | '/_authenticated/add-service'
     | '/_authenticated/add-supplier'
-    | '/_authenticated/add-customer'
-    | '/_authenticated/my-custody'
-    | '/_authenticated/custodies'
-    | '/_authenticated/partners'
-    | '/_authenticated/my-cash'
     | '/_authenticated/alerts-decisions'
     | '/_authenticated/arrivals'
     | '/_authenticated/audit'
@@ -1500,15 +1504,16 @@ export interface FileRouteTypes {
     | '/_authenticated/cash-forecast'
     | '/_authenticated/cash-payments'
     | '/_authenticated/cash-receipts'
-    | '/_authenticated/wht-form41'
-    | '/_authenticated/permissions'
     | '/_authenticated/chart-of-accounts'
     | '/_authenticated/chat'
+    | '/_authenticated/cheques'
     | '/_authenticated/collections'
     | '/_authenticated/company'
     | '/_authenticated/company-expenses'
+    | '/_authenticated/company-position'
     | '/_authenticated/completed'
     | '/_authenticated/crm'
+    | '/_authenticated/custodies'
     | '/_authenticated/customer'
     | '/_authenticated/customer-accounts'
     | '/_authenticated/customers'
@@ -1531,17 +1536,20 @@ export interface FileRouteTypes {
     | '/_authenticated/kpis'
     | '/_authenticated/manifest'
     | '/_authenticated/margins'
+    | '/_authenticated/my-cash'
     | '/_authenticated/my-commissions'
+    | '/_authenticated/my-custody'
     | '/_authenticated/new-booking'
     | '/_authenticated/no-show'
     | '/_authenticated/other-income'
     | '/_authenticated/parties'
+    | '/_authenticated/partners'
     | '/_authenticated/party'
     | '/_authenticated/payables'
     | '/_authenticated/payroll'
+    | '/_authenticated/permissions'
     | '/_authenticated/pricing-requests'
     | '/_authenticated/rates'
-    | '/_authenticated/cheques'
     | '/_authenticated/receivables'
     | '/_authenticated/reference-data'
     | '/_authenticated/request-replies'
@@ -1566,6 +1574,7 @@ export interface FileRouteTypes {
     | '/_authenticated/vouchers'
     | '/_authenticated/web-requests'
     | '/_authenticated/website'
+    | '/_authenticated/wht-form41'
     | '/_authenticated/workspace'
     | '/_authenticated/year-close'
     | '/p/$token'
@@ -1745,6 +1754,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAccountsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/add-customer': {
+      id: '/_authenticated/add-customer'
+      path: '/add-customer'
+      fullPath: '/add-customer'
+      preLoaderRoute: typeof AuthenticatedAddCustomerRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/add-service': {
       id: '/_authenticated/add-service'
       path: '/add-service'
@@ -1757,41 +1773,6 @@ declare module '@tanstack/react-router' {
       path: '/add-supplier'
       fullPath: '/add-supplier'
       preLoaderRoute: typeof AuthenticatedAddSupplierRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/add-customer': {
-      id: '/_authenticated/add-customer'
-      path: '/add-customer'
-      fullPath: '/add-customer'
-      preLoaderRoute: typeof AuthenticatedAddCustomerRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/my-custody': {
-      id: '/_authenticated/my-custody'
-      path: '/my-custody'
-      fullPath: '/my-custody'
-      preLoaderRoute: typeof AuthenticatedMyCustodyRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/custodies': {
-      id: '/_authenticated/custodies'
-      path: '/custodies'
-      fullPath: '/custodies'
-      preLoaderRoute: typeof AuthenticatedCustodiesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/partners': {
-      id: '/_authenticated/partners'
-      path: '/partners'
-      fullPath: '/partners'
-      preLoaderRoute: typeof AuthenticatedPartnersRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/my-cash': {
-      id: '/_authenticated/my-cash'
-      path: '/my-cash'
-      fullPath: '/my-cash'
-      preLoaderRoute: typeof AuthenticatedMyCashRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/alerts-decisions': {
@@ -1906,20 +1887,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCashReceiptsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/wht-form41': {
-      id: '/_authenticated/wht-form41'
-      path: '/wht-form41'
-      fullPath: '/wht-form41'
-      preLoaderRoute: typeof AuthenticatedWhtForm41RouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/permissions': {
-      id: '/_authenticated/permissions'
-      path: '/permissions'
-      fullPath: '/permissions'
-      preLoaderRoute: typeof AuthenticatedPermissionsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/chart-of-accounts': {
       id: '/_authenticated/chart-of-accounts'
       path: '/chart-of-accounts'
@@ -1932,6 +1899,13 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/chat'
       preLoaderRoute: typeof AuthenticatedChatRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/cheques': {
+      id: '/_authenticated/cheques'
+      path: '/cheques'
+      fullPath: '/cheques'
+      preLoaderRoute: typeof AuthenticatedChequesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/collections': {
@@ -1955,6 +1929,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCompanyExpensesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/company-position': {
+      id: '/_authenticated/company-position'
+      path: '/company-position'
+      fullPath: '/company-position'
+      preLoaderRoute: typeof AuthenticatedCompanyPositionRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/completed': {
       id: '/_authenticated/completed'
       path: '/completed'
@@ -1967,6 +1948,13 @@ declare module '@tanstack/react-router' {
       path: '/crm'
       fullPath: '/crm'
       preLoaderRoute: typeof AuthenticatedCrmRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/custodies': {
+      id: '/_authenticated/custodies'
+      path: '/custodies'
+      fullPath: '/custodies'
+      preLoaderRoute: typeof AuthenticatedCustodiesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/customer': {
@@ -2123,11 +2111,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMarginsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/my-cash': {
+      id: '/_authenticated/my-cash'
+      path: '/my-cash'
+      fullPath: '/my-cash'
+      preLoaderRoute: typeof AuthenticatedMyCashRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/my-commissions': {
       id: '/_authenticated/my-commissions'
       path: '/my-commissions'
       fullPath: '/my-commissions'
       preLoaderRoute: typeof AuthenticatedMyCommissionsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/my-custody': {
+      id: '/_authenticated/my-custody'
+      path: '/my-custody'
+      fullPath: '/my-custody'
+      preLoaderRoute: typeof AuthenticatedMyCustodyRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/new-booking': {
@@ -2158,6 +2160,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPartiesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/partners': {
+      id: '/_authenticated/partners'
+      path: '/partners'
+      fullPath: '/partners'
+      preLoaderRoute: typeof AuthenticatedPartnersRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/party': {
       id: '/_authenticated/party'
       path: '/party'
@@ -2179,6 +2188,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPayrollRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/permissions': {
+      id: '/_authenticated/permissions'
+      path: '/permissions'
+      fullPath: '/permissions'
+      preLoaderRoute: typeof AuthenticatedPermissionsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/pricing-requests': {
       id: '/_authenticated/pricing-requests'
       path: '/pricing-requests'
@@ -2191,13 +2207,6 @@ declare module '@tanstack/react-router' {
       path: '/rates'
       fullPath: '/rates'
       preLoaderRoute: typeof AuthenticatedRatesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/cheques': {
-      id: '/_authenticated/cheques'
-      path: '/cheques'
-      fullPath: '/cheques'
-      preLoaderRoute: typeof AuthenticatedChequesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/receivables': {
@@ -2368,6 +2377,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWebsiteRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/wht-form41': {
+      id: '/_authenticated/wht-form41'
+      path: '/wht-form41'
+      fullPath: '/wht-form41'
+      preLoaderRoute: typeof AuthenticatedWhtForm41RouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/workspace': {
       id: '/_authenticated/workspace'
       path: '/workspace'
@@ -2487,13 +2503,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccommodationsRoute: typeof AuthenticatedAccommodationsRoute
   AuthenticatedAccountLedgerRoute: typeof AuthenticatedAccountLedgerRoute
   AuthenticatedAccountsRoute: typeof AuthenticatedAccountsRoute
+  AuthenticatedAddCustomerRoute: typeof AuthenticatedAddCustomerRoute
   AuthenticatedAddServiceRoute: typeof AuthenticatedAddServiceRoute
   AuthenticatedAddSupplierRoute: typeof AuthenticatedAddSupplierRoute
-  AuthenticatedAddCustomerRoute: typeof AuthenticatedAddCustomerRoute
-  AuthenticatedMyCustodyRoute: typeof AuthenticatedMyCustodyRoute
-  AuthenticatedCustodiesRoute: typeof AuthenticatedCustodiesRoute
-  AuthenticatedPartnersRoute: typeof AuthenticatedPartnersRoute
-  AuthenticatedMyCashRoute: typeof AuthenticatedMyCashRoute
   AuthenticatedAlertsDecisionsRoute: typeof AuthenticatedAlertsDecisionsRoute
   AuthenticatedArrivalsRoute: typeof AuthenticatedArrivalsRoute
   AuthenticatedAuditRoute: typeof AuthenticatedAuditRoute
@@ -2510,15 +2522,16 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCashForecastRoute: typeof AuthenticatedCashForecastRoute
   AuthenticatedCashPaymentsRoute: typeof AuthenticatedCashPaymentsRoute
   AuthenticatedCashReceiptsRoute: typeof AuthenticatedCashReceiptsRoute
-  AuthenticatedWhtForm41Route: typeof AuthenticatedWhtForm41Route
-  AuthenticatedPermissionsRoute: typeof AuthenticatedPermissionsRoute
   AuthenticatedChartOfAccountsRoute: typeof AuthenticatedChartOfAccountsRoute
   AuthenticatedChatRoute: typeof AuthenticatedChatRoute
+  AuthenticatedChequesRoute: typeof AuthenticatedChequesRoute
   AuthenticatedCollectionsRoute: typeof AuthenticatedCollectionsRoute
   AuthenticatedCompanyRoute: typeof AuthenticatedCompanyRoute
   AuthenticatedCompanyExpensesRoute: typeof AuthenticatedCompanyExpensesRoute
+  AuthenticatedCompanyPositionRoute: typeof AuthenticatedCompanyPositionRoute
   AuthenticatedCompletedRoute: typeof AuthenticatedCompletedRoute
   AuthenticatedCrmRoute: typeof AuthenticatedCrmRoute
+  AuthenticatedCustodiesRoute: typeof AuthenticatedCustodiesRoute
   AuthenticatedCustomerRoute: typeof AuthenticatedCustomerRoute
   AuthenticatedCustomerAccountsRoute: typeof AuthenticatedCustomerAccountsRoute
   AuthenticatedCustomersRoute: typeof AuthenticatedCustomersRoute
@@ -2541,17 +2554,20 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedKpisRoute: typeof AuthenticatedKpisRoute
   AuthenticatedManifestRoute: typeof AuthenticatedManifestRoute
   AuthenticatedMarginsRoute: typeof AuthenticatedMarginsRoute
+  AuthenticatedMyCashRoute: typeof AuthenticatedMyCashRoute
   AuthenticatedMyCommissionsRoute: typeof AuthenticatedMyCommissionsRoute
+  AuthenticatedMyCustodyRoute: typeof AuthenticatedMyCustodyRoute
   AuthenticatedNewBookingRoute: typeof AuthenticatedNewBookingRoute
   AuthenticatedNoShowRoute: typeof AuthenticatedNoShowRoute
   AuthenticatedOtherIncomeRoute: typeof AuthenticatedOtherIncomeRoute
   AuthenticatedPartiesRoute: typeof AuthenticatedPartiesRoute
+  AuthenticatedPartnersRoute: typeof AuthenticatedPartnersRoute
   AuthenticatedPartyRoute: typeof AuthenticatedPartyRoute
   AuthenticatedPayablesRoute: typeof AuthenticatedPayablesRoute
   AuthenticatedPayrollRoute: typeof AuthenticatedPayrollRoute
+  AuthenticatedPermissionsRoute: typeof AuthenticatedPermissionsRoute
   AuthenticatedPricingRequestsRoute: typeof AuthenticatedPricingRequestsRoute
   AuthenticatedRatesRoute: typeof AuthenticatedRatesRoute
-  AuthenticatedChequesRoute: typeof AuthenticatedChequesRoute
   AuthenticatedReceivablesRoute: typeof AuthenticatedReceivablesRoute
   AuthenticatedReferenceDataRoute: typeof AuthenticatedReferenceDataRoute
   AuthenticatedRequestRepliesRoute: typeof AuthenticatedRequestRepliesRoute
@@ -2576,6 +2592,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedVouchersRoute: typeof AuthenticatedVouchersRoute
   AuthenticatedWebRequestsRoute: typeof AuthenticatedWebRequestsRoute
   AuthenticatedWebsiteRoute: typeof AuthenticatedWebsiteRoute
+  AuthenticatedWhtForm41Route: typeof AuthenticatedWhtForm41Route
   AuthenticatedWorkspaceRoute: typeof AuthenticatedWorkspaceRoute
   AuthenticatedYearCloseRoute: typeof AuthenticatedYearCloseRoute
 }
@@ -2584,13 +2601,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccommodationsRoute: AuthenticatedAccommodationsRoute,
   AuthenticatedAccountLedgerRoute: AuthenticatedAccountLedgerRoute,
   AuthenticatedAccountsRoute: AuthenticatedAccountsRoute,
+  AuthenticatedAddCustomerRoute: AuthenticatedAddCustomerRoute,
   AuthenticatedAddServiceRoute: AuthenticatedAddServiceRoute,
   AuthenticatedAddSupplierRoute: AuthenticatedAddSupplierRoute,
-  AuthenticatedAddCustomerRoute: AuthenticatedAddCustomerRoute,
-  AuthenticatedMyCustodyRoute: AuthenticatedMyCustodyRoute,
-  AuthenticatedCustodiesRoute: AuthenticatedCustodiesRoute,
-  AuthenticatedPartnersRoute: AuthenticatedPartnersRoute,
-  AuthenticatedMyCashRoute: AuthenticatedMyCashRoute,
   AuthenticatedAlertsDecisionsRoute: AuthenticatedAlertsDecisionsRoute,
   AuthenticatedArrivalsRoute: AuthenticatedArrivalsRoute,
   AuthenticatedAuditRoute: AuthenticatedAuditRoute,
@@ -2607,15 +2620,16 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCashForecastRoute: AuthenticatedCashForecastRoute,
   AuthenticatedCashPaymentsRoute: AuthenticatedCashPaymentsRoute,
   AuthenticatedCashReceiptsRoute: AuthenticatedCashReceiptsRoute,
-  AuthenticatedWhtForm41Route: AuthenticatedWhtForm41Route,
-  AuthenticatedPermissionsRoute: AuthenticatedPermissionsRoute,
   AuthenticatedChartOfAccountsRoute: AuthenticatedChartOfAccountsRoute,
   AuthenticatedChatRoute: AuthenticatedChatRoute,
+  AuthenticatedChequesRoute: AuthenticatedChequesRoute,
   AuthenticatedCollectionsRoute: AuthenticatedCollectionsRoute,
   AuthenticatedCompanyRoute: AuthenticatedCompanyRoute,
   AuthenticatedCompanyExpensesRoute: AuthenticatedCompanyExpensesRoute,
+  AuthenticatedCompanyPositionRoute: AuthenticatedCompanyPositionRoute,
   AuthenticatedCompletedRoute: AuthenticatedCompletedRoute,
   AuthenticatedCrmRoute: AuthenticatedCrmRoute,
+  AuthenticatedCustodiesRoute: AuthenticatedCustodiesRoute,
   AuthenticatedCustomerRoute: AuthenticatedCustomerRoute,
   AuthenticatedCustomerAccountsRoute: AuthenticatedCustomerAccountsRoute,
   AuthenticatedCustomersRoute: AuthenticatedCustomersRoute,
@@ -2638,17 +2652,20 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedKpisRoute: AuthenticatedKpisRoute,
   AuthenticatedManifestRoute: AuthenticatedManifestRoute,
   AuthenticatedMarginsRoute: AuthenticatedMarginsRoute,
+  AuthenticatedMyCashRoute: AuthenticatedMyCashRoute,
   AuthenticatedMyCommissionsRoute: AuthenticatedMyCommissionsRoute,
+  AuthenticatedMyCustodyRoute: AuthenticatedMyCustodyRoute,
   AuthenticatedNewBookingRoute: AuthenticatedNewBookingRoute,
   AuthenticatedNoShowRoute: AuthenticatedNoShowRoute,
   AuthenticatedOtherIncomeRoute: AuthenticatedOtherIncomeRoute,
   AuthenticatedPartiesRoute: AuthenticatedPartiesRoute,
+  AuthenticatedPartnersRoute: AuthenticatedPartnersRoute,
   AuthenticatedPartyRoute: AuthenticatedPartyRoute,
   AuthenticatedPayablesRoute: AuthenticatedPayablesRoute,
   AuthenticatedPayrollRoute: AuthenticatedPayrollRoute,
+  AuthenticatedPermissionsRoute: AuthenticatedPermissionsRoute,
   AuthenticatedPricingRequestsRoute: AuthenticatedPricingRequestsRoute,
   AuthenticatedRatesRoute: AuthenticatedRatesRoute,
-  AuthenticatedChequesRoute: AuthenticatedChequesRoute,
   AuthenticatedReceivablesRoute: AuthenticatedReceivablesRoute,
   AuthenticatedReferenceDataRoute: AuthenticatedReferenceDataRoute,
   AuthenticatedRequestRepliesRoute: AuthenticatedRequestRepliesRoute,
@@ -2673,6 +2690,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedVouchersRoute: AuthenticatedVouchersRoute,
   AuthenticatedWebRequestsRoute: AuthenticatedWebRequestsRoute,
   AuthenticatedWebsiteRoute: AuthenticatedWebsiteRoute,
+  AuthenticatedWhtForm41Route: AuthenticatedWhtForm41Route,
   AuthenticatedWorkspaceRoute: AuthenticatedWorkspaceRoute,
   AuthenticatedYearCloseRoute: AuthenticatedYearCloseRoute,
 }

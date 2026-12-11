@@ -64,3 +64,49 @@ export function companyPositionQuery(days: number) {
     staleTime: 4_000,
   });
 }
+
+export type CustomerRow = { id: string; name: string; debt: number; credit: number; net: number };
+export type SupplierRow = {
+  id: string;
+  name: string;
+  owed: number;
+  held: number;
+  insurance: number;
+  balance: number;
+  net: number;
+};
+export type PositionParties = { today: string; customers: CustomerRow[]; suppliers: SupplierRow[] };
+
+/** one line per customer / supplier (EGP, today); the rows add up to the boxes of the page */
+export function companyPositionPartiesQuery(enabled: boolean) {
+  return queryOptions({
+    queryKey: ["company-position", "parties"] as const,
+    enabled,
+    queryFn: async (): Promise<PositionParties> => {
+      const r = await supabase.rpc("company_position_parties" as never);
+      if (r.error) fail(r.error, "تعذر تحميل جدول الأطراف.");
+      const d = r.data as unknown as PositionParties;
+      const n = (v: unknown) => Number(v ?? 0);
+      return {
+        today: d.today,
+        customers: (d.customers ?? []).map((x) => ({
+          ...x,
+          debt: n(x.debt),
+          credit: n(x.credit),
+          net: n(x.net),
+        })),
+        suppliers: (d.suppliers ?? []).map((x) => ({
+          ...x,
+          owed: n(x.owed),
+          held: n(x.held),
+          insurance: n(x.insurance),
+          balance: n(x.balance),
+          net: n(x.net),
+        })),
+      };
+    },
+    placeholderData: (prev) => prev,
+    refetchInterval: 15_000,
+    staleTime: 8_000,
+  });
+}

@@ -27,7 +27,13 @@ export async function applyPool(a: {
   currency: string;
   pool: Pool;
   /** a booking, or `account: true` = opening balance / additions not on a booking (insurance only) */
-  items: ({ reservation: string; amount: number } | { account: true; amount: number })[];
+  items: (
+    | { reservation: string; amount: number }
+    | { account: true; amount: number }
+    // insurance only: one amount, the server spreads it (account dues, then bookings earliest first;
+    // what we don't owe him becomes balance)
+    | { auto: true; amount: number }
+  )[];
   reason: string;
 }) {
   const r = await supabase.rpc("supplier_pool_apply", {
@@ -39,7 +45,11 @@ export async function applyPool(a: {
     _reason: a.reason,
   });
   if (r.error) fail(r.error, "تعذر الخصم");
-  return r.data as { amount: number; replayed: boolean };
+  return r.data as {
+    amount: number;
+    replayed: boolean;
+    items?: { amount: number; balance?: boolean }[];
+  };
 }
 
 export async function poolBack(a: {

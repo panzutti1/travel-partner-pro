@@ -1,42 +1,23 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
-import { listAudit } from "@/features/access/access.functions";
-import { DataTable } from "@/components/app/ui";
+import { AuditCenter } from "@/features/audit-center/AuditCenter";
 
-const options = queryOptions({ queryKey: ["access-audit"], queryFn: () => listAudit() });
+// «مركز التدقيق والنشاط» (owner 2026-12-11) — same address and permission (`audit.view`) as the old «سجل التدقيق».
 export const Route = createFileRoute("/_authenticated/audit")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(options),
   head: () => ({
     meta: [
-      { title: "سجل التدقيق — Valley X" },
-      { name: "description", content: "سجل إجراءات الحسابات والصلاحيات." },
-      { property: "og:title", content: "سجل التدقيق — Valley X" },
-      { property: "og:description", content: "سجل إجراءات الحسابات والصلاحيات." },
+      { title: "مركز التدقيق والنشاط — Valley X" },
+      {
+        name: "description",
+        content: "مين عمل إيه في الشركة، على أنهي سجل، وإمتى، وإيه اللي اتغيّر.",
+      },
+      { property: "og:title", content: "مركز التدقيق والنشاط — Valley X" },
+      {
+        property: "og:description",
+        content: "مين عمل إيه في الشركة، على أنهي سجل، وإمتى، وإيه اللي اتغيّر.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: Audit,
+  component: AuditCenter,
 });
-function Audit() {
-  const { data } = useSuspenseQuery(options);
-  return (
-    <>
-      <h1 className="mb-6 text-2xl font-semibold">سجل التدقيق</h1>
-      <DataTable
-        rows={data}
-        empty={<p className="py-10 text-muted-foreground">لا توجد إجراءات مسجلة.</p>}
-        columns={[
-          { key: "action", header: "الإجراء", cell: (r) => r.action },
-          { key: "actor", header: "المستخدم", cell: (r) => r.actor?.full_name ?? "—" },
-          { key: "entity", header: "السجل", cell: (r) => r.entity },
-          {
-            key: "time",
-            header: "التاريخ",
-            cell: (r) => new Date(r.created_at).toLocaleString("ar-EG"),
-          },
-        ]}
-      />
-    </>
-  );
-}

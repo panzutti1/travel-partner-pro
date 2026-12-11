@@ -22,6 +22,9 @@ export type AdminHotel = {
   listing: Listing | null;
   from: { price: number; currency: string; meal_plan: string } | null;
   missing: string[];
+  /** where the B2B price comes from: the system's sell seasons or the website's own */
+  price_source?: "system" | "site";
+  contracted?: boolean;
 };
 
 export type AdminOffer = {
@@ -252,7 +255,11 @@ export function requestPrefill(
   const d = r.details;
   if (r.kind !== "hotel" || !r.accommodation_id || !d.check_in || !d.check_out)
     return { pax, line: null, notes };
-  const rooms: RoomPick[] = (d.rooms ?? []).map((x) => {
+  const { known, siteOnly } = splitRequestRooms(d.rooms ?? [], roomTypes);
+  const notes2 = siteOnly.length
+    ? `${notes}\nغرف من سعر الموقع (مش في السيستم): ${siteOnly.map((x) => `${x.name} × ${x.qty}`).join("، ")}`
+    : notes;
+  const rooms: RoomPick[] = known.map((x) => {
     const t = roomTypes.find((rt) => rt.id === x.room_type_id);
     return {
       id: x.room_type_id,
@@ -269,7 +276,7 @@ export function requestPrefill(
     currency: d.currency ?? "EGP",
     rooms,
   };
-  return { pax, line, notes };
+  return { pax, line, notes: notes2 };
 }
 
 // ---------------------------------------------------------------- B2B prices of an offer
@@ -372,4 +379,51 @@ export function offerPricePayload(kind: string, f: OfferPriceForm): Record<strin
     if (n(f.infant) !== undefined) out["infant"] = n(f.infant);
   }
   return out;
+}
+
+// ---------------------------------------------------------------- standalone website pricing (per hotel)
+export type SiteRoom = {
+  id: string;
+  name: string;
+  occupancy: number;
+  max_children: number;
+  description: string;
+  photos: string[];
+  sort_no: number;
+  active: boolean;
+};
+export type SiteSeasonRoom = {
+  room_id: string;
+  weekday: number | null;
+  weekend: number | null;
+  cost: number | null;
+};
+export type SiteSeason = {
+  id: string;
+  label: string;
+  valid_from: string;
+  valid_to: string;
+  meal_plan: string;
+  currency: string;
+  active: boolean;
+  rooms: SiteSeasonRoom[];
+};
+export type SiteData = {
+  mode: "system" | "site";
+  can_price: boolean;
+  rooms: SiteRoom[];
+  seasons: SiteSeason[];
+};
+
+/** Only the booking-request rooms that are real system room types can be carried into a booking line; a site-only room
+ *  (standalone pricing) goes into the notes as text so nothing invalid reaches the reservation. */
+export function splitRequestRooms<T extends { room_type_id: string; name: string; qty: number }>(
+  rooms: readonly T[],
+  roomTypes: readonly { id: string }[],
+): { known: T[]; siteOnly: T[] } {
+  const known: T[] = [];
+  const siteOnly: T[] = [];
+  for (const r of rooms)
+    (roomTypes.some((t) => t.id === r.room_type_id) ? known : siteOnly).push(r);
+  return { known, siteOnly };
 }

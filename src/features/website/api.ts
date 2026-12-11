@@ -3,7 +3,8 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { dbErrorMessage } from "@/features/master-data/model";
-import type { AdminList, RateRooms, WebRequest } from "./model";
+import { photoProblem } from "@/features/hotels/profile-api";
+import type { AdminList, RateRooms, SiteData, WebRequest } from "./model";
 
 type DbErr = { code?: string; message?: string } | null;
 function fail(error: DbErr, fallback: string): never {
@@ -18,6 +19,7 @@ export const webKeys = {
   rate: (id: string) => ["web", "rate", id] as const,
   hotelSeasons: (id: string) => ["web", "seasons", id] as const,
   offerPrices: (id: string) => ["web", "offer-prices", id] as const,
+  site: (id: string) => ["web", "site", id] as const,
 };
 
 export const webAdminQuery = queryOptions({
@@ -128,4 +130,68 @@ export async function requestAct(
     ...(reservation ? { _reservation: reservation } : {}),
   });
   if (r.error) fail(r.error, "تعذر حفظ الإجراء.");
+}
+
+// ---------------------------------------------------------------- standalone website pricing (per hotel)
+export function siteQuery(hotel: string) {
+  return queryOptions({
+    queryKey: webKeys.site(hotel),
+    queryFn: async () => {
+      const r = await supabase.rpc("web_site_get" as never, { _hotel: hotel } as never);
+      if (r.error) fail(r.error, "تعذر تحميل تسعير الموقع.");
+      return r.data as unknown as SiteData;
+    },
+  });
+}
+
+export async function setSiteMode(hotel: string, mode: "system" | "site") {
+  const r = await supabase.rpc(
+    "web_site_mode_set" as never,
+    { _hotel: hotel, _mode: mode } as never,
+  );
+  if (r.error) fail(r.error, "تعذر تغيير مصدر السعر.");
+}
+
+export async function saveSiteRoom(hotel: string, room: string | null, p: Record<string, unknown>) {
+  const r = await supabase.rpc(
+    "web_site_room_save" as never,
+    {
+      _hotel: hotel,
+      _room: room,
+      _p: p as Json,
+    } as never,
+  );
+  if (r.error) fail(r.error, "تعذر حفظ الغرفة.");
+  return r.data as unknown as string;
+}
+
+/** Saves a season with its per-room prices; returns the (warn-only) below-cost warnings. */
+export async function saveSiteSeason(
+  hotel: string,
+  season: string | null,
+  p: Record<string, unknown>,
+) {
+  const r = await supabase.rpc(
+    "web_site_season_save" as never,
+    {
+      _hotel: hotel,
+      _season: season,
+      _p: p as Json,
+    } as never,
+  );
+  if (r.error) fail(r.error, "تعذر حفظ الموسم.");
+  return r.data as unknown as { id: string; warnings: string[] };
+}
+
+/** Uploads one room photo to hotel-photos (same bucket + rules as the hotel gallery); returns its storage path. */
+export async function uploadSiteRoomPhoto(hotel: string, file: File): Promise<string> {
+  const bad = photoProblem(file);
+  if (bad) throw new Error(bad);
+  const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+  const path = `${hotel}/site-room-${crypto.randomUUID()}.${ext}`;
+  const up = await supabase.storage
+    .from("hotel-photos")
+    .upload(path, file, { contentType: file.type, upsert: false });
+  if (up.error) throw new Error(`تعذر رفع «${file.name}»: ${up.error.message}`);
+  return path;
 }

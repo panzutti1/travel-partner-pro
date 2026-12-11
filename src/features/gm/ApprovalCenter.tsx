@@ -69,7 +69,8 @@ import {
   type EarlyExitRequest,
   type RoomNoShowRequest,
 } from "@/features/manifest/api";
-import { decideRequest, trKeys } from "@/features/transfer-requests/api";
+import { decideRequest, requestsQuery, trKeys } from "@/features/transfer-requests/api";
+import { detailFacts } from "./details";
 import { decideBillLine, fcKeys } from "@/features/finance-controls/api";
 import { decideAttendance, decideLeave, hrKeys } from "@/features/hr/api";
 import { confirmCashbox } from "@/features/payments/api";
@@ -1007,10 +1008,20 @@ function Pri({ p }: { p: Priority }) {
   );
 }
 
-function Fact({ icon: Icon, k, v }: { icon: typeof Inbox; k: string; v: ReactNode }) {
+function Fact({
+  icon: Icon,
+  k,
+  v,
+  wide,
+}: {
+  icon: typeof Inbox;
+  k: string;
+  v: ReactNode;
+  wide?: boolean | undefined;
+}) {
   if (v === null || v === undefined || v === "") return null;
   return (
-    <div className="vxa-fact">
+    <div className="vxa-fact" style={wide ? { gridColumn: "1 / -1" } : undefined}>
       <Icon className="size-5" strokeWidth={1.6} />
       <div className="min-w-0">
         <small>{k}</small>
@@ -1037,6 +1048,11 @@ function Details({
   const [ask, setAsk] = useState<null | "yes" | "no">(null);
   const [card, setCard] = useState(false);
   const key = it?.key;
+  const isTransfer = it?.cat === "transfers";
+  const trList = useQuery({ ...requestsQuery("approval", ""), enabled: isTransfer, retry: false });
+  const fullTransfer = isTransfer
+    ? ((trList.data ?? []).find((t) => t.id === (it?.raw as { id?: string } | null)?.id) ?? null)
+    : null;
   useEffect(() => {
     setNote("");
     setAsk(null);
@@ -1064,13 +1080,14 @@ function Details({
     );
 
   const Icon = CAT_ICON[it.cat];
+  const more = detailFacts(it, fullTransfer);
   const cat = [...CATS, ...FIN_CATS, ...BOOK_CATS, ...HR_CATS].find((c) => c.key === it.cat);
   const imp = impactOf(it);
   const d = deciderOf(it);
   const refresh = () =>
     Promise.all(
-      [gmKeys.inbox, ["hb"], trKeys.all, fcKeys.all, hrKeys.all, chqKeys.all, scqKeys.all].map((k) =>
-        qc.invalidateQueries({ queryKey: k as readonly unknown[] }),
+      [gmKeys.inbox, ["hb"], trKeys.all, fcKeys.all, hrKeys.all, chqKeys.all, scqKeys.all].map(
+        (k) => qc.invalidateQueries({ queryKey: k as readonly unknown[] }),
       ),
     );
   const onYes = () => {
@@ -1123,6 +1140,10 @@ function Details({
             k={tr("الجهة", "Party")}
             v={it.party && it.party !== it.by ? it.party : null}
           />
+          {/* everything the request carries (owner 2026-12-11: «المعلومات بتجيلي ناقصة») — same tiles */}
+          {more.map((x) => (
+            <Fact key={x.k} icon={FileText} k={x.k} v={x.v} wide={x.wide} />
+          ))}
         </div>
 
         {it.reason && (

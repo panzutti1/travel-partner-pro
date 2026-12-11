@@ -161,7 +161,9 @@ export function PoolRequestDialog({
             rows={2}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder={pool === "balance" ? "مثلًا: رصيد حجوزات ديسمبر" : "مثلًا: تأمين موسم الصيف"}
+            placeholder={
+              pool === "balance" ? "مثلًا: رصيد حجوزات ديسمبر" : "مثلًا: تأمين موسم الصيف"
+            }
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -229,13 +231,34 @@ export function PoolApplyDialog({
   const owedAcc = pool === "insurance" ? Math.max(Math.round(accountOwed * 100) / 100, 0) : 0;
   const nothing = list.length === 0 && owedAcc <= 0;
   const [amounts, setAmounts] = useState<Record<string, string>>(preset ?? {});
+  // insurance: one amount the server spreads (default), or an amount on each booking
+  const [mode, setMode] = useState<"amount" | "bookings">(
+    pool === "insurance" && !preset ? "amount" : "bookings",
+  );
+  const [one, setOne] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
-  const total = Object.values(amounts).reduce((s, v) => s + (num(v) > 0 ? num(v) : 0), 0);
+  const byAmount = pool === "insurance" && mode === "amount";
+  const total = byAmount
+    ? Math.max(num(one), 0)
+    : Object.values(amounts).reduce((s, v) => s + (num(v) > 0 ? num(v) : 0), 0);
+  const owedAll = owedAcc + list.reduce((s, x) => s + Math.max(Number(x.remaining), 0), 0);
   const w = POOL_WORD[pool];
   const save = useMutation({
     mutationFn: async () => {
       if (reason.trim().length < 2) throw new Error("اكتب سبب الخصم");
+      if (byAmount) {
+        if (!(total > 0)) throw new Error("اكتب المبلغ اللي هيتخصم");
+        if (total > available + 0.001) throw new Error(`المبلغ أكبر من ${w.the} اللي عنده`);
+        return applyPool({
+          key,
+          party: party.id,
+          currency,
+          pool,
+          items: [{ auto: true, amount: total }],
+          reason: reason.trim(),
+        });
+      }
       const items = Object.entries(amounts)
         .map(([reservation, v]) =>
           reservation === ACCOUNT
@@ -249,8 +272,15 @@ export function PoolApplyDialog({
       if (total > available + 0.001) throw new Error(`المبلغ أكبر من ${w.the} اللي عنده`);
       return applyPool({ key, party: party.id, currency, pool, items, reason: reason.trim() });
     },
-    onSuccess: () => {
-      toast.success(`اتخصم ${formatMoney(total, currency)} من ${w.the}`);
+    onSuccess: (res) => {
+      const toBalance = (res.items ?? [])
+        .filter((x) => x.balance)
+        .reduce((s, x) => s + Number(x.amount), 0);
+      toast.success(
+        toBalance > 0
+          ? `اتخصم ${formatMoney(total - toBalance, currency)} من اللي علينا، و${formatMoney(toBalance, currency)} اتحوّلوا لرصيدنا عند المورد`
+          : `اتخصم ${formatMoney(total, currency)} من ${w.the}`,
+      );
       refresh();
       onDone?.();
       onClose();
@@ -264,11 +294,70 @@ export function PoolApplyDialog({
           اخصم من {w.the} — {party.name}
         </DialogTitle>
         <DialogDescription>
-          {w.the} اللي لينا عنده {formatMoney(available, currency)}. اكتب كام يتخصم على كل حجز علينا
-          له{owedAcc > 0 ? " أو على المديونية اللي على الحساب" : ""} (كله أو جزء) — بيتسجل إننا
-          دفعناله، والباقي يفضل {w.the}.
+          {w.the} اللي لينا عنده {formatMoney(available, currency)}.{" "}
+          {byAmount
+            ? `اكتب أي مبلغ وهيتخصم لوحده من اللي علينا للمورد، وبيظهر في كشف الحساب «خصم من ${w.the} مبلغ كذا بتاريخ كذا».`
+            : `اكتب كام يتخصم على كل حجز علينا له${owedAcc > 0 ? " أو على المديونية اللي على الحساب" : ""} (كله أو جزء) — بيتسجل إننا دفعناله، والباقي يفضل ${w.the}.`}
         </DialogDescription>
-        {nothing ? (
+        {pool === "insurance" && (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={byAmount ? "default" : "outline"}
+              onClick={() => setMode("amount")}
+            >
+              اكتب مبلغ واحد (يتوزع لوحده)
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={byAmount ? "outline" : "default"}
+              onClick={() => setMode("bookings")}
+            >
+              اكتب على كل حجز
+            </Button>
+          </div>
+        )}
+        {byAmount ? (
+          <div className="space-y-2 rounded-xl border p-3 text-sm">
+            <label className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">المبلغ اللي هيتخصم من {w.the}</span>
+              <Input
+                aria-label="المبلغ اللي هيتخصم من التأمين"
+                className="h-9 w-40 tabular-nums"
+                type="number"
+                min={0}
+                max={available}
+                step="0.01"
+                dir="ltr"
+                value={one}
+                onChange={(e) => setOne(e.target.value)}
+              />
+            </label>
+            <p className="text-muted-foreground">
+              إجمالي اللي علينا للمورد {formatMoney(owedAll, currency)}. المبلغ بيتخصم لوحده من اللي
+              علينا (المديونية على الحساب الأول وبعدها الحجوزات من الأقدم)، وأي زيادة عن اللي علينا
+              بتتحول رصيدنا عند المورد.
+            </p>
+            {total > 0 && (
+              <p>
+                هيتخصم من اللي علينا{" "}
+                <b className="tabular-nums">{formatMoney(Math.min(total, owedAll), currency)}</b> —
+                يفضل علينا{" "}
+                <b className="tabular-nums">
+                  {formatMoney(Math.max(owedAll - total, 0), currency)}
+                </b>
+                {total > owedAll + 0.001 && (
+                  <>
+                    ، و<b className="tabular-nums">{formatMoney(total - owedAll, currency)}</b>{" "}
+                    هيبقوا رصيد
+                  </>
+                )}
+              </p>
+            )}
+          </div>
+        ) : nothing ? (
           <p className="text-sm text-muted-foreground">مفيش حاجة علينا له بالعملة دي.</p>
         ) : (
           <>
@@ -368,7 +457,7 @@ export function PoolApplyDialog({
           placeholder={`مثلًا: خصم من ${w.the} على حجوزات ديسمبر`}
         />
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => save.mutate()} disabled={save.isPending || nothing}>
+          <Button onClick={() => save.mutate()} disabled={save.isPending || (nothing && !byAmount)}>
             {save.isPending ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (

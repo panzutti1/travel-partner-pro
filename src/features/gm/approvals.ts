@@ -37,8 +37,8 @@ export const GROUP_LABEL: Record<CatGroup, string> = {
  *  معمولة للمدير العام بس»). Found in the data: transfer requests, check-in exceptions, prices under the minimum
  *  and price amendments, payroll / budget / year close are GM-only; cancels, no-show rooms, early exits, credit
  *  over the limit and the customer's extra money are decided by the GM (or finance); a supplier bill above the
- *  booking cost is the GM's. Transfer checks, cashbox, ordinary bills, late payments (an alert) and HR's leaves /
- *  attendance are other people's work and stay on their own pages. */
+ *  booking cost is the GM's. Transfer checks, cashbox, ordinary bills and late payments (an alert) are other
+ *  people's work and stay on their own pages; leaves / attendance joined on 2026-12-11 (owner). */
 export const CATS: { key: CatKey; label: string; group: CatGroup; warn?: boolean }[] = [
   { key: "transfers", label: "طلبات التحويل", group: "money" },
   { key: "prices", label: "موافقات الأسعار", group: "bookings" },
@@ -51,6 +51,10 @@ export const CATS: { key: CatKey; label: string; group: CatGroup; warn?: boolean
   { key: "bills", label: "فواتير فوق التكلفة", group: "money" },
   { key: "admin", label: "المرتبات والموازنة وقفل السنة", group: "staff" },
   { key: "cheques", label: "قرارات الشيكات", group: "money" },
+  // owner 2026-12-11 («كان عندي طلب أجازة … ما جاليش»): the employees' leaves and attendance excuses wait for the
+  // GM too (he or the employee's manager decides) — before they showed only in the «الموظفين» tab
+  { key: "leaves", label: "طلبات الإجازة", group: "staff" },
+  { key: "attendance", label: "الحضور والانصراف بعذر", group: "staff" },
 ];
 
 /** «الحسابات» tab (owner 2026-11-30: the same page with the finance words): exactly the queues that tab already
@@ -205,8 +209,8 @@ export function toItems(
         s.status === "bounced"
           ? `${s.kind === "endorsed" ? `شيك العميل ${s.customer ?? ""} المظهّر` : `شيكنا من ${s.account ?? ""}`} رقم ${s.cheque_no} ارتد${s.bounced_on ? ` يوم ${s.bounced_on}` : ""}${s.status_note ? ` — ${s.status_note}` : ""}${s.bounce_count > 1 ? ` (المرة ${s.bounce_count})` : ""}${s.booking ? ` — حجز ${s.booking}` : " — حساب المورد"}`
           : s.kind === "endorsed"
-          ? `شيك العميل ${s.customer ?? ""} رقم ${s.cheque_no} (${s.bank}) تاريخه ${s.due_date}${s.booking ? ` — حجز ${s.booking}` : " — حساب المورد"}${s.note ? `\n${s.note}` : ""}`
-          : `شيك ${s.cheque_no} من ${s.account ?? ""} تاريخه ${s.due_date}، يُصرف لأمر ${s.payee}${s.booking ? ` — حجز ${s.booking}` : " — حساب المورد"}${s.note ? `\n${s.note}` : ""}`,
+            ? `شيك العميل ${s.customer ?? ""} رقم ${s.cheque_no} (${s.bank}) تاريخه ${s.due_date}${s.booking ? ` — حجز ${s.booking}` : " — حساب المورد"}${s.note ? `\n${s.note}` : ""}`
+            : `شيك ${s.cheque_no} من ${s.account ?? ""} تاريخه ${s.due_date}، يُصرف لأمر ${s.payee}${s.booking ? ` — حجز ${s.booking}` : " — حساب المورد"}${s.note ? `\n${s.note}` : ""}`,
       status: "pending",
       reservationId: s.reservation_id,
       raw: s,

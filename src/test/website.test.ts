@@ -5,6 +5,7 @@ import {
   offerPricePayload,
   requestPrefill,
   requestSummary,
+  splitRequestRooms,
   waNumber,
   type WebRequest,
 } from "@/features/website/model";
@@ -148,5 +149,17 @@ describe("website helpers", () => {
       price: 2500,
     });
     expect(offerPricePayload("visa", offerPriceForm(visa, null))).toEqual({});
+  });
+});
+
+describe("standalone website pricing: booking-request rooms", () => {
+  it("keeps system room types and sets site-only rooms aside", () => {
+    const rooms = [
+      { room_type_id: "sys-1", name: "ثنائية", qty: 2 },
+      { room_type_id: "site-9", name: "جناح الموقع", qty: 1 },
+    ];
+    const r = splitRequestRooms(rooms, [{ id: "sys-1" }]);
+    expect(r.known.map((x) => x.room_type_id)).toEqual(["sys-1"]);
+    expect(r.siteOnly.map((x) => x.name)).toEqual(["جناح الموقع"]);
   });
 });

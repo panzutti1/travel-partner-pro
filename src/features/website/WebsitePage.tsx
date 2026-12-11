@@ -18,7 +18,8 @@ import { MEAL_PLANS, type MealPlan } from "@/features/operations/model";
 import { offersQuery } from "@/features/new-booking/api";
 import { num } from "@/lib/format";
 import { setListing, webAdminQuery, webKeys } from "./api";
-import { HotelB2BPanel, OfferB2BForm } from "./B2BPrices";
+import { OfferB2BForm } from "./B2BPrices";
+import { HotelPricingPanel } from "./SitePricing";
 import {
   OFFER_KIND_LABEL,
   WEB_SECTIONS,
@@ -106,7 +107,7 @@ export function WebsitePage({ section = "hotels" }: { section?: WebSection }) {
           </div>
           {section === "hotels" ? (
             hotels.length === 0 ? (
-              <EmptyNote text={total ? "مفيش فنادق هنا." : "مفيش فنادق متعاقدة شغالة."} />
+              <EmptyNote text={total ? "مفيش فنادق هنا." : "مفيش فنادق شغالة."} />
             ) : (
               <div className="grid gap-3">
                 {hotels.map((h) => (
@@ -126,7 +127,7 @@ export function WebsitePage({ section = "hotels" }: { section?: WebSection }) {
                     missing={h.missing}
                     canPublish={data.can_publish}
                     canPrice={data.can_price}
-                    priceEditor={<HotelB2BPanel hotelId={h.id} canEdit={data.can_price} />}
+                    priceEditor={<HotelPricingPanel hotelId={h.id} canEdit={data.can_price} />}
                     editHref={{ to: "/hotel", search: { id: h.id, tab: "details" } }}
                   />
                 ))}

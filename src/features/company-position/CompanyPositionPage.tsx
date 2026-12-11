@@ -3,6 +3,7 @@
 // General manager only (server + `company_position.view`). Always live: it reads ALL the data (from the first ledger
 // day) and re-reads itself every few seconds — there is no "last N days" to pick. «إزاي اتحسب» sits behind a small (i).
 import { useMemo, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
   Area,
@@ -24,7 +25,10 @@ import {
   Layers,
   RefreshCw,
   Target,
+  Scale,
+  Truck,
   TrendingUp,
+  Users,
   Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -48,6 +52,8 @@ import {
   PercentageChangeBadge,
 } from "./components";
 import { PALETTE, egp } from "./tokens";
+import type { PositionTab } from "./model";
+import { CustomersTab, SuppliersTab } from "./PartyTabs";
 import { BankIllustration, CoinStacksIllustration, WalletIllustration } from "./illustrations";
 
 /** the server clamps this to the first ledger day, so "all the data" = from the start until today */
@@ -109,7 +115,14 @@ function Pill({
   );
 }
 
-export function CompanyPositionPage() {
+const TAB_DEFS: { id: PositionTab; label: string; icon: typeof Scale }[] = [
+  { id: "overview", label: "المركز المالي", icon: Scale },
+  { id: "customers", label: "العملاء", icon: Users },
+  { id: "suppliers", label: "الموردين", icon: Truck },
+];
+
+export function CompanyPositionPage({ tab = "overview" }: { tab?: PositionTab }) {
+  const nav = useNavigate();
   const [cmp, setCmp] = useState(7);
   const q = useQuery(companyPositionQuery(ALL_DATA_DAYS));
   const fq = useQuery({ ...forecastQuery(84), refetchInterval: 60_000 });
@@ -147,7 +160,9 @@ export function CompanyPositionPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h1 className="text-[1.75rem] font-extrabold leading-tight">المركز المالي</h1>
+            <h1 className="text-[1.75rem] font-bold leading-tight tracking-normal">
+              المركز المالي
+            </h1>
             <ChartNoAxesCombined className="size-6" style={{ color: PALETTE.orange }} />
           </div>
           <p className="text-xs font-semibold tracking-wide text-slate-400">Financial Center</p>
@@ -166,6 +181,35 @@ export function CompanyPositionPage() {
         </button>
       </div>
 
+      <nav role="tablist" aria-label="أقسام المركز المالي" className="flex flex-wrap gap-2">
+        {TAB_DEFS.map((t) => {
+          const on = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() =>
+                void nav({
+                  to: "/company-position",
+                  search: (t.id === "overview" ? {} : { tab: t.id }) as never,
+                })
+              }
+              className={cn(
+                "inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm font-bold shadow-sm transition-colors",
+                on
+                  ? "border-orange-500 bg-orange-500 text-white"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-orange-50",
+              )}
+            >
+              <t.icon className="size-4" />
+              {t.label}
+            </button>
+          );
+        })}
+      </nav>
+
       {q.isError && (
         <p className="rounded-xl border border-destructive/40 p-3 text-sm text-destructive">
           {(q.error as Error).message}
@@ -173,6 +217,10 @@ export function CompanyPositionPage() {
       )}
       {!d || !view ? (
         <p className="text-sm text-muted-foreground">بيتحمل…</p>
+      ) : tab === "customers" ? (
+        <CustomersTab d={d} />
+      ) : tab === "suppliers" ? (
+        <SuppliersTab d={d} />
       ) : (
         <>
           {d.other_currencies.length > 0 && (

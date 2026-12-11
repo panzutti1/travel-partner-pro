@@ -100,3 +100,33 @@ export function cashForecastCurve(f: Forecast, currency = "EGP") {
     opening: r2(Number(f.opening?.[currency] ?? 0)),
   };
 }
+
+export type PartyStatus = "pos" | "neg" | "zero";
+/** sign of a party's net, with a 1-piastre tolerance */
+export const partyStatus = (net: number): PartyStatus =>
+  net > 0.004 ? "pos" : net < -0.004 ? "neg" : "zero";
+
+/** search by name (case and Arabic hamza / ta-marbuta / alef-maqsura insensitive) + status filter */
+export function filterParties<T extends { name: string; net: number }>(
+  rows: readonly T[],
+  q: string,
+  status: PartyStatus | "all",
+): T[] {
+  const norm = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[\u064B-\u065F\u0640]/g, "")
+      .replace(/[أإآ]/g, "ا")
+      .replace(/ى/g, "ي")
+      .replace(/ة/g, "ه")
+      .trim();
+  const needle = norm(q);
+  return rows.filter(
+    (r) =>
+      (status === "all" || partyStatus(r.net) === status) &&
+      (needle === "" || norm(r.name).includes(needle)),
+  );
+}
+
+export type PositionTab = "overview" | "customers" | "suppliers";
+export const POSITION_TABS: PositionTab[] = ["overview", "customers", "suppliers"];

@@ -3,7 +3,9 @@ import {
   cashForecastCurve,
   changePct,
   cumulativeProfit,
+  filterParties,
   lineChange,
+  partyStatus,
   periodCompare,
   sum,
   withMovingAverage,
@@ -110,5 +112,24 @@ describe("company position model", () => {
     expect(r.totalOut).toBe(1800);
     expect(r.end).toBe(-300);
     expect(r.lowest.day).toBe("2026-12-13");
+  });
+});
+
+describe("company position parties table", () => {
+  const rows = [
+    { name: "أحمد إبراهيم", net: 100 },
+    { name: "مؤسسة الأمل", net: -50 },
+    { name: "شركة الهدى", net: 0 },
+  ];
+  it("classifies by the sign of the net", () => {
+    expect(partyStatus(100)).toBe("pos");
+    expect(partyStatus(-0.01)).toBe("neg");
+    expect(partyStatus(0.001)).toBe("zero");
+  });
+  it("searches by name ignoring hamza / ta-marbuta and filters by status", () => {
+    expect(filterParties(rows, "احمد", "all").map((r) => r.name)).toEqual(["أحمد إبراهيم"]);
+    expect(filterParties(rows, "الهدي", "all")).toHaveLength(1);
+    expect(filterParties(rows, "", "neg").map((r) => r.name)).toEqual(["مؤسسة الأمل"]);
+    expect(filterParties(rows, "xyz", "all")).toHaveLength(0);
   });
 });

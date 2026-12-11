@@ -51,7 +51,7 @@ async function rowsIn<T>(table: string, cols: string, col: string, ids: string[]
 
 const COLS = "id,action,entity,entity_id,actor_id,created_at,details";
 
-/* `audit_feed` (migration 20261211150000_audit_coverage) strips cost keys for readers without
+/* `audit_feed` (migration 20261211135723_audit_coverage) strips cost keys for readers without
    supplier_costs.view. Until that migration is applied the page falls back to the raw table. */
 let feed: "audit_feed" | "audit_log" | null = null;
 async function source(): Promise<void> {
@@ -437,7 +437,7 @@ export async function resolveRecords(
     const d = r.details as { changes?: Ch } | null;
     return d?.changes ?? {};
   };
-  // parent links kept by md_private.audit since migration 20261211150000_audit_coverage
+  // parent links kept by md_private.audit since migration 20261211135723_audit_coverage
   type Pa = {
     reservation_id?: unknown;
     stay_id?: unknown;

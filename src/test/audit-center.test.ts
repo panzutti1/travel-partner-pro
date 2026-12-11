@@ -177,7 +177,7 @@ describe("filters and comparisons", () => {
   });
 });
 
-describe("tables audited since 20261211150000_audit_coverage", () => {
+describe("tables audited since 20261211135723_audit_coverage", () => {
   it("a booking stage change reads like the status", () => {
     const sent = row({
       entity: "hotel_bookings",

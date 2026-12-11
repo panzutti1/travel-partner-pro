@@ -1,4 +1,4 @@
--- rollback-only: the audit trail after 20261211150000_audit_coverage
+-- rollback-only: the audit trail after 20261211135723_audit_coverage
 -- (new tables audited with parent links, ignored columns, deletes, no duplicate on party_delete,
 --  cost keys stripped in audit_feed for non-cost readers, raw table needs both permissions)
 BEGIN;

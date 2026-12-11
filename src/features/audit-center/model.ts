@@ -107,7 +107,7 @@ export const ENTITIES: Record<string, EntityInfo> = {
   hr_employees: { module: "hr", noun: ["ملف موظف", "employee file"] },
   strat_plans: { module: "strategy", noun: ["خطة", "plan"] },
   strat_decisions: { module: "strategy", noun: ["قرار", "decision"] },
-  // audited since migration 20261211150000_audit_coverage
+  // audited since migration 20261211135723_audit_coverage
   hotel_bookings: { module: "bookings", noun: ["مرحلة حجز", "booking stage"] },
   price_approvals: { module: "bookings", noun: ["طلب موافقة على سعر", "price approval"] },
   cancellation_settlements: {

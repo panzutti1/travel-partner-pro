@@ -258,6 +258,8 @@ export type ServiceLine = {
   tripPick?: TripPick | undefined;
   /** another company's day trip, typed like ours (priced from it on the page) */
   extTrip?: TripForm | undefined;
+  /** «إضافات وخصومات»: extras and both discounts on top of the price, like a hotel (owner 2026-12-11) */
+  addons?: Addons | undefined;
 } & SupplierConfirm;
 
 export type Line = HotelLine | ExternalHotelLine | ServiceLine;
@@ -1328,7 +1330,7 @@ export function addonsProblem(a: Addons | undefined): string | null {
   const cd = a?.customerDiscount.trim() ? num(a.customerDiscount) : 0;
   const sd = a?.supplierDiscount.trim() ? num(a.supplierDiscount) : 0;
   if (cd === null || cd < 0) return "خصم العميل لازم يبقى رقم";
-  if (sd === null || sd < 0) return "خصم الفندق لازم يبقى رقم";
+  if (sd === null || sd < 0) return "خصم المورد لازم يبقى رقم";
   return null;
 }
 
@@ -1371,6 +1373,20 @@ export function lineTotal(
       currency: l.currency,
     };
   }
+  const base = serviceBase(l, pax);
+  if (base.amount === null) return base;
+  // the extras and the customer's discount are part of what he pays (owner 2026-12-11)
+  return {
+    amount: Math.round((base.amount + addonsTotals(l.addons).sellDelta) * 100) / 100,
+    currency: base.currency,
+  };
+}
+
+/** A service's price before its extras / discounts. */
+function serviceBase(
+  l: ServiceLine,
+  pax: readonly Pax[],
+): { amount: number | null; currency: string } {
   const persons = (l.pax ?? pax.map((p) => p.key)).length;
   const typed = num(l.sell);
   if (typed !== null) return { amount: typed, currency: l.offer?.currency ?? l.currency };
@@ -1542,6 +1558,13 @@ export function firstProblem(
           return `اكتب اسم كل فرد زي الباسبور (${t})`;
       }
       if (l.pax && new Set(l.pax).size !== l.pax.length) return `نفس المسافر مكرر في ${t}`;
+      {
+        const ap = addonsProblem(l.addons);
+        if (ap) return ap;
+        const b = serviceBase(l, pax).amount;
+        if (b !== null && b + addonsTotals(l.addons).sellDelta < 0)
+          return `خصم العميل أكبر من سعر ${t}`;
+      }
       if (l.source === "manual" && l.kind === "visa" && l.seatNames) {
         const d = l.details;
         if (!d["country"]?.trim()) return "اكتب دولة التأشيرة";
@@ -1627,8 +1650,12 @@ export function marginIssue(l: Line, pax: readonly Pax[], margins: MarginAmounts
     );
     nights = Math.max(1, extNights(l.checkIn, l.checkOut));
   } else {
-    cost = num(l.cost);
-    sell = num(l.sell);
+    const at = addonsTotals(l.addons);
+    const c0 = num(l.cost);
+    const s0 = num(l.sell);
+    // the minimum profit is judged on the prices after the extras and both discounts (owner 2026-12-11)
+    cost = c0 === null ? null : c0 + at.costDelta;
+    sell = s0 === null ? null : s0 + at.sellDelta;
     if (l.seatNames?.length) persons = l.seatNames.length;
     if (kind === "other") {
       persons = 1;
@@ -1697,6 +1724,38 @@ export function linePriceIssues(
       const min = l.offer.min * (l.offer.pricing === "person" ? persons : 1);
       if ((num(l.sell) ?? 0) < min) out.push(`سعر ${t} أقل من الحد الأدنى للعرض`);
     }
+    {
+      const at = addonsTotals(l.addons);
+      const r2 = (x: number) => Math.round(x * 100) / 100;
+      if (at.any && !out.length) {
+        const s = num(l.sell);
+        const c = num(l.cost);
+        // outside line: after the extras and discounts the sell may not fall under the cost
+        if (
+          l.source === "manual" &&
+          s !== null &&
+          c !== null &&
+          r2(s + at.sellDelta) < r2(c + at.costDelta)
+        )
+          out.push(`بعد الإضافات والخصومات سعر بيع ${t} أقل من التكلفة`);
+        // an offer: the customer's discount may not take the sell under the offer's minimum (the supplier's
+        // discount lowers that floor by the same amount, like a hotel)
+        if (
+          l.source === "offer" &&
+          l.offer &&
+          !l.offer.trip &&
+          !l.offer.program &&
+          l.offer.min !== null &&
+          at.customerDiscount > 0
+        ) {
+          const mult = l.offer.pricing === "person" ? (l.pax ?? pax.map((p) => p.key)).length : 1;
+          const base = s ?? l.offer.sell * mult;
+          const floor = r2(l.offer.min * mult + at.extrasSell - at.supplierDiscount);
+          if (r2(base + at.sellDelta) < floor)
+            out.push(`بعد خصم العميل سعر ${t} أقل من الحد الأدنى للعرض (${floor})`);
+        }
+      }
+    }
   }
   const m = out.length ? null : marginIssue(l, pax, margins);
   if (m) out.push(m);
@@ -1720,7 +1779,13 @@ export function buildPayload(args: {
   lines: readonly Line[];
   /** payment plan per line (by key) and the payments made now */
   pay?:
-    | { lines: Record<number, { arrival: number; hotel: number; box?: string }>; group: Json }
+    | {
+        lines: Record<
+          number,
+          { arrival: number; hotel: number; box?: string; supplier_now?: number }
+        >;
+        group: Json;
+      }
     | undefined;
 }): Json {
   // everybody is sent, named or not: the head count and children's ages count (owner 2026-11-16)
@@ -1809,6 +1874,7 @@ export function buildPayload(args: {
           service_date: l.date,
           sell: num(l.sell),
           details: clean,
+          ...(addonsPayload(l.addons) ? { addons: addonsPayload(l.addons) } : {}),
           ...(l.tripPick
             ? {
                 trip: l.tripPick,
@@ -1845,6 +1911,7 @@ export function buildPayload(args: {
           cost: num(l.cost),
           sell: num(l.sell),
           details: clean,
+          ...(addonsPayload(l.addons) ? { addons: addonsPayload(l.addons) } : {}),
           ...(l.seatNames
             ? {
                 seat_names: l.seatNames.map((n) => n.trim()),

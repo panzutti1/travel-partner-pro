@@ -1,6 +1,7 @@
-// «إضافات وخصومات» on a hotel line (contracted or outside): extras the hotel gives that we don't list
-// (name, what it costs us, what we sell it for), a discount we give the customer and a discount the
-// hotel gives us. They go into the booking line, so both statements and the books follow.
+// «إضافات وخصومات» on a booking line (a hotel, contracted or outside, or any other service): extras the
+// supplier gives that we don't list (name, what it costs us, what we sell it for), a discount we give the
+// customer and a discount the supplier gives us. They go into the booking line, so both statements and
+// the books follow.
 import { useState } from "react";
 import { BadgePercent, ChevronDown, Gift, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -13,10 +14,13 @@ export function AddonsBox({
   value,
   onChange,
   currency,
+  who = "الفندق",
 }: {
   value: Addons | undefined;
   onChange: (a: Addons) => void;
   currency: string;
+  /** the supplier's word in the labels: «الفندق» (default) or «المورد» for any other service */
+  who?: string;
 }) {
   const a = value ?? emptyAddons();
   const t = addonsTotals(a);
@@ -28,7 +32,7 @@ export function AddonsBox({
   const summary = [
     t.count ? `${t.count} ${t.count === 1 ? "إضافة" : "إضافات"}` : "",
     t.customerDiscount ? `خصم للعميل ${money(t.customerDiscount)}` : "",
-    t.supplierDiscount ? `خصم من الفندق ${money(t.supplierDiscount)}` : "",
+    t.supplierDiscount ? `خصم من ${who} ${money(t.supplierDiscount)}` : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -43,7 +47,7 @@ export function AddonsBox({
         <Gift className="size-4 text-primary" />
         <span className="font-medium">إضافات وخصومات</span>
         <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-          {summary || "خدمة زيادة في الفندق مش مسجلة، أو خصم للعميل أو من الفندق"}
+          {summary || `خدمة زيادة مش مسجلة، أو خصم للعميل أو من ${who}`}
         </span>
         <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
       </button>
@@ -126,7 +130,7 @@ export function AddonsBox({
                 hint="بيقل من اللي على العميل — بيظهر في فاتورته وكشف حسابه"
               />
               <TextField
-                label={`خصم من الفندق لينا (${currency})`}
+                label={`خصم من ${who} لينا (${currency})`}
                 type="number"
                 dir="ltr"
                 min={0}
@@ -147,7 +151,7 @@ export function AddonsBox({
               )}
               {t.supplierDiscount > 0 && (
                 <TextField
-                  label="سبب خصم الفندق"
+                  label={`سبب خصم ${who}`}
                   maxLength={300}
                   placeholder="مثلًا: عرض من الفندق، تعويض"
                   value={a.supplierDiscountReason ?? ""}
@@ -168,7 +172,7 @@ export function AddonsBox({
                 </dd>
               </div>
               <div className="rounded-md bg-muted/60 px-2 py-1.5">
-                <dt className="text-muted-foreground">علينا للفندق</dt>
+                <dt className="text-muted-foreground">علينا لـ{who}</dt>
                 <dd className={cn("font-semibold tabular-nums", t.costDelta < 0 && "text-good")}>
                   {t.costDelta >= 0 ? "+" : "−"}
                   {money(Math.abs(t.costDelta))}

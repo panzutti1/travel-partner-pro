@@ -22,6 +22,7 @@ import {
   ChartNoAxesCombined,
   Coins,
   Landmark,
+  ArrowLeftRight,
   Layers,
   ListChecks,
   RefreshCw,
@@ -54,7 +55,7 @@ import {
 } from "./components";
 import { PALETTE, egp } from "./tokens";
 import type { DetailView, PositionTab } from "./model";
-import { CustomersTab, SuppliersTab } from "./PartyTabs";
+import { BothTab, CustomersTab, SuppliersTab } from "./PartyTabs";
 import { BankIllustration, CoinStacksIllustration, WalletIllustration } from "./illustrations";
 
 /** the server clamps this to the first ledger day, so "all the data" = from the start until today */
@@ -124,6 +125,7 @@ const TAB_DEFS: { id: PositionTab; label: string; icon: typeof Scale }[] = [
 const VIEW_DEFS: { id: DetailView; label: string; icon: typeof Scale }[] = [
   { id: "customers", label: "العملاء", icon: Users },
   { id: "suppliers", label: "الموردين", icon: Truck },
+  { id: "both", label: "عملاء وموردين", icon: ArrowLeftRight },
 ];
 
 export function CompanyPositionPage({
@@ -261,7 +263,13 @@ export function CompanyPositionPage({
               </button>
             ))}
           </div>
-          {detailView === "suppliers" ? <SuppliersTab d={d} /> : <CustomersTab d={d} />}
+          {detailView === "suppliers" ? (
+            <SuppliersTab />
+          ) : detailView === "both" ? (
+            <BothTab />
+          ) : (
+            <CustomersTab />
+          )}
         </div>
       ) : (
         <>

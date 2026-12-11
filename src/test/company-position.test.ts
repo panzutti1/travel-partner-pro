@@ -6,6 +6,7 @@ import {
   filterParties,
   lineChange,
   partyStatus,
+  splitParties,
   periodCompare,
   sum,
   withMovingAverage,
@@ -131,5 +132,32 @@ describe("company position parties table", () => {
     expect(filterParties(rows, "الهدي", "all")).toHaveLength(1);
     expect(filterParties(rows, "", "neg").map((r) => r.name)).toEqual(["مؤسسة الأمل"]);
     expect(filterParties(rows, "xyz", "all")).toHaveLength(0);
+  });
+});
+
+describe("company position sections", () => {
+  const c = (id: string, debt: number, credit = 0) => ({
+    id,
+    name: id,
+    debt,
+    credit,
+    net: debt - credit,
+  });
+  const s = (id: string, owed: number, held = 0, insurance = 0) => ({
+    id,
+    name: id,
+    owed,
+    held,
+    insurance,
+    balance: Math.max(held - insurance, 0),
+    net: held - owed,
+  });
+  it("puts a party in customers only, suppliers only or both by what it really has", () => {
+    const r = splitParties([c("a", 100), c("both", 50, 10)], [s("b", 20), s("both", 5, 40, 30)]);
+    expect(r.customersOnly.map((x) => x.id)).toEqual(["a"]);
+    expect(r.suppliersOnly.map((x) => x.id)).toEqual(["b"]);
+    expect(r.both).toHaveLength(1);
+    // net like the «الكل» page: debt − credit + our balance − owed (insurance not netted) = 50 − 10 + 10 − 5
+    expect(r.both[0]!.net).toBe(45);
   });
 });

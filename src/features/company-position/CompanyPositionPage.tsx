@@ -23,6 +23,7 @@ import {
   Coins,
   Landmark,
   Layers,
+  ListChecks,
   RefreshCw,
   Target,
   Scale,
@@ -52,7 +53,7 @@ import {
   PercentageChangeBadge,
 } from "./components";
 import { PALETTE, egp } from "./tokens";
-import type { PositionTab } from "./model";
+import type { DetailView, PositionTab } from "./model";
 import { CustomersTab, SuppliersTab } from "./PartyTabs";
 import { BankIllustration, CoinStacksIllustration, WalletIllustration } from "./illustrations";
 
@@ -117,11 +118,21 @@ function Pill({
 
 const TAB_DEFS: { id: PositionTab; label: string; icon: typeof Scale }[] = [
   { id: "overview", label: "المركز المالي", icon: Scale },
+  { id: "details", label: "التفاصيل", icon: ListChecks },
+];
+
+const VIEW_DEFS: { id: DetailView; label: string; icon: typeof Scale }[] = [
   { id: "customers", label: "العملاء", icon: Users },
   { id: "suppliers", label: "الموردين", icon: Truck },
 ];
 
-export function CompanyPositionPage({ tab = "overview" }: { tab?: PositionTab }) {
+export function CompanyPositionPage({
+  tab = "overview",
+  view: detailView = "customers",
+}: {
+  tab?: PositionTab;
+  view?: DetailView;
+}) {
   const nav = useNavigate();
   const [cmp, setCmp] = useState(7);
   const q = useQuery(companyPositionQuery(ALL_DATA_DAYS));
@@ -217,10 +228,41 @@ export function CompanyPositionPage({ tab = "overview" }: { tab?: PositionTab })
       )}
       {!d || !view ? (
         <p className="text-sm text-muted-foreground">بيتحمل…</p>
-      ) : tab === "customers" ? (
-        <CustomersTab d={d} />
-      ) : tab === "suppliers" ? (
-        <SuppliersTab d={d} />
+      ) : tab === "details" ? (
+        <div className="space-y-4">
+          <div
+            role="tablist"
+            aria-label="تفاصيل"
+            className="inline-flex gap-1 rounded-full bg-slate-100 p-1"
+          >
+            {VIEW_DEFS.map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                role="tab"
+                aria-selected={detailView === v.id}
+                onClick={() =>
+                  void nav({
+                    to: "/company-position",
+                    search: (v.id === "customers"
+                      ? { tab: "details" }
+                      : { tab: "details", view: v.id }) as never,
+                  })
+                }
+                className={cn(
+                  "inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold transition-colors",
+                  detailView === v.id
+                    ? "bg-white text-orange-600 shadow-sm"
+                    : "text-slate-500 hover:text-slate-800",
+                )}
+              >
+                <v.icon className="size-4" />
+                {v.label}
+              </button>
+            ))}
+          </div>
+          {detailView === "suppliers" ? <SuppliersTab d={d} /> : <CustomersTab d={d} />}
+        </div>
       ) : (
         <>
           {d.other_currencies.length > 0 && (

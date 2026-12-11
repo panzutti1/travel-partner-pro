@@ -128,5 +128,6 @@ export function filterParties<T extends { name: string; net: number }>(
   );
 }
 
-export type PositionTab = "overview" | "customers" | "suppliers";
-export const POSITION_TABS: PositionTab[] = ["overview", "customers", "suppliers"];
+/** top tabs: the overview, and «التفاصيل» = the page with the customers / suppliers views */
+export type PositionTab = "overview" | "details";
+export type DetailView = "customers" | "suppliers";

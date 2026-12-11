@@ -10,7 +10,12 @@ type Search = { tab?: PositionTab; view?: DetailView };
 export const Route = createFileRoute("/_authenticated/company-position")({
   validateSearch: (s: Record<string, unknown>): Search =>
     s["tab"] === "details"
-      ? { tab: "details", ...(s["view"] === "suppliers" ? { view: "suppliers" as const } : {}) }
+      ? {
+          tab: "details",
+          ...(s["view"] === "suppliers" || s["view"] === "both"
+            ? { view: s["view"] as DetailView }
+            : {}),
+        }
       : {},
   head: () => ({
     meta: [

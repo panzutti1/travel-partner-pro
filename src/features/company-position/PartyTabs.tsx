@@ -1,33 +1,52 @@
-// «المركز المالي» tabs العملاء / الموردين (owner 2026-12-11): total boxes on top (each opens its page) and a small table
-// below (search + status filter, a click on a row opens that party's account). The boxes are the TOTALS of everything —
-// they never follow the search / filter of the table.
+// «المركز المالي» › التفاصيل (owner 2026-12-11): three sections — العملاء (customers only), الموردين (suppliers only) and
+// عملاء وموردين (parties that are both). Each has total boxes on top (a click FILTERS the table below in the same page,
+// click again to clear) and a small table (search + status filter; a click on a row opens that party's account). The
+// boxes are the TOTALS of the section — they never follow the search / filter of the table.
 import { useMemo, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Coins, Landmark, Search, Wallet } from "lucide-react";
+import { Coins, Landmark, Search, Wallet, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import {
-  companyPositionPartiesQuery,
-  type CompanyPosition,
-  type CustomerRow,
-  type SupplierRow,
-} from "./api";
+import { companyPositionPartiesQuery, type CustomerRow, type SupplierRow } from "./api";
 import { FinancialKpiCard } from "./components";
 import { BankIllustration, CoinStacksIllustration, WalletIllustration } from "./illustrations";
-import { filterParties, partyStatus, r2, type PartyStatus } from "./model";
+import {
+  filterParties,
+  partyStatus,
+  r2,
+  splitParties,
+  type BothRow,
+  type PartyStatus,
+} from "./model";
 import { PALETTE, egp } from "./tokens";
 
 const PAGE = 25;
 
-function BoxLink({ to, label, children }: { to: string; label: string; children: ReactNode }) {
+/** a total box that FILTERS the table below (same page); `on` = this filter is active */
+function FilterBox({
+  on,
+  label,
+  onClick,
+  children,
+}: {
+  on: boolean;
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
   return (
-    <Link
-      to={to as never}
+    <button
+      type="button"
+      aria-pressed={on}
       aria-label={label}
-      className="block rounded-2xl transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+      onClick={onClick}
+      className={cn(
+        "block w-full cursor-pointer rounded-2xl text-start transition-all hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400",
+        on && "ring-2 ring-orange-400 ring-offset-2",
+      )}
     >
       {children}
-    </Link>
+    </button>
   );
 }
 
@@ -61,6 +80,9 @@ function PartyTable<T extends { id: string; name: string; net: number }>({
   statusLabels,
   open,
   empty,
+  extra,
+  extraLabel,
+  onClearExtra,
 }: {
   title: string;
   rows: T[];
@@ -68,12 +90,19 @@ function PartyTable<T extends { id: string; name: string; net: number }>({
   statusLabels: Record<PartyStatus, string>;
   open: (r: T) => void;
   empty: string;
+  /** filter chosen by clicking a total box */
+  extra?: ((r: T) => boolean) | null;
+  extraLabel?: string | null;
+  onClearExtra?: () => void;
 }) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<PartyStatus | "all">("all");
   const [shown, setShown] = useState(PAGE);
-  const list = useMemo(() => filterParties(rows, q, status), [rows, q, status]);
-  const filtered = q.trim() !== "" || status !== "all";
+  const list = useMemo(
+    () => filterParties(extra ? rows.filter(extra) : rows, q, status),
+    [rows, q, status, extra],
+  );
+  const filtered = q.trim() !== "" || status !== "all" || !!extra;
   return (
     <section
       className="rounded-2xl border bg-white p-4 shadow-[0_6px_24px_-14px_rgba(23,32,51,.2)] sm:p-5"
@@ -119,6 +148,16 @@ function PartyTable<T extends { id: string; name: string; net: number }>({
           ))}
         </div>
       </div>
+      {extra && extraLabel && (
+        <button
+          type="button"
+          onClick={onClearExtra}
+          className="mb-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700 hover:bg-orange-100"
+        >
+          فلتر: {extraLabel}
+          <X className="size-3.5" />
+        </button>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[560px] text-sm">
           <thead>
@@ -206,18 +245,42 @@ function PartyTable<T extends { id: string; name: string; net: number }>({
   );
 }
 
-const sumBy = <T,>(rows: T[], f: (r: T) => number) => r2(rows.reduce((s, r) => s + f(r), 0));
+const sumBy = <T,>(rows: T[], f: (r: T) => number) => r2(rows.reduce((x, r) => x + f(r), 0));
 
-export function CustomersTab({ d }: { d: CompanyPosition }) {
-  const nav = useNavigate();
+function usePartySplit() {
   const q = useQuery(companyPositionPartiesQuery(true));
-  const debt = r2(d.now.assets.customers + d.now.assets.customers_opening);
-  const credit = d.now.liabilities.customers_credit;
+  const split = useMemo(
+    () => (q.data ? splitParties(q.data.customers, q.data.suppliers) : null),
+    [q.data],
+  );
+  return { q, split };
+}
+
+function Err({ e }: { e: unknown }) {
+  return (
+    <p className="rounded-xl border border-destructive/40 p-3 text-sm text-destructive">
+      {(e as Error).message}
+    </p>
+  );
+}
+
+export function CustomersTab() {
+  const nav = useNavigate();
+  const { q, split } = usePartySplit();
+  const [sel, setSel] = useState<"debt" | "credit" | null>(null);
+  const rows = split?.customersOnly ?? [];
+  const debt = sumBy(rows, (r) => r.debt);
+  const credit = sumBy(rows, (r) => r.credit);
   const net = r2(debt - credit);
+  const toggle = (k: "debt" | "credit") => setSel((c) => (c === k ? null : k));
   return (
     <div className="space-y-5">
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <BoxLink to="/receivables" label="مديونية العملاء — فتح متابعة التحصيل">
+        <FilterBox
+          on={sel === "debt"}
+          label="مديونية العملاء — فلترة الجدول"
+          onClick={() => toggle("debt")}
+        >
           <FinancialKpiCard
             tone="green"
             title="مديونية العملاء"
@@ -225,10 +288,14 @@ export function CustomersTab({ d }: { d: CompanyPosition }) {
             icon={<Landmark className="size-5" />}
             illustration={<BankIllustration className="w-full" />}
             pct={null}
-            subtitle="اللي العملاء عليهم لينا (حجوزات + رصيد افتتاحي)"
+            subtitle="اللي العملاء عليهم لينا (حجوزات + رصيد افتتاحي) — دوس عشان تفلتر"
           />
-        </BoxLink>
-        <BoxLink to="/customer-accounts" label="رصيد العملاء عندنا — فتح أرصدة العملاء">
+        </FilterBox>
+        <FilterBox
+          on={sel === "credit"}
+          label="رصيد العملاء عندنا — فلترة الجدول"
+          onClick={() => toggle("credit")}
+        >
           <FinancialKpiCard
             tone="red"
             title="رصيد العملاء عندنا"
@@ -236,10 +303,10 @@ export function CustomersTab({ d }: { d: CompanyPosition }) {
             icon={<Wallet className="size-5" />}
             illustration={<WalletIllustration className="w-full" />}
             pct={null}
-            subtitle="فلوس العملاء اللي لينا عندنا ولسه ما اتخصمتش من حجز"
+            subtitle="فلوس العملاء اللي لينا عندنا ولسه ما اتخصمتش من حجز — دوس عشان تفلتر"
           />
-        </BoxLink>
-        <BoxLink to="/customer-accounts" label="صافي العملاء — فتح أرصدة العملاء">
+        </FilterBox>
+        <FilterBox on={false} label="الصافي — إظهار كل العملاء" onClick={() => setSel(null)}>
           <FinancialKpiCard
             tone="blue"
             title="الصافي"
@@ -248,37 +315,36 @@ export function CustomersTab({ d }: { d: CompanyPosition }) {
             icon={<Coins className="size-5" />}
             illustration={<CoinStacksIllustration tone="blue" className="w-full" />}
             pct={null}
-            subtitle="المديونية − رصيد العملاء عندنا"
+            subtitle="المديونية − رصيد العملاء عندنا (عملاء بس، من غير اللي هما موردين كمان)"
           />
-        </BoxLink>
+        </FilterBox>
       </div>
-      {q.isError && (
-        <p className="rounded-xl border border-destructive/40 p-3 text-sm text-destructive">
-          {(q.error as Error).message}
-        </p>
-      )}
-      {q.data ? (
+      {q.isError && <Err e={q.error} />}
+      {split ? (
         <PartyTable<CustomerRow>
           title="العملاء"
-          rows={q.data.customers}
+          rows={rows}
           statusLabels={{ pos: "مدين", neg: "دائن", zero: "صفر" }}
           empty="مفيش عملاء عليهم أو لهم أرصدة."
           open={(r) => void nav({ to: "/customer", search: { id: r.id } as never })}
+          extra={sel === "debt" ? (r) => r.debt > 0 : sel === "credit" ? (r) => r.credit > 0 : null}
+          extraLabel={sel === "debt" ? "عليهم مديونية" : sel === "credit" ? "لهم رصيد عندنا" : null}
+          onClearExtra={() => setSel(null)}
           cols={[
             {
               head: "عليه",
               cell: (r) => <Money v={r.debt} />,
-              total: (rows) => <Money v={sumBy(rows, (r) => r.debt)} strong />,
+              total: (x) => <Money v={sumBy(x, (r) => r.debt)} strong />,
             },
             {
               head: "له عندنا",
               cell: (r) => <Money v={r.credit} />,
-              total: (rows) => <Money v={sumBy(rows, (r) => r.credit)} strong />,
+              total: (x) => <Money v={sumBy(x, (r) => r.credit)} strong />,
             },
             {
               head: "الصافي",
               cell: (r) => <Money v={r.net} strong />,
-              total: (rows) => <Money v={sumBy(rows, (r) => r.net)} strong />,
+              total: (x) => <Money v={sumBy(x, (r) => r.net)} strong />,
             },
           ]}
         />
@@ -289,18 +355,25 @@ export function CustomersTab({ d }: { d: CompanyPosition }) {
   );
 }
 
-export function SuppliersTab({ d }: { d: CompanyPosition }) {
+export function SuppliersTab() {
   const nav = useNavigate();
-  const q = useQuery(companyPositionPartiesQuery(true));
-  const owed = r2(d.now.liabilities.suppliers_owed + d.now.liabilities.suppliers_opening);
-  const held = d.now.assets.suppliers_held;
-  const ins = Math.min(d.insurance, held);
-  const bal = r2(Math.max(held - ins, 0));
+  const { q, split } = usePartySplit();
+  const [sel, setSel] = useState<"owed" | "held" | null>(null);
+  const rows = split?.suppliersOnly ?? [];
+  const owed = sumBy(rows, (r) => r.owed);
+  const held = sumBy(rows, (r) => r.held);
+  const ins = sumBy(rows, (r) => r.insurance);
+  const bal = sumBy(rows, (r) => r.balance);
   const net = r2(held - owed);
+  const toggle = (k: "owed" | "held") => setSel((c) => (c === k ? null : k));
   return (
     <div className="space-y-5">
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <BoxLink to="/payables" label="علينا للموردين — فتح مستحقات الدفع">
+        <FilterBox
+          on={sel === "owed"}
+          label="علينا للموردين — فلترة الجدول"
+          onClick={() => toggle("owed")}
+        >
           <FinancialKpiCard
             tone="red"
             title="علينا للموردين"
@@ -308,20 +381,14 @@ export function SuppliersTab({ d }: { d: CompanyPosition }) {
             icon={<Wallet className="size-5" />}
             illustration={<WalletIllustration className="w-full" />}
             pct={null}
-            subtitle={
-              d.now.future_supplier_cost > 0 ? (
-                <>
-                  حجوزات بدأ تنفيذها فقط. جاية لسه:{" "}
-                  <bdi className="whitespace-nowrap">{egp(d.now.future_supplier_cost)}</bdi> (مش
-                  داخلة)
-                </>
-              ) : (
-                "حجوزات بدأ تنفيذها فقط"
-              )
-            }
+            subtitle="حجوزات بدأ تنفيذها فقط — دوس عشان تفلتر"
           />
-        </BoxLink>
-        <BoxLink to="/suppliers" label="أصول الشركة عند الموردين — فتح الموردين">
+        </FilterBox>
+        <FilterBox
+          on={sel === "held"}
+          label="أصول الشركة عند الموردين — فلترة الجدول"
+          onClick={() => toggle("held")}
+        >
           <FinancialKpiCard
             tone="green"
             title="أصول الشركة"
@@ -332,12 +399,12 @@ export function SuppliersTab({ d }: { d: CompanyPosition }) {
             subtitle={
               <>
                 رصيد <bdi className="whitespace-nowrap">{egp(bal)}</bdi> + تأمين{" "}
-                <bdi className="whitespace-nowrap">{egp(ins)}</bdi> عند الموردين
+                <bdi className="whitespace-nowrap">{egp(ins)}</bdi> — دوس عشان تفلتر
               </>
             }
           />
-        </BoxLink>
-        <BoxLink to="/suppliers" label="صافي الموردين — فتح الموردين">
+        </FilterBox>
+        <FilterBox on={false} label="الصافي — إظهار كل الموردين" onClick={() => setSel(null)}>
           <FinancialKpiCard
             tone="blue"
             title="الصافي"
@@ -346,42 +413,157 @@ export function SuppliersTab({ d }: { d: CompanyPosition }) {
             icon={<Coins className="size-5" />}
             illustration={<CoinStacksIllustration tone="blue" className="w-full" />}
             pct={null}
-            subtitle="أصول الشركة عند الموردين − علينا للموردين"
+            subtitle="أصول الشركة عند الموردين − علينا للموردين (موردين بس، من غير اللي هما عملاء كمان)"
           />
-        </BoxLink>
+        </FilterBox>
       </div>
-      {q.isError && (
-        <p className="rounded-xl border border-destructive/40 p-3 text-sm text-destructive">
-          {(q.error as Error).message}
-        </p>
-      )}
-      {q.data ? (
+      {q.isError && <Err e={q.error} />}
+      {split ? (
         <PartyTable<SupplierRow>
           title="الموردين"
-          rows={q.data.suppliers}
+          rows={rows}
           statusLabels={{ pos: "لنا عنده", neg: "علينا له", zero: "صفر" }}
           empty="مفيش موردين عليهم أو لهم أرصدة."
           open={(r) => void nav({ to: "/suppliers", search: { id: r.id } as never })}
+          extra={sel === "owed" ? (r) => r.owed > 0 : sel === "held" ? (r) => r.held > 0 : null}
+          extraLabel={
+            sel === "owed" ? "علينا لهم" : sel === "held" ? "لينا عندهم رصيد أو تأمين" : null
+          }
+          onClearExtra={() => setSel(null)}
           cols={[
             {
               head: "علينا",
               cell: (r) => <Money v={r.owed} />,
-              total: (rows) => <Money v={sumBy(rows, (r) => r.owed)} strong />,
+              total: (x) => <Money v={sumBy(x, (r) => r.owed)} strong />,
             },
             {
               head: "رصيد عنده",
               cell: (r) => <Money v={r.balance} />,
-              total: (rows) => <Money v={sumBy(rows, (r) => r.balance)} strong />,
+              total: (x) => <Money v={sumBy(x, (r) => r.balance)} strong />,
             },
             {
               head: "تأمين عنده",
               cell: (r) => <Money v={r.insurance} />,
-              total: (rows) => <Money v={sumBy(rows, (r) => r.insurance)} strong />,
+              total: (x) => <Money v={sumBy(x, (r) => r.insurance)} strong />,
             },
             {
               head: "الصافي",
               cell: (r) => <Money v={r.net} strong />,
-              total: (rows) => <Money v={sumBy(rows, (r) => r.net)} strong />,
+              total: (x) => <Money v={sumBy(x, (r) => r.net)} strong />,
+            },
+          ]}
+        />
+      ) : (
+        <p className="text-sm text-muted-foreground">بيتحمل…</p>
+      )}
+    </div>
+  );
+}
+
+/** parties that are customer AND supplier: both sides on one line, netted like the «الكل» page */
+export function BothTab() {
+  const nav = useNavigate();
+  const { q, split } = usePartySplit();
+  const [sel, setSel] = useState<"ours" | "theirs" | null>(null);
+  const rows = split?.both ?? [];
+  const ours = sumBy(rows, (r) => r.debt + r.balance);
+  const theirs = sumBy(rows, (r) => r.credit + r.owed);
+  const ins = sumBy(rows, (r) => r.insurance);
+  const net = r2(ours - theirs);
+  const toggle = (k: "ours" | "theirs") => setSel((c) => (c === k ? null : k));
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <FilterBox
+          on={sel === "ours"}
+          label="لينا عندهم — فلترة الجدول"
+          onClick={() => toggle("ours")}
+        >
+          <FinancialKpiCard
+            tone="green"
+            title="لينا عندهم"
+            amount={ours}
+            icon={<Landmark className="size-5" />}
+            illustration={<BankIllustration className="w-full" />}
+            pct={null}
+            subtitle="مديونيتهم كعملاء + رصيدنا عندهم كموردين — دوس عشان تفلتر"
+          />
+        </FilterBox>
+        <FilterBox
+          on={sel === "theirs"}
+          label="علينا لهم — فلترة الجدول"
+          onClick={() => toggle("theirs")}
+        >
+          <FinancialKpiCard
+            tone="red"
+            title="علينا لهم"
+            amount={theirs}
+            icon={<Wallet className="size-5" />}
+            illustration={<WalletIllustration className="w-full" />}
+            pct={null}
+            subtitle="رصيدهم عندنا كعملاء + اللي علينا لهم كموردين — دوس عشان تفلتر"
+          />
+        </FilterBox>
+        <FilterBox on={false} label="الصافي — إظهار الكل" onClick={() => setSel(null)}>
+          <FinancialKpiCard
+            tone="blue"
+            title="الصافي"
+            amount={net}
+            negative={net < 0}
+            icon={<Coins className="size-5" />}
+            illustration={<CoinStacksIllustration tone="blue" className="w-full" />}
+            pct={null}
+            subtitle={
+              <>
+                لينا − علينا. التأمين <bdi className="whitespace-nowrap">{egp(ins)}</bdi> مش داخل
+                (زي صفحة «الكل»)
+              </>
+            }
+          />
+        </FilterBox>
+      </div>
+      {q.isError && <Err e={q.error} />}
+      {split ? (
+        <PartyTable<BothRow>
+          title="عملاء وموردين"
+          rows={rows}
+          statusLabels={{ pos: "لنا", neg: "علينا", zero: "صفر" }}
+          empty="مفيش جهات عميل ومورد في نفس الوقت عليها أرصدة."
+          open={(r) => void nav({ to: "/party", search: { id: r.id } as never })}
+          extra={
+            sel === "ours"
+              ? (r) => r.debt + r.balance > 0
+              : sel === "theirs"
+                ? (r) => r.credit + r.owed > 0
+                : null
+          }
+          extraLabel={sel === "ours" ? "لينا عندهم" : sel === "theirs" ? "علينا لهم" : null}
+          onClearExtra={() => setSel(null)}
+          cols={[
+            {
+              head: "عليه كعميل",
+              cell: (r) => <Money v={r.debt} />,
+              total: (x) => <Money v={sumBy(x, (r) => r.debt)} strong />,
+            },
+            {
+              head: "له كعميل",
+              cell: (r) => <Money v={r.credit} />,
+              total: (x) => <Money v={sumBy(x, (r) => r.credit)} strong />,
+            },
+            {
+              head: "علينا كمورد",
+              cell: (r) => <Money v={r.owed} />,
+              total: (x) => <Money v={sumBy(x, (r) => r.owed)} strong />,
+            },
+            {
+              head: "رصيدنا عنده",
+              cell: (r) => <Money v={r.balance} />,
+              total: (x) => <Money v={sumBy(x, (r) => r.balance)} strong />,
+            },
+            {
+              head: "الصافي",
+              cell: (r) => <Money v={r.net} strong />,
+              total: (x) => <Money v={sumBy(x, (r) => r.net)} strong />,
             },
           ]}
         />

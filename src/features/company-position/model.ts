@@ -1,6 +1,13 @@
 // Pure helpers of «المركز المالي»: totals, change %, cumulative profit, moving average and the cash forecast curve.
 import type { Forecast } from "@/features/receivables/model";
-import type { PositionAssets, PositionLiabilities, PositionPoint, ProfitDay } from "./api";
+import type {
+  CustomerRow,
+  PositionAssets,
+  PositionLiabilities,
+  PositionPoint,
+  ProfitDay,
+  SupplierRow,
+} from "./api";
 
 export const r2 = (n: number) => Math.round(n * 100) / 100;
 export const sum = (o: object) =>
@@ -130,4 +137,43 @@ export function filterParties<T extends { name: string; net: number }>(
 
 /** top tabs: the overview, and «التفاصيل» = the page with the customers / suppliers views */
 export type PositionTab = "overview" | "details";
-export type DetailView = "customers" | "suppliers";
+export type DetailView = "customers" | "suppliers" | "both";
+
+/** one party that is both a customer and a supplier — same net as the «الكل» page (insurance is not netted) */
+export type BothRow = {
+  id: string;
+  name: string;
+  debt: number;
+  credit: number;
+  owed: number;
+  balance: number;
+  insurance: number;
+  net: number;
+};
+
+/** split the lines into customers only / suppliers only / both, by what each party really has with us */
+export function splitParties(customers: readonly CustomerRow[], suppliers: readonly SupplierRow[]) {
+  const sup = new Map(suppliers.map((x) => [x.id, x]));
+  const cus = new Map(customers.map((x) => [x.id, x]));
+  const both: BothRow[] = [];
+  for (const c of customers) {
+    const s = sup.get(c.id);
+    if (!s) continue;
+    both.push({
+      id: c.id,
+      name: c.name,
+      debt: c.debt,
+      credit: c.credit,
+      owed: s.owed,
+      balance: s.balance,
+      insurance: s.insurance,
+      net: r2(c.debt - c.credit + s.balance - s.owed),
+    });
+  }
+  both.sort((a, b) => b.net - a.net || a.name.localeCompare(b.name, "ar"));
+  return {
+    customersOnly: customers.filter((c) => !sup.has(c.id)),
+    suppliersOnly: suppliers.filter((x) => !cus.has(x.id)),
+    both,
+  };
+}

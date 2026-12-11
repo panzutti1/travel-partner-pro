@@ -100,7 +100,7 @@ export const EN: Record<string, string> = {
   "الخزن والحسابات البنكية": "Cash boxes & bank accounts",
   "المستخدمون والأدوار": "Users & roles",
   "سجل التدقيق": "Audit log",
-  "مركز التدقيق والنشاط": "Audit & activity center",
+  "مركز المتابعة والنشاط": "Activity & audit center",
   "تسجيل الخروج": "Sign out",
   "القائمة الرئيسية": "Main menu",
   "مسار الصفحة": "Breadcrumb",
